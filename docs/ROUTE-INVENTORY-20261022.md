@@ -9,7 +9,7 @@ A sweep for unbound SQL alone would not have found all of them, so this list sta
 
 ## How the list is built and kept
 
-- Every top-level `*.php` file (62 since 2026-10-24; 67 before), every `op` and `subop` a page compares, chooses, switches on or links to (in any
+- Every top-level `*.php` file (67 since maintenance task 25, including the two internal files), every `op` and `subop` a page compares, chooses, switches on or links to (in any
   shipped file), the `lib/about` and `lib/petition` files a page includes by op, and every `op` and `subop` of the 24
   bundled modules (their run function, their events, and every `runmodule.php?module=` link).
 - `tests/tooling/test_route_inventory.py` scans the source the same way and fails unless the tables below list exactly
@@ -39,9 +39,9 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 |---|---|
 | CLOSED | 107 |
 | DISABLED | 3 |
-| READ-ONLY | 73 |
+| READ-ONLY | 75 |
 | OPEN | 0 |
-| Total | 183 |
+| Total | 185 |
 
 ## Top-level pages
 
@@ -159,10 +159,12 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 | `referers.php` | admin SU_EDIT_CONFIG | expired referers | READ-ONLY | `RESCAN-TASK2-20261022.md`: the 1.1.2 expiry on view kept, from server values only, bound; `sort` from an allow-list (400 otherwise); output escaped, only http(s) links; `test_gamelog_and_referers_authority_http`. Maintenance task 20 (`MAINT20-20261204.md`): the order (`sort`, the same allow-list and addresses, each switching its direction as its link did) is a filter on the page, "Order of the referring sites"; `test_staff_questions_http.py::test_referring_sites_order_is_a_control_at_the_old_addresses`. |
 | `referers.php?op=rebuild` | admin SU_EDIT_CONFIG | referers | CLOSED | `RESCAN-TASK2-20261022.md`: GET asks; POST with CSRF and a one-use intent; every row locked and rewritten in one transaction, bound; `test_gamelog_and_referers_authority_http`. |
 | `referral.php` | anyone | no | READ-ONLY | The referral link and list; the query takes no request input; `serverurl` never saved (`COMPLETION-REPORTING-20261017.md`). |
+| `robots.php` | anyone | no | READ-ONLY | `/robots.txt` allows crawling and names the sitemap only with a valid Game address. `MAINT25-20261219.md`, `test_anonymous_sessions_http.py::test_robots_and_sitemap_read_only_the_game_address`. |
 | `rock.php` | player (veteran) | commentary | CLOSED | Commentary through the shared helper. |
 | `runmodule.php` | player | dispatch | CLOSED | Active install and dependency checks (`CRS`, runmodule row); `test_dispatcher_enforces_module_state`. Module routes are below. |
 | `setup.php` | anyone with file access to the site (the token file) and, for an upgrade, an `SU_MEGAUSER` login and password | a fresh install (the configuration file, the database), an upgrade, and web maintenance on the install's last screen | CLOSED | Answers only while the game is not installed (no configuration file, or one whose database is empty) or its database is behind; every other state is the empty 404 with no cookie. Every change is a POST with CSRF in its own session (`rzsetup`), after the token file `resurrection-setup.php` (guard line, 60 minutes, single use, `hash_equals()`, 10 failures in 15 minutes) and HTTPS (plain HTTP only from this machine; `X-Forwarded-Proto` only with the file's third line). The install and upgrade are the services the commands run (`PHASE6-TASK5B-SETUP-PAGE-20261106.md`); `tests/tooling/test_web_ops_http.py`. |
 | `shades.php` | player (dead) | commentary | CLOSED | Commentary through the shared helper. |
+| `sitemap.php` | anyone | no | READ-ONLY | `/sitemap.xml` lists public pages at the Game address or answers an empty 404 without one. `MAINT25-20261219.md`, `test_anonymous_sessions_http.py::test_robots_and_sitemap_read_only_the_game_address`. |
 | `stables.php` | player | no | READ-ONLY | Listing bound (`STABLES-AUTHORITY-20261016.md`). |
 | `stables.php?op=examine\|buymount\|confirmbuy\|feed\|sellmount\|confirmsell` | player | gold, gems, mount | CLOSED | `STABLES-AUTHORITY-20261016.md`; `test_stables_buy_feed_and_sell_authority_http`. |
 | `stats.php` | admin SU_EDIT_CONFIG | no | READ-ONLY | No query takes request input. Maintenance task 17 (`MAINT17-20261203.md`): the three views (`op=referers`, `op=graph`, the totals at `stats.php` and `op=stats`) are a filter on the page; the referers' players are read with the referrer's id bound; `test_records_admin_http.py`. |
@@ -589,3 +591,9 @@ ops). The translator's T links switch adds `superuser.php?op=tlinks` and `untran
 that sets only the session's switch).
 
 Counts: CLOSED 107, DISABLED 3, READ-ONLY 73, OPEN 0, total 183.
+
+## Robots.txt and the sitemap, 2026-12-19
+
+Maintenance task 25 adds two public, read-only entries without ops. The server rewrites the two paths internally
+(`HOST-GUIDE.md`, section 3). Both read only `serverurl` and start no session. There are now 107 CLOSED, 3 DISABLED,
+75 READ-ONLY and 0 OPEN entries, 185 in all.

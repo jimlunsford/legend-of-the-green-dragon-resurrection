@@ -330,7 +330,9 @@ class OperatorPageTests(unittest.TestCase):
         # Phase 6 task 5a: webcron.php is the 61st; without a configuration it answers its empty 404. Phase 6 task 5b:
         # setup.php is the 62nd; without a configuration it answers with its install checks. Phase 6 task 13a: account.php
         # is the 63rd; without a configuration it shows the not-installed page.
-        self.assertEqual(63, len(entries))
+        # Maintenance task 25 adds the two crawler responses, even before installation.
+        self.assertEqual(65, len(entries))
+        self.assertTrue({'robots.php', 'sitemap.php'} <= set(entries))
         with self.tree() as (port, tree, error_log):
             wrong = []
             for path in internal:
@@ -343,7 +345,13 @@ class OperatorPageTests(unittest.TestCase):
             answers = {'installer.php': 403, 'index.php': 302, 'cron.php': 404, 'runmodule.php': 400, 'webcron.php': 404}
             wrong = []
             for path in entries:
-                status, _, body = self.get(port, path)
+                status, headers, body = self.get(port, path)
+                if path in ('robots.php', 'sitemap.php'):
+                    expected = (200, b'User-agent: *\nAllow: /\n') if path == 'robots.php' else (404, b'')
+                    self.assertEqual(expected, (status, body), path)
+                    self.assertEqual(CSP, headers['Content-Security-Policy'])
+                    self.assertIsNone(headers['Set-Cookie'])
+                    continue
                 page = body.decode('utf-8', errors='replace')
                 expected = answers.get(path, 200)
                 shows = 'Install the game' if path == 'setup.php' else 'The game has not yet been installed'

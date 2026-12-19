@@ -1122,3 +1122,12 @@ tag `v1.1.0` and the full GitHub release marked Latest (`docs/MAINT23-1.1.0-VERS
 the home page show "Version: Resurrection 1.1.1-dev, based on LoGD 1.1.2 Dragonprime Edition", and the pages link the
 documents at `main`, as every `-dev` version does (`Version::docRef()`). The project takes bug fixes and only the tasks
 Jim names. No game behavior changes; no stored row changes, so no upgrade step (`docs/MAINT24-20261205.md`).
+
+### Maintenance task 25, robots.txt and a sitemap
+
+The historical 1.1.2 source shipped neither file. The game now answers `/robots.txt` with permission to crawl and,
+when the Game address is valid, the full address of `/sitemap.xml`. The sitemap lists public pages under that
+address. With no valid address the sitemap answers 404. The server routes both requests to game code, so the
+addresses follow the setting and replacing the game folder on upgrade keeps the feature. The version shown on the
+home page and in the footer advances from Resurrection 1.1.1-dev to 1.2.0-dev. The base stays LoGD 1.1.2 Dragonprime
+Edition. See `docs/MAINT25-20261219.md` and the host guide, sections 3 and 9.

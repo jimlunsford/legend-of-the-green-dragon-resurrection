@@ -31,10 +31,12 @@ import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from php_runtime import supported_php, PHP_STRICT, php_json, php_line, php_output  # noqa: E402
+from test_operator_pages import CSP  # noqa: E402
 from loopback_server import start_php_server  # noqa: E402
 import mail_capture  # noqa: E402
 from test_account_mail_http import ADMIN, ERROR, LINK, SENDER, SERVER_URL, text  # noqa: E402
@@ -448,6 +450,43 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         return browser.request(action, {**fields, 'csrf_token': token})
 
     # Tests ----------------------------------------------------------------------------------------------------------
+
+    def test_robots_and_sitemap_read_only_the_game_address(self):
+        # Browser sends the loopback Host and never follows a redirect. No request leaves the test server.
+        crawler = Browser(self.port, agent=CRAWLER)
+        namespace = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
+        pages = ['home.php', 'about.php', 'list.php']
+        for stored, base in [(None, None), ('', None), ('https://user:secret@example.org/', None),
+                             ('https://example.org/?secret=bad', None), ('https://example.org/\nBad: value', None),
+                             ('https://game.example.org:8443/play', 'https://game.example.org:8443/play/'),
+                             ('http://[::1]/', 'http://[::1]/')]:
+            with self.subTest(stored=stored):
+                self.settings({'serverurl': stored})
+                before = self.query('SELECT setting,value FROM settings ORDER BY setting')
+                for path, mime in [('robots.php', 'text/plain'), ('sitemap.php', 'application/xml')]:
+                    for method in ('GET', 'HEAD'):
+                        status, headers, body = crawler.request(path + '?serverurl=https://wrong.example/', method=method,
+                                                                cookies={SESSION: 'unusedsessionid'})
+                        self.assertEqual(404 if path == 'sitemap.php' and not base else 200, status)
+                        self.assertEqual(CSP, headers['Content-Security-Policy'])
+                        self.assertEqual('nosniff', headers['X-Content-Type-Options'])
+                        self.assertIsNone(headers['Set-Cookie'])
+                        if status == 200:
+                            self.assertEqual(mime, headers.get_content_type())
+                        if method == 'HEAD' or status == 404:
+                            self.assertEqual('', body)
+                        elif path == 'robots.php':
+                            self.assertEqual('User-agent: *\nAllow: /\n' + (f'Sitemap: {base}sitemap.xml\n' if base else ''), body)
+                        else:
+                            root = ET.fromstring(body)
+                            self.assertEqual(namespace + 'urlset', root.tag)
+                            self.assertEqual([namespace + 'url'] * len(pages), [url.tag for url in root])
+                            self.assertEqual([[(namespace + 'loc', base + page)] for page in pages],
+                                             [[(loc.tag, loc.text) for loc in url] for url in root])
+                self.assertEqual(before, self.query('SELECT setting,value FROM settings ORDER BY setting'))
+                self.assertEqual([], self.files())
+        for page in pages:
+            self.assertEqual(200, Browser(self.port, keep=False).request(page)[0], page)
 
     def test_cookieless_get_and_head_of_every_page_a_visitor_can_reach_leave_no_session(self):
         # Jim's test 1: Maintenance task 1's list of pages a visitor reaches without signing in, with account.php's entry

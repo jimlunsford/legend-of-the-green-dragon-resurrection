@@ -219,11 +219,11 @@ class PublicHostingListsTests(unittest.TestCase):
 
     def test_project_json_approves_hosting_from_1_1_0_and_never_commercial_use(self):
         # Hosting approved by the maintainer as of 1.1.0; commercial use never, the license being noncommercial. main is
-        # 1.1.1-dev since maintenance task 24, the first commit after the v1.1.0 tag, and stays approved.
+        # 1.2.0-dev since maintenance task 25, and stays approved.
         meta = json.loads(read('project.json'))
         self.assertIs(True, meta['public_game_hosting_approved'])
         self.assertIs(False, meta['commercial_use_approved'])
-        self.assertEqual('1.1.1-dev', meta['version'])
+        self.assertEqual('1.2.0-dev', meta['version'])
 
     def test_the_validator_holds_both_flags(self):
         meta = json.loads(read('project.json'))

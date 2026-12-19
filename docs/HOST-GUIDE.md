@@ -147,6 +147,9 @@ site; then that sub-folder is the game's folder.
 
 ### Served on purpose
 
+- `/robots.txt` and `/sitemap.xml`: the game serves these through `robots.php` and `sitemap.php` with the rules below.
+  Crawling is allowed. With a valid Game address (section 6), robots.txt names the full sitemap address and the
+  sitemap lists the public pages there. Otherwise robots.txt omits that line and the sitemap answers 404.
 - `*.php`: the pages in the game's folder (each one starts by marking itself as a page)
 - `assets/`: the style sheets, scripts, fonts and art
 - `images/`: the few 1.1.2 images still used
@@ -187,6 +190,38 @@ the one you need, change the lines marked CHANGE, and check it.
 - `hosting/htaccess`: the same rules for a host where you cannot edit the server's configuration. Upload it into
   the game's folder and rename it `.htaccess`. If every page then answers 500, the host does not allow one of its
   directives: delete it again and ask the host (the file's comments say which directives it needs).
+
+**Add the two rules for your server** to the sample you copy. They send the request to PHP inside the server.
+Keep the refusals and the PHP handler in place. No text or XML file goes in the game folder.
+
+**nginx** (`hosting/nginx.conf`). In the HTTPS server block, beside `location /`, add
+
+```nginx
+location = /robots.txt { rewrite ^ /robots.php last; }
+location = /sitemap.xml { rewrite ^ /sitemap.php last; }
+```
+
+**Apache 2.4** (`hosting/apache.conf`). With mod_rewrite enabled, in the HTTPS virtual host, add
+
+```apache
+RewriteEngine On
+RewriteRule ^/robots\.txt$ /robots.php [L]
+RewriteRule ^/sitemap\.xml$ /sitemap.php [L]
+```
+
+**Apache with .htaccess** (`hosting/htaccess`). In the existing mod_rewrite block, after the refusals, add
+
+```apache
+RewriteRule ^robots\.txt$ robots.php [END]
+RewriteRule ^sitemap\.xml$ sitemap.php [END]
+```
+
+For a game under `/game/`, keep robots.txt at the site root. In the nginx and virtual host rules use
+`/game/robots.php` and `/game/sitemap.php` as the targets. Also route `/game/sitemap.xml` to the latter, since
+that is the address robots.txt gives. With .htaccess the rules in the game folder already serve the nested
+sitemap. Put the root rules in the site's .htaccess with targets `/game/robots.php` and `/game/sitemap.php`.
+If the site already has a robots.txt, keep its rules and add the game's full sitemap address there instead.
+Ask the host to set up the routes if you cannot edit the site root or use mod_rewrite.
 
 A panel host without either can still run the game: the internal code refuses direct requests itself, the
 configuration file and the token file show an empty page, and the files in "Do not upload" are not there. Keep the
@@ -579,6 +614,10 @@ New versions can change the database. Upgrades go one release at a time. Read th
    cache `assets/ui/` and `assets/fonts/` for a long time. Images carry no version: let browsers check them again
    (the server's default), or keep their cache short.
 5. When all is well, delete the old folder.
+
+When upgrading from a version before 1.2.0, add the two rules in section 3, "Sample server rules", once.
+Keep them on later upgrades. Check the Game address in section 6, then open `/robots.txt` and follow its
+sitemap address. Both should answer 200 when that setting is valid.
 
 ### The update check
 

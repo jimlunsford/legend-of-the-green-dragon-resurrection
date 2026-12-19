@@ -222,6 +222,21 @@ class RouteInventoryTests(unittest.TestCase):
         self.assertIsNotNone(total)
         self.assertEqual(len(rows), int(total.group(1)))
 
+    def test_crawler_addresses_reach_public_read_only_entries(self):
+        rows = {cells[0].strip('`'): cells for cells in inventory()}
+        guide = (ROOT / 'docs/HOST-GUIDE.md').read_text()
+        served = guide.split('### Served on purpose')[1].split('### Refused')[0]
+        rules = guide.split('### Sample server rules')[1].split('## 4.')[0]
+        for address, entry in [('robots.txt', 'robots.php'), ('sitemap.xml', 'sitemap.php')]:
+            with self.subTest(address=address):
+                self.assertIn(entry, rows)
+                self.assertEqual(['anyone', 'no', 'READ-ONLY'], rows[entry][1:4])
+                self.assertIn('/' + address, rows[entry][4])
+                self.assertIn('/' + address, served)
+                self.assertIn(f'location = /{address} {{ rewrite ^ /{entry} last; }}', rules)
+                self.assertIn(f'RewriteRule ^/{re.escape(address)}$ /{entry} [L]', rules)
+                self.assertIn(f'RewriteRule ^{re.escape(address)}$ {entry} [END]', rules)
+
     def test_rescan_task2_entries_have_their_evidence(self):
         # The admin tools and the bio return link closed by final rescan task 2 cite its evidence document and an HTTP
         # test. A route that changes state must be CLOSED; one that only reads (or, like the keepalive and the referer
