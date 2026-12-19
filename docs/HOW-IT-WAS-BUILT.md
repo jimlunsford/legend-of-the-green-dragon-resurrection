@@ -18,6 +18,7 @@ commands that count them are given, and run on any clone.
 | 2026-09-13 to 2026-10-13 | ChatGPT (OpenAI), with OpenAI's Codex for the first four commits | The foundation checkpoint, Phases 1 and 2, and Phase 3 to `7e57ed5` (2026-10-04): 129 commits. The first is `5c7397e`, "Establish Resurrection identity, provenance and development policies", by Codex on 2026-09-13. |
 | from 2026-10-14 | Claude (Anthropic) | The rest of Phase 3, Phases 4 to 6, the maintenance tasks and the art: 136 commits. The first is `a808579` (2026-10-14), the last before the `1.1.0` version commit `29161f1` (2026-12-05). `CLAUDE.md`, the standing rules, was added on 2026-10-15 (`3517a6c`). |
 | 2026-10-23 | Jim Lunsford, on GitHub | Merged PR #1, the modernized game, into `main`: the merge commit `0d078df`. |
+| from 2026-12-19 | ChatGPT (OpenAI) and Claude (Anthropic) | From maintenance task 25, ChatGPT (OpenAI) through Codex writes the code. Claude (Anthropic) reviews each pull request before Jim merges it. |
 | Throughout | Jim Lunsford | The direction, the requirements, the decisions, the server tests and the acceptance of each result. |
 
 Git records an author name with each commit. It is the name the commit was made under, not a record of who wrote the

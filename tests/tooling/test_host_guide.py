@@ -453,6 +453,77 @@ class HostGuideTests(unittest.TestCase):
             self.assertNotIn(statement, code)
         self.assertIn('GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, LOCK TABLES ON', ' '.join(checklist.split()))
 
+    def test_the_samples_carry_the_rules_for_robots_txt_and_the_sitemap(self):
+        """Maintenance task 25's follow-up: each sample carries the rules section 3 gives for /robots.txt and
+        /sitemap.xml, line for line, in the block section 3 names, and section 3 and the upgrade note say so instead of
+        asking the host to add them to a fresh copy. nginx: in the HTTPS server block beside `location /`. An exact
+        location wins over every regular expression, so these may sit anywhere there; the refusals, which are regular
+        expressions, still come before the PHP location. The virtual host: in the HTTPS virtual host, wrapped for
+        mod_rewrite. The .htaccess: in the mod_rewrite block after every refusal, since END stops the rules after it."""
+        rules = section(self.text, '### Sample server rules')
+        snippets = re.findall(r'```(nginx|apache)\n(.*?)```', rules, re.S)
+        self.assertEqual(['nginx', 'apache', 'apache'], [kind for kind, _ in snippets])
+        nginx_lines, vhost_lines, htaccess_lines = ([line for line in body.splitlines() if line] for _, body in snippets)
+
+        def place(text, line):
+            """Where the sample holds the line (indented as the file indents), which it holds exactly once."""
+            found = [m.start() for m in re.finditer(r'^[ \t]*' + re.escape(line) + r'$', text, re.M)]
+            self.assertEqual(1, len(found), f'{line!r} in the sample {len(found)} times')
+            return found[0]
+
+        def block(text, opening, closing, start=0):
+            """Where a block opens and where it closes, the first one at or after start."""
+            begin = text.find(opening, start)
+            self.assertNotEqual(-1, begin, f'no {opening} in the sample')
+            return begin, text.index(closing, begin)
+
+        nginx = NGINX.read_text(encoding='utf-8')
+        https = nginx.index('listen 443 ssl;')
+        refusals = [m.start() for m in re.finditer(r'^\s*location ~\*? \S+ \{ return 404; \}', nginx, re.M)]
+        php = nginx.index('location ~ \\.php$ {')
+        served = nginx.index('    location / {')
+        self.assertEqual(2, len(nginx_lines))
+        first = min(place(nginx, line) for line in nginx_lines)
+        self.assertLess(https, first)
+        self.assertLess(max(refusals), first)
+        # Beside `location /`: nothing but the two rules between the first of them and it.
+        between = nginx[first:served]
+        for line in nginx_lines:
+            between = between.replace(line, '')
+        self.assertEqual('', between.strip())
+        self.assertLess(max(refusals), php)
+
+        apache = APACHE.read_text(encoding='utf-8')
+        host = block(apache, '<VirtualHost *:443>', '</VirtualHost>')
+        wrapped = block(apache, '<IfModule mod_rewrite.c>', '</IfModule>', host[0])
+        self.assertLess(wrapped[1], host[1])
+        self.assertEqual(['RewriteEngine On'], vhost_lines[:1])
+        self.assertIn('    RewriteEngine On\n', apache[wrapped[0]:wrapped[1]])
+        for line in vhost_lines[1:]:
+            at = place(apache, line)
+            self.assertLess(wrapped[0], at, line)
+            self.assertLess(at, wrapped[1], line)
+            self.assertLess(apache.index('RewriteEngine On', wrapped[0]), at, line)
+
+        htaccess = HTACCESS.read_text(encoding='utf-8')
+        rewrite = block(htaccess, '<IfModule mod_rewrite.c>', '</IfModule>')
+        last_refusal = max(m.start() for m in re.finditer(r'^\s*RewriteRule "[^"]+" - \[[^\]]*R=404', htaccess, re.M))
+        self.assertLess(rewrite[0], last_refusal)
+        self.assertEqual(2, len(htaccess_lines))
+        for line in htaccess_lines:
+            at = place(htaccess, line)
+            self.assertLess(last_refusal, at, line)
+            self.assertLess(at, rewrite[1], line)
+            self.assertIn('[END]', line)
+
+        flat = ' '.join(rules.split())
+        self.assertIn('**The two rules for robots.txt and the sitemap** are in each sample from 1.2.0', flat)
+        self.assertNotIn('to the sample you copy', flat)
+        upgrade = ' '.join(section(self.text, '## 9. Upgrade').split())
+        self.assertIn('When upgrading from a version before 1.2.0, your server rules lack the two rules for robots.txt '
+                      'and the sitemap, and so does a `.htaccess` copied in step 2. Add them once: copy the new sample '
+                      'again and redo its CHANGE lines, or add the two rules to your copy', upgrade)
+
     def test_the_samples_are_not_active(self):
         for path in [NGINX, APACHE, HTACCESS]:
             self.assertIn('A SAMPLE, NOT ACTIVE', path.read_text(encoding='utf-8'), path.name)

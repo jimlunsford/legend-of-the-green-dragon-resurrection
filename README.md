@@ -79,6 +79,8 @@ documents and the art. By the Git history:
 - **Claude (Anthropic)** from 2026-10-14, the first co-authored commit `a808579`, with [CLAUDE.md](CLAUDE.md), the
   standing rules, added on 2026-10-15: the rest of Phase 3, Phases 4 to 6, the maintenance tasks and the art (136
   commits to 2026-12-05).
+- **Maintenance task 25 onward**, from 2026-12-19. ChatGPT (OpenAI) through Codex writes the code.
+  Claude (Anthropic) reviews each pull request before Jim merges it.
 
 Each task ran the same way. A planning chat wrote the brief with Jim: the commit to start from, the hard rules, the
 tests (each one failing before the change and passing after) and the report. A separate coding session did the work as
@@ -128,7 +130,7 @@ server the Internet can reach.
   server. Download it from the
   [releases page](https://github.com/jimlunsford/legend-of-the-green-dragon-resurrection/releases). What is in it, how
   to upgrade and the known issues: the [release notes for 1.1.0](docs/RELEASE-NOTES-1.1.0.md).
-- **Version:** `main` is `1.1.1-dev`, the work toward the next release. A server should run a release, not `main`.
+- **Version:** `main` is `1.2.0-dev`, the work toward the next release. A server should run a release, not `main`.
 - **Public hosting: approved by the maintainer as of 1.1.0.** Every project gate is met (docs/SECURITY-STATUS.md).
   Each host completes the host checklist (docs/HOST-GUIDE.md, section 14) on their own server before opening a game
   to the public. **No independent security review** has been done. The two lists: the project's gates, each met with

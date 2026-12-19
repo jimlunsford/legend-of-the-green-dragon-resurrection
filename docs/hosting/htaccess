@@ -31,6 +31,10 @@
     RewriteRule "^(composer\.(json|lock)|project\.json|phpunit\.xml|phpstan[^/]*\.neon)$" - [NC,R=404,L]
     # Markdown anywhere.
     RewriteRule "\.md$" - [NC,R=404,L]
+    # /robots.txt and /sitemap.xml: the game makes both in robots.php and sitemap.php, so no such file is in this
+    # folder. Keep these after the refusals: END stops every rule after it.
+    RewriteRule ^robots\.txt$ robots.php [END]
+    RewriteRule ^sitemap\.xml$ sitemap.php [END]
 </IfModule>
 
 <IfModule mod_authz_core.c>

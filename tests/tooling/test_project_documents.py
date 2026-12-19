@@ -245,6 +245,10 @@ class ProjectDocumentsTest(unittest.TestCase):
     def test_the_readme_credits_the_builders_by_the_git_history(self):
         built = flat(section(read('README.md'), 'How it was built'))
         self.assertEqual([], [phrase for phrase in README_BUILT if phrase not in built])
+        for document in (built, flat(read('docs/HOW-IT-WAS-BUILT.md'))):
+            self.assertIn('from 2026-12-19', document)
+            self.assertIn('ChatGPT (OpenAI) through Codex writes the code', document)
+            self.assertIn('Claude (Anthropic) reviews each pull request before Jim merges it', document)
         modern = [row for row in commits() if row[2] >= '2020']
         # Codex made the first four commits of the modernization.
         self.assertEqual(['Codex'] * 4, [row[1] for row in modern[:4]])

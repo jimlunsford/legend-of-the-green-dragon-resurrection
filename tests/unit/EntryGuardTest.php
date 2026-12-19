@@ -54,7 +54,9 @@ final class EntryGuardTest extends TestCase
         self::assertContains('scripts/upgrade.php', $entries);
         // Phase 6 task 13a: account mail's page.
         self::assertContains('account.php', $entries);
-        self::assertCount(65, $entries);
+        self::assertContains('robots.php', $entries);
+        self::assertContains('sitemap.php', $entries);
+        self::assertCount(67, $entries);
         // PHPUnit's own entry point.
         self::assertSame(self::DEFINE, $this->firstStatement($root . '/tests/bootstrap.php'));
         self::assertStringContainsString('bootstrap="tests/bootstrap.php"', (string)file_get_contents($root . '/phpunit.xml'));

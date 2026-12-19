@@ -33,9 +33,10 @@ final class AutoloadTest extends TestCase
             if ($statements !== [EntryGuardTest::DEFINE, $expected]) $wrong[$file] = $statements;
         }
         self::assertSame([], $wrong, 'Each entry point: the constant, then the class loader');
-        // The same 65 entry points EntryGuardTest counts, the commands among them.
-        self::assertCount(65, $entries);
-        foreach (['village.php', 'forest.php', 'runmodule.php', 'setup.php', 'installer.php', 'webcron.php', 'account.php', 'cron.php', 'scripts/install.php', 'scripts/upgrade.php'] as $entry) {
+        // The same 67 entry points EntryGuardTest counts, the commands among them.
+        self::assertCount(67, $entries);
+        foreach (['village.php', 'forest.php', 'runmodule.php', 'setup.php', 'installer.php', 'webcron.php', 'account.php',
+                  'robots.php', 'sitemap.php', 'cron.php', 'scripts/install.php', 'scripts/upgrade.php'] as $entry) {
             self::assertContains($entry, $entries);
         }
         // PHPUnit's own entry point uses the game's loader first, Composer's (for the tests' classes) after it.
@@ -116,7 +117,7 @@ final class AutoloadTest extends TestCase
         self::assertSame(EntryGuardTest::GUARD, $this->firstStatements($root . '/src/autoload.php', 1)[0]);
     }
 
-    /** @return list<string> The 65 entry points, as EntryGuardTest finds them. */
+    /** @return list<string> The 67 entry points, as EntryGuardTest finds them. */
     private function entryPoints(string $root): array
     {
         return array_values(array_filter($this->shippedPhp($root), static fn (string $file): bool =>

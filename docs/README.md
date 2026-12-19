@@ -476,6 +476,8 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   dated; `main` to `1.1.1-dev`; each living line that said `1.1.0` waited for its cut, old and new; the release upgrade
   check's lines with `v1.1.0` installed; the tests (each changed one failing at `91b7b3d` with the tag), the local runs
   and the items found and not changed (2026-12-05).
+- [MAINT25-20261219.md](MAINT25-20261219.md) records maintenance task 25, `1.2.0-dev`, robots.txt, the sitemap,
+  the public pages listed, the host rules and the checks (2026-12-19).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of
