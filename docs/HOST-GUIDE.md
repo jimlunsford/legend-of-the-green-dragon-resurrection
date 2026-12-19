@@ -191,17 +191,20 @@ the one you need, change the lines marked CHANGE, and check it.
   the game's folder and rename it `.htaccess`. If every page then answers 500, the host does not allow one of its
   directives: delete it again and ask the host (the file's comments say which directives it needs).
 
-**Add the two rules for your server** to the sample you copy. They send the request to PHP inside the server.
-Keep the refusals and the PHP handler in place. No text or XML file goes in the game folder.
+**The two rules for robots.txt and the sitemap** are in each sample from 1.2.0, in the places below. They send
+the request to PHP inside the server. No text or XML file goes in the game folder. A copy made from a sample before
+1.2.0 lacks them: copy the new sample again and redo its CHANGE lines, or add the rules below to your copy where
+each one says. Keep the refusals and the PHP handler in place.
 
-**nginx** (`hosting/nginx.conf`). In the HTTPS server block, beside `location /`, add
+**nginx** (`hosting/nginx.conf`). In the HTTPS server block, beside `location /`:
 
 ```nginx
 location = /robots.txt { rewrite ^ /robots.php last; }
 location = /sitemap.xml { rewrite ^ /sitemap.php last; }
 ```
 
-**Apache 2.4** (`hosting/apache.conf`). With mod_rewrite enabled, in the HTTPS virtual host, add
+**Apache 2.4** (`hosting/apache.conf`). With mod_rewrite enabled, in the HTTPS virtual host (the sample wraps
+them so that they apply only when mod_rewrite is loaded):
 
 ```apache
 RewriteEngine On
@@ -209,23 +212,23 @@ RewriteRule ^/robots\.txt$ /robots.php [L]
 RewriteRule ^/sitemap\.xml$ /sitemap.php [L]
 ```
 
-**Apache with .htaccess** (`hosting/htaccess`). In the existing mod_rewrite block, after the refusals, add
+**Apache with .htaccess** (`hosting/htaccess`). In the mod_rewrite block, after the refusals:
 
 ```apache
 RewriteRule ^robots\.txt$ robots.php [END]
 RewriteRule ^sitemap\.xml$ sitemap.php [END]
 ```
 
-For a game under `/game/`, keep robots.txt at the site root. In the nginx and virtual host rules use
-`/game/robots.php` and `/game/sitemap.php` as the targets. Also route `/game/sitemap.xml` to the latter, since
-that is the address robots.txt gives. With .htaccess the rules in the game folder already serve the nested
-sitemap. Put the root rules in the site's .htaccess with targets `/game/robots.php` and `/game/sitemap.php`.
+For a game under `/game/`, keep robots.txt at the site root. In the nginx and virtual host samples, change the
+two rules' targets to `/game/robots.php` and `/game/sitemap.php`. Also route `/game/sitemap.xml` to the latter,
+since that is the address robots.txt gives. With .htaccess the sample's rules in the game folder already serve the
+nested sitemap. Put the root rules in the site's .htaccess with targets `/game/robots.php` and `/game/sitemap.php`.
 If the site already has a robots.txt, keep its rules and add the game's full sitemap address there instead.
 Ask the host to set up the routes if you cannot edit the site root or use mod_rewrite.
 
-A panel host without either can still run the game: the internal code refuses direct requests itself, the
-configuration file and the token file show an empty page, and the files in "Do not upload" are not there. Keep the
-configuration file outside the folder when you can (section 4).
+A panel host that takes none of the three samples can still run the game: the internal code refuses direct requests
+itself, the configuration file and the token file show an empty page, and the files in "Do not upload" are not
+there. Keep the configuration file outside the folder when you can (section 4).
 
 ## 4. The configuration file
 
@@ -615,9 +618,11 @@ New versions can change the database. Upgrades go one release at a time. Read th
    (the server's default), or keep their cache short.
 5. When all is well, delete the old folder.
 
-When upgrading from a version before 1.2.0, add the two rules in section 3, "Sample server rules", once.
-Keep them on later upgrades. Check the Game address in section 6, then open `/robots.txt` and follow its
-sitemap address. Both should answer 200 when that setting is valid.
+When upgrading from a version before 1.2.0, your server rules lack the two rules for robots.txt and the sitemap,
+and so does a `.htaccess` copied in step 2. Add them once: copy the new sample again and redo its CHANGE lines, or
+add the two rules to your copy as section 3, "Sample server rules", shows. Keep them on later upgrades. Check the
+Game address in section 6, then open `/robots.txt` and follow its sitemap address. Both should answer 200 when that
+setting is valid.
 
 ### The update check
 
