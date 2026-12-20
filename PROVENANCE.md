@@ -22,7 +22,7 @@ The source is not authenticated against a canonical upstream release archive. It
 - Root tree: `63662057e5b23b3488d45083af94cc39d89c8f69`
 - 243 files; 205 PHP files; 187 module entrypoints; 18 supporting PHP files; 37 avatar GIFs.
 
-All 37 module-tree files in core match the archive byte-for-byte. The archive adds 205 module-tree files and contains all 59 active installer recommendations. It is historical reference material. Since Jim's decision of 2026-12-18 its modules are admitted one at a time, each only when a task prompt names it, after a review and a component record ([docs/MODULE-POLICY.md](docs/MODULE-POLICY.md), [docs/LICENSING-AND-PROVENANCE.md](docs/LICENSING-AND-PROVENANCE.md)). One is admitted: Deimos' Haberdashery 2.6 (`modules/haberdasher.php`, maintenance task 26, 2026-12-19). No other archive module or asset is imported.
+All 37 module-tree files in core match the archive byte-for-byte. The archive adds 205 module-tree files and contains all 59 active installer recommendations. It is historical reference material. Since Jim's decision of 2026-12-18 its modules are admitted one at a time, each only when a task prompt names it, after a review and a component record ([docs/MODULE-POLICY.md](docs/MODULE-POLICY.md), [docs/LICENSING-AND-PROVENANCE.md](docs/LICENSING-AND-PROVENANCE.md)). Two are admitted: Deimos' Haberdashery 2.6 (`modules/haberdasher.php`, maintenance task 26, 2026-12-19) and Multiple Cities 1.0 (`modules/cities.php`, maintenance task 28, 2026-12-20). No other archive module or asset is imported.
 
 ## Reconstruction limits
 

@@ -42,6 +42,8 @@ function resurrection_editor_context(array $schema, array $values): string {
 function resurrection_settings_pairs(string $namespace): array {
     return match($namespace) {
         'cedrikspotions'=>[['minrand','maxrand']], 'findgold'=>[['mingold','maxgold']],
+        // Cities' danger chance is never below its safe chance (its validatesettings hook's check, maintenance task 28).
+        'cities'=>[['safechance','dangerchance']],
         'sethsong'=>[['mingold','maxgold'],['mingems','maxgems']], 'dag'=>[['bountymin','bountymax']],
         'core'=>[['mininterest','maxinterest'],['multibasemin','multibasemax'],['multislummin','multislummax'],['multithrillmin','multithrillmax'],['multisuimin','multisuimax']], default=>[]
     };

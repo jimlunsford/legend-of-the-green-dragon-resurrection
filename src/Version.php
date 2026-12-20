@@ -26,7 +26,7 @@ final class Version
         return str_ends_with($version, '-dev') ? 'main' : 'v' . $version;
     }
 
-    /** What the footer and the home page show. */
+    /** What the footer shows after "Version: " (page_footer(), lib/pageparts.php). */
     public static function display(): string
     {
         return 'Resurrection ' . self::CURRENT . ', based on LoGD ' . self::BASE;

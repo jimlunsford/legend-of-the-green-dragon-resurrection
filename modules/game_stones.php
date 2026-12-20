@@ -43,7 +43,7 @@ function game_stones_run(){
     require_once 'src/Game/StonesGame.php';
     // Return locations are application-owned. Never reflect a submitted URL.
     $return = $_SESSION['darkhorse_return'] ?? '';
-    if (!in_array($return, ['forest.php', 'travel.php'], true) || ($session['user']['specialinc'] ?? '') !== 'module:darkhorse') {
+    if (!in_array($return, RESURRECTION_DARKHORSE_RETURNS, true) || ($session['user']['specialinc'] ?? '') !== 'module:darkhorse') {
         resurrection_darkhorse_refuse(403, 'Game unavailable. Nothing was changed.');
     }
     if (empty($session['loggedin']) || !is_module_active('darkhorse')) {
@@ -122,8 +122,8 @@ function game_stones_run(){
     }
     rawoutput('</form>');
     {
-        addnav('Other Games', $return . '?op=oldman');
-        addnav('Return to Main Room', $return . '?op=tavern');
+        addnav('Other Games', appendlink($return, 'op=oldman'));
+        addnav('Return to Main Room', appendlink($return, 'op=tavern'));
     }
     page_footer();
 }

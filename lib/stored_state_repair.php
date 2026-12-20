@@ -104,6 +104,12 @@ function resurrection_repair_fight(array $row): void {
     if ($type === null && isset($state['creaturename'])) $type = 'dragon';
     switch ($type) {
         case 'forest': \Resurrection\Game\ForestCombatState::read($stored); return;
+        // The Cities road's fight (maintenance task 28): the forest's schema with the road's type, continued only while
+        // Cities is on.
+        case 'travel':
+            if (!is_module_active('cities')) break;
+            \Resurrection\Game\ForestCombatState::read($stored, 'travel');
+            return;
         case 'dragon': \Resurrection\Game\DragonCombatState::read($stored); return;
         case 'pvp': \Resurrection\Security\PvpState::read($stored, (int)$row['acctid']); return;
         case 'graveyard':

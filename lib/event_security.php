@@ -23,15 +23,24 @@ function resurrection_event_context(string $module,string $type): void {
     $_SESSION['event_action']=['module'=>$module,'type'=>$type,'generation'=>bin2hex(random_bytes(32))];
 }
 
+/** The Cities road's base link for its travel events (modules/cities.php, maintenance task 28). */
+const RESURRECTION_CITIES_ROAD = 'runmodule.php?module=cities&';
+
 /**
  * A forest event's refusal in the game's frame (Phase 6 task 27, no dead ends): the same status and message, with one
- * way out, back to the forest, whose GET shows the event still pending (its confirmation) or the forest; the village
- * for an event outside the forest, the Shades for the dead.
+ * way out, back to the forest, whose GET shows the event still pending (its confirmation) or the forest; for an event on
+ * the Cities road, back to the road, whose GET shows the same (maintenance task 28); the village for an event elsewhere,
+ * the Shades for the dead.
  */
 function resurrection_event_refuse(int $status, string $message, string $baseLink = 'forest.php?'): never {
     global $session;
+    $way = match ($baseLink) {
+        'forest.php?' => ['Return to the forest', 'forest.php'],
+        RESURRECTION_CITIES_ROAD => ['Return to the road', rtrim(RESURRECTION_CITIES_ROAD, '&')],
+        default => null,
+    };
     resurrection_refuse_page($status, $message, $baseLink === 'forest.php?' ? 'The Forest' : 'Something Special!', $message,
-        !empty($session['user']['alive']) && $baseLink === 'forest.php?' ? ['Return to the forest', 'forest.php'] : null);
+        !empty($session['user']['alive']) ? $way : null);
 }
 
 /**
@@ -48,7 +57,7 @@ function resurrection_run_event(string $module,string $type,string $baseLink,cal
     $context=$_SESSION['event_action'] ?? null;
     if (empty($session['loggedin']) || !is_module_active($module) || !is_array($context) ||
         ($context['module'] ?? '')!==$module || ($context['type'] ?? '')!==$type ||
-        !in_array($baseLink,['forest.php?','travel.php?'],true)) {
+        !in_array($baseLink,['forest.php?','travel.php?',RESURRECTION_CITIES_ROAD],true)) {
         resurrection_event_refuse(403, 'Event unavailable.', $baseLink);
     }
     try { $op=\Resurrection\Http\Input::choice($_GET,'op',$operations[$module],''); }

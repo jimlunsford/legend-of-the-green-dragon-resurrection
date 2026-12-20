@@ -109,10 +109,11 @@ MODULE_EDITORS = [("Dag's Bounty Lists", 'runmodule.php?module=dag&manage=true&a
                   ('Drink Editor', 'runmodule.php?module=drinks&act=editor&admin=true')]
 # The links superusernav() added at b2780d0, which fold into Staff home and Back to the game, keeping their addresses.
 FOLDED = {('superuser.php', 'Return to the Grotto'): 'home', ('village.php', 'Return to the Mundane'): 'back'}
-# Links to a module admitted after b2780d0, which the record could not hold (maintenance task 26: Deimos' Haberdashery,
-# the 25th bundled module): its settings link in each Settings page's module list, after the record's. Each must be there;
-# the page's other links are compared with the record's as before.
-ADMITTED = re.compile(r'[?&]module=haberdasher(?:&|\Z)')
+# Links to the modules admitted after b2780d0, which the record could not hold (maintenance task 26: Deimos' Haberdashery,
+# the 25th bundled module; maintenance task 28: Multiple Cities, the 26th, installed off): their settings links in each
+# Settings page's module list, after the record's, in the list's order (category, then name). Each must be there; the
+# page's other links are compared with the record's as before.
+ADMITTED = re.compile(r'[?&]module=(?:haberdasher|cities)(?:&|\Z)')
 # Links whose number and labels follow the database's rows (other tests' rows too): the gamelog's pages and categories,
 # the creature levels' counts, the module categories' counts, the petition list's pages, Dag's bounty lists.
 DATA = re.compile(r'\A(?:gamelog\.php\?(?:cat|start)=|creatures\.php\?level=|modules\.php(?:\?cat=|\Z)|viewpetition\.php\?page=|'
@@ -729,9 +730,10 @@ class StaffShellHttpTests(unittest.TestCase):
                 # Grotto's key in capitals where its new name lacks the letter.
                 entries = {entry[3]: entry[4].lower() for entry in staff_nav(body, self.ids)}
                 own = page_links(body, self.ids)
-                # A module admitted after the record: its settings link is on every Settings page, last, and then left out.
+                # The modules admitted after the record: their settings links are on every Settings page, last, and then left
+                # out.
                 if address.startswith('configuration.php'):
-                    self.assertEqual(['configuration.php?op=modulesettings&module=haberdasher'],
+                    self.assertEqual(['configuration.php?op=modulesettings&module=haberdasher', 'configuration.php?op=modulesettings&module=cities'],
                                      [n['address'] for n in own if ADMITTED.search(n['address'])], address)
                     self.assertTrue(ADMITTED.search(own[-1]['address']), address)
                 own = [n for n in own if not ADMITTED.search(n['address'])]

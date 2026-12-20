@@ -30,6 +30,10 @@ import mail_capture  # noqa: E402
 from php_runtime import PHP_STRICT, php_json, php_line, php_output  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
+# Every installed module on but Multiple Cities (maintenance task 28). Bundled and installed off (Jim's decision of
+# 2026-12-20), Cities keeps the forest, the trainer and the shops to each character's home city, which these tests do not
+# play; its own tests turn it on (test_module_cities_travel_road_fight_event_and_replay, ModuleCertificationTest).
+ALL_MODULES_ON = "UPDATE modules SET active=1 WHERE modulename<>'cities'"
 # The game's Content Security Policy as Phase 6 task 3 set it (src/Http/SecurityHeaders.php sends it).
 CSP_POLICY = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; object-src 'none'; "
               "base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
@@ -204,7 +208,7 @@ function resurrectionmaintenancefixture_dohook($hook, $args) {
             return subprocess.run([shutil.which('php'), 'cron.php'], cwd=ROOT, capture_output=True, text=True, timeout=60)
         try:
             self.query('DELETE FROM settings WHERE setting=? OR setting LIKE ?', ['maintenance_day', 'mh:%'])
-            self.query('UPDATE modules SET active=1')  # Lifecycle independently exercised by PHPUnit.
+            self.query(ALL_MODULES_ON)  # Lifecycle independently exercised by PHPUnit.
             self.query('INSERT INTO modules (modulename,active,version) VALUES (?,1,?)', [module, '1.0'])
             self.query('INSERT INTO module_hooks (modulename,location,`function`,whenactive,priority) VALUES (?,?,?,?,?)',
                        [module, 'newday-runonce', module + '_dohook', '', 100])
@@ -840,7 +844,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
         original=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         prefs=self.query('SELECT * FROM module_userprefs WHERE userid=?',[player])
         modules=self.query('SELECT modulename,active FROM modules')
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         call=self._security_client(); url='newday.php?continue=1'
         specialties={'DA':'specialtydarkarts','MP':'specialtymysticpower','TS':'specialtythiefskills'}
         def setup():
@@ -961,7 +965,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         original=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         modules=self.query('SELECT modulename,active FROM modules')
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         call=self._security_client(); url='newday.php?continue=1'
         def encode(value):
             payload=base64.b64encode(json.dumps(value).encode()).decode()
@@ -1170,7 +1174,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         original=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         modules=self.query('SELECT modulename,active FROM modules')
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         call=self._security_client(); url='newday.php?continue=1'
         races={'Human':'racehuman','Elf':'raceelf','Dwarf':'racedwarf','Troll':'racetroll'}
         village=self.query('SELECT value FROM settings WHERE setting=?',['villagename'])[0]['value']
@@ -1256,7 +1260,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         prefs=self.query('SELECT * FROM module_userprefs WHERE userid=?',[player])
         settings=self.query('SELECT * FROM settings WHERE setting IN (?,?,?)',['bard','barmaid','innname'])
         modules=self.query('SELECT modulename,active FROM modules')
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         call=self._security_client(); url='runmodule.php?module=lovers&op=flirt'
         def pref(value):
             self.query('INSERT INTO module_userprefs(modulename,setting,userid,value) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['lovers','seenlover',player,str(value)])
@@ -1409,7 +1413,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         original=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         saved=self.query('SELECT * FROM module_settings WHERE modulename IN (?,?,?,?,?)',['goldmine','racehuman','raceelf','racedwarf','racetroll'])
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         self.query('INSERT INTO mounts(mountname,mountcategory,mountbuff) VALUES (?,?,?)',['Mine fixture','Fixture','a:0:{}'])
         mount=int(self.query('SELECT mountid FROM mounts WHERE mountname=?',['Mine fixture'])[0]['mountid'])
         call=self._security_client()
@@ -1511,7 +1515,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         original=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         prefs=self.query('SELECT * FROM module_userprefs WHERE userid=?',[player])
         saved=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['outhouse'])
-        self.query('UPDATE modules SET active=1'); call=self._security_client()
+        self.query(ALL_MODULES_ON); call=self._security_client()
         def request(url,form=None): self._security_allow(player,url); return call(url,form)
         def pref(key,value): self.query('INSERT INTO module_userprefs(modulename,setting,userid,value) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['outhouse',key,player,str(value)])
         def setting(key,value): self.query('INSERT INTO module_settings(modulename,setting,value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['outhouse',key,str(value)])
@@ -1561,7 +1565,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         original=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         prefs=self.query('SELECT * FROM module_userprefs WHERE userid=?',[player])
         saved=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['sethsong'])
-        self.query('UPDATE modules SET active=1'); call=self._security_client(); url='runmodule.php?module=sethsong'
+        self.query(ALL_MODULES_ON); call=self._security_client(); url='runmodule.php?module=sethsong'
         def request(path,form=None): self._security_allow(player,path); return call(path,form)
         def pref(value): self.query('INSERT INTO module_userprefs(modulename,setting,userid,value) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['sethsong','been',player,str(value)])
         def setting(key,value): self.query('INSERT INTO module_settings(modulename,setting,value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['sethsong',key,str(value)])
@@ -1632,7 +1636,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         core_saved=self.query('SELECT value FROM settings WHERE setting=?',['autofightfull'])
         modules=['cedrikspotions','darkhorse']
         saved={m:self.query('SELECT setting,value FROM module_settings WHERE modulename=?',[m]) for m in modules}
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         call=self._security_client()
         def request(url,fields=None):
             self._security_allow(player,url); return call(url,fields)
@@ -1716,7 +1720,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         original=self.query('SELECT superuser FROM accounts WHERE acctid=?',[player])[0]['superuser']
         core_saved=self.query('SELECT setting,value FROM settings ORDER BY setting')
         module_saved=self.query('SELECT setting,value FROM module_settings WHERE modulename=? ORDER BY setting',['cedrikspotions'])
-        self.query('UPDATE modules SET active=1'); self.query('UPDATE accounts SET superuser=128 WHERE acctid=?',[player])
+        self.query(ALL_MODULES_ON); self.query('UPDATE accounts SET superuser=128 WHERE acctid=?',[player])
         call=self._security_client()
         def request(url,fields=None): self._security_allow(player,url); return call(url,fields)
         def logs(): return [row['message'] for row in self.query("SELECT message FROM gamelog WHERE who=? AND category='settings' ORDER BY logid",[player])]
@@ -1891,7 +1895,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         original=self.query('SELECT superuser,gold,gems,level,alive,hitpoints,specialinc,allowednavs FROM accounts WHERE acctid=?',[player])[0]
         active=self.query('SELECT modulename,active FROM modules')
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         self.query("UPDATE accounts SET superuser=0,gold=5000,gems=20,level=7,alive=1,hitpoints=GREATEST(hitpoints,1),specialinc='' WHERE acctid=?",[player])
         call=self._security_client()
         def request(url,fields=None): self._security_allow(player,url); return call(url,fields)
@@ -1941,7 +1945,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
     def test_shared_mount_preferences_http(self):
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         original=self.query('SELECT superuser FROM accounts WHERE acctid=?',[player])[0]['superuser']
-        self.query('UPDATE modules SET active=1'); ids=[]
+        self.query(ALL_MODULES_ON); ids=[]
         call=self._security_client()
         def request(url,fields=None): self._security_allow(player,url); return call(url,fields)
         def urls(ident,module='darkhorse'):
@@ -2001,7 +2005,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         columns='gems,race,specialty,bufflist,maxhitpoints,hitpoints,attack,defense,turns,specialinc,badguy,dragonkills,dragonpoints,age,superuser'
         original=self.query(f'SELECT {columns} FROM accounts WHERE acctid=?',[player])[0]
         saved=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['cedrikspotions'])
-        self.query('UPDATE modules SET active=1'); call=self._security_client()
+        self.query(ALL_MODULES_ON); call=self._security_client()
         base='runmodule.php?module=cedrikspotions&op=gems'
         def request(url,form=None): self._security_allow(player,url); return call(url,form)
         def setting(key,value): self.query('INSERT INTO module_settings(modulename,setting,value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['cedrikspotions',key,str(value)])
@@ -4978,7 +4982,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         original=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         prefs=self.query('SELECT * FROM module_userprefs WHERE userid=?',[player])
-        self.query('UPDATE modules SET active=1'); call=self._security_client()
+        self.query(ALL_MODULES_ON); call=self._security_client()
         settings=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['fairy'])
         def request(url,form=None): self._security_allow(player,url); return call(url,form)
         try:
@@ -5021,7 +5025,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         original=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         prefs=self.query('SELECT * FROM module_userprefs WHERE userid=?',[player])
-        self.query('UPDATE modules SET active=1'); call=self._security_client()
+        self.query(ALL_MODULES_ON); call=self._security_client()
         settings=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['cedrikspotions'])
         def request(url,form=None): self._security_allow(player,url); return call(url,form)
         def setting(key,value): self.query('INSERT INTO module_settings(modulename,setting,value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['cedrikspotions',key,str(value)])
@@ -5065,7 +5069,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
         original=self.query('SELECT hashorse,specialinc,specialmisc,gold,superuser,turns FROM accounts WHERE acctid=?',[player])[0]
         forest_saved=self.query('SELECT value FROM settings WHERE setting=?',['forestchance'])
         saved=self.query('SELECT value FROM module_settings WHERE modulename=? AND setting=?',['darkhorse','tavernname'])
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         self.query('INSERT INTO mounts(mountname,mountcategory) VALUES (?,?)',['Tavern fixture','Fixture'])
         ident=self.query('SELECT mountid FROM mounts WHERE mountname=?',['Tavern fixture'])[0]['mountid']
         call=self._security_client(); url='runmodule.php?module=darkhorse&op=enter'
@@ -11325,7 +11329,7 @@ function MODULE_run() {
         original=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         target=self._security_target('PvpVictimFixture')
         modules=self.query('SELECT modulename,active FROM modules')
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         request=self._security_client()
         def call(url,fields=None):
             self._security_allow(player,url); return request(url,fields)
@@ -11407,7 +11411,7 @@ function MODULE_run() {
     def test_dag_administrator_http_matrix(self):
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         original=self.query('SELECT superuser,gold FROM accounts WHERE acctid=?',[player])[0]
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         request=self._security_client()
         base='runmodule.php?module=dag&manage=true'
         place=base+'&op=addbounty&admin=true'
@@ -11481,7 +11485,7 @@ function MODULE_run() {
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         original=self.query('SELECT superuser FROM accounts WHERE acctid=?',[player])[0]
         prefs=self.query('SELECT setting,value FROM module_userprefs WHERE modulename=? AND userid=?',['drinks',player])
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         request=self._security_client()
         base='runmodule.php?module=drinks&act=editor&admin=true'
         add='runmodule.php?module=drinks&act=editor&op=add&admin=true'
@@ -11545,7 +11549,7 @@ function MODULE_run() {
         original=self.query('SELECT gold,gems,charm,maxhitpoints,hitpoints,race,specialty,bufflist FROM accounts WHERE acctid=?',[player])[0]
         settings=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['cedrikspotions'])
         prefs=self.query('SELECT setting,value FROM module_userprefs WHERE modulename=? AND userid=?',['cedrikspotions',player])
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         request=self._security_client()
         url='runmodule.php?module=cedrikspotions&op=gems'
         action='runmodule.php?module=cedrikspotions&op=gems'
@@ -11626,7 +11630,7 @@ function MODULE_run() {
                     with socket.create_connection(('127.0.0.1',second_port),timeout=.1): break
                 except OSError: time.sleep(.05)
             else: self.fail('Second loopback server did not start')
-            self.query('UPDATE modules SET active=1')
+            self.query(ALL_MODULES_ON)
             forms=[]
             for row,request,login,password in zip(players,requests,['FixtureAdmin','WebPlayer'],['Synthetic administrator password',"Synthetic web O'Reilly \\ password"]):
                 status,body=request('home.php'); self.assertEqual(200,status)
@@ -11710,7 +11714,7 @@ function MODULE_run() {
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         prior=self.query('SELECT gold,specialmisc,specialinc FROM accounts WHERE acctid=?',[player])[0]
         settings=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['game_fivesix'])
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         oldman='forest.php?op=oldman'
         try:
             self.query('UPDATE accounts SET specialinc=?,specialmisc=?,gold=1000 WHERE acctid=?',['module:darkhorse','',player])
@@ -13343,7 +13347,7 @@ function MODULE_run() {
         status,_=request('login.php',{'csrf_token':csrf,'name':'WebPlayer','password':"Synthetic web O'Reilly \\ password"})
         self.assertEqual(303,status)
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         prior=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         saved=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['crazyaudrey'])
         savedprefs=self.query('SELECT setting,value FROM module_userprefs WHERE modulename=? AND userid=?',['crazyaudrey',player])
@@ -13529,6 +13533,250 @@ function MODULE_run() {
             self.query("DELETE FROM debuglog WHERE actor=? AND message LIKE 'spent % gold %hat.'",[player])
             self.query('UPDATE modules SET active=? WHERE modulename=?',[active,'haberdasher'])
 
+    def test_module_cities_travel_road_fight_event_and_replay(self):
+        """Maintenance task 28: Multiple Cities (modules/cities.php), the second module admitted from the archive, played on
+        the game's own pages. 1.0 paid for a trip and rolled the road on a GET whose address carried the destination, the
+        road (d=1) and a free Continue (continue=1), and ran its fight on GETs: the same request paid, rolled or fought
+        again. Here the destination's link shows a form; its POST, with the form token and a one-use action token, pays once
+        (a free travel, else a forest fight, else refused) and records the journey, whose road comes from the route, never
+        the request. A replay changes nothing. The road's fight is its own route: Fight and Run are POSTs, won, lost or run
+        from (the coward setting on and off). A travel event runs on the road and the journey goes on, free. The village's
+        navigation follows 1.0 at home, in the capital and elsewhere, and a character with no home city the game can reach
+        keeps the capital's forest, trainer and shops (Jim's decision of 2026-12-20). The PHPUnit tests (ModuleCertificationTest,
+        testCities*) hold the hooks, the settings and the stored fight's schema."""
+        player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
+        prior=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
+        modules=self.query('SELECT modulename,active FROM modules')
+        saved=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['cities'])
+        savedprefs=self.query('SELECT setting,userid,value FROM module_userprefs WHERE modulename=?',['cities'])
+        capital=self.query("SELECT value FROM settings WHERE setting='villagename'")
+        capital=capital[0]['value'] if capital else 'Degolburg'
+        forest=[row['creatureid'] for row in self.query('SELECT creatureid FROM creatures WHERE forest=1')]
+        foe=self.query("SELECT * FROM creatures WHERE creaturelevel=1 AND (creatureaiscript IS NULL OR creatureaiscript='') ORDER BY creatureid LIMIT 1")[0]
+        road='runmodule.php?module=cities&'
+        call=self._security_client()
+        def request(url,fields=None):
+            self._security_allow(player,url); return call(url,fields)
+        text=lambda body: self._shown(body)
+        def setting(key,value):
+            self.query('INSERT INTO module_settings (modulename,setting,value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['cities',key,str(value)])
+        def pref(key,value):
+            self.query('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['cities',key,player,str(value)])
+        def prefs():
+            return {row['setting']:row['value'] for row in self.query('SELECT setting,value FROM module_userprefs WHERE modulename=? AND userid=?',['cities',player])}
+        def state():
+            row=self.query('SELECT location,turns,gold,alive,badguy,specialinc FROM accounts WHERE acctid=?',[player])[0]
+            p=prefs()
+            return (row['location'],str(row['turns']),str(row['gold']),str(row['alive']),row['badguy']!='',row['specialinc'],
+                    p.get('traveltoday','0'),p.get('paidcost','0'),p.get('destination',''))
+        def ready(location,**fields):
+            values=dict(location=location,alive=1,hitpoints=1000,maxhitpoints=10,level=1,turns=10,dragonkills=0,dragonpoints='a:0:{}',
+                        attack=100,defense=100,badguy='',specialinc='',specialmisc='',superuser=0,race='Dwarf',gold=0)|fields
+            self.query('UPDATE accounts SET '+','.join('`'+k+'`=?' for k in values)+' WHERE acctid=?',[*values.values(),player])
+            for key,value in dict(homecity='Qexelcrag',traveltoday=0,paidcost=0,destination='').items(): pref(key,value)
+        def form(body,action):
+            # The first form on the page that posts to action (a fight's automatic rounds post there too).
+            return self._security_fields(self._first_form(body,action),None)
+        def go(to,expected=None,dangerous=False):
+            """The travel page, the destination's link (a GET: its form), and the form's POST. Returns (status, body)."""
+            status,body=request(road+'op=travel'); self.assertEqual(200,status,body[-1500:])
+            link=road+'op=travel&city='+urllib.parse.quote_plus(to)+('&d=1' if dangerous else '')
+            self.assertIn(html.escape(link),body,'the travel page links '+to)
+            before=state(); status,body=request(link); self.assertEqual(200,status,body[-1500:]); self.assertEqual(before,state(),'the link changes nothing')
+            action=road+'op=travel&city='+urllib.parse.quote(to)
+            self.assertIn('Go to '+to,text(body))
+            fields=form(body,action); status,body=call(action,fields)
+            if expected is not None: self.assertEqual(expected,status,body[-1500:])
+            go.last=(action,fields)
+            return status,body
+        def links(body):
+            return {html.unescape(url).split('?')[0] for url in re.findall(r'href=["\']([^"\']+)["\']',body)}
+        def fight(op,seed,setter):
+            """One road round by its form, the round's rolls seeded."""
+            status,body=request(road+'op=fight'); self.assertEqual(200,status,body[-1500:])
+            setter(seed); fields=form(body,road+'op='+op)
+            status,body=call(road+'op='+op,fields); self.assertEqual(200,status,body[-1500:]); return body
+        try:
+            self.query('UPDATE modules SET active=0')
+            for module in ['cities','racedwarf','racehuman']: self.query('UPDATE modules SET active=1 WHERE modulename=?',[module])
+            for key,value in dict(allowance=3,coward=1,travelspecialchance=0,safechance=1,dangerchance=100).items(): setting(key,value)
+            # One creature in the road's fight, of the player's level, whose stats each case sets.
+            self.query('UPDATE creatures SET forest=0 WHERE forest=1')
+            self.query('UPDATE creatures SET forest=1 WHERE creatureid=?',[foe['creatureid']])
+            def foe_is(health,attack,defense):
+                self.query('UPDATE creatures SET creaturehealth=?,creatureattack=?,creaturedefense=? WHERE creatureid=?',[health,attack,defense,foe['creatureid']])
+            with self._seeded_module_actions() as seed:
+                # Seed 145's first roll is 28: waylaid where the chance scales to 50 (100, under two Dragon kills), never at 1.
+                seed(145)
+                ready(capital)
+                # The travel page from the capital: both race villages by the safer road, a GET that changes nothing.
+                before=state(); status,body=request(road+'op=travel'); self.assertEqual(200,status,body[-1500:]); self.assertEqual(before,state())
+                self.assertIn('Travelling the world can be a dangerous occupation.',text(body))
+                for city in ['Qexelcrag','Romar']: self.assertIn('runmodule.php?module=cities&amp;op=travel&amp;city='+city,body)
+                # A place the game does not know, and the place the player stands in: refused, nothing changed.
+                for city,status_,message in [('Atlantis',400,'You did not set out: there is no such place to travel to. Nothing was changed.'),
+                                             (capital,409,'You did not set out: you are already in '+capital+'. Nothing was changed.')]:
+                    before=state(); status,body=request(road+'op=travel&city='+city); self.assertEqual(status_,status,city)
+                    self.assertIn(message,text(body)); self.assertEqual(before,state(),city)
+                # A superuser's trip without the Edit Users flag: refused.
+                before=state(); status,body=request(road+'op=travel&city=Qexelcrag&su=1'); self.assertEqual(403,status)
+                self.assertIn('You did not set out: only staff who can edit users travel as a superuser. Nothing was changed.',text(body)); self.assertEqual(before,state())
+                # Capital to Qexelcrag, the safer road: at a waylay chance of 1 the player arrives, paying a free travel.
+                status,body=go('Qexelcrag',302)
+                self.assertEqual(('Qexelcrag','10','0','1',False,'','1','0',''),state())
+                # No form token: refused before the trip's action is spent. A replay of the paid form: refused, nothing
+                # charged. Both from the capital again, so that the trip's place is not where the player stands, which the
+                # page refuses first.
+                action,fields=go.last
+                self.query('UPDATE accounts SET location=? WHERE acctid=?',[capital,player])
+                self._security_allow(player,action); status,body=call(action,{'action_token':fields['action_token']}); self.assertEqual(403,status,body[-1500:])
+                self.assertIn('That action has expired. Nothing was changed.',text(body))
+                self._security_allow(player,action); status,body=call(action,fields); self.assertEqual(409,status,body[-1500:])
+                self.assertIn('That action has expired. Nothing was changed.',text(body))
+                self.assertEqual((capital,'10','0','1',False,'','1','0',''),state(),'a replay charges nothing')
+                # The new day's rollover, as the forest's search has it: a trip posted after the game day rolled over is
+                # refused before its action is spent, in the game's frame with the way back to the travel page, and the
+                # travel page itself begins the new day. The day is put back afterwards.
+                status,body=request(road+'op=travel&city=Qexelcrag'); self.assertEqual(200,status,body[-1500:])
+                fields=form(body,road+'op=travel&city=Qexelcrag'); before=state()
+                day=self._current_game_day(); lastnewday=self.query('SELECT lastnewday FROM accounts WHERE acctid=?',[player])[0]['lastnewday']
+                yesterday=time.strftime('%Y-%m-%d',time.gmtime(time.mktime(time.strptime(day,'%Y-%m-%d'))-86400))
+                self.query('UPDATE accounts SET lastnewday=? WHERE acctid=?',[yesterday,player])
+                try:
+                    status,body=call(road+'op=travel&city=Qexelcrag',fields); self.assertEqual(409,status,body[-1500:])
+                    self.assertIn('You did not set out: a new day has begun. Nothing was changed.',text(body))
+                    self.assertIn(html.escape(road+'op=travel'),body,'the way back to the travel page')
+                    self.assertEqual(before,state(),'a trip after the rollover charges nothing')
+                    status,body=request(road+'op=travel'); self.assertEqual(302,status,body[:500])
+                    self.assertEqual('a:1:{s:10:"newday.php";b:1;}',self.query('SELECT allowednavs FROM accounts WHERE acctid=?',[player])[0]['allowednavs'])
+                    self.assertEqual(before,state())
+                finally:
+                    self.query('UPDATE accounts SET lastnewday=? WHERE acctid=?',[lastnewday,player])
+                self.query('UPDATE accounts SET location=? WHERE acctid=?',['Qexelcrag',player])
+                # At home: 1.0 keeps the inn, the stables, the rock and the Hall of Fame in the capital. It keeps the camp
+                # there too, but in Qexelcrag the Dwarf module's own village text opens its camp again (racedwarf.php's
+                # unblocknav(), as 1.1.2's), and the camp offers the Grizzly Bear, stored at Qexelcrag (the known issue of
+                # docs/RELEASE-NOTES-1.1.0.md): with Cities on, it is for hire.
+                status,body=request('village.php'); self.assertEqual(200,status,body[-1500:]); shown=links(body)
+                for script in ['inn.php','stables.php','rock.php','hof.php']: self.assertNotIn(script,shown,script)
+                for script in ['forest.php','runmodule.php','mercenarycamp.php']: self.assertIn(script,shown,script)
+                bear=self.query("SELECT companionid FROM companions WHERE name='Grizzly Bear' AND companionlocation='Qexelcrag'")[0]['companionid']
+                self.query('UPDATE accounts SET gold=600,gems=4 WHERE acctid=?',[player])
+                before=state(); status,body=request('mercenarycamp.php'); self.assertEqual(200,status,body[-1500:])
+                self.assertIn('mercenarycamp.php?op=buy&amp;id='+str(bear),body); self.assertIn('Grizzly Bear',text(body)); self.assertEqual(before,state())
+                self.query('UPDATE accounts SET gold=0,gems=? WHERE acctid=?',[prior['gems'],player])
+                # Qexelcrag to the capital, the safer road even with d=1 in the address and the dangerous road's chance at
+                # 100: the road is the route's, so the player arrives.
+                status,body=request(road+'op=travel&city='+capital)
+                fields=form(body,road+'op=travel&city='+capital)
+                self._security_allow(player,road+'op=travel&city='+capital+'&d=1')
+                status,body=call(road+'op=travel&city='+capital+'&d=1',fields); self.assertEqual(302,status,body[-1500:])
+                self.assertEqual((capital,'10','0','1',False,'','2','0',''),state())
+                # In the capital, with a home the game can reach: its forest, trainer and shops are the home city's.
+                status,body=request('village.php'); self.assertEqual(200,status); shown=links(body)
+                for script in ['forest.php','train.php','weapons.php','armor.php']: self.assertNotIn(script,shown,script)
+                self.assertIn('inn.php',shown)
+                # A character with no home city the game can reach (no active race module gives one, or none at all): the
+                # capital blocks nothing (Jim's decision of 2026-12-20).
+                for home,race in [('','Troll'),('Glukmoore','Troll')]:
+                    self.query('UPDATE accounts SET race=? WHERE acctid=?',[race,player]); pref('homecity',home)
+                    status,body=request('village.php'); self.assertEqual(200,status); shown=links(body)
+                    for script in ['forest.php','train.php','weapons.php','armor.php','inn.php']: self.assertIn(script,shown,(home,script))
+                self.query("UPDATE accounts SET race='Dwarf' WHERE acctid=?",[player]); pref('homecity','Qexelcrag')
+                # Elsewhere (Romar, for a Dwarf): 1.0 blocks the trainer, the inn, the rock, the Hall of Fame and the camp.
+                # It blocks the stables too, but the Human module's own village text opens Romar's again (racehuman.php's
+                # unblocknav(), as 1.1.2's); and it blocks "clans.php", which names no page, so the clan halls stay.
+                ready('Romar'); status,body=request('village.php'); self.assertEqual(200,status); shown=links(body)
+                for script in ['train.php','inn.php','rock.php','hof.php','mercenarycamp.php']: self.assertNotIn(script,shown,script)
+                for script in ['forest.php','stables.php','clan.php']: self.assertIn(script,shown,script)
+                # Free travels gone: a forest fight pays. Neither: no form, and a form from before is refused.
+                ready(capital); pref('traveltoday',3)
+                status,body=go('Qexelcrag',302); self.assertEqual(('Qexelcrag','9','0','1',False,'','3','0',''),state())
+                ready(capital,turns=1); pref('traveltoday',3)
+                status,body=request(road+'op=travel&city=Qexelcrag'); kept=form(body,road+'op=travel&city=Qexelcrag')
+                self.query('UPDATE accounts SET turns=0 WHERE acctid=?',[player])
+                before=state(); status,body=request(road+'op=travel'); self.assertEqual(200,status)
+                self.assertIn("You don't feel as if you could face the prospect of walking to another city today, it's far too exhausting.",text(body))
+                status,body=request(road+'op=travel&city=Qexelcrag'); self.assertNotIn('<form method="POST" action="'+html.escape(road+'op=travel&city=Qexelcrag'),body)
+                self._security_allow(player,road+'op=travel&city=Qexelcrag')
+                status,body=call(road+'op=travel&city=Qexelcrag',kept); self.assertEqual(409,status,body[-1500:]); self.assertEqual(before,state())
+                # Qexelcrag to Romar, the dangerous road (waylay chance 100, scaled to 50; seed 145 rolls 28): waylaid, the
+                # trip paid once and the journey recorded. A foe with one hit point falls to the player's rounds.
+                foe_is(1,1,1); ready('Qexelcrag')
+                status,body=go('Romar',200,True); self.assertIn("You've been waylaid!",text(body))
+                waylaid=state(); self.assertEqual(('Qexelcrag','10','0','1',True,'','1','1','Romar'),waylaid)
+                self.assertIn(road+'op=run',html.unescape(body))
+                # A GET of the road shows the fight and changes nothing; Continue and setting out again are refused.
+                status,body=request(road+'op=fight'); self.assertEqual(200,status); self.assertEqual(waylaid,state())
+                status,body=request(road+'op=travel&city='+capital); self.assertEqual(200,status); self.assertNotIn('Go to '+capital+'</button>',body); self.assertEqual(waylaid,state())
+                for round_ in range(20):
+                    body=fight('fight',1000+round_,seed)
+                    if not state()[4]: break
+                self.assertIn('Continue your journey',text(body)); won=state()
+                self.assertEqual(('Qexelcrag','10','1',False,'1','1','Romar'),(won[0],won[1],won[3],won[4],won[6],won[7],won[8]))
+                # Continue: free, to the journey's own destination (the waylay chance set to 1 first).
+                setting('dangerchance',1); seed(145)
+                status,body=request(road+'op=continue'); self.assertEqual(200,status); self.assertIn('You are on the road to Romar.',text(body))
+                fields=form(body,road+'op=continue'); status,body=call(road+'op=continue',fields); self.assertEqual(302,status,body[-1500:])
+                arrived=state(); self.assertEqual(('Romar','10','1',False,'1','0',''),(arrived[0],arrived[1],arrived[3],arrived[4],arrived[6],arrived[7],arrived[8]))
+                self._security_allow(player,road+'op=continue'); status,body=call(road+'op=continue',fields); self.assertEqual(409,status); self.assertEqual(arrived,state(),'a replayed Continue goes nowhere')
+                # Lost: the foe too strong. The journey ends where it began, with the forest's defeat.
+                setting('dangerchance',100); foe_is(100000,100000,1); ready('Qexelcrag',hitpoints=1,defense=1)
+                status,body=go('Romar',200,True)
+                for round_ in range(20):
+                    if state()[3]=='0': break
+                    body=fight('fight',2000+round_,seed)
+                lost=state(); self.assertEqual(('Qexelcrag','0',False,'1','0',''),(lost[0],lost[3],lost[4],lost[6],lost[7],lost[8]))
+                self.assertIn('news.php',links(body))
+                # Run: seed 1's first roll escapes (1 of 1 to 5), seed 2's fails (4). Coward on costs a travel; off, nothing.
+                foe_is(100000,1,1)
+                for coward,cost in [(1,'2'),(0,'1')]:
+                    setting('coward',coward); ready('Qexelcrag'); seed(145)
+                    status,body=go('Romar',200,True); self.assertTrue(state()[4])
+                    body=fight('run',2,seed); self.assertTrue(state()[4],'seed 2 does not get away')
+                    body=fight('run',1,seed)
+                    self.assertIn('After running for what seems like hours, you finally arrive back at Qexelcrag.',text(body))
+                    self.assertEqual(('Qexelcrag','10','0','1',False,'',cost,'0',''),state(),coward)
+                    self.assertIn('village.php',links(body))
+                setting('coward',1)
+                # A travel event on the road (Find Gold, the one travel event on): deferred to the road's next page, run
+                # there as in the forest, and the journey goes on, free. Seed 4's rolls: 39, waylaid (under 50); then the
+                # event's chance (100); the event list's order; and 6.281, under Find Gold's 20 (module_events()).
+                self.query("UPDATE modules SET active=1 WHERE modulename='findgold'")
+                setting('travelspecialchance',100); ready('Qexelcrag'); seed(4)
+                status,body=go('Romar',200,True); self.assertIn('Something Special!',text(body))
+                self.assertEqual(('Qexelcrag','10','0','1',False,'module:findgold','1','1','Romar'),state())
+                setting('travelspecialchance',0); setting('dangerchance',1)
+                status,body=request('runmodule.php?module=cities'); self.assertEqual(200,status,body[-1500:])
+                self.assertIn('Continue this encounter?',text(body))
+                fields=self._security_fields(body,road+'op='); status,body=call(road+'op=',fields); self.assertEqual(200,status,body[-1500:])
+                found=state(); self.assertGreater(int(found[2]),0); self.assertEqual(('','1','1','Romar'),(found[5],found[6],found[7],found[8]))
+                fields=form(body,road+'op=continue'); seed(145); status,body=call(road+'op=continue',fields); self.assertEqual(302,status,body[-1500:])
+                self.assertEqual(('Romar','1','0',''),(state()[0],state()[6],state()[7],state()[8]))
+                self.query("UPDATE modules SET active=0 WHERE modulename='findgold'")
+                # A superuser with the Edit Users flag: free, never waylaid (1.0's su=1).
+                setting('dangerchance',100); ready('Qexelcrag',superuser=64)
+                status,body=request(road+'op=travel'); self.assertIn('runmodule.php?module=cities&amp;op=travel&amp;city='+capital+'&amp;su=1',body)
+                status,body=request(road+'op=travel&city='+capital+'&su=1'); self.assertEqual(200,status)
+                fields=form(body,road+'op=travel&city='+capital+'&su=1'); status,body=call(road+'op=travel&city='+capital+'&su=1',fields)
+                self.assertEqual(302,status,body[-1500:]); self.assertEqual((capital,'10','0','1',False,'','0','0',''),state())
+            # The FAQ, outside forced navigation: 1.0's text without the two lines that sent players to surfaces this game
+            # does not have (Jim's decision of 2026-12-20).
+            status,body=call('runmodule.php?module=cities&op=faq'); self.assertEqual(200,status); shown=text(body)
+            self.assertIn("c) Are you sure you didn't just see that feature in a dream?",shown)
+            self.assertIn("5. I've used up my free travels and forest fights. How do I travel now?",shown)
+            for gone in ['LoGD Net','pay for more travels','d) Are you sure']: self.assertNotIn(gone,shown)
+        finally:
+            self.query('UPDATE accounts SET '+','.join('`'+k+'`=?' for k in prior if k!='acctid')+' WHERE acctid=?',[*[v for k,v in prior.items() if k!='acctid'],player])
+            self.query('DELETE FROM module_settings WHERE modulename=?',['cities'])
+            for row in saved: self.query('INSERT INTO module_settings (modulename,setting,value) VALUES (?,?,?)',['cities',row['setting'],row['value']])
+            self.query('DELETE FROM module_userprefs WHERE modulename=?',['cities'])
+            for row in savedprefs: self.query('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)',['cities',row['setting'],row['userid'],row['value']])
+            self.query('UPDATE creatures SET creaturehealth=?,creatureattack=?,creaturedefense=? WHERE creatureid=?',[foe['creaturehealth'],foe['creatureattack'],foe['creaturedefense'],foe['creatureid']])
+            self.query('UPDATE creatures SET forest=0 WHERE forest=1')
+            for ident in forest: self.query('UPDATE creatures SET forest=1 WHERE creatureid=?',[ident])
+            for row in modules: self.query('UPDATE modules SET active=? WHERE modulename=?',[row['active'],row['modulename']])
+
     def test_module_purchases_post_csrf_replay_and_effects(self):
         class NoRedirect(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, *args): return None
@@ -13555,7 +13803,7 @@ function MODULE_run() {
         status,_=request('login.php',{'csrf_token':csrf,'name':'WebPlayer','password':"Synthetic web O'Reilly \\ password"})
         self.assertEqual(303,status)
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         original=snapshot()
         self.query('UPDATE accounts SET gold=10000,gems=100,charm=10,hitpoints=10,maxhitpoints=10,race=?,specialty=? WHERE acctid=?',['Human','DA',player])
         try:
@@ -13749,7 +13997,8 @@ function MODULE_run() {
         # that module state as a brand-new player: create, log in, first New Day onboarding, village, forest.
         code = "require 'lib/installer/bundled_modules.php'; echo json_encode([resurrection_bundled_modules(), resurrection_recommended_modules()]);"
         bundled, recommended = json.loads(php_run(code, label='The bundled modules', timeout=20))
-        self.assertEqual(['game_fivesix'], [module for module in bundled if module not in recommended])
+        # Bundled and installed off: the Five Sixes dice game, and since maintenance task 28 Multiple Cities.
+        self.assertEqual(['cities', 'game_fivesix'], [module for module in bundled if module not in recommended])
         saved = self.query('SELECT modulename,active FROM modules')
         login, password = 'FreshPlayer', 'Synthetic fresh player password'
         try:
@@ -14164,7 +14413,7 @@ function MODULE_run() {
 
         # All bundled modules active in one real authenticated HTTP session.
         # Lifecycle/cache transitions are tested through the real API in PHPUnit.
-        self.query('UPDATE modules SET active=1')
+        self.query(ALL_MODULES_ON)
         try:
             village_action, _ = comment_form(body)
             status, headers, body = request(village_action)

@@ -39,6 +39,9 @@ import unittest
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[2]
+# Every installed module on but Multiple Cities, which keeps the forest and the shops to each character's home city
+# (maintenance task 28; test_web_application.py's ALL_MODULES_ON).
+ALL_MODULES_ON = "UPDATE modules SET active=1 WHERE modulename<>'cities'"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from php_runtime import supported_php, PHP_STRICT, php_output  # noqa: E402
 from loopback_server import start_php_server  # noqa: E402
@@ -129,7 +132,7 @@ class DebugOutputHttpTests(unittest.TestCase):
                 every |= value
             cls.hash = cls.php_eval("echo password_hash(" + json.dumps(PASSWORD) + ", PASSWORD_BCRYPT, ['cost' => 4]);")
             cls.modules = {row['modulename']: row['active'] for row in cls.query('SELECT modulename,active FROM modules')}
-            cls.query('UPDATE modules SET active=1')
+            cls.query(ALL_MODULES_ON)
             cls.accounts = {}
             for login, flags in ((STAFFER, every), (PLAYER, cls.flags['SU_DEBUG_OUTPUT']), (SLAYER, every)):
                 cls.accounts[login] = cls.make_account(login, flags)

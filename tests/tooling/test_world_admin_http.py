@@ -124,10 +124,10 @@ class WorldAdminHttpTests(unittest.TestCase):
             cls.hash = cls.php_eval("echo password_hash(" + json.dumps(home.PASSWORD) + ", PASSWORD_BCRYPT, ['cost' => 4]);")
             cls.modules = {row['modulename']: int(row['active']) for row in cls.query(
                 'SELECT modulename,active FROM modules WHERE modulename IN (?,?,?,?,?)', list(MODULES))}
-            # The Cities module is not part of this game (no task has admitted it, docs/MODULE-POLICY.md): the race villages
-            # are no place here.
-            if cls.query("SELECT modulename FROM modules WHERE modulename='cities'"):
-                raise AssertionError('the Cities module is installed')
+            # The Cities module is bundled and installed off (maintenance task 28, Jim's decision of 2026-12-20): while it
+            # is off, the race villages are no place here.
+            if [int(row['active']) for row in cls.query("SELECT active FROM modules WHERE modulename='cities'")] != [0]:
+                raise AssertionError('the Cities module is not installed inactive')
             cls.query('UPDATE modules SET active=1 WHERE modulename IN (?,?)', ['dag', 'drinks'])
             cls.accounts = {}
             for login, flags in ((MEGA, every), (PLAYER, 0)):

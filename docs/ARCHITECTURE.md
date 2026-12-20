@@ -87,14 +87,14 @@ they pass the Content Security Policy. The art is SVG in `assets/scenes/`, `asse
 
 ## Modules and hooks
 
-The 25 bundled modules (1.1.2's 24 and Deimos' Haberdashery, from the module archive) are in `modules/`, each a file
-with its info, install and uninstall functions and its hooks, and a folder for those with more files. `lib/modules.php`
-runs them: `modulehook()` calls every active module hooked to a name, `module_addhook()` and `module_addeventhook()`
-register hooks and events at install, and `get_module_setting()`, `set_module_setting()`, `get_module_pref()` and
-`set_module_pref()` keep a module's settings and each player's preferences. A module's own pages run through
-`runmodule.php`. Staff install, activate, deactivate and uninstall modules on the Modules page (`modules.php`,
-`lib/module_manager.php`). The rules for module authors are in [MODULE-AUTHOR-GUIDE.md](MODULE-AUTHOR-GUIDE.md); which
-modules ship is in [MODULE-POLICY.md](MODULE-POLICY.md).
+The 26 bundled modules (1.1.2's 24, and Deimos' Haberdashery and Multiple Cities, from the module archive) are in
+`modules/`, each a file with its info, install and uninstall functions and its hooks, and a folder for those with more
+files. `lib/modules.php` runs them: `modulehook()` calls every active module hooked to a name, `module_addhook()` and
+`module_addeventhook()` register hooks and events at install, and `get_module_setting()`, `set_module_setting()`,
+`get_module_pref()` and `set_module_pref()` keep a module's settings and each player's preferences. A module's own
+pages run through `runmodule.php`. Staff install, activate, deactivate and uninstall modules on the Modules page
+(`modules.php`, `lib/module_manager.php`). The rules for module authors are in
+[MODULE-AUTHOR-GUIDE.md](MODULE-AUTHOR-GUIDE.md); which modules ship is in [MODULE-POLICY.md](MODULE-POLICY.md).
 
 ## Settings and Game Settings
 

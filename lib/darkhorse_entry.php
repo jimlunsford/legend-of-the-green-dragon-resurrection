@@ -3,14 +3,21 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 require_once __DIR__.'/player_mutation.php';
 
 /**
+ * The places a Dark Horse Tavern game returns to: the event's own page, the forest's, or the Cities road's
+ * (runmodule.php?module=cities, maintenance task 28), where the tavern is a travel event. A return is always one of these,
+ * never a submitted address.
+ */
+const RESURRECTION_DARKHORSE_RETURNS = ['forest.php', 'travel.php', 'runmodule.php?module=cities'];
+
+/**
  * A Dark Horse Tavern refusal in the game's frame (Phase 6 task 27, no dead ends): the same status and message, with one
- * way out: the tavern's main room while the player is in it (its GET only shows it, through the forest's event), else
- * the forest; the village for the dead.
+ * way out: the tavern's main room while the player is in it (its GET only shows it, through the forest's event or the
+ * road's), else the forest; the village for the dead.
  */
 function resurrection_darkhorse_refuse(int $status, string $message): never {
     global $session;
-    $return = in_array($_SESSION['darkhorse_return'] ?? '', ['forest.php', 'travel.php'], true) ? $_SESSION['darkhorse_return'] : 'forest.php';
-    $way = ($session['user']['specialinc'] ?? '') === 'module:darkhorse' ? ['Return to the Main Room', $return . '?op=tavern'] : ['Return to the forest', 'forest.php'];
+    $return = in_array($_SESSION['darkhorse_return'] ?? '', RESURRECTION_DARKHORSE_RETURNS, true) ? $_SESSION['darkhorse_return'] : 'forest.php';
+    $way = ($session['user']['specialinc'] ?? '') === 'module:darkhorse' ? ['Return to the Main Room', appendlink($return, 'op=tavern')] : ['Return to the forest', 'forest.php'];
     resurrection_refuse_page($status, $message, 'The Forest', $message, !empty($session['user']['alive']) ? $way : null);
 }
 

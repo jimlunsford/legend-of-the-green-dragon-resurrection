@@ -147,8 +147,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   (2026-10-15).
 - [BUNDLED-MODULE-CERTIFICATION.md](BUNDLED-MODULE-CERTIFICATION.md) and
   [BUNDLED-MODULE-CERTIFICATION.json](BUNDLED-MODULE-CERTIFICATION.json): the certification of the bundled
-  modules and its data: 1.1.2's 24, 24 PASS (2026-09-13 to 2026-10-15), and since maintenance task 26 Deimos'
-  Haberdashery, the first admitted from the archive, 25 PASS (2026-12-19).
+  modules and its data: 1.1.2's 24, 24 PASS (2026-09-13 to 2026-10-15), since maintenance task 26 Deimos'
+  Haberdashery, the first admitted from the archive, 25 PASS (2026-12-19), and since maintenance task 28 Multiple
+  Cities, the second, 26 PASS (2026-12-20).
 - [BAN-ADMIN-AUTHORITY-20261016.md](BAN-ADMIN-AUTHORITY-20261016.md): ban administration (2026-10-16).
 - [BAN-MESSAGE-AND-ID-COOKIE-20261016.md](BAN-MESSAGE-AND-ID-COOKIE-20261016.md): the ban message and the player ID
   cookie (2026-10-16).
@@ -491,6 +492,12 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   flawless win once the master is waiting, the home page's version line, the About and Module Info pages, the design
   spec, the `.htaccess` sample's comment, the shard durations, the README's maintainer section, the tests (each new
   one failing without the change), the local runs and the items found and not changed (2026-12-20).
+- [MAINT28-20261220.md](MAINT28-20261220.md): maintenance task 28, Multiple Cities, the second module from the
+  archive: Jim's decisions (admitted on contextual evidence, its license an open question; off by default; a character
+  with no home city the game can reach never stuck; the FAQ's two lines; the version comment), the review and its
+  component record, the port and each change from 1.0, the core changes and why, the registration and upgrade step
+  `0012`, the certification, the tests (each new one failing without the change), the local runs and the items found
+  and not changed (2026-12-20).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

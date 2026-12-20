@@ -5,19 +5,21 @@ Which modules ship with Resurrection, and what admitting another one takes. How 
 ## What ships
 
 The 24 modules bundled with LoGD 1.1.2, and the modules admitted from the module archive by name: since maintenance
-task 26 (2026-12-19), Deimos' Haberdashery 2.6 (`haberdasher`). 25 in all, and no others.
+task 26 (2026-12-19), Deimos' Haberdashery 2.6 (`haberdasher`), and since maintenance task 28 (2026-12-20), Multiple
+Cities 1.0 (`cities`). 26 in all, and no others.
 
-- All 25 are certified: install, activate, deactivate, reactivate, reinstall, settings and preferences round trips,
-  their hooks, events and gameplay changes, and all 25 active together ([`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md),
-  25 PASS: the 24 in Phase 3, `haberdasher` in maintenance task 26).
+- All 26 are certified: install, activate, deactivate, reactivate, reinstall, settings and preferences round trips,
+  their hooks, events and gameplay changes, and all 26 active together ([`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md),
+  26 PASS: the 24 in Phase 3, `haberdasher` in maintenance task 26, `cities` in maintenance task 28).
 - A fresh install activates the 24 that 1.1.2's installer recommended, `haberdasher` among them (1.1.2's
-  `$recommended_modules` lists it). `game_fivesix`, the one bundled module not on that list, is installed and inactive;
-  `--modules=none` installs all 25 inactive ([`PHASE4-TASK1B-FRESH-INSTALL-20261029.md`](PHASE4-TASK1B-FRESH-INSTALL-20261029.md)).
-  A game upgraded from an earlier release gets `haberdasher` installed and active by the upgrade step
-  `0011-haberdasher`, which uses the fresh install's own functions, so the two end the same
-  ([`MAINT26-20261219.md`](MAINT26-20261219.md)).
+  `$recommended_modules` lists it). `game_fivesix` and `cities`, the two bundled modules not on that list, are
+  installed and inactive; `--modules=none` installs all 26 inactive
+  ([`PHASE4-TASK1B-FRESH-INSTALL-20261029.md`](PHASE4-TASK1B-FRESH-INSTALL-20261029.md)). A game upgraded from an
+  earlier release gets `haberdasher` installed and active by the upgrade step `0011-haberdasher`, and `cities` installed
+  and inactive by `0012-cities`, each with the fresh install's own functions, so the two end the same
+  ([`MAINT26-20261219.md`](MAINT26-20261219.md), [`MAINT28-20261220.md`](MAINT28-20261220.md)).
 - Only bundled modules install: the Modules page installs a module only if it is in `resurrection_bundled_modules()`, and any other installed module may only be deactivated. Every operation of the Modules page is a POST with CSRF and a one-use intent, and dependencies and activation are enforced ([`MODULE-MANAGER-AUTHORITY-20261017.md`](MODULE-MANAGER-AUTHORITY-20261017.md)).
-- Module code is trusted PHP: it runs with the game's full rights over the database and the server. The certification covers these 25 only.
+- Module code is trusted PHP: it runs with the game's full rights over the database and the server. The certification covers these 26 only.
 
 ## Admission from the module archive
 
@@ -27,7 +29,7 @@ Jim's decisions, recorded here as he made them:
   scope. Each is admitted one at a time, only when a task prompt names it, and only through the review, the component
   record ([`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md)) and the certification below, as a specific
   version marked APPROVED FOR RESURRECTION.
-- **2026-12-18.** The rule against the Cities module goes. Cities is not imported: no task has named it.
+- **2026-12-18.** The rule against the Cities module goes.
 - **2026-12-18.** Some kinds stay out: advertising, mightyblogs, charrestore, TopWebGames, payment modules, remote
   integrations and developer utilities. Nor is a module admitted that would re-enable a disabled surface (LoGDnet, the
   SQL and PHP console, historical payments, the source viewer, legacy recovery).
@@ -35,10 +37,19 @@ Jim's decisions, recorded here as he made them:
   a fresh install activates it, and an upgraded game gets it installed and active too, so the two end the same. It is
   admitted under CC BY-NC-SA 2.0 on contextual evidence; its file names no license, the open question in its
   component record.
+- **2026-12-19.** Multiple Cities comes in as its own task, admitted as Deimos' Haberdashery was: the review, the
+  component record, the port and the certification. It is maintenance task 28.
+- **2026-12-20.** It is admitted under CC BY-NC-SA 2.0 on contextual evidence: its `"download"=>"core_module"`, its
+  author Eric Stevens, one of 1.1.2's, 1.1.2's installer naming it, and the four race modules written for it. Its file
+  names no license, the open question in its component record.
+- **2026-12-20.** It is bundled and installed, off by default, as `game_fivesix` is: 1.1.2's installer left it off the
+  recommended list ("I don't think this is good for most people"). A fresh install installs it inactive, and an
+  upgraded game gets it installed and inactive. A host turns it on in Modules.
 
 | Module | Version | Admitted | On by default | Records |
 |---|---|---|---|---|
 | `haberdasher` (Deimos' Haberdashery, by Red Yates) | 2.6 | Maintenance task 26, 2026-12-19 | Yes | [`MAINT26-20261219.md`](MAINT26-20261219.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
+| `cities` (Multiple Cities, by Eric Stevens) | 1.0 | Maintenance task 28, 2026-12-20 | No: installed, inactive | [`MAINT28-20261220.md`](MAINT28-20261220.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 
 A host may change their own copy under the license (`LICENSE.txt`). A module added to a copy that way has had none of the review below; whoever adds it takes that on.
 
@@ -56,6 +67,9 @@ others were, register it, give an upgraded game what a fresh install gives it, a
 [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md).
 
 ## History (as recorded)
+
+Until maintenance task 28 (2026-12-20), Jim's decision of 2026-12-18 above went on "Cities is not imported: no task has
+named it.", and "What ships" counted 25 modules, 25 PASS, with `game_fivesix` the one bundled module installed inactive.
 
 Until maintenance task 26 (2026-12-19), "What ships" said "The 24 modules bundled with LoGD 1.1.2, and no others", the
 section "What admitting a module would take" began "For the record, and for anyone reviewing a module for their own
