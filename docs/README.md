@@ -49,6 +49,8 @@ Living documents.
 - [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md): the fonts and development packages that are not the project's
   own, with their licenses.
 - [LICENSING-AND-PROVENANCE.md](LICENSING-AND-PROVENANCE.md): the project's licensing position, with its history.
+- [PROJECT-HISTORY.md](PROJECT-HISTORY.md): the project's history as `CLAUDE.md` told it, moved out word for word so
+  that `CLAUDE.md` holds the rules: the phases, the releases and test builds, and the numbering of the `1.1.0` tasks.
 - [hosting/nginx.conf](hosting/nginx.conf), [hosting/apache.conf](hosting/apache.conf) and
   [hosting/htaccess](hosting/htaccess): sample web server rules for the host guide, section 3. Samples, not active.
 - [package/INSTALL.txt](package/INSTALL.txt): the template for `INSTALL.txt` in the release package.
