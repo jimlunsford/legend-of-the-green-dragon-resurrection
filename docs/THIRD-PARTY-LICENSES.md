@@ -132,6 +132,7 @@ top level.
 | Fonts: Cinzel, Alegreya, Alegreya Sans | `assets/fonts/` (16 `.woff2` files and three `OFL.txt`) | SIL Open Font License 1.1, its text beside each family's files | "Bundled fonts" above; `NOTICE` ("Art") |
 | Legend of the Green Dragon 1.1.2's code and text | the pages, `lib/`, `src/`, `templates/`, `modules/` and `scripts/` as changed by Resurrection | CC BY-NC-SA 2.0 and `LICENSE.txt` | `NOTICE`, `LICENSE.txt`, `README.txt` |
 | The 24 bundled modules, from 1.1.2 | `modules/`; credited in each module's `"author"`: Eric Stevens; Darrel Morrone (`dag`, updated by Andrew Senger, JT Traub and Eric Stevens); John Collins (`outhouse`); John J. Collins (`drinks`, modified by JT Traub); Chris Vorndran (changes to `cedrikspotions`); Ville Valtokari (`goldmine`); Talisman (`game_fivesix`) | shipped in 1.1.2's distribution under its license | `NOTICE` ("the module authors credited in the source and in each module"); open item below |
+| Deimos' Haberdashery, from the module archive (maintenance task 26) | `modules/haberdasher.php`; credited in its `"author"`: Red Yates | admitted under the core's license, CC BY-NC-SA 2.0 and `LICENSE.txt`, on contextual evidence (its `core_module` download value, and 1.1.2's installer recommending it); the file names no license | `LICENSING-AND-PROVENANCE.md` (its component record, with that open question) |
 | 1.1.2's images | `images/new.gif`, `images/newscroll.GIF`, `images/trans.gif`, and `images/somerights20.gif` (Creative Commons' "Some rights reserved" button, which the license block on every page shows); each byte for byte the file at `historical-source-1.1.2` | shipped in 1.1.2's distribution; no asset-level record of their authorship or terms | `LICENSING-AND-PROVENANCE.md` (open item); listed here since task 16 |
 | Resurrection's art | `assets/scenes/`, `assets/portraits/`, `assets/icons/` | Phoenix 2:33 LLC's, CC BY-SA 4.0 (`assets/LICENSE`) | `NOTICE`, `assets/README.md` |
 | Resurrection's interface code | `assets/ui/` (style sheets and scripts written for Resurrection; no third-party library) | the core license | `NOTICE` |
@@ -149,3 +150,7 @@ distribution, and this project cannot account for them further:
 Both ship as part of the Legend of the Green Dragon 1.1.2 distribution, under that distribution's license (CC BY-NC-SA
 2.0 and `LICENSE.txt`), exactly as 1.1.2 shipped them; the module authors' credits stay in each module. Nothing was
 removed. They remain the open items of `LICENSING-AND-PROVENANCE.md`.
+
+Since maintenance task 26 (2026-12-19) one module ships that 1.1.2's distribution did not: Deimos' Haberdashery, by Red
+Yates, from the module archive (the row above). Its file names no license; its component record in
+`LICENSING-AND-PROVENANCE.md` gives the evidence it is admitted on and keeps that as an open item.

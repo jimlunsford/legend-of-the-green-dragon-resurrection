@@ -1,5 +1,5 @@
 {
-  "scope": "Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.",
+  "scope": "The bundled entrypoints, verified against modules/*.php: 1.1.2's 24 and, since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name. Until then: \"Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.\"",
   "date": "2026-10-15",
   "evidence": "Accepted: 24 PASS / 0 limitations / 0 BLOCKED; all 24 lifecycle PASS. The Mystical Powers candidate 0944188 (from 816e709) was never accepted at its exact head: its Modern core 36313854531 was cancelled when bc94205 superseded it. Acceptance comes from the first accepted descendant cf6a349 (Modern core 36317455788 SUCCESS on both legs, Baseline integrity 36317455823 SUCCESS), where the six Mystical Powers HTTP tests are present and byte-identical to the candidate and modules/specialtymysticpower.php is unchanged. See mysticalpowers_acceptance_20261015 and MYSTICAL-POWERS-20260927.md.",
   "status_meaning": "Final certification is per module in the supported bundled scope. PASS requires actual behavior/security evidence; PARTIAL is a component route result only and final remains BLOCKED. Core editor/combat/hosting gates are tracked separately and still prevent merge.",
@@ -919,6 +919,86 @@
       "continuation_evidence": "PASS in supported bundled scope: actual Forest HTTP forces all 20 historical mining rolls, no reward, gold, gems, combined rewards, cave-in death, exact configured gold/gem loss (0/25/50/100 percent across HTTP and retained unit evidence), no mount, tether, auto-tether, mount survival/death/player save, and rescue via all four shipped race hooks. Validated declared settings and mount preferences, current mount record and race rescue settings bind the one-use event intent and are rechecked under transaction locks. GET preserves gameplay state; anonymous/inactive, malformed action, missing/stale mount, malformed preferences/settings, stale form and replay checks pass. Final-account-write failure rolls back account/news/debug writes; failed intent remains consumed and fresh retry succeeds. Story output retains color formatting and escapes HTML. No random distribution test or gameplay rebalance.",
       "next_required_gate": "None for this bundled module. General mount/buff schemas and core stables remain separate merge blockers.",
       "previous_certification": "BLOCKED"
+    },
+    {
+      "module": "haberdasher",
+      "historical_version": "2.6",
+      "sources": [
+        "modules/haberdasher.php"
+      ],
+      "origin": "jimlunsford/lotgd-modules at ef92e2df4e27ff29eb596b2b27ce3c9ab2c15187, modules/haberdasher.php, sha256 596c28b48243cdd6b0dff4d00e12e549105da8958b1bba36444886f3430bd194; not in 1.1.2's distribution, on its installer's recommended list",
+      "admission": "APPROVED FOR RESURRECTION, version 2.6, maintenance task 26 (2026-12-19); component record in LICENSING-AND-PROVENANCE.md; admitted under CC BY-NC-SA 2.0 on contextual evidence (core_module, 1.1.2's recommended list); its file names no license (the open question)",
+      "installation": "PASS",
+      "activation": "PASS",
+      "deactivation": "PASS",
+      "reactivation_and_cache_invalidation": "PASS",
+      "reinstall": "PASS: registration equality, configured setting preserved, leaves inactive before explicit reactivation",
+      "legacy_schema_upgrade": "NOT APPLICABLE: no table of its own; an upgraded game gets the module installed and active by the upgrade step 0011-haberdasher, equal to a fresh install (UpgradeTest.php::testHaberdasherStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes, the release upgrade check)",
+      "declared_dependencies": {},
+      "hook_registrations": [
+        {
+          "location": "village",
+          "callback": "haberdasher_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "biostat",
+          "callback": "haberdasher_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "dragonkilltext",
+          "callback": "haberdasher_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "validateprefs",
+          "callback": "haberdasher_dohook",
+          "priority": 50,
+          "whenactive": ""
+        }
+      ],
+      "event_hooks": [],
+      "settings": {
+        "improvemin": "Minimum percent to improve hat,range,0,100,1|10",
+        "lowesthat": "Price for size 1 hat,int,1,2147483647|1000",
+        "sizebase": "Hatsize multiplier: each level is the previous level times this,floatrange,1.01,10,.01|1.1",
+        "spendall": "Users can spend all their gold on their hat,bool|0",
+        "losepercent": "Percent of hat worth lost on DK (0 for off),range,0,100,1|0",
+        "perpage": "Players to show per page in Deimos' Customer List, int,1,2147483647|50"
+      },
+      "user_preferences": {
+        "hatgold": "Player's hat is worth,int|0",
+        "hatsize": "Player's hat is size,int|0"
+      },
+      "object_preferences": {},
+      "settings_preferences_result": "PASS: every declaration reads in the typed settings form with 2.6's labels and defaults (2.6's sizebase was a float, which the form refuses; lowesthat and perpage bounded from 1); a stored value its declaration refuses closes the shop; named defaults and raw round trips",
+      "object_preferences_result": "NOT APPLICABLE",
+      "direct_runmodule_route": "PASS",
+      "direct_route_note": "Buy and upgrade are POSTs with CSRF and a one-use action token, the gold and the hat in one transaction; 2.6's refusals in the story change nothing; a replay is 409, no form token 403, an amount that is not a whole number 400; the customer list pages with bound values; test_web_application.py::test_module_haberdasher_pages_post_replay_and_list",
+      "database_tables": [],
+      "database_behavior": "PASS: the account's gold, the hat's two preferences and the debug log line commit together; an injected failure after the gold is taken rolls back the whole purchase and a retry commits once",
+      "daily_hooks": [],
+      "combat_hooks": [],
+      "integration_hooks": [
+        "village",
+        "biostat",
+        "dragonkilltext",
+        "validateprefs"
+      ],
+      "php_8_4": "Local PASS on PHP 8.4 with MariaDB 10.11; acceptance is CI on the maintenance task 26 pull request",
+      "php_8_5": "Local PASS on PHP 8.5 (PHPUnit); acceptance is CI on the maintenance task 26 pull request",
+      "mariadb_11_4": "Acceptance is CI on the maintenance task 26 pull request",
+      "mysql_8_4": "Acceptance is CI on the maintenance task 26 pull request",
+      "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
+      "security_notes": "Entry guard; no inline style (the list is rz-grid rz-fit); the gold box labelled; whole positive numbers only (0 or nothing only where spend all is on); a buy refused with a hat, an upgrade without one, an upgrade below a raised starting price or past 2147483647 gold; the customer list's LIMIT bound; the bio line shows only a size the game can read",
+      "final_certification": "PASS",
+      "continuation_evidence": "MAINT26-20261219.md; ModuleCertificationTest.php testHaberdasher* (five tests), testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testHaberdasherStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes; test_web_application.py::test_module_haberdasher_pages_post_replay_and_list",
+      "next_required_gate": "",
+      "previous_certification": "none (not in 1.1.2's distribution)"
     },
     {
       "module": "lovers",
@@ -2017,10 +2097,10 @@
     }
   ],
   "counts": {
-    "PASS": 24,
+    "PASS": 25,
     "PASS WITH DOCUMENTED LIMITATION": 0,
     "BLOCKED": 0,
-    "lifecycle_PASS": 24
+    "lifecycle_PASS": 25
   },
   "recovery_checkpoint": {
     "sha": "4bd0569e43567f29908434826c9d5dc23ad47460",
@@ -2123,5 +2203,16 @@
       "ef97952d4444816d22bb6fc231d69e7d3ba0bc70": 38722109813
     },
     "totals": "not recorded: CI job logs are not readable from the authoring environment; conclusions come from the GitHub Actions run and job API"
+  },
+  "maintenance_task_26_20261219": {
+    "record": "MAINT26-20261219.md",
+    "admitted": "haberdasher 2.6, the first module from the module archive, on Jim's decisions of 2026-12-18 and 2026-12-19 (MODULE-POLICY.md)",
+    "counts": {
+      "PASS": 25,
+      "PASS WITH DOCUMENTED LIMITATION": 0,
+      "BLOCKED": 0,
+      "lifecycle_PASS": 25
+    },
+    "acceptance": "CI on the task's pull request: all 21 Modern core jobs and Baseline integrity"
   }
 }

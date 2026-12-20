@@ -146,10 +146,14 @@ final class ArtTest extends TestCase
         'crazyaudrey' => 'village', 'outhouse' => 'forest',
     ];
 
-    /** The other bundled modules: their pages, where they have any, show the fallback. */
+    /**
+     * The other bundled modules: their pages, where they have any, show the fallback. Deimos' Haberdashery (maintenance
+     * task 26, the first module admitted from the archive) is among them: its shop is on Market Street, but mapping it
+     * to the village scene is a change to src/Ui/Art.php, which task 26 does not make.
+     */
     private const array FALLBACK_MODULES = [
         'darkhorse', 'game_dice', 'game_fivesix', 'game_stones', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
-        'goldmine', 'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'specialtydarkarts', 'specialtymysticpower',
+        'goldmine', 'haberdasher', 'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'specialtydarkarts', 'specialtymysticpower',
         'specialtythiefskills',
     ];
 
@@ -220,8 +224,8 @@ final class ArtTest extends TestCase
             self::assertSame(Art::FALLBACK, Art::place('runmodule.php', $module), $module);
             self::assertSame($fallback, Art::scene('runmodule.php', Art::PLAYER, self::names([], 'Daily News'), null, $module), $module);
         }
-        // Every bundled module is listed once here or in the mapped list: 24.
-        self::assertCount(24, array_unique(array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES)));
+        // Every bundled module is listed once here or in the mapped list: 25.
+        self::assertCount(25, array_unique(array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES)));
         $bundled = array_map(static fn (string $f): string => basename($f, '.php'), glob(Art::ASSETS . '/../modules/*.php') ?: []);
         sort($bundled);
         $listed = array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES);

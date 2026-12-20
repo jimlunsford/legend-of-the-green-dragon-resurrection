@@ -37,11 +37,11 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 
 | Status | Entries |
 |---|---|
-| CLOSED | 107 |
+| CLOSED | 108 |
 | DISABLED | 3 |
 | READ-ONLY | 75 |
 | OPEN | 0 |
-| Total | 185 |
+| Total | 186 |
 
 ## Top-level pages
 
@@ -205,6 +205,8 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 
 A module's run function answers `runmodule.php?module=<name>`; a Forest event answers on `forest.php` while the event is
 the player's current one (`specialinc`). All 24 bundled modules are certified in `BMC` (24 PASS, lifecycle 24 PASS).
+Since maintenance task 26 (`MAINT26-20261219.md`) Deimos' Haberdashery, the first module admitted from the archive, is the
+25th, certified there too (25 PASS, lifecycle 25 PASS).
 
 | Entry | Who | Changes state | Status | Evidence or gap |
 |---|---|---|---|---|
@@ -224,6 +226,7 @@ the player's current one (`specialinc`). All 24 bundled modules are certified in
 | `runmodule.php?module=game_stones` | player (Dark Horse) | wagers | CLOSED | Same. |
 | `forest.php?module=glowingstream&op=search\|drink` | player (Forest event) | hit points, turns, death | CLOSED | `CRS` (Fairy and Glowing Stream row), `BMC`; `ModuleCertificationTest` (PHPUnit). |
 | `forest.php?module=goldmine&op=search\|mine\|no` | player (Forest event) | gold, gems, death, mount | CLOSED | `CRS` (Goldmine closure), `BMC`; `test_goldmine_deterministic_http_authority`. |
+| `runmodule.php?module=haberdasher&op=buy\|bought\|upgrade\|upgraded\|listing` | player (the capital's Market Street) | gold, the hat (module preferences) | CLOSED | Maintenance task 26 (`MAINT26-20261219.md`), `BMC`: `buy` and `upgrade` (GET) only show the form; `bought` and `upgraded` are POSTs with CSRF and a one-use action token, the gold and the hat changing in one transaction (`resurrection_player_mutation()`), a whole number of gold from 1 (0 or nothing only with "spend all" on), else 400; a replay 409; `listing` reads only, its page a whole number from 1 bound into the query (else 400), a page past the last showing the last; `ModuleCertificationTest` (PHPUnit), `test_module_haberdasher_pages_post_replay_and_list`. |
 | `runmodule.php?module=lovers&op=flirt\|chat` | player | charm, daily flag | CLOSED | `CRS` (Lovers rows), `BMC`; `test_lovers_alternative_choices_daily_authority_http`. |
 | `runmodule.php?module=outhouse&op=pay\|free\|washpay\|washfree\|nowash` | player | gold, outcomes | CLOSED | `CRS` (outhouse row), `BMC`; `test_outhouse_configured_outcomes_http`. |
 | `runmodule.php?module=racedwarf&op=ale` | player | no | READ-ONLY | The dwarven ale room: navigation and the `ale` hook (drink forms are the drinks module's). |
@@ -597,3 +600,10 @@ Counts: CLOSED 107, DISABLED 3, READ-ONLY 73, OPEN 0, total 183.
 Maintenance task 25 adds two public, read-only entries without ops. The server rewrites the two paths internally
 (`HOST-GUIDE.md`, section 3). Both read only `serverurl` and start no session. There are now 107 CLOSED, 3 DISABLED,
 75 READ-ONLY and 0 OPEN entries, 185 in all.
+
+## Deimos' Haberdashery, 2026-12-19
+
+Maintenance task 26 (`MAINT26-20261219.md`) admits Deimos' Haberdashery from the module archive, the 25th bundled module,
+and adds its row: `runmodule.php?module=haberdasher` with `op=buy|bought|upgrade|upgraded|listing` (CLOSED: the two
+purchases are POSTs with CSRF and a one-use action token, in one transaction; the other ops only show). There are now
+108 CLOSED, 3 DISABLED, 75 READ-ONLY and 0 OPEN entries, 186 in all.

@@ -24,8 +24,9 @@ next release. `main` is `1.2.0-dev`, the work toward it.
 ## Scope
 
 In scope: the code on `main` and in the latest release (today `1.1.0`). That is the game's pages, its libraries and the
-24 bundled modules; the install and upgrade commands and `setup.php`; web maintenance (`webcron.php`); account mail;
-and the release package.
+bundled modules (1.1.2's 24, and on `main` since maintenance task 26 also Deimos' Haberdashery, from the module
+archive); the install and upgrade commands and `setup.php`; web maintenance (`webcron.php`); account mail; and the
+release package.
 
 Out of scope:
 
@@ -35,7 +36,7 @@ Out of scope:
 - **A host's own server**: its TLS, proxy, file permissions, database user, backups and monitoring. Each host
   completes these on their own server: the host checklist in the
   [host guide, section 14](docs/HOST-GUIDE.md#14-the-host-checklist).
-- **Modules that are not bundled.** Only the 24 bundled modules install
+- **Modules that are not bundled.** Only the bundled modules install
   ([docs/MODULE-POLICY.md](docs/MODULE-POLICY.md)).
 - **What is already recorded as open**: the independent security review, which has not been done (below), and the
   "Left over" column of the security status record.

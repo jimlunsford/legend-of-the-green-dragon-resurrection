@@ -1,5 +1,10 @@
 # Bundled module certification
 
+**Since maintenance task 26 (2026-12-19): 25 bundled modules, 25 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
+lifecycle/metadata 25 PASS. The 25th is Deimos' Haberdashery (`haberdasher` 2.6), the first module admitted from the
+module archive (its section below, and "Maintenance task 26" at the end). The paragraphs that follow are the Phase 3
+record of the 24, kept as written.**
+
 **Accepted counts: 24 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED (Mystical Powers accepted at descendant `cf6a349`, Modern core 36317455788; see the 2026-10-15 reconciliation below). Lifecycle/metadata: 24 PASS. Modern-core merge: NOT READY. Public hosting: NO.**
 
 This 2026-09-14 continuation updates the original all-BLOCKED checkpoint using new mutation evidence. The earlier Phase 3 history remains in [the original checkpoint](MODERN-CORE-CHECKPOINT-20260913-PHASE3.md). Only the 24 shipped entrypoints are in scope. No archive module was imported. No module is promoted merely because a route renders.
@@ -22,6 +27,7 @@ PASS covers the named module in supported bundled use, not arbitrary core/editor
 | `game_stones` | 1.1 | PASS | PASS |
 | `glowingstream` | 1.1 | PASS | PASS |
 | `goldmine` | 1.0 | PASS | PASS |
+| `haberdasher` | 2.6 | PASS | PASS (maintenance task 26) |
 | `lovers` | 1.0 | PASS | PASS |
 | `outhouse` | 2.0 | PASS | PASS |
 | `racedwarf` | 1.1 | PASS | PASS |
@@ -139,6 +145,38 @@ PASS in supported bundled scope: actual Forest HTTP forces all 20 historical min
 
 - `test_goldmine_deterministic_http_authority`, retained `testGoldmineDeathWithoutMountHasDefinedOutcome`, shared mount/settings editor HTTP tests, and all 24 lifecycle checks.
 - Both supported targets: Modern core [34837310102](https://github.com/jimlunsford/legend-of-the-green-dragon-resurrection/actions/runs/34837310102), baseline [34837310095](https://github.com/jimlunsford/legend-of-the-green-dragon-resurrection/actions/runs/34837310095).
+
+### haberdasher (2.6): PASS
+
+Admitted from the module archive in maintenance task 26 (`MAINT26-20261219.md`; its component record in
+`LICENSING-AND-PROVENANCE.md`), on by default, and certified in the supported bundled scope:
+
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its four hooks (`village`, `biostat`,
+  `dragonkilltext`, `validateprefs`, priority 50), its six settings and two preferences round trips, and all 25 active
+  together: `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install activates it
+  (`FreshInstallTest.php`); an upgraded game gets it from the step `0011-haberdasher`, equal to a fresh install
+  (`UpgradeTest.php::testHaberdasherStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes`, the release upgrade
+  check).
+- **Settings.** Every declaration reads in the settings form, with 2.6's labels and defaults; `sizebase` was 2.6's
+  `float`, a type the form refuses, and `lowesthat` and `perpage` are bounded from 1; a stored value its declaration
+  refuses closes the shop: `testHaberdasherDeclaresItsSettingsSoTheFormReadsAndBoundsThem`, and the settings page opens
+  in `test_game_settings_http.py::test_module_settings_are_one_closed_disclosure`.
+- **Buying and upgrading.** Each a POST with the form token and a one-use action token, the gold taken and the hat set
+  in one transaction: a buy at the starting price, an upgrade by the improve percent, "spend all", 2.6's refusals in the
+  story (no gold, more than the player has, below the starting price, below the improve percent), the refusals that
+  change nothing (a second hat, an upgrade with no hat, below a raised starting price, past 2147483647 gold, a stored
+  value the game cannot read, a closed shop, a dead player) and a failure after the gold is taken rolled back whole:
+  `testHaberdasherBuysAndUpgradesInOneTransactionAndChangesNothingOnARefusal`,
+  `testHaberdasherTakesWholeNumbersOfGoldOnly`; on the game's pages, with a replay, no form token and amounts that are
+  not whole numbers: `test_web_application.py::test_module_haberdasher_pages_post_replay_and_list`.
+- **The customer list, the bio line and the village.** Biggest hats first, its pages with bound values, a page past
+  the last showing the last, an invalid page refused; the bio's hat size; the shop on Market Street in the capital
+  only: `testHaberdasherCustomerListPagesTheBioLineAndTheMarketStreetLink` and the HTTP test above; the list fits a
+  phone (`test_ui_forms.py`, `rz-fit`) and its gold box is labelled.
+- **The dragon kill and the user editor.** With `losepercent` 0 the hat is kept as it was; above 0 it loses that share,
+  burnt away at or below the starting price; the user editor gets the size the worth gives, as text:
+  `testHaberdasherDragonKillKeepsOrBurnsTheHatAndTheUserEditorGetsText`.
+- Previous certification: none (not in 1.1.2's distribution).
 
 ### lovers (1.0): PASS
 
@@ -428,3 +466,11 @@ module registers, its settings, its onboarding and its other location semantics 
 companion already stored with such a place keeps it (shown in the editors as available nowhere). Record:
 `MAINT16-20261203.md`; evidence: `test_world_admin_http.py::test_no_editor_offers_a_place_the_game_lacks_and_a_stored_one_shows_as_available_nowhere`.
 The certification status of both modules is unchanged (PASS).
+
+## Maintenance task 26: Deimos' Haberdashery, the first module from the archive, 2026-12-19
+
+On Jim's decisions of 2026-12-18 and 2026-12-19 (`MODULE-POLICY.md`), Deimos' Haberdashery 2.6 by Red Yates is
+admitted from `jimlunsford/lotgd-modules` at `ef92e2df4e27ff29eb596b2b27ce3c9ab2c15187`, ported to the module author
+guide's rules and certified as the 24 were (its section above). The counts are 25 PASS, 0 PASS WITH DOCUMENTED
+LIMITATION, 0 BLOCKED, lifecycle 25 PASS. The 24 are unchanged. Record: `MAINT26-20261219.md`; acceptance is CI on the
+task's pull request (all 21 Modern core jobs and Baseline integrity).

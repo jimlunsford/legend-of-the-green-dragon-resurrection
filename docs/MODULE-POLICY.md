@@ -1,27 +1,69 @@
 # Module admission policy
 
-Which modules ship with Resurrection, and what admitting another one would take. How to write or port a module to the rules every page follows now (hooks, presentation, the Content Security Policy, the entry guard, POST and CSRF, secrets, SQL, versions and upgrades) is in [`MODULE-AUTHOR-GUIDE.md`](MODULE-AUTHOR-GUIDE.md).
+Which modules ship with Resurrection, and what admitting another one takes. How to write or port a module to the rules every page follows now (hooks, presentation, the Content Security Policy, the entry guard, POST and CSRF, secrets, SQL, versions and upgrades) is in [`MODULE-AUTHOR-GUIDE.md`](MODULE-AUTHOR-GUIDE.md).
 
 ## What ships
 
-The 24 modules bundled with LoGD 1.1.2, and no others.
+The 24 modules bundled with LoGD 1.1.2, and the modules admitted from the module archive by name: since maintenance
+task 26 (2026-12-19), Deimos' Haberdashery 2.6 (`haberdasher`). 25 in all, and no others.
 
-- All 24 are certified: install, activate, deactivate, reactivate, reinstall, settings and preferences round trips, their hooks, events and gameplay changes, and all 24 active together ([`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), 24 PASS, Phase 3).
-- A fresh install activates the 23 that 1.1.2's installer recommended. `game_fivesix`, the one bundled module not on that list, is installed and inactive; `--modules=none` installs all 24 inactive ([`PHASE4-TASK1B-FRESH-INSTALL-20261029.md`](PHASE4-TASK1B-FRESH-INSTALL-20261029.md)).
+- All 25 are certified: install, activate, deactivate, reactivate, reinstall, settings and preferences round trips,
+  their hooks, events and gameplay changes, and all 25 active together ([`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md),
+  25 PASS: the 24 in Phase 3, `haberdasher` in maintenance task 26).
+- A fresh install activates the 24 that 1.1.2's installer recommended, `haberdasher` among them (1.1.2's
+  `$recommended_modules` lists it). `game_fivesix`, the one bundled module not on that list, is installed and inactive;
+  `--modules=none` installs all 25 inactive ([`PHASE4-TASK1B-FRESH-INSTALL-20261029.md`](PHASE4-TASK1B-FRESH-INSTALL-20261029.md)).
+  A game upgraded from an earlier release gets `haberdasher` installed and active by the upgrade step
+  `0011-haberdasher`, which uses the fresh install's own functions, so the two end the same
+  ([`MAINT26-20261219.md`](MAINT26-20261219.md)).
 - Only bundled modules install: the Modules page installs a module only if it is in `resurrection_bundled_modules()`, and any other installed module may only be deactivated. Every operation of the Modules page is a POST with CSRF and a one-use intent, and dependencies and activation are enforced ([`MODULE-MANAGER-AUTHORITY-20261017.md`](MODULE-MANAGER-AUTHORITY-20261017.md)).
-- Module code is trusted PHP: it runs with the game's full rights over the database and the server. The certification covers these 24 only.
+- Module code is trusted PHP: it runs with the game's full rights over the database and the server. The certification covers these 25 only.
 
-## No other module is admitted
+## Admission from the module archive
 
-Resurrection was finished at 1.0.0, and after it took bug fixes only (Jim's decision of 2026-11-13); `1.1.0`, for which Jim reopened it on 2026-11-30, adds only the tasks he names, and no module among them. So the 24 are final: no module is added to a release. Archive-only modules and the Cities module are never imported, and nothing comes from the separate module archive (`PROVENANCE.md`, "Module archive") to raise the module count: no advertising, mightyblogs, charrestore, TopWebGames or payment modules, remote integrations or developer utilities.
+Jim's decisions, recorded here as he made them:
+
+- **2026-12-18.** Modules from the archive `jimlunsford/lotgd-modules` (`PROVENANCE.md`, "Module archive") are in
+  scope. Each is admitted one at a time, only when a task prompt names it, and only through the review, the component
+  record ([`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md)) and the certification below, as a specific
+  version marked APPROVED FOR RESURRECTION.
+- **2026-12-18.** The rule against the Cities module goes. Cities is not imported: no task has named it.
+- **2026-12-18.** Some kinds stay out: advertising, mightyblogs, charrestore, TopWebGames, payment modules, remote
+  integrations and developer utilities. Nor is a module admitted that would re-enable a disabled surface (LoGDnet, the
+  SQL and PHP console, historical payments, the source viewer, legacy recovery).
+- **2026-12-19.** The first module admitted is Deimos' Haberdashery, in maintenance task 26, and it is on by default:
+  a fresh install activates it, and an upgraded game gets it installed and active too, so the two end the same. It is
+  admitted under CC BY-NC-SA 2.0 on contextual evidence; its file names no license, the open question in its
+  component record.
+
+| Module | Version | Admitted | On by default | Records |
+|---|---|---|---|---|
+| `haberdasher` (Deimos' Haberdashery, by Red Yates) | 2.6 | Maintenance task 26, 2026-12-19 | Yes | [`MAINT26-20261219.md`](MAINT26-20261219.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 
 A host may change their own copy under the license (`LICENSE.txt`). A module added to a copy that way has had none of the review below; whoever adds it takes that on.
 
-## What admitting a module would take
+## What admitting a module takes
 
-For the record, and for anyone reviewing a module for their own copy. File presence in the historical archive is not Resurrection support: the archive preserves historical material, and Resurrection curates an implementation. Review the module for provenance, licensing, author attribution, dependencies, runtime compatibility, database behavior, security, gameplay behavior and fit with the release, with every support file and asset, never the entrypoint alone. Then certify it as the 24 were, register it and meet the rules of the author guide ([`MODULE-AUTHOR-GUIDE.md`](MODULE-AUTHOR-GUIDE.md), section 9), and record every behavior it adds or changes in [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md).
+File presence in the historical archive is not Resurrection support: the archive preserves historical material, and
+Resurrection curates an implementation. A task prompt names the module and its version. Review the module for
+provenance, licensing, author attribution, dependencies, runtime compatibility, database behavior, security, gameplay
+behavior and fit with the release, with every support file and asset, never the entrypoint alone. If anything points
+against the license it is admitted on (another license, a restriction, a rights claim, an asset or text whose rights are
+unclear), or it depends on another archive module, stop and report before porting. Then write its component record
+([`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md)), port it to the author guide's rules, certify it as the
+others were, register it, give an upgraded game what a fresh install gives it, and meet the rest of the author guide
+([`MODULE-AUTHOR-GUIDE.md`](MODULE-AUTHOR-GUIDE.md), section 9). Record every behavior it adds or changes in
+[`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md).
 
 ## History (as recorded)
+
+Until maintenance task 26 (2026-12-19), "What ships" said "The 24 modules bundled with LoGD 1.1.2, and no others", the
+section "What admitting a module would take" began "For the record, and for anyone reviewing a module for their own
+copy.", and this policy had a section "No other module is admitted", which read:
+
+> Resurrection was finished at 1.0.0, and after it took bug fixes only (Jim's decision of 2026-11-13); `1.1.0`, for which Jim reopened it on 2026-11-30, adds only the tasks he names, and no module among them. So the 24 are final: no module is added to a release. Archive-only modules and the Cities module are never imported, and nothing comes from the separate module archive (`PROVENANCE.md`, "Module archive") to raise the module count: no advertising, mightyblogs, charrestore, TopWebGames or payment modules, remote integrations or developer utilities.
+>
+> A host may change their own copy under the license (`LICENSE.txt`). A module added to a copy that way has had none of the review below; whoever adds it takes that on.
 
 The policy as it stood before Phase 3 certified the 24 and before the finish line, kept as written below. Its lab (APPROVED FOR CHARACTERIZATION) was never run: the project read 1.1.2's behavior from the source at the historical tag ([`CHARACTERIZATION-PLAN.md`](CHARACTERIZATION-PLAN.md) is the plan, kept as a record).
 
