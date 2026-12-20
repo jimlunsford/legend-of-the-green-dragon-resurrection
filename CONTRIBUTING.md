@@ -36,8 +36,8 @@ Send a pull request against `main` that fixes one bug and nothing else. It needs
 
 The project's own rules for changes to this repository, which a fix keeps:
 
-- `LICENSE.txt` and `README.txt` stay byte for byte as 1.1.2 shipped them, and the tag `historical-source-1.1.2`
-  never moves.
+- The authors' text in `LICENSE.txt` and `README.txt` stays byte for byte as 1.1.2 shipped it, under the short note at
+  the top of each, and the tag `historical-source-1.1.2` never moves.
 - The original authors' copyright line, the license block and the Resurrection line under them stay in the template's
   footer, with the template check and the built-in frame that show them ([NOTICE](NOTICE) says how the software
   behaves).

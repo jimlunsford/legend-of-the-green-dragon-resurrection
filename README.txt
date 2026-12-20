@@ -1,3 +1,12 @@
+This is the readme of Legend of the Green Dragon 1.1.2, written by the game's
+original authors. It is kept below exactly as they wrote it. Its installation
+and upgrade steps are 1.1.2's and do not apply to Resurrection.
+
+For Resurrection, read README.md. To install, upgrade or host the game, follow
+docs/HOST-GUIDE.md.
+
+------------------------------------------------------------------------------
+
 Legend of the Green Dragon
 by  Eric "MightyE" Stevens (http://www.mightye.org)
 and JT "Kendaer" Traub (http://www.dragoncat.net)

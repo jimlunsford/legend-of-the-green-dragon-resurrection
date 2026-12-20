@@ -99,7 +99,7 @@ A release's package, `legend-of-the-green-dragon-resurrection-<version>.zip`, ho
 - This guide (`HOST-GUIDE.md`), the release notes (`RELEASE-NOTES-<version>.md`), `THIRD-PARTY-LICENSES.md`, the sample
   server rules in `hosting/` (section 3), and copies of `LICENSE.txt`, `README.txt` and `NOTICE`, so the terms can be
   read before anything is uploaded. These stay on your computer: documents never go in the docroot. `README.txt` is
-  1.1.2's own readme, kept unchanged; its install steps are 1.1.2's and do not apply.
+  1.1.2's own readme, kept as the authors wrote it under a short note; its install steps are 1.1.2's and do not apply.
 
 Check the zip before you unzip it: the release page has its `.sha256` file beside it, and `INSTALL.txt` gives the
 command. From a clone of the repository, copy the list below yourself.

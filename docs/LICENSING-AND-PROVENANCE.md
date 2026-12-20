@@ -5,11 +5,12 @@ the sections after it give the reasoning, and the dated sections record each cha
 
 ## Where it stands
 
-As of maintenance task 28 (2026-12-20):
+As of maintenance task 29 (2026-12-20):
 
 - **The core.** LoGD 1.1.2's code and text are under Creative Commons Attribution-NonCommercial-ShareAlike 2.0 and the
-  terms in `LICENSE.txt`, which is kept byte for byte. Resurrection's modifications and additions are Copyright (c)
-  2026 Phoenix 2:33 LLC, under the same terms. The project is noncommercial.
+  terms in `LICENSE.txt`, whose authors' text is kept as they wrote it under a short note. Resurrection's
+  modifications and additions are Copyright (c) 2026 Phoenix 2:33 LLC, under the same terms. The project is
+  noncommercial.
 - **Credits.** The original authors' copyright notices and credits stay as they are. `NOTICE` states the Resurrection
   credit as section 4(d) of the license describes it, and adds no term of its own (S9, closed by Jim's decision of
   2026-11-12: below).
@@ -30,7 +31,7 @@ As of maintenance task 28 (2026-12-20):
 
 ## Inherited core
 
-The historical `LICENSE.txt` is preserved byte-for-byte. It identifies **Creative Commons Attribution-NonCommercial-ShareAlike 2.0**, links to that legal text, and supplies additional LoGD-specific source/public-performance expectations and exceptions.
+The historical `LICENSE.txt` is preserved, under a short note at its top (Jim, 2026-12-20, maintenance task 29), and the authors' text below the note is byte for byte the tag's. It identifies **Creative Commons Attribution-NonCommercial-ShareAlike 2.0**, links to that legal text, and supplies additional LoGD-specific source/public-performance expectations and exceptions.
 
 The project is **noncommercial**. Section 4(c) of the license says: "You may not exercise any of the rights granted to
 You in Section 3 above in any manner that is primarily intended for or directed toward commercial advantage or private
