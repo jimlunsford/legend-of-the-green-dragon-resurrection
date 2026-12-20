@@ -319,7 +319,8 @@ final class ModuleCertificationTest extends TestCase
             self::assertSame($beforeEvents, db_query('SELECT event_type,event_chance FROM module_event_hooks WHERE modulename=? ORDER BY event_type', true, [$module]));
             self::assertTrue(activate_module($module), $module);
         }
-        self::assertSame('24', db_query('SELECT COUNT(*) AS n FROM modules WHERE active=1')[0]['n']);
+        // All 25 bundled modules active together (maintenance task 26 added Deimos' Haberdashery to 1.1.2's 24).
+        self::assertSame('25', db_query('SELECT COUNT(*) AS n FROM modules WHERE active=1')[0]['n']);
         self::assertSame('3', db_query('SELECT COUNT(*) AS n FROM drinks')[0]['n']);
         self::assertSame('1', db_query('SELECT COUNT(*) AS n FROM bounty')[0]['n']);
         self::assertSame([], db_query('SELECT modulename,location,`function`,COUNT(*) AS n FROM module_hooks GROUP BY modulename,location,`function` HAVING COUNT(*)>1'));
@@ -501,6 +502,480 @@ final class ModuleCertificationTest extends TestCase
             $_GET = [];
             foreach (resurrection_bundled_modules() as $module) deactivate_module($module);
         }
+    }
+
+    /**
+     * Deimos' Haberdashery (maintenance task 26, the first module admitted from the archive), active, run as $test with
+     * the fixture account's id. The account and the module's settings and preferences are put back after, the
+     * debug log lines its purchases wrote are removed, and the module is turned off again, as every other test here
+     * leaves the bundled modules.
+     * @param \Closure(int): void $test
+     */
+    private function haberdasher(\Closure $test): void
+    {
+        require_once 'lib/player_mutation.php';
+        require_once 'lib/settings.php';
+        $session = $GLOBALS['session'];
+        $id = (int)$session['user']['acctid'];
+        $account = db_query('SELECT * FROM accounts WHERE acctid=?', true, [$id])[0];
+        $settings = db_query("SELECT setting,value FROM module_settings WHERE modulename='haberdasher'");
+        $prefs = db_query("SELECT * FROM module_userprefs WHERE modulename='haberdasher'");
+        self::assertTrue(activate_module('haberdasher'));
+        self::assertTrue(injectmodule('haberdasher'));
+        db_query("DELETE FROM module_userprefs WHERE modulename='haberdasher'");
+        $GLOBALS['module_prefs'] = [];
+        try {
+            $test($id);
+        } finally {
+            $GLOBALS['session'] = $session;
+            // A purchase writes the account row (resurrection_player_mutation()): every column is put back as it was.
+            $columns = array_diff(array_keys($account), ['acctid']);
+            db_query('UPDATE accounts SET ' . implode(',', array_map(static fn (string $column): string => db_identifier($column) . '=?', $columns)) . ' WHERE acctid=?', true,
+                [...array_map(static fn (string $column): mixed => $account[$column], $columns), $id]);
+            self::assertSame($account, db_query('SELECT * FROM accounts WHERE acctid=?', true, [$id])[0]);
+            db_query("DELETE FROM module_settings WHERE modulename='haberdasher'");
+            foreach ($settings as $row) db_query('INSERT INTO module_settings (modulename,setting,value) VALUES (?,?,?)', true, ['haberdasher', $row['setting'], $row['value']]);
+            db_query("DELETE FROM module_userprefs WHERE modulename='haberdasher'");
+            foreach ($prefs as $row) db_query('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)', true, [$row['modulename'], $row['setting'], $row['userid'], $row['value']]);
+            db_query("DELETE FROM debuglog WHERE actor=? AND message LIKE 'spent % gold %hat.'", true, [$id]);
+            $GLOBALS['module_settings'] = []; $GLOBALS['module_prefs'] = [];
+            self::assertTrue(deactivate_module('haberdasher'));
+        }
+    }
+
+    /** The fixture account with $gold, signed in, as the database holds it (resurrection_player_mutation() checks the two agree). */
+    private static function hatCustomer(int $id, int $gold): void
+    {
+        db_query('UPDATE accounts SET gold=? WHERE acctid=?', true, [$gold, $id]);
+        $GLOBALS['baseaccount'] = db_query('SELECT * FROM accounts WHERE acctid=?', true, [$id])[0];
+        $GLOBALS['session']['user'] = $GLOBALS['baseaccount'];
+        $GLOBALS['session']['user']['loggedin'] = true;
+        $GLOBALS['session']['loggedin'] = true;
+        $GLOBALS['session']['bufflist'] = [];
+        $GLOBALS['companions'] = [];
+        $GLOBALS['buffreplacements'] = [];
+        $GLOBALS['module_prefs'] = [];
+    }
+
+    /** [gold in the database, the hat's worth, its stored size] */
+    private static function hatState(int $id): array
+    {
+        $GLOBALS['module_prefs'] = [];
+        return [(int)db_query('SELECT gold FROM accounts WHERE acctid=?', true, [$id])[0]['gold'], haberdasher_worth($id), haberdasher_stored_size($id, true)];
+    }
+
+    public function testHaberdasherDeclaresItsSettingsSoTheFormReadsAndBoundsThem(): void
+    {
+        // 2.6's declarations, as the archive has them: the multiplier's "float" is a type the settings form refuses, so
+        // 2.6's settings page could not open; " int" (a space before the type) reads as int, but unbounded, and a page
+        // size of 0 had the customer list's pages loop for ever.
+        try {
+            \Resurrection\Http\SettingDescriptor::declare(['sizebase' => 'Hatsize multiplier: each level is the previous level times this,float|1.1']);
+            self::fail('A float declaration was accepted.');
+        } catch (\DomainException $error) { self::assertSame('Unsupported setting declaration.', $error->getMessage()); }
+        $old = \Resurrection\Http\SettingDescriptor::declare(['perpage' => "Players to show per page in Deimos' Customer List, int|50"])['perpage'];
+        self::assertSame(['int', -2147483647], [$old['type'], $old['min']]);
+        self::assertFalse($old['bounded'] ?? false);
+        // The port's: every one reads, with 2.6's labels and defaults, and the three that broke the size or the list are bounded.
+        require_once 'modules/haberdasher.php';
+        $schema = \Resurrection\Http\SettingDescriptor::declare(haberdasher_getmoduleinfo()['settings']);
+        $read = array_map(static fn (array $setting): array => [$setting['label'], $setting['type'], $setting['default'], $setting['min'], $setting['max']], $schema);
+        self::assertSame([
+            'improvemin' => ['Minimum percent to improve hat', 'range', '10', 0.0, 100.0],
+            'lowesthat' => ['Price for size 1 hat', 'int', '1000', 1, 2147483647],
+            'sizebase' => ['Hatsize multiplier: each level is the previous level times this', 'floatrange', '1.1', 1.01, 10.0],
+            'spendall' => ['Users can spend all their gold on their hat', 'bool', '0', -2147483647, 2147483647],
+            'losepercent' => ['Percent of hat worth lost on DK (0 for off)', 'range', '0', 0.0, 100.0],
+            'perpage' => ["Players to show per page in Deimos' Customer List", 'int', '50', 1, 2147483647],
+        ], $read);
+        self::assertSame([true, true], [$schema['lowesthat']['bounded'], $schema['perpage']['bounded']]);
+        $info = haberdasher_getmoduleinfo();
+        self::assertSame(["Deimos' Haberdashery", "`\$Red Yates", '2.6', 'Village', 'core_module'], [$info['name'], $info['author'], $info['version'], $info['category'], $info['download']]);
+        self::assertSame(['Haberdasher User Preferences,title', 'hatgold' => "Player's hat is worth,int|0", 'hatsize' => "Player's hat is size,int|0",
+            "Editing the size directly won't work as it's immediately recalculated based on worth.,note"], $info['prefs']);
+        $this->haberdasher(function (): void {
+            self::assertSame(['improvemin' => 10, 'lowesthat' => 1000, 'sizebase' => 1.1, 'spendall' => false, 'losepercent' => 0, 'perpage' => 50], haberdasher_settings());
+            // A stored value its declaration refuses closes the shop rather than being guessed at.
+            foreach (['perpage' => ['0', '-1', 'x'], 'lowesthat' => ['0', '1.5'], 'sizebase' => ['1', '11', 'x'], 'improvemin' => ['101'], 'losepercent' => ['-1']] as $setting => $values) {
+                $kept = get_module_setting($setting, 'haberdasher');
+                foreach ($values as $value) {
+                    set_module_setting($setting, $value, 'haberdasher');
+                    try { haberdasher_settings(); self::fail("$setting $value was read."); }
+                    catch (\DomainException $error) { self::assertSame('Invalid haberdasher settings.', $error->getMessage(), "$setting $value"); }
+                }
+                set_module_setting($setting, $kept, 'haberdasher');
+            }
+            self::assertSame(50, haberdasher_settings()['perpage']);
+        });
+    }
+
+    public function testHaberdasherBuysAndUpgradesInOneTransactionAndChangesNothingOnARefusal(): void
+    {
+        $this->haberdasher(function (int $id): void {
+            $lines = static fn (): array => array_column(db_query("SELECT message FROM debuglog WHERE actor=? AND message LIKE 'spent % gold %hat.' ORDER BY id", true, [$id]), 'message');
+            // 2.6's refusals in the story change nothing: no gold, more than the player has, less than the starting price.
+            self::hatCustomer($id, 0);
+            self::assertSame('nogold', haberdasher_purchase('buy', 1000)['result']);
+            self::hatCustomer($id, 5000);
+            self::assertSame('toomuch', haberdasher_purchase('buy', 5001)['result']);
+            $refused = haberdasher_purchase('buy', 999);
+            self::assertSame(['toolittle', 1000], [$refused['result'], $refused['starting']]);
+            self::assertSame([5000, 0, 0], self::hatState($id));
+            self::assertSame(5000, (int)$GLOBALS['session']['user']['gold']);
+            // Without "spend all", 0 is no amount, and the purchase is refused.
+            try { haberdasher_purchase('buy', 0); self::fail('An amount of 0 was accepted.'); }
+            catch (\DomainException $error) { self::assertNotSame(2600, $error->getCode()); }
+            // A buy at the starting price: the gold is taken and the size 1 hat made together.
+            $bought = haberdasher_purchase('buy', 1000);
+            self::assertSame(['bought', 1000, 1, 1000], [$bought['result'], $bought['amount'], $bought['size'], $bought['worth']]);
+            self::assertSame([4000, 1000, 1], self::hatState($id));
+            self::assertSame(4000, (int)$GLOBALS['session']['user']['gold']);
+            // A second buy is refused: 2.6 took the gold again and replaced the hat.
+            try { haberdasher_purchase('buy', 2000); self::fail('A second hat was bought.'); }
+            catch (\DomainException $error) {
+                self::assertSame([2600, 'You did not buy a hat: you already have one. Nothing was changed.'], [$error->getCode(), $error->getMessage()]);
+            }
+            self::assertSame([4000, 1000, 1], self::hatState($id));
+            // An upgrade below the improve percent (10 percent of the hat's 1000) is told in the story; at more, the hat grows.
+            $refused = haberdasher_purchase('upgrade', 99);
+            self::assertSame(['toolittle', 10], [$refused['result'], $refused['improvemin']]);
+            self::assertSame('toomuch', haberdasher_purchase('upgrade', 4001)['result']);
+            $upgraded = haberdasher_purchase('upgrade', 1000);
+            self::assertSame(['upgraded', 1000, 8, 2000], [$upgraded['result'], $upgraded['amount'], $upgraded['size'], $upgraded['worth']]);
+            self::assertSame([3000, 2000, 8], self::hatState($id));
+            // With "spend all" on, 0 spends every coin; then there is none to spend.
+            set_module_setting('spendall', '1', 'haberdasher');
+            $upgraded = haberdasher_purchase('upgrade', 0);
+            self::assertSame(['upgraded', 3000, 17, 5000], [$upgraded['result'], $upgraded['amount'], $upgraded['size'], $upgraded['worth']]);
+            self::assertSame([0, 5000, 17], self::hatState($id));
+            self::assertSame('nogold', haberdasher_purchase('upgrade', 0)['result']);
+            self::assertSame(['spent 1000 gold buying a hat.', 'spent 1000 gold upgrading their hat.', 'spent 3000 gold upgrading their hat.'], $lines());
+            // An upgrade that would leave the hat below a starting price raised since it was bought: 2.6 took the gold
+            // and threw the hat away.
+            set_module_setting('lowesthat', '100000', 'haberdasher');
+            self::hatCustomer($id, 50000);
+            try { haberdasher_purchase('upgrade', 50000); self::fail('The hat was thrown away.'); }
+            catch (\DomainException $error) {
+                self::assertSame([2600, 'You did not upgrade your hat: it would still be worth less than 100000 gold, the price of the basic model. Nothing was changed.'], [$error->getCode(), $error->getMessage()]);
+            }
+            self::assertSame([50000, 5000, 17], self::hatState($id));
+            set_module_setting('lowesthat', '1000', 'haberdasher');
+            // A hat is worth at most 2147483647 gold (with no improve percent, so that a small upgrade reaches the check).
+            set_module_pref('hatgold', 2147483000, 'haberdasher', $id);
+            $size = haberdasher_sizecalc($id);
+            set_module_setting('improvemin', '0', 'haberdasher');
+            try { haberdasher_purchase('upgrade', 1000); self::fail('A worth past the column was accepted.'); }
+            catch (\DomainException $error) {
+                self::assertSame([2600, 'You did not upgrade your hat: a hat can be worth at most 2147483647 gold. Nothing was changed.'], [$error->getCode(), $error->getMessage()]);
+            }
+            self::assertSame([50000, 2147483000, $size], self::hatState($id));
+            self::assertSame(['upgraded', 2147483647], [($top = haberdasher_purchase('upgrade', 647))['result'], $top['worth']]);
+            self::assertSame([49353, 2147483647, $size], self::hatState($id));
+            set_module_setting('improvemin', '10', 'haberdasher');
+            // An upgrade with no hat is refused: 2.6 took the gold and kept no hat.
+            db_query("DELETE FROM module_userprefs WHERE modulename='haberdasher' AND userid=?", true, [$id]);
+            try { haberdasher_purchase('upgrade', 1000); self::fail('A hat was upgraded that did not exist.'); }
+            catch (\DomainException $error) {
+                self::assertSame([2600, 'You did not upgrade your hat: you do not have one. Nothing was changed.'], [$error->getCode(), $error->getMessage()]);
+            }
+            self::assertSame([49353, 0, 0], self::hatState($id));
+            // A stored worth or size the game cannot read refuses the purchase and changes nothing.
+            foreach (['hatgold' => ['-5', 'x', '1.5'], 'hatsize' => ['-1', 'x']] as $pref => $values) {
+                foreach ($values as $value) {
+                    db_query("DELETE FROM module_userprefs WHERE modulename='haberdasher' AND userid=?", true, [$id]);
+                    set_module_pref($pref, $value, 'haberdasher', $id);
+                    self::hatCustomer($id, 50000);
+                    try { haberdasher_purchase('buy', 1000); self::fail("$pref $value was read."); }
+                    catch (\DomainException $error) { self::assertNotSame(2600, $error->getCode(), "$pref $value"); }
+                    self::assertSame(50000, (int)db_query('SELECT gold FROM accounts WHERE acctid=?', true, [$id])[0]['gold']);
+                }
+            }
+            db_query("DELETE FROM module_userprefs WHERE modulename='haberdasher' AND userid=?", true, [$id]);
+            // A failure after the gold is taken undoes the whole purchase: the gold, the worth and the debug log line
+            // together. A retry then buys the hat once.
+            self::hatCustomer($id, 5000);
+            $before = $lines();
+            db_query("ALTER TABLE module_userprefs ADD CONSTRAINT fixture_mt26_hat CHECK (modulename <> 'haberdasher' OR setting <> 'hatsize' OR value <> '8')");
+            try {
+                try { haberdasher_purchase('buy', 2000); self::fail('The failure was hidden.'); }
+                catch (\RuntimeException $error) { self::assertSame('Database operation failed.', $error->getMessage()); }
+            } finally { db_query('ALTER TABLE module_userprefs DROP CONSTRAINT fixture_mt26_hat'); }
+            self::assertSame([5000, 0, 0], self::hatState($id));
+            self::assertSame(5000, (int)$GLOBALS['session']['user']['gold']);
+            self::assertSame($before, $lines());
+            self::assertSame([['bought', 8], ['upgraded', 9]], [[($retry = haberdasher_purchase('buy', 2000))['result'], $retry['size']],
+                [($retry = haberdasher_purchase('upgrade', 200))['result'], $retry['size']]]);
+            self::assertSame([2800, 2200, 9], self::hatState($id));
+            // Closed: turned off, or the player dead.
+            db_query("UPDATE modules SET active=0 WHERE modulename='haberdasher'");
+            try { haberdasher_purchase('upgrade', 1000); self::fail('A closed shop sold a hat.'); }
+            catch (\DomainException $error) { self::assertSame('The haberdashery is closed.', $error->getMessage()); }
+            db_query("UPDATE modules SET active=1 WHERE modulename='haberdasher'");
+            db_query('UPDATE accounts SET alive=0 WHERE acctid=?', true, [$id]);
+            try {
+                self::hatCustomer($id, 2800);
+                try { haberdasher_purchase('upgrade', 1000); self::fail('The dead bought a hat.'); }
+                catch (\DomainException $error) { self::assertSame('The haberdashery is closed.', $error->getMessage()); }
+            } finally { db_query('UPDATE accounts SET alive=1 WHERE acctid=?', true, [$id]); }
+            self::assertSame([2800, 2200, 9], self::hatState($id));
+        });
+    }
+
+    public function testHaberdasherTakesWholeNumbersOfGoldOnly(): void
+    {
+        require_once 'modules/haberdasher.php';
+        // Whole numbers from 1; with "spend all" on, 0 or nothing too, which mean every coin (0). 2.6 read abs((int)),
+        // so "-500" bought a hat for 500 and "1e3" one for 1.
+        foreach ([[['amount' => '1000'], false, 1000], [['amount' => '1'], false, 1], [['amount' => '2147483647'], false, 2147483647],
+                  [['amount' => '1000'], true, 1000], [['amount' => '0'], true, 0], [['amount' => ''], true, 0], [[], true, 0]] as [$post, $spendall, $expected]) {
+            self::assertSame($expected, haberdasher_amount($post, $spendall), var_export($post, true));
+        }
+        foreach ([[['amount' => ''], false], [[], false], [['amount' => '0'], false], [['amount' => '-500'], false], [['amount' => '-500'], true],
+                  [['amount' => '1.5'], true], [['amount' => '1e3'], true], [['amount' => ' 5'], true], [['amount' => '5 '], true], [['amount' => '05'], true],
+                  [['amount' => 'abc'], true], [['amount' => ['5']], true], [['amount' => '99999999999999999999'], true]] as [$post, $spendall]) {
+            try { haberdasher_amount($post, $spendall); self::fail('Accepted ' . var_export($post, true)); }
+            catch (\InvalidArgumentException) { self::addToAssertionCount(1); }
+        }
+    }
+
+    public function testHaberdasherCustomerListPagesTheBioLineAndTheMarketStreetLink(): void
+    {
+        require_once 'lib/accounts.php';
+        $this->haberdasher(function (int $id): void {
+            self::assertSame([], db_query("SELECT userid FROM module_userprefs WHERE modulename='haberdasher' AND setting='hatsize' AND value>0"), 'Fixture invalid: a hat is on the list.');
+            $hash = (string)db_query('SELECT password FROM accounts WHERE acctid=?', true, [$id])[0]['password'];
+            $accounts = [];
+            try {
+                foreach (['HatFixtureA' => '3', 'HatFixtureB' => '9', 'HatFixtureC' => '3'] as $login => $size) {
+                    $accounts[$login] = resurrection_insert_account($login, $hash, '');
+                    db_query('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)', true, ['haberdasher', 'hatsize', $accounts[$login], $size]);
+                }
+                // A size of 0 is no hat, and is not listed.
+                db_query('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)', true, ['haberdasher', 'hatsize', $id, '0']);
+                $name = static fn (string $login): string => (string)db_query('SELECT name FROM accounts WHERE login=?', true, [$login])[0]['name'];
+                $rows = static fn (array $list): array => array_map(static fn (array $row): string => $row['name'] . ':' . (string)(int)$row['hatsize'], $list['rows']);
+                // Biggest first, then the older account; two to a page.
+                $first = haberdasher_listing(1, 2);
+                self::assertSame([3, 1, 0], [$first['total'], $first['page'], $first['offset']]);
+                self::assertSame([$name('HatFixtureB') . ':9', $name('HatFixtureA') . ':3'], $rows($first));
+                $second = haberdasher_listing(2, 2);
+                self::assertSame([3, 2, 2], [$second['total'], $second['page'], $second['offset']]);
+                self::assertSame([$name('HatFixtureC') . ':3'], $rows($second));
+                // A page past the last shows the last; 2.6 showed an empty table.
+                self::assertSame($second, haberdasher_listing(7, 2));
+                self::assertSame([3, 1, 0, 3], [...array_values(array_slice(haberdasher_listing(1, 50), 0, 3)), count(haberdasher_listing(1, 50)['rows'])]);
+                foreach ([[0, 2], [-1, 2], [1, 0]] as [$page, $perpage]) {
+                    try { haberdasher_listing($page, $perpage); self::fail("Page $page of $perpage was read."); }
+                    catch (\InvalidArgumentException) { self::addToAssertionCount(1); }
+                }
+                // The bio line: a size the game can read, and only a hat.
+                foreach ([$accounts['HatFixtureB'] => 'Hat Size: 9', $id => null] as $who => $line) {
+                    $GLOBALS['output'] = '';
+                    modulehook('biostat', ['acctid' => $who], false, 'haberdasher');
+                    $shown = trim(html_entity_decode(strip_tags((string)$GLOBALS['output']), ENT_QUOTES));
+                    self::assertSame($line ?? '', $shown, (string)$who);
+                }
+                db_query("UPDATE module_userprefs SET value='x' WHERE modulename='haberdasher' AND setting='hatsize' AND userid=?", true, [$accounts['HatFixtureB']]);
+                $GLOBALS['module_prefs'] = []; $GLOBALS['output'] = '';
+                modulehook('biostat', ['acctid' => $accounts['HatFixtureB']], false, 'haberdasher');
+                self::assertSame('', trim(strip_tags((string)$GLOBALS['output'])), 'a size the game cannot read is not shown');
+            } finally {
+                foreach ($accounts as $account) {
+                    db_query('DELETE FROM accounts_output WHERE acctid=?', true, [$account]);
+                    db_query('DELETE FROM accounts WHERE acctid=?', true, [$account]);
+                }
+            }
+            // The shop's link is on Market Street in the capital only (2.6 dropped the other villages).
+            $capital = getsetting('villagename', LOCATION_FIELDS);
+            foreach ([$capital => true, "O'Reilly \\ village" => false] as $location => $listed) {
+                $GLOBALS['navbysection'] = []; $GLOBALS['navschema'] = [];
+                $GLOBALS['session']['user']['location'] = $location;
+                modulehook('village', ['marketnav' => 'Market Street', 'schemas' => ['marketnav' => 'village']], false, 'haberdasher');
+                $navs = json_encode($GLOBALS['navbysection'], JSON_THROW_ON_ERROR);
+                self::assertSame($listed, str_contains($navs, 'runmodule.php?module=haberdasher'), $location);
+                self::assertSame($listed, str_contains($navs, 'Market Street'), $location);
+            }
+        });
+    }
+
+    public function testHaberdasherDragonKillKeepsOrBurnsTheHatAndTheUserEditorGetsText(): void
+    {
+        $this->haberdasher(function (int $id): void {
+            $kill = static function (): string {
+                $GLOBALS['output'] = '';
+                modulehook('dragonkilltext', [], false, 'haberdasher');
+                return trim(html_entity_decode(strip_tags((string)$GLOBALS['output']), ENT_QUOTES));
+            };
+            $hat = static function (int $worth) use ($id): void {
+                set_module_pref('hatgold', $worth, 'haberdasher', $id);
+                haberdasher_sizecalc($id);
+            };
+            $state = static function () use ($id): array { $GLOBALS['module_prefs'] = []; return [haberdasher_worth($id), haberdasher_stored_size($id, true)]; };
+            // losepercent 0, the default: the hat is kept as it was, and nothing is said; a worth the game cannot read is
+            // not read at all, as 2.6 did not read it then.
+            $hat(5000);
+            self::assertSame([5000, 17], $state());
+            self::assertSame('', $kill());
+            self::assertSame([5000, 17], $state());
+            set_module_pref('hatgold', 'x', 'haberdasher', $id);
+            self::assertSame('', $kill());
+            // Above 0: the hat loses that share of its worth, rounded down, and its size is worked out again.
+            set_module_setting('losepercent', '50', 'haberdasher');
+            $hat(5001);
+            self::assertSame("You find a hat nearby, somewhat burnt, but still wearable.", $kill());
+            self::assertSame([2501, 10], $state());
+            // At or below the starting price it is burnt and gone (2.6's "<="): 2000 less half is 1000, the price.
+            $hat(2000);
+            self::assertSame("You find a hat nearby, but it's too badly burnt to be worth wearing.", $kill());
+            self::assertSame([0, 0], $state());
+            // No hat: nothing happens.
+            self::assertSame('', $kill());
+            self::assertSame([0, 0], $state());
+            // A worth the game cannot read, where it would be read, is left as it is and logged, and the kill goes on
+            // (maintenance task 26's follow-up; the full kill is testHaberdasherNeverRefusesADragonKill...).
+            set_module_pref('hatgold', 'x', 'haberdasher', $id);
+            $logged = self::failureLines(static function () use ($kill): void { self::assertSame('', $kill()); });
+            self::assertSame([self::haberdasherFailure("if (\$worth === false) throw new DomainException('Invalid hat worth.');")], $logged);
+            self::assertSame('x', self::rawHat($id)['hatgold']);
+            set_module_pref('hatgold', 0, 'haberdasher', $id);
+            // The user editor (resurrection_user_module_save()) checks what validateprefs returns as text: the size the
+            // worth gives, and no worth below the starting price, as 2.6 worked them out.
+            $validate = static fn (array $args): array => modulehook('validateprefs', $args, true, 'haberdasher');
+            self::assertSame(['hatgold' => '5000', 'hatsize' => '17'], $validate(['hatgold' => '5000', 'hatsize' => '1']));
+            self::assertSame(['hatgold' => '1000', 'hatsize' => '1'], $validate(['hatgold' => '1000', 'hatsize' => '0']));
+            self::assertSame(['hatgold' => '0', 'hatsize' => '0'], $validate(['hatgold' => '999', 'hatsize' => '3']));
+            self::assertSame(['hatgold' => '0', 'hatsize' => '0'], $validate(['hatgold' => '-5', 'hatsize' => '3']));
+            // Only a numeric size is worked out, and only with a worth, as in 2.6.
+            self::assertSame(['hatgold' => '5000', 'hatsize' => 'x'], $validate(['hatgold' => '5000', 'hatsize' => 'x']));
+            self::assertSame(['hatsize' => '4'], $validate(['hatsize' => '4']));
+            // Settings the game cannot read: the editor is told, and the hat is not changed.
+            set_module_setting('sizebase', 'x', 'haberdasher');
+            self::assertSame("Deimos' Haberdashery's settings cannot be read, so the hat was not changed.", $validate(['hatgold' => '5000', 'hatsize' => '1'])['validation_error'] ?? null);
+        });
+    }
+
+    /**
+     * Maintenance task 26's follow-up: the haberdashery never refuses a Dragon kill. Its dragonkilltext hook runs inside
+     * the Dragon's own transaction (lib/dragon_outcomes.php), where a DomainException undid the kill for every player
+     * (dragon.php answered "Dragon state changed or is unavailable. Nothing was changed."). Settings the game cannot
+     * read, stored directly as the settings form cannot store them, now leave the hat exactly as it is, write one
+     * failure line with no player value in it, and the kill completes. At 1ec423c each kill here threw "Invalid
+     * haberdasher settings." and the Dragon was not slain.
+     */
+    public function testHaberdasherNeverRefusesADragonKillOverSettingsTheGameCannotRead(): void
+    {
+        $this->haberdasher(function (int $id): void {
+            set_module_setting('losepercent', '50', 'haberdasher');
+            set_module_pref('hatgold', 5000, 'haberdasher', $id);
+            haberdasher_sizecalc($id);
+            self::assertSame(['hatgold' => '5000', 'hatsize' => '17'], self::rawHat($id));
+            // A multiplier the form refuses, and a loss percent it refuses: each is read before the hat is touched.
+            foreach (['sizebase' => 'x', 'losepercent' => 'x'] as $setting => $value) {
+                $kept = get_module_setting($setting, 'haberdasher');
+                set_module_setting($setting, $value, 'haberdasher');
+                $kills = (int)db_query('SELECT dragonkills FROM accounts WHERE acctid=?', true, [$id])[0]['dragonkills'];
+                $logged = self::failureLines(static function () use ($id): void { self::dragonKill($id); });
+                self::assertSame($kills + 1, (int)db_query('SELECT dragonkills FROM accounts WHERE acctid=?', true, [$id])[0]['dragonkills'], "$setting $value");
+                self::assertSame(['hatgold' => '5000', 'hatsize' => '17'], self::rawHat($id), "$setting $value");
+                self::assertSame([self::haberdasherFailure("throw new DomainException('Invalid haberdasher settings.', 0, \$error);")], $logged, "$setting $value");
+                self::assertStringNotContainsString('5000', $logged[0]);
+                set_module_setting($setting, $kept, 'haberdasher');
+            }
+            // Settings it can read: the kill burns the hat as before (half of 5001, rounded down, is lost).
+            set_module_pref('hatgold', 5001, 'haberdasher', $id);
+            $logged = self::failureLines(static function () use ($id): void {
+                self::assertStringContainsString('You find a hat nearby, somewhat burnt, but still wearable.', self::dragonKill($id));
+            });
+            self::assertSame([], $logged);
+            self::assertSame(['hatgold' => '2501', 'hatsize' => '10'], self::rawHat($id));
+        });
+    }
+
+    /**
+     * Maintenance task 26's follow-up: with a loss percent above 0, a hat's worth the game cannot read leaves the hat as
+     * it is, is logged, and the kill completes. At 1ec423c the kill threw "Invalid hat worth." and was undone.
+     */
+    public function testHaberdasherNeverRefusesADragonKillOverAHatWorthTheGameCannotRead(): void
+    {
+        $this->haberdasher(function (int $id): void {
+            set_module_setting('losepercent', '50', 'haberdasher');
+            set_module_pref('hatgold', 'x', 'haberdasher', $id);
+            set_module_pref('hatsize', 17, 'haberdasher', $id);
+            $kills = (int)db_query('SELECT dragonkills FROM accounts WHERE acctid=?', true, [$id])[0]['dragonkills'];
+            $logged = self::failureLines(static function () use ($id): void {
+                self::assertStringNotContainsString('You find a hat nearby', self::dragonKill($id));
+            });
+            self::assertSame($kills + 1, (int)db_query('SELECT dragonkills FROM accounts WHERE acctid=?', true, [$id])[0]['dragonkills']);
+            self::assertSame(['hatgold' => 'x', 'hatsize' => '17'], self::rawHat($id));
+            self::assertSame([self::haberdasherFailure("if (\$worth === false) throw new DomainException('Invalid hat worth.');")], $logged);
+        });
+    }
+
+    /**
+     * A real Dragon kill for the fixture account, as dragon.php runs it: resurrection_dragon_complete() inside
+     * resurrection_player_mutation(), with the session hydrated as lib/forcednavigation.php hydrates it. Returns the
+     * page's text. The news and debug log lines the kill writes are removed; haberdasher() puts the account back.
+     */
+    private static function dragonKill(int $id): string
+    {
+        // The name and title helpers load the database wrapper, which installs the application's error handler once.
+        $installs = !in_array(realpath('lib/errorhandling.php'), get_included_files(), true);
+        foreach (['dragon_outcomes', 'names', 'titles'] as $library) require_once 'lib/' . $library . '.php';
+        if ($installs) restore_error_handler();
+        self::hatCustomer($id, 100);
+        $user = &$GLOBALS['session']['user'];
+        $GLOBALS['session']['bufflist'] = \Resurrection\Game\BuffState::read($user['bufflist'], $user);
+        $GLOBALS['companions'] = \Resurrection\Game\CompanionState::read($user['companions']);
+        $user['dragonpoints'] = \Resurrection\Game\DragonPointState::history($user['dragonpoints']);
+        $user['prefs'] = \Resurrection\Security\PreferenceState::read($user['prefs']);
+        unset($user);
+        $news = (int)(db_query('SELECT MAX(newsid) AS id FROM news')[0]['id'] ?? 0);
+        $debug = (int)(db_query('SELECT MAX(id) AS id FROM debuglog')[0]['id'] ?? 0);
+        $GLOBALS['output'] = '';
+        try {
+            resurrection_player_mutation(static function (): void { resurrection_dragon_complete(false); });
+            return trim(html_entity_decode(strip_tags((string)$GLOBALS['output']), ENT_QUOTES));
+        } finally {
+            db_query('DELETE FROM news WHERE newsid>? AND accountid=?', true, [$news, $id]);
+            db_query("DELETE FROM debuglog WHERE id>? AND actor=? AND message LIKE 'slew the dragon%'", true, [$debug, $id]);
+            $GLOBALS['output'] = '';
+        }
+    }
+
+    /** The hat's preferences as the database holds them, unread. */
+    private static function rawHat(int $id): array
+    {
+        $rows = db_query("SELECT setting,value FROM module_userprefs WHERE modulename='haberdasher' AND userid=? AND setting IN ('hatgold','hatsize') ORDER BY setting", true, [$id]);
+        return array_column($rows, 'value', 'setting');
+    }
+
+    /**
+     * The lines FailureLog::record() writes while $run runs, from a log file of its own.
+     * @return list<string>
+     */
+    private static function failureLines(\Closure $run): array
+    {
+        $log = (string)tempnam(sys_get_temp_dir(), 'rz-haberdasher-');
+        $saved = ini_set('error_log', $log);
+        try {
+            $run();
+            $lines = (array)file($log, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        } finally {
+            ini_set('error_log', (string)$saved);
+            @unlink($log);
+        }
+        // error_log() to a file starts each line with a date in brackets; the line itself follows it.
+        return array_values(array_map(static fn (string $line): string => (string)preg_replace('/^\[[^\]]*\] /', '', $line), $lines));
+    }
+
+    /** The failure line for the DomainException the haberdasher throws at $statement, its one line in the module. */
+    private static function haberdasherFailure(string $statement): string
+    {
+        $source = (string)file_get_contents('modules/haberdasher.php');
+        $lines = array_keys(array_filter(explode("\n", $source), static fn (string $line): bool => str_contains($line, $statement)));
+        self::assertCount(1, $lines, $statement);
+        $page = basename((string)($_SERVER['SCRIPT_NAME'] ?? ($_SERVER['PHP_SELF'] ?? 'cli')));
+        return 'Resurrection: ' . preg_replace('/[^A-Za-z0-9_.\/\\\\-]/', '?', $page) . ' failed: DomainException at modules/haberdasher.php:' . ($lines[0] + 1);
     }
 
     /**

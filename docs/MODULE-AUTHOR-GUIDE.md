@@ -10,11 +10,11 @@ asks of a module, with the helper to use.
 Words in `code font` are functions, hooks, classes, constants, settings or files exactly as the code names them
 (`tests/tooling/test_module_author_guide.py` checks that each one exists). `mymodule` stands for your module's name.
 
-**Only the 24 bundled modules install.** The Modules page installs a module only if it is in
-`resurrection_bundled_modules()` (`resurrection_module_bundled()`); any other installed module may only be deactivated.
-A module you write runs on a Resurrection server only after it is admitted into a release (section 9). Resurrection was
-finished at 1.0.0, and `1.1.0` adds only the tasks Jim Lunsford names, so it admits no new module
-(`docs/MODULE-POLICY.md`).
+**Only the bundled modules install**: 1.1.2's 24 and, since maintenance task 26, Deimos' Haberdashery
+(`modules/haberdasher.php`), the first admitted from the module archive. The Modules page installs a module only if it
+is in `resurrection_bundled_modules()` (`resurrection_module_bundled()`); any other installed module may only be
+deactivated. A module you write runs on a Resurrection server only after it is admitted into a release (section 9). A
+module from the archive is admitted one at a time, only when Jim Lunsford names it in a task (`docs/MODULE-POLICY.md`).
 
 Module code is trusted PHP. It runs with the game's full rights over the database and the server, so these rules are
 what keeps a module from undoing the game's protections. They are not a sandbox.
@@ -581,14 +581,20 @@ and stores the new version. So:
 
 - **The review.** Its provenance, licensing, author attribution, dependencies, runtime compatibility, database
   behavior, security, gameplay behavior and fit with the release goals are reviewed, with every support file and asset.
-  A module is admitted as a specific version, "APPROVED FOR RESURRECTION". Archive-only modules and the Cities module
-  are not admitted.
-- **Certification.** It is certified as the 24 were (`docs/BUNDLED-MODULE-CERTIFICATION.md`): install, activate,
-  deactivate, reactivate, reinstall, its settings and preferences, its hooks, events and gameplay, and all modules
-  active together, with tests in `tests/unit/ModuleCertificationTest.php`.
+  A module is admitted as a specific version, "APPROVED FOR RESURRECTION", with a component record in
+  `docs/LICENSING-AND-PROVENANCE.md`. A module from the archive is admitted only when a task names it, and the kinds
+  `docs/MODULE-POLICY.md` keeps out are not admitted.
+- **Certification.** It is certified as the bundled modules were (`docs/BUNDLED-MODULE-CERTIFICATION.md`): install,
+  activate, deactivate, reactivate, reinstall, its settings and preferences, its hooks, events and gameplay, and all
+  modules active together, with tests in `tests/unit/ModuleCertificationTest.php`.
 - **Registration.** It is added to `resurrection_bundled_modules()` and `resurrection_bundled_module_versions()`, and
   the rules in this guide hold: the entry guard, no inline script or style, POST and CSRF for every change, no secret
   in a kept page and no unreviewed SQL. The tests named in each section must pass.
+- **On by default.** A module a fresh install turns on is also in `resurrection_recommended_modules()`. An upgraded game
+  gets it from a step in `upgrades/` that installs and activates it with the fresh install's own functions,
+  `resurrection_install_bundled_module()` and `resurrection_activate_installed_modules()`, as
+  `upgrades/0011-haberdasher.php` does for Deimos' Haberdashery: a module upgrade (section 8) runs only for a module
+  already installed. `tests/unit/UpgradeTest.php` holds the upgraded game equal to a fresh install.
 - **The record.** Every behavior it adds or changes is recorded in `docs/CHANGES-FROM-1.1.2.md`.
 
 ## What 1.1.2 had that is gone

@@ -37,7 +37,7 @@ foreach ($_POST as $field => $value) {
     if (!array_key_exists($prefName, $prefInfo['prefs'] ?? [])) {
         resurrection_prefs_refuse(400, 'Unknown user preference.');
     }
-    // None of the 24 bundled modules exposes user_/check_ preferences. Keep
+    // None of the 25 bundled modules exposes user_/check_ preferences. Keep
     // future modules fail-closed until their value descriptor has a typed parser.
     resurrection_prefs_refuse(400, 'Unsupported user preference descriptor.');
 }

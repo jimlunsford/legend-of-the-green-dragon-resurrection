@@ -50,8 +50,9 @@ OPERATOR = {}
 UNLABELLED_TYPES = {'hidden', 'submit', 'button', 'reset', 'image'}
 
 # Phase 6 task 8 (S5): the pages whose inputs the readiness review found unlabelled, and the pages whose radio buttons and
-# checkboxes were 20px targets.
-S5_LABELLED = ['list.php', 'modules/cedrikspotions.php', 'modules/dag/run.php', 'modules/dag/misc_functions.php']
+# checkboxes were 20px targets. Maintenance task 26 added Deimos' Haberdashery's gold box, which 2.6 left unlabelled.
+S5_LABELLED = ['list.php', 'modules/cedrikspotions.php', 'modules/dag/run.php', 'modules/dag/misc_functions.php',
+               'modules/haberdasher.php']
 S5_CHOICES = ['create.php', 'modules/cedrikspotions.php', 'modules/dag/misc_functions.php', 'companions.php', 'modules.php']
 # The small links that are 44px tap targets: the write-mail icon (class rz-tap), and the module list's links, each inside
 # an rz-tap-wrap span because the about pages keep 1.1.2's markup (test_license_text.py). File => (links, how).
@@ -347,7 +348,9 @@ class PhoneTablesTest(unittest.TestCase):
     STACK = {'create.php': 'rawoutput(\'<table class="rz-stack"><tr><td><label for="create-name">',
              'companions.php': "rawoutput(\"</h3><table width='100%' class='rz-stack'>\");",
              'mounts.php': "rawoutput(\"</h3><table class='rz-stack'>\");"}
+    # Maintenance task 26: Deimos' Customer List, whose 2.6 table set its own grid colour (bgcolor).
     FIT = {'list.php': 'resurrection_presentation("grid-fit")', 'modules/dag/run.php': 'resurrection_presentation("grid-fit")',
+           'modules/haberdasher.php': 'resurrection_presentation("grid-fit")',
            'hof.php': "rawoutput(\"<table cellspacing='0' cellpadding='2' align='center' class='rz-fit'>\");"}
 
     @classmethod

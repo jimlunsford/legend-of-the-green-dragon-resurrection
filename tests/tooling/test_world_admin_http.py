@@ -124,7 +124,8 @@ class WorldAdminHttpTests(unittest.TestCase):
             cls.hash = cls.php_eval("echo password_hash(" + json.dumps(home.PASSWORD) + ", PASSWORD_BCRYPT, ['cost' => 4]);")
             cls.modules = {row['modulename']: int(row['active']) for row in cls.query(
                 'SELECT modulename,active FROM modules WHERE modulename IN (?,?,?,?,?)', list(MODULES))}
-            # The Cities module is not part of this game (CLAUDE.md, "Hard exclusions"): the race villages are no place here.
+            # The Cities module is not part of this game (no task has admitted it, docs/MODULE-POLICY.md): the race villages
+            # are no place here.
             if cls.query("SELECT modulename FROM modules WHERE modulename='cities'"):
                 raise AssertionError('the Cities module is installed')
             cls.query('UPDATE modules SET active=1 WHERE modulename IN (?,?)', ['dag', 'drinks'])

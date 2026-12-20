@@ -14,6 +14,10 @@ LIMIT = 40_000
 # What a reader of the notes needs, each a section of its own.
 SECTIONS = ['## What changed since 1.0.0', '## Upgrading', '## After upgrading, check', '## Before 1.1.0',
             '## Known issues', '## Licenses and credits', '## Status']
+# The upgrade steps 1.1.0 ships (`git ls-tree v1.1.0 upgrades/`).
+STEPS_1_1_0 = ('0001-account-mail', '0002-signin-limits', '0003-utf8-seed-text', '0004-anonymous-form-secret',
+               '0005-abuse-limits', '0006-plain-login-banner', '0007-update-check', '0008-game-settings-cleanup',
+               '0009-instantexp-stored-as-shown', '0010-mail-from-name')
 
 
 def slug(text):
@@ -36,7 +40,14 @@ class ReleaseNotesSizeTests(unittest.TestCase):
         upgrading = text[text.index('## Upgrading'):text.index('## After upgrading, check')]
         for source in ['1.1.0-rc.3', '1.1.0-rc.2', '1.1.0-rc.1', '1.0.0', '1.0.0-rc.1']:
             self.assertIn(f'**From `{source}`', upgrading)
-        for step in sorted(path.stem for path in (ROOT / 'upgrades').glob('0*.php')):
+        # The steps 1.1.0 ships, as at the tag v1.1.0. A step added after it (maintenance task 26's 0011-haberdasher,
+        # toward 1.2.0) is not 1.1.0's, so these notes do not name it; every step file in the tree is one of these or
+        # sorts after them.
+        steps = sorted(path.stem for path in (ROOT / 'upgrades').glob('0*.php'))
+        for step in steps:
+            self.assertTrue(step in STEPS_1_1_0 or step > STEPS_1_1_0[-1], step)
+        for step in STEPS_1_1_0:
+            self.assertIn(step, steps)
             if step != '0001-account-mail':
                 self.assertIn(f'`{step}`', upgrading)
         # The staff actions that asked only in the browser ask on a page from the server since task 20.

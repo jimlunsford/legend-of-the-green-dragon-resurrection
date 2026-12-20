@@ -13421,6 +13421,109 @@ function MODULE_run() {
             for row in savedprefs: pref(row['setting'],row['value'])
             self.query('UPDATE modules SET active=0')
 
+    def test_module_haberdasher_pages_post_replay_and_list(self):
+        """Maintenance task 26: Deimos' Haberdashery (modules/haberdasher.php), the first module admitted from the archive,
+        on the game's own pages. Buying and upgrading are POSTs with the form token and a one-use action token: 2.6 bought
+        on op=bought with the amount in the request, so the same request bought again. A replay, a missing form token, an
+        amount that is not a whole number and a refusal change nothing; the customer list fits a phone (rz-fit, no grid
+        colour of its own) and pages; the shop's link is on Market Street in the capital. The PHPUnit tests
+        (ModuleCertificationTest, testHaberdasher*) hold the purchase's rules and its one transaction."""
+        player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
+        admin=self.query('SELECT acctid FROM accounts WHERE login=?',['FixtureAdmin'])[0]['acctid']
+        prior=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
+        active=self.query('SELECT active FROM modules WHERE modulename=?',['haberdasher'])[0]['active']
+        saved=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['haberdasher'])
+        savedprefs=self.query('SELECT setting,userid,value FROM module_userprefs WHERE modulename=?',['haberdasher'])
+        call=self._security_client()
+        def request(url,fields=None):
+            self._security_allow(player,url); return call(url,fields)
+        def state():
+            return (self.query('SELECT gold FROM accounts WHERE acctid=?',[player])[0]['gold'],
+                    self.query('SELECT setting,value FROM module_userprefs WHERE modulename=? AND userid=? ORDER BY setting',['haberdasher',player]),
+                    self.query("SELECT COUNT(*) AS n FROM debuglog WHERE actor=? AND message LIKE 'spent % gold %hat.'",[player])[0]['n'])
+        def page(op):
+            url='runmodule.php?module=haberdasher&op='+op; before=state(); status,body=request(url)
+            self.assertEqual(200,status,body[-1500:]); self.assertEqual(before,state(),op+' changes nothing')
+            return body
+        def post(kind,amount,expected,form=None):
+            action='runmodule.php?module=haberdasher&op='+('bought' if kind=='buy' else 'upgraded')
+            # A replay is sent as the page that held the form was: the address allowed, the token spent.
+            if form is not None: self._security_allow(player,action)
+            fields=form if form is not None else self._security_fields(page(kind),action)
+            status,body=call(action,{**fields,'amount':amount})
+            self.assertEqual(expected,status,body[-1500:]); return fields,body
+        text=lambda body: re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',body)))
+        try:
+            self.query('UPDATE modules SET active=1 WHERE modulename=?',['haberdasher'])
+            # No hat: the two preferences at their defaults, as the game writes them on a player's first read
+            # (get_module_pref()), so that a page that only reads them changes nothing.
+            self.query('DELETE FROM module_userprefs WHERE modulename=?',['haberdasher'])
+            for key in ['hatgold','hatsize']: self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('haberdasher',?,?,'0')",[key,player])
+            self.query("UPDATE accounts SET gold=5000,alive=1,location=(SELECT value FROM settings WHERE setting='villagename') WHERE acctid=?",[player])
+            # The village: the shop is on Market Street.
+            status,body=request('village.php'); self.assertEqual(200,status)
+            self.assertIn('runmodule.php?module=haberdasher',body); self.assertIn("Deimos' Haberdashery",text(body))
+            self.assertIn('You currently do not have a hat.',text(page('')))
+            # The buy page's form: a labelled gold box, the form token and an action token.
+            body=page('buy')
+            self.assertIn('Hats start at 1000 gold, for the basic model.',text(body))
+            box=re.search(r"<input name='amount' id='([^']+)' inputmode='numeric'>",body)
+            self.assertIsNotNone(box,body[-2500:]); self.assertRegex(body,r'<label for=["\']'+re.escape(box.group(1))+r'["\']')
+            # No form token: refused before the module runs. Not a whole number from 1: refused, the token spent.
+            fields=self._security_fields(body,'runmodule.php?module=haberdasher&op=bought'); before=state()
+            self.assertEqual(403,call('runmodule.php?module=haberdasher&op=bought',{'action_token':fields['action_token'],'amount':'1000'})[0])
+            for amount in ['-500','1e3','','0','1.5']:
+                _,refused=post('buy',amount,400); self.assertEqual(before,state(),amount)
+                self.assertIn('You did not buy a hat: the gold to spend must be a whole number from 1. Nothing was changed.',text(refused))
+            # Below the starting price, or more than the player has: told in the story, and nothing changes.
+            _,body=post('buy','999',200); self.assertIn('You need to spend at least 1000 gold on a hat.',text(body)); self.assertEqual(before,state())
+            _,body=post('buy','5001',200); self.assertIn("as you don't have that much gold",text(body)); self.assertEqual(before,state())
+            # A buy: the gold taken and the hat made together, once.
+            fields,body=post('buy','2000',200)
+            self.assertIn('You pay Deimos his 2000 gold and are now the proud owner of a size 8 hat.',text(body))
+            bought=state(); self.assertEqual(('3000',[{'setting':'hatgold','value':'2000'},{'setting':'hatsize','value':'8'}],str(int(before[2])+1)),bought)
+            _,body=post('buy','2000',409,fields); self.assertEqual(bought,state(),'a replay buys nothing')
+            _,body=post('buy','1000',409); self.assertIn('You did not buy a hat: you already have one. Nothing was changed.',text(body))
+            self.assertEqual(bought,state())
+            # The upgrade page shows the hat and stores nothing; below the improve percent is told in the story.
+            self.assertIn('Your size 8 hat is worth 2000 gold so far.',text(page('upgrade')))
+            _,body=post('upgrade','199',200); self.assertIn('You need to improve your hat by at least 10 percent.',text(body)); self.assertEqual(bought,state())
+            fields,body=post('upgrade','1000',200)
+            self.assertIn('You now have a size 12 hat, worth 3000 gold!',text(body))
+            upgraded=state(); self.assertEqual(('2000',[{'setting':'hatgold','value':'3000'},{'setting':'hatsize','value':'12'}],str(int(bought[2])+1)),upgraded)
+            _,body=post('upgrade','1000',409,fields); self.assertEqual(upgraded,state(),'a replay upgrades nothing')
+            # The customer list: biggest first, one to a page here, fitting a phone, with its page links.
+            self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('haberdasher','hatsize',?,'3')",[admin])
+            self.query("UPDATE module_settings SET value='1' WHERE modulename='haberdasher' AND setting='perpage'")
+            def listed(body):
+                part=body[body.index('rz-grid rz-fit'):]; return part[:part.index('</table>')]
+            body=page('listing')
+            self.assertIn("<table border='0' cellpadding='2' cellspacing='1' align='center' class='rz-grid rz-fit'>",body)
+            self.assertNotRegex(listed(body),r'(?i)bgcolor=|style=')
+            self.assertIn('trhilight',listed(body)); self.assertEqual('1. 12',text(listed(body)).split('Race')[1].strip()[:5])
+            for number in ['1','2']: self.assertIn('runmodule.php?module=haberdasher&amp;op=listing&amp;page='+number,body)
+            second=page('listing&page=2')
+            self.assertNotIn('trhilight',listed(second)); self.assertEqual('2. 3',text(listed(second)).split('Race')[1].strip()[:4])
+            self.assertEqual(listed(second),listed(page('listing&page=99')),'a page past the last shows the last')
+            for bad in ['0','-1','x','2.5']:
+                url='runmodule.php?module=haberdasher&op=listing&page='+bad; before=state()
+                status,body=request(url); self.assertEqual(400,status,bad); self.assertEqual(before,state())
+                self.assertIn("There is no such page of Deimos' Customer List. Nothing was changed.",text(body))
+            # A setting the game cannot read closes the shop, on every page.
+            self.query("UPDATE module_settings SET value='0' WHERE modulename='haberdasher' AND setting='perpage'")
+            for op in ['','buy','listing']:
+                status,body=request('runmodule.php?module=haberdasher&op='+op); self.assertEqual(409,status,op)
+                self.assertIn("Deimos' Haberdashery is closed. Nothing was changed.",text(body))
+            self.assertEqual(upgraded,state())
+        finally:
+            self.query('UPDATE accounts SET '+','.join('`'+k+'`=?' for k in prior if k!='acctid')+' WHERE acctid=?',[*[v for k,v in prior.items() if k!='acctid'],player])
+            self.query('DELETE FROM module_settings WHERE modulename=?',['haberdasher'])
+            for row in saved: self.query('INSERT INTO module_settings (modulename,setting,value) VALUES (?,?,?)',['haberdasher',row['setting'],row['value']])
+            self.query('DELETE FROM module_userprefs WHERE modulename=?',['haberdasher'])
+            for row in savedprefs: self.query('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)',['haberdasher',row['setting'],row['userid'],row['value']])
+            self.query("DELETE FROM debuglog WHERE actor=? AND message LIKE 'spent % gold %hat.'",[player])
+            self.query('UPDATE modules SET active=? WHERE modulename=?',[active,'haberdasher'])
+
     def test_module_purchases_post_csrf_replay_and_effects(self):
         class NoRedirect(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, *args): return None

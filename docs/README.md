@@ -144,8 +144,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [PETITION-ADMIN-AUTHORITY-20261015.md](PETITION-ADMIN-AUTHORITY-20261015.md): petition administration
   (2026-10-15).
 - [BUNDLED-MODULE-CERTIFICATION.md](BUNDLED-MODULE-CERTIFICATION.md) and
-  [BUNDLED-MODULE-CERTIFICATION.json](BUNDLED-MODULE-CERTIFICATION.json): the certification of the 24 bundled
-  modules, 24 PASS, and its data (2026-09-13 to 2026-10-15).
+  [BUNDLED-MODULE-CERTIFICATION.json](BUNDLED-MODULE-CERTIFICATION.json): the certification of the bundled
+  modules and its data: 1.1.2's 24, 24 PASS (2026-09-13 to 2026-10-15), and since maintenance task 26 Deimos'
+  Haberdashery, the first admitted from the archive, 25 PASS (2026-12-19).
 - [BAN-ADMIN-AUTHORITY-20261016.md](BAN-ADMIN-AUTHORITY-20261016.md): ban administration (2026-10-16).
 - [BAN-MESSAGE-AND-ID-COOKIE-20261016.md](BAN-MESSAGE-AND-ID-COOKIE-20261016.md): the ban message and the player ID
   cookie (2026-10-16).
@@ -478,6 +479,11 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   and the items found and not changed (2026-12-05).
 - [MAINT25-20261219.md](MAINT25-20261219.md) records maintenance task 25, `1.2.0-dev`, robots.txt, the sitemap,
   the public pages listed, the host rules and the checks (2026-12-19).
+- [MAINT26-20261219.md](MAINT26-20261219.md): maintenance task 26, Deimos' Haberdashery, the first module from the
+  archive: Jim's decisions (archive modules one at a time, by name; the Cities rule gone; this one on by default), the
+  review and its component record, the port and each change from 2.6, the registration and upgrade step `0011`, the
+  certification, the tests (each new one failing without the change), the local runs and the items found and not
+  changed (2026-12-19).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of
