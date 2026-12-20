@@ -145,6 +145,8 @@ final class ArtTest extends TestCase
         'cedrikspotions' => 'inn', 'dag' => 'inn', 'drinks' => 'inn', 'lovers' => 'inn', 'sethsong' => 'inn',
         // Deimos' Haberdashery (maintenance task 26's follow-up): a Market Street shop, as Crazy Audrey's is.
         'crazyaudrey' => 'village', 'haberdasher' => 'village', 'outhouse' => 'forest',
+        // Thornquill's Gallery (maintenance task 31): a Market Street shop beside the haberdashery.
+        'gallery' => 'village',
     ];
 
     /**
@@ -224,8 +226,8 @@ final class ArtTest extends TestCase
             self::assertSame(Art::FALLBACK, Art::place('runmodule.php', $module), $module);
             self::assertSame($fallback, Art::scene('runmodule.php', Art::PLAYER, self::names([], 'Daily News'), null, $module), $module);
         }
-        // Every bundled module is listed once here or in the mapped list: 26.
-        self::assertCount(26, array_unique(array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES)));
+        // Every bundled module is listed once here or in the mapped list: 27.
+        self::assertCount(27, array_unique(array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES)));
         $bundled = array_map(static fn (string $f): string => basename($f, '.php'), glob(Art::ASSETS . '/../modules/*.php') ?: []);
         sort($bundled);
         $listed = array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES);

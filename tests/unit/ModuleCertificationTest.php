@@ -319,9 +319,9 @@ final class ModuleCertificationTest extends TestCase
             self::assertSame($beforeEvents, db_query('SELECT event_type,event_chance FROM module_event_hooks WHERE modulename=? ORDER BY event_type', true, [$module]));
             self::assertTrue(activate_module($module), $module);
         }
-        // All 26 bundled modules active together (maintenance task 26 added Deimos' Haberdashery to 1.1.2's 24, and
-        // maintenance task 28 Multiple Cities).
-        self::assertSame('26', db_query('SELECT COUNT(*) AS n FROM modules WHERE active=1')[0]['n']);
+        // All 27 bundled modules active together (maintenance task 26 added Deimos' Haberdashery to 1.1.2's 24,
+        // maintenance task 28 Multiple Cities, and maintenance task 31 Thornquill's Gallery).
+        self::assertSame('27', db_query('SELECT COUNT(*) AS n FROM modules WHERE active=1')[0]['n']);
         self::assertSame('3', db_query('SELECT COUNT(*) AS n FROM drinks')[0]['n']);
         self::assertSame('1', db_query('SELECT COUNT(*) AS n FROM bounty')[0]['n']);
         self::assertSame([], db_query('SELECT modulename,location,`function`,COUNT(*) AS n FROM module_hooks GROUP BY modulename,location,`function` HAVING COUNT(*)>1'));
@@ -1383,4 +1383,465 @@ final class ModuleCertificationTest extends TestCase
         }
     }
 
+    /**
+     * Thornquill's Gallery (maintenance task 31, the first module Phoenix 2:33 LLC built for the game), active, run as
+     * $test with the fixture account's id. The account, the module's settings and preferences and the titles table are
+     * put back after, the debug log lines its purchases wrote are removed, and the module is turned off again, as every
+     * other test here leaves the bundled modules.
+     * @param \Closure(int): void $test
+     */
+    private function gallery(\Closure $test): void
+    {
+        require_once 'lib/player_mutation.php';
+        require_once 'lib/settings.php';
+        $session = $GLOBALS['session'];
+        $id = (int)$session['user']['acctid'];
+        $account = db_query('SELECT * FROM accounts WHERE acctid=?', true, [$id])[0];
+        $settings = db_query("SELECT setting,value FROM module_settings WHERE modulename='gallery'");
+        $prefs = db_query("SELECT * FROM module_userprefs WHERE modulename='gallery'");
+        $titles = db_query('SELECT * FROM titles ORDER BY titleid');
+        self::assertTrue(activate_module('gallery'));
+        self::assertTrue(injectmodule('gallery'));
+        db_query("DELETE FROM module_userprefs WHERE modulename='gallery'");
+        $GLOBALS['module_prefs'] = [];
+        try {
+            $test($id);
+        } finally {
+            $GLOBALS['session'] = $session;
+            $columns = array_diff(array_keys($account), ['acctid']);
+            db_query('UPDATE accounts SET ' . implode(',', array_map(static fn (string $column): string => db_identifier($column) . '=?', $columns)) . ' WHERE acctid=?', true,
+                [...array_map(static fn (string $column): mixed => $account[$column], $columns), $id]);
+            self::assertSame($account, db_query('SELECT * FROM accounts WHERE acctid=?', true, [$id])[0]);
+            db_query("DELETE FROM module_settings WHERE modulename='gallery'");
+            foreach ($settings as $row) db_query('INSERT INTO module_settings (modulename,setting,value) VALUES (?,?,?)', true, ['gallery', $row['setting'], $row['value']]);
+            db_query("DELETE FROM module_userprefs WHERE modulename='gallery'");
+            foreach ($prefs as $row) db_query('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)', true, [$row['modulename'], $row['setting'], $row['userid'], $row['value']]);
+            db_query('DELETE FROM titles');
+            foreach ($titles as $row) db_query('INSERT INTO titles (' . implode(',', array_map('db_identifier', array_keys($row))) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', true, array_values($row));
+            db_query("DELETE FROM debuglog WHERE actor=? AND message LIKE 'spent % gold on a % at Thornquill''s Gallery.'", true, [$id]);
+            $GLOBALS['module_settings'] = []; $GLOBALS['module_prefs'] = [];
+            self::assertTrue(deactivate_module('gallery'));
+        }
+    }
+
+    /** The fixture account signed in with $gold, $kills dragon kills, at $level, of $race, as the database holds it. */
+    private static function galleryPatron(int $id, int $gold, int $kills = 0, int $level = 1, string $race = 'Human', int $sex = 0): void
+    {
+        db_query("UPDATE accounts SET dragonkills=?, level=?, race=?, sex=?, alive=1, ctitle='' WHERE acctid=?", true, [$kills, $level, $race, $sex, $id]);
+        self::hatCustomer($id, $gold);
+    }
+
+    /** The gallery's preferences for the fixture account, as the database holds them, unread. */
+    private static function galleryPrefs(int $id): array
+    {
+        $rows = db_query("SELECT setting,value FROM module_userprefs WHERE modulename='gallery' AND userid=? ORDER BY setting", true, [$id]);
+        return array_column($rows, 'value', 'setting');
+    }
+
+    /**
+     * Maintenance task 31: the gallery's file starts with Jim's license header, word for word; its info is the decision's
+     * (gallery 1.0, Village, Phoenix 2:33 LLC's own); its four prices are settings the form reads and bounds, with the
+     * decision's defaults, and a stored value the form refuses closes the shop.
+     */
+    public function testGalleryDeclaresItsHeaderInfoAndBoundedPriceSettings(): void
+    {
+        require_once 'modules/gallery.php';
+        $header = ["Thornquill's Gallery, a module for Legend of the Green Dragon: Resurrection.", 'Copyright (c) 2026 Phoenix 2:33 LLC.',
+            'A Phoenix 2:33 LLC Project by Jim Lunsford.', '',
+            'You may use, change and share this module under either of these licenses, as you choose:',
+            '- the GNU Affero General Public License, version 3 or (at your option) any later version, with the additional permission below; or',
+            '- Creative Commons Attribution-NonCommercial-ShareAlike 2.0, the license of Legend of the Green Dragon 1.1.2.', '',
+            'Additional permission under GNU AGPL version 3 section 7: If you modify this module, or any covered work, by combining it with Legend of the Green Dragon 1.1.2 or a work based on it, such as Legend of the Green Dragon: Resurrection (or a modified version of either), containing parts covered by the terms of Creative Commons Attribution-NonCommercial-ShareAlike 2.0, Phoenix 2:33 LLC grants you additional permission to convey the resulting work and to run it so that users interact with it over a network.'];
+        $lines = explode("\n", (string)file_get_contents('modules/gallery.php'));
+        self::assertSame('<?php', $lines[0]);
+        self::assertSame($header, array_map(static fn (string $line): string => (string)preg_replace('/\A\/\/ ?/', '', $line), array_slice($lines, 1, count($header))));
+        $info = gallery_getmoduleinfo();
+        self::assertSame(["Thornquill's Gallery", 'Jim Lunsford', '1.0', 'Village'], [$info['name'], $info['author'], $info['version'], $info['category']]);
+        self::assertArrayNotHasKey('prefs', $info);
+        $schema = \Resurrection\Http\SettingDescriptor::declare($info['settings']);
+        self::assertSame(['titleprice' => ['5000', 0, 2147483647], 'levelprice' => ['100', 0, 6628035], 'raceprice' => ['1000', 0, 2147483647], 'dragonprice' => ['50000', 0, 2147483647]],
+            array_map(static fn (array $descriptor): array => [$descriptor['default'], $descriptor['min'], $descriptor['max']], $schema));
+        // The highest price the level setting allows, at the kit's highest level (18), still fits a whole number of gold.
+        self::assertSame(18, max(array_column(gallery_kit()['creature'], 'level')));
+        self::assertLessThanOrEqual(2147483647, 18 * 18 * 6628035);
+        $this->gallery(function (int $id): void {
+            self::galleryPatron($id, 0);
+            self::assertSame(['titleprice' => 5000, 'levelprice' => 100, 'raceprice' => 1000, 'dragonprice' => 50000], gallery_settings());
+            foreach (['titleprice' => [0, 2147483647], 'levelprice' => [0, 6628035], 'raceprice' => [0, 2147483647], 'dragonprice' => [0, 2147483647]] as $setting => [$low, $high]) {
+                $kept = get_module_setting($setting, 'gallery');
+                foreach ([$low, $high] as $value) {
+                    set_module_setting($setting, (string)$value, 'gallery');
+                    self::assertSame($value, gallery_settings()[$setting], "$setting $value");
+                }
+                foreach ([(string)($low - 1), (string)($high + 1), 'x', '1.5', ''] as $value) {
+                    set_module_setting($setting, $value, 'gallery');
+                    try { gallery_settings(); self::fail("$setting $value was read."); }
+                    catch (\DomainException $error) { self::assertSame('Invalid gallery settings.', $error->getMessage(), "$setting $value"); }
+                    // A price that cannot be read closes the shop before anything is taken.
+                    try { gallery_choose('r:elf'); self::fail("$setting $value sold a portrait."); }
+                    catch (\DomainException $error) { self::assertSame('Invalid gallery settings.', $error->getMessage()); }
+                }
+                set_module_setting($setting, $kept, 'gallery');
+            }
+            self::assertSame(['titleprice' => 5000, 'levelprice' => 100, 'raceprice' => 1000, 'dragonprice' => 50000], gallery_settings());
+        });
+    }
+
+    /**
+     * Maintenance task 31: each price is the decision's. A creature or master costs its level (the kit's, the art's own)
+     * times its level times 100; another race 1,000; the Green Dragon 50,000. A changed setting changes the price.
+     */
+    public function testGalleryPricesEachPortraitFromTheKitAndItsSettings(): void
+    {
+        require_once 'modules/gallery.php';
+        $kit = gallery_kit();
+        self::assertCount(288, $kit['creature']);
+        self::assertCount(14, $kit['master']);
+        $settings = ['titleprice' => 5000, 'levelprice' => 100, 'raceprice' => 1000, 'dragonprice' => 50000];
+        $atLevel = static function (int $level) use ($kit): string {
+            foreach ($kit['creature'] as $id => $creature) if ($creature['level'] === $level) return (string)$id;
+            self::fail("No creature at level $level.");
+        };
+        foreach ([1 => 100, 5 => 2500, 10 => 10000, 15 => 22500, 18 => 32400] as $level => $price) {
+            self::assertSame($price, gallery_price(['c', $atLevel($level)], $settings), "level $level");
+        }
+        foreach ($kit['master'] as $id => $master) self::assertSame($master['level'] ** 2 * 100, gallery_price(['m', (string)$id], $settings));
+        self::assertSame(100, gallery_price(['m', '1'], $settings));
+        self::assertSame(19600, gallery_price(['m', '14'], $settings));
+        self::assertSame(1000, gallery_price(['r', 'elf'], $settings));
+        self::assertSame(50000, gallery_price(['d', ''], $settings));
+        self::assertSame(250, gallery_price(['c', $atLevel(5)], ['levelprice' => 10] + $settings));
+        self::assertSame(7, gallery_price(['r', 'troll'], ['raceprice' => 7] + $settings));
+        self::assertSame(0, gallery_price(['d', ''], ['dragonprice' => 0] + $settings));
+        // The level is the kit's even where the editable creatures table says otherwise.
+        $id = $atLevel(5);
+        $kept = db_query('SELECT creaturelevel FROM creatures WHERE creatureid=?', true, [$id])[0]['creaturelevel'];
+        db_query('UPDATE creatures SET creaturelevel=12 WHERE creatureid=?', true, [$id]);
+        try { self::assertSame(2500, gallery_price(['c', $id], $settings)); }
+        finally { db_query('UPDATE creatures SET creaturelevel=? WHERE creatureid=?', true, [$kept, $id]); }
+    }
+
+    /**
+     * Maintenance task 31: each kind of unlock. A creature is unlocked only by the gallery's own record of a won fight
+     * (forest, graveyard, the road), never by a training, PvP or dragon fight, nor by a creature the kit did not draw; a
+     * master by a won training fight, a level in this cycle above its level, or a dragon kill; the Green Dragon by a
+     * dragon kill; a race from the start. The unlock is kept.
+     */
+    public function testGalleryUnlocksEachKindOfPortraitByItsDeed(): void
+    {
+        $this->gallery(function (int $id): void {
+            self::galleryPatron($id, 0, 0, 1);
+            $victory = static fn (array $foe): mixed => modulehook('battle-victory', $foe, false, 'gallery');
+            $unlocked = static function (string $key) use ($id): bool {
+                return gallery_unlocked((array)gallery_key($key), gallery_prefs($id), $GLOBALS['session']['user']);
+            };
+            foreach (['r:human', 'r:elf', 'r:dwarf', 'r:troll'] as $race) self::assertTrue($unlocked($race), $race);
+            self::assertFalse($unlocked('c:7'));
+            self::assertFalse($unlocked('m:1'));
+            self::assertFalse($unlocked('d'));
+            // A won forest fight, as battle.php passes the foe: the hook gives the foe back as it came.
+            $foe = ['creatureid' => '7', 'creaturename' => 'Renamed in the editor', 'type' => 'forest'];
+            self::assertSame($foe, $victory($foe));
+            self::assertSame(['u:c:7' => '1'], self::galleryPrefs($id));
+            self::assertTrue($unlocked('c:7'));
+            foreach (['graveyard' => '9', 'travel' => 10] as $type => $creature) $victory(['creatureid' => $creature, 'type' => $type]);
+            self::assertTrue($unlocked('c:9'));
+            self::assertTrue($unlocked('c:10'));
+            // PvP and the dragon unlock nothing; training unlocks the master its foe is (masters.creatureid), never the
+            // creature of that id; a creature the kit did not draw unlocks nothing.
+            foreach ([['creatureid' => '11', 'type' => 'pvp'], ['creatureid' => '12', 'type' => 'dragon'], ['creatureid' => '13', 'type' => 'train'],
+                      ['creatureid' => '999', 'type' => 'forest'], ['creatureid' => '15', 'type' => 'train'], ['creatureid' => 'x', 'type' => 'forest'], ['type' => 'forest']] as $foe) $victory($foe);
+            self::assertSame(['u:c:10' => '1', 'u:c:7' => '1', 'u:c:9' => '1', 'u:m:13' => '1'], self::galleryPrefs($id));
+            self::assertFalse($unlocked('c:13'));
+            // A won training fight unlocks its master, by the masters table's creatureid.
+            $victory(['creatureid' => '3', 'type' => 'train']);
+            self::assertSame('1', self::galleryPrefs($id)['u:m:3']);
+            self::assertTrue($unlocked('m:3'));
+            self::assertFalse($unlocked('m:4'));
+            // A level in this cycle above a master's: every master below it, not its own level's.
+            self::galleryPatron($id, 0, 0, 6);
+            self::assertTrue($unlocked('m:5'));
+            self::assertFalse($unlocked('m:6'));
+            // A dragon kill: every master, and the Green Dragon. The recorded unlocks stay.
+            self::galleryPatron($id, 0, 1, 1);
+            foreach (range(1, 14) as $master) self::assertTrue($unlocked('m:' . $master), "m:$master");
+            self::assertTrue($unlocked('d'));
+            self::assertTrue($unlocked('c:7'));
+            self::assertFalse($unlocked('c:8'));
+            self::assertSame(['unlocked' => 3, 'owned' => 0], gallery_counts($id));
+        });
+    }
+
+    /**
+     * Maintenance task 31: recording an unlock never changes or refuses a fight. When the gallery's data cannot be
+     * written (here a constraint the preferences table refuses it with), the hook gives the foe back unchanged, writes
+     * one failure line with no player value, and the fight goes on.
+     */
+    public function testGalleryNeverStopsAFightWhenItsDataFails(): void
+    {
+        $this->gallery(function (int $id): void {
+            self::galleryPatron($id, 0);
+            db_query("ALTER TABLE module_userprefs ADD CONSTRAINT fixture_mt31_gallery CHECK (modulename <> 'gallery' OR setting <> 'u:c:7')");
+            try {
+                $foe = ['creatureid' => '7', 'creaturename' => 'Thieving Kender', 'type' => 'forest'];
+                $returned = null;
+                $logged = self::failureLines(static function () use ($foe, &$returned): void { $returned = modulehook('battle-victory', $foe, false, 'gallery'); });
+                self::assertSame($foe, $returned);
+                self::assertCount(1, $logged);
+                self::assertMatchesRegularExpression('/\AResurrection: [A-Za-z0-9_.\/?-]+ failed: RuntimeException at lib\/dbwrapper_pdo\.php:\d+\z/', $logged[0]);
+                self::assertSame([], self::galleryPrefs($id));
+            } finally {
+                db_query('ALTER TABLE module_userprefs DROP CONSTRAINT fixture_mt31_gallery');
+            }
+            // And a kit it cannot read is the same: logged, and the fight goes on.
+            self::assertSame(['creatureid' => '8', 'type' => 'forest'], gallery_dohook('battle-victory', ['creatureid' => '8', 'type' => 'forest']));
+        });
+    }
+
+    /**
+     * Maintenance task 31: a portrait is bought once, in one transaction, with gold on hand, and kept; refusals take
+     * nothing: not enough gold, a locked portrait, the locked Green Dragon. One already owned is hung again, free; the
+     * player's own race is free. The one shown goes through the playerportrait hook while the player owns it.
+     */
+    public function testGalleryBuysAPortraitOnceAndHangsOwnedOnesFree(): void
+    {
+        $this->gallery(function (int $id): void {
+            $state = static fn (): array => [(int)db_query('SELECT gold FROM accounts WHERE acctid=?', true, [$id])[0]['gold'], self::galleryPrefs($id)];
+            $hook = static fn (): mixed => modulehook('playerportrait', ['kind' => 'race', 'id' => 'Human'], false, 'gallery');
+            self::galleryPatron($id, 999);
+            self::assertSame(['kind' => 'race', 'id' => 'Human'], $hook());
+            // Not enough gold: nothing taken.
+            self::assertSame(['result' => 'nogold', 'price' => 1000, 'name' => 'Elf'], gallery_choose('r:elf'));
+            self::assertSame([999, []], $state());
+            // A creature not beaten, a master not passed and the Green Dragon before a kill: locked, unnamed.
+            self::assertSame(['result' => 'locked', 'price' => 0, 'name' => ''], gallery_choose('c:7'));
+            self::assertSame(['result' => 'locked', 'price' => 0, 'name' => ''], gallery_choose('m:2'));
+            self::assertSame(['result' => 'dragonlocked', 'price' => 0, 'name' => ''], gallery_choose('d'));
+            self::assertSame([999, []], $state());
+            // Not on the wall at all: refused before anything is read.
+            foreach (['c:999', 'm:15', 'r:goblin', 'x', '', 'o:d', 'c:07'] as $key) {
+                try { gallery_choose($key); self::fail("$key was chosen."); }
+                catch (\DomainException $error) { self::assertSame(['There is no such portrait on the wall. Nothing was changed.', 3100], [$error->getMessage(), $error->getCode()], $key); }
+            }
+            // Bought: the price taken once, the portrait kept and shown.
+            self::galleryPatron($id, 2500);
+            self::assertSame(['result' => 'bought', 'price' => 1000, 'name' => 'Elf'], gallery_choose('r:elf'));
+            self::assertSame([1500, ['o:r:elf' => '1', 'shown' => 'r:elf']], $state());
+            self::assertSame(['kind' => 'race', 'id' => 'elf'], $hook());
+            // Chosen again: already owned, hung free.
+            self::assertSame(['result' => 'owned', 'price' => 0, 'name' => 'Elf'], gallery_choose('r:elf'));
+            self::assertSame([1500, ['o:r:elf' => '1', 'shown' => 'r:elf']], $state());
+            // The player's own race: free, and the race portrait shows again.
+            self::assertSame(['result' => 'ownrace', 'price' => 0, 'name' => 'Human'], gallery_choose('r:human'));
+            self::assertSame([1500, ['o:r:elf' => '1', 'shown' => '']], $state());
+            self::assertSame(['kind' => 'race', 'id' => 'Human'], $hook());
+            // A beaten creature, at its level's price (creature 7 is level 2: 400), and then switching between owned
+            // ones is free.
+            self::assertSame(2, gallery_kit()['creature']['7']['level']);
+            modulehook('battle-victory', ['creatureid' => '7', 'type' => 'forest'], false, 'gallery');
+            self::galleryPatron($id, 1500);
+            self::assertSame(['result' => 'bought', 'price' => 400, 'name' => gallery_kit()['creature']['7']['name']], gallery_choose('c:7'));
+            self::assertSame(1100, $state()[0]);
+            self::assertSame(['kind' => 'creature', 'id' => '7'], $hook());
+            self::assertSame('owned', gallery_choose('r:elf')['result']);
+            self::assertSame(['kind' => 'race', 'id' => 'elf'], $hook());
+            self::assertSame(1100, $state()[0]);
+            // The Green Dragon after a kill, at 50,000.
+            self::galleryPatron($id, 50000, 1);
+            self::assertSame(['result' => 'bought', 'price' => 50000, 'name' => 'The Green Dragon'], gallery_choose('d'));
+            self::assertSame(0, $state()[0]);
+            self::assertSame(['kind' => 'dragon', 'id' => ''], $hook());
+            self::assertSame(['unlocked' => 1, 'owned' => 3], gallery_counts($id));
+            // A shown portrait the player does not own (a staff edit) is not shown: the race portrait is.
+            db_query("UPDATE module_userprefs SET value='m:9' WHERE modulename='gallery' AND userid=? AND setting='shown'", true, [$id]);
+            self::assertSame(['kind' => 'race', 'id' => 'Human'], $hook());
+            // An injected failure after the gold is taken rolls the whole purchase back, and a retry commits once.
+            self::galleryPatron($id, 5000, 1);
+            db_query("ALTER TABLE module_userprefs ADD CONSTRAINT fixture_mt31_shown CHECK (modulename <> 'gallery' OR setting <> 'shown' OR value <> 'r:troll')");
+            try {
+                $before = $state();
+                try { gallery_choose('r:troll'); self::fail('The failure was hidden.'); }
+                catch (\RuntimeException $error) { self::assertSame(['Database operation failed.', $before], [$error->getMessage(), $state()]); }
+            } finally {
+                db_query('ALTER TABLE module_userprefs DROP CONSTRAINT fixture_mt31_shown');
+            }
+            self::assertSame('bought', gallery_choose('r:troll')['result']);
+            self::assertSame(4000, $state()[0]);
+            // Closed: the module off, or the player dead, sells nothing.
+            db_query("UPDATE modules SET active=0 WHERE modulename='gallery'");
+            try { gallery_choose('r:dwarf'); self::fail('A closed gallery sold a portrait.'); }
+            catch (\DomainException $error) { self::assertSame('The gallery is closed.', $error->getMessage()); }
+            db_query("UPDATE modules SET active=1 WHERE modulename='gallery'");
+            db_query('UPDATE accounts SET alive=0 WHERE acctid=?', true, [$id]);
+            self::hatCustomer($id, 4000);
+            try { gallery_choose('r:dwarf'); self::fail('The dead bought a portrait.'); }
+            catch (\DomainException $error) { self::assertSame('The gallery is closed.', $error->getMessage()); }
+            self::assertSame(4000, $state()[0]);
+        });
+    }
+
+    /**
+     * Maintenance task 31: the rolls. A player with no dragon kill has none; one with kills has every title at a kill
+     * count below theirs, in their gender, but the one they show. A title costs 5,000 from gold on hand, and shows
+     * until their next dragon kill, which gives them that kill's title. While staff have set a custom title the rolls
+     * sell nothing, and a title whose name would not fit is refused before any gold is taken.
+     */
+    public function testGalleryRollsSellAnEarlierTitleUntilTheNextDragonKill(): void
+    {
+        $this->gallery(function (int $id): void {
+            // The name and title helpers load the database wrapper, which installs the application's error handler once.
+            $installs = !in_array(realpath('lib/errorhandling.php'), get_included_files(), true);
+            foreach (['names', 'titles'] as $library) require_once 'lib/' . $library . '.php';
+            if ($installs) restore_error_handler();
+            $titles = static fn (array $player): array => array_column(gallery_rolls($player), 'title');
+            self::galleryPatron($id, 10000, 0);
+            self::assertSame([], gallery_rolls($GLOBALS['session']['user']));
+            self::galleryPatron($id, 10000, 3);
+            $user = ['dragonkills' => 3, 'sex' => 0, 'title' => 'Gladiator'];
+            self::assertSame(['Farmboy', 'Page', 'Squire'], $titles($user));
+            self::assertSame(['Farmgirl', 'Page', 'Squire'], $titles(['sex' => 1] + $user));
+            self::assertSame(['Farmboy', 'Squire'], $titles(['title' => 'Page'] + $user));
+            db_query("UPDATE accounts SET title='Gladiator', name=? WHERE acctid=?", true, ['Gladiator ' . db_query('SELECT login FROM accounts WHERE acctid=?', true, [$id])[0]['login'], $id]);
+            self::galleryPatron($id, 4999, 3);
+            $farmboy = gallery_rolls($GLOBALS['session']['user'])[0]['titleid'];
+            // Not enough gold: nothing taken, nothing renamed.
+            $before = db_query('SELECT gold,title,name FROM accounts WHERE acctid=?', true, [$id])[0];
+            self::assertSame('nogold', gallery_buy_title($farmboy)['result']);
+            self::assertSame($before, db_query('SELECT gold,title,name FROM accounts WHERE acctid=?', true, [$id])[0]);
+            // Bought: 5,000 taken once, the title and the name rebuilt around it.
+            self::galleryPatron($id, 6000, 3);
+            $bought = gallery_buy_title($farmboy);
+            $login = (string)db_query('SELECT login FROM accounts WHERE acctid=?', true, [$id])[0]['login'];
+            self::assertSame(['result' => 'bought', 'price' => 5000, 'name' => 'Farmboy ' . $login . '`0'], $bought);
+            self::assertSame(['gold' => '1000', 'title' => 'Farmboy', 'name' => 'Farmboy ' . $login . '`0'], db_query('SELECT gold,title,name FROM accounts WHERE acctid=?', true, [$id])[0]);
+            // The one shown now is not on the rolls, nor one at the player's own kill count or above: refused, nothing taken.
+            self::galleryPatron($id, 6000, 3);
+            foreach ([$farmboy, 4, 999999] as $titleid) {
+                try { gallery_buy_title($titleid); self::fail("Title $titleid was sold."); }
+                catch (\DomainException $error) { self::assertSame(['You did not buy a title: that title is not on your rolls. Nothing was changed.', 3100], [$error->getMessage(), $error->getCode()]); }
+            }
+            self::assertSame('6000', db_query('SELECT gold FROM accounts WHERE acctid=?', true, [$id])[0]['gold']);
+            // A title whose name would not fit accounts.name is refused before any gold is taken.
+            db_query("INSERT INTO titles (dk,ref,male,female) VALUES (0,'fixture-mt31',?,?)", true, [str_repeat('W', 25), str_repeat('W', 25)]);
+            $long = (int)db_insert_id();
+            db_query('UPDATE accounts SET name=? WHERE acctid=?', true, ['Farmboy ' . str_repeat('n', 40), $id]);
+            self::galleryPatron($id, 6000, 3);
+            try { gallery_buy_title($long); self::fail('A title too long for the name was sold.'); }
+            catch (\DomainException $error) { self::assertSame('You did not buy a title: your name with that title would be too long. Nothing was changed.', $error->getMessage()); }
+            self::assertSame('6000', db_query('SELECT gold FROM accounts WHERE acctid=?', true, [$id])[0]['gold']);
+            db_query("DELETE FROM titles WHERE ref='fixture-mt31'");
+            db_query('UPDATE accounts SET name=? WHERE acctid=?', true, ['Farmboy ' . $login . '`0', $id]);
+            // While staff have set a custom title, the rolls sell nothing.
+            db_query("UPDATE accounts SET ctitle='Staff Made' WHERE acctid=?", true, [$id]);
+            self::hatCustomer($id, 6000);
+            self::assertSame('custom', gallery_buy_title($farmboy + 1)['result']);
+            self::assertSame(['6000', 'Farmboy'], array_values(db_query('SELECT gold,title FROM accounts WHERE acctid=?', true, [$id])[0]));
+            db_query("UPDATE accounts SET ctitle='' WHERE acctid=?", true, [$id]);
+            // The title shows until the next dragon kill, which gives the new kill count's title.
+            self::assertSame('Farmboy', db_query('SELECT title FROM accounts WHERE acctid=?', true, [$id])[0]['title']);
+            db_query('UPDATE accounts SET dragonkills=3 WHERE acctid=?', true, [$id]);
+            self::dragonKill($id);
+            self::assertSame(['4', 'Legionnaire'], array_values(db_query('SELECT dragonkills,title FROM accounts WHERE acctid=?', true, [$id])[0]));
+        });
+    }
+
+    /**
+     * Maintenance task 31: valid_dk_title() accepts a title from any kill count at or below the player's, so the title
+     * editor's rebuild (resurrection_title_rebuild()) leaves a title bought back from the rolls alone. 1.1.2's accepted
+     * only the best rank's titles, and the rebuild reset every other title. A title above the player's kill count, or
+     * in the other gender only, is still reset.
+     */
+    public function testValidDkTitleKeepsALowerRankTitleAndTheRebuildLeavesIt(): void
+    {
+        $this->gallery(function (int $id): void {
+            $installs = !in_array(realpath('lib/errorhandling.php'), get_included_files(), true);
+            foreach (['names', 'titles', 'content_editor', 'player_mutation'] as $library) require_once 'lib/' . $library . '.php';
+            if ($installs) restore_error_handler();
+            self::assertTrue(valid_dk_title('Farmboy', 3, 0));
+            self::assertTrue(valid_dk_title('Squire', 3, 0));
+            self::assertTrue(valid_dk_title('Gladiator', 3, 0));
+            self::assertTrue(valid_dk_title('Farmgirl', 3, 1));
+            self::assertFalse(valid_dk_title('Farmgirl', 3, 0));
+            self::assertFalse(valid_dk_title('Legionnaire', 3, 0));
+            self::assertFalse(valid_dk_title('Nobody', 3, 0));
+            $accounts = db_query('SELECT acctid,name,title FROM accounts ORDER BY acctid');
+            $login = (string)db_query('SELECT login FROM accounts WHERE acctid=?', true, [$id])[0]['login'];
+            try {
+                db_query("UPDATE accounts SET dragonkills=3, sex=0, ctitle='', title='Farmboy', name=? WHERE acctid=?", true, ['Farmboy ' . $login . '`0', $id]);
+                self::hatCustomer($id, 0);
+                $GLOBALS['output'] = '';
+                $result = resurrection_title_rebuild();
+                self::assertFalse($result['failed']);
+                self::assertSame(['Farmboy', 'Farmboy ' . $login . '`0'], array_values(db_query('SELECT title,name FROM accounts WHERE acctid=?', true, [$id])[0]));
+                // A title above the kill count is reset to one of the kill count's own.
+                db_query("UPDATE accounts SET title='Legionnaire', name=? WHERE acctid=?", true, ['Legionnaire ' . $login . '`0', $id]);
+                self::hatCustomer($id, 0);
+                // The rebuild's output reads the signed-in player's preferences, as a page has them.
+                $GLOBALS['session']['user']['prefs'] = \Resurrection\Security\PreferenceState::read($GLOBALS['session']['user']['prefs']);
+                self::assertFalse(resurrection_title_rebuild()['failed']);
+                self::assertSame('Gladiator', db_query('SELECT title FROM accounts WHERE acctid=?', true, [$id])[0]['title']);
+            } finally {
+                $GLOBALS['output'] = '';
+                foreach ($accounts as $row) db_query('UPDATE accounts SET name=?, title=? WHERE acctid=?', true, [$row['name'], $row['title'], $row['acctid']]);
+            }
+        });
+    }
+
+    /**
+     * Maintenance task 31: the playerportrait hook's answer is a kind and an id, which core resolves through Art; the
+     * alt text names what it shows. Anything core cannot resolve (an answer that is not an array, an unknown kind, an
+     * unseeded or malformed id, a race with no portrait, a path or markup) falls back to the player's race portrait.
+     */
+    public function testThePortraitHookFallsBackToTheRacePortraitForAnythingItCannotResolve(): void
+    {
+        require_once 'modules/gallery.php';
+        $race = \Resurrection\Ui\Art::portrait('Human', 'Human');
+        self::assertNotNull($race);
+        $chosen = static fn (mixed $answer): ?array => resurrection_portrait_chosen($answer, 'Human', 'Human');
+        foreach ([null, false, 'creature', [], ['kind' => 'race', 'id' => 'Human'], ['kind' => 'race', 'id' => 'Goblin'], ['kind' => 'race', 'id' => ['elf']],
+                  ['kind' => 'creature', 'id' => '999'], ['kind' => 'creature', 'id' => '0'], ['kind' => 'creature', 'id' => '07'], ['kind' => 'creature', 'id' => '../race/elf'],
+                  ['kind' => 'creature', 'id' => 'green-dragon'], ['kind' => 'creature'], ['kind' => 'master', 'id' => '15'], ['kind' => 'master', 'id' => 1.5],
+                  ['kind' => 'path', 'id' => 'assets/portraits/race/elf.svg'], ['kind' => '<img>', 'id' => '1'], ['kind' => 'dragon ', 'id' => ''], ['id' => '1']] as $answer) {
+            self::assertSame($race, $chosen($answer), var_export($answer, true));
+        }
+        $kit = gallery_kit();
+        self::assertSame(['src' => 'assets/portraits/creature/7.svg', 'alt' => $kit['creature']['7']['name'], 'width' => 200, 'height' => 240], $chosen(['kind' => 'creature', 'id' => '7']));
+        self::assertSame(['src' => 'assets/portraits/creature/7.svg', 'alt' => $kit['creature']['7']['name'], 'width' => 200, 'height' => 240], $chosen(['kind' => 'creature', 'id' => 7]));
+        self::assertSame(['src' => 'assets/portraits/master/3.svg', 'alt' => $kit['master']['3']['name'], 'width' => 200, 'height' => 240], $chosen(['kind' => 'master', 'id' => '3']));
+        self::assertSame(['src' => 'assets/portraits/creature/green-dragon.svg', 'alt' => 'The Green Dragon', 'width' => 200, 'height' => 240], $chosen(['kind' => 'dragon', 'id' => '']));
+        self::assertSame(['src' => 'assets/portraits/race/elf.svg', 'alt' => 'Elf', 'width' => 200, 'height' => 240], $chosen(['kind' => 'race', 'id' => 'elf']));
+        // The race beside the portrait stays the player's: the template's race field is the race's name, not the hook's.
+        $source = (string)file_get_contents('lib/pageparts.php');
+        self::assertStringContainsString('"race"=>htmlspecialchars($racename, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"),', $source);
+        self::assertStringContainsString('modulehook("playerportrait", array("kind"=>"race", "id"=>$race))', $source);
+    }
+
+    /**
+     * Maintenance task 31: the capital's Market Street link, beside the haberdashery's, with a hotkey (y) no other
+     * capital link uses; and the gallery's uninstall entry, which needs no step of its own.
+     */
+    public function testGalleryLinksFromMarketStreetWithItsOwnHotkey(): void
+    {
+        $this->gallery(function (int $id): void {
+            require_once 'lib/module_manager.php';
+            self::assertSame('', RESURRECTION_MODULE_UNINSTALL_STEPS['gallery']);
+            $GLOBALS['session']['user']['location'] = getsetting('villagename', LOCATION_FIELDS);
+            $GLOBALS['navbysection'] = []; $GLOBALS['navsection'] = '';
+            gallery_dohook('village', ['marketnav' => 'Market Street', 'schemas' => ['marketnav' => 'village']]);
+            $navs = json_encode($GLOBALS['navbysection']);
+            self::assertStringContainsString('y?Thornquill', (string)$navs);
+            self::assertStringContainsString('runmodule.php?module=gallery', (string)$navs);
+            $GLOBALS['navbysection'] = []; $GLOBALS['navsection'] = '';
+            $GLOBALS['session']['user']['location'] = 'Elsewhere';
+            gallery_dohook('village', ['marketnav' => 'Market Street', 'schemas' => ['marketnav' => 'village']]);
+            self::assertStringNotContainsString('gallery', (string)json_encode($GLOBALS['navbysection']));
+            // No other link the capital shows uses y: village.php's own and the bundled modules' village hooks.
+            $hotkeys = [];
+            foreach (['village.php', ...glob('modules/*.php')] as $file) {
+                preg_match_all('/addnav\(\s*(?:array\(\s*)?"([^"?]{1})\?/', (string)file_get_contents($file), $found);
+                foreach ($found[1] as $key) $hotkeys[strtolower($key)][] = $file;
+            }
+            self::assertSame(['modules/gallery.php'], array_values(array_unique($hotkeys['y'])));
+        });
+    }
 }

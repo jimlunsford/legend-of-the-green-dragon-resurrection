@@ -57,6 +57,13 @@ them in `mymodule_dohook($hookname, $args)`, which returns `$args`. `modulehook(
   module adds) gets the portrait of its type. The hook gets `['creature' => ..., 'fight' => ..., 'type' => 'unknown']`;
   set `type` to one of `Art::CREATURE_TYPES`: humanoid, beast, undead, spirit, monster, demon, construct, plant,
   dragon or unknown. Anything else is unknown.
+- **The `playerportrait` hook.** The character panel shows the player's portrait, their race's by default. Since
+  maintenance task 31 (Thornquill's Gallery is the first module to answer it) the hook gets
+  `['kind' => 'race', 'id' => ...]`, the player's own race, and a module may set it to another portrait the game's art
+  already has: `kind` one of `race` (`id` human, elf, dwarf or troll), `creature` or `master` (`id` the seeded
+  creature's or master's id, which has its own portrait in `assets/portraits/creature/kit.json`) or `dragon` (`id`
+  `''`, the Green Dragon). Answer with a kind and an id, never a path or markup: core finds the file through
+  `\Resurrection\Ui\Art`, names it in the alt text, and shows the race portrait for anything it cannot resolve.
 
 ```php
 <?php
@@ -67,6 +74,9 @@ function mymodule_dohook($hookname, $args){
 		break;
 	case "creatureportrait":
 		if (($args['creature']['creaturename'] ?? '') === 'Lantern Wisp') $args['type'] = 'spirit';
+		break;
+	case "playerportrait":
+		if (get_module_pref("showmaster", "mymodule")) { $args['kind'] = 'master'; $args['id'] = '1'; }
 		break;
 	}
 	return $args;
@@ -131,12 +141,12 @@ A hook not in this list never fires, and a module that registers it is never cal
 `insertcomment`, `lodge`, `mailfunctions`, `master-autochallenge`, `mausoleum`, `mercenarycamptext`, `moderate`,
 `modify-armor`, `modify-buff`, `modify-weapon`, `modifyuserview`, `mountfeatures`, `mundanenav`, `newday`,
 `newday-intercept`, `newday-runonce`, `news-intercept`, `notifyuserprefchange`, `onlinecharlist`, `pdkpointrecalc`,
-`petitionform`, `petitions-descriptions`, `player-login`, `player-logout`, `pointsdesc`, `potion`, `pre-newday`,
-`pre-travel`, `process-create`, `process-createclan`, `pvpadjust`, `pvpcount`, `pvploss`, `pvpmodifytargets`,
-`pvpstart`, `pvpwarning`, `pvpwin`, `raceminedeath`, `ramiusfavors`, `rock`, `runevent_{module}`, `scene`,
-`set-specialty`, `setrace`, `shades`, `showformextensions`, `showsettings`, `soberup`, `soldmount`, `specialtycolor`,
-`specialtynames`, `stable-mount`, `stablelocs`, `stables-desc`, `stables-nav`, `stabletext`, `superuser`,
-`template-{fieldname}`, `titleedit`, `training-defeat`, `training-victory`, `travel`, `validateprefs`,
+`petitionform`, `petitions-descriptions`, `player-login`, `player-logout`, `playerportrait`, `pointsdesc`, `potion`,
+`pre-newday`, `pre-travel`, `process-create`, `process-createclan`, `pvpadjust`, `pvpcount`, `pvploss`,
+`pvpmodifytargets`, `pvpstart`, `pvpwarning`, `pvpwin`, `raceminedeath`, `ramiusfavors`, `rock`, `runevent_{module}`,
+`scene`, `set-specialty`, `setrace`, `shades`, `showformextensions`, `showsettings`, `soberup`, `soldmount`,
+`specialtycolor`, `specialtynames`, `stable-mount`, `stablelocs`, `stables-desc`, `stables-nav`, `stabletext`,
+`superuser`, `template-{fieldname}`, `titleedit`, `training-defeat`, `training-victory`, `travel`, `validateprefs`,
 `validforestloc`, `validlocation`, `viewcommentary`, `village`, `village-desc`, `village-desc-{location}`,
 `village-{location}`, `villagenav`, `villagetext`, `villagetext-{location}`, `weaponstext`, `}collapse`,
 `}collapse-nav`

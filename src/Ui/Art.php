@@ -43,7 +43,7 @@ final class Art
      */
     public const array MODULES = [
         'cedrikspotions' => 'inn', 'dag' => 'inn', 'drinks' => 'inn', 'lovers' => 'inn', 'sethsong' => 'inn',
-        'crazyaudrey' => 'village', 'haberdasher' => 'village', 'outhouse' => 'forest',
+        'crazyaudrey' => 'village', 'gallery' => 'village', 'haberdasher' => 'village', 'outhouse' => 'forest',
     ];
 
     /**
@@ -246,6 +246,47 @@ final class Art
         };
         $id = $enemy['creatureid'] ?? null;
         return $fight === self::FIGHT_TRAINING ? self::master($id, $alt, $type) : self::creature($id, $alt, $type);
+    }
+
+    /**
+     * The portrait a module chose for the player through the `playerportrait` hook (maintenance task 31): a kind and an
+     * id, never a path or markup. 'race' and one of RACES (any case), 'creature' and a seeded creatureid, 'master' and a
+     * seeded masterid (the masters table's creatureid), or 'dragon'. The alt text names what it shows: a race as $race
+     * names it, a creature, master or the Green Dragon by the kit's name. Anything else, a type fallback included, is
+     * null: the caller shows the player's race portrait, as before.
+     *
+     * @param callable(string): string $race
+     * @return array{src: string, alt: string, width: int, height: int}|null
+     */
+    public static function chosen(mixed $kind, mixed $id, callable $race): ?array
+    {
+        if ($kind === 'race') {
+            if (!is_string($id) || self::portraitName($id) === self::UNKNOWN) { return null; }
+            return self::portrait($id, (string)$race(ucfirst(self::portraitName($id))));
+        }
+        if ($kind === 'dragon') {
+            $name = self::kitName('special', self::GREEN_DRAGON);
+            return $name === null ? null : self::dragon($name);
+        }
+        if ($kind !== 'creature' && $kind !== 'master') { return null; }
+        if (is_int($id)) { $id = (string)$id; }
+        if (!is_string($id)) { return null; }
+        $name = self::kitName($kind, $id);
+        $src = self::own('portraits/' . $kind, $id);
+        return $name === null || $src === null ? null : self::portraitFile($src, $name);
+    }
+
+    /** A seeded portrait's name in assets/portraits/creature/kit.json ($section creature, master or special), or null. */
+    private static function kitName(string $section, string $key): ?string
+    {
+        static $kit = null;
+        if ($kit === null) {
+            $raw = @file_get_contents(self::ASSETS . '/portraits/creature/kit.json');
+            $kit = is_string($raw) ? json_decode($raw, true) : null;
+            if (!is_array($kit)) { $kit = []; }
+        }
+        $name = $kit[$section][$key]['name'] ?? null;
+        return is_string($name) && trim($name) !== '' ? $name : null;
     }
 
     /** The creature type a name gives: one of CREATURE_TYPES, or unknown for anything else. */

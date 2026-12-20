@@ -509,6 +509,11 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT30-20261220.md](history/maintenance/MAINT30-20261220.md): maintenance task 30, the dated records move to
   `docs/history/`: Jim's decisions, the moves by folder, the rewrite of every path to a moved file and its proof, the
   guard's change, the size limit of the 1.1.0 notes and the items found and not changed (2026-12-20).
+- [MAINT31-20261220.md](history/maintenance/MAINT31-20261220.md): maintenance task 31, Thornquill's Gallery, the first module
+  Phoenix 2:33 LLC built for the game: Jim's decisions (the rolls, the wall, the prices, the storage, the portrait hook,
+  `valid_dk_title()`, the two licenses and the AGPL's text), the module and the core changes and why, the registration
+  and upgrade step `0013`, the certification, the records, the tests (each new one failing without the change), the
+  local runs and the items found and not changed (2026-12-20).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

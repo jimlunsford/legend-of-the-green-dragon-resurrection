@@ -5,7 +5,7 @@ the sections after it give the reasoning, and the dated sections record each cha
 
 ## Where it stands
 
-As of maintenance task 29 (2026-12-20):
+As of maintenance task 31 (2026-12-20):
 
 - **The core.** LoGD 1.1.2's code and text are under Creative Commons Attribution-NonCommercial-ShareAlike 2.0 and the
   terms in `LICENSE.txt`, whose authors' text is kept as they wrote it under a short note. Resurrection's
@@ -19,7 +19,15 @@ As of maintenance task 29 (2026-12-20):
 - **Fonts.** Cinzel, Alegreya and Alegreya Sans, under the SIL Open Font License 1.1 (`THIRD-PARTY-LICENSES.md`).
 - **Development packages.** PHPUnit, PHPStan and their dependencies keep their own licenses (MIT or BSD-3-Clause).
   Composer installs them; they are not in the repository or the release package.
-- **No file is labeled AGPL.** A clean-room rewrite under AGPL-3.0-or-later is a possible future, not started.
+- **Phoenix 2:33 LLC's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31), Jim
+  Lunsford's own work, is Copyright (c) 2026 Phoenix 2:33 LLC and offered under either license, as its user chooses:
+  the GNU Affero General Public License, version 3 or any later version, with an additional permission under its
+  section 7 to convey and run it combined with LoGD 1.1.2 or a work based on it; or CC BY-NC-SA 2.0, the core's.
+  Its header gives the terms; `LICENSE-AGPL-3.0.txt` holds the AGPL's text (Jim's decision for maintenance task 31;
+  2026-12-20, below).
+- **No other file is labeled AGPL.** For AGPL code other than Jim's own modules, bundled in this repository and run
+  inside the noncommercial core, the open question stands: hosts may be unable to satisfy both licenses. A clean-room
+  rewrite under AGPL-3.0-or-later is a possible future, not started.
 - **Modules from the archive.** The module archive has no blanket license grant. Its modules are admitted one at a
   time, each only when a task prompt names it, with a component record (Jim's decision of 2026-12-18). Two are:
   Deimos' Haberdashery 2.6 (`modules/haberdasher.php`, maintenance task 26) and Multiple Cities 1.0
@@ -210,3 +218,44 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 | Assets and content | None beyond its text: the travel page, the road, the capital's names and the FAQ, the author's, kept as written but for two FAQ lines (Modifications) |
 | Modifications | The port to the module author guide's rules, every change in `CHANGES-FROM-1.1.2.md` (maintenance task 28). Two FAQ lines that sent players to surfaces this game does not have are removed, and what followed is re-lettered and renumbered (Jim's decision of 2026-12-20) |
 | Open question | The file names no license. It is admitted on the contextual evidence above. If the author or another rights holder states other terms, the admission is reviewed again |
+
+## 2026-12-20: Resurrection's own module (maintenance task 31)
+
+`MAINT31-20261220.md`. An engineering record, not a legal ruling.
+
+- **Jim's decisions.** Thornquill's Gallery is Jim Lunsford's own work for Phoenix 2:33 LLC, the first module built for
+  the game, bundled and on by default. It is offered under two licenses, as its user chooses, in the words of its
+  header: the GNU Affero General Public License, version 3 or (at your option) any later version, with an additional
+  permission under AGPL section 7; or Creative Commons Attribution-NonCommercial-ShareAlike 2.0, the license of LoGD
+  1.1.2. The additional permission lets anyone who combines the module with LoGD 1.1.2 or a work based on it, such as
+  Resurrection, containing parts under CC BY-NC-SA 2.0, convey the result and run it so that users interact with it
+  over a network. Jim's decision of 2026-12-20: every module Jim builds for the game carries this header, and
+  Resurrection's changes to the core stay under the core's license.
+- **Why.** The project's open question (`CLAUDE.md`, Licensing) is whether AGPL code bundled here and run inside the
+  noncommercial core leaves a host unable to satisfy both licenses: the AGPL alone does not allow a further
+  restriction such as the noncommercial term. For a work the licensor owns outright the question can be answered by
+  the licensor: the CC BY-NC-SA 2.0 option lets a host run the module as part of the game on the game's own terms, and
+  the section 7 permission lets the AGPL option sit beside them, while its code stays usable apart from the game under
+  a free software license. The answer covers Phoenix 2:33 LLC's own modules only; for any other AGPL code the open
+  question stands as written.
+- **The AGPL's text.** `LICENSE-AGPL-3.0.txt`, in the top folder and beside `upload/` in the release package, is the
+  Free Software Foundation's text byte for byte (34,523 bytes, SHA-256
+  `0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0`), copied from the LICENSE file of Jim's own
+  repository `jimlunsford/proof`. The FSF allows verbatim copies (`THIRD-PARTY-LICENSES.md`).
+
+### Component record: Thornquill's Gallery (`gallery`) 1.0
+
+| Field | Record |
+|---|---|
+| Status | APPROVED FOR RESURRECTION, version 1.0 (maintenance task 31, 2026-12-20) |
+| Source | Written for Resurrection in maintenance task 31: `modules/gallery.php`, the one file; no archive copy |
+| Files | That one file, and its upgrade step `upgrades/0013-gallery.php`. No support folder, no image, no data file, no table of its own |
+| Credited author | Jim Lunsford, for Phoenix 2:33 LLC, in `"author"=>"Jim Lunsford"` and the file's header |
+| Version and date | 1.0, `"version"=>"1.0"`, 2026-12-20 |
+| License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Phoenix 2:33 LLC |
+| License, contextual | Not needed: the file states its terms |
+| Evidence the other way | None: the code and text are Jim's own, written for this task |
+| Dependencies | Core only: `lib/player_mutation.php`, `lib/names.php` (`change_player_title()`, `resurrection_name_fits()`), `src/Ui/Art.php` and the portrait kit `assets/portraits/creature/kit.json` (Phoenix 2:33 LLC's art, CC BY-SA 4.0, read for names and levels; no new art); the `titles` table. No other module, no `requires` in its info |
+| Assets and content | Odile Thornquill's lines, Jim's own, as his brief gave them; the portraits it shows are the game's existing art (`assets/LICENSE`) |
+| Modifications | None: the first version |
+| Open question | None for this file |

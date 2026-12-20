@@ -1,5 +1,5 @@
 {
-  "scope": "The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; and since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default. Until task 28: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24 and, since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name.\" Until task 26: \"Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.\"",
+  "scope": "The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; and since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game. Until task 31: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; and since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default.\" Until task 28: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24 and, since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name.\" Until task 26: \"Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.\"",
   "date": "2026-10-15",
   "evidence": "Accepted: 24 PASS / 0 limitations / 0 BLOCKED; all 24 lifecycle PASS. The Mystical Powers candidate 0944188 (from 816e709) was never accepted at its exact head: its Modern core 36313854531 was cancelled when bc94205 superseded it. Acceptance comes from the first accepted descendant cf6a349 (Modern core 36317455788 SUCCESS on both legs, Baseline integrity 36317455823 SUCCESS), where the six Mystical Powers HTTP tests are present and byte-identical to the candidate and modules/specialtymysticpower.php is unchanged. See mysticalpowers_acceptance_20261015 and MYSTICAL-POWERS-20260927.md.",
   "status_meaning": "Final certification is per module in the supported bundled scope. PASS requires actual behavior/security evidence; PARTIAL is a component route result only and final remains BLOCKED. Core editor/combat/hosting gates are tracked separately and still prevent merge.",
@@ -815,6 +815,75 @@
       "final_certification": "PASS",
       "continuation_evidence": "See CORE-ROUTE-SECURITY.md for component gates and exact test names; prior lifecycle evidence is retained.",
       "previous_certification": "PASS"
+    },
+    {
+      "module": "gallery",
+      "historical_version": "1.0",
+      "sources": [
+        "modules/gallery.php"
+      ],
+      "origin": "Written for Resurrection in maintenance task 31 (2026-12-20) by Jim Lunsford for Phoenix 2:33 LLC; not in 1.1.2's distribution or the module archive",
+      "admission": "APPROVED FOR RESURRECTION, version 1.0, maintenance task 31 (2026-12-20); component record in LICENSING-AND-PROVENANCE.md; offered under AGPL-3.0-or-later with a section 7 additional permission, or CC BY-NC-SA 2.0, as its user chooses (its header; LICENSE-AGPL-3.0.txt)",
+      "installation": "PASS",
+      "activation": "PASS",
+      "deactivation": "PASS",
+      "reactivation_and_cache_invalidation": "PASS",
+      "reinstall": "PASS: registration equality, configured setting preserved, leaves inactive before explicit reactivation",
+      "legacy_schema_upgrade": "NOT APPLICABLE: no table of its own; an upgraded game gets the module installed and active by the upgrade step 0013-gallery, equal to a fresh install (UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes, the release upgrade check)",
+      "declared_dependencies": {},
+      "hook_registrations": [
+        {
+          "location": "village",
+          "callback": "gallery_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "battle-victory",
+          "callback": "gallery_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "playerportrait",
+          "callback": "gallery_dohook",
+          "priority": 50,
+          "whenactive": ""
+        }
+      ],
+      "event_hooks": [],
+      "settings": {
+        "titleprice": "Price of a title from the rolls,int,0,2147483647|5000",
+        "levelprice": "Price of a creature or master portrait: its level times its level times this,int,0,6628035|100",
+        "raceprice": "Price of another race's portrait (the player's own is free),int,0,2147483647|1000",
+        "dragonprice": "Price of the Green Dragon's portrait,int,0,2147483647|50000"
+      },
+      "user_preferences": {},
+      "object_preferences": {},
+      "settings_preferences_result": "PASS: every declaration reads in the typed settings form, bounded whole numbers with the decision's defaults, each at its bounds; a stored value its declaration refuses closes the shop. Its preferences are undeclared, written only by the module: u:c:<id> and u:m:<id> (unlocks), o:<key> (owned) and shown",
+      "object_preferences_result": "NOT APPLICABLE",
+      "direct_runmodule_route": "PASS",
+      "direct_route_note": "proclaim (a title) and paint (a portrait) are POSTs with CSRF and a one-use action token, the gold and the title or portrait in one transaction; the story's refusals change nothing; a replay is 409, no form token 403, a title that is not a whole number 400, a portrait not on the wall 409; the other ops only show; test_web_application.py::test_module_gallery_pages_post_replay_and_portrait",
+      "database_tables": [],
+      "database_behavior": "PASS: the account's gold, title and name, the gallery's preferences and the debug log line commit together; an injected failure after the gold is taken rolls back the whole purchase and a retry commits once; an unlock write the database refuses is logged and the fight goes on",
+      "daily_hooks": [],
+      "combat_hooks": [
+        "battle-victory"
+      ],
+      "integration_hooks": [
+        "village",
+        "playerportrait"
+      ],
+      "php_8_4": "Local PASS on PHP 8.4 with MariaDB 10.11; acceptance is CI on the maintenance task 31 pull request",
+      "php_8_5": "Local PASS on PHP 8.5 (PHPUnit); acceptance is CI on the maintenance task 31 pull request",
+      "mariadb_11_4": "Acceptance is CI on the maintenance task 31 pull request",
+      "mysql_8_4": "Acceptance is CI on the maintenance task 31 pull request",
+      "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
+      "security_notes": "Entry guard; no inline style or script (the wall and the rolls are rz-grid rz-fit); a portrait key and a title id read by fixed patterns and checked against the kit and the rolls before anything is read; a locked portrait an empty frame with no picture or name; the hook answers a kind and an id only, which core resolves through Art, falling back to the race portrait; a failure in either hook is logged by FailureLog with no player value and changes nothing",
+      "final_certification": "PASS",
+      "continuation_evidence": "MAINT31-20261220.md; ModuleCertificationTest.php testGallery* (seven tests), testValidDkTitleKeepsALowerRankTitleAndTheRebuildLeavesIt, testThePortraitHookFallsBackToTheRacePortraitForAnythingItCannotResolve, testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes; test_web_application.py::test_module_gallery_pages_post_replay_and_portrait",
+      "next_required_gate": "",
+      "previous_certification": "none (new in maintenance task 31)"
     },
     {
       "module": "game_dice",
@@ -2255,10 +2324,10 @@
     }
   ],
   "counts": {
-    "PASS": 26,
+    "PASS": 27,
     "PASS WITH DOCUMENTED LIMITATION": 0,
     "BLOCKED": 0,
-    "lifecycle_PASS": 26
+    "lifecycle_PASS": 27
   },
   "recovery_checkpoint": {
     "sha": "4bd0569e43567f29908434826c9d5dc23ad47460",
@@ -2381,6 +2450,17 @@
       "PASS WITH DOCUMENTED LIMITATION": 0,
       "BLOCKED": 0,
       "lifecycle_PASS": 26
+    },
+    "acceptance": "CI on the task's pull request: all 21 Modern core jobs and Baseline integrity"
+  },
+  "maintenance_task_31_20261220": {
+    "record": "MAINT31-20261220.md",
+    "admitted": "gallery 1.0, the first module Phoenix 2:33 LLC built for the game, bundled and on by default, on Jim's decision for maintenance task 31 (MODULE-POLICY.md)",
+    "counts": {
+      "PASS": 27,
+      "PASS WITH DOCUMENTED LIMITATION": 0,
+      "BLOCKED": 0,
+      "lifecycle_PASS": 27
     },
     "acceptance": "CI on the task's pull request: all 21 Modern core jobs and Baseline integrity"
   }

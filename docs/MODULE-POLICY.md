@@ -4,22 +4,27 @@ Which modules ship with Resurrection, and what admitting another one takes. How 
 
 ## What ships
 
-The 24 modules bundled with LoGD 1.1.2, and the modules admitted from the module archive by name: since maintenance
+The 24 modules bundled with LoGD 1.1.2; the modules admitted from the module archive by name: since maintenance
 task 26 (2026-12-19), Deimos' Haberdashery 2.6 (`haberdasher`), and since maintenance task 28 (2026-12-20), Multiple
-Cities 1.0 (`cities`). 26 in all, and no others.
+Cities 1.0 (`cities`); and the modules Phoenix 2:33 LLC builds for the game: since maintenance task 31 (2026-12-20),
+Thornquill's Gallery 1.0 (`gallery`). 27 in all, and no others.
 
-- All 26 are certified: install, activate, deactivate, reactivate, reinstall, settings and preferences round trips,
-  their hooks, events and gameplay changes, and all 26 active together ([`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md),
-  26 PASS: the 24 in Phase 3, `haberdasher` in maintenance task 26, `cities` in maintenance task 28).
+- All 27 are certified: install, activate, deactivate, reactivate, reinstall, settings and preferences round trips,
+  their hooks, events and gameplay changes, and all 27 active together ([`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md),
+  27 PASS: the 24 in Phase 3, `haberdasher` in maintenance task 26, `cities` in maintenance task 28, `gallery` in
+  maintenance task 31).
 - A fresh install activates the 24 that 1.1.2's installer recommended, `haberdasher` among them (1.1.2's
-  `$recommended_modules` lists it). `game_fivesix` and `cities`, the two bundled modules not on that list, are
-  installed and inactive; `--modules=none` installs all 26 inactive
+  `$recommended_modules` lists it), and `gallery`, which is on by default (Jim's decision for maintenance task 31).
+  `game_fivesix` and `cities`, the two bundled modules from 1.1.2 or the archive not on that list, are
+  installed and inactive; `--modules=none` installs all 27 inactive
   ([`PHASE4-TASK1B-FRESH-INSTALL-20261029.md`](history/phase-4/PHASE4-TASK1B-FRESH-INSTALL-20261029.md)). A game upgraded from an
   earlier release gets `haberdasher` installed and active by the upgrade step `0011-haberdasher`, and `cities` installed
-  and inactive by `0012-cities`, each with the fresh install's own functions, so the two end the same
-  ([`MAINT26-20261219.md`](history/maintenance/MAINT26-20261219.md), [`MAINT28-20261220.md`](history/maintenance/MAINT28-20261220.md)).
+  and inactive by `0012-cities`, and `gallery` installed and active by `0013-gallery`, each with the fresh install's own
+  functions, so the two end the same
+  ([`MAINT26-20261219.md`](history/maintenance/MAINT26-20261219.md), [`MAINT28-20261220.md`](history/maintenance/MAINT28-20261220.md),
+  [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md)).
 - Only bundled modules install: the Modules page installs a module only if it is in `resurrection_bundled_modules()`, and any other installed module may only be deactivated. Every operation of the Modules page is a POST with CSRF and a one-use intent, and dependencies and activation are enforced ([`MODULE-MANAGER-AUTHORITY-20261017.md`](history/phase-3/MODULE-MANAGER-AUTHORITY-20261017.md)).
-- Module code is trusted PHP: it runs with the game's full rights over the database and the server. The certification covers these 26 only.
+- Module code is trusted PHP: it runs with the game's full rights over the database and the server. The certification covers these 27 only.
 
 ## Admission from the module archive
 
@@ -50,6 +55,16 @@ Jim's decisions, recorded here as he made them:
 |---|---|---|---|---|
 | `haberdasher` (Deimos' Haberdashery, by Red Yates) | 2.6 | Maintenance task 26, 2026-12-19 | Yes | [`MAINT26-20261219.md`](history/maintenance/MAINT26-20261219.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 | `cities` (Multiple Cities, by Eric Stevens) | 1.0 | Maintenance task 28, 2026-12-20 | No: installed, inactive | [`MAINT28-20261220.md`](history/maintenance/MAINT28-20261220.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
+
+## Phoenix 2:33 LLC's own modules
+
+Modules Phoenix 2:33 LLC builds for the game, Jim Lunsford's own work. Each comes in by the task that builds it, through
+the same review, component record and certification as an archive module, with no archive copy to compare it with. Each
+file's header gives its license.
+
+| Module | Version | Added | On by default | Records |
+|---|---|---|---|---|
+| `gallery` (Thornquill's Gallery, by Jim Lunsford) | 1.0 | Maintenance task 31, 2026-12-20 | Yes | [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 
 A host may change their own copy under the license (`LICENSE.txt`). A module added to a copy that way has had none of the review below; whoever adds it takes that on.
 

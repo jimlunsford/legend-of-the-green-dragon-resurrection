@@ -9,8 +9,8 @@ The zip holds one folder, `legend-of-the-green-dragon-resurrection-<version>/` (
 - `INSTALL.txt`: how to check the download, what to upload and where to read on (from `docs/package/INSTALL.txt`);
 - `HOST-GUIDE.md`, `RELEASE-NOTES-<version>.md` (when the tree has one), `THIRD-PARTY-LICENSES.md`, and `hosting/` with
   the three sample server rule files, from `docs/`: the documents never go in the docroot, so they travel beside it;
-- `LICENSE.txt`, `README.txt` and `NOTICE`, byte for byte the tree's, so the terms are read before anything is uploaded
-  (upload/ holds them too).
+- `LICENSE.txt`, `README.txt`, `NOTICE` and `LICENSE-AGPL-3.0.txt`, byte for byte the tree's, so the terms are read
+  before anything is uploaded (upload/ holds them too).
 
 The upload list comes from `docs/HOST-GUIDE.md`, section 2, "Upload these", read the way
 `tests/tooling/test_host_guide.py` reads it: each list item's code spans before its first colon. A folder entry (`lib/`)
@@ -56,6 +56,7 @@ BESIDE = {
     'LICENSE.txt': 'LICENSE.txt',
     'README.txt': 'README.txt',
     'NOTICE': 'NOTICE',
+    'LICENSE-AGPL-3.0.txt': 'LICENSE-AGPL-3.0.txt',
 }
 
 

@@ -203,7 +203,7 @@ function resurrection_module_count(int $count): string {
  */
 const RESURRECTION_MODULE_UNINSTALL_STEPS = [
     'cedrikspotions' => '', 'crazyaudrey' => '', 'darkhorse' => '', 'fairy' => '', 'findgem' => '', 'findgold' => '',
-    'foilwench' => '', 'game_dice' => '', 'game_fivesix' => '', 'game_stones' => '', 'glowingstream' => '', 'goldmine' => '',
+    'foilwench' => '', 'gallery' => '', 'game_dice' => '', 'game_fivesix' => '', 'game_stones' => '', 'glowingstream' => '', 'goldmine' => '',
     'haberdasher' => '', 'lovers' => '', 'outhouse' => '', 'sethsong' => '',
     'cities' => 'cities', 'dag' => 'bounties', 'drinks' => 'drinks',
     'racedwarf' => 'race:Dwarf', 'raceelf' => 'race:Elf', 'racehuman' => 'race:Human', 'racetroll' => 'race:Troll',
