@@ -132,13 +132,20 @@ function haberdasher_dohook($hookname, $args){
 		}
 		break;
 	case "dragonkilltext":
-		// Inside the Dragon's own transaction (lib/dragon_outcomes.php): a refusal of what is stored undoes the kill. So
-		// only what changes the hat is read: its worth only where some of it is lost (with 0 percent, 2.6 left it alone).
+		// Inside the Dragon's own transaction (lib/dragon_outcomes.php), where a refusal would undo the kill for every
+		// player. A hat is a luxury and 2.6 never refused a kill: settings or a worth the game cannot read leave the hat
+		// exactly as it is, the failure is logged (its class, file and line, no player value), and the kill goes on.
+		// The worth is read only where some of it is lost (with 0 percent, 2.6 left it alone).
 		$id = (int)$session['user']['acctid'];
-		$settings = haberdasher_settings();
+		try {
+			$settings = haberdasher_settings();
+			$hatgold = $settings['losepercent'] > 0 ? haberdasher_worth($id) : 0;
+		} catch (DomainException $error) {
+			\Resurrection\Http\FailureLog::record($error);
+			break;
+		}
 		$losepercent=$settings['losepercent'];
 		if ($losepercent > 0){
-			$hatgold=haberdasher_worth($id);
 			if ($hatgold > 0){
 				$losepercent/=100;
 				$loseamount=floor($hatgold*$losepercent);

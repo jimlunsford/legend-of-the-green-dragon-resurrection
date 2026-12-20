@@ -43,7 +43,7 @@ final class Art
      */
     public const array MODULES = [
         'cedrikspotions' => 'inn', 'dag' => 'inn', 'drinks' => 'inn', 'lovers' => 'inn', 'sethsong' => 'inn',
-        'crazyaudrey' => 'village', 'outhouse' => 'forest',
+        'crazyaudrey' => 'village', 'haberdasher' => 'village', 'outhouse' => 'forest',
     ];
 
     /**

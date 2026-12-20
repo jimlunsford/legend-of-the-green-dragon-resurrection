@@ -831,10 +831,12 @@ final class ModuleCertificationTest extends TestCase
             // No hat: nothing happens.
             self::assertSame('', $kill());
             self::assertSame([0, 0], $state());
-            // A worth the game cannot read, where it would be read, is refused: the Dragon's transaction undoes the kill.
+            // A worth the game cannot read, where it would be read, is left as it is and logged, and the kill goes on
+            // (maintenance task 26's follow-up; the full kill is testHaberdasherNeverRefusesADragonKill...).
             set_module_pref('hatgold', 'x', 'haberdasher', $id);
-            try { $kill(); self::fail('A worth the game cannot read was burnt.'); }
-            catch (\DomainException $error) { self::assertSame('Invalid hat worth.', $error->getMessage()); }
+            $logged = self::failureLines(static function () use ($kill): void { self::assertSame('', $kill()); });
+            self::assertSame([self::haberdasherFailure("if (\$worth === false) throw new DomainException('Invalid hat worth.');")], $logged);
+            self::assertSame('x', self::rawHat($id)['hatgold']);
             set_module_pref('hatgold', 0, 'haberdasher', $id);
             // The user editor (resurrection_user_module_save()) checks what validateprefs returns as text: the size the
             // worth gives, and no worth below the starting price, as 2.6 worked them out.
@@ -850,6 +852,130 @@ final class ModuleCertificationTest extends TestCase
             set_module_setting('sizebase', 'x', 'haberdasher');
             self::assertSame("Deimos' Haberdashery's settings cannot be read, so the hat was not changed.", $validate(['hatgold' => '5000', 'hatsize' => '1'])['validation_error'] ?? null);
         });
+    }
+
+    /**
+     * Maintenance task 26's follow-up: the haberdashery never refuses a Dragon kill. Its dragonkilltext hook runs inside
+     * the Dragon's own transaction (lib/dragon_outcomes.php), where a DomainException undid the kill for every player
+     * (dragon.php answered "Dragon state changed or is unavailable. Nothing was changed."). Settings the game cannot
+     * read, stored directly as the settings form cannot store them, now leave the hat exactly as it is, write one
+     * failure line with no player value in it, and the kill completes. At 1ec423c each kill here threw "Invalid
+     * haberdasher settings." and the Dragon was not slain.
+     */
+    public function testHaberdasherNeverRefusesADragonKillOverSettingsTheGameCannotRead(): void
+    {
+        $this->haberdasher(function (int $id): void {
+            set_module_setting('losepercent', '50', 'haberdasher');
+            set_module_pref('hatgold', 5000, 'haberdasher', $id);
+            haberdasher_sizecalc($id);
+            self::assertSame(['hatgold' => '5000', 'hatsize' => '17'], self::rawHat($id));
+            // A multiplier the form refuses, and a loss percent it refuses: each is read before the hat is touched.
+            foreach (['sizebase' => 'x', 'losepercent' => 'x'] as $setting => $value) {
+                $kept = get_module_setting($setting, 'haberdasher');
+                set_module_setting($setting, $value, 'haberdasher');
+                $kills = (int)db_query('SELECT dragonkills FROM accounts WHERE acctid=?', true, [$id])[0]['dragonkills'];
+                $logged = self::failureLines(static function () use ($id): void { self::dragonKill($id); });
+                self::assertSame($kills + 1, (int)db_query('SELECT dragonkills FROM accounts WHERE acctid=?', true, [$id])[0]['dragonkills'], "$setting $value");
+                self::assertSame(['hatgold' => '5000', 'hatsize' => '17'], self::rawHat($id), "$setting $value");
+                self::assertSame([self::haberdasherFailure("throw new DomainException('Invalid haberdasher settings.', 0, \$error);")], $logged, "$setting $value");
+                self::assertStringNotContainsString('5000', $logged[0]);
+                set_module_setting($setting, $kept, 'haberdasher');
+            }
+            // Settings it can read: the kill burns the hat as before (half of 5001, rounded down, is lost).
+            set_module_pref('hatgold', 5001, 'haberdasher', $id);
+            $logged = self::failureLines(static function () use ($id): void {
+                self::assertStringContainsString('You find a hat nearby, somewhat burnt, but still wearable.', self::dragonKill($id));
+            });
+            self::assertSame([], $logged);
+            self::assertSame(['hatgold' => '2501', 'hatsize' => '10'], self::rawHat($id));
+        });
+    }
+
+    /**
+     * Maintenance task 26's follow-up: with a loss percent above 0, a hat's worth the game cannot read leaves the hat as
+     * it is, is logged, and the kill completes. At 1ec423c the kill threw "Invalid hat worth." and was undone.
+     */
+    public function testHaberdasherNeverRefusesADragonKillOverAHatWorthTheGameCannotRead(): void
+    {
+        $this->haberdasher(function (int $id): void {
+            set_module_setting('losepercent', '50', 'haberdasher');
+            set_module_pref('hatgold', 'x', 'haberdasher', $id);
+            set_module_pref('hatsize', 17, 'haberdasher', $id);
+            $kills = (int)db_query('SELECT dragonkills FROM accounts WHERE acctid=?', true, [$id])[0]['dragonkills'];
+            $logged = self::failureLines(static function () use ($id): void {
+                self::assertStringNotContainsString('You find a hat nearby', self::dragonKill($id));
+            });
+            self::assertSame($kills + 1, (int)db_query('SELECT dragonkills FROM accounts WHERE acctid=?', true, [$id])[0]['dragonkills']);
+            self::assertSame(['hatgold' => 'x', 'hatsize' => '17'], self::rawHat($id));
+            self::assertSame([self::haberdasherFailure("if (\$worth === false) throw new DomainException('Invalid hat worth.');")], $logged);
+        });
+    }
+
+    /**
+     * A real Dragon kill for the fixture account, as dragon.php runs it: resurrection_dragon_complete() inside
+     * resurrection_player_mutation(), with the session hydrated as lib/forcednavigation.php hydrates it. Returns the
+     * page's text. The news and debug log lines the kill writes are removed; haberdasher() puts the account back.
+     */
+    private static function dragonKill(int $id): string
+    {
+        // The name and title helpers load the database wrapper, which installs the application's error handler once.
+        $installs = !in_array(realpath('lib/errorhandling.php'), get_included_files(), true);
+        foreach (['dragon_outcomes', 'names', 'titles'] as $library) require_once 'lib/' . $library . '.php';
+        if ($installs) restore_error_handler();
+        self::hatCustomer($id, 100);
+        $user = &$GLOBALS['session']['user'];
+        $GLOBALS['session']['bufflist'] = \Resurrection\Game\BuffState::read($user['bufflist'], $user);
+        $GLOBALS['companions'] = \Resurrection\Game\CompanionState::read($user['companions']);
+        $user['dragonpoints'] = \Resurrection\Game\DragonPointState::history($user['dragonpoints']);
+        $user['prefs'] = \Resurrection\Security\PreferenceState::read($user['prefs']);
+        unset($user);
+        $news = (int)(db_query('SELECT MAX(newsid) AS id FROM news')[0]['id'] ?? 0);
+        $debug = (int)(db_query('SELECT MAX(id) AS id FROM debuglog')[0]['id'] ?? 0);
+        $GLOBALS['output'] = '';
+        try {
+            resurrection_player_mutation(static function (): void { resurrection_dragon_complete(false); });
+            return trim(html_entity_decode(strip_tags((string)$GLOBALS['output']), ENT_QUOTES));
+        } finally {
+            db_query('DELETE FROM news WHERE newsid>? AND accountid=?', true, [$news, $id]);
+            db_query("DELETE FROM debuglog WHERE id>? AND actor=? AND message LIKE 'slew the dragon%'", true, [$debug, $id]);
+            $GLOBALS['output'] = '';
+        }
+    }
+
+    /** The hat's preferences as the database holds them, unread. */
+    private static function rawHat(int $id): array
+    {
+        $rows = db_query("SELECT setting,value FROM module_userprefs WHERE modulename='haberdasher' AND userid=? AND setting IN ('hatgold','hatsize') ORDER BY setting", true, [$id]);
+        return array_column($rows, 'value', 'setting');
+    }
+
+    /**
+     * The lines FailureLog::record() writes while $run runs, from a log file of its own.
+     * @return list<string>
+     */
+    private static function failureLines(\Closure $run): array
+    {
+        $log = (string)tempnam(sys_get_temp_dir(), 'rz-haberdasher-');
+        $saved = ini_set('error_log', $log);
+        try {
+            $run();
+            $lines = (array)file($log, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        } finally {
+            ini_set('error_log', (string)$saved);
+            @unlink($log);
+        }
+        // error_log() to a file starts each line with a date in brackets; the line itself follows it.
+        return array_values(array_map(static fn (string $line): string => (string)preg_replace('/^\[[^\]]*\] /', '', $line), $lines));
+    }
+
+    /** The failure line for the DomainException the haberdasher throws at $statement, its one line in the module. */
+    private static function haberdasherFailure(string $statement): string
+    {
+        $source = (string)file_get_contents('modules/haberdasher.php');
+        $lines = array_keys(array_filter(explode("\n", $source), static fn (string $line): bool => str_contains($line, $statement)));
+        self::assertCount(1, $lines, $statement);
+        $page = basename((string)($_SERVER['SCRIPT_NAME'] ?? ($_SERVER['PHP_SELF'] ?? 'cli')));
+        return 'Resurrection: ' . preg_replace('/[^A-Za-z0-9_.\/\\\\-]/', '?', $page) . ' failed: DomainException at modules/haberdasher.php:' . ($lines[0] + 1);
     }
 
     /**

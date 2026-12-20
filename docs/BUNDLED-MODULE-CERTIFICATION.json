@@ -994,9 +994,9 @@
       "mariadb_11_4": "Acceptance is CI on the maintenance task 26 pull request",
       "mysql_8_4": "Acceptance is CI on the maintenance task 26 pull request",
       "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
-      "security_notes": "Entry guard; no inline style (the list is rz-grid rz-fit); the gold box labelled; whole positive numbers only (0 or nothing only where spend all is on); a buy refused with a hat, an upgrade without one, an upgrade below a raised starting price or past 2147483647 gold; the customer list's LIMIT bound; the bio line shows only a size the game can read",
+      "security_notes": "Entry guard; no inline style (the list is rz-grid rz-fit); the gold box labelled; whole positive numbers only (0 or nothing only where spend all is on); a buy refused with a hat, an upgrade without one, an upgrade below a raised starting price or past 2147483647 gold; the customer list's LIMIT bound; the bio line shows only a size the game can read; at a Dragon kill (task 26's follow-up), settings or a worth the game cannot read leave the hat as it is, are logged by FailureLog with no player value, and never refuse the kill",
       "final_certification": "PASS",
-      "continuation_evidence": "MAINT26-20261219.md; ModuleCertificationTest.php testHaberdasher* (five tests), testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testHaberdasherStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes; test_web_application.py::test_module_haberdasher_pages_post_replay_and_list",
+      "continuation_evidence": "MAINT26-20261219.md (its follow-up, section 9); ModuleCertificationTest.php testHaberdasher* (seven tests), testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testHaberdasherStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes; test_web_application.py::test_module_haberdasher_pages_post_replay_and_list",
       "next_required_gate": "",
       "previous_certification": "none (not in 1.1.2's distribution)"
     },

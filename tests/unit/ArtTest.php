@@ -143,17 +143,14 @@ final class ArtTest extends TestCase
     /** Phase 5 task 12: the bundled modules whose pages happen in a place, and that place's scene. */
     private const array MODULE_SCENES = [
         'cedrikspotions' => 'inn', 'dag' => 'inn', 'drinks' => 'inn', 'lovers' => 'inn', 'sethsong' => 'inn',
-        'crazyaudrey' => 'village', 'outhouse' => 'forest',
+        // Deimos' Haberdashery (maintenance task 26's follow-up): a Market Street shop, as Crazy Audrey's is.
+        'crazyaudrey' => 'village', 'haberdasher' => 'village', 'outhouse' => 'forest',
     ];
 
-    /**
-     * The other bundled modules: their pages, where they have any, show the fallback. Deimos' Haberdashery (maintenance
-     * task 26, the first module admitted from the archive) is among them: its shop is on Market Street, but mapping it
-     * to the village scene is a change to src/Ui/Art.php, which task 26 does not make.
-     */
+    /** The other bundled modules: their pages, where they have any, show the fallback. */
     private const array FALLBACK_MODULES = [
         'darkhorse', 'game_dice', 'game_fivesix', 'game_stones', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
-        'goldmine', 'haberdasher', 'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'specialtydarkarts', 'specialtymysticpower',
+        'goldmine', 'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'specialtydarkarts', 'specialtymysticpower',
         'specialtythiefskills',
     ];
 

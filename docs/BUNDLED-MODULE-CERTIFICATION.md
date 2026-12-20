@@ -172,10 +172,18 @@ Admitted from the module archive in maintenance task 26 (`MAINT26-20261219.md`; 
 - **The customer list, the bio line and the village.** Biggest hats first, its pages with bound values, a page past
   the last showing the last, an invalid page refused; the bio's hat size; the shop on Market Street in the capital
   only: `testHaberdasherCustomerListPagesTheBioLineAndTheMarketStreetLink` and the HTTP test above; the list fits a
-  phone (`test_ui_forms.py`, `rz-fit`) and its gold box is labelled.
+  phone (`test_ui_forms.py`, `rz-fit`) and its gold box is labelled. Since task 26's follow-up its pages show the
+  village scene, as Crazy Audrey's, another Market Street shop, do (`src/Ui/Art.php`;
+  `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`).
 - **The dragon kill and the user editor.** With `losepercent` 0 the hat is kept as it was; above 0 it loses that share,
   burnt away at or below the starting price; the user editor gets the size the worth gives, as text:
-  `testHaberdasherDragonKillKeepsOrBurnsTheHatAndTheUserEditorGetsText`.
+  `testHaberdasherDragonKillKeepsOrBurnsTheHatAndTheUserEditorGetsText`. Since task 26's follow-up the module never
+  refuses a kill: settings the game cannot read, or with a loss percent above 0 a worth it cannot read, leave the hat
+  exactly as it is, write one failure line with no player value in it (`FailureLog`), and a real kill
+  (`resurrection_dragon_complete()` in the player's transaction) completes:
+  `testHaberdasherNeverRefusesADragonKillOverSettingsTheGameCannotRead`,
+  `testHaberdasherNeverRefusesADragonKillOverAHatWorthTheGameCannotRead`. The shop still closes on those values, and
+  the user editor still refuses the save.
 - Previous certification: none (not in 1.1.2's distribution).
 
 ### lovers (1.0): PASS
@@ -474,3 +482,7 @@ admitted from `jimlunsford/lotgd-modules` at `ef92e2df4e27ff29eb596b2b27ce3c9ab2
 guide's rules and certified as the 24 were (its section above). The counts are 25 PASS, 0 PASS WITH DOCUMENTED
 LIMITATION, 0 BLOCKED, lifecycle 25 PASS. The 24 are unchanged. Record: `MAINT26-20261219.md`; acceptance is CI on the
 task's pull request (all 21 Modern core jobs and Baseline integrity).
+
+Task 26's follow-up (`MAINT26-20261219.md`, section 9), on the same pull request: the module's Dragon kill hook no
+longer refuses a kill over values the game cannot read (it leaves the hat as it is, logs the failure and lets the kill
+go on), and its pages show the village scene. The counts are unchanged.
