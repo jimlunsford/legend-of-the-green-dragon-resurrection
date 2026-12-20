@@ -2,7 +2,7 @@
 # Built by `python3 scripts/local-play.py up` from the repository root (see local/compose.yaml).
 FROM php:8.4-cli
 # PHP's standard production php.ini, the configuration CI's setup-php uses (the image ships none). The game also runs
-# without it (docs/PHASE4-OUTPUT-BUFFERING-FIX-20261029.md); this keeps local play on CI's settings. local/php.ini adds
+# without it (docs/history/phase-4/PHASE4-OUTPUT-BUFFERING-FIX-20261029.md); this keeps local play on CI's settings. local/php.ini adds
 # local settings.
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
  && docker-php-ext-install -j"$(nproc)" pdo_mysql \

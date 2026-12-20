@@ -40,12 +40,12 @@ the server, every route is inventoried, every `eval()` is gone, pages send an en
 internal files are refused. 1.1.2's riskiest surfaces are removed: the SQL and PHP console, LoGDnet, the payments, the
 source viewer and the old password recovery. Account mail brings password recovery and email verification, and
 sign-in is throttled. Evidence: the [security status](docs/SECURITY-STATUS.md), the
-[Phase 3 merge gate](docs/PHASE3-MERGE-GATE-20261023.md) and the [route inventory](docs/ROUTE-INVENTORY-20261022.md).
+[Phase 3 merge gate](docs/history/phase-3/PHASE3-MERGE-GATE-20261023.md) and the [route inventory](docs/ROUTE-INVENTORY-20261022.md).
 
 **One dark fantasy interface and original art.** One template replaces 1.1.2's 18 skins: three columns on a desktop,
 and one column with a navigation bar on a phone. The art is original SVG drawn for the project: a scene banner for each
 place, a portrait for each creature, master and race, and the character panel's icons. Evidence:
-[what Phase 5 changed](docs/PHASE5-SUMMARY-20261105.md), the [design spec](docs/UI-DESIGN-SPEC.md) and the
+[what Phase 5 changed](docs/history/phase-5/PHASE5-SUMMARY-20261105.md), the [design spec](docs/UI-DESIGN-SPEC.md) and the
 [art's notes](assets/README.md).
 
 **Gameplay fixes.** The rules, creatures and text are 1.1.2's. What changed fixes 1.1.2's defects, or what modern PHP
@@ -58,8 +58,8 @@ Evidence: the ledger's [gameplay](docs/CHANGES-FROM-1.1.2.md#gameplay-and-displa
 panel, from the browser (`setup.php`). It upgrades with numbered steps, and CI installs the earlier releases and
 upgrades them on every commit. Daily maintenance runs from a scheduler or from a web address. A release package holds
 exactly what to upload. Evidence: the [host guide](docs/HOST-GUIDE.md), [versioning](docs/VERSIONING.md), the
-[upgrade system](docs/PHASE4-TASK2-UPGRADE-SYSTEM-20261029.md) and the
-[web setup page](docs/PHASE6-TASK5B-SETUP-PAGE-20261106.md).
+[upgrade system](docs/history/phase-4/PHASE4-TASK2-UPGRADE-SYSTEM-20261029.md) and the
+[web setup page](docs/history/phase-6/PHASE6-TASK5B-SETUP-PAGE-20261106.md).
 
 **What 1.1.0 adds.** Limits on sign-ups, comments and player mail. Mail through an SMTP server, with a sender name.
 A notice for staff when a newer release exists, from a daily check. A rebuilt staff area: one shell with side

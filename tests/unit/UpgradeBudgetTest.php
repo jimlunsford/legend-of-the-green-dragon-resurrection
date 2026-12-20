@@ -6,7 +6,7 @@ use Resurrection\Configuration\LegacyConfig;
 use Resurrection\Upgrade\StepCatalog;
 
 /**
- * The upgrade's time budget (Phase 6 task 5a; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.3):
+ * The upgrade's time budget (Phase 6 task 5a; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.3):
  * resurrection_upgrade() and resurrection_upgrade_run() take an optional budget in seconds. Past it, the upgrade stops
  * only between two steps or two module upgrades, after at least one, and reports what remains; the next run picks up
  * where it stopped. With no budget nothing changes.

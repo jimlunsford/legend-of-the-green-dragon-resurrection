@@ -1,7 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 // The page an operator sees when the database configuration file is there but cannot be used (Phase 6 task 3, S4;
-// docs/PHASE6-TASK3-HARDENING-20261106.md). Until then an unreadable dbconnect.php was a blank 500 and a damaged one
+// docs/history/phase-6/PHASE6-TASK3-HARDENING-20261106.md). Until then an unreadable dbconnect.php was a blank 500 and a damaged one
 // a PHP fatal error.
 
 /**

@@ -1,6 +1,6 @@
-"""Players over HTTP: accounts, bans, petitions and moderation (Maintenance task 15; docs/MAINT15-20261203.md).
+"""Players over HTTP: accounts, bans, petitions and moderation (Maintenance task 15; docs/history/maintenance/MAINT15-20261203.md).
 
-Direction B's fourth and fifth steps (docs/MAINT8A-20261201.md): each staff list is a table with header cells, a caption and
+Direction B's fourth and fifth steps (docs/history/maintenance/MAINT8A-20261201.md): each staff list is a table with header cells, a caption and
 one Actions column of named buttons and links; the account list opens on every account, most recently on first, and a
 search pages through every match; the flag editor offers only the flags something checks, each named by what it opens,
 and a save never changes a flag it does not offer; the bans list opens on every ban in force by sign-in's rule, its spans
@@ -46,7 +46,7 @@ MEGA, EDITOR, PLAYER = 'PlayersMega', 'PlayersEditor', 'PlayersPlayer'
 MARKER = 'pl15-' + hashlib.sha256(os.urandom(16)).hexdigest()[:10]
 QUICK_BAN = "Banned for 3 days for comments that broke the game's rules."
 
-# The flags the editor offers, each with its label (docs/MAINT15-20261203.md, the flag table); * marks the flags that
+# The flags the editor offers, each with its label (docs/history/maintenance/MAINT15-20261203.md, the flag table); * marks the flags that
 # keep an account out of the Hall of Fame.
 OFFERED = {
     1: 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice and fight scripts *',

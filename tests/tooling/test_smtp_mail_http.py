@@ -7,7 +7,7 @@ this machine works without TLS or a login, and nothing else does; a server that 
 connect time and no more. The password is in no page, kept page, debug output, session, table or log line, on any of
 these paths.
 
-Maintenance task 19 (docs/MAINT19-20261204.md) adds the sender name: the test mail from the Account mail page carries
+Maintenance task 19 (docs/history/maintenance/MAINT19-20261204.md) adds the sender name: the test mail from the Account mail page carries
 Game Settings' mailfromname beside the From address while the envelope (MAIL FROM) stays the bare address, and a blank
 name saved on Game Settings sends the bare address again. Those two tests take the staff member's path: they sign in
 through the home page's form, press the Grotto's, Game Settings' and the Account mail page's links and the pages' own

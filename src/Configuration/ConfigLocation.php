@@ -4,7 +4,7 @@ namespace Resurrection\Configuration;
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 
 /**
- * Where the game's database configuration file is (Phase 6 task 3, S12; docs/PHASE6-TASK3-HARDENING-20261106.md).
+ * Where the game's database configuration file is (Phase 6 task 3, S12; docs/history/phase-6/PHASE6-TASK3-HARDENING-20261106.md).
  *
  * The environment variable LOGD_DBCONNECT, when it is set and not empty, holds the file's absolute path. It wins: the
  * game, scripts/install.php and scripts/upgrade.php use that file and ignore any dbconnect.php in the game's directory.

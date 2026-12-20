@@ -34,7 +34,7 @@ Found while installing rc.1 on a real server (`ROADMAP.md`, "Found in the rc.1 s
 
 ### Known issues fixed (Phase 6 task 18)
 
-The four known-issue fixes of the finish line (Jim's decision of 2026-11-13; `docs/PHASE6-TASK18-20261114.md`).
+The four known-issue fixes of the finish line (Jim's decision of 2026-11-13; `docs/history/phase-6/PHASE6-TASK18-20261114.md`).
 
 - **Sign-in throttling.** Failed sign-ins are counted, and too many are refused for a while with "Too many attempts.
   Try again in N minutes.", whatever the case, without checking the password. Three limits in Game Settings, "Sign-in
@@ -57,7 +57,7 @@ The four known-issue fixes of the finish line (Jim's decision of 2026-11-13; `do
   The one exception is a link inside a sentence, such as the credits on the About page. The desktop is unchanged.
 ### Found in the rc.1 server test, part 2 (Phase 6 task 20)
 
-Jim's second round of play on the rc.1 server, 2026-11-15 (`docs/PHASE6-TASK20-20261116.md`).
+Jim's second round of play on the rc.1 server, 2026-11-15 (`docs/history/phase-6/PHASE6-TASK20-20261116.md`).
 
 - **R6: leaving the Dark Horse Tavern no longer crashes.** After a game of stones, dice or five-six, "Leave the
   tavern" led to the forest answering "500 Internal Server Error" on every request: a class the tavern reads was never
@@ -130,4 +130,4 @@ Carried from rc.1, and one found in its server test (the Dark Horse clicks):
 - **Licensing (S9): closed by decision.** Jim decided on 2026-11-12 not to seek legal counsel: the project meets the
   licenses as written, and every statement of the credit stays within what they allow (section 4(d) of CC BY-NC-SA
   2.0, quoted in `NOTICE`). The legal review packet was not sent and is kept as a record
-  (`docs/LEGAL-REVIEW-PACKET-20261107.md`). No file is labeled AGPL.
+  (`docs/history/phase-6/LEGAL-REVIEW-PACKET-20261107.md`). No file is labeled AGPL.

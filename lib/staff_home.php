@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 
 /*
- * Staff home, the dashboard (Maintenance task 14, docs/MAINT14-20261203.md; direction B's third step, mockup B's
+ * Staff home, the dashboard (Maintenance task 14, docs/history/maintenance/MAINT14-20261203.md; direction B's third step, mockup B's
  * index.html; docs/UI-DESIGN-SPEC.md, "Staff screens"). superuser.php shows it in place of 1.1.2's Grotto flavour text,
  * which moved with the staff chat to its own page, Staff chat (superuser.php?op=chat).
  *

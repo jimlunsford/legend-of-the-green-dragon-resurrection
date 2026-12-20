@@ -1,4 +1,4 @@
-"""Every one-way staff action asks on a page from the server (maintenance task 20; docs/MAINT20-20261204.md).
+"""Every one-way staff action asks on a page from the server (maintenance task 20; docs/history/maintenance/MAINT20-20261204.md).
 
 Jim's brief, DO 1, and his decision of 2026-12-04 ("Apply the rule to all of them"): a staff action that cannot be taken
 back asks first on a page the server draws, in the Modules pattern (resurrection_staff_question(), lib/admin_table.php),

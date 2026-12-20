@@ -6,7 +6,7 @@ use Resurrection\Configuration\LegacyConfig;
 require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
 
 /**
- * The game must not depend on PHP's output buffering (docs/PHASE4-OUTPUT-BUFFERING-FIX-20261029.md). With
+ * The game must not depend on PHP's output buffering (docs/history/phase-4/PHASE4-OUTPUT-BUFFERING-FIX-20261029.md). With
  * output_buffering=0, PHP's default without a php.ini and the setting in PHP's official Docker image, anything printed
  * before common.php starts its own buffer is sent at once, and the header() calls after it fail. CI's php.ini sets
  * output_buffering=4096, which hid exactly that: lib/all_tables.php's trailing newline made every page of an installed

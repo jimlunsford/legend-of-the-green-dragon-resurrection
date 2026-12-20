@@ -3,7 +3,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 require_once __DIR__ . '/account_mail.php';
 
 /*
- * Sign-in throttling (Phase 6 task 18, F4; docs/PHASE6-TASK18-20261114.md). Failed sign-ins are faillog rows with the
+ * Sign-in throttling (Phase 6 task 18, F4; docs/history/phase-6/PHASE6-TASK18-20261114.md). Failed sign-ins are faillog rows with the
  * fixed word invalid_credentials, the requester key (REMOTE_ADDR: the IPv4 address or the IPv6 /64, as account mail
  * keys it; never X-Forwarded-For) in ip, and the sign-in name's key in id. Three limits, each a bounded Game Settings
  * value (lib/settings.php, resurrection_bounded_settings()):

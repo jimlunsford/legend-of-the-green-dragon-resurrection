@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 use Resurrection\Configuration\LegacyConfig;
 
 /**
- * The staff shell and the template checks (Maintenance task 13, TESTS 6; docs/MAINT13-20261202.md). A staff page renders
+ * The staff shell and the template checks (Maintenance task 13, TESTS 6; docs/history/maintenance/MAINT13-20261202.md). A staff page renders
  * in the staff shell through the one template, templates/resurrection.htm, and the same page_header() and page_footer()
  * as a player page: prepare_template()'s checks (1.1.2's required tags, its XOR copyright tag, the attribution line in
  * the footer and the popup footer) guard it, and a template that fails them is replaced by the safe frame

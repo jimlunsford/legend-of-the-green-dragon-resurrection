@@ -1,6 +1,6 @@
 {
  "commit": "b2780d094b4758e0205e433a008da6cbf63eae95",
- "how": "tests/tooling/test_staff_shell_http.py crawl(), run on that commit on a fresh install with the class's own setup (docs/MAINT13-20261202.md)",
+ "how": "tests/tooling/test_staff_shell_http.py crawl(), run on that commit on a fresh install with the class's own setup (docs/history/maintenance/MAINT13-20261202.md)",
  "roles": {
   "admin": {
    "superuser.php": {

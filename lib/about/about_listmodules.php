@@ -25,7 +25,7 @@ $mname = translate_inline("Module Name");
 $mver = translate_inline("Version");
 $mauth = translate_inline("Module Author");
 $mdown = translate_inline("Download Location");
-// Maintenance task 27 (docs/MAINT27-20261220.md; Jim's words of 2026-12-19): who made the modules, above 1.1.2's table.
+// Maintenance task 27 (docs/history/maintenance/MAINT27-20261220.md; Jim's words of 2026-12-19): who made the modules, above 1.1.2's table.
 rawoutput("<p>");
 output("Each module is its author's work, credited in the Module Author column. For Resurrection, <a href='https://phoenix233.com' target='_blank' rel='noopener noreferrer'>Phoenix 2:33 LLC</a> modernized every module that ships with the game. <a href='https://jimlunsford.com' target='_blank' rel='noopener noreferrer'>Jim Lunsford</a> directed the work with AI: each module was brought up to today's PHP and the game's security rules, then tested on its own and with all the others active.", true);
 rawoutput("</p>");

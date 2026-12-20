@@ -1,10 +1,10 @@
 """Popups, admin and superuser screens in the Resurrection UI (Phase 5 task 11,
-docs/PHASE5-TASK11-POPUPS-ADMIN-20261101.md).
+docs/history/phase-5/PHASE5-TASK11-POPUPS-ADMIN-20261101.md).
 
 Static: runs wherever the suite runs (Baseline integrity too). It checks that
 
 - every input on the admin and editor pages has a label: the 105 controls task 9 left unlabelled
-  (docs/PHASE5-TASK9-FORMS-20261031.md) are now 0;
+  (docs/history/phase-5/PHASE5-TASK9-FORMS-20261031.md) are now 0;
 - the form script ticks the inbox's checkboxes (Check All) and draws the settings editors' tabs without an extra field;
 - the stylesheet draws the mail tabs and inbox, the New badge, the MoTD items and poll, the staff's petition badges and
   the tables' scroll boxes as docs/UI-DESIGN-SPEC.md says;

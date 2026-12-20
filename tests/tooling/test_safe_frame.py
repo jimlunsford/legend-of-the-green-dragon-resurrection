@@ -1,4 +1,4 @@
-"""The safe frame and the template checks (Phase 5 close-out, docs/PHASE5-CLOSEOUT-20261105.md).
+"""The safe frame and the template checks (Phase 5 close-out, docs/history/phase-5/PHASE5-CLOSEOUT-20261105.md).
 
 src/Ui/SafeFrame.php holds a built-in template that prepare_template() renders when templates/resurrection.htm is
 missing, unreadable, or fails its checks, so a host cannot drop the original credits, the license block or the
@@ -30,7 +30,7 @@ FRAME_PARTS = {'header', 'footer', 'popuphead'}
 PHONE_TAGS = {'phonehead', 'tabbar'}
 # page_header() and page_footer() strip every {...} that has no space or tab inside it as an unused tag.
 CLEANUP = re.compile(r'{[^} \t\n\r]*}')
-# The 7 images task 15 found unreferenced (docs/PHASE5-TASK15-REMOVE-SKINS-20261105.md), deleted in the close-out.
+# The 7 images task 15 found unreferenced (docs/history/phase-5/PHASE5-TASK15-REMOVE-SKINS-20261105.md), deleted in the close-out.
 DELETED_IMAGES = ['images/headbkg.GIF', 'images/logindragon.gif', 'images/lscroll.GIF', 'images/oldscroll.GIF',
                   'images/rule.gif', 'images/title.gif', 'images/uscroll.GIF']
 # SHA-256 of 1.1.2's checks as they stand at 5dfc363 (the last commit before the safe frame), each block below.

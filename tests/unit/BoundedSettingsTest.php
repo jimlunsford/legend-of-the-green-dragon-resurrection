@@ -7,7 +7,7 @@ use Resurrection\Http\SettingDescriptor;
 /**
  * Settings the game reads only inside a range (Phase 6 task 8): LOGINTIMEOUT is held to 300..86400 seconds whatever
  * the settings table stores, and Game Settings declares the same bounds, so a value outside them is refused with one
- * line saying why. docs/PHASE6-TASK8-20261112.md.
+ * line saying why. docs/history/phase-6/PHASE6-TASK8-20261112.md.
  */
 final class BoundedSettingsTest extends TestCase
 {

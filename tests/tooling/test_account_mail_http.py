@@ -1,4 +1,4 @@
-"""Account mail over HTTP (Phase 6 task 13a, S11 part 1; docs/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, sections
+"""Account mail over HTTP (Phase 6 task 13a, S11 part 1; docs/history/phase-6/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, sections
 2.5, 3.3 and 10): Game Settings' Account mail section and account.php, the page a link in an account mail opens.
 
 The server runs on a symlinked copy of the tree with its own configuration file (as test_web_ops_http.py does), on the

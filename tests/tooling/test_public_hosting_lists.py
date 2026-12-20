@@ -315,8 +315,8 @@ class PublicHostingListsTests(unittest.TestCase):
         # 24 at the lift: the gap list, the version commits' records from Phase 6 task 7 to maintenance task 22f, and
         # the notes of all nine published builds.
         self.assertGreaterEqual(len(stated), 24)
-        for path in ['docs/PUBLIC-HOSTING-GAP-LIST-20261130.md', 'docs/MAINT22F-20261205.md',
-                     'docs/PHASE6-TASK33-1.0.0-VERSION-20261121.md', 'docs/RELEASE-NOTES-1.0.0.md',
+        for path in ['docs/history/maintenance/PUBLIC-HOSTING-GAP-LIST-20261130.md', 'docs/history/maintenance/MAINT22F-20261205.md',
+                     'docs/history/phase-6/PHASE6-TASK33-1.0.0-VERSION-20261121.md', 'docs/RELEASE-NOTES-1.0.0.md',
                      'docs/RELEASE-NOTES-1.1.0-rc.3.md']:
             self.assertIn(path, stated)
         # The changes ledger keeps its rows and adds the lift's, with the old wording and the new.

@@ -1,5 +1,5 @@
 <?php
-// Maintenance task 11 (docs/MAINT11-20261202.md): the settings rows a fresh install now stores, so that an upgraded
+// Maintenance task 11 (docs/history/maintenance/MAINT11-20261202.md): the settings rows a fresh install now stores, so that an upgraded
 // database holds the same.
 // - Eight rows 1.1.2's installer wrote that nothing in the game or its bundled modules reads are deleted: its error
 //   notification (show_notices, notify_on_warn, notify_on_error, notify_address, notify_every), its new day cron switch

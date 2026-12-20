@@ -1,4 +1,4 @@
-"""Password recovery over HTTP (Phase 6 task 13b, S11 part 2; docs/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, sections
+"""Password recovery over HTTP (Phase 6 task 13b, S11 part 2; docs/history/phase-6/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, sections
 3.1 to 3.5, 5, 6 and 10, with decisions 2 and 3): account.php's forgot, open and reset, the sign-in page's link, and the
 staff switch in Game Settings.
 

@@ -1,5 +1,5 @@
 <?php
-// Deimos' Haberdashery (maintenance task 26; modules/haberdasher.php, docs/MAINT26-20261219.md), the first module
+// Deimos' Haberdashery (maintenance task 26; modules/haberdasher.php, docs/history/maintenance/MAINT26-20261219.md), the first module
 // admitted from the archive, bundled and on by default (Jim's decisions of 2026-12-19). A fresh install installs it and
 // activates it, as every module on 1.1.2's recommended list. A database installed before has no row for it, and the
 // module upgrades (lib/upgrade.php) only raise the version of a module that is already installed. This step installs it

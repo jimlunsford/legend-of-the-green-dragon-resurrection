@@ -21,7 +21,7 @@ if ($db_num_rows>0){
 }
 // The note opens `i and never closes it, so in 1.1.2 everything after it, down to the end of the page, was italic (only
 // popup_footer()'s tag closer ended it). The same translated note is a plain muted paragraph (Phase 5 task 11,
-// docs/PHASE5-TASK11-POPUPS-ADMIN-20261101.md).
+// docs/history/phase-5/PHASE5-TASK11-POPUPS-ADMIN-20261101.md).
 if (db_num_rows($result) == 1) {
 	$notefmt = "`n`n`iYou currently have 1 message in your inbox.`nYou will no longer be able to receive messages from players if you have more than %s unread messages in your inbox.  `nMessages are automatically deleted (read or unread) after %s days.";
 	$noteargs = [getsetting('inboxlimit',50),getsetting("oldmail",14)];

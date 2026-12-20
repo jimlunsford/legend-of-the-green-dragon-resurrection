@@ -1,7 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
- * The web setup page's screens (Phase 6 task 5b; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, sections 3.6 to 3.8).
+ * The web setup page's screens (Phase 6 task 5b; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, sections 3.6 to 3.8).
  *
  * Every screen, refusals included, is drawn in the operator frame (resurrection_operator_frame(), Phase 6 task 5a):
  * the template that prepare_template() checks, with the copyright line, the license block and the Resurrection

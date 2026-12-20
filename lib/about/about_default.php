@@ -16,7 +16,7 @@ require_once __DIR__ . '/../../src/Compatibility/array_cursor.php';
  * @license http://creativecommons.org/licenses/by-nc-sa/2.0/legalcode
  */
 /*
- * Maintenance task 22 (docs/MAINT22-20261204.md; Jim's decision of 2026-12-04): Resurrection's own sections come first,
+ * Maintenance task 22 (docs/history/maintenance/MAINT22-20261204.md; Jim's decision of 2026-12-04): Resurrection's own sections come first,
  * what the game is now and who made it, and then a heading for the 1.1.2 authors' text. That text, the server's own
  * section (the impressum setting) and the navigation below are 1.1.2's, unchanged: the authors' text says that "original
  * copyright information, and original text from the about page must be preserved, though they may be added to", and
@@ -31,7 +31,7 @@ $about_section = static function (string $id, string $heading, string ...$paragr
 	}
 	rawoutput("</section>");
 };
-// Maintenance task 27 (docs/MAINT27-20261220.md; Jim's words of 2026-12-19 and 2026-12-20): the two sections' text.
+// Maintenance task 27 (docs/history/maintenance/MAINT27-20261220.md; Jim's words of 2026-12-19 and 2026-12-20): the two sections' text.
 $about_section('rz-about-now', "About Resurrection",
 	"Legend of the Green Dragon is a classic browser game, a remake of the BBS door game Legend of the Red Dragon. Resurrection rebuilds it to run on today's servers, starting from version 1.1.2 by Eric Stevens, JT Traub and the DragonPrime Development Team.",
 	"The game plays the way players remember it: the village, the forest, a set number of fights each new day, and the Green Dragon at the end of it all. What's changed is underneath. The security is rebuilt and defects are fixed. One new interface replaces the old skins, with original art for the scenes, creatures and icons. Account mail lets players recover a lost password and confirm their address. Staff run the game from rebuilt tools.",

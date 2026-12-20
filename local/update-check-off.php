@@ -1,8 +1,8 @@
 <?php
-// Local play (maintenance task 18; docs/MAINT18-20261204.md). LOCAL USE ONLY. local/setup.sh runs this once, right after
+// Local play (maintenance task 18; docs/history/maintenance/MAINT18-20261204.md). LOCAL USE ONLY. local/setup.sh runs this once, right after
 // scripts/install.php has installed a new local game, so that the game starts with its daily update check off: the
 // scheduler (local/cron.sh) is on the internal network with no route out (local/compose.yaml), so the check could only
-// fail once a day (docs/MAINT7-20261201.md, "Found, not changed"). An administrator can turn it on in Game Settings
+// fail once a day (docs/history/maintenance/MAINT7-20261201.md, "Found, not changed"). An administrator can turn it on in Game Settings
 // ("Server and mail", "Updates"). An existing local game is never changed.
 //
 //   php /usr/local/lib/resurrection-local/update-check-off.php /config/dbconnect.php   (run from the game's folder)

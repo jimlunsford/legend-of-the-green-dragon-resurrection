@@ -4,7 +4,7 @@ namespace Resurrection\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The web setup page's token file (Phase 6 task 5b; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.3, and
+ * The web setup page's token file (Phase 6 task 5b; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.3, and
  * decision 5's amendment, T23): lib/setup/token.php. The file is read with a bounded read and never included; its
  * format, size, age and single use are checked; the typed value is compared with hash_equals().
  */

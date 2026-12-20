@@ -1,5 +1,5 @@
 <?php
-// Multiple Cities (maintenance task 28; modules/cities.php, docs/MAINT28-20261220.md), the second module admitted from the
+// Multiple Cities (maintenance task 28; modules/cities.php, docs/history/maintenance/MAINT28-20261220.md), the second module admitted from the
 // archive, bundled and off by default (Jim's decisions of 2026-12-20): a fresh install installs it and leaves it
 // inactive, as it leaves game_fivesix, because 1.1.2's installer left it off its recommended list. A database installed
 // before has no row for it, and the module upgrades (lib/upgrade.php) only raise the version of a module that is already

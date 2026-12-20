@@ -1,7 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
- * The web setup page's gates (Phase 6 task 5b; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, sections 3.2, 3.8, 3.9
+ * The web setup page's gates (Phase 6 task 5b; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, sections 3.2, 3.8, 3.9
  * and the decisions): when the page answers, whether the request counts as HTTPS, and the failed-attempt limit.
  */
 require_once __DIR__ . '/token.php';

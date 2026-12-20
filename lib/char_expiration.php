@@ -148,7 +148,7 @@ function resurrection_expire_characters(int $now): void {
 }
 
 /**
- * Character expiry's game log line, in plain words (maintenance task 17, docs/MAINT17-20261203.md): how many accounts
+ * Character expiry's game log line, in plain words (maintenance task 17, docs/history/maintenance/MAINT17-20261203.md): how many accounts
  * were deleted, how many of them had no dragon kill and one, with their average levels, the average dragon kills, each
  * account with its level and dragon kills, then any account a module kept, that failed or that was no longer eligible.
  * 1.1.2 wrote the same figures as "[N] with 0 dk avg lvl [L]" lines.

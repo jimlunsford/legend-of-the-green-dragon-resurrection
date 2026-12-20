@@ -126,7 +126,7 @@ bundled modules.
 - **Licensing (S9): closed by decision.** Jim decided on 2026-11-12 not to seek legal counsel: the project meets the
   licenses as written, and every statement of the credit stays within what they allow (section 4(d) of CC BY-NC-SA
   2.0, quoted in `NOTICE`). The legal review packet was not sent and is kept as a record
-  (`docs/LEGAL-REVIEW-PACKET-20261107.md`). No file is labeled AGPL.
+  (`docs/history/phase-6/LEGAL-REVIEW-PACKET-20261107.md`). No file is labeled AGPL.
 
 ## Credits
 

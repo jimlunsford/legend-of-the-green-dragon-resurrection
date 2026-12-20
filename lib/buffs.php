@@ -36,7 +36,7 @@ function calculate_buff_fields(){
     // Maintenance task 22: a text field holding a word in angle brackets, such as a name with <b>, no longer stops the
     // page (until then Expression's DomainException ended every page while the buff lasted). It keeps its text as
     // written, and the page shows it as it shows that field; the buff's other fields are worked out as before, and one
-    // debug log line names the buff and its fields, once a session (docs/MAINT22-20261204.md). Only a text field can
+    // debug log line names the buff and its fields, once a session (docs/history/maintenance/MAINT22-20261204.md). Only a text field can
     // get here: the schema check above refuses a number the vocabulary cannot read, as it is refused where a buff is
     // applied or the stored list is read. 1.1.2 ran the text as PHP with eval(): the parse error left the field empty.
     foreach ($session['bufflist'] as $buffname => $buff) {

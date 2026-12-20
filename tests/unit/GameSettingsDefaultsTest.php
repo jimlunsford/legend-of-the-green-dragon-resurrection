@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 use Resurrection\Http\SettingDescriptor;
 
 /**
- * What Game Settings shows and what a save of it stores (Maintenance task 12; docs/MAINT12-20261202.md). A setting with no
+ * What Game Settings shows and what a save of it stores (Maintenance task 12; docs/history/maintenance/MAINT12-20261202.md). A setting with no
  * stored row shows the default the game's own code reads it with (resurrection_core_defaults()), not the smallest value
  * its declaration allows; every value a fresh install stores is shown exactly as stored; a save goes on only with the
  * values the operator changed from what the form showed; and the village's and the inn's names hold no more than a stored

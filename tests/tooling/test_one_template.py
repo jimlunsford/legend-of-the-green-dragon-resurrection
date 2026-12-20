@@ -1,4 +1,4 @@
-"""The one template (Phase 5 task 15, docs/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
+"""The one template (Phase 5 task 15, docs/history/phase-5/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
 
 The 1.1.2 skins (18 templates in templates/, each with its stylesheet and image folder) and skin selection are removed:
 templates/resurrection.htm is the only template; no code reads or sets the template cookie, so an old cookie is

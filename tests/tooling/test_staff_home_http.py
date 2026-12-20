@@ -1,4 +1,4 @@
-"""Staff home's dashboard and the Staff chat page over HTTP (Maintenance task 14; docs/MAINT14-20261203.md).
+"""Staff home's dashboard and the Staff chat page over HTTP (Maintenance task 14; docs/history/maintenance/MAINT14-20261203.md).
 
 Staff home shows what needs attention, in place of 1.1.2's Grotto flavour text: the update notice as before; four health
 tiles (daily maintenance, account mail, the update check, sign-ups), each with its state in words and a link to where it

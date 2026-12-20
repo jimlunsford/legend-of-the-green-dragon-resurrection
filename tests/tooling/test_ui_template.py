@@ -1,5 +1,5 @@
 """The Resurrection UI's template, templates/resurrection.htm (Phase 5 task 3), and from Phase 5 task 15 the one template:
-the 1.1.2 skins and skin selection are gone (docs/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
+the 1.1.2 skins and skin selection are gone (docs/history/phase-5/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
 
 loadtemplate() (lib/pageparts.php) splits a template into parts at each "<!--!name-->" marker, and templatereplace()
 (lib/template.php) prints a warning into the page when the code asks for a part, or fills a key, that the template
@@ -429,7 +429,7 @@ class TemplateTests(unittest.TestCase):
         tiles and the This page links two columns that shrink to fit; no rule of the shell sets a width that could be
         wider than the screen. The pages themselves, at 390 x 844 with scripts off (none wider than the screen, the Menu
         opening and its entries working), are checked in a browser by tests/browser/staff_shell.py: CI runs no browser,
-        so that is a local check, its result in docs/MAINT13-20261202.md."""
+        so that is a local check, its result in docs/history/maintenance/MAINT13-20261202.md."""
         p = self.parts
         self.assertEqual('<div class="rz-staffside"><details class="rz-staffmenu"><summary class="rz-staffmenu-toggle">'
                          '<span class="rz-staffmenu-label">{menu}</span></summary><nav class="rz-staffnav" id="rz-staffnav" aria-label="{label}">\n',

@@ -120,7 +120,7 @@ function resurrection_user_editor_superuser(int $requested, int $old, int $edito
 }
 
 /**
- * The flags the editor offers (maintenance task 15; the table of every flag is in docs/MAINT15-20261203.md): only the
+ * The flags the editor offers (maintenance task 15; the table of every flag is in docs/history/maintenance/MAINT15-20261203.md): only the
  * flags something in this code checks, each named by what it opens now, in the staff shell's groups. Not offered:
  * SU_EDIT_PAYLOG (the payment log is removed), SU_VIEW_SOURCE (the source viewer is removed), SU_EDIT_RIDDLES (no
  * riddle editor ships), SU_SHOW_PHPNOTICE (nothing reads it), SU_EDIT_ITEMS (it opens only a loot editor, which does
@@ -209,7 +209,7 @@ function resurrection_user_editor_label(string $label, ?string $help = null, str
 
 /**
  * The account editor's tabs and fields (maintenance task 21; the table, with 1.1.2's labels, is in
- * docs/MAINT21-20261204.md). Every field that posted in 1.1.2 posts under the same name with the same values; the beta
+ * docs/history/maintenance/MAINT21-20261204.md). Every field that posted in 1.1.2 posts under the same name with the same values; the beta
  * field is gone (its column stays, and a save refuses it); "Specialty", a tab of one field, sits on Stats beside Race.
  * Each help line was checked against what the code does with the field. The stored values (and the other fields no one
  * edits) are "viewlist" rows: text, never a field that posts. user_edit.php fills in what they show.

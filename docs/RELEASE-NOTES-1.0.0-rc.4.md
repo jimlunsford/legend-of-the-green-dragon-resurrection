@@ -7,7 +7,7 @@ rc.1 notes, `docs/RELEASE-NOTES-1.0.0-rc.1.md`: everything there still holds unl
 
 ## What changed since 1.0.0-rc.3
 
-Found in the rc.3 server test, 2026-11-17 (`docs/PHASE6-TASK24-20261117.md`).
+Found in the rc.3 server test, 2026-11-17 (`docs/history/phase-6/PHASE6-TASK24-20261117.md`).
 
 - **R11: the new day's Continue no longer leads to a dead end in the forest.** On Jim's server, a level 2 character
   with 10 forest fights pressed the new day's Continue and got a bare text page, "Forest combat unavailable. Stored
@@ -60,7 +60,7 @@ Carried from rc.3:
   link, a form pressed twice, a missing choice) can still answer with a line of text and no links. The game's next
   page shows the player's last page again, which usually has a way on; R10 and R11 were cases where it did not, and
   both are fixed. Task 24 listed 211 such refusals by file and line
-  (`docs/PHASE6-TASK24-20261117.md`, section 6). Recorded in `ROADMAP.md` as an item for after `1.0.0`.
+  (`docs/history/phase-6/PHASE6-TASK24-20261117.md`, section 6). Recorded in `ROADMAP.md` as an item for after `1.0.0`.
 - **Modules beyond the bundled 24** are not supported: installed module code is trusted PHP.
 - **Maintenance is not one transaction.** A failed run repeats its date-based cleanups on the next run.
 - **No 1.1.2 migration**, by design: install fresh.
@@ -75,4 +75,4 @@ Carried from rc.3:
 - **Licensing (S9): closed by decision.** Jim decided on 2026-11-12 not to seek legal counsel: the project meets the
   licenses as written, and every statement of the credit stays within what they allow (section 4(d) of CC BY-NC-SA
   2.0, quoted in `NOTICE`). The legal review packet was not sent and is kept as a record
-  (`docs/LEGAL-REVIEW-PACKET-20261107.md`). No file is labeled AGPL.
+  (`docs/history/phase-6/LEGAL-REVIEW-PACKET-20261107.md`). No file is labeled AGPL.

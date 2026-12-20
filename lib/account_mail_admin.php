@@ -1,7 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
- * Game Settings' Account mail section (Phase 6 task 13a; docs/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, section
+ * Game Settings' Account mail section (Phase 6 task 13a; docs/history/phase-6/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, section
  * 2.5), for SU_EDIT_CONFIG: the status, the test mail (to the signed-in administrator's own address only), the
  * switch, and (task 13b, decision 3) whether staff accounts may recover their password by mail. Every change is a POST with the CSRF token and a one-use action token. The page holds no secret: the test
  * mail's link goes only into the mail.

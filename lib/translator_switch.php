@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 
 /*
- * The translator's T links switch (maintenance task 17, docs/MAINT17-20261203.md, "The translator"; the survey's item 4
+ * The translator's T links switch (maintenance task 17, docs/history/maintenance/MAINT17-20261203.md, "The translator"; the survey's item 4
  * under "Across every staff page" and item 10 of "The ten worst"). 1.1.2 put a T link beside every text on every page
  * for an account with the translator flag. The links now show only while the translator has turned them on: off by
  * default, kept for the session (a new sign-in starts with them off). The switch is a POST with the CSRF token and a

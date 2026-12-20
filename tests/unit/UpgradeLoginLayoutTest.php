@@ -4,7 +4,7 @@ namespace Resurrection\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Decision 1's amendment, threat T22 (Phase 6 task 5b; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md): the web setup
+ * Decision 1's amendment, threat T22 (Phase 6 task 5b; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md): the web setup
  * page's upgrade asks for an SU_MEGAUSER login and password, checked once, before any step runs, against the database
  * as the upgrade finds it. This proves the check on the oldest layout an upgrade starts from: a completed install
  * without the upgrade ledger (before the upgrade system existed), with a pending step that changes the accounts table.

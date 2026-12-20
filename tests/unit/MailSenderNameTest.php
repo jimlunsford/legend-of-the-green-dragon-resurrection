@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 use Resurrection\Mail\SmtpMessage;
 
 /**
- * The sender name in mail (maintenance task 19, docs/MAINT19-20261204.md). Every mail the game sends carries Game
+ * The sender name in mail (maintenance task 19, docs/history/maintenance/MAINT19-20261204.md). Every mail the game sends carries Game
  * Settings' mailfromname beside its From address, in both transports: a name of printable ASCII in a quoted string with
  * " and \ escaped, any other name as RFC 2047 encoded words folded so that no line passes 78 characters, and a blank name
  * as the bare address, exactly as before. A CR, LF or NUL in the name builds nothing and sends nothing. The SMTP envelope

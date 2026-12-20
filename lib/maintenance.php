@@ -32,7 +32,7 @@ function resurrection_maintenance_last_run(): ?array {
 }
 
 /**
- * The daily maintenance, as one service (Phase 6 task 5a; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.5).
+ * The daily maintenance, as one service (Phase 6 task 5a; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.5).
  * It was the body of cron.php, after the bootstrap: cron.php and webcron.php load common.php, then call it.
  *
  * It refuses unless the install is complete and the database current; takes the maintenance lock without waiting

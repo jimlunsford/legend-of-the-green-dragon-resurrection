@@ -216,7 +216,7 @@ Known security defects are not desired gameplay. Historical originals remain in 
 
 Before public hosting: finish remaining SQL/output/authorization/CSRF routes, replace or constrain module/buff/combat eval paths, certify active bundled hooks and scheduler recovery, implement modern recovery/email delivery, and verify private configuration/internal-file denial, TLS/headers, abuse controls, deployment isolation and restore procedures. These are remaining gates even though the base installation/authentication milestone now passes. Independent security review remains required for public readiness.
 
-PR #1 remained open and draft at that time (it merged on 2026-10-23). Public-hosting verdict: **NO**. See [phase-2 checkpoint](MODERN-CORE-CHECKPOINT-20260913-PHASE2.md) and [validation](ENGINEERING-VALIDATION.md); the [previous checkpoint](MODERN-CORE-CHECKPOINT-20260913.md) is retained unchanged.
+PR #1 remained open and draft at that time (it merged on 2026-10-23). Public-hosting verdict: **NO**. See [phase-2 checkpoint](history/phases-1-2/MODERN-CORE-CHECKPOINT-20260913-PHASE2.md) and [validation](ENGINEERING-VALIDATION.md); the [previous checkpoint](history/phases-1-2/MODERN-CORE-CHECKPOINT-20260913.md) is retained unchanged.
 
 ## 2026-10-24: disabled endpoints removed
 

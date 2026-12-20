@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 
 /*
- * The Game log's view (gamelog.php; maintenance task 17, docs/MAINT17-20261203.md, "The Game log"): one category, a find
+ * The Game log's view (gamelog.php; maintenance task 17, docs/history/maintenance/MAINT17-20261203.md, "The Game log"): one category, a find
  * in the entries' text and a date range, each a GET parameter, all of them together, paged. 1.1.2's addresses keep
  * working: cat= (a category) and start= (the first entry shown, now counted in pages of RESURRECTION_GAME_LOG_PAGE).
  * Every value is checked before use and bound in the SQL. The evidence doc gives each query's cost against the table's

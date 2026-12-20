@@ -4,7 +4,7 @@ namespace Resurrection\Http;
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 
 /**
- * The security headers every response carries (Phase 6 task 3, S1; docs/PHASE6-TASK3-HARDENING-20261106.md). This is
+ * The security headers every response carries (Phase 6 task 3, S1; docs/history/phase-6/PHASE6-TASK3-HARDENING-20261106.md). This is
  * the one place they are set: common.php sends them before anything else and again once the game's settings can be
  * read, and the few entry points that do not load common.php (index.php's redirect, installer.php's 403) call it
  * themselves.

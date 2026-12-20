@@ -1,5 +1,5 @@
 """A player's one-way actions ask on a page from the server; task 20's leftovers (maintenance task 21;
-docs/MAINT21-20261204.md).
+docs/history/maintenance/MAINT21-20261204.md).
 
 Jim's brief, DO 2: deleting one's own character (Preferences, while Players may delete their own character is on) and
 a clan leader removing a member ask on a page from the server (resurrection_staff_question(), lib/admin_table.php), as
@@ -19,7 +19,7 @@ default language for an account that never chose one; Dag's Close question's Can
 on (All, Open or Closed, in its order), and 1.1.2's Close address, without the list, still works and goes back to Open
 bounties.
 
-Maintenance task 22 (docs/MAINT22-20261204.md; Jim's brief, DO 8, task 21's "found, not changed" items 1 and 7) adds
+Maintenance task 22 (docs/history/maintenance/MAINT22-20261204.md; Jim's brief, DO 8, task 21's "found, not changed" items 1 and 7) adds
 two: a founder's Step down as founder asks on a page from the server too (TESTS 4: its question, its Cancel, an answer
 without its token refused), and the clan page's body shows the short name in its brackets as the title does. Each fails
 at 8750686, where Step down acted on the press and the body said "< short >".

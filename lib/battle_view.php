@@ -1,7 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
- * The battle screen (Phase 5 task 10, docs/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md).
+ * The battle screen (Phase 5 task 10, docs/history/phase-5/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md).
  *
  * battle.php and the combat routes print as they always did; this file sorts what they print into the screen's parts
  * and page_footer() puts them back in this order:

@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
 use Resurrection\Game\CompanionState;
 use Resurrection\Security\ScalarState;
 
-/** The companion schema against every companion shape the 1.1.2 installer and the shipped code write (docs/SERIALIZED-SCHEMAS-PART3-20261022.md). */
+/** The companion schema against every companion shape the 1.1.2 installer and the shipped code write (docs/history/phase-3/SERIALIZED-SCHEMAS-PART3-20261022.md). */
 final class CompanionStateTest extends TestCase
 {
     /** The installer's companions (lib/installer/installer_sqlstatements.php) and the dwarf's (modules/racedwarf.php), as stored. */

@@ -4,7 +4,7 @@ namespace Resurrection\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Maintenance task 17 (docs/MAINT17-20261203.md): the helpers behind Game and Records that need no database. Readable
+ * Maintenance task 17 (docs/history/maintenance/MAINT17-20261203.md): the helpers behind Game and Records that need no database. Readable
  * times and sizes (Stats, Referring sites), Modules' counts in the singular and the list of the bundled modules' own
  * uninstall steps (Uninstall's question), the Game log's filters, and character expiry's log line in plain words.
  * Each fails at 3ae7b2b, where none of these functions exists.

@@ -5,8 +5,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 
 /**
  * The game's art in assets/ (CC BY-SA 4.0, assets/LICENSE): which scene banner a page shows and which portrait a race
- * gets (Phase 5 task 5, docs/PHASE5-TASK5-IMAGES-20261030.md; the location scenes, Phase 5 task 12,
- * docs/PHASE5-TASK12-SCENES-20261105.md; the foe portraits, Phase 5 task 14, docs/PHASE5-TASK14-PORTRAITS-20261105.md). Every lookup returns a file that exists, with its alt text and size, or null:
+ * gets (Phase 5 task 5, docs/history/phase-5/PHASE5-TASK5-IMAGES-20261030.md; the location scenes, Phase 5 task 12,
+ * docs/history/phase-5/PHASE5-TASK12-SCENES-20261105.md; the foe portraits, Phase 5 task 14, docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md). Every lookup returns a file that exists, with its alt text and size, or null:
  * never a broken URL. The URLs are relative to the game's root, as the stylesheet's is.
  */
 final class Art
@@ -73,7 +73,7 @@ final class Art
     public const string UNKNOWN = 'unknown';
 
     /**
-     * The foe portraits (Phase 5 task 14, docs/PHASE5-TASK14-PORTRAITS-20261105.md), drawn from the parts kit
+     * The foe portraits (Phase 5 task 14, docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md), drawn from the parts kit
      * assets/portraits/creature/kit.json: assets/portraits/creature/<creatureid>.svg for each seeded creature,
      * assets/portraits/master/<masterid>.svg for each seeded training master (the masters table's creatureid), the Green
      * Dragon's, and one fallback per creature type (assets/portraits/creature/fallback/<type>.svg), unknown the last.
@@ -90,7 +90,7 @@ final class Art
     public const array PORTRAIT_SIZE = [200, 240];
 
     /**
-     * The character panel's icons (Phase 5 task 13, docs/PHASE5-TASK13-ICONS-20261105.md): assets/icons/<name>.svg.
+     * The character panel's icons (Phase 5 task 13, docs/history/phase-5/PHASE5-TASK13-ICONS-20261105.md): assets/icons/<name>.svg.
      * Each name is the English label it stands beside, lowercased: the stat tiles, the bars, the equipment rows and the
      * Buffs and Companions headings.
      */

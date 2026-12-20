@@ -74,7 +74,7 @@ Keep LoGD formatting separate from plain text, trusted application HTML, HTML at
 
 Disabled LoGDnet, raw SQL/PHP console, payments, source viewer and insecure recovery remain disabled. Recovery HTTP 410 is acceptable at the merge milestone. No deployment, public game runtime, release or VPS operation is part of this work.
 
-See [serialized state](SERIALIZED-STATE-AUDIT.md), [module certification](BUNDLED-MODULE-CERTIFICATION.md), and [continuation evidence](MODERN-CORE-CHECKPOINT-20260913-PHASE3-CLOSURE.md).
+See [serialized state](SERIALIZED-STATE-AUDIT.md), [module certification](BUNDLED-MODULE-CERTIFICATION.md), and [continuation evidence](history/phase-3/MODERN-CORE-CHECKPOINT-20260913-PHASE3-CLOSURE.md).
 
 ## Dark Horse continuation, verified on both targets
 
@@ -261,7 +261,7 @@ defeat settlement, shield simultaneous-lethal victory and mushroom recovery,
 failed Lifetap, all persistent five-round specialty effects, terminal activation
 phase boundaries, and malformed-buff rejection before specialty/ordinary rounds.
 Historical costs, formulas, messages and death/victory behavior are unchanged.
-See [adverse accounting and limits](SPECIALTY-ADVERSE-ACCOUNTING-20260915.md).
+See [adverse accounting and limits](history/phase-3/SPECIALTY-ADVERSE-ACCOUNTING-20260915.md).
 
 All three specialties remain BLOCKED: **21 PASS / 0 limitation / 3 BLOCKED**.
 Dragon/prologue GET authority, dead-target progression, full multi-target terminal
@@ -285,7 +285,7 @@ New final-head acceptance is required and recorded in PR #1.
 
 ## 2026-09-26: Dragon caller authority supersedes the earlier Dragon GET finding
 
-`dragon.php` now delegates to `lib/dragon_combat.php`. Introduction, combat and prologue GET requests only offer forms. Begin, fight, specialty and continuation mutations require authentication, allowed server-owned state, POST, CSRF and scoped state-bound one-use intents. Developer God Mode/restart retain role checks. Old skill/level/flawless/auto/target query injection rejects. A unique encounter identity binds live combat and the stored victory marker; the current Dragon Kill count also binds continuation. Battle, preference/account writes, companions/buffs, outcome news and the later reset/reward hooks are covered by caller-owned transactions. The reset preserves `authversion`. See [the full route/hook inventory and test boundaries](DRAGON-AUTHORITY-20260926.md).
+`dragon.php` now delegates to `lib/dragon_combat.php`. Introduction, combat and prologue GET requests only offer forms. Begin, fight, specialty and continuation mutations require authentication, allowed server-owned state, POST, CSRF and scoped state-bound one-use intents. Developer God Mode/restart retain role checks. Old skill/level/flawless/auto/target query injection rejects. A unique encounter identity binds live combat and the stored victory marker; the current Dragon Kill count also binds continuation. Battle, preference/account writes, companions/buffs, outcome news and the later reset/reward hooks are covered by caller-owned transactions. The reset preserves `authversion`. See [the full route/hook inventory and test boundaries](history/phase-3/DRAGON-AUTHORITY-20260926.md).
 
 This closes the implementation of the named Dragon GET mutations, subject to the final exact-head HTTP acceptance recorded in PR #1. It does not certify all companion/buff/combined-effect gameplay. The focused dead-A/live-B validator and TS2 test do not authorize ordinary Forest GET fight/run/target routes. Other meaningful GET/replay findings remain: ordinary Forest, New Day dk/pdk, petitions, clans, equipment, stables, training and legacy content editors. Broader rewards/defeat, PvP, mail and account-deletion/expiration remain open.
 
@@ -297,12 +297,12 @@ The recovered Dragon authority implementation at `4bd0569e43567f29908434826c9d5d
 
 ## 2026-09-27: recovery verified from published history
 
-See [the recovery record](PHASE3-RECOVERY-20260927.md). Exact SHA `72ab600fdc8c959ec3240bdc5abaa72f39bd178e` is ACCEPTED by Modern core 36273713605 and Baseline integrity 36273713736. Both supported targets passed 88 PHPUnit tests / 2,462 assertions, 52 Python/tooling and HTTP tests, 321 PHP lint files, both PHPStan and all Composer gates, with no runtime-matrix failures or skips. The baseline-only job separately skips the database-dependent HTTP class. The Transmutation and authversion regressions remain accepted; Dwarf documentation agrees with JSON. All six recovered commits are retained. New specialty test candidate acceptance is recorded separately; no parent result is substituted for it.
+See [the recovery record](history/phase-3/PHASE3-RECOVERY-20260927.md). Exact SHA `72ab600fdc8c959ec3240bdc5abaa72f39bd178e` is ACCEPTED by Modern core 36273713605 and Baseline integrity 36273713736. Both supported targets passed 88 PHPUnit tests / 2,462 assertions, 52 Python/tooling and HTTP tests, 321 PHP lint files, both PHPStan and all Composer gates, with no runtime-matrix failures or skips. The baseline-only job separately skips the database-dependent HTTP class. The Transmutation and authversion regressions remain accepted; Dwarf documentation agrees with JSON. All six recovered commits are retained. New specialty test candidate acceptance is recorded separately; no parent result is substituted for it.
 
 
 ### Accepted specialty continuation and independent decision
 
-Exact candidate `2bfe8fc3c7cee4a8a8ac0c3647571a318d243634` passes Modern core **36285456622** and Baseline integrity **36285456697**. Both supported targets: 88 PHPUnit tests / 2,462 assertions, **55** Python/tooling and HTTP tests, 321 lint files, zero runtime-matrix failures/skips, all Composer and both PHPStan gates. All three new regression matrices pass. **Thieving Skills is PASS; totals are 22 PASS / 0 limitation / 2 BLOCKED, with 24 lifecycle PASS.** Dark Arts retains companion combat/fallback transition gaps; Mystical Powers retains area-effect progression and aura/companion gaps. Full independent reasoning and exact boundaries are in [the recovery record](PHASE3-RECOVERY-20260927.md). Application source, workflows and serialized readers/writers are unchanged. The 24/24 gate remains open; general combat development has not begun. Phase 3 incomplete, merge NO, hosting NO, PR #1 draft. The final documentation commit requires its own terminal exact-head acceptance recorded in PR #1.
+Exact candidate `2bfe8fc3c7cee4a8a8ac0c3647571a318d243634` passes Modern core **36285456622** and Baseline integrity **36285456697**. Both supported targets: 88 PHPUnit tests / 2,462 assertions, **55** Python/tooling and HTTP tests, 321 lint files, zero runtime-matrix failures/skips, all Composer and both PHPStan gates. All three new regression matrices pass. **Thieving Skills is PASS; totals are 22 PASS / 0 limitation / 2 BLOCKED, with 24 lifecycle PASS.** Dark Arts retains companion combat/fallback transition gaps; Mystical Powers retains area-effect progression and aura/companion gaps. Full independent reasoning and exact boundaries are in [the recovery record](history/phase-3/PHASE3-RECOVERY-20260927.md). Application source, workflows and serialized readers/writers are unchanged. The 24/24 gate remains open; general combat development has not begun. Phase 3 incomplete, merge NO, hosting NO, PR #1 draft. The final documentation commit requires its own terminal exact-head acceptance recorded in PR #1.
 
 
 ## Dark Arts companion-only checkpoint, 2026-09-27
@@ -314,7 +314,7 @@ final settlement, Dragon pending victory and clearing, fallback minions, live
 replacement, combined-effect natural expiration, rollback and replay. Historical
 zero-HP retaliation and producer-setting semantics are preserved. No production
 source or business-validator changes. The terminal test observer additionally
-verifies cleanup. See [the complete bounded record](DARK-ARTS-COMPANION-20260927.md).
+verifies cleanup. See [the complete bounded record](history/phase-3/DARK-ARTS-COMPANION-20260927.md).
 
 Local PHP 8.4.26 / MariaDB 11.4.13: 88 PHPUnit tests / 2,462 assertions and
 authentication plus seven Dark Arts HTTP methods pass. Full suite collects
@@ -357,7 +357,7 @@ final settlement, exact-zero Dragon companion death versus overkill, pending
 victory/continuation/cleanup, fallback producer/coexistence, real combined effects,
 natural expiration, terminal ordering, replay, rollback and fresh retry.
 No supported Dark Arts behavior gap remains identified. See
-[DARK-ARTS-COMPANION-20260927.md](DARK-ARTS-COMPANION-20260927.md) for exact tests and
+[DARK-ARTS-COMPANION-20260927.md](history/phase-3/DARK-ARTS-COMPANION-20260927.md) for exact tests and
 historical ordering. This acceptance supersedes its pending-CI decision and the
 earlier Dark Arts blocked checkpoint entries; prior checkpoint history is retained.
 
@@ -390,7 +390,7 @@ change. All 51 retained HTTP methods are AST-identical.
 
 Candidate certification: **24 PASS / 0 limitations / 0 BLOCKED; all 24 lifecycle
 PASS**. Exact-head supported-matrix acceptance remains **PENDING**, with last
-accepted counts 23/0/1. See [the full evidence](MYSTICAL-POWERS-20260927.md).
+accepted counts 23/0/1. See [the full evidence](history/phase-3/MYSTICAL-POWERS-20260927.md).
 Local floor: 88 PHPUnit / 2,462 assertions; focused HTTP and nine tooling tests;
 321 lint files; both PHPStan gates and Composer pass. Full suite collects 66
 Python/tooling/HTTP tests, not yet claimed as a completed supported-matrix run.
@@ -417,7 +417,7 @@ owners through an explicit search-to-entry handoff, avoiding nested transactions
 general combat remains BLOCKED.** Six new HTTP matrices prove live/terminal state,
 replay, rewards, rollback, malformed-state preservation and explicit repair. Retained
 round tests submit the new forms without removing gameplay assertions. Direct
-battle.php protection is retained. See [the route inventory and exact evidence](ORDINARY-FOREST-COMBAT-20260927.md).
+battle.php protection is retained. See [the route inventory and exact evidence](history/phase-3/ORDINARY-FOREST-COMBAT-20260927.md).
 PR #1 records the exact SHA, CI IDs/states and bounded stop. Module evidence remains
 candidate 24/0/0, last recorded accepted 23/0/1. Phase 3 INCOMPLETE, merge NO, public
 hosting NO. No other subsystem, deployment, VPS, release or Phase 4 work.
@@ -429,7 +429,7 @@ automatic-challenge healing/news, rounds and advancement now belong to the
 protected POST/player-transaction boundary. Client master/victory/stat/target
 parameters reject. GET presents only; server-owned master selection, eligibility,
 normal rounds, terminal ordering, exact settlement, stale/replay rejection and
-late-write rollback are covered by [the dedicated training evidence](TRAINING-MASTER-AUTHORITY-20260927.md).
+late-write rollback are covered by [the dedicated training evidence](history/phase-3/TRAINING-MASTER-AUTHORITY-20260927.md).
 The extracted historical settlement preserves specialty/race/companion behavior
 and referral writes; external notifications execute after commit. A narrowly owned
 training state validator leaves Forest and ScalarState rules unchanged.
@@ -442,11 +442,11 @@ OPEN/DRAFT/NOT READY/NOT MERGED. Phase 3 INCOMPLETE; merge NO; public hosting NO
 
 ## Broader PvP candidate, 2026-09-27
 
-The broader core PvP candidate is documented in [PvP authority evidence](PVP-COMBAT-AUTHORITY-20260927.md). The bounded local matrix covers owned entry and reservation, normal/stale rounds, exact victory/defeat settlement, all historical bodyguard tiers, replay, rollback, malformed-state preservation, ordered participant locks and stale victim changes. GET combat mutations are closed within this family. The historical bodyguard is a buff, not a separate opponent. Core PvP remains **BLOCKED pending exact-candidate supported-matrix CI**. General mail, inn economy, graveyard and other combat callers remain outside this verdict.
+The broader core PvP candidate is documented in [PvP authority evidence](history/phase-3/PVP-COMBAT-AUTHORITY-20260927.md). The bounded local matrix covers owned entry and reservation, normal/stale rounds, exact victory/defeat settlement, all historical bodyguard tiers, replay, rollback, malformed-state preservation, ordered participant locks and stale victim changes. GET combat mutations are closed within this family. The historical bodyguard is a buff, not a separate opponent. Core PvP remains **BLOCKED pending exact-candidate supported-matrix CI**. General mail, inn economy, graveyard and other combat callers remain outside this verdict.
 
 ## Graveyard torment authority candidate, 2026-09-27
 
-[Focused route, behavior and proof inventory](GRAVEYARD-COMBAT-AUTHORITY-20260927.md).
+[Focused route, behavior and proof inventory](history/phase-3/GRAVEYARD-COMBAT-AUTHORITY-20260927.md).
 Search, fight and run GETs now only render. Mutations require dead-player
 eligibility, CSRF, a one-use state/encounter-bound intent and the locked player
 transaction. Buff stripping and the gameplay Graveyard header hook occur within
@@ -458,7 +458,7 @@ excluded. Phase 3 incomplete, merge NO, public hosting NO.
 
 ## New Day Dragon Point allocation candidate, 2026-10-03
 
-[Focused authority and proof](DRAGON-POINT-AUTHORITY-20261003.md). Legacy GET
+[Focused authority and proof](history/phase-3/DRAGON-POINT-AUTHORITY-20261003.md). Legacy GET
 `dk`/`pdk` spending is closed. Single and exact-total bulk allocations require
 POST/CSRF/state-bound one-use intent and locked account mutation, with strict
 buyability, permanent-stat bounds, raw duplicate-field rejection, stale/replay
@@ -476,7 +476,7 @@ related transactional hook writes. Display saving cannot rewrite gameplay state.
 Dragon Point/race/specialty prerequisite handlers remain in front of the reset.
 Explicit `resurrection=true` remains separate and unproven, so broader New Day is
 BLOCKED. Exact supported-matrix CI remains the normal-slice acceptance gate.
-[Full authority, historical rules, tests and limitations](NEWDAY-DAILY-RESET-AUTHORITY-20261003.md).
+[Full authority, historical rules, tests and limitations](history/phase-3/NEWDAY-DAILY-RESET-AUTHORITY-20261003.md).
 
 ## Player mail authority candidate, 2026-10-04
 
@@ -485,7 +485,7 @@ Modern core 37210214161 and Baseline integrity 37210214168 SUCCESS on both
 supported targets. Explicit Ramius early resurrection and broader New Day are
 PASS; earlier pending statements are historical.
 
-[Player mail authority evidence](MAIL-AUTHORITY-20261004.md) documents the bounded
+[Player mail authority evidence](history/phase-3/MAIL-AUTHORITY-20261004.md) documents the bounded
 address/write/reply/send implementation. Send uses authenticated POST, strict raw
 transport, CSRF, one-use server-held authority, ordered account locks, current
 mailbox capacity, owned reply source and post-commit email. Ordinary sender is
@@ -501,7 +501,7 @@ administrative/clan/bank/haunt/legacy paths. No broader subsystem is promoted.
 accepted helper contract after the clan reminder NULL-description correction;
 `lib/mail.php` is inert duplicate code, not an HTTP route. Haunting, clan, bank,
 bio moderation and donation parent routes remain BLOCKED. See the
-[caller-contract review](MAIL-AUTHORITY-20261004.md#systemmail-caller-contract-review-2026-10-14).
+[caller-contract review](history/phase-3/MAIL-AUTHORITY-20261004.md#systemmail-caller-contract-review-2026-10-14).
 
 2026-10-15 petition administration (`viewpetition.php`): candidate supersedes the
 BLOCKED row above once CI accepts it. SU_EDIT_PETITIONS is proven for anonymous,
@@ -511,7 +511,7 @@ the petition and its current status, transactional with post-commit counter
 invalidation; GET only displays. The 7-day closed-petition retention stays on the
 list view as a deliberate time-driven exception (no request input, authorized,
 bound, atomic with its `pet-<id>` commentary, idempotent, honestly reported). See
-[petition administration authority](PETITION-ADMIN-AUTHORITY-20261015.md).
+[petition administration authority](history/phase-3/PETITION-ADMIN-AUTHORITY-20261015.md).
 
 2026-10-15: petition administration accepted at `ef97952` (Modern core
 38722109813, Baseline integrity 38722109661); it supersedes the BLOCKED
@@ -525,7 +525,7 @@ Bribes accept only the offered tiers; a successful bribe is server state that th
 upstairs list and specialty switch require; the switch offers only active bundled
 specialties and keeps the historical skill/uses carry-over; each room path checks
 its own balance; flee is limited to the displayed Dragon encounter, once. See
-[inn economy authority](INN-ECONOMY-AUTHORITY-20261015.md).
+[inn economy authority](history/phase-3/INN-ECONOMY-AUTHORITY-20261015.md).
 
 2026-10-15 clan membership (`clan.php`, `lib/clan/*` except MOTD/detail): candidate
 pending CI. Creation, application, approval, rank changes, removal, member and
@@ -536,7 +536,7 @@ the historical cap; succession, deletion and member reset are one transaction;
 notice cleanup is bound. Leader auto-promotion and empty-clan deletion stay on view
 as locked, idempotent housekeeping. 1.1.2 has no clan treasury. Text and moderation
 remain BLOCKED for Part 2. See
-[clan membership authority](CLAN-MEMBERSHIP-AUTHORITY-20261015.md).
+[clan membership authority](history/phase-3/CLAN-MEMBERSHIP-AUTHORITY-20261015.md).
 
 2026-10-15: clan membership accepted at `2eff167` (Modern core 38767451569,
 Baseline integrity 38767451036). Run 38758814063 failed on shard order, not on the
@@ -555,7 +555,7 @@ characters. The 1.1.2 `detail` SQL injection is proven and closed (integer clan 
 blocked description stays blocked until a moderator unblocks it. The custom say
 line is now escaped in the clan hall talk form (proven raw in 1.1.2). NULL text and
 missing authors render on PHP 8. See
-[clan text and moderation authority](CLAN-TEXT-MODERATION-AUTHORITY-20261015.md).
+[clan text and moderation authority](history/phase-3/CLAN-TEXT-MODERATION-AUTHORITY-20261015.md).
 
 2026-10-15: clan text and moderation accepted at `cbc0cf4` (Modern core
 38779187332, Baseline integrity 38779187265).
@@ -571,7 +571,7 @@ recipients, debtors, disabled transfers and the minimum level are now refused by
 server, not just by navigation. The recipient search is bound, per UTF-8 character,
 with literal `%`/`_`, and its output is escaped. Amounts must be empty ("all") or
 canonical non-negative integers; 1.1.2's `abs((int))` coercion is retired. See
-[bank authority](BANK-AUTHORITY-20261015.md).
+[bank authority](history/phase-3/BANK-AUTHORITY-20261015.md).
 
 2026-10-15 weapons and armor (`weapons.php`, `armor.php`): candidate pending CI. The
 purchase is a POST + CSRF + one-use intent per listed item, bound to the item, the
@@ -583,7 +583,7 @@ checks the item exists, is in the offered tier and is not skipped or withheld by
 item hook. A typed cross-tier URL was already refused by forced navigation (badnav);
 the handler itself had no tier check. Prices, the 75% trade-in, the tier rule, stat
 formulas and messages are unchanged. See
-[equipment purchase authority](EQUIPMENT-PURCHASE-AUTHORITY-20261015.md).
+[equipment purchase authority](history/phase-3/EQUIPMENT-PURCHASE-AUTHORITY-20261015.md).
 
 2026-10-16: bank accepted at `52bfc4f` on its own run (Modern core 38802851227,
 Baseline integrity 38802851288); weapons and armor accepted at `639b8c5` (Modern core
@@ -600,7 +600,7 @@ the player owns a mount before feeding or selling, and the once-a-day feeding th
 1.1.2 enforced only by hiding the link. A malformed stored buff stops the action
 before anything is charged or logged. Feeding and selling, fatal on PHP 8 at the
 undefined `basename`/`newname` keys, work again. See
-[stables authority](STABLES-AUTHORITY-20261016.md).
+[stables authority](history/phase-3/STABLES-AUTHORITY-20261016.md).
 
 2026-10-16: stables accepted at `8257aed` (Modern core 38831947335, Baseline integrity
 38831947372).
@@ -613,13 +613,13 @@ The server now requires the 25 favor (1.1.2 never checked it), applies the searc
 `locked=0` rule to the haunt, and rechecks "already haunted" under lock. Login SQL is
 bound, the 50-character `hauntedby` mark is truncated explicitly, and an array search
 is refused instead of fatal. `op=restore` remains a GET favor spend, now on the
-roadmap. See [haunting authority](HAUNT-AUTHORITY-20261016.md).
+roadmap. See [haunting authority](history/phase-3/HAUNT-AUTHORITY-20261016.md).
 
 2026-10-16 haunting follow-up: `595f0c3` passed (Modern core 38837315295, Baseline
 integrity 38837315234) but is not the family's acceptance. The follow-up refuses
 haunting yourself, refuses a living actor under lock, binds the intent to the target's
 haunted state, and reuses the bank's recipient search so typed `%` and `_` match only
-themselves. See [haunting authority](HAUNT-AUTHORITY-20261016.md).
+themselves. See [haunting authority](history/phase-3/HAUNT-AUTHORITY-20261016.md).
 
 2026-10-16 bio moderation (`bios.php`) and donation administration (`donators.php`):
 candidate pending CI. Block, unblock and adding points are POST + CSRF + one-use intent
@@ -632,7 +632,7 @@ are whole numbers other than 0 that the debug log and the balance column can hol
 negative amounts still remove points. A transaction credit settles exactly one
 unprocessed payment log row. The search reuses the bank's recipient pattern, and "Return
 whence you came" accepts only the user editor and petition viewer. See
-[bio and donation admin authority](BIO-DONATION-ADMIN-AUTHORITY-20261016.md).
+[bio and donation admin authority](history/phase-3/BIO-DONATION-ADMIN-AUTHORITY-20261016.md).
 
 2026-10-16: haunting accepted at `595f0c3` and `2a48f35` (Modern core 38884592810,
 Baseline integrity 38884592513).
@@ -646,7 +646,7 @@ cost formula is kept, including its free restore for a deficit under a twentieth
 maximum. The same candidate fixes a fatal for new accounts on `prefs.php`: the shared
 form's boolean field read a missing preference without a guard, which PHP 8's warning
 and the error handler made fatal. It now reads it as 1.1.2 did, as "No". See
-[restore and preferences](RESTORE-PREFS-AUTHORITY-20261016.md).
+[restore and preferences](history/phase-3/RESTORE-PREFS-AUTHORITY-20261016.md).
 
 2026-10-16: bio moderation and donation administration accepted at `c166e2e` (Modern
 core 38892084451, Baseline integrity 38892084290). Soul restoration and the `prefs.php`
@@ -677,7 +677,7 @@ deletion.
   positive integer or dropped.
 - The edit page was fatal on `6a9a12b` for an account with a NULL clan join date.
 
-See [user editor authority](USER-EDITOR-AUTHORITY-20261016.md).
+See [user editor authority](history/phase-3/USER-EDITOR-AUTHORITY-20261016.md).
 
 2026-10-16: user editor part 1 accepted at `fa30beb` (Modern core 38907797754, Baseline
 integrity 38907797223). Soul restoration and the `prefs.php` fix are accepted through that
@@ -707,7 +707,7 @@ descendant after their own run, 38896842544, failed at the 12:00Z game day rollo
 - `lib/checkban.php` enforces each ban type that saveban and `moderate.php` store. Its
   ban message page is a 500 (finding, its own ROADMAP item).
 
-See [ban administration](BAN-ADMIN-AUTHORITY-20261016.md).
+See [ban administration](history/phase-3/BAN-ADMIN-AUTHORITY-20261016.md).
 
 2026-10-16: user editor part 2 (bans) accepted at `eec24a6` (Modern core 38931835620,
 Baseline integrity 38931835612).
@@ -728,7 +728,7 @@ Baseline integrity 38931835612).
   one; a stored value outside the format is replaced on the next request. The cookie is
   HttpOnly, SameSite=Lax and Secure on HTTPS; no script reads it.
 
-See [ban message and player ID cookie](BAN-MESSAGE-AND-ID-COOKIE-20261016.md).
+See [ban message and player ID cookie](history/phase-3/BAN-MESSAGE-AND-ID-COOKIE-20261016.md).
 
 2026-10-16: ban message page and `lgi` player ID cookie accepted at `55ec6c2` (Modern core
 38942722221, Baseline integrity 38942722236).
@@ -756,7 +756,7 @@ See [ban message and player ID cookie](BAN-MESSAGE-AND-ID-COOKIE-20261016.md).
   the same transaction.
 - Price table, field lists, texts and defaults unchanged.
 
-See [content editors part 1](CONTENT-EDITORS-PART1-AUTHORITY-20261016.md).
+See [content editors part 1](history/phase-3/CONTENT-EDITORS-PART1-AUTHORITY-20261016.md).
 
 2026-10-16 content editors part 2 (`creatures.php`, `masters.php`) and the news formatting
 fatal (`lib/translator.php`, `lib/output.php`): candidate pending CI. Content editors
@@ -782,7 +782,7 @@ progress, Baseline integrity 38958259926 success) and stays a candidate.
   news with such a taunt no longer breaks `news.php` and `bio.php`, and the forest's pack
   line (`%i`) no longer breaks pack encounters.
 
-See [content editors part 2](CONTENT-EDITORS-PART2-AUTHORITY-20261016.md).
+See [content editors part 2](history/phase-3/CONTENT-EDITORS-PART2-AUTHORITY-20261016.md).
 
 2026-10-17 content editors part 3 (`mounts.php`, `companions.php`) and the bio page
 (`bio.php`): candidate pending CI. Content editors part 1 (`6820b80`, Modern core
@@ -807,7 +807,7 @@ See [content editors part 2](CONTENT-EDITORS-PART2-AUTHORITY-20261016.md).
 - The companion list no longer writes into the acting superuser's own companion list.
 - All SQL bound; no SQL or driver text printed; output escaped.
 
-See [content editors part 3](CONTENT-EDITORS-PART3-AUTHORITY-20261017.md).
+See [content editors part 3](history/phase-3/CONTENT-EDITORS-PART3-AUTHORITY-20261017.md).
 
 2026-10-17 module manager (`modules.php`), the remaining preference editors and the
 stables mount lock: candidate pending CI. Content editors part 3, the bio items and the
@@ -832,7 +832,7 @@ are accepted.
 - The stables purchase reads the mount `FOR UPDATE` inside its transaction, so a mount
   deactivated or deleted meanwhile is not sold.
 
-See [module manager](MODULE-MANAGER-AUTHORITY-20261017.md).
+See [module manager](history/phase-3/MODULE-MANAGER-AUTHORITY-20261017.md).
 
 2026-10-17 account deletion and expiration cleanup (`lib/charcleanup.php`, `user.php?op=del`,
 `prefs.php?op=suicide`, `lib/expire_chars.php`): candidate pending CI. The module manager,
@@ -856,7 +856,7 @@ stays open.
   the shared transport and sets `sentnotice` only when accepted; a refused send no longer
   fails the maintenance run.
 
-See [account deletion and expiration](DELETION-EXPIRATION-AUTHORITY-20261017.md).
+See [account deletion and expiration](history/phase-3/DELETION-EXPIRATION-AUTHORITY-20261017.md).
 
 2026-10-17 truthful completion reporting (`lib/newday/dbcleanup.php`,
 `lib/petition/petition_default.php`, `referral.php`): candidate pending CI. Account deletion and
@@ -881,7 +881,7 @@ accepted. This closes the `OPTIMIZE TABLE` point of "Maintenance classification"
   recovery, account verification, error notification and payments stay disabled or removed.
 - Gap: the mail notification body still links to the sender's `HTTP_HOST`, as 1.1.2 did.
 
-See [completion reporting](COMPLETION-REPORTING-20261017.md).
+See [completion reporting](history/phase-3/COMPLETION-REPORTING-20261017.md).
 
 2026-10-22 MOTD (`motd.php`, `lib/motd.php`): candidate pending CI. Role matrix
 proven for anonymous, player, admin without `SU_POST_MOTD` and admin with it.
@@ -896,7 +896,7 @@ colour codes kept. A player who requests an admin op by GET (or anonymously) get
 403 and nothing changes; the 1.1.2 experience penalty applies only to the player's
 own CSRF-protected POST. Also fixed: the 500 with no MOTD and the archive's 500 for
 a 30-day month on MySQL 8.4. Texts unchanged. See
-[serialized schemas part 5](SERIALIZED-SCHEMAS-PART5-20261022.md#c-motdphp-as-a-route-family).
+[serialized schemas part 5](history/phase-3/SERIALIZED-SCHEMAS-PART5-20261022.md#c-motdphp-as-a-route-family).
 
 2026-10-22 payment log (`paylog.php`): candidate pending CI. The `processdate`
 stamp 1.1.2 ran on every GET is now `op=process`: POST + CSRF + a one-use intent
@@ -906,7 +906,7 @@ re-checks the pending set under lock (409 when it changed). GET only displays; t
 display `month` is `YYYY-MM` and bound; stored payment fields are read through
 `PaymentInfo`. Payment intake stays disabled (`payment.php` answers 410). Also
 fixed: the page's 500 on MySQL 8.4 (zero-date comparison, `GROUP BY ... DESC`). See
-[serialized schemas part 5](SERIALIZED-SCHEMAS-PART5-20261022.md#d-paylogphp-processdate).
+[serialized schemas part 5](history/phase-3/SERIALIZED-SCHEMAS-PART5-20261022.md#d-paylogphp-processdate).
 
 2026-10-22 paid player services (`mercenarycamp.php`, `healer.php`, `gypsy.php`,
 `lib/service_authority.php`): candidate pending CI, found and closed by final rescan
@@ -959,7 +959,7 @@ SQL); `bio.php`'s return link goes only to known on-site pages. Also fixed: the 
 on `referers.php` (PHP 8 float modulo in `dhms()`, and the URL sort on MySQL 8.4).
 A new test races a clan leader's deletion against a member's withdrawal in both
 orders. New gap recorded: `common.php`'s referer tracking can fail a page on a long
-`Referer` host. See [rescan task 2](RESCAN-TASK2-20261022.md).
+`Referer` host. See [rescan task 2](history/phase-3/RESCAN-TASK2-20261022.md).
 
 2026-10-23 rescan task 2 accepted through `107ce87`, the first accepted descendant
 (Modern core 39929029453, all 12 jobs success; Baseline integrity 39929029457);
@@ -1006,7 +1006,7 @@ protections and now returns to `donators.php`. The footer and header "View PHP
 Source" link, which opened `source.php`, now links the `sourceurl` setting (default:
 the public repository), escaped, http or https only; the settings editor refuses
 any other value. See
-[unnecessary files, license and dead weight](UNNECESSARY-FILES-20261024.md).
+[unnecessary files, license and dead weight](history/phase-4/UNNECESSARY-FILES-20261024.md).
 
 2026-10-24 dead weight, round 2 (maintenance named by Jim, not a phase): `home.php`'s
 "Forgotten Password" link and `create.php?op=forgot` (410) are removed; `create.php`
@@ -1023,4 +1023,4 @@ editor no longer shows "Manage Payment Log" (`SU_EDIT_PAYLOG`) or "View source c
 clear them, and every constant keeps its value. "Execute Raw SQL" (`SU_RAW_SQL`) stays:
 it still grants the creature A.I. script field. A new static test fails if any shipped
 page links a missing page or a DISABLED inventory entry. See
-[unnecessary files, dead weight round 2](UNNECESSARY-FILES-20261024.md).
+[unnecessary files, dead weight round 2](history/phase-4/UNNECESSARY-FILES-20261024.md).

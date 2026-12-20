@@ -5,7 +5,7 @@ namespace Resurrection\Ui;
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 
 /**
- * Versioned asset URLs (Phase 6 task 18, N1; docs/PHASE6-TASK18-20261114.md). Every stylesheet and script the game
+ * Versioned asset URLs (Phase 6 task 18, N1; docs/history/phase-6/PHASE6-TASK18-20261114.md). Every stylesheet and script the game
  * prints carries ?v= and the first 12 hex characters of the SHA-256 of the file's bytes, computed once per request and
  * kept in memory, so that after an upgrade a browser fetches each changed file instead of a cached copy. Until then the
  * URLs carried no version, and a far-future cache would have served the old file.

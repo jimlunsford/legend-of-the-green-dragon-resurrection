@@ -983,7 +983,7 @@ final class ModuleCertificationTest extends TestCase
     }
 
     /**
-     * Maintenance task 22 (docs/MAINT22-20261204.md; task 21's "found, not changed" item 4): a buff text holding a word in
+     * Maintenance task 22 (docs/history/maintenance/MAINT22-20261204.md; task 21's "found, not changed" item 4): a buff text holding a word in
      * angle brackets, such as a name with <b>, no longer stops the page. calculate_buff_fields(), which page_header()
      * runs on every page, keeps such a text as written, works out the buff's other fields as before and writes one debug
      * log line naming the buff, once; the page's end puts the expressions back and the next page works them out again

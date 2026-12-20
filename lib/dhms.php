@@ -13,7 +13,7 @@ function dhms($secs,$dec=false){
 }
 
 /*
- * Readable times and sizes for the staff's Records pages (maintenance task 17, docs/MAINT17-20261203.md): Stats' page
+ * Readable times and sizes for the staff's Records pages (maintenance task 17, docs/history/maintenance/MAINT17-20261203.md): Stats' page
  * generation time and size, and Referring sites' ages. dhms() above stays 1.1.2's for anything else that calls it.
  */
 

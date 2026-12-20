@@ -56,7 +56,7 @@ function resurrection_install_module_plan(string $choice): array {
 }
 
 /**
- * Account mail's two tables (Phase 6 task 13a; docs/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, section 7): every
+ * Account mail's two tables (Phase 6 task 13a; docs/history/phase-6/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, section 7): every
  * token, hashed, and the log the limits count. upgrades/0001-account-mail.php holds its own literal copy, because a
  * step on main never changes.
  * @return array<string, array<string, array<string, mixed>>>

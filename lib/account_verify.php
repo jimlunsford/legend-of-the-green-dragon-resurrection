@@ -1,7 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
- * Email verification and the email change (Phase 6 task 13c, S11 part 3; docs/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md,
+ * Email verification and the email change (Phase 6 task 13c, S11 part 3; docs/history/phase-6/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md,
  * sections 4, 6 and 12, with decisions 4, 5 and 7 and the verify prompt Jim added).
  *
  * - An account is verified for an address when accounts.emailverified holds exactly its current emailaddress (4). Any

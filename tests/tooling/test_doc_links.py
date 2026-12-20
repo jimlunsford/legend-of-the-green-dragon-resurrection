@@ -236,7 +236,7 @@ class DocLinksTest(unittest.TestCase):
         for path in ('docs/HOST-GUIDE.md', 'docs/CHANGES-FROM-1.1.2.md', 'docs/SECURITY-STATUS.md', 'docs/MODULE-AUTHOR-GUIDE.md'):
             self.assertIn(path, living)
         self.assertNotIn('docs/COMPATIBILITY-STATUS.md', living)
-        self.assertNotIn('docs/PHASE6-RC-READINESS-20261106.md', living)
+        self.assertNotIn('docs/history/phase-6/PHASE6-RC-READINESS-20261106.md', living)
 
     def test_every_relative_link_in_the_living_documents_resolves(self):
         committed = committed_files()

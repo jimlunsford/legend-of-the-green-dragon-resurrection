@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The limits on sign-ups, commentary and player mail (Maintenance task 4, Jim's decision J3; lib/abuse_limits.php,
- * docs/MAINT4-20261130.md). Each counts rows the game already stores, in a window that ends now, against a bounded
+ * docs/history/maintenance/MAINT4-20261130.md). Each counts rows the game already stores, in a window that ends now, against a bounded
  * Game Settings value: the accounts made from one address in an hour (account_mail_log, REMOTE_ADDR only), the comments
  * one account posted (commentary, every section; moderators and the game's own comments aside) and the messages one
  * account sent through the mail form (mail, by its sender, without the game's own mail).

@@ -38,4 +38,4 @@ The fixed 24 bundled entrypoints are installed with metadata, settings and hooks
 | Old failure-log column assumptions and strict field lengths | Use actual faillog.post with fixed events and 20-character maintenance key limit | Negative-login diagnostics and repeated CLI maintenance |
 | Language setup occurred after an early anonymous redirect | Initialize translation before forced-navigation rejection | Post-logout and old-session replay HTTP requests |
 
-The earlier C02/C03/C04/C05/C10/C11 evidence remains valid. See [phase-1 checkpoint](MODERN-CORE-CHECKPOINT-20260913.md), [phase-2 checkpoint](MODERN-CORE-CHECKPOINT-20260913-PHASE2.md), [request contract](REQUEST-SEMANTICS.md), [installation](MODERN-INSTALLATION.md) and [validation](ENGINEERING-VALIDATION.md).
+The earlier C02/C03/C04/C05/C10/C11 evidence remains valid. See [phase-1 checkpoint](history/phases-1-2/MODERN-CORE-CHECKPOINT-20260913.md), [phase-2 checkpoint](history/phases-1-2/MODERN-CORE-CHECKPOINT-20260913-PHASE2.md), [request contract](REQUEST-SEMANTICS.md), [installation](MODERN-INSTALLATION.md) and [validation](ENGINEERING-VALIDATION.md).

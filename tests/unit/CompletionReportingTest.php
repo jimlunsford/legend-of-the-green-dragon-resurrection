@@ -21,7 +21,7 @@ final class CompletionReportingTest extends TestCase
     }
 
     /**
-     * Result sets captured from MySQL 8.4.11 and MariaDB 11.4.13 (docs/COMPLETION-REPORTING-20261017.md). The two
+     * Result sets captured from MySQL 8.4.11 and MariaDB 11.4.13 (docs/history/phase-3/COMPLETION-REPORTING-20261017.md). The two
      * servers return identical rows except the view error text.
      * @return array<string, array{0: list<array<string, string>>, 1: string, 2: list<string>}>
      */

@@ -5,16 +5,16 @@ use PHPUnit\Framework\TestCase;
 use Resurrection\Ui\Art;
 
 /**
- * src/Ui/Art.php, the art lookups (Phase 5 task 5, docs/PHASE5-TASK5-IMAGES-20261030.md): the scene each page shows,
+ * src/Ui/Art.php, the art lookups (Phase 5 task 5, docs/history/phase-5/PHASE5-TASK5-IMAGES-20261030.md): the scene each page shows,
  * the portrait each race gets, and the `scene` module hook. Every lookup returns a file that exists, with alt text from
  * the same data, or null.
  *
- * Phase 5 task 12 (docs/PHASE5-TASK12-SCENES-20261105.md) adds the location scenes: each place's page and each bundled
+ * Phase 5 task 12 (docs/history/phase-5/PHASE5-TASK12-SCENES-20261105.md) adds the location scenes: each place's page and each bundled
  * module whose pages happen in a place show its scene, the alt text the place's name (the village's and the inn's from
  * their settings, the others translated); unmapped pages and modules the fallback; popups, superuser pages and the
  * drink editor none.
  *
- * Phase 5 task 14 (docs/PHASE5-TASK14-PORTRAITS-20261105.md) adds the foe portraits: a seeded creature's by creatureid,
+ * Phase 5 task 14 (docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md) adds the foe portraits: a seeded creature's by creatureid,
  * a seeded master's by masterid, the Green Dragon's, a PvP victim's race portrait, and for any other creature the
  * fallback of the type a module names through the `creatureportrait` hook, or the unknown one.
  */

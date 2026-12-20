@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 use Resurrection\Configuration\LegacyConfig;
 
 /**
- * The location scenes on real pages (Phase 5 task 12, docs/PHASE5-TASK12-SCENES-20261105.md): the inn, the bank, the
+ * The location scenes on real pages (Phase 5 task 12, docs/history/phase-5/PHASE5-TASK12-SCENES-20261105.md): the inn, the bank, the
  * graveyard of a dead player and a module page at the inn (Seth's song) each show their place's scene at the top of the
  * content card, its alt text the place's name: the inn's from its setting (renamed, the new name, on the inn and on the
  * module's page alike), the bank's and the graveyard's translated. Each page is rendered by the PHP CLI as
