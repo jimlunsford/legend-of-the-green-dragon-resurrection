@@ -604,7 +604,7 @@ final class UpgradeTest extends TestCase
      * @return array{tables: array<string, mixed>, rows: array<string, list<string>>}
      */
     private static function withoutGallery(array $snapshot): array { return self::withoutModule($snapshot, 'gallery'); }
-    private static function undoGallery(): void { self::undoModule('gallery', '0013-gallery', '1.0', "Thornquill's Gallery"); }
+    private static function undoGallery(): void { self::undoModule('gallery', '0013-gallery', '1.1', "Thornquill's Gallery"); }
     private static function keepGallery(): void { self::keepModule('gallery', '0013-gallery', '1', "Thornquill's Gallery"); }
     private static function restoreGallery(): void { self::restoreModule('gallery'); }
 
@@ -1828,6 +1828,65 @@ final class UpgradeTest extends TestCase
         foreach (['UPDATE', 'DELETE', 'REPLACE', 'ALTER', 'DROP', 'INSERT', 'set_module_setting', 'module_addhook'] as $own) self::assertStringNotContainsString($own, $source);
     }
 
+    /**
+     * Maintenance task 32: Thornquill's Gallery is 1.1 in the bundled registry (lib/installer/bundled_modules.php) as in
+     * its file, so a game with 1.0 installed (the version before the profile page) has a module upgrade pending, and
+     * the upgrade leaves the same gallery rows a fresh install holds: the 1.1 row, the four new hooks and the
+     * linklevel setting at its default. Its settings and preferences are kept, and a rerun changes nothing.
+     */
+    public function testGalleryUpgradesFromTheFirstVersionToWhatAFreshInstallHolds(): void
+    {
+        $this->connect();
+        // As scripts/upgrade.php runs it: a command has an empty request address, which a module upgrade's schema stack reads.
+        $requestUri = $GLOBALS['REQUEST_URI'] ?? null;
+        $schemas = [$GLOBALS['translation_namespace'] ?? null, $GLOBALS['translation_namespace_stack'] ?? null];
+        $GLOBALS['REQUEST_URI'] = '';
+        $GLOBALS['translation_namespace'] = '';
+        $GLOBALS['translation_namespace_stack'] = [];
+        $real = dirname(__DIR__, 2) . '/upgrades';
+        $original = resurrection_database_snapshot();
+        // As the bundled modules' upgrade test does: the module upgrade records the file's info keys, as the fresh install
+        // does, and a module the module manager reinstalled holds get_module_info()'s (the same flags).
+        $infokeys = db_query("SELECT infokeys FROM modules WHERE modulename='gallery'")[0]['infokeys'];
+        db_query("UPDATE modules SET infokeys=? WHERE modulename='gallery'", true, [self::moduleFiles()['gallery'][1]]);
+        $fresh = self::withoutLedgerTimes();
+        self::assertSame('1.1', resurrection_bundled_module_versions()['gallery']);
+        $hooks = static fn (): array => array_column(db_query("SELECT location FROM module_hooks WHERE modulename='gallery' ORDER BY location"), 'location');
+        self::assertSame(['battle-victory', 'bioinfo', 'biostat', 'biotop', 'playerportrait', 'superuser', 'village'], $hooks());
+        try {
+            // A database with 1.0: the old row and hooks, no linklevel; a setting the host changed, and a player's data, stay.
+            db_query("UPDATE modules SET version='1.0' WHERE modulename='gallery'");
+            db_query("DELETE FROM module_hooks WHERE modulename='gallery' AND location IN ('biotop','biostat','bioinfo','superuser')");
+            db_query("DELETE FROM module_settings WHERE modulename='gallery' AND setting='linklevel'");
+            db_query("UPDATE module_settings SET value='7000' WHERE modulename='gallery' AND setting='titleprice'");
+            db_query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','o:r:elf',1,'1') ON DUPLICATE KEY UPDATE value='1'");
+            $old = resurrection_database_snapshot();
+            self::assertSame('behind', resurrection_database_state());
+            self::assertSame(['Pending:', '- module gallery: upgrade from 1.0 to 1.1', 'Dry run: nothing was changed.'], $this->upgrade($real, false));
+            self::assertSame($old, resurrection_database_snapshot());
+            self::assertSame(['Pending:', '- module gallery: upgrade from 1.0 to 1.1', 'Applying:', '- upgraded module gallery from 1.0 to 1.1',
+                'Upgrade complete: applied 0 upgrade step(s) and 1 module upgrade(s). The database is current.'], $this->upgrade($real, true));
+            self::assertSame('1.1', db_query("SELECT version FROM modules WHERE modulename='gallery'")[0]['version']);
+            self::assertSame(['battle-victory', 'bioinfo', 'biostat', 'biotop', 'playerportrait', 'superuser', 'village'], $hooks());
+            self::assertSame('5', db_query("SELECT value FROM module_settings WHERE modulename='gallery' AND setting='linklevel'")[0]['value']);
+            self::assertSame('7000', db_query("SELECT value FROM module_settings WHERE modulename='gallery' AND setting='titleprice'")[0]['value'], 'a changed setting is kept');
+            self::assertSame('1', db_query("SELECT value FROM module_userprefs WHERE modulename='gallery' AND setting='o:r:elf' AND userid=1")[0]['value'], 'a preference is kept');
+            // Put back what the host and the player changed: then it is what a fresh install holds, row for row.
+            db_query("UPDATE module_settings SET value='5000' WHERE modulename='gallery' AND setting='titleprice'");
+            db_query("DELETE FROM module_userprefs WHERE modulename='gallery' AND setting='o:r:elf' AND userid=1");
+            self::assertSame($fresh, self::withoutLedgerTimes());
+            self::assertSame(['The database is current: 13 of 13 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));
+        } finally {
+            db_query("UPDATE modules SET version='1.1', infokeys=? WHERE modulename='gallery'", true, [$infokeys]);
+            db_query("UPDATE module_settings SET value='5000' WHERE modulename='gallery' AND setting='titleprice'");
+            db_query("DELETE FROM module_userprefs WHERE modulename='gallery' AND setting='o:r:elf' AND userid=1");
+            $GLOBALS['settings'] = null;
+            $GLOBALS['REQUEST_URI'] = $requestUri;
+            [$GLOBALS['translation_namespace'], $GLOBALS['translation_namespace_stack']] = $schemas;
+        }
+        self::assertSame($original, resurrection_database_snapshot());
+    }
+
     public function testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes(): void
     {
         // Maintenance task 31 (Jim's decisions of 2026-12-19 and 2026-12-20): Thornquill's Gallery is the first module
@@ -1845,7 +1904,7 @@ final class UpgradeTest extends TestCase
         $step = StepCatalog::load($real, '0013-gallery')['apply'];
         self::assertContains('gallery', resurrection_bundled_modules());
         self::assertContains('gallery', resurrection_recommended_modules());
-        self::assertSame('1.0', resurrection_bundled_module_versions()['gallery']);
+        self::assertSame('1.1', resurrection_bundled_module_versions()['gallery']);
         try {
             self::undoGallery();
             $old = resurrection_database_snapshot();

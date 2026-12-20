@@ -7,7 +7,7 @@ Which modules ship with Resurrection, and what admitting another one takes. How 
 The 24 modules bundled with LoGD 1.1.2; the modules admitted from the module archive by name: since maintenance
 task 26 (2026-12-19), Deimos' Haberdashery 2.6 (`haberdasher`), and since maintenance task 28 (2026-12-20), Multiple
 Cities 1.0 (`cities`); and the modules Phoenix 2:33 LLC builds for the game: since maintenance task 31 (2026-12-20),
-Thornquill's Gallery 1.0 (`gallery`). 27 in all, and no others.
+Thornquill's Gallery (`gallery`, 1.1 since maintenance task 32). 27 in all, and no others.
 
 - All 27 are certified: install, activate, deactivate, reactivate, reinstall, settings and preferences round trips,
   their hooks, events and gameplay changes, and all 27 active together ([`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md),
@@ -64,7 +64,7 @@ file's header gives its license.
 
 | Module | Version | Added | On by default | Records |
 |---|---|---|---|---|
-| `gallery` (Thornquill's Gallery, by Jim Lunsford) | 1.0 | Maintenance task 31, 2026-12-20 | Yes | [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
+| `gallery` (Thornquill's Gallery, by Jim Lunsford) | 1.1 | Maintenance task 31, 2026-12-20 (1.0); maintenance task 32, 2026-12-20 (1.1) | Yes | [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), [`MAINT32-20261220.md`](history/maintenance/MAINT32-20261220.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 
 A host may change their own copy under the license (`LICENSE.txt`). A module added to a copy that way has had none of the review below; whoever adds it takes that on.
 

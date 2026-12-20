@@ -537,6 +537,7 @@ are not listed.
 | `modules/drinks/misc_functions.php` | `implode(',',$sets)` | 1 | server | `db_identifier()` of the drink form's declared columns with placeholders; the values are bound. |
 | `modules/drinks/misc_functions.php` | `implode(',',array_fill(0,count($values),'?'))` | 1 | server | Placeholders; the values are bound. |
 | `modules/drinks/misc_functions.php` | `implode(',',array_map('db_identifier',array_keys($values)))` | 1 | server | `db_identifier()` of the drink form's declared columns (`DrinkInput::parse()`). |
+| `modules/gallery.php` | `implode(',', array_fill(0, count($all), '?'))` | 1 | server | Placeholders, one per account of the staff Profiles page's two lists (at most 200, read from the database as integers); the account IDs are bound (maintenance task 32). |
 | `modules/goldmine.php` | `$suffix` | 4 | server | Empty or the fixed ` FOR UPDATE`. |
 | `modules/lovers.php` | `$row1['acctid']` | 1 | server | Integer column read from the accounts table during the module's install migration. |
 | `modules/lovers.php` | `$row1['seenlover']` | 1 | server | Integer column read from the accounts table during the module's install migration. |

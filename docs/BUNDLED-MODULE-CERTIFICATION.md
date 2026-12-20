@@ -1,7 +1,7 @@
 # Bundled module certification
 
 **Since maintenance task 31 (2026-12-20): 27 bundled modules, 27 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
-lifecycle/metadata 27 PASS. The 27th is Thornquill's Gallery (`gallery` 1.0), the first module Phoenix 2:33 LLC built
+lifecycle/metadata 27 PASS. The 27th is Thornquill's Gallery (`gallery`, 1.1 since maintenance task 32), the first module Phoenix 2:33 LLC built
 for the game, bundled and on by default (its section below, and "Maintenance task 31" at the end). Since maintenance
 task 28 (2026-12-20) the 26th has been Multiple Cities (`cities` 1.0), the second module admitted from the module
 archive, bundled and installed off by default (its section below, and "Maintenance task 28" at the end). Since
@@ -26,7 +26,7 @@ PASS covers the named module in supported bundled use, not arbitrary core/editor
 | `findgem` | 1.1 | PASS | PASS |
 | `findgold` | 1.1 | PASS | PASS |
 | `foilwench` | 1.1 | PASS | PASS |
-| `gallery` | 1.0 | PASS | PASS (maintenance task 31) |
+| `gallery` | 1.1 | PASS | PASS (maintenance tasks 31 and 32) |
 | `game_dice` | 1.1 | PASS | PASS |
 | `game_fivesix` | 1.7 | PASS | PASS |
 | `game_stones` | 1.1 | PASS | PASS |
@@ -166,14 +166,14 @@ Current Forest event requires POST/CSRF and consumed intent. Real HTTP proves ex
 - Component route result: PASS.
 - Exact metadata, descriptors, hooks, dependencies, database tables and prior lifecycle evidence remain in [the JSON record](BUNDLED-MODULE-CERTIFICATION.json).
 
-### gallery (1.0): PASS
+### gallery (1.1): PASS
 
 Built for the game in maintenance task 31 (`MAINT31-20261220.md`; its component record in
 `LICENSING-AND-PROVENANCE.md`), Jim Lunsford's own work for Phoenix 2:33 LLC, on by default, and certified in the
 supported bundled scope:
 
-- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its three hooks (`village`, `battle-victory`,
-  `playerportrait`, priority 50), its four settings round trips, and all 27 active together:
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its seven hooks (`village`, `battle-victory`,
+  `playerportrait`, and since 1.1 `biotop`, `biostat`, `bioinfo` and `superuser`, priority 50), its five settings round trips, and all 27 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install activates it
   (`FreshInstallTest.php`); an upgraded game gets it from the step `0013-gallery`, equal to a fresh install
   (`UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes`, the release upgrade check).
@@ -204,7 +204,20 @@ supported bundled scope:
   capital only, with the hotkey y: `testGalleryLinksFromMarketStreetWithItsOwnHotkey` and the HTTP test above; its
   pages show the village scene (`src/Ui/Art.php`; `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`) and fit a
   phone (`rz-fit`), with no inline style or script.
-- Previous certification: none (new in maintenance task 31).
+- **The profile page (1.1, maintenance task 32).** The bio's four honors, from the game's own records:
+  `testGalleryHonorsShowWhatTheGameRecords`. The motto (at most 60 characters after `comment_sanitize()`, an empty one
+  clears it) and the five links (https, at most 200 characters, a host with a dot, no user name or password, no space or
+  control character, unchanged by the word filter), each rule refused with its reason, and the `linklevel` setting's
+  bounds: `testGalleryMottoAndLinkRules`. What the bio shows: the motto through `soap()`, every link escaped with
+  `rel="nofollow ugc noopener noreferrer"`, links only from the link level or with a dragon kill, a stored link that
+  fails the rules left out: `testGalleryShowsTheMottoAndLinksOnTheBio`. Saving in one transaction, a blocked motto and a
+  link below the level refused, nothing changed on a refusal: `testGallerySavesAProfileOnlyAsTheRulesAllow`. The staff's
+  Block, Unblock and Clear (`SU_EDIT_COMMENTS`): what each writes, the mail and the refusal of what does not fit:
+  `testGalleryStaffActionsPlanTheirWritesAndMailsAndRefuseWhatDoesNotFit`; on the game's pages, with the question
+  page, the debug log, the mail, a replay and a stale form: `test_module_gallery_pages_post_replay_and_portrait`. A game
+  with 1.0 upgrades to 1.1 and holds what a fresh install holds, its settings and preferences kept:
+  `UpgradeTest.php::testGalleryUpgradesFromTheFirstVersionToWhatAFreshInstallHolds`.
+- Previous certification: PASS at 1.0 (maintenance task 31).
 
 ### game_dice (1.1): PASS
 
@@ -597,3 +610,10 @@ On Jim's decision for maintenance task 31 (`MODULE-POLICY.md`, "Phoenix 2:33 LLC
 is bundled and on by default. The counts are 27 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 27 PASS.
 The 26 are unchanged. Record: `MAINT31-20261220.md`; acceptance is CI on the task's pull request (all 21 Modern core
 jobs and Baseline integrity).
+
+## Maintenance task 32: the gallery's profile page, 2026-12-20
+
+On Jim's decisions for maintenance task 32, Thornquill's Gallery is 1.1: it adds the profile page (honors, the motto and
+links, the staff's Profiles page; its section above) and is certified again as it was at 1.0. The counts are unchanged:
+27 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 27 PASS. Record: `MAINT32-20261220.md`; acceptance is CI
+on the task's pull request (all 21 Modern core jobs and Baseline integrity).

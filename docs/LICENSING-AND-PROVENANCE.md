@@ -243,19 +243,19 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
   `0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0`), copied from the LICENSE file of Jim's own
   repository `jimlunsford/proof`. The FSF allows verbatim copies (`THIRD-PARTY-LICENSES.md`).
 
-### Component record: Thornquill's Gallery (`gallery`) 1.0
+### Component record: Thornquill's Gallery (`gallery`) 1.1
 
 | Field | Record |
 |---|---|
-| Status | APPROVED FOR RESURRECTION, version 1.0 (maintenance task 31, 2026-12-20) |
+| Status | APPROVED FOR RESURRECTION, version 1.0 (maintenance task 31, 2026-12-20); version 1.1, the profile page (maintenance task 32, 2026-12-20) |
 | Source | Written for Resurrection in maintenance task 31: `modules/gallery.php`, the one file; no archive copy |
 | Files | That one file, and its upgrade step `upgrades/0013-gallery.php`. No support folder, no image, no data file, no table of its own |
 | Credited author | Jim Lunsford, for Phoenix 2:33 LLC, in `"author"=>"Jim Lunsford"` and the file's header |
-| Version and date | 1.0, `"version"=>"1.0"`, 2026-12-20 |
+| Version and date | 1.1, `"version"=>"1.1"`, 2026-12-20 (1.0 the same day, maintenance task 31) |
 | License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Phoenix 2:33 LLC |
 | License, contextual | Not needed: the file states its terms |
 | Evidence the other way | None: the code and text are Jim's own, written for this task |
 | Dependencies | Core only: `lib/player_mutation.php`, `lib/names.php` (`change_player_title()`, `resurrection_name_fits()`), `src/Ui/Art.php` and the portrait kit `assets/portraits/creature/kit.json` (Phoenix 2:33 LLC's art, CC BY-SA 4.0, read for names and levels; no new art); the `titles` table. No other module, no `requires` in its info |
 | Assets and content | Odile Thornquill's lines, Jim's own, as his brief gave them; the portraits it shows are the game's existing art (`assets/LICENSE`) |
-| Modifications | None: the first version |
+| Modifications | 1.1 (maintenance task 32): the profile page, written in the same file by Jim's brief, with the same header and terms; no other file of its own |
 | Open question | None for this file |
