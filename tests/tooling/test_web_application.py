@@ -13542,7 +13542,9 @@ function MODULE_run() {
         replay, a missing form token and a refusal change nothing. A locked portrait is an empty frame, no picture and no
         name; the wall and the rolls fit a phone, with no inline style or script; the portrait bought is the one the
         player's panel shows. The PHPUnit tests (ModuleCertificationTest, testGallery*) hold the prices, the unlocks, the
-        settings' bounds and the one transaction."""
+        settings' bounds and the one transaction.
+        Maintenance task 32 adds the profile page (_gallery_profile_checks): the bio's honors, motto and links, the player's
+        editing page and its save, and the staff's Profiles page with Block, Unblock and Clear."""
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         prior=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
         active=self.query('SELECT active FROM modules WHERE modulename=?',['gallery'])[0]['active']
@@ -13642,10 +13644,13 @@ function MODULE_run() {
             self.assertIn('village.php',body)
             # A setting the game cannot read closes the shop, on every page.
             self.query("INSERT INTO module_settings (modulename,setting,value) VALUES ('gallery','raceprice','-1') ON DUPLICATE KEY UPDATE value='-1'")
-            for op in ['','wall','rolls']:
+            for op in ['','wall','rolls','profile']:
                 status,body=request('runmodule.php?module=gallery'+('&op='+op if op else '')); self.assertEqual(409,status,op)
                 self.assertIn("Thornquill's Gallery is closed. Nothing was changed.",text(body))
             self.assertEqual(proclaimed,state())
+            # Maintenance task 32: the profile page (honors, the motto and links, and the staff's Profiles page).
+            self.query("UPDATE module_settings SET value='1000' WHERE modulename='gallery' AND setting='raceprice'")
+            self._gallery_profile_checks(player)
         finally:
             self.query('UPDATE accounts SET '+','.join('`'+k+'`=?' for k in prior if k!='acctid')+' WHERE acctid=?',[*[v for k,v in prior.items() if k!='acctid'],player])
             self.query('DELETE FROM module_settings WHERE modulename=?',['gallery'])
@@ -13654,6 +13659,151 @@ function MODULE_run() {
             for row in savedprefs: self.query('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)',['gallery',row['setting'],row['userid'],row['value']])
             self.query("DELETE FROM debuglog WHERE actor=? AND message LIKE 'spent % gold on a % at Thornquill''s Gallery.'",[player])
             self.query('UPDATE modules SET active=? WHERE modulename=?',[active,'gallery'])
+
+    def _gallery_profile_checks(self,player):
+        """Maintenance task 32: Thornquill's Gallery's profile page on the game's own pages. The bio page's honors, motto
+        and links (escaped, rel="nofollow ugc noopener noreferrer", links only from the link level or with a dragon kill);
+        the player's editing page, its save (a POST with the form token and a one-use action token: a replay, a missing
+        token, a field the page does not have, a link below the level and a link the rules refuse change nothing); and
+        the staff's Profiles page: Block and Clear ask first on a page from the server, Unblock does not, each is audited
+        in the debug log and mailed, and each refuses a replay and a form made stale by a change."""
+        q=self.query
+        text=lambda body: re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',body)))
+        prefs=lambda who=player:{r['setting']:r['value'] for r in q('SELECT setting,value FROM module_userprefs WHERE modulename=? AND userid=?',['gallery',who])}
+        mails=lambda who:[(r['subject'],r['body']) for r in q('SELECT subject,body FROM mail WHERE msgto=? ORDER BY messageid',[who])]
+        logs=lambda who:[(r['actor'],r['message']) for r in q("SELECT actor,message FROM debuglog WHERE target=? AND (message LIKE '%the motto' OR message LIKE '%the profile links') ORDER BY id",[who])]
+        edit='runmodule.php?module=gallery&op=profile'; save='runmodule.php?module=gallery&op=saveprofile'
+        call=None
+        def login(role):
+            nonlocal call
+            q('UPDATE accounts SET superuser=? WHERE acctid=?',[role,player]); call=self._security_client()
+        def request(url,data=None):
+            q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[self._current_game_day(),player]); self._security_allow(player,url); return call(url,data)
+        def page(url):
+            status,body=request(url); self.assertEqual(200,status,url+' '+body[-1500:])
+            self.assertNotRegex(body,r'(?i)<[^>]+\sstyle=|<script(?![^>]*\bsrc=)','no inline style or script'); return body
+        def send(extra,expected,fields=None):
+            fields=fields or self._security_fields(page(edit),save)
+            status,body=request(save,{**fields,**extra}); self.assertEqual(expected,status,body[-1500:]); return fields,body
+        marker='`iBlocked for inappropriate usage`i'
+        target=int(self._security_target('GalleryProfile')); missing=target+1000
+        try:
+            q('DELETE FROM module_userprefs WHERE modulename=?',['gallery'])
+            q("UPDATE accounts SET dragonkills=3,level=5,bestdragonage=41,race='Dwarf',bio='' WHERE acctid=?",[target])
+            for setting,value in {'u:c:7':'1','u:c:8':'1','o:r:elf':'1','motto':'Hail <b>the</b> road','link1':'https://example.com/?a=1&b=2','profiletime':'2026-01-02 03:04:05'}.items():
+                q('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)',['gallery',setting,target,value])
+            q("UPDATE accounts SET dragonkills=0,level=4,bestdragonage=0,ctitle='' WHERE acctid=?",[player])
+            login(0)
+            # Another player's bio: the honors, the motto and the link, escaped; no nav to edit it.
+            kills=q('SELECT COUNT(DISTINCT dk) AS n FROM titles WHERE dk<=3')[0]['n']; self.assertGreater(int(kills),1)
+            body=page('bio.php?char=GalleryProfile'); shown=text(body)
+            for line in ['Fewest days to a dragon kill: 41','Creatures beaten: 2 of 288','Portraits owned: 2 of 307','Dragon kill titles reached: '+str(kills),'Motto: Hail <b>the</b> road']: self.assertIn(line,shown)
+            self.assertLess(shown.index('Fewest days'),shown.index('Dragon Kills:')); self.assertNotIn('<b>the</b>',body)
+            self.assertIn("<a href='https://example.com/?a=1&amp;b=2' rel='nofollow ugc noopener noreferrer'>example.com/?a=1&amp;b=2</a>",body)
+            self.assertNotIn('op=profile',body)
+            # The player's own bio offers the editing page; a new player has no "fewest days" and owns their own race.
+            body=page(f'bio.php?char={player}'); self.assertRegex(body,r'runmodule\.php\?module=gallery&amp;op=profile'); self.assertIn('Edit your motto and links',text(body))
+            shown=text(body); self.assertNotIn('Fewest days',shown); self.assertIn('Portraits owned: 1 of 307',shown); self.assertNotIn('Motto:',shown)
+            # The editing page below the link level: a motto field, no link fields.
+            before=prefs(); body=page(edit); shown=text(body); self.assertEqual(before,prefs(),'the page changes nothing')
+            self.assertIn('Your Motto and Links',shown); self.assertIn('Motto (60 characters)',shown); self.assertIn('Links open at level 5.',shown)
+            self.assertNotIn("name='link1'",body); self.assertIn("name='motto'",body); self.assertEqual(1,body.count("value='Save'"))
+            # A save: trimmed, stored, stamped; a replay and a missing form token change nothing.
+            fields,body=send({'motto':'  Hail <b>the</b> road '},200); self.assertIn('Your motto and links are saved.',text(body))
+            saved=prefs(); self.assertEqual('Hail <b>the</b> road',saved['motto']); self.assertRegex(saved['profiletime'],r'\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\Z')
+            send({'motto':'Replayed'},409,fields); self.assertEqual(saved,prefs())
+            fields=self._security_fields(page(edit),save); self.assertIn("value='Hail &lt;b&gt;the&lt;/b&gt; road'",page(edit))
+            self.assertEqual(403,request(save,{'action_token':fields['action_token'],'motto':'x'})[0]); self.assertEqual(saved,prefs())
+            # Refused with its reason and the token spent: a link below the level, a field the page does not have, a long motto.
+            _,body=send({'motto':'x','link1':'https://example.com'},409); self.assertIn('Links open at level 5. Nothing was changed.',text(body)); self.assertEqual(saved,prefs())
+            _,body=send({'motto':'x','bio':'y'},400); self.assertEqual(saved,prefs())
+            _,body=send({'motto':'a'*61},400); self.assertIn('Your motto is too long: 60 characters at most. Nothing was changed.',text(body)); self.assertEqual(saved,prefs())
+            # At the link level: five link fields, each labelled Link.
+            q('UPDATE accounts SET level=5 WHERE acctid=?',[player])
+            body=page(edit); shown=text(body)
+            for n in range(1,6): self.assertIn(f"name='link{n}'",body)
+            self.assertEqual(5,len(re.findall(r'<label for=.gallery-link\d.>Link</label>',body))); self.assertNotIn('Links open at level',shown)
+            fields=self._security_fields(body,save)
+            for bad,why in [({'link1':'http://example.com'},'Link 1 must start with https://'),({'link2':'https://exa mple.com'},'Link 2 cannot hold spaces or control characters'),
+                            ({'link3':'https://user:pw@example.com'},'Link 3 cannot hold a user name or password'),({'link4':'https://localhost'},'Link 4 must have a host name with a dot in it'),
+                            ({'link5':'https://example.com/'+'a'*200},'Link 5 is longer than 200 characters'),({'link1':'nonsense'},'Link 1 is not a valid address')]:
+                _,body=send({'motto':'Kept',**bad},400); self.assertIn(why+'. Nothing was changed.',text(body)); self.assertEqual(saved,prefs(),why)
+            _,body=send({'motto':'Hail <b>the</b> road','link1':'https://example.com/?a=1&b=2','link2':"https://example.org/x'y",'link3':'','link4':'','link5':''},200)
+            self.assertEqual({'https://example.com/?a=1&b=2','https://example.org/x\'y'},{v for k,v in prefs().items() if k.startswith('link')})
+            body=page(f'bio.php?char={player}'); self.assertIn("href='https://example.org/x&#039;y' rel='nofollow ugc noopener noreferrer'",body); self.assertEqual(2,body.count('ugc noopener'))
+            _,body=send({'link2':''},200); self.assertEqual(['link1'],[k for k in prefs() if k.startswith('link')])
+            # The level gate on show: below the link level no link shows; a dragon kill opens links at any level.
+            q('UPDATE accounts SET level=4 WHERE acctid=?',[player]); body=page(f'bio.php?char={player}'); self.assertNotIn('ugc noopener',body); self.assertIn('Motto: Hail',text(body))
+            q('UPDATE accounts SET level=2 WHERE acctid=?',[target]); body=page('bio.php?char=GalleryProfile'); self.assertEqual(1,body.count('ugc noopener'),'a dragon kill opens links at any level')
+            q('UPDATE accounts SET dragonkills=0,bestdragonage=0 WHERE acctid=?',[target]); body=page('bio.php?char=GalleryProfile'); self.assertNotIn('ugc noopener',body); self.assertNotIn('Fewest days',text(body)); self.assertIn('Motto: Hail',text(body))
+            q('UPDATE accounts SET dragonkills=3,bestdragonage=41 WHERE acctid=?',[target])
+            # An empty motto and no links clears the profile, and its stamp.
+            q('UPDATE accounts SET level=5 WHERE acctid=?',[player]); send({'motto':'','link1':''},200); self.assertEqual({},prefs())
+            # The staff's Profiles page. Every bit but SU_EDIT_COMMENTS is insufficient; GET only displays.
+            q("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','motto',?,'Mine'),('gallery','link1',?,'https://example.net/m'),('gallery','profiletime',?,'2026-02-01 00:00:00')",[player,player,player])
+            q("DELETE FROM module_userprefs WHERE modulename='gallery' AND userid=? AND setting IN ('motto','link1')",[target])
+            q("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','link2',?,'https://example.org/t'),('gallery','motto',?,'Target motto')",[target,target])
+            list_url='runmodule.php?module=gallery&op=profiles&admin=true'
+            act=lambda op,who=target:f'runmodule.php?module=gallery&op={op}&userid={who}&admin=true'
+            for role in [0,32|8|1024]:
+                login(role)
+                for url,data in [(list_url,None),(act('block'),None),(act('block'),{'x':'1'})]: self.assertEqual(403,request(url,data)[0],(role,url))
+            login(16); body=page(list_url); shown=text(body)
+            self.assertIn('Player profiles, latest first',shown); self.assertIn('Blocked mottos',shown); self.assertIn('No motto is blocked.',shown); self.assertNotIn('<img src=x>',body)
+            self.assertLess(shown.index('Mine'),shown.index('Target motto'),'latest first')
+            self.assertRegex(page('superuser.php'),r'module=gallery&amp;op=profiles'); self.assertIn('Profiles',text(page('superuser.php')))
+            def form(op,who=target):
+                return self._security_fields(page(list_url),act(op,who))
+            before=(prefs(target),mails(target),logs(target))
+            for op in ['block','unblock','clearlinks']: self.assertEqual(405,request(act(op))[0]); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
+            for url in ['runmodule.php?module=gallery&op=block&admin=true','runmodule.php?module=gallery&op=block&userid=abc&admin=true','runmodule.php?module=gallery&op=block&userid=0&admin=true','runmodule.php?module=gallery&op=block&userid=4294967296&admin=true']:
+                self.assertEqual(400,request(url,{'x':'1'})[0],url)
+            fields=form('block')
+            self.assertEqual(403,request(act('block'),{'action_token':fields['action_token']})[0]); self.assertEqual(400,request(act('block'),{**fields,'bio':'x'})[0])
+            self.assertEqual(404,request(act('block',missing),fields)[0]); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
+            # Block asks first, on a page from the server: the press changes nothing and mails no one.
+            fields=form('block'); status,body=request(act('block'),fields); self.assertEqual(200,status,text(body)[:1200]); self.assertIn('Block this motto?',text(body)); self.assertIn('Target motto',text(body))
+            self.assertEqual(before,(prefs(target),mails(target),logs(target)))
+            self.assertEqual(409,request(act('block'),{**fields,'confirmed':'1'})[0],'the press token is spent'); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
+            fields=self._security_fields(body,act('block')); status,body=request(act('block'),{**fields,'confirmed':'x'}); self.assertEqual(400,status); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
+            status,body=request(act('block'),{**self._security_fields(request(act('block'),form('block'))[1],act('block')),'confirmed':'1'}); self.assertEqual(200,status,body[-1500:])
+            now=prefs(target); self.assertEqual((marker,'1','https://example.org/t'),(now['motto'],now['mottoblocked'],now['link2']))
+            sent=mails(target); self.assertEqual(1,len(sent)); self.assertIn('Your motto has been blocked',sent[0][0])
+            self.assertIn('The system administrators have decided that your motto is inappropriate, so it has been blocked.',sent[0][1]); self.assertIn('If you wish to appeal this decision, you may do so with the petition link.',sent[0][1])
+            self.assertEqual([(str(player),)],[(a,) for a,_ in logs(target)]); self.assertIn('blocked the motto',logs(target)[0][1])
+            self.assertEqual(409,request(act('block'),{**fields,'confirmed':'1'})[0],'a replay'); self.assertEqual(now,prefs(target)); self.assertEqual(1,len(mails(target)))
+            # A blocked motto is listed below and offered only Unblock; a form made before a change is stale.
+            body=page(list_url); self.assertIn('Unblock',text(body)); self.assertNotIn(html.escape(act('block'))+"'",body)
+            fields=form('unblock'); q("UPDATE module_userprefs SET value='x' WHERE modulename='gallery' AND userid=? AND setting='motto'",[target])
+            self.assertEqual(409,request(act('unblock'),fields)[0]); self.assertEqual(1,len(mails(target)))
+            q("UPDATE module_userprefs SET value=? WHERE modulename='gallery' AND userid=? AND setting='motto'",[marker,target])
+            # Unblock asks nothing: the motto is left empty, the player can set one again, and is mailed.
+            fields=form('unblock'); self.assertEqual(409,request(act('block'),fields)[0]); fields=form('unblock')
+            status,body=request(act('unblock'),fields); self.assertEqual(200,status,body[-1500:]); self.assertNotIn('Unblock this',text(body))
+            now=prefs(target); self.assertNotIn('motto',now); self.assertNotIn('mottoblocked',now); self.assertEqual('https://example.org/t',now['link2'])
+            self.assertIn('Your motto has been unblocked',mails(target)[1][0]); self.assertIn('The system administrators have decided to unblock your motto.  You can once again enter a motto.',mails(target)[1][1])
+            self.assertEqual(2,len(logs(target))); self.assertIn('unblocked the motto',logs(target)[1][1]); self.assertEqual(409,request(act('unblock'),fields)[0],'a replay'); self.assertEqual(2,len(mails(target)))
+            # Clear asks first, naming the links, because they are not kept: then all are removed, the player is mailed.
+            fields=form('clearlinks'); status,body=request(act('clearlinks'),fields); self.assertEqual(200,status,body[-1500:]); self.assertIn('Clear these links?',text(body)); self.assertIn('https://example.org/t',text(body))
+            self.assertEqual(now,prefs(target)); self.assertEqual(2,len(mails(target)))
+            status,body=request(act('clearlinks'),{**self._security_fields(body,act('clearlinks')),'confirmed':'1'}); self.assertEqual(200,status,body[-1500:])
+            now=prefs(target); self.assertEqual([],[k for k in now if k.startswith('link')]); self.assertNotIn('profiletime',now,'an empty profile leaves the list')
+            self.assertIn('Your profile links have been cleared',mails(target)[2][0]); self.assertIn('The system administrators have removed the links on your profile.',mails(target)[2][1])
+            self.assertEqual(3,len(logs(target))); self.assertIn('cleared the profile links',logs(target)[2][1])
+            self.assertEqual(409,request(act('clearlinks'),fields)[0],'a replay'); self.assertEqual(3,len(mails(target)))
+            # A moderator's own profile is a player's too: blocked, the page says so and saves nothing; unblocked, it saves again.
+            fields=form('block',player); fields=self._security_fields(request(act('block',player),fields)[1],act('block',player))
+            self.assertEqual(200,request(act('block',player),{**fields,'confirmed':'1'})[0]); self.assertEqual((marker,'1'),(prefs()['motto'],prefs()['mottoblocked']))
+            body=page(edit); self.assertIn('Your motto has been blocked by the administrators, so you cannot change it.',text(body)); self.assertNotIn("name='motto'",body); self.assertIn("name='link1'",body)
+            kept=prefs(); fields=self._security_fields(body,save)
+            status,body=request(save,{**fields,'motto':'Free at last'}); self.assertEqual(409,status); self.assertIn('You cannot modify your motto. It has been blocked by the administrators! Nothing was changed.',text(body)); self.assertEqual(kept,prefs())
+            send({'link1':'https://example.net/n'},200); self.assertEqual('https://example.net/n',prefs()['link1']); self.assertEqual(marker,prefs()['motto'])
+            fields=form('unblock',player); self.assertEqual(200,request(act('unblock',player),fields)[0]); self.assertNotIn('mottoblocked',prefs()); self.assertNotIn('motto',prefs())
+            _,body=send({'motto':'Fresh'},200); self.assertEqual('Fresh',prefs()['motto'])
+        finally:
+            for who in (player,target):
+                q('DELETE FROM mail WHERE msgto=?',[who]); q("DELETE FROM debuglog WHERE target=? AND (message LIKE '%the motto' OR message LIKE '%the profile links')",[who])
+            q('DELETE FROM module_userprefs WHERE modulename=?',['gallery']); q('DELETE FROM accounts_output WHERE acctid=?',[target]); q('DELETE FROM accounts WHERE acctid=?',[target])
 
     def test_module_cities_travel_road_fight_event_and_replay(self):
         """Maintenance task 28: Multiple Cities (modules/cities.php), the second module admitted from the archive, played on

@@ -54,8 +54,9 @@ ADMIN, MODERATOR, PLAYER = 'StaffShellAdmin', 'StaffShellModerator', 'StaffShell
 # cannot: Untranslated texts.
 TRANSLATOR = 'StaffShellTranslator'
 FIXTURE = ROOT / 'tests' / 'fixtures' / 'staff-links-b2780d0.json'
-# Turned on for the class (the fresh install leaves them off): their superuser hook gives the Module editors entries.
-MODULES = ('dag', 'drinks')
+# Turned on for the class (the fresh install leaves them off): their superuser hook gives the Module editors entries
+# (maintenance task 32: Thornquill's Gallery's Profiles).
+MODULES = ('dag', 'drinks', 'gallery')
 # Every script only staff can open (MAINT8A's inventory); runmodule.php only for a module's admin pages.
 STAFF = {'superuser.php', 'user.php', 'viewpetition.php', 'moderate.php', 'bios.php', 'donators.php', 'untranslated.php',
          'titleedit.php', 'creatures.php', 'taunt.php', 'masters.php', 'mounts.php', 'companions.php', 'weaponeditor.php',
@@ -106,7 +107,11 @@ ENTRIES = [
 TITLES = {'superuser.php?op=chat': 'Staff chat'}
 # The two module admin pages, as their modules' superuser hooks add them (SU_EDIT_USERS), and their pages' titles.
 MODULE_EDITORS = [("Dag's Bounty Lists", 'runmodule.php?module=dag&manage=true&admin=true'),
-                  ('Drink Editor', 'runmodule.php?module=drinks&act=editor&admin=true')]
+                  ('Drink Editor', 'runmodule.php?module=drinks&act=editor&admin=true'),
+                  # Maintenance task 32: Thornquill's Gallery (on by default) lists its staff Profiles page.
+                  ('Profiles', 'runmodule.php?module=gallery&op=profiles&admin=true')]
+# The flag each Module editors entry needs: the superuser hook's own check (Dag's and the drink editor's, SU_EDIT_USERS).
+MODULE_EDITOR_FLAGS = {'runmodule.php?module=gallery&op=profiles&admin=true': 'SU_EDIT_COMMENTS'}
 # The links superusernav() added at b2780d0, which fold into Staff home and Back to the game, keeping their addresses.
 FOLDED = {('superuser.php', 'Return to the Grotto'): 'home', ('village.php', 'Return to the Mundane'): 'back'}
 # Links to the modules admitted after b2780d0, which the record could not hold (maintenance task 26: Deimos' Haberdashery,
@@ -298,8 +303,8 @@ class StaffShellHttpTests(unittest.TestCase):
             admin_flags = int(cls.query('SELECT superuser FROM accounts WHERE login=?', [FIXTURE_ADMIN])[0]['superuser'])
             cls.hash = cls.php_eval("echo password_hash(" + json.dumps(PASSWORD) + ", PASSWORD_BCRYPT, ['cost' => 4]);")
             cls.modules = {row['modulename']: row['active'] for row in cls.query(
-                'SELECT modulename,active FROM modules WHERE modulename IN (?,?)', list(MODULES))}
-            cls.query('UPDATE modules SET active=1 WHERE modulename IN (?,?)', list(MODULES))
+                'SELECT modulename,active FROM modules WHERE modulename IN (' + ','.join('?' * len(MODULES)) + ')', list(MODULES))}
+            cls.query('UPDATE modules SET active=1 WHERE modulename IN (' + ','.join('?' * len(MODULES)) + ')', list(MODULES))
             cls.accounts = {}
             for login, flags in ((ADMIN, admin_flags), (MODERATOR, cls.flags['SU_EDIT_COMMENTS']), (PLAYER, 0),
                                  (TRANSLATOR, cls.flags['SU_IS_TRANSLATOR'])):
@@ -396,13 +401,18 @@ class StaffShellHttpTests(unittest.TestCase):
         """The shell's navigation the account's flags allow: [(group, sub, label, address)] in order."""
         flags = int(self.query('SELECT superuser FROM accounts WHERE login=?', [login])[0]['superuser'])
         found = []
+        listed = False
         for entry, group, label, address, flag in ENTRIES:
             if flag is not None and not flags & self.flags[flag]:
                 continue
             if entry == 'loot' and not (ROOT / 'looteditor.php').exists():
                 continue
-            if entry == 'settings' and flags & self.flags['SU_EDIT_USERS']:
-                found += [('World', 'Module editors', name, link) for name, link in MODULE_EDITORS]
+            # The Module editors follow World's entries, the first entry that is not World's after them (maintenance task 32:
+            # an account with only the comment moderation flag has the gallery's Profiles, so not only Settings follows them).
+            if not listed and group != 'World' and any(entry_[0] == 'World' for entry_ in found):
+                found += [('World', 'Module editors', name, link) for name, link in MODULE_EDITORS
+                          if flags & self.flags[MODULE_EDITOR_FLAGS.get(link, 'SU_EDIT_USERS')]]
+                listed = True
             found.append((group, None, label.format(waiting=self.waiting()), address))
         return found
 
@@ -610,7 +620,9 @@ class StaffShellHttpTests(unittest.TestCase):
                     self.assertNotIn(absent, body, absent)
                 self.assertIsNotNone(footer(body))
         # The player's links lead to no staff page; the staff member's village names the way in as the page is named.
-        self.assertEqual([], [n['address'] for n in all_links(village, self.ids) if n['address'].split('?')[0] in STAFF])
+        # (Thornquill's Gallery, turned on for the class, has its player link on Market Street, a module page for everyone.)
+        self.assertEqual([], [n['address'] for n in all_links(village, self.ids)
+                              if n['address'].split('?')[0] in STAFF and n['address'] != 'runmodule.php?module=gallery'])
         ways_in = [(n['address'], n['key'], n['label']) for n in all_links(staff_village, self.ids) if n['address'] in ('superuser.php', 'moderate.php')]
         self.assertEqual([('moderate.php', ',', 'Moderation'), ('superuser.php', 'X', 'Staff home')], ways_in)
         # Staff home, one press away, is the shell.
@@ -632,13 +644,16 @@ class StaffShellHttpTests(unittest.TestCase):
         staff page, its address allowed past the navigation check."""
         browser, village, home = self.staff_home(MODERATOR)
         nav = staff_nav(home, self.ids)
+        # Maintenance task 32: Thornquill's Gallery (turned on for the class) gives the comment moderation flag its Profiles page.
+        profiles = 'runmodule.php?module=gallery&op=profiles&admin=true'
         self.assertEqual([(None, None, 'Staff home', 'superuser.php'), ('Players', None, 'Moderation', 'moderate.php'),
                           ('Players', None, 'Bios', 'bios.php'), ('World', None, 'Nasty words', 'badword.php'),
+                          ('World', 'Module editors', 'Profiles', profiles),
                           (None, None, 'Back to the game', 'village.php')], [entry[:4] for entry in nav])
         # The Grotto's hotkeys at b2780d0, for the same addresses (Return to the Mundane is Back to the game, M); Staff home
         # takes G, the key of b2780d0's Return to the Grotto, which no entry here uses.
         grotto = {address: key.lower() for address, key, _ in self.fixture('moderator')['superuser.php']['navs']}
-        self.assertEqual({**grotto, 'superuser.php': 'g'}, {entry[3]: entry[4].lower() for entry in nav})
+        self.assertEqual({**grotto, 'superuser.php': 'g'}, {entry[3]: entry[4].lower() for entry in nav if entry[3] != profiles})
         for _, _, label, address, _, _ in nav:
             with self.subTest(entry=label):
                 path, status, body = self.press(browser, home, address)
@@ -776,7 +791,8 @@ class StaffShellHttpTests(unittest.TestCase):
     def test_module_admin_pages_render_in_the_shell_with_their_own_links(self):
         """TESTS 7: Dag's bounty lists and the drink editor, the module admin pages that call superusernav(), are entries
         under World's Module editors and render in the shell, their own links in This page with b2780d0's hotkeys. Since
-        maintenance task 20 Dag's three view links are its Show control's chips, at the same addresses."""
+        maintenance task 20 Dag's three view links are its Show control's chips, at the same addresses. Since maintenance
+        task 32 Thornquill's Gallery's staff Profiles page is a third entry."""
         browser, village, home = self.staff_home(ADMIN)
         recorded = self.fixture('admin')
         body = home
@@ -788,9 +804,13 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertShell(body, ADMIN, link, village)
                 own = [[n['address'], n['key'], n['label']] for n in page_links(body, self.ids)]
                 self.assertTrue(own)
-                self.assertEqual([n for n in recorded[link]['navs'] if (n[0], n[2]) not in FOLDED and not DAG_VIEWS.match(n[0])], own)
+                if link in recorded:
+                    self.assertEqual([n for n in recorded[link]['navs'] if (n[0], n[2]) not in FOLDED and not DAG_VIEWS.match(n[0])], own)
+                else:
+                    # A module admitted after b2780d0 has no record: the gallery's Profiles page has its one Refresh link (R).
+                    self.assertEqual([[link, 'R', 'Refresh']], own)
                 chips = [html.unescape(href) for href, _ in CHIP.findall(body)]
-                for address, key, label in recorded[link]['navs']:
+                for address, key, label in recorded.get(link, {'navs': []})['navs']:
                     if DAG_VIEWS.match(address):
                         self.assertIn(address, chips, label)
 

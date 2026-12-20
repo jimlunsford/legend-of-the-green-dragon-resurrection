@@ -37,11 +37,11 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 
 | Status | Entries |
 |---|---|
-| CLOSED | 110 |
+| CLOSED | 111 |
 | DISABLED | 3 |
 | READ-ONLY | 75 |
 | OPEN | 0 |
-| Total | 188 |
+| Total | 189 |
 
 ## Top-level pages
 
@@ -224,7 +224,8 @@ Thornquill's Gallery, the first module Phoenix 2:33 LLC built for the game, is t
 | `forest.php?module=findgem` | player (Forest event) | gems | CLOSED | `CRS` (Forest findgem row), `BMC`; `test_module_purchases_post_csrf_replay_and_effects`. |
 | `forest.php?module=findgold` | player (Forest event) | gold | CLOSED | Same. |
 | `forest.php?module=foilwench&op=give\|dont` | player (Forest event) | gems, skill | CLOSED | Same. |
-| `runmodule.php?module=gallery&op=rolls\|proclaim\|wall\|paint\|leave` | player (the capital's Market Street) | gold, the title and name, the portraits unlocked, owned and shown (module preferences, the account) | CLOSED | Maintenance task 31 (`MAINT31-20261220.md`), `BMC`: the entry page, `rolls`, `wall` (its `group` one the wall has, else 400) and `leave` only show; `proclaim` (a title from the rolls, its `titleid` a whole number from 1, else 400) and `paint` (a portrait, its key one the wall has, else 409) are POSTs with CSRF and a one-use action token, the gold and the title or the portrait changing in one transaction (`resurrection_player_mutation()`), the module's row, its settings and the player's preferences read with locks; a replay 409; a price the game cannot read closes every page, 409; `ModuleCertificationTest` (PHPUnit), `test_module_gallery_pages_post_replay_and_portrait`. |
+| `runmodule.php?module=gallery&op=rolls\|proclaim\|wall\|paint\|leave\|profile\|saveprofile` | player (the capital's Market Street; the profile pages from one's own bio) | gold, the title and name, the portraits unlocked, owned and shown, the motto and the links (module preferences, the account) | CLOSED | Maintenance task 31 (`MAINT31-20261220.md`), `BMC`: the entry page, `rolls`, `wall` (its `group` one the wall has, else 400) and `leave` only show; `proclaim` (a title from the rolls, its `titleid` a whole number from 1, else 400) and `paint` (a portrait, its key one the wall has, else 409) are POSTs with CSRF and a one-use action token, the gold and the title or the portrait changing in one transaction (`resurrection_player_mutation()`), the module's row, its settings and the player's preferences read with locks; a replay 409; a price the game cannot read closes every page, 409; `ModuleCertificationTest` (PHPUnit), `test_module_gallery_pages_post_replay_and_portrait`. Maintenance task 32 (`MAINT32-20261220.md`) adds `profile` (the editing page: only shows) and `saveprofile` (the motto and up to five links: a POST with CSRF and a one-use action token, in one transaction with the module's row, its `linklevel` setting and the player's preferences locked; a replay 409, no form token 403, a field the page does not have 400, a motto or link the rules refuse 400 with its reason, a link field below the link level or a motto while it is blocked 409; the same HTTP test). |
+| `runmodule.php?module=gallery&op=profiles\|block\|unblock\|clearlinks` | admin SU_EDIT_COMMENTS | a player's motto (blocked, or left empty) and links (module preferences), the player's mail, the debug log | CLOSED | Maintenance task 32 (`MAINT32-20261220.md`), `BMC`: `profiles` only lists; `block`, `unblock` and `clearlinks` are POSTs with CSRF and a one-use action token for the op and the profile as it is (`resurrection_admin_mutation()`, one transaction with the account's lock), `userid` a whole number from 1 else 400, a missing account 404, GET 405, a staff member without the flag 403; `block` and `clearlinks` first ask on a page from the server (`resurrection_staff_question()`), `unblock` asks nothing; each mails the player, is written to the debug log, and refuses a replay or a form made stale by a change, 409; `ModuleCertificationTest` (PHPUnit), `test_module_gallery_pages_post_replay_and_portrait`. |
 | `runmodule.php?module=game_dice` | player (Dark Horse) | wagers | CLOSED | `CRS` (Dark Horse continuation), `BMC`; `test_darkhorse_wagers_abandonment_and_information`. |
 | `runmodule.php?module=game_fivesix` | player (Dark Horse) | wagers, jackpot | CLOSED | Same; `test_darkhorse_shared_jackpot_concurrency`. |
 | `runmodule.php?module=game_stones` | player (Dark Horse) | wagers | CLOSED | Same. |
@@ -626,3 +627,7 @@ game, the 27th bundled module, on by default, and its row: `runmodule.php?module
 `op=rolls|proclaim|wall|paint|leave` (CLOSED: buying a title, and buying or hanging a portrait, are POSTs with CSRF and a
 one-use action token, in one transaction; the other ops only show). There are now 110 CLOSED, 3 DISABLED, 75 READ-ONLY
 and 0 OPEN entries, 188 in all.
+
+Maintenance task 32 (`MAINT32-20261220.md`) adds the gallery's profile page: `profile` and `saveprofile` join the player's
+row above, and the staff's `profiles|block|unblock|clearlinks` is a row of its own (CLOSED). There are now 111 CLOSED, 3
+DISABLED, 75 READ-ONLY and 0 OPEN entries, 189 in all.
