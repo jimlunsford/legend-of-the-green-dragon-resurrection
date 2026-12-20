@@ -1,9 +1,10 @@
 # Bundled module certification
 
-**Since maintenance task 26 (2026-12-19): 25 bundled modules, 25 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
-lifecycle/metadata 25 PASS. The 25th is Deimos' Haberdashery (`haberdasher` 2.6), the first module admitted from the
-module archive (its section below, and "Maintenance task 26" at the end). The paragraphs that follow are the Phase 3
-record of the 24, kept as written.**
+**Since maintenance task 28 (2026-12-20): 26 bundled modules, 26 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
+lifecycle/metadata 26 PASS. The 26th is Multiple Cities (`cities` 1.0), the second module admitted from the module
+archive, bundled and installed off by default (its section below, and "Maintenance task 28" at the end). Since
+maintenance task 26 (2026-12-19) the 25th has been Deimos' Haberdashery (`haberdasher` 2.6), the first (its section
+below, and "Maintenance task 26"). The paragraphs that follow are the Phase 3 record of the 24, kept as written.**
 
 **Accepted counts: 24 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED (Mystical Powers accepted at descendant `cf6a349`, Modern core 36317455788; see the 2026-10-15 reconciliation below). Lifecycle/metadata: 24 PASS. Modern-core merge: NOT READY. Public hosting: NO.**
 
@@ -14,6 +15,7 @@ PASS covers the named module in supported bundled use, not arbitrary core/editor
 | Module | Version | Lifecycle | Final certification |
 |---|---|---|---|
 | `cedrikspotions` | 2.6 | PASS | PASS |
+| `cities` | 1.0 | PASS | PASS (maintenance task 28) |
 | `crazyaudrey` | 1.1 | PASS | PASS |
 | `dag` | 1.3 | PASS | PASS |
 | `darkhorse` | 1.1 | PASS | PASS |
@@ -55,6 +57,55 @@ PASS in supported bundled scope: real HTTP purchases, exact configured charges, 
 
 - Previous certification: BLOCKED. Current route component: PASS in the named scope.
 - Prior checkpoint evidence remains in the appended Phase 3 record.
+
+### cities (1.0): PASS
+
+Admitted from the module archive in maintenance task 28 (`MAINT28-20261220.md`; its component record in
+`LICENSING-AND-PROVENANCE.md`), bundled and installed off by default, as `game_fivesix` is, and certified in the
+supported bundled scope:
+
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its 14 hooks (`villagetext`, `village`,
+  `travel`, `count-travels`, `cities-usetravel`, `validatesettings`, `newday`, `charstats`, `mountfeatures`, `faq-toc`,
+  `drinks-check`, `stablelocs`, `camplocs`, `master-autochallenge`, priority 50), its five settings and two preferences
+  round trips (its mount and drink preferences declared as 1.0's, and read by its hooks), and all 26 active together:
+  `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`,
+  `testCitiesKeepsItsInfoHooksSettingsAndTheirPair`. A fresh install installs it inactive (`FreshInstallTest.php`); an
+  upgraded game gets it installed and inactive from the step `0012-cities`, equal to a fresh install
+  (`UpgradeTest.php::testCitiesStepInstallsTheModuleInactiveAsTheFreshInstallDoes`, the release upgrade check).
+- **Settings.** Every declaration reads in the settings form, with 1.0's labels and defaults; a danger chance below the
+  safe chance, which 1.0's `validatesettings` hook refused, is refused by the form as a pair of its own, and the hook's
+  check is kept: `testCitiesKeepsItsInfoHooksSettingsAndTheirPair`.
+- **Setting out.** The race modules' destination links stay; a link's GET shows the form to set out and changes
+  nothing, and its POST, with the form token and a one-use action token, pays once (a free travel, then a forest fight,
+  else refused) and records the journey. The road is the safer one to or from the capital and the more dangerous one
+  between two villages, from the route, never the request (`d=1` is ignored). A place the game does not know, or the
+  place the player stands in, is refused; a superuser's trip (`su=1`) needs the Edit Users flag; a form with no form
+  token, a replay, and a trip posted after the game day rolled over are refused and charge nothing:
+  `test_web_application.py::test_module_cities_travel_road_fight_event_and_replay`.
+- **The road.** The waylaying fight is the road's own route, a stored fight of type `travel` held to the forest's
+  schema, which no other route continues: `testCitiesRoadFightIsItsOwnRouteHeldToTheForestSchema`. Its rounds are POSTs;
+  won, lost and run from, with the coward setting on and off; a GET shows the fight and changes nothing; Continue is
+  free and goes only to the journey's destination; a travel event (Find Gold) runs on the road as in the forest and the
+  journey goes on, free; the Dark Horse Tavern's visit returns to the road: the HTTP test above and
+  `testCitiesRoadFightIsItsOwnRouteHeldToTheForestSchema`.
+- **The villages.** The navigation each place blocks at home, in the capital and elsewhere, as 1.0 blocks it, with
+  every active module's village text; a character with no home city the game can reach keeps the capital's forest,
+  trainer and shops (Jim's decision of 2026-12-20): `testCitiesVillageNavigationAtHomeInTheCapitalAndElsewhere` and the
+  HTTP test above.
+- **Home cities and Qexelcrag.** The race module sets the home city for a new character (placed there) and an existing
+  one (left where they are); with Cities on, the race villages are places for the travel page, the stables and the
+  camps, so the Dwarf module's Grizzly Bear, stored at Qexelcrag (the 1.1.0 known issue), is at a place, and Qexelcrag's
+  camp offers it for hire: `testCitiesHomeCityFromTheRaceModuleAndQexelcragAsAPlace` and the HTTP test above.
+- **The allowance and the other hooks.** The daily allowance and a mount's extra travels, a travel spent before a forest
+  fight, the master's truant penalty, the new day's reset, the capital's stables and camp, the drinks served there:
+  `testCitiesTravelAllowanceTruancyTheNewDayAndTheOtherHooks`. The master's truant penalty is not taken from a character
+  with no home city the game can reach (Jim's decision 4); `testCitiesMasterTruancyTakesNothingFromACharacterWithNoReachableHome`.
+- **The FAQ.** 1.0's text without answer 4's c) and question 6, re-lettered and renumbered (Jim's decision of
+  2026-12-20): `testCitiesFaqDropsOnlyTheLinesForSurfacesThisGameLacks` and the HTTP test above.
+- **The uninstall.** Everyone not in the inn goes to the capital, with bound values, the signed-in staff member too;
+  the uninstall question names the step and its count: `testCitiesUninstallMovesEveryoneButTheInnToTheCapital`.
+- Its pages show the fallback scene (`ArtTest.php`).
+- Previous certification: none (not in 1.1.2's distribution; its installer names it, off its recommended list).
 
 ### crazyaudrey (1.1): PASS
 
@@ -486,3 +537,12 @@ task's pull request (all 21 Modern core jobs and Baseline integrity).
 Task 26's follow-up (`MAINT26-20261219.md`, section 9), on the same pull request: the module's Dragon kill hook no
 longer refuses a kill over values the game cannot read (it leaves the hat as it is, logs the failure and lets the kill
 go on), and its pages show the village scene. The counts are unchanged.
+
+## Maintenance task 28: Multiple Cities, the second module from the archive, 2026-12-20
+
+On Jim's decisions of 2026-12-19 and 2026-12-20 (`MODULE-POLICY.md`), Multiple Cities 1.0 by Eric Stevens is admitted
+from `jimlunsford/lotgd-modules` at `ef92e2df4e27ff29eb596b2b27ce3c9ab2c15187`, ported to the module author guide's
+rules and certified as the 25 were (its section above). It is bundled and installed off by default, as `game_fivesix`
+is. The counts are 26 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 26 PASS. The 25 are unchanged.
+Record: `MAINT28-20261220.md`; acceptance is CI on the task's pull request (all 21 Modern core jobs and Baseline
+integrity).

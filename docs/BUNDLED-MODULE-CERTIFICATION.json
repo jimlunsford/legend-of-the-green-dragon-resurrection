@@ -1,5 +1,5 @@
 {
-  "scope": "The bundled entrypoints, verified against modules/*.php: 1.1.2's 24 and, since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name. Until then: \"Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.\"",
+  "scope": "The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; and since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default. Until task 28: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24 and, since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name.\" Until task 26: \"Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.\"",
   "date": "2026-10-15",
   "evidence": "Accepted: 24 PASS / 0 limitations / 0 BLOCKED; all 24 lifecycle PASS. The Mystical Powers candidate 0944188 (from 816e709) was never accepted at its exact head: its Modern core 36313854531 was cancelled when bc94205 superseded it. Acceptance comes from the first accepted descendant cf6a349 (Modern core 36317455788 SUCCESS on both legs, Baseline integrity 36317455823 SUCCESS), where the six Mystical Powers HTTP tests are present and byte-identical to the candidate and modules/specialtymysticpower.php is unchanged. See mysticalpowers_acceptance_20261015 and MYSTICAL-POWERS-20260927.md.",
   "status_meaning": "Final certification is per module in the supported bundled scope. PASS requires actual behavior/security evidence; PARTIAL is a component route result only and final remains BLOCKED. Core editor/combat/hosting gates are tracked separately and still prevent merge.",
@@ -91,6 +91,164 @@
       "continuation_evidence": "2026-09-14 Cedrik/shared-editor/Dark Horse continuation; exact implementation and final-head CI evidence in the checkpoint and PR #1.",
       "next_required_gate": "",
       "previous_certification": "BLOCKED"
+    },
+    {
+      "module": "cities",
+      "historical_version": "1.0",
+      "sources": [
+        "modules/cities.php"
+      ],
+      "origin": "jimlunsford/lotgd-modules at ef92e2df4e27ff29eb596b2b27ce3c9ab2c15187, modules/cities.php, sha256 61cb3afe1d7035c19bc49da109b2c8c25d80bed601dd7ae1dfa9c50e1f2ff4d9; not in 1.1.2's distribution; its installer names it and leaves it off its recommended list (installer.php line 41)",
+      "admission": "APPROVED FOR RESURRECTION, version 1.0, maintenance task 28 (2026-12-20); component record in LICENSING-AND-PROVENANCE.md; admitted under CC BY-NC-SA 2.0 on contextual evidence (core_module, Eric Stevens one of 1.1.2's authors, 1.1.2's installer names it, the four bundled race modules are written for it); its file names no license (the open question); bundled and installed off by default, as game_fivesix is",
+      "installation": "PASS: installed inactive by a fresh install",
+      "activation": "PASS",
+      "deactivation": "PASS",
+      "reactivation_and_cache_invalidation": "PASS",
+      "reinstall": "PASS: registration equality, configured setting preserved, leaves inactive before explicit reactivation",
+      "legacy_schema_upgrade": "NOT APPLICABLE: no table of its own; an upgraded game gets the module installed and inactive by the upgrade step 0012-cities, equal to a fresh install (UpgradeTest.php::testCitiesStepInstallsTheModuleInactiveAsTheFreshInstallDoes, the release upgrade check)",
+      "declared_dependencies": {},
+      "hook_registrations": [
+        {
+          "location": "villagetext",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "village",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "travel",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "count-travels",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "cities-usetravel",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "validatesettings",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "newday",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "charstats",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "mountfeatures",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "faq-toc",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "drinks-check",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "stablelocs",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "camplocs",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "master-autochallenge",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
+        }
+      ],
+      "event_hooks": [],
+      "settings": {
+        "allowance": "Daily Travel Allowance,int|3",
+        "coward": "Penalise Cowardice for running away?,bool|1",
+        "travelspecialchance": "Chance for a special during travel,int|7",
+        "safechance": "Chance to be waylaid on a safe trip,range,1,100,1|50",
+        "dangerchance": "Chance to be waylaid on a dangerous trip,range,1,100,1|66"
+      },
+      "user_preferences": {
+        "traveltoday": "How many times did they travel today?,int|0",
+        "homecity": "User's current home city.|"
+      },
+      "object_preferences": {
+        "mounts": {
+          "extratravel": "How many free travels does this mount give?,int|0"
+        },
+        "drinks": {
+          "servedcapital": "Is this drink served in the capital?,bool|1"
+        }
+      },
+      "settings_preferences_result": "PASS: every declaration reads in the typed settings form with 1.0's labels and defaults; a danger chance below the safe chance, which 1.0's validatesettings hook refused, is refused by the form as a pair (lib/typed_editor.php), the hook's check kept; named defaults and raw round trips",
+      "object_preferences_result": "PASS: declared as 1.0's; a mount's extra travels (mountfeatures, count-travels) and a drink served in the capital (drinks-check) read by its hooks",
+      "direct_runmodule_route": "PASS",
+      "direct_route_note": "op=travel (a destination's GET shows the form to set out; its POST, with CSRF and a one-use action token, pays once and records the journey), continue, fight and run (POSTs), specialty and faq; the road is the route's, never the request's; a place the game does not know or where the player stands is refused; su=1 for the Edit Users flag only; a replay is 409, no form token 403, a trip after the rollover 409, each charging nothing; test_web_application.py::test_module_cities_travel_road_fight_event_and_replay",
+      "database_tables": [],
+      "database_behavior": "PASS: the payment, the journey's preferences and the road's roll commit together; the uninstall moves everyone not in the inn to the capital with bound values",
+      "daily_hooks": [
+        "newday"
+      ],
+      "combat_hooks": [],
+      "integration_hooks": [
+        "villagetext",
+        "village",
+        "travel",
+        "count-travels",
+        "cities-usetravel",
+        "validatesettings",
+        "newday",
+        "charstats",
+        "mountfeatures",
+        "faq-toc",
+        "drinks-check",
+        "stablelocs",
+        "camplocs",
+        "master-autochallenge"
+      ],
+      "php_8_4": "Local PASS on PHP 8.4 with MariaDB 10.11; acceptance is CI on the maintenance task 28 pull request",
+      "php_8_5": "Local PASS on PHP 8.5 (PHPUnit); acceptance is CI on the maintenance task 28 pull request",
+      "mariadb_11_4": "Acceptance is CI on the maintenance task 28 pull request",
+      "mysql_8_4": "Acceptance is CI on the maintenance task 28 pull request",
+      "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
+      "security_notes": "Entry guard; every step that changes anything a POST with CSRF and a one-use action token; the destination a validlocation and not the current place; the road's danger from the route; Continue free and only to the stored destination; the road's fight a stored fight of type travel held to the forest's schema (src/Game/ForestCombatState.php), its rounds POSTs, refusals in the game's frame with one way out; travel events through resurrection_run_event(); the uninstall's UPDATE with bound values; a character with no home city the game can reach keeps the capital's forest, trainer and shops; the FAQ drops the LoGD Net and payment lines",
+      "final_certification": "PASS",
+      "continuation_evidence": "MAINT28-20261220.md; ModuleCertificationTest.php testCities* (seven tests), testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testCitiesStepInstallsTheModuleInactiveAsTheFreshInstallDoes; test_web_application.py::test_module_cities_travel_road_fight_event_and_replay",
+      "next_required_gate": "",
+      "previous_certification": "none (not in 1.1.2's distribution)"
     },
     {
       "module": "crazyaudrey",
@@ -2097,10 +2255,10 @@
     }
   ],
   "counts": {
-    "PASS": 25,
+    "PASS": 26,
     "PASS WITH DOCUMENTED LIMITATION": 0,
     "BLOCKED": 0,
-    "lifecycle_PASS": 25
+    "lifecycle_PASS": 26
   },
   "recovery_checkpoint": {
     "sha": "4bd0569e43567f29908434826c9d5dc23ad47460",
@@ -2212,6 +2370,17 @@
       "PASS WITH DOCUMENTED LIMITATION": 0,
       "BLOCKED": 0,
       "lifecycle_PASS": 25
+    },
+    "acceptance": "CI on the task's pull request: all 21 Modern core jobs and Baseline integrity"
+  },
+  "maintenance_task_28_20261220": {
+    "record": "MAINT28-20261220.md",
+    "admitted": "cities 1.0, the second module from the module archive, bundled and installed off by default, on Jim's decisions of 2026-12-19 and 2026-12-20 (MODULE-POLICY.md)",
+    "counts": {
+      "PASS": 26,
+      "PASS WITH DOCUMENTED LIMITATION": 0,
+      "BLOCKED": 0,
+      "lifecycle_PASS": 26
     },
     "acceptance": "CI on the task's pull request: all 21 Modern core jobs and Baseline integrity"
   }

@@ -15,9 +15,10 @@ function resurrection_combat_specialty(bool $lock = false, string $type = 'fores
         $session['user']['specialinc'] !== '') throw new DomainException('Specialty unavailable.');
     // The companions this round reads, as every other combat route checks them.
     \Resurrection\Game\CompanionState::collection($companions);
-    // The same contract as the route that owns the value: a Forest fight is one Forest value whichever action reads it.
+    // The same contract as the route that owns the value: a Forest fight is one Forest value whichever action reads it,
+    // and the Cities road's ("travel", maintenance task 28) is held to the same schema with its own type.
     if ($type === 'dragon') \Resurrection\Game\DragonCombatState::read($session['user']['badguy']);
-    else \Resurrection\Game\ForestCombatState::read($session['user']['badguy']);
+    else \Resurrection\Game\ForestCombatState::read($session['user']['badguy'], $type === 'travel' ? 'travel' : 'forest');
     $choices = resurrection_specialty_choices($lock);
     $selected = $session['user']['specialty'];
     if (!isset($choices[$selected])) throw new DomainException('Specialty unavailable.');
@@ -51,7 +52,12 @@ function resurrection_combat_context(array $specialty): string {
     return $context;
 }
 
-function resurrection_combat_forms(string $type = 'forest'): void {
+/**
+ * The special abilities' forms for a fight of $type: each posts to $url, by default the route's own page
+ * (`$type.php?op=specialty`); a module's route names its own (the Cities road's, maintenance task 28), and its POST
+ * uses the scope `$type-specialty`.
+ */
+function resurrection_combat_forms(string $type = 'forest', ?string $url = null): void {
     global $session;
     try { $specialty = resurrection_combat_specialty(false, $type); }
     catch (DomainException) { return; }
@@ -62,7 +68,7 @@ function resurrection_combat_forms(string $type = 'forest'): void {
     ];
     // Bind the committed-form state, after battle has serialized buffs/companions.
     $context = $type === 'dragon' ? resurrection_dragon_context($specialty) : resurrection_combat_context($specialty);
-    $url = $type . '.php?op=specialty'; addnav('',$url);
+    $url ??= $type . '.php?op=specialty'; addnav('',$url);
     // The battle screen's Special Abilities group says how many uses are left (Phase 5 task 10): "1 use left", else
     // "N uses left", each its own string to translate (Phase 6 task 32, F3).
     tlschema('battle');
@@ -70,7 +76,7 @@ function resurrection_combat_forms(string $type = 'forest'): void {
     tlschema();
     foreach ($labels[$session['user']['specialty']] as $level=>$label) {
         if ($specialty['skill'] < $level || $specialty['uses'] < $level) continue;
-        resurrection_battle_action('special', '<form method="POST" action="'.$url.'">'.resurrection_action_fields($type.'-specialty',$context).
+        resurrection_battle_action('special', '<form method="POST" action="'.htmlspecialchars($url,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'">'.resurrection_action_fields($type.'-specialty',$context).
             '<input type="hidden" name="level" value="'.$level.'"><button class="'.resurrection_button_class().'">'.
             htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').' ('.$level.')</button></form>');
     }

@@ -1,10 +1,11 @@
 """The modules a fresh install activates are 1.1.2's recommended modules, limited to the bundled ones.
 
 1.1.2's installer.php lists `$recommended_modules`, and its module stage (lib/installer/installer_stage_8.php) selects
-that list for activation on a fresh install. Resurrection ships 25 bundled modules (resurrection_bundled_modules()):
-1.1.2's 24 and, since maintenance task 26, Deimos' Haberdashery (haberdasher), the first module admitted from the archive,
-which 1.1.2's list names. resurrection_recommended_modules() must be exactly the bundled modules on 1.1.2's list, in the
-bundled order, read from the historical tag, not copied by hand.
+that list for activation on a fresh install. Resurrection ships 26 bundled modules (resurrection_bundled_modules()):
+1.1.2's 24; since maintenance task 26, Deimos' Haberdashery (haberdasher), the first module admitted from the archive,
+which 1.1.2's list names; and since maintenance task 28, Multiple Cities (cities), the second, which 1.1.2's list leaves
+out. resurrection_recommended_modules() must be exactly the bundled modules on 1.1.2's list, in the bundled order, read
+from the historical tag, not copied by hand.
 """
 from pathlib import Path
 import re
@@ -40,12 +41,15 @@ class RecommendedModuleTests(unittest.TestCase):
         source = BUNDLED.read_text()
         bundled = php_list(source, 'resurrection_bundled_modules')
         recommended = php_list(source, 'resurrection_recommended_modules')
-        self.assertEqual(25, len(bundled))
+        self.assertEqual(26, len(bundled))
         # Maintenance task 26 (Jim, 2026-12-19): on by default, because 1.1.2's list names it.
         self.assertIn('haberdasher', listed)
         self.assertIn('haberdasher', recommended)
         self.assertEqual([name for name in bundled if name in listed], recommended)
-        self.assertEqual(['game_fivesix'], [name for name in bundled if name not in listed])
+        # Maintenance task 28 (Jim, 2026-12-20): bundled and installed off, because 1.1.2's list leaves it out.
+        self.assertIn('cities', bundled)
+        self.assertNotIn('cities', recommended)
+        self.assertEqual(['cities', 'game_fivesix'], [name for name in bundled if name not in listed])
 
     def test_112_selected_the_list_on_a_fresh_install(self):
         stage = historical('lib/installer/installer_stage_8.php')

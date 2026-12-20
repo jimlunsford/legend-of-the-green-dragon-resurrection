@@ -1039,7 +1039,7 @@ move the game or change the server.
   only by you) and rotated. An access log holds the one-use links from account mail while they work (section 11).
 - [ ] **Staff.** Each staff flag granted on purpose, to someone who uses it (section 16); the login banner, the
   Message of the day and the sender address set; someone reads petitions.
-- [ ] **What runs.** Only the bundled modules (24 in `1.1.0`, 25 from `1.2.0`); Content Security Policy at Enforce
+- [ ] **What runs.** Only the bundled modules (24 in `1.1.0`, 26 from `1.2.0`); Content Security Policy at Enforce
   (`csp_mode`, section 6); the 1.1.2 data cache off.
 - [ ] **The license.** The credits stay on every page, the source code address (`sourceurl`) points at the source
   your server runs, and you have read `LICENSE.txt` and `NOTICE` (section 6, "Source code address" and "The credits").

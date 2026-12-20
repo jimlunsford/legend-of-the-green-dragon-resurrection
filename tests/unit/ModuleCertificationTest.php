@@ -319,8 +319,9 @@ final class ModuleCertificationTest extends TestCase
             self::assertSame($beforeEvents, db_query('SELECT event_type,event_chance FROM module_event_hooks WHERE modulename=? ORDER BY event_type', true, [$module]));
             self::assertTrue(activate_module($module), $module);
         }
-        // All 25 bundled modules active together (maintenance task 26 added Deimos' Haberdashery to 1.1.2's 24).
-        self::assertSame('25', db_query('SELECT COUNT(*) AS n FROM modules WHERE active=1')[0]['n']);
+        // All 26 bundled modules active together (maintenance task 26 added Deimos' Haberdashery to 1.1.2's 24, and
+        // maintenance task 28 Multiple Cities).
+        self::assertSame('26', db_query('SELECT COUNT(*) AS n FROM modules WHERE active=1')[0]['n']);
         self::assertSame('3', db_query('SELECT COUNT(*) AS n FROM drinks')[0]['n']);
         self::assertSame('1', db_query('SELECT COUNT(*) AS n FROM bounty')[0]['n']);
         self::assertSame([], db_query('SELECT modulename,location,`function`,COUNT(*) AS n FROM module_hooks GROUP BY modulename,location,`function` HAVING COUNT(*)>1'));
@@ -411,8 +412,11 @@ final class ModuleCertificationTest extends TestCase
                 modulehook('changesetting', ['setting'=>'villagename','module'=>$module,'old'=>$old,'new'=>$new], false, $module);
                 self::assertSame($new, db_query('SELECT location FROM accounts WHERE acctid=?', true, [$GLOBALS['session']['user']['acctid']])[0]['location']);
                 modulehook('changesetting', ['setting'=>'villagename','module'=>$module,'old'=>$new,'new'=>$old], false, $module);
-                self::assertSame([], modulehook('validlocation', [], false, $module)); // Cities is intentionally absent.
-                self::assertSame([], modulehook('validforestloc', [], false, $module));
+                // With Multiple Cities on (bundled since maintenance task 28, and on here with every bundled module), each
+                // race's village is a place and a forest location; 1.1.2 shipped the race modules without it, and these
+                // were empty.
+                self::assertSame([$old=>'village-' . $race], modulehook('validlocation', [], false, $module));
+                self::assertSame([$old=>'village-' . $race], modulehook('validforestloc', [], false, $module));
             }
             $GLOBALS['playermount'] = ['mountid'=>1];
             $GLOBALS['session']['user']['hashorse']=1;
@@ -986,6 +990,358 @@ final class ModuleCertificationTest extends TestCase
      * without a second line. A number field the game cannot read never gets that far: the buff schema refuses it first.
      * At 8750686 the name's <b> threw "Unsupported game expression." and every page stopped.
      */
+    /**
+     * Multiple Cities (maintenance task 28, the second module admitted from the archive), active with the Dwarf and Human
+     * race modules, whose villages (Qexelcrag and Romar) are the places a trip goes, run as $test with the fixture
+     * account's id. The account, every account's location, the module's settings, preferences and object preferences,
+     * the debug log lines its hooks wrote and the three modules' states are put back after, as every other test here
+     * leaves the bundled modules.
+     * @param \Closure(int): void $test
+     */
+    private function cities(\Closure $test): void
+    {
+        $session = $GLOBALS['session'];
+        $id = (int)$session['user']['acctid'];
+        $account = db_query('SELECT * FROM accounts WHERE acctid=?', true, [$id])[0];
+        $locations = db_query('SELECT acctid,location FROM accounts');
+        $kept = [];
+        foreach (['module_settings', 'module_userprefs', 'module_objprefs'] as $table) $kept[$table] = db_query('SELECT * FROM ' . db_identifier($table) . " WHERE modulename='cities'");
+        $active = array_column(db_query("SELECT modulename,active FROM modules WHERE modulename IN ('cities','racedwarf','racehuman')"), 'active', 'modulename');
+        foreach (['cities', 'racedwarf', 'racehuman'] as $module) { self::assertTrue(activate_module($module)); self::assertTrue(injectmodule($module)); }
+        $GLOBALS['module_prefs'] = []; $GLOBALS['module_settings'] = []; $GLOBALS['module_objprefs'] = [];
+        $GLOBALS['session']['user']['location'] = getsetting('villagename', LOCATION_FIELDS);
+        try {
+            $test($id);
+        } finally {
+            $GLOBALS['session'] = $session;
+            $columns = array_diff(array_keys($account), ['acctid']);
+            db_query('UPDATE accounts SET ' . implode(',', array_map(static fn (string $column): string => db_identifier($column) . '=?', $columns)) . ' WHERE acctid=?', true,
+                [...array_map(static fn (string $column): mixed => $account[$column], $columns), $id]);
+            foreach ($locations as $row) db_query('UPDATE accounts SET location=? WHERE acctid=?', true, [$row['location'], $row['acctid']]);
+            foreach ($kept as $table => $rows) {
+                db_query('DELETE FROM ' . db_identifier($table) . " WHERE modulename='cities'");
+                foreach ($rows as $row) db_query('INSERT INTO ' . db_identifier($table) . ' (' . implode(',', array_map('db_identifier', array_keys($row))) . ') VALUES ('
+                    . implode(',', array_fill(0, count($row), '?')) . ')', true, array_values($row));
+            }
+            db_query("DELETE FROM debuglog WHERE actor=? AND message LIKE 'Lost % because of being truant from master.'", true, [$id]);
+            foreach ($active as $module => $state) if ((int)$state === 0) self::assertTrue(deactivate_module($module));
+            $GLOBALS['module_settings'] = []; $GLOBALS['module_prefs'] = []; $GLOBALS['module_objprefs'] = [];
+        }
+    }
+
+    /** The links villagetext blocks for the player at $location with the home city $home, and the hook's arguments. */
+    /**
+     * The navs the village text blocks at $location for a character whose home is $home, and the text's arguments: Cities'
+     * hook alone, or with $only false every active module's, in the order the game runs them.
+     */
+    private static function citiesVillage(string $location, string $home, string|false $only = 'cities'): array
+    {
+        $GLOBALS['session']['user']['location'] = $location;
+        set_module_pref('homecity', $home, 'cities');
+        $GLOBALS['blockednavs'] = ['blockpartial'=>[], 'unblockpartial'=>[], 'blockfull'=>[], 'unblockfull'=>[]];
+        $args = modulehook('villagetext', ['text'=>'', 'schemas'=>[]], false, $only);
+        $blocked = array_keys($GLOBALS['blockednavs']['blockfull']);
+        sort($blocked);
+        return [$blocked, $args];
+    }
+
+    public function testCitiesKeepsItsInfoHooksSettingsAndTheirPair(): void
+    {
+        require_once 'modules/cities.php';
+        require_once 'lib/module_manager.php';
+        $info = cities_getmoduleinfo();
+        // 1.0's, as the archive has them (its file, sha256 61cb3afe...f2ff4d9, is named in the module's own comment).
+        self::assertSame(['Multiple Cities', '1.0', 'Eric Stevens', 'Village', 'core_module', true, true],
+            [$info['name'], $info['version'], $info['author'], $info['category'], $info['download'], $info['allowanonymous'], $info['override_forced_nav']]);
+        self::assertSame(['Cities Settings,title', 'allowance'=>'Daily Travel Allowance,int|3', 'coward'=>'Penalise Cowardice for running away?,bool|1',
+            'travelspecialchance'=>'Chance for a special during travel,int|7', 'safechance'=>'Chance to be waylaid on a safe trip,range,1,100,1|50',
+            'dangerchance'=>'Chance to be waylaid on a dangerous trip,range,1,100,1|66'], $info['settings']);
+        self::assertSame(['Cities User Preferences,title', 'traveltoday'=>'How many times did they travel today?,int|0', 'homecity'=>"User's current home city.|"], $info['prefs']);
+        self::assertSame(['Cities Mount Preferences,title', 'extratravel'=>'How many free travels does this mount give?,int|0'], $info['prefs-mounts']);
+        self::assertSame(['Cities Drink Preferences,title', 'servedcapital'=>'Is this drink served in the capital?,bool|1'], $info['prefs-drinks']);
+        self::assertStringContainsString('61cb3afe1d7035c19bc49da109b2c8c25d80bed601dd7ae1dfa9c50e1f2ff4d9', (string)file_get_contents('modules/cities.php'));
+        self::assertSame('1.0', resurrection_bundled_module_versions()['cities']);
+        self::assertContains('cities', resurrection_bundled_modules());
+        self::assertNotContains('cities', resurrection_recommended_modules());
+        // Its 14 hooks, as 1.0 adds them, and no event of its own.
+        self::assertSame(['camplocs', 'charstats', 'cities-usetravel', 'count-travels', 'drinks-check', 'faq-toc', 'master-autochallenge', 'mountfeatures',
+            'newday', 'stablelocs', 'travel', 'validatesettings', 'village', 'villagetext'],
+            array_column(db_query("SELECT location FROM module_hooks WHERE modulename='cities' ORDER BY location"), 'location'));
+        self::assertSame([], db_query("SELECT event_type FROM module_event_hooks WHERE modulename='cities'"));
+        // The settings form reads every setting, with 1.0's labels and defaults.
+        $schema = \Resurrection\Http\SettingDescriptor::declare($info['settings']);
+        self::assertSame(['allowance'=>['int','3'], 'coward'=>['bool','1'], 'travelspecialchance'=>['int','7'], 'safechance'=>['range','50'], 'dangerchance'=>['range','66']],
+            array_map(static fn (array $setting): array => [$setting['type'], $setting['default']], $schema));
+        // 1.0's validatesettings refused a danger chance below the safe chance; the settings form no longer runs that
+        // hook, and refuses the same save itself, as a pair. The hook's own check is kept as 1.0 wrote it.
+        require_once 'lib/typed_editor.php';
+        self::assertSame([['safechance', 'dangerchance']], resurrection_settings_pairs('cities'));
+        foreach ([['50', '66'], ['50', '50'], ['1', '100']] as [$safe, $danger]) {
+            resurrection_settings_rules('cities', $schema, ['safechance'=>$safe, 'dangerchance'=>$danger]);
+        }
+        try { resurrection_settings_rules('cities', $schema, ['safechance'=>'67', 'dangerchance'=>'66']); self::fail('A danger chance below the safe chance was accepted.'); }
+        catch (\DomainException $error) { self::assertSame('Reversed range.', $error->getMessage()); }
+        self::assertSame('Danger chance must be equal to or greater than the safe chance.',
+            cities_dohook('validatesettings', ['safechance'=>67, 'dangerchance'=>66])['validation_error']);
+        self::assertArrayNotHasKey('validation_error', cities_dohook('validatesettings', ['safechance'=>66, 'dangerchance'=>66]));
+        // The uninstall question names what its own step does (lib/module_manager.php).
+        self::assertSame('cities', RESURRECTION_MODULE_UNINSTALL_STEPS['cities']);
+    }
+
+    public function testCitiesVillageNavigationAtHomeInTheCapitalAndElsewhere(): void
+    {
+        $this->cities(function (int $id): void {
+            $capital = getsetting('villagename', LOCATION_FIELDS);
+            // At home: the inn, the stables, the rock, the Hall of Fame and the camp are the capital's (1.0).
+            self::assertSame(['hof.php', 'inn.php', 'mercenarycamp.php', 'rock.php', 'stables.php'], self::citiesVillage('Qexelcrag', 'Qexelcrag')[0]);
+            // In the capital, with a home the game can reach: the forest, the trainer and the weapon and armor shops are
+            // the home city's (1.0), and the capital's own text and names.
+            [$blocked, $args] = self::citiesVillage($capital, 'Qexelcrag');
+            self::assertSame(['armor.php', 'forest.php', 'train.php', 'weapons.php'], $blocked);
+            self::assertSame([['%s, the Capital City', $capital], 'Combat Avenue', 'Store Street', 'Ale Alley', '', "`n`QThe clock on the inn reads `^%s.`0`n"],
+                [$args['title'], $args['fightnav'], $args['marketnav'], $args['tavernnav'], $args['newestplayer'], $args['clock']]);
+            self::assertSame($capital, $args['text'][1]);
+            // A character with no home city the game can reach (none, or one whose race module is off) keeps them: they
+            // are found nowhere else (Jim's decision of 2026-12-20). 1.0 blocked them for every visitor.
+            foreach (['', 'Glukmoore'] as $home) self::assertSame([], self::citiesVillage($capital, $home)[0], $home);
+            self::assertFalse(cities_home_reachable());
+            set_module_pref('homecity', 'Romar', 'cities');
+            self::assertTrue(cities_home_reachable());
+            // Elsewhere: the trainer, the inn, the stables, the rock, the clan halls, the Hall of Fame and the camp (1.0).
+            self::assertSame(['clans.php', 'hof.php', 'inn.php', 'mercenarycamp.php', 'rock.php', 'stables.php', 'train.php'], self::citiesVillage('Romar', 'Qexelcrag')[0]);
+            self::assertSame(['clans.php', 'hof.php', 'inn.php', 'mercenarycamp.php', 'rock.php', 'stables.php', 'train.php'], self::citiesVillage('Romar', '')[0]);
+            // With every active module's village text: the Human module opens Romar's stables again (racehuman.php's
+            // unblocknav(), as 1.1.2's). 1.0's "clans.php" names no page, so the clan halls (clan.php) stay open (kept).
+            self::assertSame(['clans.php', 'hof.php', 'inn.php', 'mercenarycamp.php', 'rock.php', 'train.php'], self::citiesVillage('Romar', 'Qexelcrag', false)[0]);
+            self::assertFileDoesNotExist('clans.php');
+            // The village hook: the capital's Combat Avenue and healer, the gates' Travel link; a village ends a journey.
+            $GLOBALS['session']['user']['location'] = 'Qexelcrag';
+            set_module_pref('paidcost', 1, 'cities'); set_module_pref('destination', 'Romar', 'cities');
+            $GLOBALS['navbysection'] = [];
+            modulehook('village', ['schemas'=>['fightnav'=>'', 'gatenav'=>''], 'fightnav'=>'Combat Avenue', 'gatenav'=>'Village Gates'], false, 'cities');
+            self::assertStringContainsString('runmodule.php?module=cities&op=travel', json_encode($GLOBALS['navbysection'], JSON_UNESCAPED_SLASHES));
+            self::assertSame(['0', ''], [(string)get_module_pref('paidcost', 'cities'), (string)get_module_pref('destination', 'cities')]);
+            self::assertSame('', cities_journey());
+            // The travel hook: the capital by the safer road; the superuser's link only with the Edit Users flag.
+            foreach ([0, SU_EDIT_USERS] as $flags) {
+                $GLOBALS['session']['user']['superuser'] = $flags;
+                $GLOBALS['navbysection'] = [];
+                modulehook('travel', [], false, 'cities');
+                $navs = json_encode($GLOBALS['navbysection'], JSON_UNESCAPED_SLASHES);
+                self::assertStringContainsString('runmodule.php?module=cities&op=travel&city=' . urlencode($capital) . '"', $navs);
+                self::assertSame($flags !== 0, str_contains($navs, '&city=' . urlencode($capital) . '&su=1'), (string)$flags);
+            }
+        });
+    }
+
+    public function testCitiesTravelAllowanceTruancyTheNewDayAndTheOtherHooks(): void
+    {
+        $this->cities(function (int $id): void {
+            $capital = getsetting('villagename', LOCATION_FIELDS);
+            set_module_setting('allowance', 3, 'cities');
+            set_module_objpref('mounts', 1, 'extratravel', 2, 'cities');
+            set_module_pref('traveltoday', 1, 'cities');
+            // The allowance and a mount's extra travels; a caller that starts from nothing (cities-usetravel's) too.
+            foreach ([[], ['available'=>0, 'used'=>0]] as $start) {
+                $GLOBALS['playermount'] = ['mountid'=>1];
+                $counted = modulehook('count-travels', $start, false, 'cities');
+                self::assertEquals([5, 1], [$counted['available'], $counted['used']]);
+                $GLOBALS['playermount'] = [];
+                $counted = modulehook('count-travels', $start, false, 'cities');
+                self::assertEquals([3, 1], [$counted['available'], $counted['used']]);
+            }
+            self::assertEquals(['Travel'=>2], modulehook('mountfeatures', ['id'=>1, 'features'=>[]], false, 'cities')['features']);
+            // A travel is spent first, then a forest fight, then nothing (1.0).
+            $GLOBALS['session']['user']['turns'] = 1;
+            set_module_pref('traveltoday', 2, 'cities');
+            $texts = ['traveltext'=>'A travel spent.', 'foresttext'=>'A forest fight spent.', 'nonetext'=>'Nothing left.'];
+            foreach ([['travel', true, 3, 1, 'A travel spent.'], ['forest', true, 3, 0, 'A forest fight spent.'], ['none', false, 3, 0, 'Nothing left.']] as [$type, $success, $travels, $turns, $said]) {
+                $GLOBALS['output'] = '';
+                $used = modulehook('cities-usetravel', $texts, false, 'cities');
+                self::assertSame([$type, $success, $travels, $turns], [$used['type'], $used['success'], (int)get_module_pref('traveltoday', 'cities'), $GLOBALS['session']['user']['turns']]);
+                self::assertStringContainsString($said, $GLOBALS['output']);
+            }
+            // The master's truant penalty: away from home a travel goes (else a forest fight); at home nothing.
+            set_module_pref('traveltoday', 0, 'cities');
+            set_module_pref('homecity', 'Qexelcrag', 'cities');
+            $GLOBALS['session']['user']['turns'] = 5;
+            $GLOBALS['session']['user']['location'] = 'Qexelcrag';
+            modulehook('master-autochallenge', [], false, 'cities');
+            self::assertSame([0, 5], [(int)get_module_pref('traveltoday', 'cities'), $GLOBALS['session']['user']['turns']]);
+            $GLOBALS['session']['user']['location'] = $capital;
+            $GLOBALS['output'] = '';
+            modulehook('master-autochallenge', [], false, 'cities');
+            self::assertSame([1, 5], [(int)get_module_pref('traveltoday', 'cities'), $GLOBALS['session']['user']['turns']]);
+            self::assertStringContainsString('you feel a little less inclined to be gallivanting around the countryside today', $GLOBALS['output']);
+            self::assertSame('1', db_query("SELECT COUNT(*) AS n FROM debuglog WHERE actor=? AND message='Lost a travel because of being truant from master.'", true, [$id])[0]['n']);
+            // The new day: the travels come back, unless the new day is a resurrection's; a journey stays, its Continue free.
+            set_module_pref('traveltoday', 3, 'cities');
+            set_module_pref('paidcost', 1, 'cities'); set_module_pref('destination', 'Romar', 'cities');
+            modulehook('newday', ['resurrection'=>'true'], false, 'cities');
+            self::assertSame(3, (int)get_module_pref('traveltoday', 'cities'));
+            modulehook('newday', ['resurrection'=>false], false, 'cities');
+            self::assertSame([0, 'Romar'], [(int)get_module_pref('traveltoday', 'cities'), cities_journey()]);
+            // The capital's stables and camp, the FAQ's entry, and the drinks the capital serves.
+            self::assertSame([$capital=>'The City of ' . $capital], modulehook('stablelocs', [], false, 'cities'));
+            self::assertSame([$capital=>'The City of ' . $capital], modulehook('camplocs', [], false, 'cities'));
+            $GLOBALS['output'] = '';
+            modulehook('faq-toc', [], false, 'cities');
+            self::assertStringContainsString("<a href='runmodule.php?module=cities&op=faq'>", $GLOBALS['output']);
+            set_module_objpref('drinks', 1, 'servedcapital', 0, 'cities');
+            self::assertSame('0', (string)modulehook('drinks-check', ['drinkid'=>1, 'allowdrink'=>1], false, 'cities')['allowdrink']);
+            $GLOBALS['session']['user']['location'] = 'Romar';
+            self::assertSame(1, modulehook('drinks-check', ['drinkid'=>1, 'allowdrink'=>1], false, 'cities')['allowdrink']);
+        });
+    }
+
+    public function testCitiesMasterTruancyTakesNothingFromACharacterWithNoReachableHome(): void
+    {
+        $this->cities(function (int $id): void {
+            $capital = getsetting('villagename', LOCATION_FIELDS);
+            $GLOBALS['session']['user']['turns'] = 5;
+            // No home city the game can reach (none, or one no module names as a place): nothing is taken, wherever they stand.
+            foreach (['', 'Nowhereville'] as $home) {
+                set_module_pref('homecity', $home, 'cities');
+                set_module_pref('traveltoday', 0, 'cities');
+                self::assertFalse(cities_home_reachable());
+                foreach ([$capital, 'Romar'] as $where) {
+                    $GLOBALS['session']['user']['location'] = $where;
+                    $GLOBALS['output'] = '';
+                    modulehook('master-autochallenge', [], false, 'cities');
+                    self::assertSame([0, 5, ''], [(int)get_module_pref('traveltoday', 'cities'), $GLOBALS['session']['user']['turns'], $GLOBALS['output']]);
+                }
+            }
+            self::assertSame('0', db_query("SELECT COUNT(*) AS n FROM debuglog WHERE actor=? AND message LIKE 'Lost % because of being truant from master.'", true, [$id])[0]['n']);
+            // A home city that is a place, and the character away from it: a travel goes, then a forest fight, as in 1.0.
+            set_module_pref('homecity', 'Qexelcrag', 'cities');
+            self::assertTrue(cities_home_reachable());
+            set_module_setting('allowance', 1, 'cities');
+            $GLOBALS['session']['user']['location'] = $capital;
+            modulehook('master-autochallenge', [], false, 'cities');
+            self::assertSame([1, 5], [(int)get_module_pref('traveltoday', 'cities'), $GLOBALS['session']['user']['turns']]);
+            modulehook('master-autochallenge', [], false, 'cities');
+            self::assertSame([1, 4], [(int)get_module_pref('traveltoday', 'cities'), $GLOBALS['session']['user']['turns']]);
+            // At that home, nothing.
+            $GLOBALS['session']['user']['location'] = 'Qexelcrag';
+            modulehook('master-autochallenge', [], false, 'cities');
+            self::assertSame([1, 4], [(int)get_module_pref('traveltoday', 'cities'), $GLOBALS['session']['user']['turns']]);
+        });
+    }
+
+    public function testCitiesHomeCityFromTheRaceModuleAndQexelcragAsAPlace(): void
+    {
+        $this->cities(function (int $id): void {
+            $capital = getsetting('villagename', LOCATION_FIELDS);
+            // A new character (no Dragon kills, age 0): the race module sets the home city, puts the character there and
+            // names them the village's newest (racedwarf.php's setrace).
+            $GLOBALS['session']['user'] = array_replace($GLOBALS['session']['user'], ['race'=>'Dwarf', 'age'=>0, 'dragonkills'=>0, 'location'=>$capital]);
+            set_module_pref('homecity', '', 'cities');
+            modulehook('setrace', [], false, 'racedwarf');
+            self::assertSame(['Qexelcrag', 'Qexelcrag', (string)$id], [(string)get_module_pref('homecity', 'cities'), $GLOBALS['session']['user']['location'], (string)get_module_setting('newest-Qexelcrag', 'cities')]);
+            // An existing character: the home city is set, the character stays where they are.
+            $GLOBALS['session']['user'] = array_replace($GLOBALS['session']['user'], ['race'=>'Human', 'age'=>12, 'dragonkills'=>2, 'location'=>$capital]);
+            modulehook('setrace', [], false, 'racehuman');
+            self::assertSame(['Romar', $capital], [(string)get_module_pref('homecity', 'cities'), $GLOBALS['session']['user']['location']]);
+            // A home city that no longer matches the race is put right as the character plays (racedwarf_checkcity()).
+            $GLOBALS['session']['user']['race'] = 'Dwarf';
+            modulehook('creatureencounter', ['creaturegold'=>10], false, 'racedwarf');
+            self::assertSame('Qexelcrag', (string)get_module_pref('homecity', 'cities'));
+            // With Cities on, the race villages are places: the travel page's, the stables' and the camps'.
+            self::assertSame([$capital, 'Qexelcrag', 'Romar'], array_keys(cities_places()));
+            self::assertSame(['Qexelcrag'=>'village-Dwarf', 'Romar'=>'village-Human'], modulehook('validlocation', []));
+            self::assertArrayHasKey('Qexelcrag', modulehook('camplocs', []));
+            // So the Dwarf module's Grizzly Bear, stored at Qexelcrag (docs/RELEASE-NOTES-1.1.0.md), is at a place, and the
+            // village there links the camp that offers it. 1.0's village text blocks the camp's link at home and in the
+            // other cities; the Dwarf module's own village text opens it again in Qexelcrag, for every visitor
+            // (racedwarf.php's unblocknav(), as 1.1.2's), and runs after Cities' (hooks of one priority run in module name
+            // order). The village's page and the camp's offer are test_module_cities_travel_road_fight_event_and_replay's.
+            self::assertSame([['companionlocation'=>'Qexelcrag']], db_query("SELECT companionlocation FROM companions WHERE name='Grizzly Bear'"));
+            $GLOBALS['session']['user']['race'] = 'Dwarf';
+            $order = array_column(db_query("SELECT h.modulename FROM module_hooks h JOIN modules m ON m.modulename=h.modulename WHERE h.location='villagetext' AND m.active=1 ORDER BY h.priority, h.modulename"), 'modulename');
+            self::assertLessThan(array_search('racedwarf', $order, true), array_search('cities', $order, true));
+            foreach (['Qexelcrag', 'Romar'] as $home) {
+                self::assertContains('mercenarycamp.php', self::citiesVillage('Qexelcrag', $home)[0], $home);
+                self::assertNotContains('mercenarycamp.php', self::citiesVillage('Qexelcrag', $home, false)[0], $home);
+                self::assertContains('mercenarycamp.php', self::citiesVillage('Romar', $home, false)[0], $home);
+            }
+            self::assertNotContains('mercenarycamp.php', self::citiesVillage($capital, 'Qexelcrag', false)[0]);
+        });
+    }
+
+    public function testCitiesUninstallMovesEveryoneButTheInnToTheCapital(): void
+    {
+        require_once 'lib/module_manager.php';
+        $this->cities(function (int $id): void {
+            $capital = getsetting('villagename', LOCATION_FIELDS);
+            $inn = getsetting('innname', LOCATION_INN);
+            db_query('UPDATE accounts SET location=?', true, [$capital]);
+            db_query('UPDATE accounts SET location=? WHERE acctid=?', true, ["O'Reilly \\ Qexelcrag", $id]);
+            $others = db_query('SELECT acctid FROM accounts WHERE acctid<>? ORDER BY acctid LIMIT 1', true, [$id]);
+            if ($others !== []) db_query('UPDATE accounts SET location=? WHERE acctid=?', true, [$inn, $others[0]['acctid']]);
+            // The uninstall question says what its own step does, with the count.
+            self::assertSame(['Its own uninstall step moves every character who is not in the inn to ' . full_sanitize($capital) . ' (1 account elsewhere now).'],
+                resurrection_module_uninstall_losses('cities')[2]);
+            // The step: bound values (1.0 quoted the names with addslashes()), and the signed-in player's own location
+            // too (1.0 named $session without declaring it global).
+            $GLOBALS['session']['user']['location'] = "O'Reilly \\ Qexelcrag";
+            self::assertTrue(cities_uninstall());
+            self::assertSame($capital, $GLOBALS['session']['user']['location']);
+            self::assertSame($capital, db_query('SELECT location FROM accounts WHERE acctid=?', true, [$id])[0]['location']);
+            if ($others !== []) self::assertSame($inn, db_query('SELECT location FROM accounts WHERE acctid=?', true, [$others[0]['acctid']])[0]['location']);
+            self::assertSame('0', db_query('SELECT COUNT(*) AS n FROM accounts WHERE location<>? AND location<>?', true, [$capital, $inn])[0]['n']);
+            $GLOBALS['session']['user']['location'] = $inn;
+            self::assertTrue(cities_uninstall());
+            self::assertSame($inn, $GLOBALS['session']['user']['location']);
+            self::assertStringNotContainsString('addslashes', (string)file_get_contents('modules/cities.php'));
+        });
+    }
+
+    public function testCitiesRoadFightIsItsOwnRouteHeldToTheForestSchema(): void
+    {
+        require_once 'src/Game/ForestCombatState.php';
+        require_once 'lib/stored_state_repair.php';
+        $enemy = ['creatureid'=>1, 'creaturename'=>'Fixture', 'creatureweapon'=>'Stick', 'creaturelevel'=>1, 'creaturehealth'=>10, 'creatureattack'=>1,
+            'creaturedefense'=>1, 'creaturegold'=>0, 'creatureexp'=>1, 'playerstarthp'=>10, 'diddamage'=>0, 'creaturemaxhealth'=>10];
+        $road = serialize(['enemies'=>[$enemy], 'options'=>['type'=>'travel', 'encounter'=>str_repeat('a1', 16)]]);
+        $forest = serialize(['enemies'=>[$enemy], 'options'=>['type'=>'forest']]);
+        self::assertSame('travel', \Resurrection\Game\ForestCombatState::read($road, 'travel')['options']['type']);
+        self::assertSame('forest', \Resurrection\Game\ForestCombatState::read($forest)['options']['type']);
+        // Neither route continues the other's fight, and no other route reads this schema.
+        foreach ([[$road, 'forest', 'Invalid Forest combat options.'], [$forest, 'travel', 'Invalid Forest combat options.'], [$road, 'dragon', 'Invalid Forest combat route.'],
+                  [serialize(['enemies'=>[$enemy + ['type'=>'forest']], 'options'=>['type'=>'travel']]), 'travel', 'Invalid combat identity.']] as [$stored, $type, $message]) {
+            try { \Resurrection\Game\ForestCombatState::read($stored, $type); self::fail($type . ' read another route\'s fight.'); }
+            catch (\DomainException $error) { self::assertSame($message, $error->getMessage()); }
+        }
+        // The user editor's repair (the host guide, section 12): a road fight is sound while Cities is on, and no route
+        // continues it while Cities is off.
+        $row = ['acctid'=>(int)$GLOBALS['session']['user']['acctid'], 'badguy'=>$road, 'dragonkills'=>0];
+        try { resurrection_repair_fight($row); self::fail('A road fight was read with Cities off.'); }
+        catch (\DomainException $error) { self::assertSame('No route continues this stored fight.', $error->getMessage()); }
+        $this->cities(function () use ($row): void {
+            resurrection_repair_fight($row);
+            self::assertNull(resurrection_repair_failure('badguy', $row));
+        });
+        // The road's Dark Horse visit returns to the road, its links joined to the road's address.
+        require_once 'lib/darkhorse_entry.php';
+        self::assertSame(['forest.php', 'travel.php', 'runmodule.php?module=cities'], RESURRECTION_DARKHORSE_RETURNS);
+        self::assertSame('runmodule.php?module=cities&op=tavern', appendlink('runmodule.php?module=cities', 'op=tavern'));
+        // A secured travel event runs on the road (resurrection_run_event()'s list of places).
+        self::assertSame('runmodule.php?module=cities&', RESURRECTION_CITIES_ROAD);
+        self::assertStringContainsString('RESURRECTION_CITIES_ROAD],true)', (string)file_get_contents('lib/event_security.php'));
+    }
+
+    public function testCitiesFaqDropsOnlyTheLinesForSurfacesThisGameLacks(): void
+    {
+        // Jim's decision of 2026-12-20: answer 4's c) (the LoGD Net link) and question 6 (paying for more travels) go,
+        // what followed is re-lettered and renumbered, and the rest is 1.0's word for word.
+        $source = (string)file_get_contents('modules/cities.php');
+        foreach (['LoGD Net', 'pay for more travels', "d) Are you sure", "`^7. I'm on"] as $gone) self::assertStringNotContainsString($gone, $source);
+        foreach (["output(\"b) It's in another village, try travelling.`n\");", "output(\"c) Are you sure you didn't just see that feature in a dream?`n`n\");",
+                  "output(\"`^5. I've used up my free travels and forest fights. How do I travel now?`n\");",
+                  "output(\"`@We hope you like where you've ended up, because you're stuck there until the next new day.`n`n\");",
+                  "output(\"`^6. I'm on %s.\", \$newbieisland);"] as $kept) self::assertStringContainsString($kept, $source);
+    }
+
     public function testABuffTextHoldingAWordInAngleBracketsKeepsItsTextAndTheBuffWorks(): void
     {
         $acctid = (int)$GLOBALS['session']['user']['acctid'];

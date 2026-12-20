@@ -10,8 +10,9 @@ asks of a module, with the helper to use.
 Words in `code font` are functions, hooks, classes, constants, settings or files exactly as the code names them
 (`tests/tooling/test_module_author_guide.py` checks that each one exists). `mymodule` stands for your module's name.
 
-**Only the bundled modules install**: 1.1.2's 24 and, since maintenance task 26, Deimos' Haberdashery
-(`modules/haberdasher.php`), the first admitted from the module archive. The Modules page installs a module only if it
+**Only the bundled modules install**: 1.1.2's 24; since maintenance task 26, Deimos' Haberdashery
+(`modules/haberdasher.php`), the first admitted from the module archive; and since maintenance task 28, Multiple
+Cities (`modules/cities.php`), the second, installed off. The Modules page installs a module only if it
 is in `resurrection_bundled_modules()` (`resurrection_module_bundled()`); any other installed module may only be
 deactivated. A module you write runs on a Resurrection server only after it is admitted into a release (section 9). A
 module from the archive is admitted one at a time, only when Jim Lunsford names it in a task (`docs/MODULE-POLICY.md`).
@@ -118,27 +119,27 @@ A hook not in this list never fires, and a module that registers it is never cal
 `battle`, `battle-defeat`, `battle-victory`, `bio-mount`, `bioend`, `bioinfo`, `biostat`, `biotop`,
 `blockcommentarea`, `boughtmount`, `buffbadguy`, `buffdragon`, `camplocs`, `censor`, `changesetting`, `charstats`,
 `check-create`, `check-login`, `check_su_access`, `checkuserpref`, `choose-specialty`, `chooserace`,
-`clan-applymember`, `clan-delete`, `clan-enter`, `clan-setrank`, `clan-withdraw`, `clanhall`, `clanranks`,
-`collapse-nav{`, `collapse{`, `collect-events`, `commentary`, `companionsallowed`, `create-form`,
-`creatureencounter`, `creatureportrait`, `dagnav`, `darkhorsegame`, `delete_character`, `dk-preserve`,
+`cities-usetravel`, `clan-applymember`, `clan-delete`, `clan-enter`, `clan-setrank`, `clan-withdraw`, `clanhall`,
+`clanranks`, `collapse-nav{`, `collapse{`, `collect-events`, `commentary`, `companionsallowed`, `count-travels`,
+`create-form`, `creatureencounter`, `creatureportrait`, `dagnav`, `darkhorsegame`, `delete_character`, `dk-preserve`,
 `dkpointlabels`, `donation`, `donation_adjustments`, `donator_point_messages`, `dragonkill`, `dragonkilltext`,
 `drinks-check`, `drinks-text`, `everyfooter`, `everyfooter-loggedin`, `everyheader`, `everyheader-loggedin`,
 `everyhit`, `everyhit-loggedin`, `faq-posttoc`, `faq-pretoc`, `faq-toc`, `fightnav`, `fightnav-specialties`,
 `fightoptions`, `footer-popup`, `footer-{module}`, `footer-{script}`, `forest`, `forest-desc`, `forestsearch`,
-`gardens`, `graveyard`, `graveyard-desc`, `grottonav`, `gypsy`, `header-graveyard`, `header-popup`,
-`header-{script}`, `healmultiply`, `holiday`, `hprecalc`, `incrementspecialty`, `index`, `inn`, `inn-desc`,
-`innchatter`, `innrooms`, `insertcomment`, `lodge`, `mailfunctions`, `master-autochallenge`, `mausoleum`,
-`mercenarycamptext`, `moderate`, `modify-armor`, `modify-buff`, `modify-weapon`, `modifyuserview`, `mountfeatures`,
-`mundanenav`, `newday`, `newday-intercept`, `newday-runonce`, `news-intercept`, `notifyuserprefchange`,
-`onlinecharlist`, `pdkpointrecalc`, `petitionform`, `petitions-descriptions`, `player-login`,
-`player-logout`, `pointsdesc`, `potion`, `pre-newday`, `process-create`, `process-createclan`, `pvpadjust`,
-`pvpcount`, `pvploss`, `pvpmodifytargets`, `pvpstart`, `pvpwarning`, `pvpwin`, `raceminedeath`, `ramiusfavors`,
-`rock`, `runevent_{module}`, `scene`, `set-specialty`, `setrace`, `shades`, `showformextensions`, `showsettings`,
-`soberup`, `soldmount`, `specialtycolor`, `specialtynames`, `stable-mount`, `stablelocs`, `stables-desc`,
-`stables-nav`, `stabletext`, `superuser`, `template-{fieldname}`, `titleedit`, `training-defeat`,
-`training-victory`, `validateprefs`, `validforestloc`, `validlocation`, `viewcommentary`, `village`, `village-desc`,
-`village-desc-{location}`, `village-{location}`, `villagenav`, `villagetext`, `villagetext-{location}`,
-`weaponstext`, `}collapse`, `}collapse-nav`
+`gardens`, `graveyard`, `graveyard-desc`, `grottonav`, `gypsy`, `header-graveyard`, `header-popup`, `header-{script}`,
+`healmultiply`, `holiday`, `hprecalc`, `incrementspecialty`, `index`, `inn`, `inn-desc`, `innchatter`, `innrooms`,
+`insertcomment`, `lodge`, `mailfunctions`, `master-autochallenge`, `mausoleum`, `mercenarycamptext`, `moderate`,
+`modify-armor`, `modify-buff`, `modify-weapon`, `modifyuserview`, `mountfeatures`, `mundanenav`, `newday`,
+`newday-intercept`, `newday-runonce`, `news-intercept`, `notifyuserprefchange`, `onlinecharlist`, `pdkpointrecalc`,
+`petitionform`, `petitions-descriptions`, `player-login`, `player-logout`, `pointsdesc`, `potion`, `pre-newday`,
+`pre-travel`, `process-create`, `process-createclan`, `pvpadjust`, `pvpcount`, `pvploss`, `pvpmodifytargets`,
+`pvpstart`, `pvpwarning`, `pvpwin`, `raceminedeath`, `ramiusfavors`, `rock`, `runevent_{module}`, `scene`,
+`set-specialty`, `setrace`, `shades`, `showformextensions`, `showsettings`, `soberup`, `soldmount`, `specialtycolor`,
+`specialtynames`, `stable-mount`, `stablelocs`, `stables-desc`, `stables-nav`, `stabletext`, `superuser`,
+`template-{fieldname}`, `titleedit`, `training-defeat`, `training-victory`, `travel`, `validateprefs`,
+`validforestloc`, `validlocation`, `viewcommentary`, `village`, `village-desc`, `village-desc-{location}`,
+`village-{location}`, `villagenav`, `villagetext`, `villagetext-{location}`, `weaponstext`, `}collapse`,
+`}collapse-nav`
 
 ## 3. Presentation
 
@@ -451,6 +452,21 @@ would need a reason of its own. Their ways out show the order at work:
 - For the dead, each of those passes `null`: the Shades.
 - The staff editors a module adds (Dag's bounty lists, the drink editor): their own list, dead or alive, as the game's
   own staff pages are.
+- Multiple Cities: the road's fight while one waits there; else the travel page, whose GET only shows the places to go
+  (its form page for one place only shows that place's form); a fight the road cannot continue (the forest's, the
+  Dragon's) goes to the village, since the road would refuse it again.
+
+**A fight on a route of its own** (maintenance task 28, Multiple Cities' road). A module that runs a fight outside the
+forest stores it in the player's `badguy` as the forest does, with its own type in the options and on each enemy, and
+reads it back with `\Resurrection\Game\ForestCombatState::read()`, naming that type (`'travel'` is the one besides
+`'forest'` the class takes): the schema is the forest's, and neither route continues the other's fight. Each round is a
+POST with an action token whose context binds the stored fight, as `forest.php`'s does; `battle.php` runs the round
+inside `resurrection_player_mutation()`, and the outcomes are `forestvictory()` and `forestdefeat()`, as in the forest.
+`resurrection_combat_forms()` prints the special abilities' forms for the fight, posting to the address its second
+argument names (by default `{type}.php?op=specialty`), and their POST is consumed with the scope `{type}-specialty`.
+A secured event (`resurrection_run_event()`) runs only at the places it names, the forest (`forest.php?`) and, since
+maintenance task 28, the road (`RESURRECTION_CITIES_ROAD`), whose refusals lead back to the road; the Dark Horse tavern
+returns only to a page in `RESURRECTION_DARKHORSE_RETURNS`. Only these routes are known: a new one is a core change.
 
 The **scope** names the action (your module's name, or `mymodule-buy`). The **context** binds the token to the state
 it was shown for: the account and what the form does, such as the player's id and the step. Never put `authversion` or
@@ -595,6 +611,9 @@ and stores the new version. So:
   `resurrection_install_bundled_module()` and `resurrection_activate_installed_modules()`, as
   `upgrades/0011-haberdasher.php` does for Deimos' Haberdashery: a module upgrade (section 8) runs only for a module
   already installed. `tests/unit/UpgradeTest.php` holds the upgraded game equal to a fresh install.
+- **Off by default.** A module a fresh install installs but leaves off is in `resurrection_bundled_modules()` only. An
+  upgraded game gets it from a step that installs it with `resurrection_install_bundled_module()` alone and activates
+  nothing, as `upgrades/0012-cities.php` does for Multiple Cities; the host turns it on in Modules.
 - **The record.** Every behavior it adds or changes is recorded in `docs/CHANGES-FROM-1.1.2.md`.
 
 ## What 1.1.2 had that is gone

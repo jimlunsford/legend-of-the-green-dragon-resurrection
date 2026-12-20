@@ -156,7 +156,8 @@ server the Internet can reach.
   in this repository under the tag `historical-source-1.1.2`: 417 files, checked on every CI run.
 - The module archive: [jimlunsford/lotgd-modules](https://github.com/jimlunsford/lotgd-modules), commit
   `ef92e2df4e27ff29eb596b2b27ce3c9ab2c15187`. Its modules are admitted one at a time, each only when Jim names it in a
-  task; one is: Deimos' Haberdashery 2.6, by Red Yates ([docs/MODULE-POLICY.md](docs/MODULE-POLICY.md)).
+  task; two are: Deimos' Haberdashery 2.6, by Red Yates, and Multiple Cities 1.0, by Eric Stevens
+  ([docs/MODULE-POLICY.md](docs/MODULE-POLICY.md)).
 - Jim Lunsford uploaded these files to GitHub in 2019 to preserve them. He is not an original LoGD author, and the
   uploads are not the game's development history. [PROVENANCE.md](PROVENANCE.md) has the details.
 

@@ -37,11 +37,11 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 
 | Status | Entries |
 |---|---|
-| CLOSED | 108 |
+| CLOSED | 109 |
 | DISABLED | 3 |
 | READ-ONLY | 75 |
 | OPEN | 0 |
-| Total | 186 |
+| Total | 187 |
 
 ## Top-level pages
 
@@ -206,11 +206,13 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 A module's run function answers `runmodule.php?module=<name>`; a Forest event answers on `forest.php` while the event is
 the player's current one (`specialinc`). All 24 bundled modules are certified in `BMC` (24 PASS, lifecycle 24 PASS).
 Since maintenance task 26 (`MAINT26-20261219.md`) Deimos' Haberdashery, the first module admitted from the archive, is the
-25th, certified there too (25 PASS, lifecycle 25 PASS).
+25th, certified there too (25 PASS, lifecycle 25 PASS). Since maintenance task 28 (`MAINT28-20261220.md`) Multiple Cities,
+the second, is the 26th, installed off (26 PASS, lifecycle 26 PASS).
 
 | Entry | Who | Changes state | Status | Evidence or gap |
 |---|---|---|---|---|
 | `runmodule.php?module=cedrikspotions&op=bartender\|gems` | player | gems, potion effects | CLOSED | `CRS` (Cedrik rows), `BMC`; `test_potions_configured_prices_and_random_bounds`, `test_potions_dragon_reset_persistence_http`. |
+| `runmodule.php?module=cities&op=travel\|continue\|fight\|run\|specialty\|faq` | player (the village gates' Travel, while Cities is on); `faq` anyone (the FAQ's popup) | turns, the free travels, location, the stored journey and the road's fight (module preferences, the account) | CLOSED | Maintenance task 28 (`MAINT28-20261220.md`), `BMC`: `travel` with a place (GET) only shows the form, and without one the places to go; its POST, with CSRF and a one-use action token, pays once (a free travel, else a forest fight, else 409) and stores the journey's place, the road coming from the route; a place the game does not know 400, the player's own 409, superuser travel (`su=1`) without the Edit Users flag 403; `continue` is a POST that goes only to the stored place and costs nothing; `fight`, `run` and `specialty` are the road's fight, POSTs whose token binds the stored fight (the forest's schema with the type `travel`), each round in one transaction; a replay 409; a POST after the game day rolled over is refused before its token is used; the road's travel events answer at `runmodule.php?module=cities&` with their own ops, secured as the forest's are (`resurrection_run_event()`); `faq` reads only; `ModuleCertificationTest` (PHPUnit), `test_module_cities_travel_road_fight_event_and_replay`. |
 | `runmodule.php?module=crazyaudrey&op=pet\|play\|baskets` | player | gold, Audrey's daily state | CLOSED | `CRS` (Crazy Audrey row), `BMC`; `test_module_audrey_village_authority`. |
 | `forest.php?module=crazyaudrey&op=search\|baskets\|play\|run` | player (Forest event) | basket outcomes | CLOSED | `CRS` (Crazy Audrey row), `BMC`; `test_module_audrey_village_authority`. |
 | `runmodule.php?module=dag&op=list\|addbounty\|finalize\|viewbounties\|bounties\|closebounty\|cleanup` | player / admin SU_EDIT_USERS | bounties | CLOSED | `CRS` (Dag rows), `BMC`; `test_dag_administrator_http_matrix`, `test_dag_funded_pvp_and_failure_rollback`. Maintenance task 16 (`MAINT16-20261203.md`): the staff lists are staff lists, and Close and Clean up closed bounties ask first (the same POSTs and tokens); `test_world_admin_http.py::test_every_world_page_is_a_staff_list_titled_as_its_entry`. Maintenance task 20 (`MAINT20-20261204.md`): `closebounty` and `cleanup`: the first press (the same POST, its CSRF and intent checked and spent) changes nothing and shows the question on a page from the server (`resurrection_staff_question()`), which issues a fresh intent; only its answer (`confirmed=1`, any other value 400) acts; the lists (`type`) and their order (`sort`, `dir`) are filters on the page at the same addresses; `test_staff_questions_http.py::test_dags_close_and_clean_up_ask`, `test_staff_questions_http.py::test_dags_lists_view_and_order_are_controls_at_the_old_addresses`. Maintenance task 21 (`MAINT21-20261204.md`): `closebounty` on a list carries that list (`type`, `sort`, `dir`), so its question's Cancel goes back to it; 1.1.2's address, without them, still asks and acts, and its Cancel goes to Open bounties; `test_player_questions_http.py::test_dags_close_question_goes_back_to_its_list_and_the_old_address_still_works`. |
@@ -607,3 +609,10 @@ Maintenance task 26 (`MAINT26-20261219.md`) admits Deimos' Haberdashery from the
 and adds its row: `runmodule.php?module=haberdasher` with `op=buy|bought|upgrade|upgraded|listing` (CLOSED: the two
 purchases are POSTs with CSRF and a one-use action token, in one transaction; the other ops only show). There are now
 108 CLOSED, 3 DISABLED, 75 READ-ONLY and 0 OPEN entries, 186 in all.
+
+## Multiple Cities, 2026-12-20
+
+Maintenance task 28 (`MAINT28-20261220.md`) admits Multiple Cities from the module archive, the 26th bundled module,
+installed off, and adds its row: `runmodule.php?module=cities` with `op=travel|continue|fight|run|specialty|faq`
+(CLOSED: setting out, going on and each round of the road's fight are POSTs with CSRF and a one-use action token, in one
+transaction; a GET only shows). There are now 109 CLOSED, 3 DISABLED, 75 READ-ONLY and 0 OPEN entries, 187 in all.

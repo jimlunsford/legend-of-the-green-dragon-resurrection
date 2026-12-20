@@ -205,7 +205,7 @@ const RESURRECTION_MODULE_UNINSTALL_STEPS = [
     'cedrikspotions' => '', 'crazyaudrey' => '', 'darkhorse' => '', 'fairy' => '', 'findgem' => '', 'findgold' => '',
     'foilwench' => '', 'game_dice' => '', 'game_fivesix' => '', 'game_stones' => '', 'glowingstream' => '', 'goldmine' => '',
     'haberdasher' => '', 'lovers' => '', 'outhouse' => '', 'sethsong' => '',
-    'dag' => 'bounties', 'drinks' => 'drinks',
+    'cities' => 'cities', 'dag' => 'bounties', 'drinks' => 'drinks',
     'racedwarf' => 'race:Dwarf', 'raceelf' => 'race:Elf', 'racehuman' => 'race:Human', 'racetroll' => 'race:Troll',
     'specialtydarkarts' => 'specialty:DA', 'specialtymysticpower' => 'specialty:MP', 'specialtythiefskills' => 'specialty:TS',
 ];
@@ -254,6 +254,13 @@ function resurrection_module_uninstall_losses(string $module): array {
             $own[] = 'Anyone in its village, ' . full_sanitize($village) . ', is moved to ' . full_sanitize((string)getsetting('villagename', LOCATION_FIELDS)) . '.';
             if ($module === 'racedwarf') $own[] = 'Companions offered only in ' . full_sanitize($village) . ' are offered everywhere.';
         }
+    } elseif ($step === 'cities') {
+        // cities_uninstall() (modules/cities.php, maintenance task 28): everyone not in the inn goes to the capital.
+        $capital = (string)getsetting('villagename', LOCATION_FIELDS);
+        $n = $count('SELECT COUNT(*) AS n FROM ' . db_prefix('accounts') . ' WHERE location!=? AND location!=?',
+            [$capital, (string)getsetting('innname', LOCATION_INN)]);
+        $own[] = 'Its own uninstall step moves every character who is not in the inn to ' . full_sanitize($capital)
+            . ' (' . $plural($n, 'account', 'accounts') . ' elsewhere now).';
     } elseif (str_starts_with($step, 'specialty:')) {
         $n = $count('SELECT COUNT(*) AS n FROM ' . db_prefix('accounts') . ' WHERE specialty=?', [substr($step, 10)]);
         $own[] = 'Its own uninstall step clears this specialty from every player who has it (' . $plural($n, 'account', 'accounts')

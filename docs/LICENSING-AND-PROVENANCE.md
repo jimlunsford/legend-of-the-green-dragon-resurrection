@@ -5,7 +5,7 @@ the sections after it give the reasoning, and the dated sections record each cha
 
 ## Where it stands
 
-As of maintenance task 26 (2026-12-19):
+As of maintenance task 28 (2026-12-20):
 
 - **The core.** LoGD 1.1.2's code and text are under Creative Commons Attribution-NonCommercial-ShareAlike 2.0 and the
   terms in `LICENSE.txt`, which is kept byte for byte. Resurrection's modifications and additions are Copyright (c)
@@ -20,12 +20,13 @@ As of maintenance task 26 (2026-12-19):
   Composer installs them; they are not in the repository or the release package.
 - **No file is labeled AGPL.** A clean-room rewrite under AGPL-3.0-or-later is a possible future, not started.
 - **Modules from the archive.** The module archive has no blanket license grant. Its modules are admitted one at a
-  time, each only when a task prompt names it, with a component record (Jim's decision of 2026-12-18). One is:
-  Deimos' Haberdashery 2.6 (`modules/haberdasher.php`, maintenance task 26), admitted under the core's terms on
-  contextual evidence; its file names no license, the open question in its record (2026-12-19, below).
+  time, each only when a task prompt names it, with a component record (Jim's decision of 2026-12-18). Two are:
+  Deimos' Haberdashery 2.6 (`modules/haberdasher.php`, maintenance task 26) and Multiple Cities 1.0
+  (`modules/cities.php`, maintenance task 28), each admitted under the core's terms on contextual evidence; neither
+  file names a license, the open question in each record (2026-12-19 and 2026-12-20, below).
 - **Still open.** The inherited core images still in `images/` (four, all in use) have no asset-level ledger;
-  third-party material inside the 1.1.2 tree has not been reviewed file by file; Deimos' Haberdashery's file names no
-  license.
+  third-party material inside the 1.1.2 tree has not been reviewed file by file; neither Deimos' Haberdashery's file
+  nor Multiple Cities' names a license.
 
 ## Inherited core
 
@@ -55,7 +56,8 @@ The archive has no clean blanket license grant established for all 187 modules. 
 
 Admission requires a component record: path/hash, source commit, credited author, explicit/contextual license evidence, dependencies, asset/content rights, modifications and unresolved questions. Status must not imply rights cleared merely because code executes.
 
-Known unresolved archive questions include avatar artwork use scope, riddle content provenance and contradictory funddrive distribution wording. No such extra module/content is imported here. Since 2026-12-18 an archive module is admitted only when a task prompt names it, with its component record in this file (Jim's decision; `MODULE-POLICY.md`); the first, Deimos' Haberdashery, carries no asset and no content beyond its own text (2026-12-19, below). Unresolved components may be omitted from Resurrection releases while remaining preserved in the original archive.
+Known unresolved archive questions include avatar artwork use scope, riddle content provenance and contradictory funddrive distribution wording. No such extra module/content is imported here. Since 2026-12-18 an archive module is admitted only when a task prompt names it, with its component record in this file (Jim's decision; `MODULE-POLICY.md`); the first, Deimos' Haberdashery, and the second, Multiple Cities, carry no asset and no content beyond their own text
+(2026-12-19 and 2026-12-20, below). Unresolved components may be omitted from Resurrection releases while remaining preserved in the original archive.
 
 The inherited core asset collection also needs an asset-level ledger before a release. A public foundation repository is not a public-hosting approval or proof that all future release rights have been resolved. Keep source notices intact and seek rights-holder or qualified advice where uncertainty affects distribution/commercial plans.
 
@@ -178,4 +180,32 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 | Dependencies | `lib/http.php` and `lib/villagenav.php`, both core. No other module, no `requires` in its info, no table of its own |
 | Assets and content | None beyond its text: Deimos' lines, the hat types and the list's headings, the author's, kept as written |
 | Modifications | The port to the module author guide's rules, every change in `CHANGES-FROM-1.1.2.md` (maintenance task 26) |
+| Open question | The file names no license. It is admitted on the contextual evidence above. If the author or another rights holder states other terms, the admission is reviewed again |
+
+## 2026-12-20: the second module from the archive (maintenance task 28)
+
+`MAINT28-20261220.md`. An engineering record, not a legal ruling.
+
+- **Jim's decisions.** On 2026-12-19 he named Multiple Cities as its own task, admitted as Deimos' Haberdashery was:
+  the review, a component record here, the port and the certification. On 2026-12-20 he admitted it under CC BY-NC-SA
+  2.0 on contextual evidence: its `"download"=>"core_module"`; its author, Eric Stevens, one of 1.1.2's authors; 1.1.2's
+  installer naming it; the four race modules written for it; and its file naming no license. The license stays the
+  open question below, and anything pointing the other way was to stop the port. The review found nothing pointing the
+  other way.
+
+### Component record: Multiple Cities (`cities`) 1.0
+
+| Field | Record |
+|---|---|
+| Status | APPROVED FOR RESURRECTION, version 1.0 (maintenance task 28, 2026-12-20) |
+| Source | `jimlunsford/lotgd-modules` at `ef92e2df4e27ff29eb596b2b27ce3c9ab2c15187`, the archive's one commit (2019-09-23); `modules/cities.php`, blob `49543e14792875ad8c88ddd5ad7518a7afa87dc8`, sha256 `61cb3afe1d7035c19bc49da109b2c8c25d80bed601dd7ae1dfa9c50e1f2ff4d9`, 497 lines |
+| Files | That one file. No support folder, no image, no data file. Other archive modules name it (they work with it); it names none but the two below |
+| Credited author | Eric Stevens, in `"author"=>"Eric Stevens"`, kept as written. He is one of the authors 1.1.2's copyright line names (`common.php`'s `$copyright`) and the credited author of 1.1.2's four race modules |
+| Version and date | 1.0, `"version"=>"1.0"`. The file has no date |
+| License, explicit | None: the file names no license, copyright notice or terms of its own |
+| License, contextual | `"download"=>"core_module"` in its module info, the value 1.1.2's own bundled modules carry; its author is one of 1.1.2's; 1.1.2's installer names it (`installer.php` at `historical-source-1.1.2`, line 41: `//	"cities", //I don't think this is good for most people.`, commented out of `$recommended_modules`); and 1.1.2's four race modules (`racedwarf`, `raceelf`, `racehuman`, `racetroll`, by Eric Stevens) are written for it, each answering its hooks behind `is_module_active("cities")`. On that evidence it is admitted under the core's terms, CC BY-NC-SA 2.0 and `LICENSE.txt` (Jim's decision of 2026-12-20) |
+| Evidence the other way | None found. No other license, restriction or rights claim; a search of the file for license, copyright, GPL, Creative Commons, rights, permission and distribution finds nothing |
+| Dependencies | Core only: `lib/forcednavigation.php`, `lib/events.php`, `lib/villagenav.php`, `lib/forestoutcomes.php`, `lib/fightnav.php` and `battle.php`. Two other modules are named, each only behind `is_module_active()`: `calendar` (a line of the capital's text) and `newbieisland` (an FAQ answer). Neither is imported, and the checks are kept. No `requires` in its info, no table of its own |
+| Assets and content | None beyond its text: the travel page, the road, the capital's names and the FAQ, the author's, kept as written but for two FAQ lines (Modifications) |
+| Modifications | The port to the module author guide's rules, every change in `CHANGES-FROM-1.1.2.md` (maintenance task 28). Two FAQ lines that sent players to surfaces this game does not have are removed, and what followed is re-lettered and renumbered (Jim's decision of 2026-12-20) |
 | Open question | The file names no license. It is admitted on the contextual evidence above. If the author or another rights holder states other terms, the admission is reviewed again |

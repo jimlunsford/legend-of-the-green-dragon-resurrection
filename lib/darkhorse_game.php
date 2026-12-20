@@ -12,7 +12,7 @@ function resurrection_darkhorse_game(string $game): array {
     global $session;
     if (empty($session['loggedin']) || !is_module_active('darkhorse') ||
         ($session['user']['specialinc'] ?? '') !== 'module:darkhorse' ||
-        !in_array($_SESSION['darkhorse_return'] ?? '', ['forest.php','travel.php'], true)) {
+        !in_array($_SESSION['darkhorse_return'] ?? '', RESURRECTION_DARKHORSE_RETURNS, true)) {
         resurrection_darkhorse_refuse(403, 'Game unavailable.');
     }
     try {
@@ -29,7 +29,7 @@ function resurrection_darkhorse_game(string $game): array {
 function resurrection_darkhorse_game_refuse(int $status, string $message, string $game, string $title): never {
     global $session;
     if (!empty($session['user']['alive']) && ($session['user']['specialinc'] ?? '') === 'module:darkhorse' &&
-        in_array($_SESSION['darkhorse_return'] ?? '', ['forest.php','travel.php'], true) &&
+        in_array($_SESSION['darkhorse_return'] ?? '', RESURRECTION_DARKHORSE_RETURNS, true) &&
         in_array($game, ['game_dice','game_stones','game_fivesix'], true)) {
         resurrection_refuse_page($status, $message, $title, $message, ['Return to the game', 'runmodule.php?module=' . $game]);
     }
@@ -37,6 +37,7 @@ function resurrection_darkhorse_game_refuse(int $status, string $message, string
 }
 function resurrection_darkhorse_navigation(): void {
     $return=$_SESSION['darkhorse_return'];
-    addnav('Other Games',$return.'?op=oldman');
-    addnav('Return to Main Room',$return.'?op=tavern');
+    // Joined with appendlink(): the road's return already has a query (maintenance task 28).
+    addnav('Other Games',appendlink($return,'op=oldman'));
+    addnav('Return to Main Room',appendlink($return,'op=tavern'));
 }

@@ -30,7 +30,7 @@ Direction (Jim, 2026-10-30; `docs/PHASE5-TASK1-DIRECTION-20261030.md`):
 - The game gets original SVG art (scenes, creature portraits, item and stat icons, race portraits), drawn by Claude for Jim / Phoenix 2:33 LLC.
 - A clean-room rewrite under AGPL-3.0-or-later is a possible future, not started. Do not start it.
 
-The release itself (hosting, tags, GitHub releases, an image) stays excluded until Jim says go. Modules from the archive (`jimlunsford/lotgd-modules`) are in scope (Jim, 2026-12-18), each admitted one at a time, only when a task prompt names it, through the review, the component record and the certification (`docs/MODULE-POLICY.md`, `docs/LICENSING-AND-PROVENANCE.md`, `docs/MODULE-AUTHOR-GUIDE.md` section 9); the first is Deimos' Haberdashery (Jim, 2026-12-19, maintenance task 26). Advertising, mightyblogs, charrestore, TopWebGames, payment modules, remote integrations and developer utilities stay out.
+The release itself (hosting, tags, GitHub releases, an image) stays excluded until Jim says go. Modules from the archive (`jimlunsford/lotgd-modules`) are in scope (Jim, 2026-12-18), each admitted one at a time, only when a task prompt names it, through the review, the component record and the certification (`docs/MODULE-POLICY.md`, `docs/LICENSING-AND-PROVENANCE.md`, `docs/MODULE-AUTHOR-GUIDE.md` section 9); the first is Deimos' Haberdashery (Jim, 2026-12-19, maintenance task 26), the second Multiple Cities, installed off (Jim, 2026-12-19 and 2026-12-20, maintenance task 28). Advertising, mightyblogs, charrestore, TopWebGames, payment modules, remote integrations and developer utilities stay out.
 
 ## Licensing
 

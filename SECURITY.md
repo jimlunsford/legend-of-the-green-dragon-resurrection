@@ -24,8 +24,8 @@ next release. `main` is `1.2.0-dev`, the work toward it.
 ## Scope
 
 In scope: the code on `main` and in the latest release (today `1.1.0`). That is the game's pages, its libraries and the
-bundled modules (1.1.2's 24, and on `main` since maintenance task 26 also Deimos' Haberdashery, from the module
-archive); the install and upgrade commands and `setup.php`; web maintenance (`webcron.php`); account mail; and the
+bundled modules (1.1.2's 24, and on `main` since maintenance tasks 26 and 28 also Deimos' Haberdashery and Multiple
+Cities, from the module archive); the install and upgrade commands and `setup.php`; web maintenance (`webcron.php`); account mail; and the
 release package.
 
 Out of scope:
