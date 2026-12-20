@@ -8,7 +8,7 @@ the sections after it give the reasoning, and the dated sections record each cha
 As of maintenance task 28 (2026-12-20):
 
 - **The core.** LoGD 1.1.2's code and text are under Creative Commons Attribution-NonCommercial-ShareAlike 2.0 and the
-  terms in `LICENSE.txt`, which is kept byte for byte. Resurrection's modifications and additions are Copyright (c)
+  terms in `LICENSE.txt`, whose authors' text is kept as they wrote it under a short note. Resurrection's modifications and additions are Copyright (c)
   2026 Phoenix 2:33 LLC, under the same terms. The project is noncommercial.
 - **Credits.** The original authors' copyright notices and credits stay as they are. `NOTICE` states the Resurrection
   credit as section 4(d) of the license describes it, and adds no term of its own (S9, closed by Jim's decision of
@@ -30,7 +30,7 @@ As of maintenance task 28 (2026-12-20):
 
 ## Inherited core
 
-The historical `LICENSE.txt` is preserved byte-for-byte. It identifies **Creative Commons Attribution-NonCommercial-ShareAlike 2.0**, links to that legal text, and supplies additional LoGD-specific source/public-performance expectations and exceptions.
+The historical `LICENSE.txt` is preserved, under a short note at its top (Jim, 2026-12-20, maintenance task 29), and the authors' text below the note is byte for byte the tag's. It identifies **Creative Commons Attribution-NonCommercial-ShareAlike 2.0**, links to that legal text, and supplies additional LoGD-specific source/public-performance expectations and exceptions.
 
 The project is **noncommercial**. Section 4(c) of the license says: "You may not exercise any of the rights granted to
 You in Section 3 above in any manner that is primarily intended for or directed toward commercial advantage or private
@@ -79,10 +79,11 @@ legal ruling. What it did:
   their own licenses. `README.md` links it.
 - **Third-party licenses.** `docs/THIRD-PARTY-LICENSES.md`: no runtime Composer package; 26 development packages
   (MIT or BSD-3-Clause), not tracked in the repository. No incompatible license found.
-- **Required text protected.** `tests/tooling/test_license_text.py` fails if `LICENSE.txt` or `README.txt` differs
-  from the tag by a byte, or if the about page's files lose or alter an original copyright line or a sentence of
+- **Required text protected.** `tests/tooling/test_license_text.py` fails if `LICENSE.txt` or `README.txt` is anything but its approved
+  note, one blank line and the tag's copy byte for byte, or if the about page's files lose or alter an original copyright line or a sentence of
   the original about and license text. Added text is allowed, as the about page itself allows.
-- **Kept unchanged:** `LICENSE.txt`, `README.txt`, every copyright notice (including `common.php`'s footer
+- **Kept as written:** the authors' text in `LICENSE.txt` and `README.txt` (each now has a short note at its top),
+  every copyright notice (including `common.php`'s footer
   copyright and each file's `@copyright` docblock) and the about-page text. Removed as dead weight, with Jim's
   approval: Eric Stevens's PayPal-link request comments in `lib/pageparts.php` (a request the comments themselves say
   the license does not require) and `CHANGELOG.txt` (history only, no copyright or license notice). Both stay at
@@ -150,7 +151,7 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
   described as how the software behaves, not as a license term.
 - **Host duties are quoted.** Where a shipped document states what a host must do, it quotes `LICENSE.txt` or the legal
   code; this page's "Inherited core" section quotes `LICENSE.txt` in place of the earlier reading of it.
-- **Kept unchanged:** `LICENSE.txt`, `README.txt`, the rendered credit and attribution lines, their links and where they
+- **Kept unchanged:** the authors' text in `LICENSE.txt` and `README.txt` (each under a short note), the rendered credit and attribution lines, their links and where they
   appear, the template check, the XOR checks and the safe frame. `tests/tooling/test_credit_wording.py` keeps the
   shipped documents free of wording that adds a term.
 

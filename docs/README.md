@@ -498,6 +498,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   component record, the port and each change from 1.0, the core changes and why, the registration and upgrade step
   `0012`, the certification, the tests (each new one failing without the change), the local runs and the items found
   and not changed (2026-12-20).
+- [MAINT29-20261220.md](MAINT29-20261220.md): maintenance task 29, the notes at the top of `LICENSE.txt` and
+  `README.txt`, the lone `SourceLinkTest` and the full PHPUnit suite before every push: Jim's decisions, the notes and
+  the passages that agree with them, the test, the local runs and the items found and not changed (2026-12-20).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

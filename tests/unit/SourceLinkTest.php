@@ -8,6 +8,7 @@ final class SourceLinkTest extends TestCase
 {
     public static function setUpBeforeClass(): void
     {
+        require_once 'lib/constants.php';
         require_once 'lib/source_link.php';
     }
 

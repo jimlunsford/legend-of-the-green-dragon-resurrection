@@ -1,3 +1,15 @@
+This is the license file of Legend of the Green Dragon 1.1.2, written by the
+game's original authors, Eric Stevens and JT Traub. It is kept below exactly as
+they wrote it. Resurrection's code is released under these same terms.
+
+Resurrection's own files sit beside it:
+- NOTICE: Resurrection's credit and copyright.
+- assets/LICENSE: the license of Resurrection's original art.
+- docs/LICENSING-AND-PROVENANCE.md: every license in the project, and what each
+  one covers.
+
+------------------------------------------------------------------------------
+
 I'm going to take a few moments to try and explain this new license and
 the reasons behind it in plain English.  The legalese for the license can
 be found online at http://creativecommons.org/licenses/by-nc-sa/2.0/legalcode

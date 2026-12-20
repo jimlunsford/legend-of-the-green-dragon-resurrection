@@ -1207,3 +1207,12 @@ scene (`src/Ui/Art.php` unchanged). The version stays `1.2.0-dev`.
 | The uninstall | `UPDATE … SET location='…' WHERE location!='…'` with the names escaped by `addslashes()`; its line for the signed-in player named `$session` without declaring it global, so it moved nothing | The same query with bound values; the signed-in staff member, unless in the inn, is moved too. Modules' uninstall question names what the step does, with the count (`RESURRECTION_MODULE_UNINSTALL_STEPS`, `resurrection_module_uninstall_losses()`) | The game's query rules; the staff shell's uninstall question names each module's own step | `lib/module_manager.php`; `ModuleCertificationTest::testCitiesUninstallMovesEveryoneButTheInnToTheCapital` |
 | The user editor's repair of a road fight | None | A stored fight of type `travel` is sound while Cities is on (`resurrection_repair_fight()`); while Cities is off no route continues it, so it is repaired as any fight no route reads | The host guide, section 12 | `lib/stored_state_repair.php`; `ModuleCertificationTest::testCitiesRoadFightIsItsOwnRouteHeldToTheForestSchema` |
 | `Version::display()`'s comment (row C5) | "What the footer and the home page show." Since task 27 only the footer shows it | "What the footer shows after "Version: " (page_footer(), lib/pageparts.php)." No behavior changes | Jim's decision of 2026-12-20 | `src/Version.php` |
+
+### Maintenance task 29: notes on the license and readme
+
+Jim's decision of 2026-12-20 (`docs/MAINT29-20261220.md`). Nothing in the database changes, so there is no upgrade
+step. The version stays `1.2.0-dev`.
+
+| What | 1.1.2 | Resurrection | Why | Record |
+|---|---|---|---|---|
+| `LICENSE.txt` and `README.txt` | The authors' text only | Each starts with a short note saying what the file is (the license file's names NOTICE, the art license and the licensing record; the readme's says its install steps are 1.1.2's and points to `README.md` and the host guide), one blank line, then the authors' text byte for byte as 1.1.2 shipped it | A reader of either file learns which project it describes and where Resurrection's own documents are, with nothing of the authors' text removed or changed | Jim, 2026-12-20; `tests/tooling/test_license_text.py` |

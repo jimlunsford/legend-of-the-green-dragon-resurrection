@@ -34,7 +34,7 @@ The release itself (hosting, tags, GitHub releases, an image) stays excluded unt
 
 ## Licensing
 
-- The core stays CC BY-NC-SA 2.0. The original credits stay, visible on every page (the copyright line and license block the templates must carry). `LICENSE.txt` and `README.txt` stay byte-identical to `historical-source-1.1.2`.
+- The core stays CC BY-NC-SA 2.0. The original credits stay, visible on every page (the copyright line and license block the templates must carry). `LICENSE.txt` and `README.txt` each start with a short note saying what the file is (Jim, 2026-12-20, maintenance task 29); below it, the authors' text stays byte-identical to `historical-source-1.1.2`.
 - Jim's original art goes in `assets/` under CC BY-SA 4.0, with its own LICENSE file. That file is created in the art task, not before.
 - Jim's standalone code, shipped as a separate work, is AGPL-3.0-or-later.
 - **Open question for Jim** (S9 was closed without counsel on 2026-11-12; this question is not decided): AGPL code bundled in this repository and run inside the NC core may leave hosts unable to satisfy both licenses. Until Jim decides, label no file AGPL.
@@ -215,7 +215,7 @@ Local verification, proportionate to the change:
 - Historical verifier and project validator
 - Repository hygiene and whitespace
 
-Local runs before a push follow "Local toolchain notes" (Jim's decision of 2026-12-19): the affected tests only, and the full local suite only where a task's prompt calls for it or for a release's version commit. CI runs the full suite on every leg, and CI is the acceptance.
+Local runs before a push follow "Local toolchain notes" (Jim's decisions of 2026-12-19 and 2026-12-20): the full PHPUnit suite and the affected Python tests, and the full local suite only where a task's prompt calls for it or for a release's version commit. CI runs the full suite on every leg, and CI is the acceptance.
 
 ## CI
 
@@ -267,9 +267,10 @@ Recompute only if serialized-state source changes. Never change counts by assump
 - PHPUnit expects an empty database, as in CI. Recreate the disposable DB before a full PHPUnit run.
 - Whenever a task adds or changes PHPUnit tests, those tests must pass locally on both supported PHP versions, 8.4 and 8.5, before publishing (install the 8.4 build beside 8.5 and run `php8.4 vendor/bin/phpunit`). Task 10's tests passed on 8.5 and failed on 8.4 in CI: they used `Dom\ParentNode::$children`, which exists only from PHP 8.5.
 - Local runs before a push (Jim's decision of 2026-12-19, maintenance task 27; it replaces his decision of 2026-12-03,
-  which ran the full suite on PHP 8.4 with MariaDB 10.11 before every push):
-  - Every push: PHP lint, both PHPStan gates, and only the affected tests: the new and changed tests and the tests for
-    the touched areas, on PHP 8.4 with MariaDB 10.11, with the local extras hidden so a skip shows (Tests).
+  which ran the full suite on PHP 8.4 with MariaDB 10.11 before every push; the full PHPUnit suite added by Jim's decision of 2026-12-20, maintenance task 29, after task 28's first commit passed its affected tests locally and failed SqlSweepTest in CI):
+  - Every push: PHP lint, both PHPStan gates, the full PHPUnit suite on PHP 8.4 with MariaDB 10.11 on an empty database
+    (about two minutes; its sweeps, such as SqlSweepTest, check every file), and only the affected Python tests: the new
+    and changed tests and the tests for the touched areas, with the local extras hidden so a skip shows (Tests).
   - A new test is still shown failing without the change and passing with it (Tests).
   - The release upgrade check, both modes, only when a task changes the installed schema or rows or the version
     (Versioning).

@@ -5,15 +5,20 @@ information, and original text from the about page must be preserved, though the
 the authors' terms and README.txt their credits.
 
 Compared to the historical tag, the about page's files (about.php and every lib/about/*.php, one per op) must still
-hold every original copyright line and every sentence of the original displayed text, and LICENSE.txt and README.txt
-must be byte for byte the tag's copies. Added text passes; removed or altered original text fails.
+hold every original copyright line and every sentence of the original displayed text. LICENSE.txt and README.txt must
+each be exactly its approved note (tests/tooling/license_notes.py; Jim, 2026-12-20, maintenance task 29), one blank line,
+then the tag's copy byte for byte, with nothing before, between or after. Added text passes; removed or altered original
+text fails.
 """
 from pathlib import Path
 import re
 import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from license_notes import NOTES  # noqa: E402
 TAG = 'historical-source-1.1.2'
 TAG_COMMIT = 'bdc29df9bc344774b41e0ad7cae7f6ed2f7512e2'
 BYTE_IDENTICAL = ('LICENSE.txt', 'README.txt')
@@ -87,10 +92,28 @@ class LicenseTextTests(unittest.TestCase):
         commit = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', TAG + '^{commit}'], capture_output=True, check=True, text=True)
         self.assertEqual(TAG_COMMIT, commit.stdout.strip())
 
-    def test_license_and_credits_are_byte_identical_to_the_tag(self):
+    def test_license_and_credits_are_the_note_then_the_tags_bytes(self):
         for path in BYTE_IDENTICAL:
             with self.subTest(path=path):
-                self.assertEqual(historical(path), (ROOT / path).read_bytes(), path + ' differs from ' + TAG)
+                self.assertEqual(NOTES[path] + b'\r\n' + historical(path), (ROOT / path).read_bytes(),
+                                 path + ' is not its note, a blank line and the ' + TAG + ' copy')
+
+    def test_the_notes_are_ascii_with_crlf_endings(self):
+        for path, note in NOTES.items():
+            with self.subTest(path=path):
+                note.decode('ascii')
+                self.assertTrue(note.endswith(b'\r\n'))
+                self.assertNotIn(b'\n', note.replace(b'\r\n', b''))
+
+    def test_the_check_fails_when_the_authors_text_below_a_note_changes(self):
+        for path in BYTE_IDENTICAL:
+            with self.subTest(path=path):
+                expected = NOTES[path] + b'\r\n' + historical(path)
+                changed = bytearray(expected)
+                changed[len(NOTES[path]) + 2 + 10] ^= 1
+                self.assertNotEqual(expected, bytes(changed))
+                self.assertEqual(expected, (ROOT / path).read_bytes())
+                self.assertNotEqual(bytes(changed), (ROOT / path).read_bytes())
 
     def test_about_page_keeps_every_original_copyright_line_and_sentence(self):
         paths = historical_paths()

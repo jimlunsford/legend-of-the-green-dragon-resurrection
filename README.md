@@ -167,7 +167,7 @@ original authors or by DragonPrime.
 ## Licenses and Credits
 
 - **The game's code and text:** Creative Commons Attribution-NonCommercial-ShareAlike 2.0, with the LoGD terms in
-  [LICENSE.txt](LICENSE.txt), 1.1.2's own license file, unchanged. The project is noncommercial. Resurrection's
+  [LICENSE.txt](LICENSE.txt), 1.1.2's own license file, kept as the authors wrote it under a short note. The project is noncommercial. Resurrection's
   modifications and additions are Copyright (c) 2026 Phoenix 2:33 LLC, under the same terms.
 - **The original authors:** Legend of the Green Dragon is by Eric Stevens and JT Traub, continued by the DragonPrime
   Development Team, with the module authors credited in each module. Their copyright notices and credits stay as they
@@ -176,7 +176,7 @@ original authors or by DragonPrime.
   ([assets/LICENSE](assets/LICENSE)). Credit: "Art by Phoenix 2:33 LLC, CC BY-SA 4.0".
 - **Fonts and tools:** the fonts are under the SIL Open Font License 1.1, and the development tools under their own
   licenses ([third-party licenses](docs/THIRD-PARTY-LICENSES.md)).
-- **README.txt** is 1.1.2's own readme, unchanged. Its install steps are 1.1.2's and do not apply to Resurrection.
+- **README.txt** is 1.1.2's own readme, kept as the authors wrote it under a short note. Its install steps are 1.1.2's and do not apply to Resurrection.
 
 The game credits Resurrection on every page and popup, on its own line under the original authors' credit: "A Phoenix
 2:33 LLC Project by Jim Lunsford", with "Phoenix 2:33 LLC" linking to https://phoenix233.com and "Jim Lunsford" to
