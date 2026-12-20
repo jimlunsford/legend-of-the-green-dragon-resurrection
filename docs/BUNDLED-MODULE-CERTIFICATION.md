@@ -98,7 +98,8 @@ supported bundled scope:
   camp offers it for hire: `testCitiesHomeCityFromTheRaceModuleAndQexelcragAsAPlace` and the HTTP test above.
 - **The allowance and the other hooks.** The daily allowance and a mount's extra travels, a travel spent before a forest
   fight, the master's truant penalty, the new day's reset, the capital's stables and camp, the drinks served there:
-  `testCitiesTravelAllowanceTruancyTheNewDayAndTheOtherHooks`.
+  `testCitiesTravelAllowanceTruancyTheNewDayAndTheOtherHooks`. The master's truant penalty is not taken from a character
+  with no home city the game can reach (Jim's decision 4); `testCitiesMasterTruancyTakesNothingFromACharacterWithNoReachableHome`.
 - **The FAQ.** 1.0's text without answer 4's c) and question 6, re-lettered and renumbered (Jim's decision of
   2026-12-20): `testCitiesFaqDropsOnlyTheLinesForSurfacesThisGameLacks` and the HTTP test above.
 - **The uninstall.** Everyone not in the inn goes to the capital, with bound values, the signed-in staff member too;

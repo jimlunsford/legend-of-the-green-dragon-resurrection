@@ -167,7 +167,8 @@ function cities_dohook($hookname,$args){
 		break;
 	case "master-autochallenge":
 		global $session;
-		if (get_module_pref("homecity")!=$session['user']['location']){
+		// A character with no home city the game can reach is not truant from a home they do not have (Jim's decision 4).
+		if (cities_home_reachable() && get_module_pref("homecity")!=$session['user']['location']){
 			$info = modulehook("cities-usetravel",
 				array(
 					"foresttext"=>array("`n`n`^Startled to find your master in %s`^, your heart skips a beat, costing a forest fight from shock.", $session['user']['location']),
@@ -359,7 +360,9 @@ function cities_has_fight(): bool {
 function cities_stored(bool $lock = false): array {
 	global $session;
 	$id = (int)$session['user']['acctid'];
-	$prefs = db_query("SELECT setting,value FROM " . db_prefix("module_userprefs") . " WHERE modulename=? AND userid=? ORDER BY setting" . ($lock ? " FOR UPDATE" : ""), true, ['cities', $id]);
+	$prefs = $lock
+		? db_query("SELECT setting,value FROM " . db_prefix("module_userprefs") . " WHERE modulename=? AND userid=? ORDER BY setting FOR UPDATE", true, ['cities', $id])
+		: db_query("SELECT setting,value FROM " . db_prefix("module_userprefs") . " WHERE modulename=? AND userid=? ORDER BY setting", true, ['cities', $id]);
 	if ($lock) unset($GLOBALS['module_prefs'][$id]['cities']);
 	$settings = [];
 	foreach (['allowance','coward','travelspecialchance','safechance','dangerchance'] as $key) $settings[$key] = (string)get_module_setting($key, "cities");

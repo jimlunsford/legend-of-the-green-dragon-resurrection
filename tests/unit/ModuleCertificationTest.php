@@ -1194,6 +1194,40 @@ final class ModuleCertificationTest extends TestCase
         });
     }
 
+    public function testCitiesMasterTruancyTakesNothingFromACharacterWithNoReachableHome(): void
+    {
+        $this->cities(function (int $id): void {
+            $capital = getsetting('villagename', LOCATION_FIELDS);
+            $GLOBALS['session']['user']['turns'] = 5;
+            // No home city the game can reach (none, or one no module names as a place): nothing is taken, wherever they stand.
+            foreach (['', 'Nowhereville'] as $home) {
+                set_module_pref('homecity', $home, 'cities');
+                set_module_pref('traveltoday', 0, 'cities');
+                self::assertFalse(cities_home_reachable());
+                foreach ([$capital, 'Romar'] as $where) {
+                    $GLOBALS['session']['user']['location'] = $where;
+                    $GLOBALS['output'] = '';
+                    modulehook('master-autochallenge', [], false, 'cities');
+                    self::assertSame([0, 5, ''], [(int)get_module_pref('traveltoday', 'cities'), $GLOBALS['session']['user']['turns'], $GLOBALS['output']]);
+                }
+            }
+            self::assertSame('0', db_query("SELECT COUNT(*) AS n FROM debuglog WHERE actor=? AND message LIKE 'Lost % because of being truant from master.'", true, [$id])[0]['n']);
+            // A home city that is a place, and the character away from it: a travel goes, then a forest fight, as in 1.0.
+            set_module_pref('homecity', 'Qexelcrag', 'cities');
+            self::assertTrue(cities_home_reachable());
+            set_module_setting('allowance', 1, 'cities');
+            $GLOBALS['session']['user']['location'] = $capital;
+            modulehook('master-autochallenge', [], false, 'cities');
+            self::assertSame([1, 5], [(int)get_module_pref('traveltoday', 'cities'), $GLOBALS['session']['user']['turns']]);
+            modulehook('master-autochallenge', [], false, 'cities');
+            self::assertSame([1, 4], [(int)get_module_pref('traveltoday', 'cities'), $GLOBALS['session']['user']['turns']]);
+            // At that home, nothing.
+            $GLOBALS['session']['user']['location'] = 'Qexelcrag';
+            modulehook('master-autochallenge', [], false, 'cities');
+            self::assertSame([1, 4], [(int)get_module_pref('traveltoday', 'cities'), $GLOBALS['session']['user']['turns']]);
+        });
+    }
+
     public function testCitiesHomeCityFromTheRaceModuleAndQexelcragAsAPlace(): void
     {
         $this->cities(function (int $id): void {
