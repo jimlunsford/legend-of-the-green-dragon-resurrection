@@ -5,8 +5,8 @@ The documents for Legend of the Green Dragon - Resurrection. There are two kinds
 - **Living documents** are guides and references that describe the game and the project as they are now. A change to
   what they describe updates them in the same commit.
 - **Records** are evidence of a task, a phase or a checkpoint, written when the work was done. They are kept as
-  written: later facts are added to the end, never rewritten. They link to each other by path, so no file here is moved
-  or renamed.
+  written: later facts are added to the end, never rewritten. The dated records are in `docs/history/` (see Records,
+  below). When a record moves, every path to it is updated and nothing else in it changes.
 
 The project's overview is the [README](../README.md); the plan and its progress are in [ROADMAP.md](../ROADMAP.md);
 every release and test build, with its date and notes, is in [CHANGELOG.md](../CHANGELOG.md).
@@ -75,12 +75,17 @@ the repository's page. They show the game's text and interface (`LICENSE.txt`) a
 
 Kept as written. Dates are when the work was done.
 
+The dated records are in `docs/history/`, one folder per group below, and each group's heading names its folder
+(maintenance task 30, Jim's decision of 2026-12-20). Nothing was deleted. Two dated records stay in this folder because
+tests read them here: `ROUTE-INVENTORY-20261022.md` and `RESCAN-TASK3-20261023.md`, both listed under Phase 3. So do the
+release notes and every record with no date in its name.
+
 Some records have no date in their name, because they were written to be kept up to date while their work went on.
 That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`, `CHARACTERIZATION-PLAN.md`, `DESCENDANT-RESEARCH.md` and
 `ENGINEERING-VALIDATION.md`, and the Phase 3 audit and authority documents. One record still grows:
 `SERIALIZED-STATE-AUDIT.md` gets new inventory rows when the code it counts changes (`CLAUDE.md`).
 
-### Foundation (2026-09-13)
+### Foundation (2026-09-13): `docs/history/foundation/`
 
 - [FOUNDATION-CHECKPOINT-20260913.md](history/foundation/FOUNDATION-CHECKPOINT-20260913.md): the foundation checkpoint: the 1.1.2 source
   preserved with its provenance, historical tag and manifests (2026-09-13).
@@ -92,7 +97,7 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [COMPATIBILITY-STATUS.md](COMPATIBILITY-STATUS.md): the compatibility ledger for modern PHP and databases
   (2026-09-13 to 2026-10-29). Superseded by the phase records and the security status record under Reference.
 
-### Phases 1 and 2: a modern base (2026-09-13)
+### Phases 1 and 2: a modern base (2026-09-13): `docs/history/phases-1-2/`
 
 - [MODERN-CORE-CHECKPOINT-20260913.md](history/phases-1-2/MODERN-CORE-CHECKPOINT-20260913.md): Phase 1, the first modern engineering
   base: PHP and database compatibility, PDO, CI and static analysis (2026-09-13).
@@ -103,7 +108,7 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [REQUEST-SEMANTICS.md](REQUEST-SEMANTICS.md): the raw HTTP request contract that replaced 1.1.2's magic quotes and
   global escaping (2026-09-13 to 2026-10-24).
 
-### Phase 3: every trust boundary closed (2026-09-13 to 2026-10-23)
+### Phase 3: every trust boundary closed (2026-09-13 to 2026-10-23): `docs/history/phase-3/`
 
 - [MODERN-CORE-CHECKPOINT-20260913-PHASE3.md](history/phase-3/MODERN-CORE-CHECKPOINT-20260913-PHASE3.md): the Phase 3 checkpoint
   (2026-09-13).
@@ -195,7 +200,7 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   referer tracking (2026-10-23).
 - [PHASE3-MERGE-GATE-20261023.md](history/phase-3/PHASE3-MERGE-GATE-20261023.md): the merge gate for PR #1 (2026-10-23).
 
-### Phase 4: release foundation (2026-10-24 to 2026-10-30)
+### Phase 4: release foundation (2026-10-24 to 2026-10-30): `docs/history/phase-4/`
 
 - [UNNECESSARY-FILES-20261024.md](history/phase-4/UNNECESSARY-FILES-20261024.md): the unnecessary files removed, with the license and
   dead-weight work (2026-10-24).
@@ -207,7 +212,7 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [PHASE4-OUTPUT-BUFFERING-FIX-20261029.md](history/phase-4/PHASE4-OUTPUT-BUFFERING-FIX-20261029.md): the game no longer depends on
   PHP's output buffering (2026-10-29).
 
-### Phase 5: Resurrection UI (2026-10-30 to 2026-11-05)
+### Phase 5: Resurrection UI (2026-10-30 to 2026-11-05): `docs/history/phase-5/`
 
 - [PHASE5-SUMMARY-20261105.md](history/phase-5/PHASE5-SUMMARY-20261105.md): what Phase 5 changed, task by task (2026-11-05). Start
   here for Phase 5.
@@ -241,7 +246,7 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [PHASE5-CLOSEOUT-20261105.md](history/phase-5/PHASE5-CLOSEOUT-20261105.md): the close-out: the safe credit frame and the unused
   images (2026-11-05).
 
-### Phase 6: release readiness (2026-11-06 to 2026-11-21)
+### Phase 6: release readiness (2026-11-06 to 2026-11-21): `docs/history/phase-6/`
 
 - [PHASE6-RC-READINESS-20261106.md](history/phase-6/PHASE6-RC-READINESS-20261106.md): task 1, the readiness review and its ranked gap
   list (2026-11-06).
@@ -317,7 +322,7 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [PHASE6-TASK34-20261121.md](history/phase-6/PHASE6-TASK34-20261121.md): task 34, after the `v1.0.0` tag: the cut recorded, `main` to
   `1.0.1-dev`, and Phase 6 closed (2026-11-21).
 
-### Maintenance after 1.0.0 (from 2026-11-30)
+### Maintenance after 1.0.0 (from 2026-11-30): `docs/history/maintenance/`
 
 - [MAINT1-20261130.md](history/maintenance/MAINT1-20261130.md): maintenance task 1, anonymous session files: the investigation, and the
   host guide's cleanup for the session folder; task 34's acceptance recorded (2026-11-30).
@@ -501,6 +506,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT29-20261220.md](history/maintenance/MAINT29-20261220.md): maintenance task 29, the notes at the top of `LICENSE.txt` and
   `README.txt`, the lone `SourceLinkTest` and the full PHPUnit suite before every push: Jim's decisions, the notes and
   the passages that agree with them, the test, the local runs and the items found and not changed (2026-12-20).
+- [MAINT30-20261220.md](history/maintenance/MAINT30-20261220.md): maintenance task 30, the dated records move to
+  `docs/history/`: Jim's decisions, the moves by folder, the rewrite of every path to a moved file and its proof, the
+  guard's change, the size limit of the 1.1.0 notes and the items found and not changed (2026-12-20).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

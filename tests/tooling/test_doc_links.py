@@ -13,7 +13,8 @@ it true:
 
 Links in fenced code blocks and code spans are text, not links, and are not checked. Links to other sites are checked
 once by hand, with a network fetch, and recorded in the task's evidence; these checks never use the network. Records
-are not checked: they link what existed when they were written, and are never rewritten.
+are not checked: they link what existed when they were written, and are rewritten only for a moved document's path
+(maintenance task 30; tests/tooling/doc_moves.py).
 """
 import functools
 import html

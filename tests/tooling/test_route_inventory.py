@@ -254,7 +254,7 @@ class RouteInventoryTests(unittest.TestCase):
                 self.assertEqual(status, cells[3])
                 self.assertIn('`RESCAN-TASK2-20261022.md`', cells[4])
                 self.assertRegex(cells[4], r'`test_[a-z0-9_]+_http`')
-                self.assertTrue((ROOT / 'docs' / 'RESCAN-TASK2-20261022.md').is_file())
+                self.assertTrue((ROOT / 'docs' / 'history' / 'phase-3' / 'RESCAN-TASK2-20261022.md').is_file())
         tests = (ROOT / 'tests' / 'tooling' / 'test_web_application.py').read_text()
         for name in sorted({name for cells in rows.values() if 'RESCAN-TASK2' in cells[4] for name in re.findall(r'`(test_[a-z0-9_]+_http)`', cells[4])}):
             self.assertIn('def ' + name + '(self', tests, name)

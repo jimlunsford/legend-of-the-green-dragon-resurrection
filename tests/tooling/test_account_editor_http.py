@@ -57,9 +57,9 @@ import test_staff_shell_http as shell  # noqa: E402
 
 MEGA = 'EditorMega'
 MARKER = 'ae21-' + hashlib.sha256(os.urandom(16)).hexdigest()[:10]
-EVIDENCE = ROOT / 'docs' / 'MAINT21-20261204.md'
+EVIDENCE = ROOT / 'docs' / 'history' / 'maintenance' / 'MAINT21-20261204.md'
 # The rows changed since (maintenance task 22): its evidence doc's table of them, by field, in task 21's table's places.
-CHANGED = ROOT / 'docs' / 'MAINT22-20261204.md'
+CHANGED = ROOT / 'docs' / 'history' / 'maintenance' / 'MAINT22-20261204.md'
 STAFF_FLAGS_HELP = ('You can turn a flag on or off only if you hold it yourself, or if it is one that anyone with this page may set (the New '
                     'Day link, debug output and the staff warning in mail). A megauser can set every flag. The others are greyed out, and a '
                     'save leaves them as they are. * An account that holds a flag marked * is left out of the Hall of Fame and never expires.')

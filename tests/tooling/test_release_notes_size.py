@@ -3,6 +3,9 @@
 By maintenance task 19 `docs/RELEASE-NOTES-1.1.0.md` had grown to 50,435 bytes, each task told in full. Task 20 made
 room: each task keeps a short summary that links to its full record in `docs/CHANGES-FROM-1.1.2.md` and to the task's
 own evidence doc, and nothing a reader needs is dropped. Read without PHP, a database or the network.
+
+Maintenance task 30 moved the records into docs/history/, which added 480 bytes of link paths to the notes and no text a
+reader sees, so the limit is 41,000 (Jim, 2026-12-20).
 """
 from pathlib import Path
 import re
@@ -10,7 +13,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTES = ROOT / 'docs' / 'RELEASE-NOTES-1.1.0.md'
-LIMIT = 40_000
+LIMIT = 41_000
 # What a reader of the notes needs, each a section of its own.
 SECTIONS = ['## What changed since 1.0.0', '## Upgrading', '## After upgrading, check', '## Before 1.1.0',
             '## Known issues', '## Licenses and credits', '## Status']
@@ -26,7 +29,7 @@ def slug(text):
 
 
 class ReleaseNotesSizeTests(unittest.TestCase):
-    def test_the_living_notes_are_under_forty_thousand_bytes(self):
+    def test_the_living_notes_are_under_forty_one_thousand_bytes(self):
         size = len(NOTES.read_bytes())
         self.assertLess(size, LIMIT, f'docs/RELEASE-NOTES-1.1.0.md is {size:,} bytes')
 
@@ -64,9 +67,9 @@ class ReleaseNotesSizeTests(unittest.TestCase):
         for part in tasks:
             number = re.match(r'.*\(maintenance task (\d+)\)\n', part).group(1)
             with self.subTest(task=number):
-                records = re.findall(rf'\]\((MAINT{number}-\d{{8}}\.md)\)', part)
+                records = re.findall(rf'\]\(history/maintenance/(MAINT{number}-\d{{8}}\.md)\)', part)
                 self.assertEqual(1, len(records))
-                self.assertTrue((ROOT / 'docs' / records[0]).is_file(), records[0])
+                self.assertTrue((ROOT / 'docs' / 'history' / 'maintenance' / records[0]).is_file(), records[0])
                 anchors = re.findall(r'\]\(CHANGES-FROM-1\.1\.2\.md#([^)]+)\)', part)
                 self.assertEqual(1, len(anchors))
                 self.assertIn(anchors[0], changes)

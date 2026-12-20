@@ -2,7 +2,7 @@
 
 The project's history as `CLAUDE.md` told it, moved here word for word in maintenance task 27 (2026-12-20) so that
 `CLAUDE.md` holds the rules. Every rule stays in `CLAUDE.md`; this file holds the story behind them. `ROADMAP.md` is the
-plan and its progress, and each task's record is its `docs/MAINT<N>` file.
+plan and its progress, and each task's record is its `docs/history/maintenance/MAINT<N>` file.
 
 ## Phases 3 and 4
 
