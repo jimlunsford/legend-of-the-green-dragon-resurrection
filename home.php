@@ -121,9 +121,6 @@ if ($onlinecount<getsetting("maxonline",0) || getsetting("maxonline",0)==0){
 $msg = getsetting("loginbanner","Welcome to the realm. Sign in to continue your adventure, or create a character to begin one.");
 output_notl("`n`c`b`&%s`0`b`c`n", $msg);
 $session['message']="";
-// 1.1.2 showed $logd_version; the server now runs Resurrection, which credits that base (src/Version.php).
-require_once 'src/Version.php';
-output("`c`2Game server running version: `@%s`0`c", \Resurrection\Version::display());
 
 page_footer();
 ?>

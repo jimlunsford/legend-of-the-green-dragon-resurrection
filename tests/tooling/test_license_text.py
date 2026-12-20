@@ -22,6 +22,20 @@ BYTE_IDENTICAL = ('LICENSE.txt', 'README.txt')
 SHOWN = r'(?:output|output_notl|rawoutput|translate_inline|addnav|page_header)'
 STRING = r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*\""""
 COPYRIGHT = re.compile(r'copyright|©|\(c\)', re.I)
+# The one original string the about page no longer holds, and what holds its place (maintenance task 27, Jim's decision
+# of 2026-12-19): the module list's "Core Distribution" link went to DragonPrime's downloads page, which is gone. Its
+# label and the rest of its markup stay 1.1.2's; its address is the game's own modules folder at the running version's
+# tag, or main for a -dev version (resurrection_modules_url(), lib/source_link.php).
+CORE_DISTRIBUTION = ('lib/about/about_listmodules.php', 'sentence',
+                     "<a href='http://dragonprime.net/index.php?module=Downloads;catd=4' target='_blank'>")
+CORE_DISTRIBUTION_NOW = [
+    "\t\trawoutput(\"<span class='rz-tap-wrap'>\");\n"
+    "\t\trawoutput(\"<a href='$coredistribution' target='_blank'>\");\n"
+    "\t\toutput(\"Core Distribution\");\n"
+    "\t\trawoutput(\"</a>\");\n"
+    "\t\trawoutput(\"</span>\");\n",
+    "$coredistribution = htmlspecialchars(resurrection_modules_url(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');",
+]
 
 
 def historical(path):
@@ -88,7 +102,13 @@ class LicenseTextTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue((ROOT / path).is_file(), path + ' was removed')
                 original = historical(path).decode('utf-8')
-                self.assertEqual([], missing(original, (ROOT / path).read_text(encoding='utf-8')), path)
+                current = (ROOT / path).read_text(encoding='utf-8')
+                replaced = [(kind, text) for name, kind, text in [CORE_DISTRIBUTION] if name == path]
+                self.assertEqual(replaced, missing(original, current), path)
+                for _, text in replaced:
+                    self.assertIn(text, original)
+                    for markup in CORE_DISTRIBUTION_NOW:
+                        self.assertIn(markup, current)
                 checked += len(copyright_lines(original)) + sum(len(sentences(text)) for text in shown_strings(original))
         # The comparison is not vacuous: the 1.1.2 files hold this many copyright lines and shown sentences.
         self.assertGreater(checked, 100)

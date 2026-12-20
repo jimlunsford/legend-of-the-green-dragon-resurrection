@@ -1,8 +1,9 @@
 """The front-door documents say what is true and keep what must stay (maintenance task 22).
 
 Jim's decisions of 2026-12-04 (ROADMAP.md, "1.1.0"): the README credits who did what by the Git history and ends with
-"About the maintainer"; three new documents, docs/HOW-IT-WAS-BUILT.md, CHANGELOG.md and docs/ARCHITECTURE.md. These
-checks read the files and Git's own history and tags, with no PHP, database or network:
+"About the maintainer" ("About the Maintainer" since maintenance task 27); three new documents,
+docs/HOW-IT-WAS-BUILT.md, CHANGELOG.md and docs/ARCHITECTURE.md. These checks read the files and Git's own history
+and tags, with no PHP, database or network:
 
 - the README's sections stand in the brief's order, with the credits, the provenance and the warning never to host the
   historical source, and the maintainer section in Jim's words; its Status section states the version, the public
@@ -36,9 +37,9 @@ WORDING = ('**Public hosting: approved by the maintainer as of 1.1.0.** Every pr
            'own server before opening a game to the public. **No independent security review** has been done.')
 LIVE_GAME = '[legendofthegreendragon.com](https://legendofthegreendragon.com/)'
 
-README_SECTIONS = ['Screenshots', 'Where it comes from', 'What changed from 1.1.2', 'How it was built', 'Run it',
-                   'Status', 'Documents', 'Historical source and provenance', 'Licenses and credits',
-                   'About the maintainer']
+README_SECTIONS = ['Screenshots', 'Where It Comes From', 'What Changed From 1.1.2', 'How It Was Built', 'Run It',
+                   'Status', 'Documents', 'Historical Source and Provenance', 'Licenses and Credits',
+                   'About the Maintainer']
 # What the README keeps: the credits, the provenance and the warning (the brief's DO 3).
 README_KEEPS = [
     'Eric Stevens and JT Traub', "based on Seth Able's Legend of the Red Dragon", 'DragonPrime Development Team',
@@ -54,35 +55,39 @@ README_BUILT = [
     'ChatGPT (OpenAI)', "OpenAI's Codex for the first four commits", 'from 2026-09-13 to 2026-10-13',
     'Claude (Anthropic)', 'from 2026-10-14', '`a808579`', 'added on 2026-10-15', 'docs/HOW-IT-WAS-BUILT.md',
 ]
-MAINTAINER = ('Jim Lunsford builds web applications, independent publishing systems and open-source software. His '
-              'work spans product development and legacy software modernization, using directed AI-assisted '
-              'development: he defines the requirements and reviews the output himself.')
-# Each featured project: its name, the link its name carries, its description and the website line after it, as Jim's
-# GitHub profile gives them (its README, github.com/jimlunsford/jimlunsford, at 8c4af68 of 2026-11-28); this project's
-# entry is "this project." (the brief's DO 3).
+# The maintainer section is the project README standard every one of Jim's public repos follows, in his words
+# (maintenance task 27, his brief of 2026-12-20), its headings in title case as that standard asks.
+MAINTAINER = ('Jim Lunsford builds and maintains web applications, browser games, and publishing software, using AI '
+              'workflows he built for coding and publishing. He writes the requirements and the build plan, directs the '
+              'implementation with AI, tests what comes back, and decides what ships.')
+# Each featured project: its name, the link its name carries, its description and the last link after it, as the
+# standard gives them; this project's entry is "this project." (maintenance task 22's brief, DO 3).
 PROJECTS = [
-    ('Only Empowerment', 'https://github.com/jimlunsford/only-empowerment',
-     'A free, privacy-focused interactive educational platform built around four original personal development '
-     'frameworks. Developed with TypeScript, Preact, and Vite, with an emphasis on accessibility and user privacy.',
-     '[Live website](https://onlyempowerment.com/).'),
+    ('Free Country', 'https://github.com/jimlunsford/freecountry',
+     'A free-to-play browser game for phones. Columbus, Indiana, has fallen to an invasion, and you stayed to fight to '
+     'take it back. Each day you patrol, fight, and level up, working toward the bosses who hold the town. In '
+     'development. Launching at [freecountrygame.com](https://freecountrygame.com/).',
+     "[How it's built](https://jimlunsford.com/free-country-the-game-im-building/)."),
     ('Bonumark Stream', 'https://github.com/jimlunsford/bonumarkstream',
      'An open-source microblogging and independent publishing platform built with PHP and MariaDB. Features include '
      'content portability, customizable themes, and optional ActivityPub federation.',
      '[Project website](https://bonumark.org/).'),
     ('Legend of the Green Dragon: Resurrection', None, 'this project.', None),
+    ('Only Empowerment', 'https://github.com/jimlunsford/only-empowerment',
+     'A free, privacy-focused interactive educational platform built around four original personal development '
+     'frameworks. Developed with TypeScript, Preact, and Vite, with an emphasis on accessibility and user privacy.',
+     '[Live website](https://onlyempowerment.com/).'),
     ('Proof', 'https://github.com/jimlunsford/proof',
      'A custom WordPress theme developed specifically for independent authorship, long-form content, books, and digital '
      'publishing.', '[Live website](https://jimlunsford.com/).'),
-    ('Microblog Stream Theme', 'https://github.com/jimlunsford/microblog-stream-theme',
-     'A presentation-layer theme for Bonumark Stream built around CSS and declarative configuration, without introducing '
-     'application-level dependencies.', None),
 ]
-OPEN_TO_WORK = ('Jim is open to remote roles, or roles near Columbus, Indiana, in web applications, WordPress and '
-                'publishing, product implementation, QA and testing, technical support, documentation and technical '
-                'operations: [Work With Jim](https://jimlunsford.com/work-with-jim/), or his '
-                '[contact page](https://jimlunsford.com/contact-jim-lunsford/).')
+WORK_WITH_JIM = ('Work with Jim: [Work With Jim](https://jimlunsford.com/work-with-jim/), or his '
+                 '[contact page](https://jimlunsford.com/contact-jim-lunsford/).')
 # Never said: that Jim wrote the code (the brief's WRITING rule).
+# One sentence of Jim's own (the maintainer section, maintenance task 27) says he writes a thing that is not code: "He
+# writes the requirements and the build plan". That exact phrase alone is not a claim that he wrote code.
 WROTE_CODE = re.compile(r'\b(?:Jim|Lunsford|he)\s+(?:also\s+)?(?:wrote|writes|coded|codes|programmed|hand-coded)\b'
+                        r'(?!\s+the\s+requirements\s+and\s+the\s+build\s+plan,)'
                         r'|\bwritten\s+by\s+Jim\b|\bJim(?:\s+Lunsford)?\'s\s+code\b', re.I)
 # The commits the case study names, with the author date (in the commit's own time zone) and author it gives them.
 NAMED = {
@@ -243,7 +248,7 @@ class ProjectDocumentsTest(unittest.TestCase):
         self.assertNotIn('not certified', text.lower())
 
     def test_the_readme_credits_the_builders_by_the_git_history(self):
-        built = flat(section(read('README.md'), 'How it was built'))
+        built = flat(section(read('README.md'), 'How It Was Built'))
         self.assertEqual([], [phrase for phrase in README_BUILT if phrase not in built])
         for document in (built, flat(read('docs/HOW-IT-WAS-BUILT.md'))):
             self.assertIn('from 2026-12-19', document)
@@ -271,7 +276,7 @@ class ProjectDocumentsTest(unittest.TestCase):
         self.assertIn('He did not write the code', flat(read('docs/HOW-IT-WAS-BUILT.md')))
 
     def test_the_maintainer_section_is_in_jims_words(self):
-        about = section(read('README.md'), 'About the maintainer')
+        about = section(read('README.md'), 'About the Maintainer')
         paragraphs = [flat(block) for block in re.split(r'\n\s*\n', about.strip())]
         self.assertEqual(MAINTAINER, paragraphs[0])
         self.assertEqual('Featured projects:', paragraphs[1])
@@ -282,7 +287,7 @@ class ProjectDocumentsTest(unittest.TestCase):
             items.append((linked or plain, link or None, text[:website.start()] if website else text,
                           website.group(1) if website else None))
         self.assertEqual(PROJECTS, items)
-        self.assertEqual(OPEN_TO_WORK, paragraphs[-1])
+        self.assertEqual(WORK_WITH_JIM, paragraphs[-1])
         self.assertNotIn('recover', about.lower())
 
     def test_the_case_studys_commit_table_is_the_git_history(self):

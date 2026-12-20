@@ -76,6 +76,16 @@ function resurrection_doc_url(string $path, string $section = '', ?string $versi
     return $repository . '/blob/' . \Resurrection\Version::docRef($version ?? \Resurrection\Version::CURRENT) . '/' . $path . ($section !== '' ? '#' . $section : '');
 }
 
+/**
+ * The game's own modules folder in the public repository, at this version's tag, or at `main` while the version is a
+ * -dev one (Version::docRef(), as resurrection_doc_url()): the Module Info page's "Core Distribution" link
+ * (maintenance task 27). 1.1.2 linked DragonPrime's downloads page there, which is gone.
+ */
+function resurrection_modules_url(): string {
+    require_once __DIR__ . '/../src/Version.php';
+    return RESURRECTION_SOURCE_URL . '/tree/' . \Resurrection\Version::docRef() . '/modules';
+}
+
 /** The same as a link that opens in place, the label and the URL escaped. */
 function resurrection_doc_link(string $path, string $label, string $section = ''): string {
     $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

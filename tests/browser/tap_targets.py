@@ -45,10 +45,13 @@ EXEMPT = [
     ('about.php', r'span\.colDkGreen > a$', r'^https?://',
      "about.php's credits: the links inside its 1.1.2 paragraphs (\"by Seth Able Robinson\", \"under a Creative Commons "
      "License\", \"at DragonPrime\"), whose markup stays 1.1.2's byte for byte"),
-    ('about.php', r'section\.rz-about-section > p > a$',
-     r'^https://(?:jimlunsford\.com$|github\.com/jimlunsford/legend-of-the-green-dragon-resurrection/blob/)',
-     "about.php's own sentences since maintenance task 22: \"More about his work: jimlunsford.com.\" on the About page, and "
-     "\"Read them in full ...: LICENSE.txt, NOTICE and assets/LICENSE.\" on the License page"),
+    ('about.php', r'(?:section\.rz-about-section|div\.rz-card\.rz-content) > p > a$',
+     r'^https://(?:jimlunsford\.com$|phoenix233\.com$|freecountrygame\.com/$|bonumark\.org/$|onlyempowerment\.com/$|'
+     r'github\.com/jimlunsford/(?:proof$|legend-of-the-green-dragon-resurrection(?:$|/blob/)))',
+     "about.php's own sentences since maintenance task 22: the About page's two sections (Jim's words since maintenance "
+     "task 27: \"Its source is public, ...\", \"Its other work includes Free Country, ...\", \"See the company's work at "
+     "phoenix233.com. ...\"), \"Read them in full ...: LICENSE.txt, NOTICE and assets/LICENSE.\" on the License page, and "
+     "\"Phoenix 2:33 LLC\" and \"Jim Lunsford\" in the Module Info page's paragraph (maintenance task 27)"),
     ('petition.php', r'form > a$', r'^petition\.php\?op=faq$',
      "the petition form's sentence \"please check out the FAQ.\""),
     ('viewpetition.php', r'span\.rz-typed > a$', r'^mailto:',

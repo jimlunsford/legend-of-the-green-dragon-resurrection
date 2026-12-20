@@ -25,7 +25,7 @@ addnav("Module Info","about.php?op=listmodules");
  * public server's duties are LICENSE.txt's.
  */
 require_once("lib/source_link.php");
-rawoutput("<section class='rz-about-section' aria-labelledby='rz-license-today'><h2 id='rz-license-today'>" . htmlspecialchars(translate_inline("The licenses today"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h2><ul class='rz-about-list'>");
+rawoutput("<section class='rz-about-section' aria-labelledby='rz-license-today'><h2 id='rz-license-today'>" . htmlspecialchars(translate_inline("The Licenses Today"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h2><ul class='rz-about-list'>");
 foreach ([
 	"The game's code and text are under the Creative Commons Attribution-NonCommercial-ShareAlike 2.0 license, with the authors' terms in LICENSE.txt: no commercial use, changes shared under the same license, and the copyright notices and the authors' credit kept intact. The game shows them on every page.",
 	"Resurrection's changes and additions are Copyright (c) 2026 Phoenix 2:33 LLC, under the same license.",
@@ -43,7 +43,7 @@ output("Read them in full, as they stand for this version: %s, %s and %s.", resu
 rawoutput("</p><p>");
 output("This page is a summary, not legal advice: the license texts are what apply.");
 rawoutput("</p></section>");
-rawoutput("<h2 class='rz-about-original'>" . htmlspecialchars(translate_inline("The 1.1.2 authors' explanation"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h2>");
+rawoutput("<h2 class='rz-about-original'>" . htmlspecialchars(translate_inline("The 1.1.2 Authors' Explanation"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h2>");
 output("`@MightyE tells you, \"`2We're going to take a few moments to try and explain this new license and the reasons behind it in plain English.");
 output("The legalese for the license can be found online at <a href='http://creativecommons.org/licenses/by-nc-sa/2.0/legalcode' target='_blank'>http://creativecommons.org/licenses/by-nc-sa/2.0/legalcode</a> and should be read and understood in detail before you use this code.`@\"`n`n", true);
 output("`@\"`2This new license was chosen because of a failing with the GPL.");

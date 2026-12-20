@@ -16,6 +16,14 @@ exactly as written; the 1.1.2 authors' code is the historical tag's, string for 
 strings after the heading, in order. The server runs on a symlinked copy of the tree with its own configuration file,
 on the installed test database the shard's install left, with mail going to a capture; the one setting a test changes
 (impressum) is put back as it was. Each test fails at 8750686, where the pages were 1.1.2's alone.
+
+Maintenance task 27 (Jim's brief of 2026-12-20, rows D3, D4, B1 and C2): the About page's two sections are Jim's new
+text, "About Resurrection" and "Who Made Resurrection", with its links, and every heading of the two pages is in title
+case ("The Original Game, in Its Authors' Words", "The Licenses Today", "The 1.1.2 Authors' Explanation"). TESTS 3:
+the Module Info page opens with who made the modules, and each module's "Core Distribution" link opens the game's own
+modules folder at the running version's tag, or main for a -dev version (1.1.2's DragonPrime downloads page is gone).
+TESTS 4: the home page no longer says "Game server running version:"; the footer still shows the version. Each fails at
+2d3c16e.
 """
 import hashlib
 import html
@@ -43,14 +51,45 @@ import test_staff_shell_http as shell  # noqa: E402
 MARKER = 'ab22-' + hashlib.sha256(os.urandom(16)).hexdigest()[:10]
 TAG = 'historical-source-1.1.2'
 
-# Jim's brief, DO 1: what the game is now, and who made it ("Who made Resurrection" is Jim's text, word for word).
-ABOUT_NOW = ("Resurrection is Legend of the Green Dragon 1.1.2's game, running on today's PHP and databases. Its security is "
-             "rebuilt. It has one new interface and original art, account mail for password recovery and address confirmation, "
-             "and rebuilt staff tools. The rules, creatures and text are 1.1.2's.")
-MAKERS = ("Jim Lunsford preserved the 1.1.2 source on GitHub in 2019. In 2026 he led its modernization as a Phoenix 2:33 LLC "
-          "project: he defined what the game should become, directed AI-assisted development, and tested every build on his "
-          "own server before it shipped. More about his work: jimlunsford.com.")
-ABOUT_HEADINGS = ['About Resurrection', 'Who made Resurrection', "The original game, in its authors' words"]
+# What the game is now, and who made it: Jim's words, word for word (maintenance task 27, his brief of 2026-12-20; task
+# 22 wrote the first text, Jim's brief DO 1). Each section's paragraphs, as a reader reads them, and each one's links.
+ABOUT_NOW = [
+    "Legend of the Green Dragon is a classic browser game, a remake of the BBS door game Legend of the Red Dragon. "
+    "Resurrection rebuilds it to run on today's servers, starting from version 1.1.2 by Eric Stevens, JT Traub and the "
+    "DragonPrime Development Team.",
+    "The game plays the way players remember it: the village, the forest, a set number of fights each new day, and the "
+    "Green Dragon at the end of it all. What's changed is underneath. The security is rebuilt and defects are fixed. One "
+    "new interface replaces the old skins, with original art for the scenes, creatures and icons. Account mail lets "
+    "players recover a lost password and confirm their address. Staff run the game from rebuilt tools.",
+    "Its source is public, under the same Creative Commons license as the original. A host can install it from a setup "
+    "page or the command line, and upgrade from one release to the next. Every release is tested on three PHP and "
+    "database setups before it ships.",
+]
+ABOUT_NOW_LINKS = [[], [], [('https://github.com/jimlunsford/legend-of-the-green-dragon-resurrection', 'Its source')]]
+MAKERS = [
+    "Jim Lunsford preserved the 1.1.2 source on GitHub in 2019, and in 2026 he brought the game back. He writes the "
+    "requirements and the build plan, directs the work with AI, tests every build on his own server, and decides what "
+    "ships.",
+    "Jim builds and maintains web applications, browser games, and publishing software, using AI workflows he built for "
+    "coding and publishing. Resurrection is a project of his company, Phoenix 2:33 LLC. Its other work includes Free "
+    "Country, a browser game for phones in development; Bonumark Stream, software for running your own microblog; Only "
+    "Empowerment, a free learning app with no accounts; and Proof, the WordPress theme that runs JimLunsford.com.",
+    "See the company's work at phoenix233.com. Read Jim's writing at jimlunsford.com.",
+]
+MAKERS_LINKS = [[], [('https://freecountrygame.com/', 'Free Country'), ('https://bonumark.org/', 'Bonumark Stream'),
+                     ('https://onlyempowerment.com/', 'Only Empowerment'), ('https://github.com/jimlunsford/proof', 'Proof')],
+                [('https://phoenix233.com', 'phoenix233.com'), ('https://jimlunsford.com', 'jimlunsford.com')]]
+# The headings in title case since maintenance task 27.
+ABOUT_HEADINGS = ['About Resurrection', 'Who Made Resurrection', "The Original Game, in Its Authors' Words"]
+# The Module Info page (about.php?op=listmodules), above 1.1.2's table (maintenance task 27): who made the modules, in
+# Jim's words, his company and his name linked as in the footer's attribution line.
+MODULES_CREDIT = ("Each module is its author's work, credited in the Module Author column. For Resurrection, Phoenix 2:33 "
+                  "LLC modernized every module that ships with the game. Jim Lunsford directed the work with AI: each "
+                  "module was brought up to today's PHP and the game's security rules, then tested on its own and with all "
+                  "the others active.")
+MODULES_CREDIT_LINKS = [('https://phoenix233.com', 'Phoenix 2:33 LLC'), ('https://jimlunsford.com', 'Jim Lunsford')]
+# Each link opens in a new tab, as the pages' links did.
+NEW_TAB = " target='_blank' rel='noopener noreferrer'"
 
 # DO 2: the licenses today, in plain words, each line within the licenses (LICENSE.txt's public hosting sentence quoted).
 LICENSE_LINES = [
@@ -66,7 +105,7 @@ LICENSE_LINES = [
     "authors, or remove the code. The View PHP Source link at the foot of every page opens the address this server gives "
     "for its source (Source code address, in Settings, under Server and mail).",
 ]
-LICENSE_HEADINGS = ['The licenses today', "The 1.1.2 authors' explanation"]
+LICENSE_HEADINGS = ['The Licenses Today', "The 1.1.2 Authors' Explanation"]
 LICENSE_FILES = ['LICENSE.txt', 'NOTICE', 'assets/LICENSE']
 OUTPUT = re.compile(r'(?<![_a-z])output\("((?:[^"\\]|\\.)*)"')
 
@@ -206,26 +245,24 @@ class AboutPagesHttpTests(unittest.TestCase):
     # TESTS 1: the About page ----------------------------------------------------------------------------------------
 
     def test_the_about_page_says_what_the_game_is_now_and_who_made_it_then_keeps_the_authors_text(self):
-        """About: "About Resurrection" and "Who made Resurrection" first, their text exactly as written and jimlunsford.com
-        linked; then "The original game, in its authors' words" and 1.1.2's text, its code the historical tag's string
+        """About: "About Resurrection" and "Who Made Resurrection" first, their text exactly as written and their links
+        opening in a new tab; then "The Original Game, in Its Authors' Words" and 1.1.2's text, its code the historical tag's string
         for string (the "may not be modified" notes kept) and each of its strings shown in order; then the server's own
         section, the impressum; the navigation is 1.1.2's. At 8750686 the page opened with 1.1.2's text."""
         impressum = f'Server notes {MARKER}'
         self.setting('impressum', impressum)
         content = self.visit('about.php')
         self.assertEqual(ABOUT_HEADINGS, headings(content)[:3])
-        sections = {}
-        for key in ('rz-about-now', 'rz-about-makers'):
-            found = re.search(rf"<section class='rz-about-section' aria-labelledby='{key}'><h2 id='{key}'>[^<]*</h2><p>(.*?)</p></section>",
+        for key, paragraphs, links in (('rz-about-now', ABOUT_NOW, ABOUT_NOW_LINKS), ('rz-about-makers', MAKERS, MAKERS_LINKS)):
+            found = re.search(rf"<section class='rz-about-section' aria-labelledby='{key}'><h2 id='{key}'>[^<]*</h2>\s*((?:<p>.*?</p>\s*)+)</section>",
                               content, re.S)
             self.assertIsNotNone(found, key)
-            sections[key] = found.group(1)
-        self.assertEqual(ABOUT_NOW, plain(sections['rz-about-now']))
-        self.assertEqual(MAKERS, plain(sections['rz-about-makers']))
-        self.assertEqual([('https://jimlunsford.com', 'jimlunsford.com')],
-                         re.findall(r"<a href='([^']*)'[^>]*>([^<]*)</a>", sections['rz-about-makers']))
-        self.assertEqual(['https://jimlunsford.com'], re.findall(r"<a href='([^']*)' target='_blank' rel='noopener noreferrer'>",
-                                                                 sections['rz-about-makers']))
+            shown_paragraphs = re.findall(r'<p>(.*?)</p>', found.group(1), re.S)
+            self.assertEqual(paragraphs, [plain(paragraph) for paragraph in shown_paragraphs], key)
+            self.assertEqual(links, [re.findall(r"<a href='([^']*)'[^>]*>([^<]*)</a>", paragraph) for paragraph in shown_paragraphs], key)
+            # Every link opens in a new tab.
+            self.assertEqual([href for paragraph in links for href, _ in paragraph],
+                             re.findall(r"<a href='([^']*)'" + NEW_TAB + ">", found.group(1)), key)
 
         # The authors' code: the historical tag's, string for string, both its sections (the authors' text and the
         # server's own) and the navigation after them.
@@ -244,7 +281,7 @@ class AboutPagesHttpTests(unittest.TestCase):
 
         # The page: Resurrection's sections, the heading, the authors' text in order, then the impressum.
         page = re.sub(r'\s+', '', text(content))
-        now, makers = page.index(shown(ABOUT_NOW)), page.index(shown(MAKERS))
+        now, makers = page.index(shown(ABOUT_NOW[0])), page.index(shown(MAKERS[0]))
         heading = page.index(shown(ABOUT_HEADINGS[2]))
         self.assertLess(now, makers)
         self.assertLess(makers, heading)
@@ -257,13 +294,13 @@ class AboutPagesHttpTests(unittest.TestCase):
     # TESTS 2: the License page --------------------------------------------------------------------------------------
 
     def test_the_license_page_leads_with_the_licenses_today_then_keeps_mightyes_explanation(self):
-        """License Info: "The licenses today" first, its five lines exactly as written, LICENSE.txt, NOTICE and
+        """License Info: "The Licenses Today" first, its five lines exactly as written, LICENSE.txt, NOTICE and
         assets/LICENSE linked at the tag of the running version (at main for a -dev version), and the line that it is
-        not legal advice; then "The 1.1.2 authors' explanation" and MightyE's text, its code the historical tag's string
+        not legal advice; then "The 1.1.2 Authors' Explanation" and MightyE's text, its code the historical tag's string
         for string and each string shown in order. At 8750686 the page was MightyE's text alone."""
         content = self.visit('about.php', 'about.php?op=license')
         self.assertEqual(LICENSE_HEADINGS, headings(content)[:2])
-        found = re.search(r"<section class='rz-about-section' aria-labelledby='rz-license-today'><h2 id='rz-license-today'>The licenses today</h2>"
+        found = re.search(r"<section class='rz-about-section' aria-labelledby='rz-license-today'><h2 id='rz-license-today'>The Licenses Today</h2>"
                           r"<ul class='rz-about-list'>(.*?)</ul><p>(.*?)</p><p>(.*?)</p></section>", content, re.S)
         self.assertIsNotNone(found)
         items, read, advice = found.groups()
@@ -289,6 +326,45 @@ class AboutPagesHttpTests(unittest.TestCase):
         heading = page.index(shown(LICENSE_HEADINGS[1]))
         self.assertLess(today, heading)
         self.assertShownInOrder(strings, page, heading)
+
+    # TESTS 3: the Module Info page --------------------------------------------------------------------------------
+
+    def test_the_module_info_page_credits_the_modules_and_links_the_games_own_modules(self):
+        """Module Info: one paragraph above 1.1.2's table, exactly as written, Phoenix 2:33 LLC and Jim Lunsford linked
+        as in the footer's attribution line; the table and its Module Author column as they were; each core module's
+        "Core Distribution" link at the game's own modules folder, at the running version's tag (main for a -dev
+        version), in its rz-tap-wrap span. At 2d3c16e the page had no paragraph and the link went to DragonPrime."""
+        kept = self.query("SELECT modulename, active FROM modules WHERE modulename IN ('crazyaudrey','haberdasher')")
+        self.assertEqual(2, len(kept))
+        try:
+            self.query("UPDATE modules SET active=1 WHERE modulename IN ('crazyaudrey','haberdasher')")
+            content = self.visit('about.php', 'about.php?op=listmodules')
+        finally:
+            for row in kept:
+                self.query('UPDATE modules SET active=? WHERE modulename=?', [row['active'], row['modulename']])
+        table = content.index('<table')
+        paragraphs = re.findall(r'<p>(.*?)</p>', content[:table], re.S)
+        self.assertEqual([MODULES_CREDIT], [plain(paragraph) for paragraph in paragraphs])
+        self.assertEqual(MODULES_CREDIT_LINKS, re.findall(r"<a href='([^']*)'" + NEW_TAB + ">([^<]*)</a>", paragraphs[0]))
+        self.assertIn("<tr class='trhead'><td>Module Name</td><td>Version</td><td>Module Author</td><td>Download Location</td></tr>", content)
+        modules = f'{doc_urls.REPOSITORY}/tree/{doc_urls.doc_ref()}/modules'
+        links = re.findall(r"<span class='rz-tap-wrap'>\s*<a href='([^']*)' target='_blank'>\s*Core Distribution\s*</a>\s*</span>", content)
+        self.assertGreaterEqual(len(links), 2)
+        self.assertEqual({modules}, set(links))
+        self.assertTrue((ROOT / 'modules' / 'crazyaudrey.php').is_file())
+        self.assertTrue((ROOT / 'modules' / 'haberdasher.php').is_file())
+        self.assertNotIn('dragonprime.net/index.php?module=Downloads', content)
+
+    # TESTS 4: the home page ---------------------------------------------------------------------------------------
+
+    def test_the_home_page_leaves_the_version_to_the_footer(self):
+        """Home: no "Game server running version:" line; the footer shows the version on every page, the home page too.
+        At 2d3c16e the home page said both."""
+        content = self.visit()
+        current = re.search(r"CURRENT = '([^']+)'", (ROOT / 'src' / 'Version.php').read_text(encoding='utf-8')).group(1)
+        self.assertNotIn('Game server running version', text(content))
+        self.assertNotIn('Game server running version', self.page)
+        self.assertEqual(1, plain(self.page).count(f'Version: Resurrection {current}, based on LoGD 1.1.2 Dragonprime Edition'))
 
 
 if __name__ == '__main__':

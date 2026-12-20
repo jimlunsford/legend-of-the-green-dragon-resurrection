@@ -92,10 +92,11 @@ Do not start a subsystem the task prompt does not name.
   step in `upgrades/` (the rules in `upgrades/README.md`) in the same commit. A released database must upgrade to
   exactly what a fresh install gives (Phase 6 task 18's fix: its three sign-in limit settings shipped without one, and
   `0002-signin-limits.php` added it).
-- Before every push, run the release upgrade check locally in both its modes, the same way CI does: on an empty test
-  database, `python3 scripts/release-upgrade-check.py` and then `python3 scripts/release-upgrade-check.py --release-ref HEAD`,
-  with `RESURRECTION_TEST_DB_HOST`, `RESURRECTION_TEST_DB_USER`, `RESURRECTION_TEST_DB_PASSWORD` and
-  `RESURRECTION_TEST_DB_NAME` set. Both must pass.
+- When a task changes the installed schema or rows (an upgrade step, or a setting the fresh install writes) or the
+  version, run the release upgrade check locally in both its modes before the push, the same way CI does: on an empty
+  test database, `python3 scripts/release-upgrade-check.py` and then
+  `python3 scripts/release-upgrade-check.py --release-ref HEAD`, with `RESURRECTION_TEST_DB_HOST`,
+  `RESURRECTION_TEST_DB_USER`, `RESURRECTION_TEST_DB_PASSWORD` and `RESURRECTION_TEST_DB_NAME` set. Both must pass.
 - No 1.1.2 server will be upgraded. All installs are fresh.
 - Do not change a version string unless a task prompt says to.
 
@@ -197,10 +198,13 @@ Account mail (S11; Phase 6 task 13a, `docs/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-202
   22f): its code throws on a message, as the game's own error handler does (`PHP_STRICT` in
   `tests/tooling/php_runtime.py`), and it reads the output through `php_output()`, `php_json()` or `php_line()` there,
   or, in PHPUnit, asserts the exit code and an empty stderr with both streams in the message.
-- Before a push, run the new and changed tests with the local extras hidden, so a skip shows up locally: the shard
-  that holds each one (`python3 scripts/tooling-shards.py --shards 5` lists them) as
-  `PLAYWRIGHT_BROWSERS_PATH="$(mktemp -d)" python3 scripts/tooling-shards.py --shards 5 --shard N`, which hides
-  Playwright's browsers and fails on any skip, and PHPUnit as usual, which fails on any skip.
+- Before a push, run the new and changed tests with the local extras hidden, so a skip shows up locally: each Python
+  test by its id from `tests/tooling` as `PLAYWRIGHT_BROWSERS_PATH="$(mktemp -d)" python3 -m unittest -v <id>`, which
+  hides Playwright's browsers, with none skipped (a web test that logs in as WebPlayer runs after
+  `test_web_application.WebApplicationTests.test_create_login_rotate_render_logout` in the same run, as the shard runner
+  orders it), and PHPUnit as usual, which fails on any skip. Where a run of whole shards is called for, each runs as
+  `PLAYWRIGHT_BROWSERS_PATH="$(mktemp -d)" python3 scripts/tooling-shards.py --shards 5 --shard N`, which fails on any
+  skip (`python3 scripts/tooling-shards.py --shards 5` lists them).
 
 Local verification, proportionate to the change:
 
@@ -211,7 +215,7 @@ Local verification, proportionate to the change:
 - Historical verifier and project validator
 - Repository hygiene and whitespace
 
-Local shard runs, through `scripts/tooling-shards.py` (Jim's decision of 2026-12-03, under "Local toolchain notes"): all five shards on PHP 8.4 with MariaDB 10.11; on the other two legs only the task's new and changed tests. CI runs the full suite on every leg, and CI is the acceptance.
+Local runs before a push follow "Local toolchain notes" (Jim's decision of 2026-12-19): the affected tests only, and the full local suite only where a task's prompt calls for it or for a release's version commit. CI runs the full suite on every leg, and CI is the acceptance.
 
 ## CI
 
@@ -261,12 +265,17 @@ Recompute only if serialized-state source changes. Never change counts by assump
 - Composer dist downloads may need GitHub auth. Fall back to source installs.
 - Local MariaDB 10.11 works as a disposable test database, and since maintenance task 10 it is a CI leg (the official `mariadb:10.11` image). Supporting evidence only.
 - PHPUnit expects an empty database, as in CI. Recreate the disposable DB before a full PHPUnit run.
-- Whenever a task adds or changes tests, PHPUnit must pass locally on both supported PHP versions, 8.4 and 8.5, before publishing (install the 8.4 build beside 8.5 and run `php8.4 vendor/bin/phpunit`). Task 10's tests passed on 8.5 and failed on 8.4 in CI: they used `Dom\ParentNode::$children`, which exists only from PHP 8.5.
-- Local runs before a push (Jim's decision of 2026-12-03, made during maintenance task 15; it replaces the rule that
-  asked for every leg in full):
-  - Run the full suite, all five shards, on PHP 8.4 with MariaDB 10.11, the stack Jim's server runs.
-  - On PHP 8.4 with MariaDB 11.4 and on PHP 8.5 with MySQL 8.4, run only the task's new and changed tests.
-  - Always run PHPUnit on PHP 8.4 and 8.5, the release upgrade check (both modes) and the Baseline-style run.
+- Whenever a task adds or changes PHPUnit tests, those tests must pass locally on both supported PHP versions, 8.4 and 8.5, before publishing (install the 8.4 build beside 8.5 and run `php8.4 vendor/bin/phpunit`). Task 10's tests passed on 8.5 and failed on 8.4 in CI: they used `Dom\ParentNode::$children`, which exists only from PHP 8.5.
+- Local runs before a push (Jim's decision of 2026-12-19, maintenance task 27; it replaces his decision of 2026-12-03,
+  which ran the full suite on PHP 8.4 with MariaDB 10.11 before every push):
+  - Every push: PHP lint, both PHPStan gates, and only the affected tests: the new and changed tests and the tests for
+    the touched areas, on PHP 8.4 with MariaDB 10.11, with the local extras hidden so a skip shows (Tests).
+  - A new test is still shown failing without the change and passing with it (Tests).
+  - The release upgrade check, both modes, only when a task changes the installed schema or rows or the version
+    (Versioning).
+  - The full local suite (all five shards on PHP 8.4 with MariaDB 10.11, the new and changed tests on the other two
+    legs, PHPUnit on PHP 8.4 and 8.5, the release upgrade check and the Baseline-style run) only where a task's prompt
+    calls for it, and for a release's version commit.
   - CI runs the full suite on all three legs and is the acceptance.
   For each leg, put a folder first on `PATH` whose `php` is that version (the tests start `php` from `PATH`; Phase 6
   task 13a's fix: a test that passed on 8.5 failed on 8.4 in CI, where PHP 8.4's `mail()` prints no warning), start a

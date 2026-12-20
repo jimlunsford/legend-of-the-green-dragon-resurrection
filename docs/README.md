@@ -486,6 +486,11 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   review and its component record, the port and each change from 2.6, the registration and upgrade step `0011`, the
   certification, the tests (each new one failing without the change), the local runs and the items found and not
   changed (2026-12-19).
+- [MAINT27-20261220.md](MAINT27-20261220.md): maintenance task 27, the small fixes and the leaner local checks:
+  `CLAUDE.md`'s history moved to `PROJECT-HISTORY.md` and every passage listed, the local checks before a push, the
+  flawless win once the master is waiting, the home page's version line, the About and Module Info pages, the design
+  spec, the `.htaccess` sample's comment, the shard durations, the README's maintainer section, the tests (each new
+  one failing without the change), the local runs and the items found and not changed (2026-12-20).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of
