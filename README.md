@@ -16,7 +16,7 @@ PHP and database on every change.
 
 <img src="docs/images/phone.png" alt="Two phone screens side by side: the village square and a forest fight, each with the character summary at the top and the navigation bar at the bottom" width="640">
 
-## Where it comes from
+## Where It Comes From
 
 Legend of the Green Dragon (LoGD), by Eric Stevens and JT Traub, is in its own words "a browser based role playing
 game, based on Seth Able's Legend of the Red Dragon", the BBS door game. Each player keeps a character in a shared
@@ -29,7 +29,7 @@ Jim Lunsford uploaded the 1.1.2 source to GitHub in 2019 to preserve it. This re
 tag `historical-source-1.1.2`, and Resurrection is built from it ([provenance](#historical-source-and-provenance),
 below).
 
-## What changed from 1.1.2
+## What Changed From 1.1.2
 
 Every change that a player, an administrator or a host can notice is in
 [docs/CHANGES-FROM-1.1.2.md](docs/CHANGES-FROM-1.1.2.md), with 1.1.2's behavior, the new behavior and why.
@@ -68,7 +68,7 @@ and the players', world and records pages as tables. Every action that cannot be
 player's, asks first on a page from the server. Evidence: the
 [release notes for 1.1.0](docs/RELEASE-NOTES-1.1.0.md) and the [changelog](CHANGELOG.md).
 
-## How it was built
+## How It Was Built
 
 Jim Lunsford directed the project: he defined what the game should become and what each task had to do, made the
 product decisions, tested each test build on his own server and accepted each result. AI tools wrote the code, the
@@ -91,7 +91,7 @@ rebuilt from the commit. Jim tested each test build on his own server, and what 
 full account, with the numbers and their sources, what the checks caught and what went wrong, is in
 [docs/HOW-IT-WAS-BUILT.md](docs/HOW-IT-WAS-BUILT.md); the plan and every decision are in [ROADMAP.md](ROADMAP.md).
 
-## Run it
+## Run It
 
 You need:
 
@@ -100,7 +100,7 @@ You need:
 - to host it: HTTPS, and a scheduler for daily maintenance
 - to play on your own computer instead: Docker with Compose v2.24 or newer, and Python 3
 
-### Play on your own computer
+### Play on Your Own Computer
 
 ```sh
 python3 scripts/local-play.py up      # start the game; the first time, install it
@@ -111,7 +111,7 @@ python3 scripts/local-play.py wipe    # delete the game and its data
 Then open http://127.0.0.1:8080/. This is for play and development only, not for hosting:
 [Play locally](docs/MODERN-INSTALLATION.md#play-locally) has the details, upgrades and backups.
 
-### Host it
+### Host It
 
 Download the release package from the
 [releases page](https://github.com/jimlunsford/legend-of-the-green-dragon-resurrection/releases), check its SHA-256,
@@ -149,7 +149,7 @@ server the Internet can reach.
 - [Security policy](SECURITY.md) and [contributing](CONTRIBUTING.md)
 - [Module author guide](docs/MODULE-AUTHOR-GUIDE.md) and [module policy](docs/MODULE-POLICY.md)
 
-## Historical source and provenance
+## Historical Source and Provenance
 
 - The core: the preserved LoGD 1.1.2 DragonPrime Edition source,
   [jimlunsford/lotgd](https://github.com/jimlunsford/lotgd), commit `bdc29df9bc344774b41e0ad7cae7f6ed2f7512e2`, kept
@@ -163,7 +163,7 @@ server the Internet can reach.
 Resurrection is not the original LoGD project or an official DragonPrime continuation, and is not endorsed by the
 original authors or by DragonPrime.
 
-## Licenses and credits
+## Licenses and Credits
 
 - **The game's code and text:** Creative Commons Attribution-NonCommercial-ShareAlike 2.0, with the LoGD terms in
   [LICENSE.txt](LICENSE.txt), 1.1.2's own license file, unchanged. The project is noncommercial. Resurrection's
@@ -188,27 +188,28 @@ credit". [NOTICE](NOTICE) quotes section 4(d) in full, states the license and th
 The game's "View PHP Source" link opens the public source; the `sourceurl` setting changes it, for example to a host's
 own modified source (`LICENSE.txt` has the terms for a changed game's source).
 
-## About the maintainer
+## About the Maintainer
 
-Jim Lunsford builds web applications, independent publishing systems and open-source software. His work spans
-product development and legacy software modernization, using directed AI-assisted development: he defines the
-requirements and reviews the output himself.
+Jim Lunsford builds and maintains web applications, browser games, and publishing software, using AI workflows he built
+for coding and publishing. He writes the requirements and the build plan, directs the implementation with AI, tests what
+comes back, and decides what ships.
 
 Featured projects:
 
-- **[Only Empowerment](https://github.com/jimlunsford/only-empowerment):** A free, privacy-focused interactive
-  educational platform built around four original personal development frameworks. Developed with TypeScript, Preact,
-  and Vite, with an emphasis on accessibility and user privacy. [Live website](https://onlyempowerment.com/).
+- **[Free Country](https://github.com/jimlunsford/freecountry):** A free-to-play browser game for phones. Columbus,
+  Indiana, has fallen to an invasion, and you stayed to fight to take it back. Each day you patrol, fight, and level up,
+  working toward the bosses who hold the town. In development. Launching at
+  [freecountrygame.com](https://freecountrygame.com/). [How it's
+  built](https://jimlunsford.com/free-country-the-game-im-building/).
 - **[Bonumark Stream](https://github.com/jimlunsford/bonumarkstream):** An open-source microblogging and independent
   publishing platform built with PHP and MariaDB. Features include content portability, customizable themes, and
   optional ActivityPub federation. [Project website](https://bonumark.org/).
 - **Legend of the Green Dragon: Resurrection:** this project.
+- **[Only Empowerment](https://github.com/jimlunsford/only-empowerment):** A free, privacy-focused interactive
+  educational platform built around four original personal development frameworks. Developed with TypeScript, Preact,
+  and Vite, with an emphasis on accessibility and user privacy. [Live website](https://onlyempowerment.com/).
 - **[Proof](https://github.com/jimlunsford/proof):** A custom WordPress theme developed specifically for independent
   authorship, long-form content, books, and digital publishing. [Live website](https://jimlunsford.com/).
-- **[Microblog Stream Theme](https://github.com/jimlunsford/microblog-stream-theme):** A presentation-layer theme for
-  Bonumark Stream built around CSS and declarative configuration, without introducing application-level dependencies.
 
-Jim is open to remote roles, or roles near Columbus, Indiana, in web applications, WordPress and publishing, product
-implementation, QA and testing, technical support, documentation and technical operations:
-[Work With Jim](https://jimlunsford.com/work-with-jim/), or his
-[contact page](https://jimlunsford.com/contact-jim-lunsford/).
+Work with Jim: [Work With Jim](https://jimlunsford.com/work-with-jim/), or his [contact
+page](https://jimlunsford.com/contact-jim-lunsford/).

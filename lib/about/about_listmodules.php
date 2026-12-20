@@ -25,6 +25,14 @@ $mname = translate_inline("Module Name");
 $mver = translate_inline("Version");
 $mauth = translate_inline("Module Author");
 $mdown = translate_inline("Download Location");
+// Maintenance task 27 (docs/MAINT27-20261220.md; Jim's words of 2026-12-19): who made the modules, above 1.1.2's table.
+rawoutput("<p>");
+output("Each module is its author's work, credited in the Module Author column. For Resurrection, <a href='https://phoenix233.com' target='_blank' rel='noopener noreferrer'>Phoenix 2:33 LLC</a> modernized every module that ships with the game. <a href='https://jimlunsford.com' target='_blank' rel='noopener noreferrer'>Jim Lunsford</a> directed the work with AI: each module was brought up to today's PHP and the game's security rules, then tested on its own and with all the others active.", true);
+rawoutput("</p>");
+require_once("lib/source_link.php");
+// 1.1.2 linked "Core Distribution" to DragonPrime's downloads page, which is gone; it now opens the game's own modules
+// folder at the running version's tag, or main for a -dev version (maintenance task 27; resurrection_modules_url()).
+$coredistribution = htmlspecialchars(resurrection_modules_url(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 // Phase 6 task 9: the list sits in an rz-fit box, which fits it to a phone's width; the table's markup stays 1.1.2's.
 rawoutput("<div class='rz-fit'>");
 rawoutput("<table border='0' cellpadding='2' cellspacing='1' bgcolor='#999999'>",true);
@@ -55,9 +63,9 @@ while ($row = db_fetch_assoc($result)) {
 	rawoutput("</td><td nowrap valign='top'>");
 	if ($row['download'] == "core_module") {
 		// Phase 6 task 8 (S5): each link sits in an rz-tap-wrap span, which makes it a 44px tap target. The link's own
-		// markup is 1.1.2's, kept as it was (tests/tooling/test_license_text.py).
+		// markup is 1.1.2's but for its address (maintenance task 27; tests/tooling/test_license_text.py).
 		rawoutput("<span class='rz-tap-wrap'>");
-		rawoutput("<a href='http://dragonprime.net/index.php?module=Downloads;catd=4' target='_blank'>");
+		rawoutput("<a href='$coredistribution' target='_blank'>");
 		output("Core Distribution");
 		rawoutput("</a>");
 		rawoutput("</span>");

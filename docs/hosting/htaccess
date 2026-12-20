@@ -10,8 +10,10 @@
 #   AllowOverride AuthConfig).
 #
 # Each block is wrapped, so a module the server lacks skips its block instead of failing. The first block refuses
-# every path on the guide's deny list with a 404; it works in a sub-folder too, because a .htaccess rule sees the
-# path from its own folder. The second block refuses the files again (403) where mod_rewrite is missing. Without
+# every path on the guide's deny list; it works in a sub-folder too, because a .htaccess rule sees the path from its
+# own folder. The second block refuses the files on the list, with or without mod_rewrite. Apache applies the second
+# block's file rules before a .htaccess's rewrite rules, so a file the second block names answers 403, and every other
+# refused path, the folders included, answers 404: every path on the list is refused either way. Without
 # mod_rewrite the folders are not refused: the game's own internal PHP files still answer a direct request with an
 # empty 404, but anything else in them is served, so never upload the folders on the guide's "Do not upload" list.
 #

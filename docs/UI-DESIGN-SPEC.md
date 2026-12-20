@@ -1113,9 +1113,9 @@ The rules:
   left out.
 - **Module pages** (`runmodule.php`) take the scene of the place the module's page happens in, by a static map of the
   bundled modules (`Art::MODULES`): Cedrik's potions, Dag Durnick's bounties, the drinks, Violet and Seth (`lovers`)
-  and Seth's song at the inn; Crazy Audrey's visit in the village square; the outhouses in the forest. The module is
-  the one `runmodule.php` ran, recorded before its run function, so a hook that loads another module does not change
-  it. The drink editor (`act=editor`) is an editor page and shows none, also for a player with the module's own edit
+  and Seth's song at the inn; Crazy Audrey's visit and Deimos' Haberdashery in the village square; the outhouses in
+  the forest. The module is the one `runmodule.php` ran, recorded before its run function, so a hook that loads another
+  module does not change it. The drink editor (`act=editor`) is an editor page and shows none, also for a player with the module's own edit
   preference, who never passes `check_su_access()`. Every other module page shows the fallback, named by its title.
 - **Third-party modules** keep the `scene` hook: it is asked with the scene the static maps chose and may name another.
 - **Forest specials** (the fairy, the gem and gold finds, the foil wench, the glowing stream, the gold mine, Crazy
@@ -1185,8 +1185,10 @@ Colors that are also UI tokens are named; transparency comes from `opacity` and 
   table cell or a nav row is never running text. The exemptions, each named in `tests/browser/tap_targets.py`:
   - `about.php`: the links inside its 1.1.2 paragraphs ("by Seth Able Robinson", "under a Creative Commons License",
     "at DragonPrime"), whose markup stays 1.1.2's byte for byte;
-  - `about.php`: the links inside its own sentences since maintenance task 22, "jimlunsford.com" on the About page and
-    "LICENSE.txt, NOTICE and assets/LICENSE" on the License page;
+  - `about.php`: the links inside its own sentences since maintenance task 22: on the About page the game's source, Free
+    Country, Bonumark Stream, Only Empowerment, Proof, phoenix233.com and jimlunsford.com (maintenance task 27), on the
+    License page "LICENSE.txt, NOTICE and assets/LICENSE", and on the Module Info page "Phoenix 2:33 LLC" and "Jim
+    Lunsford" (maintenance task 27);
   - `petition.php`: "FAQ" in the petition form's sentence "please check out the FAQ.";
   - `viewpetition.php`: an address inside the petition's own text, which the page turns into a mailto link where it
     stands.

@@ -112,8 +112,19 @@ function forestvictory($enemies,$denyflawless=false){
 		if ($denyflawless){
 			output("`c`\$%s`0`c", translate_inline($denyflawless));
 		}elseif ($session['user']['level']<=$creaturelevel){
-			output("`c`b`\$You receive an extra turn!`0`b`c`n");
-			$session['user']['turns']++;
+			// Maintenance task 27 (docs/CHANGES-FROM-1.1.2.md; Jim, 2026-12-19): once this fight's experience has
+			// brought the player to what the master needs to be challenged, below level 15 (the test of
+			// resurrection_levelready_html(), lib/pageparts.php), a flawless win gives no extra turn. A character
+			// keeps its dragon point stats after a Dragon kill, so at level 1 it won nearly every fight without a
+			// scratch, and the turn back made its forest fights unlimited.
+			require_once __DIR__ . '/experience.php';
+			$level = (int)$session['user']['level'];
+			if ($level >= 1 && $level < 15 && (float)$session['user']['experience'] >= (float)exp_for_next_level($level, (int)$session['user']['dragonkills'])) {
+				output("`c`b`\$Your master is waiting. A flawless fight yields no extra turn until you have trained.`0`b`c`n");
+			}else{
+				output("`c`b`\$You receive an extra turn!`0`b`c`n");
+				$session['user']['turns']++;
+			}
 		}else{
 			output("`c`\$A more difficult fight would have yielded an extra turn.`0`c`n");
 		}

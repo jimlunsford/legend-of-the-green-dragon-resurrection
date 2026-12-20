@@ -57,6 +57,8 @@ S5_CHOICES = ['create.php', 'modules/cedrikspotions.php', 'modules/dag/misc_func
 # The small links that are 44px tap targets: the write-mail icon (class rz-tap), and the module list's links, each inside
 # an rz-tap-wrap span because the about pages keep 1.1.2's markup (test_license_text.py). File => (links, how).
 S5_TAP_LINKS = {'list.php': (1, 'class'), 'bio.php': (1, 'class'), 'lib/about/about_listmodules.php': (2, 'wrap')}
+# The lines of running text among them, whose links sit in a sentence (each file => the line's start).
+S5_RUNNING_TEXT = {'lib/about/about_listmodules.php': 'output("Each module is its author\'s work, credited in the Module'}
 
 
 def sources():
@@ -180,8 +182,11 @@ class LabelTest(unittest.TestCase):
         for rel, (count, how) in S5_TAP_LINKS.items():
             with self.subTest(rel):
                 lines = (ROOT / rel).read_text().splitlines()
+                # The module list's paragraph above the table (maintenance task 27) is running text, its two links in its
+                # sentences (tests/browser/tap_targets.py, EXEMPT); "Core Distribution" links $coredistribution since.
                 at = [n for n, line in enumerate(lines)
-                      if re.search(r"""<a href=(?:\\?["'])(?:mail\.php\?op=write|http|\{\$row\['download'\]\})""", line)]
+                      if re.search(r"""<a href=(?:\\?["'])(?:mail\.php\?op=write|http|\{\$row\['download'\]\}|\$coredistribution)""", line)
+                      and not line.strip().startswith(S5_RUNNING_TEXT.get(rel, '\0'))]
                 self.assertEqual(count, len(at), rel)
                 for n in at:
                     if how == 'class':

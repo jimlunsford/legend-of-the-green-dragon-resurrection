@@ -1917,9 +1917,14 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                              ('modules.php?cat='+urllib.parse.quote(category),'checkbox')]:
                 with self.subTest(url=url): self.assertTrue(any(c['type']==kind for c in pages[url].controls),url)
                 labelled(pages[url],url,choices_only=True)
-            # The small links (6.6): the write-mail icon, the module list's links.
+            # The small links (6.6): the write-mail icon, the module list's links. The module list's paragraph above the
+            # table (maintenance task 27) is running text: its two links sit in its sentences, as the about page's do
+            # (tests/browser/tap_targets.py, EXEMPT), and are the only links it holds.
+            running={'about.php?op=listmodules':['https://phoenix233.com','https://jimlunsford.com']}
             for url,prefix in [('list.php','mail.php?op=write'),('bio.php?char=FixtureAdmin','mail.php?op=write'),('about.php?op=listmodules','http')]:
-                links=[(href,cls) for href,cls in pages[url].links if href.startswith(prefix)]
+                links=[(href,cls) for href,cls in pages[url].links if href.startswith(prefix) and href not in running.get(url,[])]
+                with self.subTest(url=url,running=True):
+                    self.assertEqual(running.get(url,[]),[href for href,cls in pages[url].links if href in running.get(url,[])],url)
                 with self.subTest(url=url):
                     self.assertTrue(links,url)
                     self.assertEqual([],[link for link in links if 'rz-tap' not in link[1].split()],url)

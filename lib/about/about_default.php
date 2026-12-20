@@ -22,14 +22,25 @@ require_once __DIR__ . '/../../src/Compatibility/array_cursor.php';
  * copyright information, and original text from the about page must be preserved, though they may be added to", and
  * tests/tooling/test_about_pages_http.py compares its strings with the historical tag's.
  */
-$about_section = static function (string $id, string $heading, string $text): void {
-	rawoutput("<section class='rz-about-section' aria-labelledby='$id'><h2 id='$id'>" . htmlspecialchars(translate_inline($heading), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h2><p>");
-	output($text, true);
-	rawoutput("</p></section>");
+$about_section = static function (string $id, string $heading, string ...$paragraphs): void {
+	rawoutput("<section class='rz-about-section' aria-labelledby='$id'><h2 id='$id'>" . htmlspecialchars(translate_inline($heading), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h2>");
+	foreach ($paragraphs as $text) {
+		rawoutput("<p>");
+		output($text, true);
+		rawoutput("</p>");
+	}
+	rawoutput("</section>");
 };
-$about_section('rz-about-now', "About Resurrection", "Resurrection is Legend of the Green Dragon 1.1.2's game, running on today's PHP and databases. Its security is rebuilt. It has one new interface and original art, account mail for password recovery and address confirmation, and rebuilt staff tools. The rules, creatures and text are 1.1.2's.");
-$about_section('rz-about-makers', "Who made Resurrection", "Jim Lunsford preserved the 1.1.2 source on GitHub in 2019. In 2026 he led its modernization as a Phoenix 2:33 LLC project: he defined what the game should become, directed AI-assisted development, and tested every build on his own server before it shipped. More about his work: <a href='https://jimlunsford.com' target='_blank' rel='noopener noreferrer'>jimlunsford.com</a>.");
-rawoutput("<h2 class='rz-about-original'>" . htmlspecialchars(translate_inline("The original game, in its authors' words"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h2>");
+// Maintenance task 27 (docs/MAINT27-20261220.md; Jim's words of 2026-12-19 and 2026-12-20): the two sections' text.
+$about_section('rz-about-now', "About Resurrection",
+	"Legend of the Green Dragon is a classic browser game, a remake of the BBS door game Legend of the Red Dragon. Resurrection rebuilds it to run on today's servers, starting from version 1.1.2 by Eric Stevens, JT Traub and the DragonPrime Development Team.",
+	"The game plays the way players remember it: the village, the forest, a set number of fights each new day, and the Green Dragon at the end of it all. What's changed is underneath. The security is rebuilt and defects are fixed. One new interface replaces the old skins, with original art for the scenes, creatures and icons. Account mail lets players recover a lost password and confirm their address. Staff run the game from rebuilt tools.",
+	"<a href='https://github.com/jimlunsford/legend-of-the-green-dragon-resurrection' target='_blank' rel='noopener noreferrer'>Its source</a> is public, under the same Creative Commons license as the original. A host can install it from a setup page or the command line, and upgrade from one release to the next. Every release is tested on three PHP and database setups before it ships.");
+$about_section('rz-about-makers', "Who Made Resurrection",
+	"Jim Lunsford preserved the 1.1.2 source on GitHub in 2019, and in 2026 he brought the game back. He writes the requirements and the build plan, directs the work with AI, tests every build on his own server, and decides what ships.",
+	"Jim builds and maintains web applications, browser games, and publishing software, using AI workflows he built for coding and publishing. Resurrection is a project of his company, Phoenix 2:33 LLC. Its other work includes <a href='https://freecountrygame.com/' target='_blank' rel='noopener noreferrer'>Free Country</a>, a browser game for phones in development; <a href='https://bonumark.org/' target='_blank' rel='noopener noreferrer'>Bonumark Stream</a>, software for running your own microblog; <a href='https://onlyempowerment.com/' target='_blank' rel='noopener noreferrer'>Only Empowerment</a>, a free learning app with no accounts; and <a href='https://github.com/jimlunsford/proof' target='_blank' rel='noopener noreferrer'>Proof</a>, the WordPress theme that runs JimLunsford.com.",
+	"See the company's work at <a href='https://phoenix233.com' target='_blank' rel='noopener noreferrer'>phoenix233.com</a>. Read Jim's writing at <a href='https://jimlunsford.com' target='_blank' rel='noopener noreferrer'>jimlunsford.com</a>.");
+rawoutput("<h2 class='rz-about-original'>" . htmlspecialchars(translate_inline("The Original Game, in Its Authors' Words"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h2>");
 $order=array("1","2");
 while (list($key,$val)=resurrection_array_next($order)){
 	switch($val){

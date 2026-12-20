@@ -49,6 +49,8 @@ Living documents.
 - [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md): the fonts and development packages that are not the project's
   own, with their licenses.
 - [LICENSING-AND-PROVENANCE.md](LICENSING-AND-PROVENANCE.md): the project's licensing position, with its history.
+- [PROJECT-HISTORY.md](PROJECT-HISTORY.md): the project's history as `CLAUDE.md` told it, moved out word for word so
+  that `CLAUDE.md` holds the rules: the phases, the releases and test builds, and the numbering of the `1.1.0` tasks.
 - [hosting/nginx.conf](hosting/nginx.conf), [hosting/apache.conf](hosting/apache.conf) and
   [hosting/htaccess](hosting/htaccess): sample web server rules for the host guide, section 3. Samples, not active.
 - [package/INSTALL.txt](package/INSTALL.txt): the template for `INSTALL.txt` in the release package.
@@ -484,6 +486,11 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   review and its component record, the port and each change from 2.6, the registration and upgrade step `0011`, the
   certification, the tests (each new one failing without the change), the local runs and the items found and not
   changed (2026-12-19).
+- [MAINT27-20261220.md](MAINT27-20261220.md): maintenance task 27, the small fixes and the leaner local checks:
+  `CLAUDE.md`'s history moved to `PROJECT-HISTORY.md` and every passage listed, the local checks before a push, the
+  flawless win once the master is waiting, the home page's version line, the About and Module Info pages, the design
+  spec, the `.htaccess` sample's comment, the shard durations, the README's maintainer section, the tests (each new
+  one failing without the change), the local runs and the items found and not changed (2026-12-20).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of
