@@ -211,7 +211,7 @@ class UiTokenTests(unittest.TestCase):
         self.assertEqual([], found)
 
     def test_the_mockup_values(self):
-        # The values Jim approved in the mockup, corrected in Phase 5 task 3 (docs/PHASE5-TASK3-TEMPLATE-20261030.md).
+        # The values Jim approved in the mockup, corrected in Phase 5 task 3 (docs/history/phase-5/PHASE5-TASK3-TEMPLATE-20261030.md).
         # Changing one needs Jim; the spec and tokens.css must change together.
         expected = {
             '--radius-panel': '12px', '--radius-control': '8px', '--radius-badge': '5px', '--radius-bar': '999px',

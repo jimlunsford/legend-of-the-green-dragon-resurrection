@@ -1,4 +1,4 @@
-"""The foe portraits and their parts kit (Phase 5 task 14, docs/PHASE5-TASK14-PORTRAITS-20261105.md).
+"""The foe portraits and their parts kit (Phase 5 task 14, docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md).
 
 Batch 4 (Jim, approved 2026-11-05): 313 portraits drawn from the parts kit assets/portraits/creature/kit.json by
 scripts/art/build_creature_portraits.py, one per seeded creature (by creatureid) and seeded training master (by

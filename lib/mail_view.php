@@ -5,7 +5,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 // mail ready
 
 /*
- * The mail popup (Phase 5 task 11, docs/PHASE5-TASK11-POPUPS-ADMIN-20261101.md): the inbox as a list, a message as
+ * The mail popup (Phase 5 task 11, docs/history/phase-5/PHASE5-TASK11-POPUPS-ADMIN-20261101.md): the inbox as a list, a message as
  * subject, sender, date, body and its actions, drawn by lib/mail/case_default.php and case_read.php. What each page does
  * is unchanged from 1.1.2: the same rows, the same links, the same forms posting the same fields. (1.1.2's tables were
  * kept for the 1.1.2 skins until Phase 5 task 15.)

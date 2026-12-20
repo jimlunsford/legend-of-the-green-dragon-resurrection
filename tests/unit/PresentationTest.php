@@ -4,11 +4,11 @@ namespace Resurrection\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Presentation 1.1.2 printed inline (Phase 5 task 9, docs/PHASE5-TASK9-FORMS-20261031.md): appoencode()'s `c, `> and `<
+ * Presentation 1.1.2 printed inline (Phase 5 task 9, docs/history/phase-5/PHASE5-TASK9-FORMS-20261031.md): appoencode()'s `c, `> and `<
  * are classes the template's stylesheet draws, and so is every entry of resurrection_presentation().
  *
  * Until Phase 5 task 15 a 1.1.2 skin got 1.1.2's markup, byte for byte as 5b3ca63 printed it (the pinned LEGACY and
- * LEGACY_MAP); the skins and that markup are gone, and with them the pins (docs/PHASE5-TASK15-REMOVE-SKINS-20261105.md;
+ * LEGACY_MAP); the skins and that markup are gone, and with them the pins (docs/history/phase-5/PHASE5-TASK15-REMOVE-SKINS-20261105.md;
  * docs/CHANGES-FROM-1.1.2.md lists each entry's 1.1.2 markup). The classes are printed with the template loaded and
  * before any template is (an operator page before one loads): there is one markup now.
  *

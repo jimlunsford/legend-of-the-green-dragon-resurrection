@@ -1,4 +1,4 @@
-"""Sign-in throttling over HTTP (Phase 6 task 18, F4; lib/signin_throttle.php, docs/PHASE6-TASK18-20261114.md).
+"""Sign-in throttling over HTTP (Phase 6 task 18, F4; lib/signin_throttle.php, docs/history/phase-6/PHASE6-TASK18-20261114.md).
 
 The three limits (one name from one address, one address, one name from every address) through login.php: the same
 "Too many attempts. Try again in N minutes." for each, no password checked while throttled, a signin_throttled row of

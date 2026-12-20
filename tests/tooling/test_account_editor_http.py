@@ -1,4 +1,4 @@
-"""The account editor in plain words, its stored values shown as text (maintenance task 21; docs/MAINT21-20261204.md).
+"""The account editor in plain words, its stored values shown as text (maintenance task 21; docs/history/maintenance/MAINT21-20261204.md).
 
 Jim's brief, DO 1: the account editor (user.php?op=edit) keeps its tabs, renamed in plain words; each label is plain
 words with one line of help where the field is not obvious; a yes/no field is a Yes and a No to choose from, posting the
@@ -20,7 +20,7 @@ TESTS 1 to 6:
    a phone, the stored values wrap anywhere, the yes/no choices wrap), and the browser check at 390 is in
    the evidence doc.
 
-Maintenance task 22 (docs/MAINT22-20261204.md; Jim's brief, DO 8, task 21's "found, not changed" item 7 and one more)
+Maintenance task 22 (docs/history/maintenance/MAINT22-20261204.md; Jim's brief, DO 8, task 21's "found, not changed" item 7 and one more)
 changed two rows: the Staff flags row's help is the one help line every other row has, and the page build time shows in
 readable units, as Stats shows its totals. TESTS 3 reads task 21's table with the rows task 22's evidence doc lists as
 changed in their places; two tests of their own fail at 8750686.
@@ -57,9 +57,9 @@ import test_staff_shell_http as shell  # noqa: E402
 
 MEGA = 'EditorMega'
 MARKER = 'ae21-' + hashlib.sha256(os.urandom(16)).hexdigest()[:10]
-EVIDENCE = ROOT / 'docs' / 'MAINT21-20261204.md'
+EVIDENCE = ROOT / 'docs' / 'history' / 'maintenance' / 'MAINT21-20261204.md'
 # The rows changed since (maintenance task 22): its evidence doc's table of them, by field, in task 21's table's places.
-CHANGED = ROOT / 'docs' / 'MAINT22-20261204.md'
+CHANGED = ROOT / 'docs' / 'history' / 'maintenance' / 'MAINT22-20261204.md'
 STAFF_FLAGS_HELP = ('You can turn a flag on or off only if you hold it yourself, or if it is one that anyone with this page may set (the New '
                     'Day link, debug output and the staff warning in mail). A megauser can set every flag. The others are greyed out, and a '
                     'save leaves them as they are. * An account that holds a flag marked * is left out of the Hall of Fame and never expires.')
@@ -169,7 +169,7 @@ def field_table(path, title):
 
 
 def evidence_table():
-    """Task 21's field table (docs/MAINT21-20261204.md, section 2), each row task 22 changed (docs/MAINT22-20261204.md,
+    """Task 21's field table (docs/history/maintenance/MAINT21-20261204.md, section 2), each row task 22 changed (docs/history/maintenance/MAINT22-20261204.md,
     section 6) in its place."""
     rows = field_table(EVIDENCE, '2. The account editor')
     changed = {row['field']: row for row in field_table(CHANGED, '6. Six small fixes')}
@@ -511,7 +511,7 @@ class AccountEditorHttpTests(unittest.TestCase):
         """TESTS 6: what "no sideways scroll at 390" rests on: on a phone (the 600px breakpoint) each row of the form
         stacks, label over a full-width control; the stored values wrap anywhere, so a long link, buff name or preference
         never widens the page; the help is at most 60 characters wide; the yes/no choices wrap; and the editor's rows carry those classes. The
-        browser check at 390 (each tab's scroll width) is in docs/MAINT21-20261204.md. At cc15216 none of the classes
+        browser check at 390 (each tab's scroll width) is in docs/history/maintenance/MAINT21-20261204.md. At cc15216 none of the classes
         existed."""
         css = CSS.read_text()
         start = css.index('@media (max-width: 600px) {')

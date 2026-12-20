@@ -249,7 +249,7 @@ function resurrection_upgrade(string $directory, bool $apply, callable $report, 
 }
 
 /**
- * The upgrade, as one service (Phase 6 task 5a; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.5). It was the
+ * The upgrade, as one service (Phase 6 task 5a; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.5). It was the
  * body of scripts/upgrade.php: read the configuration, connect, take the install's and maintenance's locks together,
  * run resurrection_upgrade(), release the locks. The command keeps its arguments and its output; the web setup page
  * (task 5b) calls the same function. $GLOBALS['resurrection_upgrade_phase'] names the phase it reached (preflight,

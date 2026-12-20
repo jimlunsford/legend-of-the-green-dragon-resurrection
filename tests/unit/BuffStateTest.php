@@ -7,7 +7,7 @@ use Resurrection\Game\BuffState;
 use Resurrection\Game\TransmutationState;
 use Resurrection\Security\ScalarState;
 
-/** The buff schema against every buff shape the 1.1.2 installer and the shipped code write (docs/SERIALIZED-SCHEMAS-PART2-20261018.md). */
+/** The buff schema against every buff shape the 1.1.2 installer and the shipped code write (docs/history/phase-3/SERIALIZED-SCHEMAS-PART2-20261018.md). */
 final class BuffStateTest extends TestCase
 {
     private const PLAYER = ['attack' => '14', 'defense' => '12', 'level' => '6'];
@@ -110,7 +110,7 @@ final class BuffStateTest extends TestCase
     public function testSuspendedSpecialtyBuffsPassAndNormalize(): void
     {
         // lib/battle-skills.php suspend_buffs() and unsuspend_buffs() (PvP, training) write `suspended` 1 or 0, as 1.1.2's did,
-        // on a specialty buff cast before the fight (docs/SERIALIZED-SCHEMAS-PART3-20261022.md).
+        // on a specialty buff cast before the fight (docs/history/phase-3/SERIALIZED-SCHEMAS-PART3-20261022.md).
         $insult = ['name' => '`^Insult', 'rounds' => 4, 'wearoff' => 'Your victim stops crying and wipes its nose.',
             'roundmsg' => '{badguy} feels dejected and cannot attack as well.', 'badguyatkmod' => 0.5, 'schema' => 'module-specialtythiefskills',
             'fields_calculated' => true, 'used' => 0];

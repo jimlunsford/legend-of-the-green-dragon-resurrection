@@ -58,7 +58,7 @@ function resurrection_char_cleanup_by_key(string $statement, string $key, array 
  * rule: what exists only about the player is deleted; what other players or staff rely on is kept, with the account's
  * ID set to 0 and its name or login replaced by RESURRECTION_DELETED_CHARACTER; bans are kept whole (a ban outliving the
  * account is the point); the game log keeps the expiry record that names the logins it removed (it expires in a month).
- * The treatment of every table is listed in docs/MAINT5-20261201.md.
+ * The treatment of every table is listed in docs/history/maintenance/MAINT5-20261201.md.
  * @param array{login: string, name: string, superuser: int} $account
  * @return list<string> the data cache entries to invalidate
  */

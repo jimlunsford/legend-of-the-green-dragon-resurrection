@@ -1,5 +1,5 @@
 /*
-  Resurrection UI: page behaviors (Phase 6 task 3, S1; docs/PHASE6-TASK3-HARDENING-20261106.md).
+  Resurrection UI: page behaviors (Phase 6 task 3, S1; docs/history/phase-6/PHASE6-TASK3-HARDENING-20261106.md).
 
   Every page and popup loads this file. It does what 1.1.2's inline scripts and inline event handlers (onclick,
   onchange, onsubmit, onkeyup) did, so the pages pass a Content Security Policy that runs only the game's own files.

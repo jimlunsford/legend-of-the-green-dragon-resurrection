@@ -1,4 +1,4 @@
-"""The release package (Phase 6 task 7, docs/PHASE6-TASK7-RC-MATERIALS-20261107.md): scripts/build-release-package.py.
+"""The release package (Phase 6 task 7, docs/history/phase-6/PHASE6-TASK7-RC-MATERIALS-20261107.md): scripts/build-release-package.py.
 
 The zip holds one folder, legend-of-the-green-dragon-resurrection-<version>/ (Phase 6 task 16, R1). Its upload/ holds
 exactly the host guide's "Upload these" list, as tests/tooling/test_host_guide.py reads it (upload_files()), so the

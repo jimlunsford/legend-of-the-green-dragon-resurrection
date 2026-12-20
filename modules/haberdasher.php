@@ -60,7 +60,7 @@ Removed option to have the Haberdashery in any city, because Deimos loves the bu
 */
 
 /*
-Resurrection (maintenance task 26, docs/MAINT26-20261219.md): the archive's version 2.6, file sha256
+Resurrection (maintenance task 26, docs/history/maintenance/MAINT26-20261219.md): the archive's version 2.6, file sha256
 596c28b48243cdd6b0dff4d00e12e549105da8958b1bba36444886f3430bd194, brought to docs/MODULE-AUTHOR-GUIDE.md's rules. Its
 text, names, credit, settings, defaults and hat sizes are 2.6's. What changed, and why, is in docs/CHANGES-FROM-1.1.2.md:
 buying and upgrading are POSTs with the form token and a one-use action token, each one transaction; the amount is a

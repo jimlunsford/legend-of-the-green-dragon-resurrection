@@ -7,7 +7,7 @@ use Resurrection\Http\SettingDescriptor;
 /**
  * Settings the game holds at one value (Phase 6 task 7, S11 interim): requirevalidemail is off whatever the settings
  * table stores, and the settings editor never declares a locked setting, so a form that sends one is refused.
- * docs/PHASE6-TASK7-RC-MATERIALS-20261107.md.
+ * docs/history/phase-6/PHASE6-TASK7-RC-MATERIALS-20261107.md.
  */
 final class LockedSettingsTest extends TestCase
 {

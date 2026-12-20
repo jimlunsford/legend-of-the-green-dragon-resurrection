@@ -268,7 +268,7 @@ function resurrectionmaintenancefixture_dohook($hook, $args) {
         self.assertEqual(0, second.returncode, second.stderr)
         self.assertEqual('already-complete', php_json(second, 'cron.php', stderr=False)['maintenance'])
 
-    # Phase 6 task 5a: web maintenance (webcron.php; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 4).
+    # Phase 6 task 5a: web maintenance (webcron.php; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 4).
     WEBCRON_SETTINGS = ('webcron_enabled', 'webcron_secret_hash', 'webcron_secret_made', 'webcron_last_attempt',
                         'maintenance_day', 'maintenance_last_run')
 
@@ -1864,7 +1864,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         # fills in has a label; every radio button and checkbox sits inside its label (the stylesheet's 44px tap target);
         # the write-mail icon links carry rz-tap and the module list's links sit in an rz-tap-wrap span; each affordable
         # shop item is a button.rz-shop-link. The sizes themselves are measured in a browser
-        # (docs/PHASE6-TASK8-20261112.md); test_ui_forms.StylesheetTest.test_tap_targets holds the rules.
+        # (docs/history/phase-6/PHASE6-TASK8-20261112.md); test_ui_forms.StylesheetTest.test_tap_targets holds the rules.
         class Content(HTMLParser):
             def __init__(self):
                 super().__init__(); self.labels=0; self.controls=[]; self.label_for=set(); self.links=[]; self.buttons=[]; self.spans=[]
@@ -8005,7 +8005,7 @@ function MODULE_dohook($hook,$args) {
         status,body=anonymous('home.php');self.assertEqual(200,status);self.assertNotIn('Upgrade Needed',body)
 
     def test_header_and_footer_links_never_cause_a_bad_nav_http(self):
-        # Phase 5 task 4 (docs/PHASE5-TASK4-HEADER-FOOTER-20261030.md). Mail, MoTD and Petition are real links (a new tab,
+        # Phase 5 task 4 (docs/history/phase-5/PHASE5-TASK4-HEADER-FOOTER-20261030.md). Mail, MoTD and Petition are real links (a new tab,
         # the popup window only an enhancement); following them from a game page, a forest fight included, is no bad nav
         # and leaves the page's allowed navs and restore page as they were. The footer's Credits link appears only where
         # about.php is allowed: always signed out, on home and news, never in the village or a fight. Every page carries
@@ -10233,7 +10233,7 @@ function MODULE_dohook($hook,$args) {
         """Maintenance task 5 (J6, C5): a character with a row in every table that holds one about it, and another account
         those rows name beside it. The character holds the flags its staff authorship needs and is ready to play. Yields
         who, other, login, password, records() (each fixture row's state, by table), whole (that state before the
-        deletion) and treated (that state as the deletion's rule leaves it; docs/MAINT5-20261201.md). Bans are kept
+        deletion) and treated (that state as the deletion's rule leaves it; docs/history/maintenance/MAINT5-20261201.md). Bans are kept
         whole. Removes every row it made."""
         q=self.query; marker=f'M5 {login}'; module='resurrectionm5'+login.lower(); password='Synthetic administrator password'
         who=int(self._security_target(login)); other=int(self._security_target(login+'Other'))

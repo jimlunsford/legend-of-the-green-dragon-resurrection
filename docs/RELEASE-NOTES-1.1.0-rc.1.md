@@ -107,7 +107,7 @@ link, and changed nothing (Known issues, below).
 
 - **A client that keeps no cookies no longer leaves a session file on each visit.** Crawlers, link checkers and uptime
   monitors keep no cookies. `1.0.0` started a PHP session on every page, so each of their requests left a file in the
-  session folder, and on a server with no cleanup the folder grew past a million files (`docs/MAINT1-20261130.md`).
+  session folder, and on a server with no cleanup the folder grew past a million files (`docs/history/maintenance/MAINT1-20261130.md`).
   Now a page keeps a session only for a visit that needs one: a signed-in player, a failed or unconfirmed sign-in, a
   link from an account mail, or a ban's message. A request that brings a session cookie resumes its session as
   before. `cron.php` makes none either.
@@ -236,7 +236,7 @@ New in this release:
 - **People who share one network address share its sign-up count:** a school, an office or a carrier's network can
   make 5 accounts an hour among all of them. An administrator can raise the number.
 
-In the staff pages, found by the admin area survey (maintenance task 8a, `docs/MAINT8A-20261201.md`) and placed in the
+In the staff pages, found by the admin area survey (maintenance task 8a, `docs/history/maintenance/MAINT8A-20261201.md`) and placed in the
 admin area overhaul, which comes after this build:
 
 - **The moderation page's Ban link carries the comment into the ban form's reason escaped twice.** A comment that holds

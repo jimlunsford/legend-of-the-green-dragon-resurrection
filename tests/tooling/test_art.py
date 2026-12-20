@@ -1,4 +1,4 @@
-"""The game's original art in assets/ (Phase 5 task 5, docs/PHASE5-TASK5-IMAGES-20261030.md).
+"""The game's original art in assets/ (Phase 5 task 5, docs/history/phase-5/PHASE5-TASK5-IMAGES-20261030.md).
 
 The art comes from the command chat with its SHA-256 checksums and is committed byte for byte: every file under
 assets/scenes/, assets/portraits/ and assets/icons/ must be one of the files below, unchanged (batch 4's portraits:
@@ -31,7 +31,7 @@ CHECKSUMS = {
     'scenes/fallback.svg': '9869c11fa1588d16db2e5c05774b824e3402409e1f820fa4a891d91a2a6541d5',
     'scenes/forest.svg': '26c9d2b6e12e37030d18de04cf0ff6fb2ecf16dda54df51353c6ca34739389e3',
     'scenes/village.svg': '5113b4c2d7256e9466f72742d1bd41630757f5904b3dd653eb9db1073eda2e06',
-    # Batch 2, the location scenes (Jim, approved 2026-11-01; Phase 5 task 12, docs/PHASE5-TASK12-SCENES-20261105.md).
+    # Batch 2, the location scenes (Jim, approved 2026-11-01; Phase 5 task 12, docs/history/phase-5/PHASE5-TASK12-SCENES-20261105.md).
     'scenes/armor.svg': '115ead5d1ababe762134c2cb6c653b54a00c7e287f628d8b6209897ef7d96f38',
     'scenes/bank.svg': '256923ca0f8cc396c610b6eb825d9a1e2d4be8caaff8bfc7d925afef2573e9d6',
     'scenes/clan.svg': 'b2368ffeb7e15003d7d649094e30ed67bbfc0593419313ac399c8252c890b0ef',
@@ -49,7 +49,7 @@ CHECKSUMS = {
     'scenes/stables.svg': 'e316875b62d063d0ea7b708a7a38e82aa8bc29a6bb3c43b9d684bf6be8bbe48e',
     'scenes/train.svg': '78c2371f80af364d3e1ed01d6edfa0d9c51841fa6e8c28734e98885524b82133',
     'scenes/weapons.svg': '97417d9d10db40dea471030074a08e6d60b719e44c96b32d00129d040fb1d1cf',
-    # Batch 3, the character panel's icons (Jim, approved 2026-11-05; Phase 5 task 13, docs/PHASE5-TASK13-ICONS-20261105.md).
+    # Batch 3, the character panel's icons (Jim, approved 2026-11-05; Phase 5 task 13, docs/history/phase-5/PHASE5-TASK13-ICONS-20261105.md).
     'icons/armor.svg': 'c185a72bb8fb4268a65e700dcc74affdf85c0fbfa562c6805bc1300a5bb4c808',
     'icons/attack.svg': '143c5b73a3d993ef7741f152ac1a67eb410a85e85fee554bfff78f9ceb058c4d',
     'icons/buffs.svg': '20bbc7c6ae06ae8ae6520ac1008880dbcc45ac43fed4059816beb6d8e0d1c1b1',
@@ -69,7 +69,7 @@ CHECKSUMS = {
     'icons/turns.svg': '261ba7b4b15f476a47bb7f28b1f89900ae42328b456b40daa9cf7e4e0c83fc13',
     'icons/weapon.svg': 'c5535706a49bf59fd0be6f29f4d634c9d91ee918fb791adca490676f034eeadc',
 }
-# Batch 4, the foe portraits (Jim, approved 2026-11-05; Phase 5 task 14, docs/PHASE5-TASK14-PORTRAITS-20261105.md): 313
+# Batch 4, the foe portraits (Jim, approved 2026-11-05; Phase 5 task 14, docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md): 313
 # SVGs drawn from the parts kit, too many to list here. Their checksums are assets/portraits/SHA256SUMS, itself pinned
 # here with the kit; tests/tooling/test_portraits.py checks the files against it, the kit and the generator.
 PORTRAIT_KIT = {

@@ -8,7 +8,7 @@ full in `docs/CHANGES-FROM-1.1.2.md`. Read with the rc.4 notes, `docs/RELEASE-NO
 
 ## What changed since 1.0.0-rc.4
 
-Found in the rc.4 server test, 2026-11-18 (`docs/PHASE6-TASK26-20261118.md`).
+Found in the rc.4 server test, 2026-11-18 (`docs/history/phase-6/PHASE6-TASK26-20261118.md`).
 
 - **R12: the training yard no longer leads to a dead end after the day rolls over.** On Jim's server, the game day
   rolled over while he was at the training yard. After he signed in again, the yard showed its Challenge button, and
@@ -42,7 +42,7 @@ Found in the rc.4 server test, 2026-11-18 (`docs/PHASE6-TASK26-20261118.md`).
   - The Dragon's fight already showed Fight and the abilities after an ability (and, as in 1.1.2, no Run from the
     Dragon). Player fights, the training yard and the graveyard offer no abilities.
 
-No dead ends, part 1 (`docs/PHASE6-TASK27-20261118.md`):
+No dead ends, part 1 (`docs/history/phase-6/PHASE6-TASK27-20261118.md`):
 
 - **A refused request no longer leaves a page with nothing to press.** Before, many pages answered an old link, a form
   pressed twice or a choice that was no longer there with a bare line of text and no links. Now every page of the game
@@ -63,7 +63,7 @@ No dead ends, part 1 (`docs/PHASE6-TASK27-20261118.md`):
   now shows that fight, ready to go on, instead of the forest's menu. Nothing is used up. With no fight waiting, the
   forest is as before.
 
-No dead ends, part 2 (`docs/PHASE6-TASK28-20261119.md`):
+No dead ends, part 2 (`docs/history/phase-6/PHASE6-TASK28-20261119.md`):
 
 - **The bundled modules refuse in the game's frame too.** The Dark Horse Tavern and its three games, Cedrik's
   potions, the drinks at the bar, the lovers, Seth's songs, Crazy Audrey, Dag's bounties and the outhouse answered an
@@ -128,4 +128,4 @@ Carried from rc.4:
 - **Licensing (S9): closed by decision.** Jim decided on 2026-11-12 not to seek legal counsel: the project meets the
   licenses as written, and every statement of the credit stays within what they allow (section 4(d) of CC BY-NC-SA
   2.0, quoted in `NOTICE`). The legal review packet was not sent and is kept as a record
-  (`docs/LEGAL-REVIEW-PACKET-20261107.md`). No file is labeled AGPL.
+  (`docs/history/phase-6/LEGAL-REVIEW-PACKET-20261107.md`). No file is labeled AGPL.

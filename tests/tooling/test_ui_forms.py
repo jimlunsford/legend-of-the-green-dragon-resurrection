@@ -1,4 +1,4 @@
-"""Forms, buttons and tables in the Resurrection UI (Phase 5 task 9, docs/PHASE5-TASK9-FORMS-20261031.md).
+"""Forms, buttons and tables in the Resurrection UI (Phase 5 task 9, docs/history/phase-5/PHASE5-TASK9-FORMS-20261031.md).
 
 Static: runs wherever the suite runs (Baseline integrity too). It checks that
 
@@ -319,7 +319,7 @@ class StylesheetTest(unittest.TestCase):
         (module_display_events(), lib/modules.php) is the event-triggers grid, whose cells sit in the middle of each row,
         beside the row's 44px button; the game's other tables set theirs at the top. The rule wins over that one, and no
         other rule names the table. tests/browser/event_triggers.py measures each row in all five places (the result in
-        docs/MAINT22D-20261205.md); tests/tooling/test_event_triggers_http.py checks the class in each."""
+        docs/history/maintenance/MAINT22D-20261205.md); tests/tooling/test_event_triggers_http.py checks the class in each."""
         modules = (ROOT / 'lib' / 'modules.php').read_text()
         start, end = function_body(modules, 'module_display_events')
         self.assertIn('rawoutput("<table cellspacing=\'1\' cellpadding=\'2\' border=\'0\'".resurrection_presentation("event-triggers").">");',
@@ -347,7 +347,7 @@ class StylesheetTest(unittest.TestCase):
 class PhoneTablesTest(unittest.TestCase):
     """Phase 6 task 9: on a phone a label-and-field table stacks (rz-stack) and a player-facing list fits the screen
     (rz-fit); admin tables keep their own scroll box. The classes are styled under the phone breakpoint only, so the
-    desktop layout does not change. The browser check (390 wide, every crawled page) is in docs/PHASE6-TASK9-20261112.md."""
+    desktop layout does not change. The browser check (390 wide, every crawled page) is in docs/history/phase-6/PHASE6-TASK9-20261112.md."""
 
     # Maintenance task 16: the mount and companion forms are grouped under headings, each group a stacking table.
     STACK = {'create.php': 'rawoutput(\'<table class="rz-stack"><tr><td><label for="create-name">',
@@ -398,7 +398,7 @@ class PhoneTablesTest(unittest.TestCase):
     def test_settings_checklist_and_locked_help_links_are_tap_targets_on_a_phone(self):
         """Maintenance task 17 (Game Settings follow-ups): the setup checklist's links (seven at 390) and the links in a
         locked setting's help ("Require valid email" holds two) are at least 44px tall on a phone. The browser's tap-target
-        crawl at 390 measures them (docs/MAINT17-20261203.md); at 3ae7b2b they were text links of the line's height."""
+        crawl at 390 measures them (docs/history/maintenance/MAINT17-20261203.md); at 3ae7b2b they were text links of the line's height."""
         rule = self.phone_rule('.rz-settings-check-text a, .rz-set-locked .rz-set-help a')
         for value in ('display: inline-flex;', 'min-height: var(--touch-target);'):
             self.assertIn(value, rule, value)
@@ -408,7 +408,7 @@ class PhoneTablesTest(unittest.TestCase):
 
     def test_staff_and_translator_links_are_tap_targets_on_a_phone(self):
         """Phase 6 task 18 (N3, N8): the staff tables' sort headers and Edit, Ban and Log links, and translator mode's T
-        links, are at least 44 x 44 on a phone. The browser check measures them at 390 (docs/PHASE6-TASK18-20261114.md);
+        links, are at least 44 x 44 on a phone. The browser check measures them at 390 (docs/history/phase-6/PHASE6-TASK18-20261114.md);
         the about pages' own markup stays 1.1.2's (test_license_text)."""
         rule = self.phone_rule('.rz-content tr.trhead a, .rz-content a.rz-tap-phone, a.t, a.thot')
         for value in ('display: inline-flex;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
@@ -459,7 +459,7 @@ class PhoneTablesTest(unittest.TestCase):
         """Phase 6 task 19 (N3, N8 site-wide): every other target the tap-target crawl found under 44 x 44 at 390, by
         selector, under the phone breakpoint only, with running text the one exemption. The crawl itself
         (tests/browser/tap_targets.py) needs a browser, which CI does not have: it is a local check, and its results are
-        in docs/PHASE6-TASK19-20261115.md."""
+        in docs/history/phase-6/PHASE6-TASK19-20261115.md."""
         rule = self.phone_rule('.rz-content td > a, .rz-content li.rz-comment > a, .rz-content a[href^="moderate.php?area="],\n'
                                '  .rz-content a[href^="motd.php"], .rz-content a[data-rz-append],\n'
                                '  .rz-content a[href^="petition.php?op="]:not(form a), .rz-content a[href^="mail.php?op=write"]:has(> img)')

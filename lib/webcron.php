@@ -1,7 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
- * Web maintenance (Phase 6 task 5a; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 4 and the decisions): a
+ * Web maintenance (Phase 6 task 5a; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 4 and the decisions): a
  * scheduler that can only fetch an address requests webcron.php with a secret, and the game runs the same daily
  * maintenance as cron.php (resurrection_maintenance_run()).
  *

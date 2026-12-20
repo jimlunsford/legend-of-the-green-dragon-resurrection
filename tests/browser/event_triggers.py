@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A developer's "Special event triggers" table, laid out (maintenance task 22d, TESTS 4; docs/MAINT22D-20261205.md).
+"""A developer's "Special event triggers" table, laid out (maintenance task 22d, TESTS 4; docs/history/maintenance/MAINT22D-20261205.md).
 
 In each of the five places that list the triggers (the forest, the village, the gardens, the inn and the graveyard),
 every row of the table is in line: the middle of each chance cell's text is the middle of the row's button, or of the

@@ -22,7 +22,7 @@ final class TrainingCombatStateTest extends TestCase
         $s['enemies'][0]['creaturehealth']=1; $s['enemies'][0]['diddamage']=1;
         self::assertSame($s,TrainingCombatState::read(serialize($s),$this->player(),$this->master()));
     }
-    /** A fight 1.1.2's train.php stored, after its first round (docs/SERIALIZED-SCHEMAS-PART4-20261022.md). */
+    /** A fight 1.1.2's train.php stored, after its first round (docs/history/phase-3/SERIALIZED-SCHEMAS-PART4-20261022.md). */
     private function legacy(): array {
         // Budget 1 (one attack and one defense point at level 1): no attack or defense boost, five extra hit points.
         return ['enemies'=>[array_replace($this->master(),['creatureattack'=>2,'creaturedefense'=>2,'creaturehealth'=>10])+['dead'=>false,'istarget'=>true,'diddamage'=>1]],

@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The fresh install's default settings (lib/installer/installer_default_settings.php) name each setting once
- * (Maintenance task 18; docs/MAINT18-20261204.md): 1.1.2's list named instantexp twice, both 0, so PHP kept one entry and
+ * (Maintenance task 18; docs/history/maintenance/MAINT18-20261204.md): 1.1.2's list named instantexp twice, both 0, so PHP kept one entry and
  * the install stored one row either way. The second was removed; the install stores instantexp as before.
  *
  * Its name sorts after FreshInstallTest's, because one test reads the installed database FreshInstallTest leaves.

@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 
 /**
- * The staff shell (Maintenance task 13, docs/MAINT13-20261202.md; docs/UI-DESIGN-SPEC.md, "Staff screens"): the frame
+ * The staff shell (Maintenance task 13, docs/history/maintenance/MAINT13-20261202.md; docs/UI-DESIGN-SPEC.md, "Staff screens"): the frame
  * every staff page renders in, in place of the player frame. The same template, templates/resurrection.htm, and the same
  * header and footer parts as a player page, checked by prepare_template() and replaced by the safe frame exactly as a
  * player page's are; what differs is what page_footer() puts in their tags:
@@ -308,7 +308,7 @@ function resurrection_staff_shell_label(string $text, string $schema = 'nav'): s
 }
 
 /**
- * The entry the current page belongs to: every staff page and op maps to exactly one (docs/MAINT13-20261202.md, the
+ * The entry the current page belongs to: every staff page and op maps to exactly one (docs/history/maintenance/MAINT13-20261202.md, the
  * map). A module page is its module link's entry ("module:N"); '' when none matches.
  *
  * @param array<string, mixed> $get

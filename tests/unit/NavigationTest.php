@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
 
 /**
- * The navigation (Phase 5 task 6, docs/PHASE5-TASK6-NAVIGATION-20261030.md): navs rendered by the game's own nav code
+ * The navigation (Phase 5 task 6, docs/history/phase-5/PHASE5-TASK6-NAVIGATION-20261030.md): navs rendered by the game's own nav code
  * (addnav(), buildnavs(), private_addnav()) through tests/fixtures/nav-render.php, in a PHP process of its own, with no
  * database.
  *
@@ -15,7 +15,7 @@ require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
  * HTML, popups, and a page that runs out of keys. The new code must give every item the same key.
  *
  * Until Phase 5 task 15 the old skins (jade.htm and Classic.htm) were rendered too, jade.htm's navs byte for byte as at
- * 98fb6ec; the skins are gone, and so is that pin (docs/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
+ * 98fb6ec; the skins are gone, and so is that pin (docs/history/phase-5/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
  *
  * In the new template each key shows as a badge equal to the link's accesskey and aria-keyshortcuts, the badge hidden
  * from assistive technology so the link's name is the label alone; the page's key map (read by assets/ui/keys.js)

@@ -110,7 +110,7 @@ if ($op !== '') {
 }
 
 
-// Maintenance task 17 (docs/MAINT17-20261203.md, "Modules"): Modules opens on the installed modules, active and inactive,
+// Maintenance task 17 (docs/history/maintenance/MAINT17-20261203.md, "Modules"): Modules opens on the installed modules, active and inactive,
 // in one staff list (lib/admin_table.php); a category (cat=, as before) and the modules not installed (show=uninstalled;
 // 1.1.2's landing page) are choices of one filter on the page, which replaced the category links in This page. Each
 // count names one module in the singular. Row actions are named: Activate, Reinstall and Install act at once (a POST with

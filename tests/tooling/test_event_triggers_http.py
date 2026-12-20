@@ -1,4 +1,4 @@
-"""A developer's "Special event triggers" over HTTP (maintenance task 22c; docs/MAINT22C-20261205.md).
+"""A developer's "Special event triggers" over HTTP (maintenance task 22c; docs/history/maintenance/MAINT22C-20261205.md).
 
 With the Developer staff flag (SU_DEVELOPER), the forest, the village, the gardens, the graveyard and the inn list each
 module event under "Special event triggers" (module_display_events(), lib/modules.php). Since the event security work of
@@ -7,10 +7,10 @@ trigger stayed 1.1.2's link, a GET, so every one answered 403 "Invalid form subm
 header also read "nchance", and the slow-event line handle_event() writes for a staff member with Debug output named two
 variables that do not exist there, so an event that took a second or more answered 500.
 
-Since maintenance task 22d (docs/MAINT22D-20261205.md) the slow-event line's "`n" is a line break (debug() writes a
+Since maintenance task 22d (docs/history/maintenance/MAINT22D-20261205.md) the slow-event line's "`n" is a line break (debug() writes a
 line's codes as markup), and for a staff member who also manages modules, whose list holds the events of inactive
 modules, an inactive secured event is named as turned off with no button: handle_event() refuses it, 403 "Event
-unavailable.", as before. Since maintenance task 22e (docs/MAINT22E-20261205.md) every inactive event is: its row is
+unavailable.", as before. Since maintenance task 22e (docs/history/maintenance/MAINT22E-20261205.md) every inactive event is: its row is
 marked turned off with no button and a dash for its normalized chance, handle_event() refuses a trigger naming any of
 them, and an active event's normalized chance is the game's own draw, over active events only.
 

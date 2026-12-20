@@ -1,5 +1,5 @@
 """The About and License pages say what the game is now and who made it, then keep the 1.1.2 authors' text word for
-word (maintenance task 22; docs/MAINT22-20261204.md).
+word (maintenance task 22; docs/history/maintenance/MAINT22-20261204.md).
 
 Jim's brief, DO 1 and DO 2, and his decisions of 2026-12-04 (ROADMAP.md, "1.1.0"): the About page (about.php,
 lib/about/about_default.php) opens with "About Resurrection", what the game is now, and "Who made Resurrection", in

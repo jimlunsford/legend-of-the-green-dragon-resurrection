@@ -2,13 +2,13 @@
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
  * The core settings' declarations, shared by Game Settings (lib/game_settings.php) and the save's validation
- * (lib/typed_editor.php). Maintenance task 11 (docs/MAINT11-20261202.md) put them in ten groups by what an operator is
+ * (lib/typed_editor.php). Maintenance task 11 (docs/history/maintenance/MAINT11-20261202.md) put them in ten groups by what an operator is
  * trying to do, in place of 1.1.2's 28 tabs: each "title" is a group, each "subtitle" a heading inside one, and each
  * setting has a plain label (no comma: the label ends at the first one) and a help line (lib/game_settings.php,
  * resurrection_game_settings_help()). A "note" is shown where it stands; its text is everything before ",note", so it may
  * hold commas. "viewonly" lines show a value the game works out (lib/game_settings.php). Retired from the form in task
  * 11: beta, betaperplayer and charset (their rows stay, because code still reads them). Added: gravefightsperday and
- * pvptimeout, which code read but the form never offered. Maintenance task 12 (docs/MAINT12-20261202.md): permacollect and
+ * pvptimeout, which code read but the form never offered. Maintenance task 12 (docs/history/maintenance/MAINT12-20261202.md): permacollect and
  * tl_maxallowed leave the form with the "Collecting untranslated texts now" line, because nothing applies them in this
  * version (their rows stay); mailsizelimit, inboxlimit and oldmail are bounded. What the form shows for a setting with no
  * stored row is resurrection_core_defaults(), below.

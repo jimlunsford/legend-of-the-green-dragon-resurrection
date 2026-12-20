@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 use Resurrection\Configuration\LegacyConfig;
 
 /**
- * Phase 6 task 2 (B1, docs/PHASE6-TASK2-FIXES-20261106.md): two pages that were a 500 on a working game.
+ * Phase 6 task 2 (B1, docs/history/phase-6/PHASE6-TASK2-FIXES-20261106.md): two pages that were a 500 on a working game.
  *
  * - list.php's Warriors Online view and its op=clan view read hitpoints for the Alive column without selecting it, so a
  *   dead player online made the page fail. Each player now shows Yes, Unconscious (dead, hitpoints left) or No, as

@@ -1,7 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
- * The web setup page, setup.php (Phase 6 task 5b; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3, and the
+ * The web setup page, setup.php (Phase 6 task 5b; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3, and the
  * decisions): a thin front end over the install and upgrade services, resurrection_install_run() and
  * resurrection_upgrade_run(), for a host without a shell. There is no second install or upgrade path here.
  *

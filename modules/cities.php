@@ -5,7 +5,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 // mail ready
 
 /*
-Resurrection (maintenance task 28, docs/MAINT28-20261220.md): the archive's Multiple Cities 1.0 by Eric Stevens, file
+Resurrection (maintenance task 28, docs/history/maintenance/MAINT28-20261220.md): the archive's Multiple Cities 1.0 by Eric Stevens, file
 sha256 61cb3afe1d7035c19bc49da109b2c8c25d80bed601dd7ae1dfa9c50e1f2ff4d9, brought to docs/MODULE-AUTHOR-GUIDE.md's rules.
 Its text, names, credit, hooks, settings, defaults and version are 1.0's, but for two FAQ lines that sent players to
 surfaces this game does not have (Jim's decision of 2026-12-20). What changed, and why, is in docs/CHANGES-FROM-1.1.2.md:

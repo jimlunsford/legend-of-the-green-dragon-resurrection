@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
 use Resurrection\Configuration\LegacyConfig;
 
 /**
- * When the web setup page answers (Phase 6 task 5b; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.2):
+ * When the web setup page answers (Phase 6 task 5b; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.2):
  * resurrection_setup_mode() in lib/setup/guard.php, for each state of the table. Only install (no configuration file),
  * install into an existing configuration whose database is empty, and upgrade (a completed install that is behind)
  * answer; every other state is "none", which the page answers with the empty 404. The configuration file follows S12:

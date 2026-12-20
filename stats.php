@@ -18,7 +18,7 @@ superusernav();
 
 $op = httpget("op");
 
-// Maintenance task 17 (docs/MAINT17-20261203.md, "Stats"): the three views are one filter on the page, in place of This
+// Maintenance task 17 (docs/history/maintenance/MAINT17-20261203.md, "Stats"): the three views are one filter on the page, in place of This
 // page's "Stats Types" links. The landing page is the totals: 1.1.2 offered it twice (the Stats entry and "Totals &
 // Averages", stats.php?op=stats), and op=stats still opens it. Every list is a staff list with a caption and header cells.
 $view = $op === "referers" || $op === "graph" ? $op : "stats";

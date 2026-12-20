@@ -7,7 +7,7 @@ everything there still holds unless this page says otherwise.
 
 ## What changed since 1.0.0-rc.2
 
-Found in the rc.2 server test, 2026-11-16 (`docs/PHASE6-TASK22-20261116.md`).
+Found in the rc.2 server test, 2026-11-16 (`docs/history/phase-6/PHASE6-TASK22-20261116.md`).
 
 - **R10: a refused action is no longer a dead end.** A player whose game day rolled over while they were in the
   forest pressed "Look for Something to Kill" and got a bare text page, "Expired or repeated action.", with no links;
@@ -29,7 +29,7 @@ Found in the rc.2 server test, 2026-11-16 (`docs/PHASE6-TASK22-20261116.md`).
     new day and cleared it. The link answers that only for a player the forest cannot take as they are: dead, with no
     hitpoints, or in a fight. The rollover check now comes before that check, as 1.1.2's search began with the new
     day, so for them too the link begins the new day, and after it the forest works (Phase 6 task 23,
-    `docs/PHASE6-TASK23-RC3-VERSION-20261117.md`).
+    `docs/history/phase-6/PHASE6-TASK23-RC3-VERSION-20261117.md`).
 
 ## Upgrading
 
@@ -73,4 +73,4 @@ Carried from rc.2:
 - **Licensing (S9): closed by decision.** Jim decided on 2026-11-12 not to seek legal counsel: the project meets the
   licenses as written, and every statement of the credit stays within what they allow (section 4(d) of CC BY-NC-SA
   2.0, quoted in `NOTICE`). The legal review packet was not sent and is kept as a record
-  (`docs/LEGAL-REVIEW-PACKET-20261107.md`). No file is labeled AGPL.
+  (`docs/history/phase-6/LEGAL-REVIEW-PACKET-20261107.md`). No file is labeled AGPL.

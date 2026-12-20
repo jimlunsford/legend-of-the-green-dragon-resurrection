@@ -13,7 +13,8 @@ it true:
 
 Links in fenced code blocks and code spans are text, not links, and are not checked. Links to other sites are checked
 once by hand, with a network fetch, and recorded in the task's evidence; these checks never use the network. Records
-are not checked: they link what existed when they were written, and are never rewritten.
+are not checked: they link what existed when they were written, and are rewritten only for a moved document's path
+(maintenance task 30; tests/tooling/doc_moves.py).
 """
 import functools
 import html
@@ -236,7 +237,7 @@ class DocLinksTest(unittest.TestCase):
         for path in ('docs/HOST-GUIDE.md', 'docs/CHANGES-FROM-1.1.2.md', 'docs/SECURITY-STATUS.md', 'docs/MODULE-AUTHOR-GUIDE.md'):
             self.assertIn(path, living)
         self.assertNotIn('docs/COMPATIBILITY-STATUS.md', living)
-        self.assertNotIn('docs/PHASE6-RC-READINESS-20261106.md', living)
+        self.assertNotIn('docs/history/phase-6/PHASE6-RC-READINESS-20261106.md', living)
 
     def test_every_relative_link_in_the_living_documents_resolves(self):
         committed = committed_files()

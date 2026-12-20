@@ -1,4 +1,4 @@
-"""The game with the "Debug output" staff flag on, over HTTP (maintenance task 22b; docs/MAINT22B-20261204.md).
+"""The game with the "Debug output" staff flag on, over HTTP (maintenance task 22b; docs/history/maintenance/MAINT22B-20261204.md).
 
 With the flag (SU_DEBUG_OUTPUT), modulehook() writes a comment on each hook into the page, one line for each argument.
 At e9faf7c it passed every argument that was not an array or an object to substr(), and PHP 8 refuses a null there:
@@ -16,7 +16,7 @@ it (test_staff_shell_http.py's pattern). It never presses a link that changes so
 The staff account crawls every staff page reached from Staff home; both accounts open every page one press from the
 village, and the preferences and mail pages and every page their own links open.
 
-Since maintenance task 22d (docs/MAINT22D-20261205.md) debug() writes a line's colour and line codes as markup: a staff
+Since maintenance task 22d (docs/history/maintenance/MAINT22D-20261205.md) debug() writes a line's colour and line codes as markup: a staff
 member with the flag kills the Green Dragon by the real path, and no debug line on its pages holds a backtick (at a7f5775
 the dragon's lines ended in "`0`n" and "`n"); and the line prefs.php writes for each changed preference shows the posted
 value as text.

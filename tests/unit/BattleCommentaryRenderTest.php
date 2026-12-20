@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 use Resurrection\Configuration\LegacyConfig;
 
 /**
- * The battle screen and the commentary on real pages (Phase 5 task 10, docs/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md).
+ * The battle screen and the commentary on real pages (Phase 5 task 10, docs/history/phase-5/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md).
  *
  * Fights are played through their routes as a player plays them: the entry form's GET, its POST, then each Fight, every
  * POST carrying the tokens of the form the previous page printed, in one PHP session kept across the pages. mt_rand is
@@ -16,13 +16,13 @@ use Resurrection\Configuration\LegacyConfig;
  * round, each labelled; the victory or defeat result block. Until Phase 5 task 15 every battle and commentary page was
  * also rendered in a 1.1.2 skin (jade.htm, by its cookie) and compared byte for byte with what cf13929 printed
  * (tests/fixtures/battle-commentary-old-skin.json); the skins are gone, and so are that test and its fixture
- * (docs/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
+ * (docs/history/phase-5/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
  *
  * Rendering is TemplateRenderTest's and FormsRenderTest's: the PHP CLI over a symlinked tree. An installed database is
  * used as it is; an empty one is installed here with scripts/install.php --modules=none and emptied again afterwards.
  * The settings changed for the fights, the players, their mail, news and comments, and the clan are restored or removed.
  *
- * Phase 5 task 14 (docs/PHASE5-TASK14-PORTRAITS-20261105.md): every foe card shows the foe's portrait, 200x240 with
+ * Phase 5 task 14 (docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md): every foe card shows the foe's portrait, 200x240 with
  * the foe's name as its alt text, and the player's card none: a forest or graveyard creature its own (by creatureid), a
  * training master the master's (by masterid), the Green Dragon its own, a PvP victim their race portrait; with two
  * foes, each card its own.

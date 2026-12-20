@@ -123,7 +123,7 @@ Every bundled font file and its SHA-256 (`tests/tooling/test_ui_tokens.py` check
 
 ## What the release package's `upload/` holds that is not Resurrection's own
 
-Audited in Phase 6 task 16 (2026-11-13, `docs/PHASE6-TASK16-20261113.md`), against `NOTICE` and this file. The
+Audited in Phase 6 task 16 (2026-11-13, `docs/history/phase-6/PHASE6-TASK16-20261113.md`), against `NOTICE` and this file. The
 package's `upload/` is the host guide's "Upload these" list; this file and `NOTICE` travel beside it, at the package's
 top level.
 

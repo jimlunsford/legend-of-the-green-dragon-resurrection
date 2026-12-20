@@ -83,7 +83,7 @@ class ToolingShardTests(unittest.TestCase):
 
     def test_http_jobs_install_and_run_their_shard_only(self):
         # Phase 6 task 9: the shards need only the installed game FreshInstallTest leaves (proved in
-        # docs/PHASE6-TASK9-20261112.md), so an http job no longer runs the whole PHPUnit suite; checks still does.
+        # docs/history/phase-6/PHASE6-TASK9-20261112.md), so an http job no longer runs the whole PHPUnit suite; checks still does.
         workflow = (ROOT / '.github' / 'workflows' / 'modern-core-leg.yml').read_text()
         jobs = dict(re.findall(r'(?ms)^  ([a-z]+):\n(.*?)(?=^  [a-z]+:\n|\Z)', workflow[workflow.index('\njobs:\n'):]))
         self.assertEqual(['checks', 'http', 'result'], list(jobs))

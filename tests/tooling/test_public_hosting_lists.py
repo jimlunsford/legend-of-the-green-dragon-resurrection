@@ -29,6 +29,8 @@ import subprocess
 import unittest
 from unittest import mock
 
+from doc_moves import MOVES, moved
+
 ROOT = Path(__file__).resolve().parents[2]
 GUIDE = ROOT / 'docs' / 'HOST-GUIDE.md'
 STATUS = ROOT / 'docs' / 'SECURITY-STATUS.md'
@@ -120,13 +122,13 @@ def living(path, text=None):
 
 
 def records(paths):
-    """The records among files: the dated evidence and lists in docs/ and the release notes of a version tagged by the
-    lift (its tag on BEFORE_LIFT or an earlier commit). They are kept as written: a later task only appends to them.
+    """The records among files: the dated evidence and lists in docs/ and, since maintenance task 30, in the folders of
+    docs/history/, and the release notes of a version tagged by the lift (its tag on BEFORE_LIFT or an earlier commit). They are kept as written: a later task only appends to them.
     A version tagged after the lift was living at the lift: maintenance task 23 made the 1.1.0 notes state the lift,
     and v1.1.0 was cut after it, so counting it here would compare those notes with their text before the lift, which
     no commit after the v1.1.0 tag could pass (maintenance task 24)."""
     tagged = {name[1:] for name in git('tag', '-l', 'v*', '--merged', BEFORE_LIFT).split()}
-    return [path for path in paths if re.fullmatch(r'docs/[^/]+-\d{8}\.md', path) or
+    return [path for path in paths if re.fullmatch(r'docs/(?:history/[^/]+/)?[^/]+-\d{8}\.md', path) or
             (re.fullmatch(r'docs/RELEASE-NOTES-(.+)\.md', path) and
              re.fullmatch(r'docs/RELEASE-NOTES-(.+)\.md', path).group(1) in tagged)]
 
@@ -300,11 +302,14 @@ class PublicHostingListsTests(unittest.TestCase):
 
     def test_the_records_of_the_old_status_stay_as_written(self):
         # Every record that stated the old status before the lift is unchanged, or only added to (the 22f record and the
-        # gap list are, with the lift), and every published release's notes byte for byte.
+        # gap list are, with the lift), and every published release's notes byte for byte. Maintenance task 30 moved the
+        # dated records to docs/history/ and updated every path to them, and only that (tests/tooling/doc_moves.py): a
+        # record is found at its new place, and compared with its earlier text as moved() brings it forward.
         before = git('ls-tree', '-r', '--name-only', BEFORE_LIFT, 'docs/').splitlines()
         stated = []
         for path in records(before):
-            old = git('show', f'{BEFORE_LIFT}:{path}')
+            old = moved(git('show', f'{BEFORE_LIFT}:{path}'), path)
+            path = MOVES.get(path, path)
             if any(phrase in flat(old).lower() for phrase in OLD):
                 stated.append(path)
                 with self.subTest(path):
@@ -315,20 +320,20 @@ class PublicHostingListsTests(unittest.TestCase):
         # 24 at the lift: the gap list, the version commits' records from Phase 6 task 7 to maintenance task 22f, and
         # the notes of all nine published builds.
         self.assertGreaterEqual(len(stated), 24)
-        for path in ['docs/PUBLIC-HOSTING-GAP-LIST-20261130.md', 'docs/MAINT22F-20261205.md',
-                     'docs/PHASE6-TASK33-1.0.0-VERSION-20261121.md', 'docs/RELEASE-NOTES-1.0.0.md',
+        for path in ['docs/history/maintenance/PUBLIC-HOSTING-GAP-LIST-20261130.md', 'docs/history/maintenance/MAINT22F-20261205.md',
+                     'docs/history/phase-6/PHASE6-TASK33-1.0.0-VERSION-20261121.md', 'docs/RELEASE-NOTES-1.0.0.md',
                      'docs/RELEASE-NOTES-1.1.0-rc.3.md']:
             self.assertIn(path, stated)
         # The changes ledger keeps its rows and adds the lift's, with the old wording and the new.
         ledger = read('docs/CHANGES-FROM-1.1.2.md')
-        self.assertTrue(ledger.startswith(git('show', f'{BEFORE_LIFT}:docs/CHANGES-FROM-1.1.2.md')))
+        self.assertTrue(ledger.startswith(moved(git('show', f'{BEFORE_LIFT}:docs/CHANGES-FROM-1.1.2.md'), 'docs/CHANGES-FROM-1.1.2.md')))
         row = [line for line in ledger.splitlines() if line.startswith('| The public hosting status |')]
         self.assertEqual(1, len(row))
         self.assertIn('"Not certified for public game hosting"', row[0])
         self.assertIn(WORDING, row[0])
         # The security record's history, as written.
         status = read('docs/SECURITY-STATUS.md')
-        then = git('show', f'{BEFORE_LIFT}:docs/SECURITY-STATUS.md')
+        then = moved(git('show', f'{BEFORE_LIFT}:docs/SECURITY-STATUS.md'), 'docs/SECURITY-STATUS.md')
         self.assertEqual(then[then.index(HISTORY):], status[status.index(HISTORY):])
         # The checklist's tag messages: 1.1.0's is first, in the wording, with the bytes and SHA-256 recorded under it by
         # the workflow's recipe; every message there before the lift is still there, byte for byte, the 1.1.0-rc.3
@@ -346,7 +351,7 @@ class PublicHostingListsTests(unittest.TestCase):
         recorded = flat(recorded[:recorded.index('History:')])
         self.assertIn(f'{len(message.encode()):,} bytes with SHA-256 `{hashlib.sha256(message.encode()).hexdigest()}` '
                       "by the release cut workflow's recipe", recorded)
-        earlier = git('show', f'{BEFORE_LIFT}:{CHECKLIST}')
+        earlier = moved(git('show', f'{BEFORE_LIFT}:{CHECKLIST}'), CHECKLIST)
         old_blocks = fences(earlier[earlier.index('## 3. The tag'):earlier.index('## 4. ')])
         new_blocks = fences(third)
         self.assertEqual(message, new_blocks[0])

@@ -4,7 +4,7 @@ namespace Resurrection\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The web setup page's failed-attempt limit (Phase 6 task 5b; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.9):
+ * The web setup page's failed-attempt limit (Phase 6 task 5b; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.9):
  * 10 failures in 15 minutes against one token file, then every attempt against it is refused until the window ends.
  * Install mode has no database yet and counts in a guarded file beside the token file; upgrade mode counts faillog rows
  * with fixed words. The key is the token file's own (the first 16 hex characters of its bytes' SHA-256), so a new token

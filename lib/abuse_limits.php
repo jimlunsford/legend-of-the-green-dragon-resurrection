@@ -2,7 +2,7 @@
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
  * Limits over time on sign-ups, commentary and player mail (Maintenance task 4, Jim's decision J3 of 2026-11-30;
- * docs/MAINT4-20261130.md). Each counts rows the game already stores, in a window that ends now, and each number is a
+ * docs/history/maintenance/MAINT4-20261130.md). Each counts rows the game already stores, in a window that ends now, and each number is a
  * bounded Game Settings value (lib/settings.php):
  *
  * - Sign-ups: the accounts made from one address in an hour, at most signup_hourly (5), in every mode. They are

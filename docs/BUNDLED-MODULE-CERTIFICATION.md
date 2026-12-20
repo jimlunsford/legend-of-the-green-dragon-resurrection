@@ -8,7 +8,7 @@ below, and "Maintenance task 26"). The paragraphs that follow are the Phase 3 re
 
 **Accepted counts: 24 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED (Mystical Powers accepted at descendant `cf6a349`, Modern core 36317455788; see the 2026-10-15 reconciliation below). Lifecycle/metadata: 24 PASS. Modern-core merge: NOT READY. Public hosting: NO.**
 
-This 2026-09-14 continuation updates the original all-BLOCKED checkpoint using new mutation evidence. The earlier Phase 3 history remains in [the original checkpoint](MODERN-CORE-CHECKPOINT-20260913-PHASE3.md). Only the 24 shipped entrypoints are in scope. No archive module was imported. No module is promoted merely because a route renders.
+This 2026-09-14 continuation updates the original all-BLOCKED checkpoint using new mutation evidence. The earlier Phase 3 history remains in [the original checkpoint](history/phase-3/MODERN-CORE-CHECKPOINT-20260913-PHASE3.md). Only the 24 shipped entrypoints are in scope. No archive module was imported. No module is promoted merely because a route renders.
 
 PASS covers the named module in supported bundled use, not arbitrary core/editor routes or public hosting. Find Gold reads server settings, and the shared configuration boundary is now secured; broader administrator editors remain core merge blockers. Optional Cities integration, legacy-column migration and destructive uninstall recovery are outside this fresh-install bundled milestone. A nonsecurity limitation is not invented to disguise a security blocker.
 
@@ -47,7 +47,7 @@ All 24 install, activate, deactivate, reactivate, reinstall and round-trip named
 
 The shared player transaction locks/rechecks the actor, binds changed fields, includes related DML, rolls back invalid currency and restores in-memory state on failure. The current-event contract adds POST/CSRF, a session event generation, consumed intent and persisted completion to seven Forest modules. Outhouse additionally persists the paid/free visit stage. Stories, reward ranges, price formulas and probabilities remain historical except documented invalid-state corrections in the continuation checkpoint.
 
-Real HTTP evidence covers Dag placement, Drinks purchase/editor save, all five Cedrik effects, full Stones choose/bet/draw/settle, seven Forest event routes, Outhouse paid/free/wash, Seth song consumption and forged player-preference namespace rejection. See [route security](CORE-ROUTE-SECURITY.md), [serialized state](SERIALIZED-STATE-AUDIT.md) and [continuation results](MODERN-CORE-CHECKPOINT-20260913-PHASE3-CLOSURE.md).
+Real HTTP evidence covers Dag placement, Drinks purchase/editor save, all five Cedrik effects, full Stones choose/bet/draw/settle, seven Forest event routes, Outhouse paid/free/wash, Seth song consumption and forged player-preference namespace rejection. See [route security](CORE-ROUTE-SECURITY.md), [serialized state](SERIALIZED-STATE-AUDIT.md) and [continuation results](history/phase-3/MODERN-CORE-CHECKPOINT-20260913-PHASE3-CLOSURE.md).
 
 ## Per-module evidence and remaining gates
 
@@ -296,7 +296,7 @@ outcome evidence is complemented by six exact HTTP tests closing Earth Fist,
 Lifetap and shield progression; regeneration/aura transitions and expiration;
 companion ordering, injury and terminal outcomes; all-four-effect natural
 expiration; late-write rollback and fresh retry. See the independent
-[Mystical Powers evidence](MYSTICAL-POWERS-20260927.md).
+[Mystical Powers evidence](history/phase-3/MYSTICAL-POWERS-20260927.md).
 
 - Final supported bundled candidate result: PASS. Exact-head CI acceptance PENDING.
 - 2026-10-15: accepted at descendant `cf6a349` (Modern core 36317455788, Baseline integrity 36317455823), not at the exact candidate. See the reconciliation below.
@@ -305,7 +305,7 @@ expiration; late-write rollback and fresh retry. See the independent
 
 ### specialtythiefskills (1.0): PASS
 
-Shared onboarding, Forest and Dragon specialty authority, exact costs, invalid level/use/state rejection, POST/CSRF, replay, persistence, rollback, New Day restoration, buff schemas and retained Dragon-reset hooks have accepted component evidence through `72ab600`. PASS in supported bundled scope. Accepted TS1/TS2/TS3/TS5 target progression and all-four-effect expiration are complemented by exact combined target-transition, final-active-round, terminal rollback and fresh-retry evidence at `2bfe8fc`. See [the independent decision and exact CI evidence](PHASE3-RECOVERY-20260927.md). Ordinary Forest/general core authority remains a separate merge blocker.
+Shared onboarding, Forest and Dragon specialty authority, exact costs, invalid level/use/state rejection, POST/CSRF, replay, persistence, rollback, New Day restoration, buff schemas and retained Dragon-reset hooks have accepted component evidence through `72ab600`. PASS in supported bundled scope. Accepted TS1/TS2/TS3/TS5 target progression and all-four-effect expiration are complemented by exact combined target-transition, final-active-round, terminal rollback and fresh-retry evidence at `2bfe8fc`. See [the independent decision and exact CI evidence](history/phase-3/PHASE3-RECOVERY-20260927.md). Ordinary Forest/general core authority remains a separate merge blocker.
 
 - Final supported bundled module result: PASS.
 - Exact metadata, descriptors, hooks, dependencies, database tables and prior lifecycle evidence remain in [the JSON record](BUNDLED-MODULE-CERTIFICATION.json).
@@ -390,7 +390,7 @@ defeat settlement, shield simultaneous-lethal victory and mushroom recovery,
 failed Lifetap, all persistent five-round specialty effects, terminal activation
 phase boundaries, and malformed-buff rejection before specialty/ordinary rounds.
 Historical costs, formulas, messages and death/victory behavior are unchanged.
-See [adverse accounting and limits](SPECIALTY-ADVERSE-ACCOUNTING-20260915.md).
+See [adverse accounting and limits](history/phase-3/SPECIALTY-ADVERSE-ACCOUNTING-20260915.md).
 
 All three specialties remain BLOCKED: **21 PASS / 0 limitation / 3 BLOCKED**.
 Dragon/prologue GET authority, dead-target progression, full multi-target terminal
@@ -414,7 +414,7 @@ New final-head acceptance is required and recorded in PR #1.
 
 ## 2026-09-26: Dragon authority and initial defeated-target closure
 
-See [the Dragon execution record](DRAGON-AUTHORITY-20260926.md) for the route inventory, tests, state contracts and independent certification decisions. Dragon now owns POST/CSRF/state-bound transactional combat and stored-outcome continuation; the historical reset preserves modern login generations. The narrow Forest validator accepts consistent dead-A/live-B history, with focused TS2 progression/settlement tests. Remaining Dark Arts companion/fallback, Mystical Powers aura/area/combined ordering, and TS1/3/5 progression/combined-modifier cases prevent promotion. Counts remain **21 PASS / 0 limitation / 3 BLOCKED**. Final exact-head CI evidence is recorded in PR #1; earlier accepted workflow IDs do not validate this new tree.
+See [the Dragon execution record](history/phase-3/DRAGON-AUTHORITY-20260926.md) for the route inventory, tests, state contracts and independent certification decisions. Dragon now owns POST/CSRF/state-bound transactional combat and stored-outcome continuation; the historical reset preserves modern login generations. The narrow Forest validator accepts consistent dead-A/live-B history, with focused TS2 progression/settlement tests. Remaining Dark Arts companion/fallback, Mystical Powers aura/area/combined ordering, and TS1/3/5 progression/combined-modifier cases prevent promotion. Counts remain **21 PASS / 0 limitation / 3 BLOCKED**. Final exact-head CI evidence is recorded in PR #1; earlier accepted workflow IDs do not validate this new tree.
 
 
 ## 2026-09-26 recovery and Thieving Skills continuation
@@ -428,12 +428,12 @@ Counts remain **21 PASS / 0 limitation / 3 BLOCKED**. Thieving Skills still requ
 
 ## 2026-09-27: recovery verified from published history
 
-See [the recovery record](PHASE3-RECOVERY-20260927.md). Exact SHA `72ab600fdc8c959ec3240bdc5abaa72f39bd178e` is ACCEPTED by Modern core 36273713605 and Baseline integrity 36273713736. Both supported targets passed 88 PHPUnit tests / 2,462 assertions, 52 Python/tooling and HTTP tests, 321 PHP lint files, both PHPStan and all Composer gates, with no runtime-matrix failures or skips. The baseline-only job separately skips the database-dependent HTTP class. The Transmutation and authversion regressions remain accepted; Dwarf documentation agrees with JSON. All six recovered commits are retained. New specialty test candidate acceptance is recorded separately; no parent result is substituted for it.
+See [the recovery record](history/phase-3/PHASE3-RECOVERY-20260927.md). Exact SHA `72ab600fdc8c959ec3240bdc5abaa72f39bd178e` is ACCEPTED by Modern core 36273713605 and Baseline integrity 36273713736. Both supported targets passed 88 PHPUnit tests / 2,462 assertions, 52 Python/tooling and HTTP tests, 321 PHP lint files, both PHPStan and all Composer gates, with no runtime-matrix failures or skips. The baseline-only job separately skips the database-dependent HTTP class. The Transmutation and authversion regressions remain accepted; Dwarf documentation agrees with JSON. All six recovered commits are retained. New specialty test candidate acceptance is recorded separately; no parent result is substituted for it.
 
 
 ### Accepted specialty continuation and independent decision
 
-Exact candidate `2bfe8fc3c7cee4a8a8ac0c3647571a318d243634` passes Modern core **36285456622** and Baseline integrity **36285456697**. Both supported targets: 88 PHPUnit tests / 2,462 assertions, **55** Python/tooling and HTTP tests, 321 lint files, zero runtime-matrix failures/skips, all Composer and both PHPStan gates. All three new regression matrices pass. **Thieving Skills is PASS; totals are 22 PASS / 0 limitation / 2 BLOCKED, with 24 lifecycle PASS.** Dark Arts retains companion combat/fallback transition gaps; Mystical Powers retains area-effect progression and aura/companion gaps. Full independent reasoning and exact boundaries are in [the recovery record](PHASE3-RECOVERY-20260927.md). Application source, workflows and serialized readers/writers are unchanged. The 24/24 gate remains open; general combat development has not begun. Phase 3 incomplete, merge NO, hosting NO, PR #1 draft. The final documentation commit requires its own terminal exact-head acceptance recorded in PR #1.
+Exact candidate `2bfe8fc3c7cee4a8a8ac0c3647571a318d243634` passes Modern core **36285456622** and Baseline integrity **36285456697**. Both supported targets: 88 PHPUnit tests / 2,462 assertions, **55** Python/tooling and HTTP tests, 321 lint files, zero runtime-matrix failures/skips, all Composer and both PHPStan gates. All three new regression matrices pass. **Thieving Skills is PASS; totals are 22 PASS / 0 limitation / 2 BLOCKED, with 24 lifecycle PASS.** Dark Arts retains companion combat/fallback transition gaps; Mystical Powers retains area-effect progression and aura/companion gaps. Full independent reasoning and exact boundaries are in [the recovery record](history/phase-3/PHASE3-RECOVERY-20260927.md). Application source, workflows and serialized readers/writers are unchanged. The 24/24 gate remains open; general combat development has not begun. Phase 3 incomplete, merge NO, hosting NO, PR #1 draft. The final documentation commit requires its own terminal exact-head acceptance recorded in PR #1.
 
 
 ## Accepted Dark Arts certification, 2026-09-27
@@ -464,7 +464,7 @@ final settlement, exact-zero Dragon companion death versus overkill, pending
 victory/continuation/cleanup, fallback producer/coexistence, real combined effects,
 natural expiration, terminal ordering, replay, rollback and fresh retry.
 No supported Dark Arts behavior gap remains identified. See
-[DARK-ARTS-COMPANION-20260927.md](DARK-ARTS-COMPANION-20260927.md) for exact tests and
+[DARK-ARTS-COMPANION-20260927.md](history/phase-3/DARK-ARTS-COMPANION-20260927.md) for exact tests and
 historical ordering. This acceptance supersedes its pending-CI decision and the
 earlier Dark Arts blocked checkpoint entries; prior checkpoint history is retained.
 
@@ -490,7 +490,7 @@ ordering, then independently reassess its bundled certification.
 
 24 PASS / 0 limitations / 0 BLOCKED in this candidate; all 24 lifecycle PASS.
 Exact-candidate CI acceptance is pending, so last accepted counts remain 23/0/1.
-The [new evidence](MYSTICAL-POWERS-20260927.md) supersedes earlier MP blockers
+The [new evidence](history/phase-3/MYSTICAL-POWERS-20260927.md) supersedes earlier MP blockers
 without rewriting their history. Phase 3 INCOMPLETE; merge NO; hosting NO.
 
 ## Mystical Powers acceptance reconciliation, 2026-10-15

@@ -4,12 +4,12 @@ namespace Resurrection\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The Game Settings entries that did nothing (Phase 6 task 18, N11; docs/PHASE6-TASK18-20261114.md): task 7's settings
+ * The Game Settings entries that did nothing (Phase 6 task 18, N11; docs/history/phase-6/PHASE6-TASK18-20261114.md): task 7's settings
  * sweep found eight. Each one nothing reads is no longer declared in Game Settings (lib/configuration_descriptors.php).
- * Maintenance task 11 (docs/MAINT11-20261202.md) goes further, by Jim's brief: the eight rows a fresh install wrote that
+ * Maintenance task 11 (docs/history/maintenance/MAINT11-20261202.md) goes further, by Jim's brief: the eight rows a fresh install wrote that
  * nothing reads (task 18's six, dictionary and defaultsuperuser) are no longer written, and upgrade step 0008 deletes them
  * from an existing database; beta, betaperplayer and charset leave the form, and their rows stay, because code still
- * reads them (their readers are named here). Maintenance task 12 (docs/MAINT12-20261202.md) takes permacollect and
+ * reads them (their readers are named here). Maintenance task 12 (docs/history/maintenance/MAINT12-20261202.md) takes permacollect and
  * tl_maxallowed off the form with the line that showed collecttexts: only translator_check_collect_texts() applies them,
  * which 1.1.2's login.php called at each sign-in and sign-out and nothing calls in this version. Their rows stay too.
  * PopupAdminRenderTest checks the rendered page.

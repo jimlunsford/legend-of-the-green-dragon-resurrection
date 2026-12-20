@@ -1,5 +1,5 @@
 <?php
-// Account mail (Phase 6 task 13a, S11; docs/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, section 7). Three
+// Account mail (Phase 6 task 13a, S11; docs/history/phase-6/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, section 7). Three
 // changes, each checked before it is made, so a run stopped after any of them finishes on the next run and changes
 // nothing twice. Its definitions are written out here, never read from shared code. No rows are changed.
 return [

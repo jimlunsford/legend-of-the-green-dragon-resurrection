@@ -18,7 +18,7 @@ addnav("About LoGD","about.php");
 addnav("Game Setup Info","about.php?op=setup");
 addnav("Module Info","about.php?op=listmodules");
 /*
- * Maintenance task 22 (docs/MAINT22-20261204.md; Jim's decision of 2026-12-04): the licenses as they stand today come
+ * Maintenance task 22 (docs/history/maintenance/MAINT22-20261204.md; Jim's decision of 2026-12-04): the licenses as they stand today come
  * first, in plain words, with the license files linked at the tag this version was cut from (resurrection_doc_url(),
  * lib/source_link.php). MightyE's 1.1.2 explanation follows, unchanged, as history; tests/tooling/test_about_pages_http.py
  * compares its strings with the historical tag's. The summary describes the licenses and adds no term of its own: the

@@ -16,7 +16,7 @@ The footer shows "Version: Resurrection 1.2.0-dev, based on LoGD 1.1.2 Dragonpri
 - **MINOR**: a feature or improvement that upgrades cleanly from the previous version, with the upgrade command and no other operator action.
 - **PATCH**: fixes only. No new feature and no changed behavior beyond the fix.
 
-Gameplay, balance, text and the interface change only when a task decides it, one recorded change at a time: each change from 1.1.2 is in `docs/CHANGES-FROM-1.1.2.md` with the old behavior, the new behavior and why (the direction since 2026-10-30, `docs/PHASE5-TASK1-DIRECTION-20261030.md`). A gameplay change takes its number by the rules above, like any other change; the number never decides one.
+Gameplay, balance, text and the interface change only when a task decides it, one recorded change at a time: each change from 1.1.2 is in `docs/CHANGES-FROM-1.1.2.md` with the old behavior, the new behavior and why (the direction since 2026-10-30, `docs/history/phase-5/PHASE5-TASK1-DIRECTION-20261030.md`). A gameplay change takes its number by the rules above, like any other change; the number never decides one.
 
 ## Development, test builds and releases
 
@@ -53,7 +53,7 @@ By SemVer precedence `1.0.0-dev` < `1.0.0-rc.1` < … < `1.0.0-rc.5` < `1.0.0` <
 - A database newer than the code (a downgrade) is refused, by the game and by the upgrade command. The way back is the backup taken before the upgrade.
 - No 1.1.2 database is ever upgraded or migrated. Every Resurrection install starts fresh.
 
-The upgrade steps, how they are written and how the upgrade path is tested are in `upgrades/README.md` and `docs/PHASE4-TASK2-UPGRADE-SYSTEM-20261029.md`. The release upgrade check (`scripts/release-upgrade-check.py`, in Modern core) installs the latest release tag (today `v1.1.0`, a full release) and upgrades it to the commit under test. While that tag is a test build, it also installs the latest full release and upgrades it, so the path every host of that release will take is tested on every change (maintenance task 10, Jim's decision of 2026-12-01); from `1.1.0-rc.1` to `1.1.0-rc.3` that was `v1.0.0`. With no release tag it would report that there is no release yet.
+The upgrade steps, how they are written and how the upgrade path is tested are in `upgrades/README.md` and `docs/history/phase-4/PHASE4-TASK2-UPGRADE-SYSTEM-20261029.md`. The release upgrade check (`scripts/release-upgrade-check.py`, in Modern core) installs the latest release tag (today `v1.1.0`, a full release) and upgrades it to the commit under test. While that tag is a test build, it also installs the latest full release and upgrades it, so the path every host of that release will take is tested on every change (maintenance task 10, Jim's decision of 2026-12-01); from `1.1.0-rc.1` to `1.1.0-rc.3` that was `v1.0.0`. With no release tag it would report that there is no release yet.
 
 ## The historical tag
 

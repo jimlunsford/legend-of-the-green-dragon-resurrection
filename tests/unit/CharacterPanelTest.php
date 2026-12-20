@@ -4,7 +4,7 @@ namespace Resurrection\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The character panel (Phase 5 task 7, docs/PHASE5-TASK7-CHARACTER-PANEL-20261030.md): charstats() rendered by the
+ * The character panel (Phase 5 task 7, docs/history/phase-5/PHASE5-TASK7-CHARACTER-PANEL-20261030.md): charstats() rendered by the
  * game's own code through tests/fixtures/charstats-render.php, in a PHP process of its own, with no database.
  *
  * The template renders a header card (portrait, name, level, race and specialty), the HP (or soulpoints) and XP bars
@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
  *
  * Until Phase 5 task 15 the 1.1.2 skins' panel was pinned from d0f9415 (every old skin, for each player below, byte for
  * byte), and no old skin showed an icon; the skins are gone, and so are those two tests
- * (docs/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
+ * (docs/history/phase-5/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
  */
 final class CharacterPanelTest extends TestCase
 {

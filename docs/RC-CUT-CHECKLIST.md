@@ -1,42 +1,42 @@
 # Cutting a test build or a release: the checklist
 
 How `1.0.0-rc.1` (and any later `1.0.0-rc.N` or `1.0.0`) is cut. Written in Phase 6 task 7 (2026-11-07). For `1.0.0-rc.1`, section 0 is done and section 1 is
-made in Phase 6 task 14 (2026-11-13, `docs/PHASE6-TASK14-RC1-VERSION-20261113.md`), which also brought section 3's tag
+made in Phase 6 task 14 (2026-11-13, `docs/history/phase-6/PHASE6-TASK14-RC1-VERSION-20261113.md`), which also brought section 3's tag
 message up to date. Sections 2 to 4 are done in Phase 6 task 15 (2026-11-13,
-`docs/PHASE6-TASK15-RC1-CUT-20261113.md`): the tag `v1.0.0-rc.1` is on the accepted version commit and the package is
+`docs/history/phase-6/PHASE6-TASK15-RC1-CUT-20261113.md`): the tag `v1.0.0-rc.1` is on the accepted version commit and the package is
 published as a GitHub pre-release. `main` is `1.0.0-rc.1` from the version commit on.
 
 For `1.0.0-rc.2` (Jim's go of 2026-11-16, "the same as rc.1"): section 0 is done, section 1 is made in Phase 6 task 21
-(2026-11-16, `docs/PHASE6-TASK21-RC2-VERSION-20261116.md`), which also writes rc.2's tag message in section 3 and runs
+(2026-11-16, `docs/history/phase-6/PHASE6-TASK21-RC2-VERSION-20261116.md`), which also writes rc.2's tag message in section 3 and runs
 the release cut workflow against a stand-in `origin`. Sections 2 to 4 are done (recorded in Phase 6 task 22,
-`docs/PHASE6-TASK22-20261116.md`): CI accepted the version commit `100103d`, and the release cut workflow, run on Jim's
+`docs/history/phase-6/PHASE6-TASK22-20261116.md`): CI accepted the version commit `100103d`, and the release cut workflow, run on Jim's
 request with task 21's inputs, made the tag `v1.0.0-rc.2`, built the package and published the pre-release. rc.1's
 record below stays as history.
 
 For `1.0.0-rc.3` (Jim's go of 2026-11-16, "same as rc.2"): section 0 is done, section 1 is made in Phase 6 task 23
-(`docs/PHASE6-TASK23-RC3-VERSION-20261117.md`), which also writes rc.3's tag message in section 3 and runs the release
+(`docs/history/phase-6/PHASE6-TASK23-RC3-VERSION-20261117.md`), which also writes rc.3's tag message in section 3 and runs the release
 cut workflow against a stand-in `origin`. Sections 2 to 4 are done (recorded in Phase 6 task 24,
-`docs/PHASE6-TASK24-20261117.md`): CI accepted the version commit `0632351`, and the release cut workflow, run on Jim's
+`docs/history/phase-6/PHASE6-TASK24-20261117.md`): CI accepted the version commit `0632351`, and the release cut workflow, run on Jim's
 request with task 23's inputs, made the tag `v1.0.0-rc.3`, built the package and published the pre-release. rc.1's and
 rc.2's records stay as history.
 
 For `1.0.0-rc.4` (Jim's go of 2026-11-17, "go rc.4"): section 0 is done, section 1 is made in Phase 6 task 25
-(`docs/PHASE6-TASK25-RC4-VERSION-20261117.md`), which also writes rc.4's tag message in section 3 and runs the release
+(`docs/history/phase-6/PHASE6-TASK25-RC4-VERSION-20261117.md`), which also writes rc.4's tag message in section 3 and runs the release
 cut workflow against a stand-in `origin`. Sections 2 to 4 are done (recorded in Phase 6 task 26,
-`docs/PHASE6-TASK26-20261118.md`): CI accepted the version commit `8aa67b8`, and the release cut workflow, run on Jim's
+`docs/history/phase-6/PHASE6-TASK26-20261118.md`): CI accepted the version commit `8aa67b8`, and the release cut workflow, run on Jim's
 request with task 25's inputs, made the tag `v1.0.0-rc.4`, built the package and published the pre-release. rc.1's,
 rc.2's and rc.3's records stay as history.
 
 For `1.0.0-rc.5` (Jim's go of 2026-11-18: rc.5 is cut and server-tested, the same way as rc.4, before `1.0.0`):
-section 0 is done, section 1 is made in Phase 6 task 29 (`docs/PHASE6-TASK29-RC5-VERSION-20261119.md`), which also
+section 0 is done, section 1 is made in Phase 6 task 29 (`docs/history/phase-6/PHASE6-TASK29-RC5-VERSION-20261119.md`), which also
 writes rc.5's tag message in section 3 and runs the release cut workflow against a stand-in `origin`. Sections 2 to 4
-are done (recorded in Phase 6 task 30, `docs/PHASE6-TASK30-20261120.md`): CI accepted the version commit `0dfdb1d`, and
+are done (recorded in Phase 6 task 30, `docs/history/phase-6/PHASE6-TASK30-20261120.md`): CI accepted the version commit `0dfdb1d`, and
 the release cut workflow, run on Jim's request with task 29's inputs, made the tag `v1.0.0-rc.5`, built the package and
 published the pre-release. rc.1's to rc.4's records stay as history. Jim's server test of rc.5 passed on 2026-11-20
 (recorded in Phase 6 task 31).
 
 For `1.0.0` (Jim's decisions of 2026-11-20, recorded in Phase 6 tasks 31 and 32): section 0 is done, section 1 is
-made in Phase 6 task 33 (`docs/PHASE6-TASK33-1.0.0-VERSION-20261121.md`), which also writes 1.0.0's tag message in
+made in Phase 6 task 33 (`docs/history/phase-6/PHASE6-TASK33-1.0.0-VERSION-20261121.md`), which also writes 1.0.0's tag message in
 section 3 and runs the release cut workflow against a stand-in `origin` and a stand-in `gh`. `1.0.0` is a full GitHub
 release, marked Latest; the test builds stay pre-releases. Task 33 changed the release cut workflow
 (`.github/workflows/release-cut.yml`) for it: a test build (`MAJOR.MINOR.PATCH-rc.N`) is published as a pre-release,
@@ -45,23 +45,23 @@ pre-release, not a draft, and what `/releases/latest` returns; any other version
 written. Where a section below says "pre-release", that is what a test build gets; a release gets the full release
 instead. Sections 2 to 4 follow on Jim's go; task 34 is the first commit after the tag (section 5). Sections 2 to 4
 are done: Jim cut `1.0.0` on 2026-11-21 (release cut run 44904200787), recorded in Phase 6 task 34
-(`docs/PHASE6-TASK34-20261121.md`), which also sets `main` to `1.0.1-dev`.
+(`docs/history/phase-6/PHASE6-TASK34-20261121.md`), which also sets `main` to `1.0.1-dev`.
 
 For `1.1.0-rc.1` (Jim's decision of 2026-12-01, in his brief for maintenance task 9: cut `1.1.0-rc.1` now, before the
 admin area overhaul, so that maintenance tasks 2 to 7 get a test on a real server): section 0 is done, section 1 is
-made in maintenance task 9 (`docs/MAINT9-20261201.md`), which also writes `1.1.0-rc.1`'s tag message in section 3 and
+made in maintenance task 9 (`docs/history/maintenance/MAINT9-20261201.md`), which also writes `1.1.0-rc.1`'s tag message in section 3 and
 runs the release cut workflow against a stand-in `origin` and a stand-in `gh`. It is a test build, so the workflow
 publishes it as a pre-release, not marked Latest, and the latest release stays `1.0.0`. Sections 2 to 4 are done
-(recorded in maintenance task 10, `docs/MAINT10-20261202.md`): CI accepted the version commit `380b0de`, and the
+(recorded in maintenance task 10, `docs/history/maintenance/MAINT10-20261202.md`): CI accepted the version commit `380b0de`, and the
 release cut workflow, run on Jim's "start it" (2026-12-01) with task 9's inputs, made the tag `v1.1.0-rc.1`, built the
 package and published the pre-release (run 46782206307). Jim's server test of it passed on 2026-12-01, on PHP 8.4 with
 MariaDB 10.11.14. 1.0.0's records stay as history.
 
 For `1.1.0-rc.2` (Jim's merged plan of 2026-12-03, in his brief for maintenance task 15: maintenance task 18 is the docs
 task and `1.1.0-rc.2`; the cut waits for his "start it"): section 0 is below, section 1 is made in maintenance task 18
-(`docs/MAINT18-20261204.md`), which also writes `1.1.0-rc.2`'s tag message in section 3 and runs the release cut
+(`docs/history/maintenance/MAINT18-20261204.md`), which also writes `1.1.0-rc.2`'s tag message in section 3 and runs the release cut
 workflow against a stand-in `origin` and a stand-in `gh`. It is a test build: a pre-release, not marked Latest, and the
-latest release stays `1.0.0`. Sections 2 to 4 are done (recorded in maintenance task 19, `docs/MAINT18-20261204.md`,
+latest release stays `1.0.0`. Sections 2 to 4 are done (recorded in maintenance task 19, `docs/history/maintenance/MAINT18-20261204.md`,
 "Acceptance and the 1.1.0-rc.2 cut"): CI accepted the version commit `13a8da3`, and the release cut workflow, run on
 Jim's "start it" (2026-12-04) with task 18's inputs, made the tag `v1.1.0-rc.2`, built the package and published the
 pre-release (run 47306870539). Jim's server test of it passed on 2026-12-04, upgraded from `1.1.0-rc.1` on PHP 8.4 with
@@ -70,29 +70,29 @@ name. `1.1.0-rc.1`'s records stay as history.
 
 For `1.1.0-rc.3` (Jim's decision of 2026-12-04, in his brief for maintenance task 19: the sender name in mail before
 `1.1.0`, then a third test build; the cut waits for his "start it"): section 0 is below, section 1 is made in
-maintenance task 19 (`docs/MAINT19-20261204.md`), which also writes `1.1.0-rc.3`'s tag message in section 3 and builds
+maintenance task 19 (`docs/history/maintenance/MAINT19-20261204.md`), which also writes `1.1.0-rc.3`'s tag message in section 3 and builds
 the package as the release cut workflow does. It is a test build: a pre-release, not marked Latest, and the latest
 release stays `1.0.0`. Sections 2 to 4 follow on Jim's go. `1.1.0-rc.2`'s records stay as history. On Jim's decision of
 2026-12-04 (his brief for maintenance task 20) the build is cut once, at maintenance task 22's commit, not at the
 version commit: task 22 brings its notes and tag message up to date and builds that commit's package
-(`docs/MAINT22-20261204.md`), and sections 2 to 4 apply to that commit. On Jim's decision of 2026-12-04 (his brief for
+(`docs/history/maintenance/MAINT22-20261204.md`), and sections 2 to 4 apply to that commit. On Jim's decision of 2026-12-04 (his brief for
 maintenance task 22b) it is cut at maintenance task 22b's commit instead, so that the Debug output staff flag's fix is
 in it: task 22b brings the notes and the checklist up to that commit and builds its package
-(`docs/MAINT22B-20261204.md`), and sections 2 to 4 apply to that commit. On Jim's decision of 2026-12-04 (his brief for
+(`docs/history/maintenance/MAINT22B-20261204.md`), and sections 2 to 4 apply to that commit. On Jim's decision of 2026-12-04 (his brief for
 maintenance task 22c) it is cut at maintenance task 22c's commit instead, so that the Developer flag's event triggers
 work in it: task 22c brings the notes and the checklist up to that commit and builds its package
-(`docs/MAINT22C-20261205.md`), and sections 2 to 4 apply to that commit. On Jim's decision of 2026-12-05 (his brief for
+(`docs/history/maintenance/MAINT22C-20261205.md`), and sections 2 to 4 apply to that commit. On Jim's decision of 2026-12-05 (his brief for
 maintenance task 22d) it is cut at maintenance task 22d's commit instead, so that the three items task 22c found and did
 not change are fixed in it: task 22d brings the notes and the checklist up to that commit and builds its package
-(`docs/MAINT22D-20261205.md`), and sections 2 to 4 apply to that commit. On Jim's decision of 2026-12-05 (his brief for
+(`docs/history/maintenance/MAINT22D-20261205.md`), and sections 2 to 4 apply to that commit. On Jim's decision of 2026-12-05 (his brief for
 maintenance task 22e) it is cut at maintenance task 22e's commit instead, so that the four items task 22d found and did
 not change are fixed in it: task 22e brings the notes and the checklist up to that commit and builds its package
-(`docs/MAINT22E-20261205.md`), and sections 2 to 4 apply to that commit. CI did not accept task 22e's commit
+(`docs/history/maintenance/MAINT22E-20261205.md`), and sections 2 to 4 apply to that commit. CI did not accept task 22e's commit
 (`19f355c`: Modern core 47524115306 failed, on its new test's own helper). On Jim's rule of 2026-12-05 (his brief for
 maintenance task 22f), known bugs are fixed before `1.1.0`, so it is cut at maintenance task 22f's commit instead, with
 that failure and the two items task 22e found and did not change fixed in it: task 22f brings the notes and the
-checklist up to that commit and builds its package (`docs/MAINT22F-20261205.md`), and sections 2 to 4 apply to that
-commit. Sections 2 to 4 are done (recorded in maintenance task 23, `docs/MAINT22F-20261205.md`, "Acceptance and the
+checklist up to that commit and builds its package (`docs/history/maintenance/MAINT22F-20261205.md`), and sections 2 to 4 apply to that
+commit. Sections 2 to 4 are done (recorded in maintenance task 23, `docs/history/maintenance/MAINT22F-20261205.md`, "Acceptance and the
 1.1.0-rc.3 cut"): CI accepted maintenance task 22f's commit `29161f1`, and the release cut workflow, run on Jim's "start
 it" (2026-12-05) with task 22f's inputs, made the tag `v1.1.0-rc.3`, built the package and published the pre-release
 (run 47540290037). Jim's server test of it passed on 2026-12-05, upgraded from `1.1.0-rc.2`, and so did his retest of a
@@ -100,7 +100,7 @@ test mail's From header.
 
 For `1.1.0` (Jim's decisions of 2026-12-04 and 2026-12-05, in his briefs for maintenance tasks 20 and 23: the `1.1.0`
 version commit after the `1.1.0-rc.3` cut and Jim's server test, with the lift of the public hosting restriction):
-section 0 is below, section 1 is made in maintenance task 23 (`docs/MAINT23-1.1.0-VERSION-20261205.md`), which also
+section 0 is below, section 1 is made in maintenance task 23 (`docs/history/maintenance/MAINT23-1.1.0-VERSION-20261205.md`), which also
 writes `1.1.0`'s tag message in section 3 and builds the package as the release cut workflow does. It is a release: the
 workflow publishes it as a full GitHub release marked Latest, as it did `1.0.0`, and the test builds stay
 pre-releases. Sections 2 to 4 follow on Jim's go. `1.1.0-rc.3`'s records stay as history.
@@ -492,13 +492,13 @@ docs/HOST-GUIDE.md.
 (Written in maintenance task 23, 2026-12-05, in 1.0.0's and rc.3's shape, with the public hosting status in Jim's
 wording of 2026-12-05, word for word, its two bold phrases marked with asterisks as he wrote them. Each line checked
 against the code and the documents at the version commit in its evidence doc,
-`docs/MAINT23-1.1.0-VERSION-20261205.md`: 1,540 bytes with SHA-256
+`docs/history/maintenance/MAINT23-1.1.0-VERSION-20261205.md`: 1,540 bytes with SHA-256
 `531309ee837fc65c8839e1dbefffeabf3a4652dc1f35f9fe7ef2128407ee23aa` by the release cut workflow's recipe. Never used:
 the tag message is plain text, where Markdown is not rendered, so the asterisks would have shown as they are. In
 maintenance task 23b, 2026-12-05, the status is the same words in the same order with no Markdown, as in the package's
 `INSTALL.txt`, and the rest of the message is unchanged: 1,532 bytes with SHA-256
 `9ba8716ccbb1808755c21ac3245fb75a16706f28f4360f546e0436430ed03f2c` by the release cut workflow's recipe
-(`docs/MAINT23B-20261205.md`).)
+(`docs/history/maintenance/MAINT23B-20261205.md`).)
 
 - [x] For `1.1.0`: the tag, made by the release cut workflow on Jim's "start it", on maintenance task 23b's commit
       once CI accepts it (not task 23's version commit, `075fb1b`), with the message above byte for byte. Made on
@@ -528,29 +528,29 @@ best effort: docs/RELEASE-NOTES-1.1.0-rc.3.md. Hosting: docs/HOST-GUIDE.md.
 ```
 
 (Written in maintenance task 19, 2026-12-04, in rc.2's shape, with its byte count and SHA-256 in
-`docs/MAINT19-20261204.md`. Never used: on Jim's decision of 2026-12-04 the build is cut at maintenance task 22's
+`docs/history/maintenance/MAINT19-20261204.md`. Never used: on Jim's decision of 2026-12-04 the build is cut at maintenance task 22's
 commit, not at task 19's. Brought up to date in maintenance task 22, 2026-12-04: tasks 20 to 22 added to "New since
 1.1.0-rc.2", and the known issue they closed, some staff actions asking only in the browser, taken out. Each line
-checked against the code and the documents at that commit in its evidence doc, `docs/MAINT22-20261204.md`, with the
+checked against the code and the documents at that commit in its evidence doc, `docs/history/maintenance/MAINT22-20261204.md`, with the
 message's byte count and SHA-256. Checked again in maintenance task 22b, 2026-12-04, at its commit, the one the build
 is cut from: every line still holds, so the message is unchanged, with the same byte count and SHA-256
-(`docs/MAINT22B-20261204.md`). Not used at that commit: on Jim's decision of 2026-12-04 the build is cut at maintenance
+(`docs/history/maintenance/MAINT22B-20261204.md`). Not used at that commit: on Jim's decision of 2026-12-04 the build is cut at maintenance
 task 22c's commit. Checked again in maintenance task 22c, 2026-12-05, at its commit, the one the build is cut from:
 every line still holds, so the message is unchanged, 1,251 bytes with SHA-256
 `6235449c6631ded6c422262debcfad9b7beb1bd733ef134196a291cc82901875` by the release cut workflow's recipe
-(`docs/MAINT22C-20261205.md`). Not used at that commit: on Jim's decision of 2026-12-05 the build is cut at maintenance
+(`docs/history/maintenance/MAINT22C-20261205.md`). Not used at that commit: on Jim's decision of 2026-12-05 the build is cut at maintenance
 task 22d's commit. Checked again in maintenance task 22d, 2026-12-05, at its commit, the one the build is cut from:
 every line still holds, so the message is unchanged, 1,251 bytes with SHA-256
 `6235449c6631ded6c422262debcfad9b7beb1bd733ef134196a291cc82901875` by the release cut workflow's recipe
-(`docs/MAINT22D-20261205.md`). Not used at that commit: on Jim's decision of 2026-12-05 the build is cut at maintenance
+(`docs/history/maintenance/MAINT22D-20261205.md`). Not used at that commit: on Jim's decision of 2026-12-05 the build is cut at maintenance
 task 22e's commit. Checked again in maintenance task 22e, 2026-12-05, at its commit, the one the build is cut from:
 every line still holds, so the message is unchanged, 1,251 bytes with SHA-256
 `6235449c6631ded6c422262debcfad9b7beb1bd733ef134196a291cc82901875` by the release cut workflow's recipe
-(`docs/MAINT22E-20261205.md`). Not used at that commit: CI did not accept it, and on Jim's rule of 2026-12-05 the
+(`docs/history/maintenance/MAINT22E-20261205.md`). Not used at that commit: CI did not accept it, and on Jim's rule of 2026-12-05 the
 build is cut at maintenance task 22f's commit. Checked again in maintenance task 22f, 2026-12-05, at its commit, the
 one the build is cut from: every line still holds, so the message is unchanged, 1,251 bytes with SHA-256
 `6235449c6631ded6c422262debcfad9b7beb1bd733ef134196a291cc82901875` by the release cut workflow's recipe
-(`docs/MAINT22F-20261205.md`). Moved here byte for byte in maintenance task 23.)
+(`docs/history/maintenance/MAINT22F-20261205.md`). Moved here byte for byte in maintenance task 23.)
 
 - [x] For `1.1.0-rc.3`: the tag, made by the release cut workflow on Jim's "start it", on maintenance task 22f's
       commit once CI accepts it, with the message above byte for byte. Made on Jim's "start it" (2026-12-05) by release
@@ -579,7 +579,7 @@ real mail service before 1.1.0: docs/RELEASE-NOTES-1.1.0-rc.2.md. Hosting: docs/
 ```
 
 (Written in maintenance task 18, 2026-12-04, in rc.1's shape. Each line checked against the code and the documents at
-the version commit in its evidence doc, `docs/MAINT18-20261204.md`, with the message's byte count and SHA-256. Moved
+the version commit in its evidence doc, `docs/history/maintenance/MAINT18-20261204.md`, with the message's byte count and SHA-256. Moved
 here byte for byte in maintenance task 19.)
 
 - [x] For `1.1.0-rc.2`: the tag, made by the release cut workflow on Jim's "start it", on maintenance task 18's version
@@ -790,7 +790,7 @@ release cut workflow (`.github/workflows/release-cut.yml`) builds the same packa
 - [x] Build it a second time into another folder; the SHA-256 must match. It matched, in the session and on the runner.
 - [x] Unzip it, copy the contents of `upload/` into an empty docroot (before task 16, the whole zip), install through
       `setup.php`, and play to the village and one forest fight (the run recorded in
-      `docs/PHASE6-TASK7-RC-MATERIALS-20261107.md` is the pattern). Done in task 15: 41 tables, 24
+      `docs/history/phase-6/PHASE6-TASK7-RC-MATERIALS-20261107.md` is the pattern). Done in task 15: 41 tables, 24
       modules with 23 active, the village and one forest fight, the footer showing `1.0.0-rc.1`.
 - [x] For `1.0.0-rc.2`: the same, by the release cut workflow from the tag. Task 21 built the version commit's package
       twice (its SHA-256 is the workflow's `package_sha256` input), installed it fresh through `setup.php`, and
@@ -858,10 +858,10 @@ release cut workflow (`.github/workflows/release-cut.yml`) builds the same packa
 - [x] For `1.1.0-rc.3`: maintenance task 19 built the version commit's package twice (its SHA-256 is the workflow's
       `package_sha256` input), installed it fresh and upgraded the `v1.1.0-rc.2`, `v1.1.0-rc.1` and `v1.0.0` installs
       to it. The cut itself follows on Jim's "start it". Maintenance tasks 22, 22b and 22c did the same for their own
-      commits (`docs/MAINT22-20261204.md`, `docs/MAINT22B-20261204.md`, `docs/MAINT22C-20261205.md`,
-      `docs/MAINT22D-20261205.md`, `docs/MAINT22E-20261205.md`; CI did not accept task 22e's), and maintenance task
+      commits (`docs/history/maintenance/MAINT22-20261204.md`, `docs/history/maintenance/MAINT22B-20261204.md`, `docs/history/maintenance/MAINT22C-20261205.md`,
+      `docs/history/maintenance/MAINT22D-20261205.md`, `docs/history/maintenance/MAINT22E-20261205.md`; CI did not accept task 22e's), and maintenance task
       22f for its own, the one the build is cut from: its package is the workflow's `package_sha256` input
-      (`docs/MAINT22F-20261205.md`).
+      (`docs/history/maintenance/MAINT22F-20261205.md`).
 - [x] Done for `1.1.0-rc.3` by release cut run 47540290037 (2026-12-05T16:08:55Z, on Jim's "start it" of 2026-12-05):
       https://github.com/jimlunsford/legend-of-the-green-dragon-resurrection/releases/tag/v1.1.0-rc.3, "Legend of the
       Green Dragon - Resurrection 1.1.0-rc.3", a pre-release, not a draft and not Latest (published
@@ -874,9 +874,9 @@ release cut workflow (`.github/workflows/release-cut.yml`) builds the same packa
       `v1.1.0`). Maintenance task 23 built the version commit's package twice and once from a clean clone of the commit
       (its SHA-256 is the workflow's `package_sha256` input), installed it fresh and upgraded the `v1.1.0-rc.3`,
       `v1.1.0-rc.2` and `v1.0.0` installs to it. Its `INSTALL.txt` carries the public hosting status in Jim's words
-      (`docs/MAINT23-1.1.0-VERSION-20261205.md`). Maintenance task 23b did the same for its own commit, the one
+      (`docs/history/maintenance/MAINT23-1.1.0-VERSION-20261205.md`). Maintenance task 23b did the same for its own commit, the one
       `1.1.0` is cut from: its package is the workflow's `package_sha256` input, and its `INSTALL.txt` carries the
-      status in the same words with no Markdown (`docs/MAINT23B-20261205.md`).
+      status in the same words with no Markdown (`docs/history/maintenance/MAINT23B-20261205.md`).
 - [x] Done for `1.1.0` by release cut run 47575140154 (2026-12-05T22:08:15Z, on Jim's "start it" of 2026-12-05):
       https://github.com/jimlunsford/legend-of-the-green-dragon-resurrection/releases/tag/v1.1.0, "Legend of the Green
       Dragon - Resurrection 1.1.0", a full release, not a pre-release and not a draft (published 2026-12-05T22:08:29Z),
@@ -915,8 +915,8 @@ release cut workflow (`.github/workflows/release-cut.yml`) builds the same packa
       fixes are planned). For `1.0.0` that is `1.0.1-dev`, in task 34 (Jim's decision of 2026-11-20: after `1.0.0`,
       bug fixes only). Done in Phase 6 task 34 (2026-11-21).
 - [x] Record the tag, the accepted runs and the package's SHA-256 in `ROADMAP.md` and the cut's evidence doc. For
-      `1.0.0`: in `ROADMAP.md`, `docs/PHASE6-TASK33-1.0.0-VERSION-20261121.md` ("Acceptance and the 1.0.0 cut") and
-      `docs/PHASE6-TASK34-20261121.md` (task 34).
+      `1.0.0`: in `ROADMAP.md`, `docs/history/phase-6/PHASE6-TASK33-1.0.0-VERSION-20261121.md` ("Acceptance and the 1.0.0 cut") and
+      `docs/history/phase-6/PHASE6-TASK34-20261121.md` (task 34).
 - [x] For `1.1.0-rc.1`: the next commit's Modern core installs `v1.1.0-rc.1` and upgrades it: the release upgrade check
       takes the highest release tag that is an ancestor of the commit under test, and `v1.1.0-rc.1` sorts after
       `v1.0.0` (`scripts/release-upgrade-check.py`, `precedence()`; shown with `--plan` on the stand-in origin in
@@ -932,15 +932,15 @@ release cut workflow (`.github/workflows/release-cut.yml`) builds the same packa
       `1.1.0`) and never goes back to `1.1.0-dev`, as `docs/VERSIONING.md`, "`main`'s version after a tag", says. Jim's
       brief for maintenance task 9 said the first commit after the cut sets `main`'s version; his brief for maintenance
       task 10 says that was wrong. Maintenance task 10, the first commit after the cut, keeps `1.1.0-rc.1`.
-- [x] Record the tag, the accepted runs and the package's SHA-256 in `ROADMAP.md` and `docs/MAINT9-20261201.md`. Done in
-      maintenance task 10: `ROADMAP.md`, `docs/MAINT9-20261201.md` ("Acceptance and the 1.1.0-rc.1 cut") and
-      `docs/MAINT10-20261202.md`.
+- [x] Record the tag, the accepted runs and the package's SHA-256 in `ROADMAP.md` and `docs/history/maintenance/MAINT9-20261201.md`. Done in
+      maintenance task 10: `ROADMAP.md`, `docs/history/maintenance/MAINT9-20261201.md` ("Acceptance and the 1.1.0-rc.1 cut") and
+      `docs/history/maintenance/MAINT10-20261202.md`.
 - [x] For `1.1.0-rc.2`: the next commit's Modern core installs `v1.1.0-rc.2` and upgrades it, then the latest full
       release, `v1.0.0`, as for `1.1.0-rc.1`. Maintenance task 19's commit is that next commit; its upgrade from
       `v1.1.0-rc.2` runs step 0010. `main` keeps `1.1.0-rc.2` until that commit sets `1.1.0-rc.3`, and never goes back.
       Done: Modern core 47350464119 on `5386b90`, all three legs: `v1.1.0-rc.2`, `v1.0.0` and `HEAD` installed, each
       "upgraded to 5386b90, and the same schema and data as a fresh install (41 tables)" (recorded in maintenance task
-      20, `docs/MAINT19-20261204.md`, "Acceptance"; ticked in maintenance task 22).
+      20, `docs/history/maintenance/MAINT19-20261204.md`, "Acceptance"; ticked in maintenance task 22).
 - [x] For `1.1.0-rc.3`: the next commit's Modern core installs `v1.1.0-rc.3` and upgrades it, then the latest full
       release, `v1.0.0`, as for `1.1.0-rc.2`. That commit also gives `CHANGELOG.md`'s `1.1.0-rc.3` entry the tag's
       date in place of "not yet cut": `test_project_documents.py` checks every release tag's entry and date, so it
@@ -954,7 +954,7 @@ release cut workflow (`.github/workflows/release-cut.yml`) builds the same packa
       (`scripts/release-upgrade-check.py`, `choose_releases()`). Maintenance task 24's commit is that next commit: on
       every leg its `checks` job prints "Release upgrade check: v1.1.0 installed, upgraded to <commit>, and the same
       schema and data as a fresh install (41 tables)", then "Release upgrade check: HEAD installed, upgraded to
-      <commit>, …" (both shown locally in maintenance task 24, `docs/MAINT24-20261205.md`). Its Modern core run is the
+      <commit>, …" (both shown locally in maintenance task 24, `docs/history/maintenance/MAINT24-20261205.md`). Its Modern core run is the
       check, recorded in the task after it.
 - [x] For `1.1.0`: that commit also gives `CHANGELOG.md`'s `1.1.0` entry the tag's date in place of "not yet cut", as
       above: 2026-12-05, the tag's date in UTC. Done in maintenance task 24.
@@ -963,7 +963,7 @@ release cut workflow (`.github/workflows/release-cut.yml`) builds the same packa
       2026-12-05: bug fixes and named tasks only, as after `1.0.0`); `project.json`'s phase stays `released` and its
       public hosting flag stays true. Done in maintenance task 24 (2026-12-05).
 - [x] For `1.1.0`: record the tag, the accepted runs and the package's SHA-256 in `ROADMAP.md` and
-      `docs/MAINT23B-20261205.md`, the evidence doc of the commit it is cut from, in the task after the cut. Done in
-      maintenance task 24: `ROADMAP.md`, `docs/MAINT23B-20261205.md` ("Acceptance"),
-      `docs/MAINT23-1.1.0-VERSION-20261205.md` ("Acceptance and the 1.1.0 cut", the cut recorded in its version
-      commit's record, as `1.0.0`'s was) and `docs/MAINT24-20261205.md`.
+      `docs/history/maintenance/MAINT23B-20261205.md`, the evidence doc of the commit it is cut from, in the task after the cut. Done in
+      maintenance task 24: `ROADMAP.md`, `docs/history/maintenance/MAINT23B-20261205.md` ("Acceptance"),
+      `docs/history/maintenance/MAINT23-1.1.0-VERSION-20261205.md` ("Acceptance and the 1.1.0 cut", the cut recorded in its version
+      commit's record, as `1.0.0`'s was) and `docs/history/maintenance/MAINT24-20261205.md`.

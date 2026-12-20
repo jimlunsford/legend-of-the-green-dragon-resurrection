@@ -93,7 +93,7 @@ function resurrection_admin_post(string $label, string $url, string $fields): st
 }
 
 /**
- * Maintenance task 20 (docs/MAINT20-20261204.md; docs/UI-DESIGN-SPEC.md, "Staff screens"): a one-way staff action asks
+ * Maintenance task 20 (docs/history/maintenance/MAINT20-20261204.md; docs/UI-DESIGN-SPEC.md, "Staff screens"): a one-way staff action asks
  * on a page from the server, and nowhere else. The action's handler calls this once it has checked the request (its CSRF
  * token, and its one-use intent, spent, where the action has one) and before it changes anything.
  *

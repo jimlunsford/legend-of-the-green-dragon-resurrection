@@ -4,7 +4,7 @@ namespace Resurrection\Tests;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Sign-in throttling (Phase 6 task 18, F4; lib/signin_throttle.php, docs/PHASE6-TASK18-20261114.md): the three limits
+ * Sign-in throttling (Phase 6 task 18, F4; lib/signin_throttle.php, docs/history/phase-6/PHASE6-TASK18-20261114.md): the three limits
  * counted from faillog (one name from one address, one address, one name from every address), each a bounded Game
  * Settings value; the requester key is REMOTE_ADDR (the IPv4 address or the IPv6 /64), never X-Forwarded-For; the
  * throttled attempt's own row counts against nothing; an unknown name is checked against a hash of the same cost, so it

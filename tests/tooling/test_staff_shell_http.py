@@ -1,4 +1,4 @@
-"""The staff shell and its navigation over HTTP (Maintenance task 13; docs/MAINT13-20261202.md).
+"""The staff shell and its navigation over HTTP (Maintenance task 13; docs/history/maintenance/MAINT13-20261202.md).
 
 Every page only staff can open renders in one staff shell: the game's header with a Staff mark and the Mail control and
 no character panel; a side navigation (Staff home; Players, World, Game and Records; Back to the game) that lists only
@@ -11,7 +11,7 @@ frame and the Grotto holds the links, and passes with the task.
 tests/fixtures/staff-links-b2780d0.json is what b2780d0 offered: one page of each kind (kind()) that an administrator and
 a moderator reached by links from the Grotto, each with the path of addresses that reached it and its navigation links
 (address, hotkey, label), recorded by crawl() on b2780d0 on a fresh install with this class's administrator, moderator
-and player, its petition and its modules (docs/MAINT13-20261202.md, "The record of b2780d0's links"). Addresses are
+and player, its petition and its modules (docs/history/maintenance/MAINT13-20261202.md, "The record of b2780d0's links"). Addresses are
 compared as normal() gives them: the game's c= counter dropped and this class's own rows named ({player}, {petition}).
 
 The test of each entry from each page presses every entry a page shows, one after another, from that page: before each

@@ -214,7 +214,7 @@ cited doc. Changes that only make old behavior work on modern PHP or databases, 
 | `main`'s version after a tag | No rule | After `v1.0.0-rc.N`, `main` keeps `1.0.0-rc.N` until the next cut's version commit; after `v1.0.0`, the next commit sets the next `-dev` number | A `-dev` version sorts before every rc, so going back would make a newer build look older | `docs/VERSIONING.md`, `docs/RC-CUT-CHECKLIST.md` |
 
 Not a change from 1.1.2, recorded here because the cut depends on it: what stands between `main` and the
-`v1.0.0-rc.1` tag is task 7's CI acceptance, counsel's answers to `docs/LEGAL-REVIEW-PACKET-20261107.md` (S9) and any
+`v1.0.0-rc.1` tag is task 7's CI acceptance, counsel's answers to `docs/history/phase-6/LEGAL-REVIEW-PACKET-20261107.md` (S9) and any
 wording change they bring, Jim's go, the version commit and its CI acceptance, and then the tag and the package
 (`ROADMAP.md`, Phase 6; `docs/RC-CUT-CHECKLIST.md`).
 
@@ -240,7 +240,7 @@ wording change they bring, Jim's go, the version commit and its CI acceptance, a
 | CI's `http` jobs (not part of the game) | n/a | Each runs `FreshInstallTest` (the install its shard needs) and its shard; the full PHPUnit suite runs once per leg, in `checks`. Five shards per leg, 14 jobs, from a durations table of each test's largest time over two runs, both legs | Two PHP 8.5 shards took more than 21 minutes at `3dba4d1` | `.github/workflows/modern-core-leg.yml`, `scripts/tooling-shards.py`, `tests/tooling/shard-durations.json` |
 
 Task 7 is accepted at `01cd708` (Modern core 42365272202, Baseline integrity 42365272387). What stands between `main`
-and the `v1.0.0-rc.1` tag now: counsel's answers to `docs/LEGAL-REVIEW-PACKET-20261107.md` (S9) and any wording change
+and the `v1.0.0-rc.1` tag now: counsel's answers to `docs/history/phase-6/LEGAL-REVIEW-PACKET-20261107.md` (S9) and any wording change
 they bring, Jim's go, the version commit and its CI acceptance, and then the tag and the package.
 
 ### Phase 6 task 10: the security record and the module author guide (S13, S10)
@@ -252,7 +252,7 @@ they bring, Jim's go, the version commit and its CI acceptance, and then the tag
 | The module settings hooks `validatesettings` and `mod-dyn-settings` | Saving a module's settings in the module manager called `validatesettings` with the posted values, so a module could change them or refuse the save (`configuration.php` line 93 at the tag); showing the form called `mod-dyn-settings`, so a module could change the settings listed (line 148). No bundled module registered either | Neither fires. A module's settings are checked by their declared types (`SettingDescriptor::declare()`, `resurrection_settings_rules()` in `lib/typed_editor.php`), and a declaration of a type the editor does not know is refused. Not changed in this task: removed on 2026-09-13 with the typed settings editor (`5c16f53`), and missing from this ledger until the guide's hook list found it | The raw save wrote whatever the form sent; the typed editor validates each declared value | `lib/typed_editor.php`, `src/Http/SettingDescriptor.php`, `docs/MODULE-AUTHOR-GUIDE.md` ("What 1.1.2 had that is gone") |
 
 Task 9 is accepted at `2a6e2a7` (Modern core 43181214497, all 14 jobs; Baseline integrity 43181214600). What stands
-between `main` and the `v1.0.0-rc.1` tag now: counsel's answers to `docs/LEGAL-REVIEW-PACKET-20261107.md` (S9) and any
+between `main` and the `v1.0.0-rc.1` tag now: counsel's answers to `docs/history/phase-6/LEGAL-REVIEW-PACKET-20261107.md` (S9) and any
 wording change they bring, Jim's go, the version commit and its CI acceptance, and then the tag and the package.
 
 ### Phase 6 task 11: the credit stated within the license (S9 by decision), the installer's 403 text
@@ -320,7 +320,7 @@ Task 13c is accepted at `0c034db` (Modern core 43369500162, all 14 jobs; Baselin
 complete. On Jim's go of 2026-11-13, the version commit sets the version to `1.0.0-rc.1` (`src/Version.php`,
 `project.json` with `phase` `release-candidate`, `docs/VERSIONING.md`), so the footer and the home page show "Version:
 Resurrection 1.0.0-rc.1, based on LoGD 1.1.2 Dragonprime Edition". No game behavior changes. The release notes are
-dated and no longer a draft (`docs/PHASE6-TASK14-RC1-VERSION-20261113.md`).
+dated and no longer a draft (`docs/history/phase-6/PHASE6-TASK14-RC1-VERSION-20261113.md`).
 
 What stands between `main` and the `v1.0.0-rc.1` tag now: this commit's CI acceptance; then the tag and the package
 (`docs/RC-CUT-CHECKLIST.md`, sections 2 to 5).
@@ -328,14 +328,14 @@ What stands between `main` and the `v1.0.0-rc.1` tag now: this commit's CI accep
 ### Phase 6 task 15: the `v1.0.0-rc.1` tag and pre-release
 
 Task 14 is accepted at `2bbc69d`. The annotated tag `v1.0.0-rc.1` is on it, and the package is published as a GitHub
-pre-release (`docs/PHASE6-TASK15-RC1-CUT-20261113.md`). No game behavior changes. Accepted at `95ae3f3`, Modern core
+pre-release (`docs/history/phase-6/PHASE6-TASK15-RC1-CUT-20261113.md`). No game behavior changes. Accepted at `95ae3f3`, Modern core
 43461940045 (all 14 jobs; the release upgrade check installed `v1.0.0-rc.1` and upgraded it on both legs), Baseline
 integrity 43461939958.
 
 ### Phase 6 task 16: rc.1 server-test fixes, part 1 (R1 to R3)
 
 Found while installing `1.0.0-rc.1` on a real server (`ROADMAP.md`, "Found in the rc.1 server test";
-`docs/PHASE6-TASK16-20261113.md`). No gameplay, balance or text a player sees changes.
+`docs/history/phase-6/PHASE6-TASK16-20261113.md`). No gameplay, balance or text a player sees changes.
 
 | Area | 1.1.2 | Before (rc.1) | Now | Why | Source |
 |---|---|---|---|---|---|
@@ -346,7 +346,7 @@ Found while installing `1.0.0-rc.1` on a real server (`ROADMAP.md`, "Found in th
 ### Phase 6 task 17: rc.1 server-test fixes, part 2 (R4, R5, the provenance note)
 
 Task 16 is accepted at `b932b10` (Modern core 43489858662, all 14 jobs; Baseline integrity 43489858524). On Jim's
-decisions of 2026-11-13 (`ROADMAP.md`; `docs/PHASE6-TASK17-20261113.md`). No gameplay, balance or text a player sees
+decisions of 2026-11-13 (`ROADMAP.md`; `docs/history/phase-6/PHASE6-TASK17-20261113.md`). No gameplay, balance or text a player sees
 changes; the version stays `1.0.0-rc.1`.
 
 | Area | 1.1.2 | Before (rc.1) | Now | Why | Source |
@@ -359,7 +359,7 @@ changes; the version stays `1.0.0-rc.1`.
 ### Phase 6 task 18: the four known-issue fixes (sign-in throttling, N11, N1, N3 and N8)
 
 Task 17 is accepted at `350a19e` (Modern core 43562699294, all 14 jobs; Baseline integrity 43562699280). The four
-known-issue fixes of Jim's finish line (decision 1 of 2026-11-13; `docs/PHASE6-TASK18-20261114.md`). No gameplay or
+known-issue fixes of Jim's finish line (decision 1 of 2026-11-13; `docs/history/phase-6/PHASE6-TASK18-20261114.md`). No gameplay or
 balance changes; the version stays `1.0.0-rc.1`.
 
 | Area | 1.1.2 | Before (rc.1) | Now | Why | Source |
@@ -376,7 +376,7 @@ balance changes; the version stays `1.0.0-rc.1`.
 ### Phase 6 task 18's fix: upgrade step 0002 and the Delete buttons
 
 Task 18's CI at `f198947` failed (Modern core 43598841618, 12 of 14 jobs): an rc.1 database upgraded to it lacked the
-three sign-in limit rows a fresh install writes (`docs/PHASE6-TASK18-20261114.md`, "CI failure and fix"). No gameplay
+three sign-in limit rows a fresh install writes (`docs/history/phase-6/PHASE6-TASK18-20261114.md`, "CI failure and fix"). No gameplay
 or balance changes; the version stays `1.0.0-rc.1`.
 
 | Area | 1.1.2 | Before (task 18) | Now | Why | Source |
@@ -388,7 +388,7 @@ or balance changes; the version stays `1.0.0-rc.1`.
 
 Task 18 is accepted at `067c7f8`, through its fix (Modern core 43611915640, all 14 jobs; Baseline integrity
 43611915631). Task 18 fixed the tap targets the review named and found five more editors with small Edit links; this
-task measures every page once and closes N3 and N8 (`docs/PHASE6-TASK19-20261115.md`). No gameplay, balance or text
+task measures every page once and closes N3 and N8 (`docs/history/phase-6/PHASE6-TASK19-20261115.md`). No gameplay, balance or text
 changes; the version stays `1.0.0-rc.1`.
 
 | Area | 1.1.2 | Before (task 18) | Now | Why | Source |
@@ -398,7 +398,7 @@ changes; the version stays `1.0.0-rc.1`.
 ### Phase 6 task 20: rc.1 server-test fixes, part 3 (R6 to R9)
 
 Task 19 is accepted at `c6a89d7` (Modern core 43744470931, all 14 jobs; Baseline integrity 43744470902). Found in Jim's
-rc.1 server test on 2026-11-15 (`ROADMAP.md`, R6 to R9; `docs/PHASE6-TASK20-20261116.md`). One new line a player sees
+rc.1 server test on 2026-11-15 (`ROADMAP.md`, R6 to R9; `docs/history/phase-6/PHASE6-TASK20-20261116.md`). One new line a player sees
 (R8); no gameplay or balance changes; the Dark Horse games are unchanged; the version stays `1.0.0-rc.1`.
 
 | Area | 1.1.2 | Before (rc.1) | Now | Why | Source |
@@ -418,7 +418,7 @@ Task 20 is accepted at `27c3f94` (Modern core 43789198080, all 14 jobs; Baseline
 `release-candidate`, `docs/VERSIONING.md`), so the footer and the home page show "Version: Resurrection 1.0.0-rc.2,
 based on LoGD 1.1.2 Dragonprime Edition", and the links the game prints to the host guide point at the `v1.0.0-rc.2`
 tag. No game behavior changes. The rc.2 release notes are dated and no longer a draft, and rc.2's tag message is in
-`docs/RC-CUT-CHECKLIST.md`, section 3 (`docs/PHASE6-TASK21-RC2-VERSION-20261116.md`).
+`docs/RC-CUT-CHECKLIST.md`, section 3 (`docs/history/phase-6/PHASE6-TASK21-RC2-VERSION-20261116.md`).
 
 What stands between `main` and the `v1.0.0-rc.2` tag now: this commit's CI acceptance; then Jim runs the release cut
 workflow, which makes the tag, the package and the pre-release (`docs/RC-CUT-CHECKLIST.md`, sections 2 to 5).
@@ -427,7 +427,7 @@ workflow, which makes the tag, the package and the pre-release (`docs/RC-CUT-CHE
 
 Task 21 is accepted at `100103d` (Modern core 43852203138, all 14 jobs; Baseline integrity 43852203104), and
 `1.0.0-rc.2` is cut (tag `v1.0.0-rc.2`, `147ad5a`, by the release cut workflow, run 43944843726). Found in Jim's rc.2
-server test on 2026-11-16 (`ROADMAP.md`, R10; `docs/PHASE6-TASK22-20261116.md`). No gameplay or balance changes; one
+server test on 2026-11-16 (`ROADMAP.md`, R10; `docs/history/phase-6/PHASE6-TASK22-20261116.md`). No gameplay or balance changes; one
 new page a player can see (the refusal); the version stays `1.0.0-rc.2`.
 
 | Area | 1.1.2 | Before (rc.2) | Now | Why | Source |
@@ -443,7 +443,7 @@ Task 22 is accepted at `088b43c` (Modern core 43971175438, all 14 jobs; Baseline
 based on LoGD 1.1.2 Dragonprime Edition", and the links the game prints to the host guide point at the `v1.0.0-rc.3`
 tag. The rc.3 release notes are dated and no longer a draft, and rc.3's tag message is in `docs/RC-CUT-CHECKLIST.md`,
 section 3. One behavior change, on Jim's choice of 2026-11-16 to fix it in this commit
-(`docs/PHASE6-TASK23-RC3-VERSION-20261117.md`):
+(`docs/history/phase-6/PHASE6-TASK23-RC3-VERSION-20261117.md`):
 
 | Area | 1.1.2 | Before (task 22) | Now | Why | Source |
 |---|---|---|---|---|---|
@@ -458,7 +458,7 @@ Task 23 is accepted at `0632351` (Modern core 43999468955, all 14 jobs; Baseline
 `v1.0.0-rc.3` from it (release cut run 44055317395). On his rc.3 server on 2026-11-17 (level 2, 10 forest fights), the
 new day's Continue answered the plain 409 "Forest combat unavailable. Stored state was preserved; reload for a fresh
 form, or request operator repair if it remains invalid.", with no link (`ROADMAP.md`, R11;
-`docs/PHASE6-TASK24-20261117.md`). He was in a fight when the game day rolled over: the search link began the new day
+`docs/history/phase-6/PHASE6-TASK24-20261117.md`). He was in a fight when the game day rolled over: the search link began the new day
 (task 23) and stayed the return page, so Continue went to it, and a search while a fight is stored was refused,
 plainly. No balance changes; the version stays `1.0.0-rc.3`.
 
@@ -469,7 +469,7 @@ plainly. No balance changes; the version stays `1.0.0-rc.3`.
 | The forest's other refusals (400 "Invalid Forest action.", 409 "Forest combat unavailable. ...", 500 "Forest action was not completed. ...", and the specialty round's 400, 409 and 500) | No such refusals | Bare text with no link | The same status and message in the game's frame, with one way out: back to the fight while one is stored and valid, else the forest while the forest works for the player, else the village (the Shades for the dead), made the return page. Only the navigation is written; a 500 is still logged (`FailureLog`). Pages outside forced navigation keep the plain text | The same dead end as R10, for any kept page, `badnav.php` replay or Continue that lands on a refused forest page | `lib/web_security.php` (`resurrection_refuse_page()`), `lib/forest_combat.php`, `lib/specialty_combat.php`, `tests/tooling/test_web_application.py` (`test_a_refused_forest_page_answers_in_the_game_frame_with_a_way_out_http`) |
 
 `forest.php` with no `op` still shows the forest, as 1.1.2's did, while a fight is stored: its search links now lead to
-that fight. Other pages that refuse with bare text are listed, not changed, in `docs/PHASE6-TASK24-20261117.md`.
+that fight. Other pages that refuse with bare text are listed, not changed, in `docs/history/phase-6/PHASE6-TASK24-20261117.md`.
 
 ### Phase 6 task 25: the `1.0.0-rc.4` version commit
 
@@ -480,7 +480,7 @@ Task 24 is accepted at `91559fa` (Modern core 44126961634, all 14 jobs; Baseline
 `v1.0.0-rc.4` tag. The rc.4 release notes are dated and no longer a draft, and rc.4's tag message is in
 `docs/RC-CUT-CHECKLIST.md`, section 3. No behavior change; no stored row changes, so no upgrade step. Jim's decision of
 2026-11-17 keeps `forest.php` with no `op` showing the forest menu while a fight is stored, as 1.1.2 did, for `1.0.0`
-(`docs/PHASE6-TASK25-RC4-VERSION-20261117.md`).
+(`docs/history/phase-6/PHASE6-TASK25-RC4-VERSION-20261117.md`).
 
 What stands between `main` and the `v1.0.0-rc.4` tag now: this commit's CI acceptance; then Jim runs the release cut
 workflow, which makes the tag, the package and the pre-release (`docs/RC-CUT-CHECKLIST.md`, sections 2 to 5).
@@ -489,7 +489,7 @@ workflow, which makes the tag, the package and the pre-release (`docs/RC-CUT-CHE
 
 Task 25 is accepted at `8aa67b8` (Modern core 44141402100, all 14 jobs; Baseline integrity 44141401926), and Jim cut
 `v1.0.0-rc.4` from it (release cut run 44146251504). On his rc.4 server on 2026-11-18 he found two dead ends
-(`ROADMAP.md`, R12 and R13; `docs/PHASE6-TASK26-20261118.md`). R12: the game day rolled over at the training yard;
+(`ROADMAP.md`, R12 and R13; `docs/history/phase-6/PHASE6-TASK26-20261118.md`). R12: the game day rolled over at the training yard;
 after signing in again the yard showed its Challenge form, and Challenge answered the bare 409 "Training unavailable.
 Stored state was preserved. Reload for a fresh form, or request operator repair if state remains invalid.", with no
 link. R13: in a forest fight, after a special ability's round, the page had only Continue, and after the day's last use
@@ -507,7 +507,7 @@ nothing to press. No balance changes; no stored row changes, so no upgrade step;
 
 The other places that offer abilities were checked: the Dragon's round already shows its Fight, autofight and abilities
 (and, as in 1.1.2, no Run); PvP, training and the graveyard offer none. The sweep of the other pages a player reaches
-for a refusal before `checkday()` found no other (`docs/PHASE6-TASK26-20261118.md`, "The sweep").
+for a refusal before `checkday()` found no other (`docs/history/phase-6/PHASE6-TASK26-20261118.md`, "The sweep").
 
 ### Phase 6 task 27: no dead ends, part 1 (the game's own refusals, the player wording, the forest with no op)
 
@@ -516,7 +516,7 @@ Task 26 is accepted at `8ab8888` (Modern core 44337851502, all 14 jobs; Baseline
 rc.4 server tests found three dead ends in a row (R10, R12, R13), each a player path ending on a bare status and text.
 The sweep at `8ab8888` found 275 such refusals in the tree: 124 on the game's own player pages, 35 outside forced
 navigation (group two), 61 in the staff tools (group three) and 55 in the bundled modules, task 28's
-(`docs/PHASE6-TASK27-20261118.md`). No balance changes; no stored row changes, so no upgrade step; the version stays
+(`docs/history/phase-6/PHASE6-TASK27-20261118.md`). No balance changes; no stored row changes, so no upgrade step; the version stays
 `1.0.0-rc.4`.
 
 | Area | 1.1.2 | Before (rc.4) | Now | Why | Source |
@@ -531,7 +531,7 @@ navigation (group two), 61 in the staff tools (group three) and 55 in the bundle
 
 Task 27 is accepted at `c45337e` (Modern core 44400078528, all 14 jobs; Baseline integrity 44400078510). This is the
 second part of Jim's decision of 2026-11-18 (`ROADMAP.md`). No balance changes; no stored row changes, so no upgrade
-step; the version stays `1.0.0-rc.4`. The full tables are in `docs/PHASE6-TASK28-20261119.md`.
+step; the version stays `1.0.0-rc.4`. The full tables are in `docs/history/phase-6/PHASE6-TASK28-20261119.md`.
 
 | Area | 1.1.2 | Before (rc.4, `c45337e`) | Now | Why | Source |
 |---|---|---|---|---|---|
@@ -552,7 +552,7 @@ version to `1.0.0-rc.5` (`src/Version.php`, `project.json` with `phase` `release
 the footer and the home page show "Version: Resurrection 1.0.0-rc.5, based on LoGD 1.1.2 Dragonprime Edition", and the
 links the game prints to the host guide point at the `v1.0.0-rc.5` tag. The rc.5 release notes are dated and no longer
 a draft, and rc.5's tag message is in `docs/RC-CUT-CHECKLIST.md`, section 3. No behavior change; no stored row changes,
-so no upgrade step (`docs/PHASE6-TASK29-RC5-VERSION-20261119.md`).
+so no upgrade step (`docs/history/phase-6/PHASE6-TASK29-RC5-VERSION-20261119.md`).
 
 What stands between `main` and the `v1.0.0-rc.5` tag now: this commit's CI acceptance; then Jim runs the release cut
 workflow, which makes the tag, the package and the pre-release (`docs/RC-CUT-CHECKLIST.md`, sections 2 to 5).
@@ -560,10 +560,10 @@ workflow, which makes the tag, the package and the pre-release (`docs/RC-CUT-CHE
 ### Phase 6 task 32: four small fixes before `1.0.0` (F1 to F4, found in task 31)
 
 Task 31 is accepted at `a2b3208` (Modern core 44805790920, all 14 jobs; Baseline integrity 44805790924). Task 31 found
-four defects while polishing the documents (`docs/PHASE6-TASK31-20261120.md`, "Found, not changed"). Jim decided on
+four defects while polishing the documents (`docs/history/phase-6/PHASE6-TASK31-20261120.md`, "Found, not changed"). Jim decided on
 2026-11-20 to fix F1, F3 and F4 before `1.0.0`, and to record F2 here without changing gameplay. No balance changes;
 no stored row changes, so no upgrade step; the version stays `1.0.0-rc.5`. The tables and tests are in
-`docs/PHASE6-TASK32-20261121.md`.
+`docs/history/phase-6/PHASE6-TASK32-20261121.md`.
 
 | Area | 1.1.2 | Before (rc.5, `a2b3208`) | Now | Why | Source |
 |---|---|---|---|---|---|
@@ -582,7 +582,7 @@ LoGD 1.1.2 Dragonprime Edition", and the links the game prints to the host guide
 release notes are finished and dated, and 1.0.0's tag message is in `docs/RC-CUT-CHECKLIST.md`, section 3. The release
 cut workflow now publishes a release (`MAJOR.MINOR.PATCH`) as a full GitHub release marked Latest; a test build stays a
 pre-release. No game behavior changes; no stored row changes, so no upgrade step
-(`docs/PHASE6-TASK33-1.0.0-VERSION-20261121.md`).
+(`docs/history/phase-6/PHASE6-TASK33-1.0.0-VERSION-20261121.md`).
 
 What stands between `main` and the `v1.0.0` tag now: this commit's CI acceptance; then Jim runs the release cut
 workflow, which makes the tag, the package and the release (`docs/RC-CUT-CHECKLIST.md`, sections 2 to 5).
@@ -593,7 +593,7 @@ Task 33 is accepted at `5e97a55` (Modern core 44896133422, all 14 jobs; Baseline
 `1.0.0` on 2026-11-21 (release cut run 44904200787): the tag `v1.0.0` on `5e97a55` and the full GitHub release marked
 Latest. The first commit after the tag sets the version to `1.0.1-dev` (`docs/VERSIONING.md`), so the footer and the
 home page show "Version: Resurrection 1.0.1-dev, based on LoGD 1.1.2 Dragonprime Edition". The project now takes bug
-fixes only. No game behavior changes; no stored row changes, so no upgrade step (`docs/PHASE6-TASK34-20261121.md`).
+fixes only. No game behavior changes; no stored row changes, so no upgrade step (`docs/history/phase-6/PHASE6-TASK34-20261121.md`).
 
 | What | 1.1.2 | Resurrection | Why | Record |
 |---|---|---|---|---|
@@ -604,7 +604,7 @@ fixes only. No game behavior changes; no stored row changes, so no upgrade step 
 ### Maintenance task 2: no session file for a visitor who keeps no cookies
 
 Maintenance task 1 is accepted at `4774210` (Modern core 46452958207, all 14 jobs; Baseline integrity 46452957956). On
-Jim's decisions of 2026-11-30 (`docs/MAINT2-20261130.md`), the game stops making a session file for every request from
+Jim's decisions of 2026-11-30 (`docs/history/maintenance/MAINT2-20261130.md`), the game stops making a session file for every request from
 a client that keeps no cookies, and the forms of a visitor who is not signed in are protected by a signed token cookie
 instead of a session's token. Upgrade step `0004-anonymous-form-secret` adds the install's secret. The fix goes out in a
 1.0.1 test build, `1.0.1-rc.1`, before `1.0.1`; the version stays `1.0.1-dev` in this task.
@@ -618,7 +618,7 @@ instead of a session's token. Upgrade step `0004-anonymous-form-secret` adds the
 ### Maintenance task 4: `main` to `1.1.0-dev`, and the game's own limits on sign-ups, comments and player mail
 
 Maintenance task 2 is accepted at `5632ba0` (Modern core 46497760172, all 14 jobs; Baseline integrity 46497760379). On
-Jim's decisions of 2026-11-30 (`docs/MAINT4-20261130.md`), the project reopens for `1.1.0`, and there is no `1.0.1`:
+Jim's decisions of 2026-11-30 (`docs/history/maintenance/MAINT4-20261130.md`), the project reopens for `1.1.0`, and there is no `1.0.1`:
 the `1.0.1-rc.1` test build named for maintenance task 2 will not be made, and its fixes ship in `1.1.0`. The version is
 `1.1.0-dev` (`docs/VERSIONING.md`), so the footer and the home page show "Version: Resurrection 1.1.0-dev, based on
 LoGD 1.1.2 Dragonprime Edition". By decision J3 the game itself limits sign-ups in every mode and comments and player
@@ -635,7 +635,7 @@ index on the mail table, to an install from before.
 ### Maintenance task 5: data and text fixes (deleting a character, scheduled cleanups, the Lodge, ban reasons, the login banner)
 
 Maintenance task 4 is accepted at `4cce385` (Modern core 46535991876, all 14 jobs; Baseline integrity 46535991949). On
-Jim's decisions J4 to J7 of 2026-11-30 (`docs/MAINT5-20261201.md`), deleting a character removes or anonymizes the rows
+Jim's decisions J4 to J7 of 2026-11-30 (`docs/history/maintenance/MAINT5-20261201.md`), deleting a character removes or anonymizes the rows
 1.1.2 left behind, daily maintenance runs three cleanups that ran only when someone opened a page, the Hunter's Lodge no
 longer asks for money, a ban's reason is shown as text, and a new install's login banner is a plain welcome. Upgrade
 step `0006-plain-login-banner` gives an install from before the new banner only where it still has 1.1.2's. Deleting by
@@ -656,8 +656,8 @@ the player, by an administrator in the user editor and by character expiration a
 ### Maintenance task 6: SMTP mail, the petition FAQ and the staff's points page
 
 Maintenance task 5 is accepted at `b32c7e0` (Modern core 46559909918, all 14 jobs; Baseline integrity 46559909802), and
-Jim accepted its two departures on 2026-12-01 (`docs/MAINT5-20261201.md`, "Acceptance"). On Jim's brief of 2026-12-01
-(`docs/MAINT6-20261201.md`), a host can send the game's mail through an SMTP server instead of PHP's `mail()`, with a
+Jim accepted its two departures on 2026-12-01 (`docs/history/maintenance/MAINT5-20261201.md`, "Acceptance"). On Jim's brief of 2026-12-01
+(`docs/history/maintenance/MAINT6-20261201.md`), a host can send the game's mail through an SMTP server instead of PHP's `mail()`, with a
 small client written in the project and no third-party library (his decision of 2026-12-01). `mail()` stays the
 default, and without SMTP configured every message goes out exactly as before. The settings live in the configuration
 file, so no database row changes and no upgrade step is needed. The petition FAQ's answers about money and the staff's
@@ -673,7 +673,7 @@ file, so no database row changes and no upgrade step is needed. The petition FAQ
 ### Maintenance task 7: the update check
 
 Maintenance task 6 is accepted at `5c3ffc2` (Modern core 46633810392, attempt 2, all 14 jobs; Baseline integrity
-46633810368; `docs/MAINT6-20261201.md`, "Acceptance"). On Jim's brief of 2026-12-01 (`docs/MAINT7-20261201.md`), the
+46633810368; `docs/history/maintenance/MAINT6-20261201.md`, "Acceptance"). On Jim's brief of 2026-12-01 (`docs/history/maintenance/MAINT7-20261201.md`), the
 game tells its administrators when a newer release is out. His decision of 2026-12-01: the check is on by default, a
 host can turn it off in Game Settings, and it is a notice only: the game never downloads or installs anything.
 Upgrading stays the host's manual path (the host guide, section 9).
@@ -695,14 +695,14 @@ test on a real server), the version commit sets the version to `1.1.0-rc.1` (`sr
 is in `docs/RC-CUT-CHECKLIST.md`, section 3. The moderation page's Ban link, reported by the admin area survey as
 carrying the comment into the ban reason escaped twice, does the same at `v1.0.0`, so it is not changed here; it is a
 known issue for the petitions and moderation step of the admin area overhaul. No game behavior changes; no stored row
-changes, so no upgrade step (`docs/MAINT9-20261201.md`).
+changes, so no upgrade step (`docs/history/maintenance/MAINT9-20261201.md`).
 
 ### Maintenance task 10: the databases tested, and the upgrade from the latest full release
 
 Maintenance task 9 is accepted at `380b0de` (Modern core 46755053728, all 14 jobs; Baseline integrity 46755053656), and
 Jim cut `1.1.0-rc.1` on his go of 2026-12-01 (release cut run 46782206307): the tag `v1.1.0-rc.1` on `380b0de` and a
 pre-release, not Latest; his server test of it passed on PHP 8.4 with MariaDB 10.11.14. On Jim's decisions of
-2026-12-01 (`docs/MAINT10-20261202.md`), MariaDB 10.11 becomes a supported, tested database, and CI tests the upgrade
+2026-12-01 (`docs/history/maintenance/MAINT10-20261202.md`), MariaDB 10.11 becomes a supported, tested database, and CI tests the upgrade
 from the latest full release while the newest tag is a test build. No game behavior changes; no stored row changes, so
 no upgrade step.
 
@@ -714,8 +714,8 @@ no upgrade step.
 ### Maintenance task 11: Game Settings regrouped, explained and guarded
 
 Maintenance task 10 is accepted at `f79d853` (Modern core 46797129588, all 21 jobs, the first run with three legs;
-Baseline integrity 46797129649; `docs/MAINT10-20261202.md`, "Acceptance"). On Jim's brief of 2026-12-02
-(`docs/MAINT11-20261202.md`, which maps every setting from its old tab and label to its new group, label and help), Game
+Baseline integrity 46797129649; `docs/history/maintenance/MAINT10-20261202.md`, "Acceptance"). On Jim's brief of 2026-12-02
+(`docs/history/maintenance/MAINT11-20261202.md`, which maps every setting from its old tab and label to its new group, label and help), Game
 Settings is the admin area overhaul's first build task (the survey's direction B, his decision of 2026-12-01). Every
 setting keeps its key, its stored value, its bounds and what it does, and the form posts the same keys to the same
 save, except where a row below says otherwise. Upgrade step `0008-game-settings-cleanup` makes an upgraded database hold
@@ -741,7 +741,7 @@ what a fresh install now writes.
 ### Maintenance task 12: Game Settings saves only what the operator changed
 
 Maintenance task 11 is accepted at `4ab2360` (Modern core 46927805344, all 21 jobs; Baseline integrity 46927805345;
-`docs/MAINT11-20261202.md`, "Acceptance"). On Jim's brief of 2026-12-02 (`docs/MAINT12-20261202.md`), this task fixes
+`docs/history/maintenance/MAINT11-20261202.md`, "Acceptance"). On Jim's brief of 2026-12-02 (`docs/history/maintenance/MAINT12-20261202.md`), this task fixes
 the Game Settings items of task 11's "found, not changed" list before the page moves into the staff shell. Nothing else
 about any setting changes. Upgrade step `0009-instantexp-stored-as-shown` makes an upgraded database hold what a fresh
 install now writes.
@@ -762,7 +762,7 @@ install now writes.
 ### Maintenance task 13: the staff shell and its navigation
 
 Maintenance task 12 is accepted at `b2780d0` (Modern core 46961928433, all 21 jobs; Baseline integrity 46961928225;
-`docs/MAINT12-20261202.md`, "Acceptance"). On Jim's brief of 2026-12-02 (`docs/MAINT13-20261202.md`, with the map of
+`docs/history/maintenance/MAINT12-20261202.md`, "Acceptance"). On Jim's brief of 2026-12-02 (`docs/history/maintenance/MAINT13-20261202.md`, with the map of
 every staff page and op to its entry), the staff shell is the admin area overhaul's second build task (the survey's
 direction B, mockup B). Every staff page keeps its address, its ops, its forms, its CSRF and action tokens, its content
 and the flag it needs; the popups do not change; nothing in the database changes, so there is no upgrade step.
@@ -784,7 +784,7 @@ and the flag it needs; the popups do not change; nothing in the database changes
 ### Maintenance task 14: Staff home becomes a dashboard; Game Settings polish
 
 Maintenance task 13 is accepted at `b23201b` (Modern core 47013831229, all 21 jobs; Baseline integrity 47013831198;
-`docs/MAINT13-20261202.md`, "Acceptance"). On Jim's brief and decisions of 2026-12-02 (`docs/MAINT14-20261203.md`), Staff
+`docs/history/maintenance/MAINT13-20261202.md`, "Acceptance"). On Jim's brief and decisions of 2026-12-02 (`docs/history/maintenance/MAINT14-20261203.md`), Staff
 home is the admin area overhaul's third build task (the survey's direction B, mockup B's `index.html`), and two items
 left from task 12 and one from task 13's sheets are fixed. Nothing in the database changes, so there is no upgrade step.
 
@@ -799,8 +799,8 @@ left from task 12 and one from task 13's sheets are fixed. Nothing in the databa
 
 ### Maintenance task 15: Players, the accounts, bans, petitions and moderation pages
 
-Maintenance task 14 is accepted at `affade2` (`docs/MAINT14-20261203.md`, "Acceptance"). On Jim's brief and decisions of
-2026-12-03 (`docs/MAINT15-20261203.md`, with the table of every flag), the Players section is the admin area overhaul's
+Maintenance task 14 is accepted at `affade2` (`docs/history/maintenance/MAINT14-20261203.md`, "Acceptance"). On Jim's brief and decisions of
+2026-12-03 (`docs/history/maintenance/MAINT15-20261203.md`, with the table of every flag), the Players section is the admin area overhaul's
 fourth build task (the survey's direction B, mockup B). Every address, op, field name, CSRF and action token and flag
 check stays as it is, and the old links (`sort=`, `duration=`, `page=`, `area=`) still work. Nothing in the database
 changes, so there is no upgrade step.
@@ -811,7 +811,7 @@ changes, so there is no upgrade step.
 | Accounts' list (`user.php`) | Ordered by account ID; at most 100 rows, and "Too many results found, narrow your search please." past 100; an empty search found the accounts whose IP, ID or email was empty (one arbitrary account when only one was) | Opens on every account, most recently on first (`laston DESC`), 50 to a page (`page=`), with a line giving the count and the rows shown; a search pages through every match by 1.1.2's matching rules; every order ends on the account ID, so the pages never overlap; a sort keeps the search and the page, and a page link keeps the sort and the search. Columns: Account ID, Login, Name, Level, Last on, Page hits, Last IP, Browser ID, Email, Actions (Edit, Ban, Debug log, Delete) | Staff start from who was on last; nothing is out of reach. Fifty is one short query, a desktop list a few screens long, and on a phone about as far as anyone scrolls before searching | `lib/lookup_user.php`, `lib/account_list.php`, `lib/user/user_.php`; `test_players_admin_http.py::test_the_account_list_opens_on_every_account_most_recently_on_first`, `::test_a_search_pages_through_every_match`, `::test_sort_links_keep_the_search_and_the_page` |
 | Accounts' search box | On every page of `user.php` (the ban pages and the editor too), "Search by any field below:" | On the list only, labelled "Find accounts by name, login, account ID, email, IP or browser ID" beside the box (never over it); an account's other pages have "Back to Accounts" in its place. A page number that is not one is refused in the game's frame with the way back | The label ran into its box; the search belongs to the list | `lib/account_list.php`, `user.php` |
 | An account's page | Grant New Day, Fix Broken Navs and Mark Email As Valid with no word on what they do; "Last Page Viewed" always shown, empty for an account with no page | Each button has one line saying what it does; Mark Email As Valid asks first; Last Page Viewed shows only when there is a page | Staff press what they understand | `lib/user/user_edit.php`; `test_players_admin_http.py::test_the_three_buttons_say_what_they_do_and_mark_email_as_valid_asks_first` |
-| The Superuser Flags tab | 26 of the 27 flags (all but Edit Items) under Editors, Customer Service, Donations and Game Development, named for 1.1.2's pages ("Edit Game Configurations*", "Execute Raw SQL*", "Manage Donations*"); help "For the most part you can only set flags that you yourself possess". Resurrection `1.0.0` hid Manage Payment Log and View source code | Only the 22 flags something checks, in the navigation's groups (Every flag, Players, World, Game and Records, Staff and testing), each labelled by what it opens; not offered: Manage Payment Log and View source code (as since `1.0.0`), Edit Riddles (no riddle editor ships) and See PHP Notices (nothing reads it), nor Edit Items (only a loot editor, which does not ship; 1.1.2 did not offer it either) or the bits no flag defines. A save never changes a bit the tab does not offer. The help states the rule the save applies; the grant rule is 1.1.2's, unchanged (`resurrection_user_editor_superuser()`) | Flags named by what they do; nothing offered that does nothing | `lib/user_editor.php`, `lib/showform.php` (a 0 entry is a group heading), `user.php`; `docs/MAINT15-20261203.md`, the flag table; `test_players_admin_http.py::test_the_flag_editor_offers_only_flags_that_guard_something_by_their_new_names`, `::test_a_save_leaves_a_flag_the_editor_does_not_offer_as_stored`, `::test_a_staff_member_still_cannot_grant_a_flag_the_code_refuses`; `UserEditorTest.php` |
+| The Superuser Flags tab | 26 of the 27 flags (all but Edit Items) under Editors, Customer Service, Donations and Game Development, named for 1.1.2's pages ("Edit Game Configurations*", "Execute Raw SQL*", "Manage Donations*"); help "For the most part you can only set flags that you yourself possess". Resurrection `1.0.0` hid Manage Payment Log and View source code | Only the 22 flags something checks, in the navigation's groups (Every flag, Players, World, Game and Records, Staff and testing), each labelled by what it opens; not offered: Manage Payment Log and View source code (as since `1.0.0`), Edit Riddles (no riddle editor ships) and See PHP Notices (nothing reads it), nor Edit Items (only a loot editor, which does not ship; 1.1.2 did not offer it either) or the bits no flag defines. A save never changes a bit the tab does not offer. The help states the rule the save applies; the grant rule is 1.1.2's, unchanged (`resurrection_user_editor_superuser()`) | Flags named by what they do; nothing offered that does nothing | `lib/user_editor.php`, `lib/showform.php` (a 0 entry is a group heading), `user.php`; `docs/history/maintenance/MAINT15-20261203.md`, the flag table; `test_players_admin_http.py::test_the_flag_editor_offers_only_flags_that_guard_something_by_their_new_names`, `::test_a_save_leaves_a_flag_the_editor_does_not_offer_as_stored`, `::test_a_staff_member_still_cannot_grant_a_flag_the_code_refuses`; `UserEditorTest.php` |
 | Bans' list (`user.php?op=removeban`) | Opened on the bans expiring within 2 weeks, hiding permanent and longer ones; 13 "Will Expire Within" links in the nav (1 week to 4 years, and Forever: every ban) | Opens on every ban in force by sign-in's rule (a permanent ban, or one whose end date is today or later: it holds through the whole of its end date), soonest ending first and permanent last. The spans are one filter of chips over the list, All first and the default; each is 1.1.2's address (`duration=1+week` and the rest), and `duration=forever` is All. One function (`resurrection_ban_in_force_from()`) is the rule for the list, every span and Staff home | Staff see every ban that holds; one rule everywhere | `lib/ban_admin.php`, `lib/user/user_removeban.php`; `test_players_admin_http.py::test_the_bans_list_opens_on_every_ban_in_force`, `::test_each_span_filters_and_keeps_its_old_address` |
 | Bans' columns | Ops, Ban Author, IP/ID, Duration ("N days", Today, Tomorrow, Never), Message, Affects ("Click to show users", an XML popup), Last | Banned ("IP starting …", "Browser ID …"), Reason, Ends ("Through Dec 05, 2026 (in 2 days)", "Never (permanent)"), Affects (the matched accounts by name, each a link to its account; the first five by login and "and N more"), Banned by, Last refused, Actions. The XML address (`subop=xml`) still answers from the list, which registers each ban's address; no link shows it | Plain names; the accounts a ban catches without a popup | `lib/user/user_removeban.php`; `test_players_admin_http.py::test_affects_names_the_matched_accounts_and_lift_ban_asks_first` |
 | Staff home's "Bans ending in the next 7 days" | (Resurrection, task 14) counted bans whose end was from now to 7 days ahead: a ban ending today, earlier than now, was left out though sign-in still refused it | Sign-in's rule: a ban whose end date is today counts; its link opens the 1 week span, which lists the same bans | One rule | `lib/staff_home.php`; `test_staff_home_http.py::test_every_flag_sees_each_tile_count_and_line` |
@@ -829,9 +829,9 @@ changes, so there is no upgrade step.
 
 ### Maintenance task 16: World, the content editors, and the Players follow-ups
 
-Maintenance task 15 is accepted at `c9c1152` (`docs/MAINT15-20261203.md`, "Acceptance"). On Jim's brief of 2026-12-03
-(`docs/MAINT16-20261203.md`), the World section is the admin area overhaul's sixth build step (the survey's direction B,
-`docs/MAINT8A-20261201.md`, sections 3 and 5), with task 15's follow-ups. Every address, op, form field name, CSRF and
+Maintenance task 15 is accepted at `c9c1152` (`docs/history/maintenance/MAINT15-20261203.md`, "Acceptance"). On Jim's brief of 2026-12-03
+(`docs/history/maintenance/MAINT16-20261203.md`), the World section is the admin area overhaul's sixth build step (the survey's direction B,
+`docs/history/maintenance/MAINT8A-20261201.md`, sections 3 and 5), with task 15's follow-ups. Every address, op, form field name, CSRF and
 action token and flag check stays as it is, and the old links (`level=`, `id=`, `op=`, `area=`) still work. Nothing in
 the database changes, so there is no upgrade step: a mount or companion stored with a place the game lacks keeps it.
 
@@ -861,9 +861,9 @@ the database changes, so there is no upgrade step: a mount or companion stored w
 
 ### Maintenance task 17: Game and Records, the translator, and the Game Settings follow-ups
 
-Maintenance task 16 is accepted at `3ae7b2b` (`docs/MAINT16-20261203.md`, "Acceptance"). On Jim's brief of 2026-12-03
-(`docs/MAINT17-20261203.md`), Modules, the game log, stats, referring sites and the translator are the admin area
-overhaul's seventh build step (the survey's direction B, `docs/MAINT8A-20261201.md`, sections 3 and 5), with the Game
+Maintenance task 16 is accepted at `3ae7b2b` (`docs/history/maintenance/MAINT16-20261203.md`, "Acceptance"). On Jim's brief of 2026-12-03
+(`docs/history/maintenance/MAINT17-20261203.md`), Modules, the game log, stats, referring sites and the translator are the admin area
+overhaul's seventh build step (the survey's direction B, `docs/history/maintenance/MAINT8A-20261201.md`, sections 3 and 5), with the Game
 Settings follow-ups and a text sweep. Every address, op, form field name, CSRF and action token and flag check stays as
 it is, and the old links (`cat=`, `start=`, `op=stats`, `op=referers`, `op=graph`, `op=rebuild`, `op=reset`) still
 work. Nothing in the database changes, so there is no upgrade step; game log lines already stored stay as written.
@@ -890,8 +890,8 @@ work. Nothing in the database changes, so there is no upgrade step; game log lin
 
 ### Maintenance task 18: the docs, the loose ends of task 17, and the `1.1.0-rc.2` version commit
 
-Maintenance task 17 is accepted at `09a380e` (`docs/MAINT17-20261203.md`, "Acceptance"). On Jim's brief of 2026-12-04
-(`docs/MAINT18-20261204.md`), the public hosting gates become two lists (Jim's decision J1 of 2026-11-30): the
+Maintenance task 17 is accepted at `09a380e` (`docs/history/maintenance/MAINT17-20261203.md`, "Acceptance"). On Jim's brief of 2026-12-04
+(`docs/history/maintenance/MAINT18-20261204.md`), the public hosting gates become two lists (Jim's decision J1 of 2026-11-30): the
 project's gates, each met or open with its evidence (`docs/SECURITY-STATUS.md`, "Public hosting: the project's gates"),
 and the host checklist that each host completes on their own server (`docs/HOST-GUIDE.md`, section 14), with the
 personal data the game keeps (section 15) and what staff find where (section 16). The game stays not certified for
@@ -917,8 +917,8 @@ is. Nothing in the database changes, so there is no upgrade step.
 
 Maintenance task 18 is accepted at `13a8da3`, and `1.1.0-rc.2` was cut on 2026-12-04 and passed Jim's server test;
 his SMTP test on a real mail service passed too and found that the From header carried only the address
-(`docs/MAINT18-20261204.md`, "Acceptance and the 1.1.0-rc.2 cut"). On Jim's decision of 2026-12-04
-(`docs/MAINT19-20261204.md`), every mail names its sender before `1.1.0`. The version commit sets `1.1.0-rc.3`
+(`docs/history/maintenance/MAINT18-20261204.md`, "Acceptance and the 1.1.0-rc.2 cut"). On Jim's decision of 2026-12-04
+(`docs/history/maintenance/MAINT19-20261204.md`), every mail names its sender before `1.1.0`. The version commit sets `1.1.0-rc.3`
 (`src/Version.php`, `project.json`, `docs/VERSIONING.md`), so the footer and the home page show "Version: Resurrection
 1.1.0-rc.3, based on LoGD 1.1.2 Dragonprime Edition", and the links the game prints to the host guide point at the
 `v1.1.0-rc.3` tag. Its notes are `docs/RELEASE-NOTES-1.1.0-rc.3.md`; its tag message is in `docs/RC-CUT-CHECKLIST.md`,
@@ -931,9 +931,9 @@ section 3. One settings row is added, by the fresh install and by upgrade step `
 
 ### Maintenance task 20: every one-way staff action asks on a page from the server
 
-Maintenance task 19 is accepted at `5386b90` (`docs/MAINT19-20261204.md`, "Acceptance"); on Jim's decision of
+Maintenance task 19 is accepted at `5386b90` (`docs/history/maintenance/MAINT19-20261204.md`, "Acceptance"); on Jim's decision of
 2026-12-04, `1.1.0-rc.3` is cut only at maintenance task 22's commit. On Jim's brief of 2026-12-04
-(`docs/MAINT20-20261204.md`) and his decision the same day ("Apply the rule to all of them"), a staff action that cannot
+(`docs/history/maintenance/MAINT20-20261204.md`) and his decision the same day ("Apply the rule to all of them"), a staff action that cannot
 be taken back asks first on a page the server draws, as Modules has since task 17, and never in a browser dialog; an
 action that can be set back asks nothing. The question names the thing and says what is lost; its button posts the
 action's own fields back with a fresh CSRF token, a fresh one-use intent where the action has one, and a new field,
@@ -944,7 +944,7 @@ listed in the evidence doc, section 2.
 
 | What | 1.1.2 | Resurrection | Why | Record |
 |---|---|---|---|---|
-| The staff actions that cannot be taken back | Account Delete, the Delete of Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts and the Drink Editor, and the Message of the day's Del asked in a browser dialog (`confirm()`; Resurrection, Phase 6 task 3 on: `data-rz-confirm`, `assets/ui/behaviors.js`). Lift ban, the Companions' Delete and Dag's Close and Clean up acted on the press (Resurrection, tasks 15 and 16: they asked in the browser). Grant New Day, Fix Broken Navs, Mark Email As Valid, a bio's Block, a clan description's Block and the Daily News' Del acted on the press (Resurrection, task 15: Allow sign-in without confirmation asked in the browser). Web maintenance is Resurrection's (Phase 6 task 5a): its new address and Turn off asked in the browser | Each asks first on a page from the server (`resurrection_staff_question()`): Delete (an account, with what is deleted and kept, as `docs/HOST-GUIDE.md`, section 7, says), Grant New Day, Fix Broken Navs, Allow sign-in without confirmation, Lift ban (naming the ban and how many accounts it matches), Block (a bio), Save & Block public description (a clan), Make a new address and Turn off web maintenance, Delete in Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts (naming the owners and their refund), Companions and the Drink Editor, the Message of the day's and the Daily News' Del, Dag's Close and Clean up. Only the answer acts; an answer without its CSRF token is refused (403), one with a spent intent too (409), and a `confirmed` value other than 1 (400) | A dialog the browser draws says nothing the server knows (what is lost, how many), can be turned off, and does not show with scripts off (Jim's rule of 2026-12-04) | `lib/admin_table.php` (`resurrection_staff_question()`; `resurrection_admin_post()` lost its question argument), the pages and handlers named in `docs/MAINT20-20261204.md`, section 2; `test_staff_questions_http.py`, `test_staff_shell_http.py::test_every_staff_page_reached_from_staff_home_renders_in_the_shell` |
+| The staff actions that cannot be taken back | Account Delete, the Delete of Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts and the Drink Editor, and the Message of the day's Del asked in a browser dialog (`confirm()`; Resurrection, Phase 6 task 3 on: `data-rz-confirm`, `assets/ui/behaviors.js`). Lift ban, the Companions' Delete and Dag's Close and Clean up acted on the press (Resurrection, tasks 15 and 16: they asked in the browser). Grant New Day, Fix Broken Navs, Mark Email As Valid, a bio's Block, a clan description's Block and the Daily News' Del acted on the press (Resurrection, task 15: Allow sign-in without confirmation asked in the browser). Web maintenance is Resurrection's (Phase 6 task 5a): its new address and Turn off asked in the browser | Each asks first on a page from the server (`resurrection_staff_question()`): Delete (an account, with what is deleted and kept, as `docs/HOST-GUIDE.md`, section 7, says), Grant New Day, Fix Broken Navs, Allow sign-in without confirmation, Lift ban (naming the ban and how many accounts it matches), Block (a bio), Save & Block public description (a clan), Make a new address and Turn off web maintenance, Delete in Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts (naming the owners and their refund), Companions and the Drink Editor, the Message of the day's and the Daily News' Del, Dag's Close and Clean up. Only the answer acts; an answer without its CSRF token is refused (403), one with a spent intent too (409), and a `confirmed` value other than 1 (400) | A dialog the browser draws says nothing the server knows (what is lost, how many), can be turned off, and does not show with scripts off (Jim's rule of 2026-12-04) | `lib/admin_table.php` (`resurrection_staff_question()`; `resurrection_admin_post()` lost its question argument), the pages and handlers named in `docs/history/maintenance/MAINT20-20261204.md`, section 2; `test_staff_questions_http.py`, `test_staff_shell_http.py::test_every_staff_page_reached_from_staff_home_renders_in_the_shell` |
 | The staff actions that can be set back | Delete and ban (moderation) and a permanent ban (Post ban with no end) asked in a browser dialog; Petition Close acted on the press (Resurrection, task 15: it asked in the browser) | They ask nothing: a closed petition can be set back to any status, deleted comments can be restored for 180 days, and a ban can be lifted. Delete checked comments, Unblock, Turn on web maintenance, activate and deactivate ask nothing, as before | Only a one-way action asks (Jim's rule of 2026-12-04) | `lib/petition_admin.php`, `lib/commentary.php`, `lib/user/user_setupban.php`; `test_players_admin_http.py` |
 | A clan hall on the moderation pages | Its comments and its deleted comments showed the section's key, "(clan-3)" | "(Clan hall: The Ember Order)", the clan's name as text (a name holding markup shows it); a clan deleted since, "(Clan hall of a clan that no longer exists (clan 3))" | The key named nothing a moderator could find | `lib/commentary.php` (`resurrection_comment_section_name()`), `moderate.php`; `test_staff_questions_http.py::test_moderation_names_each_clan_hall_by_its_clan` |
 | Dag's Bounty Lists: the view and the order | The navigation's View All, View Open and View Closed Bounties, and a "Sorting" group of links each named for the direction it would switch to ("By Amount - Asc") | Controls on the page, as every staff list's: "Show:" All, Open or Closed bounties; "Order by:" the columns the list shows; "Direction:" Descending or Ascending. Each keeps the rest of the order; the addresses are 1.1.2's, so an old link still shows its list | One pattern for every staff list's choices (`docs/UI-DESIGN-SPEC.md`, "Staff screens") | `modules/dag/misc_functions.php` (`dag_bounty_view_control()`, `dag_bounty_order_controls()`); `test_staff_questions_http.py::test_dags_lists_view_and_order_are_controls_at_the_old_addresses`, `test_staff_shell_http.py` |
@@ -954,8 +954,8 @@ listed in the evidence doc, section 2.
 
 ### Maintenance task 21: the account editor in plain words, and a player's one-way actions ask on a page from the server
 
-Maintenance task 20 is accepted at `cc15216` (`docs/MAINT20-20261204.md`, "Acceptance"). On Jim's brief of 2026-12-04
-(`docs/MAINT21-20261204.md`) the account editor is put in plain words, with its stored values shown as text; a player's
+Maintenance task 20 is accepted at `cc15216` (`docs/history/maintenance/MAINT20-20261204.md`, "Acceptance"). On Jim's brief of 2026-12-04
+(`docs/history/maintenance/MAINT21-20261204.md`) the account editor is put in plain words, with its stored values shown as text; a player's
 own one-way actions ask on a page from the server, as the staff's do since task 20, and the browser question is gone;
 and task 20's leftovers are done. Every address, op, form field name, CSRF and intent token and flag check stays as it
 is, but for 1.1.2's `beta` field, which the editor no longer offers or takes, and the list Dag's Close now carries.
@@ -980,8 +980,8 @@ fields, with their 1.1.2 labels, are listed in the evidence doc, section 2.
 
 ### Maintenance task 22: the About and License pages, and six small fixes
 
-Maintenance task 21 is accepted at `8750686` (`docs/MAINT21-20261204.md`, "Acceptance"). On Jim's brief of 2026-12-04
-(`docs/MAINT22-20261204.md`) the in-game About and License pages say what the game is now and who made it, keeping the
+Maintenance task 21 is accepted at `8750686` (`docs/history/maintenance/MAINT21-20261204.md`, "Acceptance"). On Jim's brief of 2026-12-04
+(`docs/history/maintenance/MAINT22-20261204.md`) the in-game About and License pages say what the game is now and who made it, keeping the
 1.1.2 authors' text word for word; and six small fixes are made, four from task 21's "found, not changed" list (its
 items 1, 3, 4 and 7) and two more the brief named (the page build time and the clan page's body). Every address, op,
 form field name, CSRF and intent token and flag check stays as it is; the one new field is Step down's `confirmed`, the
@@ -1000,8 +1000,8 @@ answer to its question. Nothing in the database changes, so there is no upgrade 
 
 ### Maintenance task 22b: the Debug output staff flag no longer stops pages
 
-Maintenance task 22 is accepted at `e9faf7c` (`docs/MAINT22-20261204.md`, "Acceptance"). On Jim's brief of 2026-12-04
-(`docs/MAINT22B-20261204.md`) the comment `modulehook()` writes for a staff member with the "Debug output" flag
+Maintenance task 22 is accepted at `e9faf7c` (`docs/history/maintenance/MAINT22-20261204.md`, "Acceptance"). On Jim's brief of 2026-12-04
+(`docs/history/maintenance/MAINT22B-20261204.md`) the comment `modulehook()` writes for a staff member with the "Debug output" flag
 (`SU_DEBUG_OUTPUT`) writes every value as text; it was task 22's "found, not changed" item 1. Which hooks run, what they
 are given and what they return stay as they are. Nothing in the database changes, so there is no upgrade step. The
 version stays `1.1.0-rc.3`.
@@ -1012,8 +1012,8 @@ version stays `1.1.0-rc.3`.
 
 ### Maintenance task 22c: a developer's event triggers start their events
 
-Maintenance task 22b is accepted at `9499a4f` (`docs/MAINT22B-20261204.md`, "Acceptance"). On Jim's brief of 2026-12-04
-(`docs/MAINT22C-20261205.md`) a developer's event triggers, task 22b's "found, not changed" item 1, start their events
+Maintenance task 22b is accepted at `9499a4f` (`docs/history/maintenance/MAINT22B-20261204.md`, "Acceptance"). On Jim's brief of 2026-12-04
+(`docs/history/maintenance/MAINT22C-20261205.md`) a developer's event triggers, task 22b's "found, not changed" item 1, start their events
 again, and the trigger list's third header and the slow-event line in the debug output are fixed. `handle_event()`'s
 checks, which events run and what each does stay as they are. Nothing in the database changes, so there is no upgrade
 step. The version stays `1.1.0-rc.3`.
@@ -1027,8 +1027,8 @@ step. The version stays `1.1.0-rc.3`.
 
 ### Maintenance task 22d: debug lines read as text, and the trigger list
 
-Maintenance task 22c is accepted at `a7f5775` (`docs/MAINT22C-20261205.md`, "Acceptance"). On Jim's brief of 2026-12-05
-(`docs/MAINT22D-20261205.md`) task 22c's three "found, not changed" items are fixed before the `1.1.0-rc.3` cut: the
+Maintenance task 22c is accepted at `a7f5775` (`docs/history/maintenance/MAINT22C-20261205.md`, "Acceptance"). On Jim's brief of 2026-12-05
+(`docs/history/maintenance/MAINT22D-20261205.md`) task 22c's three "found, not changed" items are fixed before the `1.1.0-rc.3` cut: the
 color and line codes in the debug output, the trigger list's rows and an inactive secured event in that list. Each
 was read against 1.1.2's code at the tag. `handle_event()`'s checks and its refusal of an inactive secured event stay
 exactly as they are, and nothing is escaped less than before. Nothing in the database changes, so there is no upgrade
@@ -1045,8 +1045,8 @@ step. The version stays `1.1.0-rc.3`.
 
 ### Maintenance task 22e: every turned-off event in the trigger list, its chances, `synctable()`, debug lists
 
-Maintenance task 22d is accepted at `73df037` (`docs/MAINT22D-20261205.md`, "Acceptance"). On Jim's brief of 2026-12-05
-(`docs/MAINT22E-20261205.md`) task 22d's four "found, not changed" items are fixed before the `1.1.0-rc.3` cut: every
+Maintenance task 22d is accepted at `73df037` (`docs/history/maintenance/MAINT22D-20261205.md`, "Acceptance"). On Jim's brief of 2026-12-05
+(`docs/history/maintenance/MAINT22E-20261205.md`) task 22d's four "found, not changed" items are fixed before the `1.1.0-rc.3` cut: every
 turned-off event in a developer's trigger list, the list's Normalized Chance, `synctable()`'s needless changes and a
 debug list's markup. Each was read against 1.1.2's code at the tag. `handle_event()` only refuses more: its checks run
 as before, and then a trigger that names a turned-off event is refused. 1.1.2's way to run an inactive event from its
@@ -1064,8 +1064,8 @@ than before. Nothing in the database changes, so there is no upgrade step. The v
 
 ### Maintenance task 22f: the trigger list with the data cache on, and `enum` and `set` values
 
-Maintenance task 22e is not accepted at `19f355c` (`docs/MAINT22E-20261205.md`, "CI result"): its new test's own helper
-read PHP's messages as its data in CI. On Jim's brief of 2026-12-05 (`docs/MAINT22F-20261205.md`) that failure and task
+Maintenance task 22e is not accepted at `19f355c` (`docs/history/maintenance/MAINT22E-20261205.md`, "CI result"): its new test's own helper
+read PHP's messages as its data in CI. On Jim's brief of 2026-12-05 (`docs/history/maintenance/MAINT22F-20261205.md`) that failure and task
 22e's two "found, not changed" items are fixed before the `1.1.0-rc.3` cut (Jim's rule: known bugs are fixed before
 `1.1.0`): the trigger list with the data cache on, and an `enum`'s or a `set`'s values in lower case. Each was read
 against 1.1.2's code at the tag. The test fix changes no game code; it is in the task's record. Nothing is escaped less
@@ -1080,18 +1080,18 @@ than before. Nothing in the game's own tables changes, so there is no upgrade st
 
 Maintenance task 22f is accepted at `29161f1` (Modern core 47536621823, all 21 jobs; Baseline integrity 47536621839),
 and with it task 22e. `1.1.0-rc.3` was cut there on 2026-12-05 (release cut run 47540290037) and passed Jim's server
-test (`docs/MAINT22F-20261205.md`, "Acceptance and the 1.1.0-rc.3 cut"). On Jim's decisions of 2026-12-04 and
+test (`docs/history/maintenance/MAINT22F-20261205.md`, "Acceptance and the 1.1.0-rc.3 cut"). On Jim's decisions of 2026-12-04 and
 2026-12-05, the version commit sets the version to `1.1.0` (`src/Version.php`, `project.json` with `phase` `released`,
 `docs/VERSIONING.md`), so the footer and the home page show "Version: Resurrection 1.1.0, based on LoGD 1.1.2
 Dragonprime Edition", and the links the game prints to the host guide point at the `v1.1.0` tag. Its notes are
 `docs/RELEASE-NOTES-1.1.0.md`, finished and dated, and its tag message is in `docs/RC-CUT-CHECKLIST.md`, section 3. The
 same commit lifts the public hosting restriction, in Jim's words. An unused function, `resurrection_content_delete_form()`
 (`lib/content_editor.php`), which nothing has called since maintenance task 20, is removed. No game behavior changes; no
-stored row changes, so no upgrade step (`docs/MAINT23-1.1.0-VERSION-20261205.md`).
+stored row changes, so no upgrade step (`docs/history/maintenance/MAINT23-1.1.0-VERSION-20261205.md`).
 
 | What | 1.1.2 | Resurrection | Why | Record |
 |---|---|---|---|---|
-| The public hosting status | None: 1.1.2 made no such statement | Until this commit, in every living document, "Not certified for public game hosting" with "no independent security review", and `project.json`'s `public_game_hosting_approved` `false` (since the foundation, 2026-09-13); a test build's `INSTALL.txt` said "it is not certified for public game hosting", and a release's said nothing (the gap list's D6). Now, word for word wherever the status is stated (the README, `SECURITY.md`, the security record, the roadmap, the host guide, the local install guide, the cut checklist, the `1.1.0` notes, the documents' index, `CLAUDE.md`, the package's `INSTALL.txt` for a release and a test build alike, and `1.1.0`'s tag message): **Public hosting: approved by the maintainer as of 1.1.0.** Every project gate is met (docs/SECURITY-STATUS.md). Each host completes the host checklist (docs/HOST-GUIDE.md, section 14) on their own server before opening a game to the public. **No independent security review** has been done. `public_game_hosting_approved` is `true` from `1.1.0`, and `scripts/validate-project.py` holds it there; `commercial_use_approved` stays `false`. The Phase 6 row "The host guide's hosting note" (Jim's decision of 2026-11-13) stays as it was written | Jim's decision of 2026-12-05: every project gate is met, and he approves public hosting as the maintainer, as of `1.1.0`; the independent review stays undone (J2), and the license stays noncommercial | `project.json`, `scripts/validate-project.py`, `scripts/build-release-package.py`, `docs/package/INSTALL.txt`; `test_public_hosting_lists.py`, `test_release_package.py`, `test_project_documents.py`; `docs/MAINT23-1.1.0-VERSION-20261205.md` |
+| The public hosting status | None: 1.1.2 made no such statement | Until this commit, in every living document, "Not certified for public game hosting" with "no independent security review", and `project.json`'s `public_game_hosting_approved` `false` (since the foundation, 2026-09-13); a test build's `INSTALL.txt` said "it is not certified for public game hosting", and a release's said nothing (the gap list's D6). Now, word for word wherever the status is stated (the README, `SECURITY.md`, the security record, the roadmap, the host guide, the local install guide, the cut checklist, the `1.1.0` notes, the documents' index, `CLAUDE.md`, the package's `INSTALL.txt` for a release and a test build alike, and `1.1.0`'s tag message): **Public hosting: approved by the maintainer as of 1.1.0.** Every project gate is met (docs/SECURITY-STATUS.md). Each host completes the host checklist (docs/HOST-GUIDE.md, section 14) on their own server before opening a game to the public. **No independent security review** has been done. `public_game_hosting_approved` is `true` from `1.1.0`, and `scripts/validate-project.py` holds it there; `commercial_use_approved` stays `false`. The Phase 6 row "The host guide's hosting note" (Jim's decision of 2026-11-13) stays as it was written | Jim's decision of 2026-12-05: every project gate is met, and he approves public hosting as the maintainer, as of `1.1.0`; the independent review stays undone (J2), and the license stays noncommercial | `project.json`, `scripts/validate-project.py`, `scripts/build-release-package.py`, `docs/package/INSTALL.txt`; `test_public_hosting_lists.py`, `test_release_package.py`, `test_project_documents.py`; `docs/history/maintenance/MAINT23-1.1.0-VERSION-20261205.md` |
 
 What stands between `main` and the `v1.1.0` tag now: this commit's CI acceptance; then Jim runs the release cut workflow,
 which makes the tag, the package and the full GitHub release marked Latest (`docs/RC-CUT-CHECKLIST.md`, sections 2 to 5).
@@ -1099,7 +1099,7 @@ which makes the tag, the package and the full GitHub release marked Latest (`doc
 ### Maintenance task 23b: the status wording without Markdown in the plain-text places
 
 Maintenance task 23 is accepted at `075fb1b` (Modern core 47562262049, all 21 jobs; Baseline integrity 47562262147;
-`docs/MAINT23-1.1.0-VERSION-20261205.md`, "Acceptance"). On Jim's brief of 2026-12-05 (`docs/MAINT23B-20261205.md`), the
+`docs/history/maintenance/MAINT23-1.1.0-VERSION-20261205.md`, "Acceptance"). On Jim's brief of 2026-12-05 (`docs/history/maintenance/MAINT23B-20261205.md`), the
 two plain-text places that state the public hosting status, where Markdown is not rendered, carry Jim's words without
 their asterisks, before the `1.1.0` cut, since a tag message is permanent once cut; `1.1.0` is cut at this commit, not
 at `075fb1b`. The tap-target rule's selector that matched nothing is removed. No game behavior changes; no stored row
@@ -1116,12 +1116,12 @@ which makes the tag, the package and the full GitHub release marked Latest (`doc
 ### Maintenance task 24: after the `v1.1.0` tag
 
 Maintenance task 23b is accepted at `91b7b3d` (Modern core 47572342057, all 21 jobs; Baseline integrity 47572342113;
-`docs/MAINT23B-20261205.md`, "Acceptance"), and Jim cut `1.1.0` there on 2026-12-05 (release cut run 47575140154): the
-tag `v1.1.0` and the full GitHub release marked Latest (`docs/MAINT23-1.1.0-VERSION-20261205.md`, "Acceptance and the
+`docs/history/maintenance/MAINT23B-20261205.md`, "Acceptance"), and Jim cut `1.1.0` there on 2026-12-05 (release cut run 47575140154): the
+tag `v1.1.0` and the full GitHub release marked Latest (`docs/history/maintenance/MAINT23-1.1.0-VERSION-20261205.md`, "Acceptance and the
 1.1.0 cut"). The first commit after the tag sets the version to `1.1.1-dev` (`docs/VERSIONING.md`), so the footer and
 the home page show "Version: Resurrection 1.1.1-dev, based on LoGD 1.1.2 Dragonprime Edition", and the pages link the
 documents at `main`, as every `-dev` version does (`Version::docRef()`). The project takes bug fixes and only the tasks
-Jim names. No game behavior changes; no stored row changes, so no upgrade step (`docs/MAINT24-20261205.md`).
+Jim names. No game behavior changes; no stored row changes, so no upgrade step (`docs/history/maintenance/MAINT24-20261205.md`).
 
 ### Maintenance task 25, robots.txt and a sitemap
 
@@ -1130,11 +1130,11 @@ when the Game address is valid, the full address of `/sitemap.xml`. The sitemap 
 address. With no valid address the sitemap answers 404. The server routes both requests to game code, so the
 addresses follow the setting and replacing the game folder on upgrade keeps the feature. The version shown on the
 home page and in the footer advances from Resurrection 1.1.1-dev to 1.2.0-dev. The base stays LoGD 1.1.2 Dragonprime
-Edition. See `docs/MAINT25-20261219.md` and the host guide, sections 3 and 9.
+Edition. See `docs/history/maintenance/MAINT25-20261219.md` and the host guide, sections 3 and 9.
 
 ### Maintenance task 26: Deimos' Haberdashery, the first module from the archive
 
-Jim's decisions of 2026-12-18 and 2026-12-19 (`docs/MAINT26-20261219.md`, `docs/MODULE-POLICY.md`): modules from the
+Jim's decisions of 2026-12-18 and 2026-12-19 (`docs/history/maintenance/MAINT26-20261219.md`, `docs/MODULE-POLICY.md`): modules from the
 archive `jimlunsford/lotgd-modules` are in scope, each admitted one at a time by a task prompt that names it, and the
 first is Deimos' Haberdashery 2.6 by Red Yates, on by default. 1.1.2's installer recommended it, but 1.1.2's package
 did not ship it, so the "1.1.2" column below is the archive's 2.6 (file sha256
@@ -1163,7 +1163,7 @@ Audrey's, another Market Street shop, do (`src/Ui/Art.php`, task 26's follow-up,
 
 ### Maintenance task 27: the small fixes
 
-Jim's decisions of 2026-12-19 and 2026-12-20 (`docs/MAINT27-20261220.md`). Nothing in the database changes, so there is
+Jim's decisions of 2026-12-19 and 2026-12-20 (`docs/history/maintenance/MAINT27-20261220.md`). Nothing in the database changes, so there is
 no upgrade step. The version stays `1.2.0-dev`.
 
 | What | 1.1.2 | Resurrection | Why | Record |
@@ -1176,7 +1176,7 @@ no upgrade step. The version stays `1.2.0-dev`.
 
 ### Maintenance task 28: Multiple Cities, the second module from the archive
 
-Jim's decisions of 2026-12-19 and 2026-12-20 (`docs/MAINT28-20261220.md`, `docs/MODULE-POLICY.md`): Multiple Cities 1.0
+Jim's decisions of 2026-12-19 and 2026-12-20 (`docs/history/maintenance/MAINT28-20261220.md`, `docs/MODULE-POLICY.md`): Multiple Cities 1.0
 by Eric Stevens is admitted from the archive `jimlunsford/lotgd-modules` as task 26 admitted Deimos' Haberdashery, under
 the core's license on contextual evidence, bundled and installed off by default. 1.1.2's installer named it but left it
 off its recommended list, and 1.1.2's package did not ship it, so the "1.1.2" column below is the archive's 1.0 (file
@@ -1210,7 +1210,7 @@ scene (`src/Ui/Art.php` unchanged). The version stays `1.2.0-dev`.
 
 ### Maintenance task 29: notes on the license and readme
 
-Jim's decision of 2026-12-20 (`docs/MAINT29-20261220.md`). Nothing in the database changes, so there is no upgrade
+Jim's decision of 2026-12-20 (`docs/history/maintenance/MAINT29-20261220.md`). Nothing in the database changes, so there is no upgrade
 step. The version stays `1.2.0-dev`.
 
 | What | 1.1.2 | Resurrection | Why | Record |

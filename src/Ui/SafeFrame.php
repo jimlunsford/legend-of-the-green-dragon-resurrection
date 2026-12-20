@@ -5,7 +5,7 @@ namespace Resurrection\Ui;
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 
 /**
- * The safe frame (Phase 5 close-out, docs/PHASE5-CLOSEOUT-20261105.md): a built-in template that prepare_template()
+ * The safe frame (Phase 5 close-out, docs/history/phase-5/PHASE5-CLOSEOUT-20261105.md): a built-in template that prepare_template()
  * uses when templates/resurrection.htm is missing, unreadable, or fails its checks (the required tags, {copyright},
  * and the Resurrection attribution line in the footer and the popup footer). 1.1.2 fell back to another skin; with one
  * template left there is none, so the frame lives here, in code, where editing the template file cannot remove it.

@@ -1,4 +1,4 @@
-"""Email verification and the email change over HTTP (Phase 6 task 13c, S11 part 3; docs/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md,
+"""Email verification and the email change over HTTP (Phase 6 task 13c, S11 part 3; docs/history/phase-6/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md,
 sections 4, 6 and 10, with decisions 4, 5 and 7 and the verify prompt): sign-up with requirevalidemail, the sign-in refusal
 and its resend, account.php's confirm page for verify and change links, Preferences' verify and change forms (F2), the
 verify prompt and its Dismiss, requirevalidemail in Game Settings, and cleanup of unconfirmed sign-ups by maintenance.

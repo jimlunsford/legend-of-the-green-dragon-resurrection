@@ -1,6 +1,6 @@
-"""World over HTTP: the content editors, and the Players follow-ups (Maintenance task 16; docs/MAINT16-20261203.md).
+"""World over HTTP: the content editors, and the Players follow-ups (Maintenance task 16; docs/history/maintenance/MAINT16-20261203.md).
 
-Direction B's sixth step (docs/MAINT8A-20261201.md, sections 3 and 5): every World list is a staff list (lib/admin_table.php)
+Direction B's sixth step (docs/history/maintenance/MAINT8A-20261201.md, sections 3 and 5): every World list is a staff list (lib/admin_table.php)
 with header cells, a caption and one Actions column of named buttons, each page titled as its navigation entry; the
 creature levels and the weapon and armor editors' dragon kills are one filter on the page, at the addresses they always
 had; the Masters and Taunts help names each code by what lib/substitute.php gives; the mount and companion editors offer

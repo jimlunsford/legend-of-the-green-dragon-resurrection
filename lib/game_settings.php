@@ -4,7 +4,7 @@ require_once __DIR__ . '/typed_editor.php';
 require_once __DIR__ . '/configuration_descriptors.php';
 
 /*
- * Game Settings (Maintenance task 11, docs/MAINT11-20261202.md): the core settings in ten groups, each with a plain label,
+ * Game Settings (Maintenance task 11, docs/history/maintenance/MAINT11-20261202.md): the core settings in ten groups, each with a plain label,
  * a help line from what the code does and its key; every note the layout declares; the setup checklist; a confirmation
  * page for the settings that delete data, move the game day or change what every page sends. The page's body
  * (resurrection_game_settings_render() and resurrection_game_settings_confirm_render()) prints only its own markup and
@@ -12,7 +12,7 @@ require_once __DIR__ . '/configuration_descriptors.php';
  * bar and the warning before leaving with unsaved changes; with JavaScript off every group and setting shows, and a Save
  * button ends each group and the form.
  *
- * Maintenance task 12 (docs/MAINT12-20261202.md): the form shows the value the game uses (the stored value, or the
+ * Maintenance task 12 (docs/history/maintenance/MAINT12-20261202.md): the form shows the value the game uses (the stored value, or the
  * default the game's code reads when no row is stored), and a save stores and logs only the settings the operator
  * changed from what the form showed. What the form showed is kept in the session with the form's one-use token, as the
  * user editor keeps its snapshot (lib/user_editor.php), so a value nobody touched is never written: not one another staff
@@ -21,7 +21,7 @@ require_once __DIR__ . '/configuration_descriptors.php';
  * unless the operator changes it. A refused save says why in one line on the form and changes nothing; a smallest value
  * above its largest also shows the values sent again, as Cancel does.
  *
- * Maintenance task 14 (docs/MAINT14-20261203.md): every refused save shows the values sent again, so the operator's other
+ * Maintenance task 14 (docs/history/maintenance/MAINT14-20261203.md): every refused save shows the values sent again, so the operator's other
  * edits are kept, and the setting it was refused for is marked "Not saved" with the refusal's line beside it.
  */
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The staff shell at phone width with scripts off (Maintenance task 13, TESTS 8; docs/MAINT13-20261202.md).
+"""The staff shell at phone width with scripts off (Maintenance task 13, TESTS 8; docs/history/maintenance/MAINT13-20261202.md).
 
 At 390 x 844 with JavaScript off, every staff page an administrator reaches by links from Staff home is no wider than
 the screen and is in the shell, its Menu closed (a 44 px tap target) with the navigation inside it hidden; the Menu

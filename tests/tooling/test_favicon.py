@@ -1,4 +1,4 @@
-"""The game's icons, the dragon eye (Phase 6 task 17, R5; docs/PHASE6-TASK17-20261113.md).
+"""The game's icons, the dragon eye (Phase 6 task 17, R5; docs/history/phase-6/PHASE6-TASK17-20261113.md).
 
 scripts/art/build_favicon.py draws assets/brand/resurrection-eye.svg with Chromium and writes favicon.ico (16, 32 and
 48 px), favicon.png (32 px), favicon.svg (a copy of the source) and apple-touch-icon.png (180 px) into the game folder,

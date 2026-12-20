@@ -113,7 +113,7 @@ foreach($ranks as $rankid => $rankname) {
 	$rankstring .= $rankid.",".sanitize($rankname);
 }
 // Maintenance task 21: the account editor's tabs and fields in plain words, each with its line of help where it is not
-// obvious (lib/user_editor.php; the table, with 1.1.2's labels, is in docs/MAINT21-20261204.md). Every field posts under
+// obvious (lib/user_editor.php; the table, with 1.1.2's labels, is in docs/history/maintenance/MAINT21-20261204.md). Every field posts under
 // its 1.1.2 name; the beta field is gone, and the stored values are shown decoded, as text.
 $userinfo = resurrection_user_editor_layout((int)$session['user']['superuser'], $mounts, $enum, $rankstring);
 

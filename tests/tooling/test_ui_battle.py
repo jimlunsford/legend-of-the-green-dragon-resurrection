@@ -1,5 +1,5 @@
 """The battle screen, commentary and shop lists in the Resurrection UI (Phase 5 task 10,
-docs/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md).
+docs/history/phase-5/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md).
 
 Static: runs wherever the suite runs (Baseline integrity too). It checks that
 

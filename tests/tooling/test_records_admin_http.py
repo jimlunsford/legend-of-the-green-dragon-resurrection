@@ -1,6 +1,6 @@
-"""Game and Records over HTTP (Maintenance task 17; docs/MAINT17-20261203.md).
+"""Game and Records over HTTP (Maintenance task 17; docs/history/maintenance/MAINT17-20261203.md).
 
-Direction B's seventh step (docs/MAINT8A-20261201.md, sections 3 and 5): Modules opens on the installed modules, its
+Direction B's seventh step (docs/history/maintenance/MAINT8A-20261201.md, sections 3 and 5): Modules opens on the installed modules, its
 categories and the modules not installed a filter on the page, its counts in the singular where they are one, its row
 actions named buttons, Deactivate and Uninstall asking first (Uninstall naming what is lost), and a module's Settings page
 linking back to Modules; the Game log's categories, a find and a date range work together, paged, with the old addresses;
@@ -19,7 +19,7 @@ runs twice), as test_world_admin_http.py does: the server runs on a symlinked co
 file, on the installed test database the shard's install left, with mail going to a capture. The synthetic rows carry the
 class's marker, or belong to the class's accounts, and are removed; the modules a test changes are put back as they were.
 
-Maintenance task 18 (docs/MAINT18-20261204.md) added the tests under "Maintenance task 18" below, each failing at 09a380e:
+Maintenance task 18 (docs/history/maintenance/MAINT18-20261204.md) added the tests under "Maintenance task 18" below, each failing at 09a380e:
 the list's bulk Deactivate and Uninstall ask first on a page from the server, naming every chosen module (and what
 Uninstall loses), with nothing changed until the question is answered; an https:// referer from another site is recorded
 and grouped under its site, Rebuild Sites reads both schemes, and a same-site referer is still not recorded; Stats' views

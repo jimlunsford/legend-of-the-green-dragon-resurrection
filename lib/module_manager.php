@@ -186,7 +186,7 @@ function resurrection_module_run(string $op, string $module): bool {
 }
 
 /*
- * Maintenance task 17 (docs/MAINT17-20261203.md, "Modules"): the Modules page's words. A count names one module in the
+ * Maintenance task 17 (docs/history/maintenance/MAINT17-20261203.md, "Modules"): the Modules page's words. A count names one module in the
  * singular; Deactivate and Uninstall ask first, on their confirmation page, and Uninstall's page says exactly what is
  * lost: what uninstall_module() (lib/modules.php) deletes for every module, with how many rows each holds now, and what
  * the module's own uninstall step does (each bundled module's below, read from its file).

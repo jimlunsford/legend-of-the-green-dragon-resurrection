@@ -6,17 +6,17 @@ use Resurrection\Configuration\LegacyConfig;
 require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
 
 /**
- * Forms and buttons on real pages (Phase 5 task 9, docs/PHASE5-TASK9-FORMS-20261031.md). In the Resurrection template:
+ * Forms and buttons on real pages (Phase 5 task 9, docs/history/phase-5/PHASE5-TASK9-FORMS-20261031.md). In the Resurrection template:
  * each form has at most one primary button, and the forms task 9 names (create a character, bank deposit, borrow and
  * withdraw, the inn's room, the healer's heal, commentary Add, preferences Save, mail Send) exactly one; the weapon and
- * armor shops none, each affordable item a link (task 10, docs/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md); every
+ * armor shops none, each affordable item a link (task 10, docs/history/phase-5/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md); every
  * control a player fills in has a bound label; preferences' sections are server-drawn tabs, one aria-selected, each
  * controlling its section, with no inline event handler or inline script in the page's content.
  * Preferences has no Skin control (Phase 5 task 15: the skins and skin selection are gone).
  *
  * Until Phase 5 task 15 each page was also rendered in a 1.1.2 skin (jade.htm, by its cookie), every button's markup
  * byte for byte what 5b3ca63 printed (OLD_SKIN_BUTTONS); the skins are gone, and so is that pin
- * (docs/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
+ * (docs/history/phase-5/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
  *
  * Pages are rendered by the PHP CLI as TemplateRenderTest renders them. The test does not depend on the order it runs
  * in: an installed database is used as it is; an empty one is installed here with scripts/install.php --modules=none

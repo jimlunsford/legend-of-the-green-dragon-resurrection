@@ -28,7 +28,7 @@ each task's own record holds its evidence. Both are linked under each task.
 - **A module's `enum` or `set` column keeps its values' case;** 1.1.2 wrote them in lower case.
 - **What stays the same:** nothing in the game's own tables changes.
 
-More: [the task's record](MAINT22F-20261205.md) and
+More: [the task's record](history/maintenance/MAINT22F-20261205.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-22f-the-trigger-list-with-the-data-cache-on-and-enum-and-set-values).
 
 ### Turned-off events in the trigger list, `synctable()`, debug lists (maintenance task 22e)
@@ -39,7 +39,7 @@ More: [the task's record](MAINT22F-20261205.md) and
   alike; a debug list closes each value's colors inside it.
 - **What stays the same:** the event checks run first, and nothing is escaped less. Nothing in the database changes.
 
-More: [the task's record](MAINT22E-20261205.md) and
+More: [the task's record](history/maintenance/MAINT22E-20261205.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-22e-every-turned-off-event-in-the-trigger-list-its-chances-synctable-debug-lists).
 
 ### Debug lines read as text, and the trigger list (maintenance task 22d)
@@ -50,7 +50,7 @@ More: [the task's record](MAINT22E-20261205.md) and
 - **What stays the same:** the event checks and the refusal, and nothing is escaped less. Nothing in the database
   changes.
 
-More: [the task's record](MAINT22D-20261205.md) and
+More: [the task's record](history/maintenance/MAINT22D-20261205.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-22d-debug-lines-read-as-text-and-the-trigger-list).
 
 ### A developer's event triggers start their events (maintenance task 22c)
@@ -61,7 +61,7 @@ More: [the task's record](MAINT22D-20261205.md) and
   longer stops the page.
 - **What stays the same:** the event checks (a form, its token, the flag). Nothing in the database changes.
 
-More: [the task's record](MAINT22C-20261205.md) and
+More: [the task's record](history/maintenance/MAINT22C-20261205.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-22c-a-developers-event-triggers-start-their-events).
 
 ### The Debug output staff flag no longer stops pages (maintenance task 22b)
@@ -71,7 +71,7 @@ More: [the task's record](MAINT22C-20261205.md) and
   Every value is now written as text, an empty one as `null`, and none can end the note early.
 - **What stays the same:** the hooks and what they are given. Nothing in the database changes.
 
-More: [the task's record](MAINT22B-20261204.md) and
+More: [the task's record](history/maintenance/MAINT22B-20261204.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-22b-the-debug-output-staff-flag-no-longer-stops-pages).
 
 ### The About and License pages, and six small fixes (maintenance task 22)
@@ -87,7 +87,7 @@ More: [the task's record](MAINT22B-20261204.md) and
 - **What stays the same:** every address, form field and token, but Step down's answer, `confirmed`. Nothing in the
   database changes.
 
-More: [the task's record](MAINT22-20261204.md) and
+More: [the task's record](history/maintenance/MAINT22-20261204.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-22-the-about-and-license-pages-and-six-small-fixes).
 
 ### The account editor in plain words; a player's one-way actions ask first (maintenance task 21)
@@ -108,7 +108,7 @@ More: [the task's record](MAINT22-20261204.md) and
 - **What stays the same:** every address, form field and token, and a save stores only what you changed. Nothing in
   the database changes, and no upgrade step runs.
 
-More: [the task's record](MAINT21-20261204.md) and
+More: [the task's record](history/maintenance/MAINT21-20261204.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-21-the-account-editor-in-plain-words-and-a-players-one-way-actions-ask-on-a-page-from-the-server).
 
 ### One-way staff actions ask on a page from the server (maintenance task 20)
@@ -128,7 +128,7 @@ More: [the task's record](MAINT21-20261204.md) and
 - **What stays the same:** every address, action, form field and token but the answer's one hidden field,
   `confirmed`, and who may open each page. Nothing in the database changes, and no upgrade step runs.
 
-More: [the task's record](MAINT20-20261204.md) and
+More: [the task's record](history/maintenance/MAINT20-20261204.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-20-every-one-way-staff-action-asks-on-a-page-from-the-server).
 
 ### The sender name in mail (maintenance task 19)
@@ -141,7 +141,7 @@ More: [the task's record](MAINT20-20261204.md) and
   encoded words. The address, its checks and the SMTP envelope's sender are unchanged.
 - **Upgrade step `0010-mail-from-name`** stores the default name where none is stored; a stored name is kept.
 
-More: [the task's record](MAINT19-20261204.md) and
+More: [the task's record](history/maintenance/MAINT19-20261204.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-19-the-sender-name-in-mail-and-the-110-rc3-version-commit).
 
 ### Bulk module actions ask first, referring sites over https, and the host's lists (maintenance task 18)
@@ -158,7 +158,7 @@ More: [the task's record](MAINT19-20261204.md) and
   files send it) and the database privileges; section 15 lists the personal data the game keeps; section 16 says which
   flag opens each staff page. No upgrade step runs.
 
-More: [the task's record](MAINT18-20261204.md) and
+More: [the task's record](history/maintenance/MAINT18-20261204.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-18-the-docs-the-loose-ends-of-task-17-and-the-110-rc2-version-commit).
 
 ### Modules, the game log, stats, referring sites and the translator (maintenance task 17)
@@ -172,7 +172,7 @@ More: [the task's record](MAINT18-20261204.md) and
 - **Plainer text** on the Message of the day forms, the title reset (now asking first) and the mount form. Nothing in
   the database changes.
 
-More: [the task's record](MAINT17-20261203.md) and
+More: [the task's record](history/maintenance/MAINT17-20261203.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-17-game-and-records-the-translator-and-the-game-settings-follow-ups).
 
 ### The World pages: creatures, equipment, mounts and the other editors (maintenance task 16)
@@ -188,7 +188,7 @@ More: [the task's record](MAINT17-20261203.md) and
   refused with an empty reason; plainer names, such as "Allow sign-in without confirmation" (it was "Mark Email As
   Valid"). Nothing in the database changes.
 
-More: [the task's record](MAINT16-20261203.md) and
+More: [the task's record](history/maintenance/MAINT16-20261203.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-16-world-the-content-editors-and-the-players-follow-ups).
 
 ### Accounts, bans, petitions and moderation (maintenance task 15)
@@ -205,7 +205,7 @@ More: [the task's record](MAINT16-20261203.md) and
 - **Moderation:** a comment's Ban link carries the comment into the reason escaped once (it was twice); the staff's own
   place is Staff chat. What stays the same: every address, action, form field and token.
 
-More: [the task's record](MAINT15-20261203.md) and
+More: [the task's record](history/maintenance/MAINT15-20261203.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-15-players-the-accounts-bans-petitions-and-moderation-pages).
 
 ### Staff home shows what needs attention (maintenance task 14)
@@ -219,7 +219,7 @@ More: [the task's record](MAINT15-20261203.md) and
 - **Settings keeps your other changes when it refuses one,** marking the refused setting "Not saved" with the reason,
   and saving nothing.
 
-More: [the task's record](MAINT14-20261203.md) and
+More: [the task's record](history/maintenance/MAINT14-20261203.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-14-staff-home-becomes-a-dashboard-game-settings-polish).
 
 ### The staff pages have their own frame and navigation (maintenance task 13)
@@ -232,7 +232,7 @@ More: [the task's record](MAINT14-20261203.md) and
 - **Each page is named as its entry** (the Grotto is Staff home, the User Editor is Accounts, Game Settings is
   Settings, Referers is Referring sites), and these notes use the new names. Every address and hotkey is kept.
 
-More: [the task's record](MAINT13-20261202.md) and
+More: [the task's record](history/maintenance/MAINT13-20261202.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-13-the-staff-shell-and-its-navigation).
 
 ### Settings saves only what you change (maintenance task 12)
@@ -246,7 +246,7 @@ More: [the task's record](MAINT13-20261202.md) and
 - **Two settings that nothing applies left the page** (`permacollect`, `tl_maxallowed`; Known issues), so nine settings
   ask first. Upgrade step `0009-instantexp-stored-as-shown` stores `instantexp` as `0` where it was stored empty.
 
-More: [the task's record](MAINT12-20261202.md) and
+More: [the task's record](history/maintenance/MAINT12-20261202.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-12-game-settings-saves-only-what-the-operator-changed).
 
 ### Settings, regrouped, explained and guarded (maintenance task 11)
@@ -262,7 +262,7 @@ More: [the task's record](MAINT12-20261202.md) and
   switches and the character set (always UTF-8). The settings' names changed; each key and value is the same, mapped
   in the task's record. Upgrade step `0008-game-settings-cleanup` deletes eight rows nothing reads.
 
-More: [the task's record](MAINT11-20261202.md) and
+More: [the task's record](history/maintenance/MAINT11-20261202.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-11-game-settings-regrouped-explained-and-guarded).
 
 ### MariaDB 10.11, tested on every change (maintenance task 10)
@@ -272,7 +272,7 @@ More: [the task's record](MAINT11-20261202.md) and
 - **The upgrade from `1.0.0` is tested on every change,** after the test builds too, each compared with a fresh
   install.
 
-More: [the task's record](MAINT10-20261202.md) and
+More: [the task's record](history/maintenance/MAINT10-20261202.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-10-the-databases-tested-and-the-upgrade-from-the-latest-full-release).
 
 ### The update check (maintenance task 7)
@@ -287,7 +287,7 @@ More: [the task's record](MAINT10-20261202.md) and
   checked, the check takes at most 10 seconds, and no page a player or staff member opens connects. Settings shows the
   last check and, when it failed, the stage and why.
 
-More: [the task's record](MAINT7-20261201.md) and
+More: [the task's record](history/maintenance/MAINT7-20261201.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-7-the-update-check).
 
 ### SMTP mail, the petition FAQ and the staff's points page (maintenance task 6)
@@ -300,7 +300,7 @@ More: [the task's record](MAINT7-20261201.md) and
 - **The petition FAQ no longer jokes about money,** and the staff's points page is "Contributor points" (1.1.2's
   "Donator's Page").
 
-More: [the task's record](MAINT6-20261201.md) and
+More: [the task's record](history/maintenance/MAINT6-20261201.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-6-smtp-mail-the-petition-faq-and-the-staffs-points-page).
 
 ### Deleting a character, daily cleanups, the Lodge, ban reasons and the login banner (maintenance task 5)
@@ -313,7 +313,7 @@ More: [the task's record](MAINT6-20261201.md) and
   text** on the sign-in page. **A new install's login banner is a plain welcome** (upgrade step
   `0006-plain-login-banner` replaces only 1.1.2's exact line).
 
-More: [the task's record](MAINT5-20261201.md) and
+More: [the task's record](history/maintenance/MAINT5-20261201.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-5-data-and-text-fixes-deleting-a-character-scheduled-cleanups-the-lodge-ban-reasons-the-login-banner).
 
 ### Limits on sign-ups, comments and player mail (maintenance task 4)
@@ -325,7 +325,7 @@ More: [the task's record](MAINT5-20261201.md) and
 - **Each number is a setting** with a range (Sign-ups and accounts; Chat and player mail), added by upgrade step
   `0005-abuse-limits`. 1.1.2's own controls are unchanged.
 
-More: [the task's record](MAINT4-20261130.md) and
+More: [the task's record](history/maintenance/MAINT4-20261130.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-4-main-to-110-dev-and-the-games-own-limits-on-sign-ups-comments-and-player-mail).
 
 ### No session file for a visitor who keeps no cookies (maintenance task 2)
@@ -336,7 +336,7 @@ More: [the task's record](MAINT4-20261130.md) and
   SameSite=Lax, Secure over HTTPS, two hours), signed with the install's own secret (upgrade step
   `0004-anonymous-form-secret`). A refused form answers as before: "Invalid form submission." (403).
 
-More: [the task's record](MAINT2-20261130.md) and
+More: [the task's record](history/maintenance/MAINT2-20261130.md) and
 [its changes](CHANGES-FROM-1.1.2.md#maintenance-task-2-no-session-file-for-a-visitor-who-keeps-no-cookies).
 
 ### For hosts
@@ -484,7 +484,7 @@ New in this release:
   set. Found in maintenance task 11, not changed: the text of the game's mail is outside that task.
 - **Local play's update check** starts off; turn it on in Settings only if the local game can reach GitHub.
 
-In the staff pages, found by the admin area survey (maintenance task 8a, `docs/MAINT8A-20261201.md`), each placed in a
+In the staff pages, found by the admin area survey (maintenance task 8a, `docs/history/maintenance/MAINT8A-20261201.md`), each placed in a
 step of the admin area overhaul:
 
 - **Referring sites holds what browsers send.** A browser following a link from another site usually sends only that

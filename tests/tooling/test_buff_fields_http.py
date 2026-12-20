@@ -1,5 +1,5 @@
 """A buff text holding a word in angle brackets no longer stops the player's pages (maintenance task 22;
-docs/MAINT22-20261204.md).
+docs/history/maintenance/MAINT22-20261204.md).
 
 Jim's brief, DO 8 (task 21's "found, not changed" item 4): calculate_buff_fields() (lib/buffs.php), which page_header()
 runs on every page, reads a buff field holding a word in angle brackets only through \\Resurrection\\Game\\Expression, the

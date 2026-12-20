@@ -1,7 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
- * Password recovery by mail (Phase 6 task 13b, S11 part 2; docs/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, section
+ * Password recovery by mail (Phase 6 task 13b, S11 part 2; docs/history/phase-6/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, section
  * 3, with decisions 2, 3 and 6).
  *
  * - The request (3.1): one value, a login or an address. Whatever it matches, the requester gets the same page; the

@@ -16,7 +16,7 @@ checks keep them so:
   sentence word for word, and describes the template check as the software's behavior, not a license term.
 
 Dated pages (`*-YYYYMMDD*.md`) are evidence records and are not checked: they quote earlier wording as it was, and the
-legal review packet (`docs/LEGAL-REVIEW-PACKET-20261107.md`, not sent) is one of them. `CHANGES-FROM-1.1.2.md` and
+legal review packet (`docs/history/phase-6/LEGAL-REVIEW-PACKET-20261107.md`, not sent) is one of them. `CHANGES-FROM-1.1.2.md` and
 `ROADMAP.md` are records too; they are checked for wording that adds a term but may name the credit without 4(d).
 """
 from pathlib import Path
@@ -89,7 +89,7 @@ class CreditWordingTest(unittest.TestCase):
         for name in NAMES_4D + ['CLAUDE.md', 'CONTRIBUTING.md', 'docs/LICENSING-AND-PROVENANCE.md',
                                 'docs/SECURITY-STATUS.md', 'docs/MODULE-AUTHOR-GUIDE.md', 'assets/LICENSE']:
             self.assertIn(name, documents)
-        self.assertNotIn('docs/LEGAL-REVIEW-PACKET-20261107.md', documents)
+        self.assertNotIn('docs/history/phase-6/LEGAL-REVIEW-PACKET-20261107.md', documents)
 
     def test_no_shipped_document_adds_a_term(self):
         found = []

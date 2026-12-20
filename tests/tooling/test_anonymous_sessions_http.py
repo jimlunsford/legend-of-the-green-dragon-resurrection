@@ -1,5 +1,5 @@
 """Sessions for visitors who keep no cookies, and the signed form token of a visitor who is not signed in, over HTTP
-(Maintenance task 2; docs/MAINT2-20261130.md).
+(Maintenance task 2; docs/history/maintenance/MAINT2-20261130.md).
 
 A request without the session cookie runs on an in-memory session: no session cookie is sent and no session file is
 left, unless the request makes state a later request needs (a sign-in and its rotation, an account grant, a failed
@@ -236,7 +236,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         self.batch(statements)
         self.restore_settings()
         # Nothing in the PHP error log. Until maintenance task 22 the tests let one line through: PHP's built-in server
-        # leaves QUERY_STRING unset when an address has none, and index.php's 1.1.2 line then warned (docs/MAINT1-20261130.md,
+        # leaves QUERY_STRING unset when an address has none, and index.php's 1.1.2 line then warned (docs/history/maintenance/MAINT1-20261130.md,
         # "Found, not changed"); index.php reads an unset query as an empty one since.
         with self.error_log.open(errors='replace') as log:
             log.seek(self.log_start)

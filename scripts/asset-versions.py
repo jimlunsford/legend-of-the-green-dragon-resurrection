@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write, or check, the versions inside the game's stylesheets (Phase 6 task 18, N1; docs/PHASE6-TASK18-20261114.md).
+"""Write, or check, the versions inside the game's stylesheets (Phase 6 task 18, N1; docs/history/phase-6/PHASE6-TASK18-20261114.md).
 
 The game prints every stylesheet and script URL with ?v= and the first 12 hex characters of the file's SHA-256
 (src/Ui/AssetUrl.php). Two kinds of URL are not printed by the game but by the stylesheets themselves, which the server

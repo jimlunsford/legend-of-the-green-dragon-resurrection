@@ -1,7 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
- * The install, as one service (Phase 6 task 5a; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.5). It was the
+ * The install, as one service (Phase 6 task 5a; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, section 3.5). It was the
  * body of scripts/install.php. The command keeps its arguments, its environment and its output; the web setup page
  * (task 5b) calls the same function, so there is one install path.
  *

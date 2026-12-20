@@ -7,13 +7,13 @@ require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
 
 /**
  * The popups (mail, petition, MoTD, the translator tool) and the admin and superuser screens on real pages (Phase 5
- * task 11, docs/PHASE5-TASK11-POPUPS-ADMIN-20261101.md).
+ * task 11, docs/history/phase-5/PHASE5-TASK11-POPUPS-ADMIN-20261101.md).
  *
  * A staff account with every editor's flag reads its mail (unread, read and system mail), the MoTD with a poll, the
  * petition pages, and the Grotto and its editors. In the Resurrection template each page is checked for its new
  * components. Until Phase 5 task 15 every page was also rendered in a 1.1.2 skin (jade.htm, by its cookie) and compared
  * byte for byte with what 5dafec8 printed (tests/fixtures/popup-admin-old-skin.json); the skins are gone, and so are
- * that test and its fixture (docs/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
+ * that test and its fixture (docs/history/phase-5/PHASE5-TASK15-REMOVE-SKINS-20261105.md).
  *
  * Rendering is the other render tests': the PHP CLI over a symlinked tree, one PHP session kept across the pages. The
  * pages list what the whole database holds (players, petitions, comments, modules), so the class always works on its own

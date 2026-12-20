@@ -1,4 +1,4 @@
-"""The web setup page, setup.php (Phase 6 task 5b; docs/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, sections 3, 5 and 6).
+"""The web setup page, setup.php (Phase 6 task 5b; docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md, sections 3, 5 and 6).
 
 Each test runs PHP's server on a symlinked copy of the tree (as test_operator_pages.py does), so a test can give the
 game a configuration file, a token file or none, without touching the checkout. They need an empty database, so the

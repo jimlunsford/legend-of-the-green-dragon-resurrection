@@ -61,7 +61,7 @@ addnav("Rebuild Sites","referers.php?op=rebuild");
 page_header("Referring sites");
 require_once("lib/admin_table.php");
 $stored = (int)(db_query("SELECT COUNT(*) AS n FROM " . db_prefix("referers"), true)[0]['n'] ?? 0);
-// Maintenance task 17 (docs/MAINT17-20261203.md, "Referring sites"): what Rebuild Sites does, in a line; it rewrites every
+// Maintenance task 17 (docs/history/maintenance/MAINT17-20261203.md, "Referring sites"): what Rebuild Sites does, in a line; it rewrites every
 // row's site, so its link opens this question first, and only the button below (a POST with its one-use token) runs it.
 $rebuildline = translate_inline("Rebuild Sites works out each stored address's site again (the part after http:// or https:// up to the first slash, as this list groups them) and writes it to every row. No count, address, destination or date changes.");
 if ($op=="rebuild" && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {

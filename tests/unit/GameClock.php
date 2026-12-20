@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace Resurrection\Tests;
 
 /**
- * The game clock the page-rendering tests pin while they run (Phase 5 task 11, docs/PHASE5-TASK11-POPUPS-ADMIN-20261101.md).
+ * The game clock the page-rendering tests pin while they run (Phase 5 task 11, docs/history/phase-5/PHASE5-TASK11-POPUPS-ADMIN-20261101.md).
  *
  * A game day rolls over every 24 / daysperday real hours; with the installer's midnight epoch and 4 days a day, at 00:00,
  * 06:00, 12:00 and 18:00 UTC. A test that signs a player in with a last hit a minute ahead and then renders a page sees

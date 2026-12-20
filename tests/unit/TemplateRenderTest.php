@@ -7,43 +7,43 @@ require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
 
 /**
  * The Resurrection UI's template (templates/resurrection.htm), the default since Phase 5 task 3, renders real pages:
- * a signed-out home page, a signed-in village page and the mail popup (docs/PHASE5-TASK3-TEMPLATE-20261030.md). Each
+ * a signed-out home page, a signed-in village page and the mail popup (docs/history/phase-5/PHASE5-TASK3-TEMPLATE-20261030.md). Each
  * is rendered by the PHP CLI with output_buffering=0, as OutputBufferingTest does, and must finish cleanly, print no
  * template warning, start with the template's own doctype, and carry the copyright line exactly once.
  *
- * Phase 5 task 4 (docs/PHASE5-TASK4-HEADER-FOOTER-20261030.md) adds: the Resurrection attribution line exactly once on
+ * Phase 5 task 4 (docs/history/phase-5/PHASE5-TASK4-HEADER-FOOTER-20261030.md) adds: the Resurrection attribution line exactly once on
  * each page and popup; the mail link's unread badge and its full "N new, M old" label, from the mail table; the MoTD
  * link's unread mark in place of the automatic popup; the footer's time to the next new day against
  * secondstonextgameday() on a pinned clock; the Credits link only where about.php is allowed; and the village's page
  * title shown once, not repeated as a heading in the page.
  *
- * Phase 5 task 5 (docs/PHASE5-TASK5-IMAGES-20261030.md) adds the art: the village scene on the signed-out home page and
+ * Phase 5 task 5 (docs/history/phase-5/PHASE5-TASK5-IMAGES-20261030.md) adds the art: the village scene on the signed-out home page and
  * the village, the forest scene in a forest fight, each with its alt text, at the top of the content card; the
  * player's race portrait (the unknown one for the default race, the dwarf's for a dwarf) in the character panel and the
  * phone header; no scene and no portrait in the mail popup, no portrait signed out. And the home page's newest-resident
  * line: absent with no newest player stored (1.1.2's behavior), the player's name with one.
  *
- * Phase 5 task 6 (docs/PHASE5-TASK6-NAVIGATION-20261030.md) adds the navigation: on the home page and the village each
+ * Phase 5 task 6 (docs/history/phase-5/PHASE5-TASK6-NAVIGATION-20261030.md) adds the navigation: on the home page and the village each
  * nav's key badge equals its accesskey and aria-keyshortcuts, the page's key map has one entry per key going where the
  * link goes, and no inline key script is left; a forest fight, which has no nav to show, renders without the nav column.
  *
- * Phase 5 task 7 (docs/PHASE5-TASK7-CHARACTER-PANEL-20261030.md) moves the panel's portrait into its header card, beside
+ * Phase 5 task 7 (docs/history/phase-5/PHASE5-TASK7-CHARACTER-PANEL-20261030.md) moves the panel's portrait into its header card, beside
  * the name; the phone header keeps its own. A player with no race chosen yet is named "Not chosen yet".
  *
- * Phase 5 task 8 (docs/PHASE5-TASK8-PHONE-20261031.md) adds the phone's pieces, shown by the stylesheet below 600px:
+ * Phase 5 task 8 (docs/history/phase-5/PHASE5-TASK8-PHONE-20261031.md) adds the phone's pieces, shown by the stylesheet below 600px:
  * the compact character header (portrait, name, "Level 7 Dwarf, 14 turns, 1,247 gold", the mail link, the HP and XP
  * bars; torments, favor and soulpoints when dead), only signed in; the More section (MoTD, Petition for Help, Credits
  * where allowed); and the bottom tab bar, whose tabs are anchors on the page, each target there once: Go only with the
  * nav column, Character only signed in, Talk only where commentary rendered, More always. The content comes before the
  * character panel, More and the footer. The mail popup has none of them.
  *
- * Phase 5 task 15 (docs/PHASE5-TASK15-REMOVE-SKINS-20261105.md) removes the 1.1.2 skins and skin selection: a fresh
+ * Phase 5 task 15 (docs/history/phase-5/PHASE5-TASK15-REMOVE-SKINS-20261105.md) removes the 1.1.2 skins and skin selection: a fresh
  * install stores no defaultskin or homeskinselect setting; a request carrying an old template cookie (jade.htm), with a
  * stored defaultskin of jade.htm and homeskinselect of 1 as an older install has them, renders the Resurrection UI,
  * signed out and signed in; the home page has no skin chooser. (Until task 15 the village was rendered in jade.htm too,
  * by its cookie, and had none of the phone's pieces.)
  *
- * The Phase 5 close-out (docs/PHASE5-CLOSEOUT-20261105.md) adds the safe frame: in a tree whose
+ * The Phase 5 close-out (docs/history/phase-5/PHASE5-CLOSEOUT-20261105.md) adds the safe frame: in a tree whose
  * templates/resurrection.htm lacks {copyright}, lacks the attribution line, has a changed attribution link, or is
  * missing, the home page, the MoTD popup and the village render in the built-in safe frame with the 1.1.2 credit line,
  * the license block and the attribution line each exactly once; the refusal is written to the error log once; a
@@ -231,7 +231,7 @@ final class TemplateRenderTest extends TestCase
             $this->php($tree, 'db_query("DELETE FROM settings WHERE setting IN (?, ?)", true, ["defaultskin", "homeskinselect"]);');
             $skinrows = false;
 
-            // The safe frame (Phase 5 close-out, docs/PHASE5-CLOSEOUT-20261105.md). The copyright enforcement
+            // The safe frame (Phase 5 close-out, docs/history/phase-5/PHASE5-CLOSEOUT-20261105.md). The copyright enforcement
             // (prepare_template(): the required tags, {copyright} named by the XOR of $y2 and $z2) still refuses a template
             // without {copyright}, and so does the new check a template without the attribution line, both links exact,
             // in its footer and popup footer; a missing template is refused too. Each refused page is the safe frame

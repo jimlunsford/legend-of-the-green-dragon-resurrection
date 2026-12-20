@@ -1,4 +1,4 @@
-"""Game Settings over HTTP, as a staff member uses it (Maintenance task 11; docs/MAINT11-20261202.md).
+"""Game Settings over HTTP, as a staff member uses it (Maintenance task 11; docs/history/maintenance/MAINT11-20261202.md).
 
 The page shows the core settings in ten groups in place of 1.1.2's 28 tabs, each setting with a plain label, a help line
 and its key; every note its layout declares; the setup checklist; and, for the ten settings that delete data, move the
@@ -16,7 +16,7 @@ checks only). So the page is checked here as a browser without script gets it: e
 save bar hidden until the script shows them, a Save at the end of each group and of the form, and the save working. The
 script's own check in a browser is recorded in the task's evidence doc.
 
-Maintenance task 12 (docs/MAINT12-20261202.md) adds the tests from test_a_setting_with_no_row_shows_the_games_value on:
+Maintenance task 12 (docs/history/maintenance/MAINT12-20261202.md) adds the tests from test_a_setting_with_no_row_shows_the_games_value on:
 the form shows the value the game uses and a save stores and logs only what the operator changed; a stored value the
 form cannot take is shown marked and kept; the village's and the inn's names hold no more than a stored location; player
 mail's limits and its age are bounded; the two translation settings that do nothing are off the form; a reversed pair, a
