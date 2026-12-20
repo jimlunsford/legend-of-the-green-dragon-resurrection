@@ -97,6 +97,19 @@ That license covers those four folders and those four files only: not
 assets/fonts/ (the SIL Open Font License 1.1, see THIRD-PARTY-LICENSES.md) and
 not assets/ui/ (code, under the CC BY-NC-SA 2.0 license above).
 
+Resurrection's own modules. Thornquill's Gallery (modules/gallery.php) is
+Copyright (c) 2026 Phoenix 2:33 LLC. You may use it under either of two
+licenses, as you choose: the GNU Affero General Public License, version 3
+or (at your option) any later version, with an additional permission under
+its section 7 to convey and run it combined with Legend of the Green Dragon
+1.1.2 or a work based on it, such as this game; or Creative Commons
+Attribution-NonCommercial-ShareAlike 2.0, the license above. The module's
+header gives the terms in full, and LICENSE-AGPL-3.0.txt holds the AGPL's
+text. Why two: under CC BY-NC-SA 2.0 it is part of this game on the game's
+own terms; under the AGPL, with that permission, its code can also be used
+apart from the game under a free software license, and the permission lets
+that license sit beside this game's noncommercial one.
+
 The 1.1.2 skins. LoGD 1.1.2 shipped 18 skins in templates/, credited in
 their own footers and stylesheets: Jade (Josh Canning, 2004, of HFS); Mer
 (Shannon Brown, 2005, based on Jade); Mourn and Volcano (JT Traub, based on

@@ -13,11 +13,10 @@ function valid_dk_title($title, $dks, $gender)
 	$sql = "SELECT dk,male,female FROM " . db_prefix("titles") .
 		" WHERE dk <= ? ORDER by dk DESC";
 	$res = db_query($sql, true, [(int)$dks]);
-	$d = -1;
+	// Maintenance task 31: a title from any kill count at or below the player's is valid, so the title editor's rebuild
+	// (resurrection_title_rebuild()) keeps one bought back from Thornquill's Gallery's rolls. 1.1.2 accepted only the
+	// titles of the best rank for this person, the highest kill count at or below theirs.
 	while ($row = db_fetch_assoc($res)) {
-		if ($d == -1) $d = $row['dk'];
-		// Only care about best dk rank for this person
-		if ($row['dk'] != $d) break;
 		if ($gender && ($row['female'] == $title)) return true;
 		if (!$gender && ($row['male'] == $title)) return true;
 	}

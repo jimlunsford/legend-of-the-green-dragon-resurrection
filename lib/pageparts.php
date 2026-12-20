@@ -1056,9 +1056,10 @@ function resurrection_scene_html(){
 }
 
 /**
- * The signed-in player's race portrait beside their name and race, through the template's portrait part, or nothing
- * (signed out). The alt text is the race as the character panel shows it, and the
- * race's name beside the portrait the same.
+ * The signed-in player's portrait beside their name and race, through the template's portrait part, or nothing
+ * (signed out). It is their race portrait, its alt text the race as the character panel shows it, and the race's name
+ * beside the portrait the same; unless a module chose another through the `playerportrait` hook (maintenance task 31),
+ * whose alt text names what it shows (resurrection_portrait_chosen()). The race's name beside it stays the race.
  */
 function resurrection_portrait_html(){
 	global $session;
@@ -1066,7 +1067,7 @@ function resurrection_portrait_html(){
 	if (empty($session['user']['loggedin']) || empty($session['loggedin'])) return "";
 	list($race, $racename) = resurrection_charpanel_race((string)($session['user']['race'] ?? ''));
 	$racename = trim(full_sanitize($racename));
-	$portrait = \Resurrection\Ui\Art::portrait($race, $racename);
+	$portrait = resurrection_portrait_chosen(modulehook("playerportrait", array("kind"=>"race", "id"=>$race)), $race, $racename);
 	if ($portrait === null) return "";
 	return templatereplace("portrait", array(
 		"src"=>htmlspecialchars($portrait['src'], ENT_QUOTES, "UTF-8"),
@@ -1076,6 +1077,23 @@ function resurrection_portrait_html(){
 		"name"=>htmlspecialchars(trim(full_sanitize((string)($session['user']['name'] ?? ''))), ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"),
 		"race"=>htmlspecialchars($racename, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"),
 	));
+}
+
+/**
+ * The portrait for the `playerportrait` hook's answer $chosen: a kind and an id (\Resurrection\Ui\Art::chosen()),
+ * which core resolves, never a path or markup a module gives. The player's own race, an answer core cannot resolve or
+ * one that is not an array all give the race portrait (\Resurrection\Ui\Art::portrait($race, $racename)), as before.
+ *
+ * @return array{src: string, alt: string, width: int, height: int}|null
+ */
+function resurrection_portrait_chosen($chosen, string $race, string $racename){
+	require_once __DIR__ . '/../src/Ui/Art.php';
+	if (is_array($chosen) && !(($chosen['kind'] ?? null) === 'race' && ($chosen['id'] ?? null) === $race)) {
+		$portrait = \Resurrection\Ui\Art::chosen($chosen['kind'] ?? null, $chosen['id'] ?? null,
+			function ($name) { return trim(full_sanitize(translate_inline($name, "race"))); });
+		if ($portrait !== null) return $portrait;
+	}
+	return \Resurrection\Ui\Art::portrait($race, $racename);
 }
 
 /**

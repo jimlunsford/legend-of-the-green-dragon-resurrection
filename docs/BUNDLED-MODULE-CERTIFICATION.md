@@ -1,7 +1,9 @@
 # Bundled module certification
 
-**Since maintenance task 28 (2026-12-20): 26 bundled modules, 26 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
-lifecycle/metadata 26 PASS. The 26th is Multiple Cities (`cities` 1.0), the second module admitted from the module
+**Since maintenance task 31 (2026-12-20): 27 bundled modules, 27 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
+lifecycle/metadata 27 PASS. The 27th is Thornquill's Gallery (`gallery` 1.0), the first module Phoenix 2:33 LLC built
+for the game, bundled and on by default (its section below, and "Maintenance task 31" at the end). Since maintenance
+task 28 (2026-12-20) the 26th has been Multiple Cities (`cities` 1.0), the second module admitted from the module
 archive, bundled and installed off by default (its section below, and "Maintenance task 28" at the end). Since
 maintenance task 26 (2026-12-19) the 25th has been Deimos' Haberdashery (`haberdasher` 2.6), the first (its section
 below, and "Maintenance task 26"). The paragraphs that follow are the Phase 3 record of the 24, kept as written.**
@@ -24,6 +26,7 @@ PASS covers the named module in supported bundled use, not arbitrary core/editor
 | `findgem` | 1.1 | PASS | PASS |
 | `findgold` | 1.1 | PASS | PASS |
 | `foilwench` | 1.1 | PASS | PASS |
+| `gallery` | 1.0 | PASS | PASS (maintenance task 31) |
 | `game_dice` | 1.1 | PASS | PASS |
 | `game_fivesix` | 1.7 | PASS | PASS |
 | `game_stones` | 1.1 | PASS | PASS |
@@ -162,6 +165,46 @@ Current Forest event requires POST/CSRF and consumed intent. Real HTTP proves ex
 
 - Component route result: PASS.
 - Exact metadata, descriptors, hooks, dependencies, database tables and prior lifecycle evidence remain in [the JSON record](BUNDLED-MODULE-CERTIFICATION.json).
+
+### gallery (1.0): PASS
+
+Built for the game in maintenance task 31 (`MAINT31-20261220.md`; its component record in
+`LICENSING-AND-PROVENANCE.md`), Jim Lunsford's own work for Phoenix 2:33 LLC, on by default, and certified in the
+supported bundled scope:
+
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its three hooks (`village`, `battle-victory`,
+  `playerportrait`, priority 50), its four settings round trips, and all 27 active together:
+  `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install activates it
+  (`FreshInstallTest.php`); an upgraded game gets it from the step `0013-gallery`, equal to a fresh install
+  (`UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes`, the release upgrade check).
+- **Settings and prices.** The four prices are bounded whole numbers (`levelprice` at most 6628035, so a level 18
+  portrait stays within 2147483647) with the decision's defaults, each read at its bounds and refused past them, and a
+  stored value the form refuses closes the shop: `testGalleryDeclaresItsHeaderInfoAndBoundedPriceSettings`. A creature
+  or master costs its kit level squared times `levelprice`, the kit's level and not the editable tables'; another race
+  `raceprice`; the Green Dragon `dragonprice`: `testGalleryPricesEachPortraitFromTheKitAndItsSettings`.
+- **Unlocks.** A creature only by the gallery's own record of a won fight but training, PvP and the dragon, and only a
+  creature the kit drew; a master by a won training fight, a level this cycle above its own, or a dragon kill; the
+  Green Dragon by a dragon kill; a race from the start: `testGalleryUnlocksEachKindOfPortraitByItsDeed`. Recording an
+  unlock never changes or refuses a fight: a write the database refuses is logged by `FailureLog` and the foe comes back
+  unchanged: `testGalleryNeverStopsAFightWhenItsDataFails`.
+- **Buying and hanging.** Each a POST with the form token and a one-use action token, in one transaction with the
+  module's row, its settings and the player's preferences locked: bought once and kept, the gold taken once; not
+  enough gold, a locked portrait and the locked Green Dragon take nothing; an owned one hangs free; the player's own race
+  is free; a failure after the gold is taken rolls back whole; a closed shop or a dead player sells nothing; the
+  portrait shown goes through the `playerportrait` hook only while owned:
+  `testGalleryBuysAPortraitOnceAndHangsOwnedOnesFree`; on the game's pages, with a replay and no form token:
+  `test_web_application.py::test_module_gallery_pages_post_replay_and_portrait`.
+- **The rolls.** Every title at a kill count below the player's, in their gender, but the one shown; none before a
+  dragon kill; 5,000 from gold on hand; a custom title refuses, and a name that would not fit is refused before any gold
+  is taken; the title shows until the next dragon kill: `testGalleryRollsSellAnEarlierTitleUntilTheNextDragonKill`.
+  `valid_dk_title()` keeps a lower rank's title, so the title editor's rebuild leaves it:
+  `testValidDkTitleKeepsALowerRankTitleAndTheRebuildLeavesIt`.
+- **The portrait hook and the village.** Anything core cannot resolve shows the race portrait:
+  `testThePortraitHookFallsBackToTheRacePortraitForAnythingItCannotResolve`. The shop is on Market Street in the
+  capital only, with the hotkey y: `testGalleryLinksFromMarketStreetWithItsOwnHotkey` and the HTTP test above; its
+  pages show the village scene (`src/Ui/Art.php`; `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`) and fit a
+  phone (`rz-fit`), with no inline style or script.
+- Previous certification: none (new in maintenance task 31).
 
 ### game_dice (1.1): PASS
 
@@ -546,3 +589,11 @@ rules and certified as the 25 were (its section above). It is bundled and instal
 is. The counts are 26 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 26 PASS. The 25 are unchanged.
 Record: `MAINT28-20261220.md`; acceptance is CI on the task's pull request (all 21 Modern core jobs and Baseline
 integrity).
+
+## Maintenance task 31: Thornquill's Gallery, Resurrection's own module, 2026-12-20
+
+On Jim's decision for maintenance task 31 (`MODULE-POLICY.md`, "Phoenix 2:33 LLC's own modules"), Thornquill's Gallery
+1.0, by Jim Lunsford for Phoenix 2:33 LLC, is built for the game and certified as the 26 were (its section above). It
+is bundled and on by default. The counts are 27 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 27 PASS.
+The 26 are unchanged. Record: `MAINT31-20261220.md`; acceptance is CI on the task's pull request (all 21 Modern core
+jobs and Baseline integrity).

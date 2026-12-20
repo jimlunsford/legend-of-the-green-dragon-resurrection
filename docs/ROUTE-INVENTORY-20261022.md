@@ -37,11 +37,11 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 
 | Status | Entries |
 |---|---|
-| CLOSED | 109 |
+| CLOSED | 110 |
 | DISABLED | 3 |
 | READ-ONLY | 75 |
 | OPEN | 0 |
-| Total | 187 |
+| Total | 188 |
 
 ## Top-level pages
 
@@ -207,7 +207,8 @@ A module's run function answers `runmodule.php?module=<name>`; a Forest event an
 the player's current one (`specialinc`). All 24 bundled modules are certified in `BMC` (24 PASS, lifecycle 24 PASS).
 Since maintenance task 26 (`MAINT26-20261219.md`) Deimos' Haberdashery, the first module admitted from the archive, is the
 25th, certified there too (25 PASS, lifecycle 25 PASS). Since maintenance task 28 (`MAINT28-20261220.md`) Multiple Cities,
-the second, is the 26th, installed off (26 PASS, lifecycle 26 PASS).
+the second, is the 26th, installed off (26 PASS, lifecycle 26 PASS). Since maintenance task 31 (`MAINT31-20261220.md`)
+Thornquill's Gallery, the first module Phoenix 2:33 LLC built for the game, is the 27th (27 PASS, lifecycle 27 PASS).
 
 | Entry | Who | Changes state | Status | Evidence or gap |
 |---|---|---|---|---|
@@ -223,6 +224,7 @@ the second, is the 26th, installed off (26 PASS, lifecycle 26 PASS).
 | `forest.php?module=findgem` | player (Forest event) | gems | CLOSED | `CRS` (Forest findgem row), `BMC`; `test_module_purchases_post_csrf_replay_and_effects`. |
 | `forest.php?module=findgold` | player (Forest event) | gold | CLOSED | Same. |
 | `forest.php?module=foilwench&op=give\|dont` | player (Forest event) | gems, skill | CLOSED | Same. |
+| `runmodule.php?module=gallery&op=rolls\|proclaim\|wall\|paint\|leave` | player (the capital's Market Street) | gold, the title and name, the portraits unlocked, owned and shown (module preferences, the account) | CLOSED | Maintenance task 31 (`MAINT31-20261220.md`), `BMC`: the entry page, `rolls`, `wall` (its `group` one the wall has, else 400) and `leave` only show; `proclaim` (a title from the rolls, its `titleid` a whole number from 1, else 400) and `paint` (a portrait, its key one the wall has, else 409) are POSTs with CSRF and a one-use action token, the gold and the title or the portrait changing in one transaction (`resurrection_player_mutation()`), the module's row, its settings and the player's preferences read with locks; a replay 409; a price the game cannot read closes every page, 409; `ModuleCertificationTest` (PHPUnit), `test_module_gallery_pages_post_replay_and_portrait`. |
 | `runmodule.php?module=game_dice` | player (Dark Horse) | wagers | CLOSED | `CRS` (Dark Horse continuation), `BMC`; `test_darkhorse_wagers_abandonment_and_information`. |
 | `runmodule.php?module=game_fivesix` | player (Dark Horse) | wagers, jackpot | CLOSED | Same; `test_darkhorse_shared_jackpot_concurrency`. |
 | `runmodule.php?module=game_stones` | player (Dark Horse) | wagers | CLOSED | Same. |
@@ -616,3 +618,11 @@ Maintenance task 28 (`MAINT28-20261220.md`) admits Multiple Cities from the modu
 installed off, and adds its row: `runmodule.php?module=cities` with `op=travel|continue|fight|run|specialty|faq`
 (CLOSED: setting out, going on and each round of the road's fight are POSTs with CSRF and a one-use action token, in one
 transaction; a GET only shows). There are now 109 CLOSED, 3 DISABLED, 75 READ-ONLY and 0 OPEN entries, 187 in all.
+
+## Thornquill's Gallery, 2026-12-20
+
+Maintenance task 31 (`MAINT31-20261220.md`) adds Thornquill's Gallery, the first module Phoenix 2:33 LLC built for the
+game, the 27th bundled module, on by default, and its row: `runmodule.php?module=gallery` with
+`op=rolls|proclaim|wall|paint|leave` (CLOSED: buying a title, and buying or hanging a portrait, are POSTs with CSRF and a
+one-use action token, in one transaction; the other ops only show). There are now 110 CLOSED, 3 DISABLED, 75 READ-ONLY
+and 0 OPEN entries, 188 in all.

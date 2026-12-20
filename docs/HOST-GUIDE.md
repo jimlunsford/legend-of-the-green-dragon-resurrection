@@ -97,8 +97,8 @@ A release's package, `legend-of-the-green-dragon-resurrection-<version>.zip`, ho
   the files and folders inside it, not the `upload` folder itself.
 - `INSTALL.txt`: how to check the zip's SHA-256, what to upload, and this guide's address online for the version.
 - This guide (`HOST-GUIDE.md`), the release notes (`RELEASE-NOTES-<version>.md`), `THIRD-PARTY-LICENSES.md`, the sample
-  server rules in `hosting/` (section 3), and copies of `LICENSE.txt`, `README.txt` and `NOTICE`, so the terms can be
-  read before anything is uploaded. These stay on your computer: documents never go in the docroot. `README.txt` is
+  server rules in `hosting/` (section 3), and copies of `LICENSE.txt`, `README.txt`, `NOTICE` and
+  `LICENSE-AGPL-3.0.txt`, so the terms can be read before anything is uploaded. These stay on your computer: documents never go in the docroot. `README.txt` is
   1.1.2's own readme, kept as the authors wrote it under a short note; its install steps are 1.1.2's and do not apply.
 
 Check the zip before you unzip it: the release page has its `.sha256` file beside it, and `INSTALL.txt` gives the
@@ -119,6 +119,8 @@ Into the site's folder (the docroot, the folder the site's address opens, for ex
 - `*.php`: every PHP file in the top folder, including `common.php` and `battle.php`, which the pages include
 - `favicon.ico`, `favicon.png`, `favicon.svg` and `apple-touch-icon.png`: the game's icons
 - `LICENSE.txt`, `README.txt` and `NOTICE`: the license and the credits (section 6, "The credits")
+- `LICENSE-AGPL-3.0.txt`: the text of the GNU Affero General Public License, one of the two licenses Thornquill's
+  Gallery (`modules/gallery.php`) is offered under
 
 ### Do not upload
 
@@ -156,6 +158,7 @@ site; then that sub-folder is the game's folder.
 - `templates/`: the page template (harmless to serve)
 - `favicon.ico`, `favicon.png`, `favicon.svg`, `apple-touch-icon.png`: the game's icons (the dragon eye)
 - `LICENSE.txt`, `README.txt`, `NOTICE`: the license and credits
+- `LICENSE-AGPL-3.0.txt`: the AGPL's text, for Thornquill's Gallery
 - `.well-known/`: certificate renewals (your panel may create it)
 
 ### Refused
@@ -1039,7 +1042,7 @@ move the game or change the server.
   only by you) and rotated. An access log holds the one-use links from account mail while they work (section 11).
 - [ ] **Staff.** Each staff flag granted on purpose, to someone who uses it (section 16); the login banner, the
   Message of the day and the sender address set; someone reads petitions.
-- [ ] **What runs.** Only the bundled modules (24 in `1.1.0`, 26 from `1.2.0`); Content Security Policy at Enforce
+- [ ] **What runs.** Only the bundled modules (24 in `1.1.0`, 27 from `1.2.0`); Content Security Policy at Enforce
   (`csp_mode`, section 6); the 1.1.2 data cache off.
 - [ ] **The license.** The credits stay on every page, the source code address (`sourceurl`) points at the source
   your server runs, and you have read `LICENSE.txt` and `NOTICE` (section 6, "Source code address" and "The credits").

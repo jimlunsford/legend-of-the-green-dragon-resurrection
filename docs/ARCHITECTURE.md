@@ -87,7 +87,8 @@ they pass the Content Security Policy. The art is SVG in `assets/scenes/`, `asse
 
 ## Modules and hooks
 
-The 26 bundled modules (1.1.2's 24, and Deimos' Haberdashery and Multiple Cities, from the module archive) are in
+The 27 bundled modules (1.1.2's 24; Deimos' Haberdashery and Multiple Cities, from the module archive; and Thornquill's
+Gallery, Phoenix 2:33 LLC's own) are in
 `modules/`, each a file with its info, install and uninstall functions and its hooks, and a folder for those with more
 files. `lib/modules.php` runs them: `modulehook()` calls every active module hooked to a name, `module_addhook()` and
 `module_addeventhook()` register hooks and events at install, and `get_module_setting()`, `set_module_setting()`,

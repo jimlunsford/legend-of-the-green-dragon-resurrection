@@ -22,7 +22,7 @@ from test_public_hosting_lists import PLAIN, WORDING
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'scripts' / 'build-release-package.py'
-CREDITS = ['LICENSE.txt', 'README.txt', 'NOTICE', 'assets/LICENSE']
+CREDITS = ['LICENSE.txt', 'README.txt', 'NOTICE', 'LICENSE-AGPL-3.0.txt', 'assets/LICENSE']
 VERSION = re.search(r"const string CURRENT = '([^']+)';", (ROOT / 'src' / 'Version.php').read_text()).group(1)
 TOP = f'legend-of-the-green-dragon-resurrection-{VERSION}/'
 UPLOAD = TOP + 'upload/'
@@ -30,7 +30,7 @@ UPLOAD = TOP + 'upload/'
 BESIDE = {'HOST-GUIDE.md': 'docs/HOST-GUIDE.md', 'THIRD-PARTY-LICENSES.md': 'docs/THIRD-PARTY-LICENSES.md',
           'hosting/apache.conf': 'docs/hosting/apache.conf', 'hosting/htaccess': 'docs/hosting/htaccess',
           'hosting/nginx.conf': 'docs/hosting/nginx.conf', 'LICENSE.txt': 'LICENSE.txt', 'README.txt': 'README.txt',
-          'NOTICE': 'NOTICE'}
+          'NOTICE': 'NOTICE', 'LICENSE-AGPL-3.0.txt': 'LICENSE-AGPL-3.0.txt'}
 if (ROOT / 'docs' / f'RELEASE-NOTES-{VERSION}.md').is_file():
     BESIDE[f'RELEASE-NOTES-{VERSION}.md'] = f'docs/RELEASE-NOTES-{VERSION}.md'
 
@@ -149,7 +149,7 @@ class ReleasePackageTests(unittest.TestCase):
         notice = (ROOT / 'NOTICE').read_text(encoding='utf-8')
         named = set(re.findall(r'(?<![\w/.-])((?:[\w-]+/)*[\w.-]+\.(?:txt|md|php|htm)|assets/LICENSE)\b', notice))
         named |= {folder for folder in re.findall(r'(?<![\w/.-])((?:[\w-]+/)+)(?=[\s),.;]|$)', notice, re.M)}
-        self.assertTrue({'LICENSE.txt', 'README.txt', 'THIRD-PARTY-LICENSES.md', 'assets/LICENSE', 'assets/fonts/'} <= named, named)
+        self.assertTrue({'LICENSE.txt', 'README.txt', 'LICENSE-AGPL-3.0.txt', 'THIRD-PARTY-LICENSES.md', 'assets/LICENSE', 'assets/fonts/'} <= named, named)
         top = {name[len(TOP):] for name in self.all_names()}
         uploaded = set(self.names())
         def present(name):
@@ -181,7 +181,7 @@ class ReleasePackageTests(unittest.TestCase):
         with zipfile.ZipFile(self.first['zip']) as archive:
             for name in CREDITS:
                 self.assertEqual((ROOT / name).read_bytes(), archive.read(UPLOAD + name), name)
-            for name in ['LICENSE.txt', 'README.txt', 'NOTICE']:
+            for name in ['LICENSE.txt', 'README.txt', 'NOTICE', 'LICENSE-AGPL-3.0.txt']:
                 self.assertEqual((ROOT / name).read_bytes(), archive.read(TOP + name), name)
             for name in self.names():
                 self.assertEqual((ROOT / name).read_bytes(), archive.read(UPLOAD + name), name)

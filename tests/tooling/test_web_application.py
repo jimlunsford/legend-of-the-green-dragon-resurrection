@@ -8572,28 +8572,30 @@ function MODULE_dohook($hook,$args) {
                 fields={**self._security_fields(request('titleedit.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertIn('Title deleted.',body)
                 self.assertEqual([],q('SELECT * FROM titles WHERE titleid=?',[doomed]));self.assertEqual(404,request(remove,fields)[0])
                 # The title rebuild. The acting superuser and an online player (rank 0: Farmboy), a custom title, a name that would not fit,
-                # bulk accounts and one whose write fails late (rank 77: the title saved above).
+                # bulk accounts and one whose write fails late (rank 77: the title saved above), each holding a title of no rank. Since
+                # maintenance task 31 a title of an earlier rank is valid (valid_dk_title()), so the rank-0 title held at rank 77 stays.
                 q("UPDATE accounts SET dragonkills=0,sex=0,title='Bogus',ctitle='',name='Bogus WebPlayer`0' WHERE acctid=?",[player])
-                def make(login,name,title='Farmboy',ctitle='',dk=77):
+                def make(login,name,title='Bogus',ctitle='',dk=77):
                     ident=int(self._security_target(login));created.append(ident)
                     q("UPDATE accounts SET name=?,title=?,ctitle=?,dragonkills=?,sex=0,race='Human',specialty='DA',dragonpoints='a:0:{}' WHERE acctid=?",[name,title,ctitle,dk,ident]);return ident
                 online=make('TitleOnline','Bogus TitleOnline`0','Bogus',dk=0);custom=make('TitleCustom','Lord TitleCustom`0',ctitle='Lord')
-                toolong=make('TitleLong','Farmboy '+'L'*50+'`0')
+                toolong=make('TitleLong','Bogus '+'L'*50+'`0');kept=make('TitleKept','Farmboy TitleKept`0','Farmboy')
                 columns=[r['COLUMN_NAME'] for r in q("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='accounts' AND COLUMN_NAME<>'acctid' ORDER BY ORDINAL_POSITION")]
-                values={'login':"CONCAT('TitleBulk',d.n*10+u.n)",'name':"CONCAT('Farmboy TitleBulk',d.n*10+u.n,'`0')"}
+                values={'login':"CONCAT('TitleBulk',d.n*10+u.n)",'name':"CONCAT('Bogus TitleBulk',d.n*10+u.n,'`0')"}
                 digits=lambda top:'('+' UNION ALL '.join(f'SELECT {i} AS n' for i in range(top))+')'
                 q('INSERT INTO accounts ('+','.join('`'+c+'`' for c in columns)+') SELECT '+','.join(values.get(c,'a.`'+c+'`') for c in columns)+
                   f' FROM accounts a CROSS JOIN {digits(6)} d CROSS JOIN {digits(10)} u WHERE a.acctid=? ORDER BY d.n,u.n',[custom])
-                q("UPDATE accounts SET ctitle='',title='Farmboy' WHERE login LIKE 'TitleBulk%'");created.extend(int(r['acctid']) for r in q("SELECT acctid FROM accounts WHERE login LIKE 'TitleBulk%'"))
-                late=make('TitleLate','Farmboy TitleLate`0')
+                q("UPDATE accounts SET ctitle='',title='Bogus' WHERE login LIKE 'TitleBulk%'");created.extend(int(r['acctid']) for r in q("SELECT acctid FROM accounts WHERE login LIKE 'TitleBulk%'"))
+                late=make('TitleLate','Bogus TitleLate`0')
                 peer=self._security_client(login='TitleOnline',password='Synthetic administrator password')
                 def visit():
                     q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[self._current_game_day(),online]);self._security_allow(online,'list.php');return peer('list.php')
                 self.assertEqual(200,visit()[0])
-                renamed={'Bogus WebPlayer`0':('Farmboy WebPlayer`0','Farmboy'),'Bogus TitleOnline`0':('Farmboy TitleOnline`0','Farmboy'),'Lord TitleCustom`0':('Lord TitleCustom`0',"Sir O'Reilly 雪")}
+                renamed={'Bogus WebPlayer`0':('Farmboy WebPlayer`0','Farmboy'),'Bogus TitleOnline`0':('Farmboy TitleOnline`0','Farmboy'),'Lord TitleCustom`0':('Lord TitleCustom`0',"Sir O'Reilly 雪"),
+                         'Farmboy TitleKept`0':('Farmboy TitleKept`0','Farmboy')}
                 ours=lambda r:int(r['acctid']) in created+[player] and int(r['acctid'])!=toolong
                 def rebuilt(r):
-                    name,title=renamed.get(r['name']) or (r['name'].replace('Farmboy ',"Sir O'Reilly 雪 ",1),"Sir O'Reilly 雪")
+                    name,title=renamed.get(r['name']) or (r['name'].replace('Bogus ',"Sir O'Reilly 雪 ",1),"Sir O'Reilly 雪")
                     return {**r,'name':name,'title':title}
                 start=snapshot()
                 # GET shows the form and changes nothing; a form issued before the titles changed is refused.
@@ -8602,7 +8604,7 @@ function MODULE_dohook($hook,$args) {
                 self.assertEqual(start,snapshot())
                 # A late failure in the second batch of 50: the first batch commits whole, the failed batch and everything after it are
                 # untouched, and the page says so. The name that would not fit is listed and left alone.
-                q("ALTER TABLE accounts ADD CONSTRAINT fixture_title_rebuild CHECK (login <> 'TitleLate' OR title = 'Farmboy')")
+                q("ALTER TABLE accounts ADD CONSTRAINT fixture_title_rebuild CHECK (login <> 'TitleLate' OR title = 'Bogus')")
                 try:
                     fields=self._security_fields(request(reset)[1],reset);status,body=request(reset,fields);self.assertEqual(200,status,body[:2000])
                     boundary=[r['acctid'] for r in start].index(str(late))//50*50;self.assertGreaterEqual(boundary,50)
@@ -8614,7 +8616,7 @@ function MODULE_dohook($hook,$args) {
                     changed=sum(1 for r in start if after[r['acctid']]!=r);self.assertGreaterEqual(changed,40)
                     text=re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
                     self.assertIn(f'The rebuild stopped on a failure. {boundary} of {len(start)} accounts were checked and {changed} changed; the rest were not changed.',text)
-                    self.assertIn('Not changing Farmboy '+'L'*50,text);self.assertNotIn('Done.',text)
+                    self.assertIn('Not changing Bogus '+'L'*50,text);self.assertNotIn('Done.',text)
                     retry=self._security_fields(body,reset)
                 finally: q('ALTER TABLE accounts DROP CONSTRAINT fixture_title_rebuild')
                 # The spent form stays spent; the fresh one finishes the rest.
@@ -13532,6 +13534,126 @@ function MODULE_run() {
             for row in savedprefs: self.query('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)',['haberdasher',row['setting'],row['userid'],row['value']])
             self.query("DELETE FROM debuglog WHERE actor=? AND message LIKE 'spent % gold %hat.'",[player])
             self.query('UPDATE modules SET active=? WHERE modulename=?',[active,'haberdasher'])
+
+    def test_module_gallery_pages_post_replay_and_portrait(self):
+        """Maintenance task 31: Thornquill's Gallery (modules/gallery.php), the first module Phoenix 2:33 LLC built for the
+        game, on the game's own pages. Its link is on Market Street in the capital with a hotkey (y) no other link there
+        uses. Buying a title or a portrait and hanging one are POSTs with the form token and a one-use action token: a
+        replay, a missing form token and a refusal change nothing. A locked portrait is an empty frame, no picture and no
+        name; the wall and the rolls fit a phone, with no inline style or script; the portrait bought is the one the
+        player's panel shows. The PHPUnit tests (ModuleCertificationTest, testGallery*) hold the prices, the unlocks, the
+        settings' bounds and the one transaction."""
+        player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
+        prior=self.query('SELECT * FROM accounts WHERE acctid=?',[player])[0]
+        active=self.query('SELECT active FROM modules WHERE modulename=?',['gallery'])[0]['active']
+        saved=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['gallery'])
+        savedprefs=self.query('SELECT setting,userid,value FROM module_userprefs WHERE modulename=?',['gallery'])
+        call=self._security_client()
+        def request(url,fields=None):
+            self._security_allow(player,url); return call(url,fields)
+        def state():
+            account=self.query('SELECT gold,title,name FROM accounts WHERE acctid=?',[player])[0]
+            return (account,self.query('SELECT setting,value FROM module_userprefs WHERE modulename=? AND userid=? ORDER BY setting',['gallery',player]),
+                    self.query("SELECT COUNT(*) AS n FROM debuglog WHERE actor=? AND message LIKE 'spent % gold on a % at Thornquill''s Gallery.'",[player])[0]['n'])
+        def page(op):
+            url='runmodule.php?module=gallery'+('&op='+op if op else ''); before=state(); status,body=request(url)
+            self.assertEqual(200,status,body[-1500:]); self.assertEqual(before,state(),op+' changes nothing')
+            self.assertNotRegex(body,r'(?i)<[^>]+\sstyle=|<script(?![^>]*\bsrc=)','no inline style or script')
+            return body
+        def form(body,action,fields):
+            """The first form on the page that posts to action and carries the given hidden fields."""
+            for url,part in re.findall(r"<form\b[^>]*action='([^']+)'[^>]*>(.*?)</form>",body,re.S):
+                if html.unescape(url)==action and all(f"name='{k}' value='{v}'" in part for k,v in fields.items()):
+                    return {**self._security_fields(part),**fields}
+            self.fail(action+' '+repr(fields)+' '+body[-2500:])
+        def post(source,op,fields,expected,sent=None):
+            action='runmodule.php?module=gallery&op='+op
+            # A replay is sent as the page that held the form was: the address allowed, the token spent.
+            if sent is not None: self._security_allow(player,action)
+            sent=sent if sent is not None else form(page(source),action,fields)
+            status,body=call(action,sent); self.assertEqual(expected,status,body[-1500:]); return sent,body
+        text=lambda body: re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',body)))
+        try:
+            self.query('UPDATE modules SET active=1 WHERE modulename=?',['gallery'])
+            self.query('DELETE FROM module_userprefs WHERE modulename=?',['gallery'])
+            self.query("UPDATE accounts SET gold=60000,alive=1,dragonkills=0,level=1,race='Human',sex=0,ctitle='',title='Farmboy',name='Farmboy WebPlayer',location=(SELECT value FROM settings WHERE setting='villagename') WHERE acctid=?",[player])
+            # The village: the gallery on Market Street, its hotkey y, used by no other link there.
+            status,body=request('village.php'); self.assertEqual(200,status)
+            link=re.search(r'<a [^>]*href="runmodule\.php\?module=gallery&amp;c=[^"]*"[^>]*>',body); self.assertIsNotNone(link,re.findall(r'<a [^>]*module=(?:gallery|haberdasher)[^>]*>',body))
+            self.assertIn('accesskey="y"',link.group(0)); self.assertEqual(1,body.count('accesskey="y"'))
+            self.assertIn("A small bell above the door gives a polite cough",text(page('')))
+            self.assertIn('assets/scenes/village.svg',page(''))
+            # The wall's races: the player's own free, another at 1,000. The masters: empty frames, unnamed.
+            body=page('wall')
+            self.assertIn("<table border='0' cellpadding='2' cellspacing='1' align='center' class='rz-grid rz-fit'>",body)
+            self.assertIn('Your own face, free',text(body)); self.assertIn('Elf 1000 gold',text(body))
+            masters=page('wall&group=masters'); self.assertEqual(14,text(masters).count('An empty frame'))
+            self.assertNotIn('assets/portraits/master/',masters)
+            for name in [row['creaturename'] for row in self.query('SELECT creaturename FROM masters')]: self.assertNotIn(name,text(masters).replace("Mireraband, looking",''))
+            before=state()
+            _,body=post('wall&group=masters','paint',{'portrait':'m:1'},200)
+            self.assertIn("Haven't seen you best one of those",text(body)); self.assertEqual(before,state())
+            self.assertIn("Not that one. Not yet.",text(page('wall&group=dragon')))
+            # The Green Dragon before a kill shows no button; asked for anyway, it sells nothing.
+            fields=form(page('wall'),'runmodule.php?module=gallery&op=paint',{'portrait':'r:dwarf'})
+            self._security_allow(player,'runmodule.php?module=gallery&op=paint')
+            status,body=call('runmodule.php?module=gallery&op=paint',{**fields,'portrait':'d'}); self.assertEqual(200,status)
+            self.assertIn("Not that one. Not yet.",text(body)); self.assertEqual(before,state())
+            # A portrait bought: 1,000 taken once, the portrait kept and shown on the player's panel; a replay buys nothing.
+            sent,body=post('wall','paint',{'portrait':'r:elf'},200)
+            self.assertIn("It's Elf, unmistakably",text(body)); self.assertIn('assets/portraits/race/elf.svg',body)
+            bought=state(); self.assertEqual(('59000',[{'setting':'o:r:elf','value':'1'},{'setting':'shown','value':'r:elf'}],str(int(before[2])+1)),(bought[0]['gold'],bought[1],bought[2]))
+            _,body=post('wall','paint',{'portrait':'r:elf'},409,sent); self.assertEqual(bought,state(),'a replay buys nothing')
+            # No form token: refused before the module runs. Not on the wall: refused, the token spent.
+            fields=form(page('wall'),'runmodule.php?module=gallery&op=paint',{'portrait':'r:dwarf'})
+            self.assertEqual(403,call('runmodule.php?module=gallery&op=paint',{'action_token':fields['action_token'],'portrait':'r:dwarf'})[0])
+            fields=form(page('wall'),'runmodule.php?module=gallery&op=paint',{'portrait':'r:dwarf'})
+            self._security_allow(player,'runmodule.php?module=gallery&op=paint')
+            status,body=call('runmodule.php?module=gallery&op=paint',{**fields,'portrait':'c:999'}); self.assertEqual(409,status)
+            self.assertIn('There is no such portrait on the wall. Nothing was changed.',text(body)); self.assertEqual(bought,state())
+            # Already owned: hung again, free. The player's own race: free, and the race portrait shows again.
+            _,body=post('wall','paint',{'portrait':'r:elf'},200); self.assertIn("You've got that one already",text(body)); self.assertEqual(bought[0],state()[0])
+            _,body=post('wall','paint',{'portrait':'r:human'},200); self.assertIn("Your own face is free",text(body))
+            self.assertIn('assets/portraits/race/human.svg',body); self.assertNotIn('assets/portraits/race/elf.svg',body.split('rz-grid')[0] if 'rz-grid' in body else body)
+            self.assertEqual(bought[0],state()[0])
+            # The rolls: none before a dragon kill; then every earlier title but the one shown, 5,000 each.
+            self.assertIn("Nothing on the rolls yet but what you're already called",text(page('rolls')))
+            self.query('UPDATE accounts SET dragonkills=2 WHERE acctid=?',[player])
+            body=page('rolls'); self.assertIn('Page 1',text(body)); self.assertNotIn('Farmboy 0',text(body))
+            page_title=self.query("SELECT titleid FROM titles WHERE male='Page'")[0]['titleid']
+            before=state()
+            sent,body=post('rolls','proclaim',{'titleid':str(page_title)},200)
+            self.assertIn('Hear ye," she announces to no one in particular. "Page WebPlayer',text(body))
+            proclaimed=state(); self.assertEqual({'gold':'54000','title':'Page','name':'Page WebPlayer`0'},proclaimed[0])
+            self.assertEqual(int(before[2])+1,int(proclaimed[2]))
+            _,body=post('rolls','proclaim',{'titleid':str(page_title)},409,sent); self.assertEqual(proclaimed,state(),'a replay buys nothing')
+            fields=form(page('rolls'),'runmodule.php?module=gallery&op=proclaim',{})
+            self._security_allow(player,'runmodule.php?module=gallery&op=proclaim')
+            status,body=call('runmodule.php?module=gallery&op=proclaim',{**fields,'titleid':'x'}); self.assertEqual(400,status)
+            self.assertIn('You did not buy a title: no such title. Nothing was changed.',text(body)); self.assertEqual(proclaimed,state())
+            # While staff have set a custom title, the rolls sell nothing.
+            self.query("UPDATE accounts SET ctitle='Staff Made' WHERE acctid=?",[player])
+            self.assertIn("The staff have written your name in their own hand,\" Odile says. \"I won't write over it.\"",text(page('rolls')))
+            self.query("UPDATE accounts SET ctitle='' WHERE acctid=?",[player])
+            # No such wall: refused. The way out: the leaving line, then the village.
+            status,body=request('runmodule.php?module=gallery&op=wall&group=goblins'); self.assertEqual(400,status)
+            self.assertIn("There is no such wall in Thornquill's Gallery. Nothing was changed.",text(body))
+            body=page('leave'); self.assertIn("As you leave, Odile is already sketching your jaw from memory",text(body))
+            self.assertIn('village.php',body)
+            # A setting the game cannot read closes the shop, on every page.
+            self.query("INSERT INTO module_settings (modulename,setting,value) VALUES ('gallery','raceprice','-1') ON DUPLICATE KEY UPDATE value='-1'")
+            for op in ['','wall','rolls']:
+                status,body=request('runmodule.php?module=gallery'+('&op='+op if op else '')); self.assertEqual(409,status,op)
+                self.assertIn("Thornquill's Gallery is closed. Nothing was changed.",text(body))
+            self.assertEqual(proclaimed,state())
+        finally:
+            self.query('UPDATE accounts SET '+','.join('`'+k+'`=?' for k in prior if k!='acctid')+' WHERE acctid=?',[*[v for k,v in prior.items() if k!='acctid'],player])
+            self.query('DELETE FROM module_settings WHERE modulename=?',['gallery'])
+            for row in saved: self.query('INSERT INTO module_settings (modulename,setting,value) VALUES (?,?,?)',['gallery',row['setting'],row['value']])
+            self.query('DELETE FROM module_userprefs WHERE modulename=?',['gallery'])
+            for row in savedprefs: self.query('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)',['gallery',row['setting'],row['userid'],row['value']])
+            self.query("DELETE FROM debuglog WHERE actor=? AND message LIKE 'spent % gold on a % at Thornquill''s Gallery.'",[player])
+            self.query('UPDATE modules SET active=? WHERE modulename=?',[active,'gallery'])
 
     def test_module_cities_travel_road_fight_event_and_replay(self):
         """Maintenance task 28: Multiple Cities (modules/cities.php), the second module admitted from the archive, played on

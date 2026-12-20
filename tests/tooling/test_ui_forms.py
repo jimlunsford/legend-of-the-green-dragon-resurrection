@@ -353,9 +353,10 @@ class PhoneTablesTest(unittest.TestCase):
     STACK = {'create.php': 'rawoutput(\'<table class="rz-stack"><tr><td><label for="create-name">',
              'companions.php': "rawoutput(\"</h3><table width='100%' class='rz-stack'>\");",
              'mounts.php': "rawoutput(\"</h3><table class='rz-stack'>\");"}
-    # Maintenance task 26: Deimos' Customer List, whose 2.6 table set its own grid colour (bgcolor).
+    # Maintenance task 26: Deimos' Customer List, whose 2.6 table set its own grid colour (bgcolor). Maintenance task 31:
+    # Thornquill's Gallery's wall and rolls.
     FIT = {'list.php': 'resurrection_presentation("grid-fit")', 'modules/dag/run.php': 'resurrection_presentation("grid-fit")',
-           'modules/haberdasher.php': 'resurrection_presentation("grid-fit")',
+           'modules/haberdasher.php': 'resurrection_presentation("grid-fit")', 'modules/gallery.php': 'resurrection_presentation("grid-fit")',
            'hof.php': "rawoutput(\"<table cellspacing='0' cellpadding='2' align='center' class='rz-fit'>\");"}
 
     @classmethod
