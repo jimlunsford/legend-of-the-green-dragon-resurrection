@@ -169,7 +169,7 @@ original authors or by DragonPrime.
 - **The game's code and text:** Creative Commons Attribution-NonCommercial-ShareAlike 2.0, with the LoGD terms in
   [LICENSE.txt](LICENSE.txt), 1.1.2's own license file, kept as the authors wrote it under a short note. The project is noncommercial. Resurrection's
   modifications and additions are Copyright (c) 2026 Jim Lunsford, under the same terms.
-- **Resurrection's own modules:** Thornquill's Gallery (`modules/gallery.php`), Copyright (c) 2026 Jim Lunsford, is yours to use under either the GNU Affero General Public License, version 3 or any later version, with a permission to run it with the game, or Creative Commons Attribution-NonCommercial-ShareAlike 2.0. Its header gives the terms, and [LICENSE-AGPL-3.0.txt](LICENSE-AGPL-3.0.txt) holds the AGPL's text.
+- **Resurrection's own modules:** Thornquill's Gallery (`modules/gallery.php`) and The Crier's Board (`modules/criersboard.php`, built from Bonumark Stream), each Copyright (c) 2026 Jim Lunsford, are yours to use under either the GNU Affero General Public License, version 3 or any later version, with a permission to run it with the game, or Creative Commons Attribution-NonCommercial-ShareAlike 2.0. Each header gives the terms, and [LICENSE-AGPL-3.0.txt](LICENSE-AGPL-3.0.txt) holds the AGPL's text.
 - **The original authors:** Legend of the Green Dragon is by Eric Stevens and JT Traub, continued by the DragonPrime
   Development Team, with the module authors credited in each module. Their copyright notices and credits stay as they
   are, and the game shows them on every page.

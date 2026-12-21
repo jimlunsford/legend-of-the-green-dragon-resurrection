@@ -205,7 +205,7 @@ const RESURRECTION_MODULE_UNINSTALL_STEPS = [
     'cedrikspotions' => '', 'crazyaudrey' => '', 'darkhorse' => '', 'fairy' => '', 'findgem' => '', 'findgold' => '',
     'foilwench' => '', 'gallery' => '', 'game_dice' => '', 'game_fivesix' => '', 'game_stones' => '', 'glowingstream' => '', 'goldmine' => '',
     'haberdasher' => '', 'lovers' => '', 'outhouse' => '', 'sethsong' => '',
-    'cities' => 'cities', 'dag' => 'bounties', 'drinks' => 'drinks',
+    'cities' => 'cities', 'criersboard' => 'criersboard', 'dag' => 'bounties', 'drinks' => 'drinks',
     'racedwarf' => 'race:Dwarf', 'raceelf' => 'race:Elf', 'racehuman' => 'race:Human', 'racetroll' => 'race:Troll',
     'specialtydarkarts' => 'specialty:DA', 'specialtymysticpower' => 'specialty:MP', 'specialtythiefskills' => 'specialty:TS',
 ];
@@ -245,6 +245,10 @@ function resurrection_module_uninstall_losses(string $module): array {
     } elseif ($step === 'drinks') {
         $n = resurrection_module_table_count('drinks');
         $own[] = 'Its own uninstall step deletes the drinks table: every drink in the Drink Editor' . ($n === null ? '' : ' (' . number_format($n) . ' now)') . ', and every drink\'s preferences.';
+    } elseif ($step === 'criersboard') {
+        // criersboard_uninstall() (modules/criersboard.php, maintenance task 39) drops the board's table.
+        $n = resurrection_module_table_count('criersboard');
+        $own[] = 'Its own uninstall step deletes the criersboard table: every notice and reply on the board' . ($n === null ? '' : ' (' . number_format($n) . ' now)') . '.';
     } elseif (str_starts_with($step, 'race:')) {
         $race = substr($step, 5);
         $n = $count('SELECT COUNT(*) AS n FROM ' . db_prefix('accounts') . ' WHERE race=?', [$race]);

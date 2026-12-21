@@ -77,10 +77,15 @@ function resurrection_comment_portrait(int $author, string $race): ?array {
  * the unlinked span; $moderation adds the section's name to the head line (the moderation pages, message "X");
  * $newlabel is "New", translated.
  *
+ * $board, null for the chat, makes it a row of the Crier's Board (maintenance task 39, modules/criersboard.php): its
+ * text is always a plain comment, as typed (never an emote, an area's verb or a game master's line), it has no "New"
+ * mark, and $board, the board's own markup (its Reply link, its Delete and its replies), ends its body. With null the
+ * row is the chat's, byte for byte.
+ *
  * @param array<string, mixed> $row
  * @return array{html: string, class: string, link: string, ban: ?string}
  */
-function resurrection_comment_row(array $row, bool $linkbios, bool $moderation, string $newlabel): array {
+function resurrection_comment_row(array $row, bool $linkbios, bool $moderation, string $newlabel, ?string $board = null): array {
 	global $session;
 	$clanrankcolors=array("`!","`#","`^","`&","`\$");
 	$ban = null;
@@ -130,17 +135,17 @@ function resurrection_comment_row(array $row, bool $linkbios, bool $moderation, 
 	$verb = '';
 	$text = $row['comment'];
 	$x = ($ft=="::" || $ft=="/me" || $ft==":" || $ft=="/game") ? strpos($row['comment'],$ft) : false;
-	if ($ft=="/game" && $row['name'] === '') {
+	if ($board === null && $ft=="/game" && $row['name'] === '') {
 		if ($x!==false) {
 			$kind = 'game';
 			$text = substr($row['comment'],0,$x).substr($row['comment'],$x+strlen($ft));
 		}
-	} elseif (preg_match('/\A:`3((?:(?!, "`#).)+), "`#(.*)`3"\z/s', $row['comment'], $said) === 1) {
+	} elseif ($board === null && preg_match('/\A:`3((?:(?!, "`#).)+), "`#(.*)`3"\z/s', $row['comment'], $said) === 1) {
 		$kind = 'verb';
 		$verb = $said[1];
 		$text = $said[2];
 		$ban = substr($row['comment'],0,$x)."`0`&{$rawname}`0`& ".substr($row['comment'],$x+strlen($ft))."`0`n";
-	} elseif ($ft=="::" || $ft=="/me" || $ft==":") {
+	} elseif ($board === null && ($ft=="::" || $ft=="/me" || $ft==":")) {
 		if ($x!==false) {
 			$kind = 'emote';
 			// The colour codes before the marker (1.1.2 printed them ahead of the name, then reset them) colour the action.
@@ -167,7 +172,7 @@ function resurrection_comment_row(array $row, bool $linkbios, bool $moderation, 
 	}elseif ($session['user']['prefs']['timestamp']==2) {
 		$meta[] = "<time class='rz-comment-time' datetime='" . date('c', $stamp) . "'>" . resurrection_comment_attribute(reltime($stamp)) . "</time>";
 	}
-	if ($row['postdate']>=$session['user']['recentcomments'])
+	if ($board === null && $row['postdate']>=$session['user']['recentcomments'])
 		$meta[] = "<span class='rz-comment-new'>" . resurrection_comment_attribute($newlabel) . "</span>";
 	if ($moderation) {
 		// Maintenance task 16: the comment's section by its name (commentarylocs(): the game's own sections, and each
@@ -194,6 +199,7 @@ function resurrection_comment_row(array $row, bool $linkbios, bool $moderation, 
 	$body = $head === array() ? '' : "<div class='rz-comment-head'>" . implode(' ', $head) . "</div>";
 	if ($kind === 'game') $body .= "<div class='rz-comment-text'>" . resurrection_comment_markup($text) . "</div>";
 	elseif ($kind !== 'emote') $body .= "<div class='rz-comment-text'>" . resurrection_comment_markup("`#" . $text) . "</div>";
+	if ($board !== null) $body .= $board;
 	$portrait = '';
 	if ($kind !== 'game') {
 		$art = $row['acctid'] === null ? null : resurrection_comment_portrait((int)$row['acctid'], (string)($row['race'] ?? ''));

@@ -7,24 +7,26 @@ Which modules ship with Resurrection, and what admitting another one takes. How 
 The 24 modules bundled with LoGD 1.1.2; the modules admitted from the module archive by name: since maintenance
 task 26 (2026-12-19), Deimos' Haberdashery 2.6 (`haberdasher`), and since maintenance task 28 (2026-12-20), Multiple
 Cities 1.0 (`cities`); and the modules Phoenix 2:33 LLC builds for the game: since maintenance task 31 (2026-12-20),
-Thornquill's Gallery (`gallery`, 1.1 since maintenance task 32). 27 in all, and no others.
+Thornquill's Gallery (`gallery`, 1.1 since maintenance task 32), and since maintenance task 39 (2026-12-21), The
+Crier's Board 1.0 (`criersboard`). 28 in all, and no others.
 
-- All 27 are certified: install, activate, deactivate, reactivate, reinstall, settings and preferences round trips,
-  their hooks, events and gameplay changes, and all 27 active together ([`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md),
-  27 PASS: the 24 in Phase 3, `haberdasher` in maintenance task 26, `cities` in maintenance task 28, `gallery` in
-  maintenance task 31).
+- All 28 are certified: install, activate, deactivate, reactivate, reinstall, settings and preferences round trips,
+  their hooks, events and gameplay changes, and all 28 active together ([`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md),
+  28 PASS: the 24 in Phase 3, `haberdasher` in maintenance task 26, `cities` in maintenance task 28, `gallery` in
+  maintenance task 31, `criersboard` in maintenance task 39).
 - A fresh install activates the 24 that 1.1.2's installer recommended, `haberdasher` among them (1.1.2's
   `$recommended_modules` lists it), and `gallery`, which is on by default (Jim's decision for maintenance task 31).
-  `game_fivesix` and `cities`, the two bundled modules from 1.1.2 or the archive not on that list, are
-  installed and inactive; `--modules=none` installs all 27 inactive
+  `game_fivesix` and `cities`, the two bundled modules from 1.1.2 or the archive not on that list, and `criersboard`
+  (Jim's decision for maintenance task 39: a host turns it on in Modules) are installed and inactive;
+  `--modules=none` installs all 28 inactive
   ([`PHASE4-TASK1B-FRESH-INSTALL-20261029.md`](history/phase-4/PHASE4-TASK1B-FRESH-INSTALL-20261029.md)). A game upgraded from an
   earlier release gets `haberdasher` installed and active by the upgrade step `0011-haberdasher`, and `cities` installed
-  and inactive by `0012-cities`, and `gallery` installed and active by `0013-gallery`, each with the fresh install's own
-  functions, so the two end the same
+  and inactive by `0012-cities`, `gallery` installed and active by `0013-gallery`, and `criersboard` installed and
+  inactive, with its table, by `0014-criersboard`, each with the fresh install's own functions, so the two end the same
   ([`MAINT26-20261219.md`](history/maintenance/MAINT26-20261219.md), [`MAINT28-20261220.md`](history/maintenance/MAINT28-20261220.md),
-  [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md)).
+  [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), [`MAINT39-20261221.md`](history/maintenance/MAINT39-20261221.md)).
 - Only bundled modules install: the Modules page installs a module only if it is in `resurrection_bundled_modules()`, and any other installed module may only be deactivated. Every operation of the Modules page is a POST with CSRF and a one-use intent, and dependencies and activation are enforced ([`MODULE-MANAGER-AUTHORITY-20261017.md`](history/phase-3/MODULE-MANAGER-AUTHORITY-20261017.md)).
-- Module code is trusted PHP: it runs with the game's full rights over the database and the server. The certification covers these 27 only.
+- Module code is trusted PHP: it runs with the game's full rights over the database and the server. The certification covers these 28 only.
 
 ## Admission from the module archive
 
@@ -65,6 +67,7 @@ file's header gives its license.
 | Module | Version | Added | On by default | Records |
 |---|---|---|---|---|
 | `gallery` (Thornquill's Gallery, by Jim Lunsford) | 1.1 | Maintenance task 31, 2026-12-20 (1.0); maintenance task 32, 2026-12-20 (1.1) | Yes | [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), [`MAINT32-20261220.md`](history/maintenance/MAINT32-20261220.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
+| `criersboard` (The Crier's Board, by Jim Lunsford, built from Bonumark Stream) | 1.0 | Maintenance task 39, 2026-12-21 | No: installed, inactive | [`MAINT39-20261221.md`](history/maintenance/MAINT39-20261221.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 
 A host may change their own copy under the license (`LICENSE.txt`). A module added to a copy that way has had none of the review below; whoever adds it takes that on.
 

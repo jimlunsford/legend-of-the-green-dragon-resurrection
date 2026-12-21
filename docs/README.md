@@ -536,6 +536,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT38-20261221.md](history/maintenance/MAINT38-20261221.md): maintenance task 38, three small fixes before 1.2.0:
   the release page's links pinned to the tag at the cut, `NO_SAVE_USER` defined once, and `travel.php` out of the Dark
   Horse returns and the event base links, with the tests and the run on `1.1.0`'s notes (2026-12-21).
+- [MAINT39-20261221.md](history/maintenance/MAINT39-20261221.md): maintenance task 39, The Crier's Board, part 1:
+  notices and replies, the module and its table, the upgrade step, the Bonumark Stream pieces rewritten and their source
+  files, the chat row's board form, the records, the tests and the phone tap-target result (2026-12-21).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of
