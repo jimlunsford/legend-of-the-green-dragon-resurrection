@@ -14283,8 +14283,9 @@ function MODULE_run() {
         # that module state as a brand-new player: create, log in, first New Day onboarding, village, forest.
         code = "require 'lib/installer/bundled_modules.php'; echo json_encode([resurrection_bundled_modules(), resurrection_recommended_modules()]);"
         bundled, recommended = json.loads(php_run(code, label='The bundled modules', timeout=20))
-        # Bundled and installed off: the Five Sixes dice game, and since maintenance task 28 Multiple Cities.
-        self.assertEqual(['cities', 'game_fivesix'], [module for module in bundled if module not in recommended])
+        # Bundled and installed off: the Five Sixes dice game, since maintenance task 28 Multiple Cities, and since
+        # maintenance task 39 The Crier's Board.
+        self.assertEqual(['cities', 'criersboard', 'game_fivesix'], [module for module in bundled if module not in recommended])
         saved = self.query('SELECT modulename,active FROM modules')
         login, password = 'FreshPlayer', 'Synthetic fresh player password'
         try:
