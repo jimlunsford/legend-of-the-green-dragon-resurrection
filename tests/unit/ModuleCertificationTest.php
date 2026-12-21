@@ -1323,7 +1323,7 @@ final class ModuleCertificationTest extends TestCase
         });
         // The road's Dark Horse visit returns to the road, its links joined to the road's address.
         require_once 'lib/darkhorse_entry.php';
-        self::assertSame(['forest.php', 'travel.php', 'runmodule.php?module=cities'], RESURRECTION_DARKHORSE_RETURNS);
+        self::assertSame(['forest.php', 'runmodule.php?module=cities'], RESURRECTION_DARKHORSE_RETURNS);
         self::assertSame('runmodule.php?module=cities&op=tavern', appendlink('runmodule.php?module=cities', 'op=tavern'));
         // A secured travel event runs on the road (resurrection_run_event()'s list of places).
         self::assertSame('runmodule.php?module=cities&', RESURRECTION_CITIES_ROAD);

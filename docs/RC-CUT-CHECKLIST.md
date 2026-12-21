@@ -108,6 +108,11 @@ pre-releases. Sections 2 to 4 follow on Jim's go. `1.1.0-rc.3`'s records stay as
 A cut happens only on the maintainer's explicit go (Jim). Every step that tags, publishes or attaches anything waits for
 that go, and a session never does them on its own. The steps are in order; a step that fails stops the cut.
 
+The publish step writes the release page's body from `docs/RELEASE-NOTES-<version>.md` at the tag with its relative links
+pinned to the tag (`scripts/release-notes-links.py`, maintenance task 38), because GitHub renders a release body's relative
+links against the tag's top folder; the notes file itself keeps them relative, and a link whose path is not in the tag
+stops the step before the release is made.
+
 ## 0. Before the cut starts
 
 - [x] Jim has said go for this cut, naming the version (`1.0.0-rc.1`): on 2026-11-13, "cut 1.0.0-rc.1, tag first,

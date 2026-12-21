@@ -57,7 +57,7 @@ function resurrection_run_event(string $module,string $type,string $baseLink,cal
     $context=$_SESSION['event_action'] ?? null;
     if (empty($session['loggedin']) || !is_module_active($module) || !is_array($context) ||
         ($context['module'] ?? '')!==$module || ($context['type'] ?? '')!==$type ||
-        !in_array($baseLink,['forest.php?','travel.php?',RESURRECTION_CITIES_ROAD],true)) {
+        !in_array($baseLink,['forest.php?',RESURRECTION_CITIES_ROAD],true)) {
         resurrection_event_refuse(403, 'Event unavailable.', $baseLink);
     }
     try { $op=\Resurrection\Http\Input::choice($_GET,'op',$operations[$module],''); }
