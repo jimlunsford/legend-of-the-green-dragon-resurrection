@@ -44,8 +44,8 @@ class AssetVersionTests(unittest.TestCase):
                 self.assertTrue(target.is_file(), f'{stylesheet.name}: {path}')
                 self.assertEqual('v=' + hashlib.sha256(target.read_bytes()).hexdigest()[:12], query, f'{stylesheet.name}: {reference}')
                 seen += 1
-        # resurrection.css's two @import lines and fonts.css's sixteen font files.
-        self.assertEqual(18, seen)
+        # resurrection.css's two @import lines and fonts.css's twelve font files.
+        self.assertEqual(14, seen)
         result = subprocess.run([sys.executable, str(SCRIPT), '--check'], capture_output=True, text=True, timeout=60)
         self.assertEqual((0, '', ''), (result.returncode, result.stdout, result.stderr))
 
@@ -58,14 +58,14 @@ class AssetVersionTests(unittest.TestCase):
             self.assertEqual([], module.stale())
             before = {name: (root / 'assets' / 'ui' / name).read_text(encoding='utf-8') for name in ('fonts.css', 'resurrection.css')}
             # One byte more in a font: fonts.css is stale, and once written, resurrection.css is too.
-            font = root / 'assets' / 'fonts' / 'cinzel' / 'cinzel-latin-500-normal.woff2'
+            font = root / 'assets' / 'fonts' / 'inter' / 'inter-latin-400-normal.woff2'
             font.write_bytes(font.read_bytes() + b'\0')
             self.assertEqual(['fonts.css'], module.stale())
             module.write()
             self.assertEqual([], module.stale())
             after = {name: (root / 'assets' / 'ui' / name).read_text(encoding='utf-8') for name in ('fonts.css', 'resurrection.css')}
             new = hashlib.sha256(font.read_bytes()).hexdigest()[:12]
-            self.assertIn(f"cinzel-latin-500-normal.woff2?v={new}'", after['fonts.css'])
+            self.assertIn(f"inter-latin-400-normal.woff2?v={new}'", after['fonts.css'])
             self.assertNotEqual(before['resurrection.css'], after['resurrection.css'])
             fonts = hashlib.sha256((root / 'assets' / 'ui' / 'fonts.css').read_bytes()).hexdigest()[:12]
             self.assertIn(f"@import url('fonts.css?v={fonts}');", after['resurrection.css'])

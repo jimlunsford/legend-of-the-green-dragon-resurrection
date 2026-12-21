@@ -68,27 +68,31 @@ Not for text:
 
 ## Type (approved)
 
-All three families are SIL Open Font License. The woff2 files are self-hosted with their OFL texts (Phase 5 task 2).
-The game makes no third-party font or CDN request.
+Both families are SIL Open Font License. The woff2 files are self-hosted with their OFL texts (Phase 5 task 2). The
+game makes no third-party font or CDN request. The fonts went modern in maintenance task 35: Inter for everything read
+and tapped, Manrope for titles and names, the art and the colors carrying the fantasy (Jim, 2026-12-19, maintenance
+task 35). Cinzel, Alegreya and Alegreya Sans left the game; where another section of this spec still names one of
+them, it means the role: Cinzel is `--font-display` (now Manrope), Alegreya `--font-story` and Alegreya Sans
+`--font-ui` (both now Inter), and "lining figures" are now tabular figures.
 
 | Family | Weights | Use |
 |---|---|---|
-| Cinzel | 500, 700 | Titles, character and creature names, section labels, uppercase tracked labels (nav group headings, stat labels) |
-| Alegreya | 400, 500, italic | Narrative and story text: the page content `output()` produces, commentary, MoTD bodies |
-| Alegreya Sans | 400, 500, 700 | Navigation, stats, forms, buttons, tables, the footer |
+| Manrope | 600, 700 | Titles, character and creature names, section labels, uppercase tracked labels (nav group headings, stat labels) |
+| Inter | 400, 500, 700, 400 italic | Story text (the page content `output()` produces), commentary, MoTD bodies, navigation, stats, forms, buttons, tables and the footer, with tabular figures for numbers in bars, tiles and panels |
 
 The files: `assets/fonts/<family>/`, woff2 only, latin and latin-ext subsets, each family's `OFL.txt` beside them;
 `assets/ui/fonts.css` holds the `@font-face` rules (relative URLs, `font-display: swap`). Sources, versions and
 checksums: `THIRD-PARTY-LICENSES.md`.
 
-Fallback stacks (set here) and weights, as tokens:
+Three tokens keep the roles, though two now name the same family (the roles may be set apart later). Fallback stacks
+(set here) and weights, as tokens:
 
 | Token | Value |
 |---|---|
-| `--font-display` | `'Cinzel', Georgia, 'Times New Roman', serif` |
-| `--font-story` | `'Alegreya', Georgia, serif` |
-| `--font-ui` | `'Alegreya Sans', system-ui, -apple-system, 'Segoe UI', sans-serif` |
-| `--weight-display` | `500` |
+| `--font-display` | `'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif` |
+| `--font-story` | `'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif` |
+| `--font-ui` | `'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif` |
+| `--weight-display` | `600` |
 | `--weight-display-bold` | `700` |
 | `--weight-story` | `400` |
 | `--weight-story-medium` | `500` |

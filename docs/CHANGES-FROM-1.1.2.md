@@ -1264,3 +1264,13 @@ said before this task.
 | The art credit | None | Before: "Art by Phoenix 2:33 LLC, CC BY-SA 4.0". Now: "Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0" (`NOTICE`, `README.md`, `assets/LICENSE`, `assets/README.md`, `assets/portraits/creature/kit.json`, the License Info page, `docs/UI-DESIGN-SPEC.md`) | The art's holder is Jim Lunsford | `MAINT34-20261221.md` |
 | The copyright holder (`NOTICE`, `README.md`, `assets/LICENSE`, the License Info page, `modules/gallery.php`, `docs/LICENSING-AND-PROVENANCE.md`) | None | Before: "Copyright (c) 2026 Phoenix 2:33 LLC" for the changes, the art and Thornquill's Gallery, and the LLC granting the gallery's AGPL section 7 permission. Now: "Copyright (c) 2026 Jim Lunsford", and Jim Lunsford grants the permission. The gallery's header ends "A Phoenix 2:33 LLC Project."; its code, version (1.1) and registry are unchanged | The work is Jim's, never transferred | `MAINT34-20261221.md` |
 | Upgrading a host's edited template | None | A template that still carries 1.1.0's line fails the check from 1.2.0, and the game draws its built-in frame until the template carries the new line (`docs/HOST-GUIDE.md`) | The line's words changed | `MAINT34-20261221.md` |
+
+### Maintenance task 35: Inter and Manrope
+
+Jim's decision of 2026-12-19 (`docs/history/maintenance/MAINT35-20261221.md`, `docs/UI-DESIGN-SPEC.md`, "Type
+(approved)"): the fonts go modern. 1.1.2 had none of these families (its skins used system fonts), so the "1.1.2" column says what the
+Resurrection UI had before this task.
+
+| Change | 1.1.2 | Now | Why | Record |
+|---|---|---|---|---|
+| The UI's type (`assets/fonts/`, `assets/ui/fonts.css`, `tokens.css`, `resurrection.css`) | Before this task: Cinzel for titles and names, Alegreya for story text, commentary and the MoTD, Alegreya Sans for everything else, with lining figures in bars and tiles | Manrope 600 and 700 for titles and names; Inter 400, 500, 700 and 400 italic for everything read and tapped, with tabular figures in bars and tiles. Twelve self-hosted woff2 files (SIL OFL 1.1, `@fontsource` 5.3.2); no size, color, spacing, layout or markup changes | Jim's decision: modern type that reads well on a phone; the art and the colors carry the fantasy | `MAINT35-20261221.md` |

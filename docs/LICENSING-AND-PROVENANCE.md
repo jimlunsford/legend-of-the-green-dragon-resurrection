@@ -5,7 +5,7 @@ the sections after it give the reasoning, and the dated sections record each cha
 
 ## Where it stands
 
-As of maintenance task 34 (2026-12-21):
+As of maintenance task 35 (2026-12-21):
 
 - **The core.** LoGD 1.1.2's code and text are under Creative Commons Attribution-NonCommercial-ShareAlike 2.0 and the
   terms in `LICENSE.txt`, whose authors' text is kept as they wrote it under a short note. Resurrection's
@@ -16,7 +16,7 @@ As of maintenance task 34 (2026-12-21):
   2026-11-12: below).
 - **Art.** The original art in `assets/scenes/`, `assets/portraits/`, `assets/icons/` and `assets/brand/`, and the
   game's four icon files, is Copyright (c) 2026 Jim Lunsford under CC BY-SA 4.0 (`assets/LICENSE`).
-- **Fonts.** Cinzel, Alegreya and Alegreya Sans, under the SIL Open Font License 1.1 (`THIRD-PARTY-LICENSES.md`).
+- **Fonts.** Inter and Manrope, under the SIL Open Font License 1.1 (`THIRD-PARTY-LICENSES.md`).
 - **Development packages.** PHPUnit, PHPStan and their dependencies keep their own licenses (MIT or BSD-3-Clause).
   Composer installs them; they are not in the repository or the release package.
 - **Jim Lunsford's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31), Jim

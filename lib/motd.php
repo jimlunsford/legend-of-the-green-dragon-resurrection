@@ -88,7 +88,7 @@ function motd_admin($id, $poll=false) {
 }
 
 function motditem($subject,$body,$author,$date,$id){
-	// Phase 5 task 11: an item is its title (Cinzel), its author and date (--muted), then its body (Alegreya). (1.1.2's
+	// Phase 5 task 11: an item is its title (Manrope), its author and date (--muted), then its body (Inter). (1.1.2's
 	// bold title, author and date line, colored body and rule were kept for the 1.1.2 skins until Phase 5 task 15.)
 	rawoutput("<article class='rz-motd'" . ($date ? " id='motd".date("YmdHis",strtotime($date))."'" : "") . ">");
 	rawoutput("<h2 class='rz-motd-title'>" . resurrection_plain_text($subject) . "</h2>");
