@@ -251,10 +251,11 @@ class ProjectDocumentsTest(unittest.TestCase):
         # Jim's decision of 2026-12-20 (maintenance task 34): Jim Lunsford holds the copyright; the LLC is named in the
         # credit line only. None of these files says otherwise, in the words the old notices used.
         old = ['Copyright (c) 2026 Phoenix 2:33 LLC', 'Project by Jim Lunsford', 'Art by Phoenix 2:33 LLC',
-               'Phoenix 2:33 LLC grants']
+               'Phoenix 2:33 LLC grants', 'Art: Phoenix 2:33 LLC']
         found = []
         for name in ('NOTICE', 'README.md', 'assets/LICENSE', 'assets/README.md', 'modules/gallery.php',
-                     'lib/about/about_license.php', 'templates/resurrection.htm', 'src/Ui/SafeFrame.php'):
+                     'lib/about/about_license.php', 'templates/resurrection.htm', 'src/Ui/SafeFrame.php',
+                     'assets/portraits/creature/kit.json'):
             text = flat(read(name))
             found += [f'{name}: {phrase}' for phrase in old if phrase in text]
         self.assertEqual([], found)

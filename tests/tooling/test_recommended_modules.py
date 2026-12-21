@@ -1,5 +1,5 @@
-"""The modules a fresh install activates are 1.1.2's recommended modules, limited to the bundled ones, and Phoenix 2:33
-LLC's own modules that are on by default.
+"""The modules a fresh install activates are 1.1.2's recommended modules, limited to the bundled ones, and Jim
+Lunsford's own modules that are on by default.
 
 1.1.2's installer.php lists `$recommended_modules`, and its module stage (lib/installer/installer_stage_8.php) selects
 that list for activation on a fresh install. Resurrection ships 27 bundled modules (resurrection_bundled_modules()):

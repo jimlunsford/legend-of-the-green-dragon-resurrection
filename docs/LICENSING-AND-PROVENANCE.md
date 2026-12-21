@@ -255,7 +255,7 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 | License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Jim Lunsford |
 | License, contextual | Not needed: the file states its terms |
 | Evidence the other way | None: the code and text are Jim's own, written for this task |
-| Dependencies | Core only: `lib/player_mutation.php`, `lib/names.php` (`change_player_title()`, `resurrection_name_fits()`), `src/Ui/Art.php` and the portrait kit `assets/portraits/creature/kit.json` (Phoenix 2:33 LLC's art, CC BY-SA 4.0, read for names and levels; no new art); the `titles` table. No other module, no `requires` in its info |
+| Dependencies | Core only: `lib/player_mutation.php`, `lib/names.php` (`change_player_title()`, `resurrection_name_fits()`), `src/Ui/Art.php` and the portrait kit `assets/portraits/creature/kit.json` (Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0, read for names and levels; no new art); the `titles` table. No other module, no `requires` in its info |
 | Assets and content | Odile Thornquill's lines, Jim's own, as his brief gave them; the portraits it shows are the game's existing art (`assets/LICENSE`) |
 | Modifications | 1.1 (maintenance task 32): the profile page, written in the same file by Jim's brief, with the same header and terms; no other file of its own |
 | Open question | None for this file |

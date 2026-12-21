@@ -1,5 +1,5 @@
 {
- "about": "Creature and master portraits: one recipe per seeded creature (by creatureid) and master (by masterid). scripts/art/build_creature_portraits.py draws them. Art: Phoenix 2:33 LLC, CC BY-SA 4.0.",
+ "about": "Creature and master portraits: one recipe per seeded creature (by creatureid) and master (by masterid). scripts/art/build_creature_portraits.py draws them. Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0.",
  "paths": {
   "creature": "portraits/creature/{key}.svg",
   "master": "portraits/master/{key}.svg",

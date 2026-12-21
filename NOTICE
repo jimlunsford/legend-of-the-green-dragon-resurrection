@@ -39,11 +39,11 @@ Legend of the Green Dragon - Resurrection is an adaptation of Legend of the
 Green Dragon 1.1.2 DragonPrime Edition.
 
 Resurrection's modifications and additions are Copyright (c) 2026 Jim
-Lunsford, and are licensed under the Creative Commons Attribution-NonCommercial-
-ShareAlike 2.0 license, as an adaptation of LoGD 1.1.2. The original authors'
-copyright notices and credits above stay exactly as they are. The authors'
-text in LICENSE.txt and README.txt stays as they wrote it, under a short
-note.
+Lunsford, and are licensed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 2.0 license, as an adaptation of LoGD
+1.1.2. The original authors' copyright notices and credits above stay exactly
+as they are. The authors' text in LICENSE.txt and README.txt stays as they
+wrote it, under a short note.
 
 Credit. Section 4(d) of the CC BY-NC-SA 2.0 license says: "If you
 distribute, publicly display, publicly perform, or publicly digitally
@@ -92,10 +92,10 @@ favicon.svg and apple-touch-icon.png in the game's top folder), is Copyright
 (c) 2026 Jim Lunsford and licensed under the Creative Commons
 Attribution-ShareAlike 4.0 International license
 (https://creativecommons.org/licenses/by-sa/4.0/legalcode); see assets/LICENSE
-and assets/README.md. Credit for it: "Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0".
-That license covers those four folders and those four files only: not
-assets/fonts/ (the SIL Open Font License 1.1, see THIRD-PARTY-LICENSES.md) and
-not assets/ui/ (code, under the CC BY-NC-SA 2.0 license above).
+and assets/README.md. Credit for it: "Art: Copyright (c) 2026 Jim Lunsford, CC
+BY-SA 4.0". That license covers those four folders and those four files only:
+not assets/fonts/ (the SIL Open Font License 1.1, see THIRD-PARTY-LICENSES.md)
+and not assets/ui/ (code, under the CC BY-NC-SA 2.0 license above).
 
 Resurrection's own modules. Thornquill's Gallery (modules/gallery.php) is
 Copyright (c) 2026 Jim Lunsford. You may use it under either of two

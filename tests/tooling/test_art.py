@@ -74,7 +74,7 @@ CHECKSUMS = {
 # here with the kit; tests/tooling/test_portraits.py checks the files against it, the kit and the generator.
 PORTRAIT_KIT = {
     'portraits/SHA256SUMS': '1662a4cfa1d7b8ef5218fe4cd991908a1138fedd448f850028b25a27ce714687',
-    'portraits/creature/kit.json': 'a3234d759c889721ff96b1dda8d7877781993ef33ee9e96133ce1ddc52f32fc1',
+    'portraits/creature/kit.json': '51a8987f5225894cbbd1134e80daf1b0d2b071d46ce2be2ecd4582dcad4f13f3',
 }
 SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 
