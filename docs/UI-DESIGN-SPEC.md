@@ -530,7 +530,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   failed to flee") stays above the cards.
 - **Commentary** (task 10, `lib/commentary.php`; the row since Jim, 2026-12-19, maintenance task 36). The comments
   are a list (`rz-comments`), one row per comment (`li.rz-comment`) with a 1px `--border` line between, built in one
-  place in `viewcommentary()`:
+  place, `resurrection_comment_row()` (since maintenance task 37; until then inside `viewcommentary()`), for the page
+  and for the chat feed:
   1. The author's portrait, `--portrait-width-chat` (32px) wide at the character panel's 200x240 aspect, its `alt`
      what it shows: the portrait the `playerportrait` hook chooses for the author (the hook's `acctid`), else the
      race's (`resurrection_portrait_chosen()`). An author whose race has no portrait of its own and whom no module gave
@@ -560,7 +561,26 @@ query, so the template writes the two breakpoints as literals equal to these tok
   (the page's message, for example "Speak" in the village) on its own line, then the 44px input and Send (primary) in
   a row that wraps, then the preview's characters left (`previewfield()`, `assets/ui/behaviors.js`, its words
   unchanged) under them in `--muted` at `--size-small`. 1.1.2's draft-saving script is gone (`CHANGES-FROM-1.1.2.md`).
-  New messages appearing without a reload are task 37, not this design: the commentary adds no script and no polling.
+  New messages appear without a reload since maintenance task 37 (below).
+
+  Live updates (Jim, 2026-12-19, maintenance task 37). Where scripts run, new comments appear without a reload, from
+  the game's own script file (`assets/ui/behaviors.js`) within the content security policy; without scripts the page
+  is as task 36 left it, and Refresh shows them. The newest page of a section's list (no `comscroll`, or 0, and no
+  `cid`), for a signed-in player and not on the moderation pages, names its feed on the list: `data-rz-feed`
+  (`chatfeed.php?section=...`), `data-rz-feed-after` (its newest comment) and `data-rz-feed-limit` (the page's size).
+  While the tab is visible the script asks the feed every 15 seconds for the comments after the newest and adds each
+  as a row where a reload would put it: at the list's newest end, the bottom, as the page orders its rows oldest
+  first, the oldest taken off the top to keep the page's size. A row from the feed is the page's own row, byte for
+  byte, with two differences: the name is the unlinked `span.rz-comment-name` the page uses where it does not link
+  bios (a link would need a navigation grant the feed does not write), and there are no moderator controls (no Del,
+  no checkbox, no Ban). The `viewcommentary` hook runs on it as on the page; "New" and `rz-comment-own` are the
+  page's. When more than 25 are waiting the script adds none and shows one line after the list, "New messages are
+  waiting." with the pager's Refresh link (the page's own address) as a button (`p.rz-comment-waiting`), and stops.
+  It stops on any answer but a 200 or a 429 (whose Retry-After it waits), on a network error and after 15 minutes
+  without a key press, click or touch; a hidden tab does not ask, and shown again it asks once. The list gets
+  `aria-live="polite"` and `aria-relevant="additions"` when the feed starts, so a screen reader reads each new row
+  without moving the focus. No inline script or style, no `eval`; the row's markup from the feed's JSON is the one
+  `innerHTML` the feed writes.
 - **Commentary pager** (task 10). Three buttons since Jim's decision of 2026-12-19 (maintenance task 36): "Older"
   (1.1.2's Previous link, the next page back), "Refresh" (1.1.2's Refresh link, its count kept) and "Newer" (1.1.2's
   Next link) as a row of 44px secondary buttons, 8px apart, wrapping; each an `<a class="button">` with 1.1.2's link, key and target.

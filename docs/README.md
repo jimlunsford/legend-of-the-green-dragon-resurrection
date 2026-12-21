@@ -530,6 +530,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT36-20261221.md](history/maintenance/MAINT36-20261221.md): maintenance task 36, the modern chat, part 1: the
   comment row, its kinds and escaping, the portrait hook's `acctid`, the time stamp's default, the composer, the
   three-button pager, the tests moved and added, and the phone tap-target result (2026-12-21).
+- [MAINT37-20261221.md](history/maintenance/MAINT37-20261221.md): maintenance task 37, the modern chat, part 2: the
+  chat feed, its grant, limit and answer, the three `common.php` branches, the shared row, the script, how each guard
+  holds, the tests and the phone tap-target result (2026-12-21).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

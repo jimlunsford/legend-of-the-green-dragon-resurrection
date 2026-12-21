@@ -445,7 +445,8 @@ final class BattleCommentaryRenderTest extends TestCase
                         [$friend['acctid'], ':`3sing<script>alert(3)</script> "q" & `4red`0 `z, "`#Verb <i>text</i> & "q"`3"'],
                     ], function () use ($s): void {
                         $page = $this->page($s, 'village.php');
-                        $start = strpos($page, "<ul class='rz-comments'>");
+                        // The list's opening tag carries the chat feed's attributes since maintenance task 37.
+                        $start = strpos($page, "<ul class='rz-comments'");
                         self::assertNotFalse($start);
                         $raw = substr($page, $start, strpos($page, '</ul>', $start) - $start);
                         $document = $this->document($page);

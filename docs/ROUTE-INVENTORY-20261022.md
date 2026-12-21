@@ -9,7 +9,7 @@ A sweep for unbound SQL alone would not have found all of them, so this list sta
 
 ## How the list is built and kept
 
-- Every top-level `*.php` file (67 since maintenance task 25, including the two internal files), every `op` and `subop` a page compares, chooses, switches on or links to (in any
+- Every top-level `*.php` file (68 since maintenance task 37, including the two internal files), every `op` and `subop` a page compares, chooses, switches on or links to (in any
   shipped file), the `lib/about` and `lib/petition` files a page includes by op, and every `op` and `subop` of the 24
   bundled modules (their run function, their events, and every `runmodule.php?module=` link).
 - `tests/tooling/test_route_inventory.py` scans the source the same way and fails unless the tables below list exactly
@@ -39,9 +39,9 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 |---|---|
 | CLOSED | 111 |
 | DISABLED | 3 |
-| READ-ONLY | 75 |
+| READ-ONLY | 76 |
 | OPEN | 0 |
-| Total | 189 |
+| Total | 190 |
 
 ## Top-level pages
 
@@ -71,6 +71,7 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 | `bio.php` | anyone | no | READ-ONLY | Queries bound (`CONTENT-EDITORS-PART3-AUTHORITY-20261017.md`); `ret` returns only to a known on-site page, else the warrior list (`RESCAN-TASK2-20261022.md`); `RescanTask2Test` (PHPUnit), `test_bio_return_link_stays_on_known_pages_http`. |
 | `bios.php` | admin SU_EDIT_COMMENTS | no | READ-ONLY | `BIO-DONATION-ADMIN-AUTHORITY-20261016.md`. Maintenance task 15 (`MAINT15-20261203.md`): plain headings, each list a list, a line in words when a list is empty; Block and Unblock are named buttons; `test_players_admin_http.py::test_bios_say_when_a_list_is_empty`. |
 | `bios.php?op=block\|unblock` | admin SU_EDIT_COMMENTS | bio | CLOSED | `BIO-DONATION-ADMIN-AUTHORITY-20261016.md`; `test_bio_moderation_authority_http`. Maintenance task 20 (`MAINT20-20261204.md`): Block: the first press (the same POST, its CSRF and intent checked and spent) changes nothing and shows the question on a page from the server (`resurrection_staff_question()`), which issues a fresh intent; only its answer (`confirmed=1`, any other value 400) acts; Unblock asks nothing; `test_staff_questions_http.py::test_the_moderation_blocks_ask_on_a_page_from_the_server`. |
+| `chatfeed.php` | player, for a section the page showed | no (the session's time of its last answer) | READ-ONLY | The chat feed (`MAINT37-20261221.md`): GET `section` and `after`, JSON. Not a hit (`RESURRECTION_FEED_HIT`: no last hit, counter or restore page), no `saveuser()`, outside forced navigation; a signed-out or timed-out session gets the redirect every page gives. 405 but GET, 400 for a bad section or after, 403 without the grant of the section's newest page in the last `LOGINTIMEOUT` seconds for the same clan, rank and staff flags, for `__all__` and a blocked section, 429 with Retry-After within 10 seconds of the last answer; the section's query bound; `LiveChatFeedTest`, `test_live_chat_http.py`. |
 | `clan.php` | player | clan housekeeping | CLOSED | `CLAN-MEMBERSHIP-AUTHORITY-20261015.md`, `CLAN-TEXT-MODERATION-AUTHORITY-20261015.md`; `test_clan_housekeeping_on_view_http`, `test_clan_detail_rename_and_block_authority_http`. Maintenance task 20 (`MAINT20-20261204.md`): a staff member's Save & Block public description on a clan's page (`clan.php?detail=N`): the first press (the same POST, its CSRF and intent checked and spent) changes nothing and shows the question on a page from the server (`resurrection_staff_question()`), which issues a fresh intent; only its answer (`confirmed=1`, any other value 400) acts; `test_staff_questions_http.py::test_the_moderation_blocks_ask_on_a_page_from_the_server`. Maintenance task 21 (`MAINT21-20261204.md`): the clan page's title shows the short name as text ("Clan Membership for Name <Short>"), and "Updating clan names" only when a name changed; `test_player_questions_http.py::test_the_clan_page_title_shows_the_short_name_and_says_updating_only_on_a_change`. |
 | `clan.php?op=list\|waiting\|apply\|new\|withdraw\|withdrawconfirm\|membership\|motd` | player | clan membership and text | CLOSED | Same documents; `test_clan_creation_application_and_withdrawal_http`, `test_clan_rank_and_removal_authority_http`, `test_clan_motd_description_and_say_authority_http`. Maintenance task 21 (`MAINT21-20261204.md`): `membership` with `clanaction=remove`: the first press (the same POST, its CSRF and intent checked and spent) changes nothing and shows the question on a page from the server (`resurrection_staff_question()`), naming the member, which issues a fresh intent; only its answer (`confirmed=1`, any other value 400) acts; Promote, Demote and Step down act on the press, as before; `test_player_questions_http.py::test_removing_a_member_from_your_clan_asks_on_a_page_from_the_server`. |
 | `common.php` | none | no | READ-ONLY | The bootstrap include; a direct request only meets its sign-in and navigation checks. |
@@ -631,3 +632,10 @@ and 0 OPEN entries, 188 in all.
 Maintenance task 32 (`MAINT32-20261220.md`) adds the gallery's profile page: `profile` and `saveprofile` join the player's
 row above, and the staff's `profiles|block|unblock|clearlinks` is a row of its own (CLOSED). There are now 111 CLOSED, 3
 DISABLED, 75 READ-ONLY and 0 OPEN entries, 189 in all.
+
+## The chat feed, 2026-12-21
+
+Maintenance task 37 (`MAINT37-20261221.md`) adds one top-level page, `chatfeed.php` (68 here, with `common.php` and
+`battle.php`), and its row (READ-ONLY: it answers a section's new comments as JSON to the script on the page that showed
+them, and keeps only the time of its last answer in the session). There are now 111 CLOSED, 3 DISABLED, 76 READ-ONLY and
+0 OPEN entries, 190 in all.
