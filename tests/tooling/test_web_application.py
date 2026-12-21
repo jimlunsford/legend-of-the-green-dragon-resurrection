@@ -11621,7 +11621,7 @@ function MODULE_run() {
         def token(body,key):
             match=re.search(r'name=[\'"]'+key+r'[\'"] value=[\'"]([a-f0-9]{64})',body)
             self.assertIsNotNone(match,body[:1000]); return match.group(1)
-        players=self.query('SELECT acctid,gold,specialinc,specialmisc,lasthit FROM accounts WHERE login IN (?,?) ORDER BY login',['FixtureAdmin','WebPlayer'])
+        players=self.query('SELECT acctid,gold,specialinc,specialmisc,lasthit,lastnewday FROM accounts WHERE login IN (?,?) ORDER BY login',['FixtureAdmin','WebPlayer'])
         settings=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['game_fivesix'])
         prefs=self.query('SELECT userid,value FROM module_userprefs WHERE modulename=? AND setting=?',['game_fivesix','playstoday'])
         url='runmodule.php?module=game_fivesix'
@@ -11638,7 +11638,10 @@ function MODULE_run() {
                 status,body=request('home.php'); self.assertEqual(200,status)
                 status,_=request('login.php',{'csrf_token':token(body,'csrf_token'),'name':login,'password':password}); self.assertEqual(303,status)
                 event='forest.php?op=oldman'; allowed='a:1:{s:'+str(len(event))+':"'+event+'";b:1;}'
-                self.query('UPDATE accounts SET gold=2000,lasthit=UTC_TIMESTAMP(),specialinc=?,specialmisc=?,allowednavs=? WHERE acctid=?',['module:darkhorse','',allowed,row['acctid']])
+                # The account's game day is set here, as the other fixtures do: the installed administrator keeps the day the
+                # install ran in, which differs from the pinned clock's day at some times of the UTC day, and a stale day
+                # sends forest.php to newday.php (a 302). The shard's earlier tests are not relied on to refresh it.
+                self.query('UPDATE accounts SET gold=2000,lasthit=UTC_TIMESTAMP(),lastnewday=?,specialinc=?,specialmisc=?,allowednavs=? WHERE acctid=?',[self._current_game_day(),'module:darkhorse','',allowed,row['acctid']])
                 status,body=request(event); self.assertEqual(200,status)
                 links=[html.unescape(x) for x in re.findall(r'href=[\'"]([^\'"]+)',body)]
                 link=next(x for x in links if x.startswith(url))
@@ -11675,7 +11678,7 @@ function MODULE_run() {
         finally:
             server.terminate(); server.wait(timeout=5)
             for row in players:
-                self.query('UPDATE accounts SET gold=?,specialinc=?,specialmisc=?,lasthit=? WHERE acctid=?',[row['gold'],row['specialinc'],row['specialmisc'],row['lasthit'],row['acctid']])
+                self.query('UPDATE accounts SET gold=?,specialinc=?,specialmisc=?,lasthit=?,lastnewday=? WHERE acctid=?',[row['gold'],row['specialinc'],row['specialmisc'],row['lasthit'],row['lastnewday'],row['acctid']])
             self.query('DELETE FROM module_settings WHERE modulename=?',['game_fivesix'])
             for row in settings: self.query('INSERT INTO module_settings (modulename,setting,value) VALUES (?,?,?)',['game_fivesix',row['setting'],row['value']])
             self.query('DELETE FROM module_userprefs WHERE modulename=? AND setting=?',['game_fivesix','playstoday'])

@@ -518,6 +518,8 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   Thornquill's Gallery 1.1: Jim's decisions and his answer to the first stop (the registry line), the honors, the motto and
   links and their rules, the staff's Profiles page, the upgrade from 1.0, the core and test pins changed, the
   records, the tests (each new one failing without the change), the local runs and the items found and not changed
+- [MAINT33-20261220.md](history/maintenance/MAINT33-20261220.md): maintenance task 33, the CI rebalancing: the shard
+  durations table refreshed from 30 http job logs of two runs, the runs and jobs, and the shard totals before and after
   (2026-12-20).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
