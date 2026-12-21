@@ -6595,7 +6595,13 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             status,body=request('clan.php');self.assertEqual(200,status);self.assertNotIn('<q>',body)
             action,fields=comment_form(body);self.assertEqual(200,request(action,{**fields,'insertcommentary':'Hello <q>there'})[0])
             self.assertEqual(f':`3{say}, "`#Hello <q>there`3"',q('SELECT comment FROM commentary WHERE section=? ORDER BY commentid DESC LIMIT 1',[f'clan-{a}'])[0]['comment'])
-            status,body=request('clan.php');self.assertNotIn('<q>',body);self.assertIn(f'{say}, "',html.unescape(body))
+            # Since maintenance task 36 the say line is the verb beside the name, and the text sits under it, each escaped.
+            status,body=request('clan.php');self.assertNotIn('<q>',body)
+            row=re.search(r"<li class='rz-comment[^']*'>(?:(?!</li>).)*Hello &lt;q&gt;there(?:(?!</li>).)*</li>",body,re.S);self.assertIsNotNone(row)
+            verb=re.search(r"<span class='rz-comment-verb'>(.*?)</span>",row.group(0),re.S);self.assertIsNotNone(verb)
+            self.assertEqual(say,html.unescape(re.sub(r'<[^>]+>','',verb.group(1))))
+            said=re.search(r"<div class='rz-comment-text'>(.*?)</div>",row.group(0),re.S);self.assertIsNotNone(said)
+            self.assertEqual('Hello <q>there',html.unescape(re.sub(r'<[^>]+>','',said.group(1))))
             # A late write failure rolls back every change; the spent form cannot retry and a fresh one succeeds.
             before=text(a);late={'clanmotd':'Rolled MoTD','clandesc':'Rolled desc','customsay':'Rollback say'};fields=form()
             q("ALTER TABLE clans ADD CONSTRAINT fixture_clan_say CHECK (customsay <> 'Rollback say')")
@@ -13278,7 +13284,7 @@ function MODULE_run() {
                 fields={name:html.unescape(value) for name,value in re.findall(r'name=[\'"]([a-z_]+)[\'"][^>]*value=[\'"]([^\'"]*)',talk)}
                 status,village=f['post']('village.php?comment=1',fields|{'insertcommentary':'Hello there'})
                 self.assertEqual(200,status,village[:1500])
-                said=re.search(r'<div class=["\']rz-comment[^>]*>(?:(?!</div>).)*Hello there',village,re.S) or re.search(r'.{0,600}Hello there',village,re.S)
+                said=re.search(r'<li class=["\']rz-comment[^>]*>(?:(?!</li>).)*Hello there',village,re.S)
                 as_text('the talk',said.group(0))
                 # The Hall of Fame's gold ranking, where the player leads.
                 _,hof,_=f['follow'](village,'hof.php'); _,richest,_=f['follow'](hof,'hof.php?op=money')

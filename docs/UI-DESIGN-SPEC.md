@@ -271,6 +271,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--portrait-width` | `64px` | Race portrait in the character panel (Jim, task 5) |
 | `--portrait-width-phone` | `44px` | Race portrait in the phone header (Jim, task 5) |
 | `--portrait-width-foe` | `80px` | A foe's portrait on its fighter card, every width (mockup, task 14) |
+| `--portrait-width-chat` | `32px` | A comment author's portrait in the commentary row (Jim, 2026-12-19, maintenance task 36) |
 | `--icon-stroke` | `1.8` | Icon stroke width |
 | `--focus-ring-width` | `2px` | Focus ring |
 | `--focus-ring-offset` | `2px` | Its offset |
@@ -372,7 +373,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   Buttons side by side line up in a row 8px apart and wrap. No full-width buttons. A button drawn as a link (the
   editors' delete, `rz-link-button`) keeps the link's look. (Until task 15 a 1.1.2 skin kept 1.1.2's button markup.)
 - **Primary actions** (task 9). The form's primary button is: log in; create a character; the bank's deposit, borrow
-  and withdraw; the inn's room; the healer's heal (each potion's form); commentary Add; preferences Save; mail Send;
+  and withdraw; the inn's room; the healer's heal (each potion's form); commentary Send (Add until maintenance task
+  36); preferences Save; mail Send;
   in a fight, Fight (task 10). Every other button is secondary. Task 9 also made each weapon and armor shop item a
   primary; task 10 (Jim's review of task 9) made them links (**Buy lists**, below).
 - **Inputs** (task 9). Text, password, number and email inputs and selects are `--touch-target` (44px) tall, a
@@ -526,18 +528,45 @@ query, so the template writes the two breakpoints as literals equal to these tok
   fight that goes on sit in the same box without a heading. What a route prints after the fight (the graveyard's page,
   the Dragon's epilogue) follows the battle screen as ordinary content. What a page printed before the fight ("You
   failed to flee") stays above the cards.
-- **Commentary** (task 10, `lib/commentary.php`). The comments are a list (`rz-comments`), one item per comment with a
-  1px `--border` line between: the moderator's Del button first when the viewer may delete, then the time stamp
-  (when the player shows them), the new-comment marker, the author's name in Manrope 700 in its colors with the clan
-  tag before it, then "says," and the quoted text, or the emote (`:`, `::`, `/me`), exactly as 1.1.2 wrote them, in
-  their colors. The `viewcommentary` module hook still gets and may change each line. The moderation screen (`moderate.php`, all
-  sections) keeps 1.1.2's lines until task 11. The talk form: its label (the page's message, for example "Speak" in
-  the village) on its own line, then the 44px input and Add (primary) in a row that wraps. 1.1.2's draft-saving script
-  is gone (`CHANGES-FROM-1.1.2.md`).
-- **Commentary pager** (task 10). "<< First Unseen", "< Previous", "Refresh", "Next >", "Last Page >>" as a row of
-  44px secondary buttons, 8px apart, wrapping; each an `<a class="button">` with 1.1.2's link, key and target. A page
-  that does not exist is the same label as a `<span>` with `aria-disabled="true"`, `--muted` with a `--border`
-  outline. The row is a `<nav>` named "Comment pages". None is primary (Add is the page's primary).
+- **Commentary** (task 10, `lib/commentary.php`; the row since Jim, 2026-12-19, maintenance task 36). The comments
+  are a list (`rz-comments`), one row per comment (`li.rz-comment`) with a 1px `--border` line between, built in one
+  place in `viewcommentary()`:
+  1. The author's portrait, `--portrait-width-chat` (32px) wide at the character panel's 200x240 aspect, its `alt`
+     what it shows: the portrait the `playerportrait` hook chooses for the author (the hook's `acctid`), else the
+     race's (`resurrection_portrait_chosen()`). An author whose race has no portrait of its own and whom no module gave
+     one gets an empty round frame drawn in CSS (`rz-comment-portrait-none`, 1px `--input-border`, `--radius-bar`): no
+     new art. The hook is asked once per author on a page.
+  2. The head line (`rz-comment-head`, Inter): the name in Manrope 700 in its colors (1.1.2's `` `& `` and its own),
+     linked to the bio as before; the clan tag after it as a small tag in its rank's color, 1.1.2's brackets; the
+     area's verb, when there is one, in `--muted` at `--size-small`; the time stamp, when the player shows them, in a
+     `<time>` with the comment's postdate in ISO 8601, `--muted` at `--size-small`: Real Time in the player's own
+     format, Relative Time as `reltime()` gives it ("1h35m"), Relative Time when the player never chose; then "New" as
+     a small `--accent` tag (`--ground` text) for a comment since the player's last look (1.1.2's `images/new.gif`).
+  3. The text (`rz-comment-text`) under the head line, in Inter, in its colors (1.1.2's `` `# `` and its own).
+
+  The kinds: a plain comment is the head line, then the text, with no "says," and no quotes. An emote (`:`, `::`,
+  `/me`) is the name, then the action on the same line in italics (`rz-comment-action`), in its colors, with no text
+  line; as in 1.1.2 each of the three joins the action to the name with one space. A comment in an area with its own
+  talk line, stored by `injectcommentary()` as `` :`3<verb>, "`#<text>`3" ``, shows as a plain comment with the verb
+  beside the name; nothing in how comments are stored changed. A game master's `/game` line (author 0) has no
+  portrait and no name; its text is `--muted` italics (`rz-comment-game`). The signed-in player's own comments carry
+  a 3px `--accent` bar on the left edge (`rz-comment-own`), and nothing else marks them. Each part of the row is
+  escaped on its own (HTMLEntities, then `appoencode()` for the color codes, its colors closed inside the part); no
+  attribute holds a player's value, and a portrait's address comes only from `\Resurrection\Ui\Art`. The moderator's
+  Del button (`SU_EDIT_COMMENTS`) is the same POST form, at the row's end. The `viewcommentary` module hook still runs
+  once per comment with the row as `commentline`, before it is printed, and what it returns is printed. The moderation
+  screen (`moderate.php`, all sections) uses the same rows: each keeps its checkbox, its label and its Ban link at its
+  end, the section's name in the head line, and each section its heading link. The talk form (the composer): its label
+  (the page's message, for example "Speak" in the village) on its own line, then the 44px input and Send (primary) in
+  a row that wraps, then the preview's characters left (`previewfield()`, `assets/ui/behaviors.js`, its words
+  unchanged) under them in `--muted` at `--size-small`. 1.1.2's draft-saving script is gone (`CHANGES-FROM-1.1.2.md`).
+  New messages appearing without a reload are task 37, not this design: the commentary adds no script and no polling.
+- **Commentary pager** (task 10). Three buttons since Jim's decision of 2026-12-19 (maintenance task 36): "Older"
+  (1.1.2's Previous link, the next page back), "Refresh" (1.1.2's Refresh link, its count kept) and "Newer" (1.1.2's
+  Next link) as a row of 44px secondary buttons, 8px apart, wrapping; each an `<a class="button">` with 1.1.2's link, key and target.
+  First Unseen and Last Page went. A page that does not exist is the same label as a `<span>` with
+  `aria-disabled="true"`, `--muted` with a `--border` outline. The row is a `<nav>` named "Comment pages". None is
+  primary (Send is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged.
 - **Buy lists** (task 10, Jim's review of task 9). In the weapon and armor shops an item the player can afford is its
   buy form's button drawn as a link: `--accent` text, weight 700, no fill or outline (`rz-shop-link`); its tap area is
   the whole table row, at least `--touch-target` (44px) tall, and the row darkens to `--ground` on hover. The form,
@@ -989,6 +1018,7 @@ keep Write current. They need no script: each tab is a page.
 - The moderation page (`moderate.php`) uses the commentary list (task 10) with each comment's checkbox labelled ("Select
   this comment") and its Ban link and section links as before. Since maintenance task 15 the Ban link is a named
   outlined control (`a.rz-comment-ban`, no brackets) beside the checkbox (`span.rz-comment-mod`), 44px on a phone.
+  Since maintenance task 36 the span sits at the end of the comment's row ("Commentary", above).
 
 ### Petition badges
 

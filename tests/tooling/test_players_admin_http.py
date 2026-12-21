@@ -709,8 +709,8 @@ class PlayersAdminHttpTests(unittest.TestCase):
 
     def test_the_overview_pages_with_its_post_form_after_the_comments(self):
         """TESTS 8: the moderation overview shows the newest 25 comments (affade2: 100), oldest first within the page as
-        everywhere in the game, the "Post as staff" form after them; its Previous link shows the older ones; the section
-        list names the staff's section "Staff chat", with the Grotto link's key."""
+        everywhere in the game, the "Post as staff" form after them; its Older link (1.1.2's Previous; maintenance task 36)
+        shows the older ones; the section list names the staff's section "Staff chat", with the Grotto link's key."""
         made = [self.comment(f'Paged {n:02d} {MARKER}', when=-60 + n) for n in range(30)]
         browser, page = self.staff_page(MEGA, 'moderate.php')
         items = re.findall(r"<li class='rz-comment'>(.*?)</li>", content(page), re.S)
@@ -721,7 +721,7 @@ class PlayersAdminHttpTests(unittest.TestCase):
         self.assertLess(page.index('<h3 class=\'rz-moderate-post\'>Post as staff</h3>'), page.index('class=\'rz-talkform\''))
         self.assertIn(('Staff chat', 'moderate.php?area=superuser', 'r'), [(item['label'], item['address'], item['key'].lower()) for item in shell.page_links(page)])
         self.assertNotIn('Grotto', text(content(page)))
-        older = re.search(r'<a class=\'button\' href="([^"]*)">&lt; Previous</a>', page)
+        older = re.search(r'<a class=\'button\' href="([^"]*)">Older</a>', page)
         path, status, page = self.press(browser, page, shell.normal(older.group(1)))
         self.assertEqual(200, status)
         self.assertEqual(['00', '01', '02', '03', '04'], re.findall(r'Paged ([0-9]{2}) ' + MARKER, content(page)))

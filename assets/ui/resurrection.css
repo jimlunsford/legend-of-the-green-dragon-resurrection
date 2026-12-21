@@ -6,7 +6,7 @@
   used in a media query. Plain CSS, no build step, no request outside the game.
 */
 @import url('fonts.css?v=9cdede330893');
-@import url('tokens.css?v=21cd5540294c');
+@import url('tokens.css?v=1983844ac2bf');
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -927,16 +927,40 @@ a.hotmotd { color: var(--accent); }
 
 /*
   Commentary (Phase 5 task 10, lib/commentary.php): the comments as a list, the speaker in --font-display, the text in
-  --font-story; the pager a row of 44px secondary buttons; the talk form's label above the input and Add.
+  --font-story; the pager a row of 44px secondary buttons; the talk form's label above the input and Send.
+  Maintenance task 36 (Jim's decision of 2026-12-19; docs/UI-DESIGN-SPEC.md, "Commentary"): each comment is a row, the
+  author's portrait (--portrait-width-chat, or an empty round frame) 12px from the body, the head line (the name, the
+  clan tag, the area's verb or the emote's action, the time, "New") above the text, the moderator's controls at the
+  end. The player's own comments carry a 3px --accent bar on the left edge; a game master's line is --muted italics.
 */
 .rz-comments { margin: 0 0 12px; padding: 0; list-style: none; }
-.rz-comment { padding: 8px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.rz-comment {
+  display: flex; align-items: flex-start; gap: var(--space-unit) calc(var(--space-unit) * 3);
+  padding: 8px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere;
+}
 .rz-comment:last-child { border-bottom: 0; }
-.rz-comment .rz-plain-link { font-family: var(--font-display); font-weight: var(--weight-display-bold); }
-.rz-comment form.rz-inline { margin-right: 8px; }
+.rz-comment-own { padding-left: calc(var(--space-unit) * 2); border-left: 3px solid var(--accent); }
+.rz-comment-portrait { display: block; flex: 0 0 var(--portrait-width-chat); width: var(--portrait-width-chat); height: auto; }
+.rz-comment-portrait-none { box-sizing: border-box; aspect-ratio: 200 / 240; border: 1px solid var(--input-border); border-radius: var(--radius-bar); }
+.rz-comment-body { flex: 1 1 0; min-width: 0; }
+.rz-comment-head { font-family: var(--font-ui); line-height: var(--leading-ui); }
+.rz-comment .rz-plain-link, .rz-comment-name { font-family: var(--font-display); font-weight: var(--weight-display-bold); }
+.rz-comment-clan {
+  display: inline-block; padding: 0 var(--space-unit); border: 1px solid var(--border); border-radius: var(--radius-badge);
+  font-size: var(--size-small); line-height: var(--leading-ui);
+}
+.rz-comment-verb, .rz-comment-time, .rz-comment-section { color: var(--muted); font-size: var(--size-small); }
+.rz-comment-new {
+  display: inline-block; padding: 0 var(--space-unit); border-radius: var(--radius-badge); background: var(--accent);
+  color: var(--ground); font-size: var(--size-small); font-weight: var(--weight-ui-bold); line-height: var(--leading-ui);
+}
+.rz-comment-action { font-family: var(--font-story); font-style: italic; }
+.rz-comment-text { font-family: var(--font-story); }
+.rz-comment-game .rz-comment-text { color: var(--muted); font-style: italic; }
+.rz-comment form.rz-inline { flex: 0 0 auto; margin: 0; }
 .rz-comment form.rz-inline .button { margin: 0; }
 /* A moderated comment's checkbox and Ban link (maintenance task 15: no brackets around them). */
-.rz-comment-mod { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; vertical-align: middle; }
+.rz-comment-mod { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; vertical-align: middle; }
 .rz-comment-mod > a.rz-comment-ban {
   display: inline-flex; align-items: center; padding: 0 8px; min-height: 28px; border: 1px solid var(--input-border);
   border-radius: var(--radius-control); color: var(--text); text-decoration: none; font-family: var(--font-ui); font-size: var(--size-small);
@@ -952,6 +976,10 @@ a.hotmotd { color: var(--accent); }
 .rz-talkform .button { margin: 0; }
 .rz-talkform [id^="charsleft"], .rz-talkform [id^="previewtext"] { flex: 1 1 100%; }
 .rz-talkform [id^="charsleft"]:empty, .rz-talkform [id^="previewtext"]:empty { display: none; }
+/* The characters left under the input and Send (maintenance task 36), then the preview; behaviors.js writes both. */
+.rz-talkform [id^="charsleft"] { order: 1; color: var(--muted); font-size: var(--size-small); }
+.rz-talkform [id^="charsleft"] br { display: none; }
+.rz-talkform [id^="previewtext"] { order: 2; }
 
 /*
   Shop lists (Phase 5 task 10, Jim's review of task 9): an item the player can afford is a link, --accent and bold,
@@ -1537,6 +1565,10 @@ a.hotmotd { color: var(--accent); }
     display: inline-flex; align-items: center; min-height: var(--touch-target); vertical-align: middle;
   }
   .rz-content .rz-comment-mod { flex-wrap: wrap; }
+  /* Maintenance task 36: a comment's speaker, in its row's head line, is a tap target as it was at the line's start. */
+  .rz-content .rz-comment-head > a.rz-comment-name {
+    display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); vertical-align: middle;
+  }
   /* A form's buttons (a shop's item buttons among them) are at least a tap target wide. */
   .rz-content button, .rz-content input[type=submit], .rz-content input[type=button] { min-width: var(--touch-target); min-height: var(--touch-target); }
   .rz-field input { width: 100%; }

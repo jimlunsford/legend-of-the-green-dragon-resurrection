@@ -86,7 +86,34 @@ class BattleScreenStyleTests(unittest.TestCase):
 
     def test_commentary_and_pager(self):
         self.assertIn('list-style: none;', self.rule('.rz-comments'))
-        self.assertIn('font-family: var(--font-display);', self.rule('.rz-comment .rz-plain-link'))
+        self.assertIn('font-family: var(--font-display);', self.rule('.rz-comment .rz-plain-link, .rz-comment-name'))
+        # Maintenance task 36 (Jim, 2026-12-19): each comment a row, the portrait 12px from the body, the line between
+        # rows kept; the player's own marked by a 3px --accent bar; a game master's line --muted italics; the verb and
+        # the time --muted and small; "New" a small --accent tag; the emote's action in italics.
+        row = self.rule('.rz-comment')
+        for value in ('display: flex;', 'gap: var(--space-unit) calc(var(--space-unit) * 3);', 'border-bottom: 1px solid var(--border);'):
+            self.assertIn(value, row, value)
+        self.assertIn('border-left: 3px solid var(--accent);', self.rule('.rz-comment-own'))
+        self.assertIn('border-radius: var(--radius-bar);', self.rule('.rz-comment-portrait-none'))
+        game = self.rule('.rz-comment-game .rz-comment-text')
+        self.assertIn('color: var(--muted);', game)
+        self.assertIn('font-style: italic;', game)
+        small = self.rule('.rz-comment-verb, .rz-comment-time, .rz-comment-section')
+        self.assertIn('color: var(--muted);', small)
+        self.assertIn('font-size: var(--size-small);', small)
+        new = self.rule('.rz-comment-new')
+        self.assertIn('background: var(--accent);', new)
+        self.assertIn('font-size: var(--size-small);', new)
+        self.assertIn('font-style: italic;', self.rule('.rz-comment-action'))
+        self.assertIn('font-family: var(--font-story);', self.rule('.rz-comment-text'))
+        # The composer: the characters left under the input and Send, --muted and small.
+        count = self.rule('.rz-talkform [id^="charsleft"]')
+        self.assertIn('order: 1;', count)
+        self.assertIn('color: var(--muted);', count)
+        self.assertIn('display: none;', self.rule('.rz-talkform [id^="charsleft"] br'))
+        # On a phone the speaker, in the head line, is a tap target.
+        phone = self.css[self.css.index('@media (max-width: 600px)'):]
+        self.assertRegex(phone, r'\.rz-content \.rz-comment-head > a\.rz-comment-name \{[^}]*min-height: var\(--touch-target\);')
         pager = self.rule('.rz-pager')
         self.assertIn('display: flex;', pager)
         self.assertIn('flex-wrap: wrap;', pager)

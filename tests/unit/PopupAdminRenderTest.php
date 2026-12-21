@@ -472,10 +472,13 @@ final class PopupAdminRenderTest extends TestCase
         }
         self::assertCount(3, $comments);
         foreach ($comments as $item) {
-            $box = $item->querySelector('input[type="checkbox"][name^="comment["]');
+            // Maintenance task 36: each a row, its section in the head line and its controls at its end.
+            self::assertSame('(rzrender)', trim((string)$item->querySelector('.rz-comment-body > .rz-comment-head > .rz-comment-section')?->textContent));
+            self::assertSame('rz-comment-mod', $item->lastElementChild?->getAttribute('class'));
+            $box = $item->querySelector('.rz-comment-mod > input[type="checkbox"][name^="comment["]');
             self::assertNotNull($box);
             self::assertSame('Select this comment', trim((string)$moderate->querySelector('label[for="' . $box->getAttribute('id') . '"]')?->textContent));
-            self::assertNotNull($item->querySelector('a[href^="user.php?op=setupban&userid="]'));
+            self::assertNotNull($item->querySelector('.rz-comment-mod > a[href^="user.php?op=setupban&userid="]'));
         }
         self::assertNotNull($moderate->querySelector('.rz-content a[href="moderate.php?area=rzrender"]'));
         self::assertNotNull($moderate->querySelector('label[for="reason0"]'));

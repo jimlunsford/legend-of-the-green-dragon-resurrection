@@ -103,10 +103,11 @@ function gallery_dohook($hookname, $args){
 		}
 		break;
 	case "playerportrait":
-		// The portrait shown, if the player owns it; core resolves the answer, and anything it cannot falls back to the
-		// race portrait. A failure to read leaves the race portrait.
+		// The portrait shown, if the player owns it: the account core names (acctid, a comment's author since maintenance
+		// task 36), else the signed-in player. Core resolves the answer, and anything it cannot falls back to the race
+		// portrait. A failure to read leaves the race portrait.
 		try {
-			$shown = gallery_shown((int)($session['user']['acctid'] ?? 0));
+			$shown = gallery_shown(array_key_exists('acctid', $args) ? (int)$args['acctid'] : (int)($session['user']['acctid'] ?? 0));
 		} catch (Throwable $error) {
 			\Resurrection\Http\FailureLog::record($error);
 			break;

@@ -64,6 +64,10 @@ them in `mymodule_dohook($hookname, $args)`, which returns `$args`. `modulehook(
   creature's or master's id, which has its own portrait in `assets/portraits/creature/kit.json`) or `dragon` (`id`
   `''`, the Green Dragon). Answer with a kind and an id, never a path or markup: core finds the file through
   `\Resurrection\Ui\Art`, names it in the alt text, and shows the race portrait for anything it cannot resolve.
+  Since maintenance task 36 the commentary asks it too, for each comment's author: then `$args` also holds `acctid`,
+  the author's account id, and the `id` is the author's race. Answer for that account. Without `acctid` (the
+  character panel's portrait) the hook means the signed-in player, as before. The commentary asks once per author on
+  a page and keeps the answer for the rest of it.
 
 ```php
 <?php
@@ -76,7 +80,8 @@ function mymodule_dohook($hookname, $args){
 		if (($args['creature']['creaturename'] ?? '') === 'Lantern Wisp') $args['type'] = 'spirit';
 		break;
 	case "playerportrait":
-		if (get_module_pref("showmaster", "mymodule")) { $args['kind'] = 'master'; $args['id'] = '1'; }
+		// The author's own preference when the commentary names them, else the signed-in player's.
+		if (get_module_pref("showmaster", "mymodule", $args['acctid'] ?? false)) { $args['kind'] = 'master'; $args['id'] = '1'; }
 		break;
 	}
 	return $args;

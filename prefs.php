@@ -222,6 +222,8 @@ if ($op=="suicide" && getsetting("selfdelete",0)!=0) {
 	$prefs['bio'] = $session['user']['bio'];
 	// Default tabbed config to true
 	if (!isset($prefs['tabconfig'])) $prefs['tabconfig'] = 1;
+	// The commentary's time stamps default to Relative Time (maintenance task 36; 1.1.2: None), as lib/commentary.php shows them.
+	if (!isset($prefs['timestamp'])) $prefs['timestamp'] = 2;
 
 	// Okay, allow modules to add prefs one at a time.
 	// We are going to do it this way to *ensure* that modules don't conflict
