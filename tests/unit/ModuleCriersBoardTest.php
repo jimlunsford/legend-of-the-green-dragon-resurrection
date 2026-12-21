@@ -173,7 +173,7 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertContains('criersboard', resurrection_bundled_modules());
         self::assertNotContains('criersboard', resurrection_recommended_modules());
         self::assertSame('criersboard', RESURRECTION_MODULE_UNINSTALL_STEPS['criersboard']);
-        self::assertSame(['bioend', 'delete_character', 'scene', 'village'], array_column(db_query("SELECT location FROM module_hooks WHERE modulename='criersboard' ORDER BY location"), 'location'));
+        self::assertSame(['bioend', 'delete_character', 'newday-runonce', 'scene', 'village'], array_column(db_query("SELECT location FROM module_hooks WHERE modulename='criersboard' ORDER BY location"), 'location'));
         self::assertSame([], db_query("SELECT event_type FROM module_event_hooks WHERE modulename='criersboard'"));
         // The three declared settings at their defaults (ModuleCertificationTest's lifecycle round trip, which runs
         // before this file, leaves its own marker setting, certification-preserved, on every module).
@@ -196,8 +196,11 @@ final class ModuleCriersBoardTest extends TestCase
         }
         self::assertSame(['postlevel' => 5, 'postlimit' => 5, 'postwindow' => 600], criersboard_settings());
         // The table: one row a notice or a reply, sized for 280 characters, indexed for each query.
-        $columns = array_column(db_query("SELECT COLUMN_NAME AS c, COLUMN_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='criersboard' ORDER BY ORDINAL_POSITION"), 't', 'c');
-        self::assertSame(['noticeid' => 'int(11) unsigned', 'author' => 'int(11) unsigned', 'parent' => 'int(11) unsigned', 'notice' => 'varchar(280)', 'postdate' => 'datetime'], $columns);
+        // An integer column's display width is left out: MariaDB reports int(11), MySQL 8.4 drops display widths and
+        // reports int. The type, its signedness and its size are compared exactly on every server.
+        $columns = array_map(static fn (string $type): string => (string)preg_replace('/\A(tinyint|smallint|mediumint|int|bigint)\(\d+\)/', '$1', $type),
+            array_column(db_query("SELECT COLUMN_NAME AS c, COLUMN_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='criersboard' ORDER BY ORDINAL_POSITION"), 't', 'c'));
+        self::assertSame(['noticeid' => 'int unsigned', 'author' => 'int unsigned', 'parent' => 'int unsigned', 'notice' => 'varchar(280)', 'postdate' => 'datetime'], $columns);
         $indexes = [];
         foreach (db_query("SELECT INDEX_NAME AS i, COLUMN_NAME AS c FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='criersboard' ORDER BY INDEX_NAME, SEQ_IN_INDEX") as $row) $indexes[$row['i']][] = $row['c'];
         ksort($indexes, SORT_STRING);
@@ -533,6 +536,51 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertSame([[$mine, 0, 'A notice that stays'], [$mine + 2, $mine, 'A reply that stays']],
             array_map(static fn (array $r): array => [(int)$r['noticeid'], (int)$r['parent'], $r['notice']], self::board()));
         self::assertSame([], db_query('SELECT acctid FROM accounts WHERE acctid=?', true, [$a]));
+    }
+
+    public function testTheDailyHookTakesTheRowsOfACharacterDeletedWhileTheBoardWasOff(): void
+    {
+        // Jim's decision: a deleted character's board goes with them. Deleted while the board is off, the delete_character
+        // hook does not run, so their rows stay (and are never shown); the newday-runonce hook, once a game day, takes
+        // them: their notices with every reply on them, and their replies on others' notices. Nobody else's row changes,
+        // a locked account's included.
+        self::assertSame(['newday-runonce'], array_column(db_query("SELECT location FROM module_hooks WHERE modulename='criersboard' AND location='newday-runonce'"), 'location'));
+        $gone = $this->account('CrierGoneOff');
+        $stays = $this->account('CrierStaysOn');
+        $locked = $this->account('CrierLocked', ['locked' => 1]);
+        $theirs = self::row($gone, 0, 'Their notice');
+        self::row($stays, $theirs, 'A reply on their notice');
+        $mine = self::row($stays, 0, 'A notice that stays');
+        self::row($gone, $mine, 'Their reply on it');
+        self::row($stays, $mine, 'A reply that stays');
+        $held = self::row($locked, 0, 'A locked account\'s notice');
+        self::row($stays, $held, 'A reply on it');
+        $kept = [[$mine, 0, 'A notice that stays'], [$mine + 2, $mine, 'A reply that stays'], [$held, 0, 'A locked account\'s notice'], [$held + 1, $held, 'A reply on it']];
+        $rows = static fn (): array => array_map(static fn (array $r): array => [(int)$r['noticeid'], (int)$r['parent'], $r['notice']], self::board());
+        // The character deleted while the board is off: their rows stay, hidden.
+        self::manager();
+        self::assertTrue(deactivate_module('criersboard'));
+        $connection = $GLOBALS['dbinfo']['connection'];
+        $connection->beginTransaction();
+        resurrection_char_delete($gone, CHAR_DELETE_MANUAL);
+        $connection->commit();
+        self::assertSame([], db_query('SELECT acctid FROM accounts WHERE acctid=?', true, [$gone]));
+        $before = self::board();
+        self::assertCount(7, $before, 'the board was off: nothing went');
+        self::assertTrue(activate_module('criersboard'));
+        // Inside daily maintenance's transaction the hook's deletes are part of it: rolled back, every row is kept.
+        $connection->beginTransaction();
+        self::assertSame([], criersboard_dohook('newday-runonce', []));
+        self::assertSame($kept, $rows());
+        $connection->rollBack();
+        self::assertSame($before, self::board());
+        // On its own it opens a transaction of its own; their rows go, and nobody else's change.
+        self::assertSame([], criersboard_dohook('newday-runonce', []));
+        self::assertFalse($connection->inTransaction());
+        self::assertSame($kept, $rows());
+        // Run again, nothing changes.
+        criersboard_dohook('newday-runonce', []);
+        self::assertSame($kept, $rows());
     }
 
     public function testUninstallDropsTheTableAndOffKeepsIt(): void

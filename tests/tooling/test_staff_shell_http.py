@@ -116,10 +116,10 @@ MODULE_EDITOR_FLAGS = {'runmodule.php?module=gallery&op=profiles&admin=true': 'S
 FOLDED = {('superuser.php', 'Return to the Grotto'): 'home', ('village.php', 'Return to the Mundane'): 'back'}
 # Links to the modules admitted after b2780d0, which the record could not hold (maintenance task 26: Deimos' Haberdashery,
 # the 25th bundled module; maintenance task 28: Multiple Cities, the 26th, installed off; maintenance task 31: Thornquill's
-# Gallery, the 27th, Jim Lunsford's own): their settings links in each
-# Settings page's module list, after the record's, in the list's order (category, then name). Each must be there; the
-# page's other links are compared with the record's as before.
-ADMITTED = re.compile(r'[?&]module=(?:haberdasher|cities|gallery)(?:&|\Z)')
+# Gallery, the 27th, Jim Lunsford's own; maintenance task 39: The Crier's Board, the 28th, his own, installed off): their
+# settings links in each Settings page's module list, after the record's, in the list's order (category, then name).
+# Each must be there; the page's other links are compared with the record's as before.
+ADMITTED = re.compile(r'[?&]module=(?:haberdasher|cities|gallery|criersboard)(?:&|\Z)')
 # Links whose number and labels follow the database's rows (other tests' rows too): the gamelog's pages and categories,
 # the creature levels' counts, the module categories' counts, the petition list's pages, Dag's bounty lists.
 DATA = re.compile(r'\A(?:gamelog\.php\?(?:cat|start)=|creatures\.php\?level=|modules\.php(?:\?cat=|\Z)|viewpetition\.php\?page=|'
@@ -750,7 +750,7 @@ class StaffShellHttpTests(unittest.TestCase):
                 # out.
                 if address.startswith('configuration.php'):
                     self.assertEqual(['configuration.php?op=modulesettings&module=haberdasher', 'configuration.php?op=modulesettings&module=cities',
-                                      'configuration.php?op=modulesettings&module=gallery'],
+                                      'configuration.php?op=modulesettings&module=criersboard', 'configuration.php?op=modulesettings&module=gallery'],
                                      [n['address'] for n in own if ADMITTED.search(n['address'])], address)
                     self.assertTrue(ADMITTED.search(own[-1]['address']), address)
                 own = [n for n in own if not ADMITTED.search(n['address'])]

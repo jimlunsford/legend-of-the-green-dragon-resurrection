@@ -102,6 +102,7 @@ function criersboard_install(){
 	module_addhook("village");
 	module_addhook("bioend");
 	module_addhook("delete_character");
+	module_addhook("newday-runonce");
 	module_addhook("scene");
 	criersboard_tables();
 	return true;
@@ -144,6 +145,10 @@ function criersboard_dohook($hookname, $args){
 	case "delete_character":
 		// Inside the deletion's own transaction (lib/charcleanup.php): it commits or rolls back with the account.
 		criersboard_delete_author((int)($args['acctid'] ?? 0));
+		break;
+	case "newday-runonce":
+		// Once a game day (daily maintenance): the rows of a character deleted while the board was off go now.
+		criersboard_sweep();
 		break;
 	}
 	return $args;
@@ -362,6 +367,28 @@ function criersboard_delete_author(int $acctid): void {
 	if ($acctid < 1) return;
 	db_query('DELETE r FROM ' . db_prefix('criersboard') . ' AS r JOIN ' . db_prefix('criersboard') . ' AS n ON n.noticeid=r.parent WHERE n.author=? AND n.parent=0', true, array($acctid));
 	db_query('DELETE FROM ' . db_prefix('criersboard') . ' WHERE author=?', true, array($acctid));
+}
+
+/**
+ * Once a game day (the newday-runonce hook, from daily maintenance): every row whose author has no account goes, and a
+ * notice's replies with it, whoever wrote them. A character deleted while the board was off left their rows, since the
+ * delete_character hook runs only while it is on; the pages never show them (each query joins accounts), and they are
+ * gone the first game day after the board is turned on again (Jim's decision: a deleted character's board goes with
+ * them). A locked account's rows stay. One DELETE per kind, in one transaction: daily maintenance's own for the hook
+ * (resurrection_invoke_module_hook(), which records the day in the same transaction), else the board's.
+ */
+function criersboard_sweep(): void {
+	$work = static function (): void {
+		// The replies on a notice whose author has no account.
+		db_query('DELETE r FROM ' . db_prefix('criersboard') . ' AS r JOIN ' . db_prefix('criersboard') . ' AS n ON n.noticeid=r.parent LEFT JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author WHERE n.parent=? AND a.acctid IS NULL', true, array(0));
+		// The notices and replies whose author has no account.
+		db_query('DELETE n FROM ' . db_prefix('criersboard') . ' AS n LEFT JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author WHERE a.acctid IS NULL', true);
+	};
+	if ($GLOBALS['dbinfo']['connection']->inTransaction()) {
+		$work();
+	} else {
+		criersboard_transaction($work);
+	}
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

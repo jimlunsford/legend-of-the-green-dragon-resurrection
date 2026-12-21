@@ -125,8 +125,8 @@ Built for the game in maintenance task 39 (`MAINT39-20261221.md`; its component 
 `LICENSING-AND-PROVENANCE.md`), Jim Lunsford's own work for Phoenix 2:33 LLC, built from Bonumark Stream 0.8.11, bundled
 and installed off by default, and certified in the supported bundled scope:
 
-- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its four hooks (`village`, `bioend`,
-  `delete_character`, `scene`, priority 50), its three settings round trips, and all 28 active together:
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its five hooks (`village`, `bioend`,
+  `delete_character`, `newday-runonce`, `scene`, priority 50), its three settings round trips, and all 28 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install installs it inactive,
   with its table `criersboard` (`FreshInstallTest.php`); an upgraded game gets both from the step `0014-criersboard`,
   equal to a fresh install (`UpgradeTest.php`, every upgrade path; the release upgrade check). Off keeps every notice;
@@ -153,7 +153,10 @@ and installed off by default, and certified in the supported bundled scope:
   `testTheBioFootIsShownToASignedInPlayerOnly`; the village's Info link and the village scene:
   `testTheVillageLinkAndTheScene` and the HTTP test, with no inline style or script.
 - **A deleted character.** Their notices, the replies on them and their replies on others' notices go in the deletion's
-  transaction and stay on its rollback: `testADeletedCharactersNoticesAndRepliesGoWithItAndStayOnARollback`.
+  transaction and stay on its rollback: `testADeletedCharactersNoticesAndRepliesGoWithItAndStayOnARollback`. Deleted
+  while the board is off, their rows go once a game day (`newday-runonce`, in daily maintenance's transaction), nobody
+  else's changing, a locked account's included:
+  `testTheDailyHookTakesTheRowsOfACharacterDeletedWhileTheBoardWasOff`.
 - Previous certification: none (new in maintenance task 39).
 
 ### dag (1.3): PASS

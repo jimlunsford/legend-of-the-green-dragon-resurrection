@@ -377,6 +377,12 @@
           "whenactive": ""
         },
         {
+          "location": "newday-runonce",
+          "callback": "criersboard_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
           "location": "scene",
           "callback": "criersboard_dohook",
           "priority": 50,
@@ -398,8 +404,10 @@
       "database_tables": [
         "criersboard"
       ],
-      "database_behavior": "PASS: a notice or reply is one row, inserted in the locked transaction after every check; a notice deleted with its replies in one transaction; a deleted character's notices, the replies on them and their replies on others' notices go in the deletion's transaction and stay on its rollback; uninstall drops the table",
-      "daily_hooks": [],
+      "database_behavior": "PASS: a notice or reply is one row, inserted in the locked transaction after every check; a notice deleted with its replies in one transaction; a deleted character's notices, the replies on them and their replies on others' notices go in the deletion's transaction and stay on its rollback; once a game day (newday-runonce) the rows of an author with no account go, a notice's replies with it, so a character deleted while the board was off leaves nothing after the first game day it is on, one DELETE per kind in daily maintenance's transaction; uninstall drops the table",
+      "daily_hooks": [
+        "newday-runonce"
+      ],
       "combat_hooks": [],
       "integration_hooks": [
         "village",
@@ -410,11 +418,11 @@
       "php_8_4": "Local PASS on PHP 8.4 with MariaDB 10.11; acceptance is CI on the maintenance task 39 pull request",
       "php_8_5": "Local PASS on PHP 8.5 (PHPUnit); acceptance is CI on the maintenance task 39 pull request",
       "mariadb_11_4": "Acceptance is CI on the maintenance task 39 pull request",
-      "mysql_8_4": "Acceptance is CI on the maintenance task 39 pull request",
+      "mysql_8_4": "Local PASS on PHP 8.5 with MySQL 8.4.13 (the full PHPUnit suite, follow-up); acceptance is CI on the maintenance task 39 pull request",
       "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
       "security_notes": "Entry guard; no inline style or script; every row is the chat's (resurrection_comment_row(), its board form), so the text, the name and the clan tag are escaped by resurrection_comment_markup() and nothing becomes a link; 280 characters as typed, the word filter and the colour cap as the chat applies them; ids read as whole numbers; the limit counted from the board's own rows, keyed on the account, a moderator (SU_EDIT_COMMENTS) exempt; the bio foot only for a signed-in player; a failure in the bio foot is logged by FailureLog with no player value and leaves the bio page whole",
       "final_certification": "PASS",
-      "continuation_evidence": "MAINT39-20261221.md; ModuleCriersBoardTest.php (thirteen tests); ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php (step 0014-criersboard in every upgrade path); test_criersboard_http.py::test_the_board_its_posts_its_refusals_and_the_bio",
+      "continuation_evidence": "MAINT39-20261221.md; ModuleCriersBoardTest.php (fourteen tests); ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php (step 0014-criersboard in every upgrade path); test_criersboard_http.py::test_the_board_its_posts_its_refusals_and_the_bio",
       "next_required_gate": "",
       "previous_certification": "none (new in maintenance task 39)"
     },
