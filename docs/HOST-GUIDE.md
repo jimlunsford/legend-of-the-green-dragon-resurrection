@@ -631,7 +631,7 @@ setting is valid.
 
 An upgrade to 1.2.0 from an earlier release installs the bundled modules new in it, as a fresh install has them:
 Deimos' Haberdashery and Thornquill's Gallery turned on, Multiple Cities and The Crier's Board turned off, with the
-board's own table. Turn a module on or off afterwards on the Modules page.
+board's own tables. Turn a module on or off afterwards on the Modules page.
 
 ### The update check
 

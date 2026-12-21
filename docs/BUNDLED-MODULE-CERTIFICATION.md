@@ -2,7 +2,8 @@
 
 **Since maintenance task 39 (2026-12-21): 28 bundled modules, 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
 lifecycle/metadata 28 PASS. The 28th is The Crier's Board (`criersboard` 1.0), the second module Phoenix 2:33 LLC built
-for the game, bundled and installed off by default (its section below, and "Maintenance task 39" at the end). Since
+for the game, bundled and installed off by default (its section below, and "Maintenance task 39" and "Maintenance task
+40" at the end). Since
 maintenance task 31 (2026-12-20) the 27th has been Thornquill's Gallery (`gallery`, 1.1 since maintenance task 32), the first module Phoenix 2:33 LLC built
 for the game, bundled and on by default (its section below, and "Maintenance task 31" at the end). Since maintenance
 task 28 (2026-12-20) the 26th has been Multiple Cities (`cities` 1.0), the second module admitted from the module
@@ -21,7 +22,7 @@ PASS covers the named module in supported bundled use, not arbitrary core/editor
 | `cedrikspotions` | 2.6 | PASS | PASS |
 | `cities` | 1.0 | PASS | PASS (maintenance task 28) |
 | `crazyaudrey` | 1.1 | PASS | PASS |
-| `criersboard` | 1.0 | PASS | PASS (maintenance task 39) |
+| `criersboard` | 1.0 | PASS | PASS (maintenance tasks 39 and 40) |
 | `dag` | 1.3 | PASS | PASS |
 | `darkhorse` | 1.1 | PASS | PASS |
 | `drinks` | 1.1 | PASS | PASS |
@@ -128,16 +129,18 @@ and installed off by default, and certified in the supported bundled scope:
 - **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its five hooks (`village`, `bioend`,
   `delete_character`, `newday-runonce`, `scene`, priority 50), its three settings round trips, and all 28 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install installs it inactive,
-  with its table `criersboard` (`FreshInstallTest.php`); an upgraded game gets both from the step `0014-criersboard`,
-  equal to a fresh install (`UpgradeTest.php`, every upgrade path; the release upgrade check). Off keeps every notice;
-  uninstall drops the table: `ModuleCriersBoardTest.php::testUninstallDropsTheTableAndOffKeepsIt`.
-- **Header, settings and table.** Jim's license header word for word, its info, the three bounded settings with the
+  with its three tables, `criersboard`, `criersboard_follows` and `criersboard_pins` (`FreshInstallTest.php`); an upgraded game gets both from the step `0014-criersboard`,
+  equal to a fresh install (`UpgradeTest.php`, every upgrade path; the release upgrade check). Off keeps every row;
+  uninstall drops the three tables: `ModuleCriersBoardTest.php::testUninstallDropsTheTablesAndOffKeepsThem`. A table that
+  cannot be made leaves none that call made: `testATableThatCannotBeMadeLeavesNoneThisCallMade`.
+- **Header, settings and tables.** Jim's license header word for word, its info, the three bounded settings with the
   decision's defaults (level 5, 5 notices and replies in 600 seconds), each read at its bounds and refused past them,
-  and the table's columns and indexes: `testHeaderInfoSettingsHooksAndItsPlaceInTheBundle`.
+  and the three tables' columns and indexes: `testHeaderInfoSettingsHooksAndItsPlaceInTheBundle`.
 - **Who may post.** From the level, or with a dragon kill, notices and replies alike; below it the board reads and says
   from which level: `testFromTheLevelOrWithADragonKillNoticesAndRepliesAlike`.
-- **The limit.** Notices and replies together, counted from the board's own rows over the window, a moderator
-  (`SU_EDIT_COMMENTS`) exempt: `testTheLimitItsWindowAndTheModerator`; the 429 with `Retry-After`, Barnaby's line and
+- **The limit.** Notices and replies together, counted over the window from what was pinned (`criersboard_pins`, since
+  maintenance task 40), not from what is left, a moderator (`SU_EDIT_COMMENTS`) exempt:
+  `testTheLimitItsWindowAndTheModerator`, `testPinningAndDeletingAndPinningAgainIsLimited`; the 429 with `Retry-After`, Barnaby's line and
   the text kept read-only on the game's pages: `test_criersboard_http.py`.
 - **The text.** 280 characters as typed, colour codes included, the 281st refused; the word filter and the colour cap as
   the chat applies them: `testTwoHundredEightyCharactersTheWordFilterAndTheColourCap`. Every row is the chat's
@@ -152,7 +155,18 @@ and installed off by default, and certified in the supported bundled scope:
   `testRecentAndAPlayersNoticesNewestFirstTwentyFiveToAPage`; the bio page's foot for a signed-in player only:
   `testTheBioFootIsShownToASignedInPlayerOnly`; the village's Info link and the village scene:
   `testTheVillageLinkAndTheScene` and the HTTP test, with no inline style or script.
-- **A deleted character.** Their notices, the replies on them and their replies on others' notices go in the deletion's
+- **Follows** (maintenance task 40). One-way and at once, at most 500, nobody told; oneself, a player not there or
+  locked, and the 501st refused with nothing changed: `testFollowAndUnfollowAreAtOnceAndEachRefusalChangesNothing`. The
+  Following page and Players you follow, the signed-in player's own rows whatever the request carries:
+  `testTheFollowingPageItsOrderItsPagesAndItsTwoEmptyLines`. Nobody else sees who follows whom, the staff's account
+  editor included: `testNobodyElseEverSeesWhoFollowsWhom`. The bio's two counts, locked accounts left out:
+  `testTheCountsLeaveOutLockedAccountsAndALockedPlayersBioOffersOnlyUnfollow`. The way back, a foreign value ignored, and
+  a replayed POST 409: `test_criersboard_http.py`.
+- **New replies** (maintenance task 40). Said on the board until the page of them is opened, never for one's own or a
+  locked player's: `testNewRepliesAreSaidUntilThePageIsOpened`. A name's markup escaped on each new page:
+  `testANameIsEscapedOnEachNewPage`.
+- **A deleted character.** Their notices, the replies on them, their replies on others' notices, their follows both ways
+  and their pin times go in the deletion's
   transaction and stay on its rollback: `testADeletedCharactersNoticesAndRepliesGoWithItAndStayOnARollback`. Deleted
   while the board is off, their rows go once a game day (`newday-runonce`, in daily maintenance's transaction), nobody
   else's changing, a locked account's included:
@@ -668,3 +682,12 @@ Jim Lunsford for Phoenix 2:33 LLC, built from Bonumark Stream, is built for the 
 section above). It is bundled and installed off by default. The counts are 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION,
 0 BLOCKED, lifecycle 28 PASS. The 27 are unchanged. Record: `MAINT39-20261221.md`; acceptance is CI on the task's pull
 request (all 21 Modern core jobs and Baseline integrity).
+
+## Maintenance task 40: The Crier's Board, part 2, 2026-12-21
+
+The Crier's Board stays 1.0 (nothing is released between tasks 39 and 41). It gains follows with the Following page, the
+page of replies to a player's notices, and the limit counted from what was pinned, with two more tables of its own
+(`criersboard_follows` and `criersboard_pins`) and one preference (`repliesseen`), and is certified again as it was (its
+section above). The counts are unchanged: 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 28 PASS.
+Record: `MAINT40-20261221.md`; acceptance is CI on the task's pull request (all 21 Modern core jobs and Baseline
+integrity).

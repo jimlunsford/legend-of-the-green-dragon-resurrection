@@ -22,9 +22,9 @@ Crier's Board 1.0 (`criersboard`). 28 in all, and no others.
   ([`PHASE4-TASK1B-FRESH-INSTALL-20261029.md`](history/phase-4/PHASE4-TASK1B-FRESH-INSTALL-20261029.md)). A game upgraded from an
   earlier release gets `haberdasher` installed and active by the upgrade step `0011-haberdasher`, and `cities` installed
   and inactive by `0012-cities`, `gallery` installed and active by `0013-gallery`, and `criersboard` installed and
-  inactive, with its table, by `0014-criersboard`, each with the fresh install's own functions, so the two end the same
+  inactive, with its tables, by `0014-criersboard`, each with the fresh install's own functions, so the two end the same
   ([`MAINT26-20261219.md`](history/maintenance/MAINT26-20261219.md), [`MAINT28-20261220.md`](history/maintenance/MAINT28-20261220.md),
-  [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), [`MAINT39-20261221.md`](history/maintenance/MAINT39-20261221.md)).
+  [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), [`MAINT39-20261221.md`](history/maintenance/MAINT39-20261221.md), [`MAINT40-20261221.md`](history/maintenance/MAINT40-20261221.md)).
 - Only bundled modules install: the Modules page installs a module only if it is in `resurrection_bundled_modules()`, and any other installed module may only be deactivated. Every operation of the Modules page is a POST with CSRF and a one-use intent, and dependencies and activation are enforced ([`MODULE-MANAGER-AUTHORITY-20261017.md`](history/phase-3/MODULE-MANAGER-AUTHORITY-20261017.md)).
 - Module code is trusted PHP: it runs with the game's full rights over the database and the server. The certification covers these 28 only.
 
