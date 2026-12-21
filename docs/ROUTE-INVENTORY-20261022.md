@@ -37,11 +37,11 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 
 | Status | Entries |
 |---|---|
-| CLOSED | 111 |
+| CLOSED | 112 |
 | DISABLED | 3 |
 | READ-ONLY | 76 |
 | OPEN | 0 |
-| Total | 190 |
+| Total | 191 |
 
 ## Top-level pages
 
@@ -210,6 +210,8 @@ Since maintenance task 26 (`MAINT26-20261219.md`) Deimos' Haberdashery, the firs
 25th, certified there too (25 PASS, lifecycle 25 PASS). Since maintenance task 28 (`MAINT28-20261220.md`) Multiple Cities,
 the second, is the 26th, installed off (26 PASS, lifecycle 26 PASS). Since maintenance task 31 (`MAINT31-20261220.md`)
 Thornquill's Gallery, the first module Phoenix 2:33 LLC built for the game, is the 27th (27 PASS, lifecycle 27 PASS).
+Since maintenance task 39 (`MAINT39-20261221.md`) The Crier's Board, the second module built for the game, is the 28th,
+installed off (28 PASS, lifecycle 28 PASS).
 
 | Entry | Who | Changes state | Status | Evidence or gap |
 |---|---|---|---|---|
@@ -227,6 +229,7 @@ Thornquill's Gallery, the first module Phoenix 2:33 LLC built for the game, is t
 | `forest.php?module=foilwench&op=give\|dont` | player (Forest event) | gems, skill | CLOSED | Same. |
 | `runmodule.php?module=gallery&op=rolls\|proclaim\|wall\|paint\|leave\|profile\|saveprofile` | player (the capital's Market Street; the profile pages from one's own bio) | gold, the title and name, the portraits unlocked, owned and shown, the motto and the links (module preferences, the account) | CLOSED | Maintenance task 31 (`MAINT31-20261220.md`), `BMC`: the entry page, `rolls`, `wall` (its `group` one the wall has, else 400) and `leave` only show; `proclaim` (a title from the rolls, its `titleid` a whole number from 1, else 400) and `paint` (a portrait, its key one the wall has, else 409) are POSTs with CSRF and a one-use action token, the gold and the title or the portrait changing in one transaction (`resurrection_player_mutation()`), the module's row, its settings and the player's preferences read with locks; a replay 409; a price the game cannot read closes every page, 409; `ModuleCertificationTest` (PHPUnit), `test_module_gallery_pages_post_replay_and_portrait`. Maintenance task 32 (`MAINT32-20261220.md`) adds `profile` (the editing page: only shows) and `saveprofile` (the motto and up to five links: a POST with CSRF and a one-use action token, in one transaction with the module's row, its `linklevel` setting and the player's preferences locked; a replay 409, no form token 403, a field the page does not have 400, a motto or link the rules refuse 400 with its reason, a link field below the link level or a motto while it is blocked 409; the same HTTP test). |
 | `runmodule.php?module=gallery&op=profiles\|block\|unblock\|clearlinks` | admin SU_EDIT_COMMENTS | a player's motto (blocked, or left empty) and links (module preferences), the player's mail, the debug log | CLOSED | Maintenance task 32 (`MAINT32-20261220.md`), `BMC`: `profiles` only lists; `block`, `unblock` and `clearlinks` are POSTs with CSRF and a one-use action token for the op and the profile as it is (`resurrection_admin_mutation()`, one transaction with the account's lock), `userid` a whole number from 1 else 400, a missing account 404, GET 405, a staff member without the flag 403; `block` and `clearlinks` first ask on a page from the server (`resurrection_staff_question()`), `unblock` asks nothing; each mails the player, is written to the debug log, and refuses a replay or a form made stale by a change, 409; `ModuleCertificationTest` (PHPUnit), `test_module_gallery_pages_post_replay_and_portrait`. |
+| `runmodule.php?module=criersboard&op=post\|reply\|delete\|notices\|leave` | player (every village's Info section; the bio page's foot) | the board's own table, `criersboard`: a notice or a reply pinned or deleted | CLOSED | Maintenance task 39 (`MAINT39-20261221.md`), `BMC`: the entry page (Recent, `page` a whole number from 1; Your notices, `mine`), `notices` (a player's notices, `id` a whole number from 1, else 400; a player not there or locked 404) and `leave` only show; `post`, `reply` (`notice` a whole number from 1, else 400) and `delete` (`id` a whole number from 1, else 400) are POSTs with CSRF and a one-use action token, a replay 409; below the level, without a dragon kill, 403; a reply to a reply 409, to a notice not there 404, the 51st 409; someone else's notice or reply 403, one not there 404, nothing changed; the limit (notices and replies together, counted from the table) 429 with `Retry-After`, the text kept read-only; the text 280 characters as typed, the word filter and the chat's colour cap, every row the chat's escaped row; `ModuleCriersBoardTest` (PHPUnit), `test_criersboard_http.py`. |
 | `runmodule.php?module=game_dice` | player (Dark Horse) | wagers | CLOSED | `CRS` (Dark Horse continuation), `BMC`; `test_darkhorse_wagers_abandonment_and_information`. |
 | `runmodule.php?module=game_fivesix` | player (Dark Horse) | wagers, jackpot | CLOSED | Same; `test_darkhorse_shared_jackpot_concurrency`. |
 | `runmodule.php?module=game_stones` | player (Dark Horse) | wagers | CLOSED | Same. |
@@ -639,3 +642,10 @@ Maintenance task 37 (`MAINT37-20261221.md`) adds one top-level page, `chatfeed.p
 `battle.php`), and its row (READ-ONLY: it answers a section's new comments as JSON to the script on the page that showed
 them, and keeps only the time of its last answer in the session). There are now 111 CLOSED, 3 DISABLED, 76 READ-ONLY and
 0 OPEN entries, 190 in all.
+
+## The Crier's Board, 2026-12-21
+
+Maintenance task 39 (`MAINT39-20261221.md`) adds The Crier's Board, the second module built for the game, the 28th
+bundled module, installed off, and its row: `runmodule.php?module=criersboard` with `op=post|reply|delete|notices|leave`
+(CLOSED: pinning a notice or a reply, and deleting one's own, are POSTs with CSRF and a one-use action token; the other
+ops only show). There are now 112 CLOSED, 3 DISABLED, 76 READ-ONLY and 0 OPEN entries, 191 in all.

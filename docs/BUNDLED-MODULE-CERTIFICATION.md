@@ -1,7 +1,9 @@
 # Bundled module certification
 
-**Since maintenance task 31 (2026-12-20): 27 bundled modules, 27 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
-lifecycle/metadata 27 PASS. The 27th is Thornquill's Gallery (`gallery`, 1.1 since maintenance task 32), the first module Phoenix 2:33 LLC built
+**Since maintenance task 39 (2026-12-21): 28 bundled modules, 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
+lifecycle/metadata 28 PASS. The 28th is The Crier's Board (`criersboard` 1.0), the second module Phoenix 2:33 LLC built
+for the game, bundled and installed off by default (its section below, and "Maintenance task 39" at the end). Since
+maintenance task 31 (2026-12-20) the 27th has been Thornquill's Gallery (`gallery`, 1.1 since maintenance task 32), the first module Phoenix 2:33 LLC built
 for the game, bundled and on by default (its section below, and "Maintenance task 31" at the end). Since maintenance
 task 28 (2026-12-20) the 26th has been Multiple Cities (`cities` 1.0), the second module admitted from the module
 archive, bundled and installed off by default (its section below, and "Maintenance task 28" at the end). Since
@@ -19,6 +21,7 @@ PASS covers the named module in supported bundled use, not arbitrary core/editor
 | `cedrikspotions` | 2.6 | PASS | PASS |
 | `cities` | 1.0 | PASS | PASS (maintenance task 28) |
 | `crazyaudrey` | 1.1 | PASS | PASS |
+| `criersboard` | 1.0 | PASS | PASS (maintenance task 39) |
 | `dag` | 1.3 | PASS | PASS |
 | `darkhorse` | 1.1 | PASS | PASS |
 | `drinks` | 1.1 | PASS | PASS |
@@ -115,6 +118,46 @@ supported bundled scope:
 Village pet/play uses authenticated active-module state, a locked player transaction, typed locked server settings, nonnegative affordable cost/profit, a paidvisit preference, daily played state, POST/CSRF and day/action-bound one-use intents. Historical repeat petting is retained; free or repeated daily basket play is rejected. Configured UTF-8/apostrophe/backslash/markup and escaped buff names pass. Actual HTTP tests cover insufficient funds, forged values, GET/no mutation, CSRF, replay, inactive/anonymous access, final-account-write rollback of account/preferences/profit/debug log, fresh retry and New Day reset. Fixed seeds exercise all basket rewards and both loss/lower-bound paths through Forest and Village callbacks; retained Forest HTTP proves current-event completion/replay. Evidence: test_module_audrey_village_authority and testAudreyDeterministicBasketsAndDailyReset.
 
 - Previous certification: BLOCKED. Current supported bundled scope: PASS.
+
+### criersboard (1.0): PASS
+
+Built for the game in maintenance task 39 (`MAINT39-20261221.md`; its component record in
+`LICENSING-AND-PROVENANCE.md`), Jim Lunsford's own work for Phoenix 2:33 LLC, built from Bonumark Stream 0.8.11, bundled
+and installed off by default, and certified in the supported bundled scope:
+
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its five hooks (`village`, `bioend`,
+  `delete_character`, `newday-runonce`, `scene`, priority 50), its three settings round trips, and all 28 active together:
+  `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install installs it inactive,
+  with its table `criersboard` (`FreshInstallTest.php`); an upgraded game gets both from the step `0014-criersboard`,
+  equal to a fresh install (`UpgradeTest.php`, every upgrade path; the release upgrade check). Off keeps every notice;
+  uninstall drops the table: `ModuleCriersBoardTest.php::testUninstallDropsTheTableAndOffKeepsIt`.
+- **Header, settings and table.** Jim's license header word for word, its info, the three bounded settings with the
+  decision's defaults (level 5, 5 notices and replies in 600 seconds), each read at its bounds and refused past them,
+  and the table's columns and indexes: `testHeaderInfoSettingsHooksAndItsPlaceInTheBundle`.
+- **Who may post.** From the level, or with a dragon kill, notices and replies alike; below it the board reads and says
+  from which level: `testFromTheLevelOrWithADragonKillNoticesAndRepliesAlike`.
+- **The limit.** Notices and replies together, counted from the board's own rows over the window, a moderator
+  (`SU_EDIT_COMMENTS`) exempt: `testTheLimitItsWindowAndTheModerator`; the 429 with `Retry-After`, Barnaby's line and
+  the text kept read-only on the game's pages: `test_criersboard_http.py`.
+- **The text.** 280 characters as typed, colour codes included, the 281st refused; the word filter and the colour cap as
+  the chat applies them: `testTwoHundredEightyCharactersTheWordFilterAndTheColourCap`. Every row is the chat's
+  (`resurrection_comment_row()`, its board form): the text, the name and the clan tag escaped, nothing made a link,
+  never an emote or a game line: `testEveryPlayerValueIsEscapedAndNothingBecomesALink`; the chat's own rows byte for
+  byte as at `3602a9e`: `testTheChatsRowsAreByteForByteUnchanged`.
+- **Replies and deleting.** One level deep, oldest first, at most 50, the 51st refused; a notice deleted takes its
+  replies: `testRepliesOneLevelDeepFiftyAtMostOldestFirst`. Someone else's or one not there is refused and changes
+  nothing: `testDeletingSomeoneElsesOrOneNotThereIsRefusedAndChangesNothing`; a replayed POST is 409 on the game's
+  pages (`test_criersboard_http.py`).
+- **Pages.** Recent and a player's notices newest first, 25 to a page, Older and Newer:
+  `testRecentAndAPlayersNoticesNewestFirstTwentyFiveToAPage`; the bio page's foot for a signed-in player only:
+  `testTheBioFootIsShownToASignedInPlayerOnly`; the village's Info link and the village scene:
+  `testTheVillageLinkAndTheScene` and the HTTP test, with no inline style or script.
+- **A deleted character.** Their notices, the replies on them and their replies on others' notices go in the deletion's
+  transaction and stay on its rollback: `testADeletedCharactersNoticesAndRepliesGoWithItAndStayOnARollback`. Deleted
+  while the board is off, their rows go once a game day (`newday-runonce`, in daily maintenance's transaction), nobody
+  else's changing, a locked account's included:
+  `testTheDailyHookTakesTheRowsOfACharacterDeletedWhileTheBoardWasOff`.
+- Previous certification: none (new in maintenance task 39).
 
 ### dag (1.3): PASS
 
@@ -617,3 +660,11 @@ On Jim's decisions for maintenance task 32, Thornquill's Gallery is 1.1: it adds
 links, the staff's Profiles page; its section above) and is certified again as it was at 1.0. The counts are unchanged:
 27 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 27 PASS. Record: `MAINT32-20261220.md`; acceptance is CI
 on the task's pull request (all 21 Modern core jobs and Baseline integrity).
+
+## Maintenance task 39: The Crier's Board, part 1, 2026-12-21
+
+On Jim's decisions for maintenance task 39 (`MODULE-POLICY.md`, "Jim Lunsford's own modules"), The Crier's Board 1.0, by
+Jim Lunsford for Phoenix 2:33 LLC, built from Bonumark Stream, is built for the game and certified as the 27 were (its
+section above). It is bundled and installed off by default. The counts are 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION,
+0 BLOCKED, lifecycle 28 PASS. The 27 are unchanged. Record: `MAINT39-20261221.md`; acceptance is CI on the task's pull
+request (all 21 Modern core jobs and Baseline integrity).

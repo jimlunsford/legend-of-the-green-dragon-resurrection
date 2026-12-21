@@ -1,13 +1,14 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /** Fixed shipped registry: 1.1.2's 24 modules, Deimos' Haberdashery (haberdasher), the first module admitted from the
- * archive (maintenance task 26), Multiple Cities (cities), the second (maintenance task 28), and Thornquill's Gallery
- * (gallery), the first module Phoenix 2:33 LLC built for the game (maintenance task 31; docs/MODULE-POLICY.md).
+ * archive (maintenance task 26), Multiple Cities (cities), the second (maintenance task 28), Thornquill's Gallery
+ * (gallery), the first module Phoenix 2:33 LLC built for the game (maintenance task 31), and The Crier's Board
+ * (criersboard), the second (maintenance task 39; docs/MODULE-POLICY.md).
  * No other module is discovered or imported.
  * @return list<string>
  */
 function resurrection_bundled_modules(): array {
-    return ['cedrikspotions','cities','crazyaudrey','dag','darkhorse','drinks','fairy','findgem','findgold',
+    return ['cedrikspotions','cities','crazyaudrey','criersboard','dag','darkhorse','drinks','fairy','findgem','findgold',
         'foilwench','gallery','game_dice','game_fivesix','game_stones','glowingstream','goldmine','haberdasher','lovers','outhouse',
         'racedwarf','raceelf','racehuman','racetroll','sethsong','specialtydarkarts','specialtymysticpower','specialtythiefskills'];
 }
@@ -16,11 +17,11 @@ function resurrection_bundled_modules(): array {
  * Each bundled module's version, as its file's getmoduleinfo() declares it (tests/unit/UpgradeTest.php checks that the
  * two agree). common.php compares the installed modules' stored versions with these on every request, and the upgrade
  * command upgrades a module whose stored version is older (lib/upgrade.php), so a module's version is read here
- * without loading 27 module files per request.
+ * without loading 28 module files per request.
  * @return array<string, string>
  */
 function resurrection_bundled_module_versions(): array {
-    return ['cedrikspotions' => '2.6', 'cities' => '1.0', 'crazyaudrey' => '1.1', 'dag' => '1.3', 'darkhorse' => '1.1', 'drinks' => '1.1',
+    return ['cedrikspotions' => '2.6', 'cities' => '1.0', 'crazyaudrey' => '1.1', 'criersboard' => '1.0', 'dag' => '1.3', 'darkhorse' => '1.1', 'drinks' => '1.1',
         'fairy' => '1.1', 'findgem' => '1.1', 'findgold' => '1.1', 'foilwench' => '1.1', 'gallery' => '1.1', 'game_dice' => '1.1',
         'game_fivesix' => '1.7', 'game_stones' => '1.1', 'glowingstream' => '1.1', 'goldmine' => '1.0', 'haberdasher' => '2.6', 'lovers' => '1.0',
         'outhouse' => '2.0', 'racedwarf' => '1.1', 'raceelf' => '1.0', 'racehuman' => '1.0', 'racetroll' => '1.0',

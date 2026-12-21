@@ -151,10 +151,12 @@ final class ArtTest extends TestCase
 
     /**
      * The other bundled modules: their pages, where they have any, show the fallback. Multiple Cities (maintenance task
-     * 28): its travel page and its road are its own pages, and no scene is drawn for them.
+     * 28): its travel page and its road are its own pages, and no scene is drawn for them. The Crier's Board
+     * (maintenance task 39) is not in Art's own map either: its pages show the village through the module's own
+     * `scene` hook, while it is on (CriersBoardTest).
      */
     private const array FALLBACK_MODULES = [
-        'cities', 'darkhorse', 'game_dice', 'game_fivesix', 'game_stones', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
+        'cities', 'criersboard', 'darkhorse', 'game_dice', 'game_fivesix', 'game_stones', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
         'goldmine', 'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'specialtydarkarts', 'specialtymysticpower',
         'specialtythiefskills',
     ];
@@ -226,8 +228,8 @@ final class ArtTest extends TestCase
             self::assertSame(Art::FALLBACK, Art::place('runmodule.php', $module), $module);
             self::assertSame($fallback, Art::scene('runmodule.php', Art::PLAYER, self::names([], 'Daily News'), null, $module), $module);
         }
-        // Every bundled module is listed once here or in the mapped list: 27.
-        self::assertCount(27, array_unique(array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES)));
+        // Every bundled module is listed once here or in the mapped list: 28.
+        self::assertCount(28, array_unique(array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES)));
         $bundled = array_map(static fn (string $f): string => basename($f, '.php'), glob(Art::ASSETS . '/../modules/*.php') ?: []);
         sort($bundled);
         $listed = array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES);

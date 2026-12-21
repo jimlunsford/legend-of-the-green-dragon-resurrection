@@ -2,11 +2,12 @@
 Lunsford's own modules that are on by default.
 
 1.1.2's installer.php lists `$recommended_modules`, and its module stage (lib/installer/installer_stage_8.php) selects
-that list for activation on a fresh install. Resurrection ships 27 bundled modules (resurrection_bundled_modules()):
+that list for activation on a fresh install. Resurrection ships 28 bundled modules (resurrection_bundled_modules()):
 1.1.2's 24; since maintenance task 26, Deimos' Haberdashery (haberdasher), the first module admitted from the archive,
 which 1.1.2's list names; and since maintenance task 28, Multiple Cities (cities), the second, which 1.1.2's list leaves
 out; and since maintenance task 31, Thornquill's Gallery (gallery), the first module Phoenix 2:33 LLC built for the game,
-on by default though 1.1.2's list cannot name it. resurrection_recommended_modules() must be exactly the bundled modules
+on by default though 1.1.2's list cannot name it; and since maintenance task 39, The Crier's Board (criersboard), the
+second, bundled and installed off. resurrection_recommended_modules() must be exactly the bundled modules
 on 1.1.2's list and the gallery, in the bundled order, the list read from the historical tag, not copied by hand.
 """
 from pathlib import Path
@@ -43,7 +44,7 @@ class RecommendedModuleTests(unittest.TestCase):
         source = BUNDLED.read_text()
         bundled = php_list(source, 'resurrection_bundled_modules')
         recommended = php_list(source, 'resurrection_recommended_modules')
-        self.assertEqual(27, len(bundled))
+        self.assertEqual(28, len(bundled))
         # Maintenance task 26 (Jim, 2026-12-19): on by default, because 1.1.2's list names it.
         self.assertIn('haberdasher', listed)
         self.assertIn('haberdasher', recommended)
@@ -54,7 +55,10 @@ class RecommendedModuleTests(unittest.TestCase):
         # Maintenance task 28 (Jim, 2026-12-20): bundled and installed off, because 1.1.2's list leaves it out.
         self.assertIn('cities', bundled)
         self.assertNotIn('cities', recommended)
-        self.assertEqual(['cities', 'gallery', 'game_fivesix'], [name for name in bundled if name not in listed])
+        # Maintenance task 39 (Jim, 2026-12-19 and 2026-12-21): Jim Lunsford's second module, bundled and installed off.
+        self.assertNotIn('criersboard', listed)
+        self.assertNotIn('criersboard', recommended)
+        self.assertEqual(['cities', 'criersboard', 'gallery', 'game_fivesix'], [name for name in bundled if name not in listed])
 
     def test_112_selected_the_list_on_a_fresh_install(self):
         stage = historical('lib/installer/installer_stage_8.php')

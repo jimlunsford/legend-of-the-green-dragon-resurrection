@@ -114,10 +114,10 @@ final class FreshInstallTest extends TestCase
             file_put_contents($step, "<?php\nreturn ['description' => 'Fixture', 'apply' => static function (): void { throw new LogicException('A fresh install never runs a step.'); }];\n", LOCK_EX);
             try { [$code, $out, $err] = $run('--write-config', $written); } finally { unlink($step); }
             self::assertSame(0, $code, $err . $out);
-            self::assertSame(['0001-account-mail', '0002-signin-limits', '0003-utf8-seed-text', '0004-anonymous-form-secret', '0005-abuse-limits', '0006-plain-login-banner', '0007-update-check', '0008-game-settings-cleanup', '0009-instantexp-stored-as-shown', '0010-mail-from-name', '0011-haberdasher', '0012-cities', '0013-gallery', '9998-fixture-recorded-by-a-fresh-install'], array_column(db_query('SELECT step FROM upgrade_steps ORDER BY step'), 'step'));
+            self::assertSame(['0001-account-mail', '0002-signin-limits', '0003-utf8-seed-text', '0004-anonymous-form-secret', '0005-abuse-limits', '0006-plain-login-banner', '0007-update-check', '0008-game-settings-cleanup', '0009-instantexp-stored-as-shown', '0010-mail-from-name', '0011-haberdasher', '0012-cities', '0013-gallery', '0014-criersboard', '9998-fixture-recorded-by-a-fresh-install'], array_column(db_query('SELECT step FROM upgrade_steps ORDER BY step'), 'step'));
             self::assertSame([], db_query("SELECT value FROM settings WHERE setting='installer_version'"));
             foreach ($secrets as $secret) self::assertStringNotContainsString($secret, $out . $err);
-            self::assertSame(['tables' => count(resurrection_fresh_schema()) + 2, 'modules_installed' => 27, 'modules_active' => 25,
+            self::assertSame(['tables' => count(resurrection_fresh_schema()) + 3, 'modules_installed' => 28, 'modules_active' => 25,
                 'administrator' => 1, 'state' => 'installed', 'modules' => 'recommended', 'config' => 'written'], json_decode($out, true, 512, JSON_THROW_ON_ERROR));
             self::assertSame('installed', resurrection_install_state());
             clearstatcache();
@@ -131,9 +131,11 @@ final class FreshInstallTest extends TestCase
             $recommended = resurrection_recommended_modules();
             // The two bundled modules 1.1.2's installer left off its list (Multiple Cities since maintenance task 28, Jim's
             // decision of 2026-12-20): installed, and inactive. Thornquill's Gallery, not from 1.1.2, is on the list
-            // (maintenance task 31, Jim's decisions of 2026-12-19 and 2026-12-20): installed, and active.
+            // (maintenance task 31, Jim's decisions of 2026-12-19 and 2026-12-20): installed, and active. The Crier's
+            // Board, not from 1.1.2 either, is not (maintenance task 39, Jim's decisions of 2026-12-19 and 2026-12-21):
+            // installed, and inactive.
             self::assertContains('gallery', $recommended);
-            self::assertSame(['cities', 'game_fivesix'], array_values(array_diff(resurrection_bundled_modules(), $recommended)));
+            self::assertSame(['cities', 'criersboard', 'game_fivesix'], array_values(array_diff(resurrection_bundled_modules(), $recommended)));
             $moduleRows = db_query('SELECT modulename,active FROM modules ORDER BY modulename');
             self::assertSame(resurrection_bundled_modules(), array_column($moduleRows, 'modulename'));
             foreach ($moduleRows as $row) self::assertSame(in_array($row['modulename'], $recommended, true) ? '1' : '0', $row['active'], $row['modulename']);
@@ -192,7 +194,7 @@ final class FreshInstallTest extends TestCase
                 $err = stream_get_contents($pipes[2]); fclose($pipes[2]);
                 self::assertSame(0, proc_close($process), $err . $out);
                 foreach ($secrets as $secret) self::assertStringNotContainsString($secret, $out . $err);
-                self::assertSame(['tables' => count(resurrection_fresh_schema()) + 2, 'modules_installed' => 27, 'modules_active' => 0,
+                self::assertSame(['tables' => count(resurrection_fresh_schema()) + 3, 'modules_installed' => 28, 'modules_active' => 0,
                     'administrator' => 1, 'state' => 'installed', 'modules' => 'none', 'config' => 'written'], json_decode($out, true, 512, JSON_THROW_ON_ERROR));
                 clearstatcache();
                 self::assertSame(0600, fileperms($located) & 0777);
@@ -217,16 +219,16 @@ final class FreshInstallTest extends TestCase
             foreach (array_column(db_query('SHOW TABLES'), 'Tables_in_resurrection_test') as $table) db_query('DROP TABLE ' . db_identifier($table));
             $GLOBALS['settings'] = null;
 
-            // The existing-config mode with --modules=none: all 27 installed and inactive. Later tests start here.
+            // The existing-config mode with --modules=none: all 28 installed and inactive. Later tests start here.
             [$code, $out, $err] = $run('--modules=none', $config);
             self::assertSame(0, $code, $err . $out);
             self::assertStringNotContainsString($password, $out . $err);
-            self::assertSame(['tables' => count(resurrection_fresh_schema()) + 2, 'modules_installed' => 27, 'modules_active' => 0,
+            self::assertSame(['tables' => count(resurrection_fresh_schema()) + 3, 'modules_installed' => 28, 'modules_active' => 0,
                 'administrator' => 1, 'state' => 'installed', 'modules' => 'none', 'config' => 'existing'], json_decode($out, true, 512, JSON_THROW_ON_ERROR));
             self::assertSame('installed', resurrection_install_state());
             // The install records every real step as applied (it already has their changes), so the database is current.
             self::assertSame(\Resurrection\Upgrade\StepCatalog::ids(dirname(__DIR__, 2) . '/upgrades'), array_column(db_query('SELECT step FROM upgrade_steps ORDER BY step'), 'step'));
-            self::assertSame(['0001-account-mail', '0002-signin-limits', '0003-utf8-seed-text', '0004-anonymous-form-secret', '0005-abuse-limits', '0006-plain-login-banner', '0007-update-check', '0008-game-settings-cleanup', '0009-instantexp-stored-as-shown', '0010-mail-from-name', '0011-haberdasher', '0012-cities', '0013-gallery'], array_column(db_query('SELECT step FROM upgrade_steps ORDER BY step'), 'step'));
+            self::assertSame(['0001-account-mail', '0002-signin-limits', '0003-utf8-seed-text', '0004-anonymous-form-secret', '0005-abuse-limits', '0006-plain-login-banner', '0007-update-check', '0008-game-settings-cleanup', '0009-instantexp-stored-as-shown', '0010-mail-from-name', '0011-haberdasher', '0012-cities', '0013-gallery', '0014-criersboard'], array_column(db_query('SELECT step FROM upgrade_steps ORDER BY step'), 'step'));
             // The anonymous form secret (Maintenance task 2): a fresh install has it from the start, 32 random bytes as
             // 64 hex characters, and the install printed nothing of it.
             $formSecret = db_query("SELECT value FROM settings WHERE setting='anon_form_secret'");
@@ -258,8 +260,10 @@ final class FreshInstallTest extends TestCase
             // Maintenance task 12: instantexp is stored as 0, as Game Settings shows it (1.1.2's installer stored it empty;
             // upgrades/0009-instantexp-stored-as-shown.php does the same for an install from before).
             self::assertSame([['value' => '0']], db_query("SELECT value FROM settings WHERE setting='instantexp'"));
+            // The fresh schema's tables and the bundled modules' own: drinks and bounty from 1.1.2's, and since
+            // maintenance task 39 the Crier's Board's criersboard.
             $tables = db_query('SELECT ENGINE,TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()');
-            self::assertCount(count(resurrection_fresh_schema()) + 2, $tables);
+            self::assertCount(count(resurrection_fresh_schema()) + 3, $tables);
             $moduleRows = db_query("SELECT modulename,active FROM modules ORDER BY modulename");
             self::assertSame(resurrection_bundled_modules(), array_column($moduleRows, "modulename"));
             self::assertSame(["0"], array_values(array_unique(array_column($moduleRows, "active"))));

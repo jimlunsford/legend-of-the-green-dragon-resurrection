@@ -1,5 +1,5 @@
 {
-  "scope": "The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; and since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game. Until task 31: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; and since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default.\" Until task 28: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24 and, since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name.\" Until task 26: \"Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.\"",
+  "scope": "The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game; and since maintenance task 39 (2026-12-21), The Crier's Board (criersboard 1.0), the second, installed off by default. Until task 39: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; and since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game.\" Until task 31: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; and since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default.\" Until task 28: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24 and, since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name.\" Until task 26: \"Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.\"",
   "date": "2026-10-15",
   "evidence": "Accepted: 24 PASS / 0 limitations / 0 BLOCKED; all 24 lifecycle PASS. The Mystical Powers candidate 0944188 (from 816e709) was never accepted at its exact head: its Modern core 36313854531 was cancelled when bc94205 superseded it. Acceptance comes from the first accepted descendant cf6a349 (Modern core 36317455788 SUCCESS on both legs, Baseline integrity 36317455823 SUCCESS), where the six Mystical Powers HTTP tests are present and byte-identical to the candidate and modules/specialtymysticpower.php is unchanged. See mysticalpowers_acceptance_20261015 and MYSTICAL-POWERS-20260927.md.",
   "status_meaning": "Final certification is per module in the supported bundled scope. PASS requires actual behavior/security evidence; PARTIAL is a component route result only and final remains BLOCKED. Core editor/combat/hosting gates are tracked separately and still prevent merge.",
@@ -341,6 +341,90 @@
       "continuation_evidence": "Village pet/play uses authenticated active-module state, a locked player transaction, typed locked server settings, nonnegative affordable cost/profit, a paidvisit preference, daily played state, POST/CSRF and day/action-bound one-use intents. Historical repeat petting is retained; free or repeated daily basket play is rejected. Configured UTF-8/apostrophe/backslash/markup and escaped buff names pass. Actual HTTP tests cover insufficient funds, forged values, GET/no mutation, CSRF, replay, inactive/anonymous access, final-account-write rollback of account/preferences/profit/debug log, fresh retry and New Day reset. Fixed seeds exercise all basket rewards and both loss/lower-bound paths through Forest and Village callbacks; retained Forest HTTP proves current-event completion/replay. Evidence: test_module_audrey_village_authority and testAudreyDeterministicBasketsAndDailyReset.",
       "next_required_gate": "None in the supported bundled scope.",
       "previous_certification": "BLOCKED"
+    },
+    {
+      "module": "criersboard",
+      "historical_version": "1.0",
+      "sources": [
+        "modules/criersboard.php"
+      ],
+      "origin": "Written for Resurrection in maintenance task 39 (2026-12-21) by Jim Lunsford for Phoenix 2:33 LLC, built from Bonumark Stream 0.8.11 (commit 3e97e35, Jim Lunsford's microblog; the pieces rewritten and their files in LICENSING-AND-PROVENANCE.md); not in 1.1.2's distribution or the module archive",
+      "admission": "APPROVED FOR RESURRECTION, version 1.0, maintenance task 39 (2026-12-21); component record in LICENSING-AND-PROVENANCE.md; offered under AGPL-3.0-or-later with a section 7 additional permission, or CC BY-NC-SA 2.0, as its user chooses (its header; LICENSE-AGPL-3.0.txt); bundled and installed off by default, as cities is",
+      "installation": "PASS: installed inactive by a fresh install, with its table",
+      "activation": "PASS",
+      "deactivation": "PASS: the board's rows are kept while it is off",
+      "reactivation_and_cache_invalidation": "PASS",
+      "reinstall": "PASS: registration equality, configured setting preserved, its table kept as it is (synctable() changes nothing on a table that matches), leaves inactive before explicit reactivation",
+      "legacy_schema_upgrade": "NOT APPLICABLE: a new table of its own, criersboard, made by its install function; an upgraded game gets the module installed and inactive, with the table, by the upgrade step 0014-criersboard, equal to a fresh install (UpgradeTest.php, every upgrade path with keepCriersboard(); the release upgrade check)",
+      "declared_dependencies": {},
+      "hook_registrations": [
+        {
+          "location": "village",
+          "callback": "criersboard_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "bioend",
+          "callback": "criersboard_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "delete_character",
+          "callback": "criersboard_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "newday-runonce",
+          "callback": "criersboard_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "scene",
+          "callback": "criersboard_dohook",
+          "priority": 50,
+          "whenactive": ""
+        }
+      ],
+      "event_hooks": [],
+      "settings": {
+        "postlevel": "Level from which a player may pin notices and replies (a player with a dragon kill always may),int,1,15|5",
+        "postlimit": "Notices and replies one player can pin in the time below,int,1,100|5",
+        "postwindow": "Seconds the limit counts back,int,60,86400|600"
+      },
+      "user_preferences": {},
+      "object_preferences": {},
+      "settings_preferences_result": "PASS: every declaration reads in the typed settings form, bounded whole numbers with the decision's defaults, each at its bounds and refused past them; a stored value its declaration refuses closes the board. No preferences",
+      "object_preferences_result": "NOT APPLICABLE",
+      "direct_runmodule_route": "PASS",
+      "direct_route_note": "post, reply and delete are POSTs with CSRF and a one-use action token, each in one transaction with the module's row, its settings and the player's account locked; a replay is 409, a notice or reply below the level 403, over the limit 429 with Retry-After and the text kept, a reply to a reply or to a notice with 50 replies 409, an item not there 404, someone else's 403, an id that is not a whole number 400; the board, the player's page and leave only show; test_criersboard_http.py",
+      "database_tables": [
+        "criersboard"
+      ],
+      "database_behavior": "PASS: a notice or reply is one row, inserted in the locked transaction after every check; a notice deleted with its replies in one transaction; a deleted character's notices, the replies on them and their replies on others' notices go in the deletion's transaction and stay on its rollback; once a game day (newday-runonce) the rows of an author with no account go, a notice's replies with it, so a character deleted while the board was off leaves nothing after the first game day it is on, one DELETE per kind in daily maintenance's transaction; uninstall drops the table",
+      "daily_hooks": [
+        "newday-runonce"
+      ],
+      "combat_hooks": [],
+      "integration_hooks": [
+        "village",
+        "bioend",
+        "delete_character",
+        "scene"
+      ],
+      "php_8_4": "Local PASS on PHP 8.4 with MariaDB 10.11; acceptance is CI on the maintenance task 39 pull request",
+      "php_8_5": "Local PASS on PHP 8.5 (PHPUnit); acceptance is CI on the maintenance task 39 pull request",
+      "mariadb_11_4": "Acceptance is CI on the maintenance task 39 pull request",
+      "mysql_8_4": "Local PASS on PHP 8.5 with MySQL 8.4.13 (the full PHPUnit suite, follow-up); acceptance is CI on the maintenance task 39 pull request",
+      "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
+      "security_notes": "Entry guard; no inline style or script; every row is the chat's (resurrection_comment_row(), its board form), so the text, the name and the clan tag are escaped by resurrection_comment_markup() and nothing becomes a link; 280 characters as typed, the word filter and the colour cap as the chat applies them; ids read as whole numbers; the limit counted from the board's own rows, keyed on the account, a moderator (SU_EDIT_COMMENTS) exempt; the bio foot only for a signed-in player; a failure in the bio foot is logged by FailureLog with no player value and leaves the bio page whole",
+      "final_certification": "PASS",
+      "continuation_evidence": "MAINT39-20261221.md; ModuleCriersBoardTest.php (fourteen tests); ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php (step 0014-criersboard in every upgrade path); test_criersboard_http.py::test_the_board_its_posts_its_refusals_and_the_bio",
+      "next_required_gate": "",
+      "previous_certification": "none (new in maintenance task 39)"
     },
     {
       "module": "dag",
@@ -2349,10 +2433,10 @@
     }
   ],
   "counts": {
-    "PASS": 27,
+    "PASS": 28,
     "PASS WITH DOCUMENTED LIMITATION": 0,
     "BLOCKED": 0,
-    "lifecycle_PASS": 27
+    "lifecycle_PASS": 28
   },
   "recovery_checkpoint": {
     "sha": "4bd0569e43567f29908434826c9d5dc23ad47460",
@@ -2486,6 +2570,17 @@
       "PASS WITH DOCUMENTED LIMITATION": 0,
       "BLOCKED": 0,
       "lifecycle_PASS": 27
+    },
+    "acceptance": "CI on the task's pull request: all 21 Modern core jobs and Baseline integrity"
+  },
+  "maintenance_task_39_20261221": {
+    "record": "MAINT39-20261221.md",
+    "admitted": "criersboard 1.0, the second module Phoenix 2:33 LLC built for the game, bundled and installed off by default, on Jim's decisions for maintenance task 39 (MODULE-POLICY.md)",
+    "counts": {
+      "PASS": 28,
+      "PASS WITH DOCUMENTED LIMITATION": 0,
+      "BLOCKED": 0,
+      "lifecycle_PASS": 28
     },
     "acceptance": "CI on the task's pull request: all 21 Modern core jobs and Baseline integrity"
   }

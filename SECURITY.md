@@ -25,7 +25,7 @@ next release. `main` is `1.2.0-dev`, the work toward it.
 
 In scope: the code on `main` and in the latest release (today `1.1.0`). That is the game's pages, its libraries and the
 bundled modules (1.1.2's 24, and on `main` since maintenance tasks 26 and 28 also Deimos' Haberdashery and Multiple
-Cities, from the module archive, and since maintenance task 31 Thornquill's Gallery, Jim Lunsford's own); the install and upgrade commands and `setup.php`; web maintenance (`webcron.php`); account mail; and the
+Cities, from the module archive, and since maintenance tasks 31 and 39 Thornquill's Gallery and The Crier's Board, Jim Lunsford's own); the install and upgrade commands and `setup.php`; web maintenance (`webcron.php`); account mail; and the
 release package.
 
 Out of scope:

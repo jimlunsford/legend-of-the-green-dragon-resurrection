@@ -5,7 +5,7 @@ the sections after it give the reasoning, and the dated sections record each cha
 
 ## Where it stands
 
-As of maintenance task 35 (2026-12-21):
+As of maintenance task 39 (2026-12-21):
 
 - **The core.** LoGD 1.1.2's code and text are under Creative Commons Attribution-NonCommercial-ShareAlike 2.0 and the
   terms in `LICENSE.txt`, whose authors' text is kept as they wrote it under a short note. Resurrection's
@@ -19,12 +19,13 @@ As of maintenance task 35 (2026-12-21):
 - **Fonts.** Inter and Manrope, under the SIL Open Font License 1.1 (`THIRD-PARTY-LICENSES.md`).
 - **Development packages.** PHPUnit, PHPStan and their dependencies keep their own licenses (MIT or BSD-3-Clause).
   Composer installs them; they are not in the repository or the release package.
-- **Jim Lunsford's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31), Jim
-  Lunsford's own work, is Copyright (c) 2026 Jim Lunsford and offered under either license, as its user chooses:
+- **Jim Lunsford's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31) and The Crier's
+  Board (`modules/criersboard.php`, maintenance task 39, built from Jim's own Bonumark Stream), Jim Lunsford's own
+  work, are each Copyright (c) 2026 Jim Lunsford and offered under either license, as its user chooses:
   the GNU Affero General Public License, version 3 or any later version, with an additional permission under its
   section 7 to convey and run it combined with LoGD 1.1.2 or a work based on it; or CC BY-NC-SA 2.0, the core's.
-  Its header gives the terms; `LICENSE-AGPL-3.0.txt` holds the AGPL's text (Jim's decision for maintenance task 31;
-  2026-12-20, below).
+  Each header gives the terms; `LICENSE-AGPL-3.0.txt` holds the AGPL's text (Jim's decision for maintenance task 31;
+  2026-12-20 and 2026-12-21, below).
 - **No other file is labeled AGPL.** For AGPL code other than Jim's own modules, bundled in this repository and run
   inside the noncommercial core, the open question stands: hosts may be unable to satisfy both licenses. A clean-room
   rewrite under AGPL-3.0-or-later is a possible future, not started.
@@ -281,3 +282,48 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 - **What stays.** The original authors' notices and credits, the license texts, `LICENSE.txt`, `README.txt`,
   `LICENSE-AGPL-3.0.txt`, and every earlier dated section above, as written. Sentences that say Phoenix 2:33 LLC built,
   modernized or runs something are credits and stay.
+
+## 2026-12-21: The Crier's Board, built from Bonumark Stream (maintenance task 39)
+
+`MAINT39-20261221.md`. An engineering record, not a legal ruling.
+
+- **Jim's decisions** (2026-12-19 and 2026-12-21). The Crier's Board is Jim Lunsford's own work, the second module built
+  for the game, bundled and installed off by default. Its header is Thornquill's Gallery's, word for word, with the
+  module's name: the GNU Affero General Public License, version 3 or (at your option) any later version, with the
+  additional permission under AGPL section 7, or CC BY-NC-SA 2.0, as its user chooses; Copyright (c) 2026 Jim Lunsford.
+- **Built from Bonumark Stream.** Bonumark Stream is Jim Lunsford's own microblog software, Copyright (C) 2026 Jim
+  Lunsford, under AGPL-3.0-or-later (its `NOTICE` and `LICENSE`), read at version 0.8.11, commit `3e97e35`. As its
+  copyright holder, Jim offers the pieces rewritten from it under the module's header. The pieces were read and
+  rewritten for this game's tables, helpers and pages; no file of Bonumark Stream is copied, nothing is shared at run
+  time, and nothing else of it ships. Each rewritten piece in `modules/criersboard.php` names its source file:
+
+  | Piece in the module | Read from, at `3e97e35` |
+  |---|---|
+  | The table: a row per notice and reply, its author, its parent, its text and its date | `_bonumark_stream/migrations/0001_initial_schema.php` (the `comments` table), as `_bonumark_stream/app/comments.php` uses it |
+  | The limit: so many in so many seconds per account, every one saved counted, the moderator not limited | `_bonumark_stream/app/comments.php`: `bms_comment_rate_limits()`, `bms_comment_throttle_reserve()` |
+  | The text: trimmed, an empty one refused, a long one refused, counted in characters | `_bonumark_stream/app/comments.php`: `bms_create_comment()`; `_bonumark_stream/app/functions-text.php`: `bms_text_length()` |
+  | A post and a reply: the account allowed, the post there, the limit checked, the row saved; a reply only on a notice | `_bonumark_stream/app/comments.php`: `bms_create_comment()`, `bms_find_published_post_for_comment()`; `_bonumark_stream/app/interactions.php`: `bms_stream_post_record_by_slug()` |
+  | Deleting: by its id, refused when nothing matched, a notice with its replies | `_bonumark_stream/app/comments.php`: `bms_delete_comment_permanently()`; `_bonumark_stream/app/database-posts.php`: `bms_delete_post_metadata_by_id()` |
+  | Paging: the total, the page, the pages, a page past the last shows the last, newest first | `_bonumark_stream/app/stream-order.php`: `bms_stream_query_paged()`; `_bonumark_stream/app/functions-stream.php`: `bms_sort_stream_posts()`, `bms_stream_posts_per_page()` |
+  | Replies: a notice's, oldest first | `_bonumark_stream/app/comments.php`: `bms_list_comments_for_slug()` |
+  | Escaping | Read in `_bonumark_stream/app/functions-security.php`; nothing taken: every row goes through the game's own chat row, `resurrection_comment_row()`, which escapes as the chat does |
+
+- **Credit.** The board's foot says "This board is built from Bonumark Stream, software for running your own
+  microblog." with a link to https://bonumark.org/, in Jim's words; the module's info and header name it too.
+
+### Component record: The Crier's Board (`criersboard`) 1.0
+
+| Field | Record |
+|---|---|
+| Status | APPROVED FOR RESURRECTION, version 1.0 (maintenance task 39, 2026-12-21), part 1 of three (tasks 40 and 41 follow in the same version) |
+| Source | Written for Resurrection in maintenance task 39: `modules/criersboard.php`, the one file, built from Bonumark Stream 0.8.11 (`3e97e35`, above); no archive copy |
+| Files | That one file, and its upgrade step `upgrades/0014-criersboard.php`. Its own table, `criersboard`; no support folder, no image, no data file |
+| Credited author | Jim Lunsford, in `"author"=>"Jim Lunsford"` and the file's header |
+| Version and date | 1.0, `"version"=>"1.0"`, 2026-12-21 |
+| License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Jim Lunsford |
+| License, contextual | Not needed: the file states its terms. Its Bonumark Stream pieces are Jim's own work, offered by him under the same header |
+| Evidence the other way | None: the code and text are Jim's own |
+| Dependencies | Core only: `lib/commentary.php` (`resurrection_comment_row()`, its board form, and the pager), `lib/abuse_limits.php`, `lib/sanitize.php`, `lib/censor.php`, `lib/tabledescriptor.php`, `lib/player_mutation.php`, `lib/villagenav.php`; the village scene, the game's existing art. No other module, no `requires` in its info |
+| Assets and content | Barnaby Wick's lines, Jim's own, as his brief gave them; no new art |
+| Modifications | None: the first version |
+| Open question | None for this file |

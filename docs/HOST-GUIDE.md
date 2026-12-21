@@ -629,6 +629,10 @@ add the two rules to your copy as section 3, "Sample server rules", shows. Keep 
 Game address in section 6, then open `/robots.txt` and follow its sitemap address. Both should answer 200 when that
 setting is valid.
 
+An upgrade to 1.2.0 from an earlier release installs the bundled modules new in it, as a fresh install has them:
+Deimos' Haberdashery and Thornquill's Gallery turned on, Multiple Cities and The Crier's Board turned off, with the
+board's own table. Turn a module on or off afterwards on the Modules page.
+
 ### The update check
 
 The game tells its administrators when a newer release is out. It never downloads or installs anything: upgrading
@@ -1044,7 +1048,7 @@ move the game or change the server.
   only by you) and rotated. An access log holds the one-use links from account mail while they work (section 11).
 - [ ] **Staff.** Each staff flag granted on purpose, to someone who uses it (section 16); the login banner, the
   Message of the day and the sender address set; someone reads petitions.
-- [ ] **What runs.** Only the bundled modules (24 in `1.1.0`, 27 from `1.2.0`); Content Security Policy at Enforce
+- [ ] **What runs.** Only the bundled modules (24 in `1.1.0`, 28 from `1.2.0`); Content Security Policy at Enforce
   (`csp_mode`, section 6); the 1.1.2 data cache off.
 - [ ] **The license.** The credits stay on every page, the source code address (`sourceurl`) points at the source
   your server runs, and you have read `LICENSE.txt` and `NOTICE` (section 6, "Source code address" and "The credits").
