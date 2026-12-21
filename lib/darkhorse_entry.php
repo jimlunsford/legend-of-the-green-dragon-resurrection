@@ -7,7 +7,7 @@ require_once __DIR__.'/player_mutation.php';
  * (runmodule.php?module=cities, maintenance task 28), where the tavern is a travel event. A return is always one of these,
  * never a submitted address.
  */
-const RESURRECTION_DARKHORSE_RETURNS = ['forest.php', 'travel.php', 'runmodule.php?module=cities'];
+const RESURRECTION_DARKHORSE_RETURNS = ['forest.php', 'runmodule.php?module=cities'];
 
 /**
  * A Dark Horse Tavern refusal in the game's frame (Phase 6 task 27, no dead ends): the same status and message, with one

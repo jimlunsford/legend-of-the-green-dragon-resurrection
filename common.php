@@ -352,7 +352,7 @@ if ($resurrection_database_state !== 'current'){
 			output("If you are the operator: diagnose the failed install, then recreate the disposable database and install again with `^php scripts/install.php`# or `^setup.php`# (%s).", resurrection_doc_link('docs/HOST-GUIDE.md', 'the host guide, "If an install fails"', '53-if-an-install-fails'), true);
 		}
 	}
-	define("NO_SAVE_USER",true);
+	if (!defined("NO_SAVE_USER")) define("NO_SAVE_USER",true);
 	// A signed-in player's stats panel reads the buff list and the companions, which are loaded below this page.
 	// 1.1.2 showed the buff list the session already held and no companions here; on PHP 8 the unloaded values stop
 	// the page instead.

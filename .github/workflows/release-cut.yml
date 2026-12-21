@@ -135,9 +135,10 @@ jobs:
             *) echo "::error::Not a release version: $VERSION"; exit 1 ;;
           esac
           git show "$TAG:docs/RELEASE-NOTES-$VERSION.md" > "$RUNNER_TEMP/notes.md"
+          python3 scripts/release-notes-links.py --repo "$GITHUB_REPOSITORY" --tag "$TAG" --notes "docs/RELEASE-NOTES-$VERSION.md" < "$RUNNER_TEMP/notes.md" > "$RUNNER_TEMP/notes-pinned.md"
           gh release create "$TAG" --verify-tag "${flags[@]}" \
             --title "Legend of the Green Dragon - Resurrection $VERSION" \
-            --notes-file "$RUNNER_TEMP/notes.md" \
+            --notes-file "$RUNNER_TEMP/notes-pinned.md" \
             "$RUNNER_TEMP/build1/$NAME" "$RUNNER_TEMP/build1/$NAME.sha256"
       - name: Check the release and download the zip back
         run: |

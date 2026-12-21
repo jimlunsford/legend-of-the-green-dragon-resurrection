@@ -7993,6 +7993,11 @@ function MODULE_dohook($hook,$args) {
             status,body=anonymous("home.php?x=%27%22%3E%3Cb%3E");self.assertEqual(200,status,body[:2000])
             self.assertEqual(['home.php?x=%27%22%3E%3Cb%3E'],re.findall(r"<meta http-equiv='refresh' content='30; url=([^']*)'>",body))
             self.assertNotIn("<b>",body.split('<title>')[1].split('</title>')[0]);self.assertNotIn('\'"><b>',body)
+            # Maintenance task 38: chatfeed.php defines NO_SAVE_USER before common.php, which defined it again here and made PHP
+            # warn that the constant was already defined; a feed request of a game that is behind gets this page and no message.
+            status,body=signed_in('chatfeed.php?section=village&after=0')
+            self.assertEqual(200,status,body[:2000]);self.assertIn('<title>Upgrade Needed',body)
+            self.assertNotIn('already defined',body);self.assertNotRegex(body,r'(?i)\b(warning|notice|deprecated|fatal error)\b\s*:')
             # Maintenance refuses a database behind the code instead of printing the page.
             day=q("SELECT value FROM settings WHERE setting='maintenance_day'")
             cron=subprocess.run([shutil.which('php'),'cron.php'],cwd=ROOT,capture_output=True,text=True,timeout=60)
