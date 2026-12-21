@@ -330,8 +330,9 @@ class OperatorPageTests(unittest.TestCase):
         # Phase 6 task 5a: webcron.php is the 61st; without a configuration it answers its empty 404. Phase 6 task 5b:
         # setup.php is the 62nd; without a configuration it answers with its install checks. Phase 6 task 13a: account.php
         # is the 63rd; without a configuration it shows the not-installed page.
-        # Maintenance task 25 adds the two crawler responses, even before installation.
-        self.assertEqual(65, len(entries))
+        # Maintenance task 25 adds the two crawler responses, even before installation. Maintenance task 37 adds the
+        # chat feed, which shows the not-installed page as every page does.
+        self.assertEqual(66, len(entries))
         self.assertTrue({'robots.php', 'sitemap.php'} <= set(entries))
         with self.tree() as (port, tree, error_log):
             wrong = []

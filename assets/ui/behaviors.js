@@ -35,6 +35,16 @@
   - data-rz-busy="id" on a form (setup.php's long steps, Phase 6 task 5b): when it is sent, its submit buttons are
     disabled, the hidden note with that id is shown, and a second press sends nothing. Without this file the form is
     sent as any other; the server refuses a second install or upgrade on its own.
+  - data-rz-feed="chatfeed.php?section=..." on a chat's list (ul.rz-comments; maintenance task 37), with
+    data-rz-feed-after (its newest comment's id) and data-rz-feed-limit (the page's size), printed only on the newest
+    page of a section's list, which records the feed's grant (lib/commentary.php): while the tab is visible, every 15
+    seconds, it asks that address, on this origin, for the comments after the newest, and adds each at the list's
+    newest end (the bottom, as the page orders them), taking the oldest off the other end to keep the page's size. The
+    list is announced politely (aria-live). An answer with "more" shows "New messages are waiting." with the pager's
+    Refresh link instead, and polling stops. A 429 waits its Retry-After; any other answer (a redirect, a refusal, a
+    network error) stops it, as do 15 minutes without a key press, click or touch. A hidden tab does not ask; shown
+    again, it asks once. The row's markup from a 200 JSON answer is the one innerHTML this feed writes. Without this
+    file the Refresh button shows new comments, as before.
 
   Every one of these was an enhancement in 1.1.2 too: the game works without this file.
 */
@@ -278,7 +288,127 @@
     if (field && field.nodeType === 1 && field.hasAttribute('data-rz-preview')) { preview(field); }
   });
 
+
+  // The chat feed (maintenance task 37): data-rz-feed on a chat's list, read in ready().
+  var FEED_EVERY = 15000;
+  var FEED_IDLE = 15 * 60 * 1000;
+  var FEED_CLASS = /^rz-comment(?: rz-comment-(?:game|own))?$/;
+  var lastActivity = Date.now();
+  ['keydown', 'click', 'touchstart'].forEach(function (name) {
+    document.addEventListener(name, function () { lastActivity = Date.now(); }, { capture: true, passive: true });
+  });
+
+  // The feed's address, only when it is chatfeed.php on this page's own origin.
+  function feedAddress(list) {
+    var url;
+    try { url = new URL(list.getAttribute('data-rz-feed') || '', window.location.href); } catch (err) { return null; }
+    if (url.origin !== window.location.origin || !/\/chatfeed\.php$/.test(url.pathname)) { return null; }
+    return url;
+  }
+
+  // The pager's Refresh link after the list: the page's own address, as the pager prints it.
+  function refreshLink(list) {
+    var pagers = document.querySelectorAll('nav.rz-pager');
+    for (var i = 0; i < pagers.length; i++) {
+      if (!(list.compareDocumentPosition(pagers[i]) & Node.DOCUMENT_POSITION_FOLLOWING)) { continue; }
+      var refresh = pagers[i].children[1];
+      return refresh && refresh.nodeName === 'A' ? refresh : null;
+    }
+    return null;
+  }
+
+  function startFeed(list) {
+    var address = feedAddress(list);
+    var after = Number(list.getAttribute('data-rz-feed-after'));
+    var limit = Number(list.getAttribute('data-rz-feed-limit'));
+    if (!address || !window.fetch || !(after >= 0) || !(limit >= 1)) { return; }
+    var timer = null;
+    var busy = false;
+    var stopped = false;
+    list.setAttribute('aria-live', 'polite');
+    list.setAttribute('aria-relevant', 'additions');
+
+    function stop() {
+      stopped = true;
+      if (timer) { clearTimeout(timer); timer = null; }
+    }
+
+    function later(delay) {
+      if (timer) { clearTimeout(timer); }
+      timer = setTimeout(function () { timer = null; ask(); }, delay);
+    }
+
+    function waiting() {
+      stop();
+      var line = document.createElement('p');
+      line.className = 'rz-comment-waiting';
+      line.appendChild(document.createTextNode('New messages are waiting. '));
+      var refresh = refreshLink(list);
+      if (refresh) {
+        var link = document.createElement('a');
+        link.className = 'button';
+        link.href = refresh.getAttribute('href');
+        link.textContent = refresh.textContent;
+        line.appendChild(link);
+      }
+      list.parentNode.insertBefore(line, list.nextSibling);
+    }
+
+    function add(rows) {
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (!row || typeof row.id !== 'number' || !(row.id > after) || typeof row.html !== 'string'
+            || typeof row['class'] !== 'string' || !FEED_CLASS.test(row['class'])) { continue; }
+        var item = document.createElement('li');
+        item.className = row['class'];
+        item.innerHTML = row.html;
+        list.appendChild(item);
+        after = row.id;
+      }
+      while (list.children.length > limit) { list.removeChild(list.firstElementChild); }
+    }
+
+    function answered(response) {
+      if (stopped) { return; }
+      if (response.status === 429) {
+        var wait = parseInt(response.headers.get('Retry-After') || '', 10);
+        if (wait >= 0) { later(Math.max(wait, 1) * 1000); } else { stop(); }
+        return;
+      }
+      var type = response.headers.get('Content-Type') || '';
+      if (response.type === 'opaqueredirect' || response.status !== 200 || !/^application\/json\b/.test(type)) { stop(); return; }
+      response.json().then(function (answer) {
+        if (stopped) { return; }
+        if (!answer || !Array.isArray(answer.rows) || typeof answer.more !== 'boolean') { stop(); return; }
+        if (answer.more) { waiting(); return; }
+        add(answer.rows);
+        if (!document.hidden) { later(FEED_EVERY); }
+      }, stop);
+    }
+
+    function ask() {
+      if (stopped || busy || document.hidden) { return; }
+      if (Date.now() - lastActivity > FEED_IDLE) { stop(); return; }
+      var url = new URL(address.href);
+      url.searchParams.set('after', String(after));
+      busy = true;
+      window.fetch(url.href, { method: 'GET', credentials: 'include', redirect: 'manual', cache: 'no-store',
+        headers: { 'Accept': 'application/json' } })
+        .then(function (response) { busy = false; answered(response); },
+          function () { busy = false; stop(); });
+    }
+
+    document.addEventListener('visibilitychange', function () {
+      if (stopped) { return; }
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (!document.hidden && !busy) { ask(); }
+    });
+    if (!document.hidden) { later(FEED_EVERY); }
+  }
+
   function ready() {
+    each('ul.rz-comments[data-rz-feed]', startFeed);
+
     each('[data-rz-reveal-area]', function (area) {
       area.style.visibility = 'hidden';
       area.style.display = 'none';

@@ -273,7 +273,10 @@ if (strtotime("-".getsetting("LOGINTIMEOUT",900)." seconds") > $session['lasthit
     header('Location: index.php?op=timeout', true, 303);
     exit();
 }
-$session['lasthit']=strtotime("now");
+// The chat feed (chatfeed.php, maintenance task 37) is not a hit: it leaves the last hit, the counter and the restore
+// page as they were (below), so a player who only polls times out as one who does nothing, and the next post's
+// counter still matches.
+if (!defined('RESURRECTION_FEED_HIT')) $session['lasthit']=strtotime("now");
 
 
 php_generic_environment();
@@ -302,9 +305,9 @@ if (!isset($session['user']['gentimecount'])) $session['user']['gentimecount'] =
 if (!isset($session['user']['gensize'])) $session['user']['gensize'] = 0;
 if (!isset($session['user']['acctid'])) $session['user']['acctid'] = 0;
 if (!isset($session['counter'])) $session['counter']=0;
-$session['counter']++;
+if (!defined('RESURRECTION_FEED_HIT')) $session['counter']++;
 $nokeeprestore=array("newday.php"=>1,"badnav.php"=>1,"motd.php"=>1,"mail.php"=>1,"petition.php"=>1);
-if (OVERRIDE_FORCED_NAV) $nokeeprestore[$SCRIPT_NAME]=1;
+if (OVERRIDE_FORCED_NAV || defined('RESURRECTION_FEED_HIT')) $nokeeprestore[$SCRIPT_NAME]=1;
 if (!isset($nokeeprestore[$SCRIPT_NAME]) || !$nokeeprestore[$SCRIPT_NAME]) {
   // A request the column cannot hold, or with characters a page link never has, keeps the previous page.
   require_once __DIR__ . '/src/Security/NavigationState.php';
