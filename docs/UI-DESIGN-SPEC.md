@@ -291,8 +291,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
   news), using that exact nav. Elsewhere (the village, a fight) it is left out, never a bad nav. The 1.1.2 credit line
   (`{copyright}`) is on every page regardless.
 - **Next new day** (task 4). `{newday}`: "Next new day in 3h 13m", from `secondstonextgameday()`, plain text.
-- **Attribution line** (Jim, 2026-10-30, task 4). "A Phoenix 2:33 LLC Project by Jim Lunsford", with "Phoenix 2:33 LLC"
-  linking to https://phoenix233.com and "Jim Lunsford" to https://jimlunsford.com (plain links, `target="_blank"
+- **Attribution line** (Jim, 2026-10-30, task 4; its words since Jim's decision of 2026-12-20, maintenance task 34).
+  "Resurrection: Copyright (c) 2026 Jim Lunsford. A Phoenix 2:33 LLC Project.", with "Jim Lunsford" linking to
+  https://jimlunsford.com and "Phoenix 2:33 LLC" to https://phoenix233.com (plain links, `target="_blank"
   rel="noopener"`, nothing requested until clicked). Its own line (`<p class="rz-attribution">`) in the template's
   `footer` and `popupfoot`, after the 1.1.2 credit line and outside its element, so it never reads as authorship of the
   1.1.2 code; the same `--muted` color and `--size-small` size as that line. `CLAUDE.md`: no task removes, hides,
@@ -1013,8 +1014,8 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   missing icon nothing (the text label stays). A lookup never gives a
   broken URL: a missing file means no image.
 - All art is original SVG drawn by Claude for Jim / Phoenix 2:33 LLC, in `assets/` under CC BY-SA 4.0
-  (`assets/LICENSE`, scope `assets/scenes/`, `assets/portraits/` and `assets/icons/`; Phase 5 task 5). Credit: "Art by
-  Phoenix 2:33 LLC, CC BY-SA 4.0".
+  (`assets/LICENSE`, scope `assets/scenes/`, `assets/portraits/` and `assets/icons/`; Phase 5 task 5). Credit: "Art: Copyright (c)
+  2026 Jim Lunsford, CC BY-SA 4.0".
 
 ### Image rules (Phase 5 task 5)
 

@@ -5,7 +5,7 @@ The files the Resurrection UI serves as they are: its original art, its styleshe
 ## The art and its license
 
 The art is original SVG drawn by Claude for Phoenix 2:33 LLC and approved by Jim Lunsford. It is Copyright (c) 2026
-Phoenix 2:33 LLC and licensed under the Creative Commons Attribution-ShareAlike 4.0 International license
+Jim Lunsford and licensed under the Creative Commons Attribution-ShareAlike 4.0 International license
 (CC BY-SA 4.0); the full text is in [`LICENSE`](LICENSE).
 
 The license covers exactly four folders and four files:
@@ -23,7 +23,7 @@ It does not cover `fonts/` (each font family keeps the SIL Open Font License 1.1
 
 Credit to use wherever the art is shown or shared outside the game:
 
-> Art by Phoenix 2:33 LLC, CC BY-SA 4.0
+> Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0
 
 ## Layout
 

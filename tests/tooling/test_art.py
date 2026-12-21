@@ -238,9 +238,9 @@ class ArtTests(unittest.TestCase):
 
     def test_the_license_names_exactly_its_folders_and_icon_files(self):
         license_text = (ASSETS / 'LICENSE').read_text(encoding='utf-8')
-        self.assertIn('Copyright (c) 2026 Phoenix 2:33 LLC', license_text)
+        self.assertIn('Copyright (c) 2026 Jim Lunsford', license_text)
         self.assertIn('Creative Commons Attribution-ShareAlike 4.0 International', license_text)
-        self.assertIn('Art by Phoenix 2:33 LLC, CC BY-SA 4.0', license_text)
+        self.assertIn('Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0', license_text)
         # The scope: the folders listed as covered, before "nothing else", are exactly these four (assets/brand/ since
         # Phase 6 task 17, the icon's source), and the files exactly the game's four icon files.
         scope, _, excluded = license_text.partition('nothing else')
@@ -255,7 +255,7 @@ class ArtTests(unittest.TestCase):
         self.assertIn('Section 8 – Interpretation.', license_text)
         for name in ('NOTICE', 'assets/README.md'):
             text = re.sub(r'\s+', ' ', (ROOT / name).read_text())
-            self.assertIn('Art by Phoenix 2:33 LLC, CC BY-SA 4.0', text, name)
+            self.assertIn('Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0', text, name)
             for folder in ('scenes/', 'portraits/', 'icons/', 'brand/', *ICON_FILES):
                 self.assertIn(folder, text, name)
 

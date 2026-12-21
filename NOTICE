@@ -38,8 +38,8 @@ Resurrection
 Legend of the Green Dragon - Resurrection is an adaptation of Legend of the
 Green Dragon 1.1.2 DragonPrime Edition.
 
-Resurrection's modifications and additions are Copyright (c) 2026 Phoenix 2:33
-LLC, and are licensed under the Creative Commons Attribution-NonCommercial-
+Resurrection's modifications and additions are Copyright (c) 2026 Jim
+Lunsford, and are licensed under the Creative Commons Attribution-NonCommercial-
 ShareAlike 2.0 license, as an adaptation of LoGD 1.1.2. The original authors'
 copyright notices and credits above stay exactly as they are. The authors'
 text in LICENSE.txt and README.txt stays as they wrote it, under a short
@@ -63,12 +63,12 @@ a Derivative Work or Collective Work, at a minimum such credit will appear
 where any other comparable authorship credit appears and in a manner at
 least as prominent as such other comparable authorship credit."
 
-For Resurrection, the credit Phoenix 2:33 LLC supplies under section 4(d) is:
+For Resurrection, the credit Jim Lunsford supplies under section 4(d) is:
 
-    A Phoenix 2:33 LLC Project by Jim Lunsford
+    Resurrection: Copyright (c) 2026 Jim Lunsford. A Phoenix 2:33 LLC Project.
 
-and the URIs it names are https://phoenix233.com (for "Phoenix 2:33 LLC")
-and https://jimlunsford.com (for "Jim Lunsford"). Under section 4(d), keep
+and the URIs it names are https://jimlunsford.com (for "Jim Lunsford") and
+https://phoenix233.com (for "Phoenix 2:33 LLC"). Under section 4(d), keep
 this credit, with those links to the extent reasonably practicable, intact
 wherever the original authors' credit appears, and at least as prominently.
 The game shows it in the footer of every page and popup, on its own line
@@ -89,16 +89,16 @@ the code under the license.
 Art. The original art in assets/scenes/, assets/portraits/, assets/icons/ and
 assets/brand/, and the game's icon built from it (favicon.ico, favicon.png,
 favicon.svg and apple-touch-icon.png in the game's top folder), is Copyright
-(c) 2026 Phoenix 2:33 LLC and licensed under the Creative Commons
+(c) 2026 Jim Lunsford and licensed under the Creative Commons
 Attribution-ShareAlike 4.0 International license
 (https://creativecommons.org/licenses/by-sa/4.0/legalcode); see assets/LICENSE
-and assets/README.md. Credit for it: "Art by Phoenix 2:33 LLC, CC BY-SA 4.0".
+and assets/README.md. Credit for it: "Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0".
 That license covers those four folders and those four files only: not
 assets/fonts/ (the SIL Open Font License 1.1, see THIRD-PARTY-LICENSES.md) and
 not assets/ui/ (code, under the CC BY-NC-SA 2.0 license above).
 
 Resurrection's own modules. Thornquill's Gallery (modules/gallery.php) is
-Copyright (c) 2026 Phoenix 2:33 LLC. You may use it under either of two
+Copyright (c) 2026 Jim Lunsford. You may use it under either of two
 licenses, as you choose: the GNU Affero General Public License, version 3
 or (at your option) any later version, with an additional permission under
 its section 7 to convey and run it combined with Legend of the Green Dragon

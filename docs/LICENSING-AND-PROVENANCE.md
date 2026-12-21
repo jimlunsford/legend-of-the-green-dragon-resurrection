@@ -5,22 +5,22 @@ the sections after it give the reasoning, and the dated sections record each cha
 
 ## Where it stands
 
-As of maintenance task 31 (2026-12-20):
+As of maintenance task 34 (2026-12-21):
 
 - **The core.** LoGD 1.1.2's code and text are under Creative Commons Attribution-NonCommercial-ShareAlike 2.0 and the
   terms in `LICENSE.txt`, whose authors' text is kept as they wrote it under a short note. Resurrection's
-  modifications and additions are Copyright (c) 2026 Phoenix 2:33 LLC, under the same terms. The project is
+  modifications and additions are Copyright (c) 2026 Jim Lunsford, under the same terms. The project is
   noncommercial.
 - **Credits.** The original authors' copyright notices and credits stay as they are. `NOTICE` states the Resurrection
   credit as section 4(d) of the license describes it, and adds no term of its own (S9, closed by Jim's decision of
   2026-11-12: below).
 - **Art.** The original art in `assets/scenes/`, `assets/portraits/`, `assets/icons/` and `assets/brand/`, and the
-  game's four icon files, is Copyright (c) 2026 Phoenix 2:33 LLC under CC BY-SA 4.0 (`assets/LICENSE`).
+  game's four icon files, is Copyright (c) 2026 Jim Lunsford under CC BY-SA 4.0 (`assets/LICENSE`).
 - **Fonts.** Cinzel, Alegreya and Alegreya Sans, under the SIL Open Font License 1.1 (`THIRD-PARTY-LICENSES.md`).
 - **Development packages.** PHPUnit, PHPStan and their dependencies keep their own licenses (MIT or BSD-3-Clause).
   Composer installs them; they are not in the repository or the release package.
-- **Phoenix 2:33 LLC's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31), Jim
-  Lunsford's own work, is Copyright (c) 2026 Phoenix 2:33 LLC and offered under either license, as its user chooses:
+- **Jim Lunsford's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31), Jim
+  Lunsford's own work, is Copyright (c) 2026 Jim Lunsford and offered under either license, as its user chooses:
   the GNU Affero General Public License, version 3 or any later version, with an additional permission under its
   section 7 to convey and run it combined with LoGD 1.1.2 or a work based on it; or CC BY-NC-SA 2.0, the core's.
   Its header gives the terms; `LICENSE-AGPL-3.0.txt` holds the AGPL's text (Jim's decision for maintenance task 31;
@@ -252,10 +252,32 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 | Files | That one file, and its upgrade step `upgrades/0013-gallery.php`. No support folder, no image, no data file, no table of its own |
 | Credited author | Jim Lunsford, for Phoenix 2:33 LLC, in `"author"=>"Jim Lunsford"` and the file's header |
 | Version and date | 1.1, `"version"=>"1.1"`, 2026-12-20 (1.0 the same day, maintenance task 31) |
-| License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Phoenix 2:33 LLC |
+| License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Jim Lunsford |
 | License, contextual | Not needed: the file states its terms |
 | Evidence the other way | None: the code and text are Jim's own, written for this task |
 | Dependencies | Core only: `lib/player_mutation.php`, `lib/names.php` (`change_player_title()`, `resurrection_name_fits()`), `src/Ui/Art.php` and the portrait kit `assets/portraits/creature/kit.json` (Phoenix 2:33 LLC's art, CC BY-SA 4.0, read for names and levels; no new art); the `titles` table. No other module, no `requires` in its info |
 | Assets and content | Odile Thornquill's lines, Jim's own, as his brief gave them; the portraits it shows are the game's existing art (`assets/LICENSE`) |
 | Modifications | 1.1 (maintenance task 32): the profile page, written in the same file by Jim's brief, with the same header and terms; no other file of its own |
 | Open question | None for this file |
+
+## 2026-12-21: Jim Lunsford as the copyright holder (maintenance task 34)
+
+`MAINT34-20261221.md`. An engineering record, not a legal ruling.
+
+- **Before.** The notices named Phoenix 2:33 LLC as the holder of Resurrection's modifications and additions, of the
+  art and of Thornquill's Gallery, and the gallery's header had the LLC grant the AGPL section 7 permission. The
+  attribution line read "A Phoenix 2:33 LLC Project by Jim Lunsford", and the art credit "Art by Phoenix 2:33 LLC, CC
+  BY-SA 4.0".
+- **Jim's decision of 2026-12-20.** Jim Lunsford holds the copyright in Resurrection's modifications and additions, its
+  art and his own modules. The work is his and was never transferred to Phoenix 2:33 LLC, so a notice naming the LLC as
+  holder was wrong. The LLC is named in the credit line only.
+- **Now.** The copyright line is "Copyright (c) 2026 Jim Lunsford" (the year stays 2026). The attribution line, the
+  credit section 4(d) of CC BY-NC-SA 2.0 describes, is
+  "Resurrection: Copyright (c) 2026 Jim Lunsford. A Phoenix 2:33 LLC Project.", with "Jim Lunsford" linking to
+  https://jimlunsford.com and "Phoenix 2:33 LLC" to https://phoenix233.com. The art credit is "Art: Copyright (c) 2026
+  Jim Lunsford, CC BY-SA 4.0". The gallery's header reads "Copyright (c) 2026 Jim Lunsford." and "A Phoenix 2:33 LLC
+  Project.", and Jim Lunsford grants the section 7 permission. The module's code, its version (1.1) and the registry
+  are as they were. "Jim Lunsford's own modules" is the label of the earlier "Phoenix 2:33 LLC's own modules".
+- **What stays.** The original authors' notices and credits, the license texts, `LICENSE.txt`, `README.txt`,
+  `LICENSE-AGPL-3.0.txt`, and every earlier dated section above, as written. Sentences that say Phoenix 2:33 LLC built,
+  modernized or runs something are credits and stay.

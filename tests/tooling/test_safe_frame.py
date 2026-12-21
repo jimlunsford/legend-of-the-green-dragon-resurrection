@@ -19,8 +19,8 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-ATTRIBUTION = ('A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a> Project by '
-               '<a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a>')
+ATTRIBUTION = ('Resurrection: Copyright (c) 2026 <a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a>. '
+               'A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a> Project.')
 COPYRIGHT_TAG = '{copyright}'
 # 1.1.2's required tags: the header's own, and those that may be in the header or the footer.
 HEADER_TAGS = ['title', 'headscript', 'script']

@@ -29,7 +29,7 @@ gives the same bytes, and a rebuild can be compared with the files in the tree. 
 Playwright version unless --allow-other-rasterizer is given, so the committed icons always match the versions recorded
 here. Nothing here runs in the game: the four files are static files the web server sends.
 
-Art: Phoenix 2:33 LLC, CC BY-SA 4.0 (assets/LICENSE).
+Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0 (assets/LICENSE).
 """
 import argparse
 import base64

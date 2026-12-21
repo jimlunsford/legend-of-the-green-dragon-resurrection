@@ -521,6 +521,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT33-20261220.md](history/maintenance/MAINT33-20261220.md): maintenance task 33, the CI rebalancing: the shard
   durations table refreshed from 30 http job logs of two runs, the runs and jobs, and the shard totals before and after
   (2026-12-20).
+- [MAINT34-20261221.md](history/maintenance/MAINT34-20261221.md): maintenance task 34, Jim Lunsford as the copyright
+  holder: the attribution line's new words, the art credit, the holder lines, the files changed and the tests
+  (2026-12-21).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

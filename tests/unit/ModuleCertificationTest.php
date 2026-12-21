@@ -1440,19 +1440,19 @@ final class ModuleCertificationTest extends TestCase
 
     /**
      * Maintenance task 31: the gallery's file starts with Jim's license header, word for word; its info is the decision's
-     * (gallery 1.1 since maintenance task 32, Village, Phoenix 2:33 LLC's own); its four prices and, since task 32, the link
+     * (gallery 1.1 since maintenance task 32, Village, Jim Lunsford's own); its four prices and, since task 32, the link
      * level are settings the form reads and bounds, with the decision's defaults, and a stored value the form refuses
      * closes the shop.
      */
     public function testGalleryDeclaresItsHeaderInfoAndBoundedPriceSettings(): void
     {
         require_once 'modules/gallery.php';
-        $header = ["Thornquill's Gallery, a module for Legend of the Green Dragon: Resurrection.", 'Copyright (c) 2026 Phoenix 2:33 LLC.',
-            'A Phoenix 2:33 LLC Project by Jim Lunsford.', '',
+        $header = ["Thornquill's Gallery, a module for Legend of the Green Dragon: Resurrection.", 'Copyright (c) 2026 Jim Lunsford.',
+            'A Phoenix 2:33 LLC Project.', '',
             'You may use, change and share this module under either of these licenses, as you choose:',
             '- the GNU Affero General Public License, version 3 or (at your option) any later version, with the additional permission below; or',
             '- Creative Commons Attribution-NonCommercial-ShareAlike 2.0, the license of Legend of the Green Dragon 1.1.2.', '',
-            'Additional permission under GNU AGPL version 3 section 7: If you modify this module, or any covered work, by combining it with Legend of the Green Dragon 1.1.2 or a work based on it, such as Legend of the Green Dragon: Resurrection (or a modified version of either), containing parts covered by the terms of Creative Commons Attribution-NonCommercial-ShareAlike 2.0, Phoenix 2:33 LLC grants you additional permission to convey the resulting work and to run it so that users interact with it over a network.'];
+            'Additional permission under GNU AGPL version 3 section 7: If you modify this module, or any covered work, by combining it with Legend of the Green Dragon 1.1.2 or a work based on it, such as Legend of the Green Dragon: Resurrection (or a modified version of either), containing parts covered by the terms of Creative Commons Attribution-NonCommercial-ShareAlike 2.0, Jim Lunsford grants you additional permission to convey the resulting work and to run it so that users interact with it over a network.'];
         $lines = explode("\n", (string)file_get_contents('modules/gallery.php'));
         self::assertSame('<?php', $lines[0]);
         self::assertSame($header, array_map(static fn (string $line): string => (string)preg_replace('/\A\/\/ ?/', '', $line), array_slice($lines, 1, count($header))));
