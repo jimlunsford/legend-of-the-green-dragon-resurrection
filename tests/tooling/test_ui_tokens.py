@@ -168,14 +168,14 @@ class UiTokenTests(unittest.TestCase):
 
     def test_bundled_fonts_are_the_recorded_files_with_their_licenses(self):
         records = font_records(LICENSES.read_text())
-        self.assertGreaterEqual(len(records), 16)
+        self.assertEqual(12, len(records))
         on_disk = sorted(str(p.relative_to(ROOT)) for p in FONTS.rglob('*') if p.is_file() and p.name != 'OFL.txt')
         self.assertEqual(sorted(records), on_disk, 'Every file under assets/fonts/ is recorded, and nothing else')
         for path, digest in records.items():
             self.assertTrue(path.endswith('.woff2'), path)
             self.assertEqual(digest, hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), path)
         families = sorted(p for p in FONTS.iterdir() if p.is_dir())
-        self.assertEqual(['alegreya', 'alegreya-sans', 'cinzel'], [p.name for p in families])
+        self.assertEqual(['inter', 'manrope'], [p.name for p in families])
         for family in families:
             license_file = family / 'OFL.txt'
             self.assertTrue(license_file.is_file(), f'{family.name} has no OFL.txt')
@@ -195,6 +195,19 @@ class UiTokenTests(unittest.TestCase):
             self.assertRegex(query, r'\Av=[0-9a-f]{12}\Z', urls[0])
             used.append(str((FONTS_CSS.parent / path).resolve().relative_to(ROOT)))
         self.assertEqual(sorted(records), sorted(used))
+
+    def test_figures_are_tabular_and_no_stylesheet_names_the_old_fonts(self):
+        # Maintenance task 35: Inter's even-width figures keep numbers in bars and tiles from shifting, and
+        # Cinzel, Alegreya and Alegreya Sans are gone from every stylesheet (comments included).
+        css = (ROOT / 'assets' / 'ui' / 'resurrection.css').read_text()
+        for selector in (r'\.rz-statbar-value, \.rz-stattile-value, \.rz-equiprow-value', r'\.rz-fighterbar-value', r'\.rz-phonebar-value'):
+            self.assertRegex(css, selector + r' \{[^}]*font-variant-numeric: tabular-nums;', selector)
+        sheets = sorted(p for base in ('assets', 'templates') for p in (ROOT / base).rglob('*.css'))
+        self.assertIn(ROOT / 'assets' / 'ui' / 'resurrection.css', sheets)
+        for sheet in sheets:
+            text = sheet.read_text(errors='replace')
+            for old in ('cinzel', 'alegreya', 'lining-nums'):
+                self.assertNotIn(old, text.lower(), f'{sheet.relative_to(ROOT)} names {old}')
 
     def test_no_resource_request_leaves_the_game(self):
         found = []
@@ -341,7 +354,7 @@ class RequestScannerTests(unittest.TestCase):
 
     def test_local_resources_and_plain_links_are_allowed(self):
         for text in ["<a href='http://hfs.cjb.net/' target='_blank'>HFS</a>", "<img src='templates/jade/logo.jpg'>",
-                     "src: url('../fonts/cinzel/cinzel-latin-500-normal.woff2')", 'url(data:image/png;base64,AAAA)',
+                     "src: url('../fonts/inter/inter-latin-400-normal.woff2')", 'url(data:image/png;base64,AAAA)',
                      "<link href='templates/jade.css' rel='stylesheet'>"]:
             self.assertEqual([], external_requests('fixture', text), text)
 

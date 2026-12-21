@@ -5,8 +5,8 @@
   literals equal to --breakpoint-stack (900px) and --breakpoint-phone (600px), because a custom property cannot be
   used in a media query. Plain CSS, no build step, no request outside the game.
 */
-@import url('fonts.css?v=e9d8b6daabb6');
-@import url('tokens.css?v=5e7eb30da5ad');
+@import url('fonts.css?v=9cdede330893');
+@import url('tokens.css?v=21cd5540294c');
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -752,8 +752,8 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
   color: var(--muted);
 }
 .rz-stattile-value { color: var(--text); font-size: var(--size-tile-value); font-weight: var(--weight-ui-bold); overflow-wrap: anywhere; }
-/* Alegreya Sans's default figures are old-style; numbers in bars and tiles use lining figures, so 12 reads at the size of High. */
-.rz-statbar-value, .rz-stattile-value, .rz-equiprow-value { font-variant-numeric: lining-nums; }
+/* Inter's even-width figures keep numbers in bars and tiles from shifting. */
+.rz-statbar-value, .rz-stattile-value, .rz-equiprow-value { font-variant-numeric: tabular-nums; }
 
 .rz-equiprows { display: flex; flex-direction: column; }
 .rz-equiprow {
@@ -879,7 +879,7 @@ a.hotmotd { color: var(--accent); }
 .rz-fighterbar { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .rz-fighterbar-text { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .rz-fighterbar-label { color: var(--muted); }
-.rz-fighterbar-value { color: var(--text); font-weight: var(--weight-ui-bold); font-variant-numeric: lining-nums; text-align: right; }
+.rz-fighterbar-value { color: var(--text); font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; text-align: right; }
 .rz-fighterbar-track { height: var(--bar-height-fight); background: var(--track); border-radius: var(--radius-bar); overflow: hidden; }
 .rz-fighterbar-fill { height: 100%; max-width: 100%; border-radius: var(--radius-bar); background: var(--health); }
 .rz-fighter-foe .rz-fighterbar-fill { background: var(--foe); }
@@ -926,8 +926,8 @@ a.hotmotd { color: var(--accent); }
 .rz-battle-result-defeat .rz-battle-resulthead { color: var(--damage); }
 
 /*
-  Commentary (Phase 5 task 10, lib/commentary.php): the comments as a list, the speaker in Cinzel, the text in
-  Alegreya; the pager a row of 44px secondary buttons; the talk form's label above the input and Add.
+  Commentary (Phase 5 task 10, lib/commentary.php): the comments as a list, the speaker in --font-display, the text in
+  --font-story; the pager a row of 44px secondary buttons; the talk form's label above the input and Add.
 */
 .rz-comments { margin: 0 0 12px; padding: 0; list-style: none; }
 .rz-comment { padding: 8px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
@@ -1009,8 +1009,8 @@ a.hotmotd { color: var(--accent); }
 .rz-verify-prompt form { margin: 0; }
 
 /*
-  The MoTD (Phase 5 task 11, lib/motd.php): each item's title in Cinzel, its author and date in --muted, its body in
-  Alegreya. A poll's question is its ballot's legend; each choice has its label, its count and a bar in --accent.
+  The MoTD (Phase 5 task 11, lib/motd.php): each item's title in --font-display, its author and date in --muted, its body in
+  --font-story. A poll's question is its ballot's legend; each choice has its label, its count and a bar in --accent.
 */
 .rz-motd { padding: 0 0 16px; margin: 0 0 16px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .rz-motd:last-of-type { border-bottom: 0; }
@@ -1663,7 +1663,7 @@ a.hotmotd { color: var(--accent); }
   .rz-phonebar { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .rz-phonebar-text { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--size-small); }
   .rz-phonebar-label { color: var(--muted); }
-  .rz-phonebar-value { color: var(--text); font-weight: var(--weight-ui-bold); font-variant-numeric: lining-nums; white-space: nowrap; }
+  .rz-phonebar-value { color: var(--text); font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .rz-phonebar-track { height: var(--bar-height-compact); background: var(--track); border-radius: var(--radius-bar); overflow: hidden; }
   .rz-phonebar-fill { height: 100%; max-width: 100%; border-radius: var(--radius-bar); background: var(--health); }
   .rz-phonebar-experience .rz-phonebar-fill { background: var(--accent); }

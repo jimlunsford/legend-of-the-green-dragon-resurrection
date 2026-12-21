@@ -26,10 +26,10 @@
   --narrative: #9CCB8A;
 
   /* Type: families and weights */
-  --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
-  --font-story: 'Alegreya', Georgia, serif;
-  --font-ui: 'Alegreya Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --weight-display: 500;
+  --font-display: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-story: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --weight-display: 600;
   --weight-display-bold: 700;
   --weight-story: 400;
   --weight-story-medium: 500;
