@@ -18,6 +18,56 @@ const RESURRECTION_QUICK_BAN_REASON = "Banned for 3 days for comments that broke
  */
 const RESURRECTION_MODERATION_PAGE_SIZE = 25;
 
+/**
+ * The commentary's time stamps for a player who never chose (maintenance task 36, Jim's decision of 2026-12-19):
+ * Relative Time (2), as prefs.php's default shows it. 1.1.2's was None (0); a player who chose None keeps it.
+ */
+const RESURRECTION_COMMENT_TIMESTAMP_DEFAULT = 2;
+
+/**
+ * A part of a comment's row as markup (maintenance task 36): $text (a player's name, clan tag, comment or verb, with its
+ * colour codes) escaped as 1.1.2 escaped a name (HTMLEntities on the text, then appoencode() for the colour codes), the
+ * colours and the bold and italics it opens closed again inside the part, and any backtick left in the markup (a
+ * literal one, "``") written as its entity, so the row's printing through output_notl() reads no part of it as a code.
+ */
+function resurrection_comment_markup(string $text): string {
+	global $nestedtags;
+	// A backtick at the very end opens no code: it is a literal one (appoencode() would read past the end).
+	if (preg_match('/(?<!`)(?:``)*`\z/', $text) === 1) $text .= '`';
+	$saved = $nestedtags;
+	$nestedtags = array();
+	$html = appoencode($text, false);
+	foreach (array('font' => '</span>', 'b' => '</b>', 'i' => '</i>', 'h' => '</em>') as $key => $close) {
+		if (!empty($nestedtags[$key])) $html .= $close;
+	}
+	$nestedtags = $saved;
+	return str_replace('`', '&#96;', $html);
+}
+
+/** A value in a comment's row taken as plain text (an attribute, the time, a label): escaped, its backticks as entities. */
+function resurrection_comment_attribute(string $text): string {
+	return str_replace('`', '&#96;', htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+}
+
+/**
+ * A comment author's portrait (maintenance task 36): the one the playerportrait hook chooses for the author (the hook's
+ * acctid), else their race's, resolved by resurrection_portrait_chosen(); null for an author whose race has no portrait
+ * of its own and whom no module gave one, who gets the empty frame. The hook is asked once per author on the page.
+ *
+ * @return array{src: string, alt: string, width: int, height: int}|null
+ */
+function resurrection_comment_portrait(int $author, string $race): ?array {
+	static $answers = array();
+	require_once __DIR__ . '/../src/Ui/Art.php';
+	list($race, $racename) = resurrection_charpanel_race($race);
+	if (!array_key_exists($author, $answers)) {
+		$answers[$author] = modulehook("playerportrait", array("kind"=>"race", "id"=>$race, "acctid"=>$author));
+	}
+	// An unknown race has no race portrait here: with no name the race fallback is null (Art::portrait()).
+	$racename = \Resurrection\Ui\Art::portraitName($race) === \Resurrection\Ui\Art::UNKNOWN ? '' : trim(full_sanitize($racename));
+	return resurrection_portrait_chosen($answers[$author], $race, $racename);
+}
+
 $comsecs = array();
 function commentarylocs() {
 	global $comsecs, $session;
@@ -316,6 +366,7 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 			db_prefix("accounts").".name, " .
 			db_prefix("accounts").".acctid, " .
 			db_prefix("accounts").".clanrank, " .
+			db_prefix("accounts").".race, " .
 			db_prefix("clans") .  ".clanshort FROM " .
 			db_prefix("commentary") . " LEFT JOIN " .
 			db_prefix("accounts") . " ON " .
@@ -337,6 +388,7 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 			db_prefix("accounts").".name, " .
 			db_prefix("accounts").".acctid, " .
 			db_prefix("accounts").".clanrank, " .
+			db_prefix("accounts").".race, " .
 			db_prefix("clans").".clanshort FROM " .
 			db_prefix("commentary") . " LEFT JOIN " .
 			db_prefix("accounts") . " ON " .
@@ -359,6 +411,8 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 
 	$counttoday=0;
 	$sectionkeys = array();
+	$rowclass = array();
+	$newlabel = translate_inline("New");
 	for ($i=0; $i < $rowcount; $i++){
 		$row = $commentbuffer[$i];
 		$row['comment'] = comment_sanitize($row['comment']);
@@ -388,56 +442,68 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 
 		$row['comment'] = holidayize($row['comment'],'comment');
 		$row['name'] = holidayize($row['name'] ?? '', 'comment');
-		// The author's name for the ban reason (made plain below), and for the page as text: its color codes rendered
-		// and its HTML escaped, as every other page shows a name (Phase 6 task 28; 1.1.2 printed its markup as HTML).
+		// The author's name for the ban reason (made plain below). On the page each part of the row is its own markup
+		// (resurrection_comment_markup()): the name in 1.1.2's colour with its own codes, its HTML escaped, as every
+		// other page shows a name (Phase 6 task 28; 1.1.2 printed its markup as HTML).
 		$rawname = $row['name'];
-		if ($row['name'] !== '') $row['name'] = resurrection_appoencode_closed($row['name']);
+		$name = $row['name'] !== '' ? resurrection_comment_markup("`&" . $row['name']) : '';
+		$clan = '';
 		if ($row['clanrank']) {
-			$prefix = ($row['clanshort']>""?"{$clanrankcolors[ceil($row['clanrank']/10)]}&lt;`2{$row['clanshort']}{$clanrankcolors[ceil($row['clanrank']/10)]}&gt; `&":"");
-			$row['name'] = $prefix.$row['name'];
+			$rankcolor = $clanrankcolors[(int)ceil($row['clanrank']/10)];
+			$prefix = ($row['clanshort']>""?"{$rankcolor}&lt;`2{$row['clanshort']}{$rankcolor}&gt; `&":"");
 			$rawname = $prefix.$rawname;
+			// The clan tag after the name, in its rank's colour and 1.1.2's brackets (maintenance task 36).
+			if ($row['clanshort']>"") $clan = "<span class='rz-comment-clan'>" . resurrection_comment_markup("{$rankcolor}<")
+				. resurrection_comment_markup("`2" . comment_sanitize((string)$row['clanshort'])) . resurrection_comment_markup("{$rankcolor}>") . "</span>";
 		}
-		if ($ft=="::" || $ft=="/me" || $ft==":"){
-			$x = strpos($row['comment'],$ft);
-			if ($x!==false){
-				if ($linkbios)
-					$op[$i] = str_replace("&amp;","&",HTMLEntities(substr($row['comment'],0,$x), ENT_COMPAT, getsetting("charset", "ISO-8859-1")))."`0<a href='$link'".resurrection_presentation('plain-link').">\n`&{$row['name']}`0</a>\n`& ".str_replace("&amp;","&",HTMLEntities(substr($row['comment'],$x+strlen($ft)), ENT_COMPAT, getsetting("charset", "ISO-8859-1")))."`0`n";
-				else
-					$op[$i] = str_replace("&amp;","&",HTMLEntities(substr($row['comment'],0,$x), ENT_COMPAT, getsetting("charset", "ISO-8859-1")))."`0`&{$row['name']}`0`& ".str_replace("&amp;","&",HTMLEntities(substr($row['comment'],$x+strlen($ft)), ENT_COMPAT, getsetting("charset", "ISO-8859-1")))."`0`n";
+		// The comment's kind (maintenance task 36; docs/UI-DESIGN-SPEC.md, "Commentary"). A game master's /game line
+		// (author 0, no name); a comment in an area with its own talk line, stored by injectcommentary() as
+		// :`3<verb>, "`#<text>`3", shown as a plain comment with its verb; any other emote (:, ::, /me), the action after
+		// the name with 1.1.2's space (each of the three joined the action with one); else a plain comment. The ban
+		// reason ($rawc) keeps 1.1.2's sentence.
+		$kind = 'plain';
+		$verb = '';
+		$text = $row['comment'];
+		$x = ($ft=="::" || $ft=="/me" || $ft==":" || $ft=="/game") ? strpos($row['comment'],$ft) : false;
+		if ($ft=="/game" && $row['name'] === '') {
+			if ($x!==false) {
+				$kind = 'game';
+				$text = substr($row['comment'],0,$x).substr($row['comment'],$x+strlen($ft));
+			}
+		} elseif (preg_match('/\A:`3((?:(?!, "`#).)+), "`#(.*)`3"\z/s', $row['comment'], $said) === 1) {
+			$kind = 'verb';
+			$verb = $said[1];
+			$text = $said[2];
+			$rawc[$i] = substr($row['comment'],0,$x)."`0`&{$rawname}`0`& ".substr($row['comment'],$x+strlen($ft))."`0`n";
+		} elseif ($ft=="::" || $ft=="/me" || $ft==":") {
+			if ($x!==false) {
+				$kind = 'emote';
+				// The colour codes before the marker (1.1.2 printed them ahead of the name, then reset them) colour the action.
+				$text = substr($row['comment'],0,$x).substr($row['comment'],$x+strlen($ft));
 				$rawc[$i] = substr($row['comment'],0,$x)."`0`&{$rawname}`0`& ".substr($row['comment'],$x+strlen($ft))."`0`n";
 			}
 		}
-		if ($ft=="/game" && !$row['name']) {
-			$x = strpos($row['comment'],$ft);
-			if ($x!==false){
-			 $op[$i] = str_replace("&amp;","&",HTMLEntities(substr($row['comment'],0,$x), ENT_COMPAT, getsetting("charset", "ISO-8859-1")))."`0`&".str_replace("&amp;","&",HTMLEntities(substr($row['comment'],$x+strlen($ft)), ENT_COMPAT, getsetting("charset", "ISO-8859-1")))."`0`n";
-			}
-		}
-		if (!isset($op) || !is_array($op)) $op = array();
-		if (!array_key_exists($i,$op) || $op[$i] == "")  {
-			if ($linkbios)
-				$op[$i] = "`0<a href='$link'".resurrection_presentation('plain-link').">`&{$row['name']}`0</a>`3 says, \"`#".str_replace("&amp;","&",HTMLEntities($row['comment'], ENT_COMPAT, getsetting("charset", "ISO-8859-1")))."`3\"`0`n";
-			elseif (substr($ft,0,5)=='/game' && !$row['name'])
-				$op[$i] = str_replace("&amp;","&",HTMLEntities($row['comment'], ENT_COMPAT, getsetting("charset", "ISO-8859-1")));
-			else
-				$op[$i] = "`&{$row['name']}`3 says, \"`#".str_replace("&amp;","&",HTMLEntities($row['comment'], ENT_COMPAT, getsetting("charset", "ISO-8859-1")))."`3\"`0`n";
-			$rawc[$i] = "`&{$rawname}`3 says, \"`#".$row['comment']."`3\"`0`n";
-		}
-		
+		if ($kind === 'plain') $rawc[$i] = "`&{$rawname}`3 says, \"`#".$row['comment']."`3\"`0`n";
+
 		if (!array_key_exists('timestamp', $session['user']['prefs']))
-			$session['user']['prefs']['timestamp'] = 0;
-		
+			$session['user']['prefs']['timestamp'] = RESURRECTION_COMMENT_TIMESTAMP_DEFAULT;
+
 		$session['user']['prefs']['timeoffset'] = round((float)($session['user']['prefs']['timeoffset'] ?? 0),1);
 
+		// The head line's time, "New" and, on the moderation pages, the section (maintenance task 36): the time in a
+		// <time> element with the comment's postdate, Real Time in the player's own format as 1.1.2 printed it, Relative
+		// Time as reltime() gives it.
+		$meta = array();
+		$stamp = strtotime($row['postdate']);
 		if ($session['user']['prefs']['timestamp']==1) {
 			if (!isset($session['user']['prefs']['timeformat'])) $session['user']['prefs']['timeformat'] = "[m/d h:ia]";
-			$time = strtotime($row['postdate']) + ($session['user']['prefs']['timeoffset'] * 60 * 60);
-			$s=date("`7" . $session['user']['prefs']['timeformat'] . "`0 ",$time);
-			$op[$i] = $s.$op[$i];
+			$time = $stamp + ($session['user']['prefs']['timeoffset'] * 60 * 60);
+			$meta[] = "<time class='rz-comment-time' datetime='" . date('c', $stamp) . "'>" . resurrection_comment_attribute(date($session['user']['prefs']['timeformat'], (int)$time)) . "</time>";
 		}elseif ($session['user']['prefs']['timestamp']==2) {
-			$s=reltime(strtotime($row['postdate']));
-			$op[$i] = "`7($s)`0 ".$op[$i];
+			$meta[] = "<time class='rz-comment-time' datetime='" . date('c', $stamp) . "'>" . resurrection_comment_attribute(reltime($stamp)) . "</time>";
 		}
+		if ($row['postdate']>=$session['user']['recentcomments'])
+			$meta[] = "<span class='rz-comment-new'>" . resurrection_comment_attribute($newlabel) . "</span>";
 		if ($message=="X") {
 			// Maintenance task 16: the comment's section by its name (commentarylocs(): the game's own sections, and each
 			// active module's through its moderate hook, such as the Dark Horse tavern's name), or its key where nothing
@@ -446,10 +512,34 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 			// the comments below (1.1.2 read it back out of the line).
 			$sectionnames = commentarylocs();
 			$sectionkeys[$i] = (string)$row['section'];
-			$op[$i]="`0(".htmlspecialchars(resurrection_comment_section_name((string)$row['section'], $sectionnames), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."`0) ".$op[$i];
+			$meta[] = "<span class='rz-comment-section'>" . resurrection_comment_markup("(" . resurrection_comment_section_name((string)$row['section'], $sectionnames) . "`0)") . "</span>";
 		}
-		if ($row['postdate']>=$session['user']['recentcomments'])
-			$op[$i]="<img src='images/new.gif' alt='&gt;' width='3' height='5' align='absmiddle'> ".$op[$i];
+
+		// The row (maintenance task 36): the portrait, then the head line (the name linked to the bio, the clan tag, the
+		// verb or the emote's action, the time, "New"), then the text. A game master's line has no portrait and no name.
+		$head = array();
+		if ($kind !== 'game') {
+			if ($name !== '') {
+				$head[] = $linkbios ? "<a href='$link' class='rz-plain-link rz-comment-name'>$name</a>" : "<span class='rz-comment-name'>$name</span>";
+			}
+			if ($clan !== '') $head[] = $clan;
+			if ($kind === 'verb') $head[] = "<span class='rz-comment-verb'>" . resurrection_comment_markup($verb) . "</span>";
+			if ($kind === 'emote') $head[] = "<span class='rz-comment-action'>" . resurrection_comment_markup("`&" . $text) . "</span>";
+		}
+		$head = array_merge($head, $meta);
+		$body = $head === array() ? '' : "<div class='rz-comment-head'>" . implode(' ', $head) . "</div>";
+		if ($kind === 'game') $body .= "<div class='rz-comment-text'>" . resurrection_comment_markup($text) . "</div>";
+		elseif ($kind !== 'emote') $body .= "<div class='rz-comment-text'>" . resurrection_comment_markup("`#" . $text) . "</div>";
+		$portrait = '';
+		if ($kind !== 'game') {
+			$art = $row['acctid'] === null ? null : resurrection_comment_portrait((int)$row['acctid'], (string)($row['race'] ?? ''));
+			$portrait = $art === null ? "<span class='rz-comment-portrait rz-comment-portrait-none' aria-hidden='true'></span>"
+				: "<img class='rz-comment-portrait' src='" . resurrection_comment_attribute($art['src']) . "' alt='" . resurrection_comment_attribute($art['alt'])
+					. "' width='" . (int)$art['width'] . "' height='" . (int)$art['height'] . "'>";
+		}
+		$op[$i] = $portrait . "<div class='rz-comment-body'>" . $body . "</div>";
+		$rowclass[$i] = 'rz-comment' . ($kind === 'game' ? ' rz-comment-game'
+			: (!empty($session['user']['acctid']) && (int)$row['author'] === (int)$session['user']['acctid'] ? ' rz-comment-own' : ''));
 		addnav("",$link);
 		$auth[$i] = $row['author'];
 		// The Ban link's reason is the comment as plain text, its colour codes taken out (maintenance task 15). The ban
@@ -474,25 +564,27 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 	$one=(strstr($return,"?")==false?"?":"&");
 
 	for (;$i>=0;$i--){
-		$out="";
+		// The row first, then the moderator's controls at its end (maintenance task 36; 1.1.2 printed them first).
+		$out=$op[$i];
 		if ($moderating){
 			// Each comment's checkbox and its Ban link, a named link, not bracketed text (maintenance task 15; 1.1.2
-			// printed "[ x | Ban ]").
+			// printed "[ x | Ban ]"). A game master's line has no ban reason of its own (1.1.2 read one that was never
+			// set): its reason is empty.
 			$ban = translate_inline("Ban");
+			$reason = rawurlencode($rawc[$i] ?? '');
 			if ($session['user']['superuser'] & SU_EDIT_USERS){
-				$out.="`0<span class='rz-comment-mod'><input type='checkbox' name='comment[{$commentids[$i]}]'".resurrection_control_id("comment-{$commentids[$i]}")."> ".resurrection_label_for("comment-{$commentids[$i]}", "Select this comment")."<a class='rz-comment-ban' href='user.php?op=setupban&userid=".$auth[$i]."&reason=".rawurlencode($rawc[$i])."'>".htmlspecialchars($ban, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</a></span> ";
-				addnav("","user.php?op=setupban&userid=$auth[$i]&reason=".rawurlencode($rawc[$i]));
+				$out.="<span class='rz-comment-mod'><input type='checkbox' name='comment[{$commentids[$i]}]'".resurrection_control_id("comment-{$commentids[$i]}")."> ".resurrection_label_for("comment-{$commentids[$i]}", "Select this comment")."<a class='rz-comment-ban' href='user.php?op=setupban&userid=".$auth[$i]."&reason=".$reason."'>".htmlspecialchars($ban, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</a></span>";
+				addnav("","user.php?op=setupban&userid=$auth[$i]&reason=".$reason);
 			}else{
-				$out.="`0<span class='rz-comment-mod'><input type='checkbox' name='comment[{$commentids[$i]}]'".resurrection_control_id("comment-{$commentids[$i]}")."> ".resurrection_label_for("comment-{$commentids[$i]}", "Select this comment")."</span> ";
+				$out.="<span class='rz-comment-mod'><input type='checkbox' name='comment[{$commentids[$i]}]'".resurrection_control_id("comment-{$commentids[$i]}")."> ".resurrection_label_for("comment-{$commentids[$i]}", "Select this comment")."</span>";
 			}
 			$sect=$sectionkeys[$i] ?? "x";
 			if (substr($sect,0,5)!="clan-" || $sect==$section){
 				if (substr($sect,0,4)!="pet-"){
-					$out.=$op[$i];
 					if (!isset($outputcomments[$sect]) ||
 							!is_array($outputcomments[$sect]))
 						$outputcomments[$sect]=array();
-					array_push($outputcomments[$sect],$out);
+					array_push($outputcomments[$sect],array($rowclass[$i],$out));
 				}
 			}
 		}else{
@@ -502,10 +594,9 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
                     . '<input type="hidden" name="removecomment" value="' . (int)$commentids[$i] . '"><button class="button" type="submit">' . htmlspecialchars($del, ENT_QUOTES, 'UTF-8') . '</button></form>';
                 addnav('', $return);
 			}
-			$out.=$op[$i];
 			if (!array_key_exists($sect,$outputcomments) || !is_array($outputcomments[$sect]))
 				$outputcomments[$sect]=array();
-			array_push($outputcomments[$sect],$out);
+			array_push($outputcomments[$sect],array($rowclass[$i],$out));
 		}
 	}
 
@@ -534,10 +625,10 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 	reset($outputcomments);
 	$sections = commentarylocs();
 	$needclose = 0;
-	// The comments are a list (Phase 5 task 10): one item per comment, each as 1.1.2 wrote it (speaker, "says," or the
-	// emote, the text, time stamp, clan tag, a moderator's Del). The moderation screen (moderate.php) uses the same list
-	// since task 11: each item keeps its checkbox and Ban link, each section its heading link. 1.1.2's lines one after
-	// another, kept for the 1.1.2 skins, went with them (Phase 5 task 15).
+	// The comments are a list (Phase 5 task 10): one item per comment, its row since maintenance task 36 (the portrait,
+	// the head line, the text, a moderator's Del; Jim's decision of 2026-12-19). The moderation screen (moderate.php)
+	// uses the same list since task 11: each item keeps its checkbox and Ban link, each section its heading link.
+	// 1.1.2's lines one after another, kept for the 1.1.2 skins, went with them (Phase 5 task 15).
 
 	while (list($sec,$v)=resurrection_array_next($outputcomments)){
 		if ($sec!="x") {
@@ -559,12 +650,13 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 			output_notl("`0");
 			rawoutput("<ul class='rz-comments'>");
 		}
-		while (list($key,$val)=resurrection_array_next($v)){
+		while (list($key,$item)=resurrection_array_next($v)){
+			list($class, $val) = $item;
 			$args = array('commentline'=>$val);
 			$args = modulehook("viewcommentary", $args);
 			$val = $args['commentline'];
 			// The item ends the line, so its closing line break goes; an open color ends with the item.
-			rawoutput("<li class='rz-comment'>");
+			rawoutput("<li class='$class'>");
 			output_notl(preg_replace('/`n\s*\z/', '', (string)$val)."`0", true);
 			rawoutput("</li>");
 		}
@@ -620,32 +712,14 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 		$jump = true;
 	}
 
-	$firstu = translate_inline("&lt;&lt; First Unseen");
-	$prev = translate_inline("&lt; Previous");
+	$older = translate_inline("Older");
 	$ref = translate_inline("Refresh");
-	$next = translate_inline("Next &gt;");
-	$lastu = translate_inline("Last Page &gt;&gt;");
-	// The pager is a row of 44px secondary buttons, the same links, keys and targets (Phase 5 task 10):
-	// resurrection_comment_pager() collects them. 1.1.2's line of links, kept for the 1.1.2 skins, went with them.
+	$newer = translate_inline("Newer");
+	// The pager is a row of 44px secondary buttons (Phase 5 task 10): Older, Refresh and Newer since maintenance task 36
+	// (Jim's decision of 2026-12-19), 1.1.2's Previous, Refresh and Next links with their keys and targets;
+	// resurrection_comment_pager() collects them. First Unseen and Last Page went with the five-button row.
 	$pager = array();
 	if ($rowcount>=$limit || $cid>0){
-		$sql = "SELECT count(commentid) AS c FROM " . db_prefix("commentary") . " WHERE $sectionWhere AND postdate > ?";
-		$r = db_query($sql, true, [...$sectionParameters, $session['user']['recentcomments'] ?? '1970-01-01 00:00:00']);
-		$val = db_fetch_assoc($r);
-		$val = round($val['c'] / $limit + 0.5,0) - 1;
-		if ($val>0){
-			$first = comscroll_sanitize($REQUEST_URI)."&comscroll=".($val);
-			$first = str_replace("?&","?",$first);
-			if (!strpos($first,"?")) $first = str_replace("&","?",$first);
-			$first .= "&refresh=1";
-			if ($jump) {
-				$first .= "#$section";
-			}
-			$pager[] = array($firstu, $first);
-			addnav("",$first);
-		}else{
-			$pager[] = array($firstu, null);
-		}
 		$req = comscroll_sanitize($REQUEST_URI)."&comscroll=".($com+1);
 		$req = str_replace("?&","?",$req);
 		if (!strpos($req,"?")) $req = str_replace("&","?",$req);
@@ -653,10 +727,10 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 		if ($jump) {
 			$req .= "#$section";
 		}
-		$pager[] = array($prev, $req);
+		$pager[] = array($older, $req);
 		addnav("",$req);
 	}else{
-		$pager[] = array($firstu, null); $pager[] = array($prev, null);
+		$pager[] = array($older, null);
 	}
 	$last = appendlink(comscroll_sanitize($REQUEST_URI),"refresh=1");
 
@@ -682,10 +756,10 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 		if ($jump) {
 			$req .= "#$section";
 		}
-		$pager[] = array($next, $req); $pager[] = array($lastu, $last);
+		$pager[] = array($newer, $req);
 		addnav("",$req);
 	}else{
-		$pager[] = array($next, null); $pager[] = array($lastu, null);
+		$pager[] = array($newer, null);
 	}
 	rawoutput(resurrection_comment_pager($pager));
 	if (!$cc) db_free_result($result);
@@ -694,9 +768,9 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 }
 
 /**
- * The commentary's pager (Phase 5 task 10): First Unseen, Previous, Refresh, Next and Last
- * Page as a row of 44px secondary buttons, each the link 1.1.2 printed; a page that does not exist is the same label,
- * not a link, marked unavailable.
+ * The commentary's pager (Phase 5 task 10): Older, Refresh and Newer since maintenance task 36 (1.1.2's Previous,
+ * Refresh and Next; First Unseen and Last Page went) as a row of 44px secondary buttons, each the link 1.1.2 printed; a
+ * page that does not exist is the same label, not a link, marked unavailable.
  *
  * @param list<array{0: string, 1: string|null}> $items label (already translated, HTML) and link, or null
  */
@@ -747,7 +821,8 @@ function talkform($section,$talkline,$limit=10,$schema=false){
 		$req .= "#$section";
 	}
 	addnav("",$req);
-	// The form is laid out as its label, then the input and Add in a row (Phase 5 task 10).
+	// The form is laid out as its label, then the input and Send in a row that wraps, the characters left under them
+	// (Phase 5 task 10; Send since maintenance task 36, 1.1.2's Add).
 	output_notl("<form action=\"$req\" method='POST' autocomplete='false' class='rz-talkform'>",true);
     rawoutput(resurrection_csrf_field());
     $_SESSION['commentary_sections'][$section] = ['talkline' => $talkline, 'schema' => $schema];
@@ -772,8 +847,8 @@ function talkform($section,$talkline,$limit=10,$schema=false){
 	}else{
 		output_notl("<input type='hidden' name='section' value='$section'>",true);
 	}
-	$add = htmlentities(translate_inline("Add"), ENT_QUOTES, getsetting("charset", "ISO-8859-1"));
-	output_notl("<input type='submit' class='".resurrection_button_class(true)."' value='$add'>`n",true);
+	$send = htmlentities(translate_inline("Send"), ENT_QUOTES, getsetting("charset", "ISO-8859-1"));
+	output_notl("<input type='submit' class='".resurrection_button_class(true)."' value='$send'>`n",true);
 	if (round($limit/2,0)-$counttoday < 3 && getsetting('postinglimit',1)){
 		output("`)(You have %s posts left today)`n`0",(round($limit/2,0)-$counttoday));
 	}

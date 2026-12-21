@@ -610,8 +610,8 @@ class WorldAdminHttpTests(unittest.TestCase):
         self.assertEqual(0, self.count('SELECT COUNT(*) AS n FROM moderatedcomments WHERE comment LIKE ?', ['%' + MARKER + '%']))
 
     def test_moderation_pages_and_names(self):
-        """TESTS 9 (4b, 4c, 4d, 4i): a section's own moderation page shows 25 comments a page (c9c1152: 100) with a Previous
-        link to the rest; "Delete checked comments" in sentence case; the audit's button is Restore, as its column; a module's
+        """TESTS 9 (4b, 4c, 4d, 4i): a section's own moderation page shows 25 comments a page (c9c1152: 100) with an Older
+        link (1.1.2's Previous; maintenance task 36) to the rest; "Delete checked comments" in sentence case; the audit's button is Restore, as its column; a module's
         comment section is named by the place its module gives it ("Dark Horse Tavern"), on the overview and in the audit,
         not by its key ("(darkhorse)")."""
         self.turn_on('darkhorse')
@@ -635,7 +635,7 @@ class WorldAdminHttpTests(unittest.TestCase):
         items = re.findall(r"<li class='rz-comment'>(.*?)</li>", content(page), re.S)
         self.assertEqual(25, len(items))
         self.assertEqual([f'{n:02d}' for n in range(5, 30)], re.findall(r'Paged ([0-9]{2}) ' + MARKER, content(page)))
-        older = re.search(r'<a class=\'button\' href="([^"]*)">&lt; Previous</a>', page)
+        older = re.search(r'<a class=\'button\' href="([^"]*)">Older</a>', page)
         self.assertIsNotNone(older)
         page = self.again(browser, page, ['moderate.php?op=audit'])
         self.assertIn("<input type='submit' class='button' value='Restore'>", page)

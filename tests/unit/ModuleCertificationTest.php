@@ -2187,6 +2187,54 @@ final class ModuleCertificationTest extends TestCase
     }
 
     /**
+     * Maintenance task 36: the playerportrait hook answers for the account core names (acctid: a comment's author),
+     * and without acctid for the signed-in player, as the character panel asks it. The commentary asks it once per
+     * author on a page and keeps the answer for the rest of it; an author whose race has no portrait and whom no module
+     * gave one has none (the empty frame).
+     */
+    public function testThePortraitHookAnswersForTheAccountItIsGiven(): void
+    {
+        $this->gallery(function (int $id): void {
+            require_once 'lib/accounts.php';
+            require_once 'lib/commentary.php';
+            $author = resurrection_create_account('RzPortraitAuthor', 'Synthetic portrait author password');
+            $blob = resurrection_create_account('RzPortraitBlob', 'Synthetic portrait author password');
+            try {
+                self::galleryPatron($id, 0);
+                db_query("UPDATE accounts SET race='Human' WHERE acctid=?", true, [$author]);
+                db_query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','o:r:troll',?,'1'),('gallery','shown',?,'r:troll'),('gallery','o:r:elf',?,'1'),('gallery','shown',?,'r:elf')",
+                    true, [$author, $author, $id, $id]);
+                $hook = static fn (array $args): mixed => modulehook('playerportrait', $args, false, 'gallery');
+                // Without acctid: the signed-in player's portrait. With it: that account's, whoever is signed in.
+                self::assertSame(['kind' => 'race', 'id' => 'elf'], $hook(['kind' => 'race', 'id' => 'Human']));
+                self::assertSame(['kind' => 'race', 'id' => 'troll', 'acctid' => $author], $hook(['kind' => 'race', 'id' => 'Human', 'acctid' => $author]));
+                self::assertSame(['kind' => 'race', 'id' => 'elf', 'acctid' => $id], $hook(['kind' => 'race', 'id' => 'Human', 'acctid' => $id]));
+                // An account that shows nothing, or none at all: the answer is left as core asked it.
+                self::assertSame(['kind' => 'race', 'id' => 'Human', 'acctid' => $blob], $hook(['kind' => 'race', 'id' => 'Human', 'acctid' => $blob]));
+                self::assertSame(['kind' => 'race', 'id' => 'Human', 'acctid' => 0], $hook(['kind' => 'race', 'id' => 'Human', 'acctid' => 0]));
+                // The commentary: the author's own portrait, then the same answer for the rest of the page.
+                $troll = ['src' => 'assets/portraits/race/troll.svg', 'alt' => 'Troll', 'width' => 200, 'height' => 240];
+                self::assertSame($troll, resurrection_comment_portrait($author, 'Human'));
+                db_query("UPDATE module_userprefs SET value='r:elf' WHERE modulename='gallery' AND userid=? AND setting='shown'", true, [$author]);
+                db_query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','o:r:elf',?,'1')", true, [$author]);
+                self::assertSame($troll, resurrection_comment_portrait($author, 'Human'), 'asked once per author on the page');
+                self::assertSame(['src' => 'assets/portraits/race/elf.svg', 'alt' => 'Elf', 'width' => 200, 'height' => 240], resurrection_comment_portrait($id, 'Human'));
+                // No portrait of their own and none chosen: the race's, or none for a race without one.
+                self::assertSame(['src' => 'assets/portraits/race/dwarf.svg', 'alt' => 'Dwarf', 'width' => 200, 'height' => 240], resurrection_comment_portrait($blob, 'Dwarf'));
+                self::assertNull(resurrection_comment_portrait($blob + 1000000, ''));
+                self::assertNull(resurrection_comment_portrait($blob + 1000001, 'Goblin'));
+                // The character panel's call stays as it was: no acctid.
+                self::assertStringContainsString('modulehook("playerportrait", array("kind"=>"race", "id"=>$race))', (string)file_get_contents('lib/pageparts.php'));
+                self::assertStringContainsString('modulehook("playerportrait", array("kind"=>"race", "id"=>$race, "acctid"=>$author))', (string)file_get_contents('lib/commentary.php'));
+            } finally {
+                foreach (['accounts_output', 'accounts', 'module_userprefs'] as $table) {
+                    db_query('DELETE FROM ' . db_identifier($table) . ' WHERE ' . ($table === 'module_userprefs' ? 'userid' : 'acctid') . ' IN (?, ?)', true, [$author, $blob]);
+                }
+            }
+        });
+    }
+
+    /**
      * Maintenance task 31: the capital's Market Street link, beside the haberdashery's, with a hotkey (y) no other
      * capital link uses; and the gallery's uninstall entry, which needs no step of its own.
      */

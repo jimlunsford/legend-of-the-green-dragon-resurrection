@@ -527,6 +527,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT35-20261221.md](history/maintenance/MAINT35-20261221.md): maintenance task 35, the modern fonts: Inter and
   Manrope for Cinzel, Alegreya and Alegreya Sans, the twelve files and their sources, the tests and the phone tap-target
   result (2026-12-21).
+- [MAINT36-20261221.md](history/maintenance/MAINT36-20261221.md): maintenance task 36, the modern chat, part 1: the
+  comment row, its kinds and escaping, the portrait hook's `acctid`, the time stamp's default, the composer, the
+  three-button pager, the tests moved and added, and the phone tap-target result (2026-12-21).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

@@ -299,8 +299,10 @@ final class BattleCommentaryRenderTest extends TestCase
     }
 
     /**
-     * The village's comments as a list, with an emote, a /me, a clan tag, time stamps and a moderator's Del form; the
-     * pager as a row of buttons; the talk form's label; no script calls addEvent.
+     * The village's comments as a list of rows (maintenance task 36): each its portrait, its head line (the name, the
+     * clan tag, an emote's action, the time stamp, "New") and its text, a moderator's Del form at its end, the viewer's
+     * own marked; the pager as a row of three buttons; the talk form's label and its Send; no script calls addEvent.
+     * Phase 5 task 10 pinned 1.1.2's sentence ("says," and the quoted text), the Del form first and five pager labels.
      */
     public function testCommentaryIsAListWithAPagerAndALabelledForm(): void
     {
@@ -312,35 +314,51 @@ final class BattleCommentaryRenderTest extends TestCase
                 self::assertNotNull($list);
                 $items = [];
                 foreach ($this->elements($list) as $child) {
-                    self::assertSame('rz-comment', $child->getAttribute('class'));
+                    self::assertSame('LI', $child->tagName);
                     $items[] = $child;
                 }
                 self::assertCount(25, $items, 'the village shows 25 comments');
                 $texts = [];
-                foreach ($items as $item) { $texts[] = preg_replace('/\s+/', ' ', trim($item->textContent)); }
-                $joined = implode("\n", $texts);
-                self::assertStringContainsString('says, "Good morning, village."', $joined);
-                self::assertMatchesRegularExpression('/RzTalkFriend waves to the crowd\./', $joined);
-                self::assertMatchesRegularExpression('/RzTalkFriend dances a little jig\./', $joined);
-                self::assertStringContainsString('<RZB> ', $joined, 'clan tag');
-                self::assertMatchesRegularExpression('#^Del ?\[10/30 \d\d:\d\d[ap]m\] #', $texts[0], 'a moderator\'s Del, then the time stamp');
-                // Every item: a moderator's Del form, then the comment.
                 foreach ($items as $item) {
-                    $form = $item->querySelector('form');
-                    self::assertNotNull($form);
+                    // The head line, then the text line when there is one.
+                    $line = static fn (?\Dom\Element $e): ?string => $e === null ? null : preg_replace('/\s+/', ' ', trim($e->textContent));
+                    $texts[] = implode(' | ', array_filter([$line($item->querySelector('.rz-comment-head')), $line($item->querySelector('.rz-comment-text'))], 'is_string'));
+                    // The viewer's own comments are marked, and only theirs.
+                    $own = str_contains((string)$item->querySelector('.rz-comment-name')?->textContent, 'RzTalkFriend') ? 'rz-comment' : 'rz-comment rz-comment-own';
+                    self::assertSame($own, $item->getAttribute('class'));
+                }
+                $joined = implode("\n", $texts);
+                self::assertStringNotContainsString('says,', $joined);
+                self::assertStringNotContainsString('"', $joined);
+                self::assertMatchesRegularExpression('#^Farmboy RzTalk \[10/30 \d\d:\d\d[ap]m\] New \| Good morning, village\.$#m', $joined);
+                self::assertMatchesRegularExpression('#^Farmboy RzTalkFriend <RZB> waves to the crowd\. \[10/30 \d\d:\d\d[ap]m\] New$#m', $joined);
+                self::assertMatchesRegularExpression('#^Farmboy RzTalkFriend <RZB> dances a little jig\. \[#m', $joined);
+                self::assertMatchesRegularExpression('#^Farmboy RzTalk is thinking about dragons\. \[#m', $joined);
+                // Every item: the portrait (an empty frame: these players have no race yet), the body, then a moderator's
+                // Del form at the end.
+                foreach ($items as $item) {
+                    $parts = $this->elements($item);
+                    self::assertSame(['SPAN', 'DIV', 'FORM'], array_map(static fn (\Dom\Element $e): string => $e->tagName, $parts));
+                    self::assertSame('rz-comment-portrait rz-comment-portrait-none', $parts[0]->getAttribute('class'));
+                    self::assertSame('rz-comment-body', $parts[1]->getAttribute('class'));
+                    $form = $parts[2];
                     self::assertSame('POST', strtoupper((string)$form->getAttribute('method')));
                     self::assertNotNull($form->querySelector('input[name="removecomment"]'));
                     self::assertSame('Del', trim((string)$form->querySelector('button')?->textContent));
+                    $time = $parts[1]->querySelector('.rz-comment-head > time.rz-comment-time');
+                    self::assertNotNull($time);
+                    self::assertMatchesRegularExpression('/\A2026-10-30T\d\d:\d0:00[+-]\d\d:\d\d\z/', (string)$time->getAttribute('datetime'));
                 }
                 // The author's name in its color, the bio link 1.1.2 printed.
-                self::assertNotNull($list->querySelector('a[href^="bio.php?char="] .colLtWhite'));
+                self::assertNotNull($list->querySelector('.rz-comment-head > a.rz-comment-name[href^="bio.php?char="] > .colLtWhite'));
+                self::assertNull($list->querySelector('img[src="images/new.gif"]'));
 
                 $pager = $document->querySelector('nav.rz-pager');
                 self::assertNotNull($pager);
                 self::assertSame('Comment pages', $pager->getAttribute('aria-label'));
                 $labels = [];
                 foreach ($this->elements($pager) as $child) { $labels[] = [$child->tagName, trim($child->textContent)]; }
-                self::assertSame([['SPAN', '<< First Unseen'], ['A', '< Previous'], ['A', 'Refresh'], ['SPAN', 'Next >'], ['SPAN', 'Last Page >>']], $labels);
+                self::assertSame([['A', 'Older'], ['A', 'Refresh'], ['SPAN', 'Newer']], $labels);
                 foreach ($pager->querySelectorAll('a') as $link) {
                     self::assertSame('button', $link->getAttribute('class'));
                     self::assertStringStartsWith('village.php?', (string)$link->getAttribute('href'));
@@ -348,10 +366,10 @@ final class BattleCommentaryRenderTest extends TestCase
                 foreach ($pager->querySelectorAll('span') as $off) {
                     self::assertSame('true', $off->getAttribute('aria-disabled'));
                 }
-                self::assertSame(1, $document->querySelectorAll('.rz-button-primary')->length, 'one primary: Add');
+                self::assertSame(1, $document->querySelectorAll('.rz-button-primary')->length, 'one primary: Send');
                 $form = $document->querySelector('form.rz-talkform');
                 self::assertNotNull($form);
-                self::assertSame('Add', $form->querySelector('.rz-button-primary')?->getAttribute('value'));
+                self::assertSame('Send', $form->querySelector('.rz-button-primary')?->getAttribute('value'));
                 $label = $document->querySelector('label[for="inputinsertcommentary"]');
                 self::assertNotNull($label);
                 self::assertSame('Speak', trim($label->textContent), 'the village\'s own label');
@@ -360,6 +378,279 @@ final class BattleCommentaryRenderTest extends TestCase
                 self::assertStringNotContainsString('previewtext_draft', $page);
             });
         });
+    }
+
+    /**
+     * Maintenance task 36: one comment of each kind, each its parts in order. A plain comment: the portrait, the head
+     * line (name, clan tag, time, "New"), then the text. An emote (":", "::", "/me"): the action after the name on the
+     * head line, in italics, with 1.1.2's space for all three, and no text line. A comment in an area with its own talk
+     * line (stored as :`3<verb>, "`#<text>`3"): the verb beside the name, the text under it. A game master's /game line:
+     * no portrait and no name, marked rz-comment-game. The viewer's own: rz-comment-own. A race portrait for a known
+     * race, alt text its name; an empty frame for an unknown one.
+     */
+    public function testEachKindOfCommentIsARowWithItsPartsInOrder(): void
+    {
+        $this->withPlayer('RzKinds', ['race' => 'Dwarf'], function (array $s): void {
+            $this->withPlayer('RzKindsElf', ['race' => 'Elf', 'loggedin' => 0], function (array $elf) use ($s): void {
+                $this->withPlayer('RzKindsBlob', ['race' => '', 'loggedin' => 0], function (array $blob) use ($s, $elf): void {
+                    $this->withClan('RZK', 10, [$elf['acctid']], function () use ($s, $elf, $blob): void {
+                        $this->withVillage($s, ['timestamp' => 2], [[$elf['acctid'], 'Plain words here.'], [$elf['acctid'], ':waves.'], [$elf['acctid'], '::is thinking.'],
+                            [$elf['acctid'], '/me bows.'], [$elf['acctid'], ':`3sings, "`#A merry tune.`3"'], [0, '/gameThe wind howls.'],
+                            [$s['acctid'], 'My own words.'], [$blob['acctid'], 'Who am I?']], function () use ($s): void {
+                            $rows = $this->rows($this->document($this->page($s, 'village.php')));
+                            self::assertCount(8, $rows);
+                            $elfPortrait = ['IMG', 'rz-comment-portrait', 'assets/portraits/race/elf.svg', 'Elf'];
+                            $head = ['A rz-plain-link rz-comment-name', 'SPAN rz-comment-clan'];
+                            $meta = ['TIME rz-comment-time', 'SPAN rz-comment-new'];
+                            $expected = [
+                                ['rz-comment', $elfPortrait, [...$head, ...$meta], 'Farmboy RzKindsElf <RZK> ~ New', 'Plain words here.'],
+                                ['rz-comment', $elfPortrait, [...$head, 'SPAN rz-comment-action', ...$meta], 'Farmboy RzKindsElf <RZK> waves. ~ New', null],
+                                ['rz-comment', $elfPortrait, [...$head, 'SPAN rz-comment-action', ...$meta], 'Farmboy RzKindsElf <RZK> is thinking. ~ New', null],
+                                ['rz-comment', $elfPortrait, [...$head, 'SPAN rz-comment-action', ...$meta], 'Farmboy RzKindsElf <RZK> bows. ~ New', null],
+                                ['rz-comment', $elfPortrait, [...$head, 'SPAN rz-comment-verb', ...$meta], 'Farmboy RzKindsElf <RZK> sings ~ New', 'A merry tune.'],
+                                ['rz-comment rz-comment-game', null, $meta, '~ New', 'The wind howls.'],
+                                ['rz-comment rz-comment-own', ['IMG', 'rz-comment-portrait', 'assets/portraits/race/dwarf.svg', 'Dwarf'], ['A rz-plain-link rz-comment-name', ...$meta], 'Farmboy RzKinds ~ New', 'My own words.'],
+                                ['rz-comment', ['SPAN', 'rz-comment-portrait rz-comment-portrait-none', null, null], ['A rz-plain-link rz-comment-name', ...$meta], 'Farmboy RzKindsBlob ~ New', 'Who am I?'],
+                            ];
+                            foreach ($rows as $n => $row) { self::assertSame($expected[$n], $row, 'row ' . $n); }
+                            // The emote's action is the italic part; the verb and the time are their own small parts.
+                            $document = $this->document((string)file_get_contents(self::$work . '/last-' . $s['id'] . '.html'));
+                            $items = $document->querySelectorAll('.rz-content ul.rz-comments > li');
+                            self::assertSame('is thinking.', trim((string)$items[2]->querySelector('.rz-comment-action')?->textContent));
+                            self::assertSame('sings', $items[4]->querySelector('.rz-comment-verb')?->textContent);
+                            self::assertSame('true', $items[7]->querySelector('.rz-comment-portrait-none')?->getAttribute('aria-hidden'));
+                            self::assertSame('200', $items[0]->querySelector('img')?->getAttribute('width'));
+                            self::assertSame('240', $items[0]->querySelector('img')?->getAttribute('height'));
+                        });
+                    });
+                });
+            });
+        });
+    }
+
+    /**
+     * Maintenance task 36: a name, a clan tag, a comment and an area's verb holding markup, a quote, an ampersand, a
+     * color code and a backtick each reach the row escaped (HTMLEntities, then appoencode() for the color codes): in the
+     * head line and in the text, no element of theirs, their color codes as colors, a backtick as itself, and no
+     * attribute holding a player's value.
+     */
+    public function testPlayerTextIsEscapedInEveryPartOfTheRow(): void
+    {
+        $this->withPlayer('RzEscape', [], function (array $s): void {
+            $this->withPlayer('RzEscapeFriend', ['race' => 'Elf', 'loggedin' => 0], function (array $friend) use ($s): void {
+                self::php('db_query("UPDATE accounts SET name=? WHERE acctid=?", true, [' . var_export('Rz<script>alert(1)</script>"q"&amp;`4Red``', true) . ', ' . $friend['acctid'] . ']);');
+                $this->withClan('<"&`4', 31, [$friend['acctid']], function () use ($s, $friend): void {
+                    $this->withVillage($s, ['timestamp' => 0], [
+                        [$friend['acctid'], '<script>alert(2)</script> "q" & `4red`0 tick`z end`'],
+                        [$friend['acctid'], ':`3sing<script>alert(3)</script> "q" & `4red`0 `z, "`#Verb <i>text</i> & "q"`3"'],
+                    ], function () use ($s): void {
+                        $page = $this->page($s, 'village.php');
+                        $start = strpos($page, "<ul class='rz-comments'>");
+                        self::assertNotFalse($start);
+                        $raw = substr($page, $start, strpos($page, '</ul>', $start) - $start);
+                        $document = $this->document($page);
+                        $list = $document->querySelector('.rz-content ul.rz-comments');
+                        self::assertNotNull($list);
+                        $items = $list->querySelectorAll('li');
+                        self::assertSame(2, $items->length);
+                        // No element and no script of the players'.
+                        self::assertSame(0, $list->querySelectorAll('script, i')->length);
+                        self::assertDoesNotMatchRegularExpression('/<(?:script|i)\b/i', $raw);
+                        foreach (['alert(1)', 'alert(2)', 'alert(3)'] as $marker) { self::assertStringContainsString('&lt;script&gt;' . $marker, $raw); }
+                        // Every ampersand in the text starts an entity (the bio link's query is the game's own).
+                        self::assertDoesNotMatchRegularExpression('/&(?![a-z]+;|#[0-9]+;)/i', (string)preg_replace('/<[^>]*>/', '', $raw));
+                        // The head line: the name and the clan tag as text, their color codes as colors.
+                        foreach ($items as $item) {
+                            $name = $item->querySelector('.rz-comment-head > a.rz-comment-name');
+                            self::assertSame('Rz<script>alert(1)</script>"q"&amp;Red`', $name?->textContent);
+                            self::assertSame('Red`', $name?->querySelector('.colDkRed')?->textContent);
+                            self::assertSame('<<"&>', $item->querySelector('.rz-comment-clan')?->textContent);
+                            // The brackets in the founder's rank color, the tag in 1.1.2's green, its own code a color.
+                            self::assertSame(['colLtRed', 'colDkGreen', 'colDkRed', 'colLtRed'], array_map(static fn (\Dom\Element $e): string => (string)$e->getAttribute('class'), $this->elements($item->querySelector('.rz-comment-clan'))));
+                        }
+                        // The text, and the verb.
+                        self::assertSame('<script>alert(2)</script> "q" & red tick`z end`', $items[0]->querySelector('.rz-comment-text')?->textContent);
+                        self::assertSame('red', $items[0]->querySelector('.rz-comment-text .colDkRed')?->textContent);
+                        self::assertSame('sing<script>alert(3)</script> "q" & red `z', $items[1]->querySelector('.rz-comment-verb')?->textContent);
+                        self::assertSame('red', $items[1]->querySelector('.rz-comment-verb .colDkRed')?->textContent);
+                        self::assertSame('Verb <i>text</i> & "q"', $items[1]->querySelector('.rz-comment-text')?->textContent);
+                        // No attribute holds a player's value: each is the game's own (classes, the bio link, Art's portrait).
+                        foreach ($list->querySelectorAll('*') as $element) {
+                            foreach ($element->attributes as $attribute) {
+                                self::assertDoesNotMatchRegularExpression('/alert|script|[<>"`]|Verb|tick|sing/', $attribute->value, $element->tagName . ' ' . $attribute->name);
+                            }
+                        }
+                    });
+                });
+            });
+        });
+    }
+
+    /**
+     * Maintenance task 36: the commentary pager is Older (1.1.2's Previous), Refresh and Newer (1.1.2's Next), each
+     * 1.1.2's link; a page that does not exist is its label, marked unavailable. First Unseen and Last Page are gone.
+     */
+    public function testCommentPagerIsOlderRefreshAndNewer(): void
+    {
+        $this->withPlayer('RzPager', [], function (array $s): void {
+            $this->withComments($s, function () use ($s): void {
+                $pager = static function (\Dom\HTMLDocument $document): array {
+                    $items = [];
+                    foreach ($document->querySelectorAll('nav.rz-pager[aria-label="Comment pages"] > *') as $child) {
+                        $items[] = [$child->tagName, trim($child->textContent), $child->getAttribute('href'), $child->getAttribute('aria-disabled')];
+                    }
+                    return $items;
+                };
+                $first = $pager($this->document($this->page($s, 'village.php')));
+                self::assertSame(['A', 'Older', 'village.php?comscroll=1&refresh=1#village', null], $first[0]);
+                self::assertSame(['A', 'Refresh'], array_slice($first[1], 0, 2));
+                self::assertMatchesRegularExpression('/\Avillage\.php\?refresh=1&c=[0-9]+-[0-9]+#village\z/', (string)$first[1][2]);
+                self::assertSame(['SPAN', 'Newer', null, 'true'], $first[2]);
+                self::assertCount(3, $first);
+                $older = $this->document($this->page($s, 'village.php?comscroll=1&refresh=1'));
+                self::assertCount(5, $older->querySelectorAll('.rz-content ul.rz-comments > li'), 'the five oldest of thirty');
+                $second = $pager($older);
+                self::assertSame([['SPAN', 'Older', null, 'true'], 'Refresh', ['A', 'Newer', 'village.php?comscroll=0&refresh=1#village', null]],
+                    [$second[0], $second[1][1], $second[2]]);
+                self::assertSame(25, $this->document($this->page($s, 'village.php?comscroll=0&refresh=1'))->querySelectorAll('.rz-content ul.rz-comments > li')->length);
+            });
+        });
+    }
+
+    /**
+     * Maintenance task 36: a player who never set the time stamp preference sees Relative Time (1.1.2: None), in a
+     * <time> element with the comment's postdate, and Preferences shows Relative Time chosen; a player who chose None
+     * sees none.
+     */
+    public function testTimestampsDefaultToRelativeTime(): void
+    {
+        $this->withPlayer('RzClock', [], function (array $s): void {
+            $this->withVillage($s, [], [[$s['acctid'], 'What time is it?']], function () use ($s): void {
+                $item = $this->document($this->page($s, 'village.php'))->querySelector('.rz-content ul.rz-comments > li');
+                $time = $item?->querySelector('.rz-comment-head > time.rz-comment-time');
+                self::assertNotNull($time);
+                self::assertMatchesRegularExpression('/\A[0-9]+[dhms](?:[0-9]+[hms])?\z/', $time->textContent);
+                self::assertSame(date('c', (int)strtotime('2026-10-30 08:00:00')), $time->getAttribute('datetime'));
+                $prefs = $this->document($this->page($s, 'prefs.php', null, true));
+                self::assertSame('2', $prefs->querySelector('select[name="timestamp"] option[selected]')?->getAttribute('value'));
+                self::assertSame(['0', '1', '2'], array_map(static fn (\Dom\Element $o): string => (string)$o->getAttribute('value'), iterator_to_array($prefs->querySelectorAll('select[name="timestamp"] option'))));
+            });
+            $this->withVillage($s, ['timestamp' => 0], [[$s['acctid'], 'No clock for me.']], function () use ($s): void {
+                $item = $this->document($this->page($s, 'village.php', null, true))->querySelector('.rz-content ul.rz-comments > li');
+                self::assertNotNull($item);
+                self::assertNull($item->querySelector('time'));
+            });
+        });
+    }
+
+    /**
+     * Maintenance task 36: the moderation page uses the same rows, each with its checkbox, its label and its Ban link at
+     * its end and the section's name in its head line, and each section its heading link. A game master's /game line is
+     * listed there too, with an empty ban reason: until this task the page failed on it (its reason was never set).
+     */
+    public function testModerationRowsKeepTheirControlsAndListAGameMastersLine(): void
+    {
+        $this->withPlayer('RzModerator', ['superuser' => 80], function (array $s): void {
+            $this->withVillage($s, ['timestamp' => 0], [[0, '/gameThe wind howls.'], [$s['acctid'], 'Order in the square.']], function () use ($s): void {
+                $document = $this->document($this->page($s, 'moderate.php', null, true));
+                $items = [];
+                foreach ($document->querySelectorAll('.rz-content ul.rz-comments > li') as $item) {
+                    if (preg_match('/The wind howls\.|Order in the square\./', (string)$item->textContent) === 1) { $items[] = $item; }
+                }
+                self::assertCount(2, $items);
+                self::assertSame('rz-comment rz-comment-game', $items[0]->getAttribute('class'));
+                self::assertSame('rz-comment rz-comment-own', $items[1]->getAttribute('class'));
+                foreach ($items as $item) {
+                    $parts = $this->elements($item);
+                    $mod = end($parts);
+                    self::assertSame('rz-comment-mod', $mod->getAttribute('class'), 'the controls at the row\'s end');
+                    $box = $mod->querySelector('input[type="checkbox"][name^="comment["]');
+                    self::assertNotNull($box);
+                    self::assertSame('Select this comment', trim((string)$document->querySelector('label[for="' . $box->getAttribute('id') . '"]')?->textContent));
+                    self::assertSame('Ban', trim((string)$mod->querySelector('a.rz-comment-ban')?->textContent));
+                    self::assertMatchesRegularExpression('/\A\(.+ Square\)\z/', (string)$item->querySelector('.rz-comment-head > .rz-comment-section')?->textContent);
+                }
+                self::assertStringEndsWith('&reason=', (string)$items[0]->querySelector('a.rz-comment-ban')?->getAttribute('href'));
+                self::assertStringContainsString('&reason=Farmboy%20RzModerator%20says%2C%20%22Order%20in%20the%20square.%22', (string)$items[1]->querySelector('a.rz-comment-ban')?->getAttribute('href'));
+                self::assertNotNull($document->querySelector('.rz-content a[href="moderate.php?area=village"]'));
+            });
+        });
+    }
+
+    /**
+     * The village's rows, each as [class, portrait [tag, class, src, alt] or null, the head line's parts as "TAG class",
+     * the head line's text with the time as "~", the text line or null].
+     *
+     * @return list<array{0: string, 1: list<?string>|null, 2: list<string>, 3: string, 4: ?string}>
+     */
+    private function rows(\Dom\HTMLDocument $document): array
+    {
+        $rows = [];
+        foreach ($document->querySelectorAll('.rz-content ul.rz-comments > li') as $item) {
+            $parts = $this->elements($item);
+            $portrait = null;
+            if ($parts !== [] && str_contains((string)$parts[0]->getAttribute('class'), 'rz-comment-portrait')) {
+                $first = array_shift($parts);
+                $portrait = [$first->tagName, $first->getAttribute('class'), $first->getAttribute('src'), $first->getAttribute('alt')];
+            }
+            self::assertCount(1, $parts, 'the body after the portrait, and nothing else for a player');
+            self::assertSame('rz-comment-body', $parts[0]->getAttribute('class'));
+            $body = $this->elements($parts[0]);
+            self::assertSame('rz-comment-head', $body[0]->getAttribute('class'));
+            $head = array_map(static fn (\Dom\Element $e): string => $e->tagName . ' ' . $e->getAttribute('class'), $this->elements($body[0]));
+            $time = $body[0]->querySelector('time');
+            $line = preg_replace('/\s+/', ' ', trim(str_replace($time === null ? "\0" : $time->textContent, '~', $body[0]->textContent)));
+            $text = null;
+            if (isset($body[1])) {
+                self::assertSame('rz-comment-text', $body[1]->getAttribute('class'));
+                $text = trim($body[1]->textContent);
+            }
+            self::assertLessThanOrEqual(2, count($body));
+            $rows[] = [(string)$item->getAttribute('class'), $portrait, $head, (string)$line, $text];
+        }
+        return $rows;
+    }
+
+    /**
+     * Runs $test with these comments in the village, [author, text] at 2026-10-30 08:00 and a minute apart, and the
+     * viewer's preferences merged with $prefs (the time stamp preference left unset unless $prefs names it); removes
+     * the game's own comments (author 0) afterwards. withPlayer() removes each player's.
+     *
+     * @param array<string, mixed> $s
+     * @param array<string, mixed> $prefs
+     * @param list<array{0: int, 1: string}> $comments
+     */
+    private function withVillage(array $s, array $prefs, array $comments, callable $test): void
+    {
+        $insert = 'db_query("DELETE FROM commentary WHERE section=?", true, ["village"]);';
+        foreach ($comments as $n => [$author, $text]) {
+            $insert .= ' db_query("INSERT INTO commentary (section, author, comment, postdate) VALUES (?, ?, ?, ?)", true, ["village", ' . $author . ', ' . var_export($text, true) . ', "' . sprintf('2026-10-30 08:%02d:00', $n) . '"]);';
+        }
+        self::php($insert . ' $r = db_query("SELECT prefs FROM accounts WHERE acctid=?", true, [' . $s['acctid'] . ']); $a = $r[0];'
+            . ' $p = $a["prefs"] === "" ? [] : unserialize($a["prefs"], ["allowed_classes" => false]); unset($p["timestamp"]); $p = array_merge($p, ' . var_export($prefs, true) . ');'
+            . ' db_query("UPDATE accounts SET prefs=?, recentcomments=? WHERE acctid=?", true, [serialize($p), "2026-10-30 07:00:00", ' . $s['acctid'] . ']);');
+        try {
+            $test();
+        } finally {
+            self::php('db_query("DELETE FROM commentary WHERE author=0 AND section=?", true, ["village"]);');
+        }
+    }
+
+    /**
+     * Runs $test with a clan of this short name whose members have this rank, then removes it.
+     *
+     * @param list<int> $members
+     */
+    private function withClan(string $short, int $rank, array $members, callable $test): void
+    {
+        $clan = (int)self::php('db_query("INSERT INTO clans (clanname, clanshort, clanmotd, clandesc, motdauthor, descauthor, customsay) VALUES (?, ?, ?, ?, 0, 0, ?)", true, ["Row Render Clan", ' . var_export($short, true) . ', "", "", ""]);'
+            . ' echo db_query("SELECT clanid FROM clans WHERE clanname=?", true, ["Row Render Clan"])[0]["clanid"];');
+        self::php('db_query("UPDATE accounts SET clanid=?, clanrank=? WHERE acctid IN (' . implode(',', array_map('intval', $members)) . ')", true, [' . $clan . ', ' . $rank . ']);');
+        try {
+            $test();
+        } finally {
+            self::php('db_query("DELETE FROM clans WHERE clanid=?", true, [' . $clan . ']);');
+        }
     }
 
     // The fights.

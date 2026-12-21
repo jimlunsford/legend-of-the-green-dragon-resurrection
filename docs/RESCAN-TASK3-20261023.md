@@ -393,7 +393,7 @@ are not listed.
 | `lib/clan_authority.php` | `$lock ? ' FOR UPDATE' : ''` | 2 | server | Fixed lock clause chosen by a boolean argument. |
 | `lib/commentary.php` | `$cid` | 2 | server | `(int)` of the session's last comment ID. |
 | `lib/commentary.php` | `$limit` | 1 | server | `max(1, min(100, (int)$limit))` of the caller's fixed page size. |
-| `lib/commentary.php` | `$sectionWhere` | 4 | server | `1=1` (moderation view) or the fixed `section=?`; the section is bound. |
+| `lib/commentary.php` | `$sectionWhere` | 3 | server | The fixed `section NOT LIKE 'clan-%' AND section NOT LIKE 'pet-%'` (the moderation overview, since maintenance task 21) or the fixed `section=?`; the section is bound. |
 | `lib/commentary.php` | `max(1, min(100, (int)$limit))` | 1 | server | Integer 1 to 100 from the caller's fixed page size. |
 | `lib/configuration_descriptors.php` | `$bounded('oldmail')` | 1 | not SQL | Game Settings' declaration of `oldmail` (Maintenance task 12): its label, "Delete player mail older than this many days", then its bounds from `resurrection_bounded_settings()` (`int,1,3650`), not a query: the scan reads the label's first word as an SQL statement. The file holds no SQL text. |
 | `lib/content_editor.php` | `$lock ? ' FOR UPDATE' : ''` | 1 | server | Fixed lock clause chosen by a boolean argument. |
