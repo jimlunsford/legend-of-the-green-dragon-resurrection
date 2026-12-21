@@ -116,7 +116,7 @@ MODULE_EDITOR_FLAGS = {'runmodule.php?module=gallery&op=profiles&admin=true': 'S
 FOLDED = {('superuser.php', 'Return to the Grotto'): 'home', ('village.php', 'Return to the Mundane'): 'back'}
 # Links to the modules admitted after b2780d0, which the record could not hold (maintenance task 26: Deimos' Haberdashery,
 # the 25th bundled module; maintenance task 28: Multiple Cities, the 26th, installed off; maintenance task 31: Thornquill's
-# Gallery, the 27th, Phoenix 2:33 LLC's own): their settings links in each
+# Gallery, the 27th, Jim Lunsford's own): their settings links in each
 # Settings page's module list, after the record's, in the list's order (category, then name). Each must be there; the
 # page's other links are compared with the record's as before.
 ADMITTED = re.compile(r'[?&]module=(?:haberdasher|cities|gallery)(?:&|\Z)')

@@ -47,9 +47,9 @@ README_KEEPS = [
     '`bdc29df9bc344774b41e0ad7cae7f6ed2f7512e2`', '417 files', '`ef92e2df4e27ff29eb596b2b27ce3c9ab2c15187`',
     'He is not an original LoGD author', 'is not endorsed by the original authors or by DragonPrime',
     '**Never host the historical source.**', 'Do not deploy it to a server the Internet can reach.',
-    '"A Phoenix 2:33 LLC Project by Jim Lunsford"', 'https://phoenix233.com', 'https://jimlunsford.com',
-    'section 4(d) of CC BY-NC-SA 2.0', '"Art by Phoenix 2:33 LLC, CC BY-SA 4.0"', '[LICENSE.txt](LICENSE.txt)',
-    '[NOTICE](NOTICE)', '[PROVENANCE.md](PROVENANCE.md)', 'Copyright (c) 2026 Phoenix 2:33 LLC',
+    '"Resurrection: Copyright (c) 2026 Jim Lunsford. A Phoenix 2:33 LLC Project."', 'https://phoenix233.com', 'https://jimlunsford.com',
+    'section 4(d) of CC BY-NC-SA 2.0', '"Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0"', '[LICENSE.txt](LICENSE.txt)',
+    '[NOTICE](NOTICE)', '[PROVENANCE.md](PROVENANCE.md)', 'Copyright (c) 2026 Jim Lunsford',
 ]
 README_BUILT = [
     'ChatGPT (OpenAI)', "OpenAI's Codex for the first four commits", 'from 2026-09-13 to 2026-10-13',
@@ -246,6 +246,19 @@ class ProjectDocumentsTest(unittest.TestCase):
         self.assertNotIn('approved by the maintainer', others)
         self.assertNotIn('legendofthegreendragon.com', others)
         self.assertNotIn('not certified', text.lower())
+
+    def test_no_notice_names_the_llc_as_the_copyright_holder(self):
+        # Jim's decision of 2026-12-20 (maintenance task 34): Jim Lunsford holds the copyright; the LLC is named in the
+        # credit line only. None of these files says otherwise, in the words the old notices used.
+        old = ['Copyright (c) 2026 Phoenix 2:33 LLC', 'Project by Jim Lunsford', 'Art by Phoenix 2:33 LLC',
+               'Phoenix 2:33 LLC grants', 'Art: Phoenix 2:33 LLC']
+        found = []
+        for name in ('NOTICE', 'README.md', 'assets/LICENSE', 'assets/README.md', 'modules/gallery.php',
+                     'lib/about/about_license.php', 'templates/resurrection.htm', 'src/Ui/SafeFrame.php',
+                     'assets/portraits/creature/kit.json'):
+            text = flat(read(name))
+            found += [f'{name}: {phrase}' for phrase in old if phrase in text]
+        self.assertEqual([], found)
 
     def test_the_readme_credits_the_builders_by_the_git_history(self):
         built = flat(section(read('README.md'), 'How It Was Built'))

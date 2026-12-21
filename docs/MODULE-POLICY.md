@@ -56,7 +56,7 @@ Jim's decisions, recorded here as he made them:
 | `haberdasher` (Deimos' Haberdashery, by Red Yates) | 2.6 | Maintenance task 26, 2026-12-19 | Yes | [`MAINT26-20261219.md`](history/maintenance/MAINT26-20261219.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 | `cities` (Multiple Cities, by Eric Stevens) | 1.0 | Maintenance task 28, 2026-12-20 | No: installed, inactive | [`MAINT28-20261220.md`](history/maintenance/MAINT28-20261220.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 
-## Phoenix 2:33 LLC's own modules
+## Jim Lunsford's own modules
 
 Modules Phoenix 2:33 LLC builds for the game, Jim Lunsford's own work. Each comes in by the task that builds it, through
 the same review, component record and certification as an archive module, with no archive copy to compare it with. Each

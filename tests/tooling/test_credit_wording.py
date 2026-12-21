@@ -24,7 +24,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-CREDIT = 'A Phoenix 2:33 LLC Project by Jim Lunsford'
+CREDIT = 'Resurrection: Copyright (c) 2026 Jim Lunsford. A Phoenix 2:33 LLC Project.'
 
 # Wording that states a term, condition or penalty beyond the licenses. Matched without regard to case or line breaks.
 FORBIDDEN = [

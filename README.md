@@ -168,20 +168,20 @@ original authors or by DragonPrime.
 
 - **The game's code and text:** Creative Commons Attribution-NonCommercial-ShareAlike 2.0, with the LoGD terms in
   [LICENSE.txt](LICENSE.txt), 1.1.2's own license file, kept as the authors wrote it under a short note. The project is noncommercial. Resurrection's
-  modifications and additions are Copyright (c) 2026 Phoenix 2:33 LLC, under the same terms.
-- **Resurrection's own modules:** Thornquill's Gallery (`modules/gallery.php`), Copyright (c) 2026 Phoenix 2:33 LLC, is yours to use under either the GNU Affero General Public License, version 3 or any later version, with a permission to run it with the game, or Creative Commons Attribution-NonCommercial-ShareAlike 2.0. Its header gives the terms, and [LICENSE-AGPL-3.0.txt](LICENSE-AGPL-3.0.txt) holds the AGPL's text.
+  modifications and additions are Copyright (c) 2026 Jim Lunsford, under the same terms.
+- **Resurrection's own modules:** Thornquill's Gallery (`modules/gallery.php`), Copyright (c) 2026 Jim Lunsford, is yours to use under either the GNU Affero General Public License, version 3 or any later version, with a permission to run it with the game, or Creative Commons Attribution-NonCommercial-ShareAlike 2.0. Its header gives the terms, and [LICENSE-AGPL-3.0.txt](LICENSE-AGPL-3.0.txt) holds the AGPL's text.
 - **The original authors:** Legend of the Green Dragon is by Eric Stevens and JT Traub, continued by the DragonPrime
   Development Team, with the module authors credited in each module. Their copyright notices and credits stay as they
   are, and the game shows them on every page.
-- **The art:** original art by Phoenix 2:33 LLC, under Creative Commons Attribution-ShareAlike 4.0
-  ([assets/LICENSE](assets/LICENSE)). Credit: "Art by Phoenix 2:33 LLC, CC BY-SA 4.0".
+- **The art:** original art, Copyright (c) 2026 Jim Lunsford, under Creative Commons Attribution-ShareAlike 4.0
+  ([assets/LICENSE](assets/LICENSE)). Credit: "Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0".
 - **Fonts and tools:** the fonts are under the SIL Open Font License 1.1, and the development tools under their own
   licenses ([third-party licenses](docs/THIRD-PARTY-LICENSES.md)).
 - **README.txt** is 1.1.2's own readme, kept as the authors wrote it under a short note. Its install steps are 1.1.2's and do not apply to Resurrection.
 
-The game credits Resurrection on every page and popup, on its own line under the original authors' credit: "A Phoenix
-2:33 LLC Project by Jim Lunsford", with "Phoenix 2:33 LLC" linking to https://phoenix233.com and "Jim Lunsford" to
-https://jimlunsford.com. This is the credit section 4(d) of CC BY-NC-SA 2.0 describes: anyone who distributes or
+The game credits Resurrection on every page and popup, on its own line under the original authors' credit: "Resurrection:
+Copyright (c) 2026 Jim Lunsford. A Phoenix 2:33 LLC Project.", with "Jim Lunsford" linking to https://jimlunsford.com and
+"Phoenix 2:33 LLC" to https://phoenix233.com. This is the credit section 4(d) of CC BY-NC-SA 2.0 describes: anyone who distributes or
 publicly performs the work keeps its copyright notices intact and gives credit, with the URI the licensor names "to the
 extent reasonably practicable", and in a derivative work "at a minimum such credit will appear where any other
 comparable authorship credit appears and in a manner at least as prominent as such other comparable authorship

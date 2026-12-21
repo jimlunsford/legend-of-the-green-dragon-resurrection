@@ -28,8 +28,8 @@ require_once("lib/source_link.php");
 rawoutput("<section class='rz-about-section' aria-labelledby='rz-license-today'><h2 id='rz-license-today'>" . htmlspecialchars(translate_inline("The Licenses Today"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h2><ul class='rz-about-list'>");
 foreach ([
 	"The game's code and text are under the Creative Commons Attribution-NonCommercial-ShareAlike 2.0 license, with the authors' terms in LICENSE.txt: no commercial use, changes shared under the same license, and the copyright notices and the authors' credit kept intact. The game shows them on every page.",
-	"Resurrection's changes and additions are Copyright (c) 2026 Phoenix 2:33 LLC, under the same license.",
-	"The original art (the scenes, portraits, icons and the game's icon) is under the Creative Commons Attribution-ShareAlike 4.0 license, credited \"Art by Phoenix 2:33 LLC, CC BY-SA 4.0\".",
+	"Resurrection's changes and additions are Copyright (c) 2026 Jim Lunsford, under the same license.",
+	"The original art (the scenes, portraits, icons and the game's icon) is under the Creative Commons Attribution-ShareAlike 4.0 license, credited \"Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0\".",
 	"The fonts are under the SIL Open Font License 1.1.",
 	"LICENSE.txt says that a server which lets people \"outside of a normal circle of family and its social acquaintances\" play the game must make any and all changes made to the game available on request, arrange a special license with the authors, or remove the code. The View PHP Source link at the foot of every page opens the address this server gives for its source (Source code address, in Settings, under Server and mail).",
 ] as $line) {

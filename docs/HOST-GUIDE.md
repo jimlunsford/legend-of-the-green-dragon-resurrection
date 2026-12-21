@@ -414,12 +414,14 @@ changes. The modules' settings are under **Module settings** in This page, close
   authors wherein they grant you a special license, or c) remove the code entirely from the machine." Read it in full.
   If you change the code and publish your changed source, point this setting at it.
 - **The credits.** Every page's footer shows the 1.1.2 copyright line and license block and, on its own line under
-  them, "A Phoenix 2:33 LLC Project by Jim Lunsford" with its two links. Section 4(d) of CC BY-NC-SA 2.0 (quoted in
+  them, "Resurrection: Copyright (c) 2026 Jim Lunsford. A Phoenix 2:33 LLC Project." with its two links. Section 4(d) of CC BY-NC-SA 2.0 (quoted in
   full in `NOTICE`) covers keeping the work's copyright notices intact and giving credit, with the URI the licensor
   names "to the extent reasonably practicable", and in a derivative work "at a minimum such credit will appear where
   any other comparable authorship credit appears and in a manner at least as prominent as such other comparable
   authorship credit". How the game behaves, not a license term: if the page template is changed so that it lacks
-  these lines, the game draws its built-in frame with them instead. You may change your copy of the code under the
+  these lines, the game draws its built-in frame with them instead. Since 1.2.0 a template that still carries 1.1.0's
+  line, "A Phoenix 2:33 LLC Project by Jim Lunsford", fails the game's check in the same way, and the game draws its
+  built-in frame until the template carries the new line. You may change your copy of the code under the
   license.
 - **Content Security Policy** (`csp_mode`, under Sign-in and security): leave it at Enforce (`enforce`). Every page
   the game ships works under it. Choose Report only (`report-only`) only for a third-party module that still prints

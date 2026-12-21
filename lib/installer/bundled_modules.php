@@ -71,7 +71,7 @@ function resurrection_install_bundled_module(string $module): void {
  * grassyfield), so since maintenance task 26 a fresh install activates it too (Jim's decision of 2026-12-19). cities is
  * not: 1.1.2's installer left it out ("I don't think this is good for most people"), and a fresh install leaves it
  * installed and off, as game_fivesix (Jim's decision of 2026-12-20, maintenance task 28). gallery, not from 1.1.2, is
- * on it too: Phoenix 2:33 LLC's own module, on by default (Jim's decisions of 2026-12-19 and 2026-12-20, maintenance
+ * on it too: Jim Lunsford's own module, on by default (Jim's decisions of 2026-12-19 and 2026-12-20, maintenance
  * task 31).
  * @return list<string>
  */

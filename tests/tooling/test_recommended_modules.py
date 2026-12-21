@@ -1,5 +1,5 @@
-"""The modules a fresh install activates are 1.1.2's recommended modules, limited to the bundled ones, and Phoenix 2:33
-LLC's own modules that are on by default.
+"""The modules a fresh install activates are 1.1.2's recommended modules, limited to the bundled ones, and Jim
+Lunsford's own modules that are on by default.
 
 1.1.2's installer.php lists `$recommended_modules`, and its module stage (lib/installer/installer_stage_8.php) selects
 that list for activation on a fresh install. Resurrection ships 27 bundled modules (resurrection_bundled_modules()):
@@ -47,7 +47,7 @@ class RecommendedModuleTests(unittest.TestCase):
         # Maintenance task 26 (Jim, 2026-12-19): on by default, because 1.1.2's list names it.
         self.assertIn('haberdasher', listed)
         self.assertIn('haberdasher', recommended)
-        # Maintenance task 31 (Jim, 2026-12-19 and 2026-12-20): Phoenix 2:33 LLC's own module, on by default.
+        # Maintenance task 31 (Jim, 2026-12-19 and 2026-12-20): Jim Lunsford's own module, on by default.
         self.assertNotIn('gallery', listed)
         self.assertIn('gallery', recommended)
         self.assertEqual([name for name in bundled if name in listed or name == 'gallery'], recommended)

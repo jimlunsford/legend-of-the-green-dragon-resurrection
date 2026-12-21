@@ -4,7 +4,7 @@
 Every portrait is one SVG layered from parts: a frame tinted by creature type, wings, a body for the type, headgear,
 ears, eyes, a mouth part and a held item, each part in the art palette. The kit names each creature's recipe; this
 script only draws. Run: build_creature_portraits.py KIT_JSON OUT_DIR. The output is deterministic: the same kit gives
-the same bytes, so a test can rebuild and compare. Art: Phoenix 2:33 LLC, CC BY-SA 4.0 (assets/LICENSE).
+the same bytes, so a test can rebuild and compare. Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0 (assets/LICENSE).
 """
 import json
 import pathlib

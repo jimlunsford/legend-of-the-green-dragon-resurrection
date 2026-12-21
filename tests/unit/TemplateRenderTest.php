@@ -58,7 +58,9 @@ final class TemplateRenderTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../..';
     private const string COPYRIGHT = 'Game Design and Code: Copyright &copy; 2002-2005, Eric Stevens & JT Traub, &copy; 2006-2007, Dragonprime Development Team';
-    private const string ATTRIBUTION = '<p class="rz-attribution">A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a>'
+    private const string ATTRIBUTION = '<p class="rz-attribution">Resurrection: Copyright (c) 2026 <a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a>.'
+        . ' A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a> Project.</p>';
+    private const string ATTRIBUTION_1_1_0 = '<p class="rz-attribution">A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a>'
         . ' Project by <a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a></p>';
     private const string CARD = '<div class="rz-card rz-content">';
     /** lib/constants.php's SU_EDIT_CONFIG, which this process does not load. */
@@ -254,12 +256,15 @@ final class TemplateRenderTest extends TestCase
             $variants = [
                 'no {copyright}' => str_replace('{copyright}', '', $source),
                 'no attribution line' => str_replace(self::ATTRIBUTION, '', $source),
+                // 1.1.0's line, "A Phoenix 2:33 LLC Project by Jim Lunsford", in both parts: the check wants the new line (maintenance task 34).
+                "1.1.0's attribution line only" => str_replace(self::ATTRIBUTION, self::ATTRIBUTION_1_1_0, $source),
                 'a changed attribution link' => preg_replace('#https://phoenix233\.com#', 'https://phoenix233.example', $source, 1),
                 'no template file' => null,
             ];
             $reasons = [
                 'no {copyright}' => ['You do not have {copyright} defined in either your header or footer', 2],
                 'no attribution line' => ['You do not have the Resurrection attribution line, with both its links, in both your footer and popupfoot', 1],
+                "1.1.0's attribution line only" => ['You do not have the Resurrection attribution line, with both its links, in both your footer and popupfoot', 1],
                 'a changed attribution link' => ['You do not have the Resurrection attribution line, with both its links, in both your footer and popupfoot', 1],
                 'no template file' => ['The template file templates/resurrection.htm is missing or cannot be read', 1],
             ];

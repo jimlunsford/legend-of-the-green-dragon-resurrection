@@ -605,7 +605,7 @@ integrity).
 
 ## Maintenance task 31: Thornquill's Gallery, Resurrection's own module, 2026-12-20
 
-On Jim's decision for maintenance task 31 (`MODULE-POLICY.md`, "Phoenix 2:33 LLC's own modules"), Thornquill's Gallery
+On Jim's decision for maintenance task 31 (`MODULE-POLICY.md`, "Jim Lunsford's own modules"), Thornquill's Gallery
 1.0, by Jim Lunsford for Phoenix 2:33 LLC, is built for the game and certified as the 26 were (its section above). It
 is bundled and on by default. The counts are 27 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 27 PASS.
 The 26 are unchanged. Record: `MAINT31-20261220.md`; acceptance is CI on the task's pull request (all 21 Modern core

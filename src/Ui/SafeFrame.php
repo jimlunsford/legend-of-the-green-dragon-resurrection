@@ -20,7 +20,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 final class SafeFrame
 {
     /** The Resurrection attribution line, both links exact. footer and popupfoot must each carry it. */
-    public const string ATTRIBUTION = 'A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a> Project by <a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a>';
+    public const string ATTRIBUTION = 'Resurrection: Copyright (c) 2026 <a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a>. A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a> Project.';
 
     private const string TEMPLATE = <<<'HTML'
 <!--!header--><!DOCTYPE html>
@@ -64,7 +64,7 @@ final class SafeFrame
  <div class="rz-footer-inner">
   <div class="rz-footer-credits">{copyright}{credits}{source}</div>
   <div class="rz-footer-meta">{version}{paypal}<br><span class="rz-newday">{newday}</span><br><span class="rz-pagegen">{pagegen}</span></div>
-  <p class="rz-attribution">A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a> Project by <a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a></p>
+  <p class="rz-attribution">Resurrection: Copyright (c) 2026 <a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a>. A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a> Project.</p>
  </div>
 </footer>
 </body>
@@ -98,7 +98,7 @@ final class SafeFrame
 <footer class="rz-footer">
  <div class="rz-footer-inner">
   <div class="rz-footer-credits">{copyright}</div>
-  <p class="rz-attribution">A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a> Project by <a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a></p>
+  <p class="rz-attribution">Resurrection: Copyright (c) 2026 <a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a>. A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a> Project.</p>
  </div>
 </footer>
 </body>
