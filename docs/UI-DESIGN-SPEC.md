@@ -71,9 +71,7 @@ Not for text:
 Both families are SIL Open Font License. The woff2 files are self-hosted with their OFL texts (Phase 5 task 2). The
 game makes no third-party font or CDN request. The fonts went modern in maintenance task 35: Inter for everything read
 and tapped, Manrope for titles and names, the art and the colors carrying the fantasy (Jim, 2026-12-19, maintenance
-task 35). Cinzel, Alegreya and Alegreya Sans left the game; where another section of this spec still names one of
-them, it means the role: Cinzel is `--font-display` (now Manrope), Alegreya `--font-story` and Alegreya Sans
-`--font-ui` (both now Inter), and "lining figures" are now tabular figures.
+task 35). Cinzel, Alegreya and Alegreya Sans left the game.
 
 | Family | Weights | Use |
 |---|---|---|
@@ -104,28 +102,28 @@ Scale (set here). Text never goes below 13px:
 
 | Token | Value | Use |
 |---|---|---|
-| `--size-body` | `19px` | Story text (Alegreya), desktop (mockup; was 16px) |
+| `--size-body` | `19px` | Story text (Inter), desktop (mockup; was 16px) |
 | `--leading-body` | `1.65` | Its line height (mockup; was 1.55) |
 | `--size-body-phone` | `17px` | Story text on a phone (mockup) |
 | `--leading-body-phone` | `1.6` | Its line height on a phone (mockup) |
-| `--size-ui` | `16px` | UI text (Alegreya Sans), the page's base size (mockup; was 15px) |
+| `--size-ui` | `16px` | UI text (Inter), the page's base size (mockup; was 15px) |
 | `--leading-ui` | `1.4` | Its line height |
 | `--size-small` | `13px` | Footer, key badges |
-| `--size-title` | `34px` | Page title, Cinzel 700, desktop (mockup; was 26px) |
+| `--size-title` | `34px` | Page title, Manrope 700, desktop (mockup; was 26px) |
 | `--size-title-phone` | `24px` | Page title on a phone (mockup) |
 | `--tracking-title` | `0.03em` | Page title letter spacing (mockup) |
-| `--size-heading` | `18px` | Section heading, Cinzel 700 |
-| `--size-label` | `13px` | Uppercase labels, Cinzel 500 (task 1 said 12px, which broke the 13px floor; task 2 set 13px) |
+| `--size-heading` | `18px` | Section heading, Manrope 700 |
+| `--size-label` | `13px` | Uppercase labels, Manrope 600 (task 1 said 12px, which broke the 13px floor; task 2 set 13px) |
 | `--tracking-label` | `0.12em` | Their letter spacing |
-| `--tracking-nav-heading` | `0.16em` | Nav group headings: Cinzel 700, `--size-label`, uppercase, `--muted` (mockup) |
-| `--size-wordmark` | `22px` | Header wordmark "Legend of the Green Dragon", Cinzel 700, `--text` (mockup) |
+| `--tracking-nav-heading` | `0.16em` | Nav group headings: Manrope 700, `--size-label`, uppercase, `--muted` (mockup) |
+| `--size-wordmark` | `22px` | Header wordmark "Legend of the Green Dragon", Manrope 700, `--text` (mockup) |
 | `--tracking-wordmark` | `0.06em` | Its letter spacing (mockup) |
-| `--size-wordmark-sub` | `13px` | "RESURRECTION" under it, Cinzel 500, uppercase, `--accent` (mockup) |
+| `--size-wordmark-sub` | `13px` | "RESURRECTION" under it, Manrope 600, uppercase, `--accent` (mockup) |
 | `--tracking-wordmark-sub` | `0.2em` | Its letter spacing (mockup) |
-| `--size-panel-name` | `20px` | The character's name in the character panel, Cinzel 700, `--text` (mockup, task 7) |
+| `--size-panel-name` | `20px` | The character's name in the character panel, Manrope 700, `--text` (mockup, task 7) |
 | `--size-panel-sub` | `14px` | The line under it, "Level 7 Elf · Mystical Powers", `--muted` (mockup, task 7) |
-| `--size-tile-value` | `18px` | A stat tile's value, Alegreya Sans 700, `--text` (mockup, task 7) |
-| `--size-phone-name` | `17px` | The character's name in the phone header, Cinzel 700, one line (mockup, task 8) |
+| `--size-tile-value` | `18px` | A stat tile's value, Inter 700, `--text` (mockup, task 7) |
+| `--size-phone-name` | `17px` | The character's name in the phone header, Manrope 700, one line (mockup, task 8) |
 
 ## Color codes (approved values, plus the rest set here)
 
@@ -198,11 +196,11 @@ centered block, `` `> `` and `` `< `` floated blocks, `` `w `` the player's weap
 ("Legend of the Green Dragon" over "RESURRECTION"); at the right the mail, MoTD and petition controls (see Components,
 "Header controls"). Staff pages have their own frame, the staff shell: see Components, "Staff screens".
 
-**Frame** (mockup, task 3): the page is `--ground` with `--text` in Alegreya Sans `--size-ui`. The columns sit in a
+**Frame** (mockup, task 3): the page is `--ground` with `--text` in Inter `--size-ui`. The columns sit in a
 container at most `--width-container` wide, centered, with `--space-side` padding (`--space-side-phone` on a phone)
-and `--space-gutter` between columns. The content column holds the page title (Cinzel 700, `--size-title`, tracking
+and `--space-gutter` between columns. The content column holds the page title (Manrope 700, `--size-title`, tracking
 `--tracking-title`) and below it the page in a `--panel` card (1px `--border`, `--radius-panel`, padding
-`--space-card-y` by `--space-card-x`, `--space-card-phone` on a phone), set as story text (Alegreya `--size-body`,
+`--space-card-y` by `--space-card-x`, `--space-card-phone` on a phone), set as story text (Inter `--size-body`,
 `--leading-body`). Nav rows are 44px high with `--radius-control` and `--text` (see Components, "Navigation"). The character
 panel's sections sit in `--panel` cards with `--space-panel` padding. Links are `--accent`, hover `--accent-hover`.
 
@@ -309,7 +307,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   `charstats()` uses, and any other code in a value, keep their own colors. No PHP change.
 
 - **Navigation** (Phase 5 task 6). The nav column is a `--panel` card (`navstart` and `navend` parts around `{navad}{nav}`)
-  holding the nav groups. Each group has an uppercase Cinzel heading (`addnavheader()`, `--muted`, `--size-label`,
+  holding the nav groups. Each group has an uppercase Manrope heading (`addnavheader()`, `--muted`, `--size-label`,
   `--tracking-nav-heading`); help text (`addnav("text", "")`) is `--muted` at `--size-small`.
   - **Rows.** Each nav is a real link, a row at least `--touch-target` (44px) tall and the full width of the card,
     `--radius-control` (8px), `--text`: the key badge, a 10px gap, then the label, which wraps. Hover and keyboard
@@ -317,7 +315,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     3.26:1 against `--ground` and 3.04:1 against `--panel`, but would be 2.78:1 against `--raised`. The key on the
     darkened row is 8.74:1 and the label 15.03:1.
   - **Key badge.** A `--key-badge-size` (24px) square, `--radius-badge` (5px), 1px `--input-border` outline, no fill of
-    its own (the nav's background shows through), the key in `--accent`, Alegreya Sans 700, `--size-small` (13px),
+    its own (the nav's background shows through), the key in `--accent`, Inter 700, `--size-small` (13px),
     shown uppercase. The badge is `aria-hidden`; the link carries `accesskey` and `aria-keyshortcuts` with the same key,
     so its accessible name is the label alone. A nav without a key keeps an empty badge space with no outline, so the
     labels line up. The label shows plain: no in-label highlight and no "(X) " prefix. `private_addnav()` decides
@@ -330,7 +328,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     whose actions are forms), has no nav column at all; the content takes its space. No empty card.
 - **Phone header** (Phase 5 task 8). Below `--breakpoint-phone`, signed in, the header bar holds the `phonehead` part
   in place of the wordmark row (the stylesheet hides that row when the part is there): the race portrait
-  (`phoneportrait` part, `--portrait-width-phone`, 44px), then the character's name (Cinzel 700, `--size-phone-name`
+  (`phoneportrait` part, `--portrait-width-phone`, 44px), then the character's name (Manrope 700, `--size-phone-name`
   17px, `--text`, one line, cut with an ellipsis) over the subtitle "Level 7 Elf · 14 turns · 1,247 gold" (`--muted`,
   `--size-small` 13px; the race as the panel names it), then the mail control with its badge (44px, the header's own
   `maillink()`). Under them, the HP and XP bars side by side (`phonebar` part): `--bar-height-compact` (6px) tracks,
@@ -352,7 +350,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 - **Tab bar** (Jim, 2026-10-31, task 8). Below `--breakpoint-phone`, a bar fixed to the bottom of the window: `--header`
   fill, 1px `--border` top, the safe area (`env(safe-area-inset-bottom)`) added below it. Its tabs share the width
   equally, each `--tab-height` (52px) tall, the label `--size-small` (13px, the floor: the mockup's 12px would break it)
-  Alegreya Sans 700, `--muted`; the tab whose section is in view is `--accent` (`rz-tab-current`, `aria-current`,
+  Inter 700, `--muted`; the tab whose section is in view is `--accent` (`rz-tab-current`, `aria-current`,
   marked by the static `assets/ui/tabs.js`; every tab works without it). The tabs are anchors on the page, so forced
   navigation is never broken:
   - **Go**: the page's navs (`#rz-nav`), only when the page shows the nav column (not in a forest fight).
@@ -364,7 +362,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   The page is padded at the bottom by the bar's height, its 1px border and the safe area, so the footer is never under
   the bar. No tab bar in popups or on operator pages (not installed, database error, upgrade needed).
 - **Buttons** (Phase 5 task 9). Two kinds, both `--touch-target` (44px) tall, 16px padding each side,
-  `--radius-control` (8px), Alegreya Sans `--size-ui`, the focus ring:
+  `--radius-control` (8px), Inter `--size-ui`, the focus ring:
   - **Primary**: `--accent` fill and border, `--ground` label, weight 700; hover `--accent-hover` (`rz-button-primary`,
     from `resurrection_button_class(true)` in `lib/output.php`). **At most one per form.**
   - **Secondary**, every other button: no fill, 1px `--input-border` outline, `--text` label, weight 500; hover
@@ -411,7 +409,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   `getcharstats()` stays for modules.) From the top, one
   `--panel` card (`--space-panel` padding, 16px between its parts):
   1. **Header.** The race portrait (`--portrait-width`, 64px; `alt` the race as the subtitle names it), beside the
-     character's name (Cinzel 700, `--size-panel-name` 20px, `--text`, its color codes kept) and the subtitle
+     character's name (Manrope 700, `--size-panel-name` 20px, `--text`, its color codes kept) and the subtitle
      "Level 7 Elf · Mystical Powers": level, race, then " · " and the specialty's name from the `specialtynames` hook
      when the player has one (`--muted`, `--size-panel-sub` 14px). A race not chosen yet (`''`, `0` or `RACE_UNKNOWN`)
      reads "Not chosen yet", with the unknown portrait.
@@ -464,7 +462,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   also differ in lightness (relative luminance 0.366 and 0.193), so they read apart without color. XP uses `--accent`.
   Each bar shows its numbers as text (for example "34 / 50"), so a bar never carries meaning by color alone.
   - In the character panel (task 7) each bar has its label left (`--muted`) and "current / max" right (`--text`,
-    Alegreya Sans 700, lining figures) above the track, 6px apart. Hitpoints (soulpoints when dead) against the
+    Inter 700, tabular figures) above the track, 6px apart. Hitpoints (soulpoints when dead) against the
     maximum; experience against `exp_for_next_level()` for the player's level and dragon kills. The numbers are the
     stored ones (hitpoints rounded, as `charstats()` rounds them); the fill is their ratio, one decimal, never below 0%
     and never above 100%: hitpoints above the maximum (buffs, healing) and experience past the next level (before
@@ -474,10 +472,10 @@ query, so the template writes the two breakpoints as literals equal to these tok
     a caption under the track (`--muted`, `--size-small`): "Seek Out the Green Dragon" (the forest's nav) while the
     player is alive and has not sought the dragon today, otherwise "None in the land are mightier than you!" (what
     `train.php` says on reaching level 15). 1.1.2 showed only the experience number, at every level.
-- **Stat tiles.** A `--raised` tile with an uppercase Cinzel label (`--muted`) over the value (Alegreya Sans 700).
-  In the character panel (task 7): `--radius-control` (8px), 10px by 12px padding; the label Cinzel 500,
+- **Stat tiles.** A `--raised` tile with an uppercase Manrope label (`--muted`) over the value (Inter 700).
+  In the character panel (task 7): `--radius-control` (8px), 10px by 12px padding; the label Manrope 600,
   `--size-label` (13px, the floor: the mockup's 12px would break it), `--tracking-label`, uppercase; the value
-  `--size-tile-value` (18px), `--text`, lining figures. Attack and defense show the stored value with the buffs'
+  `--size-tile-value` (18px), `--text`, tabular figures. Attack and defense show the stored value with the buffs'
   difference beside it in the bonus (`` `@ ``) or penalty (`` `$ ``) color, and a temporary stat's note in its colors,
   as `charstats()` writes them. Spirits is a word ("Normal", "DEAD").
 - **Equipment rows.** An icon, the item name, and its value (attack or defense), one row each: weapon, armor, mount.
@@ -486,11 +484,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
 - **Fighter cards** (Phase 5 task 10, `lib/battle_view.php`). At the top of every fight that runs `battle.php` (the
   forest, PvP, graveyard torments, training masters, the Green Dragon, module fights), a grid of cards, 16px apart,
   each at least 220px wide (one column on a phone): the player first, then each foe in the fight's order. A card is
-  `--header` with a 1px `--border` edge, `--radius-control`, 16px padding. The name is Cinzel 700 `--size-heading`
+  `--header` with a 1px `--border` edge, `--radius-control`, 16px padding. The name is Manrope 700 `--size-heading`
   (`--text` for the player, `--damage` for a foe), plain text (color codes dropped); under it, `--muted`
   `--size-small`, "Level N" (`battle` namespace, "Level %s"), and for a foe " · " and the weapon in italics (`--text`).
   Then the hitpoints: the label left (`--muted`; "HP", or "Soul" for a dead player and their torment, `common`) and
-  "current / max" right (`--text`, 700, lining figures), over a `--bar-height-fight` (10px) `--track` bar filled
+  "current / max" right (`--text`, 700, tabular figures), over a `--bar-height-fight` (10px) `--track` bar filled
   `--health` (the player) or `--foe` (a foe); the fill is current ÷ max, one decimal, held between 0% and 100%. A foe's
   card has a 1px `--foe` border.
   - **The foe's maximum.** Recorded when the fight starts as `creaturemaxhealth` (forest and Green Dragon, since task
@@ -507,7 +505,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     the card shows it (color codes dropped, no "Target" mark). The player's card has no portrait (the character panel
     shows the race portrait). Which portrait: Art, "Foe portraits" below.
 - **Battle action bar** (task 10). Under the cards: Fight (the one primary) and Run (secondary) in a row, 8px apart;
-  then each group of secondary buttons under a small uppercase Cinzel heading in `--muted`: "Automatic Fighting" (5
+  then each group of secondary buttons under a small uppercase Manrope heading in `--muted`: "Automatic Fighting" (5
   rounds, 10 rounds, until the end, where the settings offer them), "Special Abilities" (the specialty's skills, with
   "N uses left" under the heading, `battle` namespace "%s uses left"), and a superuser's actions. The headings are
   `fightnav()`'s, in its `fightnav` namespace. Each button is the route's own form, with the same name, field, action
@@ -530,7 +528,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   failed to flee") stays above the cards.
 - **Commentary** (task 10, `lib/commentary.php`). The comments are a list (`rz-comments`), one item per comment with a
   1px `--border` line between: the moderator's Del button first when the viewer may delete, then the time stamp
-  (when the player shows them), the new-comment marker, the author's name in Cinzel 700 in its colors with the clan
+  (when the player shows them), the new-comment marker, the author's name in Manrope 700 in its colors with the clan
   tag before it, then "says," and the quoted text, or the emote (`:`, `::`, `/me`), exactly as 1.1.2 wrote them, in
   their colors. The `viewcommentary` module hook still gets and may change each line. The moderation screen (`moderate.php`, all
   sections) keeps 1.1.2's lines until task 11. The talk form: its label (the page's message, for example "Speak" in
@@ -577,7 +575,7 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   editor's `canedit` preference) gets the player frame and `superusernav()`'s Return to the Mundane, as before. The
   popups never use it.
 - **Header.** The game's header: the wordmark, then a **Staff** mark (`staffmark` part, `.rz-staffmark`: `--accent`
-  fill, `--ground` text, Cinzel bold at `--size-label`, caps, `--radius-badge`), then the Mail control. No race
+  fill, `--ground` text, Manrope 700 at `--size-label`, caps, `--radius-badge`), then the Mail control. No race
   portrait, no MoTD or Petition for Help control, no petition badges (Petitions in the navigation says how many wait,
   in words), no phone header and no tab bar. The body has the class `rz-staff`.
 - **Side navigation.** In place of the nav column, `staffnavstart` and `staffnavend` around the entries: a `details`
@@ -594,7 +592,7 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   - **Records:** Game log, Stats, Referring sites, Moderation audit;
   - **Back to the game** (`village.php`), last, set apart by a 1px `--border` line and outlined.
 
-  A section the account has no entry in has no heading. Section headings are `h2.rz-staffnav-head` (Cinzel bold,
+  A section the account has no entry in has no heading. Section headings are `h2.rz-staffnav-head` (Manrope 700,
   `--size-label`, caps, `--muted`); Module editors is `h3.rz-staffnav-sub`. Each entry is a nav row (the `navitem`
   part, 44px, the key badge and the label), and a page's title is its entry's label. The current page's entry has
   `aria-current="page"`: the row's `--ground` hover fill, a 3px `--accent` bar at its start and bold text.
@@ -636,10 +634,10 @@ whose flags open the page it comes from, and a part with nothing to show has no 
 - **Order.** The page title "Staff home"; This page with one link, **Staff chat** (no key); the update notice, as
   before (`.rz-update-notice`); then `.rz-staffhome`: a lead line ("What needs attention on this server.", `--muted`),
   **Server health**, and then **Waiting for staff** and **Recent changes** side by side. Each section heading is an
-  `h2.rz-staffhome-head` (Cinzel bold, `--size-heading`).
+  `h2.rz-staffhome-head` (Manrope 700, `--size-heading`).
 - **Health tiles** (`ul.rz-tiles`, the Settings flag): Daily maintenance, Account mail, Update check, Sign-ups, a
   grid of `--ground` cards with a 1px `--border` (`li.rz-tile`), at least 200px each, as many to a row as fit. A tile
-  has its name (`h3.rz-tile-title`, Cinzel caps, `--size-label`, `--muted`), its state in words (`.rz-tile-state`,
+  has its name (`h3.rz-tile-title`, Manrope caps, `--size-label`, `--muted`), its state in words (`.rz-tile-state`,
   `--size-tile-value`, bold: `--health` when all is well, `--damage` when it needs attention, `--text` when it is off),
   a line or two saying why (`.rz-tile-line`, `--size-small`, `--muted`), and the link to where it is fixed, named for
   that page ("Open Web maintenance"). A tile that needs attention also says **Needs attention** above its state
@@ -911,10 +909,10 @@ keep Write current. They need no script: each tab is a page.
 
 ### MoTD items
 
-- Each item is an `article.rz-motd`, a 1px `--border` line under each but the last. Its title in Cinzel
+- Each item is an `article.rz-motd`, a 1px `--border` line under each but the last. Its title in Manrope
   (`--font-display`, `--size-heading`); for staff, Edit and Del as secondary buttons (Del asks first, on a page from the server in
   the window since maintenance task 20);
-  the author and the date on a `--muted` line, `--size-small`, a middle dot between; the body in Alegreya
+  the author and the date on a `--muted` line, `--size-small`, a middle dot between; the body in Inter
   (`--font-story`), its line breaks kept.
 - A poll is the same item with "Poll:" in `--accent` before its title. Its question is the legend of a fieldset; each
   choice is a radio with its label (the choice and its count, as 1.1.2 wrote them), at least 44px tall, and a bar
@@ -1035,7 +1033,7 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   and `alt`, and may set `scene` to another file in `assets/scenes/` (with `alt`) or to `''` for none; a name with no
   file is ignored.
 - **Race portrait.** An `<img>` (the template's `portrait` part) at the top of the character panel, in its own
-  `--panel` card, `--portrait-width` (64px) wide, beside the player's name (Cinzel 700, `--text`) and race (`--muted`,
+  `--panel` card, `--portrait-width` (64px) wide, beside the player's name (Manrope 700, `--text`) and race (`--muted`,
   `--size-small`). Since task 7 the panel's portrait is in its header card (the `statportrait` part; "Character
   panel" above), and the `portrait` part is the header's. Below `--breakpoint-phone` (task 5) it moved into the header
   beside the controls, `--portrait-width-phone` (44px) wide, the image only; since task 8 the signed-in phone header
