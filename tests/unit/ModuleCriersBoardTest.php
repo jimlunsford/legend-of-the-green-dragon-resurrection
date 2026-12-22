@@ -6,8 +6,8 @@ use Resurrection\Security\Csrf;
 
 /**
  * Maintenance task 39: The Crier's Board (modules/criersboard.php), Jim Lunsford's notice board, on the installed test
- * database. It runs after FreshInstallTest, which installs the module inactive, and after ModuleCertificationTest, which
- * runs every bundled module's lifecycle; it turns the board on for each test and leaves it off, its table empty and its
+ * database; and maintenance task 40's follows, replies page and limit. It runs after FreshInstallTest, which installs the module inactive, and after ModuleCertificationTest, which
+ * runs every bundled module's lifecycle; it turns the board on for each test and leaves it off, its tables empty and its
  * settings as they were, so UpgradeTest finds the installed rows. What the PHP CLI cannot show (the pages, the 429's
  * Retry-After, the kept text and a replayed POST) is tests/tooling/test_criersboard_http.py's.
  */
@@ -59,6 +59,8 @@ final class ModuleCriersBoardTest extends TestCase
         $_SERVER['REQUEST_METHOD'] = 'POST';
         translator_setup();
         self::assertSame([], db_query('SELECT noticeid FROM criersboard'), 'Fixture invalid: the board holds notices.');
+        self::assertSame([], self::follows(), 'Fixture invalid: the board holds follows.');
+        self::assertSame([], self::pins(), 'Fixture invalid: the board holds pin times.');
         $this->settings = db_query("SELECT setting,value FROM module_settings WHERE modulename='criersboard' ORDER BY setting");
         self::assertSame('0', (string)db_query("SELECT active FROM modules WHERE modulename='criersboard'")[0]['active'], 'Fixture invalid: the board is on.');
         self::assertTrue(activate_module('criersboard'));
@@ -69,8 +71,12 @@ final class ModuleCriersBoardTest extends TestCase
     {
         $connection = $GLOBALS['dbinfo']['connection'];
         if ($connection->inTransaction()) $connection->rollBack();
-        if (!db_table_exists('criersboard')) criersboard_tables();
+        criersboard_tables();
         db_query('DELETE FROM criersboard');
+        db_query('DELETE FROM criersboard_follows');
+        db_query('DELETE FROM criersboard_pins');
+        db_query("DELETE FROM module_userprefs WHERE modulename='criersboard' AND setting='repliesseen'");
+        $GLOBALS['module_prefs'] = [];
         db_query("DELETE FROM module_settings WHERE modulename='criersboard'");
         foreach ($this->settings as $row) db_query("INSERT INTO module_settings (modulename,setting,value) VALUES ('criersboard',?,?)", true, [$row['setting'], $row['value']]);
         foreach ($this->game as $setting => $value) {
@@ -146,6 +152,54 @@ final class ModuleCriersBoardTest extends TestCase
         return db_query('SELECT noticeid,author,parent,notice FROM criersboard ORDER BY noticeid');
     }
 
+    /** @return list<array{0: int, 1: int}> every follow, [follower, followed], in order */
+    private static function follows(): array
+    {
+        return array_map(static fn (array $r): array => [(int)$r['follower'], (int)$r['followed']], db_query('SELECT follower,followed FROM criersboard_follows ORDER BY follower,followed'));
+    }
+
+    /** A follow, put there as the board stores one. */
+    private static function followed(int $follower, int ...$followed): void
+    {
+        foreach ($followed as $id) db_query('INSERT INTO criersboard_follows (follower,followed,followdate) VALUES (?,?,NOW())', true, [$follower, $id]);
+    }
+
+    /** @return list<int> the author of every pin time, in id order */
+    private static function pins(): array
+    {
+        return array_map(static fn (array $r): int => (int)$r['author'], db_query('SELECT author FROM criersboard_pins ORDER BY pinid'));
+    }
+
+    /** A pin time $ago seconds old. */
+    private static function pinned(int $author, int $ago): void
+    {
+        db_query('INSERT INTO criersboard_pins (author,pindate) VALUES (?,?)', true, [$author, date('Y-m-d H:i:s', time() - $ago)]);
+    }
+
+    /** What $draw prints. */
+    private static function shown(\Closure $draw): string
+    {
+        $GLOBALS['output'] = '';
+        $draw();
+        return $GLOBALS['output'];
+    }
+
+    /** The Following page as the signed-in player sees it. */
+    private static function followingPage(int $page = 1, int $players = 1): string
+    {
+        return self::shown(static fn () => criersboard_following(null, '', $page, $players, criersboard_settings()));
+    }
+
+    /** The page as the game would keep it: each private part replaced by the note. */
+    private static function keptCopy(string $page): string
+    {
+        // The game keeps the note in a part's place only when it registered a secret, and it skips an empty one
+        // (resurrection_secret_register()). So an empty private part would stay as its two bare markers, which the
+        // replacement below would hide: no page may hold one.
+        self::assertStringNotContainsString(RESURRECTION_SECRET_OPEN . RESURRECTION_SECRET_CLOSE, $page, 'an empty private part');
+        return (string)preg_replace('/' . preg_quote(RESURRECTION_SECRET_OPEN, '/') . '.*?' . preg_quote(RESURRECTION_SECRET_CLOSE, '/') . '/s', RESURRECTION_SECRET_NOTE, $page);
+    }
+
     /** $work's refusal: its status and message. */
     private static function refused(\Closure $work): array
     {
@@ -196,15 +250,31 @@ final class ModuleCriersBoardTest extends TestCase
         }
         self::assertSame(['postlevel' => 5, 'postlimit' => 5, 'postwindow' => 600], criersboard_settings());
         // The table: one row a notice or a reply, sized for 280 characters, indexed for each query.
+        // Since maintenance task 40 the follows and the pins too, each with its own index for each query.
         // An integer column's display width is left out: MariaDB reports int(11), MySQL 8.4 drops display widths and
         // reports int. The type, its signedness and its size are compared exactly on every server.
-        $columns = array_map(static fn (string $type): string => (string)preg_replace('/\A(tinyint|smallint|mediumint|int|bigint)\(\d+\)/', '$1', $type),
-            array_column(db_query("SELECT COLUMN_NAME AS c, COLUMN_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='criersboard' ORDER BY ORDINAL_POSITION"), 't', 'c'));
-        self::assertSame(['noticeid' => 'int unsigned', 'author' => 'int unsigned', 'parent' => 'int unsigned', 'notice' => 'varchar(280)', 'postdate' => 'datetime'], $columns);
-        $indexes = [];
-        foreach (db_query("SELECT INDEX_NAME AS i, COLUMN_NAME AS c FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='criersboard' ORDER BY INDEX_NAME, SEQ_IN_INDEX") as $row) $indexes[$row['i']][] = $row['c'];
-        ksort($indexes, SORT_STRING);
-        self::assertSame(['PRIMARY' => ['noticeid'], 'author' => ['author', 'postdate'], 'notices' => ['author', 'parent', 'postdate'], 'recent' => ['parent', 'postdate']], $indexes);
+        foreach ([
+            'criersboard' => [['noticeid' => 'int unsigned', 'author' => 'int unsigned', 'parent' => 'int unsigned', 'notice' => 'varchar(280)', 'postdate' => 'datetime'],
+                ['PRIMARY' => ['noticeid'], 'author' => ['author', 'postdate'], 'notices' => ['author', 'parent', 'postdate'], 'recent' => ['parent', 'postdate']]],
+            'criersboard_follows' => [['follower' => 'int unsigned', 'followed' => 'int unsigned', 'followdate' => 'datetime'],
+                ['PRIMARY' => ['follower', 'followed'], 'followed' => ['followed', 'follower']]],
+            'criersboard_pins' => [['pinid' => 'int unsigned', 'author' => 'int unsigned', 'pindate' => 'datetime'],
+                ['PRIMARY' => ['pinid'], 'author' => ['author', 'pindate']]],
+        ] as $table => [$wanted, $keys]) {
+            $columns = array_map(static fn (string $type): string => (string)preg_replace('/\A(tinyint|smallint|mediumint|int|bigint)\(\d+\)/', '$1', $type),
+                array_column(db_query('SELECT COLUMN_NAME AS c, COLUMN_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION', true, [$table]), 't', 'c'));
+            self::assertSame($wanted, $columns, $table);
+            $indexes = [];
+            foreach (db_query('SELECT INDEX_NAME AS i, COLUMN_NAME AS c FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY INDEX_NAME, SEQ_IN_INDEX', true, [$table]) as $row) $indexes[$row['i']][] = $row['c'];
+            ksort($indexes, SORT_STRING);
+            self::assertSame($keys, $indexes, $table);
+        }
+        // A call on tables that already match makes none and changes none, inside a transaction too (step 0014).
+        $connection = $GLOBALS['dbinfo']['connection'];
+        $connection->beginTransaction();
+        self::assertSame([], criersboard_tables());
+        self::assertTrue($connection->inTransaction());
+        $connection->rollBack();
         self::assertStringNotContainsString('serialize', (string)file_get_contents('modules/criersboard.php'));
     }
 
@@ -278,7 +348,7 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertSame('Your reply was not pinned: you can pin 1 notice or reply in 90 seconds. Try again in 1 second. Nothing was changed.',
             criersboard_limited_message('reply', 1, ['postlevel' => 5, 'postlimit' => 1, 'postwindow' => 90]));
         // The window: the oldest moved past it frees one place, and only one.
-        db_query('UPDATE criersboard SET postdate=? WHERE noticeid=?', true, [date('Y-m-d H:i:s', time() - 601), $first]);
+        db_query('UPDATE criersboard_pins SET pindate=? WHERE author=? ORDER BY pinid LIMIT 1', true, [date('Y-m-d H:i:s', time() - 601), $a]);
         self::assertSame(0, criersboard_wait($a, 0, $settings));
         self::assertSame('pinned', criersboard_pin(0, 'Six')['result']);
         self::assertSame('limited', criersboard_pin(0, 'Seven')['result']);
@@ -286,7 +356,7 @@ final class ModuleCriersBoardTest extends TestCase
         set_module_setting('postlimit', '7', 'criersboard');
         self::assertSame('pinned', criersboard_pin(0, 'Seven')['result']);
         set_module_setting('postwindow', '60', 'criersboard');
-        db_query('UPDATE criersboard SET postdate=? WHERE author=?', true, [date('Y-m-d H:i:s', time() - 61), $a]);
+        db_query('UPDATE criersboard_pins SET pindate=? WHERE author=?', true, [date('Y-m-d H:i:s', time() - 61), $a]);
         self::assertSame(0, criersboard_wait($a, 0, criersboard_settings()));
         // A moderator (SU_EDIT_COMMENTS) never waits, as resurrection_comment_wait() exempts them; another flag does.
         set_module_setting('postlimit', '1', 'criersboard');
@@ -504,11 +574,16 @@ final class ModuleCriersBoardTest extends TestCase
         $GLOBALS['output'] = '';
         criersboard_dohook('bioend', ['acctid' => $a, 'name' => 'Farmboy CrierBio']);
         self::assertSame('', $GLOBALS['output']);
-        // A player with no notices: no foot.
+        // A player with no notices: the heading, the counts and Follow (maintenance task 40), and no list.
         self::signIn($a);
         $GLOBALS['output'] = '';
         criersboard_dohook('bioend', ['acctid' => $b, 'name' => 'x']);
-        self::assertSame('', $GLOBALS['output'], 'their reply is not a notice of theirs');
+        self::assertStringContainsString("<h3 class='rz-bios-heading'>Notices on the Crier&#039;s Board</h3>\n<p>Following 0, Followers 0</p>", $GLOBALS['output']);
+        self::assertStringContainsString(">Follow</button>", $GLOBALS['output']);
+        self::assertStringNotContainsString("rz-comments", $GLOBALS['output'], 'their reply is not a notice of theirs');
+        self::assertStringNotContainsString('op=notices', $GLOBALS['output']);
+        // An account that is not there: nothing.
+        self::assertSame('', self::shown(static fn () => criersboard_bio($b + 100000, 'x')));
     }
 
     public function testADeletedCharactersNoticesAndRepliesGoWithItAndStayOnARollback(): void
@@ -520,14 +595,24 @@ final class ModuleCriersBoardTest extends TestCase
         $mine = self::row($b, 0, 'A notice that stays');
         self::row($a, $mine, 'Their reply on it');
         self::row($b, $mine, 'A reply that stays');
+        $c = $this->account('CrierWitness');
+        self::followed($a, $b, $c);
+        self::followed($b, $a, $c);
+        self::followed($c, $a);
+        foreach ([$a, $b, $a] as $author) self::pinned($author, 30);
+        $follows = self::follows();
         $before = self::board();
         $connection = $GLOBALS['dbinfo']['connection'];
         // Rolled back: everything kept, the account too.
         $connection->beginTransaction();
         resurrection_char_delete($a, CHAR_DELETE_MANUAL);
         self::assertSame([[$mine, 'A notice that stays'], [$mine + 2, 'A reply that stays']], array_map(static fn (array $r): array => [(int)$r['noticeid'], $r['notice']], self::board()));
+        self::assertSame([[$b, $c]], self::follows(), 'their follows go both ways');
+        self::assertSame([$b], self::pins());
         $connection->rollBack();
         self::assertSame($before, self::board());
+        self::assertSame($follows, self::follows());
+        self::assertSame([$a, $b, $a], self::pins());
         self::assertCount(1, db_query('SELECT acctid FROM accounts WHERE acctid=?', true, [$a]));
         // Committed: their notices with every reply on them, and their replies on others' notices, gone.
         $connection->beginTransaction();
@@ -535,6 +620,8 @@ final class ModuleCriersBoardTest extends TestCase
         $connection->commit();
         self::assertSame([[$mine, 0, 'A notice that stays'], [$mine + 2, $mine, 'A reply that stays']],
             array_map(static fn (array $r): array => [(int)$r['noticeid'], (int)$r['parent'], $r['notice']], self::board()));
+        self::assertSame([[$b, $c]], self::follows());
+        self::assertSame([$b], self::pins());
         self::assertSame([], db_query('SELECT acctid FROM accounts WHERE acctid=?', true, [$a]));
     }
 
@@ -557,6 +644,14 @@ final class ModuleCriersBoardTest extends TestCase
         self::row($stays, $held, 'A reply on it');
         $kept = [[$mine, 0, 'A notice that stays'], [$mine + 2, $mine, 'A reply that stays'], [$held, 0, 'A locked account\'s notice'], [$held + 1, $held, 'A reply on it']];
         $rows = static fn (): array => array_map(static fn (array $r): array => [(int)$r['noticeid'], (int)$r['parent'], $r['notice']], self::board());
+        // Maintenance task 40: the follows either way, and the pin times; those of accounts that are there stay, a
+        // locked one's too, but a pin time older than a day goes whoever's it is.
+        self::followed($gone, $stays);
+        self::followed($stays, $gone, $locked);
+        self::followed($locked, $gone, $stays);
+        foreach ([[$gone, 30], [$stays, 86000], [$stays, 86500], [$locked, 30], [$locked, 90000]] as [$author, $ago]) self::pinned($author, $ago);
+        $follows = self::follows();
+        $keptFollows = [[$stays, $locked], [$locked, $stays]];
         // The character deleted while the board is off: their rows stay, hidden.
         self::manager();
         self::assertTrue(deactivate_module('criersboard'));
@@ -567,40 +662,52 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertSame([], db_query('SELECT acctid FROM accounts WHERE acctid=?', true, [$gone]));
         $before = self::board();
         self::assertCount(7, $before, 'the board was off: nothing went');
+        self::assertSame($follows, self::follows());
+        self::assertCount(5, self::pins());
         self::assertTrue(activate_module('criersboard'));
         // Inside daily maintenance's transaction the hook's deletes are part of it: rolled back, every row is kept.
         $connection->beginTransaction();
         self::assertSame([], criersboard_dohook('newday-runonce', []));
         self::assertSame($kept, $rows());
+        self::assertSame($keptFollows, self::follows());
+        self::assertSame([$stays, $locked], self::pins());
         $connection->rollBack();
         self::assertSame($before, self::board());
+        self::assertSame($follows, self::follows());
+        self::assertCount(5, self::pins());
         // On its own it opens a transaction of its own; their rows go, and nobody else's change.
         self::assertSame([], criersboard_dohook('newday-runonce', []));
         self::assertFalse($connection->inTransaction());
         self::assertSame($kept, $rows());
+        self::assertSame($keptFollows, self::follows());
+        self::assertSame([$stays, $locked], self::pins());
         // Run again, nothing changes.
         criersboard_dohook('newday-runonce', []);
         self::assertSame($kept, $rows());
     }
 
-    public function testUninstallDropsTheTableAndOffKeepsIt(): void
+    public function testUninstallDropsTheTablesAndOffKeepsThem(): void
     {
         $a = $this->account('CrierUninstall');
         self::row($a, 0, 'Kept while off');
+        self::followed($a, (int)$GLOBALS['session']['user']['acctid'], $this->account('CrierUninstallTwo'));
+        self::pinned($a, 30);
         // Off: the data stays.
         self::assertTrue(deactivate_module('criersboard'));
         self::assertCount(1, self::board());
+        self::assertCount(2, self::follows());
+        self::assertSame([$a], self::pins());
         // The uninstall question names the loss: the module's own step.
-        self::assertStringContainsString('Its own uninstall step deletes the criersboard table: every notice and reply on the board (1 now).', implode(' ', resurrection_module_uninstall_losses('criersboard')[2]));
+        self::assertStringContainsString('Its own uninstall step deletes its three tables: every notice and reply on the board (1 now), every follow (2 now), and the times its limit counts.', implode(' ', resurrection_module_uninstall_losses('criersboard')[2]));
         $kept = [];
         foreach (['modules', 'module_settings', 'module_hooks'] as $table) $kept[$table] = db_query('SELECT * FROM ' . db_identifier($table) . " WHERE modulename='criersboard'");
         $GLOBALS['output'] = '';
         try {
             self::assertTrue(uninstall_module('criersboard'));
-            self::assertFalse(db_table_exists('criersboard'), 'uninstall dropped the table');
+            foreach (['criersboard', 'criersboard_follows', 'criersboard_pins'] as $table) self::assertFalse(db_table_exists($table), "uninstall dropped $table");
             foreach (array_keys($kept) as $table) self::assertSame([], db_query('SELECT * FROM ' . db_identifier($table) . " WHERE modulename='criersboard'"), $table);
         } finally {
-            if (!db_table_exists('criersboard')) criersboard_tables();
+            criersboard_tables();
             foreach ($kept as $table => $rows) {
                 db_query('DELETE FROM ' . db_identifier($table) . " WHERE modulename='criersboard'");
                 foreach ($rows as $row) db_query('INSERT INTO ' . db_identifier($table) . ' (' . implode(',', array_map('db_identifier', array_keys($row))) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')', true, array_values($row));
@@ -609,6 +716,368 @@ final class ModuleCriersBoardTest extends TestCase
             self::assertTrue(activate_module('criersboard'));
         }
         self::assertSame([], self::board());
+        self::assertSame([], self::follows());
+        self::assertSame([], self::pins());
+    }
+
+    public function testATableThatCannotBeMadeLeavesNoneThisCallMade(): void
+    {
+        // Maintenance task 40: criersboard_tables() returns the tables it made, and drops exactly those before it throws
+        // when a later one fails. Here the third cannot be made: a view stands where its name goes, which reads as a
+        // table that is there only when it can be read (this one cannot: its own table is gone).
+        db_query('DROP TABLE criersboard_follows');
+        db_query('DROP TABLE criersboard_pins');
+        $failing = static function (): void {
+            db_query('CREATE TABLE criersboard_away (a int)');
+            db_query('CREATE VIEW criersboard_pins AS SELECT a FROM criersboard_away');
+            db_query('DROP TABLE criersboard_away');
+            try {
+                criersboard_tables();
+                self::fail('The third table was made.');
+            } catch (\RuntimeException $error) {
+                self::assertSame('Database operation failed.', $error->getMessage());
+            } finally {
+                db_query('DROP VIEW criersboard_pins');
+            }
+        };
+        $failing();
+        self::assertTrue(db_table_exists('criersboard'), 'a table already there stays');
+        self::assertFalse(db_table_exists('criersboard_follows'), 'the one this call made is gone');
+        db_query('DROP TABLE criersboard');
+        $failing();
+        self::assertFalse(db_table_exists('criersboard'));
+        self::assertFalse(db_table_exists('criersboard_follows'));
+        self::assertSame(['criersboard', 'criersboard_follows', 'criersboard_pins'], criersboard_tables());
+        self::assertSame([], criersboard_tables());
+    }
+
+    public function testFollowAndUnfollowAreAtOnceAndEachRefusalChangesNothing(): void
+    {
+        $a = $this->account('CrierFollower');
+        $b = $this->account('CrierFollowed', ['name' => '`2Zed `bthe`b "Loud"']);
+        $locked = $this->account('CrierHeld', ['locked' => 1]);
+        // At level 1 with no dragon kill: following posts nothing, so any player may.
+        self::signIn($a, 1);
+        $mail = db_query('SELECT COUNT(*) AS n FROM mail')[0]['n'];
+        $told = db_query('SELECT * FROM accounts WHERE acctid=?', true, [$b]);
+        self::assertSame(['name' => '`2Zed `bthe`b "Loud"', 'locked' => false], criersboard_follow($b, true));
+        self::assertSame([[$a, $b]], self::follows(), 'one-way');
+        $row = db_query('SELECT followdate FROM criersboard_follows');
+        criersboard_follow($b, true);
+        self::assertSame([[$a, $b]], self::follows(), 'again: nothing changes');
+        self::assertSame($row, db_query('SELECT followdate FROM criersboard_follows'));
+        self::assertSame($mail, db_query('SELECT COUNT(*) AS n FROM mail')[0]['n'], 'no game mail');
+        self::assertSame($told, db_query('SELECT * FROM accounts WHERE acctid=?', true, [$b]), 'the followed player is not told');
+        // Refused, nothing changed: themselves, one not there, a locked one.
+        foreach ([true, false] as $follow) {
+            self::assertSame([409, 'You cannot follow yourself. Nothing was changed.'], self::refused(static fn () => criersboard_follow($a, $follow)));
+            self::assertSame([404, 'There is no such player on the board. Nothing was changed.'], self::refused(static fn () => criersboard_follow($locked + 100000, $follow)));
+        }
+        self::assertSame([404, 'There is no such player on the board. Nothing was changed.'], self::refused(static fn () => criersboard_follow($locked, true)));
+        self::assertSame([[$a, $b]], self::follows());
+        // A locked player can be unfollowed; unfollowing twice changes nothing.
+        self::followed($a, $locked);
+        self::assertTrue(criersboard_follow($locked, false)['locked']);
+        self::assertSame([[$a, $b]], self::follows());
+        criersboard_follow($b, false);
+        criersboard_follow($b, false);
+        self::assertSame([], self::follows());
+        // 500 at most, every row held counted (these name nobody who is there); the 501st refused, one already
+        // followed still answers, and unfollowing makes room.
+        $values = [];
+        for ($n = 1; $n <= 499; $n++) $values[] = '(' . $a . ',' . (2000000 + $n) . ',NOW())';
+        db_query('INSERT INTO criersboard_follows (follower,followed,followdate) VALUES ' . implode(',', $values));
+        criersboard_follow($b, true);
+        $c = $this->account('CrierOneMore');
+        $before = self::follows();
+        self::assertCount(500, $before);
+        self::assertSame([409, 'You already follow 500 players, the most you can. Unfollow someone first. Nothing was changed.'], self::refused(static fn () => criersboard_follow($c, true)));
+        criersboard_follow($b, true);
+        self::assertSame($before, self::follows());
+        criersboard_follow($b, false);
+        criersboard_follow($c, true);
+        self::assertCount(500, self::follows());
+        // A board that is off follows nobody.
+        $user = $GLOBALS['session']['user'];
+        self::manager();
+        self::assertTrue(deactivate_module('criersboard'));
+        $GLOBALS['session']['user'] = $user;
+        try {
+            try { criersboard_follow($b, true); self::fail('Followed while off.'); }
+            catch (\DomainException $error) { self::assertSame('The board is closed.', $error->getMessage()); }
+        } finally { self::manager(); self::assertTrue(activate_module('criersboard')); }
+        self::assertCount(500, self::follows());
+    }
+
+    public function testTheFollowingPageItsOrderItsPagesAndItsTwoEmptyLines(): void
+    {
+        $a = $this->account('CrierFan');
+        $b = $this->account('CrierLoud');
+        $c = $this->account('CrierLouder');
+        $other = $this->account('CrierUnheard');
+        $locked = $this->account('CrierShut', ['locked' => 1]);
+        self::signIn($a);
+        self::row($a, 0, 'My own notice');
+        self::row($other, 0, 'Nobody follows this');
+        // Following no one: Barnaby's line, word for word, and no list.
+        $out = self::followingPage();
+        self::assertStringContainsString("\"Nobody you're listening for yet,\" Barnaby says. \"Find a name you like on the board and follow it. I'll do the shouting.\"",
+            html_entity_decode(strip_tags($out), ENT_QUOTES));
+        self::assertStringContainsString("output(\"`&\\\"Nobody you're listening for yet,\\\"`7 Barnaby says. `&\\\"Find a name you like on the board and follow it. I'll do the shouting.\\\"`0\");",
+            (string)file_get_contents('modules/criersboard.php'), 'with the codes Jim gave');
+        self::assertStringNotContainsString('<ul', $out);
+        self::assertStringNotContainsString('Players you follow', $out);
+        // Following someone, but no notice up (a locked player's is not shown): the Quiet day line, and the players.
+        self::followed($a, $b, $locked);
+        self::row($locked, 0, 'From a locked account');
+        $out = self::followingPage();
+        self::assertStringContainsString('"Quiet day," Barnaby says, and sounds a little disappointed.', html_entity_decode(strip_tags($out), ENT_QUOTES));
+        self::assertStringContainsString('Players you follow', $out);
+        self::assertStringContainsString('Farmboy CrierShut', $out, 'a locked player is listed, to be unfollowed');
+        self::assertStringNotContainsString('rz-comments', $out);
+        // Newest first, 25 to a page, only the followed players' notices, each with its replies.
+        self::followed($a, $c);
+        for ($n = 1; $n <= 27; $n++) $last = self::row($n % 2 ? $b : $c, 0, "Heard $n.", 1000 - $n);
+        self::row($other, $last, 'A reply by someone else');
+        self::row($b, self::row($other, 0, 'Still nobody follows this'), 'Their reply elsewhere');
+        $list = criersboard_followed_notices($a, 1);
+        self::assertSame([27, 1, 2], [$list['total'], $list['page'], $list['pages']]);
+        self::assertSame(array_map(static fn (int $n): string => "Heard $n.", range(27, 3)), array_column($list['rows'], 'comment'));
+        self::assertSame(['Heard 2.', 'Heard 1.'], array_column(criersboard_followed_notices($a, 99)['rows'], 'comment'));
+        $out = self::followingPage();
+        self::assertStringContainsString('Heard 27.', $out);
+        self::assertStringContainsString('A reply by someone else', $out);
+        foreach (['Heard 2.', 'My own notice', 'ody follows this', 'Their reply elsewhere', 'From a locked account'] as $absent) self::assertStringNotContainsString($absent, $out, $absent);
+        self::assertStringContainsString("<a class='button' href='runmodule.php?module=criersboard&amp;op=following&amp;page=2'>Older</a>", $out);
+        self::assertStringContainsString("<input type='hidden' name='from' value='following'>", $out);
+        self::assertSame(25, substr_count($out, "name='text'"), 'a Reply box on each');
+        $out = self::followingPage(2);
+        self::assertStringContainsString('Heard 1.', $out);
+        self::assertStringNotContainsString('Heard 3.', $out);
+        // Players you follow: by name, 25 to a page, each with Unfollow, its pager keeping the notices' page.
+        for ($n = 10; $n <= 34; $n++) self::followed($a, $this->account("CrierMany$n", ['name' => "Aa $n"]));
+        self::assertSame([28, 2], [criersboard_followed_players($a, 1)['total'], criersboard_followed_players($a, 1)['pages']]);
+        $out = self::followingPage(2);
+        self::assertSame(25, substr_count($out, '>Unfollow</button>'));
+        self::assertLessThan(strpos($out, 'Aa 34'), strpos($out, 'Aa 10'));
+        self::assertStringNotContainsString('Farmboy CrierShut', $out);
+        self::assertStringContainsString("href='runmodule.php?module=criersboard&amp;op=following&amp;page=2&amp;players=2'>Older</a>", $out);
+        $out = self::followingPage(1, 2);
+        self::assertSame(3, substr_count($out, '>Unfollow</button>'));
+        self::assertStringContainsString('Farmboy CrierShut', $out);
+        // Below the level: the notices read, with no box.
+        self::signIn($a, 4);
+        self::assertStringNotContainsString("name='text'", self::followingPage());
+    }
+
+    public function testNobodyElseEverSeesWhoFollowsWhom(): void
+    {
+        $a = $this->account('CrierSecret', ['name' => 'Quiet Ann']);
+        $b = $this->account('CrierIdol', ['name' => 'Known Ben']);
+        $c = $this->account('CrierNosy', ['name' => 'Nosy Cat']);
+        self::row($a, 0, 'By Ann');
+        self::row($b, 0, 'By Ben');
+        self::followed($a, $b);
+        // Another player: neither bio, neither notices, nor their own Following page names the other of the two.
+        self::signIn($c);
+        foreach ([[$a, 'Quiet Ann', 'Ben'], [$b, 'Known Ben', 'Ann']] as [$id, $name, $hidden]) {
+            $out = self::shown(static fn () => criersboard_bio($id, $name));
+            self::assertStringNotContainsString($hidden, $out);
+            self::assertStringNotContainsString('id=' . ($id === $a ? $b : $a), $out);
+            self::assertStringContainsString($id === $a ? '<p>Following 1, Followers 0</p>' : '<p>Following 0, Followers 1</p>', $out);
+            self::assertStringContainsString("aria-label='Follow $name'", $out, 'their own relation: they follow neither');
+        }
+        // Whatever the request carries, the Following page is the signed-in player's own.
+        $_GET = ['module' => 'criersboard', 'op' => 'following', 'id' => (string)$a, 'char' => (string)$a, 'follower' => (string)$a, 'acctid' => (string)$a];
+        $_POST += ['id' => (string)$a, 'follower' => (string)$a];
+        $out = self::followingPage();
+        self::assertStringNotContainsString('By Ben', $out);
+        self::assertStringNotContainsString('Known Ben', $out);
+        self::assertStringContainsString("Nobody you're listening for yet", html_entity_decode($out, ENT_QUOTES));
+        // The followed player learns the number and nothing more.
+        self::signIn($b);
+        $out = self::shown(static fn () => criersboard_bio($b, 'Known Ben'));
+        self::assertStringContainsString('<p>Following 0, Followers 1</p>', $out);
+        self::assertStringNotContainsString('Ann', $out);
+        self::assertStringNotContainsString('ollow</button>', $out, 'no button on your own');
+        self::assertStringNotContainsString('Ann', self::shown(static fn () => criersboard_follow_part(criersboard_author($b))));
+        // The follower's own pages, as the account editor shows them to staff: the kept copy of the page and the
+        // player's allowed links name nobody they follow. The names' links lead through this session's own words.
+        self::signIn($a);
+        $GLOBALS['session']['allowednavs'] = [];
+        $out = self::followingPage();
+        self::assertStringContainsString('Known Ben', $out);
+        self::assertStringContainsString('By Ben', $out);
+        self::assertStringNotContainsString('bio.php', $out);
+        $kept = self::keptCopy($out);
+        foreach (['Known Ben', 'By Ben', 'Unfollow', 'op=bio'] as $told) self::assertStringNotContainsString($told, $kept, $told);
+        self::assertStringContainsString(RESURRECTION_SECRET_NOTE, $kept);
+        $links = implode("\n", array_keys($GLOBALS['session']['allowednavs']));
+        self::assertStringNotContainsString('bio.php', $links);
+        self::assertStringNotContainsString('id=', $links);
+        self::assertStringContainsString('op=bio&to=b', $links);
+        self::assertSame([$b], array_values($_SESSION['criersboard_bios']), 'one word a player, kept in the session');
+        // On another player's pages the button is private, and the allowed links are the same whether they follow or not.
+        $seen = [];
+        foreach ([true, false] as $follows) {
+            if (!$follows) criersboard_follow($b, false);
+            $GLOBALS['session']['allowednavs'] = [];
+            $out = self::shown(static fn () => criersboard_bio($b, 'Known Ben'));
+            self::assertStringContainsString($follows ? '>Unfollow</button>' : '>Follow</button>', $out);
+            self::assertStringNotContainsString('ollow</button>', self::keptCopy($out));
+            // The follower's count is another thing: it is Ben's own page that says one fewer.
+            $seen[] = array_keys($GLOBALS['session']['allowednavs']);
+        }
+        self::assertSame($seen[0], $seen[1]);
+    }
+
+    public function testTheCountsLeaveOutLockedAccountsAndALockedPlayersBioOffersOnlyUnfollow(): void
+    {
+        $a = $this->account('CrierCounted');
+        $b = $this->account('CrierCounter');
+        $locked = $this->account('CrierBarred', ['locked' => 1]);
+        self::followed($a, $b, $locked);
+        self::followed($b, $a);
+        self::followed($locked, $a, $b);
+        self::assertSame(['following' => 1, 'followers' => 1], criersboard_counts($a));
+        self::assertSame(['following' => 1, 'followers' => 1], criersboard_counts($b));
+        // Every bio page has the foot, a locked player's too: Unfollow if you follow them, never Follow.
+        self::signIn($a);
+        $GLOBALS['session']['allowednavs'] = [];
+        $out = self::shown(static fn () => criersboard_bio($locked, 'x'));
+        self::assertStringContainsString('<p>Following 2, Followers 1</p>', $out);
+        self::assertStringContainsString('>Unfollow</button>', $out);
+        $links = array_keys($GLOBALS['session']['allowednavs']);
+        self::signIn($b);
+        $GLOBALS['session']['allowednavs'] = [];
+        $none = self::shown(static fn () => criersboard_bio($locked, 'x'));
+        self::assertStringNotContainsString('ollow</button>', $none);
+        // What staff can see of the two pages is the same, so neither tells who follows the locked player.
+        self::assertSame(self::keptCopy($out), self::keptCopy($none));
+        self::assertSame($links, array_keys($GLOBALS['session']['allowednavs']));
+    }
+
+    public function testNewRepliesAreSaidUntilThePageIsOpened(): void
+    {
+        $a = $this->account('CrierAsked');
+        $b = $this->account('CrierAnswers');
+        $locked = $this->account('CrierGagged');
+        $line = '>New replies to your notices</a>';
+        $board = static fn (): string => self::shown(static fn () => criersboard_board(null, 1, 1, criersboard_settings()));
+        $open = static fn (int $page = 1): string => self::shown(static fn () => criersboard_replies_page(null, $page, criersboard_settings()));
+        self::signIn($a);
+        self::assertStringContainsString('Nobody has replied to your notices yet.', $open());
+        $first = self::row($a, 0, 'First question', 50);
+        $second = self::row($a, 0, 'Second question', 40);
+        $quiet = self::row($a, 0, 'Unanswered question', 30);
+        // The player's own reply, a locked player's, and a reply on someone else's notice: none is new.
+        self::row($a, $quiet, 'My own reply');
+        self::row($b, self::row($b, 0, 'Not yours'), 'Not on yours');
+        $gagged = self::row($locked, $quiet, 'A locked reply');
+        db_query('UPDATE accounts SET locked=1 WHERE acctid=?', true, [$locked]);
+        self::assertStringNotContainsString($line, $board());
+        self::assertStringContainsString('Nobody has replied to your notices yet.', $open());
+        // Another player's: said, as a link to the page, until its first page is opened; reading the board changes nothing.
+        self::row($b, $second, 'Answer to the second', 20);
+        $newest = self::row($b, $first, 'Answer to the first', 10);
+        foreach ([1, 2] as $time) self::assertStringContainsString("href='runmodule.php?module=criersboard&amp;op=replies'" . $line, $board());
+        self::signIn($b);
+        self::assertStringNotContainsString($line, $board(), 'only the notice\'s author');
+        self::signIn($a);
+        $out = $open();
+        self::assertLessThan(strpos($out, 'Second question'), strpos($out, 'First question'), 'the newest reply first, not the newest notice');
+        self::assertStringNotContainsString('Unanswered question', $out);
+        self::assertStringContainsString("<input type='hidden' name='from' value='replies'>", $out);
+        self::assertSame((string)$newest, (string)get_module_pref('repliesseen', 'criersboard', $a));
+        self::assertStringNotContainsString($line, $board());
+        // Only up: a lower id, as a slower page would bring, is not stored.
+        criersboard_seen($gagged);
+        $GLOBALS['module_prefs'] = [];
+        criersboard_seen($newest - 1);
+        self::assertSame([['value' => (string)$newest]], db_query("SELECT value FROM module_userprefs WHERE modulename='criersboard' AND setting='repliesseen' AND userid=?", true, [$a]));
+        // Back with a newer one.
+        self::row($b, $second, 'One more answer');
+        self::assertStringContainsString($line, $board());
+        // 25 to a page; only the first page clears it.
+        for ($n = 1; $n <= 24; $n++) self::row($b, self::row($a, 0, "Question $n."), "Answer $n.");
+        $open(2);
+        self::assertStringContainsString($line, $board());
+        self::assertSame([26, 2], [criersboard_replied_notices($a, 1)['total'], criersboard_replied_notices($a, 1)['pages']]);
+        self::assertSame(['First question'], array_column(criersboard_replied_notices($a, 2)['rows'], 'comment'));
+        $open();
+        self::assertStringNotContainsString($line, $board());
+    }
+
+    public function testPinningAndDeletingAndPinningAgainIsLimited(): void
+    {
+        $a = $this->account('CrierChurn');
+        self::signIn($a);
+        for ($n = 1; $n <= 5; $n++) criersboard_delete(criersboard_pin(0, "Churn $n")['id']);
+        self::assertSame([], self::board());
+        self::assertSame([$a, $a, $a, $a, $a], self::pins(), 'one row a pin, kept when the notice goes');
+        $limited = criersboard_pin(0, 'Churn 6');
+        self::assertSame('limited', $limited['result']);
+        self::assertGreaterThan(590, $limited['wait']);
+        self::assertSame([], self::board());
+        self::assertCount(5, self::pins(), 'a refusal is not a pin');
+        // Once the window has passed: pinned.
+        db_query('UPDATE criersboard_pins SET pindate=?', true, [date('Y-m-d H:i:s', time() - 601)]);
+        self::assertSame('pinned', criersboard_pin(0, 'Churn 6')['result']);
+        self::assertCount(6, self::pins(), 'no window longer than a day needs them, but these are minutes old');
+        // A pin takes the author's times older than a day, and nobody else's; a reply counts as a notice does.
+        $b = $this->account('CrierChurnTwo');
+        self::pinned($b, 90000);
+        db_query('UPDATE criersboard_pins SET pindate=? WHERE author=?', true, [date('Y-m-d H:i:s', time() - 86500), $a]);
+        criersboard_pin((int)self::board()[0]['noticeid'], 'A reply');
+        self::assertSame([$b, $a], self::pins());
+        // With the longest window the setting allows, a time just inside it still counts.
+        set_module_setting('postlimit', '1', 'criersboard');
+        set_module_setting('postwindow', '86400', 'criersboard');
+        db_query('UPDATE criersboard_pins SET pindate=? WHERE author=?', true, [date('Y-m-d H:i:s', time() - 86000), $a]);
+        self::assertSame('limited', criersboard_pin(0, 'Too soon')['result']);
+        // The pin and its time are one transaction: when the time cannot be written, nothing is pinned.
+        set_module_setting('postlimit', '100', 'criersboard');
+        $before = self::board();
+        db_query('RENAME TABLE criersboard_pins TO criersboard_pins_away');
+        try {
+            db_query('CREATE TABLE criersboard_pins (author int, pindate datetime, pinid int NOT NULL)');
+            try { criersboard_pin(0, 'Half'); self::fail('Pinned without its time.'); }
+            catch (\RuntimeException $error) { self::assertSame('Database operation failed.', $error->getMessage()); }
+        } finally {
+            db_query('DROP TABLE IF EXISTS criersboard_pins');
+            db_query('RENAME TABLE criersboard_pins_away TO criersboard_pins');
+        }
+        self::assertSame($before, self::board());
+    }
+
+    public function testANameIsEscapedOnEachNewPage(): void
+    {
+        $name = '`2<script>x</script> "Q" & \'s `z``';
+        $a = $this->account('CrierPlain');
+        $b = $this->account('CrierHostile', ['name' => $name]);
+        self::followed($a, $b);
+        self::row($b, 0, 'By the hostile name');
+        self::row($b, self::row($a, 0, 'Mine'), 'Their reply');
+        self::signIn($a);
+        $pages = [
+            'following' => self::followingPage(),
+            'replies' => self::shown(static fn () => criersboard_replies_page(null, 1, criersboard_settings())),
+            'bio' => self::shown(static fn () => criersboard_bio($b, $name)),
+            'part' => self::shown(static fn () => criersboard_follow_part(criersboard_author($b), 'You now follow ' . full_sanitize($name) . '.')),
+        ];
+        foreach ($pages as $page => $out) {
+            self::assertStringNotContainsString('<script', $out, $page);
+            self::assertStringNotContainsString('</script', $out, $page);
+            self::assertStringContainsString('&lt;script&gt;x&lt;/script&gt; &quot;Q&quot; &amp; ', $out, $page);
+            self::assertStringNotContainsString('`2', $out, "$page: a colour code is never shown as typed");
+            // No quote of the name ends an attribute: every tag parses, and the only elements are the board's.
+            preg_match_all('/<([a-z0-9]+)/', $out, $tags);
+            self::assertSame([], array_values(array_diff(array_unique($tags[1]), ['h3', 'p', 'a', 'ul', 'li', 'nav', 'span', 'div', 'form', 'input', 'button', 'label', 'img', 'time', 'br'])), $page);
+        }
+        foreach (['following', 'bio', 'part'] as $page) {
+            self::assertStringContainsString("aria-label='Unfollow &lt;script&gt;x&lt;/script&gt; &quot;Q&quot; &amp; &#039;s ", $pages[$page], $page);
+        }
+        self::assertStringContainsString('You now follow &lt;script&gt;x&lt;/script&gt; &quot;Q&quot; &amp; &#039;s ', $pages['part']);
     }
 
     public function testTheVillageLinkAndTheScene(): void

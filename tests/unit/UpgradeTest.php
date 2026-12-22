@@ -38,6 +38,7 @@ final class UpgradeTest extends TestCase
     private const string CITIES = '- step 0012-cities: Install the bundled module Multiple Cities (cities), inactive';
     private const string GALLERY = "- step 0013-gallery: Install and activate the bundled module Thornquill's Gallery (gallery)";
     /** Step 0014's line in a list of pending steps (Maintenance task 39). */
+    private const array CRIERSBOARD_TABLES = ['criersboard', 'criersboard_follows', 'criersboard_pins'];
     private const string CRIERSBOARD = "- step 0014-criersboard: Install the bundled module The Crier's Board (criersboard), inactive";
     private static ?string $config = null;
 
@@ -615,38 +616,39 @@ final class UpgradeTest extends TestCase
     /**
      * Step 0014 (Maintenance task 39): The Crier's Board, which the fresh install installs and leaves inactive, as it is
      * not on resurrection_recommended_modules() (Jim's decisions of 2026-12-19 and 2026-12-21). Its step also makes the
-     * module's own table, criersboard, from the module's _install(): a database from before it has no such table, so
-     * undoing the step drops it (empty in the installed test database), and putting the rows back makes it again.
+     * module's own tables (criersboard, and since maintenance task 40 criersboard_follows and criersboard_pins) from the
+     * module's _install(): a database from before it has no such table, so undoing the step drops them (empty in the
+     * installed test database), and putting the rows back makes them again.
      * @param array{tables: array<string, mixed>, rows: array<string, list<string>>} $snapshot
      * @return array{tables: array<string, mixed>, rows: array<string, list<string>>}
      */
     private static function withoutCriersboard(array $snapshot): array
     {
         $snapshot = self::withoutModule($snapshot, 'criersboard');
-        unset($snapshot['tables']['criersboard'], $snapshot['rows']['criersboard']);
+        foreach (self::CRIERSBOARD_TABLES as $table) unset($snapshot['tables'][$table], $snapshot['rows'][$table]);
         return $snapshot;
     }
     private static function undoCriersboard(): void
     {
-        self::assertTrue(db_table_exists('criersboard'), 'Fixture invalid: the criersboard table is missing.');
-        self::assertSame([], db_query('SELECT noticeid FROM criersboard'), 'Fixture invalid: the board holds notices.');
+        foreach (self::CRIERSBOARD_TABLES as $table) {
+            self::assertTrue(db_table_exists($table), "Fixture invalid: the $table table is missing.");
+            self::assertSame([], db_query('SELECT * FROM ' . db_identifier($table)), "Fixture invalid: $table holds rows.");
+        }
         self::undoModule('criersboard', '0014-criersboard', '1.0', "The Crier's Board");
-        db_query('DROP TABLE criersboard');
+        foreach (self::CRIERSBOARD_TABLES as $table) db_query('DROP TABLE ' . db_identifier($table));
     }
     private static function keepCriersboard(): void
     {
-        self::assertTrue(db_table_exists('criersboard'), 'step 0014-criersboard made the criersboard table');
+        foreach (self::CRIERSBOARD_TABLES as $table) self::assertTrue(db_table_exists($table), "step 0014-criersboard made the $table table");
         self::keepModule('criersboard', '0014-criersboard', '0', "The Crier's Board");
     }
     private static function restoreCriersboard(): void
     {
         if (!isset(self::$installedModules['criersboard'])) return;
         self::restoreModule('criersboard');
-        if (!db_table_exists('criersboard')) {
-            require_once dirname(__DIR__, 2) . '/lib/tabledescriptor.php';
-            require_once dirname(__DIR__, 2) . '/modules/criersboard.php';
-            criersboard_tables();
-        }
+        require_once dirname(__DIR__, 2) . '/lib/tabledescriptor.php';
+        require_once dirname(__DIR__, 2) . '/modules/criersboard.php';
+        criersboard_tables();
     }
 
     /**
@@ -1908,9 +1910,9 @@ final class UpgradeTest extends TestCase
     public function testCriersboardStepInstallsTheModuleInactiveWithItsTableAndAFailureLeavesNothingHalfMade(): void
     {
         // Maintenance task 39 (Jim's decisions of 2026-12-19 and 2026-12-21): The Crier's Board is bundled and off by
-        // default, with a table of its own. The fresh install installs it, makes the table and leaves it inactive; a
+        // default, with three tables of its own (one until maintenance task 40). The fresh install installs it, makes the tables and leaves it inactive; a
         // database installed before has neither, and a module upgrade only raises the version of an installed module.
-        // Step 0014 makes the table, then installs the module through the fresh install's own function in one
+        // Step 0014 makes the tables, then installs the module through the fresh install's own function in one
         // transaction, and activates nothing, so the upgraded database holds what a fresh install does. A failure inside
         // the transaction leaves nothing half made: no row, setting or hook, and no table the run made (a table already
         // there stays). A rerun then finishes the step. A row already there is left alone, and a rerun changes nothing.
@@ -1940,12 +1942,12 @@ final class UpgradeTest extends TestCase
             self::undoCriersboard();
             $old = resurrection_database_snapshot();
             self::assertSame([], db_query("SELECT modulename FROM modules WHERE modulename='criersboard'"));
-            self::assertFalse(db_table_exists('criersboard'));
+            foreach (self::CRIERSBOARD_TABLES as $table) self::assertFalse(db_table_exists($table), $table);
             self::assertSame(['Pending:', self::CRIERSBOARD, 'Dry run: nothing was changed.'], $this->upgrade($real, false));
             self::assertSame($old, resurrection_database_snapshot());
-            // A failure: nothing half made, the table it made dropped again.
+            // A failure: nothing half made, the tables it made dropped again.
             $failing();
-            self::assertFalse(db_table_exists('criersboard'), 'the table the failed run made is gone');
+            foreach (self::CRIERSBOARD_TABLES as $table) self::assertFalse(db_table_exists($table), "the $table table the failed run made is gone");
             self::assertSame($old, resurrection_database_snapshot(), 'a failed step leaves no row, setting, hook or table');
             // A failure with the table already there (as a host who made it by hand would leave it): the table stays,
             // empty, and nothing else is made.
@@ -1953,16 +1955,38 @@ final class UpgradeTest extends TestCase
             $table = resurrection_database_snapshot();
             $failing();
             self::assertSame($table, resurrection_database_snapshot(), 'a failed step keeps a table it did not make');
+            // Maintenance task 40: with only the first there, the failure drops the two this run made, and only those.
+            db_query('DROP TABLE criersboard_follows');
+            db_query('DROP TABLE criersboard_pins');
+            $table = resurrection_database_snapshot();
+            $failing();
+            self::assertSame($table, resurrection_database_snapshot(), 'a failed step drops exactly the tables it made');
             db_query('DROP TABLE criersboard');
             self::assertSame($old, resurrection_database_snapshot());
+            // And a failure while the second is being made (a view that cannot be read stands at its name): the first,
+            // just made, is dropped, and there is no row, setting or hook.
+            db_query('CREATE TABLE criersboard_away (a int)');
+            db_query('CREATE VIEW criersboard_follows AS SELECT a FROM criersboard_away');
+            db_query('DROP TABLE criersboard_away');
+            try {
+                $step();
+                self::fail('The step went on without its second table.');
+            } catch (\RuntimeException $error) {
+                self::assertSame('Database operation failed.', $error->getMessage());
+            } finally {
+                db_query('DROP VIEW IF EXISTS criersboard_follows');
+            }
+            self::assertSame($old, resurrection_database_snapshot(), 'a failure on the second table leaves nothing');
             // The rerun finishes it.
             self::assertSame(['Pending:', self::CRIERSBOARD, 'Applying:', '- applied and recorded step 0014-criersboard',
                 'Upgrade complete: applied 1 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             $after = resurrection_database_snapshot();
             unset($old['rows']['upgrade_steps'], $after['rows']['upgrade_steps']);
             self::assertSame(self::withoutCriersboard($old), self::withoutCriersboard($after), 'no other table changed');
-            self::assertSame($original['tables']['criersboard'], $after['tables']['criersboard'], 'the table is the fresh install\'s');
-            self::assertSame([], $after['rows']['criersboard'], 'and empty');
+            foreach (self::CRIERSBOARD_TABLES as $table) {
+                self::assertSame($original['tables'][$table], $after['tables'][$table], "$table is the fresh install's");
+                self::assertSame([], $after['rows'][$table], "$table is empty");
+            }
             self::assertSame('0', (string)db_query("SELECT active FROM modules WHERE modulename='criersboard'")[0]['active'], 'step 0014 activated nothing');
             self::keepCriersboard();
             self::assertSame($fresh, self::withoutLedgerTimes());
@@ -1991,14 +2015,15 @@ final class UpgradeTest extends TestCase
         // nothing, and makes or drops only the module's own table.
         $source = (string)file_get_contents($real . '/0014-criersboard.php');
         self::assertStringContainsString("resurrection_install_bundled_module('criersboard');", $source);
-        self::assertStringContainsString('criersboard_tables();', $source);
+        self::assertStringContainsString('$made = criersboard_tables();', $source);
         self::assertStringNotContainsString('resurrection_activate_installed_modules', $source);
         self::assertStringNotContainsString('activate_module', $source);
         self::assertStringContainsString('beginTransaction()', $source);
         self::assertStringContainsString('->commit()', $source);
         self::assertStringContainsString('->rollBack()', $source);
-        self::assertSame(1, substr_count($source, 'DROP TABLE'));
-        self::assertStringContainsString("'DROP TABLE IF EXISTS ' . db_prefix('criersboard')", $source);
+        // Since maintenance task 40 it drops exactly the tables criersboard_tables() returned, through the module.
+        self::assertSame(0, substr_count($source, 'DROP TABLE'));
+        self::assertSame(1, substr_count($source, 'criersboard_drop_tables($made);'));
         foreach (['UPDATE', 'DELETE', 'REPLACE', 'ALTER', 'INSERT', 'set_module_setting', 'module_addhook'] as $own) self::assertStringNotContainsString($own, $source);
     }
 

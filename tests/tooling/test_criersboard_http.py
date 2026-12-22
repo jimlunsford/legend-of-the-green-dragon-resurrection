@@ -7,6 +7,11 @@ the limit's refusal, 429 with Retry-After, Barnaby's line, the reason in plain w
 read-only; a player below the level reading the board and told from which level; the bio page's foot and the player's
 page; and Barnaby's leaving line. No page carries an inline style or script.
 
+Since maintenance task 40 (docs/history/maintenance/MAINT40-20261221.md): a second player followed from their bio page and
+unfollowed from the Following page, each a POST whose replay is 409; the pages the changes come back to; the new-replies
+line; and the page the game keeps of the follower, and the follower's allowed links, which the account editor shows to
+staff, naming nobody they follow.
+
 The server runs on a symlinked copy of the tree with its own configuration file, on the installed test database the
 shard's install left, with mail going to a capture (mail_capture.py). The class turns the board on and puts it back off,
 and removes the account and the board's rows it made.
@@ -31,6 +36,7 @@ from test_account_mail_http import Client  # noqa: E402
 
 PASSWORD = 'Synthetic crier password'
 LOGIN = 'CriersBoardHttpPlayer'
+OTHER = 'CriersBoardHttpOther'
 CSRF = re.compile(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})')
 BOARD = 'runmodule.php?module=criersboard'
 # The board's own link on a page (its Read the board again, a refusal's Return to the board), as the page offers it.
@@ -46,6 +52,8 @@ CREDIT = "This board is built from Bonumark Stream, software for running your ow
 def text(body):
     """The page's words, tags out, entities read, spaces collapsed (none before a comma or a full stop a tag ended at)."""
     return re.sub(r' ([,.])', r'\1', re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', body))))
+
+SECRET_NOTE = '<p class="rz-secret-note">A secret was shown here once. It is not kept, so it cannot be shown again.</p>'
 
 
 class CriersBoardHttpTests(unittest.TestCase):
@@ -80,6 +88,7 @@ class CriersBoardHttpTests(unittest.TestCase):
         cls.server, cls.port = start_php_server(arguments, cls.tree, cls.tree, environment, work / 'server.out')
         cls.hash = cls.php_eval("echo password_hash(" + json.dumps(PASSWORD) + ", PASSWORD_BCRYPT, ['cost' => 4]);")
         cls.acctid = None
+        cls.made = []
         cls.active = cls.query("SELECT active FROM modules WHERE modulename='criersboard'")[0]['active']
         if cls.query('SELECT noticeid FROM criersboard'):
             raise RuntimeError('Fixture invalid: the board holds notices.')
@@ -87,16 +96,23 @@ class CriersBoardHttpTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         try:
-            cls.query('DELETE FROM criersboard')
+            for table in ('criersboard', 'criersboard_follows', 'criersboard_pins'):
+                cls.query('DELETE FROM ' + table)
+            cls.query("DELETE FROM module_userprefs WHERE modulename='criersboard' AND setting='repliesseen'")
             cls.query("UPDATE modules SET active=? WHERE modulename='criersboard'", [cls.active])
-            if cls.acctid is not None:
-                cls.query('DELETE FROM accounts_output WHERE acctid=?', [cls.acctid])
-                cls.query('DELETE FROM accounts WHERE acctid=?', [cls.acctid])
+            for acctid in cls.made:
+                cls.query('DELETE FROM accounts_output WHERE acctid=?', [acctid])
+                cls.query('DELETE FROM accounts WHERE acctid=?', [acctid])
         finally:
             cls.server.terminate()
             cls.server.wait(timeout=10)
             cls.mail.cleanup()
             cls.work.cleanup()
+
+    def setUp(self):
+        for table in ('criersboard', 'criersboard_follows', 'criersboard_pins'):
+            self.query('DELETE FROM ' + table)
+        self.error_log.write_text('')
 
     def tearDown(self):
         self.assertEqual('', self.error_log.read_text(), 'PHP logged an error')
@@ -116,22 +132,23 @@ class CriersBoardHttpTests(unittest.TestCase):
                                 timeout=60, env=dict(os.environ, ROOT=str(ROOT), CONFIG=str(cls.config)))
         return php_json(result, 'Fixture query')
 
-    def signed_in(self):
+    def signed_in(self, login=LOGIN):
         """A level 5 player seen now (no new day waits), in the capital, signed in in a new browser: the client."""
         village = self.query("SELECT value FROM settings WHERE setting='villagename'")[0]['value']
-        values = {'login': LOGIN, 'name': 'Farmboy ' + LOGIN, 'password': self.hash, 'emailaddress': '', 'emailverified': '', 'superuser': 0,
-                  'locked': 0, 'emailvalidation': '', 'lastip': '192.0.2.39', 'uniqueid': hashlib.md5(LOGIN.encode()).hexdigest(),
+        values = {'login': login, 'name': 'Farmboy ' + login, 'password': self.hash, 'emailaddress': '', 'emailverified': '', 'superuser': 0,
+                  'locked': 0, 'emailvalidation': '', 'lastip': '192.0.2.39', 'uniqueid': hashlib.md5(login.encode()).hexdigest(),
                   'regdate': '2026-12-21 00:00:00', 'restorepage': 'village.php', 'badguy': '', 'companions': 'a:0:{}', 'allowednavs': 'a:1:{s:11:"village.php";b:1;}',
                   'specialmisc': '', 'bufflist': 'a:0:{}', 'dragonpoints': 'a:0:{}', 'prefs': 'a:0:{}', 'donationconfig': '', 'race': 'Human',
                   'specialty': 'TS', 'turns': 10, 'level': 5, 'location': village}
-        self.query('DELETE FROM accounts WHERE login=?', [LOGIN])
+        self.query('DELETE FROM accounts WHERE login=?', [login])
         self.query('INSERT INTO accounts (' + ','.join('`' + k + '`' for k in values) + ',laston,lasthit,lastmotd) VALUES ('
                    + ','.join('?' * len(values)) + ',NOW(),NOW(),NOW())', list(values.values()))
-        type(self).acctid = int(self.query('SELECT acctid FROM accounts WHERE login=?', [LOGIN])[0]['acctid'])
+        type(self).acctid = int(self.query('SELECT acctid FROM accounts WHERE login=?', [login])[0]['acctid'])
+        self.made.append(self.acctid)
         self.query("INSERT INTO accounts_output (acctid,output) VALUES (?,'')", [self.acctid])
         client = Client(self.port)
         _, _, home = client.request('home.php')
-        status, headers, _ = client.request('login.php', {'csrf_token': CSRF.search(home).group(1), 'name': LOGIN, 'password': PASSWORD})
+        status, headers, _ = client.request('login.php', {'csrf_token': CSRF.search(home).group(1), 'name': login, 'password': PASSWORD})
         self.assertEqual((303, 'village.php'), (status, headers.get('Location')))
         return client, village
 
@@ -240,13 +257,21 @@ class CriersBoardHttpTests(unittest.TestCase):
         status, _, again = client.request(action, fields)
         self.assertEqual(409, status)
         self.assertEqual(rows, self.rows())
+        # Deleting frees no place (maintenance task 40): the limit counts what was pinned, not what is left.
+        action, fields = self.form(body, 'post')
+        status, headers, refused = client.request(action, dict(fields, text='Pinned, deleted and pinned again'))
+        self.assertEqual(429, status, text(refused)[-800:])
+        self.assertIn(int(headers['Retry-After']), range(1, 601))
+        self.assertEqual(rows, self.rows())
         # The bio page: the player's notices at its foot, and the way to all of them, the player's page.
-        _, body = self.page(client, self.link(body, BOARD_AGAIN))
+        _, body = self.page(client, self.link(refused, BOARD_AGAIN))
         bio = self.link(body, r'bio\.php\?char=' + str(self.acctid))
         _, body = self.page(client, bio)
         words = text(body)
         self.assertIn("Notices on the Crier's Board", words)
         self.assertIn('Notice 2', words)
+        self.assertIn('Following 0, Followers 0', words)
+        self.assertNotRegex(body, r'>(?:Follow|Unfollow)</button>', 'none on your own')
         self.assertIn(f"All of Farmboy {LOGIN}'s notices (3)", words)
         _, body = self.page(client, self.link(body, r'module=criersboard&amp;op=notices&amp;id=' + str(self.acctid)))
         words = text(body)
@@ -265,6 +290,183 @@ class CriersBoardHttpTests(unittest.TestCase):
         self.assertIn('Behind you, Barnaby starts reading the board aloud to a pigeon.', text(body))
         self.assertIn('village.php', body)
         self.assertIn(village, text(body))
+
+    def follows(self):
+        return [(int(r['follower']), int(r['followed'])) for r in self.query('SELECT follower,followed FROM criersboard_follows ORDER BY follower,followed')]
+
+    def kept(self, acctid):
+        """What the account editor can show of a player's page: the page the game kept, and the allowed links."""
+        page = self.query('SELECT output FROM accounts_output WHERE acctid=?', [acctid])[0]['output']
+        return page, self.query('SELECT allowednavs FROM accounts WHERE acctid=?', [acctid])[0]['allowednavs']
+
+    def keys(self, body):
+        keys = json.loads(html.unescape(re.search(r"data-rz-keys='([^']*)'", body).group(1)))
+        self.assertEqual(len(keys), len({entry[0] for entry in keys}), 'every key on the page is one link\'s')
+        return {entry[0]: entry[2] for entry in keys}
+
+    def test_a_locked_players_bio_keeps_the_same_page_followed_or_not(self):
+        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        _, _ = self.signed_in(OTHER)
+        them = self.acctid
+        client, _ = self.signed_in()
+        me = self.acctid
+        self.query("INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,0,'Soon gone',NOW())", [them])
+        feet = []
+        for follows in (True, False):
+            self.query('DELETE FROM criersboard_follows')
+            if follows:
+                self.query('INSERT INTO criersboard_follows (follower,followed,followdate) VALUES (?,?,NOW())', [me, them])
+            # Their name's link, taken from the board while they are not locked; then they are.
+            self.query('UPDATE accounts SET locked=0 WHERE acctid=?', [them])
+            path = 'village.php'
+            if not follows:  # A bio's way back from the board is the warrior list; the village from there.
+                _, body = self.page(client, self.link(body, r'list\.php'))
+                path = self.link(body, r'village\.php')
+            _, body = self.page(client, path)
+            _, body = self.page(client, self.link(body, r'runmodule\.php\?module=criersboard&amp;c='))
+            self.query('UPDATE accounts SET locked=1 WHERE acctid=?', [them])
+            _, body = self.page(client, self.link(body, r'bio\.php\?char=' + str(them) + '&'))
+            self.assertIn('Following 0, Followers ' + ('1' if follows else '0'), text(body))
+            self.assertEqual(follows, '>Unfollow</button>' in body)
+            self.assertNotIn('>Follow</button>', body)
+            kept, _ = self.kept(me)
+            self.assertEqual(1, kept.count(SECRET_NOTE), 'the note, once')
+            self.assertNotIn('<!--rz-secret-->', kept)
+            # The board's foot: from its heading to the end of the note.
+            foot = kept[kept.index('Notices on the Crier'):kept.index(SECRET_NOTE) + len(SECRET_NOTE)]
+            feet.append(re.sub(r'Followers \d+', 'Followers N', foot))
+        self.assertEqual(feet[0], feet[1])
+
+    def test_follows_the_following_page_and_new_replies(self):
+        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        other, _ = self.signed_in(OTHER)
+        them = self.acctid
+        client, _ = self.signed_in()
+        me = self.acctid
+        name = 'Farmboy ' + OTHER
+        self.query("INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,0,'Heard by those who listen',NOW())", [them])
+        notice = int(self.query('SELECT noticeid FROM criersboard')[0]['noticeid'])
+        # The board's navigation: Following and Replies to your notices, each with a key of its own.
+        _, body = self.page(client, 'village.php')
+        _, body = self.page(client, self.link(body, BOARD_AGAIN))
+        keys = self.keys(body)
+        self.assertIn('op=following', keys['F'])
+        self.assertIn('op=replies', keys['P'])
+        self.assertNotIn('New replies to your notices', text(body))
+        # Following no one: Barnaby's line.
+        _, body = self.page(client, self.link(body, r'op=following'))
+        self.assertIn('"Nobody you\'re listening for yet," Barnaby says. "Find a name you like on the board and follow it. I\'ll do the shouting."', text(body))
+        self.keys(body)
+        # From the other player's bio page: Follow, which ends on their notices page and says so.
+        _, body = self.page(client, self.link(body, BOARD_AGAIN))
+        _, body = self.page(client, self.link(body, r'bio\.php\?char=' + str(them)))
+        self.assertIn('Following 0, Followers 0', text(body))
+        action, fields = self.form(body, 'follow', ('id', str(them)))
+        _, body = self.page(client, action, data=fields)
+        words = text(body)
+        self.assertIn(f'You now follow {name}.', words)
+        self.assertIn(f'Notices pinned by {name}', words)
+        self.assertEqual([(me, them)], self.follows())
+        page, links = self.kept(me)
+        self.assertNotIn('You now follow', page)
+        self.assertNotRegex(page, r'>(?:Follow|Unfollow)</button>')
+        for where in (page, links.replace('op=follow"', '').replace('op=unfollow"', '')):
+            self.assertNotRegex(where, r'(?i)op(?:=|%3D)(?:un)?follow\b', 'nor the address it was opened with')
+        self.assertIn('op=follow"', links)
+        self.assertIn('op=unfollow"', links)
+        unfollow = self.form(body, 'unfollow', ('id', str(them)))
+        # The same POST again: refused, 409, nothing changed.
+        status, _, again = client.request(action, fields)
+        self.assertEqual(409, status)
+        self.assertIn('That action has expired. Nothing was changed.', text(again))
+        self.assertEqual([(me, them)], self.follows())
+        # Refused in plain words, nothing changed: yourself, one not there, and an id that is no whole number.
+        for sent, expected, said in ((str(me), 409, 'You cannot follow yourself. Nothing was changed.'),
+                                     (str(them + 100000), 404, 'There is no such player on the board. Nothing was changed.'),
+                                     ('1 OR 1=1', 400, 'That request cannot be read. Nothing was changed.')):
+            _, body = self.page(client, self.link(body, r'(?:village\.php|module=criersboard&amp;c=)'))
+            if 'criersboard-notice' not in body:
+                _, body = self.page(client, self.link(body, BOARD_AGAIN))
+            _, body = self.page(client, self.link(body, r'bio\.php\?char=' + str(them)))
+            action, fields = self.form(body, 'unfollow', ('id', str(them)))
+            status, _, body = client.request(action, dict(fields, id=sent))
+            self.assertEqual(expected, status, text(body)[-800:])
+            self.assertIn(said, text(body))
+            self.assertEqual([(me, them)], self.follows())
+        # The Following page: the notice, a Reply box, Players you follow. What the game keeps of it names nobody.
+        _, body = self.page(client, self.link(body, BOARD_AGAIN))
+        _, body = self.page(client, self.link(body, r'op=following'))
+        words = text(body)
+        self.assertIn('Heard by those who listen', words)
+        self.assertIn('Players you follow', words)
+        self.assertIn('assets/scenes/village.svg', body)
+        self.keys(body)
+        page, links = self.kept(me)
+        for told in (OTHER, 'Heard by those who listen', 'Unfollow', 'rz-secret-->'):
+            self.assertNotIn(told, page)
+        self.assertNotIn('bio.php', links)
+        self.assertNotIn('id=', links)
+        # A reply made there comes back there; a foreign value in the field is ignored, and the board shows.
+        action, fields = self.form(body, 'reply', ('notice', str(notice)))
+        self.assertEqual('following', fields['from'])
+        _, body = self.page(client, action, data=dict(fields, text='Heard you.'))
+        words = text(body)
+        self.assertIn('Barnaby pins your note beneath the other, at a respectful angle.', words)
+        self.assertIn('Players you follow', words)
+        self.assertIn('Heard you.', words)
+        action, fields = self.form(body, 'reply', ('notice', str(notice)))
+        status, headers, body = client.request(action, dict(fields, text='Heard you twice.', **{'from': 'https://evil.example/following'}))
+        self.assertEqual((200, None), (status, headers.get('Location')))
+        self.assertNotIn('evil.example', body)
+        self.assertIn('Recent', text(body))
+        self.assertNotIn('Players you follow', text(body))
+        # A delete made on the Following page comes back to it as well.
+        _, body = self.page(client, self.link(body, r'op=following'))
+        action, fields = self.form(body, 'delete')
+        self.assertEqual('following', fields['from'])
+        _, body = self.page(client, action, data=fields)
+        self.assertIn('Players you follow', text(body))
+        self.assertEqual(2, len(self.rows()))
+        # A name there leads to the bio page, by an address that names nobody.
+        there = self.link(body, r'op=bio')
+        self.assertRegex(there, r'\Arunmodule\.php\?module=criersboard&op=bio&to=b[0-9a-f]{16}\Z')
+        status, headers, _ = client.request(there)
+        self.assertEqual(('bio.php?char=' + str(them)), headers.get('Location'), status)
+        _, bio = self.page(client, headers['Location'])
+        self.assertIn('Following 0, Followers 1', text(bio))
+        # The other player: told of the replies until the page is opened, and never of the follow.
+        _, body = self.page(other, 'village.php')
+        self.assertNotIn(LOGIN, text(body))
+        _, body = self.page(other, self.link(body, BOARD_AGAIN))
+        self.assertIn('New replies to your notices', text(body))
+        _, body = self.page(other, self.link(body, r'op=replies'))
+        words = text(body)
+        self.assertIn('Heard by those who listen', words)
+        self.assertIn('Heard you', words)
+        self.keys(body)
+        action, fields = self.form(body, 'reply', ('notice', str(notice)))
+        self.assertEqual('replies', fields['from'])
+        _, body = self.page(other, action, data=dict(fields, text='Good.'))
+        self.assertRegex(body, r"<h3 class='rz-bios-heading'>Replies to your notices</h3>")
+        _, body = self.page(other, self.link(body, BOARD_AGAIN))
+        self.assertNotIn('New replies to your notices', text(body))
+        _, body = self.page(other, self.link(body, r'op=following'))
+        self.assertIn("Nobody you're listening for yet", text(body))
+        self.assertNotIn(LOGIN, text(body))
+        self.assertEqual([], self.query('SELECT messageid FROM mail WHERE msgto IN (?,?)', [me, them]), 'no game mail')
+        # Unfollow from Players you follow: back on the Following page, and it says so.
+        _, body = self.page(client, self.link(bio, r'op=notices&amp;id=' + str(them)))
+        _, body = self.page(client, self.link(body, r'village\.php'))
+        _, body = self.page(client, self.link(body, BOARD_AGAIN))
+        _, body = self.page(client, self.link(body, r'op=following'))
+        action, fields = self.form(body, 'unfollow', ('id', str(them)))
+        self.assertEqual('following', fields['from'])
+        _, body = self.page(client, action, data=fields)
+        words = text(body)
+        self.assertIn(f'You no longer follow {name}.', words)
+        self.assertIn("Nobody you're listening for yet", words)
+        self.assertEqual([], self.follows())
+        self.assertNotIn(OTHER, self.kept(me)[0])
 
 
 if __name__ == '__main__':

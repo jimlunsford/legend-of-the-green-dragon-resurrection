@@ -539,6 +539,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT39-20261221.md](history/maintenance/MAINT39-20261221.md): maintenance task 39, The Crier's Board, part 1:
   notices and replies, the module and its table, the upgrade step, the Bonumark Stream pieces rewritten and their source
   files, the chat row's board form, the records, the tests and the phone tap-target result (2026-12-21).
+- [MAINT40-20261221.md](history/maintenance/MAINT40-20261221.md): maintenance task 40, The Crier's Board, part 2:
+  follows, the Following page, the replies page, the limit counted from what was pinned, how who follows whom stays the
+  follower's alone, the two tables and step 0014's cleanup, the tests and the phone tap-target result (2026-12-21).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of
