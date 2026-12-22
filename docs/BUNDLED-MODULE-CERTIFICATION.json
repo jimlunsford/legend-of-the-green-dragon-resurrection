@@ -191,6 +191,12 @@
           "callback": "cities_dohook",
           "priority": 50,
           "whenactive": ""
+        },
+        {
+          "location": "villagenav",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
         }
       ],
       "event_hooks": [],
@@ -237,7 +243,8 @@
         "drinks-check",
         "stablelocs",
         "camplocs",
-        "master-autochallenge"
+        "master-autochallenge",
+        "villagenav"
       ],
       "php_8_4": "Local PASS on PHP 8.4 with MariaDB 10.11; acceptance is CI on the maintenance task 28 pull request",
       "php_8_5": "Local PASS on PHP 8.5 (PHPUnit); acceptance is CI on the maintenance task 28 pull request",

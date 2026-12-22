@@ -71,9 +71,10 @@ Admitted from the module archive in maintenance task 28 (`MAINT28-20261220.md`; 
 `LICENSING-AND-PROVENANCE.md`), bundled and installed off by default, as `game_fivesix` is, and certified in the
 supported bundled scope:
 
-- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its 14 hooks (`villagetext`, `village`,
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its 15 hooks (`villagetext`, `village`,
   `travel`, `count-travels`, `cities-usetravel`, `validatesettings`, `newday`, `charstats`, `mountfeatures`, `faq-toc`,
-  `drinks-check`, `stablelocs`, `camplocs`, `master-autochallenge`, priority 50), its five settings and two preferences
+  `drinks-check`, `stablelocs`, `camplocs`, `master-autochallenge`, and since maintenance task 42 `villagenav`, priority
+  50), its five settings and two preferences
   round trips (its mount and drink preferences declared as 1.0's, and read by its hooks), and all 26 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`,
   `testCitiesKeepsItsInfoHooksSettingsAndTheirPair`. A fresh install installs it inactive (`FreshInstallTest.php`); an
@@ -95,8 +96,10 @@ supported bundled scope:
   free and goes only to the journey's destination; a travel event (Find Gold) runs on the road as in the forest and the
   journey goes on, free; the Dark Horse Tavern's visit returns to the road: the HTTP test above and
   `testCitiesRoadFightIsItsOwnRouteHeldToTheForestSchema`.
-- **The villages.** The navigation each place blocks at home, in the capital and elsewhere, as 1.0 blocks it, with
-  every active module's village text; a character with no home city the game can reach keeps the capital's forest,
+- **The villages.** The navigation each place blocks at home, in the capital and elsewhere, as 1.0 blocks it, but for
+  one of 1.0's blocks: elsewhere it named `clans.php`, a page that does not exist, and since maintenance task 42 (Jim's
+  decision of 2026-12-21) it names `clan.php`, and the `villagenav` hook blocks the warrior list's Clan Hall link there
+  too, so the halls are in the capital and the home village only. With every active module's village text; a character with no home city the game can reach keeps the capital's forest,
   trainer and shops (Jim's decision of 2026-12-20): `testCitiesVillageNavigationAtHomeInTheCapitalAndElsewhere` and the
   HTTP test above.
 - **Home cities and Qexelcrag.** The race module sets the home city for a new character (placed there) and an existing

@@ -1009,7 +1009,8 @@ keep Write current. They need no script: each tab is a page.
   no All, its first value is the default and chosen. A chip may name how many rows it holds after its value ("5 (26)").
   A search over the list (`form.rz-admin-search`, `role="search"`) has its label beside or above the box, never over it. A long list comes in pages (`nav.rz-pager.rz-admin-pager`): Previous, the page numbers around
   this one (the first and last with a gap between), Next; the current page outlined in `--accent` with
-  `aria-current="page"`, an end with no page the same label marked unavailable. Every chip and page link is offered
+  `aria-current="page"`, an end with no page the same label marked unavailable. A staff pager's links are 44 px each
+  way, at every width (`rz-tap`; maintenance task 42). Every chip and page link is offered
   to the navigation check, and each keeps the search and the sort.
 - **A record's fields** (a petition's page) are a definition list (`dl.rz-fields`): the label in `--muted` bold, the value
   beside it, wrapping anywhere; on a phone the value goes under its label. Values are escaped once; line breaks are kept.

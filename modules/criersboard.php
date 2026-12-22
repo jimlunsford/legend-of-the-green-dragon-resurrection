@@ -1681,14 +1681,6 @@ function criersboard_staff_button(bool $audit, string $act, int $id, string $but
 	return $html . "<button type='submit' aria-label='" . criersboard_plain($label) . "'>" . criersboard_plain($button) . "</button>" . ($box !== '' ? "</span>" : "") . "</form>";
 }
 
-/**
- * The staff lists' pager (resurrection_admin_pager()), its links with the stylesheet's tap-target class: a one-digit page
- * number alone is narrower than 44px on a phone.
- */
-function criersboard_staff_pager(int $page, int $pages, callable $link, string $label): string {
-	return str_replace("<a class='button", "<a class='rz-tap button", resurrection_admin_pager($page, $pages, $link, $label));
-}
-
 /** A staff member's refused request, in the game's frame, with the way back to the page it was made on. */
 function criersboard_staff_refuse(bool $audit, int $status, string $message, array $kept = array()): never {
 	resurrection_refuse_page($status, $message, "The Crier's Board", $message,
@@ -1782,14 +1774,14 @@ function criersboard_staff_lists(int $reported, int $page): void {
 			. resurrection_admin_actions_close() . "</tr>";
 	}
 	if ($list['rows'] === array()) $html .= resurrection_admin_empty($t("Nothing on the board has an open report."), 7);
-	$html .= resurrection_admin_table_close() . criersboard_staff_pager($list['page'], $list['pages'], static fn (int $n): string => $url($n, $recent['page']), $t("Reported, pages"));
+	$html .= resurrection_admin_table_close() . resurrection_admin_pager($list['page'], $list['pages'], static fn (int $n): string => $url($n, $recent['page']), $t("Reported, pages"));
 	$html .= resurrection_admin_summary(sprintf_translate("Notices and replies on the board now: %s. The newest first.", $recent['total']))
 		. resurrection_admin_table_open($t("Recent"), array($t("Author"), $t("Kind"), $t("Text"), $t("Pinned"), $t("Actions")));
 	foreach ($recent['rows'] as $n => $row) {
 		$html .= resurrection_admin_row($n) . $cells($row) . resurrection_admin_actions($t("Actions")) . $remove($row, 'recent') . resurrection_admin_actions_close() . "</tr>";
 	}
 	if ($recent['rows'] === array()) $html .= resurrection_admin_empty($t("Nothing is pinned on the board."), 5);
-	rawoutput($html . resurrection_admin_table_close() . criersboard_staff_pager($recent['page'], $recent['pages'], static fn (int $n): string => $url($list['page'], $n), $t("Recent, pages")));
+	rawoutput($html . resurrection_admin_table_close() . resurrection_admin_pager($recent['page'], $recent['pages'], static fn (int $n): string => $url($list['page'], $n), $t("Recent, pages")));
 }
 
 /** The audit: what staff removed and what its author deleted while it was reported, 25 to a page. */
@@ -1818,7 +1810,7 @@ function criersboard_staff_audit(int $page): void {
 		$html .= resurrection_admin_actions_close() . "</tr>";
 	}
 	if ($list['rows'] === array()) $html .= resurrection_admin_empty($t("The audit is empty."), 8);
-	rawoutput($html . resurrection_admin_table_close() . criersboard_staff_pager($list['page'], $list['pages'], static fn (int $n): string => CRIERSBOARD_ADDRESS . "&op=staffaudit" . ($n > 1 ? "&page=" . $n : ""), $t("Audit, pages")));
+	rawoutput($html . resurrection_admin_table_close() . resurrection_admin_pager($list['page'], $list['pages'], static fn (int $n): string => CRIERSBOARD_ADDRESS . "&op=staffaudit" . ($n > 1 ? "&page=" . $n : ""), $t("Audit, pages")));
 }
 
 function criersboard_run(){

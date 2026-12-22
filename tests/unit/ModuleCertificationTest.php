@@ -1064,9 +1064,9 @@ final class ModuleCertificationTest extends TestCase
         self::assertSame('1.0', resurrection_bundled_module_versions()['cities']);
         self::assertContains('cities', resurrection_bundled_modules());
         self::assertNotContains('cities', resurrection_recommended_modules());
-        // Its 14 hooks, as 1.0 adds them, and no event of its own.
+        // Its 14 hooks, as 1.0 adds them, and villagenav (maintenance task 42), and no event of its own.
         self::assertSame(['camplocs', 'charstats', 'cities-usetravel', 'count-travels', 'drinks-check', 'faq-toc', 'master-autochallenge', 'mountfeatures',
-            'newday', 'stablelocs', 'travel', 'validatesettings', 'village', 'villagetext'],
+            'newday', 'stablelocs', 'travel', 'validatesettings', 'village', 'villagenav', 'villagetext'],
             array_column(db_query("SELECT location FROM module_hooks WHERE modulename='cities' ORDER BY location"), 'location'));
         self::assertSame([], db_query("SELECT event_type FROM module_event_hooks WHERE modulename='cities'"));
         // The settings form reads every setting, with 1.0's labels and defaults.
@@ -1109,12 +1109,21 @@ final class ModuleCertificationTest extends TestCase
             set_module_pref('homecity', 'Romar', 'cities');
             self::assertTrue(cities_home_reachable());
             // Elsewhere: the trainer, the inn, the stables, the rock, the clan halls, the Hall of Fame and the camp (1.0).
-            self::assertSame(['clans.php', 'hof.php', 'inn.php', 'mercenarycamp.php', 'rock.php', 'stables.php', 'train.php'], self::citiesVillage('Romar', 'Qexelcrag')[0]);
-            self::assertSame(['clans.php', 'hof.php', 'inn.php', 'mercenarycamp.php', 'rock.php', 'stables.php', 'train.php'], self::citiesVillage('Romar', '')[0]);
+            self::assertSame(['clan.php', 'hof.php', 'inn.php', 'mercenarycamp.php', 'rock.php', 'stables.php', 'train.php'], self::citiesVillage('Romar', 'Qexelcrag')[0]);
+            self::assertSame(['clan.php', 'hof.php', 'inn.php', 'mercenarycamp.php', 'rock.php', 'stables.php', 'train.php'], self::citiesVillage('Romar', '')[0]);
             // With every active module's village text: the Human module opens Romar's stables again (racehuman.php's
-            // unblocknav(), as 1.1.2's). 1.0's "clans.php" names no page, so the clan halls (clan.php) stay open (kept).
-            self::assertSame(['clans.php', 'hof.php', 'inn.php', 'mercenarycamp.php', 'rock.php', 'train.php'], self::citiesVillage('Romar', 'Qexelcrag', false)[0]);
-            self::assertFileDoesNotExist('clans.php');
+            // unblocknav(), as 1.1.2's). The clan halls stay blocked (maintenance task 42).
+            self::assertSame(['clan.php', 'hof.php', 'inn.php', 'mercenarycamp.php', 'rock.php', 'train.php'], self::citiesVillage('Romar', 'Qexelcrag', false)[0]);
+            // The villagenav hook (lib/villagenav.php, run before the warrior list's Clan Hall link): blocks the halls only
+            // in a village that is neither the capital nor home, never where the location is no place (the inn).
+            $inn = getsetting('innname', LOCATION_INN);
+            foreach ([[$capital, 'Qexelcrag', []], ['Qexelcrag', 'Qexelcrag', []], ['Romar', 'Qexelcrag', ['clan.php']], [$inn, 'Qexelcrag', []]] as [$location, $home, $expected]) {
+                $GLOBALS['session']['user']['location'] = $location;
+                set_module_pref('homecity', $home, 'cities');
+                $GLOBALS['blockednavs'] = ['blockpartial'=>[], 'unblockpartial'=>[], 'blockfull'=>[], 'unblockfull'=>[]];
+                self::assertSame([], modulehook('villagenav', [], false, 'cities'), $location);
+                self::assertSame($expected, array_keys($GLOBALS['blockednavs']['blockfull']), $location);
+            }
             // The village hook: the capital's Combat Avenue and healer, the gates' Travel link; a village ends a journey.
             $GLOBALS['session']['user']['location'] = 'Qexelcrag';
             set_module_pref('paidcost', 1, 'cities'); set_module_pref('destination', 'Romar', 'cities');

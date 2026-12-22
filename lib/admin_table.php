@@ -157,7 +157,8 @@ function resurrection_admin_table_close(): string {
 
 /**
  * Page links for a staff list: Previous, the page numbers around this one, and Next, each a link offered to the
- * navigation check. $link builds a page's address from its number.
+ * navigation check. $link builds a page's address from its number. Each link carries the stylesheet's tap-target class
+ * (maintenance task 42): a one-digit page number alone is narrower than 44px on a phone.
  * @param callable(int): string $link
  */
 function resurrection_admin_pager(int $page, int $pages, callable $link, string $label): string {
@@ -166,7 +167,7 @@ function resurrection_admin_pager(int $page, int $pages, callable $link, string 
     $item = static function (string $text, ?string $href, bool $current = false): string {
         if ($href === null) return "<span class='button rz-pager-off' aria-disabled='true'>" . resurrection_admin_text($text) . "</span>";
         addnav('', $href);
-        return "<a class='button" . ($current ? " rz-pager-current" : '') . "' href=\"" . resurrection_admin_text($href) . "\"" . ($current ? " aria-current='page'" : '') . ">" . resurrection_admin_text($text) . "</a>";
+        return "<a class='rz-tap button" . ($current ? " rz-pager-current" : '') . "' href=\"" . resurrection_admin_text($href) . "\"" . ($current ? " aria-current='page'" : '') . ">" . resurrection_admin_text($text) . "</a>";
     };
     $out .= $item(translate_inline('Previous'), $page > 1 ? $link($page - 1) : null);
     $first = max(1, $page - 3);
