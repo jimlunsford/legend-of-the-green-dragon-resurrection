@@ -105,6 +105,11 @@ final class Art
         'turns', 'torments', 'spirits', 'attack', 'defense', 'psyche', 'spirit', 'gold', 'favor', 'gems',
         'hitpoints', 'soulpoints', 'experience', 'weapon', 'armor', 'mount', 'buffs', 'companions',
     ];
+    /**
+     * The marks a page draws by name (maintenance task 46): assets/icons/<name>.svg, the letter beside a player's name
+     * that writes to them and the "New" beside a bio. icon() gives them; iconName() does not, so a label never does.
+     */
+    public const array MARKS = ['mail', 'new'];
     /** The size an icon is drawn at beside a label (the token --icon-size-label); the files are a 24px grid. */
     public const int ICON_SIZE = 16;
 
@@ -325,20 +330,22 @@ final class Art
     }
 
     /**
-     * An icon by its name (ICONS), drawn at ICON_SIZE, or null for any other name or a missing file: never a broken URL.
-     * Icons are decorative: the label beside one carries its meaning, so it has no alt text.
+     * An icon by its name (ICONS or MARKS), drawn at ICON_SIZE, or null for any other name or a missing file: never a
+     * broken URL. An icon beside a label is decorative (the label carries its meaning); a mark takes its alt text from
+     * the page that draws it.
      * @return array{src: string, width: int, height: int}|null
      */
     public static function icon(string $name): ?array
     {
-        if (!in_array($name, self::ICONS, true)) { return null; }
+        if (!in_array($name, self::ICONS, true) && !in_array($name, self::MARKS, true)) { return null; }
         $src = self::file('icons', $name);
         return $src === null ? null : ['src' => $src, 'width' => self::ICON_SIZE, 'height' => self::ICON_SIZE];
     }
 
     /**
      * The icon's name for a label, as the panel shows it (color codes dropped): the label trimmed and lowercased when
-     * it is one of the standard stats' (ICONS), otherwise null. A row a module adds gets an icon only this way.
+     * it is one of the standard stats' (ICONS, never MARKS), otherwise null. A row a module adds gets an icon only this
+     * way.
      */
     public static function iconName(string $label): ?string
     {

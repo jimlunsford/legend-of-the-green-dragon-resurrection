@@ -43,7 +43,7 @@ for ($i=0;$i<$number;$i++){
 	$row = db_fetch_assoc($result);
 	rawoutput("<li>");
 	if ($row['biotime']>$session['user']['recentcomments'])
-		rawoutput("<img src='images/new.gif' alt='&gt;' width='3' height='5' align='absmiddle'> ");
+		rawoutput(resurrection_mark_html("new", translate_inline("New"))." ");
 	resurrection_bio_form('block', $row, $block);
 	output_notl(" `&%s`0: `^%s`0", $row['name'], soap($row['bio']));
 	rawoutput("</li>");

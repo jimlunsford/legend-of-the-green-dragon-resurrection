@@ -553,6 +553,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   (2026-12-22).
 - [MAINT45-20261222.md](history/maintenance/MAINT45-20261222.md): maintenance task 45, the new portraits: all 318
   redrawn, the parts-kit generator removed, the portraits' size limit and the tests (2026-12-22).
+- [MAINT46-20261222.md](history/maintenance/MAINT46-20261222.md): maintenance task 46, the small art and the README's
+  pictures: the icons, the two marks, the dragon eye, the two GIFs removed, how each picture was taken and the tests
+  (2026-12-22).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

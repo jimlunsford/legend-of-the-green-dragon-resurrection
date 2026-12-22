@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+<title>Mail</title>
+<path d="M1.6 4.6L22.4 4.6L22.4 19.6L1.6 19.6z" fill="#E3CF9A"/>
+<path d="M1.6 19.6L9.6 11.4L14.4 11.4L22.4 19.6z" fill="#C4936A"/>
+<path d="M22.4 4.6L22.4 19.6L14.6 12z" fill="#C08650"/>
+<path d="M1.6 4.6L22.4 4.6L12 13.6z" fill="#ECE4D4"/>
+<path d="M2 5l10 8.6L22 5M2.2 19l7-7.2M21.8 19l-7-7.2" fill="none" stroke="#12100D" stroke-width="1.1" stroke-linecap="butt" stroke-linejoin="round"/>
+<circle cx="12" cy="13" r="4.3" fill="#12100D"/>
+<circle cx="12" cy="13" r="3.4" fill="#E8826A"/>
+<circle cx="10.9" cy="11.9" r="1.2" fill="#ECE4D4"/>
+</svg>

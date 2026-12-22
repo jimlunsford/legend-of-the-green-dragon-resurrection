@@ -1,4 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#E8826A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
 <title>Attack</title>
-<path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/>
+<path d="M2.24 1.44L6.13 2.08L16.31 12.26L13.06 15.51L2.88 5.33z" fill="#E8826A"/>
+<path d="M2.24 1.44L14.69 13.89L13.06 15.51L2.88 5.33z" fill="#ECE4D4"/>
+<path d="M10.87 17.71L18.51 10.07L20.34 11.91L12.71 19.54z" fill="#E8826A"/>
+<path d="M16.03 17.07L17.87 15.23L20.98 18.34L19.14 20.18z" fill="#C08650"/>
+<circle cx="21.48" cy="20.68" r="1.9" fill="#E8826A"/>
 </svg>

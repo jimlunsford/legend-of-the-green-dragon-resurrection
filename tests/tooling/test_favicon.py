@@ -30,8 +30,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / 'scripts' / 'art' / 'build_favicon.py'
 SOURCE = ROOT / 'assets' / 'brand' / 'resurrection-eye.svg'
 MANIFEST = ROOT / 'scripts' / 'art' / 'favicon-manifest.json'
-# The SVG Jim chose on 2026-11-13 (option A), as given in the task 17 brief.
-SOURCE_SHA256 = '22ba6aa87ec9f198499f48399d47f14105f47333516731aeca2879748111b7b6'
+# The dragon eye redrawn (maintenance task 46), the SVG Jim approved on 2026-12-22.
+SOURCE_SHA256 = '8d5c66d1f07b670aa6a562802013a7b882c2e71f3ee7b61d4bd5be65d121db80'
 ICON_LINKS = ('<link rel="icon" href="favicon.ico" sizes="any">',
               '<link rel="icon" href="favicon.svg" type="image/svg+xml">',
               '<link rel="apple-touch-icon" href="apple-touch-icon.png">')

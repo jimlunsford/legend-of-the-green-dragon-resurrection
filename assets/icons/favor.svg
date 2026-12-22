@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#D9A84E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
 <title>Favor</title>
-<path d="M12 12c-2.5 0-4-2-4-4.5S9.8 3 12 3s4 2 4 4.5S14.5 12 12 12z"/><path d="M12 12v9"/><path d="M6 14h12"/>
+<path fill-rule="evenodd" d="M12 1.4c3.4 0 5.8 2.2 5.8 5.2 0 2.7-1.6 4.8-3.9 6.4h5.7v3.8h-5.5l.7 6H9.2l.7-6H4.4V13h5.7C7.8 11.4 6.2 9.3 6.2 6.6c0-3 2.4-5.2 5.8-5.2zm0 3.4c-1.6 0-2.6.9-2.6 2.2 0 1.6 1.1 3 2.6 4.1 1.5-1.1 2.6-2.5 2.6-4.1 0-1.3-1-2.2-2.6-2.2z" fill="#D9A84E"/>
+<path d="M12 1.4v1.7C9.4 3.1 7.7 4.6 7.7 6.8c0 1.3.5 2.5 1.3 3.6C7.2 9.6 6.2 8.3 6.2 6.6c0-3 2.4-5.2 5.8-5.2z" fill="#E9D27C"/>
+<path d="M4.4 13h5.7l1.5.9v8.9H9.2l.7-6H4.4z" fill="#E9D27C"/>
+<path d="M13.9 16.8l.7 6h-1.2l-.5-6zM19.6 13v3.8h-1.5V13z" fill="#C08650"/>
 </svg>

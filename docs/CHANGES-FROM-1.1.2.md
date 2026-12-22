@@ -1420,3 +1420,15 @@ about them. 1.1.2 had no portraits.
 | Creatures 134 and 135, both named Loneliness | One drawing for both | Each has its own | The new drawings | `test_portraits.py` |
 | The parts kit and its generator | `scripts/art/build_creature_portraits.py` drew the foes from each entry's recipe in `kit.json` | The generator and the recipes are gone; `kit.json` keeps the names, levels and weapons the game reads | It can't draw the new portraits | `assets/README.md`, "kit.json" |
 | A portrait's size limit | Under 16 KB | Under 40 KB | The finer drawings | `test_art.py`; `docs/HOST-GUIDE.md`, section 9 |
+
+### Maintenance task 46: the small art
+
+Jim's decisions of 2026-12-21 and 2026-12-22 (`docs/history/maintenance/MAINT46-20261222.md`). The version stays
+`1.2.0-dev`. No setting, schema, upgrade step or stylesheet changes.
+
+| What | Before this task | Now | Why | Record |
+|---|---|---|---|---|
+| The write-mail link on the warrior list and a bio page | 1.1.2's `images/newscroll.GIF`, 16x16 | The `mail` mark (`assets/icons/mail.svg`), 16x16, the same alt text and link | Original art replaces the last drawn GIFs | `test_web_application.py::test_s5_labels_and_tap_targets_render_http` |
+| The mark beside a bio newer than the viewer's last look (staff's bios page) | 1.1.2's `images/new.gif`, 3x5, alt text ">" | The `new` mark (`assets/icons/new.svg`), 16x16, alt text "New" | As above; words a screen reader can say | `test_web_application.py::test_bio_moderation_authority_http` |
+| The character panel's 18 icons | Line icons, one color each (no 1.1.2 counterpart) | Solid drawings under the same names, each in its main color with shades | Jim's decision: the art is redrawn for 1.2.0 | `assets/README.md`, batch 7; `test_art.py` |
+| The game's icon, the dragon eye | The drawing of Phase 6 task 17 | Redrawn; the icon files built from it again | As above | `test_favicon.py` |
