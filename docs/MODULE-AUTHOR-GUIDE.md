@@ -144,7 +144,7 @@ A hook not in this list never fires, and a module that registers it is never cal
 `gardens`, `graveyard`, `graveyard-desc`, `grottonav`, `gypsy`, `header-graveyard`, `header-popup`, `header-{script}`,
 `healmultiply`, `holiday`, `hprecalc`, `incrementspecialty`, `index`, `inn`, `inn-desc`, `innchatter`, `innrooms`,
 `insertcomment`, `lodge`, `mailfunctions`, `master-autochallenge`, `mausoleum`, `mercenarycamptext`, `moderate`,
-`modify-armor`, `modify-buff`, `modify-weapon`, `modifyuserview`, `mountfeatures`, `mundanenav`, `newday`,
+`moderatepages`, `modify-armor`, `modify-buff`, `modify-weapon`, `modifyuserview`, `mountfeatures`, `mundanenav`, `newday`,
 `newday-intercept`, `newday-runonce`, `news-intercept`, `notifyuserprefchange`, `onlinecharlist`, `pdkpointrecalc`,
 `petitionform`, `petitions-descriptions`, `player-login`, `player-logout`, `playerportrait`, `pointsdesc`, `potion`,
 `pre-newday`, `pre-travel`, `process-create`, `process-createclan`, `pvpadjust`, `pvpcount`, `pvploss`,
@@ -333,6 +333,35 @@ hook that fires (above):
   the deletion's transaction; set `dodel` to false to stop it, and nothing is deleted.
 - The `specialtynames` hook and the `clanranks` hook: Accounts' edit form, for the names it shows.
 - The `moderate` hook: Moderation's list of places, to add a module's own comment sections.
+- The `moderatepages` hook (maintenance task 41): a staff page of the module's own for moderation, with how many reports
+  wait on it. Add one entry under your module's own name:
+
+  ```php
+  case "moderatepages":
+      $args['mymodule'] = array(
+          'name' => translate_inline("My board"),
+          'link' => 'runmodule.php?module=mymodule&op=staff',
+          'audit' => 'runmodule.php?module=mymodule&op=staffaudit',
+          'open' => mymodule_open_reports(),
+      );
+      break;
+  ```
+
+  `link` and `audit` count only as that module's own `runmodule.php?module=mymodule` address: a page with another link is
+  left out, and another audit address is dropped. `audit` may be left out; `open` is a whole number. The game calls the
+  hook once a page, through `resurrection_moderate_pages()`, and drops what it prints or adds to the navigation; a hook
+  that throws is logged and offers nothing. The page shows under Modules in Moderation's own links and its audit beside
+  Audit Moderation (for staff with the Moderation audit flag); the staff navigation's Moderation entry reads "Moderation,
+  3 reported", the total of every module's `open`; the module's page marks Moderation there and its audit Moderation
+  audit; and Staff home counts it under Waiting for staff. The hook only offers the addresses: the page itself checks the flag
+  on every request, a form's POST included, and calls `superusernav()` for the staff shell
+  (`modules/criersboard.php` is the example):
+
+  ```php
+  check_su_access($audit ? SU_AUDIT_MODERATION : SU_EDIT_COMMENTS);
+  page_header("My board: reports");
+  superusernav();
+  ```
 - The `petitions-descriptions` hook: under the Petitions list's lines on what each status is for.
 - The `mountfeatures` hook: the mount editor's form, to add a module's own fields.
 - The `stablelocs` hook and the `camplocs` hook: the mount and companion editors' places (section 2).

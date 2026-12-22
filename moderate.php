@@ -25,6 +25,8 @@ addnav("Commentary Overview","moderate.php");
 addnav("B?Player Bios","bios.php");
 if ($session['user']['superuser'] & SU_AUDIT_MODERATION){
 	addnav("Audit Moderation","moderate.php?op=audit");
+	// Maintenance task 41: the audit of each page a module offers (the moderatepages hook).
+	foreach (resurrection_moderate_pages() as $page) if ($page['audit'] !== '') addnav(array("%s audit", $page['name']), $page['audit']);
 }
 addnav("Review by Moderator");
 addnav("Commentary");
@@ -263,6 +265,8 @@ tlschema("notranslate");
 foreach ($mods as $area=>$name) {
 	addnav($name, "moderate.php?area=$area");
 }
+// Maintenance task 41: each module's own staff page (the moderatepages hook).
+foreach (resurrection_moderate_pages() as $page) addnav($page['name'], $page['link']);
 tlschema();
 
 page_footer();

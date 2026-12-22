@@ -349,13 +349,13 @@
         "modules/criersboard.php"
       ],
       "origin": "Written for Resurrection in maintenance task 39 (2026-12-21) by Jim Lunsford for Phoenix 2:33 LLC, built from Bonumark Stream 0.8.11 (commit 3e97e35, Jim Lunsford's microblog; the pieces rewritten and their files in LICENSING-AND-PROVENANCE.md); not in 1.1.2's distribution or the module archive",
-      "admission": "APPROVED FOR RESURRECTION, version 1.0, maintenance task 39 (2026-12-21), with follows since maintenance task 40 in the same version; component record in LICENSING-AND-PROVENANCE.md; offered under AGPL-3.0-or-later with a section 7 additional permission, or CC BY-NC-SA 2.0, as its user chooses (its header; LICENSE-AGPL-3.0.txt); bundled and installed off by default, as cities is",
-      "installation": "PASS: installed inactive by a fresh install, with its three tables",
+      "admission": "APPROVED FOR RESURRECTION, version 1.0, maintenance task 39 (2026-12-21), with follows since maintenance task 40 and reports, blocks and staff removal since maintenance task 41 in the same version; component record in LICENSING-AND-PROVENANCE.md; offered under AGPL-3.0-or-later with a section 7 additional permission, or CC BY-NC-SA 2.0, as its user chooses (its header; LICENSE-AGPL-3.0.txt); bundled and installed off by default, as cities is",
+      "installation": "PASS: installed inactive by a fresh install, with its six tables",
       "activation": "PASS",
       "deactivation": "PASS: the board's rows are kept while it is off",
       "reactivation_and_cache_invalidation": "PASS",
       "reinstall": "PASS: registration equality, configured setting preserved, its tables kept as they are (synctable() changes nothing on a table that matches), leaves inactive before explicit reactivation",
-      "legacy_schema_upgrade": "NOT APPLICABLE: three new tables of its own, criersboard, criersboard_follows and criersboard_pins, made by its install function; an upgraded game gets the module installed and inactive, with the tables, by the upgrade step 0014-criersboard, equal to a fresh install (UpgradeTest.php, every upgrade path with keepCriersboard(); the release upgrade check)",
+      "legacy_schema_upgrade": "NOT APPLICABLE: six new tables of its own, criersboard, criersboard_follows, criersboard_pins, criersboard_blocks, criersboard_reports and criersboard_audit, made by its install function; an upgraded game gets the module installed and inactive, with the tables, by the upgrade step 0014-criersboard, equal to a fresh install (UpgradeTest.php, every upgrade path with keepCriersboard(); the release upgrade check)",
       "declared_dependencies": {},
       "hook_registrations": [
         {
@@ -387,6 +387,12 @@
           "callback": "criersboard_dohook",
           "priority": 50,
           "whenactive": ""
+        },
+        {
+          "location": "moderatepages",
+          "callback": "criersboard_dohook",
+          "priority": 50,
+          "whenactive": ""
         }
       ],
       "event_hooks": [],
@@ -400,13 +406,16 @@
       "settings_preferences_result": "PASS: every declaration reads in the typed settings form, bounded whole numbers with the decision's defaults, each at its bounds and refused past them; a stored value its declaration refuses closes the board. One stored preference, repliesseen (the highest reply id the player has seen), not declared, so no form shows it",
       "object_preferences_result": "NOT APPLICABLE",
       "direct_runmodule_route": "PASS",
-      "direct_route_note": "post, reply, delete, follow and unfollow are POSTs with CSRF and a one-use action token, each in one transaction with the module's row and the player's account locked (the first two with its settings too); a replay is 409, a notice or reply below the level 403, over the limit 429 with Retry-After and the text kept, a reply to a reply or to a notice with 50 replies 409, an item not there 404, someone else's 403, an id that is not a whole number 400; following oneself 409, a player not there or, to follow, locked 404, a 501st follow 409; the way back (from) one of the module's own page names, anything else ignored; the board, following, replies (which stores the highest reply id seen), the player's page, bio (the way to a followed player's bio by a word of the session's own) and leave change nothing else; test_criersboard_http.py",
+      "direct_route_note": "post, reply, delete, follow and unfollow are POSTs with CSRF and a one-use action token, each in one transaction with the module's row and the player's account locked (the first two with its settings too); a replay is 409, a notice or reply below the level 403, over the limit 429 with Retry-After and the text kept, a reply to a reply or to a notice with 50 replies 409, an item not there 404, someone else's 403, an id that is not a whole number 400; following oneself 409, a player not there or, to follow, locked 404, a 501st follow 409; the way back (from) one of the module's own page names, anything else ignored; the board, following, replies (which stores the highest reply id seen), the player's page, bio (the way to a followed player's bio by a word of the session's own) and leave change nothing else; since maintenance task 41 report is a POST with CSRF that only asks, then a POST with a one-use action token too (one's own 409, one not on the board or hidden 404, reported already 409, a reason that cannot be read 400, a 21st open report 409), block and unblock POSTs with both (oneself 409, a player not there or, to block, locked 404, a 501st 409), blocked the player's own list; staff (SU_EDIT_COMMENTS) and staffaudit (SU_AUDIT_MODERATION) refuse any other account 403 on every request, their Remove, Keep and Restore POSTs with both tokens; test_criersboard_http.py",
       "database_tables": [
         "criersboard",
         "criersboard_follows",
-        "criersboard_pins"
+        "criersboard_pins",
+        "criersboard_blocks",
+        "criersboard_reports",
+        "criersboard_audit"
       ],
-      "database_behavior": "PASS: a notice or reply is one row, inserted in the locked transaction after every check, with its author and time in criersboard_pins, which the limit counts and a deletion leaves; a follow is one row, its primary key the two ids; a notice deleted with its replies in one transaction; a deleted character's notices, the replies on them and their replies on others' notices, their follows both ways and their pin times go in the deletion's transaction and stay on its rollback; once a game day (newday-runonce) the rows of an author with no account go, a notice's replies with it, the follows where either account is gone, and the pin times whose author is gone or that are older than 86400 seconds, so a character deleted while the board was off leaves nothing after the first game day it is on, one DELETE per kind in daily maintenance's transaction; uninstall drops the three tables",
+      "database_behavior": "PASS: a notice or reply is one row, inserted in the locked transaction after every check, with its author and time in criersboard_pins, which the limit counts and a deletion leaves; a follow is one row, its primary key the two ids; a notice deleted with its replies in one transaction; a deleted character's notices, the replies on them and their replies on others' notices, their follows both ways and their pin times go in the deletion's transaction and stay on its rollback; once a game day (newday-runonce) the rows of an author with no account go, a notice's replies with it, the follows where either account is gone, and the pin times whose author is gone or that are older than 86400 seconds, so a character deleted while the board was off leaves nothing after the first game day it is on, one DELETE per kind in daily maintenance's transaction; since maintenance task 41 a block is one row that removes the follows both ways in its transaction, a report one row an item and player, a removal an audit row and the row's removed column, set back by a restore; a reported row its author deletes leaves a copy in the audit; a deletion and the daily hook take the blocks and reports with the rest and never the audit; uninstall drops the six tables",
       "daily_hooks": [
         "newday-runonce"
       ],
@@ -415,16 +424,17 @@
         "village",
         "bioend",
         "delete_character",
-        "scene"
+        "scene",
+        "moderatepages"
       ],
       "php_8_4": "Local PASS on PHP 8.4 with MariaDB 10.11; acceptance is CI on the maintenance task 39 pull request",
       "php_8_5": "Local PASS on PHP 8.5 (PHPUnit); acceptance is CI on the maintenance task 39 pull request",
       "mariadb_11_4": "Acceptance is CI on the maintenance task 39 pull request",
       "mysql_8_4": "Local PASS on PHP 8.5 with MySQL 8.4.13 (the full PHPUnit suite, follow-up); acceptance is CI on the maintenance task 39 pull request",
       "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
-      "security_notes": "Entry guard; no inline style or script; every row is the chat's (resurrection_comment_row(), its board form), so the text, the name and the clan tag are escaped by resurrection_comment_markup() and nothing becomes a link; 280 characters as typed, the word filter and the colour cap as the chat applies them; ids read as whole numbers; the limit counted from what was pinned, keyed on the account, a moderator (SU_EDIT_COMMENTS) exempt; the bio foot only for a signed-in player; who follows whom is shown to the follower alone: another player sees two counts, and the page the game keeps and the allowed links, which the account editor shows to staff, name nobody the player follows; a failure in the bio foot is logged by FailureLog with no player value and leaves the bio page whole",
+      "security_notes": "Entry guard; no inline style or script; every row is the chat's (resurrection_comment_row(), its board form), so the text, the name and the clan tag are escaped by resurrection_comment_markup() and nothing becomes a link; 280 characters as typed, the word filter and the colour cap as the chat applies them; ids read as whole numbers; the limit counted from what was pinned, keyed on the account, a moderator (SU_EDIT_COMMENTS) exempt; the bio foot only for a signed-in player; who follows whom is shown to the follower alone: another player sees two counts, and the page the game keeps and the allowed links, which the account editor shows to staff, name nobody the player follows; who blocks whom is the blocker's alone in the same way, and a blocked player gets what a locked account gives, word for word; the report page and its result keep nothing of the page it came from; the staff pages check their flag on every request and again inside each change, escape every value and name an author as a link to the user editor only for SU_EDIT_USERS; a failure in the bio foot is logged by FailureLog with no player value and leaves the bio page whole",
       "final_certification": "PASS",
-      "continuation_evidence": "MAINT39-20261221.md; MAINT40-20261221.md; ModuleCriersBoardTest.php (twenty-two tests); ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php (step 0014-criersboard in every upgrade path); test_criersboard_http.py::test_the_board_its_posts_its_refusals_and_the_bio, ::test_follows_the_following_page_and_new_replies",
+      "continuation_evidence": "MAINT39-20261221.md; MAINT40-20261221.md; MAINT41-20261221.md; ModuleCriersBoardTest.php (thirty-three tests); ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php (step 0014-criersboard in every upgrade path); test_criersboard_http.py::test_the_board_its_posts_its_refusals_and_the_bio, ::test_follows_the_following_page_and_new_replies, ::test_report_asks_first_and_keeps_nothing_of_where_it_was_made, ::test_block_unblock_and_what_the_game_keeps_of_them, ::test_a_blocked_player_gets_word_for_word_what_a_locked_account_gives, ::test_the_staff_page_its_count_and_its_audit",
       "next_required_gate": "",
       "previous_certification": "none (new in maintenance task 39)"
     },
@@ -2589,6 +2599,17 @@
   "maintenance_task_40_20261221": {
     "record": "MAINT40-20261221.md",
     "changed": "criersboard stays 1.0: follows, the page of replies to a player's notices, and the limit counted from what was pinned, with two more tables of its own",
+    "counts": {
+      "PASS": 28,
+      "PASS WITH DOCUMENTED LIMITATION": 0,
+      "BLOCKED": 0,
+      "lifecycle_PASS": 28
+    },
+    "acceptance": "CI on the task's pull request: all 21 Modern core jobs and Baseline integrity"
+  },
+  "maintenance_task_41_20261221": {
+    "record": "MAINT41-20261221.md",
+    "changed": "criersboard stays 1.0: reports, blocks, and removal by staff with an audit and a restore, with three more tables, one more column and one more hook (moderatepages)",
     "counts": {
       "PASS": 28,
       "PASS WITH DOCUMENTED LIMITATION": 0,

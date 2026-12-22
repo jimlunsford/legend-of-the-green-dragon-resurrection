@@ -632,8 +632,10 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   content is `<nav class="rz-staffnav" aria-label="Staff">`, a `--panel` card. The entries, in this order, each only
   where the account's flags allow it:
   - **Staff home** (`superuser.php`), alone at the top;
-  - **Players:** Accounts, Bans, Petitions ("Petitions, 3 waiting": the unhandled petitions, in words), Moderation,
-    Contributor points, Bios, Message of the day (the MoTD window, a popup, as the header's MoTD control opened it);
+  - **Players:** Accounts, Bans, Petitions ("Petitions, 3 waiting": the unhandled petitions, in words), Moderation
+    ("Moderation, 3 reported" while a module offers a moderation page, the `moderatepages` hook, maintenance task 41: what
+    players reported and staff have not answered, at 0 too), Contributor points, Bios, Message of the
+    day (the MoTD window, a popup, as the header's MoTD control opened it);
   - **World:** Creatures, Masters, Weapons, Armor, Loot (only where `looteditor.php` exists), Mounts, Companions,
     Titles, Taunts, Nasty words, then **Module editors**: one entry for each link a module adds in the `superuser` hook,
     named as the module named it;
@@ -644,7 +646,8 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   A section the account has no entry in has no heading. Section headings are `h2.rz-staffnav-head` (Manrope 700,
   `--size-label`, caps, `--muted`); Module editors is `h3.rz-staffnav-sub`. Each entry is a nav row (the `navitem`
   part, 44px, the key badge and the label), and a page's title is its entry's label. The current page's entry has
-  `aria-current="page"`: the row's `--ground` hover fill, a 3px `--accent` bar at its start and bold text.
+  `aria-current="page"`: the row's `--ground` hover fill, a 3px `--accent` bar at its start and bold text. A page the
+  `moderatepages` hook offers marks Moderation, and its audit marks Moderation audit.
 - **Keys and forced navigation.** Each entry is offered through `private_addnav()`, so every page in the shell allows
   every entry it shows, and nothing else changes in what a page allows. Each entry keeps the key the Grotto gave its
   link at `b2780d0` for the same flags; the entries the Grotto did not have take keys after them, and Staff home takes
@@ -694,7 +697,9 @@ whose flags open the page it comes from, and a part with nothing to show has no 
 - **Waiting for staff** (`ul.rz-queue` in a `--ground` card): one row a count, each row a link to its page, at least
   `--touch-target` tall: the name (underlined in `--accent`) and a detail line (`--size-small`, `--muted`) at the
   start, the number (`--size-tile-value`, bold, `--accent`) at the end. Petitions waiting and in progress (the
-  Petitions flag), Bans ending in the next 7 days (the Accounts flag), Comments today (the Moderation flag).
+  Petitions flag), Bans ending in the next 7 days (the Accounts flag), Comments today (the Moderation flag),
+  and, for the same flag, one row for each page the `moderatepages` hook offers, "Reported on The Crier's Board", at 0 too
+  (maintenance task 41).
 - **Recent changes** (the Settings flag): the game log's last ten lines, newest first (`ol.rz-recent`): the
   time (`--muted`), the category as an outlined badge, the line as text (colour codes taken out, everything escaped)
   and who made it, in `--size-small`; then "Open the Game log".

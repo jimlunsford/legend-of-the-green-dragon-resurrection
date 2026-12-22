@@ -315,9 +315,9 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 
 | Field | Record |
 |---|---|
-| Status | APPROVED FOR RESURRECTION, version 1.0 (maintenance task 39, 2026-12-21), part 1 of three (tasks 40 and 41 follow in the same version) |
-| Source | Written for Resurrection in maintenance task 39: `modules/criersboard.php`, the one file, built from Bonumark Stream 0.8.11 (`3e97e35`, above); no archive copy |
-| Files | That one file, and its upgrade step `upgrades/0014-criersboard.php`. Its own table, `criersboard`; no support folder, no image, no data file |
+| Status | APPROVED FOR RESURRECTION, version 1.0 (maintenance task 39, 2026-12-21), in three parts: tasks 39, 40 and 41, all in the same version |
+| Source | Written for Resurrection in maintenance tasks 39 to 41: `modules/criersboard.php`, the one file, built from Bonumark Stream 0.8.11 (`3e97e35`, above); no archive copy |
+| Files | That one file, and its upgrade step `upgrades/0014-criersboard.php`. Its own six tables: `criersboard`, `criersboard_follows` and `criersboard_pins` (task 40), `criersboard_blocks`, `criersboard_reports` and `criersboard_audit` (task 41); no support folder, no image, no data file |
 | Credited author | Jim Lunsford, in `"author"=>"Jim Lunsford"` and the file's header |
 | Version and date | 1.0, `"version"=>"1.0"`, 2026-12-21 |
 | License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Jim Lunsford |

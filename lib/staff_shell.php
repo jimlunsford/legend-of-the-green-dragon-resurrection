@@ -91,8 +91,8 @@ const RESURRECTION_STAFF_PARTS = ['staffmark', 'staffnavstart', 'staffnavend', '
  * The shell's state for this request: null until superusernav() turns it on. With $set, it is first set to $state: a
  * caller that changes it reads it, changes its copy and sets it back.
  *
- * @param array{fold: array<string, bool>, modules: list<array{0: string|list<mixed>, 1: string, 2: string, 3: bool, 4: string}>|null, keys: array<string, string>|null}|null $state
- * @return array{fold: array<string, bool>, modules: list<array{0: string|list<mixed>, 1: string, 2: string, 3: bool, 4: string}>|null, keys: array<string, string>|null}|null
+ * @param array{fold: array<string, bool>, modules: list<array{0: string|list<mixed>, 1: string, 2: string, 3: bool, 4: string}>|null, keys: array<string, string>|null, moderate: list<array{name: string, link: string, audit: string, open: int}>|null}|null $state
+ * @return array{fold: array<string, bool>, modules: list<array{0: string|list<mixed>, 1: string, 2: string, 3: bool, 4: string}>|null, keys: array<string, string>|null, moderate: list<array{name: string, link: string, audit: string, open: int}>|null}|null
  */
 function resurrection_staff_shell_state(?array $state = null, bool $set = false): ?array {
     static $current = null;
@@ -111,7 +111,7 @@ function resurrection_staff_shell_account(): bool {
 function resurrection_staff_shell_begin(): bool {
     if (resurrection_staff_shell_state() !== null) return true;
     if (!resurrection_staff_shell_account()) return false;
-    resurrection_staff_shell_state(['fold' => ['home' => false, 'back' => false], 'modules' => null, 'keys' => null], true);
+    resurrection_staff_shell_state(['fold' => ['home' => false, 'back' => false], 'modules' => null, 'keys' => null, 'moderate' => null], true);
     return true;
 }
 
@@ -194,6 +194,62 @@ function resurrection_staff_shell_module_links(bool $keep = false): array {
         resurrection_staff_shell_state($state, true);
     }
     return $links;
+}
+
+/**
+ * The moderation pages the active modules offer (maintenance task 41, the `moderatepages` hook): each a name, the
+ * address of the module's own staff page, its audit's address ('' for none) and how many reports are open. A module adds
+ * its page under its own name, $args['mymodule'] = ['name' =>, 'link' =>, 'audit' =>, 'open' =>], and an address counts
+ * only when it is that module's own, runmodule.php?module=mymodule&...: a page without a name or with another address is
+ * left out, another audit address is dropped. moderate.php's navigation, the staff navigation (the count and the current
+ * entry) and Staff home use it.
+ *
+ * The hook runs once a page, and only its answer counts: what it prints and any nav it adds is dropped. A hook that
+ * throws is logged and offers nothing, and the page is whole.
+ *
+ * @return list<array{name: string, link: string, audit: string, open: int}>
+ */
+function resurrection_moderate_pages(): array {
+    global $navbysection, $navsection, $output, $nestedtags, $session;
+    $state = resurrection_staff_shell_state();
+    if ($state !== null && $state['moderate'] !== null) return $state['moderate'];
+    $saved = [$navbysection, $navsection, $output, $nestedtags ?? null, $session['allowednavs'] ?? []];
+    $pages = [];
+    try {
+        foreach (modulehook('moderatepages', []) as $module => $page) {
+            if (!is_string($module) || !is_array($page) || !is_string($page['name'] ?? null) || $page['name'] === '') continue;
+            $own = static fn (mixed $link): bool => is_string($link) && preg_match('/\Arunmodule\.php\?module=' . preg_quote($module, '/') . '(?:&[A-Za-z0-9_=&-]*)?\z/', $link) === 1;
+            if (!$own($page['link'] ?? null)) continue;
+            $pages[] = ['name' => $page['name'], 'link' => $page['link'], 'audit' => $own($page['audit'] ?? null) ? $page['audit'] : '',
+                'open' => is_int($page['open'] ?? null) ? max(0, $page['open']) : 0];
+        }
+    } catch (\Throwable $error) {
+        \Resurrection\Http\FailureLog::record($error);
+        $pages = [];
+    } finally {
+        [$navbysection, $navsection, $output, $nestedtags, $session['allowednavs']] = $saved;
+    }
+    // Kept for the rest of the page, in the state as it is now.
+    $state = resurrection_staff_shell_state();
+    if ($state !== null) {
+        $state['moderate'] = $pages;
+        resurrection_staff_shell_state($state, true);
+    }
+    return $pages;
+}
+
+/**
+ * Whether a request is for a module's page: every value in the page's address is the request's.
+ *
+ * @param array<string, mixed> $get
+ */
+function resurrection_moderate_page_open(string $link, array $get): bool {
+    if ($link === '') return false;
+    parse_str((string)parse_url($link, PHP_URL_QUERY), $query);
+    foreach ($query as $name => $value) {
+        if (($get[$name] ?? null) !== $value) return false;
+    }
+    return true;
 }
 
 /**
@@ -309,7 +365,8 @@ function resurrection_staff_shell_label(string $text, string $schema = 'nav'): s
 
 /**
  * The entry the current page belongs to: every staff page and op maps to exactly one (docs/history/maintenance/MAINT13-20261202.md, the
- * map). A module page is its module link's entry ("module:N"); '' when none matches.
+ * map). A module page is its module link's entry ("module:N"), or, for a page the moderatepages hook offers, Moderation,
+ * and for its audit Moderation audit (maintenance task 41); '' when none matches.
  *
  * @param array<string, mixed> $get
  */
@@ -330,6 +387,10 @@ function resurrection_staff_shell_current(string $script, array $get): string {
         return 'settings';
     }
     if ($script === 'runmodule.php' && is_string($get['module'] ?? null)) {
+        foreach (resurrection_moderate_pages() as $page) {
+            if (resurrection_moderate_page_open($page['audit'], $get)) return 'audit';
+            if (resurrection_moderate_page_open($page['link'], $get)) return 'moderation';
+        }
         foreach (resurrection_staff_shell_module_links() as $n => [, $link]) {
             parse_str((string)parse_url($link, PHP_URL_QUERY), $query);
             if (($query['module'] ?? null) === $get['module']) return 'module:' . $n;
@@ -433,9 +494,13 @@ function resurrection_staff_shell_nav(): string {
             continue;
         }
         $out .= resurrection_staff_shell_heading($heading, $section);
-        $shown = $id === 'petitions'
-            ? sprintf(resurrection_staff_shell_label('Petitions, %s waiting'), resurrection_staff_shell_waiting())
-            : resurrection_staff_shell_label($label);
+        // Maintenance task 41: how many reports wait on the pages the moderatepages hook offers, while there is one.
+        $reports = $id === 'moderation' ? array_column(resurrection_moderate_pages(), 'open') : [];
+        $shown = match (true) {
+            $id === 'petitions' => sprintf(resurrection_staff_shell_label('Petitions, %s waiting'), resurrection_staff_shell_waiting()),
+            $reports !== [] => sprintf(resurrection_staff_shell_label('Moderation, %s reported'), array_sum($reports)),
+            default => resurrection_staff_shell_label($label),
+        };
         // The MoTD editor is the MoTD window, a popup, as the header's MoTD control opened it.
         $out .= resurrection_staff_shell_item($shown, $link, $keys[$id] ?? '', $current === $id, $id === 'motd', $id === 'motd' ? '550x300' : '500x300');
     }

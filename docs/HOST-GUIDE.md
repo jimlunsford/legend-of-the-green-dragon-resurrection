@@ -567,7 +567,8 @@ transaction:
 - **Kept without the player:** what other players and staff rely on. A deleted comment kept for the moderation history
   shows "Deleted character" as its author, and so do the creatures, taunts, translations and modules a deleted staff
   member wrote or installed. Debug log lines about another account, petitions the player closed, clan and MoTD texts
-  the player wrote and game log lines stay, with the account taken out.
+  the player wrote and game log lines stay, with the account taken out. The Crier's Board's audit keeps the text of what
+  staff removed, and of what the player deleted while it was reported, and shows "a deleted character" as its author.
 - **Kept as they are:** bans, so a ban outlives the account it was made for; and the lines that record the deletion
   and name the player: the Daily News line for a player's own or an administrator's deletion, the administrator's
   debug log line, and the game log line that names the logins character expiration deleted. They go when the news and
@@ -631,7 +632,8 @@ setting is valid.
 
 An upgrade to 1.2.0 from an earlier release installs the bundled modules new in it, as a fresh install has them:
 Deimos' Haberdashery and Thornquill's Gallery turned on, Multiple Cities and The Crier's Board turned off, with the
-board's own tables. Turn a module on or off afterwards on the Modules page.
+board's own tables. Turn a module on or off afterwards on the Modules page. With The Crier's Board on, players can
+report what others post there, and someone has to read the reports: section 16, "The Crier's Board's reports", says where.
 
 ### The update check
 
@@ -1079,6 +1081,8 @@ days), shows no privacy notice and has no export of a player's data.
 | Bans: a network address prefix or a browser ID, the reason, the end date and who entered it | `bans` | until the ban ends; a permanent ban until staff lift it | daily maintenance (ended bans); Lift ban |
 | Poll votes | `pollresults` | until the poll or the character is deleted | deleting the character; deleting the poll |
 | The modules' data about a player (a module's own preferences) | `module_userprefs` | as the account | deleting the character; daily maintenance deletes the preferences of modules no longer installed |
+| The Crier's Board (off after the install): notices and replies; who follows and who blocks whom; what a player reported, with the reason typed | the module's own tables, with the times its limit counts | until the player deletes the line, unfollows or unblocks, or the character is deleted; a pin's time at most a day | deleting the character; the player's own Delete, Unfollow and Unblock; uninstalling the module |
+| The Crier's Board's audit: the text of what staff removed, or of what its author deleted while it was reported, with the reason, the staff member and the date | the module's own table for it | until the module is uninstalled | uninstalling the module; deleting the character leaves the row, its author shown as "a deleted character" |
 | The browser ID cookie (`lgi`), set for every visitor, signed in or not | the visitor's browser, and `accounts` and `bans` | 365 days in the browser | the visitor |
 | The session cookie and the form cookie (`rzform`, 2 hours, for a visitor's forms before signing in); `setup.php`'s own session (`rzsetup`) while you install | the visitor's browser; a session file on your server for a signed-in player (section 1) | the session: until sign-out or time-out, and the file until the session folder's cleanup | sign-out; the session folder's cleanup |
 
@@ -1105,8 +1109,8 @@ use it: a flag opens everything its line names.
 **Staff home** (`superuser.php`) opens for any flag on the tab but three, which give no staff page: "Debug output at
 the foot of every page", "A New Day link in the village and the Shades and the news" and "The account never expires". It shows what needs attention, each part only to staff whose
 flags open its page: the health tiles (the Settings flag), what waits for staff (petitions, bans ending this week,
-today's comments) and the game log's last ten lines. Its This page has **Staff chat**, the staff's own comment section.
-**Back to the game** returns to the village.
+today's comments and, while The Crier's Board is on, what players reported there) and the game log's last ten lines.
+Its This page has **Staff chat**, the staff's own comment section. **Back to the game** returns to the village.
 
 | Heading | Page | The flag that opens it (as the Staff flags tab names it) | What it records |
 |---|---|---|---|
@@ -1114,6 +1118,7 @@ today's comments) and the game log's last ten lines. Its This page has **Staff c
 | Players | Bans (`user.php?op=removeban`) | the same | Entering a ban: a debug log line with the address or ID, the end and the reason. Lifting a ban: nothing |
 | Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's discussion are kept with it; a status change writes no log line |
 | Players | Moderation (`moderate.php`) | Moderation and bios and nasty words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well |
+| Players | The Crier's Board's reports (`runmodule.php?module=criersboard&op=staff`), linked under Modules on Moderation, while the board is on | the same | A removal: a row in the board's audit, with the text, the reason and who did it. Remove and Keep: a debug log line |
 | Players | Contributor points (`donators.php`) | Contributor points | A debug log line for each grant, with its reason |
 | Players | Bios (`bios.php`) | Moderation and bios and nasty words; delete any comment | Nothing |
 | Players | Message of the day (`motd.php`) | Message of the day | The item itself, with its author and date |
@@ -1130,6 +1135,13 @@ today's comments) and the game log's last ten lines. Its This page has **Staff c
 | Game | Untranslated texts (`untranslated.php`) | Translation tool and untranslated texts (T links while turned on) | Each translation keeps its author |
 | Records | Game log (`gamelog.php`), Stats (`stats.php`), Referring sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
 | Records | Moderation audit (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Restoring a comment takes it out of the audit |
+| Records | The Crier's Board's audit (`runmodule.php?module=criersboard&op=staffaudit`), linked beside Audit Moderation on Moderation, while the board is on | the same | Restoring a line: who and when, in its audit row, which stays, and a debug log line |
+
+**The Crier's Board's reports.** If you turn the board on, someone has to read what players report. A report hides
+nothing by itself: the line stays up until staff decide. The staff navigation says how many wait ("Moderation, 3
+reported"), and Staff home counts them under Waiting for staff. On the board's page, Remove takes the line down with a
+reason you type (its author sees only that staff removed it) and Keep closes its reports and leaves it up. A removal can
+be set back from the board's audit. A player holds at most 20 open reports, so unread ones stop further ones.
 
 A staff action that cannot be undone asks first, on a page from the server: the first press changes nothing and shows
 a question that names what it acts on and says what is lost, with the button that does it and Cancel. It asks the

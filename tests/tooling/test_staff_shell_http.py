@@ -814,6 +814,67 @@ class StaffShellHttpTests(unittest.TestCase):
                     if DAG_VIEWS.match(address):
                         self.assertIn(address, chips, label)
 
+    def test_moderation_says_how_many_reports_wait_while_a_module_offers_a_page(self):
+        """Maintenance task 41: while a module offers a moderation page (the moderatepages hook; The Crier's Board, turned on
+        here), the Moderation entry says how many reported items wait, on every staff page, and nothing else in the
+        navigation changes; its staff page marks Moderation and its audit marks Moderation audit, each reached by a link of
+        moderation's page; the audit's link needs its own flag; and with the board off the navigation is as it was."""
+        offered = 'runmodule.php?module=criersboard&op=staff'
+        audit = 'runmodule.php?module=criersboard&op=staffaudit'
+        me = self.accounts[ADMIN]
+        browser, village, home = self.staff_home(ADMIN)
+        plain = [entry[:5] for entry in staff_nav(home, self.ids)]
+        self.assertIn('Moderation', [entry[2] for entry in plain])
+
+        def renamed(count):
+            return [entry[:2] + (f'Moderation, {count} reported',) + entry[3:] if entry[2] == 'Moderation' else entry for entry in plain]
+
+        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        try:
+            path, status, home = self.press(browser, home, 'superuser.php')
+            self.assertEqual(renamed(0), [entry[:5] for entry in staff_nav(home, self.ids)])
+            self.query("INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,0,'Reported here',NOW())", [me])
+            item = int(self.query('SELECT LAST_INSERT_ID() AS id')[0]['id'])
+            for reporter in (me + 1000, me + 1001):
+                self.query("INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (?,?,'',NOW(),0)", [item, reporter])
+            path, status, body = self.press(browser, home, 'moderate.php')
+            nav = staff_nav(body, self.ids)
+            self.assertEqual([entry[:4] for entry in renamed(1)], [entry[:4] for entry in nav], 'one item with two reports')
+            self.assertEqual(['Moderation, 1 reported'], [entry[2] for entry in nav if entry[5]])
+            links = {entry['address']: entry['label'] for entry in page_links(body, self.ids)}
+            self.assertEqual(("The Crier's Board", "The Crier's Board audit"), (links[offered], links[audit]))
+            for address, marked, heading in ((offered, 'Moderation, 1 reported', "The Crier's Board: reports"), (audit, 'Moderation audit', "The Crier's Board: audit")):
+                path, status, page = self.press(browser, body, address)
+                self.assertEqual(200, status)
+                nav = staff_nav(page, self.ids)
+                self.assertEqual([entry[:4] for entry in renamed(1)], [entry[:4] for entry in nav], address)
+                self.assertEqual([marked], [entry[2] for entry in nav if entry[5]], address)
+                self.assertEqual(heading, title(page))
+                self.assertEqual(['rz-page rz-staff'], re.findall(r'<body class="([^"]*)">', page), address)
+                self.assertNotIn('rz-statsection', page, address)
+                self.assertEqual(footer(village), footer(page), address)
+                keys = [n['key'].lower() for n in all_links(page) if n['key']]
+                self.assertEqual(sorted(set(keys)), sorted(keys), address)
+                path, status, body = self.press(browser, page, 'moderate.php')
+                self.assertEqual(200, status)
+            # Another module's page marks its own entry still.
+            path, status, page = self.press(browser, body, 'runmodule.php?module=gallery&op=profiles&admin=true')
+            self.assertEqual(['Profiles'], [entry[2] for entry in staff_nav(page, self.ids) if entry[5]])
+            # The comment moderation flag alone: the page, not the audit.
+            moderator, _, body = self.staff_home(MODERATOR)
+            path, status, body = self.press(moderator, body, 'moderate.php')
+            links = [entry['address'] for entry in page_links(body, self.ids)]
+            self.assertIn(offered, links)
+            self.assertNotIn(audit, links)
+        finally:
+            self.query('DELETE FROM criersboard_reports')
+            self.query('DELETE FROM criersboard')
+            self.query("UPDATE modules SET active=0 WHERE modulename='criersboard'")
+        path, status, home = self.press(browser, page, 'superuser.php')
+        self.assertEqual(plain, [entry[:5] for entry in staff_nav(home, self.ids)])
+        path, status, body = self.press(browser, home, 'moderate.php')
+        self.assertNotIn('criersboard', body)
+
 
 # The class's database connection: one PHP process that runs each JSON line [sql, parameters] it is sent and answers with
 # the rows as one JSON line ({"error": ...} on a failure), on the game's own database layer and configuration file.
