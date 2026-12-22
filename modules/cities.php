@@ -17,6 +17,8 @@ can reach is not kept from the capital's forest, trainer and shops (Jim's decisi
 Maintenance task 42 (docs/history/maintenance/MAINT42-20261222.md; Jim's decision of 2026-12-21): the clan halls are in
 the capital and the home village only. 1.0's block of "clans.php", a page that does not exist, names clan.php, and one
 hook 1.0 did not have, villagenav, blocks the warrior list's link to it.
+Maintenance task 44 (docs/history/maintenance/MAINT44-20261222.md): the module answers the scene hook, a second hook
+1.0 did not have, on its own pages only: its travel page's scene (the City Gates), or the road's on the road.
 */
 
 require_once("lib/http.php");
@@ -75,6 +77,7 @@ function cities_install(){
 	module_addhook("stablelocs");
 	module_addhook("camplocs");
 	module_addhook("master-autochallenge");
+	module_addhook("scene");
 	return true;
 }
 
@@ -113,8 +116,25 @@ function cities_places(): array {
 	return is_array($places) ? $places : [];
 }
 
+/**
+ * Whether this request's page is a road page: false, the travel page, until a road page says so. page_footer() asks the
+ * scene hook after the page's own code has run, so the road's functions say it (maintenance task 44).
+ */
+function cities_road_scene(?bool $road = null): bool {
+	static $said = false;
+	if ($road !== null) $said = $road;
+	return $said;
+}
+
 function cities_dohook($hookname,$args){
 	global $session;
+	// The scene, before anything of the player is read: the hook is asked on every player page, home.php's signed out.
+	if ($hookname === 'scene') {
+		if (($args['script'] ?? '') === 'runmodule.php' && ($_GET['module'] ?? '') === 'cities') {
+			$args['scene'] = cities_road_scene() ? 'road' : 'travel';
+		}
+		return $args;
+	}
 	$city = getsetting("villagename", LOCATION_FIELDS);
 	$home = $session['user']['location']==get_module_pref("homecity");
 	$capital = $session['user']['location']==$city;
@@ -566,6 +586,7 @@ function cities_battle(array $get, string $to): string {
 function cities_outcome(string $result, string $to): never {
 	global $session;
 	if ($result === 'arrived') redirect("village.php");
+	cities_road_scene(true);
 	if ($result === 'event') {
 		// The event begins on the road's next page (handle_event()), as a forest event found by a search does.
 		page_header("Something Special!");
@@ -627,6 +648,7 @@ function cities_travel_page(): never {
 function cities_road_page(): never {
 	global $session;
 	if (cities_has_fight()) {
+		cities_road_scene(true);
 		$state = cities_fight_state();
 		page_header("You've been waylaid!");
 		require_once 'lib/extended-battle.php';
@@ -643,6 +665,7 @@ function cities_road_page(): never {
 	}
 	$journey = cities_journey();
 	if ($journey !== '' && !empty($session['user']['alive'])) {
+		cities_road_scene(true);
 		page_header("Travel");
 		output("`%You are on the road to %s.`0`n`n", $journey);
 		cities_continue_form($journey);
@@ -747,6 +770,7 @@ function cities_set_out(): never {
 function cities_continue(): never {
 	global $session;
 	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') cities_road_page();
+	cities_road_scene(true);
 	$to = cities_journey();
 	$context = cities_travel_context('continue', $to, false);
 	resurrection_consume_action('cities-continue', $context);
@@ -788,6 +812,7 @@ function cities_continue(): never {
 function cities_round(string $op): never {
 	global $session;
 	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') cities_road_page();
+	cities_road_scene(true);
 	try { $context = cities_fight_context(); }
 	catch (Throwable) {
 		resurrection_require_post();
@@ -852,6 +877,7 @@ function cities_specialty(): never {
 	global $session;
 	require_once 'lib/specialty_combat.php';
 	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') cities_road_page();
+	cities_road_scene(true);
 	$to = cities_journey();
 	page_header("You've been waylaid!");
 	try {
@@ -898,7 +924,10 @@ function cities_run(){
 	// otherwise things break.
 	require_once("lib/events.php");
 	if ($session['user']['specialinc'] != "" || httpget("eventhandler")){
+		// An event runs on the road: its pages are drawn by handle_event(), so the road is said first.
+		cities_road_scene(true);
 		$in_event = handle_event("travel", RESURRECTION_CITIES_ROAD, "Travel");
+		if (!$in_event) cities_road_scene(false);
 		if ($in_event) {
 			// The event is over: the journey goes on, free, or with none the travel page.
 			$journey = cities_journey();

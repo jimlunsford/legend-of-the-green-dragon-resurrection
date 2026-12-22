@@ -37,7 +37,7 @@ class AssetVersionTests(unittest.TestCase):
             for _, reference in REFERENCE.findall(stylesheet.read_text(encoding='utf-8')):
                 path, _, query = reference.partition('?')
                 if not re.search(r'\.(css|woff2)\Z', path):
-                    # Images keep plain URLs (src/Ui/AssetUrl.php says why).
+                    # A picture named inside a stylesheet keeps a plain URL; none is (src/Ui/AssetUrl.php).
                     self.assertEqual('', query, f'{stylesheet.name}: {reference}')
                     continue
                 target = (stylesheet.parent / path).resolve()

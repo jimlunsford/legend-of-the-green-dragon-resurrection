@@ -294,11 +294,10 @@ function criersboard_dohook($hookname, $args){
 		addnav("V?The Crier's Board","runmodule.php?module=criersboard");
 		break;
 	case "scene":
-		// The board stands at the edge of the square: the village's scene, named for the village the player is in.
+		// The board's own scene (maintenance task 44). No alt text of its own: the page uses the scene's name
+		// (src/Ui/Art.php).
 		if (($args['script'] ?? '') === 'runmodule.php' && ($_GET['module'] ?? '') === 'criersboard') {
-			$args['scene'] = 'village';
-			$place = trim(full_sanitize((string)($session['user']['location'] ?? '')));
-			if ($place !== '') $args['alt'] = $place;
+			$args['scene'] = 'board';
 		}
 		break;
 	case "bioend":

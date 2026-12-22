@@ -289,7 +289,7 @@ final class BattleCommentaryRenderTest extends TestCase
                     self::assertNotSame('', $state['badguy'], 'the PvP fight goes on');
                     self::assertSame('Elf', $state['enemies'][0]['race']);
                     $this->assertCards($this->document($page), $state, 'pvp', 'pvp');
-                    self::assertSame('assets/portraits/race/elf.svg', $this->document($page)->querySelector('.rz-fighter-foe img')?->getAttribute('src'));
+                    self::assertSame(self::v('assets/portraits/race/elf.svg'), $this->document($page)->querySelector('.rz-fighter-foe img')?->getAttribute('src'));
                 });
             } finally {
                 self::php('foreach (["mail" => "msgto=? OR msgfrom=?", "news" => "accountid=? OR accountid=?"] as $t => $w) db_query("DELETE FROM " . db_identifier($t) . " WHERE " . $w, true, [' . $victim . ', ' . $victim . ']);'
@@ -399,7 +399,7 @@ final class BattleCommentaryRenderTest extends TestCase
                             [$s['acctid'], 'My own words.'], [$blob['acctid'], 'Who am I?']], function () use ($s): void {
                             $rows = $this->rows($this->document($this->page($s, 'village.php')));
                             self::assertCount(8, $rows);
-                            $elfPortrait = ['IMG', 'rz-comment-portrait', 'assets/portraits/race/elf.svg', 'Elf'];
+                            $elfPortrait = ['IMG', 'rz-comment-portrait', self::v('assets/portraits/race/elf.svg'), 'Elf'];
                             $head = ['A rz-plain-link rz-comment-name', 'SPAN rz-comment-clan'];
                             $meta = ['TIME rz-comment-time', 'SPAN rz-comment-new'];
                             $expected = [
@@ -409,7 +409,7 @@ final class BattleCommentaryRenderTest extends TestCase
                                 ['rz-comment', $elfPortrait, [...$head, 'SPAN rz-comment-action', ...$meta], 'Farmboy RzKindsElf <RZK> bows. ~ New', null],
                                 ['rz-comment', $elfPortrait, [...$head, 'SPAN rz-comment-verb', ...$meta], 'Farmboy RzKindsElf <RZK> sings ~ New', 'A merry tune.'],
                                 ['rz-comment rz-comment-game', null, $meta, '~ New', 'The wind howls.'],
-                                ['rz-comment rz-comment-own', ['IMG', 'rz-comment-portrait', 'assets/portraits/race/dwarf.svg', 'Dwarf'], ['A rz-plain-link rz-comment-name', ...$meta], 'Farmboy RzKinds ~ New', 'My own words.'],
+                                ['rz-comment rz-comment-own', ['IMG', 'rz-comment-portrait', self::v('assets/portraits/race/dwarf.svg'), 'Dwarf'], ['A rz-plain-link rz-comment-name', ...$meta], 'Farmboy RzKinds ~ New', 'My own words.'],
                                 ['rz-comment', ['SPAN', 'rz-comment-portrait rz-comment-portrait-none', null, null], ['A rz-plain-link rz-comment-name', ...$meta], 'Farmboy RzKindsBlob ~ New', 'Who am I?'],
                             ];
                             foreach ($rows as $n => $row) { self::assertSame($expected[$n], $row, 'row ' . $n); }
@@ -750,6 +750,12 @@ final class BattleCommentaryRenderTest extends TestCase
         }
     }
 
+    /** A picture's address as the game prints it (maintenance task 44): its path and the version of its bytes. */
+    private static function v(string $path): string
+    {
+        return $path . '?v=' . substr((string)hash_file('sha256', self::ROOT . '/' . $path), 0, 12);
+    }
+
     /**
      * The portrait a foe's card must show, worked out here from the foe as the state stores it, not from Art: a forest
      * or graveyard creature's by creatureid, a master's by masterid, the Green Dragon's, a PvP victim's race portrait.
@@ -765,7 +771,7 @@ final class BattleCommentaryRenderTest extends TestCase
             'pvp' => 'assets/portraits/race/' . strtolower((string)$enemy['race']) . '.svg',
         };
         self::assertFileExists(self::ROOT . '/' . $path);
-        return $path;
+        return self::v($path);
     }
 
     /** The card's one portrait: beside the name and level, 200x240, the foe's name as it shows as the alt text. */

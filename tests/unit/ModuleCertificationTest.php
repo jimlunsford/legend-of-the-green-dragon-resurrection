@@ -1064,9 +1064,10 @@ final class ModuleCertificationTest extends TestCase
         self::assertSame('1.0', resurrection_bundled_module_versions()['cities']);
         self::assertContains('cities', resurrection_bundled_modules());
         self::assertNotContains('cities', resurrection_recommended_modules());
-        // Its 14 hooks, as 1.0 adds them, and villagenav (maintenance task 42), and no event of its own.
+        // Its 14 hooks, as 1.0 adds them, villagenav (maintenance task 42) and scene (maintenance task 44), and no event
+        // of its own.
         self::assertSame(['camplocs', 'charstats', 'cities-usetravel', 'count-travels', 'drinks-check', 'faq-toc', 'master-autochallenge', 'mountfeatures',
-            'newday', 'stablelocs', 'travel', 'validatesettings', 'village', 'villagenav', 'villagetext'],
+            'newday', 'scene', 'stablelocs', 'travel', 'validatesettings', 'village', 'villagenav', 'villagetext'],
             array_column(db_query("SELECT location FROM module_hooks WHERE modulename='cities' ORDER BY location"), 'location'));
         self::assertSame([], db_query("SELECT event_type FROM module_event_hooks WHERE modulename='cities'"));
         // The settings form reads every setting, with 1.0's labels and defaults.
@@ -1087,6 +1088,47 @@ final class ModuleCertificationTest extends TestCase
         self::assertArrayNotHasKey('validation_error', cities_dohook('validatesettings', ['safechance'=>66, 'dangerchance'=>66]));
         // The uninstall question names what its own step does (lib/module_manager.php).
         self::assertSame('cities', RESURRECTION_MODULE_UNINSTALL_STEPS['cities']);
+    }
+
+    /**
+     * Maintenance task 44: Cities answers the scene hook on its own pages only: the travel page's scene, or the road's
+     * once a road page says so (cities_road_scene()). Signed out (home.php asks the hook too) it says nothing and reads
+     * nothing of the player.
+     */
+    public function testCitiesNamesTheTravelPagesAndTheRoadsScenes(): void
+    {
+        require_once 'modules/cities.php';
+        $this->cities(function (int $id): void {
+            $asked = static fn (string $script, string $module): array => (function () use ($script, $module): array {
+                $_GET = $module === '' ? [] : ['module' => $module];
+                return modulehook('scene', ['script' => $script, 'scene' => 'fallback', 'alt' => 'x'], false, 'cities');
+            })();
+            $get = $_GET;
+            try {
+                cities_road_scene(false);
+                self::assertSame('travel', $asked('runmodule.php', 'cities')['scene']);
+                cities_road_scene(true);
+                self::assertSame('road', $asked('runmodule.php', 'cities')['scene']);
+                foreach ([['runmodule.php', 'gallery'], ['runmodule.php', ''], ['village.php', 'cities'], ['home.php', '']] as [$script, $module]) {
+                    self::assertSame(['script' => $script, 'scene' => 'fallback', 'alt' => 'x'], $asked($script, $module), "$script $module");
+                }
+                // Signed out: no PHP message, and the arguments unchanged.
+                $session = $GLOBALS['session'];
+                // As common.php leaves a signed-out visitor's session.
+                $GLOBALS['session'] = ['loggedin' => false, 'user' => ['loggedin' => false, 'superuser' => 0]];
+                set_error_handler(static function (int $level, string $message, string $file, int $line): bool { throw new \ErrorException($message, 0, $level, $file, $line); });
+                try {
+                    self::assertSame(['script' => 'home.php', 'scene' => 'village', 'alt' => 'x'],
+                        modulehook('scene', ['script' => 'home.php', 'scene' => 'village', 'alt' => 'x'], false, 'cities'));
+                } finally {
+                    restore_error_handler();
+                    $GLOBALS['session'] = $session;
+                }
+            } finally {
+                cities_road_scene(false);
+                $_GET = $get;
+            }
+        });
     }
 
     public function testCitiesVillageNavigationAtHomeInTheCapitalAndElsewhere(): void
@@ -2167,6 +2209,12 @@ final class ModuleCertificationTest extends TestCase
         });
     }
 
+    /** A picture's address as the game prints it (maintenance task 44): its path and the version of its bytes. */
+    private static function v(string $path): string
+    {
+        return $path . '?v=' . substr((string)hash_file('sha256', __DIR__ . '/../../' . $path), 0, 12);
+    }
+
     /**
      * Maintenance task 31: the playerportrait hook's answer is a kind and an id, which core resolves through Art; the
      * alt text names what it shows. Anything core cannot resolve (an answer that is not an array, an unknown kind, an
@@ -2185,11 +2233,11 @@ final class ModuleCertificationTest extends TestCase
             self::assertSame($race, $chosen($answer), var_export($answer, true));
         }
         $kit = gallery_kit();
-        self::assertSame(['src' => 'assets/portraits/creature/7.svg', 'alt' => $kit['creature']['7']['name'], 'width' => 200, 'height' => 240], $chosen(['kind' => 'creature', 'id' => '7']));
-        self::assertSame(['src' => 'assets/portraits/creature/7.svg', 'alt' => $kit['creature']['7']['name'], 'width' => 200, 'height' => 240], $chosen(['kind' => 'creature', 'id' => 7]));
-        self::assertSame(['src' => 'assets/portraits/master/3.svg', 'alt' => $kit['master']['3']['name'], 'width' => 200, 'height' => 240], $chosen(['kind' => 'master', 'id' => '3']));
-        self::assertSame(['src' => 'assets/portraits/creature/green-dragon.svg', 'alt' => 'The Green Dragon', 'width' => 200, 'height' => 240], $chosen(['kind' => 'dragon', 'id' => '']));
-        self::assertSame(['src' => 'assets/portraits/race/elf.svg', 'alt' => 'Elf', 'width' => 200, 'height' => 240], $chosen(['kind' => 'race', 'id' => 'elf']));
+        self::assertSame(['src' => self::v('assets/portraits/creature/7.svg'), 'alt' => $kit['creature']['7']['name'], 'width' => 200, 'height' => 240], $chosen(['kind' => 'creature', 'id' => '7']));
+        self::assertSame(['src' => self::v('assets/portraits/creature/7.svg'), 'alt' => $kit['creature']['7']['name'], 'width' => 200, 'height' => 240], $chosen(['kind' => 'creature', 'id' => 7]));
+        self::assertSame(['src' => self::v('assets/portraits/master/3.svg'), 'alt' => $kit['master']['3']['name'], 'width' => 200, 'height' => 240], $chosen(['kind' => 'master', 'id' => '3']));
+        self::assertSame(['src' => self::v('assets/portraits/creature/green-dragon.svg'), 'alt' => 'The Green Dragon', 'width' => 200, 'height' => 240], $chosen(['kind' => 'dragon', 'id' => '']));
+        self::assertSame(['src' => self::v('assets/portraits/race/elf.svg'), 'alt' => 'Elf', 'width' => 200, 'height' => 240], $chosen(['kind' => 'race', 'id' => 'elf']));
         // The race beside the portrait stays the player's: the template's race field is the race's name, not the hook's.
         $source = (string)file_get_contents('lib/pageparts.php');
         self::assertStringContainsString('"race"=>htmlspecialchars($racename, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"),', $source);
@@ -2223,14 +2271,14 @@ final class ModuleCertificationTest extends TestCase
                 self::assertSame(['kind' => 'race', 'id' => 'Human', 'acctid' => $blob], $hook(['kind' => 'race', 'id' => 'Human', 'acctid' => $blob]));
                 self::assertSame(['kind' => 'race', 'id' => 'Human', 'acctid' => 0], $hook(['kind' => 'race', 'id' => 'Human', 'acctid' => 0]));
                 // The commentary: the author's own portrait, then the same answer for the rest of the page.
-                $troll = ['src' => 'assets/portraits/race/troll.svg', 'alt' => 'Troll', 'width' => 200, 'height' => 240];
+                $troll = ['src' => self::v('assets/portraits/race/troll.svg'), 'alt' => 'Troll', 'width' => 200, 'height' => 240];
                 self::assertSame($troll, resurrection_comment_portrait($author, 'Human'));
                 db_query("UPDATE module_userprefs SET value='r:elf' WHERE modulename='gallery' AND userid=? AND setting='shown'", true, [$author]);
                 db_query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','o:r:elf',?,'1')", true, [$author]);
                 self::assertSame($troll, resurrection_comment_portrait($author, 'Human'), 'asked once per author on the page');
-                self::assertSame(['src' => 'assets/portraits/race/elf.svg', 'alt' => 'Elf', 'width' => 200, 'height' => 240], resurrection_comment_portrait($id, 'Human'));
+                self::assertSame(['src' => self::v('assets/portraits/race/elf.svg'), 'alt' => 'Elf', 'width' => 200, 'height' => 240], resurrection_comment_portrait($id, 'Human'));
                 // No portrait of their own and none chosen: the race's, or none for a race without one.
-                self::assertSame(['src' => 'assets/portraits/race/dwarf.svg', 'alt' => 'Dwarf', 'width' => 200, 'height' => 240], resurrection_comment_portrait($blob, 'Dwarf'));
+                self::assertSame(['src' => self::v('assets/portraits/race/dwarf.svg'), 'alt' => 'Dwarf', 'width' => 200, 'height' => 240], resurrection_comment_portrait($blob, 'Dwarf'));
                 self::assertNull(resurrection_comment_portrait($blob + 1000000, ''));
                 self::assertNull(resurrection_comment_portrait($blob + 1000001, 'Goblin'));
                 // The character panel's call stays as it was: no acctid.

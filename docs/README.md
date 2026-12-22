@@ -548,6 +548,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT42-20261222.md](history/maintenance/MAINT42-20261222.md): maintenance task 42, small fixes before the art: the
   clan halls while Multiple Cities is on, the staff pager on a phone, the web tests' game day and two lines in the
   records, with the tests and the phone tap-target result (2026-12-22).
+- [MAINT44-20261222.md](history/maintenance/MAINT44-20261222.md): maintenance task 44, the new scenes: the 20 scenes
+  redrawn and five new, the module pages that show them, the pictures' versioned addresses and the scenes' size limit
+  (2026-12-22).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

@@ -1060,8 +1060,9 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
 
 ## Art (approved)
 
-- **Scene banners** across the top of the page's content card: woodcut style, layered dark silhouettes, light from
-  windows, the moon, eyes and gems; art palette colors only (below).
+- **Scene banners** across the top of the page's content card: woodcut style, layered dark shapes cut in fine lines,
+  lit by the moon or the nearest window (the scenes redrawn in maintenance task 44), with eyes and gems; art palette
+  colors only (below).
 - **Portraits** in an arched frame tinted by race (players) or creature type (creatures; Phase 5 task 14, "Foe
   portraits" below).
 - **Icons**: line icons on a 24px grid, 1.8 stroke, colored by meaning (health green, damage, magic, gold accent).
@@ -1082,8 +1083,8 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   `--breakpoint-phone`, a 1px `--border` line under it. The picture is cropped to fill and centered
   (`object-fit: cover`), never letterboxed. The `width` and `height` attributes are the file's own size, 1200x320.
 - **Which scene.** `src/Ui/Art.php`, by page script: `home.php` and `village.php` the village, `forest.php` the forest
-  (its fights included), each place's own page its place and a bundled module's page the place it happens in (task 12,
-  "Location scenes" below), every other player page the fallback. No scene on popups, on superuser and editor pages (a
+  (its fights included), each place's own page its place and a bundled module's page the place it happens in or its own
+  scene (task 12 and maintenance task 44, "Location scenes" below), every other player page the fallback. No scene on popups, on superuser and editor pages (a
   page that called `check_su_access()`), or on the operator pages (not installed, database error, upgrade needed,
   game unavailable). A module names its own scene for its pages through the `scene` hook: it gets `script`, `scene`
   and `alt`, and may set `scene` to another file in `assets/scenes/` (with `alt`) or to `''` for none; a name with no
@@ -1100,7 +1101,11 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   own), a portrait's the race as the character panel
   shows it. Plain text, escaped; an image without alt text is not shown.
 - **Files.** Plain SVG drawings: no script, no event attribute, no `foreignObject`, no `href` or other external
-  reference, every color from the art palette, each under 16 KB. `tests/tooling/test_art.py` checks them.
+  reference, every color from the art palette. A scene is under 128 KB (128 * 1024 bytes), every other drawing under
+  16 KB. `tests/tooling/test_art.py` checks them.
+- **Addresses.** Every scene, portrait and icon the game prints carries `?v=` and the first 12 hex characters of its
+  file's SHA-256 (`Art`, through `AssetUrl`; maintenance task 44), so a redrawn picture is fetched again under its old
+  name.
 
 ### Foe portraits (Phase 5 task 14)
 
@@ -1138,8 +1143,9 @@ The rules:
 
 ### Location scenes (Phase 5 task 12)
 
-Batch 2, approved by Jim on 2026-11-01: 17 scenes, one per place, 1200x320 like batch 1, in the art palette's colors.
-With batch 1's village, forest and fallback, these are all the scenes (`assets/scenes/<scene>.svg`):
+Batch 2, approved by Jim on 2026-11-01, was 17 scenes, one per place, 1200x320 like batch 1, in the art palette's
+colors. Maintenance task 44 (approved by Jim on 2026-12-22) redrew them and batch 1's village, forest and fallback,
+and added five: there are 25 scenes (`assets/scenes/<scene>.svg`):
 
 | Scene | Page | Alt text (the place's name) |
 |---|---|---|
@@ -1162,6 +1168,11 @@ With batch 1's village, forest and fallback, these are all the scenes (`assets/s
 | `shades` | `shades.php` | "Land of the Shades" |
 | `dragon` | `dragon.php` (the fight in the lair; the approach is `forest.php`, so the forest) | "The Green Dragon's Lair" |
 | `fields` | `pvp.php` | "The Fields" |
+| `travel` | Multiple Cities' travel page, its form to set out and a refusal to set out (maintenance task 44) | "The City Gates" |
+| `road` | Multiple Cities' road: the waylaying and its fight, a special ability, a win, a defeat, the escape, an event met on the road, "You are on the road to ...", "You turn back.", and a refusal of any of those requests | "The Road" |
+| `gallery` | Thornquill's Gallery's pages | "Thornquill's Gallery" |
+| `board` | The Crier's Board's pages (the module's `scene` hook) | "The Crier's Board" |
+| `hats` | Deimos' Haberdashery's pages | "Deimos' Haberdashery" |
 | `fallback` | every other player page | the page's own title |
 
 The rules:
@@ -1172,8 +1183,11 @@ The rules:
   left out.
 - **Module pages** (`runmodule.php`) take the scene of the place the module's page happens in, by a static map of the
   bundled modules (`Art::MODULES`): Cedrik's potions, Dag Durnick's bounties, the drinks, Violet and Seth (`lovers`)
-  and Seth's song at the inn; Crazy Audrey's visit and Deimos' Haberdashery in the village square; the outhouses in
-  the forest. The module is the one `runmodule.php` ran, recorded before its run function, so a hook that loads another
+  and Seth's song at the inn; Crazy Audrey's visit in the village square; the outhouses in the forest. Since
+  maintenance task 44 Thornquill's Gallery, Deimos' Haberdashery and Multiple Cities have scenes of their own, and
+  The Crier's Board shows its own through its `scene` hook. Cities has two: the map gives its travel page's, and its
+  `scene` hook gives the road's on a road page (not its FAQ, a popup, which shows none). A module's page reached from
+  the road that runs as another module keeps that module's scene. The module is the one `runmodule.php` ran, recorded before its run function, so a hook that loads another
   module does not change it. The drink editor (`act=editor`) is an editor page and shows none, also for a player with the module's own edit
   preference, who never passes `check_su_access()`. Every other module page shows the fallback, named by its title.
 - **Third-party modules** keep the `scene` hook: it is asked with the scene the static maps chose and may name another.
@@ -1186,6 +1200,8 @@ The rules:
 Every color the batch 1 files use. Future art stays within it, or extends it here in the task that adds the art.
 Batch 2 (the location scenes, task 12), batch 3 (the character panel's icons, task 13) and batch 4 (the foe
 portraits, task 14) use only these colors. The icon (`assets/brand/resurrection-eye.svg`, Phase 6 task 17) added two.
+Maintenance task 44 redrew the scenes in the same colors (the village road's `#221C15` left the table, since no drawing
+uses it); the table's last column tells where batch 1 first used each.
 Colors that are also UI tokens are named; transparency comes from `opacity` and `stroke-opacity`, not from new colors.
 
 | Color | Token | Use in batch 1 |
@@ -1203,7 +1219,6 @@ Colors that are also UI tokens are named; transparency comes from `opacity` and 
 | `#1F1A14` | | Human's hair |
 | `#1F2A1C` | | Troll's brow |
 | `#1F2E25` | | Forest, far trees |
-| `#221C15` | | Village road |
 | `#232A20` | | Troll's halo |
 | `#24201A` | `--raised` | Portrait arch fill |
 | `#24211C` | | Unknown traveller's halo |

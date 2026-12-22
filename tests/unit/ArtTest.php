@@ -27,23 +27,32 @@ final class ArtTest extends TestCase
         require_once __DIR__ . '/../../src/Ui/Art.php';
     }
 
+    /**
+     * A picture's address (maintenance task 44): its path and ?v= with the first 12 hex characters of the SHA-256 of its
+     * bytes, worked out here rather than by AssetUrl.
+     */
+    private static function v(string $path): string
+    {
+        return $path . '?v=' . substr((string)hash_file('sha256', __DIR__ . '/../../' . $path), 0, 12);
+    }
+
     public function testEachMappedPageShowsItsScene(): void
     {
-        self::assertSame(['src' => 'assets/scenes/village.svg', 'alt' => 'Degolburg', 'width' => 1200, 'height' => 320],
+        self::assertSame(['src' => self::v('assets/scenes/village.svg'), 'alt' => 'Degolburg', 'width' => 1200, 'height' => 320],
             Art::scene('home.php', Art::PLAYER, self::NAMES));
-        self::assertSame(['src' => 'assets/scenes/village.svg', 'alt' => 'Degolburg', 'width' => 1200, 'height' => 320],
+        self::assertSame(['src' => self::v('assets/scenes/village.svg'), 'alt' => 'Degolburg', 'width' => 1200, 'height' => 320],
             Art::scene('village.php', Art::PLAYER, self::NAMES));
         // The forest's fights are forest.php too; the script is the key, with or without a path.
-        self::assertSame(['src' => 'assets/scenes/forest.svg', 'alt' => 'The Forest', 'width' => 1200, 'height' => 320],
+        self::assertSame(['src' => self::v('assets/scenes/forest.svg'), 'alt' => 'The Forest', 'width' => 1200, 'height' => 320],
             Art::scene('/game/forest.php', Art::PLAYER, self::NAMES));
     }
 
     public function testAnUnmappedPlayerPageShowsTheFallback(): void
     {
         // bank.php was the example until Phase 5 task 12 gave the bank its scene; news.php has none.
-        self::assertSame(['src' => 'assets/scenes/fallback.svg', 'alt' => 'Ye Olde Bank', 'width' => 1200, 'height' => 320],
+        self::assertSame(['src' => self::v('assets/scenes/fallback.svg'), 'alt' => 'Ye Olde Bank', 'width' => 1200, 'height' => 320],
             Art::scene('news.php', Art::PLAYER, self::NAMES));
-        self::assertSame('assets/scenes/fallback.svg', Art::scene('runmodule.php', Art::PLAYER, self::NAMES)['src'] ?? null);
+        self::assertSame(self::v('assets/scenes/fallback.svg'), Art::scene('runmodule.php', Art::PLAYER, self::NAMES)['src'] ?? null);
     }
 
     public function testPopupsSuperuserAndOperatorPagesShowNoScene(): void
@@ -74,7 +83,7 @@ final class ArtTest extends TestCase
             $seen = $args;
             return ['scene' => 'forest', 'alt' => 'The Haunted Glade'] + $args;
         };
-        self::assertSame(['src' => 'assets/scenes/forest.svg', 'alt' => 'The Haunted Glade', 'width' => 1200, 'height' => 320],
+        self::assertSame(['src' => self::v('assets/scenes/forest.svg'), 'alt' => 'The Haunted Glade', 'width' => 1200, 'height' => 320],
             Art::scene('runmodule.php', Art::PLAYER, self::NAMES, $hook));
         self::assertSame(['script' => 'runmodule.php', 'scene' => 'fallback', 'alt' => 'Ye Olde Bank'], $seen);
         // Without its own alt text the scene's name from the page's data is used.
@@ -83,19 +92,19 @@ final class ArtTest extends TestCase
         self::assertNull(Art::scene('village.php', Art::PLAYER, self::NAMES, fn (array $a) => ['scene' => ''] + $a));
         // A scene with no file, or a name that is not a plain file name, is ignored: never a broken URL.
         foreach (['castle', '../ui/tokens', 'Forest', 'forest.svg', 'scenes/forest', ' forest'] as $name) {
-            self::assertSame('assets/scenes/village.svg',
+            self::assertSame(self::v('assets/scenes/village.svg'),
                 Art::scene('village.php', Art::PLAYER, self::NAMES, fn (array $a) => ['scene' => $name] + $a)['src'] ?? null, $name);
         }
         // A hook that returns nothing useful changes nothing.
-        self::assertSame('assets/scenes/forest.svg', Art::scene('forest.php', Art::PLAYER, self::NAMES, fn (array $a) => null)['src'] ?? null);
-        self::assertSame('assets/scenes/forest.svg', Art::scene('forest.php', Art::PLAYER, self::NAMES, fn (array $a) => [])['src'] ?? null);
+        self::assertSame(self::v('assets/scenes/forest.svg'), Art::scene('forest.php', Art::PLAYER, self::NAMES, fn (array $a) => null)['src'] ?? null);
+        self::assertSame(self::v('assets/scenes/forest.svg'), Art::scene('forest.php', Art::PLAYER, self::NAMES, fn (array $a) => [])['src'] ?? null);
     }
 
     public function testEachRaceGetsItsPortrait(): void
     {
         foreach (['Human' => 'human', 'Elf' => 'elf', 'Dwarf' => 'dwarf', 'Troll' => 'troll'] as $race => $file) {
             self::assertSame($file, Art::portraitName($race));
-            self::assertSame(['src' => "assets/portraits/race/$file.svg", 'alt' => $race, 'width' => 200, 'height' => 240],
+            self::assertSame(['src' => self::v("assets/portraits/race/$file.svg"), 'alt' => $race, 'width' => 200, 'height' => 240],
                 Art::portrait($race, $race));
         }
         self::assertSame('elf', Art::portraitName(' ELF '));
@@ -106,7 +115,7 @@ final class ArtTest extends TestCase
         foreach (['', 'Horrible Gelatinous Blob', 'Gnome', '../human', 'human.svg'] as $race) {
             self::assertSame('unknown', Art::portraitName($race), $race);
         }
-        self::assertSame(['src' => 'assets/portraits/race/unknown.svg', 'alt' => 'Gnome', 'width' => 200, 'height' => 240],
+        self::assertSame(['src' => self::v('assets/portraits/race/unknown.svg'), 'alt' => 'Gnome', 'width' => 200, 'height' => 240],
             Art::portrait('Gnome', 'Gnome'));
     }
 
@@ -144,19 +153,20 @@ final class ArtTest extends TestCase
     private const array MODULE_SCENES = [
         'cedrikspotions' => 'inn', 'dag' => 'inn', 'drinks' => 'inn', 'lovers' => 'inn', 'sethsong' => 'inn',
         // Deimos' Haberdashery (maintenance task 26's follow-up): a Market Street shop, as Crazy Audrey's is.
-        'crazyaudrey' => 'village', 'haberdasher' => 'village', 'outhouse' => 'forest',
+        'crazyaudrey' => 'village', 'haberdasher' => 'hats', 'outhouse' => 'forest',
         // Thornquill's Gallery (maintenance task 31): a Market Street shop beside the haberdashery.
-        'gallery' => 'village',
+        'gallery' => 'gallery',
+        // Multiple Cities (maintenance task 44): its travel page's scene; a road page asks for the road's through the hook.
+        'cities' => 'travel',
     ];
 
     /**
-     * The other bundled modules: their pages, where they have any, show the fallback. Multiple Cities (maintenance task
-     * 28): its travel page and its road are its own pages, and no scene is drawn for them. The Crier's Board
-     * (maintenance task 39) is not in Art's own map either: its pages show the village through the module's own
-     * `scene` hook, while it is on (CriersBoardTest).
+     * The other bundled modules: their pages, where they have any, show the fallback. The Crier's Board (maintenance task
+     * 39) is not in Art's own map: its pages show the board's scene through the module's own `scene` hook, while it is
+     * on (ModuleCriersBoardTest).
      */
     private const array FALLBACK_MODULES = [
-        'cities', 'criersboard', 'darkhorse', 'game_dice', 'game_fivesix', 'game_stones', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
+        'criersboard', 'darkhorse', 'game_dice', 'game_fivesix', 'game_stones', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
         'goldmine', 'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'specialtydarkarts', 'specialtymysticpower',
         'specialtythiefskills',
     ];
@@ -173,7 +183,7 @@ final class ArtTest extends TestCase
     public function testEveryPlacesPageShowsItsSceneNamedForThePlace(): void
     {
         foreach (self::PAGES as $script => [$scene, $alt]) {
-            self::assertSame(['src' => "assets/scenes/$scene.svg", 'alt' => $alt, 'width' => 1200, 'height' => 320],
+            self::assertSame(['src' => self::v("assets/scenes/$scene.svg"), 'alt' => $alt, 'width' => 1200, 'height' => 320],
                 Art::scene($script, Art::PLAYER, self::names()), $script);
             self::assertFileExists(Art::ASSETS . "/scenes/$scene.svg");
         }
@@ -198,29 +208,62 @@ final class ArtTest extends TestCase
 
     public function testEachMappedModuleShowsItsPlacesScene(): void
     {
-        $alts = ['inn' => "The Boar's Head Inn", 'village' => 'Degolburg', 'forest' => 'The Forest'];
+        $alts = ['inn' => "The Boar's Head Inn", 'village' => 'Degolburg', 'forest' => 'The Forest',
+            'gallery' => "Thornquill's Gallery", 'hats' => "Deimos' Haberdashery", 'travel' => 'The City Gates'];
         foreach (self::MODULE_SCENES as $module => $scene) {
             self::assertSame($scene, Art::place('runmodule.php', $module), $module);
-            self::assertSame(['src' => "assets/scenes/$scene.svg", 'alt' => $alts[$scene], 'width' => 1200, 'height' => 320],
+            self::assertSame(['src' => self::v("assets/scenes/$scene.svg"), 'alt' => $alts[$scene], 'width' => 1200, 'height' => 320],
                 Art::scene('runmodule.php', Art::PLAYER, self::names(), null, $module), $module);
         }
         // The drinks bought at the inn show it; the drink editor, an editor page, shows none.
-        self::assertSame('assets/scenes/inn.svg', Art::scene('runmodule.php', Art::PLAYER, self::names(), null, 'drinks', ['act' => 'buy', 'id' => '1'])['src'] ?? null);
+        self::assertSame(self::v('assets/scenes/inn.svg'), Art::scene('runmodule.php', Art::PLAYER, self::names(), null, 'drinks', ['act' => 'buy', 'id' => '1'])['src'] ?? null);
         self::assertNull(Art::scene('runmodule.php', Art::PLAYER, self::names(), null, 'drinks', ['act' => 'editor', 'admin' => 'true']));
         // The module only counts on runmodule.php.
-        self::assertSame('assets/scenes/bank.svg', Art::scene('bank.php', Art::PLAYER, self::names(), null, 'lovers')['src'] ?? null);
+        self::assertSame(self::v('assets/scenes/bank.svg'), Art::scene('bank.php', Art::PLAYER, self::names(), null, 'lovers')['src'] ?? null);
         // The `scene` hook is still asked, with the module's scene, and can change it.
         $seen = null;
-        self::assertSame('assets/scenes/gardens.svg', Art::scene('runmodule.php', Art::PLAYER, self::names(), function (array $args) use (&$seen) {
+        self::assertSame(self::v('assets/scenes/gardens.svg'), Art::scene('runmodule.php', Art::PLAYER, self::names(), function (array $args) use (&$seen) {
             $seen = $args;
             return ['scene' => 'gardens'] + $args;
         }, 'lovers')['src'] ?? null);
         self::assertSame(['script' => 'runmodule.php', 'scene' => 'inn', 'alt' => "The Boar's Head Inn"], $seen);
     }
 
+    /** Maintenance task 44: the five new scenes and their names. */
+    public function testTheNewScenesAndTheirNames(): void
+    {
+        foreach (['travel' => 'The City Gates', 'road' => 'The Road', 'gallery' => "Thornquill's Gallery",
+                  'board' => "The Crier's Board", 'hats' => "Deimos' Haberdashery"] as $scene => $name) {
+            self::assertSame($name, Art::NAMES[$scene], $scene);
+            self::assertSame(['src' => self::v("assets/scenes/$scene.svg"), 'alt' => $name, 'width' => 1200, 'height' => 320],
+                Art::scene('news.php', Art::PLAYER, self::names(), fn (array $a) => ['scene' => $scene] + $a), $scene);
+        }
+    }
+
+    /** Maintenance task 44: every address a lookup returns carries its file's version; a missing file is still null. */
+    public function testEveryAddressCarriesItsFilesVersion(): void
+    {
+        $addresses = [
+            'assets/scenes/village.svg' => Art::scene('village.php', Art::PLAYER, self::names())['src'] ?? null,
+            'assets/portraits/race/elf.svg' => Art::portrait('Elf', 'Elf')['src'] ?? null,
+            'assets/portraits/creature/1.svg' => Art::creature(1, 'x')['src'] ?? null,
+            'assets/portraits/creature/fallback/beast.svg' => Art::creature(999, 'x', fn () => 'beast')['src'] ?? null,
+            'assets/portraits/creature/green-dragon.svg' => Art::dragon('x')['src'] ?? null,
+            'assets/portraits/master/3.svg' => Art::master(3, 'x')['src'] ?? null,
+            'assets/icons/gold.svg' => Art::icon('gold')['src'] ?? null,
+        ];
+        foreach ($addresses as $path => $address) {
+            self::assertMatchesRegularExpression('#\?v=[0-9a-f]{12}\z#', (string)$address, $path);
+            self::assertSame(self::v($path), $address);
+        }
+        self::assertSame(self::v('assets/portraits/creature/7.svg'), Art::chosen('creature', 7, static fn (string $r): string => $r)['src'] ?? null);
+        self::assertNull(Art::icon('charm'));
+        self::assertNull(Art::chosen('creature', '999', static fn (string $r): string => $r));
+    }
+
     public function testAnUnmappedPageOrModuleShowsTheFallbackNamedForThePage(): void
     {
-        $fallback = ['src' => 'assets/scenes/fallback.svg', 'alt' => 'Daily News', 'width' => 1200, 'height' => 320];
+        $fallback = ['src' => self::v('assets/scenes/fallback.svg'), 'alt' => 'Daily News', 'width' => 1200, 'height' => 320];
         foreach (['news.php', 'list.php', 'hof.php', 'prefs.php', 'bio.php', 'newday.php'] as $script) {
             self::assertSame($fallback, Art::scene($script, Art::PLAYER, self::names([], 'Daily News')), $script);
         }
@@ -259,7 +302,7 @@ final class ArtTest extends TestCase
     {
         self::assertSame(self::ICONS, Art::ICONS);
         foreach (self::ICONS as $name) {
-            self::assertSame(['src' => "assets/icons/$name.svg", 'width' => 16, 'height' => 16], Art::icon($name), $name);
+            self::assertSame(['src' => self::v("assets/icons/$name.svg"), 'width' => 16, 'height' => 16], Art::icon($name), $name);
             self::assertFileExists(Art::ASSETS . "/icons/$name.svg");
         }
         // Every file in assets/icons/ is one of them.
@@ -296,12 +339,12 @@ final class ArtTest extends TestCase
 
     public function testASeededCreatureGetsItsOwnPortrait(): void
     {
-        self::assertSame(['src' => 'assets/portraits/creature/1.svg', 'alt' => 'Thieving Kender'] + self::PORTRAIT, Art::creature(1, 'Thieving Kender'));
+        self::assertSame(['src' => self::v('assets/portraits/creature/1.svg'), 'alt' => 'Thieving Kender'] + self::PORTRAIT, Art::creature(1, 'Thieving Kender'));
         // By id, as the creatures table gives it (a string) or as an int; the alt text is the name the fight shows.
-        self::assertSame(['src' => 'assets/portraits/creature/320.svg', 'alt' => 'Elite Gypsy Bandit'] + self::PORTRAIT, Art::creature('320', 'Elite Gypsy Bandit'));
+        self::assertSame(['src' => self::v('assets/portraits/creature/320.svg'), 'alt' => 'Elite Gypsy Bandit'] + self::PORTRAIT, Art::creature('320', 'Elite Gypsy Bandit'));
         // A renamed seeded creature keeps its id's portrait; the type a module names is not even asked.
         $asked = false;
-        self::assertSame('assets/portraits/creature/3.svg', Art::creature(3, 'Renamed Unicorn', function () use (&$asked) { $asked = true; return 'demon'; })['src'] ?? null);
+        self::assertSame(self::v('assets/portraits/creature/3.svg'), Art::creature(3, 'Renamed Unicorn', function () use (&$asked) { $asked = true; return 'demon'; })['src'] ?? null);
         self::assertFalse($asked);
         foreach ([1, 135, 219, 320] as $id) { self::assertFileExists(Art::ASSETS . "/portraits/creature/$id.svg"); }
         // No alt text, no image.
@@ -310,7 +353,7 @@ final class ArtTest extends TestCase
 
     public function testAnUnknownCreatureGetsTheUnknownFallback(): void
     {
-        $unknown = ['src' => 'assets/portraits/creature/fallback/unknown.svg', 'alt' => 'Mystery'] + self::PORTRAIT;
+        $unknown = ['src' => self::v('assets/portraits/creature/fallback/unknown.svg'), 'alt' => 'Mystery'] + self::PORTRAIT;
         // An editor's creature (an id past the seeds, or one of the seeds' gaps), a module's (no id), the doppelganger.
         foreach ([321, 132, '133', 0, -1, null, '', '01', '1.0', '1 ', 'green-dragon', '../master/1', 1.0, [1], true, '99999999999'] as $id) {
             self::assertSame($unknown, Art::creature($id, 'Mystery'), var_export($id, true));
@@ -323,43 +366,43 @@ final class ArtTest extends TestCase
     {
         self::assertSame(10, count(Art::CREATURE_TYPES));
         foreach (Art::CREATURE_TYPES as $type) {
-            self::assertSame("assets/portraits/creature/fallback/$type.svg", Art::creature(999, 'A thing', fn () => $type)['src'] ?? null, $type);
+            self::assertSame(self::v("assets/portraits/creature/fallback/$type.svg"), Art::creature(999, 'A thing', fn () => $type)['src'] ?? null, $type);
             self::assertFileExists(Art::ASSETS . "/portraits/creature/fallback/$type.svg");
             self::assertSame($type, Art::creatureType($type));
         }
         // Anything else is unknown: a type that does not exist, another case, a path, not a string.
         foreach (['', 'Beast', 'dog', 'race', 'human', '../race/elf', 'fallback/beast', 'green-dragon', null, 3, ['beast'], false] as $type) {
-            self::assertSame('assets/portraits/creature/fallback/unknown.svg', Art::creature(999, 'A thing', fn () => $type)['src'] ?? null, var_export($type, true));
+            self::assertSame(self::v('assets/portraits/creature/fallback/unknown.svg'), Art::creature(999, 'A thing', fn () => $type)['src'] ?? null, var_export($type, true));
             self::assertSame('unknown', Art::creatureType($type));
         }
         // Through the hook, as the battle screen asks it: the foe, the fight's type, and unknown to change.
         $seen = null;
         $hook = function (array $args) use (&$seen) { $seen = $args; return ['type' => 'undead'] + $args; };
         $foe = ['creaturename' => 'Bone Collector', 'creaturelevel' => 4];
-        self::assertSame(['src' => 'assets/portraits/creature/fallback/undead.svg', 'alt' => 'Bone Collector'] + self::PORTRAIT,
+        self::assertSame(['src' => self::v('assets/portraits/creature/fallback/undead.svg'), 'alt' => 'Bone Collector'] + self::PORTRAIT,
             Art::foe($foe, 'forest', 'Bone Collector', $hook));
         self::assertSame(['creature' => $foe, 'fight' => 'forest', 'type' => 'unknown'], $seen);
         // A hook that gives nothing back, or no type, leaves unknown; it is not asked for a seeded creature.
-        self::assertSame('assets/portraits/creature/fallback/unknown.svg', Art::foe($foe, 'forest', 'x', fn (array $a) => null)['src'] ?? null);
-        self::assertSame('assets/portraits/creature/fallback/unknown.svg', Art::foe($foe, 'forest', 'x', fn (array $a) => $a)['src'] ?? null);
+        self::assertSame(self::v('assets/portraits/creature/fallback/unknown.svg'), Art::foe($foe, 'forest', 'x', fn (array $a) => null)['src'] ?? null);
+        self::assertSame(self::v('assets/portraits/creature/fallback/unknown.svg'), Art::foe($foe, 'forest', 'x', fn (array $a) => $a)['src'] ?? null);
         $seen = null;
-        self::assertSame('assets/portraits/creature/9.svg', Art::foe(['creatureid' => '9'] + $foe, 'graveyard', 'x', $hook)['src'] ?? null);
+        self::assertSame(self::v('assets/portraits/creature/9.svg'), Art::foe(['creatureid' => '9'] + $foe, 'graveyard', 'x', $hook)['src'] ?? null);
         self::assertNull($seen);
     }
 
     public function testAMasterGetsItsOwnPortrait(): void
     {
         for ($id = 1; $id <= 14; $id++) {
-            self::assertSame(['src' => "assets/portraits/master/$id.svg", 'alt' => 'Master'] + self::PORTRAIT, Art::master($id, 'Master'), (string)$id);
+            self::assertSame(['src' => self::v("assets/portraits/master/$id.svg"), 'alt' => 'Master'] + self::PORTRAIT, Art::master($id, 'Master'), (string)$id);
         }
         // A training fight's foe is the master with that id, not the creature: the two tables share their ids.
-        self::assertSame('assets/portraits/master/1.svg', Art::foe(['creatureid' => '1', 'creaturename' => 'Mireraband'], 'train', 'Mireraband')['src'] ?? null);
-        self::assertSame('assets/portraits/creature/1.svg', Art::foe(['creatureid' => '1', 'creaturename' => 'Thieving Kender'], 'forest', 'Thieving Kender')['src'] ?? null);
+        self::assertSame(self::v('assets/portraits/master/1.svg'), Art::foe(['creatureid' => '1', 'creaturename' => 'Mireraband'], 'train', 'Mireraband')['src'] ?? null);
+        self::assertSame(self::v('assets/portraits/creature/1.svg'), Art::foe(['creatureid' => '1', 'creaturename' => 'Thieving Kender'], 'forest', 'Thieving Kender')['src'] ?? null);
     }
 
     public function testTheGreenDragonGetsItsPortrait(): void
     {
-        $dragon = ['src' => 'assets/portraits/creature/green-dragon.svg', 'alt' => 'The Green Dragon'] + self::PORTRAIT;
+        $dragon = ['src' => self::v('assets/portraits/creature/green-dragon.svg'), 'alt' => 'The Green Dragon'] + self::PORTRAIT;
         self::assertSame($dragon, Art::dragon('The Green Dragon'));
         self::assertSame($dragon, Art::foe(['creaturename' => '`@The Green Dragon`0', 'type' => 'dragon'], 'dragon', 'The Green Dragon'));
         self::assertNull(Art::dragon(''));
@@ -367,9 +410,9 @@ final class ArtTest extends TestCase
 
     public function testAPvpVictimGetsTheirRacePortrait(): void
     {
-        self::assertSame(['src' => 'assets/portraits/race/elf.svg', 'alt' => 'Violet'] + self::PORTRAIT,
+        self::assertSame(['src' => self::v('assets/portraits/race/elf.svg'), 'alt' => 'Violet'] + self::PORTRAIT,
             Art::foe(['creatureid' => 1, 'race' => 'Elf', 'creaturename' => 'Violet'], 'pvp', 'Violet'));
-        self::assertSame('assets/portraits/race/unknown.svg', Art::foe(['race' => 'Gnome'], 'pvp', 'Gnome Player')['src'] ?? null);
-        self::assertSame('assets/portraits/race/unknown.svg', Art::foe([], 'pvp', 'No Race')['src'] ?? null);
+        self::assertSame(self::v('assets/portraits/race/unknown.svg'), Art::foe(['race' => 'Gnome'], 'pvp', 'Gnome Player')['src'] ?? null);
+        self::assertSame(self::v('assets/portraits/race/unknown.svg'), Art::foe([], 'pvp', 'No Race')['src'] ?? null);
     }
 }

@@ -3,11 +3,14 @@ declare(strict_types=1);
 namespace Resurrection\Ui;
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 
+require_once __DIR__ . '/AssetUrl.php';
+
 /**
  * The game's art in assets/ (CC BY-SA 4.0, assets/LICENSE): which scene banner a page shows and which portrait a race
  * gets (Phase 5 task 5, docs/history/phase-5/PHASE5-TASK5-IMAGES-20261030.md; the location scenes, Phase 5 task 12,
  * docs/history/phase-5/PHASE5-TASK12-SCENES-20261105.md; the foe portraits, Phase 5 task 14, docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md). Every lookup returns a file that exists, with its alt text and size, or null:
- * never a broken URL. The URLs are relative to the game's root, as the stylesheet's is.
+ * never a broken URL. The URLs are relative to the game's root, as the stylesheet's is, and carry the file's version
+ * as a stylesheet's does (AssetUrl, maintenance task 44), so that a redrawn picture is fetched again.
  */
 final class Art
 {
@@ -43,7 +46,9 @@ final class Art
      */
     public const array MODULES = [
         'cedrikspotions' => 'inn', 'dag' => 'inn', 'drinks' => 'inn', 'lovers' => 'inn', 'sethsong' => 'inn',
-        'crazyaudrey' => 'village', 'gallery' => 'village', 'haberdasher' => 'village', 'outhouse' => 'forest',
+        'crazyaudrey' => 'village', 'gallery' => 'gallery', 'haberdasher' => 'hats', 'outhouse' => 'forest',
+        // Multiple Cities' travel page; its road pages ask for the road's scene through the module's `scene` hook.
+        'cities' => 'travel',
     ];
 
     /**
@@ -63,6 +68,8 @@ final class Art
         'train' => "Bluspring's Warrior Training", 'stables' => "Merick's Stables", 'mercenarycamp' => 'Mercenary Camp',
         'gypsy' => 'Ze Gypsy Tent', 'lodge' => "JCP's Hunter Lodge", 'clan' => 'Clan Halls', 'graveyard' => 'The Graveyard',
         'shades' => 'Land of the Shades', 'dragon' => "The Green Dragon's Lair", 'fields' => 'The Fields',
+        'travel' => 'The City Gates', 'road' => 'The Road', 'gallery' => "Thornquill's Gallery",
+        'board' => "The Crier's Board", 'hats' => "Deimos' Haberdashery",
     ];
 
     /** The scenes a game setting names: scene => setting. */
@@ -339,11 +346,14 @@ final class Art
         return in_array($name, self::ICONS, true) ? $name : null;
     }
 
-    /** assets/<folder>/<name>.svg as a URL, or null when the name is not a plain file name or the file is missing. */
+    /**
+     * assets/<folder>/<name>.svg as a URL with the file's version (AssetUrl), or null when the name is not a plain file
+     * name or the file is missing.
+     */
     private static function file(string $folder, string $name): ?string
     {
         if (preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/', $name) !== 1) { return null; }
         $path = $folder . '/' . $name . '.svg';
-        return is_file(self::ASSETS . '/' . $path) ? 'assets/' . $path : null;
+        return is_file(self::ASSETS . '/' . $path) ? AssetUrl::versioned('assets/' . $path) : null;
     }
 }

@@ -21,6 +21,12 @@ final class SceneRenderTest extends TestCase
     private const string COPYRIGHT = 'Game Design and Code: Copyright &copy; 2002-2005, Eric Stevens & JT Traub, &copy; 2006-2007, Dragonprime Development Team';
     private const string CARD = '<div class="rz-card rz-content">';
 
+    /** A picture's address as the game prints it (maintenance task 44): its path and the version of its bytes. */
+    private static function v(string $path): string
+    {
+        return $path . '?v=' . substr((string)hash_file('sha256', self::ROOT . '/' . $path), 0, 12);
+    }
+
     public function testThePlacesShowTheirScenesWithThePlacesNames(): void
     {
         $host = getenv('RESURRECTION_TEST_DB_HOST');
@@ -142,7 +148,7 @@ final class SceneRenderTest extends TestCase
     /** The scene banner: first in the content card, the scene's file with the place's name as its alt text, once. */
     private function assertScene(string $page, string $scene, string $alt): void
     {
-        $banner = '<div class="rz-scene"><img class="rz-scene-img" src="assets/scenes/' . $scene . '.svg" alt="'
+        $banner = '<div class="rz-scene"><img class="rz-scene-img" src="' . self::v('assets/scenes/' . $scene . '.svg') . '" alt="'
             . htmlspecialchars($alt, ENT_QUOTES) . '" width="1200" height="320"></div>' . "\n";
         self::assertStringContainsString(self::CARD . $banner, $page, $scene);
         self::assertSame(1, substr_count($page, 'class="rz-scene"'), $scene);

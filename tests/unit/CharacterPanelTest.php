@@ -79,7 +79,7 @@ final class CharacterPanelTest extends TestCase
         $page = $this->render(self::players()['alive']);
         $html = $page['html'];
         // The header card: the elf's portrait, the name, and level, race and specialty; no Name, Level or Race row.
-        self::assertSame(['src' => 'assets/portraits/race/elf.svg', 'alt' => 'Elf'], $this->portrait($html));
+        self::assertSame(['src' => self::v('assets/portraits/race/elf.svg'), 'alt' => 'Elf'], $this->portrait($html));
         self::assertSame('Farmboy Aric', $this->text($html, 'rz-statname'));
         self::assertSame('Level 7 Elf · Mystical Powers', $this->text($html, 'rz-statsub'));
         self::assertSame(['charstats', 'specialtynames'], $page['hooks']);
@@ -212,7 +212,7 @@ final class CharacterPanelTest extends TestCase
         foreach (['unchosen', 'blob'] as $player) {
             $page = $this->render(self::players()[$player]);
             self::assertSame('Level 1 Not chosen yet', $this->text($page['html'], 'rz-statsub'), $player);
-            self::assertSame(['src' => 'assets/portraits/race/unknown.svg', 'alt' => 'Not chosen yet'], $this->portrait($page['html']), $player);
+            self::assertSame(['src' => self::v('assets/portraits/race/unknown.svg'), 'alt' => 'Not chosen yet'], $this->portrait($page['html']), $player);
             self::assertStringNotContainsString('Gelatinous', $page['html'], $player);
             // No specialty: no separator and no specialty hook.
             self::assertSame(['charstats'], $page['hooks'], $player);
@@ -322,8 +322,9 @@ final class CharacterPanelTest extends TestCase
             $first = $label->firstChild;
             if ($first instanceof \Dom\Element && $first->localName === 'img') {
                 self::assertSame('rz-labelicon', $first->getAttribute('class'));
-                self::assertSame(1, preg_match('#\Aassets/icons/([a-z]+)\.svg\z#', (string)$first->getAttribute('src'), $m));
-                self::assertFileExists(self::ROOT . '/' . $first->getAttribute('src'));
+                self::assertSame(1, preg_match('#\Aassets/icons/([a-z]+)\.svg\?v=[0-9a-f]{12}\z#', (string)$first->getAttribute('src'), $m));
+                self::assertFileExists(self::ROOT . "/assets/icons/$m[1].svg");
+                self::assertSame(self::v("assets/icons/$m[1].svg"), $first->getAttribute('src'));
                 self::assertSame(['', 'true', '16', '16'], [$first->getAttribute('alt'), $first->getAttribute('aria-hidden'),
                     $first->getAttribute('width'), $first->getAttribute('height')]);
                 $name = $m[1];
@@ -335,6 +336,12 @@ final class CharacterPanelTest extends TestCase
         self::assertSame($icons, $doc->querySelectorAll('img.rz-labelicon')->length);
         self::assertSame($icons, substr_count($html, 'assets/icons/'));
         return $found;
+    }
+
+    /** A picture's address as the game prints it (maintenance task 44): its path and the version of its bytes. */
+    private static function v(string $path): string
+    {
+        return $path . '?v=' . substr((string)hash_file('sha256', self::ROOT . '/' . $path), 0, 12);
     }
 
     /**

@@ -68,6 +68,12 @@ def text(body):
 SECRET_NOTE = '<p class="rz-secret-note">A secret was shown here once. It is not kept, so it cannot be shown again.</p>'
 
 
+def scene_address(name):
+    """A scene's address as the game prints it (maintenance task 44): its path and the version of the file's bytes."""
+    data = (ROOT / 'assets' / 'scenes' / (name + '.svg')).read_bytes()
+    return f'assets/scenes/{name}.svg?v={hashlib.sha256(data).hexdigest()[:12]}'
+
+
 class CriersBoardHttpTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -207,7 +213,7 @@ class CriersBoardHttpTests(unittest.TestCase):
         self.assertEqual([['V', 'go']], [entry[:2] for entry in keys if entry[0] == 'V'])
         self.assertIn('module=criersboard', [entry[2] for entry in keys if entry[0] == 'V'][0])
         self.assertEqual(len(keys), len({entry[0] for entry in keys}), 'every key on the village page is one link\'s')
-        # The board: the entering line, the box, Recent quiet, the credit, the village's scene, in the game's frame.
+        # The board: the entering line, the box, Recent quiet, the credit, the board's scene, in the game's frame.
         _, body = self.page(client, board)
         words = text(body)
         self.assertIn(ENTERING, words)
@@ -216,7 +222,7 @@ class CriersBoardHttpTests(unittest.TestCase):
         self.assertIn('You have not pinned a notice.', words)
         self.assertIn(CREDIT, words)
         self.assertIn("<a href='https://bonumark.org/' rel='noopener'>Bonumark Stream</a>", body)
-        self.assertIn('assets/scenes/village.svg', body)
+        self.assertIn(scene_address('board'), body)
         self.assertIn("maxlength='280'", body)
         # A notice pinned: Barnaby's line, the notice on the board, escaped.
         action, fields = self.form(body, 'post')
@@ -412,7 +418,7 @@ class CriersBoardHttpTests(unittest.TestCase):
         words = text(body)
         self.assertIn('Heard by those who listen', words)
         self.assertIn('Players you follow', words)
-        self.assertIn('assets/scenes/village.svg', body)
+        self.assertIn(scene_address('board'), body)
         self.keys(body)
         page, links = self.kept(me)
         for told in (OTHER, 'Heard by those who listen', 'Unfollow', 'rz-secret-->'):

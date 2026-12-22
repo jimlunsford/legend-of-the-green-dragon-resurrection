@@ -197,6 +197,12 @@
           "callback": "cities_dohook",
           "priority": 50,
           "whenactive": ""
+        },
+        {
+          "location": "scene",
+          "callback": "cities_dohook",
+          "priority": 50,
+          "whenactive": ""
         }
       ],
       "event_hooks": [],
