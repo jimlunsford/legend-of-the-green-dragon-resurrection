@@ -37,11 +37,11 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 
 | Status | Entries |
 |---|---|
-| CLOSED | 112 |
+| CLOSED | 113 |
 | DISABLED | 3 |
 | READ-ONLY | 76 |
 | OPEN | 0 |
-| Total | 191 |
+| Total | 192 |
 
 ## Top-level pages
 
