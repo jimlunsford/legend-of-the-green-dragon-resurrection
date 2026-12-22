@@ -246,11 +246,16 @@ function resurrection_module_uninstall_losses(string $module): array {
         $n = resurrection_module_table_count('drinks');
         $own[] = 'Its own uninstall step deletes the drinks table: every drink in the Drink Editor' . ($n === null ? '' : ' (' . number_format($n) . ' now)') . ', and every drink\'s preferences.';
     } elseif ($step === 'criersboard') {
-        // criersboard_uninstall() (modules/criersboard.php, maintenance tasks 39 and 40) drops the board's three tables.
+        // criersboard_uninstall() (modules/criersboard.php, maintenance tasks 39 to 41) drops the board's six tables.
         $n = resurrection_module_table_count('criersboard');
         $follows = resurrection_module_table_count('criersboard_follows');
-        $own[] = 'Its own uninstall step deletes its three tables: every notice and reply on the board' . ($n === null ? '' : ' (' . number_format($n) . ' now)')
-            . ', every follow' . ($follows === null ? '' : ' (' . number_format($follows) . ' now)') . ', and the times its limit counts.';
+        $blocks = resurrection_module_table_count('criersboard_blocks');
+        $open = resurrection_module_table_count('criersboard_reports') === null ? null : $count('SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard_reports') . ' WHERE closed=0');
+        $audit = resurrection_module_table_count('criersboard_audit') === null ? null : $count('SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard_audit') . ' WHERE moderator<>0');
+        $own[] = 'Its own uninstall step deletes its six tables: every notice and reply on the board' . ($n === null ? '' : ' (' . number_format($n) . ' now)')
+            . ', every follow' . ($follows === null ? '' : ' (' . number_format($follows) . ' now)') . ', every block' . ($blocks === null ? '' : ' (' . number_format($blocks) . ' now)')
+            . ', every report' . ($open === null ? '' : ' (' . number_format($open) . ' open now)') . ', the audit with every removal by staff' . ($audit === null ? '' : ' (' . number_format($audit) . ' now)')
+            . ', and the times its limit counts.';
     } elseif (str_starts_with($step, 'race:')) {
         $race = substr($step, 5);
         $n = $count('SELECT COUNT(*) AS n FROM ' . db_prefix('accounts') . ' WHERE race=?', [$race]);

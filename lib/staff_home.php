@@ -227,6 +227,12 @@ function resurrection_staff_home_queue(int $now): array {
         $sections = (int)($rows[0]['sections'] ?? 0);
         $queue[] = ['name' => 'Comments today', 'count' => (int)($rows[0]['n'] ?? 0), 'href' => 'moderate.php',
             'detail' => 'In ' . resurrection_staff_home_count($sections, 'section', 'sections') . ', since midnight server time.'];
+        // Maintenance task 41: what players reported, on each page a module offers for moderation (the moderatepages hook).
+        require_once __DIR__ . '/staff_shell.php';
+        foreach (resurrection_moderate_pages() as $page) {
+            $queue[] = ['name' => 'Reported on ' . $page['name'], 'count' => $page['open'], 'href' => $page['link'],
+                'detail' => $page['open'] > 0 ? 'Reported by players; staff remove or keep each.' : 'Reported by players: none.'];
+        }
     }
     return $queue;
 }

@@ -531,6 +531,38 @@ class StaffHomeHttpTests(unittest.TestCase):
                     self.assertNotIn('Recent changes', text(home))
                     self.assertNotIn('rz-update', home)
 
+    def test_reports_on_the_criers_board_wait_for_the_comment_moderation_flag(self):
+        """Maintenance task 41: while The Crier's Board is on, Waiting for staff also shows how many of its lines players
+        reported, for the comment moderation flag, leading to the board's staff page; off, it is as it was."""
+        name = "Reported on The Crier's Board"
+        page = 'runmodule.php?module=criersboard&op=staff'
+        me = self.accounts[MODERATOR]
+        browser, village, home = self.staff_home(MODERATOR)
+        self.assertEqual(['Comments today'], list(self.counts(home)))
+        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        try:
+            home = self.again(browser, home)
+            self.assertEqual(['Comments today', name], list(self.counts(home)))
+            self.assertEqual((0, 'Reported by players: none.', page), self.counts(home)[name])
+            for words in ('First', 'Second'):
+                self.query('INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,0,?,NOW())', [me, words])
+            for item in self.query('SELECT noticeid FROM criersboard'):
+                self.query("INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (?,?,'',NOW(),0)", [item['noticeid'], me + 1000])
+            home = self.again(browser, home)
+            self.assertEqual((2, 'Reported by players; staff remove or keep each.', page), self.counts(home)[name])
+            path, status, body = self.press(browser, home, page)
+            self.assertEqual((200, 'rz-page rz-staff'), (status, re.findall(r'<body class="([^"]*)">', body)[0]))
+            self.assertEqual(['Moderation, 2 reported'], [item[2] for item in shell.staff_nav(body) if item[5]])
+            # Without the flag: nothing of it.
+            browser, village, home = self.staff_home(CONFIG)
+            self.assertEqual([], list(self.counts(home)))
+        finally:
+            self.query('DELETE FROM criersboard_reports')
+            self.query('DELETE FROM criersboard')
+            self.query("UPDATE modules SET active=0 WHERE modulename='criersboard'")
+        browser, village, home = self.staff_home(MODERATOR)
+        self.assertEqual(['Comments today'], list(self.counts(home)))
+
     def test_game_log_markup_shows_as_text(self):
         """TESTS 3: a game log line holding markup, an entity and the game's colour codes shows on Staff home as its text,
         escaped, never as markup."""

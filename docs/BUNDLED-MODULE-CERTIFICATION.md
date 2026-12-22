@@ -2,8 +2,8 @@
 
 **Since maintenance task 39 (2026-12-21): 28 bundled modules, 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
 lifecycle/metadata 28 PASS. The 28th is The Crier's Board (`criersboard` 1.0), the second module Phoenix 2:33 LLC built
-for the game, bundled and installed off by default (its section below, and "Maintenance task 39" and "Maintenance task
-40" at the end). Since
+for the game, bundled and installed off by default (its section below, and "Maintenance task 39", "Maintenance
+task 40" and "Maintenance task 41" at the end). Since
 maintenance task 31 (2026-12-20) the 27th has been Thornquill's Gallery (`gallery`, 1.1 since maintenance task 32), the first module Phoenix 2:33 LLC built
 for the game, bundled and on by default (its section below, and "Maintenance task 31" at the end). Since maintenance
 task 28 (2026-12-20) the 26th has been Multiple Cities (`cities` 1.0), the second module admitted from the module
@@ -22,7 +22,7 @@ PASS covers the named module in supported bundled use, not arbitrary core/editor
 | `cedrikspotions` | 2.6 | PASS | PASS |
 | `cities` | 1.0 | PASS | PASS (maintenance task 28) |
 | `crazyaudrey` | 1.1 | PASS | PASS |
-| `criersboard` | 1.0 | PASS | PASS (maintenance tasks 39 and 40) |
+| `criersboard` | 1.0 | PASS | PASS (maintenance tasks 39 to 41) |
 | `dag` | 1.3 | PASS | PASS |
 | `darkhorse` | 1.1 | PASS | PASS |
 | `drinks` | 1.1 | PASS | PASS |
@@ -126,16 +126,17 @@ Built for the game in maintenance task 39 (`MAINT39-20261221.md`; its component 
 `LICENSING-AND-PROVENANCE.md`), Jim Lunsford's own work for Phoenix 2:33 LLC, built from Bonumark Stream 0.8.11, bundled
 and installed off by default, and certified in the supported bundled scope:
 
-- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its five hooks (`village`, `bioend`,
-  `delete_character`, `newday-runonce`, `scene`, priority 50), its three settings round trips, and all 28 active together:
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its six hooks (`village`, `bioend`,
+  `delete_character`, `newday-runonce`, `scene` and, since maintenance task 41, `moderatepages`, priority 50), its three settings round trips, and all 28 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install installs it inactive,
-  with its three tables, `criersboard`, `criersboard_follows` and `criersboard_pins` (`FreshInstallTest.php`); an upgraded game gets both from the step `0014-criersboard`,
+  with its six tables, `criersboard`, `criersboard_follows`, `criersboard_pins`, `criersboard_blocks`,
+  `criersboard_reports` and `criersboard_audit` (`FreshInstallTest.php`); an upgraded game gets both from the step `0014-criersboard`,
   equal to a fresh install (`UpgradeTest.php`, every upgrade path; the release upgrade check). Off keeps every row;
-  uninstall drops the three tables: `ModuleCriersBoardTest.php::testUninstallDropsTheTablesAndOffKeepsThem`. A table that
+  uninstall drops the six tables: `ModuleCriersBoardTest.php::testUninstallDropsTheTablesAndOffKeepsThem`. A table that
   cannot be made leaves none that call made: `testATableThatCannotBeMadeLeavesNoneThisCallMade`.
 - **Header, settings and tables.** Jim's license header word for word, its info, the three bounded settings with the
   decision's defaults (level 5, 5 notices and replies in 600 seconds), each read at its bounds and refused past them,
-  and the three tables' columns and indexes: `testHeaderInfoSettingsHooksAndItsPlaceInTheBundle`.
+  and the six tables' columns and indexes: `testHeaderInfoSettingsHooksAndItsPlaceInTheBundle`.
 - **Who may post.** From the level, or with a dragon kill, notices and replies alike; below it the board reads and says
   from which level: `testFromTheLevelOrWithADragonKillNoticesAndRepliesAlike`.
 - **The limit.** Notices and replies together, counted over the window from what was pinned (`criersboard_pins`, since
@@ -165,8 +166,25 @@ and installed off by default, and certified in the supported bundled scope:
 - **New replies** (maintenance task 40). Said on the board until the page of them is opened, never for one's own or a
   locked player's: `testNewRepliesAreSaidUntilThePageIsOpened`. A name's markup escaped on each new page:
   `testANameIsEscapedOnEachNewPage`.
-- **A deleted character.** Their notices, the replies on them, their replies on others' notices, their follows both ways
-  and their pin times go in the deletion's
+- **Report** (maintenance task 41). One report a player an item, with a reason of up to 100 characters, 20 open at
+  most; one's own, one not on the board, one reported already and a reason that cannot be read refused with nothing
+  changed: `testReportOnceAnItemAndEachRefusalChangesNothing`, `testReportIsOnEveryRowOfAnotherPlayerAndSaysReportedOnceDone`.
+  It asks first, and the page the game keeps never tells where it was made:
+  `test_criersboard_http.py::test_report_asks_first_and_keeps_nothing_of_where_it_was_made`.
+- **Block** (maintenance task 41). At once, at most 500, the follows both ways gone with it, nobody told:
+  `testBlockAndUnblockAreAtOnceTakeTheFollowsAndEachRefusalChangesNothing`. Every query a player's page makes leaves out
+  the other player, each way: `testABlockHidesEachPlayerFromTheOtherInEveryQuery`. What a blocked player gets is word for
+  word a locked account's: `testABlockedPlayerSeesWordForWordWhatALockedAccountGives` and its HTTP test. The list is the
+  blocker's own and never in the kept page: `testBlockedPlayersIsThePlayersOwnListAndIsNeverKept`.
+- **Staff** (maintenance task 41). Remove, Keep and Restore, each a POST with both tokens and the flag read again in its
+  transaction: `testStaffRemovalWhatTheAuthorAndTheOthersSeeAndRestore`, `testKeepTheCountAndTheHook`. A reported line its
+  author deletes leaves a copy in the audit: `testDeletingAReportedNoticeLeavesACopyForStaff`. The lists, their order and
+  the author's link: `testTheStaffListsTheirOrderTheirPagesAndTheAuthorsLink`. Every value escaped:
+  `testEveryValueIsEscapedOnEachNewPageTheStaffsIncluded`. Every staff address refused without its flag, GET and POST:
+  `test_criersboard_http.py::test_the_staff_page_its_count_and_its_audit`.
+- **A deleted character.** Their notices, the replies on them, their replies on others' notices, their follows both ways,
+  their pin times and, since maintenance task 41, their blocks both ways, the reports they filed and the reports on every
+  row that goes, go in the deletion's
   transaction and stay on its rollback: `testADeletedCharactersNoticesAndRepliesGoWithItAndStayOnARollback`. Deleted
   while the board is off, their rows go once a game day (`newday-runonce`, in daily maintenance's transaction), nobody
   else's changing, a locked account's included:
@@ -691,3 +709,11 @@ page of replies to a player's notices, and the limit counted from what was pinne
 section above). The counts are unchanged: 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 28 PASS.
 Record: `MAINT40-20261221.md`; acceptance is CI on the task's pull request (all 21 Modern core jobs and Baseline
 integrity).
+
+## Maintenance task 41: The Crier's Board, part 3, 2026-12-21
+
+The Crier's Board stays 1.0 (nothing is released between tasks 39 and 41). It gains reports, blocks and removal by staff
+with its audit, with three more tables of its own (`criersboard_blocks`, `criersboard_reports` and `criersboard_audit`),
+one more column (`removed`) and one more hook (`moderatepages`), and is certified again as it was (its section above). The
+counts are unchanged: 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 28 PASS. Record:
+`MAINT41-20261221.md`; acceptance is CI on the task's pull request (all 21 Modern core jobs and Baseline integrity).

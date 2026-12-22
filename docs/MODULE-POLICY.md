@@ -24,7 +24,7 @@ Crier's Board 1.0 (`criersboard`). 28 in all, and no others.
   and inactive by `0012-cities`, `gallery` installed and active by `0013-gallery`, and `criersboard` installed and
   inactive, with its tables, by `0014-criersboard`, each with the fresh install's own functions, so the two end the same
   ([`MAINT26-20261219.md`](history/maintenance/MAINT26-20261219.md), [`MAINT28-20261220.md`](history/maintenance/MAINT28-20261220.md),
-  [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), [`MAINT39-20261221.md`](history/maintenance/MAINT39-20261221.md), [`MAINT40-20261221.md`](history/maintenance/MAINT40-20261221.md)).
+  [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), [`MAINT39-20261221.md`](history/maintenance/MAINT39-20261221.md), [`MAINT40-20261221.md`](history/maintenance/MAINT40-20261221.md), [`MAINT41-20261221.md`](history/maintenance/MAINT41-20261221.md)).
 - Only bundled modules install: the Modules page installs a module only if it is in `resurrection_bundled_modules()`, and any other installed module may only be deactivated. Every operation of the Modules page is a POST with CSRF and a one-use intent, and dependencies and activation are enforced ([`MODULE-MANAGER-AUTHORITY-20261017.md`](history/phase-3/MODULE-MANAGER-AUTHORITY-20261017.md)).
 - Module code is trusted PHP: it runs with the game's full rights over the database and the server. The certification covers these 28 only.
 
@@ -67,7 +67,7 @@ file's header gives its license.
 | Module | Version | Added | On by default | Records |
 |---|---|---|---|---|
 | `gallery` (Thornquill's Gallery, by Jim Lunsford) | 1.1 | Maintenance task 31, 2026-12-20 (1.0); maintenance task 32, 2026-12-20 (1.1) | Yes | [`MAINT31-20261220.md`](history/maintenance/MAINT31-20261220.md), [`MAINT32-20261220.md`](history/maintenance/MAINT32-20261220.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
-| `criersboard` (The Crier's Board, by Jim Lunsford, built from Bonumark Stream) | 1.0 | Maintenance task 39, 2026-12-21 | No: installed, inactive | [`MAINT39-20261221.md`](history/maintenance/MAINT39-20261221.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
+| `criersboard` (The Crier's Board, by Jim Lunsford, built from Bonumark Stream) | 1.0 | Maintenance task 39, 2026-12-21, with follows since task 40 and reports, blocks and staff removal since task 41 | No: installed, inactive | [`MAINT39-20261221.md`](history/maintenance/MAINT39-20261221.md), [`MAINT40-20261221.md`](history/maintenance/MAINT40-20261221.md), [`MAINT41-20261221.md`](history/maintenance/MAINT41-20261221.md), its component record in [`LICENSING-AND-PROVENANCE.md`](LICENSING-AND-PROVENANCE.md), [`BUNDLED-MODULE-CERTIFICATION.md`](BUNDLED-MODULE-CERTIFICATION.md), [`CHANGES-FROM-1.1.2.md`](CHANGES-FROM-1.1.2.md) |
 
 A host may change their own copy under the license (`LICENSE.txt`). A module added to a copy that way has had none of the review below; whoever adds it takes that on.
 

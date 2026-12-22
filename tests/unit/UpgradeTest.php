@@ -38,7 +38,7 @@ final class UpgradeTest extends TestCase
     private const string CITIES = '- step 0012-cities: Install the bundled module Multiple Cities (cities), inactive';
     private const string GALLERY = "- step 0013-gallery: Install and activate the bundled module Thornquill's Gallery (gallery)";
     /** Step 0014's line in a list of pending steps (Maintenance task 39). */
-    private const array CRIERSBOARD_TABLES = ['criersboard', 'criersboard_follows', 'criersboard_pins'];
+    private const array CRIERSBOARD_TABLES = ['criersboard', 'criersboard_follows', 'criersboard_pins', 'criersboard_blocks', 'criersboard_reports', 'criersboard_audit'];
     private const string CRIERSBOARD = "- step 0014-criersboard: Install the bundled module The Crier's Board (criersboard), inactive";
     private static ?string $config = null;
 
@@ -616,8 +616,8 @@ final class UpgradeTest extends TestCase
     /**
      * Step 0014 (Maintenance task 39): The Crier's Board, which the fresh install installs and leaves inactive, as it is
      * not on resurrection_recommended_modules() (Jim's decisions of 2026-12-19 and 2026-12-21). Its step also makes the
-     * module's own tables (criersboard, and since maintenance task 40 criersboard_follows and criersboard_pins) from the
-     * module's _install(): a database from before it has no such table, so undoing the step drops them (empty in the
+     * module's own tables (criersboard, since maintenance task 40 criersboard_follows and criersboard_pins, and since task
+     * 41 criersboard_blocks, criersboard_reports and criersboard_audit) from the module's _install(): a database from before it has no such table, so undoing the step drops them (empty in the
      * installed test database), and putting the rows back makes them again.
      * @param array{tables: array<string, mixed>, rows: array<string, list<string>>} $snapshot
      * @return array{tables: array<string, mixed>, rows: array<string, list<string>>}
@@ -1910,7 +1910,7 @@ final class UpgradeTest extends TestCase
     public function testCriersboardStepInstallsTheModuleInactiveWithItsTableAndAFailureLeavesNothingHalfMade(): void
     {
         // Maintenance task 39 (Jim's decisions of 2026-12-19 and 2026-12-21): The Crier's Board is bundled and off by
-        // default, with three tables of its own (one until maintenance task 40). The fresh install installs it, makes the tables and leaves it inactive; a
+        // default, with six tables of its own (one until maintenance task 40, three until task 41). The fresh install installs it, makes the tables and leaves it inactive; a
         // database installed before has neither, and a module upgrade only raises the version of an installed module.
         // Step 0014 makes the tables, then installs the module through the fresh install's own function in one
         // transaction, and activates nothing, so the upgraded database holds what a fresh install does. A failure inside
@@ -1955,28 +1955,29 @@ final class UpgradeTest extends TestCase
             $table = resurrection_database_snapshot();
             $failing();
             self::assertSame($table, resurrection_database_snapshot(), 'a failed step keeps a table it did not make');
-            // Maintenance task 40: with only the first there, the failure drops the two this run made, and only those.
-            db_query('DROP TABLE criersboard_follows');
-            db_query('DROP TABLE criersboard_pins');
+            // Maintenance task 40: with only the first there, the failure drops the ones this run made, and only those.
+            foreach (array_slice(self::CRIERSBOARD_TABLES, 1) as $made) db_query('DROP TABLE ' . $made);
             $table = resurrection_database_snapshot();
             $failing();
             self::assertSame($table, resurrection_database_snapshot(), 'a failed step drops exactly the tables it made');
             db_query('DROP TABLE criersboard');
             self::assertSame($old, resurrection_database_snapshot());
-            // And a failure while the second is being made (a view that cannot be read stands at its name): the first,
-            // just made, is dropped, and there is no row, setting or hook.
-            db_query('CREATE TABLE criersboard_away (a int)');
-            db_query('CREATE VIEW criersboard_follows AS SELECT a FROM criersboard_away');
-            db_query('DROP TABLE criersboard_away');
-            try {
-                $step();
-                self::fail('The step went on without its second table.');
-            } catch (\RuntimeException $error) {
-                self::assertSame('Database operation failed.', $error->getMessage());
-            } finally {
-                db_query('DROP VIEW IF EXISTS criersboard_follows');
+            // And a failure while a later one is being made, the second to the sixth (a view that cannot be read stands
+            // at its name): those just made are dropped, and there is no row, setting or hook.
+            foreach (array_slice(self::CRIERSBOARD_TABLES, 1) as $blocked) {
+                db_query('CREATE TABLE criersboard_away (a int)');
+                db_query('CREATE VIEW ' . $blocked . ' AS SELECT a FROM criersboard_away');
+                db_query('DROP TABLE criersboard_away');
+                try {
+                    $step();
+                    self::fail("The step went on without its table $blocked.");
+                } catch (\RuntimeException $error) {
+                    self::assertSame('Database operation failed.', $error->getMessage(), $blocked);
+                } finally {
+                    db_query('DROP VIEW IF EXISTS ' . $blocked);
+                }
+                self::assertSame($old, resurrection_database_snapshot(), "a failure on $blocked leaves nothing");
             }
-            self::assertSame($old, resurrection_database_snapshot(), 'a failure on the second table leaves nothing');
             // The rerun finishes it.
             self::assertSame(['Pending:', self::CRIERSBOARD, 'Applying:', '- applied and recorded step 0014-criersboard',
                 'Upgrade complete: applied 1 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
