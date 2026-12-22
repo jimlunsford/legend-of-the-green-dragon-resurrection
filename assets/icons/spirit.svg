@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ECE4D4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
 <title>Spirit</title>
-<path d="M12 21c4 0 7-2.5 7-6 0-3-2.5-5-5-5-2 0-3.5 1.5-3.5 3.3 0 1.4 1 2.5 2.5 2.5"/><path d="M12 3c-3 2-4 5-4 8"/><path d="M8 4c-2 2-3 4.5-3 7"/>
+<path d="M13.6.8C9.2 3.2 6.6 6 6.6 9c0 1.7.8 2.9 2 3.7C6 13.7 4 15.7 4 18.3 4 21.3 7 23.2 11.4 23.2c5.6 0 9-3.2 9-7.6 0-4-2.9-6.8-6.9-7.3C11.6 8 10.6 7.3 10.6 6c0-1.7 1.1-3.5 3-5.2z" fill="#ECE4D4"/>
+<path d="M13.5 8.3c4 .5 6.9 3.3 6.9 7.3 0 4.4-3.4 7.6-9 7.6-.7 0-1.3 0-1.9-.1 4.8-.6 7.7-3.3 7.7-7 0-3.2-1.6-5.6-4.4-6.8z" fill="#A99F8D"/>
+<ellipse cx="9.3" cy="16" rx="1.5" ry="2" fill="#12100D"/>
+<ellipse cx="13.6" cy="16" rx="1.5" ry="2" fill="#12100D"/>
 </svg>

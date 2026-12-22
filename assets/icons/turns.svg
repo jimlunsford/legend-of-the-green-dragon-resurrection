@@ -1,4 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#D9A84E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
 <title>Turns</title>
-<path d="M6 3h12M6 21h12"/><path d="M7 3c0 5 10 5 10 9s-10 4-10 9"/><path d="M17 3c0 5-10 5-10 9s10 4 10 9"/>
+<path d="M5.6 4L18.4 4L13.4 12L18.4 20L5.6 20L10.6 12z" fill="#3A3329"/>
+<path d="M7.8 7L16.2 7L12.6 12.4L12.6 15.4L16.8 19.8L7.2 19.8L11.4 15.4L11.4 12.4z" fill="#E3CF9A"/>
+<path d="M6.2 4.4C6.4 8.6 10.6 9.4 10.6 12s-4.2 3.4-4.4 7.6" fill="none" stroke="#E9D27C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M17.8 4.4c-.2 4.2-4.4 5-4.4 7.6s4.2 3.4 4.4 7.6" fill="none" stroke="#D9A84E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M3.6 1.2h16.8v3.6H3.6zM3.6 19.2h16.8v3.6H3.6z" fill="#D9A84E"/>
+<path d="M3.6 1.2h16.8v1.4H3.6zM3.6 19.2h16.8v1.4H3.6z" fill="#E9D27C"/>
 </svg>

@@ -1405,6 +1405,24 @@ function resurrection_icon_html($label){
 }
 
 /**
+ * A mark a page draws by name (maintenance task 46, Art::MARKS), as an image with its own alt text; with no file, the
+ * alt text alone, so that a link around it is never empty. The template's part is not used: it is for the decorative
+ * icon beside a label.
+ *
+ * @param string $name the mark's name
+ * @param string $alt the alt text, already translated
+ * @return string
+ */
+function resurrection_mark_html($name, $alt){
+	require_once __DIR__ . '/../src/Ui/Art.php';
+	$mark = \Resurrection\Ui\Art::icon((string)$name);
+	$alt = htmlspecialchars((string)$alt, ENT_QUOTES | ENT_SUBSTITUTE, "UTF-8");
+	if ($mark === null) return $alt;
+	$src = htmlspecialchars($mark['src'], ENT_QUOTES, "UTF-8");
+	return "<img src='$src' width='{$mark['width']}' height='{$mark['height']}' alt='$alt'>";
+}
+
+/**
  * One bar of the panel: the statbar part ("current / max") when it has a maximum, otherwise the statbarcap part (the
  * value alone, with a caption under the bar: the level cap's wording, or nothing).
  *

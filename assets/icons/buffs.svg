@@ -1,4 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#8FB8D9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
 <title>Buffs</title>
-<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>
+<path d="M17.94 6.06L15.19 11.78L12 12z" fill="#8FB8D9"/>
+<path d="M17.94 6.06L12.22 8.81L12 12z" fill="#8FB8D9"/>
+<path d="M17.94 17.94L12.22 15.19L12 12z" fill="#8FB8D9"/>
+<path d="M17.94 17.94L15.19 12.22L12 12z" fill="#8FB8D9"/>
+<path d="M6.06 17.94L8.81 12.22L12 12z" fill="#8FB8D9"/>
+<path d="M6.06 17.94L11.78 15.19L12 12z" fill="#8FB8D9"/>
+<path d="M6.06 6.06L11.78 8.81L12 12z" fill="#8FB8D9"/>
+<path d="M6.06 6.06L8.81 11.78L12 12z" fill="#8FB8D9"/>
+<path d="M12 .8L14.9 8.67L12 12z" fill="#8FB8D9"/>
+<path d="M12 .8L9.1 8.67L12 12z" fill="#ECE4D4"/>
+<path d="M23.2 12L15.33 14.9L12 12z" fill="#8FB8D9"/>
+<path d="M23.2 12L15.33 9.1L12 12z" fill="#8FB8D9"/>
+<path d="M12 23.2L9.1 15.33L12 12z" fill="#8FB8D9"/>
+<path d="M12 23.2L14.9 15.33L12 12z" fill="#8FB8D9"/>
+<path d="M.8 12L8.67 9.1L12 12z" fill="#8FB8D9"/>
+<path d="M.8 12L8.67 14.9L12 12z" fill="#ECE4D4"/>
+<circle cx="12" cy="12" r="2.1" fill="#ECE4D4"/>
 </svg>

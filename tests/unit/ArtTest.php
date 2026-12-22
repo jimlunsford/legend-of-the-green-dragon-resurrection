@@ -297,6 +297,8 @@ final class ArtTest extends TestCase
         'turns', 'torments', 'spirits', 'attack', 'defense', 'psyche', 'spirit', 'gold', 'favor', 'gems',
         'hitpoints', 'soulpoints', 'experience', 'weapon', 'armor', 'mount', 'buffs', 'companions',
     ];
+    /** The marks a page draws by name (maintenance task 46). */
+    private const array MARKS = ['mail', 'new'];
 
     public function testEachIconNameGivesItsFileAt16Pixels(): void
     {
@@ -305,12 +307,45 @@ final class ArtTest extends TestCase
             self::assertSame(['src' => self::v("assets/icons/$name.svg"), 'width' => 16, 'height' => 16], Art::icon($name), $name);
             self::assertFileExists(Art::ASSETS . "/icons/$name.svg");
         }
-        // Every file in assets/icons/ is one of them.
+        // Every file in assets/icons/ is one of them or a mark (maintenance task 46).
         $files = array_map(static fn (string $f): string => basename($f, '.svg'), glob(Art::ASSETS . '/icons/*') ?: []);
         sort($files);
-        $names = self::ICONS;
+        $names = array_merge(self::ICONS, self::MARKS);
         sort($names);
         self::assertSame($names, $files);
+    }
+
+    public function testEachMarkGivesItsFileAt16Pixels(): void
+    {
+        self::assertSame(self::MARKS, Art::MARKS);
+        foreach (self::MARKS as $name) {
+            self::assertSame(['src' => self::v("assets/icons/$name.svg"), 'width' => 16, 'height' => 16], Art::icon($name), $name);
+            // A label never gets a mark: a module's row named "Mail" or "New" has no icon.
+            foreach ([$name, ucfirst($name), strtoupper($name), " $name "] as $label) {
+                self::assertNull(Art::iconName($label), $label);
+            }
+        }
+    }
+
+    /** The helper the pages draw a mark with: its markup, its alt text escaped, and an unknown name as the text alone. */
+    public function testAMarkIsAnImageWithItsOwnAltText(): void
+    {
+        // Any PHP message ends the child with an error that names it (maintenance task 22f).
+        $code = 'set_error_handler(static function (int $s, string $m, string $f, int $l): never { throw new ErrorException($m, 0, $s, $f, $l); });'
+            . ' require "lib/pageparts.php"; echo json_encode([resurrection_mark_html("mail", "Write Mail"), resurrection_mark_html("new", "New"),'
+            . ' resurrection_mark_html("mail", "Write \'a\' \"b\" <c> & d"), resurrection_mark_html("charm", "Write <Mail>")]);';
+        $process = proc_open([PHP_BINARY, '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, (string)realpath(__DIR__ . '/../..'));
+        self::assertIsResource($process);
+        $out = (string)stream_get_contents($pipes[1]);
+        $err = (string)stream_get_contents($pipes[2]);
+        self::assertSame([0, ''], [proc_close($process), $err], $err . $out);
+        $image = static fn (string $name, string $alt): string => "<img src='" . self::v("assets/icons/$name.svg") . "' width='16' height='16' alt='$alt'>";
+        self::assertSame([
+            $image('mail', 'Write Mail'),
+            $image('new', 'New'),
+            $image('mail', 'Write &#039;a&#039; &quot;b&quot; &lt;c&gt; &amp; d'),
+            'Write &lt;Mail&gt;',
+        ], json_decode($out, true), $out);
     }
 
     public function testAnUnknownIconNameGivesNothing(): void

@@ -1910,6 +1910,12 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             for url in ['list.php','bio.php?char=FixtureAdmin','weapons.php','armor.php','about.php?op=listmodules',
                         'runmodule.php?module=cedrikspotions&op=gems','runmodule.php?module=dag&op=addbounty']:
                 status,body=request(url); self.assertEqual(200,status,url+' '+body[:1500]); pages[url]=content(body)
+                # Maintenance task 46: the write-mail link holds the mail mark and nothing else, its address versioned.
+                if url.split('?')[0] in ('list.php','bio.php'):
+                    version=hashlib.sha256((ROOT/'assets/icons/mail.svg').read_bytes()).hexdigest()[:12]
+                    self.assertRegex(body,r'<a href="mail\.php\?op=write&to=[^"]+" class="rz-tap" target="_blank"[^>]*>\s*'
+                        +r"<img src='assets/icons/mail\.svg\?v="+version+r"' width='16' height='16' alt='Write Mail'></a>",url)
+                    self.assertNotIn('newscroll',body,url)
             status,body=self._security_client(login=None)('create.php'); self.assertEqual(200,status,body[:1500]); pages['create.php']=content(body)
             self.query('UPDATE accounts SET superuser=? WHERE acctid=?',[64|2|65536,player])
             category=self.query("SELECT category FROM modules WHERE modulename='dag'")[0]['category']
@@ -7417,6 +7423,15 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 login(role)
                 for url,data in [('bios.php',None),(act('block'),None),(act('block'),{'x':'1'})]: self.assertEqual(403,request(url,data)[0],(role,url))
             login(16);before=state()
+            # Maintenance task 46: the new mark beside a bio newer than the viewer's last look, and none beside an older one.
+            mark="<img src='assets/icons/new.svg?v="+hashlib.sha256((ROOT/'assets/icons/new.svg').read_bytes()).hexdigest()[:12]+"' width='16' height='16' alt='New'> "
+            for seen,shown in [('2026-01-01 00:00:00',True),('2026-01-03 00:00:00',False)]:
+                q('UPDATE accounts SET recentcomments=? WHERE acctid=?',[seen,player])
+                status,body=request('bios.php');self.assertEqual(200,status,body[:1500])
+                row=next(part for part in (p.split('</li>')[0] for p in body.split('<li>')[1:]) if f"userid={target}'" in part).lstrip()
+                self.assertEqual(shown,row.startswith(mark),(seen,row[:400]))
+                self.assertEqual(shown,'assets/icons/new.svg' in row,(seen,row[:400]))
+                self.assertNotIn('new.gif',body)
             # GET only displays: the 1.1.2 block link changes nothing and mails no one.
             status,body=request('bios.php');self.assertEqual(200,status);self.assertNotIn('<img src=x>',body);self.assertNotIn('<b>bio</b>',body)
             self.assertNotRegex(body,r"href=['\"]bios\.php\?op=");self.assertEqual(before,state())

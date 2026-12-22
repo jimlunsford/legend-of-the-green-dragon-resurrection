@@ -34,7 +34,7 @@ As of maintenance task 39 (2026-12-21):
   Deimos' Haberdashery 2.6 (`modules/haberdasher.php`, maintenance task 26) and Multiple Cities 1.0
   (`modules/cities.php`, maintenance task 28), each admitted under the core's terms on contextual evidence; neither
   file names a license, the open question in each record (2026-12-19 and 2026-12-20, below).
-- **Still open.** The inherited core images still in `images/` (four, all in use) have no asset-level ledger;
+- **Still open.** The inherited core images still in `images/` (two, both in use) have no asset-level ledger;
   third-party material inside the 1.1.2 tree has not been reviewed file by file; neither Deimos' Haberdashery's file
   nor Multiple Cities' names a license.
 
@@ -353,3 +353,19 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
   `assets/portraits/`.
 - **Removed.** The old parts-kit generator, `scripts/art/build_creature_portraits.py`, and the recipes in `kit.json`,
   which drew batch 4.
+
+## 2026-12-22: the small art (maintenance task 46)
+
+`MAINT46-20261222.md`. An engineering record, not a legal ruling.
+
+- **What.** 20 icons in `assets/icons/` (the 18 of batch 3 redrawn, and the new `mail.svg` and `new.svg`), the dragon
+  eye `assets/brand/resurrection-eye.svg` and the social preview `docs/images/social-preview.png`.
+- **Source.** Original work drawn by Claude for Phoenix 2:33 LLC and approved by Jim Lunsford on 2026-12-22.
+- **Files.** Committed byte for byte as supplied, with the icons' SHA-256 checksums in `assets/README.md` (batch 7) and
+  `tests/tooling/test_art.py`, and the eye's in `tests/tooling/test_favicon.py`.
+- **License.** Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0, under `assets/LICENSE` for `assets/icons/`,
+  `assets/brand/` and the icon files, as before.
+- **Built from the eye.** `favicon.ico`, `favicon.png`, `favicon.svg` and `apple-touch-icon.png`, by
+  `scripts/art/build_favicon.py`.
+- **Removed.** `images/new.gif` and `images/newscroll.GIF`, which closes the question of their authorship here. They
+  remain at `historical-source-1.1.2`.

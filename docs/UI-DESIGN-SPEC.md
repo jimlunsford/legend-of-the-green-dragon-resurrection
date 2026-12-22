@@ -439,7 +439,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     row named "Gold" gets the gold icon; "Charm", "Clan" or "Ring" none). A missing file gives no image, never a broken
     one.
 
-    | Icon | Color | Where |
+    | Icon | Main color | Where |
     |---|---|---|
     | `turns` | `#D9A84E` | Turns tile (alive) |
     | `torments` | `#E8826A` | Torments tile (dead) |
@@ -459,6 +459,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
     | `mount` | `#C08650` | Mount row (with a mount) |
     | `buffs` | `#8FB8D9` | Buffs heading |
     | `companions` | `#7FB069` | Companions heading (with companions) |
+
+  - **The two marks** (maintenance task 46; `Art::MARKS`, `resurrection_mark_html()`), 16px, each with its alt text.
+    No label gets one (`Art::iconName()` keeps to the 18). `mail` ("Write Mail") is the link that writes to a player,
+    beside their name on the warrior list and on their bio page. `new` ("New") stands beside a bio newer than the
+    viewer's last look on the staff's bios page.
 - **HP and XP bars.** Fully rounded (`--radius-bar`), `--bar-height` in the character panel and `--bar-height-fight` in
   a fight. `--track` behind, the fill in `--health` for the player and `--foe` for enemies; the two fills
   also differ in lightness (relative luminance 0.366 and 0.193), so they read apart without color. XP uses `--accent`.
@@ -1065,9 +1070,10 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   colors only (below).
 - **Portraits**: each drawn on its own in the scenes' woodcut style, in an arched frame tinted by race (players) or
   creature type (creatures; redrawn in maintenance task 45, "Foe portraits" below).
-- **Icons**: line icons on a 24px grid, 1.8 stroke, colored by meaning (health green, damage, magic, gold accent).
-  The character panel's 18 (`assets/icons/`, Phase 5 task 13) are drawn at 16px beside their labels; the list and
-  where each is used are under Character panel, Icons.
+- **Icons**: solid drawings on a 24px grid, each in its main color by meaning (health green, damage, magic, gold
+  accent) with shades of it (redrawn in maintenance task 46). The character panel's 18 (`assets/icons/`) are drawn at
+  16px beside their labels; the list, the two marks and where each is used are under Character panel, Icons. The header
+  controls keep their line icons.
 - **Every image slot has a fallback**: a page with no scene of its own shows the fallback scene, a race with no
   portrait of its own the unknown portrait, a foe with no portrait of its own its type's fallback or the unknown one, a
   missing icon nothing (the text label stays). A lookup never gives a
@@ -1201,6 +1207,7 @@ The rules:
 Every color the batch 1 files use. Future art stays within it, or extends it here in the task that adds the art.
 Batch 2 (the location scenes, task 12), batch 3 (the character panel's icons, task 13) and batch 4 (the foe
 portraits, task 14) use only these colors. The icon (`assets/brand/resurrection-eye.svg`, Phase 6 task 17) added two.
+Maintenance task 46's batch 7 (the icons) and redrawn eye use only these colors, and no color leaves the table.
 Maintenance task 44 redrew the scenes in the same colors (the village road's `#221C15` left the table, since no drawing
 uses it); maintenance task 45 redrew the portraits in them (the troll's halo `#232A20` and the unknown traveller's
 `#24211C` left it for the same reason). The table's last column tells where batch 1 first used each.

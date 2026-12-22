@@ -1,4 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#D9A84E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
 <title>Experience</title>
-<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>
+<path d="M12 2L14.65 9.16L22.27 9.46L16.28 14.19L18.35 21.54L12 17.3L5.65 21.54L7.72 14.19L1.73 9.46L9.35 9.16z" fill="#D9A84E"/>
+<path d="M12 12.8L12 2L9.35 9.16z" fill="#E9D27C"/>
+<path d="M12 12.8L22.27 9.46L14.65 9.16z" fill="#C08650"/>
+<path d="M12 12.8L18.35 21.54L16.28 14.19z" fill="#C08650"/>
+<path d="M12 12.8L5.65 21.54L12 17.3z" fill="#E9D27C"/>
+<path d="M12 12.8L1.73 9.46L7.72 14.19z" fill="#E9D27C"/>
 </svg>

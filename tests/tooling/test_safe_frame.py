@@ -32,7 +32,9 @@ PHONE_TAGS = {'phonehead', 'tabbar'}
 CLEANUP = re.compile(r'{[^} \t\n\r]*}')
 # The 7 images task 15 found unreferenced (docs/history/phase-5/PHASE5-TASK15-REMOVE-SKINS-20261105.md), deleted in the close-out.
 DELETED_IMAGES = ['images/headbkg.GIF', 'images/logindragon.gif', 'images/lscroll.GIF', 'images/oldscroll.GIF',
-                  'images/rule.gif', 'images/title.gif', 'images/uscroll.GIF']
+                  'images/rule.gif', 'images/title.gif', 'images/uscroll.GIF',
+                  # Replaced by original art (maintenance task 46).
+                  'images/new.gif', 'images/newscroll.GIF']
 # SHA-256 of 1.1.2's checks as they stand at 5dfc363 (the last commit before the safe frame), each block below.
 PINNED = {
     'common.php: the $copyright and $license checks':

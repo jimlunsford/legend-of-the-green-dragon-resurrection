@@ -10,11 +10,11 @@ PHP and database on every change.
 
 | The village square | A forest encounter |
 |---|---|
-| ![The village square of Degolburg at desktop width: the navigation down the left, a night scene of the village with its description and the villagers' talk in the middle, and the character panel with hitpoints, experience, turns, gold and gear on the right](docs/images/village.png) | ![A forest encounter: the player's card and the foe's card, The Man In Black, with full health bars, the Fight and Run buttons and four special abilities under them](docs/images/forest-fight.png) |
+| ![The village square of Degolburg at desktop width: the navigation down the left; a moonlit scene of the village, its description and three villagers' talk with their portraits in the middle; and the character panel with a portrait, hitpoints, experience, turns, gold and gear on the right](docs/images/village.png) | ![A forest encounter before the first blow: the player's card and the Forest Giant's card with its portrait, both health bars full, the Fight and Run buttons, three special abilities and the character panel](docs/images/forest-fight.png) |
 | **A round of battle** | **The Green Dragon** |
-| ![The battle screen after a round: both health bars lower, a fist of earth pummeling the foe, the round's hits in the log, and the Earth Fist buff in the side panel](docs/images/battle-screen.png) | ![The fight with the Green Dragon: the dragon's eye fills the scene, its portrait is on the foe's card, and the log shows a round with a riposte](docs/images/green-dragon.png) |
+| ![The same fight after a round with Earth Fist: both health bars lower, a fist of earth pummeling the Forest Giant, the round's hits in the log, and the Earth Fist buff in the side panel](docs/images/battle-screen.png) | ![The fight with the Green Dragon after a round: the dragon on its hoard across the scene, its portrait on the foe's card, both health bars lower, and the character panel at level 15](docs/images/green-dragon.png) |
 
-<img src="docs/images/phone.png" alt="Two phone screens side by side: the village square and a forest fight, each with the character summary at the top and the navigation bar at the bottom" width="640">
+<img src="docs/images/phone.png" alt="Two phone screens side by side: the village square and a forest fight with an Ettin Warrior, each with the character summary at the top and the navigation bar at the bottom" width="640">
 
 ## Where It Comes From
 

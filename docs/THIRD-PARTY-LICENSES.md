@@ -134,7 +134,7 @@ top level.
 | Deimos' Haberdashery, from the module archive (maintenance task 26) | `modules/haberdasher.php`; credited in its `"author"`: Red Yates | admitted under the core's license, CC BY-NC-SA 2.0 and `LICENSE.txt`, on contextual evidence (its `core_module` download value, and 1.1.2's installer recommending it); the file names no license | `LICENSING-AND-PROVENANCE.md` (its component record, with that open question) |
 | Multiple Cities, from the module archive (maintenance task 28) | `modules/cities.php`; credited in its `"author"`: Eric Stevens | admitted under the core's license, CC BY-NC-SA 2.0 and `LICENSE.txt`, on contextual evidence (its `core_module` download value, its author one of 1.1.2's, 1.1.2's installer naming it and 1.1.2's race modules written for it); the file names no license | `LICENSING-AND-PROVENANCE.md` (its component record, with that open question) |
 | The GNU Affero General Public License, version 3 (maintenance task 31) | `LICENSE-AGPL-3.0.txt`, in the top folder and beside `upload/`: the Free Software Foundation's text, byte for byte (34,523 bytes, SHA-256 `0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0`) | Copyright (C) 2007 Free Software Foundation, Inc.; its own lines: "Everyone is permitted to copy and distribute verbatim copies of this license document, but changing it is not allowed." It is the text of one of the two licenses Thornquill's Gallery (`modules/gallery.php`, Jim Lunsford's own) is offered under | `NOTICE`; `LICENSING-AND-PROVENANCE.md` (2026-12-20, Thornquill's Gallery) |
-| 1.1.2's images | `images/new.gif`, `images/newscroll.GIF`, `images/trans.gif`, and `images/somerights20.gif` (Creative Commons' "Some rights reserved" button, which the license block on every page shows); each byte for byte the file at `historical-source-1.1.2` | shipped in 1.1.2's distribution; no asset-level record of their authorship or terms | `LICENSING-AND-PROVENANCE.md` (open item); listed here since task 16 |
+| 1.1.2's images | `images/trans.gif` and `images/somerights20.gif` (Creative Commons' "Some rights reserved" button, which the license block on every page shows); each byte for byte the file at `historical-source-1.1.2`. The other two 1.1.2 images that shipped, `images/new.gif` and `images/newscroll.GIF`, left in maintenance task 46, replaced by original art | shipped in 1.1.2's distribution; no asset-level record of their authorship or terms | `LICENSING-AND-PROVENANCE.md` (open item); listed here since task 16 |
 | Resurrection's art | `assets/scenes/`, `assets/portraits/`, `assets/icons/` | Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0 (`assets/LICENSE`) | `NOTICE`, `assets/README.md` |
 | Resurrection's interface code | `assets/ui/` (style sheets and scripts written for Resurrection; no third-party library) | the core license | `NOTICE` |
 
@@ -144,8 +144,8 @@ maintenance task 31, its row above).
 Provenance note (Phase 6 task 17, 2026-11-13). Two things in `upload/` have no record of their own beyond the 1.1.2
 distribution, and this project cannot account for them further:
 
-- the authorship of the four images inherited from 1.1.2 (`images/new.gif`, `images/newscroll.GIF`,
-  `images/trans.gif` and `images/somerights20.gif`);
+- the authorship of the two images inherited from 1.1.2 (`images/trans.gif` and `images/somerights20.gif`; the other
+  two, `images/new.gif` and `images/newscroll.GIF`, left in maintenance task 46, replaced by original art);
 - the bundled modules' code by authors other than 1.1.2's own (Eric Stevens and JT Traub): the module authors named
   in the table above.
 

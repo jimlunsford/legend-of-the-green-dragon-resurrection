@@ -25,7 +25,7 @@ SCENE_SIZE_LIMIT = 128 * 1024
 PORTRAIT_SIZE_LIMIT = 40 * 1024
 ICON_FILES = ('favicon.ico', 'favicon.png', 'favicon.svg', 'apple-touch-icon.png')
 
-# The five race portraits (batch 6, Jim, approved 2026-12-22; maintenance task 45), then batches 5 and 3 (the rest of
+# The five race portraits (batch 6, Jim, approved 2026-12-22; maintenance task 45), then batches 5 and 7 (the rest of
 # batch 6 in PORTRAIT_KIT, below). A change to the art is a new file from the command chat, added here with its checksum.
 CHECKSUMS = {
     'portraits/race/dwarf.svg': '783da00690a168e898a7b38db2f24a7faba91c094946514badf2fecbee6a5809',
@@ -60,25 +60,28 @@ CHECKSUMS = {
     'scenes/travel.svg': 'a257122d4612d9ea1b4c8e55208bd27ed81b0fa49b78e7a68ab4284fe958560e',
     'scenes/village.svg': 'f6cf81ec84771ac0f6bffdd421254575643da0a26d38f17b711ba7e14392ad3d',
     'scenes/weapons.svg': 'dc933c796206a980832059ad13b3a4e280f17309d0f99b56ee1ba9fceb5df41c',
-    # Batch 3, the character panel's icons (Jim, approved 2026-11-05; Phase 5 task 13, docs/history/phase-5/PHASE5-TASK13-ICONS-20261105.md).
-    'icons/armor.svg': 'c185a72bb8fb4268a65e700dcc74affdf85c0fbfa562c6805bc1300a5bb4c808',
-    'icons/attack.svg': '143c5b73a3d993ef7741f152ac1a67eb410a85e85fee554bfff78f9ceb058c4d',
-    'icons/buffs.svg': '20bbc7c6ae06ae8ae6520ac1008880dbcc45ac43fed4059816beb6d8e0d1c1b1',
-    'icons/companions.svg': '415177aa071d92f674801a3f035b48981691f0fea74c24b2ae404048d7522c04',
-    'icons/defense.svg': '4b63a78b89728b2918dc97f00cc41d28c441472380229395558537b1e7a8f381',
-    'icons/experience.svg': '3630c79f29eba85261575ca4dad73f5174ab9638b106cae9d9e746cfe18a60a6',
-    'icons/favor.svg': '80f70941091987e73f3f03db092103ea0b6947a616c8dd3be2587038a0dd250a',
-    'icons/gems.svg': '7176f2f7a69577bb7c4e63e173950490c3e3301456d33c66f684b735b230944d',
-    'icons/gold.svg': '70969655290bf4b09913e31b54de49787531be7587ff2ed7ee482fc6e505298b',
-    'icons/hitpoints.svg': 'da8e73153f8905e2be37c9529f2544a920eb72b8c51e0c7b0d84440ab67eec87',
-    'icons/mount.svg': '80c954cc51cc27baa3ccef0125852b4c9d677f4908fdac7d097ec7fa6922dd4a',
-    'icons/psyche.svg': '1bbe230727083ea5fba32fd9544d1959c950ec1f1282c8fe4ce55bbf4b53a01e',
-    'icons/soulpoints.svg': '05311d11d00dac8f7bbed7d2ae21e4018738f33c0f7208b67c2467158ca64d40',
-    'icons/spirit.svg': '49a33aa3757f9093e8471bbc2171c4ac2bdbc2c258987ebe384b2d7dd1b55cf3',
-    'icons/spirits.svg': 'f149f22778c999abf8c8d21b5c17123599de42cb2cfd7a47d1929f651c49140e',
-    'icons/torments.svg': '5c987dd7745f9d34077adb2baaa01bc3f2d36daa72f859f8df27a7084b7e1653',
-    'icons/turns.svg': '261ba7b4b15f476a47bb7f28b1f89900ae42328b456b40daa9cf7e4e0c83fc13',
-    'icons/weapon.svg': 'c5535706a49bf59fd0be6f29f4d634c9d91ee918fb791adca490676f034eeadc',
+    # Batch 7, the character panel's icons redrawn and the two marks, mail and new (Jim, approved 2026-12-22;
+    # maintenance task 46). Batch 3's icons are these now.
+    'icons/armor.svg': 'fa47767435ab870ebee355727631a147732680f7f05b2bd1869418a0e701a2d5',
+    'icons/attack.svg': 'fa8a0dac76f3968c39d6c66ac7580dd9b57e7b230adf7bfb5319099cd625ad99',
+    'icons/buffs.svg': '8dd5feddc951d047b82d1bdb6faebb8e61c257966f38e9eaf42b8e30ce6ca6b5',
+    'icons/companions.svg': '657bc2a7511f4f83eb3d5c78367a14242925af762a2fddc3c896ae3ca96a7aab',
+    'icons/defense.svg': '294ecd0186b4156112a1033da80a5e903014f01c6f904eef095954065921eb42',
+    'icons/experience.svg': '6d64299e8e0fb5603f159d5f7b39c1c5e2af91728aee7d032c93b487c221ecf6',
+    'icons/favor.svg': 'e667dfc7a11df3a032f1964648a3fa0db8110aef6f32c4f61bf02951cd9971bd',
+    'icons/gems.svg': '360830e06895e65ad22c0f983911cc92026d356dea9af4a1238ec0a12bd0006d',
+    'icons/gold.svg': '16e8652fd0d0e1ebf88bcc77d532842ce5b04522f12508fa8ed9deab3d4a0c8f',
+    'icons/hitpoints.svg': 'ccbc626f5a2b162dc3cee4557332d105c244b423f41fd89914963eeee8ddc9a8',
+    'icons/mail.svg': '51142505671134cfa083d10fdf5061b073e751b476794edbfe3901f1182fde74',
+    'icons/mount.svg': '72e5fb871a468a09ec5fb16fa2e05bbcb240a92b4d17a527f2949acb4828f6dc',
+    'icons/new.svg': '1102fb0b7745126e883ade04e6e2cd4800692d8994ed504a812e16849cf3ee3d',
+    'icons/psyche.svg': '6697569d32f064f8bd5a2d19fabe26206c5ae691a7744c1ccce13f58ee1907f3',
+    'icons/soulpoints.svg': 'b7b59b7f2671f4b7a5a5bc3d21f755775e0499ff156bd83451fbf5735279888c',
+    'icons/spirit.svg': 'fd1cb51af14fba3f1b1fb0910177280b6574dafaadf9ab5b2472783f7c593720',
+    'icons/spirits.svg': '9112d4dbe2fbecc696eeb9abf2b27add761144d1011d9ba992664cb9cdd67a11',
+    'icons/torments.svg': '958e361578b0d98f292f2f67d64aff4dd293d866ed4275aa4131391c8042ffe2',
+    'icons/turns.svg': '0cee35c9964740928d7cc83d9af5c29ec19a0570dfd5a86868728f5c59d38a30',
+    'icons/weapon.svg': '7517b8e1f7b992debf8aa6a4bdf0bceda9c6699b22ff8aaafd13b9ac8adffc61',
 }
 # Batch 6's foe portraits (Jim, approved 2026-12-22; maintenance task 45): 313 SVGs, too many to list here. Their
 # checksums are assets/portraits/SHA256SUMS, itself pinned here with the kit, the list of what each one is;
@@ -162,7 +165,7 @@ class ArtTests(unittest.TestCase):
         self.assertEqual([], sorted(set(sums) & set(CHECKSUMS)))
         self.assertEqual(sorted({**CHECKSUMS, **sums, **PORTRAIT_KIT}), on_disk,
                          'Every file under assets/scenes, assets/portraits and assets/icons is listed')
-        self.assertEqual(18, sum(1 for name in CHECKSUMS if name.startswith('icons/')))
+        self.assertEqual(20, sum(1 for name in CHECKSUMS if name.startswith('icons/')))
         for name, expected in {**CHECKSUMS, **sums}.items():
             self.assertEqual(expected, hashlib.sha256((ASSETS / name).read_bytes()).hexdigest(), name)
         # The README's table is the same list, with the kit and its checksums beside it.
@@ -172,15 +175,21 @@ class ArtTests(unittest.TestCase):
 
     def test_every_icon_the_code_names_exists(self):
         # Phase 5 task 13: the names in Art::ICONS, and every label the panel and the phone header pass to
-        # resurrection_icon_html() as a literal, lowercased, are files in assets/icons/; every file there is named.
+        # resurrection_icon_html() as a literal, lowercased, are files in assets/icons/; every file there is named, in
+        # ICONS or in MARKS (maintenance task 46: the marks a page draws by name), never in both.
         art = (ROOT / 'src' / 'Ui' / 'Art.php').read_text()
         block = re.search(r'public const array ICONS = \[(.*?)\];', art, re.S)
         self.assertIsNotNone(block)
         names = re.findall(r"'([a-z]+)'", block.group(1))
         self.assertEqual(18, len(names))
         self.assertEqual(len(names), len(set(names)))
+        block = re.search(r'public const array MARKS = \[(.*?)\];', art, re.S)
+        self.assertIsNotNone(block)
+        marks = re.findall(r"'([a-z]+)'", block.group(1))
+        self.assertEqual(['mail', 'new'], marks)
+        self.assertEqual([], sorted(set(names) & set(marks)))
         files = sorted(p.stem for p in (ASSETS / 'icons').glob('*.svg'))
-        self.assertEqual(sorted(names), files)
+        self.assertEqual(sorted(names + marks), files)
         pageparts = (ROOT / 'lib' / 'pageparts.php').read_text()
         literal = re.findall(r'resurrection_icon_html\("([^"$]+)"\)', pageparts)
         self.assertEqual(['Experience', 'Buffs'], sorted(set(literal), key=literal.index))
