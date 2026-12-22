@@ -1,35 +1,35 @@
-"""The foe portraits and their parts kit (Phase 5 task 14, docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md).
+"""The foe and race portraits and their list, kit.json (Phase 5 task 14; redrawn in maintenance task 45).
 
-Batch 4 (Jim, approved 2026-11-05): 313 portraits drawn from the parts kit assets/portraits/creature/kit.json by
-scripts/art/build_creature_portraits.py, one per seeded creature (by creatureid) and seeded training master (by
-masterid), the Green Dragon's, and one fallback per creature type plus unknown. This checks that
+Batch 6 (Jim, approved 2026-12-22): 318 portraits, each drawn on its own: the five races, one per seeded creature (by
+creatureid) and seeded training master (by masterid), the Green Dragon's, and one fallback per creature type plus
+unknown. This checks that
 
-- every portrait is the file assets/portraits/SHA256SUMS lists, and the kit and SHA256SUMS are the ones supplied
-  (tests/tooling/test_art.py pins both and checks the files are plain drawings in the art palette, under 16 KB);
+- every foe portrait is the file assets/portraits/SHA256SUMS lists, and the kit and SHA256SUMS are the ones supplied
+  (tests/tooling/test_art.py pins both, and the races, and checks the files are plain drawings in the art palette,
+  under 40 KB);
 - the kit holds exactly the creatures and masters a fresh install seeds, read from
-  lib/installer/installer_sqlstatements.php, each with its file, and no two recipes at the same level are the same;
-- the fallbacks are exactly the creature types src/Ui/Art.php knows;
-- the generator, run on the kit into an empty folder, draws the committed files byte for byte.
+  lib/installer/installer_sqlstatements.php, each with its file and only its name, level and weapon;
+- each drawing's title is its name, and no two of the 318 portraits are the same drawing;
+- the fallbacks are exactly the creature types src/Ui/Art.php knows.
 
 Static: runs wherever the suite runs, with or without a supported PHP (Baseline integrity too).
 """
 import collections
 import hashlib
+import html
 import json
 from pathlib import Path
 import re
-import subprocess
-import sys
-import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / 'assets'
 KIT = ASSETS / 'portraits' / 'creature' / 'kit.json'
 SUMS = ASSETS / 'portraits' / 'SHA256SUMS'
-GENERATOR = ROOT / 'scripts' / 'art' / 'build_creature_portraits.py'
 INSTALLER = ROOT / 'lib' / 'installer' / 'installer_sqlstatements.php'
 ART = ROOT / 'src' / 'Ui' / 'Art.php'
+# A race portrait's title, by its file.
+RACE_TITLES = {'human': 'Human', 'elf': 'Elf', 'dwarf': 'Dwarf', 'troll': 'Troll', 'unknown': 'Unknown traveller'}
 
 # The seeds as the installer's statements write them: "INSERT INTO creatures (fields) VALUES (id, 'name', level,
 # 'weapon', ..." (SQL quoting, '' for '), and "INSERT|REPLACE INTO masters VALUES (id,'name',level,'weapon', ..." (PHP
@@ -117,6 +117,11 @@ class PortraitKitTests(unittest.TestCase):
             self.assertTrue(same_name(name, entry['name']), (masterid, name, entry['name']))
             self.assertEqual((level, weapon), (entry['level'], entry['weapon']), masterid)
         self.assertEqual(['green-dragon'], list(self.kit['special']))
+        # Each entry holds what the game reads and no more.
+        for group, keys in (('creature', ['level', 'name', 'weapon']), ('master', ['level', 'name', 'weapon']),
+                            ('fallback', ['name']), ('special', ['name'])):
+            for key, entry in self.kit[group].items():
+                self.assertEqual(keys, sorted(entry), group + ' ' + key)
         # Each entry has its file and each file its entry.
         drawn = sorted(self.path(group, key) for group in ('creature', 'master', 'fallback', 'special') for key in self.kit[group])
         self.assertEqual(sorted(self.sums), drawn)
@@ -130,22 +135,25 @@ class PortraitKitTests(unittest.TestCase):
         row = '''"INSERT INTO " . db_prefix("masters") . " VALUES (6,'Adwares',6,'Dwarven Battle Axe','Ach!  Y\\\\' do',NULL,NULL,66,12,12)",'''
         self.assertEqual([('6', 'Adwares', '6', 'Dwarven Battle Axe')], MASTER_ROW.findall(row))
 
-    def test_no_two_recipes_at_the_same_level_are_the_same(self):
-        seen = collections.defaultdict(list)
-        for group in ('creature', 'master'):
-            for key, entry in self.kit[group].items():
-                seen[(entry['level'], json.dumps(entry['recipe'], sort_keys=True))].append(group + ' ' + key)
-        self.assertEqual([], [names for names in seen.values() if len(names) > 1])
-        # Two files are the same drawing only for one creature seeded at two levels: 1.1.2 seeds "Loneliness"
-        # (weapon "Silence") as creatures 134 (level 17) and 135 (level 18), and both get its one portrait.
+    def test_no_two_portraits_are_the_same_drawing(self):
+        races = sorted(str(p.relative_to(ASSETS)) for p in (ASSETS / 'portraits' / 'race').glob('*.svg'))
         by_sum = collections.defaultdict(list)
-        for name, checksum in self.sums.items():
-            by_sum[checksum].append(name)
-        same = [sorted(names) for names in by_sum.values() if len(names) > 1]
-        self.assertEqual([['portraits/creature/134.svg', 'portraits/creature/135.svg']], same)
-        first, second = self.kit['creature']['134'], self.kit['creature']['135']
-        self.assertEqual((first['name'], first['weapon'], first['recipe']), (second['name'], second['weapon'], second['recipe']))
-        self.assertNotEqual(first['level'], second['level'])
+        for name in sorted(self.sums) + races:
+            by_sum[hashlib.sha256((ASSETS / name).read_bytes()).hexdigest()].append(name)
+        self.assertEqual(318, sum(len(names) for names in by_sum.values()))
+        self.assertEqual([], [names for names in by_sum.values() if len(names) > 1])
+
+    def test_each_drawings_title_is_its_name(self):
+        expected = {self.path(group, key): entry['name']
+                    for group in ('creature', 'master', 'fallback', 'special') for key, entry in self.kit[group].items()}
+        self.assertEqual(313, len(expected))
+        expected.update({'portraits/race/%s.svg' % race: title for race, title in RACE_TITLES.items()})
+        wrong = []
+        for name, title in expected.items():
+            found = [html.unescape(t) for t in re.findall(r'<title>([^<]*)</title>', (ASSETS / name).read_text(encoding='utf-8'))]
+            if found != [title]:
+                wrong.append((name, title, found))
+        self.assertEqual([], wrong)
 
     def test_the_fallbacks_are_the_creature_types_the_code_knows(self):
         art = ART.read_text()
@@ -158,27 +166,6 @@ class PortraitKitTests(unittest.TestCase):
         self.assertEqual(sorted(types), sorted(self.kit['fallback']))
         self.assertEqual(sorted(types), sorted(p.stem for p in (ASSETS / 'portraits' / 'creature' / 'fallback').glob('*.svg')))
         self.assertIn("public const string GREEN_DRAGON = 'green-dragon';", art)
-        # Every recipe's type has its fallback.
-        for group in ('creature', 'master', 'special'):
-            for key, entry in self.kit[group].items():
-                self.assertIn(entry['recipe']['type'], types, group + ' ' + key)
-
-    def test_the_generator_rebuilds_the_committed_files(self):
-        with tempfile.TemporaryDirectory() as out:
-            done = subprocess.run([sys.executable, '-I', str(GENERATOR), str(KIT), out], capture_output=True, text=True, timeout=120)
-            self.assertEqual(0, done.returncode, done.stderr)
-            self.assertEqual('', done.stdout + done.stderr)
-            built = {str(p.relative_to(out)): p.read_bytes() for p in Path(out).rglob('*') if p.is_file()}
-        self.assertEqual(sorted(self.sums), sorted(built))
-        for name, data in built.items():
-            self.assertEqual((ASSETS / name).read_bytes(), data, name)
-            self.assertEqual(self.sums[name], hashlib.sha256(data).hexdigest(), name)
-
-    def test_the_generator_is_core_code_without_an_agpl_label(self):
-        text = GENERATOR.read_text()
-        self.assertNotIn('AGPL', text)
-        self.assertNotIn('Affero', text)
-        self.assertTrue(text.startswith('#!/usr/bin/env python3\n'))
 
 
 if __name__ == '__main__':

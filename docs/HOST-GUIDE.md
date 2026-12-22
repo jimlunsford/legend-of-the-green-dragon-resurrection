@@ -624,7 +624,8 @@ New versions can change the database. Upgrades go one release at a time. Read th
    version too, so it may let browsers cache `assets/scenes/`, `assets/portraits/` and `assets/icons/` for a long time.
    The other pictures carry none: let browsers check them again (the server's default), or keep their cache short.
    The scenes are drawings of 51 to 124 KB that shrink to about a third when the server compresses them, so compress
-   `image/svg+xml` if the server doesn't already.
+   `image/svg+xml` if the server doesn't already. The portraits are up to 38 KB each, and a page can show a couple of
+   dozen (Thornquill's Gallery), one more reason to compress `image/svg+xml`.
 5. When all is well, delete the old folder.
 
 When upgrading from a version before 1.2.0, your server rules lack the two rules for robots.txt and the sitemap,

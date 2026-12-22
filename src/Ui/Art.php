@@ -80,7 +80,7 @@ final class Art
     public const string UNKNOWN = 'unknown';
 
     /**
-     * The foe portraits (Phase 5 task 14, docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md), drawn from the parts kit
+     * The foe portraits (Phase 5 task 14, docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md), listed in
      * assets/portraits/creature/kit.json: assets/portraits/creature/<creatureid>.svg for each seeded creature,
      * assets/portraits/master/<masterid>.svg for each seeded training master (the masters table's creatureid), the Green
      * Dragon's, and one fallback per creature type (assets/portraits/creature/fallback/<type>.svg), unknown the last.
@@ -197,7 +197,7 @@ final class Art
     }
 
     /**
-     * A creature's portrait: its own, by creatureid, for a seeded creature (a file the kit drew); for any other creature
+     * A creature's portrait: its own, by creatureid, for a seeded creature (one the kit lists); for any other creature
      * (one added in the editor, a module's, a fight's doppelganger) the fallback of the type $type names, or the
      * unknown fallback. $type is asked only for a creature with no portrait of its own, and may name any of
      * CREATURE_TYPES; anything else is unknown. A renamed seeded creature keeps its id's portrait. Null only when the

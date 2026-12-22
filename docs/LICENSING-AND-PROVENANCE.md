@@ -338,3 +338,18 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 - **Files.** Committed byte for byte as supplied, with their SHA-256 checksums in `assets/README.md` (batch 5) and
   `tests/tooling/test_art.py`, which fails when a file and its checksum differ.
 - **License.** Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0, under `assets/LICENSE`, as the rest of `assets/scenes/`.
+
+## 2026-12-22: the portraits, redrawn (maintenance task 45)
+
+`MAINT45-20261222.md`. An engineering record, not a legal ruling.
+
+- **What.** 318 portraits in `assets/portraits/`: the five races, the 288 seeded creatures, the 14 seeded masters, the
+  Green Dragon and the 10 fallbacks, each redrawn on its own under its old name.
+- **Source.** Original SVG drawn by Claude for Phoenix 2:33 LLC and approved by Jim Lunsford on 2026-12-22.
+- **Files.** Committed byte for byte as supplied, with their SHA-256 checksums in `assets/README.md` (batch 6) and
+  `assets/portraits/SHA256SUMS`, pinned in `tests/tooling/test_art.py`; `tests/tooling/test_art.py` and
+  `test_portraits.py` fail when a file and its checksum differ.
+- **License.** Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0, under `assets/LICENSE`, as the rest of
+  `assets/portraits/`.
+- **Removed.** The old parts-kit generator, `scripts/art/build_creature_portraits.py`, and the recipes in `kit.json`,
+  which drew batch 4.
