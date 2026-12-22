@@ -32,13 +32,13 @@ assets/
   LICENSE                     CC BY-SA 4.0 for scenes/, portraits/, icons/, brand/ and the game's icon files
   README.md                   this file
   scenes/<place>.svg          scene banners, 1200x320: 25 of them, batch 5
-  portraits/race/<race>.svg   race portraits, 200x240: human, elf, dwarf, troll, unknown
-  portraits/creature/<id>.svg            foe portraits, 200x240, batch 4: each seeded creature, by creatureid
+  portraits/race/<race>.svg   race portraits, 200x240, batch 6: human, elf, dwarf, troll, unknown
+  portraits/creature/<id>.svg            foe portraits, 200x240, batch 6: each seeded creature, by creatureid
   portraits/creature/green-dragon.svg    the Green Dragon
   portraits/creature/fallback/<type>.svg one per creature type, plus unknown
-  portraits/creature/kit.json            the parts kit: one recipe per portrait, the source of batch 4
+  portraits/creature/kit.json            the list of the foe portraits: each one's name, and a seeded one's level and weapon
   portraits/master/<id>.svg              each seeded training master, by masterid
-  portraits/SHA256SUMS                   the SHA-256 of batch 4's 313 SVGs (paths relative to assets/)
+  portraits/SHA256SUMS                   the SHA-256 of the 313 foe portraits (paths relative to assets/)
   icons/<name>.svg            line icons on a 24px grid: the 18 character panel icons of batch 3
   brand/resurrection-eye.svg  the game's icon, the dragon eye, 64x64; scripts/art/build_favicon.py builds favicon.ico,
                               favicon.png, favicon.svg and apple-touch-icon.png from it (Phase 6 task 17)
@@ -59,19 +59,12 @@ the type a module names with the `creatureportrait` hook, or `unknown`). `docs/U
 
 ## Batch 1 (Phase 5 task 5)
 
-| File | SHA-256 |
-|---|---|
-| `portraits/race/dwarf.svg` | `93373dcde21447afd1780e1bb999e6c88d729bf24535f205f354e63a759568d3` |
-| `portraits/race/elf.svg` | `c19dcaaf65be923458b48bc12329bef80ba12f26d013237f22e584c4ddeb8927` |
-| `portraits/race/human.svg` | `d619bfc4791001d00cf844e28ae493043a589b8912f1dd5f5c41bf67c6337740` |
-| `portraits/race/troll.svg` | `873766832593ceab7c59f5c4fa62f798c3136f5241f57577a7ad91245000591e` |
-| `portraits/race/unknown.svg` | `6814704b837cc59c26b20fd80a3e30e81077ee93202b68b15661142d6416a7b8` |
+The first scenes and the race portraits. All of it is redrawn now: the scenes are in batch 5, the portraits in batch 6.
 
 ## Batch 2 (Phase 5 task 12)
 
 The location scenes, approved by Jim on 2026-11-01. They use only colors already in the art palette. Maintenance task 44
 redrew them, and batch 1's three scenes: all 25 are in batch 5.
-
 
 ## Batch 3 (Phase 5 task 13)
 
@@ -102,50 +95,8 @@ English label it stands beside, lowercased. They use only colors already in the 
 
 ## Batch 4 (Phase 5 task 14)
 
-The foe portraits, approved by Jim on 2026-11-05: 313 SVGs, 200x240 like the race portraits, in an arched frame
-tinted by creature type. 288 are the seeded creatures (`portraits/creature/<creatureid>.svg`), 14 the seeded training
-masters (`portraits/master/<masterid>.svg`), one the Green Dragon (`portraits/creature/green-dragon.svg`) and 10 the
-fallbacks (`portraits/creature/fallback/<type>.svg`: humanoid, beast, undead, spirit, monster, demon, construct,
-plant, dragon and unknown). They use only colors already in the art palette.
-
-Too many to list here, their checksums are in `portraits/SHA256SUMS` (run `sha256sum -c portraits/SHA256SUMS` in
-this folder), and these two files are pinned:
-
-| File | SHA-256 |
-|---|---|
-| `portraits/SHA256SUMS` | `1662a4cfa1d7b8ef5218fe4cd991908a1138fedd448f850028b25a27ce714687` |
-| `portraits/creature/kit.json` | `51a8987f5225894cbbd1134e80daf1b0d2b071d46ce2be2ecd4582dcad4f13f3` |
-
-### The parts kit and the generator
-
-The portraits are not drawn one by one: each is layered from parts by `scripts/art/build_creature_portraits.py` (code,
-under the core license like the other scripts), from its recipe in `portraits/creature/kit.json`. The kit has five
-groups, keyed as the files are: `creature` (by creatureid, with the creature's seeded name, level and weapon),
-`master` (by masterid, with the same), `special` (`green-dragon`), `fallback` (by type), and `paths`, where each
-group's files go. A recipe names a `type` (the body, the frame's tint and the eyes' height) and, each optional, the
-parts: `headgear` (crown, hood, hat, helmet, flame, leaves, halo), `ears` (bat, rabbit, cat, pointed, round), `horns`
-(horns, unicorn, antlers), `wings`, `eyes` (dots, glow, slits, cyclops, sockets, many, square) with `eye_color`,
-`mouth` (tusks, fangs, beard, darkbeard, grin), `hair` (short, long, bun, spiky) with `hair_color`, `collar` (a
-color), `held` (sword, staff, bow, club, dagger, scythe, axe, book, mug) and `tint` (a color in place of the type's).
-The `name` is the SVG's title. The generator only draws: the same kit gives the same bytes.
-
-To add a creature's portrait (a creature a fresh install seeds, which the kit must then hold), or to change one:
-
-1. add or change its recipe in `portraits/creature/kit.json`, keyed by its creatureid, with its seeded name, level and
-   weapon; no two recipes at the same level may be the same;
-2. rebuild into an empty folder and copy the result here:
-   `python3 -I scripts/art/build_creature_portraits.py assets/portraits/creature/kit.json /tmp/portraits`;
-3. regenerate `portraits/SHA256SUMS`, in `assets/`:
-   `find ./portraits/creature ./portraits/master -name '*.svg' | LC_ALL=C sort | xargs sha256sum > portraits/SHA256SUMS`,
-   and update the two pins above and in `tests/tooling/test_art.py`;
-4. as with all art, the new drawing is Jim's to approve first.
-
-`tests/tooling/test_portraits.py` rebuilds the kit into a temporary folder and checks the result is the committed
-files byte for byte, that the kit holds exactly the seeded creatures and masters, and every file against
-`portraits/SHA256SUMS`.
-
-`tests/tooling/test_art.py` checks every file under `scenes/`, `portraits/` and `icons/` against these tables (batch 4
-through `portraits/SHA256SUMS`).
+The first foe portraits, approved by Jim on 2026-11-05. Maintenance task 45 redrew all 313: they are in batch 6, with
+their checksums.
 
 ## Batch 5 (maintenance task 44)
 
@@ -181,6 +132,57 @@ lit by the moon or the nearest window. They use only colors already in the art p
 | `scenes/village.svg` | `f6cf81ec84771ac0f6bffdd421254575643da0a26d38f17b711ba7e14392ad3d` |
 | `scenes/weapons.svg` | `dc933c796206a980832059ad13b3a4e280f17309d0f99b56ee1ba9fceb5df41c` |
 
+## Batch 6 (maintenance task 45)
+
+The portraits, approved by Jim on 2026-12-22: 318 SVGs, 200x240, each drawn on its own in the scenes' woodcut style, in
+an arched frame. Five are the races, 288 the seeded creatures (`portraits/creature/<creatureid>.svg`), 14 the seeded
+training masters (`portraits/master/<masterid>.svg`), one the Green Dragon (`portraits/creature/green-dragon.svg`) and
+10 the fallbacks (`portraits/creature/fallback/<type>.svg`: humanoid, beast, undead, spirit, monster, demon,
+construct, plant, dragon and unknown, a pair of eyes in a dark doorway). The unknown race is a hooded traveller. They
+use only colors already in the art palette. Each is under 40 KB.
+
+The five races:
+
+| File | SHA-256 |
+|---|---|
+| `portraits/race/dwarf.svg` | `783da00690a168e898a7b38db2f24a7faba91c094946514badf2fecbee6a5809` |
+| `portraits/race/elf.svg` | `24037cc1a7128abfda556b63f4f652c2fb0bb287f70bdc466863d69cea8fa942` |
+| `portraits/race/human.svg` | `a1a516f6dd39ad82bef8b888b4c7a63dc700c1d2eab0ff1f53f4432eb6d918ac` |
+| `portraits/race/troll.svg` | `5fcdaca7309ea821a8e59d07e1e21e8841078b44d39d630fb71ce63331d65d0a` |
+| `portraits/race/unknown.svg` | `c1521444c14f27f61e6a1f587a8694e123ec59cf9bc340a91439719c13ea25e2` |
+
+The other 313 are too many to list here: their checksums are in `portraits/SHA256SUMS` (run
+`sha256sum -c portraits/SHA256SUMS` in this folder), and these two files are pinned:
+
+| File | SHA-256 |
+|---|---|
+| `portraits/SHA256SUMS` | `23097b1bc04438c13b6376fc39cf8543e96bc8556ea17ed95cc661bce445a21e` |
+| `portraits/creature/kit.json` | `a9055f530a98a749c4ffd0fb39b6fda0669270e2f21d6f85bfc7cc6dbff79b7c` |
+
+### kit.json
+
+`portraits/creature/kit.json` is the list of the foe portraits, keyed as the files are: `creature` (by creatureid, with
+the creature's seeded name, level and weapon), `master` (by masterid, with the same), `special` (`green-dragon`, its
+name), `fallback` (by type, its name), and `paths`, where each group's files go. It draws nothing. `src/Ui/Art.php`
+reads names from it for the portrait a player chooses, and Thornquill's Gallery (`modules/gallery.php`) reads the
+names and levels.
+
+To add a portrait or change one:
+
+1. get a new drawing from the command chat, approved by Jim, with its SHA-256;
+2. if a fresh install seeds a new creature or master, add its entry to `portraits/creature/kit.json`, keyed by its
+   creatureid or masterid, with its seeded name, level and weapon; a drawing's `<title>` is its name;
+3. regenerate `portraits/SHA256SUMS`, in `assets/`:
+   `find ./portraits/creature ./portraits/master -name '*.svg' | LC_ALL=C sort | xargs sha256sum > portraits/SHA256SUMS`;
+4. update the pins above and in `tests/tooling/test_art.py` (a race's in its table and `CHECKSUMS`).
+
+`tests/tooling/test_portraits.py` checks that the kit holds exactly the seeded creatures and masters, that each
+drawing's title is its name, that no two portraits are the same drawing, and every foe portrait against
+`portraits/SHA256SUMS`.
+
+`tests/tooling/test_art.py` checks every file under `scenes/`, `portraits/` and `icons/` against these tables (the foe
+portraits through `portraits/SHA256SUMS`).
+
 ## Adding or changing art
 
 Art comes only from the command chat, approved by Jim, as new files with their SHA-256 checksums. A task:
@@ -193,4 +195,4 @@ Art comes only from the command chat, approved by Jim, as new files with their S
    task.
 
 Every SVG here stays a plain drawing: no script, no event attribute, no `foreignObject`, no `href` or other external
-reference, a scene under 128 KB and every other drawing under 16 KB. The static test enforces it.
+reference, a scene under 128 KB, a portrait under 40 KB and every other drawing under 16 KB. The static test enforces it.

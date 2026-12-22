@@ -1,10 +1,11 @@
 """The game's original art in assets/ (Phase 5 task 5, docs/history/phase-5/PHASE5-TASK5-IMAGES-20261030.md).
 
 The art comes from the command chat with its SHA-256 checksums and is committed byte for byte: every file under
-assets/scenes/, assets/portraits/ and assets/icons/ must be one of the files below, unchanged (batch 4's portraits:
-the ones assets/portraits/SHA256SUMS lists, Phase 5 task 14). Every SVG under assets/ must stay a
+assets/scenes/, assets/portraits/ and assets/icons/ must be one of the files below, unchanged (the creatures',
+masters', Green Dragon's and fallbacks' portraits: the ones assets/portraits/SHA256SUMS lists, batch 6). Every SVG under assets/ must stay a
 plain drawing (no script, no event attribute, no foreignObject, no href or other external reference), use only the art
-palette in docs/UI-DESIGN-SPEC.md, and stay under its folder's size limit (a scene 128 KB, everything else 16 KB). assets/LICENSE licenses exactly four folders and the game's
+palette in docs/UI-DESIGN-SPEC.md, and stay under its folder's size limit (a scene 128 KB, a portrait 40 KB,
+everything else 16 KB). assets/LICENSE licenses exactly four folders and the game's
 four icon files under CC BY-SA 4.0 (assets/brand/ and the icon files since Phase 6 task 17).
 
 Static: runs wherever the suite runs, with or without a supported PHP (Baseline integrity too).
@@ -20,16 +21,18 @@ SPEC = ROOT / 'docs' / 'UI-DESIGN-SPEC.md'
 SIZE_LIMIT = 16 * 1024
 # A scene is finely drawn (maintenance task 44): its limit is larger.
 SCENE_SIZE_LIMIT = 128 * 1024
+# So is a portrait (maintenance task 45).
+PORTRAIT_SIZE_LIMIT = 40 * 1024
 ICON_FILES = ('favicon.ico', 'favicon.png', 'favicon.svg', 'apple-touch-icon.png')
 
-# Batch 1's portraits, as the command chat supplied it (Jim, 2026-10-30), then batches 5 and 3 (batch 4 in PORTRAIT_KIT, below). A change to the art is a new file from the
-# command chat, added here with its checksum.
+# The five race portraits (batch 6, Jim, approved 2026-12-22; maintenance task 45), then batches 5 and 3 (the rest of
+# batch 6 in PORTRAIT_KIT, below). A change to the art is a new file from the command chat, added here with its checksum.
 CHECKSUMS = {
-    'portraits/race/dwarf.svg': '93373dcde21447afd1780e1bb999e6c88d729bf24535f205f354e63a759568d3',
-    'portraits/race/elf.svg': 'c19dcaaf65be923458b48bc12329bef80ba12f26d013237f22e584c4ddeb8927',
-    'portraits/race/human.svg': 'd619bfc4791001d00cf844e28ae493043a589b8912f1dd5f5c41bf67c6337740',
-    'portraits/race/troll.svg': '873766832593ceab7c59f5c4fa62f798c3136f5241f57577a7ad91245000591e',
-    'portraits/race/unknown.svg': '6814704b837cc59c26b20fd80a3e30e81077ee93202b68b15661142d6416a7b8',
+    'portraits/race/dwarf.svg': '783da00690a168e898a7b38db2f24a7faba91c094946514badf2fecbee6a5809',
+    'portraits/race/elf.svg': '24037cc1a7128abfda556b63f4f652c2fb0bb287f70bdc466863d69cea8fa942',
+    'portraits/race/human.svg': 'a1a516f6dd39ad82bef8b888b4c7a63dc700c1d2eab0ff1f53f4432eb6d918ac',
+    'portraits/race/troll.svg': '5fcdaca7309ea821a8e59d07e1e21e8841078b44d39d630fb71ce63331d65d0a',
+    'portraits/race/unknown.svg': 'c1521444c14f27f61e6a1f587a8694e123ec59cf9bc340a91439719c13ea25e2',
     # Batch 5, the scenes redrawn and five new ones (Jim, approved 2026-12-22; maintenance task 44). Batches 1 and 2's
     # scenes are these now.
     'scenes/armor.svg': '8791f7cf30d43e9535b15c12a285d8f104349750cfe5034688adf76e6c9b59de',
@@ -77,12 +80,12 @@ CHECKSUMS = {
     'icons/turns.svg': '261ba7b4b15f476a47bb7f28b1f89900ae42328b456b40daa9cf7e4e0c83fc13',
     'icons/weapon.svg': 'c5535706a49bf59fd0be6f29f4d634c9d91ee918fb791adca490676f034eeadc',
 }
-# Batch 4, the foe portraits (Jim, approved 2026-11-05; Phase 5 task 14, docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md): 313
-# SVGs drawn from the parts kit, too many to list here. Their checksums are assets/portraits/SHA256SUMS, itself pinned
-# here with the kit; tests/tooling/test_portraits.py checks the files against it, the kit and the generator.
+# Batch 6's foe portraits (Jim, approved 2026-12-22; maintenance task 45): 313 SVGs, too many to list here. Their
+# checksums are assets/portraits/SHA256SUMS, itself pinned here with the kit, the list of what each one is;
+# tests/tooling/test_portraits.py checks the files against both.
 PORTRAIT_KIT = {
-    'portraits/SHA256SUMS': '1662a4cfa1d7b8ef5218fe4cd991908a1138fedd448f850028b25a27ce714687',
-    'portraits/creature/kit.json': '51a8987f5225894cbbd1134e80daf1b0d2b071d46ce2be2ecd4582dcad4f13f3',
+    'portraits/SHA256SUMS': '23097b1bc04438c13b6376fc39cf8543e96bc8556ea17ed95cc661bce445a21e',
+    'portraits/creature/kit.json': 'a9055f530a98a749c4ffd0fb39b6fda0669270e2f21d6f85bfc7cc6dbff79b7c',
 }
 SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 
@@ -151,7 +154,7 @@ class ArtTests(unittest.TestCase):
     def test_every_file_is_the_one_supplied(self):
         on_disk = sorted(str(p.relative_to(ASSETS)) for folder in ('scenes', 'portraits', 'icons')
                          for p in (ASSETS / folder).rglob('*') if p.is_file())
-        # Batch 4's portraits are listed in assets/portraits/SHA256SUMS, which is pinned with the kit (PORTRAIT_KIT).
+        # The foe portraits are listed in assets/portraits/SHA256SUMS, which is pinned with the kit (PORTRAIT_KIT).
         for name, expected in PORTRAIT_KIT.items():
             self.assertEqual(expected, hashlib.sha256((ASSETS / name).read_bytes()).hexdigest(), name)
         sums = portrait_sums()
@@ -196,7 +199,7 @@ class ArtTests(unittest.TestCase):
         self.assertNotIn('assets/icons/', template)
 
     def test_every_svg_is_a_plain_drawing(self):
-        # Every SVG under assets/, batch 4's 313 portraits included (Phase 5 task 14).
+        # Every SVG under assets/, the 318 portraits included.
         self.assertGreaterEqual(len(self.svgs), len(CHECKSUMS) + 313)
         self.assertTrue(set(portrait_sums()) <= {str(p.relative_to(ASSETS)) for p in self.svgs})
         found = []
@@ -206,7 +209,12 @@ class ArtTests(unittest.TestCase):
             found += svg_problems(name, text)
             self.assertTrue(text.lstrip().startswith(f'<svg xmlns="{SVG_NAMESPACE}"'), name)
             self.assertRegex(text, r'<title>[^<]+</title>', name)
-            limit = SCENE_SIZE_LIMIT if path.is_relative_to(ASSETS / 'scenes') else SIZE_LIMIT
+            if path.is_relative_to(ASSETS / 'scenes'):
+                limit = SCENE_SIZE_LIMIT
+            elif path.is_relative_to(ASSETS / 'portraits'):
+                limit = PORTRAIT_SIZE_LIMIT
+            else:
+                limit = SIZE_LIMIT
             self.assertLess(path.stat().st_size, limit, name)
         self.assertEqual([], found)
 

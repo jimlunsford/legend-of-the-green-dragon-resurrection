@@ -1406,3 +1406,17 @@ gone, Phase 5).
 | Thornquill's Gallery, Deimos' Haberdashery | The village's scene | Their own | Each has its own scene | `ArtTest`; their HTTP tests |
 | The Crier's Board | The village's scene, named for the village the player is in | Its own, named "The Crier's Board" | It has its own scene | `ModuleCriersBoardTest::testTheVillageLinkAndTheScene`; `test_criersboard_http.py` |
 | A scene's, portrait's or icon's address | Plain (`assets/scenes/village.svg`) | Carries `?v=` and 12 hex characters of the file's SHA-256, as the style sheets do | 20 scenes change under their old names; a browser may keep the old picture | `ArtTest::testEveryAddressCarriesItsFilesVersion`; `docs/HOST-GUIDE.md`, section 9 |
+
+### Maintenance task 45: the new portraits
+
+Jim's decisions of 2026-12-21 and 2026-12-22 (`docs/history/maintenance/MAINT45-20261222.md`). The version stays
+`1.2.0-dev`. No setting, schema, upgrade step or PHP behavior changes: only the drawings and the documents and tests
+about them. 1.1.2 had no portraits.
+
+| What | Before this task | Now | Why | Record |
+|---|---|---|---|---|
+| The 318 portraits (5 races, 288 creatures, 14 masters, the Green Dragon, 10 fallbacks) | The races drawn in batch 1; the foes layered from shared parts (batch 4) | Each drawn on its own, under the same names, in the scenes' woodcut style, in the same arched frame and tints | Jim's decision: the art is redrawn for 1.2.0 | `assets/README.md`, batch 6; `test_art.py`, `test_portraits.py` |
+| A foe with no portrait and no type | The hooded traveller (`fallback/unknown`) | A pair of eyes in a dark doorway. The unknown race is still the traveller | The new drawing | `docs/UI-DESIGN-SPEC.md`, "Foe portraits" |
+| Creatures 134 and 135, both named Loneliness | One drawing for both | Each has its own | The new drawings | `test_portraits.py` |
+| The parts kit and its generator | `scripts/art/build_creature_portraits.py` drew the foes from each entry's recipe in `kit.json` | The generator and the recipes are gone; `kit.json` keeps the names, levels and weapons the game reads | It can't draw the new portraits | `assets/README.md`, "kit.json" |
+| A portrait's size limit | Under 16 KB | Under 40 KB | The finer drawings | `test_art.py`; `docs/HOST-GUIDE.md`, section 9 |

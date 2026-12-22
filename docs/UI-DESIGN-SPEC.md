@@ -1063,8 +1063,8 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
 - **Scene banners** across the top of the page's content card: woodcut style, layered dark shapes cut in fine lines,
   lit by the moon or the nearest window (the scenes redrawn in maintenance task 44), with eyes and gems; art palette
   colors only (below).
-- **Portraits** in an arched frame tinted by race (players) or creature type (creatures; Phase 5 task 14, "Foe
-  portraits" below).
+- **Portraits**: each drawn on its own in the scenes' woodcut style, in an arched frame tinted by race (players) or
+  creature type (creatures; redrawn in maintenance task 45, "Foe portraits" below).
 - **Icons**: line icons on a 24px grid, 1.8 stroke, colored by meaning (health green, damage, magic, gold accent).
   The character panel's 18 (`assets/icons/`, Phase 5 task 13) are drawn at 16px beside their labels; the list and
   where each is used are under Character panel, Icons.
@@ -1101,17 +1101,18 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   own), a portrait's the race as the character panel
   shows it. Plain text, escaped; an image without alt text is not shown.
 - **Files.** Plain SVG drawings: no script, no event attribute, no `foreignObject`, no `href` or other external
-  reference, every color from the art palette. A scene is under 128 KB (128 * 1024 bytes), every other drawing under
-  16 KB. `tests/tooling/test_art.py` checks them.
+  reference, every color from the art palette. A scene is under 128 KB (128 * 1024 bytes), a portrait under 40 KB
+  (40 * 1024 bytes), every other drawing under 16 KB. `tests/tooling/test_art.py` checks them.
 - **Addresses.** Every scene, portrait and icon the game prints carries `?v=` and the first 12 hex characters of its
   file's SHA-256 (`Art`, through `AssetUrl`; maintenance task 44), so a redrawn picture is fetched again under its old
   name.
 
 ### Foe portraits (Phase 5 task 14)
 
-Batch 4, approved by Jim on 2026-11-05: 313 portraits, 200x240 like the race portraits, each an arched frame tinted
-by creature type, drawn from the parts kit `assets/portraits/creature/kit.json` by
-`scripts/art/build_creature_portraits.py` (`assets/README.md` has the kit, the generator and how to rebuild). The
+Batch 6, approved by Jim on 2026-12-22 (maintenance task 45; it replaces batch 4 of 2026-11-05): 313 portraits,
+200x240 like the race portraits, each drawn on its own in the scenes' woodcut style, in an arched frame tinted by
+creature type. The parts kit and the generator are gone; `assets/portraits/creature/kit.json` is the list the game
+reads names and levels from (`assets/README.md` has it, and how to add or change a portrait). The
 battle screen's foe cards show them ("Fighter cards" above). `Art::foe()` picks one by the fight's type (battle.php's
 `$options['type']`, as the route stored it):
 
@@ -1124,14 +1125,14 @@ battle screen's foe cards show them ("Fighter cards" above). `Art::foe()` picks 
 
 The rules:
 
-- **By id, not by name.** A creature or master has its own portrait when its id is one the kit drew: a seeded one.
+- **By id, not by name.** A creature or master has its own portrait when its id is one the list has: a seeded one.
   A seeded creature renamed in the editor keeps its id's portrait, and so does a forest foe whose name the fight
   prefixes ("Elite", "Savage" and the others). The masters and the creatures share ids (both tables start at 1), so
   the fight's type decides which folder: a training fight's foe is a master.
 - **Fallbacks.** A foe with no portrait of its own (a creature added on the Creatures page, a module's creature with
   no id or an id the kit does not have, a master added on the Masters page, the forest's "evil doppleganger" when no
   creature fits the level) gets the fallback of its creature type, `portraits/creature/fallback/<type>.svg`: humanoid,
-  beast, undead, spirit, monster, demon, construct, plant, dragon, or unknown (the hooded traveller). The type comes
+  beast, undead, spirit, monster, demon, construct, plant, dragon, or unknown (a pair of eyes in a dark doorway). The type comes
   from the `creatureportrait` module hook: it gets `creature` (the foe as the fight stores it), `fight` (the fight's
   type) and `type` (`unknown`), and may set `type` to one of the nine; anything else, or no module, is unknown. The hook
   is asked only for a foe with no portrait of its own, once per card.
@@ -1201,7 +1202,8 @@ Every color the batch 1 files use. Future art stays within it, or extends it her
 Batch 2 (the location scenes, task 12), batch 3 (the character panel's icons, task 13) and batch 4 (the foe
 portraits, task 14) use only these colors. The icon (`assets/brand/resurrection-eye.svg`, Phase 6 task 17) added two.
 Maintenance task 44 redrew the scenes in the same colors (the village road's `#221C15` left the table, since no drawing
-uses it); the table's last column tells where batch 1 first used each.
+uses it); maintenance task 45 redrew the portraits in them (the troll's halo `#232A20` and the unknown traveller's
+`#24211C` left it for the same reason). The table's last column tells where batch 1 first used each.
 Colors that are also UI tokens are named; transparency comes from `opacity` and `stroke-opacity`, not from new colors.
 
 | Color | Token | Use in batch 1 |
@@ -1219,9 +1221,7 @@ Colors that are also UI tokens are named; transparency comes from `opacity` and 
 | `#1F1A14` | | Human's hair |
 | `#1F2A1C` | | Troll's brow |
 | `#1F2E25` | | Forest, far trees |
-| `#232A20` | | Troll's halo |
 | `#24201A` | `--raised` | Portrait arch fill |
-| `#24211C` | | Unknown traveller's halo |
 | `#251E16` | | Village houses |
 | `#252A2C` | | Elf's halo |
 | `#2A2219` | | Forest path |
