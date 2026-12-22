@@ -595,6 +595,31 @@ final class PopupAdminRenderTest extends TestCase
         return \Dom\HTMLDocument::createFromString($page, LIBXML_NOERROR);
     }
 
+    /**
+     * Maintenance task 42: every link a staff pager draws carries the tap-target class, the one-digit page numbers
+     * included (alone they are narrower than 44px on a phone); an unavailable end, a span, does not.
+     */
+    public function testStaffPagerLinksAreTapTargets(): void
+    {
+        $draw = fn (int $page): \Dom\HTMLDocument => $this->document(self::php('function addnav(...$a) {} function translate_inline(string $t): string { return $t; }'
+            . ' require "lib/admin_table.php"; echo resurrection_admin_pager(' . $page . ', 12, static fn (int $n): string => "list.php?page=" . $n, "Pages");'));
+        $middle = $draw(6);
+        $links = [];
+        foreach ($middle->querySelectorAll('nav.rz-admin-pager a') as $link) {
+            $links[] = trim((string)$link->textContent);
+            self::assertContains('rz-tap', explode(' ', (string)$link->getAttribute('class')), trim((string)$link->textContent));
+            self::assertContains('button', explode(' ', (string)$link->getAttribute('class')));
+        }
+        self::assertSame(['Previous', '1', '3', '4', '5', '6', '7', '8', '9', '12', 'Next'], $links);
+        self::assertSame(0, $middle->querySelectorAll('nav.rz-admin-pager span.button')->length);
+        foreach ([1 => 'Previous', 12 => 'Next'] as $page => $end) {
+            $off = $draw($page)->querySelectorAll('nav.rz-admin-pager span.button');
+            self::assertSame(1, $off->length, $end);
+            self::assertSame($end, trim((string)$off->item(0)?->textContent));
+            self::assertNotContains('rz-tap', explode(' ', (string)$off->item(0)?->getAttribute('class')), $end);
+        }
+    }
+
     // Checks.
 
     /**

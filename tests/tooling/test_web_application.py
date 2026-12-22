@@ -5399,26 +5399,41 @@ echo json_encode(['day'=>gmdate('Y-m-d',$now),'headroom'=>intdiv(86400-$now%8640
         clock = cls._game_clock(pin=True)
         if clock['headroom'] < max(cls.GAME_CLOCK_MINIMUM_HEADROOM, clock['length'] - 300):
             raise RuntimeError('Game clock was not pinned: %r' % clock)
+        # An account's day is whatever the clock in force gave it, and the installer's clock names the pinned day only
+        # before 06:00 UTC (docs/history/maintenance/MAINT33-20261220.md): every account that has a day gets the pinned
+        # one. An account with none keeps none, so its first new day still runs.
+        cls.query("UPDATE accounts SET lastnewday=? WHERE lastnewday<>''", [clock['day']])
         return clock
 
     def test_game_clock_pinned_away_from_rollover(self):
         # The run starts with a full game day of headroom; without the pin a run could start
         # seconds before a boundary. Restore the exact pinned settings so later tests keep one day.
+        # The pin also gives every account that has a game day the pinned one (maintenance task 42); every account's day
+        # is put back as it was.
         clock_settings = "SELECT setting,value FROM settings WHERE setting IN ('game_epoch','gameoffsetseconds') ORDER BY setting"
         pinned = self.query(clock_settings)
         current = self._game_clock()
         self.assertEqual(self.game_clock['day'], current['day'])
         self.assertGreaterEqual(current['headroom'], self.GAME_CLOCK_MINIMUM_HEADROOM)
+        days = self.query('SELECT acctid,lastnewday FROM accounts')
+        admin_day = "SELECT lastnewday FROM accounts WHERE login='FixtureAdmin'"
         try:
+            self.query("UPDATE accounts SET lastnewday='1970-04-01' WHERE login='FixtureAdmin'")
             near = time.strftime('%Y-%m-%d %H:%M:%S +0000', time.gmtime(int(time.time()) + 30 - 30 * 86400))
             self.query("UPDATE settings SET value=? WHERE setting='game_epoch'", [near])
             self.assertLessEqual(self._game_clock()['headroom'], 30)
             repinned = self._pin_game_clock()
             self.assertGreaterEqual(repinned['headroom'], repinned['length'] - 120)
             self.assertEqual(repinned['day'], self._game_clock()['day'])
+            self.assertEqual([{'lastnewday': repinned['day']}], self.query(admin_day))
+            self.query("UPDATE accounts SET lastnewday='' WHERE login='FixtureAdmin'")
+            self._pin_game_clock()
+            self.assertEqual([{'lastnewday': ''}], self.query(admin_day))
         finally:
             for row in pinned:
                 self.query('UPDATE settings SET value=? WHERE setting=?', [row['value'], row['setting']])
+            for row in days:
+                self.query('UPDATE accounts SET lastnewday=? WHERE acctid=?', [row['lastnewday'], row['acctid']])
         self.assertEqual(pinned, self.query(clock_settings))
         self.assertEqual(self.game_clock['day'], self._current_game_day())
 
@@ -13971,10 +13986,24 @@ function MODULE_run() {
                 self.query("UPDATE accounts SET race='Dwarf' WHERE acctid=?",[player]); pref('homecity','Qexelcrag')
                 # Elsewhere (Romar, for a Dwarf): 1.0 blocks the trainer, the inn, the rock, the Hall of Fame and the camp.
                 # It blocks the stables too, but the Human module's own village text opens Romar's again (racehuman.php's
-                # unblocknav(), as 1.1.2's); and it blocks "clans.php", which names no page, so the clan halls stay.
+                # unblocknav(), as 1.1.2's). The clan halls are blocked too (maintenance task 42).
                 ready('Romar'); status,body=request('village.php'); self.assertEqual(200,status); shown=links(body)
-                for script in ['train.php','inn.php','rock.php','hof.php','mercenarycamp.php']: self.assertNotIn(script,shown,script)
-                for script in ['forest.php','stables.php','clan.php']: self.assertIn(script,shown,script)
+                for script in ['train.php','inn.php','rock.php','hof.php','mercenarycamp.php','clan.php']: self.assertNotIn(script,shown,script)
+                for script in ['forest.php','stables.php']: self.assertIn(script,shown,script)
+                # The warrior list offers a clan member the halls in the capital and at home, and not in Romar (maintenance
+                # task 42). The clan and the membership are put back after.
+                membership=self.query('SELECT clanid,clanrank FROM accounts WHERE acctid=?',[player])[0]
+                self.query('INSERT INTO clans (clanname,clanshort) VALUES (?,?)',['Cities Hall','CITY'])
+                try:
+                    clan=self.query('SELECT clanid FROM clans WHERE clanshort=?',['CITY'])[0]['clanid']
+                    for place,offered in [(capital,True),('Qexelcrag',True),('Romar',False)]:
+                        ready(place,clanid=clan,clanrank=10)
+                        status,body=request('list.php'); self.assertEqual(200,status,body[-1500:]); shown=links(body)
+                        self.assertIn('village.php',shown,place)
+                        (self.assertIn if offered else self.assertNotIn)('clan.php',shown,place)
+                finally:
+                    self.query('UPDATE accounts SET clanid=?,clanrank=? WHERE acctid=?',[membership['clanid'],membership['clanrank'],player])
+                    self.query('DELETE FROM clans WHERE clanshort=?',['CITY'])
                 # Free travels gone: a forest fight pays. Neither: no form, and a form from before is refused.
                 ready(capital); pref('traveltoday',3)
                 status,body=go('Qexelcrag',302); self.assertEqual(('Qexelcrag','9','0','1',False,'','3','0',''),state())

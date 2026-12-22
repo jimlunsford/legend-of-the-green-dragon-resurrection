@@ -14,6 +14,9 @@ destination and road (safer to or from the capital, else more dangerous) the ser
 route, held to the forest's rules, its rounds POSTs; travel events run on the road as in the forest; superuser travel
 needs the Edit Users flag; the uninstall step's query takes bound values; and a character with no home city the game
 can reach is not kept from the capital's forest, trainer and shops (Jim's decision of 2026-12-20).
+Maintenance task 42 (docs/history/maintenance/MAINT42-20261222.md; Jim's decision of 2026-12-21): the clan halls are in
+the capital and the home village only. 1.0's block of "clans.php", a page that does not exist, names clan.php, and one
+hook 1.0 did not have, villagenav, blocks the warrior list's link to it.
 */
 
 require_once("lib/http.php");
@@ -58,6 +61,7 @@ function cities_getmoduleinfo(){
 
 function cities_install(){
 	module_addhook("villagetext");
+	module_addhook("villagenav");
 	module_addhook("village");
 	module_addhook("travel");
 	module_addhook("count-travels");
@@ -242,9 +246,16 @@ function cities_dohook($hookname,$args){
 			blocknav("inn.php");
 			blocknav("stables.php");
 			blocknav("rock.php");
-			blocknav("clans.php");
+			blocknav("clan.php");
 			blocknav("hof.php");
 			blocknav("mercenarycamp.php");
+		}
+		break;
+	case "villagenav":
+		// lib/villagenav.php runs this before the warrior list (list.php) adds its Clan Hall link: in a village that is
+		// neither the capital nor home there are no halls. A location that is no place, such as the inn, blocks nothing.
+		if (!$capital && !$home && array_key_exists($session['user']['location'], cities_places())) {
+			blocknav("clan.php");
 		}
 		break;
 	case "charstats":

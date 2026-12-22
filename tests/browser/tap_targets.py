@@ -88,6 +88,9 @@ foreach ([['village',$p,'Hello, village!'],['village',$a,'Welcome to the game.']
   db_query("INSERT INTO commentary (section,author,comment,postdate) VALUES (?,?,?,?)", true, [$sec,$au,$c,$now]);
 foreach (["`%CrawlPlayer`5 has slain a monster.","`%CrawlDead`5 was killed in the forest."] as $n)
   db_query("INSERT INTO news (newstext,newsdate,accountid,arguments,tlschema) VALUES (?,?,?,?,?)", true, [$n,$day,$p,'','news']);
+// Maintenance task 42: more Game log rows than one page holds (RESURRECTION_GAME_LOG_PAGE, 50), so the crawl always
+// meets a staff list with a second page and its pager.
+for ($n = 1; $n <= 60; $n++) db_query("INSERT INTO gamelog (message,category,filed,date,who) VALUES (?,?,?,?,?)", true, ["Crawl entry $n", "crawl", 0, $now, $a]);
 if (array_values($ids) !== [1, 2, 3]) { fwrite(STDERR, "unexpected account ids " . json_encode($ids) . "\n"); exit(1); }
 echo "seeded, game day $day\n";
 """

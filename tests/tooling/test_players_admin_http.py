@@ -358,7 +358,7 @@ class PlayersAdminHttpTests(unittest.TestCase):
             table = one_table(self, page)
             seen += [int(cell_text(row['Account ID'])) for row in table['rows']]
             self.assertIn(f'120 accounts match "{MARKER}". Showing {(pages - 1) * 50 + 1} to {len(seen)}.', text(page))
-            following = re.search(r'<a class=\'button\' href="([^"]*)">Next</a>', page)
+            following = re.search(r'<a class=\'rz-tap button\' href="([^"]*)">Next</a>', page)
             if not following:
                 break
             self.assertLess(pages, 5)
