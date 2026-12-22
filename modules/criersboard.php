@@ -699,6 +699,10 @@ function criersboard_button(string $url, string $scope, array $fields, string $b
  * never kept. The game keeps each player's last page (accounts_output) and the account editor shows it to staff, so this
  * part goes through the game's one rule for that (resurrection_secret_output(), lib/pageparts.php): the kept copy has a
  * fixed note in its place.
+ *
+ * The comment put in front keeps the part from ever being empty. The game remembers no empty secret
+ * (resurrection_secret_register()), so a page whose only secret part printed nothing was kept as it was, with two bare
+ * markers where another player's page has the note, and the two told apart whether the player follows a locked one.
  */
 function criersboard_private(callable $draw): void {
 	global $output;
@@ -710,6 +714,7 @@ function criersboard_private(callable $draw): void {
 	} finally {
 		$output = $before;
 	}
+	$part = '<!--rz-criersboard-->' . $part;
 	resurrection_secret_output($part, $part);
 }
 

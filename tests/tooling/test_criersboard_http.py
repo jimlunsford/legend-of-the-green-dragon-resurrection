@@ -53,6 +53,8 @@ def text(body):
     """The page's words, tags out, entities read, spaces collapsed (none before a comma or a full stop a tag ended at)."""
     return re.sub(r' ([,.])', r'\1', re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', body))))
 
+SECRET_NOTE = '<p class="rz-secret-note">A secret was shown here once. It is not kept, so it cannot be shown again.</p>'
+
 
 class CriersBoardHttpTests(unittest.TestCase):
     @classmethod
@@ -301,6 +303,39 @@ class CriersBoardHttpTests(unittest.TestCase):
         keys = json.loads(html.unescape(re.search(r"data-rz-keys='([^']*)'", body).group(1)))
         self.assertEqual(len(keys), len({entry[0] for entry in keys}), 'every key on the page is one link\'s')
         return {entry[0]: entry[2] for entry in keys}
+
+    def test_a_locked_players_bio_keeps_the_same_page_followed_or_not(self):
+        self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
+        _, _ = self.signed_in(OTHER)
+        them = self.acctid
+        client, _ = self.signed_in()
+        me = self.acctid
+        self.query("INSERT INTO criersboard (author,parent,notice,postdate) VALUES (?,0,'Soon gone',NOW())", [them])
+        feet = []
+        for follows in (True, False):
+            self.query('DELETE FROM criersboard_follows')
+            if follows:
+                self.query('INSERT INTO criersboard_follows (follower,followed,followdate) VALUES (?,?,NOW())', [me, them])
+            # Their name's link, taken from the board while they are not locked; then they are.
+            self.query('UPDATE accounts SET locked=0 WHERE acctid=?', [them])
+            path = 'village.php'
+            if not follows:  # A bio's way back from the board is the warrior list; the village from there.
+                _, body = self.page(client, self.link(body, r'list\.php'))
+                path = self.link(body, r'village\.php')
+            _, body = self.page(client, path)
+            _, body = self.page(client, self.link(body, r'runmodule\.php\?module=criersboard&amp;c='))
+            self.query('UPDATE accounts SET locked=1 WHERE acctid=?', [them])
+            _, body = self.page(client, self.link(body, r'bio\.php\?char=' + str(them) + '&'))
+            self.assertIn('Following 0, Followers ' + ('1' if follows else '0'), text(body))
+            self.assertEqual(follows, '>Unfollow</button>' in body)
+            self.assertNotIn('>Follow</button>', body)
+            kept, _ = self.kept(me)
+            self.assertEqual(1, kept.count(SECRET_NOTE), 'the note, once')
+            self.assertNotIn('<!--rz-secret-->', kept)
+            # The board's foot: from its heading to the end of the note.
+            foot = kept[kept.index('Notices on the Crier'):kept.index(SECRET_NOTE) + len(SECRET_NOTE)]
+            feet.append(re.sub(r'Followers \d+', 'Followers N', foot))
+        self.assertEqual(feet[0], feet[1])
 
     def test_follows_the_following_page_and_new_replies(self):
         self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")

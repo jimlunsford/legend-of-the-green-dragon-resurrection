@@ -193,6 +193,10 @@ final class ModuleCriersBoardTest extends TestCase
     /** The page as the game would keep it: each private part replaced by the note. */
     private static function keptCopy(string $page): string
     {
+        // The game keeps the note in a part's place only when it registered a secret, and it skips an empty one
+        // (resurrection_secret_register()). So an empty private part would stay as its two bare markers, which the
+        // replacement below would hide: no page may hold one.
+        self::assertStringNotContainsString(RESURRECTION_SECRET_OPEN . RESURRECTION_SECRET_CLOSE, $page, 'an empty private part');
         return (string)preg_replace('/' . preg_quote(RESURRECTION_SECRET_OPEN, '/') . '.*?' . preg_quote(RESURRECTION_SECRET_CLOSE, '/') . '/s', RESURRECTION_SECRET_NOTE, $page);
     }
 
