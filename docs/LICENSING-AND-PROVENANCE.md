@@ -323,7 +323,18 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 | License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Jim Lunsford |
 | License, contextual | Not needed: the file states its terms. Its Bonumark Stream pieces are Jim's own work, offered by him under the same header |
 | Evidence the other way | None: the code and text are Jim's own |
-| Dependencies | Core only: `lib/commentary.php` (`resurrection_comment_row()`, its board form, and the pager), `lib/abuse_limits.php`, `lib/sanitize.php`, `lib/censor.php`, `lib/tabledescriptor.php`, `lib/player_mutation.php`, `lib/villagenav.php`; the village scene, the game's existing art. No other module, no `requires` in its info |
+| Dependencies | Core only: `lib/commentary.php` (`resurrection_comment_row()`, its board form, and the pager), `lib/abuse_limits.php`, `lib/sanitize.php`, `lib/censor.php`, `lib/tabledescriptor.php`, `lib/player_mutation.php`, `lib/villagenav.php`; the board's own scene, `assets/scenes/board.svg` (maintenance task 44). No other module, no `requires` in its info |
 | Assets and content | Barnaby Wick's lines, Jim's own, as his brief gave them; no new art |
 | Modifications | None: the first version |
 | Open question | None for this file |
+
+## 2026-12-22: the scenes, redrawn and five new (maintenance task 44)
+
+`MAINT44-20261222.md`. An engineering record, not a legal ruling.
+
+- **What.** 25 scenes in `assets/scenes/`: the 20 of batches 1 and 2 redrawn under their old names, and five new ones,
+  `travel.svg`, `road.svg`, `gallery.svg`, `board.svg` and `hats.svg`.
+- **Source.** Original SVG drawn by Claude for Phoenix 2:33 LLC and approved by Jim Lunsford on 2026-12-22.
+- **Files.** Committed byte for byte as supplied, with their SHA-256 checksums in `assets/README.md` (batch 5) and
+  `tests/tooling/test_art.py`, which fails when a file and its checksum differ.
+- **License.** Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0, under `assets/LICENSE`, as the rest of `assets/scenes/`.

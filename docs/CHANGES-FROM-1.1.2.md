@@ -1390,3 +1390,19 @@ as in task 28's section.
 | The village's Clan Halls link, Multiple Cities on | The module (the archive's 1.0) blocked `clans.php` in a village that is neither the capital nor home, a page that does not exist, so every village offered the halls | As 1.0 | It blocks `clan.php`: the halls are in the capital and in the character's home village only. With Cities off, nothing changes | Jim's decision of 2026-12-21 | `ModuleCertificationTest::testCitiesVillageNavigationAtHomeInTheCapitalAndElsewhere`; `test_web_application.py::test_module_cities_travel_road_fight_event_and_replay` |
 | The warrior list's Clan Hall link, Multiple Cities on | Shown to a living clan member wherever they stand | The same | Not shown in a village that is neither the capital nor home: the module answers the `villagenav` hook, which runs on the warrior list before the link is added. A location that is no village, such as the inn, keeps it | Jim's decision of 2026-12-21 | the same tests |
 | The staff lists' page links on a phone | Pages were navigation links | A one-digit page number was 40.6px wide at 390, under the 44px target (The Crier's Board's lists added the class themselves) | Every link a staff pager draws carries `rz-tap`, so each is at least 44px each way. The unavailable ends stay as they were, and the board's pages come out the same | `UI-DESIGN-SPEC.md`, "Tap targets" | `PopupAdminRenderTest::testStaffPagerLinksAreTapTargets`; the phone tap-target crawl, which now seeds a second Game log page |
+
+### Maintenance task 44: the new scenes
+
+Jim's decisions of 2026-12-21 and 2026-12-22 (`docs/history/maintenance/MAINT44-20261222.md`). The version stays
+`1.2.0-dev`, Multiple Cities and The Crier's Board 1.0. No setting, schema or upgrade step changes: upgrade step
+`0012-cities` runs the module's install function, which now adds one more hook. 1.1.2 had no scenes (its skins' art is
+gone, Phase 5).
+
+| What | Before this task | Now | Why | Record |
+|---|---|---|---|---|
+| The 20 scenes of the places | Batches 1 and 2 | Redrawn, under the same names and in the same colors: woodcut style in layered dark shapes, cut in fine lines, lit by the moon or the nearest window | Jim's decision: the art is redrawn for 1.2.0 | `assets/README.md`, batch 5; `test_art.py` |
+| Multiple Cities' travel page | The fallback scene | The City Gates, also on the form to set out and a refusal to set out | The page has its own scene | `ArtTest`; `test_web_application.py::test_module_cities_travel_road_fight_event_and_replay` |
+| Multiple Cities' road | The fallback scene | The Road: the waylaying and its fight, a special ability, a win, a defeat, the escape, an event met on the road, "You are on the road to ...", "You turn back." and a refusal of any of those requests | The road is its own place. The module answers the `scene` hook on its own pages only | `ModuleCertificationTest::testCitiesNamesTheTravelPagesAndTheRoadsScenes`; the same HTTP test |
+| Thornquill's Gallery, Deimos' Haberdashery | The village's scene | Their own | Each has its own scene | `ArtTest`; their HTTP tests |
+| The Crier's Board | The village's scene, named for the village the player is in | Its own, named "The Crier's Board" | It has its own scene | `ModuleCriersBoardTest::testTheVillageLinkAndTheScene`; `test_criersboard_http.py` |
+| A scene's, portrait's or icon's address | Plain (`assets/scenes/village.svg`) | Carries `?v=` and 12 hex characters of the file's SHA-256, as the style sheets do | 20 scenes change under their old names; a browser may keep the old picture | `ArtTest::testEveryAddressCarriesItsFilesVersion`; `docs/HOST-GUIDE.md`, section 9 |

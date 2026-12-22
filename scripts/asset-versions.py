@@ -6,7 +6,8 @@ The game prints every stylesheet and script URL with ?v= and the first 12 hex ch
 sends as they are: the @import lines of assets/ui/resurrection.css (fonts.css and tokens.css) and the font files'
 url()s in assets/ui/fonts.css. This script writes the same query into those, in order: the fonts into fonts.css first,
 then fonts.css and tokens.css into resurrection.css. A changed font therefore changes fonts.css, which changes
-resurrection.css, whose new version every page then links. Images keep plain URLs (see AssetUrl).
+resurrection.css, whose new version every page then links. A picture named inside a stylesheet would keep a plain URL
+(none is); the pictures the game prints itself are versioned by AssetUrl.
 
   python3 scripts/asset-versions.py          write the versions
   python3 scripts/asset-versions.py --check  exit 0 when every version is current, 1 (and name each) when one is not

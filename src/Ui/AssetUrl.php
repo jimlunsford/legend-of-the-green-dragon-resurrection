@@ -6,14 +6,17 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 
 /**
  * Versioned asset URLs (Phase 6 task 18, N1; docs/history/phase-6/PHASE6-TASK18-20261114.md). Every stylesheet and script the game
- * prints carries ?v= and the first 12 hex characters of the SHA-256 of the file's bytes, computed once per request and
- * kept in memory, so that after an upgrade a browser fetches each changed file instead of a cached copy. Until then the
- * URLs carried no version, and a far-future cache would have served the old file.
+ * prints, and every scene, portrait and icon Art gives (maintenance task 44), carries ?v= and the first 12 hex
+ * characters of the SHA-256 of the file's bytes, computed once per request and kept in memory, so that after an upgrade
+ * a browser fetches each changed file instead of a cached copy. Until then the URLs carried no version, and a
+ * far-future cache would have served the old file.
  *
  * The stylesheet's own @import lines and the fonts' URLs inside assets/ui/fonts.css carry the same query, written into
  * the files by scripts/asset-versions.py (tests/tooling/test_asset_versions.py fails when one is stale), so a changed
- * font changes fonts.css, which changes resurrection.css, whose new version every page then links. Images keep plain
- * URLs: a stale image breaks nothing, and the host guide says to revalidate them.
+ * font changes fonts.css, which changes resurrection.css, whose new version every page then links. A picture named
+ * inside a stylesheet keeps a plain URL (none is). Art's scenes, portraits and icons are versioned as the stylesheets
+ * are (a redrawn picture keeps its name); the icon files in the game's top folder and the pictures under images/ keep
+ * plain URLs, and the host guide says to revalidate those.
  *
  * The URLs stay relative and on the game's own origin, so the Content Security Policy ('self') is unchanged.
  */

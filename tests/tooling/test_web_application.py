@@ -38,6 +38,12 @@ ALL_MODULES_ON = "UPDATE modules SET active=1 WHERE modulename<>'cities'"
 CSP_POLICY = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; object-src 'none'; "
               "base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
 
+def scene_address(name):
+    """A scene's address as the game prints it (maintenance task 44): its path and the version of the file's bytes."""
+    data = (ROOT / 'assets' / 'scenes' / (name + '.svg')).read_bytes()
+    return f'assets/scenes/{name}.svg?v={hashlib.sha256(data).hexdigest()[:12]}'
+
+
 def php_run(code, *arguments, stdin=None, label='PHP child', options=(), timeout=120):
     """Fixture PHP, `php -r` with PHP_STRICT first, from ROOT (maintenance task 22f): its stdout, read by php_output(), so
     that any PHP message is a failure that names it, with both streams."""
@@ -13503,7 +13509,8 @@ function MODULE_run() {
             # The village: the shop is on Market Street.
             status,body=request('village.php'); self.assertEqual(200,status)
             self.assertIn('runmodule.php?module=haberdasher',body); self.assertIn("Deimos' Haberdashery",text(body))
-            self.assertIn('You currently do not have a hat.',text(page('')))
+            body=page(''); self.assertIn('You currently do not have a hat.',text(body))
+            self.assertIn(scene_address('hats'),body)
             # The buy page's form: a labelled gold box, the form token and an action token.
             body=page('buy')
             self.assertIn('Hats start at 1000 gold, for the basic model.',text(body))
@@ -13613,7 +13620,7 @@ function MODULE_run() {
             link=re.search(r'<a [^>]*href="runmodule\.php\?module=gallery&amp;c=[^"]*"[^>]*>',body); self.assertIsNotNone(link,re.findall(r'<a [^>]*module=(?:gallery|haberdasher)[^>]*>',body))
             self.assertIn('accesskey="y"',link.group(0)); self.assertEqual(1,body.count('accesskey="y"'))
             self.assertIn("A small bell above the door gives a polite cough",text(page('')))
-            self.assertIn('assets/scenes/village.svg',page(''))
+            self.assertIn(scene_address('gallery'),page(''))
             # The wall's races: the player's own free, another at 1,000. The masters: empty frames, unnamed.
             body=page('wall')
             self.assertIn("<table border='0' cellpadding='2' cellspacing='1' align='center' class='rz-grid rz-fit'>",body)
@@ -13884,7 +13891,7 @@ function MODULE_run() {
             link=road+'op=travel&city='+urllib.parse.quote_plus(to)+('&d=1' if dangerous else '')
             self.assertIn(html.escape(link),body,'the travel page links '+to)
             before=state(); status,body=request(link); self.assertEqual(200,status,body[-1500:]); self.assertEqual(before,state(),'the link changes nothing')
-            action=road+'op=travel&city='+urllib.parse.quote(to)
+            scene(body,'travel'); action=road+'op=travel&city='+urllib.parse.quote(to)
             self.assertIn('Go to '+to,text(body))
             fields=form(body,action); status,body=call(action,fields)
             if expected is not None: self.assertEqual(expected,status,body[-1500:])
@@ -13892,11 +13899,14 @@ function MODULE_run() {
             return status,body
         def links(body):
             return {html.unescape(url).split('?')[0] for url in re.findall(r'href=["\']([^"\']+)["\']',body)}
+        def scene(body,name):
+            # The one scene on the page (maintenance task 44): the travel page's, or the road's.
+            self.assertEqual([scene_address(name)],re.findall(r'<img class="rz-scene-img" src="([^"]+)"',body),body[-1500:])
         def fight(op,seed,setter):
             """One road round by its form, the round's rolls seeded."""
             status,body=request(road+'op=fight'); self.assertEqual(200,status,body[-1500:])
-            setter(seed); fields=form(body,road+'op='+op)
-            status,body=call(road+'op='+op,fields); self.assertEqual(200,status,body[-1500:]); return body
+            scene(body,'road'); setter(seed); fields=form(body,road+'op='+op)
+            status,body=call(road+'op='+op,fields); self.assertEqual(200,status,body[-1500:]); scene(body,'road'); return body
         try:
             self.query('UPDATE modules SET active=0')
             for module in ['cities','racedwarf','racehuman']: self.query('UPDATE modules SET active=1 WHERE modulename=?',[module])
@@ -13912,13 +13922,13 @@ function MODULE_run() {
                 ready(capital)
                 # The travel page from the capital: both race villages by the safer road, a GET that changes nothing.
                 before=state(); status,body=request(road+'op=travel'); self.assertEqual(200,status,body[-1500:]); self.assertEqual(before,state())
-                self.assertIn('Travelling the world can be a dangerous occupation.',text(body))
+                self.assertIn('Travelling the world can be a dangerous occupation.',text(body)); scene(body,'travel')
                 for city in ['Qexelcrag','Romar']: self.assertIn('runmodule.php?module=cities&amp;op=travel&amp;city='+city,body)
                 # A place the game does not know, and the place the player stands in: refused, nothing changed.
                 for city,status_,message in [('Atlantis',400,'You did not set out: there is no such place to travel to. Nothing was changed.'),
                                              (capital,409,'You did not set out: you are already in '+capital+'. Nothing was changed.')]:
                     before=state(); status,body=request(road+'op=travel&city='+city); self.assertEqual(status_,status,city)
-                    self.assertIn(message,text(body)); self.assertEqual(before,state(),city)
+                    self.assertIn(message,text(body)); self.assertEqual(before,state(),city); scene(body,'travel')
                 # A superuser's trip without the Edit Users flag: refused.
                 before=state(); status,body=request(road+'op=travel&city=Qexelcrag&su=1'); self.assertEqual(403,status)
                 self.assertIn('You did not set out: only staff who can edit users travel as a superuser. Nothing was changed.',text(body)); self.assertEqual(before,state())
@@ -14018,12 +14028,12 @@ function MODULE_run() {
                 # Qexelcrag to Romar, the dangerous road (waylay chance 100, scaled to 50; seed 145 rolls 28): waylaid, the
                 # trip paid once and the journey recorded. A foe with one hit point falls to the player's rounds.
                 foe_is(1,1,1); ready('Qexelcrag')
-                status,body=go('Romar',200,True); self.assertIn("You've been waylaid!",text(body))
+                status,body=go('Romar',200,True); self.assertIn("You've been waylaid!",text(body)); scene(body,'road')
                 waylaid=state(); self.assertEqual(('Qexelcrag','10','0','1',True,'','1','1','Romar'),waylaid)
                 self.assertIn(road+'op=run',html.unescape(body))
                 # A GET of the road shows the fight and changes nothing; Continue and setting out again are refused.
-                status,body=request(road+'op=fight'); self.assertEqual(200,status); self.assertEqual(waylaid,state())
-                status,body=request(road+'op=travel&city='+capital); self.assertEqual(200,status); self.assertNotIn('Go to '+capital+'</button>',body); self.assertEqual(waylaid,state())
+                status,body=request(road+'op=fight'); self.assertEqual(200,status); self.assertEqual(waylaid,state()); scene(body,'road')
+                status,body=request(road+'op=travel&city='+capital); self.assertEqual(200,status); self.assertNotIn('Go to '+capital+'</button>',body); self.assertEqual(waylaid,state()); scene(body,'road')
                 for round_ in range(20):
                     body=fight('fight',1000+round_,seed)
                     if not state()[4]: break
@@ -14031,10 +14041,11 @@ function MODULE_run() {
                 self.assertEqual(('Qexelcrag','10','1',False,'1','1','Romar'),(won[0],won[1],won[3],won[4],won[6],won[7],won[8]))
                 # Continue: free, to the journey's own destination (the waylay chance set to 1 first).
                 setting('dangerchance',1); seed(145)
-                status,body=request(road+'op=continue'); self.assertEqual(200,status); self.assertIn('You are on the road to Romar.',text(body))
+                status,body=request(road+'op=continue'); self.assertEqual(200,status); self.assertIn('You are on the road to Romar.',text(body)); scene(body,'road')
                 fields=form(body,road+'op=continue'); status,body=call(road+'op=continue',fields); self.assertEqual(302,status,body[-1500:])
                 arrived=state(); self.assertEqual(('Romar','10','1',False,'1','0',''),(arrived[0],arrived[1],arrived[3],arrived[4],arrived[6],arrived[7],arrived[8]))
                 self._security_allow(player,road+'op=continue'); status,body=call(road+'op=continue',fields); self.assertEqual(409,status); self.assertEqual(arrived,state(),'a replayed Continue goes nowhere')
+                scene(body,'road')
                 # Lost: the foe too strong. The journey ends where it began, with the forest's defeat.
                 setting('dangerchance',100); foe_is(100000,100000,1); ready('Qexelcrag',hitpoints=1,defense=1)
                 status,body=go('Romar',200,True)
@@ -14050,7 +14061,7 @@ function MODULE_run() {
                     status,body=go('Romar',200,True); self.assertTrue(state()[4])
                     body=fight('run',2,seed); self.assertTrue(state()[4],'seed 2 does not get away')
                     body=fight('run',1,seed)
-                    self.assertIn('After running for what seems like hours, you finally arrive back at Qexelcrag.',text(body))
+                    self.assertIn('After running for what seems like hours, you finally arrive back at Qexelcrag.',text(body)); scene(body,'road')
                     self.assertEqual(('Qexelcrag','10','0','1',False,'',cost,'0',''),state(),coward)
                     self.assertIn('village.php',links(body))
                 setting('coward',1)
@@ -14059,12 +14070,12 @@ function MODULE_run() {
                 # event's chance (100); the event list's order; and 6.281, under Find Gold's 20 (module_events()).
                 self.query("UPDATE modules SET active=1 WHERE modulename='findgold'")
                 setting('travelspecialchance',100); ready('Qexelcrag'); seed(4)
-                status,body=go('Romar',200,True); self.assertIn('Something Special!',text(body))
+                status,body=go('Romar',200,True); self.assertIn('Something Special!',text(body)); scene(body,'road')
                 self.assertEqual(('Qexelcrag','10','0','1',False,'module:findgold','1','1','Romar'),state())
                 setting('travelspecialchance',0); setting('dangerchance',1)
                 status,body=request('runmodule.php?module=cities'); self.assertEqual(200,status,body[-1500:])
-                self.assertIn('Continue this encounter?',text(body))
-                fields=self._security_fields(body,road+'op='); status,body=call(road+'op=',fields); self.assertEqual(200,status,body[-1500:])
+                self.assertIn('Continue this encounter?',text(body)); scene(body,'road')
+                fields=self._security_fields(body,road+'op='); status,body=call(road+'op=',fields); self.assertEqual(200,status,body[-1500:]); scene(body,'road')
                 found=state(); self.assertGreater(int(found[2]),0); self.assertEqual(('','1','1','Romar'),(found[5],found[6],found[7],found[8]))
                 fields=form(body,road+'op=continue'); seed(145); status,body=call(road+'op=continue',fields); self.assertEqual(302,status,body[-1500:])
                 self.assertEqual(('Romar','1','0',''),(state()[0],state()[6],state()[7],state()[8]))
@@ -14078,6 +14089,7 @@ function MODULE_run() {
             # The FAQ, outside forced navigation: 1.0's text without the two lines that sent players to surfaces this game
             # does not have (Jim's decision of 2026-12-20).
             status,body=call('runmodule.php?module=cities&op=faq'); self.assertEqual(200,status); shown=text(body)
+            self.assertNotIn('rz-scene-img',body)
             self.assertIn("c) Are you sure you didn't just see that feature in a dream?",shown)
             self.assertIn("5. I've used up my free travels and forest fights. How do I travel now?",shown)
             for gone in ['LoGD Net','pay for more travels','d) Are you sure']: self.assertNotIn(gone,shown)

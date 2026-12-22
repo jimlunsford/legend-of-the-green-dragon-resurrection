@@ -71,10 +71,10 @@ Admitted from the module archive in maintenance task 28 (`MAINT28-20261220.md`; 
 `LICENSING-AND-PROVENANCE.md`), bundled and installed off by default, as `game_fivesix` is, and certified in the
 supported bundled scope:
 
-- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its 15 hooks (`villagetext`, `village`,
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its 16 hooks (`villagetext`, `village`,
   `travel`, `count-travels`, `cities-usetravel`, `validatesettings`, `newday`, `charstats`, `mountfeatures`, `faq-toc`,
-  `drinks-check`, `stablelocs`, `camplocs`, `master-autochallenge`, and since maintenance task 42 `villagenav`, priority
-  50), its five settings and two preferences
+  `drinks-check`, `stablelocs`, `camplocs`, `master-autochallenge`, since maintenance task 42 `villagenav` and since
+  maintenance task 44 `scene`, priority 50), its five settings and two preferences
   round trips (its mount and drink preferences declared as 1.0's, and read by its hooks), and all 26 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`,
   `testCitiesKeepsItsInfoHooksSettingsAndTheirPair`. A fresh install installs it inactive (`FreshInstallTest.php`); an
@@ -114,7 +114,9 @@ supported bundled scope:
   2026-12-20): `testCitiesFaqDropsOnlyTheLinesForSurfacesThisGameLacks` and the HTTP test above.
 - **The uninstall.** Everyone not in the inn goes to the capital, with bound values, the signed-in staff member too;
   the uninstall question names the step and its count: `testCitiesUninstallMovesEveryoneButTheInnToTheCapital`.
-- Its pages show the fallback scene (`ArtTest.php`).
+- Since maintenance task 44 its travel page, its form to set out and a refusal to set out show the travel scene, and
+  its road pages the road's, the module's `scene` hook answering on its own pages only (`ArtTest.php`,
+  `ModuleCertificationTest.php::testCitiesNamesTheTravelPagesAndTheRoadsScenes` and the HTTP test above).
 - Previous certification: none (not in 1.1.2's distribution; its installer names it, off its recommended list).
 
 ### crazyaudrey (1.1): PASS
@@ -157,8 +159,8 @@ and installed off by default, and certified in the supported bundled scope:
   pages (`test_criersboard_http.py`).
 - **Pages.** Recent and a player's notices newest first, 25 to a page, Older and Newer:
   `testRecentAndAPlayersNoticesNewestFirstTwentyFiveToAPage`; the bio page's foot for a signed-in player only:
-  `testTheBioFootIsShownToASignedInPlayerOnly`; the village's Info link and the village scene:
-  `testTheVillageLinkAndTheScene` and the HTTP test, with no inline style or script.
+  `testTheBioFootIsShownToASignedInPlayerOnly`; the village's Info link and the board's scene
+  (maintenance task 44): `testTheVillageLinkAndTheScene` and the HTTP test, with no inline style or script.
 - **Follows** (maintenance task 40). One-way and at once, at most 500, nobody told; oneself, a player not there or
   locked, and the 501st refused with nothing changed: `testFollowAndUnfollowAreAtOnceAndEachRefusalChangesNothing`. The
   Following page and Players you follow, the signed-in player's own rows whatever the request carries:
@@ -280,8 +282,8 @@ supported bundled scope:
 - **The portrait hook and the village.** Anything core cannot resolve shows the race portrait:
   `testThePortraitHookFallsBackToTheRacePortraitForAnythingItCannotResolve`. The shop is on Market Street in the
   capital only, with the hotkey y: `testGalleryLinksFromMarketStreetWithItsOwnHotkey` and the HTTP test above; its
-  pages show the village scene (`src/Ui/Art.php`; `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`) and fit a
-  phone (`rz-fit`), with no inline style or script.
+  pages show the gallery's scene (maintenance task 44; `src/Ui/Art.php`;
+  `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`) and fit a phone (`rz-fit`), with no inline style or script.
 - **The profile page (1.1, maintenance task 32).** The bio's four honors, from the game's own records:
   `testGalleryHonorsShowWhatTheGameRecords`. The motto (at most 60 characters after `comment_sanitize()`, an empty one
   clears it) and the five links (https, at most 200 characters, a host with a dot, no user name or password, no space or
@@ -357,9 +359,8 @@ Admitted from the module archive in maintenance task 26 (`MAINT26-20261219.md`; 
 - **The customer list, the bio line and the village.** Biggest hats first, its pages with bound values, a page past
   the last showing the last, an invalid page refused; the bio's hat size; the shop on Market Street in the capital
   only: `testHaberdasherCustomerListPagesTheBioLineAndTheMarketStreetLink` and the HTTP test above; the list fits a
-  phone (`test_ui_forms.py`, `rz-fit`) and its gold box is labelled. Since task 26's follow-up its pages show the
-  village scene, as Crazy Audrey's, another Market Street shop, do (`src/Ui/Art.php`;
-  `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`).
+  phone (`test_ui_forms.py`, `rz-fit`) and its gold box is labelled. Since maintenance task 44 its pages show the
+  haberdashery's scene (`src/Ui/Art.php`; `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`).
 - **The dragon kill and the user editor.** With `losepercent` 0 the hat is kept as it was; above 0 it loses that share,
   burnt away at or below the starting price; the user editor gets the size the worth gives, as text:
   `testHaberdasherDragonKillKeepsOrBurnsTheHatAndTheUserEditorGetsText`. Since task 26's follow-up the module never

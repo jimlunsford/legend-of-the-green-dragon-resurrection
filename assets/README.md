@@ -31,7 +31,7 @@ Credit to use wherever the art is shown or shared outside the game:
 assets/
   LICENSE                     CC BY-SA 4.0 for scenes/, portraits/, icons/, brand/ and the game's icon files
   README.md                   this file
-  scenes/<place>.svg          scene banners, 1200x320: village, forest, fallback, and the 17 places of batch 2
+  scenes/<place>.svg          scene banners, 1200x320: 25 of them, batch 5
   portraits/race/<race>.svg   race portraits, 200x240: human, elf, dwarf, troll, unknown
   portraits/creature/<id>.svg            foe portraits, 200x240, batch 4: each seeded creature, by creatureid
   portraits/creature/green-dragon.svg    the Green Dragon
@@ -49,7 +49,8 @@ assets/
 `src/Ui/Art.php` picks the files: the scene by page (`home.php` and `village.php` show the village, `forest.php` the
 forest, and since Phase 5 task 12 each place's own page its place: `inn.php` the inn, `bank.php` the bank, `pvp.php` the
 fields, and so on; a bundled module's page the scene of the place it happens in, Seth's song and Violet at the inn for
-example; every other player page the fallback; popups, superuser, editor and operator pages none; a module can name its
+example, or since maintenance task 44 its own (the gallery, the haberdashery, Multiple Cities' travel page and road,
+and The Crier's Board through its `scene` hook); every other player page the fallback; popups, superuser, editor and operator pages none; a module can name its
 own scene with the `scene` hook), and the portrait by race (the race lowercased; any other race, or none, gets
 `unknown`), and since Phase 5 task 13 the character panel's icons by name (`Art::icon()`: one of the 18 names below,
 otherwise nothing), and since Phase 5 task 14 a foe's portrait on its battle card (a seeded creature's by creatureid,
@@ -65,33 +66,12 @@ the type a module names with the `creatureportrait` hook, or `unknown`). `docs/U
 | `portraits/race/human.svg` | `d619bfc4791001d00cf844e28ae493043a589b8912f1dd5f5c41bf67c6337740` |
 | `portraits/race/troll.svg` | `873766832593ceab7c59f5c4fa62f798c3136f5241f57577a7ad91245000591e` |
 | `portraits/race/unknown.svg` | `6814704b837cc59c26b20fd80a3e30e81077ee93202b68b15661142d6416a7b8` |
-| `scenes/fallback.svg` | `9869c11fa1588d16db2e5c05774b824e3402409e1f820fa4a891d91a2a6541d5` |
-| `scenes/forest.svg` | `26c9d2b6e12e37030d18de04cf0ff6fb2ecf16dda54df51353c6ca34739389e3` |
-| `scenes/village.svg` | `5113b4c2d7256e9466f72742d1bd41630757f5904b3dd653eb9db1073eda2e06` |
 
 ## Batch 2 (Phase 5 task 12)
 
-The location scenes, approved by Jim on 2026-11-01. They use only colors already in the art palette.
+The location scenes, approved by Jim on 2026-11-01. They use only colors already in the art palette. Maintenance task 44
+redrew them, and batch 1's three scenes: all 25 are in batch 5.
 
-| File | SHA-256 |
-|---|---|
-| `scenes/armor.svg` | `115ead5d1ababe762134c2cb6c653b54a00c7e287f628d8b6209897ef7d96f38` |
-| `scenes/bank.svg` | `256923ca0f8cc396c610b6eb825d9a1e2d4be8caaff8bfc7d925afef2573e9d6` |
-| `scenes/clan.svg` | `b2368ffeb7e15003d7d649094e30ed67bbfc0593419313ac399c8252c890b0ef` |
-| `scenes/dragon.svg` | `5d71224de2d40dcd9bf74a262832906e4aaab992391ce11f503ccb7dce5a2770` |
-| `scenes/fields.svg` | `fe0528561d41f815efb3caa61db3aae4acd2e6ef896ccf1cfee2e45f3313987e` |
-| `scenes/gardens.svg` | `0c854fbac31e7b3890e205f635b8acd5fe32d4c75f4dc6a3fbf1d127e014a5f1` |
-| `scenes/graveyard.svg` | `2fc1c01c44c5c28b8b20d69bdd6babc9e5f0fceec0db357484b7195d08f08914` |
-| `scenes/gypsy.svg` | `9316f3b8e37847acb090fddde8cf7cd15b8f06fbd5a5c90722be0500d84dec25` |
-| `scenes/healer.svg` | `53b7fa5bd9b6ec97103880443c553bf682f0f12052d69c9c49b3f19624aafc26` |
-| `scenes/inn.svg` | `326d401485cad52a2962f9f3c53baa39cf7f66577242a2e3d766535eea3e665d` |
-| `scenes/lodge.svg` | `8ad19edc6e51efd9e9516e2d2cb8a9f9d2aaf1b27d001e1492a6baa44ab8e29b` |
-| `scenes/mercenarycamp.svg` | `2ec7e4d4b7b95b67afb02cf4717815f434c5f3e9e3da59faa614547cc0980a3b` |
-| `scenes/rock.svg` | `57e8a5c154725409741de15373a9f4a0972b3a4319d97182aee4bfd85729e280` |
-| `scenes/shades.svg` | `aeec36eeeb740d4f6cb2c22fd3df46806710926024f0e1670f548926c54ebcdc` |
-| `scenes/stables.svg` | `e316875b62d063d0ea7b708a7a38e82aa8bc29a6bb3c43b9d684bf6be8bbe48e` |
-| `scenes/train.svg` | `78c2371f80af364d3e1ed01d6edfa0d9c51841fa6e8c28734e98885524b82133` |
-| `scenes/weapons.svg` | `97417d9d10db40dea471030074a08e6d60b719e44c96b32d00129d040fb1d1cf` |
 
 ## Batch 3 (Phase 5 task 13)
 
@@ -167,6 +147,40 @@ files byte for byte, that the kit holds exactly the seeded creatures and masters
 `tests/tooling/test_art.py` checks every file under `scenes/`, `portraits/` and `icons/` against these tables (batch 4
 through `portraits/SHA256SUMS`).
 
+## Batch 5 (maintenance task 44)
+
+The scenes, approved by Jim on 2026-12-22: the 20 scenes of batches 1 and 2 redrawn under their old names, and five
+new ones (`travel`, `road`, `gallery`, `board` and `hats`). Woodcut style in layered dark shapes, cut in fine lines and
+lit by the moon or the nearest window. They use only colors already in the art palette. Each is under 128 KB.
+
+| File | SHA-256 |
+|---|---|
+| `scenes/armor.svg` | `8791f7cf30d43e9535b15c12a285d8f104349750cfe5034688adf76e6c9b59de` |
+| `scenes/bank.svg` | `57d1dec26f5e8eb1574a6beb5203289b5d04732a1e42514b86784ae8aad07aaa` |
+| `scenes/board.svg` | `5018de6cf732b1aef5d7e67b2feeab0adbcc985bb570c3639828a9b259645b3e` |
+| `scenes/clan.svg` | `40aba546d3b4ed1ed97b3c8a0a4dd66356b597141d9015121c5da2dd2a3e187b` |
+| `scenes/dragon.svg` | `2ab9a33ae29b5d4f273e94aad71d7586b191798cfdbfb625ca27bafe385bd3e7` |
+| `scenes/fallback.svg` | `f2bf4658a2a7e7b0f6a800efa86709646018f4d1cd4769ceda65b457045e928b` |
+| `scenes/fields.svg` | `ac3c24c24214cbdb2eb0d896090517bc2348fea173d2747a4e27bf5f15ae346a` |
+| `scenes/forest.svg` | `ec19d21e08dd1a5670d6614ec18e1409c312867e356ff4a7e1aaf8d709a096b0` |
+| `scenes/gallery.svg` | `e007e2e83d79bdaf8d1ae032e80c9d5c9bc230f01d78102994159f16f244fd54` |
+| `scenes/gardens.svg` | `cb743355d4e78ce76039501ac62f448388fee42e7610001a6037edfb3828dc91` |
+| `scenes/graveyard.svg` | `16056c16886a43e68ab6e4dc8ad4b190c8d251409fb49898c81de5ba5fbc167c` |
+| `scenes/gypsy.svg` | `caead95bf1dc3016cd233fbd37b75df2a2c1204556430cc5392434d17f217e07` |
+| `scenes/hats.svg` | `eb00db478ea94f7b9008c67f2d5fc24fde2cd40bbd19e7df950ab4a7d479ce3a` |
+| `scenes/healer.svg` | `4583a6bf26dd42352147083c520a88c38a3b3764738d942c33f1442be4eb8581` |
+| `scenes/inn.svg` | `66b84efa783b4b578b77a1d6cd4f3f169f03b63448e93d51725aa917cc18187f` |
+| `scenes/lodge.svg` | `d5247b3d5bd06a427178c03666ef26fba40d87007b88938bc1c0dc5f08b511b4` |
+| `scenes/mercenarycamp.svg` | `9a4e5565d579661d1d51e98de862e34d1620007a52c1dd100e21efb738dabec1` |
+| `scenes/road.svg` | `235555318cfe84dedec715c7e619b96c35785b20311e6c3e7a866e1ae3a1e62c` |
+| `scenes/rock.svg` | `08290fcd0fe709273e6d1e9f7163383b5c09ca77c4fa6173a8002bf47fd0e14e` |
+| `scenes/shades.svg` | `35c41a297c8b29e41b33d0efdc7f63b79cbd27ed9eb58cb8248f99c5668c44c7` |
+| `scenes/stables.svg` | `bf30c874889981c37c09bd2d9a6ce288c8e6146301d319abcc264b93b4ad2a39` |
+| `scenes/train.svg` | `8604bb134a8f80f66b1d9610441a0553d99c7a2c74f01b134dec7310beb901db` |
+| `scenes/travel.svg` | `a257122d4612d9ea1b4c8e55208bd27ed81b0fa49b78e7a68ab4284fe958560e` |
+| `scenes/village.svg` | `f6cf81ec84771ac0f6bffdd421254575643da0a26d38f17b711ba7e14392ad3d` |
+| `scenes/weapons.svg` | `dc933c796206a980832059ad13b3a4e280f17309d0f99b56ee1ba9fceb5df41c` |
+
 ## Adding or changing art
 
 Art comes only from the command chat, approved by Jim, as new files with their SHA-256 checksums. A task:
@@ -179,4 +193,4 @@ Art comes only from the command chat, approved by Jim, as new files with their S
    task.
 
 Every SVG here stays a plain drawing: no script, no event attribute, no `foreignObject`, no `href` or other external
-reference, and under 16 KB. The static test enforces it.
+reference, a scene under 128 KB and every other drawing under 16 KB. The static test enforces it.

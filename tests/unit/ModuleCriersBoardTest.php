@@ -1871,7 +1871,14 @@ final class ModuleCriersBoardTest extends TestCase
     {
         $GLOBALS['session']['user']['location'] = 'Romar';
         $_GET = ['module' => 'criersboard'];
-        self::assertSame(['script' => 'runmodule.php', 'scene' => 'village', 'alt' => 'Romar'], criersboard_dohook('scene', ['script' => 'runmodule.php', 'scene' => 'fallback', 'alt' => 'x']));
+        // The board's own scene (maintenance task 44), and no alt text of its own: the page uses the scene's name.
+        self::assertSame(['script' => 'runmodule.php', 'scene' => 'board', 'alt' => 'x'], criersboard_dohook('scene', ['script' => 'runmodule.php', 'scene' => 'fallback', 'alt' => 'x']));
+        require_once 'src/Ui/Art.php';
+        $page = \Resurrection\Ui\Art::scene('runmodule.php', \Resurrection\Ui\Art::PLAYER,
+            static fn (string $scene): string => \Resurrection\Ui\Art::name($scene, static fn (string $s): string => 'unused', static fn (string $text): string => $text, 'A Page'),
+            static fn (array $args): array => criersboard_dohook('scene', $args), 'criersboard', $_GET);
+        self::assertSame(['src' => 'assets/scenes/board.svg?v=' . substr((string)hash_file('sha256', 'assets/scenes/board.svg'), 0, 12),
+            'alt' => "The Crier's Board", 'width' => 1200, 'height' => 320], $page);
         $_GET = ['module' => 'gallery'];
         self::assertSame(['script' => 'runmodule.php', 'scene' => 'fallback', 'alt' => 'x'], criersboard_dohook('scene', ['script' => 'runmodule.php', 'scene' => 'fallback', 'alt' => 'x']));
         $_GET = ['module' => 'criersboard'];
@@ -1887,12 +1894,19 @@ final class ModuleCriersBoardTest extends TestCase
      * on a moderation page and not, new and not, with each time format but the relative one (which reads the clock), and
      * player values holding markup. Called with the board's parameter left out and given as null, every row is the one
      * 3602a9e made, byte for byte: its markup, class, link and ban reason. The hash was taken by this same function on a
-     * checkout of 3602a9e (docs/history/maintenance/MAINT39-20261221.md).
+     * checkout of 3602a9e (docs/history/maintenance/MAINT39-20261221.md). Since maintenance task 44 a portrait's address
+     * carries its file's version: every one in the rows must be exactly that, and it alone is read back as 3602a9e wrote
+     * it before the hash is compared.
      */
     public function testTheChatsRowsAreByteForByteUnchanged(): void
     {
         foreach ([false, true] as $explicit) {
-            self::assertSame('6de86bb8fa5afab1f086b35663e10d54b7074fb332c0879359603884406e8983', hash('sha256', self::chatRows($explicit)), $explicit ? 'with null' : 'without');
+            $rows = self::chatRows($explicit);
+            $plain = 'assets\/portraits\/race\/human.svg';
+            $versioned = $plain . '?v=' . substr((string)hash_file('sha256', 'assets/portraits/race/human.svg'), 0, 12);
+            self::assertGreaterThan(0, substr_count($rows, $versioned));
+            self::assertSame(substr_count($rows, $plain), substr_count($rows, $versioned), 'every portrait address carries its version');
+            self::assertSame('6de86bb8fa5afab1f086b35663e10d54b7074fb332c0879359603884406e8983', hash('sha256', str_replace($versioned, $plain, $rows)), $explicit ? 'with null' : 'without');
         }
     }
 
