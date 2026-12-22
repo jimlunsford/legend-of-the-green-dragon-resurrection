@@ -22,14 +22,15 @@ all match, 1 on any difference, and 2 when it cannot draw (no Node, Playwright o
 
 The rasterizer is Chromium, driven by Playwright for Node, the browser the project's sessions already use for their
 UI crawls and screenshots. This build used Chromium 159.0.8154.112 (Google Chrome for Testing, Playwright's
-chromium-1243) with Playwright 1.63.0. Chromium draws the source at each size on a transparent page and hands back a
-PNG; this script reads its pixels and writes every file itself: 8-bit RGBA, each row's PNG filter chosen by the same
-fixed rule, zlib level 9, no text, time or color chunks, and the ICO directory in size order. So the same versions on
-the same machine give the same bytes, and a rebuild can be compared with the files in the tree. Two machines with the
-same versions drew some sizes differently in maintenance task 46 (the cause is not established), so a difference --check
-reports on another machine is looked at before the files are called wrong. The script refuses another Chromium or
-Playwright version unless --allow-other-rasterizer is given, so the committed icons always match the versions recorded
-here. Nothing here runs in the game: the four files are static files the web server sends.
+chromium-1243) with Playwright 1.63.0 and zlib 1.3. Chromium draws the source at each size on a transparent page and
+hands back a PNG; this script reads its pixels and writes every file itself: 8-bit RGBA, each row's PNG filter chosen by
+the same fixed rule, zlib level 9, no text, time or color chunks, and the ICO directory in size order. So the same
+Chromium, Playwright and zlib give the same bytes, and a rebuild can be compared with the files in the tree. Another
+zlib library can compress the same pixels to other bytes (maintenance task 46: zlib-ng 1.3.1 against zlib 1.3, every
+pixel the same), so when --check reports a difference on another machine, compare the pixels before calling the files
+wrong. The script refuses another Chromium or Playwright version unless --allow-other-rasterizer is given, so the
+committed icons always match the versions recorded here. Nothing here runs in the game: the four files are static files
+the web server sends.
 
 Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0 (assets/LICENSE).
 """

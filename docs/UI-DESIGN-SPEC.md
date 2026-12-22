@@ -443,7 +443,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     |---|---|---|
     | `turns` | `#D9A84E` | Turns tile (alive) |
     | `torments` | `#E8826A` | Torments tile (dead) |
-    | `spirits` | `#E3CF9A` | Spirits tile (alive and dead) |
+    | `spirits` | `#D9A84E` | Spirits tile (alive and dead) |
     | `attack` | `#E8826A` | Attack tile (alive) |
     | `defense` | `#A99F8D` | Defense tile (alive) |
     | `psyche` | `#8FB8D9` | Psyche tile (dead) |
@@ -454,7 +454,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     | `hitpoints` | `#7FB069` | Hitpoints bar (alive); the phone header's HP bar |
     | `soulpoints` | `#ECE4D4` | Soulpoints bar (dead); the phone header's Soul bar |
     | `experience` | `#D9A84E` | Experience bar; the phone header's XP bar |
-    | `weapon` | `#C4936A` | Weapon row |
+    | `weapon` | `#A99F8D` | Weapon row |
     | `armor` | `#A99F8D` | Armor row |
     | `mount` | `#C08650` | Mount row (with a mount) |
     | `buffs` | `#8FB8D9` | Buffs heading |
