@@ -20,6 +20,54 @@ try {
     $op = Input::choice($_GET, 'op', ['', 'logout'], '');
     if ($op === 'logout') {
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            if (!empty($session['loggedin'])) {
+                // A signed-in player's page (Maintenance task 48): what happens to them, one wide button, and the ways to
+                // make it safer first. The form is the one below.
+                require_once 'lib/inn_economy.php';
+                page_header('Log Out');
+                resurrection_page_without_picture();
+                addnav('Return to the game', 'badnav.php');
+                $alive = !empty($session['user']['alive']);
+                $gold = (int)$session['user']['gold'];
+                // A new player is safe from the others by the rule pvpwarning() warns with (lib/pvpwarning.php).
+                $protected = $session['user']['age'] <= getsetting('pvpimmunity', 5) && $session['user']['dragonkills'] == 0
+                    && $session['user']['pk'] == 0 && $session['user']['experience'] <= getsetting('pvpminexp', 1500);
+                rawoutput('<div class="rz-small">');
+                if (!$alive) {
+                    output("You're among the shades until the next day.");
+                } else {
+                    output("You'll sleep in the fields until you come back.");
+                    if (getsetting('pvp', 1)) {
+                        if ($protected) output("New players can't be attacked yet, so you're safe there.");
+                        elseif ($gold > 0) output('Other players can attack you there and take your gold. You carry %s.', number_format($gold));
+                        else output('Other players can attack you there.');
+                    }
+                }
+                $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $links = '';
+                // The quiet links: only a page the player's last page still allows, at that very entry, so that a press works
+                // and this page allows nothing of its own.
+                try { $allowed = \Resurrection\Security\NavigationState::read($baseaccount['allowednavs'] ?? ''); }
+                catch (DomainException $error) { $allowed = []; }
+                $stored = static function (string $page) use ($allowed): ?string {
+                    foreach (array_keys(array_filter($allowed)) as $entry) {
+                        if (preg_match('/\A' . preg_quote($page, '/') . '(?:\?c=[0-9]+-[0-9]{6})?\z/', (string)$entry)) return (string)$entry;
+                    }
+                    return null;
+                };
+                $inn = $stored('inn.php');
+                $bank = $gold > 0 ? $stored('bank.php') : null;
+                if ($inn !== null) {
+                    $links .= '<li><a href="' . $escape($inn) . '">' . $escape(!empty($session['user']['boughtroomtoday']) ? translate_inline('Go to Your Room')
+                        : sprintf_translate('Get a Room, %s Gold', number_format(resurrection_inn_room_prices((int)$session['user']['level'])['expense']))) . '</a></li>';
+                }
+                if ($bank !== null) $links .= '<li><a href="' . $escape($bank) . '">' . $escape(translate_inline('Put Gold in the Bank')) . '</a></li>';
+                rawoutput('</div><form class="rz-next" action="login.php?op=logout" method="POST">' . resurrection_csrf_field('sign-out')
+                    . '<button type="submit" class="' . resurrection_button_class(true) . '"><span class="rz-two"><b>' . $escape(translate_inline('Log Out')) . '</b>'
+                    . ($alive ? '<small>' . $escape(translate_inline('Sleep in the fields')) . '</small>' : '') . '</span></button></form>'
+                    . ($links === '' ? '' : '<ul class="rz-also">' . $links . '</ul>'));
+                page_footer(false);
+            }
             page_header('Log out');
             rawoutput('<form action="login.php?op=logout" method="POST">' . resurrection_csrf_field('sign-out') . '<input class="button" type="submit" value="Log out"></form>');
             // Not kept (Phase 6 task 9): after signing in again, badnav.php shows the page the player left, as 1.1.2

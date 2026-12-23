@@ -255,14 +255,17 @@ def title(body):
     return text(found.group(1)).strip() if found else None
 
 
-def footer(body):
+def footer(body, staff=True):
     """The page's footer, its two lines that change with every request (the time to the next new day, the page
-    generation time) checked and replaced by their names."""
+    generation time) checked and replaced by their names. The second is the staff's (maintenance task 47): a player's page
+    (`staff` False) has its element, empty."""
     found = re.findall(r'<footer class="rz-footer">.*?</footer>', body, re.S)
     if len(found) != 1:
         return None
     part = found[0]
-    if len(NEWDAY.findall(part)) != 1 or len(PAGEGEN.findall(part)) != 1:
+    if len(NEWDAY.findall(part)) != 1 or len(PAGEGEN.findall(part)) != (1 if staff else 0):
+        return None
+    if not staff and (part.count('<span class="rz-pagegen"></span>') != 1 or 'Page gen' in part):
         return None
     return PAGEGEN.sub('<span class="rz-pagegen">{pagegen}</span>', NEWDAY.sub('<span class="rz-newday">{newday}</span>', part))
 
@@ -552,7 +555,7 @@ class StaffShellHttpTests(unittest.TestCase):
         self.assertEqual(1, body.count('<span class="rz-staffmark">Staff</span>'), where)
         self.assertIn('rz-control-mail', body, where)
         for absent in ('rz-control-motd', 'rz-control-petition', 'rz-petition-badges', 'rz-statsection', 'rz-statcard', 'rz-tabbar',
-                       '<nav class="rz-nav"', 'rz-phonehead'):
+                       '<nav class="rz-nav"', 'rz-phonehead', 'rz-strip', 'rz-wayout', 'rz-navout', 'rz-main-player'):
             self.assertNotIn(absent, body, f'{where}: {absent}')
         self.assertRegex(body, r'<aside class="rz-character" id="rz-character" aria-label="Character">\s*<div class="rz-character-inner"></div>\s*</aside>', where)
         nav = staff_nav(body, self.ids)
@@ -613,12 +616,12 @@ class StaffShellHttpTests(unittest.TestCase):
         for login, body in ((PLAYER, village), (MODERATOR, staff_village)):
             with self.subTest(login=login):
                 self.assertEqual(['rz-page'], re.findall(r'<body class="([^"]*)">', body))
-                for present in ('<nav class="rz-nav" id="rz-nav" aria-label="Navigation">', 'rz-statsection', 'rz-tabbar',
+                for present in ('<nav class="rz-nav" id="rz-nav" aria-label="Navigation">', 'rz-statcard', 'rz-tabbar', 'rz-strip rz-strip-menu', 'rz-main rz-main-player rz-main-menu',
                                 'rz-control-motd', 'rz-control-petition', 'rz-control-mail'):
                     self.assertIn(present, body, present)
                 for absent in ('rz-staffmark', 'rz-staffmenu', 'rz-staffnav', 'rz-pagenav'):
                     self.assertNotIn(absent, body, absent)
-                self.assertIsNotNone(footer(body))
+                self.assertIsNotNone(footer(body, staff=login != PLAYER))
         # The player's links lead to no staff page; the staff member's village names the way in as the page is named.
         # (Thornquill's Gallery, turned on for the class, has its player link on Market Street, a module page for everyone.)
         self.assertEqual([], [n['address'] for n in all_links(village, self.ids)
@@ -703,7 +706,7 @@ class StaffShellHttpTests(unittest.TestCase):
                     if link == 'village.php':
                         self.assertEqual('village.php', opened.split('?')[0])
                         self.assertEqual(['rz-page'], re.findall(r'<body class="([^"]*)">', body))
-                        self.assertIn('rz-statsection', body)
+                        self.assertIn('rz-statcard', body)
                     elif link == 'motd.php':
                         self.assertIn('<body class="rz-page rz-popup">', body)
                     else:
@@ -852,6 +855,7 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertEqual(heading, title(page))
                 self.assertEqual(['rz-page rz-staff'], re.findall(r'<body class="([^"]*)">', page), address)
                 self.assertNotIn('rz-statsection', page, address)
+                self.assertNotIn('rz-statcard', page, address)
                 self.assertEqual(footer(village), footer(page), address)
                 keys = [n['key'].lower() for n in all_links(page) if n['key']]
                 self.assertEqual(sorted(set(keys)), sorted(keys), address)

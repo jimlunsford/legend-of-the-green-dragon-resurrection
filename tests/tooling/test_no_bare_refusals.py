@@ -18,6 +18,8 @@ The exceptions are:
 - group three: the superuser editors and tools;
 - the plain refusals task 27 kept on player pages: the include-only 404s ("Not an application endpoint"), the refusals
   that run before common.php and forced navigation load, and the framed helpers' own plain fallbacks.
+Maintenance task 48 framed the last four that a player's popups had, the mail's, the Message of the day's and the
+petition's (mail.php, lib/motd.php, motd.php, lib/petition/petition_default.php), so none of them is listed any more.
 No bundled module keeps one (task 28). A module file listed here would need its own reason, by name, not a group's.
 """
 from pathlib import Path
@@ -38,11 +40,7 @@ EXCEPTIONS = {
     'cron.php': (1, GROUP_TWO + ': the command line, not a web page'),
     'installer.php': (1, GROUP_TWO + ': the removed web installer, 403 for every request'),
     'lib/forcednavigation.php': (6, GROUP_TWO + ': stored-state checks inside forced navigation itself'),
-    'lib/motd.php': (7, GROUP_TWO + ': the MoTD popup (OVERRIDE_FORCED_NAV)'),
-    'lib/petition/petition_default.php': (2, GROUP_TWO + ': the petition popup (OVERRIDE_FORCED_NAV)'),
     'login.php': (5, GROUP_TWO + ': the sign-in, before a game page is drawn'),
-    'mail.php': (6, GROUP_TWO + ': player mail, a popup (OVERRIDE_FORCED_NAV)'),
-    'motd.php': (1, GROUP_TWO + ': the MoTD popup (OVERRIDE_FORCED_NAV)'),
     'runmodule.php': (1, GROUP_TWO + ': an unknown module, refused before the module page loads'),
     'scripts/install.php': (1, GROUP_TWO + ': a command, 404 to the web'),
     'scripts/upgrade.php': (1, GROUP_TWO + ': a command, 404 to the web'),

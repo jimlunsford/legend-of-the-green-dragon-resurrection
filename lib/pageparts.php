@@ -3,6 +3,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 require_once __DIR__ . '/../src/Compatibility/array_cursor.php';
 require_once __DIR__ . '/../src/Security/KeptPage.php';
 require_once __DIR__ . '/../src/Ui/AssetUrl.php';
+require_once __DIR__ . '/../src/Ui/WayOut.php';
+require_once __DIR__ . '/what_happened.php';
 /**
  * Library (supporting) functions for page output
  *		addnews ready
@@ -229,7 +231,28 @@ function page_footer($saveuser=true){
 		if ($shellstate['fold']['back']) $accesskeys['m'] = 1;
 		$resurrection_nav_nobanner = array('Navigation'=>true);
 	}
-	$builtnavs = buildnavs();
+	// A signed-in player's page (Maintenance task 47): the frame's own order, title, way out, picture, menu, story. Every
+	// other page (signed out, staff, operator) keeps the frame it had. A template without one of the new tags (a host's
+	// own copy of an older one) keeps what it stands for where it was.
+	$player = !$operator && !$shell && !empty($session['loggedin']) && !empty($session['user']['loggedin'])
+		&& resurrection_page_kind() === \Resurrection\Ui\Art::PLAYER;
+	$navad = isset($replacementbits['navad']) ? join("", $replacementbits['navad']) : "";
+	$wayout = "";
+	$bigway = "";
+	if (resurrection_small_page_active()) {
+		// The small page (Maintenance task 48): its way out is the wide button under its message, on every frame. Anything
+		// else a module gave this page is still its menu.
+		resurrection_small_page_way();
+		$leave = array();
+		$builtnavs = buildnavs($leave);
+		list($builtnavs, $bigway) = resurrection_small_page_out($builtnavs, $leave);
+	} elseif ($player && strpos($header, "{wayout}") !== false && isset($template['wayout'])) {
+		$leave = array();
+		$builtnavs = buildnavs($leave);
+		list($builtnavs, $wayout) = resurrection_wayout_menu($builtnavs, $leave, trim($navad) != "");
+	} else {
+		$builtnavs = buildnavs();
+	}
 	$pagenav = "";
 	if ($shell) {
 		$resurrection_nav_nobanner = array();
@@ -288,12 +311,15 @@ function page_footer($saveuser=true){
 
 		unset($nestedtags[$key]);
 	}
+	if (resurrection_small_page_active()) $output = "<div class=\"rz-small\">".$output."</div>".$bigway;
 	// The verify prompt (Phase 6 task 13c, S11): one line at the top of the content, on a signed-in page that links to
 	// Preferences, while account mail is on and the player's address is not verified and not dismissed for. Never on
 	// account.php (its quiet footer) or an operator page.
 	if (!$operator && !defined('RESURRECTION_QUIET_FOOTER') && !empty($session['loggedin']) && is_array($session['user'] ?? null)) {
 		$output = resurrection_verify_prompt_html() . $output;
 	}
+	// What the player just did on the page before (Maintenance task 48): one line at the top, once.
+	if (!$operator && $saveuser === true) $output = resurrection_done_note_take() . $output;
 	// The page's hotkeys (Phase 5 task 6): 1.1.2 wrote an inline key handler script here; the page now carries
 	// its key map as data and loads the static assets/ui/keys.js, which does what that script did.
 	$script.=resurrection_nav_script();
@@ -307,8 +333,24 @@ function page_footer($saveuser=true){
 	$footer = str_replace("{".($z)."}",$$z,$footer);
 	// The nav column (Phase 5 task 6): a template with navstart and navend parts wraps the navs in them, and leaves
 	// both out when the page has no nav to show (a forest fight), so the content takes the column's space.
-	$navcolumn = $shell ? resurrection_staff_shell_column()
-		: resurrection_nav_column($builtnavs, isset($replacementbits['navad']) ? join("", $replacementbits['navad']) : "");
+	$navcolumn = $shell ? resurrection_staff_shell_column() : resurrection_nav_column($builtnavs, $navad);
+	// The player's frame: what the template has between {navstart} and {navend} moves inside the page's main part, between
+	// the picture and the story, and the story becomes what "Skip to content" lands on.
+	$inmain = false;
+	if ($player && strpos($header, "{pagemenu}") !== false) {
+		$from = strpos($header, "{navstart}");
+		$to = $from === false ? false : strpos($header, "{navend}", $from);
+		if ($to !== false) {
+			$to += strlen("{navend}");
+			$menu = substr($header, $from, $to - $from);
+			$header = str_replace("{pagemenu}", $menu, substr($header, 0, $from).substr($header, $to));
+			$inmain = true;
+		}
+	}
+	$storyid = $inmain && strpos($header, "{mainid}") !== false && strpos($header, "{storyid}") !== false;
+	$header = str_replace(array("{mainclass}", "{mainid}", "{storyid}", "{wayout}"), array(
+		$inmain ? " rz-main-player".($navcolumn[0] !== "" ? " rz-main-menu" : "") : "",
+		$storyid ? "" : ' id="rz-content"', $storyid ? ' id="rz-content"' : "", $wayout), $header);
 	$header=str_replace(array("{navstart}","{navend}"),$navcolumn,$header);
 	$footer=str_replace(array("{navstart}","{navend}"),$navcolumn,$footer);
 	$header=str_replace("{nav}",$builtnavs,$header);
@@ -357,7 +399,11 @@ function page_footer($saveuser=true){
 	$header=str_replace("{stats}",$charstats,$header);
 	// The page's scene banner and the player's race portrait (Phase 5 task 5): through the template's scene and
 	// portrait parts.
-	$scene = $shell ? "" : resurrection_scene_html();
+	$scene = ($shell || !empty($GLOBALS['resurrection_no_picture'])) ? "" : resurrection_scene_html();
+	if ($inmain && strpos($header, "{pagescene}") !== false) {
+		$header = str_replace("{pagescene}", $scene, $header);
+		$scene = "";
+	}
 	$footer=str_replace("{scene}",$scene,$footer);
 	$header=str_replace("{scene}",$scene,$header);
 	$portrait = $shell ? "" : resurrection_portrait_html();
@@ -366,6 +412,10 @@ function page_footer($saveuser=true){
 	// The phone layout (Phase 5 task 8): the compact character header and the bottom tab bar, through the template's
 	// phonehead and tabbar parts.
 	$header=str_replace("{phonehead}",$shell ? "" : resurrection_phonehead_html(),$header);
+	// The strip under the header, for the widths where the character panel is not beside the page (Maintenance task 47).
+	if ($player && strpos($header, "{strip}") !== false) {
+		$header = str_replace("{strip}", resurrection_strip_html($navcolumn[0] !== ""), $header);
+	}
 	$footer=str_replace("{tabbar}",$shell ? "" : resurrection_tabbar_html($navcolumn[0] !== ""),$footer);
 	// The staff shell's marks (Maintenance task 13): the body's class, the header's Staff mark and the page's own links.
 	$staffmark = $shell ? resurrection_staff_shell_mark() : "";
@@ -388,16 +438,17 @@ function page_footer($saveuser=true){
 	// (Phase 5 task 4).
 	$footer=str_replace("{credits}", creditslink(), $footer);
 	// A page whose bytes must not depend on when or how fast it was made (account.php, Phase 6 task 13b: every
-	// forgot-password response is the same page) shows no time to the next new day, and of the page-gen line only the
-	// query count, which is the same for the same work.
+	// forgot-password response is the same page) shows no time to the next new day and no page-gen line.
 	$quiet = defined('RESURRECTION_QUIET_FOOTER');
 	$footer=str_replace("{newday}", $quiet ? '' : resurrection_newday_text(), $footer);
 	//output page generation time
 	$gentime = getmicrotime()-$pagestarttime;
 	$session['user']['gentime']+=$gentime;
 	$session['user']['gentimecount']++;
-	if ($quiet) $footer=str_replace("{pagegen}", "Page gen: ".$dbinfo['queriesthishit']." queries", $footer);
-	$footer=str_replace("{pagegen}","Page gen: ".round($gentime,3)."s / ".$dbinfo['queriesthishit']." queries (".round($dbinfo['querytime'],3)."s), Ave: ".round($session['user']['gentime']/$session['user']['gentimecount'],3)."s - ".round($session['user']['gentime'],3)."/".round($session['user']['gentimecount'],3)."",$footer);
+	// The line is for the staff (Maintenance task 47): an account with the Grotto. 1.1.2 showed it to everyone. A quiet page
+	// shows it to no one.
+	if ($quiet || !((int)($session['user']['superuser'] ?? 0) & ~SU_DOESNT_GIVE_GROTTO)) $footer=str_replace("{pagegen}", "", $footer);
+	else $footer=str_replace("{pagegen}","Page gen: ".round($gentime,3)."s / ".$dbinfo['queriesthishit']." queries (".round($dbinfo['querytime'],3)."s), Ave: ".round($session['user']['gentime']/$session['user']['gentimecount'],3)."s - ".round($session['user']['gentime'],3)."/".round($session['user']['gentimecount'],3)."",$footer);
 
 	tlschema();
 
@@ -413,6 +464,8 @@ function page_footer($saveuser=true){
 	$session['output']=resurrection_secret_kept_copy($output);
 	// The setup page's frame has no session before a grant (Phase 6 task 5b): nothing to replace then.
 	$session['output']=\Resurrection\Security\KeptPage::keep($session['output'], $_SESSION ?? []);
+	// Nor a done note (Maintenance task 48): what it says was done once.
+	$session['output']=resurrection_done_note_strip($session['output']);
 	// A page that is never kept (account.php, Phase 6 task 13a): saveuser() keeps nothing, the earlier copy stays.
 	if (defined('RESURRECTION_NO_KEPT_PAGE')) $session['output']='';
 	// This session issued the page now kept, so a later replay never issues its actions afresh.
@@ -425,6 +478,72 @@ function page_footer($saveuser=true){
 	//session_write_close();
 	echo $output;
 	exit();
+}
+
+/**
+ * This page is the small page (Maintenance task 48): a refusal, or a place that is not there any more. It has no picture,
+ * its message stands in a larger text, and its way out is one wide gold button under it: the nav the caller adds next, with
+ * addnav() or villagenav(), whole. That nav is not also beside the title, and gets no menu of its own. It is the same nav it
+ * would be in the menu: the same address and key, the same one entry in the navs the page allows.
+ */
+function resurrection_small_page(){
+	global $navbysection, $resurrection_small_page;
+	// What is there already (a module's header hook may have added a nav) is not the way out.
+	$resurrection_small_page = array_map('count', is_array($navbysection) ? $navbysection : array());
+	resurrection_page_without_picture();
+}
+
+/** This page has no picture (Maintenance task 48): the small page, and logging out. */
+function resurrection_page_without_picture(){
+	$GLOBALS['resurrection_no_picture'] = true;
+}
+
+/** Whether this page is the small page. */
+function resurrection_small_page_active(){
+	return is_array($GLOBALS['resurrection_small_page'] ?? null);
+}
+
+/** Name the first nav the small page's caller added as its way out, for buildnavs() to hand over. */
+function resurrection_small_page_way(){
+	global $navbysection, $resurrection_small_page, $resurrection_way_out;
+	$resurrection_way_out = null;
+	foreach ($navbysection as $section=>$navs) {
+		if (count_viable_navs($section) == 0) continue;
+		foreach (array_slice($navs, $resurrection_small_page[$section] ?? 0) as $nav) {
+			if (!is_array($nav) || !is_string($nav[1] ?? null) || in_array($nav[1], array("", "!!!addraw!!!"), true) || !empty($nav[3]) || is_blocked($nav[1])) continue;
+			$resurrection_way_out = array('link'=>$nav[1], 'label'=>\Resurrection\Ui\WayOut::LEAVE);
+			return;
+		}
+	}
+}
+
+/**
+ * The small page's menu, without its way out, and the way out as the wide button.
+ *
+ * @param string $navs what buildnavs() built
+ * @param array<int, array{row: string, nav: array{link: string, accesskey: string, text: string}, english: string, chosen: bool, label: string|null}> $leave its ways out
+ * @return array{0: string, 1: string}
+ */
+function resurrection_small_page_out($navs, $leave){
+	$rows = ""; $button = "";
+	foreach ($leave as $way) {
+		if ($way['chosen'] && $button === "") $button = resurrection_big_link($way['nav']['link'], trim(full_sanitize((string)$way['nav']['text'])), $way['nav']['accesskey']);
+		elseif (!$way['chosen']) $rows .= $way['row'];
+	}
+	if ($rows !== "") $rows = templatereplace("navhead", array("title"=>resurrection_plain_text(translate_inline(\Resurrection\Ui\WayOut::LEAVE, "nav")))).$rows;
+	return array(trim($navs.$rows) === "" ? "" : $navs.$rows, $button);
+}
+
+/**
+ * One wide gold button that is a link: the way on from the small page, on a game page and in a popup.
+ *
+ * @param string $href the address, already escaped for HTML
+ * @param string $text plain text
+ * @param string $attributes further attributes, already escaped (the nav's key)
+ */
+function resurrection_big_link($href, $text, $attributes = ""){
+	return "<div class=\"rz-next\"><a href=\"".$href."\"".rtrim((string)$attributes)." class=\"".resurrection_button_class(true)."\">"
+		.htmlspecialchars((string)$text, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8")."</a></div>";
 }
 
 /**
@@ -484,8 +603,10 @@ function popup_header($title="Legend of the Green Dragon"){
 /**
  * Ends page generation for popup windows.  Saves the user account info - doesn't update page generation stats
  *
+ * $saveuser false writes nothing to the account: a refusal that never did (resurrection_refuse_popup(), Maintenance
+ * task 48).
  */
-function popup_footer(){
+function popup_footer($saveuser=true){
 	global $output,$nestedtags,$header,$session,$y2,$z2,$copyright, $template, $baseaccount;
 
 	while (list($key,$val)=resurrection_array_next($nestedtags)){
@@ -514,6 +635,8 @@ function popup_footer(){
 	$footer = preg_replace("/{[^} \t\n\r]*}/i","",$footer);
 	$header = preg_replace("/{[^} \t\n\r]*}/i","",$header);
 
+	// What the player just did (Maintenance task 48): one line at the top, once.
+	if ($saveuser === true) $output = resurrection_done_note_take() . $output;
 	$output=$header.$output.$footer;
 	// A popup page (mail.php, motd.php, petition.php, translatortool.php) runs outside forced navigation and needs no
 	// navs of its own, so it keeps the navs the game page allowed exactly as they were: opening one from the header
@@ -522,7 +645,7 @@ function popup_footer(){
 	if (OVERRIDE_FORCED_NAV && isset($baseaccount['allowednavs'])) {
 		$session['allowednavs'] = \Resurrection\Security\NavigationState::read($baseaccount['allowednavs']);
 	}
-	saveuser();
+	if ($saveuser === true) saveuser();
 	session_write_close();
 	echo $output;
 	exit();
@@ -672,7 +795,6 @@ function charstats(){
 		reset($session['bufflist']);
 		$atk=$u['attack'];
 		$def=$u['defense'];
-		$buffcount = 0;
 		$buffs = "";
 		while (list($key,$val)=resurrection_array_next($session['bufflist'])){
 			if (isset($val['suspended']) && $val['suspended']) continue;
@@ -704,13 +826,8 @@ function charstats(){
 					$buffs.= appoencode("`#{$val['name']}`n",true);
 				}
 				tlschema();
-				$buffcount++;
 			}
 		}
-		if ($buffcount==0){
-			$buffs.=appoencode(translate_inline("`^None`0"),true);
-		}
-
 		$atk = round($atk, 2);
 		$def = round($def, 2);
 		// Attack and defense with the buffs, as numbers, for the new template's panel.
@@ -816,14 +933,18 @@ function charstats(){
 			} else {
 				$sql="SELECT name,alive,location,sex,level,laston,loggedin,lastip,uniqueid FROM " . db_prefix("accounts") . " WHERE locked=0 AND loggedin=1 AND laston>'".date("Y-m-d H:i:s",strtotime("-".getsetting("LOGINTIMEOUT",900)." seconds"))."' ORDER BY level DESC";
 				$result = db_query($sql);
-				$ret.=appoencode(sprintf(translate_inline("`bOnline Characters (%s players):`b`n"),db_num_rows($result)));
+				// A heading, then a name a line (Maintenance task 47; 1.1.2: "Online Characters (6 players):" in bold, then
+				// the names with line breaks between them).
+				$plain = function ($text) { return htmlspecialchars(trim(full_sanitize((string)$text)), ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"); };
+				$ret.="<h2 class=\"rz-playing\">".$plain(sprintf(translate_inline("Playing Now (%s)"), db_num_rows($result)))."</h2>";
+				$names = "";
 				while ($row = db_fetch_assoc($result)) {
-					$ret.=appoencode("`^{$row['name']}`n");
+					$names.="<li>".resurrection_appoencode_closed("`^{$row['name']}")."</li>";
 					$onlinecount++;
 				}
 				db_free_result($result);
-				if ($onlinecount==0)
-					$ret.=appoencode(translate_inline("`iNone`i"));
+				if ($onlinecount==0) $ret.="<p class=\"rz-playing-none\">".$plain(translate_inline("None"))."</p>";
+				else $ret.="<ul class=\"rz-playing-names\">$names</ul>";
 			}
 			savesetting("OnlineCount",$onlinecount);
 			savesetting("OnlineCountLast",strtotime("now"));
@@ -1190,12 +1311,12 @@ function resurrection_charpanel_changed($standard, $section, $label){
 /**
  * The character panel for the new template (Phase 5 task 7): a header card with the race portrait, the name and
  * "Level N Race &middot; Specialty"; the hitpoints (soulpoints when dead) and experience bars; six stat tiles (turns or
- * torments, spirits, attack or psyche, defense or spirit, gold or favor, gems); the equipment rows; then buffs,
+ * torments, spirits, attack or psyche, defense or spirit, gold or favor, gems); the equipment rows; then any buffs,
  * companions and every row a module added, as label/value rows in their sections. Bars and tiles get numbers from
  * the account; the bonus, penalty and temporary-stat notes keep charstats()'s color codes.
  *
  * @param array<string, array<string, mixed>> $standard the rows as charstats() set them, before the charstats hook
- * @param string $buffs the buff list, as charstats() built it
+ * @param string $buffs the buff list, as charstats() built it, "" for none
  * @param array<int|string, string> $spirits spirit level => name, as charstats() built it
  * @param array{attack: float|int, defense: float|int} $modded attack and defense with the buffs, as charstats() worked them out
  * @return string
@@ -1264,13 +1385,13 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 		// The level cap: no level follows, so the bar is full and says what the game says there.
 		if ($alive && empty($u['seendragon'])) $caption = translate_inline("Seek Out the Green Dragon", "forest");
 		else $caption = translate_inline("None in the land are mightier than you!", "train");
-		$xp = array("kind"=>"experience", "icon"=>resurrection_icon_html("Experience"), "label"=>translate_inline("Experience"), "current"=>$num($exp), "percent"=>"100",
+		$xp = array("kind"=>"experience", "icon"=>resurrection_icon_html("Experience"), "label"=>translate_inline("XP"), "current"=>$num($exp), "percent"=>"100",
 			"note"=>$expnote, "caption"=>$caption);
 		if (($v = $changed("Personal Info", "Experience")) !== null) $xp['current'] = $v;
 		$str .= resurrection_charpanel_bar($xp);
 	} else {
 		$next = exp_for_next_level((int)$u['level'], (int)$u['dragonkills']);
-		$xp = array("kind"=>"experience", "icon"=>resurrection_icon_html("Experience"), "label"=>translate_inline("Experience"), "current"=>$num($exp), "max"=>$num($next),
+		$xp = array("kind"=>"experience", "icon"=>resurrection_icon_html("Experience"), "label"=>translate_inline("XP"), "current"=>$num($exp), "max"=>$num($next),
 			"percent"=>resurrection_charpanel_percent($exp, $next), "note"=>$expnote);
 		if (($v = $changed("Personal Info", "Experience")) !== null) { $xp['current'] = $v; unset($xp['max']); }
 		$str .= resurrection_charpanel_bar($xp);
@@ -1329,7 +1450,10 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 
 	// Buffs, companions, then the rows modules added, each section as getcharstats() renders it.
 	// The headings' parts are getcharstats()'s too, so the icon goes into the title, not a part of its own.
-	$str .= templatereplace("statbuff", array("title"=>resurrection_icon_html("Buffs").translate_inline("`0Buffs"), "value"=>$buffs));
+	// No card for buffs when there are none (Maintenance task 47; 1.1.2 showed the heading over "None").
+	if ($buffs !== "") {
+		$str .= templatereplace("statbuff", array("title"=>resurrection_icon_html("Buffs").translate_inline("`0Buffs"), "value"=>$buffs));
+	}
 	$sections = array();
 	if (isset($charstat_info["Companions"])) $sections["Companions"] = $charstat_info["Companions"];
 	foreach ($charstat_info as $section=>$rows) {
@@ -1344,7 +1468,10 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 			if ($label == $section) {
 				$str .= templatereplace("statbuff", array("title"=>resurrection_icon_html($label).translate_inline("`0$label"), "value"=>"`^$value`0"));
 			} else {
-				$str .= $head.templatereplace("statrow", array("title"=>resurrection_icon_html($label).translate_inline("`&$label`0"), "value"=>"`^$value`0"));
+				$shown = "`^$value`0";
+				// A companion's hitpoints stay on one line, "172/180"; a long name wraps beside them (Maintenance task 47).
+				if ($section === "Companions" && ($standard[$section][$label] ?? null) === $value) $shown = "<span class='rz-numbers'>$shown</span>";
+				$str .= $head.templatereplace("statrow", array("title"=>resurrection_icon_html($label).translate_inline("`&$label`0"), "value"=>$shown));
 				$head = "";
 			}
 		}
@@ -1451,99 +1578,207 @@ function resurrection_charpanel_extras($standard, $section){
 	return $extras;
 }
 /**
- * The compact character header a phone shows in place of the wordmark (Phase 5 task 8), through the template's
- * phonehead part, or nothing (signed out). The race portrait, the name on one line,
- * "Level 7 Elf · 14 turns · 1,247 gold" (torments and favor when dead), the mail control, and two compact bars:
- * hitpoints (soulpoints when dead) and experience, as the character panel reads them from the account.
+ * The signed-in character in short, for the phone's header and the strip (Phase 5 task 8; one function for both since
+ * Maintenance task 47), or null signed out: the race portrait, the name, "Level 7 Elf", two bars (hitpoints, soulpoints
+ * when dead, and experience) as the character panel reads them from the account, and three counts (turns, gold and
+ * gems; torments, favor and gems when dead). "art" is the keys of a portrait part, escaped, or null; an "icon" is the
+ * panel's own, as HTML; the other texts are plain, not yet escaped.
+ *
+ * @return array{art: array{src: string, alt: string, width: string, height: string}|null, name: string, level: string, bars: list<array{kind: string, icon: string, label: string, value: string, percent: string}>, counts: list<array{icon: string, format: string, number: string}>}|null
  */
-function resurrection_phonehead_html(){
+function resurrection_character_summary(){
 	global $session;
 	require_once __DIR__ . '/experience.php';
 	require_once __DIR__ . '/sanitize.php';
 	require_once __DIR__ . '/../src/Ui/Art.php';
-	if (empty($session['user']['loggedin']) || empty($session['loggedin'])) return "";
+	if (empty($session['user']['loggedin']) || empty($session['loggedin'])) return null;
 	$u = $session['user'];
 	$alive = (bool)$u['alive'];
-	$plain = function ($text) { return htmlspecialchars(trim(full_sanitize((string)$text)), ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"); };
-	$count = function ($value) { return number_format((float)round((float)$value)); };
+	$num = function ($value) { return (string)round((float)$value, 1); };
+	$count = function ($icon, $format, $value) { return array("icon"=>$icon, "format"=>translate_inline($format), "number"=>number_format((float)round((float)$value))); };
+	$bar = function ($kind, $icon, $label, $current, $max) use ($num) {
+		// The level cap has no maximum: the experience alone over a full bar, as the panel shows it.
+		return array("kind"=>$kind, "icon"=>$icon, "label"=>translate_inline($label),
+			"value"=>$max === null ? $num($current) : $num($current)." / ".$num($max),
+			"percent"=>$max === null ? "100" : resurrection_charpanel_percent($current, $max));
+	};
 	list($race, $racename) = resurrection_charpanel_race((string)($u['race'] ?? ''));
-	$portrait = "";
 	$art = \Resurrection\Ui\Art::portrait($race, trim(full_sanitize($racename)));
-	if ($art !== null) {
-		$portrait = templatereplace("phoneportrait", array(
+	$next = (int)$u['level'] >= 15 ? null : exp_for_next_level((int)$u['level'], (int)$u['dragonkills']);
+	return array(
+		"art"=>$art === null ? null : array(
 			"src"=>htmlspecialchars($art['src'], ENT_QUOTES, "UTF-8"),
 			"alt"=>htmlspecialchars($art['alt'], ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"),
 			"width"=>(string)$art['width'],
 			"height"=>(string)$art['height'],
-		));
-	}
-	$parts = array(sprintf(translate_inline("Level %s %s"), (int)$u['level'], $racename));
-	if ($alive) {
-		$parts[] = sprintf(translate_inline("%s turns"), $count($u['turns']));
-		$parts[] = sprintf(translate_inline("%s gold"), $count($u['gold']));
-	} else {
-		$parts[] = sprintf(translate_inline("%s torments"), $count($u['gravefights']));
-		$parts[] = sprintf(translate_inline("%s favor"), $count($u['deathpower']));
-	}
-	$subtitle = implode(" &middot; ", array_map($plain, $parts));
+		),
+		"name"=>(string)$u['name'],
+		"level"=>sprintf(translate_inline("Level %s %s"), (int)$u['level'], $racename),
+		"bars"=>array(
+			$alive ? $bar("health", resurrection_icon_html("Hitpoints"), "HP", $u['hitpoints'], $u['maxhitpoints'])
+				: $bar("soul", resurrection_icon_html("Soulpoints"), "Soul", $u['soulpoints'], $u['level'] * 5 + 50),
+			$bar("experience", resurrection_icon_html("Experience"), "XP", $u['experience'], $next),
+		),
+		"counts"=>array(
+			$alive ? $count(resurrection_icon_html("Turns"), "%s turns", $u['turns']) : $count(resurrection_icon_html("Torments"), "%s torments", $u['gravefights']),
+			$alive ? $count(resurrection_icon_html("Gold"), "%s gold", $u['gold']) : $count(resurrection_icon_html("Favor"), "%s favor", $u['deathpower']),
+			$count(resurrection_icon_html("Gems"), "%s gems", $u['gems']),
+		),
+	);
+}
 
-	$num = function ($value) { return (string)round((float)$value, 1); };
-	if ($alive) {
-		$bars = array(array("health", "Hitpoints", translate_inline("HP"), $u['hitpoints'], $u['maxhitpoints']));
-	} else {
-		$bars = array(array("soul", "Soulpoints", translate_inline("Soul"), $u['soulpoints'], $u['level'] * 5 + 50));
+/**
+ * The summary's two bars as HTML, through the template's phonebar part (Maintenance task 47).
+ *
+ * @param array $summary resurrection_character_summary()
+ * @return string
+ */
+function resurrection_summary_bars($summary){
+	$bars = "";
+	foreach ($summary["bars"] as $bar) {
+		$bar["label"] = resurrection_plain_text($bar["label"]);
+		$bars .= templatereplace("phonebar", $bar);
 	}
-	if ((int)$u['level'] >= 15) $bars[] = array("experience", "Experience", translate_inline("XP"), $u['experience'], null);
-	else $bars[] = array("experience", "Experience", translate_inline("XP"), $u['experience'], exp_for_next_level((int)$u['level'], (int)$u['dragonkills']));
-	$barstr = "";
-	foreach ($bars as $bar) {
-		list($kind, $icon, $label, $current, $max) = $bar;
-		$barstr .= templatereplace("phonebar", array(
-			"kind"=>$kind,
-			// The panel's icon for the bar: hitpoints (soulpoints when dead) and experience.
-			"icon"=>resurrection_icon_html($icon),
-			"label"=>$plain($label),
-			// The level cap has no maximum: the experience alone over a full bar, as the panel shows it.
-			"value"=>$max === null ? $num($current) : $num($current)." / ".$num($max),
-			"percent"=>$max === null ? "100" : resurrection_charpanel_percent($current, $max),
-		));
-	}
-	$barstr .= resurrection_levelready_html();
+	return $bars;
+}
+
+/**
+ * The compact character header a phone shows in place of the wordmark (Phase 5 task 8), through the template's
+ * phonehead part, or nothing (signed out). The race portrait, the name on one line,
+ * "Level 7 Elf · 14 turns · 1,247 gold" (torments and favor when dead), the mail control, and two compact bars.
+ */
+function resurrection_phonehead_html(){
+	$summary = resurrection_character_summary();
+	if ($summary === null) return "";
+	$parts = array($summary["level"]);
+	foreach (array_slice($summary["counts"], 0, 2) as $count) $parts[] = sprintf($count["format"], $count["number"]);
 	return templatereplace("phonehead", array(
-		"portrait"=>$portrait,
-		"name"=>$plain($u['name']),
-		"subtitle"=>$subtitle,
+		"portrait"=>$summary["art"] === null ? "" : templatereplace("phoneportrait", $summary["art"]),
+		"name"=>trim(resurrection_plain_text($summary["name"])),
+		"subtitle"=>implode(" &middot; ", array_map(function ($text) { return trim(resurrection_plain_text($text)); }, $parts)),
 		"mail"=>maillink(),
-		"bars"=>$barstr,
+		"bars"=>resurrection_summary_bars($summary).resurrection_levelready_html(),
 	));
+}
+
+/**
+ * The strip under the header (Maintenance task 47), through the template's strip part, or nothing (signed out, or a
+ * template without the part): the portrait, the name, "Level 8 Human", the two bars and the three counts, for the
+ * widths where the character panel is not beside the page. The stylesheet shows it there and nowhere else: from 601 to
+ * 900 on every page, from 901 to 1151 on a page with a menu. Where only a count's number shows, its words stay for a
+ * screen reader.
+ *
+ * @param bool $menu whether the page shows its menu
+ * @return string
+ */
+function resurrection_strip_html($menu){
+	global $template;
+	if (!isset($template['strip'], $template['stripportrait'], $template['stripcount'])) return "";
+	$summary = resurrection_character_summary();
+	if ($summary === null) return "";
+	$counts = "";
+	foreach ($summary["counts"] as $count) {
+		// The words around the number, each in its own element, so a translation may put the number anywhere.
+		$words = array_map(function ($word) {
+			return $word === "" ? "" : "<span class=\"rz-strip-word\">".resurrection_plain_text($word)."</span>";
+		}, explode("%s", $count["format"], 2) + array("", ""));
+		$counts .= templatereplace("stripcount", array("icon"=>$count["icon"],
+			"text"=>$words[0]."<b class=\"rz-strip-number\">".$count["number"]."</b>".$words[1]));
+	}
+	return templatereplace("strip", array(
+		"menu"=>$menu ? " rz-strip-menu" : "",
+		"portrait"=>$summary["art"] === null ? "" : templatereplace("stripportrait", $summary["art"]),
+		"name"=>trim(resurrection_plain_text($summary["name"])),
+		"level"=>trim(resurrection_plain_text($summary["level"])),
+		"bars"=>resurrection_summary_bars($summary),
+		"counts"=>$counts,
+	));
+}
+
+/**
+ * The menu and the title's way out (Maintenance task 47), from the navs buildnavs() built and the ways out it kept
+ * apart. In the menu every way out comes last, under the heading "Leave". The one \Resurrection\Ui\WayOut picked also
+ * stands beside the title: the same address, so the same one nav. To 900 wide the title's shows and that row does not,
+ * nor the heading when nothing else is under it (the class rz-navout); above, only the row. A page whose only link is
+ * its way out has no menu at all: the title's is the only one, at every width, and has the link's key.
+ *
+ * @param string $navs the page's other navs, as buildnavs() returned them
+ * @param list<array{row: string, nav: array{link: string, accesskey: string, text: string}, english: string, chosen: bool, label: string|null}> $leave
+ * @param bool $ad whether a module put something in the menu's {navad}
+ * @return array{0: string, 1: string} the menu's navs, and the way out beside the title
+ */
+function resurrection_wayout_menu($navs, $leave, $ad){
+	if (count($leave) == 0) return array($navs, "");
+	$alone = trim($navs) == "" && count($leave) == 1 && !$ad;
+	$title = ""; $rows = "";
+	$head = templatereplace("navhead", array("title"=>resurrection_plain_text(translate_inline(\Resurrection\Ui\WayOut::LEAVE, "nav"))));
+	foreach ($leave as $way) {
+		if (!$way['chosen']) {
+			$rows .= $way['row'];
+			continue;
+		}
+		// The nav's own text, whole, is what a screen reader hears; a translated one also shows whole, because where its
+		// place begins cannot be known.
+		$name = trim(full_sanitize((string)$way['nav']['text']));
+		$label = $way['label'] ?? ($name === $way['english'] ? \Resurrection\Ui\WayOut::label($name) : $name);
+		$title = templatereplace("wayout", array("link"=>$way['nav']['link'], "accesskey"=>$alone ? $way['nav']['accesskey'] : "",
+			"name"=>htmlspecialchars($name, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"),
+			"label"=>htmlspecialchars($label, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8")));
+		$rows .= "<div class=\"rz-navout\">".(count($leave) == 1 ? $head : "").$way['row']."</div>\n";
+	}
+	if ($alone) return array("", $title);
+	return array($navs.(count($leave) == 1 ? "" : $head).$rows, $title);
 }
 
 /**
  * The phone's bottom tab bar (Phase 5 task 8), through the template's tabbar and tab parts, or nothing: on operator
  * pages, and on popups (their parts have no {tabbar}). Every tab is an anchor on this
  * page, never a link to another page, so it can never break forced navigation: Go jumps to the page's navs (only when
- * the page shows the nav column), Character to the character panel (signed in), Talk to the page's commentary (only
- * when commentary was rendered: resurrection_talk_anchor()), More to the section with MoTD, Petition for Help and,
- * where allowed, Credits.
+ * the page shows the nav column), Talk to the page's commentary (only when commentary was rendered:
+ * resurrection_talk_anchor()), Character to the character panel (signed in), More to the section with MoTD, Petition
+ * for Help and, where allowed, Credits: the order of the page (Maintenance task 47; until then Character came before
+ * Talk). Each has an icon over its word, drawn as the header controls' are.
  *
  * @param bool $navs whether the page shows its nav column
  * @return string
  */
 function resurrection_tabbar_html($navs){
-	global $session, $resurrection_talk;
+	global $session, $template, $resurrection_talk;
 	if (resurrection_page_kind() === \Resurrection\Ui\Art::OPERATOR) return "";
 	$tabs = array();
 	if ($navs) $tabs["rz-nav"] = "Go";
-	if (!empty($session['loggedin']) && !empty($session['user']['loggedin'])) $tabs["rz-character"] = "Character";
 	if (!empty($resurrection_talk)) $tabs["rz-talk"] = "Talk";
+	if (!empty($session['loggedin']) && !empty($session['user']['loggedin'])) $tabs["rz-character"] = "Character";
 	$tabs["rz-more"] = "More";
 	$out = "";
 	foreach ($tabs as $target=>$label) {
-		$out .= templatereplace("tab", array("target"=>$target,
-			"label"=>htmlspecialchars(trim(full_sanitize(translate_inline($label, "common"))), ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8")));
+		$parts = array("target"=>$target,
+			"label"=>htmlspecialchars(trim(full_sanitize(translate_inline($label, "common"))), ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"));
+		// A template from before the icons (a host's own copy) has no {icon}: its tabs keep their words alone.
+		if (strpos($template['tab'] ?? '', '{icon}') !== false) $parts["icon"] = resurrection_tab_icon($target);
+		$out .= templatereplace("tab", $parts);
 	}
 	// The static script that marks the tab whose section is in view; every tab works without it.
 	return templatereplace("tabbar", array("tabs"=>$out))."<script src=\"".\Resurrection\Ui\AssetUrl::versioned('assets/ui/tabs.js')."\" defer></script>";
+}
+
+/**
+ * A tab's icon (Maintenance task 47), 22px, in the header controls' line style: a signpost for Go, a speech bubble for
+ * Talk, a person for Character, three lines for More. Decorative: the tab's word stays under it.
+ *
+ * @param string $target the id the tab jumps to
+ * @return string
+ */
+function resurrection_tab_icon($target){
+	$shapes = array(
+		"rz-nav" => "<path d='M12 21V4'/><path d='M12 5h6l2.5 2.5L18 10h-6z'/><path d='M12 11H6l-2.5 2.5L6 16h6z'/>",
+		"rz-talk" => "<path d='M4 5h16v11H10l-5 4v-4H4z'/>",
+		"rz-character" => "<circle cx='12' cy='8' r='4'/><path d='M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6'/>",
+		"rz-more" => "<path d='M5 7h14M5 12h14M5 17h14'/>",
+	);
+	if (!isset($shapes[$target])) return "";
+	return "<svg class='rz-tab-icon' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8'"
+		." stroke-linecap='round' stroke-linejoin='round' aria-hidden='true' focusable='false'>{$shapes[$target]}</svg>";
 }
 
 /**

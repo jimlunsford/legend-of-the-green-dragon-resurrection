@@ -203,10 +203,11 @@ class AccountMailHttpTests(unittest.TestCase):
         self.assertPage(status, headers, body, 400)
         self.assertAccountHeaders(headers)
         self.assertIn(EXPIRED, text(body), label)
-        # The page as it is, less the footer's clock and timings (the query count is kept).
+        # The page as it is, less the footer's clock; it shows no timings and no query count to anyone (maintenance task 47).
+        self.assertIn('<span class="rz-pagegen"></span>', body, label)
+        self.assertNotIn('Page gen', body, label)
         body = re.sub(r'Next new day in [^<]*', 'Next new day in N', body)
-        body = re.sub(r'\?c=\d+-\d+', '?c=N', body)
-        return re.sub(r'Page gen: [0-9.]+s / (\d+) queries \([0-9.]+s\), Ave: [0-9.]+s - [0-9.]+/\d+', r'\1 queries', body)
+        return re.sub(r'\?c=\d+-\d+', '?c=N', body)
 
     def send_test_mail(self, client, headers=None):
         """Send a test mail from the section; returns its token, read from the captured message."""

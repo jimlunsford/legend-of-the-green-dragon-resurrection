@@ -382,7 +382,8 @@ class AccountRecoveryHttpTests(unittest.TestCase):
         other, status, _ = self.sign_in('RoundTripPlayer', PASSWORD)
         self.assertEqual(303, status)
         before = self.row(acctid)
-        self.assertIn('Return to the game', text(other.request('account.php?op=forgot')[2]))
+        # The page's only link is its way out, beside the title (maintenance task 47): "The game", by its whole name.
+        self.assertRegex(other.request('account.php?op=forgot')[2], r'<a class="rz-wayout" href="village\.php[^"]*"[^>]* aria-label="Return to the game">')
         # A request with a forged Host: the link still comes from serverurl.
         forged = {'Host': 'evil.example.net:8443', 'X-Forwarded-Host': 'evil.example.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '203.0.113.9'}
         token = self.link('RoundTripPlayer', forged)

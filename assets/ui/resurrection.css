@@ -6,7 +6,7 @@
   used in a media query. Plain CSS, no build step, no request outside the game.
 */
 @import url('fonts.css?v=9cdede330893');
-@import url('tokens.css?v=1983844ac2bf');
+@import url('tokens.css?v=5db30618a122');
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -165,6 +165,87 @@ pre { max-width: 100%; overflow-x: auto; }
 .rz-main { flex: 999 1 560px; min-width: 0; }
 .rz-character { flex: 1 1 var(--width-character-min); max-width: var(--width-character-max); min-width: 0; }
 
+/*
+  A signed-in player's page (Maintenance task 47): the title with the way out beside it, the picture, the menu and the
+  story stand in the page's main part in the order they are read, at every width, so the Tab key and a screen reader
+  meet them as the eye does. On a page with a menu the main part is a grid of two columns above --breakpoint-stack: the
+  menu, as wide as it was, beside the rest; it spans every row, and the last row takes what a long menu needs, so no gap
+  opens under the title. With no menu, one column.
+
+  Whether the character panel stands beside the page goes by the same media queries as the strip (Maintenance task 48),
+  never by whether it fits: with a menu from 1152px, without one from 901px, the main part gives up what a browser's own
+  scrollbar takes (its basis is 0, so the panel never wraps); below those the panel is under the page and the strip shows.
+*/
+.rz-main-player { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.rz-main-player > * { grid-column: 1 / -1; min-width: 0; }
+.rz-main-player > .rz-title { grid-column: 1; }
+.rz-main-player > .rz-wayout { grid-column: 2; }
+/* Its place is its place in the source: the order the signed-out frame gives its nav column does not count here. */
+.rz-main-player > .rz-nav { order: 0; max-width: none; }
+@media (min-width: 901px) {
+  .rz-main-player { flex-basis: 0; }
+  .rz-main-menu {
+    grid-template-columns: var(--width-nav-min) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--space-gutter);
+  }
+  .rz-main-menu > .rz-title { grid-area: 1 / 2; }
+  .rz-main-menu > .rz-scene { grid-area: 2 / 2; }
+  .rz-main-menu > .rz-content { grid-area: 3 / 2; align-self: start; }
+  .rz-main-menu > .rz-nav { grid-area: 1 / 1 / -1; align-self: start; }
+  /* Here the way out is the menu's last row only. */
+  .rz-main-menu > .rz-wayout { display: none; }
+}
+@media (min-width: 901px) and (max-width: 1151px) { .rz-main-menu { flex-basis: 100%; } }
+
+/* The way out beside the title: a 44px outlined control, as the header's are, with a chevron before its place. */
+.rz-wayout {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 2px;
+  min-height: var(--touch-target);
+  max-width: 45vw;
+  margin: -8px 0 8px 12px;
+  padding: 0 14px 0 8px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.rz-wayout:hover { border-color: var(--accent); color: var(--accent-hover); }
+.rz-wayout-icon { flex: none; }
+.rz-wayout-label { min-width: 0; overflow-wrap: anywhere; }
+
+/*
+  The strip (Maintenance task 47), under the header where the character panel is not beside the page: from 601 to 900px
+  on every signed-in page, from 901 to 1151px on a page with a menu (.rz-strip-menu). The phone has its own header, and
+  above those widths the panel stands beside the page (the rule above): always one of the two, never both or neither.
+*/
+.rz-strip { display: none; background: var(--header); border-bottom: 1px solid var(--border); }
+@media (min-width: 901px) and (max-width: 1151px) { .rz-strip-menu { display: block; } }
+.rz-strip-inner { display: flex; align-items: center; gap: 12px 20px; max-width: var(--width-container); margin: 0 auto; padding: 8px var(--space-side); }
+.rz-strip-img { display: block; flex: none; width: var(--portrait-width-strip); height: auto; }
+.rz-strip-id { flex: 0 1 auto; min-width: 0; max-width: 32%; }
+.rz-strip-name { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--font-display); font-weight: var(--weight-display-bold); line-height: 1.25; }
+.rz-strip-level { margin: 0; color: var(--muted); font-size: var(--size-small); line-height: 1.35; }
+.rz-strip-bars { display: flex; flex: 1 1 0; gap: 20px; min-width: 0; }
+.rz-strip-bars .rz-phonebar { flex: 1 1 0; }
+.rz-strip-counts { display: flex; flex: none; gap: 16px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--size-panel-sub); white-space: nowrap; }
+.rz-strip-counts .rz-labelicon { margin-right: 4px; }
+.rz-strip-number { color: var(--text); font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; }
+
+/* A compact bar, in the strip and in the phone's header. */
+.rz-phonebar { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rz-phonebar-text { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--size-small); }
+.rz-phonebar-label { color: var(--muted); }
+.rz-phonebar-value { color: var(--text); font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rz-phonebar-track { height: var(--bar-height-compact); background: var(--track); border-radius: var(--radius-bar); overflow: hidden; }
+.rz-phonebar-fill { height: 100%; max-width: 100%; border-radius: var(--radius-bar); background: var(--health); }
+.rz-phonebar-experience .rz-phonebar-fill { background: var(--accent); }
+
 .rz-card {
   background: var(--panel);
   border: 1px solid var(--border);
@@ -188,6 +269,10 @@ pre { max-width: 100%; overflow-x: auto; }
 }
 .rz-navhead:first-child { margin-top: 4px; }
 .rz-navhead span { color: inherit; }
+
+/* The way out's row (Maintenance task 47), after the page's other rows, with its heading when it is the only one there. */
+.rz-navout { display: contents; }
+* + .rz-navout > .rz-navhead:first-child { margin-top: 16px; }
 
 .rz-navhelp { padding: 4px 12px; color: var(--muted); font-size: var(--size-small); }
 
@@ -271,6 +356,16 @@ pre { max-width: 100%; overflow-x: auto; }
   background: var(--raised);
 }
 .rz-scene-img { display: block; width: 100%; max-width: none; height: 100%; object-fit: cover; object-position: center; }
+/*
+  On a signed-in player's page (Maintenance task 47) the picture is shorter, --scene-height-player tall
+  (--scene-height-player-phone on a phone), and cropped near its top, where the faces are; the village lower, where its
+  houses are. It is the top of the story's card: one card in two parts. Below --breakpoint-stack a page's menu stands
+  between them, and each is a card of its own.
+*/
+.rz-main-player > .rz-scene { height: var(--scene-height-player); margin: 0; border: 1px solid var(--border); border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+.rz-main-player > .rz-scene ~ .rz-content { border-top: 0; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
+.rz-main-player > .rz-scene .rz-scene-img { object-position: center 12%; }
+.rz-main-player > .rz-scene .rz-scene-img[src^="assets/scenes/village."] { object-position: center 70%; }
 
 .rz-content h1, .rz-content h2, .rz-content h3, .rz-content h4 {
   font-family: var(--font-display);
@@ -567,6 +662,52 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-button-danger, input.rz-button-danger { border-color: var(--damage); color: var(--damage); }
 .rz-button-danger:hover, input.rz-button-danger:hover { border-color: var(--damage); color: var(--text); }
 
+/*
+  The small page (Maintenance task 48): a refusal, a place that is not there any more, logging out. Its message in the
+  larger text, then the one wide button, a link or a form's, 56px tall and as wide as the story, with a second line under
+  its words where it has one (.rz-two); then the quiet links (.rz-also).
+*/
+.rz-small { margin: 0 0 24px; font-size: var(--size-body); line-height: 1.55; text-wrap: pretty; overflow-wrap: anywhere; }
+.rz-small textarea { box-sizing: border-box; width: 100%; max-width: 40rem; }
+.rz-next { margin: 0 0 20px; }
+.rz-content > .rz-next:last-child, .rz-content > .rz-also:last-child { margin-bottom: 0; }
+.rz-content .rz-next .button { display: flex; width: 100%; min-height: 56px; box-sizing: border-box; margin: 0; padding: 6px 14px; font-size: 18px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.rz-two { display: grid; min-width: 0; line-height: 1.3; }
+.rz-two b { font-weight: var(--weight-ui-bold); font-size: 18px; }
+.rz-two small { font-size: 14px; font-weight: 400; }
+.rz-also { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.rz-content .rz-also a { display: flex; align-items: center; min-height: var(--touch-target); box-sizing: border-box; padding: 0 12px; border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); font-family: var(--font-ui); font-size: 15px; text-decoration: none; }
+.rz-content .rz-also a:hover { border-color: var(--accent); color: var(--accent-hover); }
+
+/*
+  What just happened (Maintenance task 48, lib/what_happened.php). The done note: one line, a green edge. The answer: a
+  box with a gold edge, or the damage color's for something lost, with the game's lines and what they brought or cost.
+*/
+.rz-donenote { margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--health); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: 16px; font-weight: var(--weight-ui-bold); overflow-wrap: anywhere; }
+.rz-answer { margin: 0 0 16px; padding: 16px; background: var(--header); border: 1px solid var(--accent); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-content .rz-answer h2 { margin: 0 0 4px; color: var(--accent); font-size: 20px; }
+.rz-answer p { margin: 0 0 12px; line-height: 1.45; }
+.rz-answer > :last-child { margin-bottom: 0; }
+.rz-answer-lost { border-color: var(--damage); }
+.rz-content .rz-answer-lost h2 { color: var(--damage); }
+.rz-gains { display: flex; flex-wrap: wrap; gap: 8px 40px; margin: 0; padding: 0; list-style: none; }
+.rz-gains li { display: flex; align-items: center; gap: 10px; }
+.rz-gain-icon { flex: none; }
+.rz-gain-text { min-width: 0; }
+.rz-gain-number { display: block; font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rz-gain-words { display: block; color: var(--muted); font-size: 14px; line-height: 1.3; }
+
+/*
+  The card that asks first (Maintenance task 48; resurrection_staff_question()): raised, a border, the question its
+  heading, the button that acts outlined in the damage color with Cancel beside it. The buttons stand on the page's
+  darker panel, so that their outlines keep 3:1 on the raised card.
+*/
+.rz-ask { max-width: 640px; box-sizing: border-box; margin: 0 0 16px; padding: 20px; background: var(--raised); border: 1px solid var(--input-border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-content .rz-ask h2 { margin: 0 0 8px; font-size: 24px; }
+.rz-ask p { margin: 0 0 12px; }
+.rz-askbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+.rz-content .rz-askbar .button { min-height: 52px; box-sizing: border-box; margin: 0; padding: 0 24px; background: var(--panel); font-size: 17px; font-weight: var(--weight-ui-bold); }
+
 /* A button drawn as a link (the editors' delete): the link's look, the button's focus ring. */
 .rz-link-button, .rz-link-button:hover {
   display: inline;
@@ -627,6 +768,12 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
   overflow-wrap: anywhere;
 }
 .rz-character-inner:empty { display: none; }
+/* Signed out, who is playing (Maintenance task 47): a heading, then a name a line. */
+.rz-character-inner:has(> .rz-playing) { gap: 10px; }
+.rz-playing { margin: 0; font-family: var(--font-display); font-weight: var(--weight-display-bold); font-size: var(--size-ui); line-height: 1.3; }
+.rz-playing-names { margin: 0; padding: 0; list-style: none; }
+.rz-playing-names li { padding: 6px 0; line-height: 1.3; }
+.rz-playing-none { margin: 0; color: var(--muted); }
 /* An operator page (Phase 6 task 5a) has no character panel: the content takes the column's space. */
 .rz-character:has(> .rz-character-inner:empty) { display: none; }
 
@@ -665,7 +812,9 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
   border-top: 1px solid var(--border);
 }
 .rz-stathead + .rz-statrow { border-top: 0; }
-.rz-statlabel { color: var(--muted); }
+.rz-statlabel { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+/* A companion's "172/180" stays on one line; a long name wraps instead (Maintenance task 47). */
+.rz-numbers { white-space: nowrap; }
 .rz-statvalue { text-align: right; font-weight: var(--weight-ui-bold); overflow-wrap: anywhere; min-width: 0; }
 .rz-statbuff { overflow-wrap: anywhere; }
 
@@ -697,9 +846,10 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-statsub { margin: 0; color: var(--muted); font-size: var(--size-panel-sub); }
 
 .rz-statbar { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.rz-statbar-text { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rz-statbar-text { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
 .rz-statbar-label { color: var(--muted); }
-.rz-statbar-value { color: var(--text); font-weight: var(--weight-ui-bold); text-align: right; overflow-wrap: anywhere; min-width: 0; }
+/* A bar's numbers stay on one line (Maintenance task 47): where they do not fit beside the label they go under it. */
+.rz-statbar-value { margin-left: auto; color: var(--text); font-weight: var(--weight-ui-bold); text-align: right; white-space: nowrap; }
 .rz-statbar-track { height: var(--bar-height); background: var(--track); border-radius: var(--radius-bar); overflow: hidden; }
 .rz-statbar-fill { height: 100%; max-width: 100%; border-radius: var(--radius-bar); background: var(--health); }
 .rz-statbar-experience .rz-statbar-fill { background: var(--accent); }
@@ -769,25 +919,26 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-equiprow-value { color: var(--text); font-weight: var(--weight-ui-bold); text-align: right; overflow-wrap: anywhere; min-width: 0; }
 
 /*
-  The character panel's icons (task 13): 16px before a tile's, bar's or equipment row's label and the Buffs and
-  Companions headings, 6px from the text, centered on its line. Decorative: the label carries the meaning.
+  The character panel's icons (task 13): 20px (16px until Maintenance task 47) before a tile's, bar's or equipment row's
+  label and the Buffs and Companions headings, 6px from the text, centered on its line. Decorative: the label carries
+  the meaning.
 */
 .rz-labelicon {
   display: inline-block;
   width: var(--icon-size-label);
   height: var(--icon-size-label);
   margin-right: 6px;
-  vertical-align: -3px;
+  vertical-align: -5px;
 }
 /*
-  A stat tile's label is one uppercase word: TORMENTS, the longest, is 86px of text, 108px with its icon. In a tile
+  A stat tile's label is one uppercase word: TORMENTS, the longest, is 86px of text, 110px with its icon. In a tile
   narrower than that (the desktop's character column at its narrowest) the icon stands on its own line above the
   label, in every tile alike, so no tile breaks between the icon and its word; in a wider tile it sits before the label.
 */
 .rz-stattile { container-type: inline-size; }
 .rz-stattile .rz-labelicon { display: block; margin: 0 0 4px; }
 @container (min-width: 110px) {
-  .rz-stattile .rz-labelicon { display: inline-block; margin: 0 6px 0 0; }
+  .rz-stattile .rz-labelicon { display: inline-block; margin: 0 4px 0 0; }
 }
 
 /* Footer */
@@ -1463,14 +1614,31 @@ a.hotmotd { color: var(--accent); }
 
 /*
   Below --breakpoint-stack (900px) each column takes the full width, in the phone's order (Phase 5 task 8): the page's
-  content first, then its navs, then the character panel. The order is CSS only; the page keeps its desktop source
-  order (the nav before the content, with the skip link).
+  content first, then its navs, then the character panel. On a signed-in player's page (Maintenance task 47) the navs
+  are inside the main part, before the story, in the source's own order. Elsewhere (signed out) the order is CSS only:
+  the page keeps its desktop source order (the nav before the content, with the skip link).
 */
 @media (max-width: 900px) {
   .rz-nav, .rz-main, .rz-character { flex: 1 1 100%; max-width: none; }
   .rz-main { order: 1; }
   .rz-nav { order: 2; }
   .rz-character { order: 3; }
+  /*
+    A player's page (Maintenance task 47): the picture, the menu and the story are three cards, the menu's rows in two
+    columns. The way out is beside the title, so its row is not in the menu.
+  */
+  .rz-main-menu > .rz-scene { margin-bottom: 16px; border-radius: var(--radius-panel); }
+  .rz-main-menu > .rz-nav { margin-bottom: 16px; }
+  .rz-main-menu > .rz-scene ~ .rz-content { border-top: 1px solid var(--border); border-radius: var(--radius-panel); }
+  .rz-main-menu .rz-nav-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+  .rz-main-menu .rz-navhead, .rz-main-menu .rz-navhelp { grid-column: 1 / -1; }
+  .rz-navout { display: none; }
+  /* The strip: the counts show their icon and number; their words stay for a screen reader. */
+  .rz-strip { display: block; }
+  .rz-strip-inner { gap: 12px 14px; }
+  .rz-strip-bars { gap: 14px; }
+  .rz-strip-counts { gap: 10px; }
+  .rz-strip-word { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   /* Game Settings (Maintenance task 11): the setup checklist above the update check's status. */
   .rz-settings-top { grid-template-columns: minmax(0, 1fr); }
   /* The staff shell (Maintenance task 13): the Menu, at the top, above the content. */
@@ -1481,6 +1649,14 @@ a.hotmotd { color: var(--accent); }
 
 /* Below --breakpoint-phone (600px): phone spacing and type, and the phone chrome (task 8). */
 @media (max-width: 600px) {
+  .rz-small { margin-bottom: 16px; font-size: var(--size-body-phone); line-height: 1.5; }
+  .rz-two small { font-size: 13px; }
+  .rz-also { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rz-content .rz-also a { justify-content: center; padding: 0 6px; text-align: center; }
+  .rz-answer { padding: 12px 14px; }
+  .rz-answer p { margin-bottom: 8px; }
+  .rz-content .rz-askbar .button { flex: 1 1 100%; }
+
   .rz-header-inner, .rz-footer-inner { padding-left: var(--space-side-phone); padding-right: var(--space-side-phone); }
   /* The header controls fit one row: icons with their badges; the labels stay as aria-labels. */
   .rz-header-actions { flex-wrap: nowrap; }
@@ -1506,6 +1682,13 @@ a.hotmotd { color: var(--accent); }
     compact character header below, with its own portrait, and the header's portrait slot stays hidden.
   */
   .rz-header-inner { column-gap: 12px; }
+  /* A player's page (Maintenance task 47): a shorter picture, and 12px between its cards. The strip is the header here. */
+  .rz-main-player > .rz-scene { height: var(--scene-height-player-phone); margin: 0; }
+  /* A list too wide for the screen (the warrior list) scrolls in the story's card, never the page. */
+  .rz-main-player > .rz-content { overflow-x: auto; }
+  .rz-main-menu > .rz-scene, .rz-main-menu > .rz-nav { margin-bottom: 12px; }
+  .rz-wayout { padding: 0 12px 0 6px; }
+  .rz-strip { display: none; }
   .rz-character .rz-portrait, .rz-statportrait { display: none; }
   .rz-statsection, .rz-statcard, .rz-character-inner:not(:has(.rz-stats)) { padding: var(--space-panel-phone); }
   .rz-footer-meta { text-align: left; }
@@ -1692,13 +1875,6 @@ a.hotmotd { color: var(--accent); }
   .rz-phonehead-mail { flex: 0 0 auto; }
   .rz-phonehead-mail .rz-control { display: inline-flex; }
   .rz-phonehead-bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .rz-phonebar { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .rz-phonebar-text { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--size-small); }
-  .rz-phonebar-label { color: var(--muted); }
-  .rz-phonebar-value { color: var(--text); font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .rz-phonebar-track { height: var(--bar-height-compact); background: var(--track); border-radius: var(--radius-bar); overflow: hidden; }
-  .rz-phonebar-fill { height: 100%; max-width: 100%; border-radius: var(--radius-bar); background: var(--health); }
-  .rz-phonebar-experience .rz-phonebar-fill { background: var(--accent); }
   /* The ready-to-challenge line (task 20) spans both bars; its link is a 44 px tap target, as every link here is. */
   .rz-phonehead-bars .rz-levelready { grid-column: 1 / -1; }
   .rz-levelready-link { display: inline-flex; align-items: center; min-height: var(--touch-target); }
@@ -1748,7 +1924,7 @@ a.hotmotd { color: var(--accent); }
 
   /*
     The bottom tab bar: fixed, four equal tabs (fewer when a page has no navs, no commentary or no character), each an
-    anchor on this page. The page is padded so the footer is never under the bar, the safe area included.
+    anchor on this page, an icon over its word (Maintenance task 47). The page is padded so the footer is never under the bar, the safe area included.
   */
   .rz-tabbar {
     display: flex;
@@ -1764,14 +1940,18 @@ a.hotmotd { color: var(--accent); }
   .rz-tab {
     flex: 1 1 0;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 2px;
     min-height: var(--tab-height);
     color: var(--muted);
     font-size: var(--size-small);
     font-weight: var(--weight-ui-bold);
+    line-height: 1.2;
     text-decoration: none;
   }
+  .rz-tab-icon { width: var(--icon-size-tab); height: var(--icon-size-tab); flex: none; }
   .rz-tab:hover, .rz-tab-current { color: var(--accent); }
   .rz-page:has(.rz-tabbar) { padding-bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom)); }
   #rz-nav, #rz-character, #rz-more, #rz-talk { scroll-margin-top: 12px; }

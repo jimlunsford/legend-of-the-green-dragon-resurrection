@@ -284,7 +284,7 @@ function cities_dohook($hookname,$args){
 			addcharstat("Home City", get_module_pref("homecity"));
 			$args = modulehook("count-travels", array('available'=>0,'used'=>0));
 			$free = max(0, $args['available'] - $args['used']);
-			addcharstat("Extra Info");
+			// Under Home City, in the one card (Maintenance task 47; until then in a card of its own, Extra Info).
 			addcharstat("Free Travel", $free);
 		}
 		break;

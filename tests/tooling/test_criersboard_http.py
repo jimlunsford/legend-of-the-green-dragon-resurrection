@@ -263,7 +263,13 @@ class CriersBoardHttpTests(unittest.TestCase):
         self.assertIn('Nothing was changed.', words)
         self.assertIn('Your notice, not pinned:', words)
         self.assertRegex(body, r'<textarea id="rz-kept-0" readonly rows="4" cols="60">\nOne too many &lt;i&gt;notes&lt;/i&gt;</textarea>')
-        self.assertIn('Return to the board', words)
+        # The refusal's one link, its way out, is the wide button under the notice, by its whole name (maintenance task 48;
+        # until then it stood beside the title), and nowhere else: not beside the title, and no menu.
+        self.assertRegex(body, r'<div class="rz-next"><a href="' + BOARD_AGAIN + r'[^"]*"[^>]* class="button rz-button-primary">Return to the board</a></div>')
+        self.assertEqual(1, len(re.findall(r'href="' + BOARD_AGAIN, body)))
+        self.assertNotRegex(body, r'class="rz-wayout"|<nav class="rz-nav"')
+        # The game's own line in front keeps its color code: the message is the caller's, whole.
+        self.assertIn("<span class='colLtRed'>Your notice was not pinned", body)
         self.assertEqual(rows, self.rows())
         # Deleting the notice: Barnaby's line; its reply goes with it.
         _, body = self.page(client, self.link(body, BOARD_AGAIN))

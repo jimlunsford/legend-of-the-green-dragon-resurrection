@@ -45,7 +45,7 @@ EXEMPT = [
     ('about.php', r'span\.colDkGreen > a$', r'^https?://',
      "about.php's credits: the links inside its 1.1.2 paragraphs (\"by Seth Able Robinson\", \"under a Creative Commons "
      "License\", \"at DragonPrime\"), whose markup stays 1.1.2's byte for byte"),
-    ('about.php', r'(?:section\.rz-about-section|div\.rz-card\.rz-content) > p > a$',
+    ('about.php', r'(?:section\.rz-about-section|div(?:#rz-content)?\.rz-card\.rz-content) > p > a$',
      r'^https://(?:jimlunsford\.com$|phoenix233\.com$|freecountrygame\.com/$|bonumark\.org/$|onlyempowerment\.com/$|'
      r'github\.com/jimlunsford/(?:proof$|legend-of-the-green-dragon-resurrection(?:$|/blob/)))',
      "about.php's own sentences since maintenance task 22: the About page's two sections (Jim's words since maintenance "

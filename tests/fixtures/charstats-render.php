@@ -10,6 +10,8 @@
  * "mount": {"mountname": ...}, "tempstats": {"attack": 2}, "translations": {"Text": "Translated"},
  * "specialties": {"MP": "Mystical Powers"}, "module": [["addcharstat", "Label"], ["addcharstat", "Label", "value"],
  * ["setcharstat", "Section", "Label", "value"]]}. The "module" calls run in the charstats hook, as a module's would.
+ * With "online": ["`^Name", ...] (maintenance task 47) it is the signed-out list instead, those accounts playing; with
+ * "onlinelist": {"handled": true, "count": 2, "list": "..."} a module answers the onlinecharlist hook.
  * Prints JSON: the panel's HTML, anything printed while rendering it, and the hooks the panel called (after the template's).
  */
 $input = json_decode((string)stream_get_contents(STDIN), true);
@@ -40,8 +42,18 @@ function modulehook($name, $args = [], $allowinactive = false, $only = false) {
     if ($name === 'specialtynames') {
         foreach ($input['specialties'] ?? [] as $code => $specialty) { $args[$code] = translate_inline($specialty); }
     }
+    if ($name === 'onlinecharlist' && isset($input['onlinelist'])) { $args = $input['onlinelist']; }
     return $args;
 }
+/** The signed-out list's query and its stores: the accounts named in "online"; nothing kept. */
+function datacache($name, $duration = 60) { return false; }
+function updatedatacache($name, $data) { return false; }
+function savesetting($name, $value) { global $saved; $saved[$name] = $value; return true; }
+function db_prefix($table) { return $table; }
+function db_query($sql, $die = true, $values = []) { global $input; return new ArrayIterator(array_map(fn (string $name) => ['name' => $name], $input['online'] ?? [])); }
+function db_num_rows($result) { return count($result); }
+function db_fetch_assoc($result) { $row = $result->current(); $result->next(); return $row ?? false; }
+function db_free_result($result) { return true; }
 
 require 'lib/constants.php';
 require 'lib/output.php';
@@ -50,7 +62,9 @@ require 'lib/tempstat.php';
 require 'lib/template.php';
 require 'lib/pageparts.php';
 
-$session = ['loggedin' => true, 'user' => $input['user'], 'bufflist' => $input['bufflist'] ?? []];
+$saved = [];
+$session = isset($input['online']) || isset($input['onlinelist']) ? ['loggedin' => false, 'user' => ['loggedin' => false]]
+    : ['loggedin' => true, 'user' => $input['user'], 'bufflist' => $input['bufflist'] ?? []];
 $companions = $input['companions'] ?? [];
 $playermount = $input['mount'] ?? [];
 foreach ($input['tempstats'] ?? [] as $name => $value) {
@@ -63,5 +77,5 @@ $hooks = [];
 ob_start();
 $html = charstats();
 $printed = (string)ob_get_clean();
-echo json_encode(['html' => $html, 'output' => $printed . ($output ?? ''), 'hooks' => $hooks],
+echo json_encode(['html' => $html, 'output' => $printed . ($output ?? ''), 'hooks' => $hooks, 'saved' => $saved],
     JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);

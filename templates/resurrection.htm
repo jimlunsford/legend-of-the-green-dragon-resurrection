@@ -21,12 +21,12 @@
  </div>
  {phonehead}
 </header>
-<div class="rz-frame">
+{strip}<div class="rz-frame">
  <div class="rz-columns">
   {navstart}{navad}{nav}{navend}
-  <main class="rz-main" id="rz-content">
-   <h1 class="rz-title">{title}</h1>
-   {pagenav}<div class="rz-card rz-content">{scene}{verticalad}{bodyad}
+  <main class="rz-main{mainclass}"{mainid}>
+   <h1 class="rz-title">{title}</h1>{wayout}
+   {pagenav}{pagescene}{pagemenu}<div class="rz-card rz-content"{storyid}>{scene}{verticalad}{bodyad}
 <!--!footer-->
    </div>
   </main>
@@ -102,6 +102,7 @@
 <!--!navitem--><a href="{link}" {accesskey} class="rz-navitem nav" {popup}><span class="rz-key" aria-hidden="true">{key}</span><span class="rz-navlabel">{text}</span></a>
 <!--!navstart--><nav class="rz-nav" id="rz-nav" aria-label="Navigation"><div class="rz-card rz-nav-panel">
 <!--!navend--></div></nav>
+<!--!wayout--><a class="rz-wayout" href="{link}"{accesskey} aria-label="{name}"><svg class="rz-wayout-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg><span class="rz-wayout-label">{label}</span></a>
 <!--!staffmark--><span class="rz-staffmark">{text}</span>
 <!--!staffnavstart--><div class="rz-staffside"><details class="rz-staffmenu"><summary class="rz-staffmenu-toggle"><span class="rz-staffmenu-label">{menu}</span></summary><nav class="rz-staffnav" id="rz-staffnav" aria-label="{label}">
 <!--!staffnavend--></nav></details></div>
@@ -122,8 +123,11 @@
 <!--!phonehead--><div class="rz-phonehead"><div class="rz-phonehead-top">{portrait}<div class="rz-phonehead-id"><p class="rz-phonehead-name">{name}</p><p class="rz-phonehead-sub">{subtitle}</p></div><div class="rz-phonehead-mail">{mail}</div></div><div class="rz-phonehead-bars">{bars}</div></div>
 <!--!phoneportrait--><img class="rz-phonehead-img" src="{src}" alt="{alt}" width="{width}" height="{height}">
 <!--!phonebar--><div class="rz-phonebar rz-phonebar-{kind}"><div class="rz-phonebar-text"><span class="rz-phonebar-label">{icon}{label}</span><span class="rz-phonebar-value">{value}</span></div><div class="rz-phonebar-track" aria-hidden="true"><div class="rz-phonebar-fill rz-fill-{percent}"></div></div></div>
+<!--!strip--><div class="rz-strip{menu}"><div class="rz-strip-inner">{portrait}<div class="rz-strip-id"><p class="rz-strip-name">{name}</p><p class="rz-strip-level">{level}</p></div><div class="rz-strip-bars">{bars}</div><ul class="rz-strip-counts">{counts}</ul></div></div>
+<!--!stripportrait--><img class="rz-strip-img" src="{src}" alt="{alt}" width="{width}" height="{height}">
+<!--!stripcount--><li class="rz-strip-count">{icon}{text}</li>
 <!--!tabbar--><nav class="rz-tabbar" aria-label="Sections">{tabs}</nav>
-<!--!tab--><a class="rz-tab" href="#{target}">{label}</a>
+<!--!tab--><a class="rz-tab" href="#{target}">{icon}<span class="rz-tab-label">{label}</span></a>
 <!--!battle--><div class="rz-battle">{screen}</div>
 <!--!fighters--><div class="rz-fighters">{cards}</div>
 <!--!fighter--><section class="rz-fighter rz-fighter-{kind}{state}"><div class="rz-fighter-id">{portrait}<div class="rz-fighter-text"><h2 class="rz-fighter-name">{name}</h2><p class="rz-fighter-sub">{sub}</p></div></div>{hp}</section>

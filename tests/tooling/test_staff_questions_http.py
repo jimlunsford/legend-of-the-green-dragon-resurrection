@@ -52,9 +52,11 @@ import test_staff_shell_http as shell  # noqa: E402
 MEGA, PLAYER, TRANSLATOR = 'QuestionsMega', 'QuestionsPlayer', 'QuestionsTranslator'
 MARKER = 'q20-' + hashlib.sha256(os.urandom(16)).hexdigest()[:10]
 MODULES = ('dag', 'drinks')
-QUESTION = re.compile(r"<section class='rz-module-confirm rz-staff-question' aria-labelledby='rz-staff-question-title'>"
-                      r"<h2 id='rz-staff-question-title'>(?P<question>[^<]*)</h2><p class='rz-module-confirm-name'><strong>(?P<thing>[^<]*)</strong></p>"
-                      r"(?P<lines>(?:<p>[^<]*</p>)*)<form action=\"(?P<action>[^\"]*)\" method='POST' class='rz-module-confirm-form'>.*?"
+QUESTION = re.compile(r"<section class='rz-ask rz-staff-question' aria-labelledby='rz-staff-question-title'>"
+                      r"<h2 id='rz-staff-question-title'>(?P<question>[^<]*)</h2><p class='rz-ask-name'><strong>(?P<thing>[^<]*)</strong></p>"
+                      r"(?P<lines>(?:<p>[^<]*</p>)*)<form action=\"(?P<action>[^\"]*)\" method='POST' class='rz-askbar'>.*?"
+                      # The button that acts is outlined in the damage color, Cancel beside it (maintenance task 48).
+                      r"<button type='submit' class='button rz-button-danger'>[^<]*</button> "
                       r"<a class='button' href=\"(?P<cancel>[^\"]*)\">Cancel</a></form></section>", re.S)
 # The tables whose synthetic rows these tests make, each by the column that carries MARKER.
 ROWS = (('creatures', 'creaturename'), ('masters', 'creaturename'), ('weapons', 'weaponname'), ('armor', 'armorname'),

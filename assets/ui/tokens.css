@@ -95,11 +95,15 @@
   --nav-tile-height: 48px;
   --key-badge-size: 24px;
   --icon-size: 24px;
-  --icon-size-label: 16px;
+  --icon-size-label: 20px;
+  --icon-size-tab: 22px;
   --scene-height: 240px;
   --scene-height-phone: 150px;
+  --scene-height-player: 160px;
+  --scene-height-player-phone: 96px;
   --portrait-width: 64px;
   --portrait-width-phone: 44px;
+  --portrait-width-strip: 36px;
   --portrait-width-foe: 80px;
   --portrait-width-chat: 32px;
   --icon-stroke: 1.8;

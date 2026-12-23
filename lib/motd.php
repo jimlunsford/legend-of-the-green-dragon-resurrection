@@ -43,11 +43,34 @@ function resurrection_motd_text(mixed $value, int $characters, int $bytes): stri
 	return $value;
 }
 
+/** A vote without an answer picked (Maintenance task 48): it has its own sentence. */
+final class ResurrectionMotdNoAnswer extends InvalidArgumentException {}
+
+/**
+ * A refusal of the Message of the day (Maintenance task 48): the popup's small page with one plain sentence and the way
+ * back. Nothing is written to the account, as when these were bare text. A visitor who is not signed in gets it too.
+ */
+function resurrection_motd_refuse(int $status, string $plain, string $message): never {
+	resurrection_refuse_popup($status, $plain, 'Message of the day', $message, ['Back to the Message of the day', 'motd.php'], [], false);
+}
+
 function resurrection_motd_failure(Throwable $error): never {
-	if ($error instanceof InvalidArgumentException) { http_response_code(400); exit('Invalid request.'); }
-	if ($error instanceof OutOfBoundsException) { http_response_code(404); exit('That item no longer exists.'); }
-	if ($error instanceof DomainException) { http_response_code(409); exit('This changed in the meantime, so nothing was changed.'); }
-	\Resurrection\Http\FailureLog::record($error); http_response_code(500); exit('That was not completed. Nothing was changed.');
+	if ($error instanceof ResurrectionMotdNoAnswer) resurrection_motd_refuse(400, 'Invalid request.', 'Pick an answer first.');
+	if ($error instanceof InvalidArgumentException) resurrection_motd_refuse(400, 'Invalid request.', "That request couldn't be read. Nothing was changed.");
+	if ($error instanceof OutOfBoundsException) resurrection_motd_refuse(404, 'That item no longer exists.', 'That item no longer exists. Nothing was changed.');
+	if ($error instanceof DomainException) resurrection_motd_refuse(409, 'This changed in the meantime, so nothing was changed.', 'This changed in the meantime, so nothing was changed.');
+	\Resurrection\Http\FailureLog::record($error);
+	resurrection_motd_refuse(500, 'That was not completed. Nothing was changed.', 'That was not completed. Nothing was changed.');
+}
+
+/** Spend a form's intent as resurrection_consume_action() does; one that was spent already is refused in the popup's frame. */
+function resurrection_motd_consume(string $scope, string $context): void {
+	resurrection_require_post();
+	try {
+		\Resurrection\Security\ActionToken::consume($_SESSION, $scope, $context, $_POST['action_token'] ?? null);
+	} catch (DomainException $error) {
+		resurrection_motd_refuse(409, 'Expired or repeated action.', 'That action has expired. Nothing was changed.');
+	}
 }
 
 /** One transaction for a MoTD write; the caches are cleared after commit. */
@@ -191,18 +214,19 @@ function resurrection_motd_choice(array $poll, int $choice): void {
 function motd_vote(): never {
 	global $session;
 	resurrection_require_post();
-	if (empty($session['loggedin']) || (int)($session['user']['acctid'] ?? 0) < 1) { http_response_code(403); exit('Sign in to vote.'); }
+	if (empty($session['loggedin']) || (int)($session['user']['acctid'] ?? 0) < 1) resurrection_motd_refuse(403, 'Sign in to vote.', "You're signed out. Log in to vote.");
 	try {
 		resurrection_motd_fields(['motditem', 'choice']);
 		$item = \Resurrection\Http\Input::integer($_POST, 'motditem', 0, 1);
 		$choice = \Resurrection\Http\Input::integer($_POST, 'choice', -1, 0);
-		if ($item < 1 || $item > 4294967295 || $choice < 0) throw new InvalidArgumentException('Invalid vote.');
+		if ($item < 1 || $item > 4294967295) throw new InvalidArgumentException('Invalid vote.');
+		if ($choice < 0) throw new ResurrectionMotdNoAnswer('No answer picked.');
 		$poll = resurrection_motd_row($item);
 		if ($poll === null || (int)$poll['motdtype'] !== 1) throw new OutOfBoundsException('Unknown poll.');
 		resurrection_motd_choice($poll, $choice);
 	} catch (Throwable $error) { resurrection_motd_failure($error); }
 	$context = resurrection_motd_context($poll);
-	resurrection_consume_action('motd-vote-'.$item, $context);
+	resurrection_motd_consume('motd-vote-'.$item, $context);
 	$account = (int)$session['user']['acctid'];
 	$db = $GLOBALS['dbinfo']['connection'];
 	$db->beginTransaction();
@@ -232,7 +256,7 @@ function motd_vote(): never {
 function motd_refuse(): void {
 	global $session;
 	if (empty($session['user']['loggedin']) || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-		http_response_code(403); exit('This action is not authorized.');
+		resurrection_motd_refuse(403, 'This action is not authorized.', "That is for the game's staff. Nothing was changed.");
 	}
 	resurrection_require_post();
 	try {
@@ -327,7 +351,7 @@ function motd_form($id) {
 		rawoutput("<p class='rz-admin-back'><a href='motd.php'>" . htmlspecialchars($ret, ENT_QUOTES, 'UTF-8') . "</a></p>");
 	}else{
 		// Save: bound to the item as the form showed it; an item edited or deleted meanwhile is refused.
-		resurrection_consume_action('motd-edit-'.$id, resurrection_motd_context($row));
+		resurrection_motd_consume('motd-edit-'.$id, resurrection_motd_context($row));
 		$changeauthor = (bool)httppost('changeauthor');
 		$changedate = (bool)httppost('changedate');
 		resurrection_motd_transaction(function () use ($id, $row, $subject, $body, $changeauthor, $changedate) {
@@ -402,7 +426,7 @@ function motd_poll_form() {
 			$encoded = \Resurrection\Security\MotdPoll::encode(array("body"=>addslashes($body),"opt"=>array_map('addslashes', $opt)));
 		} catch (DomainException $error) { resurrection_motd_failure(new InvalidArgumentException('Invalid poll.')); }
 		catch (Throwable $error) { resurrection_motd_failure($error); }
-		resurrection_consume_action('motd-poll', resurrection_motd_context(null));
+		resurrection_motd_consume('motd-poll', resurrection_motd_context(null));
 		resurrection_motd_transaction(function () use ($subject, $encoded) {
 			global $session;
 			db_query("INSERT INTO " . db_prefix("motd") . " (motdtitle,motdbody,motddate,motdtype,motdauthor) VALUES (?,?,?,1,?)", true,
@@ -414,14 +438,14 @@ function motd_poll_form() {
 }
 
 function motd_del($id) {
-	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { http_response_code(405); exit('Use the Del button.'); }
+	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') resurrection_motd_refuse(405, 'Use the Del button.', 'Use the Del button in the Message of the day. Nothing was changed.');
 	try {
 		$id = resurrection_motd_id($id);
 		resurrection_motd_fields(['confirmed']);
 		$row = resurrection_motd_row($id);
 		if ($row === null) throw new OutOfBoundsException('Unknown item.');
 	} catch (Throwable $error) { resurrection_motd_failure($error); }
-	resurrection_consume_action('motd-del-'.$id, resurrection_motd_context($row));
+	resurrection_motd_consume('motd-del-'.$id, resurrection_motd_context($row));
 	// Maintenance task 20: Del asks on a page from the server first, in the popup (its intent, spent above, is issued again
 	// for the answer); Cancel goes back to the Message of the day.
 	require_once __DIR__ . '/admin_table.php';

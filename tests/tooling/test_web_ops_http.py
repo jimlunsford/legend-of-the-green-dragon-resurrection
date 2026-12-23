@@ -255,7 +255,7 @@ class SetupPageTests(unittest.TestCase):
         self.assertIsNone(INLINE.search(body), INLINE.search(body) and body[INLINE.search(body).start() - 200:][:400])
         for credit in [COPYRIGHT, LICENSE, ATTRIBUTION]:
             self.assertEqual(1, body.count(credit), credit)
-        for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'rz-tabbar']:
+        for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-tabbar', 'rz-strip', 'rz-wayout']:
             self.assertNotIn(panel, body, panel)
         self.assertIn('<script src="' + asset_url('assets/ui/behaviors.js') + '" defer></script>', body)
         head = body[:body.index('</head>')]

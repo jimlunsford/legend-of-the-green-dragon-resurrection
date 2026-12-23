@@ -4,6 +4,13 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 require_once __DIR__ . '/../src/Security/Csrf.php';
 require_once __DIR__ . '/../src/Http/Input.php';
 
+/** Letters picked in the mailbox that cannot be acted on (Maintenance task 48): none picked, or more than a request may name. */
+final class ResurrectionMailboxSelection extends InvalidArgumentException {
+    public function __construct(public readonly bool $none) {
+        parent::__construct('Invalid message selection.');
+    }
+}
+
 /**
  * @param array<string, mixed> $actor
  * @param array<string, mixed> $csrf
@@ -14,7 +21,8 @@ function resurrection_mutate_mailbox(array $actor, array &$csrf, string $method,
     \Resurrection\Security\Csrf::requirePost($csrf, $method, $post['csrf_token'] ?? null);
     if (!in_array($operation, ['del','process','unread'], true)) throw new InvalidArgumentException('Invalid mailbox operation.');
     $values = $operation === 'process' ? ($post['msg'] ?? []) : [$post['id'] ?? ''];
-    if (!is_array($values) || count($values) < 1 || count($values) > 100) throw new InvalidArgumentException('Invalid message selection.');
+    if (!is_array($values)) throw new InvalidArgumentException('Invalid message selection.');
+    if (count($values) < 1 || count($values) > 100) throw new ResurrectionMailboxSelection(count($values) < 1);
     $ids = [];
     foreach ($values as $value) $ids[] = \Resurrection\Http\Input::integer(['id'=>$value], 'id', 0, 1);
     $ids = array_values(array_unique($ids));

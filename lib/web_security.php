@@ -51,8 +51,9 @@ function resurrection_refusal_framed(): bool {
  * status and the refusal stay as they were; nothing the form asked for is done. Outside a game page (see
  * resurrection_refusal_framed()) the answer is the plain text it always was.
  *
- * On a game page the answer is the game's frame, with the credits, one fixed message and a way out the player may
- * follow, so a refused action is never a dead end:
+ * On a game page the answer is the small page (Maintenance task 48, resurrection_small_page() in lib/pageparts.php): the
+ * game's frame, with the credits, one fixed message under the title "Not Now", and a way out the player may follow as one
+ * wide button, so a refused action is never a dead end:
  * - 409: the request carried this session's CSRF token, so it came from this session's own page. The page shown is
  *   kept in place of the refused form, its nav (back to the village, or the Shades for the dead) joins the navs the
  *   last page allowed (a repeated press of a game's button leaves that game's page open), and the return page becomes
@@ -82,9 +83,10 @@ function resurrection_refuse_action(int $status, string $plain, ?array $way = nu
     $navsection = '';
     $session['allowednavs'] = [];
     tlschema('refusal');
-    page_header('That action has expired');
-    output('`$That action has expired. Nothing was changed.`0');
+    page_header('Not Now');
+    output('That action has expired. Nothing was changed.`0');
     tlschema();
+    resurrection_small_page();
     if ($status === 403) {
         // Nothing of this session changes either: the sign-in's one fresh replay of the kept page stays available.
         if (!empty($_SESSION['kept_page_reissue'])) register_shutdown_function(static function (): void { $_SESSION['kept_page_reissue'] = true; });
@@ -115,8 +117,9 @@ function resurrection_refuse_action(int $status, string $plain, ?array $way = nu
  * (the new day's Continue, a kept page, a sign-in) could leave them nowhere to go. The status is unchanged, with
  * `Cache-Control: no-store`, and nothing the request asked for is done.
  *
- * On a game page (resurrection_refusal_framed()) the answer is the frame with $title, $message and one nav: $way,
- * [label, address], or the village (the Shades for the dead) without one. The page is kept, and the return page becomes
+ * On a game page (resurrection_refusal_framed()) the answer is the small page (Maintenance task 48,
+ * resurrection_small_page()) with $title, $message in the page's text color (its own color codes stay) and one nav as a
+ * wide button: $way, [label, address], or the village (the Shades for the dead) without one. The page is kept, and the return page becomes
  * that nav, so badnav.php and a later sign-in lead to the way out. Only the navigation is written (saveuser() under
  * RESURRECTION_REFUSAL_PRESENTATION), so whatever the refused request changed in the session is never stored. Anywhere
  * else, or if the frame itself fails, the answer is $plain, as before.
@@ -145,8 +148,9 @@ function resurrection_refuse_page(int $status, string $plain, string $title, str
         $navsection = '';
         $session['allowednavs'] = [];
         page_header($title);
-        output_notl('`$%s`0', translate_inline($message));
+        output_notl('%s`0', translate_inline($message));
         resurrection_refusal_kept($kept);
+        resurrection_small_page();
         if ($way !== null) {
             addnav($way[0], $way[1]);
             $session['user']['restorepage'] = $way[1];
@@ -166,31 +170,35 @@ function resurrection_refuse_page(int $status, string $plain, string $title, str
  * forced navigation, so resurrection_refuse_page() and resurrection_refuse_action() answer it with plain text and no
  * link (resurrection_refusal_framed()). Here the answer is popup_header() and popup_footer(), with the credits, $title,
  * $message, what the player typed ($kept, as resurrection_refuse_page() shows it) and one way out, $way [label,
- * address], a link inside the popup. The status is unchanged, with `Cache-Control: no-store`, and nothing the request
- * asked for is done: only the navigation is written (saveuser() under RESURRECTION_REFUSAL_PRESENTATION), and
- * popup_footer() keeps the navs the game page allowed. Without a signed-in player, or if the frame itself fails, the
- * answer is $plain.
+ * address], a wide button inside the popup, as the small page has it (Maintenance task 48). The status is unchanged, with
+ * `Cache-Control: no-store`, and nothing the request asked for is done: only the navigation is written (saveuser() under
+ * RESURRECTION_REFUSAL_PRESENTATION), and popup_footer() keeps the navs the game page allowed. $save false writes nothing
+ * to the account at all: for a refusal that was plain text and wrote nothing (Maintenance task 48). A visitor who is not
+ * signed in gets the same page (the petition and the Message of the day are open to them): nothing is saved for them and
+ * no session starts. If the frame itself fails, the answer is $plain.
  *
+ * $message is a text to translate, or [text with its %s places, their values] for one that names something.
+ *
+ * @param string|array{0: string, 1: string} $message
  * @param array{0: string, 1: string} $way
  * @param list<array{0: string, 1: string}> $kept
  */
-function resurrection_refuse_popup(int $status, string $plain, string $title, string $message, array $way, array $kept = []): never {
-    global $session, $output;
+function resurrection_refuse_popup(int $status, string $plain, string $title, string|array $message, array $way, array $kept = [], bool $save = true): never {
+    global $output;
     static $framing = false;
     http_response_code($status);
     header('Cache-Control: no-store');
-    if ($framing || PHP_SAPI === 'cli' || headers_sent() || !function_exists('popup_header') || !function_exists('popup_footer')
-            || empty($session['loggedin']) || empty($session['user']['acctid'])) exit($plain);
+    if ($framing || PHP_SAPI === 'cli' || headers_sent() || !function_exists('popup_header') || !function_exists('popup_footer')) exit($plain);
     $framing = true;
     try {
         if (!defined('RESURRECTION_REFUSAL_PRESENTATION')) define('RESURRECTION_REFUSAL_PRESENTATION', true);
         $output = '';
         popup_header($title);
-        output_notl('`$%s`0', translate_inline($message));
+        rawoutput('<div class="rz-small">');
+        output_notl('%s`0', is_array($message) ? sprintf_translate(...$message) : translate_inline($message));
         resurrection_refusal_kept($kept);
-        rawoutput('<p><a href="' . htmlspecialchars($way[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '" class="' . resurrection_button_class(true) . '">'
-            . htmlspecialchars(translate_inline($way[0]), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a></p>');
-        popup_footer();
+        rawoutput('</div>' . resurrection_big_link(htmlspecialchars($way[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), translate_inline($way[0])));
+        popup_footer($save);
     } catch (Throwable) {
         // The frame could not be drawn: the plain answer.
     }

@@ -103,6 +103,8 @@ function resurrection_admin_post(string $label, string $url, string $fields): st
  *   what it does ($button), posts back to $url with $hidden (the action's own fields, as the button posted them), a fresh
  *   CSRF token, a fresh one-use intent for the same action and state where the action has one ($intent, [scope,
  *   context]), and confirmed=1; Cancel, beside it, is a link back to $back, where the staff member was.
+ * - The question is a raised card with a border (Maintenance task 48): the question its heading, the button that acts
+ *   outlined in the damage color, Cancel beside it.
  * - A confirmed value other than 1 is refused (400), with the way back, before anything changes.
  *
  * $title is the page's title for the refusal; $popup draws the question in a popup's frame (the Message of the day).
@@ -124,11 +126,11 @@ function resurrection_staff_question(string $url, string $title, string $questio
     foreach ($hidden as $name => $value) {
         $fields .= "<input type='hidden' name=\"" . resurrection_admin_text($name) . "\" value=\"" . resurrection_admin_text($value) . "\">";
     }
-    $out = "<section class='rz-module-confirm rz-staff-question' aria-labelledby='rz-staff-question-title'><h2 id='rz-staff-question-title'>"
-        . resurrection_admin_text($question) . "</h2><p class='rz-module-confirm-name'><strong>" . resurrection_admin_text($thing) . "</strong></p>";
+    $out = "<section class='rz-ask rz-staff-question' aria-labelledby='rz-staff-question-title'><h2 id='rz-staff-question-title'>"
+        . resurrection_admin_text($question) . "</h2><p class='rz-ask-name'><strong>" . resurrection_admin_text($thing) . "</strong></p>";
     foreach ($lines as $line) $out .= "<p>" . resurrection_admin_text($line) . "</p>";
-    $out .= "<form action=\"" . resurrection_admin_text($url) . "\" method='POST' class='rz-module-confirm-form'>" . $fields
-        . "<input type='hidden' name='confirmed' value='1'><button type='submit' class='button'>" . resurrection_admin_text($button) . "</button> "
+    $out .= "<form action=\"" . resurrection_admin_text($url) . "\" method='POST' class='rz-askbar'>" . $fields
+        . "<input type='hidden' name='confirmed' value='1'><button type='submit' class='button rz-button-danger'>" . resurrection_admin_text($button) . "</button> "
         . "<a class='button' href=\"" . resurrection_admin_text($back) . "\">" . resurrection_admin_text(translate_inline('Cancel')) . "</a></form></section>";
     rawoutput($out);
     if ($popup) popup_footer();

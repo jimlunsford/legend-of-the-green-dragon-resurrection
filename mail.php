@@ -4,6 +4,8 @@ require_once __DIR__ . '/src/autoload.php';
 // translator ready
 // addnews ready
 // mail ready
+// A visitor who is not signed in is told so below (Maintenance task 48), and gets no further.
+define("ALLOW_ANONYMOUS",true);
 define("OVERRIDE_FORCED_NAV",true);
 require_once("common.php");
 require_once("lib/http.php");
@@ -11,14 +13,31 @@ require_once("lib/http.php");
 tlschema("mail");
 
 require_once 'lib/player_mail.php';
+/**
+ * A refusal of the mail (Maintenance task 48): the popup's small page with one plain sentence, what the player wrote and
+ * the way back. Nothing was sent or changed, and nothing is written to the account.
+ * @param string|array{0: string, 1: string} $message
+ * @param array{0: string, 1: string} $way
+ */
+function resurrection_mail_refuse(int $status, string $plain, string|array $message, array $way = ['Return to the Inbox', 'mail.php']): never {
+    require_once 'lib/web_security.php';
+    resurrection_refuse_popup($status, $plain, 'Ye Olde Poste Office', $message, $way, resurrection_mail_kept($_POST), false);
+}
 if (empty($session['loggedin']) || empty($session['user']['acctid'])) {
-    http_response_code(403); exit('Mail requires authentication.');
+    resurrection_mail_refuse(403, 'Mail requires authentication.', "You're signed out. Log in to read your mail.", ['Go to the Login', 'index.php']);
 }
 $op = httpget('op');
 $id = (int)httpget('id');
 try {
     if (in_array($op, ['address','write','send'], true)) resurrection_mail_transport($op);
-    if ($op === 'write') $mailDraft = resurrection_mail_draft();
+    if ($op === 'write') {
+        $mailDraft = resurrection_mail_draft();
+        // A subject or text the request brings along (a module's link) that the form could not hold is refused here.
+        if ($mailDraft['reply'] === null && $mailDraft['candidates'] !== []) {
+            resurrection_mail_subject($_GET['subject'] ?? $_POST['subject'] ?? '');
+            resurrection_mail_check(static fn (): string => \Resurrection\Security\MailContent::text($_GET['body'] ?? ''), ResurrectionMailReason::Unreadable);
+        }
+    }
     if ($op === 'send') require 'lib/mail/case_send.php';
 } catch (ResurrectionMailLimited $error) {
     // The mail limit (Maintenance task 4): 429 in the popup's frame, with what the player wrote and the way back to the
@@ -29,11 +48,16 @@ try {
     resurrection_refuse_popup(429, $message, 'Ye Olde Poste Office', $message, ['Return to the Inbox', 'mail.php'],
         [['Subject, not sent:', $error->subject], ['Message, not sent:', $error->body]]);
 } catch (InvalidArgumentException $error) {
-    http_response_code(400); exit('Invalid mail request.');
+    resurrection_mail_refuse(400, 'Invalid mail request.', "That request couldn't be read. Nothing was sent.");
+} catch (ResurrectionMailRefused $error) {
+    resurrection_mail_refuse(409, 'Mail unavailable or form expired. Nothing was sent.', $error->sentence(),
+        in_array($error->reason, [ResurrectionMailReason::NoRecipient, ResurrectionMailReason::LongName, ResurrectionMailReason::TooManyMatches], true)
+            ? ['Look up the player', 'mail.php?op=address'] : ['Return to the Inbox', 'mail.php']);
 } catch (DomainException $error) {
-    http_response_code(409); exit('Mail unavailable or form expired. Nothing was sent.');
+    resurrection_mail_refuse(409, 'Mail unavailable or form expired. Nothing was sent.', ResurrectionMailReason::Changed->value);
 } catch (Throwable $error) {
-    \Resurrection\Http\FailureLog::record($error); http_response_code(500); exit('Mail could not be sent. Nothing was changed.');
+    \Resurrection\Http\FailureLog::record($error);
+    resurrection_mail_refuse(500, 'Mail could not be sent. Nothing was changed.', 'Mail could not be sent. Nothing was changed.');
 }
 
 if (in_array($op, ['del', 'process', 'unread'], true)) {
@@ -41,9 +65,12 @@ if (in_array($op, ['del', 'process', 'unread'], true)) {
     try {
         resurrection_mutate_mailbox($session, $_SESSION, $_SERVER['REQUEST_METHOD'] ?? '', $_POST, $op);
     } catch (DomainException $error) {
-        http_response_code(403); exit('Invalid mailbox submission.');
+        resurrection_mail_refuse(403, 'Invalid mailbox submission.', "That didn't come from your mail page, or the page is too old. Nothing was changed.");
+    } catch (ResurrectionMailboxSelection $error) {
+        resurrection_mail_refuse(400, 'Invalid message selection.', $error->none ? 'Pick the letters to delete first. Nothing was changed.'
+            : 'You can delete at most 100 letters at once. Nothing was changed.');
     } catch (InvalidArgumentException $error) {
-        http_response_code(400); exit('Invalid message selection.');
+        resurrection_mail_refuse(400, 'Invalid message selection.', "Those letters couldn't be read from the request. Nothing was changed.");
     }
     header('Location: mail.php', true, 303);
     exit();
@@ -75,8 +102,6 @@ foreach ($mailfunctions as $mailfunction) {
 }
 rawoutput("</ul></nav>");
 
-
-if (!empty($mailSent)) output('Your message was sent!`n');
 switch ($op) {
 case "read":
 	require("lib/mail/case_read.php");

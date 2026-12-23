@@ -52,6 +52,7 @@ if (injectmodule($module, false)){
 	tlschema("badnav");
 
 	page_header("Error");
+	resurrection_small_page();
 	if ($session['user']['loggedin']){
 		villagenav();
 	}else{

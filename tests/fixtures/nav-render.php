@@ -9,20 +9,29 @@
  * "navs": [["Heading"], ["Label", "link.php"], ["Label", "link.php", false, true, "550x300"], ...]}; each entry is the
  * arguments of one addnav() call. Prints JSON: the built navs, the access keys used, the key map the page emits (when
  * the code has one) with the {script} that carries it, the nav column's wrapping parts, and the allowed navs.
+ *
+ * With "leave": true (maintenance task 47, tests/unit/WayOutTest.php) the navs are built as a signed-in player's page
+ * builds them, the ways out apart: also takes "location" (the player's), "block" (links to blocknav()) and "wayout"
+ * ([link, label] for resurrection_way_out()), and also prints the way out beside the title.
+ *
+ * With "small": true (maintenance task 48, tests/unit/WhatHappenedTest.php) the navs are the small page's: "before" is what
+ * a module gave the page first, and "bigway" prints its wide button.
  */
 $input = json_decode((string)stream_get_contents(STDIN), true);
 
-$session = ['loggedin' => false, 'counter' => 7, 'allowednavs' => [], 'user' => ['superuser' => 0]];
+$session = ['loggedin' => false, 'counter' => 7, 'allowednavs' => [], 'user' => ['superuser' => 0, 'location' => (string)($input['location'] ?? '')]];
 $translations = $input['translations'] ?? [];
 $translator = (bool)($input['translator'] ?? false);
 
 function translate($indata, $namespace = false) { global $translations; return is_string($indata) && isset($translations[$indata]) ? $translations[$indata] : $indata; }
 function translate_inline($in, $namespace = false) { return translate($in, $namespace); }
+function sprintf_translate() { $args = func_get_args(); $format = translate((string)array_shift($args)); return vsprintf($format, $args); }
 function tlschema($schema = false) {}
 /** The translator's button, as tlbutton_pop() returns it for a translator: one per translated text. */
 function tlbutton_pop() { global $translator; return $translator ? "<a href='translatortool.php' class='t-button'>T</a>" : ''; }
 function holidayize($text, $type = 'unknown') { return $text; }
-function getsetting($name, $default) { return $default; }
+/** A fresh install's character set; any other setting its default. */
+function getsetting($name, $default) { return $name === 'charset' ? 'UTF-8' : $default; }
 function modulehook($name, $args = [], $allowinactive = false, $only = false) { return $args; }
 
 require 'lib/output.php';
@@ -31,12 +40,31 @@ require 'lib/pageparts.php';
 
 // The one template, templates/resurrection.htm (Phase 5 task 15: the old skins this fixture also rendered are gone).
 $template = loadtemplate();
+foreach ($input['before'] ?? [] as $args) { call_user_func_array('addnav', $args); }
+$bigway = null;
+if ($input['small'] ?? false) { resurrection_small_page(); }
 foreach ($input['navs'] as $args) {
     call_user_func_array('addnav', $args);
 }
-$html = buildnavs();
+foreach ($input['block'] ?? [] as $link) { blocknav($link); }
+$wayout = null;
+if ($input['small'] ?? false) {
+    resurrection_small_page_way();
+    $leave = [];
+    $html = buildnavs($leave);
+    [$html, $bigway] = resurrection_small_page_out($html, $leave);
+} elseif ($input['leave'] ?? false) {
+    if (isset($input['wayout'])) { resurrection_way_out(...$input['wayout']); }
+    $leave = [];
+    $html = buildnavs($leave);
+    [$html, $wayout] = resurrection_wayout_menu($html, $leave, trim((string)($input['navad'] ?? '')) !== '');
+} else {
+    $html = buildnavs();
+}
 echo json_encode([
     'html' => $html,
+    'wayout' => $wayout,
+    'bigway' => $bigway,
     'accesskeys' => array_map('strval', array_keys($accesskeys)),
     'keys' => function_exists('resurrection_nav_keys') ? resurrection_nav_keys() : null,
     'script' => function_exists('resurrection_nav_script') ? resurrection_nav_script() : null,
