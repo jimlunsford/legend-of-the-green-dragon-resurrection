@@ -13,6 +13,9 @@
  * With "leave": true (maintenance task 47, tests/unit/WayOutTest.php) the navs are built as a signed-in player's page
  * builds them, the ways out apart: also takes "location" (the player's), "block" (links to blocknav()) and "wayout"
  * ([link, label] for resurrection_way_out()), and also prints the way out beside the title.
+ *
+ * With "small": true (maintenance task 48, tests/unit/WhatHappenedTest.php) the navs are the small page's: "before" is what
+ * a module gave the page first, and "bigway" prints its wide button.
  */
 $input = json_decode((string)stream_get_contents(STDIN), true);
 
@@ -37,12 +40,20 @@ require 'lib/pageparts.php';
 
 // The one template, templates/resurrection.htm (Phase 5 task 15: the old skins this fixture also rendered are gone).
 $template = loadtemplate();
+foreach ($input['before'] ?? [] as $args) { call_user_func_array('addnav', $args); }
+$bigway = null;
+if ($input['small'] ?? false) { resurrection_small_page(); }
 foreach ($input['navs'] as $args) {
     call_user_func_array('addnav', $args);
 }
 foreach ($input['block'] ?? [] as $link) { blocknav($link); }
 $wayout = null;
-if ($input['leave'] ?? false) {
+if ($input['small'] ?? false) {
+    resurrection_small_page_way();
+    $leave = [];
+    $html = buildnavs($leave);
+    [$html, $bigway] = resurrection_small_page_out($html, $leave);
+} elseif ($input['leave'] ?? false) {
     if (isset($input['wayout'])) { resurrection_way_out(...$input['wayout']); }
     $leave = [];
     $html = buildnavs($leave);
@@ -53,6 +64,7 @@ if ($input['leave'] ?? false) {
 echo json_encode([
     'html' => $html,
     'wayout' => $wayout,
+    'bigway' => $bigway,
     'accesskeys' => array_map('strval', array_keys($accesskeys)),
     'keys' => function_exists('resurrection_nav_keys') ? resurrection_nav_keys() : null,
     'script' => function_exists('resurrection_nav_script') ? resurrection_nav_script() : null,

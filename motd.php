@@ -51,7 +51,7 @@ if ($op=="") {
 	*/
 	$m = httpget("month");
 	if ($m !== false && $m !== '' && (!is_string($m) || !preg_match('/\A[0-9]{4}-(?:0[1-9]|1[0-2])\z/', $m))) {
-		http_response_code(400); exit('Invalid month.');
+		resurrection_motd_refuse(400, 'Invalid month.', "That isn't a month of the archives.");
 	}
 	$newcount = (int)$newcount; $count = (int)$count;
 	if ($m > ""){

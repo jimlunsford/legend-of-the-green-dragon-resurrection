@@ -3,6 +3,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 require_once __DIR__ . '/../src/Compatibility/array_cursor.php';
 require_once __DIR__ . '/../src/Security/KeptPage.php';
 require_once __DIR__ . '/../src/Ui/AssetUrl.php';
+require_once __DIR__ . '/../src/Ui/WayOut.php';
+require_once __DIR__ . '/what_happened.php';
 /**
  * Library (supporting) functions for page output
  *		addnews ready
@@ -236,7 +238,15 @@ function page_footer($saveuser=true){
 		&& resurrection_page_kind() === \Resurrection\Ui\Art::PLAYER;
 	$navad = isset($replacementbits['navad']) ? join("", $replacementbits['navad']) : "";
 	$wayout = "";
-	if ($player && strpos($header, "{wayout}") !== false && isset($template['wayout'])) {
+	$bigway = "";
+	if (resurrection_small_page_active()) {
+		// The small page (Maintenance task 48): its way out is the wide button under its message, on every frame. Anything
+		// else a module gave this page is still its menu.
+		resurrection_small_page_way();
+		$leave = array();
+		$builtnavs = buildnavs($leave);
+		list($builtnavs, $bigway) = resurrection_small_page_out($builtnavs, $leave);
+	} elseif ($player && strpos($header, "{wayout}") !== false && isset($template['wayout'])) {
 		$leave = array();
 		$builtnavs = buildnavs($leave);
 		list($builtnavs, $wayout) = resurrection_wayout_menu($builtnavs, $leave, trim($navad) != "");
@@ -301,12 +311,15 @@ function page_footer($saveuser=true){
 
 		unset($nestedtags[$key]);
 	}
+	if (resurrection_small_page_active()) $output = "<div class=\"rz-small\">".$output."</div>".$bigway;
 	// The verify prompt (Phase 6 task 13c, S11): one line at the top of the content, on a signed-in page that links to
 	// Preferences, while account mail is on and the player's address is not verified and not dismissed for. Never on
 	// account.php (its quiet footer) or an operator page.
 	if (!$operator && !defined('RESURRECTION_QUIET_FOOTER') && !empty($session['loggedin']) && is_array($session['user'] ?? null)) {
 		$output = resurrection_verify_prompt_html() . $output;
 	}
+	// What the player just did on the page before (Maintenance task 48): one line at the top, once.
+	if (!$operator && $saveuser === true) $output = resurrection_done_note_take() . $output;
 	// The page's hotkeys (Phase 5 task 6): 1.1.2 wrote an inline key handler script here; the page now carries
 	// its key map as data and loads the static assets/ui/keys.js, which does what that script did.
 	$script.=resurrection_nav_script();
@@ -386,7 +399,7 @@ function page_footer($saveuser=true){
 	$header=str_replace("{stats}",$charstats,$header);
 	// The page's scene banner and the player's race portrait (Phase 5 task 5): through the template's scene and
 	// portrait parts.
-	$scene = $shell ? "" : resurrection_scene_html();
+	$scene = ($shell || !empty($GLOBALS['resurrection_no_picture'])) ? "" : resurrection_scene_html();
 	if ($inmain && strpos($header, "{pagescene}") !== false) {
 		$header = str_replace("{pagescene}", $scene, $header);
 		$scene = "";
@@ -451,6 +464,8 @@ function page_footer($saveuser=true){
 	$session['output']=resurrection_secret_kept_copy($output);
 	// The setup page's frame has no session before a grant (Phase 6 task 5b): nothing to replace then.
 	$session['output']=\Resurrection\Security\KeptPage::keep($session['output'], $_SESSION ?? []);
+	// Nor a done note (Maintenance task 48): what it says was done once.
+	$session['output']=resurrection_done_note_strip($session['output']);
 	// A page that is never kept (account.php, Phase 6 task 13a): saveuser() keeps nothing, the earlier copy stays.
 	if (defined('RESURRECTION_NO_KEPT_PAGE')) $session['output']='';
 	// This session issued the page now kept, so a later replay never issues its actions afresh.
@@ -463,6 +478,72 @@ function page_footer($saveuser=true){
 	//session_write_close();
 	echo $output;
 	exit();
+}
+
+/**
+ * This page is the small page (Maintenance task 48): a refusal, or a place that is not there any more. It has no picture,
+ * its message stands in a larger text, and its way out is one wide gold button under it: the nav the caller adds next, with
+ * addnav() or villagenav(), whole. That nav is not also beside the title, and gets no menu of its own. It is the same nav it
+ * would be in the menu: the same address and key, the same one entry in the navs the page allows.
+ */
+function resurrection_small_page(){
+	global $navbysection, $resurrection_small_page;
+	// What is there already (a module's header hook may have added a nav) is not the way out.
+	$resurrection_small_page = array_map('count', is_array($navbysection) ? $navbysection : array());
+	resurrection_page_without_picture();
+}
+
+/** This page has no picture (Maintenance task 48): the small page, and logging out. */
+function resurrection_page_without_picture(){
+	$GLOBALS['resurrection_no_picture'] = true;
+}
+
+/** Whether this page is the small page. */
+function resurrection_small_page_active(){
+	return is_array($GLOBALS['resurrection_small_page'] ?? null);
+}
+
+/** Name the first nav the small page's caller added as its way out, for buildnavs() to hand over. */
+function resurrection_small_page_way(){
+	global $navbysection, $resurrection_small_page, $resurrection_way_out;
+	$resurrection_way_out = null;
+	foreach ($navbysection as $section=>$navs) {
+		if (count_viable_navs($section) == 0) continue;
+		foreach (array_slice($navs, $resurrection_small_page[$section] ?? 0) as $nav) {
+			if (!is_array($nav) || !is_string($nav[1] ?? null) || in_array($nav[1], array("", "!!!addraw!!!"), true) || !empty($nav[3]) || is_blocked($nav[1])) continue;
+			$resurrection_way_out = array('link'=>$nav[1], 'label'=>\Resurrection\Ui\WayOut::LEAVE);
+			return;
+		}
+	}
+}
+
+/**
+ * The small page's menu, without its way out, and the way out as the wide button.
+ *
+ * @param string $navs what buildnavs() built
+ * @param array<int, array{row: string, nav: array{link: string, accesskey: string, text: string}, english: string, chosen: bool, label: string|null}> $leave its ways out
+ * @return array{0: string, 1: string}
+ */
+function resurrection_small_page_out($navs, $leave){
+	$rows = ""; $button = "";
+	foreach ($leave as $way) {
+		if ($way['chosen'] && $button === "") $button = resurrection_big_link($way['nav']['link'], trim(full_sanitize((string)$way['nav']['text'])), $way['nav']['accesskey']);
+		elseif (!$way['chosen']) $rows .= $way['row'];
+	}
+	if ($rows !== "") $rows = templatereplace("navhead", array("title"=>resurrection_plain_text(translate_inline(\Resurrection\Ui\WayOut::LEAVE, "nav")))).$rows;
+	return array(trim($navs.$rows) === "" ? "" : $navs.$rows, $button);
+}
+
+/**
+ * One wide gold button that is a link: the way on from the small page, on a game page and in a popup.
+ *
+ * @param string $href the address, already escaped for HTML
+ * @param string $text plain text
+ * @param string $attributes further attributes, already escaped (the nav's key)
+ */
+function resurrection_big_link($href, $text, $attributes = ""){
+	return "<div class=\"rz-next\"><a href=\"".$href."\"".rtrim((string)$attributes)." class=\"".resurrection_button_class(true)."\">"
+		.htmlspecialchars((string)$text, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8")."</a></div>";
 }
 
 /**
@@ -522,8 +603,10 @@ function popup_header($title="Legend of the Green Dragon"){
 /**
  * Ends page generation for popup windows.  Saves the user account info - doesn't update page generation stats
  *
+ * $saveuser false writes nothing to the account: a refusal that never did (resurrection_refuse_popup(), Maintenance
+ * task 48).
  */
-function popup_footer(){
+function popup_footer($saveuser=true){
 	global $output,$nestedtags,$header,$session,$y2,$z2,$copyright, $template, $baseaccount;
 
 	while (list($key,$val)=resurrection_array_next($nestedtags)){
@@ -552,6 +635,8 @@ function popup_footer(){
 	$footer = preg_replace("/{[^} \t\n\r]*}/i","",$footer);
 	$header = preg_replace("/{[^} \t\n\r]*}/i","",$header);
 
+	// What the player just did (Maintenance task 48): one line at the top, once.
+	if ($saveuser === true) $output = resurrection_done_note_take() . $output;
 	$output=$header.$output.$footer;
 	// A popup page (mail.php, motd.php, petition.php, translatortool.php) runs outside forced navigation and needs no
 	// navs of its own, so it keeps the navs the game page allowed exactly as they were: opening one from the header
@@ -560,7 +645,7 @@ function popup_footer(){
 	if (OVERRIDE_FORCED_NAV && isset($baseaccount['allowednavs'])) {
 		$session['allowednavs'] = \Resurrection\Security\NavigationState::read($baseaccount['allowednavs']);
 	}
-	saveuser();
+	if ($saveuser === true) saveuser();
 	session_write_close();
 	echo $output;
 	exit();

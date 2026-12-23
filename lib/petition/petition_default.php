@@ -1,18 +1,26 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 tlschema("petition");
+/**
+ * A refusal of the petition (Maintenance task 48): the popup's small page with one plain sentence, what the player wrote and
+ * the way back, signed in or not. Nothing was sent, and nothing is written to the account.
+ */
+function resurrection_petition_refuse(string $message): never {
+    $written = $_POST['description'] ?? '';
+    $kept = is_string($written) && trim($written) !== '' && mb_check_encoding($written, 'UTF-8') ? [['Your petition, not sent:', $written]] : [];
+    resurrection_refuse_popup(400, 'Invalid petition.', 'Petition for Help', $message, ['Back to the petition', 'petition.php'], $kept, false);
+}
 popup_header("Petition for Help");
 $post = httpallpost();
 if ($op === 'submit' || count($post)>0){
     resurrection_require_post('petition');
-    try {
-        $submitted = [];
-        foreach (['charname'=>64, 'email'=>254, 'description'=>4096, 'abuse'=>4096] as $key=>$limit) {
-            $submitted[$key] = \Resurrection\Http\Input::string($post, $key);
-            if (strlen($submitted[$key]) > $limit) throw new InvalidArgumentException('Petition field too long.');
-        }
-        if (trim($submitted['description']) === '') throw new InvalidArgumentException('Description required.');
-    } catch (InvalidArgumentException $error) { http_response_code(400); exit('Invalid petition.'); }
+    $submitted = [];
+    foreach (['charname'=>64, 'email'=>254, 'description'=>4096, 'abuse'=>4096] as $key=>$limit) {
+        try { $submitted[$key] = \Resurrection\Http\Input::string($post, $key); }
+        catch (InvalidArgumentException $error) { resurrection_petition_refuse("That petition couldn't be read. Nothing was sent."); }
+        if (strlen($submitted[$key]) > $limit) resurrection_petition_refuse("That's too long to send. Shorten it and send it again.");
+    }
+    if (trim($submitted['description']) === '') resurrection_petition_refuse("Say what's wrong first. Nothing was sent.");
     $post = $submitted;
     if (!empty($session['loggedin'])) {
         $post['charname'] = $session['user']['name'];
@@ -105,7 +113,7 @@ if ($op === 'submit' || count($post)>0){
 	output("`nDescription of the problem:`n");
 	rawoutput("</label>");
     try { $problem = \Resurrection\Http\Input::string($_GET, 'problem'); }
-    catch (InvalidArgumentException $error) { http_response_code(400); exit('Invalid petition.'); }
+    catch (InvalidArgumentException $error) { resurrection_petition_refuse("That petition couldn't be read. Nothing was sent."); }
     $problem = htmlspecialchars($problem, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     if (httpget('abuse') === 'yes') {
         rawoutput("<textarea name='description' id='petition-description' cols='55' rows='7' class='input'></textarea>");

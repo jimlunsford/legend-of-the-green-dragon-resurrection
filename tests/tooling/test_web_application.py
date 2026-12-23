@@ -47,9 +47,14 @@ def scene_address(name):
 def page_navs(body):
     """A page's navigation links, in its order: the menu's rows. Since maintenance task 47 a page whose only link is its way
     out has no menu: that link, beside the title, is then the page's one nav. With a menu the way out beside the title is
-    one of the menu's rows, the same address, so it is no second nav, and that is checked here."""
+    one of the menu's rows, the same address, so it is no second nav, and that is checked here. Since maintenance task 48 a
+    refusal's way out is the small page's wide button, once, and never also beside the title or in the menu."""
     rows = [html.unescape(link) for link in re.findall(r'<a href="([^"#]+)"[^>]*class="rz-navitem nav"', body)]
     ways = [html.unescape(link) for link in re.findall(r'<a class="rz-wayout" href="([^"#]+)"', body)]
+    wide = [html.unescape(link) for link in re.findall(r'<div class="rz-next"><a href="([^"#]+)"[^>]* class="button rz-button-primary">', body)]
+    if wide:
+        if len(wide) > 1 or ways or wide[0] in rows: raise AssertionError(f'the wide button {wide} is not the one way out: {ways}, {rows}')
+        return rows + wide
     if not rows: return ways
     if len(ways) > 1 or any(rows.count(way) != 1 for way in ways): raise AssertionError(f'the way out {ways} is not one row of the menu {rows}')
     return rows
@@ -5810,23 +5815,24 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
             self.assertIn('<select',body);self.assertIn('MailAlpine',body);self.assertNotIn('value="MailOther"',body)
             self.assertEqual(409,c(send,form|{'to':'MailOther'})[0]);self.assertEqual([],f['mails']())
             form,_=f['form']('mail.php?op=write',{'to':'Mail Al'})
-            self.assertEqual(200,c(send,form|{'to':'MailAlpine'})[0]);self.assertEqual(str(f['targets'][1]),f['mails']()[-1]['msgto'])
+            # Sent: a redirect to the inbox, never a page (maintenance task 48; a 200 until then).
+            self.assertEqual(303,c(send,form|{'to':'MailAlpine'})[0]);self.assertEqual('mail.php',c.headers['Location']);self.assertEqual(str(f['targets'][1]),f['mails']()[-1]['msgto'])
             for extra in [{'from':'0'},{'from':'System'},{'msgfrom':str(f['targets'][0])},{'msgto':'1'},{'count':'0'},{'returnto':'1'},{'replyto':'1'},{'body[]':'x'},{'csrf.token':'x'}]:
                 form,_=f['form']();before=f['mails']();self.assertEqual(400,c(send,form|extra)[0]);self.assertEqual(before,f['mails']())
             form,_=f['form']();before=f['mails']()
             self.assertEqual(400,c(send,list(form.items())+[('subject','duplicate')])[0]);self.assertEqual(before,f['mails']())
             self.assertEqual(403,c(send,form|{'csrf_token':'0'*64})[0]);self.assertEqual(before,f['mails']())
             form,_=f['form']();second,_=f['form']();self.assertEqual(form,second)
-            self.assertEqual(200,c(send,form)[0]);after=f['mails']();self.assertEqual(str(f['actor']),after[-1]['msgfrom']);self.assertEqual(str(f['actor']),after[-1]['originator'])
+            self.assertEqual(303,c(send,form)[0]);after=f['mails']();self.assertEqual(str(f['actor']),after[-1]['msgfrom']);self.assertEqual(str(f['actor']),after[-1]['originator'])
             self.assertEqual(409,c(send,form)[0]);self.assertEqual(409,c(send,second)[0]);self.assertEqual(after,f['mails']())
             f['setting']('mailsizelimit',5)
             for subject,body,expected in [('', '', ''),('normal','1234','1234'),('雪'*255,'12345','12345'),('controls`n\r\n\t','123456','12345'),('literal','雪雪','雪'),('line','a\r\nb\rc','a\nb\nc'),('line','a\nb`nc','a\nb\nc')]:
-                form,_=f['form']();self.assertEqual(200,c(send,form|{'subject':subject,'body':body})[0]);row=f['mails']()[-1]
+                form,_=f['form']();self.assertEqual(303,c(send,form|{'subject':subject,'body':body})[0]);row=f['mails']()[-1]
                 self.assertEqual(expected,row['body']);self.assertEqual(subject.replace('`n','').replace('\r','').replace('\n','').replace('\t',''),row['subject'])
             form,_=f['form']();before=f['mails']();self.assertEqual(409,c(send,form|{'subject':'雪'*256})[0]);self.assertEqual(before,f['mails']())
             f['setting']('mailsizelimit',1024)
             plain='a:1:{i:0;s:5:"hello";}'
-            form,_=f['form']();self.assertEqual(200,c(send,form|{'subject':plain,'body':plain})[0]);self.assertEqual(plain,f['mails']()[-1]['body'])
+            form,_=f['form']();self.assertEqual(303,c(send,form|{'subject':plain,'body':plain})[0]);self.assertEqual(plain,f['mails']()[-1]['body'])
 
     def test_player_mail_reply_ownership_staleness_and_rendering(self):
         with self._mail_fixture() as f:
@@ -5844,8 +5850,10 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                 url='mail.php?op=write&replyto='+str(owned)
                 form,body=f['form'](url);self.assertIn('RE: &lt;img src=x&gt;',body);self.assertIn('&lt;/textarea&gt;',body);self.assertNotIn('<script>bad()',body);self.assertIn('Original Message from Mail Alpha',body)
                 self.assertEqual(400,c(url+'&to=MailOther')[0]);self.assertEqual(409,c(send,form|{'to':'MailOther'})[0]);self.assertEqual(1,len(f['mails']()))
-                form,_=f['form'](url);original=self.query('SELECT * FROM mail WHERE messageid=?',[owned]);self.assertEqual(200,c(send,form)[0]);self.assertEqual(str(target),f['mails']()[-1]['msgto'])
-                # Successful return is an owned read, with the historical mark-seen behavior.
+                form,_=f['form'](url);original=self.query('SELECT * FROM mail WHERE messageid=?',[owned]);self.assertEqual(303,c(send,form)[0]);self.assertEqual(str(target),f['mails']()[-1]['msgto'])
+                # Successful return is an owned read, with the historical mark-seen behavior: since maintenance task 48 by a
+                # redirect to the letter that was answered.
+                self.assertEqual(f'mail.php?op=read&id={owned}',c.headers['Location']);self.assertEqual(200,c(c.headers['Location'])[0])
                 original[0]['seen']='1';self.assertEqual(original,self.query('SELECT * FROM mail WHERE messageid=?',[owned]))
                 for field,value in [('login','RenamedRecipient'),('name','Renamed display'),('locked',1)]:
                     prior=self.query('SELECT '+field+' FROM accounts WHERE acctid=?',[target])[0][field]
@@ -5869,7 +5877,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
             for label in ['System','`^System','0','1','99999999999999999999','1notSystem']:
                 self.assertEqual(409,c('mail.php?op=write',{'to':'MailAlpha','from':label})[0])
             form,_=f['form']('mail.php?op=write',{'to':'MailAlpha','from':"`^Ramius O'Reilly"})
-            self.assertNotIn('from',form);self.assertEqual(200,c(send,form)[0]);self.assertEqual("`^Ramius O'Reilly",f['mails']()[-1]['msgfrom'])
+            self.assertNotIn('from',form);self.assertEqual(303,c(send,form)[0]);self.assertEqual("`^Ramius O'Reilly",f['mails']()[-1]['msgfrom'])
             form,_=f['form']('mail.php?op=write',{'to':'MailAlpha','from':'Ramius'})
             self.query('UPDATE accounts SET superuser=0 WHERE acctid=?',[actor]);before=f['mails']();self.assertEqual(403,c(send,form)[0]);self.assertEqual(before,f['mails']())
             for field,value in [('locked',1),('name','New name'),('prefs','a:0:{}')]:
@@ -5885,7 +5893,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                 prior=self.query('SELECT value FROM settings WHERE setting=?',[key])[0]['value'];f['setting'](key,bad)
                 self.assertEqual(409,c('mail.php?op=write&to=MailAlpha')[0]);f['setting'](key,prior)
             f['setting']('inboxlimit',1);form,_=f['form']();self.assertEqual(409,c(send,form)[0])
-            self.query('UPDATE mail SET seen=1 WHERE msgto=?',[target]);form,_=f['form']();self.assertEqual(200,c(send,form)[0])
+            self.query('UPDATE mail SET seen=1 WHERE msgto=?',[target]);form,_=f['form']();self.assertEqual(303,c(send,form)[0])
             f['setting']('onlyunreadmails',0);form,_=f['form']();self.assertEqual(409,c(send,form)[0])
             # Form issued with capacity, filled before submit.
             self.query('DELETE FROM mail WHERE msgto=?',[target]);form,_=f['form']()
@@ -5908,7 +5916,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                     try:self.assertEqual(500,c(send,form|{'body':'LATE FAIL'})[0])
                     finally:self.query('ALTER TABLE mail DROP CONSTRAINT fixture_mail_failure')
                     self.assertEqual(before,f['mails']());self.assertEqual(original,self.query('SELECT * FROM mail WHERE messageid=?',[source]))
-                    self.assertEqual(409,c(send,form)[0]);fresh=getform();self.assertEqual(200,c(send,fresh)[0]);self.assertEqual(len(before)+1,len(f['mails']()))
+                    self.assertEqual(409,c(send,form)[0]);fresh=getform();self.assertEqual(303,c(send,fresh)[0]);self.assertEqual(len(before)+1,len(f['mails']()))
                     self.assertEqual('Ramius' if mode=='gm' else str(actor),f['mails']()[-1]['msgfrom'])
             finally:self.query('DELETE FROM mail WHERE messageid=?',[source])
 
@@ -5943,7 +5951,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                     barrier.stdin.write('commit\n');barrier.stdin.flush();_,err=barrier.communicate(timeout=10);self.assertEqual(0,barrier.returncode,err)
                     for thread in threads:thread.join(timeout=20);self.assertFalse(thread.is_alive())
                     self.server_log.seek(0); log.seek(0)
-                    self.assertEqual([200,409],sorted(r[0] for r in results),repr(results)+self.server_log.read()[-2000:]+log.read()[-2000:]);self.assertEqual(1,len(f['mails']()))
+                    self.assertEqual([303,409],sorted(r[0] for r in results),repr(results)+self.server_log.read()[-2000:]+log.read()[-2000:]);self.assertEqual(1,len(f['mails']()))
                     for client,form in [(f['client'],first_form),(second,second_form)]:self.assertEqual(409,client('mail.php?op=send',form)[0])
                     self.assertEqual(1,len(f['mails']()))
                 finally:
@@ -5964,12 +5972,12 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
             try:self.assertEqual(500,c(send,form|{'body':'LATE FAIL'})[0])
             finally:self.query('ALTER TABLE mail DROP CONSTRAINT fixture_mail_failure')
             self.assertEqual([],f['mails']());self.assertEqual(before,captures());self.assertEqual(409,c(send,form)[0])
-            form,_=f['form']();self.assertEqual(200,c(send,form|{'subject':'Commit probe','body':'Unique committed body'})[0])
+            form,_=f['form']();self.assertEqual(303,c(send,form|{'subject':'Commit probe','body':'Unique committed body'})[0])
             after=captures();self.assertEqual(len(before)+1,len(after));self.assertTrue(any(r['body']=='Unique committed body' for r in after[-1]['rows']))
             self.assertIn('Unique committed body',after[-1]['payload']);self.assertNotIn('PHPSESSID',after[-1]['payload'])
             self.assertEqual(409,c(send,form)[0]);self.assertEqual(1,len(f['mails']()));self.assertEqual(after,captures())
             for email,system,address in [(False,True,'recipient@example.invalid'),(True,False,'invalid-address')]:
-                prefs(email,system,address);form,_=f['form']();self.assertEqual(200,c(send,form)[0]);self.assertEqual(after,captures())
+                prefs(email,system,address);form,_=f['form']();self.assertEqual(303,c(send,form)[0]);self.assertEqual(after,captures())
             # Literal serialized-looking player content survives inbox/read without translation.
             literal='a:1:{i:0;s:5:"hello";}'
             self.query('INSERT INTO mail(msgfrom,msgto,subject,body,sent) VALUES (?,?,?,?,NOW())',[str(target),f['actor'],literal,literal])
@@ -6011,7 +6019,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                 barrier.stdin.write('revoke\n');barrier.stdin.flush();_,err=barrier.communicate(timeout=10);self.assertEqual(0,barrier.returncode,err)
                 thread.join(timeout=20);self.assertFalse(thread.is_alive());self.assertEqual(409,results[0][0]);self.assertEqual([],f['mails']())
                 # Existing authentication rotates CSRF on the following request; a fresh normal form works.
-                fresh,_=f['form']();self.assertEqual(409,c('mail.php?op=send',form|{'csrf_token':fresh['csrf_token']})[0]);self.assertEqual(200,c('mail.php?op=send',fresh)[0])
+                fresh,_=f['form']();self.assertEqual(409,c('mail.php?op=send',form|{'csrf_token':fresh['csrf_token']})[0]);self.assertEqual(303,c('mail.php?op=send',fresh)[0])
                 self.assertEqual(str(actor),f['mails']()[-1]['msgfrom'])
             finally:
                 if barrier.poll() is None:barrier.terminate();barrier.wait(timeout=5)
@@ -6050,7 +6058,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             for n in range(10):
                 self.query("INSERT INTO mail(msgfrom,msgto,subject,body,sent,originator) VALUES ('0',?,?,'Notice',NOW(),?)",[f['targets'][1],f'Game notice {n}',actor])
             for n in range(1,11):
-                form,_=f['form']();self.assertEqual(200,c(send,form|{'subject':f'Limit {n}','body':f'Message {n}'})[0],n)
+                form,_=f['form']();self.assertEqual(303,c(send,form|{'subject':f'Limit {n}','body':f'Message {n}'})[0],n)
             sent=f['mails']()
             self.assertEqual([f'Limit {n}' for n in range(1,11)],[m['subject'] for m in sent if m['msgfrom']==str(actor)])
             # The eleventh: refused in the popup's frame, the subject and message kept (escaped, read-only), the way back.
@@ -9848,9 +9856,13 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
                     with self.subTest(ret=ret,char=char):
                         body,navs=bio(ret,char);self.assertIn(expected,navs)
                         self.assertFalse([link for link in navs if 'forest' in link or 'evil' in link or 'javascript' in link or 'runmodule' in link or "'" in link],navs)
-                        # The page's only link, so its way out, beside the title (maintenance task 47), by its whole name.
+                        # The page's only link, so its way out, beside the title (maintenance task 47), by its whole name; of a
+                        # player who is gone, the small page's wide button (maintenance task 48).
                         name,label=('Return to the warrior list','The warrior list') if expected=='list.php' else ('Return whence you came','Back')
                         ways=re.findall(r'<a class="rz-wayout" href="([^"]*)"[^>]* aria-label="([^"]*)">.*?<span class="rz-wayout-label">([^<]*)</span></a>',body)
+                        if char!=target:
+                            self.assertEqual([],ways)
+                            ways=[(link,said,label) for link,said in re.findall(r'<div class="rz-next"><a href="([^"]*)"[^>]* class="button rz-button-primary">([^<]*)</a></div>',body)]
                         self.assertEqual([(expected,name,label)],[(re.sub(r'[?&]c=[0-9a-z-]+$','',html.unescape(link)),said,shown) for link,said,shown in ways])
                         if char!=target: self.assertIn('This character is already deleted.',body)
         finally:
@@ -11985,7 +11997,7 @@ function MODULE_run() {
             def framed(status,body,expected):
                 # The refusal keeps its status and is the game's page: frame, credits, the fixed message, a way out.
                 self.assertEqual(expected,status,body[:500])
-                self.assertIn('<title>That action has expired',body,body[:500])
+                self.assertIn('<title>Not Now',body,body[:500])
                 self.assertIn(self.REFUSAL_TEXT,re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',body)))
                 for credit in self.REFUSAL_CREDITS: self.assertIn(credit,body)
                 self.assertNotIn('<form method="POST" action="forest.php?op=search"',body)
@@ -13957,7 +13969,9 @@ function MODULE_run() {
                 for city,status_,message in [('Atlantis',400,'You did not set out: there is no such place to travel to. Nothing was changed.'),
                                              (capital,409,'You did not set out: you are already in '+capital+'. Nothing was changed.')]:
                     before=state(); status,body=request(road+'op=travel&city='+city); self.assertEqual(status_,status,city)
-                    self.assertIn(message,text(body)); self.assertEqual(before,state(),city); scene(body,'travel')
+                    self.assertIn(message,text(body)); self.assertEqual(before,state(),city)
+                    # The refusal is the small page (maintenance task 48): no picture, and one wide button back to the road.
+                    self.assertNotIn('rz-scene',body); self.assertEqual(['runmodule.php?module=cities&op=travel'],[re.sub(r'&c=[0-9-]+$','',link) for link in page_navs(body)])
                 # A superuser's trip without the Edit Users flag: refused.
                 before=state(); status,body=request(road+'op=travel&city=Qexelcrag&su=1'); self.assertEqual(403,status)
                 self.assertIn('You did not set out: only staff who can edit users travel as a superuser. Nothing was changed.',text(body)); self.assertEqual(before,state())
@@ -14074,7 +14088,8 @@ function MODULE_run() {
                 fields=form(body,road+'op=continue'); status,body=call(road+'op=continue',fields); self.assertEqual(302,status,body[-1500:])
                 arrived=state(); self.assertEqual(('Romar','10','1',False,'1','0',''),(arrived[0],arrived[1],arrived[3],arrived[4],arrived[6],arrived[7],arrived[8]))
                 self._security_allow(player,road+'op=continue'); status,body=call(road+'op=continue',fields); self.assertEqual(409,status); self.assertEqual(arrived,state(),'a replayed Continue goes nowhere')
-                scene(body,'road')
+                # The refusal is the small page (maintenance task 48): no picture, one wide button.
+                self.assertNotIn('rz-scene-img',body); self.assertEqual(1,body.count('class="rz-next"'),body[-1500:])
                 # Lost: the foe too strong. The journey ends where it began, with the forest's defeat.
                 setting('dangerchance',100); foe_is(100000,100000,1); ready('Qexelcrag',hitpoints=1,defense=1)
                 status,body=go('Romar',200,True)

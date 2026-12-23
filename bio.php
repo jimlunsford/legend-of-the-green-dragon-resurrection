@@ -160,6 +160,7 @@ if ($target = db_fetch_assoc($result)) {
   page_footer();
 } else {
 	page_header("Character has been deleted");
+	resurrection_small_page();
 	output("This character is already deleted.");
   tlschema("nav");
   addnav("Return");

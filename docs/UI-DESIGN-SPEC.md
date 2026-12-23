@@ -12,7 +12,9 @@ with the value task 1 or 2 had set; the reasons are in `PHASE5-TASK3-TEMPLATE-20
 **set here** were chosen in Phase 5 task 1 to complete the system; a later task may tune them, and records the change
 here when it does. Changing an approved value needs Jim. The frame of a signed-in player's page (its order, the way out,
 the picture's size, the tab bar's icons, the strip and the character panel's label icons) is approved by Jim on
-2026-12-22 (maintenance task 47); each rule it changed says so, with the old value beside it.
+2026-12-22 (maintenance task 47); each rule it changed says so, with the old value beside it. The small page (a refusal,
+logging out) and the asking card are approved by Jim on 2026-12-22, the done note and the answer on 2026-12-23
+(maintenance task 48), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -229,7 +231,12 @@ has between `{navstart}` and `{navend}` to `{pagemenu}`, inside `<main>`, and gi
 - **Above `--breakpoint-stack`.** With a menu, `<main>` is a grid of two columns, `--width-nav-min` and the rest,
   `--space-gutter` apart, its rows `auto auto 1fr`. The menu spans every row of the first column and starts at the top;
   the last row takes what a long menu needs, so no gap opens under the title. The picture and the story are one card in
-  two parts. The character panel stands at the right from 1152px, as before, and from 901px on a page with no menu.
+  two parts. The character panel stands at the right from 1152px, as before, and from 901px on a page with no menu,
+  always: the panel and the strip go by the same media queries, never by whether the panel fits, and the story gives up
+  the few pixels a browser's own scrollbar takes (maintenance task 48; before: the panel wrapped under the page where it
+  did not fit, so with a 15px scrollbar a page with a menu showed neither from 1152 to 1166px, and one without neither
+  from 901 to 922px, or from 901 to 907px with no scrollbar). Exactly one of the two shows at every width above the
+  phone's.
 - **From 601 to 900px.** The picture, the menu and the story are three cards, 16px apart. The menu keeps its rows, in
   two columns (before: one).
 - **At 600px and below.** The menu keeps its tiles; the cards are 12px apart. A list too wide for the screen (the warrior
@@ -372,12 +379,47 @@ query, so the template writes the two breakpoints as literals equal to these tok
     and one entry in the allowed navs.
 - **Strip** (approved by Jim on 2026-12-22, maintenance task 47; there was none). Under the header, a `--header` bar
   with a 1px `--border` under it, where the character panel is not beside the page: from 601 to 900px on every signed-in
-  player's page, and from 901 to 1151px on a page with a menu. It holds the race portrait (`--portrait-width-strip`,
+  player's page, and from 901 to 1151px on a page with a menu; from 1152px, and from 901px on a page with no menu, the
+  panel is beside the page by the same media queries (maintenance task 48; see Layout). It holds the race portrait (`--portrait-width-strip`,
   36px), the name (Manrope 700, one line, cut with an ellipsis) over "Level 8 Human" (`--muted`, `--size-small`), the
   phone header's two bars, and turns, gold and gems, each its icon, its number in bold and its word. Dead: the Soul bar,
   and torments, favor and gems. To 900px a count shows its icon and number; the word stays for a screen reader. The
   values are the phone header's, from one function (`resurrection_character_summary()`). Never on a phone, a staff page,
   a popup, an operator page or signed out. New translated text: "%s gems".
+- **The small page** (approved by Jim on 2026-12-22, maintenance task 48; before: a refusal was red text over the page's
+  picture, its way out a row of the menu or beside the title). A page with one thing to say and one way on: a title, a
+  message, one wide button. No picture, no menu, and no way out beside the title: the button is it.
+  - **What draws it.** Every refusal (`resurrection_refuse_page()`, `resurrection_refuse_action()` and, in a popup's
+    frame, `resurrection_refuse_popup()`), `badnav.php`'s lost navs, `runmodule.php`'s module that is gone and
+    `bio.php`'s player who is gone. On a staff page the staff shell stays around it.
+  - **The title** is the caller's; an expired or repeated form's is "Not Now" (before: "That action has expired", which
+    its message says).
+  - **The message** (`.rz-small`): `--size-body`, `--size-body-phone` on a phone, `--text` (before: `--damage`'s red). A
+    caller's own color codes in it stay.
+  - **What the player typed**, when there is some: each text in a labelled read-only box under the message, as wide as
+    the message to 40rem.
+  - **The button** (`.rz-next`): the primary button as wide as the card, at least 56px tall, 18px. It is the page's one
+    nav, a link: the same address, the same one entry in the allowed navs. No key badge on it yet; its key works.
+  - **In a popup** the same, without a character panel, for a visitor too: the petition is open to them. Nothing is kept
+    for a visitor and no session starts.
+- **Logging out** (`login.php?op=logout`, signed in; approved by Jim on 2026-12-22, maintenance task 48; before: a "Log
+  out" button alone, under the page's picture). The small page, titled "Log Out": what happens to the player, each
+  sentence only when it is true (sleeping in the fields; that other players can attack there, and take the gold carried;
+  that a new player cannot be attacked yet; the shades), then the form's wide button "Log Out" over a second line, "Sleep
+  in the fields" (`.rz-two`, 14px, 13px on a phone; none for the dead). Its way out, "The game", stands beside the
+  title. Under the button at most two quiet links (`.rz-also`: 44px, outlined with `--input-border`, two columns on a
+  phone), "Get a Room, 97 Gold" (or "Go to Your Room") and "Put Gold in the Bank", each only while the player's last page
+  allows it, at that very address. Signed out the page is as it was.
+- **What just happened** (maintenance task 48, `lib/what_happened.php`; there was none). Two parts, both `role="status"`,
+  for what an action has just done.
+  - **The done note** (approved by Jim on 2026-12-23; `.rz-donenote`): one line, 16px bold on `--raised`, a 3px
+    `--health` edge at its left, `--radius-control`, at the top of the story or the popup. Plain text. Kept in the
+    session for the next page and shown once; never in the page the game keeps. The mail uses it: "Your letter to Page
+    Maren is on its way." (before: "Your message was sent!", on a page whose reload asked to send again).
+  - **The answer** (approved by Jim on 2026-12-23; `.rz-answer`): a box on `--header` with a 1px `--accent` border, or
+    `--damage` for something lost; a 20px headline in the border's color; the game's own lines, whole, with their
+    colors; then what was gained or lost, side by side (`.rz-gains`): a 28px icon, the number at 20px in bold tabular
+    figures, its words under it in `--muted`. No page uses it yet: the forest, the shops and the bank come next.
 - **Phone header** (Phase 5 task 8). Below `--breakpoint-phone`, signed in, the header bar holds the `phonehead` part
   in place of the wordmark row (the stylesheet hides that row when the part is there): the race portrait
   (`phoneportrait` part, `--portrait-width-phone`, 44px), then the character's name (Manrope 700, `--size-phone-name`
@@ -976,8 +1018,9 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
 - **Asking first** (maintenance task 20, Jim's rule of 2026-12-04; the whole game's since maintenance task 21). Every
   action that cannot be undone, a staff member's or a player's, asks first on a page from the server, never in a
   browser dialog: the press shows a question and changes nothing, so it asks with JavaScript off. An action that can be
-  undone does not ask. The question (`section.rz-module-confirm` and its kin, `section.rz-staff-question` from
-  `resurrection_staff_question()` in `lib/admin_table.php`): the `--accent` box, a heading that asks ("Delete this
+  undone does not ask. The question (`section.rz-module-confirm`, the module manager's own, on the `--accent` box; and
+  `section.rz-ask` from `resurrection_staff_question()` in `lib/admin_table.php`, the asking card below): a heading that
+  asks ("Delete this
   account?"), the thing it acts on named in bold, what changes and what is lost in plain lines with counts where they
   are cheap, then the button that does it, named for what it does ("Delete the account"), and Cancel, a link back to
   where the staff member was, side by side, 44px on a phone. The answer posts back to the same address with the
@@ -998,6 +1041,12 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   and Delete checked and ban (Restore in the audit; Lift ban), a ban of any length, Unblock, a mount's or companion's
   Activate and Deactivate, web maintenance's Turn on; a clan's Promote and Demote. No page asks in the browser:
   maintenance task 21 removed the browser question (data-rz-confirm, in `assets/ui/behaviors.js`).
+- **The asking card** (approved by Jim on 2026-12-22, maintenance task 48; before: the `--accent` box, its button
+  outlined like any other). `resurrection_staff_question()`'s, for players and staff: at most 640px wide, on `--raised` with a 1px
+  `--input-border` border, the question a 24px heading, what it acts on in bold, the lines, then the button that acts
+  (`.rz-button-danger`: `--damage` text and outline) with Cancel beside it, both on `--panel`, 52px tall, and both as
+  wide as the card on a phone. Its words, fields, tokens and addresses are as before. The module manager's and Game
+  Settings' own confirmations keep theirs.
 - **Phone cards** ("Admin tables", "On a phone"). At 600px and below each row is a card, each value under its
   column's name; actions, chips, page links and linked names are `--touch-target` tall; nothing is wider than the
   screen at 390px.

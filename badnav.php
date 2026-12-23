@@ -37,6 +37,7 @@ if ($session['user']['loggedin'] && $session['loggedin']){
 			count($session['allowednavs'])==0 || $row['output']=="") {
 		$session['allowednavs']=array();
 		page_header("Your Navs Are Corrupted");
+		resurrection_small_page();
 		if ($session['user']['alive']) {
 			villagenav();
 			output("Your navs are corrupted, please return to %s.",

@@ -506,7 +506,7 @@ class TemplateTests(unittest.TestCase):
         # the picture and the story, whose row takes what a long menu needs. No rule moves a part out of the source's order.
         css = re.sub(r'/\*.*?\*/', '', (ROOT / 'assets' / 'ui' / 'resurrection.css').read_text(), flags=re.S)
         self.assertIn('\n.rz-main-player { display: grid; grid-template-columns: minmax(0, 1fr) auto; }\n', css)
-        wide = css[css.index('@media (min-width: 901px) {\n  .rz-main-menu {'):]
+        wide = css[css.index('@media (min-width: 901px) {\n  .rz-main-player {'):]
         wide = wide[:wide.index('\n}\n')]
         for rule in ('grid-template-columns: var(--width-nav-min) minmax(0, 1fr);', 'grid-template-rows: auto auto 1fr;',
                      '.rz-main-menu > .rz-title { grid-area: 1 / 2; }', '.rz-main-menu > .rz-scene { grid-area: 2 / 2; }',
@@ -529,6 +529,14 @@ class TemplateTests(unittest.TestCase):
         self.assertRegex(css, r'\n\.rz-strip \{ display: none;')
         self.assertIn('@media (min-width: 901px) and (max-width: 1151px) { .rz-strip-menu { display: block; } }', css)
         self.assertIn('\n  .rz-strip { display: block; }\n', stack)
+        # The character panel goes by the same media queries (maintenance task 48), never by whether it fits: until then the
+        # main part's basis was its columns' widths, and where a browser's own scrollbar took the last pixels the panel went
+        # under the page while the strip was already gone (1152 to 1166 with a menu, 901 to 922 without). Beside the page the
+        # main part's basis is 0, so the panel never wraps; from 901 to 1151 a page with a menu takes the whole row.
+        self.assertIn('\n  .rz-main-player { flex-basis: 0; }\n', wide)
+        self.assertIn('\n@media (min-width: 901px) and (max-width: 1151px) { .rz-main-menu { flex-basis: 100%; } }\n', css)
+        self.assertEqual(['0', '100%'], re.findall(r'\.rz-main-(?:player|menu)[^{}]*\{[^}]*flex-basis: ([^;]+);', css))
+        self.assertRegex(css, r'\n\.rz-character \{ flex: 1 1 var\(--width-character-min\);')
         self.assertIn('\n  .rz-strip { display: none; }\n', phone)
         # On a phone a list too wide for the screen scrolls inside the story's card: the page never scrolls sideways.
         self.assertIn('\n  .rz-main-player > .rz-content { overflow-x: auto; }\n', phone)
@@ -541,6 +549,28 @@ class TemplateTests(unittest.TestCase):
             self.assertNotRegex(self.parts[part], r'<script|\son[a-z]+=|style=', part)
         self.assertRegex(self.parts['wayout'], r'\A<a class="rz-wayout" href="\{link\}"\{accesskey\} aria-label="\{name\}"><svg [^>]*aria-hidden="true" focusable="false">'
                                                r'<path d="[^"]*"/></svg><span class="rz-wayout-label">\{label\}</span></a>\n\Z')
+
+    def test_the_small_page_the_note_the_answer_and_the_card_that_asks(self):
+        # Maintenance task 48. The wide button is as wide as its page, 56px tall at least, in every width; the quiet links
+        # and the card's buttons are full targets, and the card's two buttons are each a row of their own on a phone.
+        css = re.sub(r'/\*.*?\*/', '', (ROOT / 'assets' / 'ui' / 'resurrection.css').read_text(), flags=re.S)
+        tokens = dict(re.findall(r'(--[a-z-]+):\s*(#[0-9A-Fa-f]{6});', (ROOT / 'assets' / 'ui' / 'tokens.css').read_text()))
+        rule = lambda selector: re.search(r'\n' + re.escape(selector) + r' \{([^}]*)\}', css).group(1)
+        for value in ('display: flex;', 'width: 100%;', 'min-height: 56px;', 'box-sizing: border-box;'):
+            self.assertIn(value, rule('.rz-content .rz-next .button'))
+        self.assertIn('min-height: var(--touch-target);', rule('.rz-content .rz-also a'))
+        self.assertIn('min-height: 52px;', rule('.rz-content .rz-askbar .button'))
+        self.assertIn('\n  .rz-content .rz-askbar .button { flex: 1 1 100%; }\n', media_block(css, '600px'))
+        # The edges: green for what was done, gold for the answer, the damage color for something lost.
+        self.assertIn('border-left: 3px solid var(--health);', rule('.rz-donenote'))
+        self.assertIn('border: 1px solid var(--accent);', rule('.rz-answer'))
+        self.assertIn('border-color: var(--damage);', rule('.rz-answer-lost'))
+        self.assertIn('color: var(--damage);', rule('.rz-content .rz-answer-lost h2'))
+        # Every text on its fill 4.5:1 or better, every edge 3:1 on what it stands on.
+        for text, fill in (('--text', '--raised'), ('--accent', '--header'), ('--damage', '--header'), ('--text', '--header'), ('--muted', '--header'), ('--damage', '--panel')):
+            self.assertGreaterEqual(contrast(tokens[text], tokens[fill]), 4.5, (text, fill))
+        for edge, fill in (('--health', '--raised'), ('--accent', '--header'), ('--damage', '--panel'), ('--input-border', '--panel')):
+            self.assertGreaterEqual(contrast(tokens[edge], tokens[fill]), 3, (edge, fill))
 
     def test_page_and_popup_heads(self):
         for part in ('header', 'popuphead'):

@@ -170,7 +170,11 @@ pre { max-width: 100%; overflow-x: auto; }
   story stand in the page's main part in the order they are read, at every width, so the Tab key and a screen reader
   meet them as the eye does. On a page with a menu the main part is a grid of two columns above --breakpoint-stack: the
   menu, as wide as it was, beside the rest; it spans every row, and the last row takes what a long menu needs, so no gap
-  opens under the title. The three columns fit from 1152px, as before. With no menu, one column.
+  opens under the title. With no menu, one column.
+
+  Whether the character panel stands beside the page goes by the same media queries as the strip (Maintenance task 48),
+  never by whether it fits: with a menu from 1152px, without one from 901px, the main part gives up what a browser's own
+  scrollbar takes (its basis is 0, so the panel never wraps); below those the panel is under the page and the strip shows.
 */
 .rz-main-player { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .rz-main-player > * { grid-column: 1 / -1; min-width: 0; }
@@ -179,8 +183,8 @@ pre { max-width: 100%; overflow-x: auto; }
 /* Its place is its place in the source: the order the signed-out frame gives its nav column does not count here. */
 .rz-main-player > .rz-nav { order: 0; max-width: none; }
 @media (min-width: 901px) {
+  .rz-main-player { flex-basis: 0; }
   .rz-main-menu {
-    flex-basis: calc(var(--width-nav-min) + var(--space-gutter) + 560px);
     grid-template-columns: var(--width-nav-min) minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
     column-gap: var(--space-gutter);
@@ -192,6 +196,7 @@ pre { max-width: 100%; overflow-x: auto; }
   /* Here the way out is the menu's last row only. */
   .rz-main-menu > .rz-wayout { display: none; }
 }
+@media (min-width: 901px) and (max-width: 1151px) { .rz-main-menu { flex-basis: 100%; } }
 
 /* The way out beside the title: a 44px outlined control, as the header's are, with a chevron before its place. */
 .rz-wayout {
@@ -217,7 +222,7 @@ pre { max-width: 100%; overflow-x: auto; }
 /*
   The strip (Maintenance task 47), under the header where the character panel is not beside the page: from 601 to 900px
   on every signed-in page, from 901 to 1151px on a page with a menu (.rz-strip-menu). The phone has its own header, and
-  from 1152px the panel stands beside the page.
+  above those widths the panel stands beside the page (the rule above): always one of the two, never both or neither.
 */
 .rz-strip { display: none; background: var(--header); border-bottom: 1px solid var(--border); }
 @media (min-width: 901px) and (max-width: 1151px) { .rz-strip-menu { display: block; } }
@@ -656,6 +661,52 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 /* A destructive action (preferences' delete): secondary, with a --damage outline and label. */
 .rz-button-danger, input.rz-button-danger { border-color: var(--damage); color: var(--damage); }
 .rz-button-danger:hover, input.rz-button-danger:hover { border-color: var(--damage); color: var(--text); }
+
+/*
+  The small page (Maintenance task 48): a refusal, a place that is not there any more, logging out. Its message in the
+  larger text, then the one wide button, a link or a form's, 56px tall and as wide as the story, with a second line under
+  its words where it has one (.rz-two); then the quiet links (.rz-also).
+*/
+.rz-small { margin: 0 0 24px; font-size: var(--size-body); line-height: 1.55; text-wrap: pretty; overflow-wrap: anywhere; }
+.rz-small textarea { box-sizing: border-box; width: 100%; max-width: 40rem; }
+.rz-next { margin: 0 0 20px; }
+.rz-content > .rz-next:last-child, .rz-content > .rz-also:last-child { margin-bottom: 0; }
+.rz-content .rz-next .button { display: flex; width: 100%; min-height: 56px; box-sizing: border-box; margin: 0; padding: 6px 14px; font-size: 18px; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.rz-two { display: grid; min-width: 0; line-height: 1.3; }
+.rz-two b { font-weight: var(--weight-ui-bold); font-size: 18px; }
+.rz-two small { font-size: 14px; font-weight: 400; }
+.rz-also { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.rz-content .rz-also a { display: flex; align-items: center; min-height: var(--touch-target); box-sizing: border-box; padding: 0 12px; border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); font-family: var(--font-ui); font-size: 15px; text-decoration: none; }
+.rz-content .rz-also a:hover { border-color: var(--accent); color: var(--accent-hover); }
+
+/*
+  What just happened (Maintenance task 48, lib/what_happened.php). The done note: one line, a green edge. The answer: a
+  box with a gold edge, or the damage color's for something lost, with the game's lines and what they brought or cost.
+*/
+.rz-donenote { margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--health); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: 16px; font-weight: var(--weight-ui-bold); overflow-wrap: anywhere; }
+.rz-answer { margin: 0 0 16px; padding: 16px; background: var(--header); border: 1px solid var(--accent); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-content .rz-answer h2 { margin: 0 0 4px; color: var(--accent); font-size: 20px; }
+.rz-answer p { margin: 0 0 12px; line-height: 1.45; }
+.rz-answer > :last-child { margin-bottom: 0; }
+.rz-answer-lost { border-color: var(--damage); }
+.rz-content .rz-answer-lost h2 { color: var(--damage); }
+.rz-gains { display: flex; flex-wrap: wrap; gap: 8px 40px; margin: 0; padding: 0; list-style: none; }
+.rz-gains li { display: flex; align-items: center; gap: 10px; }
+.rz-gain-icon { flex: none; }
+.rz-gain-text { min-width: 0; }
+.rz-gain-number { display: block; font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rz-gain-words { display: block; color: var(--muted); font-size: 14px; line-height: 1.3; }
+
+/*
+  The card that asks first (Maintenance task 48; resurrection_staff_question()): raised, a border, the question its
+  heading, the button that acts outlined in the damage color with Cancel beside it. The buttons stand on the page's
+  darker panel, so that their outlines keep 3:1 on the raised card.
+*/
+.rz-ask { max-width: 640px; box-sizing: border-box; margin: 0 0 16px; padding: 20px; background: var(--raised); border: 1px solid var(--input-border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-content .rz-ask h2 { margin: 0 0 8px; font-size: 24px; }
+.rz-ask p { margin: 0 0 12px; }
+.rz-askbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+.rz-content .rz-askbar .button { min-height: 52px; box-sizing: border-box; margin: 0; padding: 0 24px; background: var(--panel); font-size: 17px; font-weight: var(--weight-ui-bold); }
 
 /* A button drawn as a link (the editors' delete): the link's look, the button's focus ring. */
 .rz-link-button, .rz-link-button:hover {
@@ -1598,6 +1649,14 @@ a.hotmotd { color: var(--accent); }
 
 /* Below --breakpoint-phone (600px): phone spacing and type, and the phone chrome (task 8). */
 @media (max-width: 600px) {
+  .rz-small { margin-bottom: 16px; font-size: var(--size-body-phone); line-height: 1.5; }
+  .rz-two small { font-size: 13px; }
+  .rz-also { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rz-content .rz-also a { justify-content: center; padding: 0 6px; text-align: center; }
+  .rz-answer { padding: 12px 14px; }
+  .rz-answer p { margin-bottom: 8px; }
+  .rz-content .rz-askbar .button { flex: 1 1 100%; }
+
   .rz-header-inner, .rz-footer-inner { padding-left: var(--space-side-phone); padding-right: var(--space-side-phone); }
   /* The header controls fit one row: icons with their badges; the labels stay as aria-labels. */
   .rz-header-actions { flex-wrap: nowrap; }

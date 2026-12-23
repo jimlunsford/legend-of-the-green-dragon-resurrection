@@ -217,6 +217,41 @@ is never shown.
 
 A staff page has no way out beside its title: its navigation is the staff shell's, below.
 
+### What just happened
+
+Since maintenance task 48 (`lib/what_happened.php`, loaded on every page) two small parts tell a player what an action
+did. A screen reader reads both out when they appear (`role="status"`).
+
+**The done note** is one line with a green edge, for an action whose whole answer is "it is done". It is plain text: a
+color code in it is taken out, and HTML is escaped. `resurrection_done_note($text)` shows it on this page, now.
+`resurrection_done_note_keep($text)` keeps it for the player's next page, which shows it once at the top of its story or
+popup and forgets it; use it when your POST answers with a redirect, so a reload repeats nothing. It is kept in the
+session only, never in the page `badnav.php` shows again, a refusal leaves it waiting for the page after, and a visitor
+without a session gets none. Translate the text first.
+
+```php
+<?php
+function mymodule_lantern_lit(): never {
+	resurrection_done_note_keep(translate_inline("Your lantern is lit."));
+	redirect("runmodule.php?module=mymodule&op=shop");
+}
+```
+
+**The answer** is a box with a gold edge, or the damage color's for something lost: `resurrection_answer($headline,
+$lines, $gains, $lost)`. The headline is plain text. The lines are your own story lines, already translated, whole, with
+their color codes. Each gain is a list of three: an icon of `assets/icons/` by its name (one that does not exist shows no
+icon), the number as it should be read, and the words under it. Pass `true` last when the player lost something.
+
+```php
+<?php
+function mymodule_bought(int $price){
+	resurrection_answer(translate_inline("A new lantern!"),
+		array(translate_inline("`2The old man hands you `^a lantern`2, and it is warm to the touch.")),
+		array(array("gold", "-" . number_format($price), translate_inline("gold")),
+			array("gems", "+1", translate_inline("gem, found inside"))));
+}
+```
+
 ### A staff page of your own: the staff shell
 
 Since maintenance task 13 every page only staff can open renders in the staff shell (`lib/staff_shell.php`; the design
@@ -452,12 +487,12 @@ changes nothing. A game action also carries a one-use action token, so a repeate
 | Helper | What it does |
 | --- | --- |
 | `resurrection_csrf_field()` | the hidden CSRF field for a form: the session's token for a signed-in player, else a visitor's token for the form it names, as in `resurrection_csrf_field('mymodule-form')` (with no name, `AnonymousForm::DEFAULT_PURPOSE`). A name is 1 to 64 lower-case letters, digits and hyphens, starting with a letter |
-| `resurrection_require_post()` | stops the request with 403 unless it is a POST with a valid token: the session's while a player is signed in, and a visitor's token never passes for a signed-in player; else a visitor's token for the form named, the name the form gave, as in `resurrection_require_post('mymodule-form')`, whose cookie matches. Refused: on a game page, the game's frame with "That action has expired. Nothing was changed." and a link back to the player's own page, saving nothing; elsewhere the plain text "Invalid form submission." (`resurrection_refuse_action()`) |
+| `resurrection_require_post()` | stops the request with 403 unless it is a POST with a valid token: the session's while a player is signed in, and a visitor's token never passes for a signed-in player; else a visitor's token for the form named, the name the form gave, as in `resurrection_require_post('mymodule-form')`, whose cookie matches. Refused: on a game page, the small page (see "How a module refuses") titled "Not Now", with "That action has expired. Nothing was changed." and one wide button back to the player's own page, saving nothing; elsewhere the plain text "Invalid form submission." (`resurrection_refuse_action()`) |
 | `resurrection_action_fields()` | the CSRF field and a one-use action token for a scope and a context |
 | `resurrection_content_form()` | the opening `<form method='POST'>` tag with both, the action allowed as a navigation target (`addnav('', $url)`) |
-| `resurrection_consume_action()` | checks both and uses the token up; 409 if it is gone or does not match: on a game page, the same framed message with a way back to the village (or the Shades), kept as the player's last page; elsewhere the plain text "Expired or repeated action." |
-| `resurrection_refuse_page()` | refuses your page's request with a status and message: on a game page, the game's frame with your title, your message and one way out (your `[label, address]`, or the village, the Shades for the dead), kept as the player's page and made the return page, writing only the navigation; elsewhere your plain text. Use it in place of a bare status and text on a page a player can come back to. Its last argument, optional, is what the player typed into the refused form, a list of `[label, text]`, shown under the message read-only so it is not lost (maintenance task 4) |
-| `resurrection_refuse_popup()` | the same for a page that opens in the popup, as `mail.php` and `motd.php` do (maintenance task 4): the popup's own frame with the credits, your title, your message, what the player typed and one way out, your `[label, address]`, a link inside the popup; nothing else is written. Without a signed-in player, your plain text |
+| `resurrection_consume_action()` | checks both and uses the token up; 409 if it is gone or does not match: on a game page, the same small page with a button to the village (or the Shades), kept as the player's last page; elsewhere the plain text "Expired or repeated action." |
+| `resurrection_refuse_page()` | refuses your page's request with a status and message: on a game page, the small page: your title, your message in the page's own text color (your color codes in it stay) and one wide button, the way out (your `[label, address]`, or the village, the Shades for the dead), with no picture and no menu, kept as the player's page and made the return page, writing only the navigation; elsewhere your plain text. Use it in place of a bare status and text on a page a player can come back to. Its last argument, optional, is what the player typed into the refused form, a list of `[label, text]`, shown under the message read-only so it is not lost (maintenance task 4) |
+| `resurrection_refuse_popup()` | the same for a page that opens in the popup, as `mail.php` and `motd.php` do (maintenance task 4): the popup's own frame with the credits, your title, your message, what the player typed and one wide button, your `[label, address]`, a link inside the popup; nothing else is written. Your message may be a list, a text with `%s` and its values, as `output()` takes it. Since maintenance task 48 a visitor who is not signed in gets the same page, with nothing kept and no session started |
 | `resurrection_checkday_on_rollover()` | on the GET of a page whose form a new day would refuse: begins the due new day first (`checkday()`, whose Continue comes back to your page), else leaves `checkday()`'s mark, so a replay of the page after the rollover (`badnav.php`, as a sign-in does) begins it first. `resurrection_day_rolled_over()` says whether the game day has rolled over since the player's new day (unfinished race or specialty choices are not a rollover); refuse a POST that arrives after it with `resurrection_refuse_page()`, before your action token is used |
 | `resurrection_player_mutation()` | runs your change in one transaction with the player's account locked and checked again; a `DomainException` rolls it back |
 
@@ -498,7 +533,8 @@ request, and never put a secret in a mail.
 
 **How a module refuses.** Never answer a player with a bare status and text (a status code set, then an exit with a
 line of text): the page has no frame and no link, so the player is stuck (Jim's rc.2 to rc.4 server tests found three
-such dead ends). Refuse with `resurrection_refuse_page()`, or, for an expired or repeated form, let
+such dead ends). A refusal is the small page (maintenance task 48): a title, a message and one wide button, the way out,
+which is the page's only link. Refuse with `resurrection_refuse_page()`, or, for an expired or repeated form, let
 `resurrection_require_post()` and `resurrection_consume_action()` answer. Give exactly one way out, chosen in this order (Phase 6 task 27):
 
 1. While a fight your module stored is waiting on its own route, that fight.
