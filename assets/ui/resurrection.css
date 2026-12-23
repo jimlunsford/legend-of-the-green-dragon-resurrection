@@ -801,6 +801,34 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-from span { color: var(--muted); font-size: 15px; }
 .rz-goon { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .rz-content .rz-goon .rz-button-big { width: auto; padding: 0 28px; }
+.rz-goon-closed { flex: 1 1 100%; margin: 0; }
+
+/*
+  Signing up (Maintenance task 50): one column of fields, each label over its field and its help under it; Female and Male as
+  two boxes; the wide gold button. A refused one: a box over the form, and each marked field with its reason in the help's
+  place, both in the damage color. The page's picture is the short one.
+*/
+.rz-content:has(> .rz-signup) > .rz-scene { height: var(--scene-height-player); }
+.rz-content:has(> .rz-signup) > .rz-scene .rz-scene-img { object-position: center 12%; }
+.rz-signup { display: grid; gap: 20px; max-width: 440px; margin: 0; font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
+.rz-signup > * { min-width: 0; }
+.rz-signup .rz-field { gap: 6px; }
+.rz-signup .rz-field > label, .rz-pickone > legend { padding: 0; color: var(--text); font-weight: var(--weight-ui-bold); }
+.rz-signup .rz-field > input { width: 100%; }
+.rz-help, .rz-why { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.rz-help { color: var(--muted); }
+.rz-why { color: var(--damage); font-weight: var(--weight-ui-medium); }
+.rz-bad > input { border-color: var(--damage); }
+.rz-pickone { min-width: 0; margin: 0; padding: 0; border: 0; }
+.rz-pickone > .rz-why { margin-top: 6px; }
+.rz-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.rz-content .rz-pick > label:has(> input[type="radio"]) { display: flex; justify-content: center; gap: 10px; min-height: 48px; box-sizing: border-box; margin: 0; border: 1px solid var(--input-border); border-radius: var(--radius-control); font-weight: var(--weight-ui-medium); }
+.rz-content .rz-pick > label:has(> input[type="radio"]:checked) { border-color: var(--accent); }
+.rz-content .rz-bad .rz-pick > label:has(> input[type="radio"]) { border-color: var(--damage); }
+/* On a phone too, where a form's buttons are otherwise 44px. */
+.rz-content .rz-signup .rz-button-big { min-height: 52px; }
+.rz-signup-login { margin-top: 12px; font-family: var(--font-ui); font-size: var(--size-ui); }
+.rz-refused { max-width: 440px; box-sizing: border-box; margin: 0 0 20px; padding: 12px 16px; border: 1px solid var(--damage); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.45; overflow-wrap: anywhere; }
 
 /* Character column. Each stat section is its own card; the signed-out online list sits in one card. */
 
@@ -1709,6 +1737,10 @@ a.hotmotd { color: var(--accent); }
   .rz-rightnow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rz-rightnow li:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .rz-content .rz-goon .rz-button-big { width: 100%; }
+  /* Signing up (Maintenance task 50): no picture, so that the whole form and its button are on the first screen. */
+  .rz-content:has(> .rz-signup) > .rz-scene { display: none; }
+  .rz-signup, .rz-refused { max-width: none; }
+  .rz-signup { gap: 18px; }
   .rz-content .rz-askbar .button { flex: 1 1 100%; }
 
   .rz-header-inner, .rz-footer-inner { padding-left: var(--space-side-phone); padding-right: var(--space-side-phone); }
@@ -1867,7 +1899,7 @@ a.hotmotd { color: var(--accent); }
   .rz-form-section select, .rz-form-section textarea { width: 100%; }
 
   /*
-    Phase 6 task 9: a label-and-field table (create.php, the companion and mount editors) stacks the same way, each label
+    Phase 6 task 9: a label-and-field table (the companion and mount editors) stacks the same way, each label
     above its field and the field the full width.
   */
   .rz-content table.rz-stack, .rz-stack > tbody, .rz-stack > tbody > tr, .rz-stack > tbody > tr > td { display: block; width: 100%; }

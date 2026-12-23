@@ -11,7 +11,7 @@ const RESURRECTION_FORM_SECRET_SETTING = 'anon_form_secret';
  * Refuse the request with 403 unless it is a POST with a valid form token (Maintenance task 2): a signed-in player's
  * session token, or, for a visitor who is not signed in, a valid anonymous token for $purpose whose cookie matches
  * (resurrection_csrf_anonymous()). An anonymous token never passes for a signed-in session, and a session token never
- * passes for a visitor who is not signed in. The refusal is resurrection_refuse_action()'s, as before.
+ * passes for a visitor who is not signed in. The refusal is resurrection_refuse_form()'s.
  */
 function resurrection_require_post(string $purpose = \Resurrection\Security\AnonymousForm::DEFAULT_PURPOSE): void {
     $method = $_SERVER['REQUEST_METHOD'] ?? '';
@@ -19,15 +19,81 @@ function resurrection_require_post(string $purpose = \Resurrection\Security\Anon
     if (resurrection_csrf_anonymous()) {
         if ($method !== 'POST' || !\Resurrection\Security\AnonymousForm::valid(resurrection_anonymous_form_secret(), $purpose, $submitted,
                 $_COOKIE[\Resurrection\Security\AnonymousForm::COOKIE] ?? null, time())) {
-            resurrection_refuse_action(403, 'Invalid form submission.');
+            resurrection_refuse_form($purpose);
         }
         return;
     }
     try {
         \Resurrection\Security\Csrf::requirePost($_SESSION, $method, $submitted);
     } catch (DomainException $error) {
-        resurrection_refuse_action(403, 'Invalid form submission.');
+        resurrection_refuse_form($purpose);
     }
+}
+
+/** What a form that is too old says (Maintenance task 50), in every place that has its own words for one. */
+const RESURRECTION_OLD_FORM = 'That form is too old to use. Nothing was sent.';
+
+/**
+ * Where a visitor finds each of these forms again, by the form's purpose (Maintenance task 50): the pages of login.php,
+ * create.php and account.php. Never an address from the request; a sign-up's also carries its invitation, when r is one.
+ */
+const RESURRECTION_FORM_PAGES = [
+    'sign-in' => 'home.php', 'sign-out' => 'home.php', 'sign-up' => 'create.php', 'forgot-password' => 'account.php?op=forgot',
+    'reset-password' => 'account.php?op=reset', 'resend-link' => 'account.php?op=resend', 'confirm-link' => 'account.php?op=confirm',
+];
+
+/**
+ * How this page itself refuses a form that is too old (Maintenance task 50): the petition, the mail and the Message of
+ * the day say it in their own popup, with the way back each has. $refuse ends the request with a 403.
+ *
+ * @param (callable(): never)|null $refuse
+ * @return (callable(): never)|null what the page named
+ */
+function resurrection_form_refusal(?callable $refuse = null): ?callable {
+    static $own = null;
+    if ($refuse !== null) $own = $refuse;
+    return $own;
+}
+
+/**
+ * Refuse a posted form whose token is missing, changed or too old: 403, with nothing done, counted or saved, and no
+ * session started for a visitor. A page that named its own refusal (resurrection_form_refusal()) gives it, signed in or
+ * not. A visitor's form on login.php, create.php or account.php gets the small page in the game's frame, with one wide
+ * button to that form's own page (RESURRECTION_FORM_PAGES). Everything else, a GET included, is refused as before
+ * (resurrection_refuse_action()).
+ */
+function resurrection_refuse_form(string $purpose): never {
+    global $output, $navbysection, $navsection;
+    $plain = 'Invalid form submission.';
+    if (PHP_SAPI !== 'cli' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !headers_sent()) {
+        $own = resurrection_form_refusal();
+        if ($own !== null) $own();
+        $page = resurrection_csrf_anonymous() ? (RESURRECTION_FORM_PAGES[$purpose] ?? null) : null;
+        if ($page !== null) {
+            http_response_code(403);
+            header('Cache-Control: no-store');
+            try {
+                if ($purpose === 'sign-up') {
+                    require_once __DIR__ . '/accounts.php';
+                    $invited = $_GET['r'] ?? null;
+                    if (is_string($invited) && resurrection_login_valid($invited)) $page .= '?r=' . rawurlencode($invited);
+                }
+                $output = '';
+                $navbysection = [];
+                $navsection = '';
+                tlschema('refusal');
+                page_header('Not Now');
+                output(RESURRECTION_OLD_FORM);
+                resurrection_small_page();
+                addnav('Try Again', $page);
+                tlschema();
+                page_footer(false);
+            } catch (Throwable) {
+                // The frame could not be drawn: the plain answer, as before.
+            }
+        }
+    }
+    resurrection_refuse_action(403, $plain);
 }
 
 /**

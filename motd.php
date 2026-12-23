@@ -17,6 +17,8 @@ tlschema("motd");
 $op = httpget('op');
 $id = httpget('id');
 
+// A form here that is too old, a comment's included (Maintenance task 50): refused in this window's own frame.
+resurrection_form_refusal(static fn (): never => resurrection_motd_refuse(403, 'Invalid form submission.', RESURRECTION_OLD_FORM));
 addcommentary();
 // Maintenance task 16: a plain title, the staff navigation's name for this window (1.1.2: "LoGD Message of the Day
 // (MoTD)").

@@ -8,7 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Resurrection\Configuration\LegacyConfig;
 
 /**
- * Maintenance task 49: the home page, and what an invited friend sees (referral.php, signed out). Each page is rendered
+ * Maintenance task 49: the home page, and what an invited friend sees (referral.php, signed out). Maintenance task 50: the
+ * sign-up form as it is opened; what it answers is in tests/tooling/test_sign_up_http.py. Each page is rendered
  * by the PHP CLI from a copy of the tree, as TemplateRenderTest does, on the installed test database. Every setting,
  * account and creature the tests change is put back.
  */
@@ -18,7 +19,7 @@ final class GettingInTest extends TestCase
     private const string LEAD = 'A free fantasy game you play in your browser. Fight in the forest, train under the masters, and get strong enough to slay the Green Dragon.';
     private const string DEFAULT_BANNER = 'Welcome to the realm. Sign in to continue your adventure, or create a character to begin one.';
     private const array SETTINGS = ['homecurtime', 'homenewdaytime', 'homenewestplayer', 'newestplayer', 'loginbanner', 'allowcreation',
-        'maxonline', 'OnlineCount', 'OnlineCountLast', 'requirevalidemail', 'account_mail', 'account_mail_proof', 'serverurl', 'gameadminemail',
+        'maxonline', 'OnlineCount', 'OnlineCountLast', 'requirevalidemail', 'requireemail', 'account_mail', 'account_mail_proof', 'serverurl', 'gameadminemail',
         'game_epoch', 'gameoffsetseconds', 'daysperday'];
 
     private string $work = '';
@@ -53,7 +54,7 @@ final class GettingInTest extends TestCase
         $this->saved = json_decode($this->php('$s = []; foreach (' . var_export(self::SETTINGS, true) . ' as $n) $s[$n] = db_query("SELECT value FROM settings WHERE setting=?", true, [$n]); echo json_encode($s);'), true);
         foreach (GameClock::settings() as $name => $value) { $this->set($name, $value); }
         foreach (['homecurtime' => '1', 'homenewdaytime' => '1', 'homenewestplayer' => '1', 'newestplayer' => '', 'loginbanner' => self::DEFAULT_BANNER,
-            'allowcreation' => '1', 'maxonline' => '0', 'requirevalidemail' => '0', 'account_mail' => '0'] as $name => $value) {
+            'allowcreation' => '1', 'maxonline' => '0', 'requirevalidemail' => '0', 'requireemail' => '0', 'account_mail' => '0'] as $name => $value) {
             $this->set($name, $value);
         }
     }
@@ -198,8 +199,12 @@ final class GettingInTest extends TestCase
         $this->set('OnlineCountLast', (string)time());
         $d = $this->document($this->get('home.php'));
         self::assertNull($d->querySelector('form[action="login.php"]'));
-        self::assertStringContainsString('Server full!', (string)$d->querySelector('.rz-way-in')?->textContent);
+        // Once, then what to do in the page's own color (maintenance task 50; before: twice, red and yellow).
+        self::assertSame('Already Playing? Server Full! Please wait until some users have logged out.',
+            trim((string)preg_replace('/\s+/', ' ', (string)$d->querySelector('.rz-way-in')?->textContent)));
         self::assertSame('Server Full!', $this->one($d, '.rz-way-in .rz-loginfull'));
+        self::assertSame('Please wait until some users have logged out.', $this->one($d, '.rz-way-in > p'));
+        self::assertNull($d->querySelector('.rz-way-in span'));
         // The way to a new character is as it was.
         self::assertNotNull($d->querySelector('.rz-way-new a.rz-button-primary'));
     }
@@ -218,12 +223,19 @@ final class GettingInTest extends TestCase
         self::assertNotNull($d->querySelector('form[action="login.php"]'));
     }
 
-    public function testAConfirmedAddressRequiredChangesTheSentence(): void
+    /** Account mail in effect: an https server URL, a real sender, a confirmed test mail for both, the switch on. */
+    private function accountMailOn(): void
     {
         $this->set('serverurl', 'https://game.example.org/');
         $this->set('gameadminemail', 'game@example.org');
         $this->php('require_once "lib/account_mail.php"; savesetting("account_mail_proof", json_encode(["time" => "2026-12-01 00:00:00", "acctid" => 1,'
-            . ' "fp" => resurrection_account_mail_fingerprint(resurrection_account_mail_base(), resurrection_account_mail_sender())])); savesetting("account_mail", "1"); savesetting("requirevalidemail", "1");', true);
+            . ' "fp" => resurrection_account_mail_fingerprint(resurrection_account_mail_base(), resurrection_account_mail_sender())])); savesetting("account_mail", "1");', true);
+    }
+
+    public function testAConfirmedAddressRequiredChangesTheSentence(): void
+    {
+        $this->accountMailOn();
+        $this->set('requirevalidemail', '1');
         $d = $this->document($this->get('home.php'));
         self::assertSame('Pick a name and a password, then confirm your email address.', $this->one($d, '.rz-way-new p'));
         self::assertSame("Forgot your password?", $this->one($d, '.rz-way-in .rz-login-forgot a'));
@@ -246,7 +258,9 @@ final class GettingInTest extends TestCase
     public function testAHostsOlderTemplateStillGivesAWholeHomePage(): void
     {
         $template = (string)file_get_contents(self::ROOT . '/templates/resurrection.htm');
-        $old = preg_replace('/^<!--!(?:lead|bigbutton|waynew|waynewclosed|forest|foe|rightnow|rightnowitem|invitefrom|invitefromportrait|invitegoon)-->.*\n/m', '', $template);
+        $old = preg_replace('/^<!--!(?:lead|bigbutton|waynew|waynewclosed|forest|foe|rightnow|rightnowitem|invitefrom|invitefromportrait|invitegoon'
+            . '|invitegoonclosed|formalert|signupstart|signupfield|fieldhelp|fieldwhy|signuppick|signupend)-->.*\n/m', '', $template, -1, $removed);
+        self::assertSame(19, $removed);
         self::assertNotSame($template, $old);
         unlink($this->tree . '/templates');
         mkdir($this->tree . '/templates');
@@ -259,6 +273,107 @@ final class GettingInTest extends TestCase
         self::assertNotNull($d->querySelector('form[action="login.php"] input[name="password"]'));
         self::assertNotNull($d->querySelector('.rz-way-new a.rz-button-primary'));
         self::assertCount(6, $this->all($d, '.rz-foes b'));
+        // Signing up, and the invitation with sign-up off, are as whole (maintenance task 50): the form is the one the
+        // game's own template gives, part for part.
+        $older = $this->signUpForm($this->get('create.php'));
+        unlink($this->tree . '/templates/resurrection.htm');
+        file_put_contents($this->tree . '/templates/resurrection.htm', $template);
+        self::assertSame($this->signUpForm($this->get('create.php')), $older);
+        file_put_contents($this->tree . '/templates/resurrection.htm', $old);
+        $this->set('allowcreation', '0');
+        self::assertSame("New characters can't be made right now.", $this->one($this->document($this->get('referral.php')), '.rz-goon > p'));
+    }
+
+    /** The sign-up form's markup, without its token. */
+    private function signUpForm(string $page): string
+    {
+        self::assertStringNotContainsString('rz-safe-frame', $page);
+        self::assertStringNotContainsString('template part', $page);
+        $start = strpos($page, '<form class="rz-signup"');
+        self::assertNotFalse($start);
+        return (string)preg_replace('/name="csrf_token" value="[a-f0-9]{64}"/', '', substr($page, $start, (int)strpos($page, '</main>') - $start));
+    }
+
+    public function testTheSignUpForm(): void
+    {
+        $page = $this->get('create.php', 'r=Rowan');
+        $d = $this->document($page);
+        self::assertSame('Create a Character', $this->one($d, 'h1.rz-title'));
+        self::assertSame('Create a Character', (string)$d->querySelector('title')?->textContent);
+        self::assertStringContainsString('class="rz-scene"', $page);
+        // The menu's one link, and the one under the form, which keeps the invitation.
+        self::assertSame(['Login'], $this->all($d, '.rz-navitem .rz-navlabel'));
+        self::assertSame('Already have a character? Log in', $this->one($d, '.rz-content > a'));
+        self::assertSame('home.php?r=Rowan', $d->querySelector('.rz-content > a')?->getAttribute('href'));
+        $form = $d->querySelector('form.rz-signup');
+        self::assertSame(['create.php?op=create&r=Rowan', 'POST'], [$form?->getAttribute('action'), $form?->getAttribute('method')]);
+        // The names it posts, in order; every field empty, neither box picked, each asked for but the address.
+        $posted = $asked = [];
+        foreach ($form?->querySelectorAll('input[name]') ?? [] as $input) {
+            $posted[] = $input->getAttribute('name');
+            $asked[] = $input->hasAttribute('required');
+            self::assertFalse($input->hasAttribute('checked'));
+            self::assertFalse($input->hasAttribute('aria-invalid'));
+            if (!in_array($input->getAttribute('name'), ['csrf_token', 'sex'], true)) self::assertFalse($input->hasAttribute('value'));
+        }
+        self::assertSame(['csrf_token', 'name', 'pass1', 'pass2', 'email', 'sex', 'sex'], $posted);
+        self::assertSame([false, true, true, true, false, true, true], $asked);
+        self::assertSame(['Character Name', 'Password', 'Password, Again', 'Email (Optional)'], $this->all($d, '.rz-signup > .rz-field > label'));
+        self::assertSame(['Your Character Is'], $this->all($d, '.rz-signup > fieldset > legend'));
+        self::assertSame(['Female', 'Male'], $this->all($d, '.rz-pick > label'));
+        self::assertSame(['1', '0'], array_map(static fn ($input): ?string => $input->getAttribute('value'), iterator_to_array($d->querySelectorAll('.rz-pick > label > input[type="radio"]'))));
+        $button = $form?->querySelector('input[type="submit"]');
+        self::assertSame(['Create Your Character', 'button rz-button-primary rz-button-big'], [$button?->getAttribute('value'), $button?->getAttribute('class')]);
+        self::assertSame(['3 to 25 letters and numbers. Others see it.', 'At least 12 characters. A short sentence works.'], $this->all($d, '.rz-help'));
+        $this->assertTied($d);
+        self::assertStringNotContainsString('role="alert"', $page);
+        self::assertSame(1, substr_count($page, 'Game Design and Code: Copyright &copy; 2002-2005'));
+        self::assertSame(1, substr_count($page, 'class="rz-attribution"'));
+
+        // The address, by what the game does with it.
+        $this->set('requireemail', '1');
+        $email = function (): array {
+            $d = $this->document($this->get('create.php'));
+            $this->assertTied($d);
+            $input = $d->querySelector('#create-email');
+            return [$this->all($d, 'label[for="create-email"]')[0], (bool)$input?->hasAttribute('required'), $d->querySelector('#create-email-note')?->textContent];
+        };
+        self::assertSame(['Email', true, null], $email());
+        $this->set('requireemail', '0');
+        $this->accountMailOn();
+        self::assertSame(['Email (Optional)', false, 'The only way to reset a lost password.'], $email());
+        $this->set('requirevalidemail', '1');
+        self::assertSame(['Email', true, "A link to confirm it is mailed there. You can log in once it's confirmed."], $email());
+        // While account mail is off, requirevalidemail reads as off.
+        $this->set('account_mail', '0');
+        self::assertSame(['Email (Optional)', false, null], $email());
+    }
+
+    /** Each field has its own label over it, and aria-describedby names a line that is there, inside the field. */
+    private function assertTied(HTMLDocument $d): void
+    {
+        foreach ($d->querySelectorAll('.rz-signup .rz-field') as $field) {
+            $input = $field->querySelector('input');
+            self::assertSame($input?->getAttribute('id'), $field->querySelector('label')?->getAttribute('for'));
+            $note = $field->querySelector('p');
+            self::assertSame($note?->getAttribute('id'), $input?->getAttribute('aria-describedby'));
+        }
+        $ids = array_map(static fn ($element): ?string => $element->getAttribute('id'), iterator_to_array($d->querySelectorAll('[id]')));
+        self::assertSame(array_unique($ids), $ids);
+    }
+
+    public function testSigningUpGoesThroughTheTranslator(): void
+    {
+        $texts = ['Create a Character' => 'Titel', 'Character Name' => 'Name hier', 'Your Character Is' => 'Du bist', 'Create Your Character' => 'Los'];
+        try {
+            foreach ($texts as $from => $to) {
+                $this->php('db_query("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES (?,?,?,?,?,?)", true, ["en", "create", ' . var_export($from, true) . ', ' . var_export($to, true) . ', "SigningUp", "1"]);');
+            }
+            $d = $this->document($this->get('create.php', 'r=Rowan'));
+            self::assertSame(array_values($texts), [$this->one($d, 'h1.rz-title'), $this->all($d, '.rz-field > label')[0], $this->one($d, 'legend'), (string)$d->querySelector('.rz-signup input[type="submit"]')?->getAttribute('value')]);
+        } finally {
+            $this->php('db_query("DELETE FROM translations WHERE author=?", true, ["SigningUp"]);');
+        }
     }
 
     public function testHomeAndTheVillageNeverReadEachOthersCachedNewestPlayer(): void

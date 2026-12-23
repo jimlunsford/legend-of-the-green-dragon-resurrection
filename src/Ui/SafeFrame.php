@@ -152,6 +152,14 @@ final class SafeFrame
 <!--!invitefrom--><div class="rz-from">{portrait}<p><b>{name}</b><span>{line}</span></p></div>
 <!--!invitefromportrait--><img class="rz-from-img" src="{src}" alt="{alt}" width="{width}" height="{height}">
 <!--!invitegoon--><div class="rz-goon">{button}<a class="rz-quietlink" href="{link}">{text}</a></div>
+<!--!invitegoonclosed--><p class="rz-goon-closed">{text}</p>
+<!--!formalert--><div class="rz-refused" role="alert">{text}</div>
+<!--!signupstart--><form class="rz-signup" action="{action}" method="POST">{token}
+<!--!signupfield--><div class="rz-field{bad}"><label for="{id}">{label}</label><input type="{type}" name="{name}" id="{id}"{attributes}>{note}</div>
+<!--!fieldhelp--><p class="rz-help" id="{id}">{text}</p>
+<!--!fieldwhy--><p class="rz-why" id="{id}">{text}</p>
+<!--!signuppick--><fieldset class="rz-pickone{bad}" role="radiogroup"{attributes}><legend>{label}</legend><div class="rz-pick"><label><input type="radio" name="sex" value="1" required{femalechecked}>{female}</label><label><input type="radio" name="sex" value="0" required{malechecked}>{male}</label></div>{note}</fieldset>
+<!--!signupend--><input type="submit" class="button rz-button-primary rz-button-big" value="{button}"></form><a class="rz-quietlink rz-signup-login" href="{link}">{text}</a>
 <!--!phonehead--><div class="rz-phonehead"><div class="rz-phonehead-top">{portrait}<div class="rz-phonehead-id"><p class="rz-phonehead-name">{name}</p><p class="rz-phonehead-sub">{subtitle}</p></div><div class="rz-phonehead-mail">{mail}</div></div><div class="rz-phonehead-bars">{bars}</div></div>
 <!--!phoneportrait--><img class="rz-phonehead-img" src="{src}" alt="{alt}" width="{width}" height="{height}">
 <!--!phonebar--><div class="rz-phonebar rz-phonebar-{kind}"><div class="rz-phonebar-text"><span class="rz-phonebar-label">{icon}{label}</span><span class="rz-phonebar-value">{value}</span></div><div class="rz-phonebar-track" aria-hidden="true"><div class="rz-phonebar-fill rz-fill-{percent}"></div></div></div>

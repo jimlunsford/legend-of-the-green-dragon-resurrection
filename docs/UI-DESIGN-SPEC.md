@@ -14,7 +14,8 @@ here when it does. Changing an approved value needs Jim. The frame of a signed-i
 the picture's size, the tab bar's icons, the strip and the character panel's label icons) is approved by Jim on
 2026-12-22 (maintenance task 47); each rule it changed says so, with the old value beside it. The small page (a refusal,
 logging out) and the asking card are approved by Jim on 2026-12-22, the done note and the answer on 2026-12-23
-(maintenance task 48), marked the same way.
+(maintenance task 48), marked the same way. Signing up, its refusal and the signed-out small page are approved by Jim on
+2026-12-22 (maintenance task 50), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -270,7 +271,9 @@ apart from the heading by `resurrection_tab_title()`, on this page only. Under t
   menu too. "Already Playing?": the sign-in form, "Character name" then "Password" with "Log In" beside it, not gold
   (before: "Username" and "Password" side by side, a gold "Log in"). "Forgot your password?" as before.
 - **What went wrong** with a sign-in or a session stands over the form in a box with a 1px `--damage` edge,
-  `role="alert"` (before: a red bold line over the form). A full game shows its own message in the form's place.
+  `role="alert"` (before: a red bold line over the form). A full game shows its own message in the form's place: "Server
+  Full!" once, in `--damage`, then "Please wait until some users have logged out." in `--text` (maintenance task 50;
+  before: "Server full!" in red, the sentence in yellow, then "Server Full!" again).
 - **The host's own text** (`loginbanner`), under the form in `--text` with its color codes, only when it is not the
   fresh install's default (before: always, centered, bold and white under everything).
 - **What's in the Forest**: the counts, then six portraits with name and level, weakest first, six in a row, three at
@@ -285,7 +288,49 @@ apart from the heading by `resurrection_tab_title()`, on this page only. Under t
 lines; the player's portrait (48px, as the chat shows it, the unknown one for none), name and "Level 8 Human, 1 dragon
 kill"; the gold "Create a Character" (as wide as the card at 600 and below) and "Look around first". No menu. Before:
 the title "Welcome to Legend of the Green Dragon", the village picture, two sentences about the Legend of the Red Dragon
-and a menu of "Create a character" and "Login Page".
+and a menu of "Create a character" and "Login Page". With `allowcreation` off, "New characters can't be made right now."
+stands in the button's place and "Look around first" stays (maintenance task 50; before: the button, to a page that
+refused).
+
+**Signing up** (approved by Jim on 2026-12-22, maintenance task 50): `create.php`. The title is "Create a Character"
+(before: "Create A Character"). The menu keeps its one link, "Login". Under the picture, one column of fields to 440px
+wide (`.rz-signup`), as wide as the card at 600 and below (before: a table of labels beside fields, above each other on a
+phone):
+
+- **The picture** is `--scene-height-player` (160px) tall, cropped near its top, on a desktop and a tablet; at 600 and
+  below there is none, so that at 390 by 844 the whole form, its button included, is over the tab bar (before:
+  `--scene-height`, `--scene-height-phone` on a phone).
+- **A field**: its label over it, 16px bold in `--text`; its help under it (`.rz-help`), 14px in `--muted`, tied to it with
+  `aria-describedby`; 6px between, 20px to the next (18px on a phone). "Character Name": "3 to 25 letters and numbers.
+  Others see it." "Password": "At least 12 characters. A short sentence works." "Password, Again". "Email (Optional)",
+  or "Email" while the game needs one: "The only way to reset a lost password." while account mail is on, "A link to
+  confirm it is mailed there. You can log in once it's confirmed." while `requirevalidemail` is, nothing otherwise
+  (before: "Character name:", "Password (12 to 72 bytes):", "Confirm password:", "Email:", no help).
+- **Your Character Is**: Female and Male as two boxes side by side (`.rz-pick`), each at least 48px tall, the whole box the
+  target, a 1px `--input-border` edge, `--accent` for the picked one. Neither is picked at first, and one has to be
+  (before: two small choices, Male picked).
+- **The button**, "Create Your Character": gold, as wide as the form, at least 52px, 18px (before: "Create your character",
+  a gold button at the end of the last line). Under it the quiet link "Already have a character? Log in" (there was
+  none).
+
+**A refused sign-up** (approved by Jim on 2026-12-22, maintenance task 50; before: a page that said "Invalid account
+details. Check the name, email, and matching passwords." and nothing else). The form again, what was typed in it but for
+the passwords. Over it a box (`.rz-refused`, 1px `--damage` edge, `role="alert"`) that counts what is marked: "Your
+character isn't made yet. Fix the two things marked below, and type the password again." Each marked field has a
+`--damage` edge and `aria-invalid`, and its reason in the help's place (`.rz-why`, 14px, weight 500, `--damage`). A
+refusal that no field explains (a module's, the limit's, one the game does not explain) is the box alone, in its own
+words.
+
+**The signed-out small page** (approved by Jim on 2026-12-22, maintenance task 50). The small page (Components) for a
+visitor, in the game's own frame: a sentence and one wide button, no picture, no menu. A form of `login.php`, `create.php`
+or `account.php` that is too old is "Not Now", "That form is too old to use. Nothing was sent." and "Try Again", to that
+form's own page (before: the bare text "Invalid form submission."); the petition, the letter and the Message of the day
+say the same in their own window, with the way back each has. On `create.php`: sign-up off ("New characters can't be made
+right now.", "Home"), an old confirmation link ("This link is from an old version of the game. It doesn't work any more.",
+"Log In"), an unknown page ("That page isn't here. Nothing was changed.", "Create a Character"), and a character made while
+the game is full or not signed in ("Log In"), under "Create a Character" (before: a line of text over the picture). An
+address still to be confirmed keeps its words, its picture and its menu, titled "Check Your Inbox" (before: that as a
+second heading under "Create A Character").
 
 **A signed-out page's way out** (approved by Jim on 2026-12-22, maintenance task 49; before: signed-out pages had none).
 A signed-out page shows the way out beside its title only when it names one with `resurrection_way_out()` and has no

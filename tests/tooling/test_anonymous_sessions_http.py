@@ -46,7 +46,13 @@ FORM = 'rzform'
 LABEL = 'resurrection-anonymous-form-v1'
 CRAWLER = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
 PASSWORD = 'Synthetic anonymous session password'
-REFUSED = (403, 'Invalid form submission.')
+# A form that is too old (maintenance task 50): what each says, and where its one wide button goes, by the form's purpose.
+TOO_OLD = 'That form is too old to use. Nothing was sent.'
+PLAIN = 'Invalid form submission.'
+AGAIN = {'sign-in': ('Try Again', 'home.php'), 'sign-out': ('Try Again', 'home.php'), 'sign-up': ('Try Again', 'create.php'),
+         'forgot-password': ('Try Again', 'account.php?op=forgot'), 'reset-password': ('Try Again', 'account.php?op=reset'),
+         'resend-link': ('Try Again', 'account.php?op=resend'), 'confirm-link': ('Try Again', 'account.php?op=confirm'),
+         'petition': ('Back to the petition', 'petition.php')}
 CSRF = re.compile(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})')
 SETTINGS = ('serverurl', 'gameadminemail', 'account_mail', 'account_mail_proof', 'account_mail_pending', 'account_mail_hourly',
             'account_mail_staff', 'requirevalidemail', 'requireemail', 'blockdupeemail', 'allowcreation', 'newestplayer',
@@ -418,9 +424,30 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         self.assertEqual([], self.cookies_set(browser, SESSION), label)
         self.assertNotIn(SESSION, browser.cookies, label)
 
+    def assertTooOld(self, status, body, purpose, label='', fields=None):
+        """The refusal of a form that is too old: 403, whole, with the credits; its sentence and its one way on; and nothing the
+        request sent but a petition's text, escaped."""
+        self.assertEqual(403, status, label)
+        self.assertNotRegex(body, ERROR, label)
+        self.assertIn(TOO_OLD, text(body), label)
+        name, address = AGAIN[purpose]
+        self.assertRegex(body, r'<div class="rz-next"><a href="' + re.escape(html.escape(address)) + r'(?:(?:\?|&(?:amp;)?)c=[0-9-]+)?"[^>]*class="button rz-button-primary">' + re.escape(name) + '</a></div>', label)
+        self.assertEqual(1, body.count('class="rz-attribution"'), label)
+        self.assertEqual(1, body.count('Game Design and Code: Copyright &copy; 2002-2005'), label)
+        if purpose != 'petition':
+            self.assertIn('<h1 class="rz-title">Not Now</h1>', body, label)
+        # In the page's own part: who is playing now stands beside it.
+        main = body[body.index('<main'):body.index('</main>')]
+        for field, value in (fields or {}).items():
+            if value and len(value) > 3 and not (purpose == 'petition' and field == 'description'):
+                self.assertNotIn(html.escape(value), main, f'{label}: {field}')
+        if purpose == 'petition' and fields:
+            self.assertIn('readonly rows="4" cols="60">\n' + html.escape(fields['description']) + '</textarea>', body, label)
+
     def assertRefusesEveryBadToken(self, browser, action, fields, purpose, token, other):
-        """POST `action` with `fields` and each bad token of the brief: each gets the page's refusal (403, "Invalid form
-        submission.") and changes nothing. `token` is the form's own, `other` a token another form gave this visit."""
+        """POST `action` with `fields` and each bad token of the brief: each gets the page's refusal (403, since maintenance
+        task 50 one sentence in the game's own frame and the way to the form's own page) and changes nothing. `token` is the
+        form's own, `other` a token another form gave this visit."""
         nonce = browser.cookies[FORM]
         self.assertTrue(token.startswith(nonce), 'the form carries an anonymous token for the visit\'s cookie')
         self.assertTrue(other.startswith(nonce) and other != token)
@@ -443,7 +470,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
             if submitted is not None:
                 data['csrf_token'] = submitted
             status, headers, body = browser.request(action, data, cookies=cookies)
-            self.assertEqual(REFUSED, (status, body), f'{action}: {label}')
+            self.assertTooOld(status, body, purpose, f'{action}: {label}', fields)
             self.assertEqual(['no-store'], headers.get_all('Cache-Control'), label)
             self.assertEqual(before, self.state(), f'{action}: {label} changed something')
         # The form's own token, with its cookie, still works: each refusal used nothing up.
@@ -614,21 +641,27 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         self.assertEqual(sorted([session, after]), self.files())
 
     def test_sign_up_petition_and_the_account_pages_work_end_to_end_for_a_visitor_with_no_cookies(self):
-        # Jim's test 5: each form, from the link that leads to it, for a visitor who starts with no cookies. Sign-up and
-        # the petition keep no session; the account pages keep one only from the link's grant on.
+        # Jim's test 5: each form, from the link that leads to it, for a visitor who starts with no cookies. The petition
+        # keeps no session; the account pages keep one only from the link's grant on; since maintenance task 50 a good sign-up
+        # is a sign-in, and keeps the one session that makes.
         self.on()
         # Sign-up, then sign-in with the new account.
         visitor = Browser(self.port)
         _, _, home = visitor.request('home.php')
         _, _, page = visitor.request(self.link(home, 'create.php'))
-        status, _, done = visitor.request('create.php?op=create', {**self.form(page, 'create.php?op=create'), 'name': 'AnonSignUp',
-                                                                    'pass1': PASSWORD, 'pass2': PASSWORD, 'email': 'anonsignup@example.org'})
-        self.assertEqual(200, status, text(done)[:800])
-        self.assertIn('Your account was created.', text(done))
+        status, headers, done = visitor.request('create.php?op=create', {**self.form(page, 'create.php?op=create'), 'name': 'AnonSignUp',
+                                                                    'pass1': PASSWORD, 'pass2': PASSWORD, 'email': 'anonsignup@example.org', 'sex': '1'})
+        self.assertEqual((303, 'village.php'), (status, headers['Location']), text(done)[:800])
         acctid = self.made_by_form('AnonSignUp')
-        self.assertEqual([], self.files())
-        hops = self.follow(visitor, self.link(done, 'index.php'))
+        self.assertEqual([visitor.cookies[SESSION]], self.files(), 'one session, from the sign-in')
+        hops = self.follow(visitor, headers['Location'])
+        self.assertEqual(200, hops[-1][1])
+        self.assertTrue(hops[-1][0].startswith('newday.php'), 'the race, as a first sign-in leads to')
+        # Signed out, it signs in through the form as any account.
+        _, _, page = visitor.request('login.php?op=logout')
+        hops = self.follow(visitor, 'login.php?op=logout', self.form(page, 'login.php?op=logout'))
         self.assertTrue(hops[-1][0].startswith('home.php'))
+        self.assertEqual([], self.files())
         hops = self.follow(visitor, 'login.php', {**self.form(hops[-1][3], 'login.php'), 'name': 'AnonSignUp', 'password': PASSWORD})
         self.assertSignedIn(hops, acctid)
         self.assertEqual([visitor.cookies[SESSION]], self.files())
@@ -683,7 +716,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         _, _, home = pending.request('home.php')
         _, _, page = pending.request(self.link(home, 'create.php'))
         status, _, done = pending.request('create.php?op=create', {**self.form(page, 'create.php?op=create'), 'name': 'AnonPending',
-                                                                    'pass1': PASSWORD, 'pass2': PASSWORD, 'email': 'anonpending@example.org'})
+                                                                    'pass1': PASSWORD, 'pass2': PASSWORD, 'email': 'anonpending@example.org', 'sex': '0'})
         self.assertEqual(200, status, text(done)[:800])
         self.assertIn('Check your inbox for a link to confirm your address.', text(done))
         acctid = self.made_by_form('AnonPending')
@@ -710,8 +743,9 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
     def test_every_visitor_form_refuses_each_bad_token_and_changes_nothing(self):
         # Jim's test 6: every form a visitor who is not signed in can get, and its POST: with no cookie, no field, a cookie
         # and a field that do not match, a changed signature, an expired token, a token for a different form, or a token
-        # signed with another install's secret, each answers the page's refusal as before (403, "Invalid form
-        # submission.") and changes nothing: no row, no session file, no mail. Then the form's own token still works.
+        # signed with another install's secret, each answers the page's refusal (403; since maintenance task 50 one sentence in
+        # the game's own frame, assertTooOld()) and changes nothing: no row, no session file, no mail. Then the form's own
+        # token still works.
         self.on()
         player = self.account('AnonRefusals')
         # Sign-in (home.php), with sign-up's token as the other form's.
@@ -727,11 +761,14 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         _, _, home = browser.request('home.php')
         _, _, create = browser.request('create.php')
         signin, signup = self.form(home, 'login.php'), self.form(create, 'create.php?op=create')
-        status, _, body = self.assertRefusesEveryBadToken(browser, 'create.php?op=create', {**signup, 'name': 'AnonRefusedSignUp', 'pass1': PASSWORD,
-                                                          'pass2': PASSWORD, 'email': 'anonrefusedsignup@example.org'}, 'sign-up', signup['csrf_token'], signin['csrf_token'])
-        self.assertEqual(200, status)
-        self.assertIn('Your account was created.', text(body))
+        status, headers, _ = self.assertRefusesEveryBadToken(browser, 'create.php?op=create', {**signup, 'name': 'AnonRefusedSignUp', 'pass1': PASSWORD,
+                                                          'pass2': PASSWORD, 'email': 'anonrefusedsignup@example.org', 'sex': '0'}, 'sign-up', signup['csrf_token'], signin['csrf_token'])
+        self.assertEqual((303, 'village.php'), (status, headers['Location']))
         self.made_by_form('AnonRefusedSignUp')
+        # A visitor again, for the forms below.
+        browser = Browser(self.port)
+        _, _, home = browser.request('home.php')
+        signin = self.form(home, 'login.php')
         # The sign-out form a visitor gets (login.php?op=logout).
         _, _, logout = browser.request('login.php?op=logout')
         signout = self.form(logout, 'login.php?op=logout')
@@ -767,7 +804,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         _, _, home = browser.request('home.php')
         _, _, create = browser.request('create.php')
         status, _, _ = browser.request('create.php?op=create', {**self.form(create, 'create.php?op=create'), 'name': 'AnonRefusedPending', 'pass1': PASSWORD,
-                                                                 'pass2': PASSWORD, 'email': 'anonrefusedpending@example.org'})
+                                                                 'pass2': PASSWORD, 'email': 'anonrefusedpending@example.org', 'sex': '0'})
         self.assertEqual(200, status)
         self.made_by_form('AnonRefusedPending')
         self.wait_for_mail(1)
@@ -809,12 +846,20 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         stored = lambda: self.query('SELECT prefs,emailaddress,loggedin FROM accounts WHERE acctid=?', [acctid])[0]  # noqa: E731
         before = stored()
         for action, data, token in [('login.php?op=logout', {}, early), ('login.php?op=logout', {}, signed(secret, 'sign-out', nonce, later)),
+                                    ('login.php', {'name': 'AnonTokenPlayer', 'password': PASSWORD}, signed(secret, 'sign-in', nonce, later)),
+                                    ('account.php?op=forgot', {'who': 'AnonTokenPlayer'}, signed(secret, 'forgot-password', nonce, later)),
                                     ('prefs.php?op=save', fields, signed(secret, 'form', nonce, later)),
                                     ('petition.php?op=submit', {'charname': 'x', 'email': 'x@example.org', 'description': 'Synthetic signed-in petition.'},
                                      signed(secret, 'petition', nonce, later))]:
             with self.subTest(action=action, token=token[:8]):
                 status, _, body = browser.request(action, {**data, 'csrf_token': token})
                 self.assertEqual(403, status, text(body)[:500])
+                # Maintenance task 50: the petition says so in its own window; to a signed-in player login.php and account.php
+                # answer as they did.
+                if action.startswith('petition'):
+                    self.assertTooOld(status, body, 'petition', action, data)
+                elif action.startswith(('login', 'account')):
+                    self.assertEqual(PLAIN, body)
                 self.assertEqual(before, stored())
                 self.assertEqual([session], self.files())
                 self.assertEqual(session, browser.cookies[SESSION])
@@ -832,7 +877,8 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
 
     def test_two_tabs_home_then_create_both_forms_submit(self):
         # Jim's test 8: home.php in one tab, then create.php in another. The second page keeps the visit's form cookie,
-        # so both forms submit: the sign-up, then the sign-in with the new account. No session until the sign-in.
+        # so both forms submit: the sign-in, with a password that is wrong, then the sign-up, which since maintenance task 50 is a
+        # sign-in too. The one session file is that sign-in's; the refused one's, which carried its message, is gone.
         browser = Browser(self.port)
         _, _, home = browser.request('home.php')
         nonce = browser.cookies[FORM]
@@ -840,14 +886,16 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         self.assertEqual(nonce, browser.cookies[FORM])
         self.assertEqual({nonce}, set(self.cookies_set(browser, FORM)), 'the second page sends the same nonce, if any')
         signin, signup = self.form(home, 'login.php'), self.form(create, 'create.php?op=create')
-        status, _, done = browser.request('create.php?op=create', {**signup, 'name': 'AnonTwoTabs', 'pass1': PASSWORD, 'pass2': PASSWORD,
-                                                                    'email': 'anontwotabs@example.org'})
-        self.assertEqual(200, status, text(done)[:800])
-        self.assertIn('Your account was created.', text(done))
-        acctid = self.made_by_form('AnonTwoTabs')
         self.assertEqual([], self.files())
-        hops = self.follow(browser, 'login.php', {**signin, 'name': 'AnonTwoTabs', 'password': PASSWORD})
+        status, headers, _ = browser.request('login.php', {**signin, 'name': 'AnonTwoTabs', 'password': PASSWORD})
+        self.assertEqual((303, 'index.php'), (status, headers['Location']))
+        refused = browser.cookies[SESSION]
+        hops = self.follow(browser, 'create.php?op=create', {**signup, 'name': 'AnonTwoTabs', 'pass1': PASSWORD, 'pass2': PASSWORD,
+                                                              'email': 'anontwotabs@example.org', 'sex': '0'})
+        self.assertEqual((303, 'village.php'), (hops[0][1], hops[0][2]['Location']), text(hops[0][3])[:800])
+        acctid = self.made_by_form('AnonTwoTabs')
         self.assertSignedIn(hops, acctid)
+        self.assertNotEqual(refused, browser.cookies[SESSION])
         self.assertEqual([browser.cookies[SESSION]], self.files())
 
     def test_a_signed_in_players_play_is_unchanged(self):

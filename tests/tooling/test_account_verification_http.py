@@ -254,17 +254,25 @@ class AccountVerificationHttpTests(unittest.TestCase):
         visitor = Client(self.port)
         status, headers, form = visitor.request('create.php')
         self.assertPage(status, headers, form)
-        self.assertRegex(form, r'<input type="email" name="email" id="create-email" maxlength="128" required>')
-        self.assertIn('A link to confirm your address is mailed to it. You can sign in once it is confirmed.', said(form))
+        self.assertIn('<label for="create-email">Email</label><input type="email" name="email" id="create-email" maxlength="128" autocomplete="email" required'
+                      ' aria-describedby="create-email-note"><p class="rz-help" id="create-email-note">', form)
+        self.assertIn("A link to confirm it is mailed there. You can log in once it's confirmed.", said(form))
         csrf = CSRF.search(form).group(1)
         base = {'csrf_token': csrf, 'name': 'VerifySignup', 'pass1': PASSWORD, 'pass2': PASSWORD, 'sex': '0'}
         # The address is required, and must pass the account mail address rules.
-        for bad in ['', 'x a@bb.cc y']:
-            self.assertEqual(400, visitor.request('create.php?op=create', {**base, 'email': bad})[0], bad)
+        for bad, why in [('', 'This game needs an email address.'), ('x a@bb.cc y', "That doesn't look like an email address."),
+                         ('"quoted local"@example.org', "That doesn't look like an email address.")]:
+            status, headers, body = visitor.request('create.php?op=create', {**base, 'email': bad})
+            self.assertPage(status, headers, body, 400)
+            self.assertIn(why, said(body), bad)
         self.assertEqual([], self.query("SELECT acctid FROM accounts WHERE login='VerifySignup'"))
         status, headers, body = visitor.request('create.php?op=create', {**base, 'email': 'verifysignup@example.org'})
         self.assertPage(status, headers, body)
         self.assertIn('Check your inbox for a link to confirm your address. You can sign in once it is confirmed. Unconfirmed accounts are removed after 1 day.', said(body))
+        # Maintenance task 50: the title says it, with no second heading, and nobody is signed in.
+        self.assertIn('<h1 class="rz-title">Check Your Inbox</h1>', body)
+        self.assertNotIn('<h2 id="rz-create-title"', body)
+        self.assertEqual('0', self.query("SELECT loggedin FROM accounts WHERE login='VerifySignup'")[0]['loggedin'])
         acctid = int(self.query("SELECT acctid FROM accounts WHERE login='VerifySignup'")[0]['acctid'])
         self.made.append(acctid)
         self.assertEqual(('verifysignup@example.org', '', 'rz-pending'), self.address(acctid))
@@ -336,7 +344,9 @@ class AccountVerificationHttpTests(unittest.TestCase):
         # holds in every mode: with account mail off, as the game is installed, and with it on and no confirmation asked.
         # The refusal is create.php's own page with its sign-in link, as before; no account is made and nothing is stored but
         # the refusal's own log row.
-        def signup(visitor, login):
+        def signup(login):
+            # Each from its own browser: since maintenance task 50 a good sign-up signs its browser in.
+            visitor = Client(self.port)
             _, _, form = visitor.request('create.php')
             return visitor.request('create.php?op=create', {'csrf_token': CSRF.search(form).group(1), 'name': login, 'pass1': PASSWORD,
                                                             'pass2': PASSWORD, 'email': '', 'sex': '0'})
@@ -345,8 +355,11 @@ class AccountVerificationHttpTests(unittest.TestCase):
                 "SELECT result,requesterkey,acctid FROM account_mail_log WHERE purpose='signup' ORDER BY eventid")]
         def refused(login):
             accounts = self.query('SELECT COUNT(*) AS n FROM accounts')[0]['n']
-            status, headers, body = signup(visitor, login)
+            status, headers, body = signup(login)
             self.assertPage(status, headers, body, 429)
+            # The form comes back with what was typed, but for the passwords (maintenance task 50).
+            self.assertIn('id="create-name" value="' + login + '"', body)
+            self.assertNotIn(PASSWORD, body)
             wait = int(headers['Retry-After'])
             self.assertTrue(3000 <= wait <= 3600, wait)
             self.assertIn('Your account was not created: too many accounts were made from your address in the last hour. Try again in '
@@ -358,12 +371,10 @@ class AccountVerificationHttpTests(unittest.TestCase):
             self.assertEqual(('limited', '127.0.0.1', 0), logged()[-1])
         # Account mail off, as installed: five sign-ups from this address are made, each counted; the sixth is refused.
         self.setting('account_mail', '0')
-        visitor = Client(self.port)
         made = []
         for n in range(1, 6):
-            status, headers, body = signup(visitor, f'VerifyLimit{n}')
-            self.assertPage(status, headers, body)
-            self.assertIn('Your account was created.', said(body))
+            status, headers, body = signup(f'VerifyLimit{n}')
+            self.assertEqual((303, 'village.php'), (status, headers['Location']), text(body)[:800])
             made.append(int(self.query('SELECT acctid FROM accounts WHERE login=?', [f'VerifyLimit{n}'])[0]['acctid']))
         self.assertEqual([('counted', '127.0.0.1', acctid) for acctid in made], logged())
         refused('VerifyLimit6')
@@ -375,9 +386,8 @@ class AccountVerificationHttpTests(unittest.TestCase):
         refused('VerifyLimit7')
         # The limit is the bounded Game Settings value: at 6 one more is made.
         self.setting('signup_hourly', '6')
-        status, headers, body = signup(visitor, 'VerifyLimit7')
-        self.assertPage(status, headers, body)
-        self.assertIn('Your account was created.', said(body))
+        status, headers, body = signup('VerifyLimit7')
+        self.assertEqual((303, 'village.php'), (status, headers['Location']), text(body)[:800])
         self.assertEqual('counted', logged()[-1][0])
         self.assertEqual('', self.error_log.read_text(errors='replace').strip())
 
@@ -387,11 +397,10 @@ class AccountVerificationHttpTests(unittest.TestCase):
         self.setting('account_mail', '0')
         visitor = Client(self.port)
         _, _, form = visitor.request('create.php')
-        self.assertIn('<input type="email" name="email" id="create-email" maxlength="128"></td>', form)
+        self.assertIn('<label for="create-email">Email (Optional)</label><input type="email" name="email" id="create-email" maxlength="128" autocomplete="email"></div>', form)
         status, headers, body = visitor.request('create.php?op=create', {'csrf_token': CSRF.search(form).group(1), 'name': 'VerifyOffSignup', 'pass1': PASSWORD,
                                                                         'pass2': PASSWORD, 'email': '', 'sex': '0'})
-        self.assertPage(status, headers, body)
-        self.assertIn('Your account was created.', said(body))
+        self.assertEqual((303, 'village.php'), (status, headers['Location']), text(body)[:800])
         acctid = int(self.query("SELECT acctid FROM accounts WHERE login='VerifyOffSignup'")[0]['acctid'])
         self.made.append(acctid)
         self.assertEqual(('', '', ''), self.address(acctid))
@@ -615,11 +624,11 @@ class AccountVerificationHttpTests(unittest.TestCase):
         self.assertPage(status, headers, page)
         self.assertEqual([{'value': '1'}], self.query("SELECT value FROM settings WHERE setting='requirevalidemail'"))
         _, _, form = Client(self.port).request('create.php')
-        self.assertIn('A link to confirm your address is mailed to it.', said(form))
+        self.assertIn('A link to confirm it is mailed there.', said(form))
         # A new serverurl turns account mail off in effect: requirevalidemail reads off and is locked again.
         self.setting('serverurl', 'https://other.example.org/')
         _, _, form = Client(self.port).request('create.php')
-        self.assertNotIn('A link to confirm your address is mailed to it.', said(form))
+        self.assertNotIn('A link to confirm it is mailed there.', said(form))
         status, headers, body = self.page(admin, self.admin, 'configuration.php')
         self.assertRegex(body, r'(?s)Sign-ups confirm their address by mail</label>.*?<select id="rz-set-requirevalidemail" disabled[^>]*><option selected>No</option>')
         self.assertEqual('', self.error_log.read_text(errors='replace').strip())

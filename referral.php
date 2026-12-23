@@ -96,8 +96,10 @@ if ($session['user']['loggedin']){
 		rawoutput(resurrection_getting_in_part('invitefrom', array('portrait'=>$portrait,
 			'line'=>resurrection_getting_in_text($line), 'name'=>resurrection_getting_in_text($name))));
 	}
+	// While no character can be made, home's sentence stands in the button's place (Maintenance task 50).
 	rawoutput(resurrection_getting_in_part('invitegoon', array(
-		'button'=>resurrection_getting_in_button($invited),
+		'button'=>getsetting('allowcreation', 1) ? resurrection_getting_in_button($invited)
+			: resurrection_getting_in_part('invitegoonclosed', array('text'=>resurrection_getting_in_text(translate_inline("New characters can't be made right now.")))),
 		'link'=>htmlspecialchars(resurrection_invitation_address('home.php', $invited), ENT_QUOTES, 'UTF-8'),
 		'text'=>resurrection_getting_in_text(translate_inline('Look around first')),
 	)));

@@ -63,6 +63,11 @@ PART_KEYS = {
     'forest': {'title', 'count', 'foes'}, 'foe': {'src', 'width', 'height', 'level', 'name'}, 'rightnow': {'title', 'items'},
     'rightnowitem': {'icon', 'label', 'value'}, 'invitefrom': {'portrait', 'line', 'name'},
     'invitefromportrait': {'src', 'alt', 'width', 'height'}, 'invitegoon': {'button', 'link', 'text'},
+    # Signing up (Maintenance task 50): resurrection_signup_form() in lib/getting_in.php, and the invitation with sign-up off.
+    'invitegoonclosed': {'text'}, 'formalert': {'text'}, 'signupstart': {'action', 'token'},
+    'signupfield': {'bad', 'label', 'type', 'name', 'attributes', 'note', 'id'}, 'fieldhelp': {'id', 'text'}, 'fieldwhy': {'id', 'text'},
+    'signuppick': {'bad', 'attributes', 'label', 'female', 'femalechecked', 'male', 'malechecked', 'note'},
+    'signupend': {'button', 'link', 'text'},
 }
 # The tags page_header(), page_footer(), popup_header() and popup_footer() fill in the frame parts, and the four ad
 # slots modules fill through the footer hooks (1.1.2's {headerad}, {navad}, {verticalad}, {bodyad}).

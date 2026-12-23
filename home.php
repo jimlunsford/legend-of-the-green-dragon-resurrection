@@ -52,6 +52,7 @@ if (abs(getsetting("OnlineCountLast",0) - strtotime("now")) > 60){
 }else{
 	$onlinecount = getsetting("OnlineCount",0);
 }
+$full = resurrection_game_full((int)$onlinecount);
 
 // The two ways in: a new character, and the sign-in form.
 if (!$signup) {
@@ -80,7 +81,6 @@ if (!isset($_COOKIE['lgi'])){
 }
 // Password recovery by mail (Phase 6 task 13b): a link to it, only while account mail is on; after a failed sign-in,
 // beside the "login incorrect" message, else under the form.
-$full = !($onlinecount<getsetting("maxonline",0) || getsetting("maxonline",0)==0);
 $forgot = resurrection_account_mail_on() && !$full;
 $failed = !empty($session['login_incorrect']);
 if (!$full) unset($session['login_incorrect']);
@@ -104,8 +104,10 @@ if (!$full) {
 	if ($forgot) addnav("","account.php?op=forgot");
 	addnav("","login.php");
 } else {
-	output("`\$`bServer full!`b`n`^Please wait until some users have logged out.`n`n`0");
-	rawoutput(templatereplace("loginfull",array()));
+	// Once (Maintenance task 50), then what to do, in the page's own color.
+	rawoutput(templatereplace("loginfull",array())."<p>");
+	output("Please wait until some users have logged out.");
+	rawoutput("</p>");
 }
 
 // The host's own text (Game Settings' login banner), only when it is not the fresh install's default.

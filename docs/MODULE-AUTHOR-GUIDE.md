@@ -492,7 +492,7 @@ changes nothing. A game action also carries a one-use action token, so a repeate
 | Helper | What it does |
 | --- | --- |
 | `resurrection_csrf_field()` | the hidden CSRF field for a form: the session's token for a signed-in player, else a visitor's token for the form it names, as in `resurrection_csrf_field('mymodule-form')` (with no name, `AnonymousForm::DEFAULT_PURPOSE`). A name is 1 to 64 lower-case letters, digits and hyphens, starting with a letter |
-| `resurrection_require_post()` | stops the request with 403 unless it is a POST with a valid token: the session's while a player is signed in, and a visitor's token never passes for a signed-in player; else a visitor's token for the form named, the name the form gave, as in `resurrection_require_post('mymodule-form')`, whose cookie matches. Refused: on a game page, the small page (see "How a module refuses") titled "Not Now", with "That action has expired. Nothing was changed." and one wide button back to the player's own page, saving nothing; elsewhere the plain text "Invalid form submission." (`resurrection_refuse_action()`) |
+| `resurrection_require_post()` | stops the request with 403 unless it is a POST with a valid token: the session's while a player is signed in, and a visitor's token never passes for a signed-in player; else a visitor's token for the form named, the name the form gave, as in `resurrection_require_post('mymodule-form')`, whose cookie matches. Refused: on a game page, the small page (see "How a module refuses") titled "Not Now", with "That action has expired. Nothing was changed." and one wide button back to the player's own page, saving nothing; elsewhere the plain text "Invalid form submission." (`resurrection_refuse_action()`), but for the game's own forms outside a game page, which say so in a frame (maintenance task 50, `resurrection_refuse_form()`). A page of yours in a popup may do the same: name its refusal with `resurrection_form_refusal()`, given a function that ends with `resurrection_refuse_popup()` and status 403, before the check |
 | `resurrection_action_fields()` | the CSRF field and a one-use action token for a scope and a context |
 | `resurrection_content_form()` | the opening `<form method='POST'>` tag with both, the action allowed as a navigation target (`addnav('', $url)`) |
 | `resurrection_consume_action()` | checks both and uses the token up; 409 if it is gone or does not match: on a game page, the same small page with a button to the village (or the Shades), kept as the player's last page; elsewhere the plain text "Expired or repeated action." |
@@ -514,6 +514,21 @@ the visitor's token from `resurrection_csrf_field()`; fields added inside the si
 action token (`resurrection_action_fields()`) is kept in the session, so a form that carries one on such a page needs
 `resurrection_session_keep()` on the page that prints it, or the POST is refused with 409. No bundled module prints a
 form on such a page.
+
+**Signing up** (maintenance task 50). The hooks of a sign-up, in the order they run, each once a request:
+
+- `create-form`, inside the form, before its button: whenever the form is shown, so also when a refused sign-up comes back.
+  No password is in `$_POST` then.
+- `check-create`, when every field of the form is right: `name`, `email` and `sex`. Set `blockaccount` to refuse the sign-up.
+  Since this task your reason in `msg` is shown over the form, as in 1.1.2: text with its color codes, never HTML, so
+  translate it first. Without `msg`, or with an empty one, the player reads one sentence that names no reason.
+- `process-create`, when the account is made: the same with `acctid`. The account is read again after it, so what you change
+  in its row is what signs in.
+- `check-login`, then `player-login`: a good sign-up now signs the player in at once, as `login.php` does
+  (`resurrection_sign_in()`, `lib/sign_in.php`), so both follow `process-create` in the same request, with `create.php` the
+  page. Neither runs when the address must be confirmed first or the game is full; the player's first sign-in runs them then.
+  If your module holds the account back in `process-create` (`locked`, or a text in `emailvalidation`), or a hook throws,
+  the player is told that the character is made and to log in.
 
 **The game's limits on comments and mail** (maintenance task 4). A comment a player posts through the comment form
 (`addcommentary()`) is refused, with nothing stored, once the player has posted the number the `comment_post_limit`

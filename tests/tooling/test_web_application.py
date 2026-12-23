@@ -1810,11 +1810,12 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             self.query("INSERT INTO settings(setting,value) VALUES ('requirevalidemail','1') ON DUPLICATE KEY UPDATE value='1'")
             self.query("INSERT INTO settings(setting,value) VALUES ('allowcreation','1') ON DUPLICATE KEY UPDATE value='1'")
             visitor=self._security_client(login=None)
-            status,body=visitor('create.php'); self.assertEqual(200,status,body[:2000]); self.assertNotIn('Account creation is unavailable',body)
+            status,body=visitor('create.php'); self.assertEqual(200,status,body[:2000]); self.assertNotIn("New characters can't be made right now.",html.unescape(body))
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
             status,body=visitor('create.php?op=create',{'csrf_token':csrf,'name':login,'pass1':password,'pass2':password,'email':'locked@example.invalid','sex':'0'})
-            self.assertEqual(200,status,body[:2000]); self.assertIn('Your account was created',body)
-            self.assertEqual(1,len(self.query('SELECT acctid FROM accounts WHERE login=?',[login])))
+            # Maintenance task 50: the new character is signed in and sent to the village; no address had to be confirmed.
+            self.assertEqual((303,'village.php'),(status,visitor.headers.get('Location')),body[:2000])
+            self.assertEqual([{'loggedin':'1','emailvalidation':''}],self.query('SELECT loggedin,emailvalidation FROM accounts WHERE login=?',[login]))
             # Game Settings still shows it locked off with the row at 1.
             status,body=request(base); self.assertEqual(200,status,body[:2000])
             self.assertRegex(body,r'(?s)Sign-ups confirm their address by mail</label>.*?<select id="rz-set-requirevalidemail" disabled[^>]*><option selected>No</option>')
@@ -8459,8 +8460,8 @@ function MODULE_dohook($hook,$args) {
                 # Each visitor form's token works only for that form, so the sign-up takes create.php's own (above, under a ban,
                 # checkban() answers before the form's check).
                 q('DELETE FROM bans');call,_=visitor(legacy);status,_,form=call('create.php');self.assertEqual(200,status,form[:2000])
-                csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',form).group(1);status,_,body=call('create.php?op=create',fields(csrf))
-                f['targets'].extend(r['acctid'] for r in created());self.assertEqual(200,status,body[:2000]);self.assertIn('Your account was created.',body);self.assertEqual(1,len(created()))
+                csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',form).group(1);status,location,body=call('create.php?op=create',fields(csrf))
+                f['targets'].extend(r['acctid'] for r in created());self.assertEqual((303,'village.php'),(status,location),body[:2000]);self.assertEqual(1,len(created()))
             finally:
                 q('DELETE FROM bans');put(saved);q("DELETE FROM debuglog WHERE actor=? AND message LIKE 'entered a ban:%'",[player])
                 q("DELETE FROM settings WHERE setting='newestplayer'");[q("INSERT INTO settings (setting,value) VALUES ('newestplayer',?)",[r['value']]) for r in newest]
@@ -14399,14 +14400,11 @@ function MODULE_run() {
                 return found
             body = page('create.php')
             csrf = re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})', body).group(1)
-            body = page('create.php?op=create', {'csrf_token': csrf, 'name': login, 'pass1': password, 'pass2': password,
-                                                 'email': 'fresh@example.invalid', 'sex': '0'})
-            self.assertIn('Your account was created', body)
-            # The sign-in form's own token (Maintenance task 2: a visitor's token works only for its own form).
-            signin = re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})', page('home.php')).group(1)
-            status, _ = request('login.php', {'csrf_token': signin, 'name': login, 'password': password})
-            self.assertEqual(303, status)
-            # First login: New Day, where every active race and specialty is offered, as for any new character.
+            # Maintenance task 50: a good sign-up signs the player in, as login.php would, and goes to the village.
+            status, body = request('create.php?op=create', {'csrf_token': csrf, 'name': login, 'pass1': password, 'pass2': password,
+                                                            'email': 'fresh@example.invalid', 'sex': '0'})
+            self.assertEqual((303, 'village.php'), (status, request.headers.get('Location')), body[:2000])
+            # The first sign-in: New Day, where every active race and specialty is offered, as for any new character.
             status, body = request('village.php')
             self.assertEqual(302, status, body[:2000])
             body = page('newday.php')
@@ -14481,9 +14479,9 @@ function MODULE_run() {
             csrf = re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})', body).group(1)
             status, _, body = request('create.php?op=create', {'csrf_token': csrf, 'name': login, 'pass1': password,
                                       'pass2': password, 'email': 'relogin@example.invalid', 'sex': '0'})
-            self.assertIn('Your account was created', body)
+            # Maintenance task 50: the sign-up is the first sign-in.
+            self.assertEqual((303, 'village.php'), (status, request.headers.get('Location')), body[:1500])
             player = self.query('SELECT acctid FROM accounts WHERE login=?', [login])[0]['acctid']
-            request.login(login, password)
             self.assertEqual((302, 'newday.php'), request('village.php')[:2])
             status, _, body = request('newday.php')
             self.assertEqual(200, status, body[:1500])
@@ -14672,28 +14670,42 @@ function MODULE_run() {
         def session_id():
             return next(c.value for c in jar if c.name == 'PHPSESSID')
 
-        status, headers, body = request('home.php', extra_headers={'Cookie': 'PHPSESSID=attackerchosenid1234567890123456'})
-        self.assertEqual(200, status, headers.get('Location', 'Unexpected HTTP status'))
-        # The sign-in form's token: since Maintenance task 2 a visitor's token works only for its own form, so the sign-in
-        # POSTs below carry this one, not the sign-up form's.
-        signin = token(body)
-        initial_id = session_id()
-        self.assertNotEqual('attackerchosenid1234567890123456', initial_id)
-        self.assertIn('HttpOnly', headers.get('Set-Cookie', ''))
-        self.assertIn('SameSite=Lax', headers.get('Set-Cookie', ''))
-        status, _, body = request('create.php')
+        def planted():
+            """home.php for a visitor who sends a session ID someone chose for them: (the sign-in form's token, the session's own ID)."""
+            status, headers, body = request('home.php', extra_headers={'Cookie': 'PHPSESSID=attackerchosenid1234567890123456'})
+            self.assertEqual(200, status, headers.get('Location', 'Unexpected HTTP status'))
+            self.assertNotEqual('attackerchosenid1234567890123456', session_id())
+            self.assertIn('HttpOnly', headers.get('Set-Cookie', ''))
+            self.assertIn('SameSite=Lax', headers.get('Set-Cookie', ''))
+            return token(body), session_id()
+        _, initial_id = planted()
+        status, headers, body = request('create.php')
         self.assertEqual(200, status, headers.get('Location', 'Unexpected HTTP status'))
         csrf = token(body)
         password = "Synthetic web O'Reilly \\ password"
-        status, _, body = request('create.php?op=create', {'csrf_token': csrf, 'name': 'WebPlayer',
+        status, headers, body = request('create.php?op=create', {'csrf_token': csrf, 'name': 'WebPlayer',
                                     'pass1': password, 'pass2': password, 'email': 'web@example.invalid', 'sex': '0'})
-        self.assertEqual(200, status, headers.get('Location', 'Unexpected HTTP status'))
-        self.assertIn('Your account was created', body)
+        # Maintenance task 50: a good sign-up signs the player in as login.php does, with a new session ID; the visitor's is dead.
+        self.assertEqual((303, 'village.php'), (status, headers.get('Location')), body[:2000])
         self.assertNotIn(password, body)
+        created_id = session_id()
+        self.assertNotEqual(initial_id, created_id)
+        # Another client, so that the answer's cookies do not reach this one's.
+        try: old = urllib.request.build_opener(NoRedirect).open(urllib.request.Request(f'http://127.0.0.1:{self.port}/village.php', headers={'Cookie': 'PHPSESSID=' + initial_id}), timeout=15)
+        except urllib.error.HTTPError as answer: old = answer
+        self.assertIn('index.php', old.headers['Location'])
         # The sign-up was counted (Maintenance task 4): the account stays for every later web test, the count does not.
         self.assertEqual(['counted'], [row['result'] for row in self.query("SELECT result FROM account_mail_log WHERE purpose='signup'")])
         self._forget_signups()
         stored_hash = self.query('SELECT password FROM accounts WHERE login=?', ['WebPlayer'])[0]['password']
+        # Signed out again, to sign in through the form.
+        _, _, body = request('login.php?op=logout')
+        status, headers, _ = request('login.php?op=logout', {'csrf_token': token(body)})
+        self.assertEqual((303, 'index.php'), (status, headers['Location']))
+        self.assertFalse(any(c.name == 'PHPSESSID' for c in jar))
+        # The sign-in form's token: since Maintenance task 2 a visitor's token works only for its own form, so the sign-in
+        # POSTs below carry this one, not the sign-up form's.
+        signin, initial_id = planted()
         # The rows this test's attempts write: earlier tests in the shard may leave sign-in rows of their own names.
         last_event = int(self.query('SELECT COALESCE(MAX(eventid),0) AS last FROM faillog')[0]['last'])
         for rejected in ['wrong password', stored_hash]:

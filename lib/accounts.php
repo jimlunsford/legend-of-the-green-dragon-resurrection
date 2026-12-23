@@ -2,21 +2,67 @@
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 require_once __DIR__ . '/../src/Security/Passwords.php';
 
+/** Whether a text has a login's shape: 3 to 25 letters and digits, starting with a letter. */
+function resurrection_login_valid(string $login): bool {
+    return preg_match('/\A[A-Za-z][A-Za-z0-9]{2,24}\z/', $login) === 1;
+}
+
+/** Whether an account may hold this address; none at all is one it may. */
+function resurrection_account_email_valid(string $email): bool {
+    return $email === '' || (strlen($email) <= 128 && filter_var($email, FILTER_VALIDATE_EMAIL) !== false);
+}
+
 function resurrection_validate_account(string $login, string $email): void {
-    if (!preg_match('/\A[A-Za-z][A-Za-z0-9]{2,24}\z/', $login)) {
+    if (!resurrection_login_valid($login)) {
         throw new InvalidArgumentException('Use 3 to 25 letters and digits, starting with a letter.');
     }
-    if ($email !== '' && (strlen($email) > 128 || !filter_var($email, FILTER_VALIDATE_EMAIL))) {
+    if (!resurrection_account_email_valid($email)) {
         throw new InvalidArgumentException('Invalid email address.');
     }
+}
+
+/** Whether an account has this login, in any letter case (the accounts table's unique key and its collation). */
+function resurrection_login_taken(string $login): bool {
+    return db_query('SELECT acctid FROM ' . db_prefix('accounts') . ' WHERE login=?', true, [$login]) !== [];
+}
+
+/**
+ * Everything a sign-up's fields hold that has to change, found in one pass (Maintenance task 50): the field's name in the
+ * form => why. name: 'shape', 'word' (the language filter refuses it) or 'taken'; pass1: 'short' or 'long'; pass2:
+ * 'differs'; email: 'missing' or 'invalid'; sex: 'none'. In the form's order, one reason a field; empty when nothing has
+ * to change. An address another account has is not among them: the page never names that at the field.
+ *
+ * @param array<array-key, mixed> $post what the form sent
+ * @param bool $needed whether the game needs an address
+ * @param bool $confirmed whether a link to confirm it is mailed there, so that it must be one mail can go to
+ * @return array<string, string>
+ */
+function resurrection_signup_problems(#[\SensitiveParameter] array $post, bool $needed, bool $confirmed): array {
+    require_once __DIR__ . '/account_mail.php';
+    $text = static fn (string $field): string => is_string($post[$field] ?? null) ? $post[$field] : '';
+    $problems = [];
+    $name = $text('name');
+    if (!resurrection_login_valid($name)) $problems['name'] = 'shape';
+    elseif (soap($name) !== $name) $problems['name'] = 'word';
+    elseif (resurrection_login_taken($name)) $problems['name'] = 'taken';
+    $broken = \Resurrection\Security\Passwords::broken($text('pass1'));
+    if ($broken !== null) $problems['pass1'] = $broken;
+    if (!hash_equals($text('pass1'), $text('pass2'))) $problems['pass2'] = 'differs';
+    $email = $text('email');
+    if (isset($post['email']) && !is_string($post['email'])) $problems['email'] = 'invalid';
+    elseif ($email === '') { if ($needed) $problems['email'] = 'missing'; }
+    elseif (!resurrection_account_email_valid($email) || ($confirmed && !resurrection_mail_address_valid($email))) $problems['email'] = 'invalid';
+    if (!in_array($post['sex'] ?? null, ['0', '1'], true)) $problems['sex'] = 'none';
+    return $problems;
 }
 
 /**
  * Caller owns the transaction; passwords arrive already hashed by the shared policy. $pending makes a sign-up that must
  * confirm its address before it can sign in (Phase 6 task 13c, S11 section 4.1): emailvalidation holds the marker
- * 'rz-pending' (lib/account_verify.php), never a token.
+ * 'rz-pending' (lib/account_verify.php), never a token. $referer is the account of the player who invited this one, 0 for
+ * nobody (Maintenance task 50; 1.1.2's create.php:177-184): lib/training_outcomes.php rewards them.
  */
-function resurrection_insert_account(string $login, #[\SensitiveParameter] string $hash, string $email, int $privileges = 0, int $sex = 0, bool $pending = false): int {
+function resurrection_insert_account(string $login, #[\SensitiveParameter] string $hash, string $email, int $privileges = 0, int $sex = 0, bool $pending = false, int $referer = 0): int {
     resurrection_validate_account($login, $email);
     if (password_get_info($hash)['algo'] === null) { throw new InvalidArgumentException('A modern password hash is required.'); }
     $result = db_query('SELECT male,female FROM ' . db_prefix('titles') . ' WHERE dk=0 ORDER BY titleid LIMIT 1');
@@ -33,6 +79,7 @@ function resurrection_insert_account(string $login, #[\SensitiveParameter] strin
         'companions' => serialize([]), 'allowednavs' => serialize(['village.php' => true]),
     ];
     if ($pending) $values['emailvalidation'] = 'rz-pending';
+    if ($referer > 0) $values['referer'] = $referer;
     db_query('INSERT INTO ' . db_prefix('accounts') . ' (' . implode(',', array_map('db_identifier', array_keys($values))) .
         ') VALUES (' . implode(',', array_fill(0, count($values), '?')) . ')', true, array_values($values));
     $id = db_insert_id();
@@ -40,12 +87,12 @@ function resurrection_insert_account(string $login, #[\SensitiveParameter] strin
     return $id;
 }
 
-function resurrection_create_account(string $login, #[\SensitiveParameter] string $password, string $email = '', int $sex = 0, bool $pending = false): int {
+function resurrection_create_account(string $login, #[\SensitiveParameter] string $password, string $email = '', int $sex = 0, bool $pending = false, int $referer = 0): int {
     $hash = \Resurrection\Security\Passwords::hash($password);
     $db = $GLOBALS['dbinfo']['connection'];
     $db->beginTransaction();
     try {
-        $id = resurrection_insert_account($login, $hash, $email, 0, $sex, $pending);
+        $id = resurrection_insert_account($login, $hash, $email, 0, $sex, $pending, $referer);
         $db->commit();
         return $id;
     } catch (Throwable $error) {
