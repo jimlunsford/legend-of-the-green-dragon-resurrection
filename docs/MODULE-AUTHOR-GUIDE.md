@@ -217,6 +217,11 @@ is never shown.
 
 A staff page has no way out beside its title: its navigation is the staff shell's, below.
 
+A signed-out page (one that allows anonymous visitors) shows a way out only when it names one with
+`resurrection_way_out()` and has no other link (maintenance task 49): the control then stands beside the title at every
+width and the page has no menu. With any other link, or without the call, a signed-out page is as it was. The words are
+never picked for you there, so name both.
+
 ### What just happened
 
 Since maintenance task 48 (`lib/what_happened.php`, loaded on every page) two small parts tell a player what an action

@@ -137,10 +137,21 @@ final class SafeFrame
 <!--!adwrapper--><div class="rz-card rz-adwrapper">{content}</div>
 <!--!login--><div class="rz-login">
  <div class="rz-field"><label for="name">{username}</label><input name="name" id="name" accesskey="u" autocomplete="username"></div>
- <div class="rz-field"><label for="password">{password}</label><input name="password" id="password" accesskey="p" type="password" autocomplete="current-password"></div>
- <input type="submit" value="{button}" class="button rz-button-primary">
+ <div class="rz-passrow"><div class="rz-field"><label for="password">{password}</label><input name="password" id="password" accesskey="p" type="password" autocomplete="current-password"></div>
+ <input type="submit" value="{button}" class="button"></div>
 </div>
 <!--!loginfull--><div class="rz-loginfull">Server Full!</div>
+<!--!lead--><p class="rz-lead">{text}</p>
+<!--!bigbutton--><a href="{link}" class="button rz-button-primary rz-button-big">{text}</a>
+<!--!waynew--><div class="rz-way-new"><h2 class="rz-way-wide">{title}</h2><p class="rz-way-wide">{text}</p>{button}</div>
+<!--!waynewclosed--><div class="rz-way-new"><h2>{title}</h2><p>{text}</p></div>
+<!--!forest--><section class="rz-home-part"><h2>{title}</h2><p>{count}</p><ul class="rz-foes">{foes}</ul></section>
+<!--!foe--><li><img src="{src}" alt="" loading="lazy" width="{width}" height="{height}"><b>{name}</b><span>{level}</span></li>
+<!--!rightnow--><section class="rz-home-part"><h2>{title}</h2><ul class="rz-rightnow">{items}</ul></section>
+<!--!rightnowitem--><li>{icon}<div><b>{value}</b><span>{label}</span></div></li>
+<!--!invitefrom--><div class="rz-from">{portrait}<p><b>{name}</b><span>{line}</span></p></div>
+<!--!invitefromportrait--><img class="rz-from-img" src="{src}" alt="{alt}" width="{width}" height="{height}">
+<!--!invitegoon--><div class="rz-goon">{button}<a class="rz-quietlink" href="{link}">{text}</a></div>
 <!--!phonehead--><div class="rz-phonehead"><div class="rz-phonehead-top">{portrait}<div class="rz-phonehead-id"><p class="rz-phonehead-name">{name}</p><p class="rz-phonehead-sub">{subtitle}</p></div><div class="rz-phonehead-mail">{mail}</div></div><div class="rz-phonehead-bars">{bars}</div></div>
 <!--!phoneportrait--><img class="rz-phonehead-img" src="{src}" alt="{alt}" width="{width}" height="{height}">
 <!--!phonebar--><div class="rz-phonebar rz-phonebar-{kind}"><div class="rz-phonebar-text"><span class="rz-phonebar-label">{icon}{label}</span><span class="rz-phonebar-value">{value}</span></div><div class="rz-phonebar-track" aria-hidden="true"><div class="rz-phonebar-fill rz-fill-{percent}"></div></div></div>

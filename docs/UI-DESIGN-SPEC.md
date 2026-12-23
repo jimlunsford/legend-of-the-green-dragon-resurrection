@@ -246,13 +246,50 @@ has between `{navstart}` and `{navend}` to `{pagemenu}`, inside `<main>`, and gi
 **Phone** (set here: below 900px the columns stack; below 600px the phone chrome takes over; Phase 5 task 8). Signed out,
 the columns stack content first: the page title, scene, story and forms, then the page's navs, then the character panel,
 then the More section, then the footer. The order is the stylesheet's (`order` below `--breakpoint-stack`); the page's
-source keeps the desktop order, nav column first, with the skip link. (Signed in too until maintenance task 47: above.) Below `--breakpoint-phone` the signed-in header
+source keeps the desktop order, nav column first, with the skip link. (Signed in too until maintenance task 47: above.) Signed out, a page with a way out keeps its title and that control in one row (maintenance task 49: above). Below `--breakpoint-phone` the signed-in header
 is the compact phone header, the navs are tiles, and a bottom tab bar (`--header`) has up to four tabs: Go, Talk,
 Character, More (their order approved by Jim on 2026-12-22, maintenance task 47; before: Go, Character, Talk, More; Jim, 2026-10-31: in-page anchors, never links to other pages; see Components, "Tab bar"). The mockup's
 "Village" tab is not used: a fixed link to the village would break forced navigation in a fight, a shop or the
 graveyard. Between `--breakpoint-phone` and `--breakpoint-stack` (a tablet) the same stacking order with the desktop
 header, the strip under it when signed in (see Components, "Strip"), nav rows and no tab bar. The page never scrolls sideways at 320px or wider; wide tables scroll inside their
 own box.
+
+**Home** (approved by Jim on 2026-12-22, maintenance task 49). The heading is "Welcome to Resurrection" (before: the tab
+and the heading were both "Legend of the Green Dragon"); the tab is "Legend of the Green Dragon: Resurrection", named
+apart from the heading by `resurrection_tab_title()`, on this page only. Under the picture, in this order:
+
+- **The first lines** (`.rz-lead`, `--size-body`, `--size-body-phone` on a phone), shared with the invitation: "A free
+  fantasy game you play in your browser. Fight in the forest, train under the masters, and get strong enough to slay the
+  Green Dragon." (before: "Welcome to Legend of the Green Dragon, a browser based role playing game, based on Seth Able's
+  Legend of the Red Dragon.").
+- **The two ways in** (`.rz-ways`), side by side above `--breakpoint-phone` with a 1px `--border` between, one over the
+  other at 600 and below (before: the village's facts, then the sign-in form; a new character was in the menu only).
+  "New Here?": a sentence and the gold "Create a Character" (`.rz-button-big`, at least 52px, 18px); at 600 and below
+  the button alone. With `requirevalidemail` the sentence asks for the confirmed address. With `allowcreation` off there
+  is no button and "New characters can't be made right now." shows at every width, and "Create a character" leaves the
+  menu too. "Already Playing?": the sign-in form, "Character name" then "Password" with "Log In" beside it, not gold
+  (before: "Username" and "Password" side by side, a gold "Log in"). "Forgot your password?" as before.
+- **What went wrong** with a sign-in or a session stands over the form in a box with a 1px `--damage` edge,
+  `role="alert"` (before: a red bold line over the form). A full game shows its own message in the form's place.
+- **The host's own text** (`loginbanner`), under the form in `--text` with its color codes, only when it is not the
+  fresh install's default (before: always, centered, bold and white under everything).
+- **What's in the Forest**: the counts, then six portraits with name and level, weakest first, six in a row, three at
+  600 and below. Five creatures the host still has, then the Green Dragon. Pictures load lazily. There was none.
+- **Right Now in** the village: the village's time, "Until next day" without seconds and the newest player with their
+  portrait, the value 18px bold over what it is (`--muted`, 14px); two columns at 600 and below, an odd last one across.
+  Each by its setting; with none, no section (before: three colored sentences above the form).
+- **The menu**: "New Here?" (before: "New to LoGD?") and "About Resurrection" (before: "About LoGD").
+
+**The invitation** (approved by Jim on 2026-12-22, maintenance task 49): `referral.php?r=` signed out. The title is
+"Yeoman Rowan Invites You", or "Welcome to Resurrection" when `r` names nobody or a locked player; no picture; the first
+lines; the player's portrait (48px, as the chat shows it, the unknown one for none), name and "Level 8 Human, 1 dragon
+kill"; the gold "Create a Character" (as wide as the card at 600 and below) and "Look around first". No menu. Before:
+the title "Welcome to Legend of the Green Dragon", the village picture, two sentences about the Legend of the Red Dragon
+and a menu of "Create a character" and "Login Page".
+
+**A signed-out page's way out** (approved by Jim on 2026-12-22, maintenance task 49; before: signed-out pages had none).
+A signed-out page shows the way out beside its title only when it names one with `resurrection_way_out()` and has no
+other link. It stands there at every width, and there is no menu. The invitation's is "Home".
 
 **Footer** (`--header`, 1px `--border` top, `--muted` text at `--size-small`): at the left the original credit line (the copyright line and license block the template's
 `{copyright}` tag carries, unaltered), the Credits link (`{credits}`, see Components), a Source link (the `sourceurl`

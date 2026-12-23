@@ -564,6 +564,8 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   petition, the done note and the answer, the asking card, the log out page and the tests (2026-12-23).
 - [MAINT48B-20261223.md](history/maintenance/MAINT48B-20261223.md): maintenance task 48b, the petition test's clock: the
   CI failure on pull request #23's merge, its cause in the test, the fix and the proof (2026-12-23).
+- [MAINT49-20261223.md](history/maintenance/MAINT49-20261223.md): maintenance task 49, home and the invitation: the two
+  pages, the signed-out way out, the choices the brief left open and the tests (2026-12-23).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

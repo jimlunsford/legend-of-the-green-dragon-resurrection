@@ -65,10 +65,40 @@ function page_header(){
 	calculate_buff_fields();
 
 	$header = $template['header'];
+	// A page may name its tab apart from its heading (Maintenance task 49, resurrection_tab_title()).
+	$tab = $GLOBALS['resurrection_tab_title'] ?? null;
+	if (is_string($tab) && $tab !== "") {
+		$header=str_replace("<title>{title}</title>","<title>".htmlspecialchars(full_sanitize($tab),ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8")."</title>",$header);
+	}
 	$header=str_replace("{title}",htmlspecialchars($title,ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8"),$header);
 	$header.=tlbutton_pop();
 	// A refused template's notice, at the top of the content, for a superuser only (Phase 5 close-out).
 	$header.=resurrection_template_notice();
+}
+
+/**
+ * The browser tab's title for the page page_header() is about to make, where it is not the heading (Maintenance task 49:
+ * home). Plain text, already translated; color codes are dropped. Every other page's two are one.
+ */
+function resurrection_tab_title(string $title): void {
+	$GLOBALS['resurrection_tab_title'] = $title;
+}
+
+/**
+ * Whether the way out the page named (resurrection_way_out()) is its only link: nothing else in its menu, and nothing a
+ * module put there. A signed-out page shows a way out only then (Maintenance task 49).
+ */
+function resurrection_named_way_alone(string $navad): bool {
+	global $navbysection, $resurrection_way_out;
+	$link = $resurrection_way_out['link'] ?? '';
+	if ($link === '' || ($resurrection_way_out['label'] ?? '') === '' || is_blocked($link) || trim($navad) !== '') return false;
+	foreach (is_array($navbysection) ? $navbysection : array() as $section=>$navs) {
+		if (count_viable_navs($section) == 0) continue;
+		foreach ($navs as $nav) {
+			if (is_array($nav) && !in_array($nav[1] ?? '', array('', $link), true) && !is_blocked($nav[1])) return false;
+		}
+	}
+	return true;
 }
 
 /**
@@ -250,6 +280,12 @@ function page_footer($saveuser=true){
 		$leave = array();
 		$builtnavs = buildnavs($leave);
 		list($builtnavs, $wayout) = resurrection_wayout_menu($builtnavs, $leave, trim($navad) != "");
+	} elseif (!$operator && !$shell && empty($session['user']['loggedin']) && strpos($header, "{wayout}") !== false
+			&& isset($template['wayout']) && resurrection_named_way_alone($navad)) {
+		// A signed-out page that names its way out and has no other link (Maintenance task 49).
+		$leave = array();
+		$builtnavs = buildnavs($leave);
+		list($builtnavs, $wayout) = resurrection_wayout_menu($builtnavs, $leave, false);
 	} else {
 		$builtnavs = buildnavs();
 	}
@@ -349,7 +385,7 @@ function page_footer($saveuser=true){
 	}
 	$storyid = $inmain && strpos($header, "{mainid}") !== false && strpos($header, "{storyid}") !== false;
 	$header = str_replace(array("{mainclass}", "{mainid}", "{storyid}", "{wayout}"), array(
-		$inmain ? " rz-main-player".($navcolumn[0] !== "" ? " rz-main-menu" : "") : "",
+		$inmain ? " rz-main-player".($navcolumn[0] !== "" ? " rz-main-menu" : "") : (!$player && $wayout !== "" ? " rz-main-way" : ""),
 		$storyid ? "" : ' id="rz-content"', $storyid ? ' id="rz-content"' : "", $wayout), $header);
 	$header=str_replace(array("{navstart}","{navend}"),$navcolumn,$header);
 	$footer=str_replace(array("{navstart}","{navend}"),$navcolumn,$footer);

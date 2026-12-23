@@ -59,11 +59,48 @@ if ($session['user']['loggedin']){
 	rawoutput("</table>",true);
 	page_footer();
 }else{
-	page_header("Welcome to Legend of the Green Dragon");
-	output("`@Legend of the Green Dragon is a remake of the classic BBS Door Game Legend of the Red Dragon.");
-	output("Adventure into the classic realm that was one of the world's very first multiplayer roleplaying games!");
-	addnav("Create a character","create.php?r=".HTMLEntities(httpget('r'), ENT_COMPAT, getsetting("charset", "ISO-8859-1")));
-	addnav("Login Page","index.php");
+	// What an invited friend sees (Maintenance task 49): who asked them, the first lines, and the way in. Nothing says a
+	// wrong name was wrong.
+	require_once("lib/getting_in.php");
+	$invited = resurrection_invitation_login(httpget('r'));
+	$friend = null;
+	if ($invited !== null) {
+		$rows = db_query("SELECT acctid,name,level,race,dragonkills FROM " . db_prefix("accounts")
+			. " WHERE login=? AND locked=0", true, [$invited]);
+		$friend = db_fetch_assoc($rows) ?: null;
+	}
+	$name = $friend === null ? '' : trim(full_sanitize((string)$friend['name']));
+	if ($name === '') $friend = null;
+
+	// The name goes in as a value, never as part of the text that is translated.
+	if ($friend === null) page_header('Welcome to Resurrection');
+	else page_header('%s Invites You', $name);
+	resurrection_page_without_picture();
+	// The way out, "Home" beside the title; the page has no other link and so no menu.
+	addnav("Home", "home.php");
+	resurrection_way_out("home.php", "Home");
+
+	rawoutput(resurrection_getting_in_lead());
+	if ($friend !== null) {
+		list($race, $racename) = resurrection_charpanel_race((string)$friend['race']);
+		$level = (int)$friend['level'];
+		$line = $race === RACE_UNKNOWN ? sprintf(translate_inline('Level %s'), $level)
+			: sprintf(translate_inline('Level %s %s'), $level, trim(full_sanitize($racename)));
+		$kills = (int)$friend['dragonkills'];
+		if ($kills > 0) $line = sprintf(translate_inline($kills === 1 ? '%s, %s dragon kill' : '%s, %s dragon kills'), $line, $kills);
+		$art = resurrection_getting_in_portrait((int)$friend['acctid'], (string)$friend['race'], $name);
+		$portrait = $art === null ? '' : resurrection_getting_in_part('invitefromportrait', array(
+			'src'=>htmlspecialchars($art['src'], ENT_QUOTES, 'UTF-8'),
+			'alt'=>htmlspecialchars($art['alt'], ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8'),
+			'width'=>(string)$art['width'], 'height'=>(string)$art['height']));
+		rawoutput(resurrection_getting_in_part('invitefrom', array('portrait'=>$portrait,
+			'line'=>resurrection_getting_in_text($line), 'name'=>resurrection_getting_in_text($name))));
+	}
+	rawoutput(resurrection_getting_in_part('invitegoon', array(
+		'button'=>resurrection_getting_in_button($invited),
+		'link'=>htmlspecialchars(resurrection_invitation_address('home.php', $invited), ENT_QUOTES, 'UTF-8'),
+		'text'=>resurrection_getting_in_text(translate_inline('Look around first')),
+	)));
 	page_footer();
 }
 ?>

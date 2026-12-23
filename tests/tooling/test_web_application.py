@@ -10764,15 +10764,26 @@ function MODULE_run() {
     def test_the_login_banner_is_a_plain_welcome_http(self):
         """Maintenance task 5 (Jim's decision J7): every install up to 1.0.0 stored 1.1.2's default login banner, "*BETA*
         This is a BETA of this website, things are likely to change now and again, as it is under active development
-        *BETA*", and the sign-in page showed it under the form. A fresh install stores a plain welcome, and the sign-in
-        page a visitor opens shows it. (An install upgraded from one with 1.1.2's default gets the welcome, and one with
-        its own banner keeps it: upgrade step 0006, UpgradeTest and the release upgrade check.)"""
+        *BETA*", and the sign-in page showed it under the form. A fresh install stores a plain welcome. Maintenance task 49
+        (Jim's decision of 2026-12-22): the home page shows the banner only when the host has changed it from that default.
+        (An install upgraded from one with 1.1.2's default gets the welcome, and one with its own banner keeps it: upgrade
+        step 0006, UpgradeTest and the release upgrade check.)"""
         welcome='Welcome to the realm. Sign in to continue your adventure, or create a character to begin one.'
-        self.assertEqual([{'value':welcome}],self.query("SELECT value FROM settings WHERE setting='loginbanner'"),'the fresh install stores it')
-        status,path,page=self._browser().get('index.php')
-        self.assertEqual(200,status,page[:1500]); self.assertTrue(path.startswith('home.php'),path)
-        shown=self._shown(page)
-        self.assertIn(welcome,shown); self.assertNotIn('BETA',shown)
+        setting="SELECT value FROM settings WHERE setting='loginbanner'"
+        self.assertEqual([{'value':welcome}],self.query(setting),'the fresh install stores it')
+        def shown():
+            status,path,page=self._browser().get('index.php')
+            self.assertEqual(200,status,page[:1500]); self.assertTrue(path.startswith('home.php'),path)
+            return page
+        page=shown()
+        self.assertNotIn(welcome,self._shown(page)); self.assertNotIn('BETA',self._shown(page)); self.assertNotIn('rz-login-banner',page)
+        own='The gates of Degolburg open at dawn.'
+        try:
+            self.query("UPDATE settings SET value=? WHERE setting='loginbanner'",[own])
+            page=shown()
+            self.assertIn(own,self._shown(page)); self.assertIn("<div class='rz-login-banner'>",page)
+        finally:
+            self.query("UPDATE settings SET value=? WHERE setting='loginbanner'",[welcome])
 
     def test_table_optimization_reporting_cli(self):
         # OPTIMIZE TABLE answers a failure with result rows, not an exception: a view fails on both servers, and a table

@@ -21,7 +21,8 @@ require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
  * the village, the forest scene in a forest fight, each with its alt text, at the top of the content card; the
  * player's race portrait (the unknown one for the default race, the dwarf's for a dwarf) in the character panel and the
  * phone header; no scene and no portrait in the mail popup, no portrait signed out. And the home page's newest-resident
- * line: absent with no newest player stored (1.1.2's behavior), the player's name with one.
+ * line: absent with no newest player stored (1.1.2's behavior), the player's name with one (since maintenance task 49,
+ * the newest player in "Right Now").
  *
  * Phase 5 task 6 (docs/history/phase-5/PHASE5-TASK6-NAVIGATION-20261030.md) adds the navigation: on the home page and the village each
  * nav's key badge equals its accesskey and aria-keyshortcuts, the page's key map has one entry per key going where the
@@ -73,6 +74,12 @@ final class TemplateRenderTest extends TestCase
     private const array FRAME_TAGS = ['{strip}<div class="rz-frame">', '<main class="rz-main{mainclass}"{mainid}>', '{title}</h1>{wayout}', '{pagescene}{pagemenu}<div class="rz-card rz-content"{storyid}>',
         '{icon}<span class="rz-tab-label">{label}</span></a>'];
     private const array FRAME_BEFORE = ['<div class="rz-frame">', '<main class="rz-main" id="rz-content">', '{title}</h1>', '<div class="rz-card rz-content">', '{label}</a>'];
+    /** The parts maintenance task 49 added, and the sign-in part before and after it. */
+    private const array HOME_PARTS = ['lead', 'bigbutton', 'waynew', 'waynewclosed', 'forest', 'foe', 'rightnow', 'rightnowitem', 'invitefrom', 'invitefromportrait', 'invitegoon'];
+    private const string LOGIN_NOW = ' <div class="rz-passrow"><div class="rz-field"><label for="password">{password}</label><input name="password" id="password" accesskey="p" type="password" autocomplete="current-password"></div>' . "\n"
+        . ' <input type="submit" value="{button}" class="button"></div>' . "\n";
+    private const string LOGIN_BEFORE = ' <div class="rz-field"><label for="password">{password}</label><input name="password" id="password" accesskey="p" type="password" autocomplete="current-password"></div>' . "\n"
+        . ' <input type="submit" value="{button}" class="button rz-button-primary">' . "\n";
     private const string TEMPLATE_BEFORE = 'c9cf91bad0c13f6edabcab7d6c9cfb38dcacbdf4ae03b6ea3d3e58c085bee540';
 
     public function testTheDefaultTemplateRendersAPageASignedInPageAndAPopup(): void
@@ -163,7 +170,7 @@ final class TemplateRenderTest extends TestCase
             // The village scene, the place's name its alt text; signed out, no portrait. No newest player: no line.
             $this->assertScene($home, 'village', $villagename);
             self::assertStringNotContainsString('rz-portrait', $home);
-            self::assertStringNotContainsString('newest resident', $home);
+            self::assertStringNotContainsString('Newest player', $home);
             $this->assertNavs($home, 'home.php');
             // The phone: signed out, the wordmark and no character header; tabs Go and More.
             self::assertStringContainsString('<span class="rz-wordmark-title">Legend of the Green Dragon</span>', $home);
@@ -351,6 +358,11 @@ final class TemplateRenderTest extends TestCase
             self::assertSame(count(self::FRAME_TAGS), $replaced);
             $old = (string)preg_replace('#<!--!(?:wayout|strip|stripportrait|stripcount)-->[^\n]*\n#', '', $old, -1, $removed);
             self::assertSame(4, $removed);
+            // Nor maintenance task 49's: its eleven parts, and the sign-in part as it was.
+            $old = (string)preg_replace('#<!--!(?:' . implode('|', self::HOME_PARTS) . ')-->[^\n]*\n#', '', $old, -1, $removed);
+            self::assertSame(count(self::HOME_PARTS), $removed);
+            $old = str_replace(self::LOGIN_NOW, self::LOGIN_BEFORE, $old, $replaced);
+            self::assertSame(1, $replaced);
             self::assertSame(self::TEMPLATE_BEFORE, hash('sha256', $old), 'the template as maintenance task 46 left it');
             file_put_contents($broken . '/templates/resurrection.htm', $old);
             foreach (['village.php' => null, 'inn.php' => $villagename] as $script => $wayout) {
@@ -424,8 +436,7 @@ final class TemplateRenderTest extends TestCase
             $this->php($tree, 'savesetting("newestplayer", "' . $player . '");');
             $home = $this->render($tree, $work, 'home.php', null);
             $this->assertCleanPage($home, 'home.php');
-            self::assertStringContainsString('The newest resident of the realm is: ', $home);
-            self::assertSame(1, preg_match('#The newest resident of the realm is: </span><span class=\'colLtWhite\'>([^<]*)</span>#', $home, $resident), $home);
+            self::assertSame(1, preg_match('#<div><b>([^<]*)</b><span>Newest player</span></div>#', $home, $resident), $home);
             self::assertSame($name, $resident[1]);
         } finally {
             $cleanup = [];
