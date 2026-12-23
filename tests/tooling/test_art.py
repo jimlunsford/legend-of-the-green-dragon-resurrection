@@ -192,12 +192,14 @@ class ArtTests(unittest.TestCase):
         self.assertEqual(sorted(names + marks), files)
         pageparts = (ROOT / 'lib' / 'pageparts.php').read_text()
         literal = re.findall(r'resurrection_icon_html\("([^"$]+)"\)', pageparts)
-        self.assertEqual(['Experience', 'Buffs'], sorted(set(literal), key=literal.index))
+        # The panel's two, and the bars and counts of the phone header and the strip (maintenance task 47).
+        self.assertEqual(['Experience', 'Buffs', 'Hitpoints', 'Soulpoints', 'Turns', 'Torments', 'Gold', 'Favor', 'Gems'],
+                         sorted(set(literal), key=literal.index))
         # The labels the panel and the phone header build their rows from: each names an icon.
         labels = re.findall(r'array\("(?:Vital|Personal) Info", "([A-Za-z]+)"', pageparts)
         labels += re.findall(r'array\("(?:Weapon|Armor|Creature)", "([A-Za-z]+)"', pageparts)
         labels += re.findall(r'\$label = "([A-Za-z]+)";', pageparts)
-        labels += re.findall(r'array\("(?:health|soul|experience)", "([A-Za-z]+)", translate_inline', pageparts)
+        labels += re.findall(r'\$bar\("(?:health|soul|experience)", resurrection_icon_html\("([A-Za-z]+)"\), "', pageparts)
         self.assertEqual(sorted(set(names) - {'buffs', 'companions'}), sorted({label.lower() for label in labels}))
         for label in literal + labels + ['Companions']:
             self.assertIn(label.lower(), names, label)

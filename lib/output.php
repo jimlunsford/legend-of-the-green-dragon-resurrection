@@ -899,12 +899,93 @@ function resurrection_nav_disclose(array $sections, string $summary): void {
 }
 
 /**
+ * Names this page's way out (Maintenance task 47): the link its frame shows beside the title, in place of the one
+ * \Resurrection\Ui\WayOut picks from the page's navs, and what it says. The link stays an ordinary nav. When the page
+ * has a nav to that link already, that nav is the way out, and stays one nav; when it has none, this adds one. A link the
+ * page blocks is not shown, and the usual rules pick another. Call it once, any time before page_footer(); the last
+ * call counts.
+ *
+ * @param string $link the link, as addnav() takes it
+ * @param string|array $label what it says, "The Forest": translated here, an array as addnav() takes one
+ */
+function resurrection_way_out($link, $label){
+	global $resurrection_way_out;
+	$label = is_array($label) ? call_user_func_array("sprintf_translate", $label) : translate_inline($label);
+	$resurrection_way_out = array('link'=>(string)$link, 'label'=>trim((string)$label));
+}
+
+/**
+ * A nav's English text as plain text (Maintenance task 47): its values in place, its key and its color codes dropped.
+ *
+ * @param string|array $text the text as addnav() took it
+ * @return string
+ */
+function resurrection_nav_english($text){
+	require_once __DIR__ . '/sanitize.php';
+	$text = is_array($text) ? (string)call_user_func_array("sprintf", $text) : (string)$text;
+	if (substr($text, 1, 1) == "?") $text = substr($text, 2);
+	return trim(full_sanitize(str_replace("__", "", $text)));
+}
+
+/**
+ * The page's ways out among the navs still to be built (Maintenance task 47), by section and place in it: each one's
+ * English text, whether it is the one that stands beside the title, and the label the page itself gave it, if any. A
+ * blocked nav is none, nor is one that opens a popup. A way out the page named (resurrection_way_out()) that no nav of
+ * the page links to is added here, so that the page allows it like any other nav.
+ *
+ * @return array<string, array{english: string, chosen: bool, label: string|null}> keyed "section\nplace"
+ */
+function resurrection_nav_ways(){
+	global $navbysection, $navschema, $notranslate, $session, $resurrection_way_out;
+	require_once __DIR__ . '/sanitize.php';
+	require_once __DIR__ . '/../src/Ui/WayOut.php';
+	$named = is_array($resurrection_way_out ?? null) && $resurrection_way_out['link'] !== '' && $resurrection_way_out['label'] !== ''
+		&& !is_blocked($resurrection_way_out['link']) ? $resurrection_way_out : null;
+	$resurrection_way_out = null;
+	$ways = array(); $chosen = null;
+	foreach ($navbysection as $section=>$navs) {
+		if (count_viable_navs($section) == 0) continue;
+		foreach ($navs as $place=>$nav) {
+			if (!is_array($nav) || !is_string($nav[1] ?? null) || in_array($nav[1], array("", "!!!addraw!!!"), true)) continue;
+			if (!empty($nav[3]) || is_blocked($nav[1])) continue;
+			$english = resurrection_nav_english($nav[0]);
+			$mine = $named !== null && $nav[1] === $named['link'];
+			if (!$mine && !\Resurrection\Ui\WayOut::leaves($english)) continue;
+			$ways["$section\n$place"] = array('link'=>$nav[1], 'english'=>$english);
+			if ($mine) $chosen = "$section\n$place";
+		}
+	}
+	if ($named !== null && $chosen === null) {
+		$nav = array($named['label'], $named['link']);
+		$notranslate[] = $nav;
+		$section = \Resurrection\Ui\WayOut::LEAVE;
+		if (!isset($navschema[$section])) $navschema[$section] = "nav";
+		$navbysection[$section][] = $nav;
+		$chosen = $section."\n".array_key_last($navbysection[$section]);
+		$ways[$chosen] = array('link'=>$nav[1], 'english'=>resurrection_nav_english($named['label']));
+	}
+	$label = $chosen === null ? null : resurrection_nav_english($named['label']);
+	if ($chosen === null) $chosen = \Resurrection\Ui\WayOut::pick($ways, full_sanitize((string)($session['user']['location'] ?? '')));
+	foreach ($ways as $key=>$way) {
+		$ways[$key] = array('english'=>$way['english'], 'chosen'=>$key === $chosen, 'label'=>$key === $chosen ? $label : null);
+	}
+	return $ways;
+}
+
+/**
  * Builds navs for display
  *
+ * With $leave an array (Maintenance task 47, a signed-in player's page), the page's ways out are left out of what this
+ * returns and put in $leave instead, for the frame to show last and beside the title (resurrection_wayout_menu() in
+ * lib/pageparts.php). Every nav is still built once and in its own place, so each keeps the key and the one entry in
+ * allowednavs it has always had; only its row moves. A heading with nothing left under it is left out.
+ *
+ * @param array|null $leave
  * @return string Output formatted navs
  */
-function buildnavs(){
-	global $navbysection, $navschema, $session, $navnocollapse, $resurrection_nav_disclosures;
+function buildnavs(&$leave = null){
+	global $navbysection, $navschema, $session, $navnocollapse, $resurrection_nav_disclosures, $resurrection_nav_made;
+	$ways = is_array($leave) ? resurrection_nav_ways() : array();
 	reset($navbysection);
 	$builtnavs="";
 	// Each disclosure opens before the first of its sections that has a link to show, and closes after the last.
@@ -954,11 +1035,19 @@ function buildnavs(){
 
 			reset($val);
 			$sublinks = "";
+			$moved = false;
 			while (list($k,$v)=resurrection_array_next($val)){
 				if (is_array($v) && count($v)>0){
 					// Navigation metadata is not a PHP named argument.
                     unset($v['translate']);
-                    $sublinks .= call_user_func_array('private_addnav', array_values($v));
+					$row = call_user_func_array('private_addnav', array_values($v));
+					if (isset($ways["$tkey\n$k"])) {
+						// A way out: its row goes last, under Leave.
+						$leave[] = array('row'=>$row, 'nav'=>$resurrection_nav_made) + $ways["$tkey\n$k"];
+						$moved = true;
+						continue;
+					}
+                    $sublinks .= $row;
 				}//end if
 			}//end while
 
@@ -967,6 +1056,11 @@ function buildnavs(){
 				$args = modulehook("}collapse-nav");
 				if (isset($args['content']))
 					$collapsefooter = $args['content'];
+			}
+			// Every row of this section was a way out: its heading, and what a module put around its rows, go too.
+			if ($moved && trim($sublinks) == "") {
+				$navbanner = ""; $collapseheader = ""; $collapsefooter = "";
+				$style = "default";
 			}
 
 			switch ($style) {
@@ -1027,7 +1121,7 @@ function resurrection_nav_label($text, $priv=false){
  */
 function private_addnav($text,$link=false,$priv=false,$pop=false,$popsize="500x300"){
 	//don't call this directly please.  I'll break your thumbs if you do.
-	global $nav,$session,$accesskeys,$REQUEST_URI,$quickkeys,$navschema,$notranslate;
+	global $nav,$session,$accesskeys,$REQUEST_URI,$quickkeys,$navschema,$notranslate,$resurrection_nav_made;
 
 	if (is_blocked($link)) return false;
 
@@ -1187,6 +1281,8 @@ function private_addnav($text,$link=false,$priv=false,$pop=false,$popsize="500x3
 			$shown = ($key=="" || $key==" ") ? "" : htmlspecialchars($key, ENT_QUOTES, getsetting("charset", "ISO-8859-1"));
 			$parts["key"] = $shown;
 			$parts["accesskey"] = $shown=="" ? "" : " accesskey=\"$shown\" aria-keyshortcuts=\"$shown\" ";
+			// What this nav became, for the way out beside the title (Maintenance task 47): the same address and key.
+			$resurrection_nav_made = array("link"=>$parts["link"], "accesskey"=>$parts["accesskey"], "text"=>$label);
 			$n= templatereplace("navitem",$parts);
 			$n = str_replace("<a ",tlbutton_pop()."<a ",$n);
 			$thisnav.=$n;

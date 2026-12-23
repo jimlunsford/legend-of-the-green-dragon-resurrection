@@ -111,7 +111,9 @@ final class Art
      */
     public const array MARKS = ['mail', 'new'];
     /** The size an icon is drawn at beside a label (the token --icon-size-label); the files are a 24px grid. */
-    public const int ICON_SIZE = 16;
+    public const int ICON_SIZE = 20;
+    /** The size a mark is drawn at in a page's own text; until Maintenance task 47 both sizes were 16. */
+    public const int MARK_SIZE = 16;
 
     /**
      * The scene a page shows, or null for none. $names gives each scene's alt text, the place's name, and the
@@ -330,8 +332,8 @@ final class Art
     }
 
     /**
-     * An icon by its name (ICONS or MARKS), drawn at ICON_SIZE, or null for any other name or a missing file: never a
-     * broken URL. An icon beside a label is decorative (the label carries its meaning); a mark takes its alt text from
+     * An icon by its name (ICONS, drawn at ICON_SIZE, or MARKS, at MARK_SIZE), or null for any other name or a missing
+     * file: never a broken URL. An icon beside a label is decorative (the label carries its meaning); a mark takes its alt text from
      * the page that draws it.
      * @return array{src: string, width: int, height: int}|null
      */
@@ -339,7 +341,8 @@ final class Art
     {
         if (!in_array($name, self::ICONS, true) && !in_array($name, self::MARKS, true)) { return null; }
         $src = self::file('icons', $name);
-        return $src === null ? null : ['src' => $src, 'width' => self::ICON_SIZE, 'height' => self::ICON_SIZE];
+        $size = in_array($name, self::MARKS, true) ? self::MARK_SIZE : self::ICON_SIZE;
+        return $src === null ? null : ['src' => $src, 'width' => $size, 'height' => $size];
     }
 
     /**

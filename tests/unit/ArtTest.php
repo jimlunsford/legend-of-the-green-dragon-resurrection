@@ -300,11 +300,12 @@ final class ArtTest extends TestCase
     /** The marks a page draws by name (maintenance task 46). */
     private const array MARKS = ['mail', 'new'];
 
-    public function testEachIconNameGivesItsFileAt16Pixels(): void
+    public function testEachIconNameGivesItsFileAt20Pixels(): void
     {
         self::assertSame(self::ICONS, Art::ICONS);
         foreach (self::ICONS as $name) {
-            self::assertSame(['src' => self::v("assets/icons/$name.svg"), 'width' => 16, 'height' => 16], Art::icon($name), $name);
+            // 20px beside a label (maintenance task 47; 16 before).
+            self::assertSame(['src' => self::v("assets/icons/$name.svg"), 'width' => 20, 'height' => 20], Art::icon($name), $name);
             self::assertFileExists(Art::ASSETS . "/icons/$name.svg");
         }
         // Every file in assets/icons/ is one of them or a mark (maintenance task 46).

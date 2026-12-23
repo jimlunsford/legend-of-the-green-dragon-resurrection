@@ -63,8 +63,17 @@ final class TemplateRenderTest extends TestCase
     private const string ATTRIBUTION_1_1_0 = '<p class="rz-attribution">A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a>'
         . ' Project by <a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a></p>';
     private const string CARD = '<div class="rz-card rz-content">';
+    /** The story's card on a signed-in player's page: what "Skip to content" lands on (maintenance task 47). */
+    private const string STORY = '<div class="rz-card rz-content" id="rz-content">';
     /** lib/constants.php's SU_EDIT_CONFIG, which this process does not load. */
     private const int SU_EDIT_CONFIG = 128;
+    /** One of the flags that give no Grotto (SU_DOESNT_GIVE_GROTTO). */
+    private const int SU_NEVER_EXPIRE = 2097152;
+    /** What maintenance task 47 put in the template, and what stood there before it. */
+    private const array FRAME_TAGS = ['{strip}<div class="rz-frame">', '<main class="rz-main{mainclass}"{mainid}>', '{title}</h1>{wayout}', '{pagescene}{pagemenu}<div class="rz-card rz-content"{storyid}>',
+        '{icon}<span class="rz-tab-label">{label}</span></a>'];
+    private const array FRAME_BEFORE = ['<div class="rz-frame">', '<main class="rz-main" id="rz-content">', '{title}</h1>', '<div class="rz-card rz-content">', '{label}</a>'];
+    private const string TEMPLATE_BEFORE = 'c9cf91bad0c13f6edabcab7d6c9cfb38dcacbdf4ae03b6ea3d3e58c085bee540';
 
     public function testTheDefaultTemplateRendersAPageASignedInPageAndAPopup(): void
     {
@@ -141,6 +150,16 @@ final class TemplateRenderTest extends TestCase
             self::assertStringContainsString("<a href='motd.php' target='_blank' rel='noopener' class='rz-control rz-control-motd motd' aria-label='MoTD' title='MoTD'", $home);
             self::assertStringContainsString("<a href='petition.php' target='_blank' rel='noopener' class='rz-control rz-control-petition motd' aria-label='Petition for Help'", $home);
             self::assertStringNotContainsString("window.open('motd.php'", $home);
+            // Signed out, who is playing (maintenance task 47): the heading, then a name a line for as many as it counts, or
+            // "None" (an earlier test may leave an account signed in); 1.1.2's words are gone. The page's build time and
+            // query count are for the staff.
+            self::assertSame(1, preg_match('#<div class="rz-character-inner"><h2 class="rz-playing">Playing Now \((\d+)\)</h2>(.*?)</div>#s', $home, $playing));
+            $names = '#\A<ul class="rz-playing-names">(?:<li><span class=\'colLtYellow\'>[^<]+</span></li>){' . $playing[1] . '}</ul>\z#';
+            if ($playing[1] === '0') { self::assertSame('<p class="rz-playing-none">None</p>', $playing[2]); }
+            else { self::assertMatchesRegularExpression($names, $playing[2]); }
+            self::assertStringNotContainsString('Online Characters', $home);
+            self::assertStringContainsString('<span class="rz-pagegen"></span>', $home);
+            self::assertStringNotContainsString('Page gen:', $home);
             // The village scene, the place's name its alt text; signed out, no portrait. No newest player: no line.
             $this->assertScene($home, 'village', $villagename);
             self::assertStringNotContainsString('rz-portrait', $home);
@@ -163,13 +182,20 @@ final class TemplateRenderTest extends TestCase
 
             $village = $this->render($tree, $work, 'village.php', $session);
             $this->assertCleanPage($village, 'village.php');
-            self::assertStringContainsString('<section class="rz-card rz-statsection">', $village);
+            // The character panel: its card, and no Buffs card with no buffs (maintenance task 47).
+            self::assertSame(1, substr_count($village, 'class="rz-card rz-statcard"'));
+            self::assertStringNotContainsString('rz-statsection', $village);
             self::assertStringContainsString('class="rz-navitem nav"', $village);
             // No mail: the envelope link without a badge, its label the full sentence.
             $this->assertMailLink($village, 0, 0);
             // The village allows no about.php nav, so there is no Credits link; the 1.1.2 credit line stays.
             self::assertStringNotContainsString('rz-credits', $village);
             self::assertStringNotContainsString('href="about.php', $village);
+            // The page-gen line is the staff's (maintenance task 47): a player gets nothing in its place; their own counts
+            // go on.
+            self::assertStringContainsString('<span class="rz-pagegen"></span>', $village);
+            self::assertStringNotContainsString('Page gen:', $village);
+            self::assertSame('1', $this->php($tree, 'echo (int)db_query("SELECT gentimecount FROM accounts WHERE acctid=?", true, [' . $player . '])[0]["gentimecount"];'));
             // The page title "<Village> Square" is shown once, as the page title: not again as a heading in the page.
             $square = $this->php($tree, 'echo getsetting("villagename", LOCATION_FIELDS) . " Square";');
             self::assertSame(1, substr_count($village, '<title>' . $square . '</title>'));
@@ -178,12 +204,12 @@ final class TemplateRenderTest extends TestCase
             self::assertSame(1, substr_count($body, $square), 'The village title is repeated in the page');
             // The village scene; no race chosen yet: the unknown portrait, its alt the race as the character panel shows
             // it, "Not chosen yet" since Phase 5 task 7 (RACE_UNKNOWN, "Horrible Gelatinous Blob", before).
-            $this->assertScene($village, 'village', $villagename);
+            $this->assertScene($village, 'village', $villagename, true);
             $name = $this->php($tree, 'echo preg_replace("/`./", "", db_query("SELECT name FROM accounts WHERE acctid=?", true, [' . $player . '])[0]["name"]);');
             $this->assertPortrait($village, 'unknown', 'Not chosen yet', $name);
             $this->assertNavs($village, 'village.php');
             // The phone: the village has its navs, the panel and commentary, so all four tabs; no Credits in More.
-            $this->assertPhone($village, ['rz-nav' => 'Go', 'rz-character' => 'Character', 'rz-talk' => 'Talk', 'rz-more' => 'More'], 'unknown');
+            $this->assertPhone($village, ['rz-nav' => 'Go', 'rz-talk' => 'Talk', 'rz-character' => 'Character', 'rz-more' => 'More'], 'unknown');
             self::assertStringNotContainsString('rz-credits', $this->more($village));
 
             // Unread and read mail: the badge shows the unread count, the label the full counts, as the table holds them.
@@ -205,7 +231,7 @@ final class TemplateRenderTest extends TestCase
             self::assertStringContainsString("<span class='rz-badge rz-badge-dot' aria-hidden='true'></span>", $village);
             self::assertStringNotContainsString("window.open('motd.php'", $village);
             $this->assertPortrait($village, 'dwarf', 'Dwarf', $name);
-            $this->assertPhone($village, ['rz-nav' => 'Go', 'rz-character' => 'Character', 'rz-talk' => 'Talk', 'rz-more' => 'More'], 'dwarf',
+            $this->assertPhone($village, ['rz-nav' => 'Go', 'rz-talk' => 'Talk', 'rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
                 [$name, 'Level 7 Dwarf &middot; 14 turns &middot; 1,247 gold', [['health', 'hitpoints', 'HP', '63 / 70', '90'], ['experience', 'experience', 'XP', '5025 / 6641', '76']]]);
 
             // An old skin's cookie (jade.htm, as 1.1.2's skin chooser set it), and the skin settings an older install
@@ -219,7 +245,7 @@ final class TemplateRenderTest extends TestCase
             $this->assertCleanPage($old, 'village.php with a jade.htm cookie');
             self::assertStringContainsString('<body class="rz-page">', $old);
             self::assertStringNotContainsString('jade', $old);
-            $this->assertPhone($old, ['rz-nav' => 'Go', 'rz-character' => 'Character', 'rz-talk' => 'Talk', 'rz-more' => 'More'], 'dwarf',
+            $this->assertPhone($old, ['rz-nav' => 'Go', 'rz-talk' => 'Talk', 'rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
                 [$name, 'Level 7 Dwarf &middot; 14 turns &middot; 1,247 gold', [['health', 'hitpoints', 'HP', '63 / 70', '90'], ['experience', 'experience', 'XP', '5025 / 6641', '76']]]);
             $oldhome = $this->render($tree, $work, 'home.php', null, '', 'jade.htm');
             $this->assertCleanPage($oldhome, 'home.php with a jade.htm cookie');
@@ -295,7 +321,7 @@ final class TemplateRenderTest extends TestCase
                 // The braces as entities: page_header() would otherwise strip "{copyright}" as an unused tag.
                 self::assertSame($times, substr_count($staff, str_replace(['{', '}'], ['&#123;', '&#125;'], htmlspecialchars($reason, ENT_QUOTES, 'UTF-8'))), $label);
                 // Inside the page: after the frame's content card opens.
-                self::assertGreaterThan(strpos($staff, self::CARD), strpos($staff, 'rz-template-notice'), $label);
+                self::assertGreaterThan(strpos($staff, self::STORY), strpos($staff, 'rz-template-notice'), $label);
             }
             // The same tree with the template restored renders the template itself: no safe frame, no notice, nothing
             // logged, for a player or a superuser.
@@ -310,7 +336,43 @@ final class TemplateRenderTest extends TestCase
             $this->assertCleanPage($staff, 'village.php as a superuser in the copied tree');
             self::assertStringNotContainsString('rz-safe-frame', $staff);
             self::assertStringNotContainsString('rz-template-notice', $staff);
+            // The page-gen line, for the staff member (maintenance task 47); not for an account whose one flag gives no Grotto.
+            self::assertMatchesRegularExpression('#<span class="rz-pagegen">Page gen: [0-9.]+s / [0-9]+ queries \([0-9.]+s\), Ave: [0-9.]+s - [0-9.]+/[0-9.]+</span>#', $staff);
+            $this->php($tree, 'db_query("UPDATE accounts SET superuser=?, allowednavs=?, laston=?, lasthit=? WHERE acctid=?", true, [' . self::SU_NEVER_EXPIRE . ', serialize(["village.php" => true]), date("Y-m-d H:i:s"), date("Y-m-d H:i:s", time() + 60), ' . $player . ']);');
+            $plain = $this->render($broken, $work, 'village.php', $session, '', null, $log, self::SU_NEVER_EXPIRE);
+            $this->php($tree, 'db_query("UPDATE accounts SET superuser=0 WHERE acctid=?", true, [' . $player . ']);');
+            $this->assertCleanPage($plain, 'village.php with no Grotto');
+            self::assertStringContainsString('<span class="rz-pagegen"></span>', $plain);
             self::assertFalse(is_file($log) && filesize($log) > 0, 'nothing logged: ' . (is_file($log) ? (string)file_get_contents($log) : ''));
+
+            // A host's own copy of the template from before maintenance task 47 (none of its tags or parts): it passes the
+            // checks and gives a whole page, its menu before the main part and the way out in it, as it was.
+            $old = str_replace(self::FRAME_TAGS, self::FRAME_BEFORE, $source, $replaced);
+            self::assertSame(count(self::FRAME_TAGS), $replaced);
+            $old = (string)preg_replace('#<!--!(?:wayout|strip|stripportrait|stripcount)-->[^\n]*\n#', '', $old, -1, $removed);
+            self::assertSame(4, $removed);
+            self::assertSame(self::TEMPLATE_BEFORE, hash('sha256', $old), 'the template as maintenance task 46 left it');
+            file_put_contents($broken . '/templates/resurrection.htm', $old);
+            foreach (['village.php' => null, 'inn.php' => $villagename] as $script => $wayout) {
+                $this->php($tree, 'db_query("UPDATE accounts SET allowednavs=?, laston=?, lasthit=? WHERE acctid=?", true, [serialize([' . var_export($script, true) . ' => true]), date("Y-m-d H:i:s"), date("Y-m-d H:i:s", time() + 60), ' . $player . ']);');
+                $before = $this->render($broken, $work, $script, $session, '', null, $log);
+                $this->assertCleanPage($before, $script . ' with an older template');
+                self::assertFalse(is_file($log) && filesize($log) > 0, 'nothing logged: ' . (is_file($log) ? (string)file_get_contents($log) : ''));
+                self::assertSame(1, preg_match('#<div class="rz-columns">\s*<nav class="rz-nav" id="rz-nav".*?</nav>\s*<main class="rz-main" id="rz-content">\s*<h1 class="rz-title">[^<]*</h1>\s*<div class="rz-card rz-content"><div class="rz-scene">#s', $before), $script);
+                foreach (['rz-wayout', 'rz-navout', 'rz-strip', 'rz-main-player', 'rz-tab-icon', '>Leave<'] as $absent) { self::assertStringNotContainsString($absent, $before, $script . ': ' . $absent); }
+                self::assertSame(1, preg_match('#<a class="rz-tab" href="\#rz-nav">Go</a>#', $before), $script);
+                if ($wayout !== null) { self::assertSame(1, substr_count($before, "<span class=\"rz-navlabel\">Return to $wayout</span>"), $script); }
+            }
+            // The same inn on the template as it is: the way out beside the title, once in the menu under Leave, last, one
+            // nav allowed for it; the menu between the picture and the story.
+            $this->php($tree, 'db_query("UPDATE accounts SET allowednavs=?, laston=?, lasthit=? WHERE acctid=?", true, [serialize(["inn.php" => true]), date("Y-m-d H:i:s"), date("Y-m-d H:i:s", time() + 60), ' . $player . ']);');
+            $inn = $this->render($tree, $work, 'inn.php', $session);
+            $this->assertCleanPage($inn, 'inn.php');
+            self::assertSame(1, preg_match('#<h1 class="rz-title">[^<]*</h1><a class="rz-wayout" href="village\.php\?c=[0-9-]+" aria-label="Return to ' . preg_quote($villagename, '#') . '">.*?<span class="rz-wayout-label">' . preg_quote($villagename, '#') . '</span></a>\n#s', $inn));
+            self::assertSame(1, preg_match('#<div class="rz-navout"><h2 class="rz-navhead">Leave</h2>\s*<a href="village\.php\?c=[0-9-]+"  accesskey="V"[^>]*>.*?</a>\s*</div>\s*</div></nav>#s', $inn));
+            $allowed = json_decode($this->php($tree, '$navs = unserialize(db_query("SELECT allowednavs FROM accounts WHERE acctid=?", true, [' . $player . '])[0]["allowednavs"], ["allowed_classes" => false]); echo json_encode(array_values(preg_grep("/^village/", array_keys($navs))));'), true);
+            self::assertSame(1, preg_match('#class="rz-wayout" href="(village[^"]*)"#', $inn, $link));
+            self::assertSame([$link[1]], $allowed, 'one nav, not two');
 
             // A forest fight: the forest scene, the fight below it.
             $this->php($tree, '$e = array_merge(db_query("SELECT * FROM creatures ORDER BY creatureid LIMIT 1")[0], ["creaturename" => "Scene Test Target",'
@@ -320,14 +382,15 @@ final class TemplateRenderTest extends TestCase
             $fight = $this->render($tree, $work, 'forest.php', $session, 'op=fight');
             $this->assertCleanPage($fight, 'forest.php?op=fight');
             self::assertStringContainsString('Scene Test Target', $fight);
-            $this->assertScene($fight, 'forest', 'The Forest');
+            $this->assertScene($fight, 'forest', 'The Forest', true);
             // No nav to show: no nav column, no empty card, no key map; the content takes the space. (The page's one
             // <nav> is the phone's tab bar since Phase 5 task 8, without a Go tab; checked below.)
             self::assertSame(1, substr_count($fight, '<nav'));
             foreach (['<nav class="rz-nav"', 'id="rz-nav"', 'rz-nav-panel', 'rz-navitem', 'rz-keys', 'assets/ui/keys.js'] as $absent) {
                 self::assertStringNotContainsString($absent, $fight, $absent);
             }
-            self::assertStringContainsString('<div class="rz-columns">' . "\n  \n" . '  <main class="rz-main" id="rz-content">', $fight);
+            self::assertStringContainsString('<div class="rz-columns">' . "\n  \n" . '  <main class="rz-main rz-main-player">', $fight);
+            self::assertStringNotContainsString('rz-wayout', $fight);
             $this->assertPortrait($fight, 'dwarf', 'Dwarf', $name);
             // The phone: no nav column and no commentary, so no Go and no Talk.
             $this->assertPhone($fight, ['rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
@@ -492,13 +555,37 @@ final class TemplateRenderTest extends TestCase
         }
     }
 
-    /** The scene banner: first in the content card, the scene's file with the place's name as its alt text, once. */
-    private function assertScene(string $page, string $scene, string $alt): void
+    /**
+     * The strip under the header (maintenance task 47): once, the portrait, the name, "Level 7 Dwarf", the phone header's
+     * own bars and three counts, each an icon, a number and its word; $head as assertPhone() takes it.
+     *
+     * @param array{0: string, 1: string, 2: list<array{0: string, 1: string, 2: string, 3: string, 4: string}>}|null $head
+     */
+    private function assertStrip(string $page, string $portrait, ?array $head): void
+    {
+        self::assertSame(1, preg_match_all('#</header>\n<div class="rz-strip(?: rz-strip-menu)?"><div class="rz-strip-inner"><img class="rz-strip-img" src="'
+            . preg_quote(self::v('assets/portraits/race/' . $portrait . '.svg'), '#') . '" alt="[^"]+" width="200" height="240">\s*<div class="rz-strip-id"><p class="rz-strip-name">([^<]*)</p>'
+            . '<p class="rz-strip-level">([^<]*)</p></div><div class="rz-strip-bars">(.*?)</div><ul class="rz-strip-counts">(.*?)</ul></div></div>\s*<div class="rz-frame">#s', $page, $strip, PREG_SET_ORDER), 'strip');
+        [, $name, $level, $bars, $counts] = $strip[0];
+        self::assertSame(1, preg_match('#<div class="rz-phonehead-bars">((?:<div class="rz-phonebar .*?</div></div></div>\s*)+)#s', $page, $phone));
+        self::assertSame(trim($phone[1]), trim($bars), 'the same bars as the phone header');
+        self::assertSame(3, preg_match_all('#<li class="rz-strip-count"><img class="rz-labelicon" src="assets/icons/([a-z]+)\.svg\?v=[0-9a-f]{12}" alt="" aria-hidden="true" width="20" height="20">'
+            . '<b class="rz-strip-number">([0-9,]+)</b><span class="rz-strip-word">( [a-z]+)</span></li>\n#', $counts, $found, PREG_SET_ORDER));
+        self::assertSame('gems', $found[2][1]);
+        if ($head === null) { return; }
+        self::assertSame($head[0], html_entity_decode($name, ENT_QUOTES));
+        // The phone's line is the level and the first two counts.
+        self::assertSame($head[1], implode(' &middot; ', [$level, $found[0][2] . $found[0][3], $found[1][2] . $found[1][3]]));
+        self::assertSame(array_map(static fn (string $word): string => trim($word), array_column(array_slice($found, 0, 2), 3)), array_column(array_slice($found, 0, 2), 1));
+    }
+
+    /** The scene banner: signed out first in the content card, on a player's page before the menu and the story. */
+    private function assertScene(string $page, string $scene, string $alt, bool $player = false): void
     {
         $banner = '<div class="rz-scene"><img class="rz-scene-img" src="' . self::v('assets/scenes/' . $scene . '.svg') . '" alt="'
             . htmlspecialchars($alt, ENT_QUOTES) . '" width="1200" height="320"></div>' . "\n";
         self::assertNotSame('', trim($alt));
-        self::assertStringContainsString(self::CARD . $banner, $page, $scene);
+        self::assertStringContainsString($player ? "</h1>\n   " . $banner : self::CARD . $banner, $page, $scene);
         self::assertSame(1, substr_count($page, 'class="rz-scene"'), $scene);
         self::assertSame(1, substr_count($page, '<img class="rz-scene-img"'), $scene);
     }
@@ -534,23 +621,42 @@ final class TemplateRenderTest extends TestCase
     {
         self::assertSame(1, substr_count($page, '<nav class="rz-tabbar"'));
         self::assertSame(1, preg_match('#</footer>\n<nav class="rz-tabbar" aria-label="Sections">(.*?)</nav>\n<script src="' . preg_quote(\Resurrection\Ui\AssetUrl::versioned('assets/ui/tabs.js'), '#') . '" defer></script>\n</body>#s', $page, $bar), 'tab bar');
-        self::assertSame(count($tabs), preg_match_all('#<a class="rz-tab" href="\#([a-z-]+)">([^<]*)</a>\n#', $bar[1], $found, PREG_SET_ORDER));
-        self::assertSame($tabs, array_combine(array_column($found, 1), array_column($found, 2)));
+        self::assertSame(count($tabs), preg_match_all('#<a class="rz-tab" href="\#([a-z-]+)"><svg class=\'rz-tab-icon\' width=\'22\' height=\'22\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'currentColor\' stroke-width=\'1\.8\''
+            . ' stroke-linecap=\'round\' stroke-linejoin=\'round\' aria-hidden=\'true\' focusable=\'false\'>(.+?)</svg><span class="rz-tab-label">([^<]*)</span></a>\n#', $bar[1], $found, PREG_SET_ORDER));
+        self::assertSame($tabs, array_combine(array_column($found, 1), array_column($found, 3)));
+        // Each tab its own shape (maintenance task 47).
+        self::assertCount(count($tabs), array_unique(array_column($found, 2)));
         foreach (array_keys($tabs) as $target) {
             self::assertSame(1, substr_count($page, ' id="' . $target . '"'), $target);
         }
         if (!isset($tabs['rz-talk'])) { self::assertStringNotContainsString('id="rz-talk"', $page); }
-        // Source order: content, panel, More, footer, tab bar (the nav column, before the content in the source, is
-        // moved after it by the stylesheet's order below 900px).
-        $at = array_map(fn (string $needle): int|false => strpos($page, $needle), ['<main class="rz-main"', '<aside class="rz-character"', '<section class="rz-more"', '<footer', '<nav class="rz-tabbar"']);
+        // Source order. Signed out: the nav column, the content with its title and its story, the panel, More, the footer,
+        // the tab bar (the stylesheet's order moves the nav column after the content below 900px). A player's page
+        // (maintenance task 47) is in the order it is read in: the strip, the main part, the title, the picture, the menu
+        // (when there is one), the story, the panel, More, the footer, the tab bar.
+        $menu = '<nav class="rz-nav" id="rz-nav"';
+        $order = $portrait === null
+            ? [$menu, '<main class="rz-main" id="rz-content">', '<h1 class="rz-title">', '<div class="rz-card rz-content"><div class="rz-scene">']
+            : ['<div class="rz-strip' . (isset($tabs['rz-nav']) ? ' rz-strip-menu' : '') . '">', '<main class="rz-main rz-main-player' . (isset($tabs['rz-nav']) ? ' rz-main-menu' : '') . '">',
+                '<h1 class="rz-title">', '<div class="rz-scene">', ...(isset($tabs['rz-nav']) ? [$menu] : []), '<div class="rz-card rz-content" id="rz-content">'];
+        $at = array_map(fn (string $needle): int|false => strpos($page, $needle), [...$order, '<aside class="rz-character"', '<section class="rz-more"', '<footer', '<nav class="rz-tabbar"']);
         self::assertNotContains(false, $at);
         $sorted = $at;
         sort($sorted);
         self::assertSame($sorted, $at);
+        // The tabs are in the page's order too, and "Skip to content" has one place to land.
+        $targets = array_map(fn (string $target): int|false => strpos($page, ' id="' . $target . '"'), array_keys($tabs));
+        $sorted = $targets;
+        sort($sorted);
+        if ($portrait !== null) { self::assertSame($sorted, $targets); }
+        self::assertSame(1, substr_count($page, ' id="rz-content"'));
+        self::assertSame(1, substr_count($page, '<a class="rz-skip" href="#rz-content">'));
         if ($portrait === null) {
             self::assertStringNotContainsString('rz-phonehead', $page);
+            self::assertStringNotContainsString('rz-strip', $page);
             return;
         }
+        $this->assertStrip($page, $portrait, $head);
         self::assertSame(1, substr_count($page, '<div class="rz-phonehead">'));
         self::assertSame(1, preg_match('#<header class="rz-header">.*?<div class="rz-phonehead"><div class="rz-phonehead-top"><img class="rz-phonehead-img" src="'
             . preg_quote(self::v('assets/portraits/race/' . $portrait . '.svg'), '#') . '" alt="[^"]+" width="200" height="240">\s*<div class="rz-phonehead-id"><p class="rz-phonehead-name">([^<]*)</p><p class="rz-phonehead-sub">([^<]*)</p></div>'
@@ -558,7 +664,7 @@ final class TemplateRenderTest extends TestCase
         if ($head === null) { return; }
         self::assertSame($head[0], html_entity_decode($phone[1], ENT_QUOTES));
         self::assertSame($head[1], $phone[2]);
-        preg_match_all('#<div class="rz-phonebar rz-phonebar-([a-z]+)"><div class="rz-phonebar-text"><span class="rz-phonebar-label">(?:<img class="rz-labelicon" src="assets/icons/([a-z]+)\.svg\?v=[0-9a-f]{12}" alt="" aria-hidden="true" width="16" height="16">)?([^<]*)</span><span class="rz-phonebar-value">([^<]*)</span></div>'
+        preg_match_all('#<div class="rz-phonebar rz-phonebar-([a-z]+)"><div class="rz-phonebar-text"><span class="rz-phonebar-label">(?:<img class="rz-labelicon" src="assets/icons/([a-z]+)\.svg\?v=[0-9a-f]{12}" alt="" aria-hidden="true" width="20" height="20">)?([^<]*)</span><span class="rz-phonebar-value">([^<]*)</span></div>'
             . '<div class="rz-phonebar-track" aria-hidden="true"><div class="rz-phonebar-fill rz-fill-([0-9]+)"></div></div></div>#', $phone[3], $bars, PREG_SET_ORDER);
         self::assertSame($head[2], array_map(fn (array $bar): array => array_slice($bar, 1), $bars));
         // Each bar's icon address is its file's, with that file's own version.

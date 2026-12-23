@@ -188,6 +188,35 @@ classes the stylesheet styles, never inline style: no `style` attribute, no `<st
 A label-and-field table that should stack on a phone (each label above its field) takes `.rz-stack`.
 `tests/unit/PresentationTest.php` lists every key.
 
+### The way out of your page
+
+Since maintenance task 47 a player's page shows its way out beside its title: on a phone or a tablet in place of its row
+in the menu, and at every width when it is the page's only link. In the menu it stands last, under "Leave". Your page
+needs no new code for it: add the link with `addnav()` as before, in English, its text starting with "Return to" or
+"Back to". The title's control then says the rest ("The Forest"), and its accessible name is your whole text. A
+translated text is shown whole. Of several, the nearest place wins: anything before the village and the Shades; of two
+equally near, the one added last. The link stays an ordinary nav, with the key it had.
+
+Where the wording says something else, or another link is the better one, name it with
+`resurrection_way_out($link, $label)`, any time before `page_footer()`. `$link` is the address as `addnav()` takes it,
+`$label` what the control says, in English: it is translated for you, and an array with values works as in `addnav()`.
+If the page has a nav to that address already, that nav becomes the way out; if it has none, one is added. A blocked link
+is never shown.
+
+```php
+<?php
+	page_header("The Lantern Shop");
+	addnav("Lanterns");
+	addnav("Look at the lanterns", "runmodule.php?module=mymodule&op=look");
+	// The rules find this one: "The Forest" beside the title.
+	addnav("Return to the Forest", "forest.php");
+	// Or say it yourself, for a link the rules would not pick.
+	resurrection_way_out("runmodule.php?module=mymodule", "The lantern shop");
+	page_footer();
+```
+
+A staff page has no way out beside its title: its navigation is the staff shell's, below.
+
 ### A staff page of your own: the staff shell
 
 Since maintenance task 13 every page only staff can open renders in the staff shell (`lib/staff_shell.php`; the design

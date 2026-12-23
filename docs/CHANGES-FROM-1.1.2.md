@@ -1432,3 +1432,27 @@ Jim's decisions of 2026-12-21 and 2026-12-22 (`docs/history/maintenance/MAINT46-
 | The mark beside a bio newer than the viewer's last look (staff's bios page) | 1.1.2's `images/new.gif`, 3x5, alt text ">" | The `new` mark (`assets/icons/new.svg`), 16x16, alt text "New" | As above; words a screen reader can say | `test_web_application.py::test_bio_moderation_authority_http` |
 | The character panel's 18 icons | Line icons, one color each (no 1.1.2 counterpart) | Solid drawings under the same names, each in its main color with shades | Jim's decision: the art is redrawn for 1.2.0 | `assets/README.md`, batch 7; `test_art.py` |
 | The game's icon, the dragon eye | The drawing of Phase 6 task 17 | Redrawn; the icon files built from it again | As above | `test_favicon.py` |
+
+### Maintenance task 47: the frame of every page
+
+Jim's decisions of 2026-12-22 and 2026-12-23 (`docs/history/maintenance/MAINT47-20261223.md`): the game's UI is reviewed
+before `1.2.0`, and this is the first of the tasks that build the pages he approved. The version stays `1.2.0-dev`. No
+setting, schema, row or upgrade step changes. Which links a page allows, their addresses and their keys are 1.1.2's, and
+so are the game's words.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The order of a signed-in player's page | The menu in a column beside the story, first in the page's source | The same; at 900px and below the menu showed after the story | Title, way out, picture, menu, story, character panel, More, footer: in the source too, so the Tab key and a screen reader meet it as the eye does. "Skip to content" lands on the story | Jim's decision of 2026-12-22: on a phone the way on was under the whole story | `TemplateRenderTest`, `SceneRenderTest`, `test_ui_template.py` |
+| The menu from 601 to 900 wide | One column of rows | The same | Its rows in two columns | As above | `test_ui_template.py` |
+| A page's way out ("Return to ...", "Back to ...", "Return whence you came") | A row in whichever group it was added to | The same | Beside the title at 900px and below, and at every width when it is the page's only link; last in the menu, under "Leave", otherwise. The same link, allowed once, with the key it had | Jim's decision of 2026-12-22: leaving is the one thing every page has | `WayOutTest`, `TemplateRenderTest` |
+| `resurrection_way_out()` | None | None | A page or a module can name its own way out | For later pages and for modules | `WayOutTest`; `docs/MODULE-AUTHOR-GUIDE.md`, section 3 |
+| The picture on a signed-in page | None | 240px tall, 150px on a phone, cropped at its middle | 160px and 96px, cropped 12% from the top (the village's 70%). Signed out as before | Jim's decision of 2026-12-22: the page's words start sooner | `test_ui_template.py`, `test_ui_tokens.py` |
+| A list wider than the phone (the warrior list; the Hall of Fame at 320) | A table as wide as its content | The whole page scrolled sideways | The list scrolls inside the story's card, the page never | Found while looking at every page; the frame should hold still | `test_ui_template.py` |
+| The phone's tab bar | None | Words; Go, Character, Talk, More | An icon over each word; Go, Talk, Character, More, the page's order | Jim's decision of 2026-12-22 | `TemplateRenderTest`, `test_ui_template.py` |
+| A strip under the header, from 601 to 1151 wide | None | None | The player's portrait, name, level, race, bars and counts where the character panel is not beside the page | Jim's decision of 2026-12-22: hitpoints and turns were below the story there | `TemplateRenderTest`, `test_ui_template.py` |
+| The character panel's experience label | "Experience" | "Experience" | "XP", as on the phone. A module still finds and changes the stat under "Experience" | Jim's decision of 2026-12-22 | `CharacterPanelTest` |
+| The panel's Buffs section with no buffs | "None" | "None" in its own card | No card | As above | `CharacterPanelTest` |
+| The icons beside the panel's labels | None | 16px | 20px. The mail and new marks stay 16px | As above | `ArtTest`, `test_ui_tokens.py` |
+| Multiple Cities' Home City and Free Travel | Two sections (the archive's 1.0) | Two cards | One card | As above | `CharacterPanelTest` |
+| The list of who is on, signed out | "Online Characters (6 players):", then the names | The same | "Playing Now (6)" as a heading, then a name a line; "None" when nobody is. A module's own list (`onlinecharlist`) as before | As above | `CharacterPanelTest`, `TemplateRenderTest` |
+| The footer's page generation time and query count | To everyone | To everyone | To staff with the Grotto only; `account.php` shows it to nobody. The account's own counts go on | Jim's decision of 2026-12-22: it is for whoever runs the game | `TemplateRenderTest`, `StaffShellTemplateTest`, `test_account_mail_http.py` |

@@ -134,8 +134,12 @@ SPECIAL = 'Something Special!'
 
 
 def offered(body):
-    """The game's own links on a page, in order: each href, entities decoded, the c= counter dropped."""
+    """The game's own links on a page, in order: each href, entities decoded, the c= counter dropped. The way out beside
+    the title (maintenance task 47) is one of the menu's rows shown again, the same address: the row counts, once."""
     found = []
+    way = re.search(r'<a class="rz-wayout" href="([^"]+)"[^>]*>', body)
+    if way and re.search(r'<a href="' + re.escape(way.group(1)) + r'"[^>]*class="rz-navitem nav"', body):
+        body = body.replace(way.group(0), '')
     for href in re.findall(r'<a\s[^>]*href=["\']([^"\']+)["\']', body):
         href = html.unescape(href).lstrip('/')
         if href.startswith(('#', 'http:', 'https:', 'mailto:', 'javascript:')) or not href.split('?')[0].endswith('.php'):

@@ -155,7 +155,7 @@ final class StaffShellTemplateTest extends TestCase
                 $notices = [];
                 foreach (['the staff member\'s village', 'Staff home'] as $label) {
                     self::assertSame(1, substr_count($shown[$label], self::NOTICE), $variant . ', ' . $label);
-                    self::assertGreaterThan(strpos($shown[$label], '<div class="rz-card rz-content">'), strpos($shown[$label], self::NOTICE), $variant . ', ' . $label);
+                    self::assertGreaterThan(strpos($shown[$label], '<div class="rz-card rz-content"'), strpos($shown[$label], self::NOTICE), $variant . ', ' . $label);
                     self::assertSame(1, preg_match('#<div class="rz-template-notice" role="alert">.*?</div>#s', $shown[$label], $notice), $variant . ', ' . $label);
                     $notices[$label] = $notice[0];
                 }
@@ -240,7 +240,10 @@ final class StaffShellTemplateTest extends TestCase
             self::assertGreaterThan(strpos($footer, self::COPYRIGHT), strpos($footer, self::ATTRIBUTION), $label . ', ' . $page);
             $footer = (string)preg_replace('#<span class="rz-newday">Next new day in [0-9]+h [0-9]+m</span>#', '<span class="rz-newday">{newday}</span>', $footer, -1, $newday);
             $footer = (string)preg_replace('#<span class="rz-pagegen">Page gen: [0-9.]+s / [0-9]+ queries \([0-9.]+s\), Ave: [0-9.]+s - [0-9.]+/[0-9.]+</span>#', '<span class="rz-pagegen">{pagegen}</span>', $footer, -1, $pagegen);
-            self::assertSame([1, 1], [$newday, $pagegen], $label . ', ' . $page);
+            // The page-gen line is the staff's (maintenance task 47): the player's page has the empty element in its place.
+            $player = $page === 'the player\'s village';
+            self::assertSame([1, $player ? 0 : 1], [$newday, $pagegen], $label . ', ' . $page);
+            if ($player) { $footer = str_replace('<span class="rz-pagegen"></span>', '<span class="rz-pagegen">{pagegen}</span>', $footer, $empty); self::assertSame(1, $empty, $label . ', ' . $page); }
             $footers[$page] = $footer;
         }
         // The staff member's game page and staff page: the same bytes.

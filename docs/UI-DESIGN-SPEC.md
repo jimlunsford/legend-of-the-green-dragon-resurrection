@@ -10,7 +10,9 @@ Values marked **approved** are the ones Jim approved in the mockups on 2026-10-3
 the key badge, the bars, the column gutter, the UI text size and the frame's measurements. Each is marked "mockup" below,
 with the value task 1 or 2 had set; the reasons are in `PHASE5-TASK3-TEMPLATE-20261030.md`. Values marked
 **set here** were chosen in Phase 5 task 1 to complete the system; a later task may tune them, and records the change
-here when it does. Changing an approved value needs Jim.
+here when it does. Changing an approved value needs Jim. The frame of a signed-in player's page (its order, the way out,
+the picture's size, the tab bar's icons, the strip and the character panel's label icons) is approved by Jim on
+2026-12-22 (maintenance task 47); each rule it changed says so, with the old value beside it.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -215,21 +217,42 @@ panel's sections sit in `--panel` cards with `--space-panel` padding. Links are 
 The columns wrap when the window is too narrow for all three, and below `--breakpoint-stack` each takes the full
 width, with no sideways scroll.
 
-**Phone** (set here: below 900px the columns stack; below 600px the phone chrome takes over; Phase 5 task 8): the
-columns stack content first: the page title, scene, story and forms, then the page's navs, then the character panel,
+**A signed-in player's page** (approved by Jim on 2026-12-22, maintenance task 47; not a staff page, a popup or an
+operator page, and not a signed-out page, which all keep the frame above and below). The page is in the order it is
+read in, at every width, and that is the order of its source: the title with the way out beside it, the picture, the
+menu, the story, the character panel, More, the footer. So a screen reader and the Tab key meet it as the eye does.
+(Before: the menu came first in the source, and the stylesheet showed it after the story to 900px.) "Skip to content"
+lands on the story, past the menu (before: on the main part, title included). `page_footer()` moves what the template
+has between `{navstart}` and `{navend}` to `{pagemenu}`, inside `<main>`, and gives the main part the classes
+`rz-main-player` and, with a menu, `rz-main-menu`.
+
+- **Above `--breakpoint-stack`.** With a menu, `<main>` is a grid of two columns, `--width-nav-min` and the rest,
+  `--space-gutter` apart, its rows `auto auto 1fr`. The menu spans every row of the first column and starts at the top;
+  the last row takes what a long menu needs, so no gap opens under the title. The picture and the story are one card in
+  two parts. The character panel stands at the right from 1152px, as before, and from 901px on a page with no menu.
+- **From 601 to 900px.** The picture, the menu and the story are three cards, 16px apart. The menu keeps its rows, in
+  two columns (before: one).
+- **At 600px and below.** The menu keeps its tiles; the cards are 12px apart. A list too wide for the screen (the warrior
+  list, the Hall of Fame at 320) scrolls inside the story's card (before: the whole page scrolled sideways).
+- **A page with no menu** (a fight, or a page whose only link is its way out) has no menu column, as before.
+
+**Phone** (set here: below 900px the columns stack; below 600px the phone chrome takes over; Phase 5 task 8). Signed out,
+the columns stack content first: the page title, scene, story and forms, then the page's navs, then the character panel,
 then the More section, then the footer. The order is the stylesheet's (`order` below `--breakpoint-stack`); the page's
-source keeps the desktop order, nav column first, with the skip link. Below `--breakpoint-phone` the signed-in header
-is the compact phone header, the navs are tiles, and a bottom tab bar (`--header`) has up to four tabs: Go, Character,
-Talk, More (Jim, 2026-10-31: in-page anchors, never links to other pages; see Components, "Tab bar"). The mockup's
+source keeps the desktop order, nav column first, with the skip link. (Signed in too until maintenance task 47: above.) Below `--breakpoint-phone` the signed-in header
+is the compact phone header, the navs are tiles, and a bottom tab bar (`--header`) has up to four tabs: Go, Talk,
+Character, More (their order approved by Jim on 2026-12-22, maintenance task 47; before: Go, Character, Talk, More; Jim, 2026-10-31: in-page anchors, never links to other pages; see Components, "Tab bar"). The mockup's
 "Village" tab is not used: a fixed link to the village would break forced navigation in a fight, a shop or the
 graveyard. Between `--breakpoint-phone` and `--breakpoint-stack` (a tablet) the same stacking order with the desktop
-header, nav rows and no tab bar. The page never scrolls sideways at 320px or wider; wide tables scroll inside their
+header, the strip under it when signed in (see Components, "Strip"), nav rows and no tab bar. The page never scrolls sideways at 320px or wider; wide tables scroll inside their
 own box.
 
 **Footer** (`--header`, 1px `--border` top, `--muted` text at `--size-small`): at the left the original credit line (the copyright line and license block the template's
 `{copyright}` tag carries, unaltered), the Credits link (`{credits}`, see Components), a Source link (the `sourceurl`
 setting); at the right the version (`Resurrection\Version::display()`), the time to the next new day (`{newday}`,
-task 4) and the page generation time; under them, on its own line, the attribution line (see Components).
+task 4) and, for staff only, the page generation time and the query count (approved by Jim on 2026-12-22, maintenance
+task 47: an account with the Grotto, `superuser & ~SU_DOESNT_GIVE_GROTTO`; before: everyone; `{pagegen}` stays in the
+template, and a quiet page, `account.php`, shows it to no one); under them, on its own line, the attribution line (see Components).
 
 Sizes, as tokens (column widths approved; the rest set here). CSS custom properties cannot be used inside a media
 query, so the template writes the two breakpoints as literals equal to these tokens:
@@ -265,11 +288,15 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--nav-tile-height` | `48px` | A nav tile on a phone, at least (mockup, task 8) |
 | `--key-badge-size` | `24px` | Key badge, a square (mockup; was 22px) |
 | `--icon-size` | `24px` | Icon grid |
-| `--icon-size-label` | `16px` | An icon beside a label in the character panel and the phone header (task 13) |
-| `--scene-height` | `240px` | Scene banner height (Jim, task 5) |
-| `--scene-height-phone` | `150px` | Scene banner height on a phone (Jim, task 5) |
+| `--icon-size-label` | `20px` | An icon beside a label in the character panel, the phone header and the strip (approved by Jim on 2026-12-22, maintenance task 47; was 16px, task 13) |
+| `--icon-size-tab` | `22px` | The icon over a tab's word (approved by Jim on 2026-12-22, maintenance task 47; there was none) |
+| `--scene-height` | `240px` | Scene banner height, signed out (Jim, task 5; signed in too until maintenance task 47) |
+| `--scene-height-phone` | `150px` | Scene banner height on a phone, signed out (Jim, task 5; signed in too until maintenance task 47) |
+| `--scene-height-player` | `160px` | Scene banner height on a signed-in player's page (approved by Jim on 2026-12-22, maintenance task 47; was 240px) |
+| `--scene-height-player-phone` | `96px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 47; was 150px) |
 | `--portrait-width` | `64px` | Race portrait in the character panel (Jim, task 5) |
 | `--portrait-width-phone` | `44px` | Race portrait in the phone header (Jim, task 5) |
+| `--portrait-width-strip` | `36px` | Race portrait in the strip (approved by Jim on 2026-12-22, maintenance task 47; there was no strip) |
 | `--portrait-width-foe` | `80px` | A foe's portrait on its fighter card, every width (mockup, task 14) |
 | `--portrait-width-chat` | `32px` | A comment author's portrait in the commentary row (Jim, 2026-12-19, maintenance task 36) |
 | `--icon-stroke` | `1.8` | Icon stroke width |
@@ -327,6 +354,30 @@ query, so the template writes the two breakpoints as literals equal to these tok
     typing in an input or a textarea, or with Alt or Ctrl held. No inline script. Every nav works without JavaScript.
   - **No nav, no column.** A page with no nav item, heading or help text, and nothing in `{navad}` (a forest fight,
     whose actions are forms), has no nav column at all; the content takes its space. No empty card.
+- **The way out** (approved by Jim on 2026-12-22, maintenance task 47; before: a row in its group like any other). The
+  link a signed-in player's page already has for leaving, beside the page's title: a 44px (`--touch-target`) outlined control
+  (1px `--input-border`, `--radius-control`, 15px `--text`), a 22px chevron, then its label.
+  - **Which nav.** `src/Ui/WayOut.php` picks it from the page's own navs, before translation and after blocked navs are
+    dropped: a nav whose English text, after its key, starts with "Return to" or "Back to", or is "Return whence you
+    came". Of several, the nearest place wins: anything before the village (`village.php`, or the player's own location
+    by name) and the Shades; of two equally near, the one added last. A page or a module can name another with
+    `resurrection_way_out()`. The village, a fight and a new day have none.
+  - **What it says.** The text without "Return to" or "Back to", its first letter capital ("The Forest"); "Return whence
+    you came" is "Back". A translated text shows whole. Its accessible name is always the nav's full text.
+  - **Where.** To `--breakpoint-stack` it is beside the title, and that one row is not in the menu, nor its heading when
+    nothing else is under it (`rz-navout`). Above, it is only the menu's row. A page whose only link is its way out has
+    no menu at any width: it stands beside the title at every width and keeps its key.
+  - **In the menu** every way out comes last, under the heading "Leave"; a heading left empty goes. The keys are the
+    ones each link had: they are assigned in the page's own order, then the rows move. It is one nav: the same address
+    and one entry in the allowed navs.
+- **Strip** (approved by Jim on 2026-12-22, maintenance task 47; there was none). Under the header, a `--header` bar
+  with a 1px `--border` under it, where the character panel is not beside the page: from 601 to 900px on every signed-in
+  player's page, and from 901 to 1151px on a page with a menu. It holds the race portrait (`--portrait-width-strip`,
+  36px), the name (Manrope 700, one line, cut with an ellipsis) over "Level 8 Human" (`--muted`, `--size-small`), the
+  phone header's two bars, and turns, gold and gems, each its icon, its number in bold and its word. Dead: the Soul bar,
+  and torments, favor and gems. To 900px a count shows its icon and number; the word stays for a screen reader. The
+  values are the phone header's, from one function (`resurrection_character_summary()`). Never on a phone, a staff page,
+  a popup, an operator page or signed out. New translated text: "%s gems".
 - **Phone header** (Phase 5 task 8). Below `--breakpoint-phone`, signed in, the header bar holds the `phonehead` part
   in place of the wordmark row (the stylesheet hides that row when the part is there): the race portrait
   (`phoneportrait` part, `--portrait-width-phone`, 44px), then the character's name (Manrope 700, `--size-phone-name`
@@ -337,7 +388,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   panel's: hitpoints against the maximum, experience against `exp_for_next_level()`, at the level cap the experience
   alone over a full bar. Dead, the subtitle reads "Level 7 Elf · 6 torments · 40 favor" and the first bar is Soul,
   soulpoints against level × 5 + 50. Each bar's label has the panel's icon for it before it (task 13: hitpoints,
-  soulpoints when dead, experience; 16px, decorative). Signed out (and in popups) the header keeps the wordmark, on one line, its size
+  soulpoints when dead, experience; `--icon-size-label`, 20px since maintenance task 47, 16px before; decorative). Signed out (and in popups) the header keeps the wordmark, on one line, its size
   shrunk to fit the screen (at most `--size-wordmark`), with the MoTD and Petition controls below it at the right.
   New translated texts: "%s turns", "%s gold", "%s torments", "%s favor", "HP", "Soul", "XP".
 - **Nav tiles** (task 8). Below `--breakpoint-phone` the nav groups lose their card and each nav is a tile in a
@@ -350,14 +401,18 @@ query, so the template writes the two breakpoints as literals equal to these tok
   there). Not in popups.
 - **Tab bar** (Jim, 2026-10-31, task 8). Below `--breakpoint-phone`, a bar fixed to the bottom of the window: `--header`
   fill, 1px `--border` top, the safe area (`env(safe-area-inset-bottom)`) added below it. Its tabs share the width
-  equally, each `--tab-height` (52px) tall, the label `--size-small` (13px, the floor: the mockup's 12px would break it)
+  equally, each `--tab-height` (52px) tall: an icon over its word (approved by Jim on 2026-12-22, maintenance task 47;
+  before: the word alone), `--icon-size-tab` (22px), 2px above it, in the header controls' line style (24px grid, 1.8
+  stroke, `currentColor`), decorative: a signpost, a speech bubble, a person, three lines. The label `--size-small` (13px, the floor: the mockup's 12px would break it)
   Inter 700, `--muted`; the tab whose section is in view is `--accent` (`rz-tab-current`, `aria-current`,
   marked by the static `assets/ui/tabs.js`; every tab works without it). The tabs are anchors on the page, so forced
   navigation is never broken:
-  - **Go**: the page's navs (`#rz-nav`), only when the page shows the nav column (not in a forest fight).
-  - **Character**: the character panel (`#rz-character`), only signed in.
+  - **Go**: the page's navs (`#rz-nav`), only when the page shows the nav column (not in a forest fight, nor on a page
+    whose only link is its way out).
   - **Talk**: the page's first commentary (`#rz-talk`, an empty anchor `viewcommentary()` prints before it), only when
-    the page rendered commentary.
+    the page rendered commentary. Before Character since maintenance task 47 (approved by Jim on 2026-12-22; after it
+    until then): the tabs are in the page's order.
+  - **Character**: the character panel (`#rz-character`), only signed in.
   - **More**: the More section (`#rz-more`), always.
 
   The page is padded at the bottom by the bar's height, its 1px border and the safe area, so the footer is never under
@@ -420,20 +475,22 @@ query, so the template writes the two breakpoints as literals equal to these tok
   4. **Equipment rows**, below: Weapon, Armor, and Mount when the player has one, then any row a module added to
      "Equipment Info".
 
-  Then, each in its own card as the 1.1.2 sections were (`stathead`, `statrow`, `statbuff`): Buffs, Companions (a row
-  each, as 1.1.2 wrote them), then every row a module added to another section, or a new section, as label/value rows
+  Then, each in its own card as the 1.1.2 sections were (`stathead`, `statrow`, `statbuff`): Buffs, when there are any
+  (approved by Jim on 2026-12-22, maintenance task 47; before: always, over "None"), Companions (a row
+  each, as 1.1.2 wrote them; a companion's "172/180" stays on one line, and a long name wraps instead, task 47), then every row a module added to another section, or a new section, as label/value rows
   under that section's title, translated as `getcharstats()` translates them. A standard row a module changed in the
   `charstats` hook shows the module's value in its component (the bar keeps its fill); the components otherwise read
   the account. Below `--breakpoint-stack` the panel stacks after the content and the navs; below `--breakpoint-phone`
   its portrait is hidden (the phone header shows it) and its padding is `--space-panel-phone`.
   - **The dead.** Soulpoints replace hitpoints in the first bar (maximum level × 5 + 50, as 1.1.2), and the tiles are
     Torments, Spirits ("DEAD"), Psyche, Spirit, Favor and Gems: 1.1.2's meanings in the same components.
-  - **Icons** (Phase 5 task 13). A 16px icon (`--icon-size-label`) before each standard label, 6px from it and
+  - **Icons** (Phase 5 task 13; their size approved by Jim on 2026-12-22, maintenance task 47: 20px, was 16px). A 20px
+    icon (`--icon-size-label`, `Art::ICON_SIZE`) before each standard label, 6px from it (4px in a stat tile, was 6px) and
     centered on its line (`rz-labelicon`), through the template's `labelicon` part and `resurrection_icon_html()`. A
-    stat tile's label is one uppercase word, and TORMENTS with its icon needs 108px: in a tile whose content is
+    stat tile's label is one uppercase word, and TORMENTS with its icon needs 110px (was 108px): in a tile whose content is
     narrower than 110px (the desktop's character column at its narrowest) every tile's icon stands on its own line
     above the label, 4px over it (a container query on the tile), and in a wider tile it sits before the label. Each
-    is decorative: `<img alt="" aria-hidden="true">` with `width` and `height` 16, since the label beside it carries
+    is decorative: `<img alt="" aria-hidden="true">` with `width` and `height` 20, since the label beside it carries
     the meaning (and is translated as before). The icon is chosen by the label's English text, color codes dropped,
     lowercased (`Art::iconName()`), so a row a module adds has none unless its label is a standard stat's (a module
     row named "Gold" gets the gold icon; "Charm", "Clan" or "Ring" none). A missing file gives no image, never a broken
@@ -460,13 +517,18 @@ query, so the template writes the two breakpoints as literals equal to these tok
     | `buffs` | `#8FB8D9` | Buffs heading |
     | `companions` | `#7FB069` | Companions heading (with companions) |
 
-  - **The two marks** (maintenance task 46; `Art::MARKS`, `resurrection_mark_html()`), 16px, each with its alt text.
+  - **Home City and Free Travel** (Multiple Cities on) stand in one card (approved by Jim on 2026-12-22, maintenance task
+    47; before: Free Travel in a card of its own).
+  - **The two marks** (maintenance task 46; `Art::MARKS`, `resurrection_mark_html()`), 16px (`Art::MARK_SIZE`), each with its alt text.
     No label gets one (`Art::iconName()` keeps to the 18). `mail` ("Write Mail") is the link that writes to a player,
     beside their name on the warrior list and on their bio page. `new` ("New") stands beside a bio newer than the
     viewer's last look on the staff's bios page.
 - **HP and XP bars.** Fully rounded (`--radius-bar`), `--bar-height` in the character panel and `--bar-height-fight` in
   a fight. `--track` behind, the fill in `--health` for the player and `--foe` for enemies; the two fills
   also differ in lightness (relative luminance 0.366 and 0.193), so they read apart without color. XP uses `--accent`.
+  The panel's experience bar is labelled "XP", as on the phone (approved by Jim on 2026-12-22, maintenance task 47;
+  before: "Experience"). A bar's numbers never break over two lines (task 47): where they do not fit beside the label
+  they go under it.
   Each bar shows its numbers as text (for example "34 / 50"), so a bar never carries meaning by color alone.
   - In the character panel (task 7) each bar has its label left (`--muted`) and "current / max" right (`--text`,
     Inter 700, tabular figures) above the track, 6px apart. Hitpoints (soulpoints when dead) against the
@@ -1072,7 +1134,7 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   creature type (creatures; redrawn in maintenance task 45, "Foe portraits" below).
 - **Icons**: solid drawings on a 24px grid, each in its main color by meaning (health green, damage, magic, gold
   accent) with shades of it (redrawn in maintenance task 46). The character panel's 18 (`assets/icons/`) are drawn at
-  16px beside their labels; the list, the two marks and where each is used are under Character panel, Icons. The header
+  20px beside their labels (16px until maintenance task 47); the list, the two marks and where each is used are under Character panel, Icons. The header
   controls keep their line icons.
 - **Every image slot has a fallback**: a page with no scene of its own shows the fallback scene, a race with no
   portrait of its own the unknown portrait, a foe with no portrait of its own its type's fallback or the unknown one, a
@@ -1087,7 +1149,10 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
 - **Scene banner.** An `<img>` (the template's `scene` part) at the top of the content card, edge to edge inside its
   rounded top corners, `--scene-height` (240px) tall on desktop and `--scene-height-phone` (150px) below
   `--breakpoint-phone`, a 1px `--border` line under it. The picture is cropped to fill and centered
-  (`object-fit: cover`), never letterboxed. The `width` and `height` attributes are the file's own size, 1200x320.
+  (`object-fit: cover`), never letterboxed. On a signed-in player's page (approved by Jim on 2026-12-22, maintenance
+  task 47; before: as signed out) it stands between the title and the menu, before the story's card, is
+  `--scene-height-player` (160px) tall and `--scene-height-player-phone` (96px) on a phone, and is cropped 12% from the
+  top, the village's 70%, so the shorter picture keeps the faces and the houses. The `width` and `height` attributes are the file's own size, 1200x320.
 - **Which scene.** `src/Ui/Art.php`, by page script: `home.php` and `village.php` the village, `forest.php` the forest
   (its fights included), each place's own page its place and a bundled module's page the place it happens in or its own
   scene (task 12 and maintenance task 44, "Location scenes" below), every other player page the fallback. No scene on popups, on superuser and editor pages (a
@@ -1256,7 +1321,7 @@ Colors that are also UI tokens are named; transparency comes from `opacity` and 
 ## Accessibility (approved)
 
 - Text contrast 4.5:1 or better against the color behind it.
-- Touch targets 44px or more in both directions (nav rows, tabs, buttons, inputs). On a phone (task 8) also the skip
+- Touch targets 44px or more in both directions (nav rows, the way out beside the title, tabs, buttons, inputs). On a phone (task 8) also the skip
   link, the footer's Credits and source links, the attribution's two links (taller, never smaller), a form's buttons,
   the commentary's paging links and the mail popup's Inbox and Write links.
 - **Tap targets (Phase 6 task 19, N3 and N8 site-wide).** On a phone (390 x 844), every visible link, button, select,
@@ -1283,6 +1348,9 @@ Colors that are also UI tokens are named; transparency comes from `opacity` and 
   tap opens the Menu, and its entries work. `python3 tests/browser/staff_shell.py` checks it with a browser, so it is a
   local check, recorded in the task's evidence doc; `tests/tooling/test_ui_template.py` checks the markup and the
   stylesheet rules it rests on.
+- **Reading order** (approved by Jim on 2026-12-22, maintenance task 47). A signed-in player's page is in one order for
+  the eye, the Tab key and a screen reader: title, way out, picture, menu, story, character panel. "Skip to content"
+  lands on the story.
 - Real links (`<a href>`), real buttons and labelled inputs: no click handlers on plain elements.
 - Alt text or `aria-label` on every image; decorative art gets `alt=""` and the information is in text.
 

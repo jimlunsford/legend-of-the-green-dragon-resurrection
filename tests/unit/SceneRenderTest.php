@@ -19,7 +19,6 @@ final class SceneRenderTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../..';
     private const string COPYRIGHT = 'Game Design and Code: Copyright &copy; 2002-2005, Eric Stevens & JT Traub, &copy; 2006-2007, Dragonprime Development Team';
-    private const string CARD = '<div class="rz-card rz-content">';
 
     /** A picture's address as the game prints it (maintenance task 44): its path and the version of its bytes. */
     private static function v(string $path): string
@@ -145,12 +144,17 @@ final class SceneRenderTest extends TestCase
         return $page;
     }
 
-    /** The scene banner: first in the content card, the scene's file with the place's name as its alt text, once. */
+    /**
+     * The scene banner, once: the scene's file with the place's name as its alt text, right after the title, with the way
+     * out beside it if the page has one, and before the menu and the story (maintenance task 47; until then first in the
+     * content card).
+     */
     private function assertScene(string $page, string $scene, string $alt): void
     {
         $banner = '<div class="rz-scene"><img class="rz-scene-img" src="' . self::v('assets/scenes/' . $scene . '.svg') . '" alt="'
             . htmlspecialchars($alt, ENT_QUOTES) . '" width="1200" height="320"></div>' . "\n";
-        self::assertStringContainsString(self::CARD . $banner, $page, $scene);
+        self::assertSame(1, preg_match('#</h1>(?:<a class="rz-wayout" [^\n]*</a>\n)?\n?   ' . preg_quote($banner, '#') . '#', $page), $scene);
+        self::assertGreaterThan(strpos($page, $banner), strpos($page, '<div class="rz-card rz-content" id="rz-content">'), $scene);
         self::assertSame(1, substr_count($page, 'class="rz-scene"'), $scene);
         self::assertSame(1, substr_count($page, '<img class="rz-scene-img"'), $scene);
     }

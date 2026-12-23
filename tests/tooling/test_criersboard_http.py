@@ -263,7 +263,9 @@ class CriersBoardHttpTests(unittest.TestCase):
         self.assertIn('Nothing was changed.', words)
         self.assertIn('Your notice, not pinned:', words)
         self.assertRegex(body, r'<textarea id="rz-kept-0" readonly rows="4" cols="60">\nOne too many &lt;i&gt;notes&lt;/i&gt;</textarea>')
-        self.assertIn('Return to the board', words)
+        # The refusal's one link, its way out, beside the title (maintenance task 47), by its whole name.
+        self.assertRegex(body, r'<a class="rz-wayout" href="' + BOARD_AGAIN + r'[^"]*"[^>]* aria-label="Return to the board">')
+        self.assertIn('The board', words)
         self.assertEqual(rows, self.rows())
         # Deleting the notice: Barnaby's line; its reply goes with it.
         _, body = self.page(client, self.link(body, BOARD_AGAIN))

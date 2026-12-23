@@ -33,7 +33,11 @@ PART_KEYS = {
     'scene': {'src', 'alt', 'width', 'height'}, 'portrait': {'src', 'alt', 'width', 'height', 'name', 'race'},
     # The phone (Phase 5 task 8): resurrection_phonehead_html() and resurrection_tabbar_html() in lib/pageparts.php.
     'phonehead': {'portrait', 'name', 'subtitle', 'mail', 'bars'}, 'phoneportrait': {'src', 'alt', 'width', 'height'},
-    'phonebar': {'kind', 'icon', 'label', 'value', 'percent'}, 'tabbar': {'tabs'}, 'tab': {'target', 'label'},
+    'phonebar': {'kind', 'icon', 'label', 'value', 'percent'}, 'tabbar': {'tabs'}, 'tab': {'target', 'icon', 'label'},
+    # The way out beside the title, and the strip under the header (Maintenance task 47): resurrection_wayout_menu() and
+    # resurrection_strip_html() in lib/pageparts.php.
+    'wayout': {'link', 'accesskey', 'name', 'label'}, 'strip': {'menu', 'portrait', 'name', 'level', 'bars', 'counts'},
+    'stripportrait': {'src', 'alt', 'width', 'height'}, 'stripcount': {'icon', 'text'},
     # The character panel's components (Phase 5 task 7) and their icons (Phase 5 task 13): resurrection_charpanel() and
     # resurrection_icon_html() in lib/pageparts.php.
     'statbar': {'kind', 'icon', 'label', 'current', 'max', 'note', 'percent'},
@@ -58,7 +62,9 @@ PART_KEYS = {
 # slots modules fill through the footer hooks (1.1.2's {headerad}, {navad}, {verticalad}, {bodyad}).
 FRAME_TAGS = {'title', 'headscript', 'script', 'nav', 'stats', 'petition', 'petitiondisplay', 'motd', 'mail', 'paypal',
               'source', 'version', 'pagegen', 'copyright', 'credits', 'newday', 'scene', 'portrait', 'navstart', 'navend',
-              'phonehead', 'tabbar', 'bodyclass', 'staffmark', 'pagenav'}
+              'phonehead', 'tabbar', 'bodyclass', 'staffmark', 'pagenav',
+              # A signed-in player's page (Maintenance task 47).
+              'strip', 'mainclass', 'mainid', 'wayout', 'pagescene', 'pagemenu', 'storyid'}
 AD_SLOTS = {'headerad', 'navad', 'verticalad', 'bodyad'}
 # page_footer() fills these in the footer part only; popup_footer() fills only {copyright}, in popupfoot.
 FOOTER_ONLY = {'copyright', 'version', 'pagegen', 'credits', 'newday'}
@@ -224,10 +230,11 @@ class TemplateTests(unittest.TestCase):
         self.assertIn('font-size: var(--size-small)', rule.group(1))
 
     def test_the_scene_and_portrait_slots(self):
-        # Phase 5 task 5: the scene banner first in the content card; the portrait at the top of the character panel and
-        # in the header (shown there on a phone); neither in a popup. Both are <img> with alt text and their size.
+        # Phase 5 task 5: the scene banner first in the content card (on a signed-in player's page before the menu and that
+        # card, {pagescene}, since Maintenance task 47); the portrait at the top of the character panel and in the header
+        # (shown there on a phone); neither in a popup. Both are <img> with alt text and their size.
         header, footer = self.parts['header'], self.parts['footer']
-        self.assertIn('<div class="rz-card rz-content">{scene}', header)
+        self.assertIn('{pagescene}{pagemenu}<div class="rz-card rz-content"{storyid}>{scene}', header)
         self.assertIn('<div class="rz-header-portrait">{portrait}</div>', header)
         # Phase 5 task 7: the character panel's portrait is in its header card (the statheader part, through the
         # statportrait part), so the panel's column holds {stats} alone.
@@ -250,7 +257,13 @@ class TemplateTests(unittest.TestCase):
         # Phase 5 task 6: the nav column is wrapped in the navstart and navend parts, which page_footer() leaves out
         # when the page has no nav to show; each item is the key badge, hidden from assistive technology, then the label.
         header = self.parts['header']
-        self.assertIn('<div class="rz-columns">\n  {navstart}{navad}{nav}{navend}\n  <main class="rz-main"', header)
+        self.assertIn('<div class="rz-columns">\n  {navstart}{navad}{nav}{navend}\n  <main class="rz-main{mainclass}"{mainid}>\n', header)
+        # A signed-in player's page moves what stands between the two tags to {pagemenu}, before the story (Maintenance
+        # task 47); the page's id for "Skip to content" is on the main part or, there, on the story.
+        self.assertEqual(1, header.count('{pagemenu}'))
+        self.assertIn('   <h1 class="rz-title">{title}</h1>{wayout}\n   {pagenav}{pagescene}{pagemenu}<div class="rz-card rz-content"{storyid}>', header)
+        self.assertNotIn('id="rz-content"', header + self.parts['footer'])
+        self.assertEqual(1, header.count('<a class="rz-skip" href="#rz-content">Skip to content</a>'))
         self.assertNotIn('<nav', header)
         # The nav column's id is the phone tab bar's Go target (Phase 5 task 8).
         self.assertEqual('<nav class="rz-nav" id="rz-nav" aria-label="Navigation"><div class="rz-card rz-nav-panel">\n', self.parts['navstart'])
@@ -321,12 +334,13 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(1, self.text.count('{tabbar}'))
         self.assertIn('</footer>\n{tabbar}\n</body>', footer)
         self.assertEqual('<nav class="rz-tabbar" aria-label="Sections">{tabs}</nav>\n', self.parts['tabbar'])
-        self.assertEqual('<a class="rz-tab" href="#{target}">{label}</a>\n', self.parts['tab'])
+        self.assertEqual('<a class="rz-tab" href="#{target}">{icon}<span class="rz-tab-label">{label}</span></a>\n', self.parts['tab'])
         self.assertEqual(['#{target}'], re.findall(r'href="([^"]*)"', self.parts['tabbar'] + self.parts['tab']))
         pageparts = (ROOT / 'lib' / 'pageparts.php').read_text(errors='replace')
         function = pageparts[pageparts.index('function resurrection_tabbar_html('):]
         function = function[:function.index('\n}\n')]
-        self.assertEqual([('rz-nav', 'Go'), ('rz-character', 'Character'), ('rz-talk', 'Talk'), ('rz-more', 'More')],
+        # The order of the page (Maintenance task 47; Character came before Talk).
+        self.assertEqual([('rz-nav', 'Go'), ('rz-talk', 'Talk'), ('rz-character', 'Character'), ('rz-more', 'More')],
                          re.findall(r'\$tabs\["([a-z-]+)"\] = "([A-Za-z]+)";', function))
         # Go only with the nav column, Character only signed in, Talk only once commentary rendered, More always.
         self.assertIn('if ($navs) $tabs["rz-nav"] = "Go";', function)
@@ -335,6 +349,16 @@ class TemplateTests(unittest.TestCase):
         # Not on an operator page. (Until Phase 5 task 15 nor in a template without the parts, the 1.1.2 skins; the one
         # template has them, checked above.)
         self.assertNotIn('isset($template', function)
+        # An icon over each word (Maintenance task 47), 22px, in the header controls' line style, hidden from assistive
+        # technology; none in a template (a host's older copy) whose tab has no {icon}, so no warning is printed there.
+        self.assertIn("if (strpos($template['tab'] ?? '', '{icon}') !== false) $parts[\"icon\"] = resurrection_tab_icon($target);", function)
+        icons = pageparts[pageparts.index('function resurrection_tab_icon('):]
+        icons = icons[:icons.index('\n}\n')]
+        self.assertEqual(['rz-nav', 'rz-talk', 'rz-character', 'rz-more'], re.findall(r'"(rz-[a-z]+)" => "<', icons))
+        style = r"width='(\d+)' height='(\d+)' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1\.8'\"?\s*\.?\"? stroke-linecap='round' stroke-linejoin='round' aria-hidden='true' focusable='false'"
+        self.assertEqual([('22', '22')], re.findall(style, icons))
+        control = pageparts[pageparts.index('function resurrection_header_icon('):] if 'function resurrection_header_icon(' in pageparts else pageparts
+        self.assertIn(('24', '24'), re.findall(style, control))
         self.assertIn('if (resurrection_page_kind() === \\Resurrection\\Ui\\Art::OPERATOR) return "";', function)
         # Nor on a staff page, in the staff shell (Maintenance task 13): its Menu is at the top of the page.
         self.assertIn('$footer=str_replace("{tabbar}",$shell ? "" : resurrection_tabbar_html($navcolumn[0] !== ""),$footer);', pageparts)
@@ -406,8 +430,9 @@ class TemplateTests(unittest.TestCase):
                       'background: var(--header);', 'border-top: 1px solid var(--border);'):
             self.assertIn(value, bar)
         tab = re.search(r'\n  \.rz-tab \{([^}]*)\}', phone).group(1)
-        for value in ('flex: 1 1 0;', 'min-height: var(--tab-height);', 'font-weight: var(--weight-ui-bold);'):
+        for value in ('flex: 1 1 0;', 'flex-direction: column;', 'min-height: var(--tab-height);', 'font-size: var(--size-small);', 'font-weight: var(--weight-ui-bold);'):
             self.assertIn(value, tab)
+        self.assertIn('.rz-tab-icon { width: var(--icon-size-tab); height: var(--icon-size-tab); flex: none; }', phone)
         self.assertIn('.rz-tab:hover, .rz-tab-current { color: var(--accent); }', phone)
         self.assertIn('.rz-page:has(.rz-tabbar) { padding-bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom)); }', phone)
         self.assertIn('.rz-header:has(.rz-phonehead) .rz-header-inner { display: none; }', phone)
@@ -444,7 +469,8 @@ class TemplateTests(unittest.TestCase):
         header = p['header']
         self.assertIn('<body class="rz-page{bodyclass}">\n<a class="rz-skip" href="#rz-content">Skip to content</a>\n', header)
         self.assertIn('<span class="rz-wordmark-sub">Resurrection</span>\n  </div>{staffmark}\n  <div class="rz-header-portrait">', header)
-        self.assertIn('<main class="rz-main" id="rz-content">\n   <h1 class="rz-title">{title}</h1>\n   {pagenav}<div class="rz-card rz-content">', header)
+        # The tags between are empty there but {mainid}, which holds id="rz-content" (Maintenance task 47): the frame it had.
+        self.assertIn('<main class="rz-main{mainclass}"{mainid}>\n   <h1 class="rz-title">{title}</h1>{wayout}\n   {pagenav}{pagescene}{pagemenu}<div class="rz-card rz-content"{storyid}>', header)
         # The side navigation goes where the game's navigation goes: page_footer() fills {navstart} and {navend} with it.
         self.assertIn('{navstart}{navad}{nav}{navend}', header)
         frame_source = (ROOT / 'src' / 'Ui' / 'SafeFrame.php').read_text()
@@ -473,6 +499,48 @@ class TemplateTests(unittest.TestCase):
         for selector, block in shell:
             for width in re.findall(r'(?<![-a-z])(?:min-|max-)?width:\s*([0-9.]+px)', block):
                 self.assertEqual('8px', width, selector)
+
+    def test_the_player_page_styles(self):
+        # Maintenance task 47: a signed-in player's page is laid out in the order of its source. Above 900px, with a menu,
+        # the main part is a grid of two columns: the menu in the first, spanning every row, and in the second the title,
+        # the picture and the story, whose row takes what a long menu needs. No rule moves a part out of the source's order.
+        css = re.sub(r'/\*.*?\*/', '', (ROOT / 'assets' / 'ui' / 'resurrection.css').read_text(), flags=re.S)
+        self.assertIn('\n.rz-main-player { display: grid; grid-template-columns: minmax(0, 1fr) auto; }\n', css)
+        wide = css[css.index('@media (min-width: 901px) {\n  .rz-main-menu {'):]
+        wide = wide[:wide.index('\n}\n')]
+        for rule in ('grid-template-columns: var(--width-nav-min) minmax(0, 1fr);', 'grid-template-rows: auto auto 1fr;',
+                     '.rz-main-menu > .rz-title { grid-area: 1 / 2; }', '.rz-main-menu > .rz-scene { grid-area: 2 / 2; }',
+                     '.rz-main-menu > .rz-content { grid-area: 3 / 2; align-self: start; }',
+                     '.rz-main-menu > .rz-nav { grid-area: 1 / 1 / -1; align-self: start; }',
+                     # The way out is only the menu's row there.
+                     '.rz-main-menu > .rz-wayout { display: none; }'):
+            self.assertIn(rule, wide)
+        self.assertEqual(['0'], re.findall(r'\.rz-main-(?:player|menu)[^{}]*\{[^}]*(?<![a-z-])order: (\d+);', css))
+        stack, phone = media_block(css, '900px'), media_block(css, '600px')
+        # To 900px the way out is beside the title and its row is not in the menu, whose rows stand in two columns.
+        self.assertIn('\n  .rz-navout { display: none; }\n', stack)
+        self.assertIn('.rz-main-menu .rz-nav-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }', stack)
+        self.assertEqual(1, css.count('.rz-navout { display: none; }'))
+        self.assertEqual(1, css.count('.rz-wayout { display: none; }'))
+        control = re.search(r'\n\.rz-wayout \{([^}]*)\}', css).group(1)
+        for value in ('min-height: var(--touch-target);', 'border: 1px solid var(--input-border);', 'border-radius: var(--radius-control);'):
+            self.assertIn(value, control)
+        # The strip: from 601 to 900px on every page that has one, from 901 to 1151px on a page with a menu, never on a phone.
+        self.assertRegex(css, r'\n\.rz-strip \{ display: none;')
+        self.assertIn('@media (min-width: 901px) and (max-width: 1151px) { .rz-strip-menu { display: block; } }', css)
+        self.assertIn('\n  .rz-strip { display: block; }\n', stack)
+        self.assertIn('\n  .rz-strip { display: none; }\n', phone)
+        # On a phone a list too wide for the screen scrolls inside the story's card: the page never scrolls sideways.
+        self.assertIn('\n  .rz-main-player > .rz-content { overflow-x: auto; }\n', phone)
+        # The counts' words are hidden from the eye alone.
+        word = re.search(r'\.rz-strip-word \{([^}]*)\}', stack).group(1)
+        self.assertIn('clip: rect(0 0 0 0);', word)
+        self.assertNotIn('display: none', word)
+        # The strip and the way out: no script, event handler or style attribute; the way out's name is the nav's whole text.
+        for part in ('wayout', 'strip', 'stripportrait', 'stripcount'):
+            self.assertNotRegex(self.parts[part], r'<script|\son[a-z]+=|style=', part)
+        self.assertRegex(self.parts['wayout'], r'\A<a class="rz-wayout" href="\{link\}"\{accesskey\} aria-label="\{name\}"><svg [^>]*aria-hidden="true" focusable="false">'
+                                               r'<path d="[^"]*"/></svg><span class="rz-wayout-label">\{label\}</span></a>\n\Z')
 
     def test_page_and_popup_heads(self):
         for part in ('header', 'popuphead'):

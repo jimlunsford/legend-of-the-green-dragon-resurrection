@@ -253,7 +253,7 @@ class OperatorPageTests(unittest.TestCase):
 
     def test_operator_frame_has_no_game_panels_and_keeps_the_credits(self):
         # Phase 6 task 5a: the not-installed page and the S4 configuration page are drawn in the operator frame. No MoTD,
-        # Petition for Help, mail or Online Characters (none of them can work before the game can read its database);
+        # Petition for Help, mail or online list (none of them can work before the game can read its database);
         # the 1.1.2 credit line, the license block and the Resurrection attribution line once each, in the template that
         # prepare_template() checked. The pages name the command path only.
         with self.tree(self.config_text()) as (port, tree, _):
@@ -265,7 +265,7 @@ class OperatorPageTests(unittest.TestCase):
             with self.subTest(label):
                 body = raw.decode('utf-8', errors='replace')
                 self.assertIn(status, (200, 503), body[:2000])
-                for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'rz-petitioncount', 'rz-control']:
+                for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-petitioncount', 'rz-control', 'rz-strip', 'rz-wayout', 'rz-main-player']:
                     self.assertNotIn(panel, body, panel)
                 for credit in [COPYRIGHT, LICENSE, ATTRIBUTION]:
                     self.assertEqual(1, body.count(credit), body[-3000:])

@@ -293,19 +293,28 @@ class UiTokenTests(unittest.TestCase):
         # Jim, 2026-10-30 (task 5): the scene banner 240px tall on desktop and 150px on a phone, cropped to fill and
         # centered, never letterboxed; the race portrait 64px wide in the character panel and 44px in the phone header.
         expected = {'--scene-height': '240px', '--scene-height-phone': '150px',
-                    '--portrait-width': '64px', '--portrait-width-phone': '44px'}
+                    '--portrait-width': '64px', '--portrait-width-phone': '44px',
+                    # Jim, 2026-12-22 (maintenance task 47): signed in, the banner is 160px tall, 96px on a phone; the strip's
+                    # portrait is 36px wide.
+                    '--scene-height-player': '160px', '--scene-height-player-phone': '96px', '--portrait-width-strip': '36px'}
         for name, value in expected.items():
             self.assertEqual(value, self.properties.get(name), name)
         css = without_comments((ROOT / 'assets' / 'ui' / 'resurrection.css').read_text())
-        scene = re.search(r'\.rz-scene \{([^}]*)\}', css).group(1)
+        scene = re.search(r'(?m)^\.rz-scene \{([^}]*)\}', css).group(1)
         self.assertIn('height: var(--scene-height);', scene)
         self.assertIn('overflow: hidden;', scene)
         image = re.search(r'\.rz-scene-img \{([^}]*)\}', css).group(1)
         for declaration in ('width: 100%;', 'height: 100%;', 'object-fit: cover;', 'object-position: center;'):
             self.assertIn(declaration, image)
+        # A signed-in player's page (maintenance task 47): cropped 12% from the top, the village 70%.
+        self.assertRegex(css, r'(?m)^\.rz-main-player > \.rz-scene \{ height: var\(--scene-height-player\);')
+        self.assertIn('.rz-main-player > .rz-scene .rz-scene-img { object-position: center 12%; }', css)
+        self.assertIn('.rz-main-player > .rz-scene .rz-scene-img[src^="assets/scenes/village."] { object-position: center 70%; }', css)
         self.assertRegex(css, r'\.rz-portrait-img \{[^}]*width: var\(--portrait-width\);')
+        self.assertRegex(css, r'\.rz-strip-img \{[^}]*width: var\(--portrait-width-strip\); height: auto;')
         phone = css[css.index('@media (max-width: 600px)'):]
-        self.assertRegex(phone, r'\.rz-scene \{[^}]*height: var\(--scene-height-phone\);')
+        self.assertRegex(phone, r'(?m)^  \.rz-scene \{[^}]*height: var\(--scene-height-phone\);')
+        self.assertRegex(phone, r'(?m)^  \.rz-main-player > \.rz-scene \{[^}]*height: var\(--scene-height-player-phone\);')
         # Since Phase 5 task 8 the phone's portrait is the compact character header's.
         self.assertRegex(phone, r'\.rz-phonehead-img \{[^}]*width: var\(--portrait-width-phone\);')
         # Maintenance task 36 (Jim, 2026-12-19): a comment's portrait is 32px wide, the character panel's aspect.
@@ -314,16 +323,22 @@ class UiTokenTests(unittest.TestCase):
         self.assertRegex(css, r'\.rz-comment-portrait-none \{[^}]*aspect-ratio: 200 / 240;')
 
     def test_the_label_icons(self):
-        # Phase 5 task 13: the character panel's icons are 16px (--icon-size-label) beside their labels, 6px from the
-        # text. In a stat tile too narrow for TORMENTS and its icon on one line, the icon stands above the label.
-        self.assertEqual('16px', self.properties.get('--icon-size-label'))
+        # Phase 5 task 13: the character panel's icons beside their labels, --icon-size-label (20px since maintenance task
+        # 47, Jim, 2026-12-22; 16px before), 6px from the text, 4px in a stat tile. In a stat tile too narrow for TORMENTS
+        # and its icon on one line (86 + 4 + 20 = 110px), the icon stands above the label. A tab's icon is 22px, and
+        # Art::ICON_SIZE and Art::MARK_SIZE are the sizes the pages print.
+        self.assertEqual('20px', self.properties.get('--icon-size-label'))
+        self.assertEqual('22px', self.properties.get('--icon-size-tab'))
+        art = (ROOT / 'src' / 'Ui' / 'Art.php').read_text()
+        self.assertIn('public const int ICON_SIZE = 20;', art)
+        self.assertIn('public const int MARK_SIZE = 16;', art)
         css = without_comments((ROOT / 'assets' / 'ui' / 'resurrection.css').read_text())
-        icon = re.search(r'\.rz-labelicon \{([^}]*)\}', css).group(1)
+        icon = re.search(r'(?m)^\.rz-labelicon \{([^}]*)\}', css).group(1)
         for declaration in ('width: var(--icon-size-label);', 'height: var(--icon-size-label);', 'margin-right: 6px;'):
             self.assertIn(declaration, icon)
         self.assertIn('.rz-stattile { container-type: inline-size; }', css)
         self.assertIn('.rz-stattile .rz-labelicon { display: block; margin: 0 0 4px; }', css)
-        self.assertRegex(css, r'@container \(min-width: 110px\) \{\s*\.rz-stattile \.rz-labelicon \{ display: inline-block; margin: 0 6px 0 0; \}')
+        self.assertRegex(css, r'@container \(min-width: 110px\) \{\s*\.rz-stattile \.rz-labelicon \{ display: inline-block; margin: 0 4px 0 0; \}')
 
 
 def saturation(color):

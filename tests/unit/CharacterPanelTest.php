@@ -86,7 +86,7 @@ final class CharacterPanelTest extends TestCase
         // The bars: the stored numbers, the fill their ratio.
         self::assertSame([
             ['kind' => 'health', 'label' => 'Hitpoints', 'value' => '63 / 70', 'percent' => '90', 'caption' => null],
-            ['kind' => 'experience', 'label' => 'Experience', 'value' => '5025 / 6641', 'percent' => '76', 'caption' => null],
+            ['kind' => 'experience', 'label' => 'XP', 'value' => '5025 / 6641', 'percent' => '76', 'caption' => null],
         ], $this->bars($html));
         // The six tiles, in order; attack and defense with the buffs' difference in the bonus and penalty colors, and a
         // temporary stat's note as charstats() writes it.
@@ -143,6 +143,9 @@ final class CharacterPanelTest extends TestCase
         // Living companions, and one that cannot die at 0; a fallen one is left out, as charstats() leaves it.
         self::assertSame(['Fido' => '8/10', 'Stone Golem' => '30/30 *', 'Ghost' => '0/12'], $this->rows($html, 'Companions'));
         self::assertStringContainsString("<span class='colLtRed'>8</span><span class='colDkWhite'>/</span><span class='colLtWhite'>10</span>", $html);
+        // Each companion's numbers in one unbroken piece (maintenance task 47), and nothing else in one.
+        self::assertSame(3, substr_count($html, "<span class='rz-numbers'>"));
+        self::assertMatchesRegularExpression("#<span class=\"rz-statvalue\"><span class='rz-numbers'>(?:(?!</span></div>).)*30(?:(?!</span></div>).)*</span></span></div>#s", $html);
         self::assertStringNotContainsString('Fallen Squire', $html);
         // No companions: no section.
         self::assertNotContains('Companions', $this->sections($this->render(self::players()['bare'])['html']));
@@ -153,7 +156,7 @@ final class CharacterPanelTest extends TestCase
         $bars = $this->bars($this->render(self::players()['overmax'])['html']);
         // 91.6 hitpoints, rounded by charstats() as 1.1.2 rounds them, against 70; experience past what level 8 needs.
         self::assertSame(['kind' => 'health', 'label' => 'Hitpoints', 'value' => '92 / 70', 'percent' => '100', 'caption' => null], $bars[0]);
-        self::assertSame(['kind' => 'experience', 'label' => 'Experience', 'value' => '7000 / 6641', 'percent' => '100', 'caption' => null], $bars[1]);
+        self::assertSame(['kind' => 'experience', 'label' => 'XP', 'value' => '7000 / 6641', 'percent' => '100', 'caption' => null], $bars[1]);
         // Nothing below empty.
         $hurt = self::players()['bare'];
         $hurt['user']['hitpoints'] = -4;
@@ -167,12 +170,12 @@ final class CharacterPanelTest extends TestCase
         $capped = self::players()['capped'];
         $capped['user']['seendragon'] = 0;
         $html = $this->render($capped)['html'];
-        self::assertSame(['kind' => 'experience', 'label' => 'Experience', 'value' => '52000', 'percent' => '100',
+        self::assertSame(['kind' => 'experience', 'label' => 'XP', 'value' => '52000', 'percent' => '100',
             'caption' => 'Seek Out the Green Dragon'], $this->bars($html)[1]);
         self::assertSame('Level 15 Elf · Mystical Powers', $this->text($html, 'rz-statsub'));
         // Once the dragon has been sought today, and when dead, the line train.php says on reaching level 15.
         $capped['user']['seendragon'] = 1;
-        self::assertSame(['kind' => 'experience', 'label' => 'Experience', 'value' => '52000', 'percent' => '100',
+        self::assertSame(['kind' => 'experience', 'label' => 'XP', 'value' => '52000', 'percent' => '100',
             'caption' => 'None in the land are mightier than you!'], $this->bars($this->render($capped)['html'])[1]);
         $capped['user']['seendragon'] = 0;
         $capped['user']['alive'] = 0;
@@ -184,7 +187,7 @@ final class CharacterPanelTest extends TestCase
         // Level 14 with the experience for 15: still "current / max", full.
         $ready = self::players()['bare'];
         $ready['user'] = array_merge($ready['user'], ['level' => 14, 'experience' => 40000]);
-        self::assertSame(['kind' => 'experience', 'label' => 'Experience', 'value' => '40000 / 36071', 'percent' => '100', 'caption' => null],
+        self::assertSame(['kind' => 'experience', 'label' => 'XP', 'value' => '40000 / 36071', 'percent' => '100', 'caption' => null],
             $this->bars($this->render($ready)['html'])[1]);
     }
 
@@ -196,7 +199,7 @@ final class CharacterPanelTest extends TestCase
         // Soulpoints against level x 5 + 50, as charstats() works it out; experience as when alive.
         self::assertSame([
             ['kind' => 'soul', 'label' => 'Soulpoints', 'value' => '40 / 85', 'percent' => '47', 'caption' => null],
-            ['kind' => 'experience', 'label' => 'Experience', 'value' => '5025 / 6641', 'percent' => '76', 'caption' => null],
+            ['kind' => 'experience', 'label' => 'XP', 'value' => '5025 / 6641', 'percent' => '76', 'caption' => null],
         ], $this->bars($html));
         self::assertSame(['Torments' => '5', 'Spirits' => 'DEAD', 'Psyche' => '19', 'Spirit' => '19', 'Favor' => '40 (30+10)',
             'Gems' => '3'], $this->tiles($html));
@@ -204,7 +207,43 @@ final class CharacterPanelTest extends TestCase
         foreach (['Hitpoints', 'Turns', 'Attack', 'Defense', 'Gold'] as $absent) {
             self::assertStringNotContainsString(">$absent<", $html, $absent);
         }
-        self::assertSame('None', $this->section($html, 'Buffs'));
+        // No buffs: no Buffs card (maintenance task 47; "None" under the heading before).
+        self::assertSame([], $this->sections($html));
+        self::assertStringNotContainsString('Buffs', $html);
+        self::assertStringNotContainsString('None', $html);
+    }
+
+    public function testSignedOutTheListIsAHeadingAndANameALine(): void
+    {
+        // Maintenance task 47: "Playing Now (2)", then the names, each its own list item in its own colors, closed.
+        $page = $this->render(['online' => ['`4Farmboy `$Aric', 'Tom & Jerry']]);
+        self::assertSame('<h2 class="rz-playing">Playing Now (2)</h2><ul class="rz-playing-names"><li><span class=\'colLtYellow\'></span><span class=\'colDkRed\'>Farmboy </span><span class=\'colLtRed\'>Aric</span></li>'
+            . '<li><span class=\'colLtYellow\'>Tom &amp; Jerry</span></li></ul>', str_replace("\n", '', $page['html']));
+        self::assertSame(2, $page['saved']['OnlineCount']);
+        // No one playing.
+        $none = $this->render(['online' => []]);
+        self::assertSame('<h2 class="rz-playing">Playing Now (0)</h2><p class="rz-playing-none">None</p>', $none['html']);
+        // Translated.
+        $german = $this->render(['online' => [], 'translations' => ['Playing Now (%s)' => 'Jetzt dabei: %s', 'None' => 'Niemand']]);
+        self::assertSame('<h2 class="rz-playing">Jetzt dabei: 0</h2><p class="rz-playing-none">Niemand</p>', $german['html']);
+        // A module's own list stays as it is.
+        $module = $this->render(['onlinelist' => ['handled' => true, 'count' => 7, 'list' => '<b>Seven friends</b>']]);
+        self::assertSame('<b>Seven friends</b>', $module['html']);
+        self::assertSame(7, $module['saved']['OnlineCount']);
+    }
+
+    /** Rows two modules add to one section stand in one card, as Home City and Free Travel do with Multiple Cities on. */
+    public function testHomeCityAndFreeTravelStandInOneCard(): void
+    {
+        $player = self::players()['bare'];
+        // What modules/cities.php's charstats case does, read from the module itself.
+        $source = (string)file_get_contents(self::ROOT . '/modules/cities.php');
+        self::assertSame(1, preg_match('/\tcase "charstats":\n(.*?)\n\t\tbreak;/s', $source, $case));
+        preg_match_all('/addcharstat\("([^"]+)"(, [^;]+)?\);/', $case[1], $calls, PREG_SET_ORDER);
+        $player['module'] = array_map(static fn (array $call): array => isset($call[2]) ? ['addcharstat', $call[1], '3'] : ['addcharstat', $call[1]], $calls);
+        $html = $this->render($player)['html'];
+        self::assertSame(['Personal Info'], $this->sections($html));
+        self::assertSame(['Home City' => '3', 'Free Travel' => '3'], $this->rows($html, 'Personal Info'));
     }
 
     public function testARaceNotChosenYetIsNamedSoWithTheUnknownPortrait(): void
@@ -249,7 +288,7 @@ final class CharacterPanelTest extends TestCase
         // Phase 5 task 13: the bars, the six tiles, the equipment rows and the Buffs and Companions headings; the
         // companions' own rows have none.
         self::assertSame([
-            ['statbar', 'Hitpoints', 'hitpoints'], ['statbar', 'Experience', 'experience'],
+            ['statbar', 'Hitpoints', 'hitpoints'], ['statbar', 'XP', 'experience'],
             ['stattile', 'Turns', 'turns'], ['stattile', 'Spirits', 'spirits'], ['stattile', 'Attack', 'attack'],
             ['stattile', 'Defense', 'defense'], ['stattile', 'Gold', 'gold'], ['stattile', 'Gems', 'gems'],
             ['equiprow', 'Weapon', 'weapon'], ['equiprow', 'Armor', 'armor'], ['equiprow', 'Mount', 'mount'],
@@ -257,7 +296,7 @@ final class CharacterPanelTest extends TestCase
             ['statlabel', 'Fido', null], ['statlabel', 'Stone Golem', null], ['statlabel', 'Ghost', null],
         ], $this->icons($this->render(self::players()['alive'])['html']));
         // At the level cap the experience bar keeps its icon.
-        self::assertSame(['statbar', 'Experience', 'experience'], $this->icons($this->render(self::players()['capped'])['html'])[1]);
+        self::assertSame(['statbar', 'XP', 'experience'], $this->icons($this->render(self::players()['capped'])['html'])[1]);
         // Translated labels keep the icon of the stat they name.
         $translated = self::players()['bare'];
         $translated['translations'] = ['Gold' => 'Gold', 'Gems' => 'Edelsteine', 'Hitpoints' => 'Lebenspunkte', 'Weapon' => 'Waffe'];
@@ -272,11 +311,10 @@ final class CharacterPanelTest extends TestCase
         $dead = self::players()['dead'];
         $dead['user']['soulpoints'] = 40;
         self::assertSame([
-            ['statbar', 'Soulpoints', 'soulpoints'], ['statbar', 'Experience', 'experience'],
+            ['statbar', 'Soulpoints', 'soulpoints'], ['statbar', 'XP', 'experience'],
             ['stattile', 'Torments', 'torments'], ['stattile', 'Spirits', 'spirits'], ['stattile', 'Psyche', 'psyche'],
             ['stattile', 'Spirit', 'spirit'], ['stattile', 'Favor', 'favor'], ['stattile', 'Gems', 'gems'],
             ['equiprow', 'Weapon', 'weapon'], ['equiprow', 'Armor', 'armor'],
-            ['stathead', 'Buffs', 'buffs'],
         ], $this->icons($this->render($dead)['html']));
     }
 
@@ -289,7 +327,7 @@ final class CharacterPanelTest extends TestCase
         $module['module'][] = ['setcharstat', 'Equipment Info', 'Weapon', '`^Ringblade'];
         $icons = $this->icons($this->render($module)['html']);
         self::assertSame([
-            ['statbar', 'Hitpoints', 'hitpoints'], ['statbar', 'Experience', 'experience'],
+            ['statbar', 'Hitpoints', 'hitpoints'], ['statbar', 'XP', 'experience'],
             ['stattile', 'Turns', 'turns'], ['stattile', 'Spirits', 'spirits'], ['stattile', 'Attack', 'attack'],
             ['stattile', 'Defense', 'defense'], ['stattile', 'Gold', 'gold'], ['stattile', 'Gems', 'gems'],
             ['equiprow', 'Weapon', 'weapon'], ['equiprow', 'Armor', 'armor'], ['equiprow', 'Mount', 'mount'],
@@ -305,7 +343,7 @@ final class CharacterPanelTest extends TestCase
 
     /**
      * Every label of the panel, in order, with the icon before it: [component, label text, icon name or null]. Each icon
-     * is the label element's first child, a decorative 16px image: alt="", aria-hidden="true", width and height 16, an
+     * is the label element's first child, a decorative 20px image: alt="", aria-hidden="true", width and height 20 (16 before maintenance task 47), an
      * assets/icons/ file that exists. No icon stands anywhere else.
      *
      * @return list<array{0: string, 1: string, 2: string|null}>
@@ -325,7 +363,7 @@ final class CharacterPanelTest extends TestCase
                 self::assertSame(1, preg_match('#\Aassets/icons/([a-z]+)\.svg\?v=[0-9a-f]{12}\z#', (string)$first->getAttribute('src'), $m));
                 self::assertFileExists(self::ROOT . "/assets/icons/$m[1].svg");
                 self::assertSame(self::v("assets/icons/$m[1].svg"), $first->getAttribute('src'));
-                self::assertSame(['', 'true', '16', '16'], [$first->getAttribute('alt'), $first->getAttribute('aria-hidden'),
+                self::assertSame(['', 'true', '20', '20'], [$first->getAttribute('alt'), $first->getAttribute('aria-hidden'),
                     $first->getAttribute('width'), $first->getAttribute('height')]);
                 $name = $m[1];
                 $icons++;

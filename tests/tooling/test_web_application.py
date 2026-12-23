@@ -44,6 +44,17 @@ def scene_address(name):
     return f'assets/scenes/{name}.svg?v={hashlib.sha256(data).hexdigest()[:12]}'
 
 
+def page_navs(body):
+    """A page's navigation links, in its order: the menu's rows. Since maintenance task 47 a page whose only link is its way
+    out has no menu: that link, beside the title, is then the page's one nav. With a menu the way out beside the title is
+    one of the menu's rows, the same address, so it is no second nav, and that is checked here."""
+    rows = [html.unescape(link) for link in re.findall(r'<a href="([^"#]+)"[^>]*class="rz-navitem nav"', body)]
+    ways = [html.unescape(link) for link in re.findall(r'<a class="rz-wayout" href="([^"#]+)"', body)]
+    if not rows: return ways
+    if len(ways) > 1 or any(rows.count(way) != 1 for way in ways): raise AssertionError(f'the way out {ways} is not one row of the menu {rows}')
+    return rows
+
+
 def php_run(code, *arguments, stdin=None, label='PHP child', options=(), timeout=120):
     """Fixture PHP, `php -r` with PHP_STRICT first, from ROOT (maintenance task 22f): its stdout, read by php_output(), so
     that any PHP message is a failure that names it, with both streams."""
@@ -757,7 +768,7 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
 
     def test_operator_frame_on_an_incomplete_install_http(self):
         # Phase 6 task 5a: the "not a completed installation" page is an operator page: no MoTD, Petition for Help,
-        # mail or Online Characters (none can work on an incomplete install), and the full credits.
+        # mail or online list (none can work on an incomplete install), and the full credits.
         q = self.query
         copyright = 'Game Design and Code: Copyright &copy; 2002-2005, Eric Stevens & JT Traub, &copy; 2006-2007, Dragonprime Development Team'
         license_block = "This work is licensed under a <a rel='license' href='http://creativecommons.org/licenses/by-nc-sa/2.0/' target='_blank'>Creative Commons License</a>."
@@ -766,7 +777,7 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
         anonymous = self._security_client(login=None)
         # A running game shows the panels the operator frame leaves out.
         status, body = anonymous('home.php')
-        for panel in ['motd.php', 'petition.php', 'Online Characters']:
+        for panel in ['motd.php', 'petition.php', '<h2 class="rz-playing">Playing Now (']:
             self.assertIn(panel, body)
         marker = q("SELECT value FROM settings WHERE setting='resurrection_install'")
         q("DELETE FROM settings WHERE setting='resurrection_install'")
@@ -775,14 +786,14 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
             self.assertEqual(200, status, body[:2000])
             self.assertIn('<title>Game Unavailable', body)
             self.assertIn('not a completed installation', body)
-            for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'rz-petitioncount']:
+            for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-petitioncount']:
                 self.assertNotIn(panel, body, panel)
             for credit in [copyright, license_block, attribution]:
                 self.assertEqual(1, body.count(credit), body[-3000:])
         finally:
             q("INSERT INTO settings (setting,value) VALUES ('resurrection_install',?)", [marker[0]['value']])
         status, body = anonymous('home.php')
-        self.assertIn('Online Characters', body)
+        self.assertIn('Playing Now (', body)
 
     def test_dispatcher_enforces_module_state(self):
         class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -3326,7 +3337,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                         # its page; nothing else of the account is written.
                         after=snap(); self.assertEqual(before[0],after[0])
                         self.assertIn('A Mercenary Camp',html.unescape(re.search(r'<title>([^<]*)',body).group(1)))
-                        navs=[html.unescape(link) for link in re.findall(r'<a href="([^"#]+)"[^>]*class="rz-navitem nav"',body)]
+                        navs=page_navs(body)
                         self.assertEqual(['mercenarycamp.php'],[re.sub(r'[?&]c=[0-9a-z-]+$','',link) for link in navs],body[-3000:])
                         self.assertEqual('mercenarycamp.php',q('SELECT restorepage FROM accounts WHERE acctid=?',[player])[0]['restorepage'])
                         self.assertIn('Nothing was changed',after[1][0]['output'])
@@ -9837,7 +9848,10 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
                     with self.subTest(ret=ret,char=char):
                         body,navs=bio(ret,char);self.assertIn(expected,navs)
                         self.assertFalse([link for link in navs if 'forest' in link or 'evil' in link or 'javascript' in link or 'runmodule' in link or "'" in link],navs)
-                        self.assertIn('Return to the warrior list' if expected=='list.php' else 'Return whence you came',re.sub(r'<[^>]+>','',body))
+                        # The page's only link, so its way out, beside the title (maintenance task 47), by its whole name.
+                        name,label=('Return to the warrior list','The warrior list') if expected=='list.php' else ('Return whence you came','Back')
+                        ways=re.findall(r'<a class="rz-wayout" href="([^"]*)"[^>]* aria-label="([^"]*)">.*?<span class="rz-wayout-label">([^<]*)</span></a>',body)
+                        self.assertEqual([(expected,name,label)],[(re.sub(r'[?&]c=[0-9a-z-]+$','',html.unescape(link)),said,shown) for link,said,shown in ways])
                         if char!=target: self.assertIn('This character is already deleted.',body)
         finally:
             if target is not None: q('DELETE FROM accounts_output WHERE acctid=?',[target]);q('DELETE FROM accounts WHERE acctid=?',[target])
@@ -10609,7 +10623,7 @@ function MODULE_run() {
                          'You can also gain contributor points for contributing in other ways that the administration may specify.',
                          'Purchases that are currently available:','A lantern costs 25 points.']:
                 self.assertIn(text,shown)
-            content=self._shown(re.search(r'<div class="rz-card rz-content">(.*?)</main>',points,re.S).group(1))
+            content=self._shown(re.search(r'<div class="rz-card rz-content" id="rz-content">(.*?)</main>',points,re.S).group(1))
             self.assertNotIn('$',content)
             for page in [lodge,points]:
                 for word in ['donat','paypal','dollar','cash']: self.assertNotIn(word,self._shown(page).lower())
@@ -10947,7 +10961,7 @@ function MODULE_run() {
                         # prefs.php already refused a posted array as 'Invalid preference.'
                         self.assertEqual(400,status,body[:2000]); self.assertIn('Invalid preference.' if field=='bad[]' else 'Your preferences were not saved',body)
                         after=snapshot(); self.assertEqual(unframed(before),unframed(after))
-                        way=[html.unescape(link) for link in re.findall(r'<a href="([^"#]+)"[^>]*class="rz-navitem nav"',body)]
+                        way=page_navs(body)
                         self.assertEqual(['prefs.php'],[re.sub(r'[?&]c=[0-9a-z-]+$','',link) for link in way],body[-3000:])
                         self.assertEqual('prefs.php',after[0][0]['restorepage'])
                         # The way out is the preferences' form again, as a player would follow it.
@@ -12227,7 +12241,7 @@ function MODULE_run() {
             def links(body): return [html.unescape(link) for link in re.findall(r'href=[\'"]([^\'"#]+)',body)]
             def navs(body):
                 """The page's navigation links (the side panel's; the character panel's level-up link is not one)."""
-                return [html.unescape(link) for link in re.findall(r'<a href="([^"#]+)"[^>]*class="rz-navitem nav"',body)]
+                return page_navs(body)
             def get(path):
                 """A page and every redirect after it, followed by its Location: (the path shown, its body, the chain)."""
                 chain=[path]
