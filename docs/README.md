@@ -569,6 +569,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT50-20261223.md](history/maintenance/MAINT50-20261223.md): maintenance task 50, signing up: the form and its
   refusals, the one sign-in, the invitation that counts, the forms that are too old, every sentence with its status, the
   choices the brief left open and the tests (2026-12-23).
+- [MAINT50B-20261223.md](history/maintenance/MAINT50B-20261223.md): maintenance task 50b, the pages a mailed link opens:
+  every page of `account.php` with its title, status and buttons, the way back, the choices the brief left open and the
+  tests (2026-12-23).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

@@ -15,7 +15,8 @@ the picture's size, the tab bar's icons, the strip and the character panel's lab
 2026-12-22 (maintenance task 47); each rule it changed says so, with the old value beside it. The small page (a refusal,
 logging out) and the asking card are approved by Jim on 2026-12-22, the done note and the answer on 2026-12-23
 (maintenance task 48), marked the same way. Signing up, its refusal and the signed-out small page are approved by Jim on
-2026-12-22 (maintenance task 50), marked the same way.
+2026-12-22 (maintenance task 50), marked the same way. The pages a mailed link opens are approved by Jim on 2026-12-22
+and 2026-12-23 (maintenance task 50b), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -324,7 +325,8 @@ words.
 **The signed-out small page** (approved by Jim on 2026-12-22, maintenance task 50). The small page (Components) for a
 visitor, in the game's own frame: a sentence and one wide button, no picture, no menu. A form of `login.php`, `create.php`
 or `account.php` that is too old is "Not Now", "That form is too old to use. Nothing was sent." and "Try Again", to that
-form's own page (before: the bare text "Invalid form submission."); the petition, the letter and the Message of the day
+form's own page (before: the bare text "Invalid form submission."), and since maintenance task 50b a signed-in player's
+form of `account.php` gets the same page (before: the bare text); the petition, the letter and the Message of the day
 say the same in their own window, with the way back each has. On `create.php`: sign-up off ("New characters can't be made
 right now.", "Home"), an old confirmation link ("This link is from an old version of the game. It doesn't work any more.",
 "Log In"), an unknown page ("That page isn't here. Nothing was changed.", "Create a Character"), and a character made while
@@ -334,7 +336,53 @@ second heading under "Create A Character").
 
 **A signed-out page's way out** (approved by Jim on 2026-12-22, maintenance task 49; before: signed-out pages had none).
 A signed-out page shows the way out beside its title only when it names one with `resurrection_way_out()` and has no
-other link. It stands there at every width, and there is no menu. The invitation's is "Home".
+other link. It stands there at every width, and there is no menu. The invitation's is "Home", and so is every page of
+`account.php` (maintenance task 50b).
+
+**The pages a mailed link opens** (approved by Jim on 2026-12-22 and 2026-12-23, maintenance task 50b): every page of
+`account.php`. Each has one title, its own, in title case, and no other heading (before: sentence case, "Forgot your
+password", with a second heading that repeated it; "Account" for an unusable link).
+
+- **The way out** stands beside the title at every width, and there is no menu: "Home" (`home.php`) for a visitor,
+  "Back to the Game" for a signed-in player, which is `badnav.php` and shows the page they left (before: "Login page" in
+  a menu row, or "Return to the game", shown beside the title as "The game"). No page of `account.php` adds anywhere a
+  signed-in player may go.
+- **The words** are in `--text` (`.rz-lead`), a name or an address in bold; then a form or one gold button, at least
+  52px. Above `--breakpoint-phone` the button is as wide as its words; at 600 and below it is as wide as the card
+  (before: a small gold button, or only the menu's link).
+- **The picture** stays above `--breakpoint-phone`; at 600 and below there is none, and a signed-in player's card keeps
+  its own edge (before: a picture at every width).
+- **A form** is one column to 640px, as wide as the card at 600 and below; a field's label over it, 16px bold, as
+  sign-up's (before: a label beside its field).
+- **Forgot Your Password?** (account mail on): "Character name or email address" and "Email Me a Link"; under it, in
+  `--muted` at 15px: "If your account has an address you've confirmed, a link to choose a new password goes to it. No
+  address, or no way into it? Ask the staff to reset your password." "Ask the staff" opens the petition as the header's
+  Petition for Help does, and is 44px tall on a phone. (Before: two paragraphs, "Login or email address", "Send me a
+  link".) After it is sent, **Check Your Mail**: the answer in its words. Account mail off: the sentence as before and a
+  wide button, "Petition for Help".
+- **Choose a New Password**: "For Rowan. It signs you out everywhere else.", "New password" with "At least 12
+  characters. A short sentence works.", "The same again", and "Save the New Password". Refused, the form again with both
+  fields empty, "Your password isn't changed yet. Fix what's marked below." over it (`.rz-refused`, `role="alert"`), and
+  each problem at its field as sign-up shows it, in sign-up's words (before: one line, "A password has 12 to 72 bytes."
+  or "The two passwords are not the same."). Then **Password Changed**: "Log in with your new password. Every other place
+  you were logged in has been logged out, and a notice is on its way to your address." and "Log In" to `home.php`, the
+  page a visitor's, a browser that was signed in included.
+- **Confirm Your Email Address**: "Confirm rowan@example.com as the address of Rowan? Nothing changes until you press
+  Confirm.", or for a change of address "Make rowan@example.com the address of Rowan? ..."; "Confirm". Then **Address
+  Confirmed** or **Address Changed**: "rowan@example.com belongs to Rowan now. If you ever lose your password, a link
+  goes there.", with "You can log in now." for an account that waited for it, or "A notice is on its way to the old
+  address." when one is. **Confirm the Test Mail** and **Test Mail Confirmed** keep their sentences. After each, one
+  button: "Log In" (`home.php`) for a visitor, "Back to the Game" for a signed-in player.
+- **Confirm Your Email Address First**: "Rowan can log in once its email address is confirmed. Open the link in the
+  mail sent when the account was made, and press Confirm on the page it shows." and "Send the Link Again". What came of
+  sending it stands over that: a sent one with a plain `--input-border` edge (`.rz-account-said`, `role="status"`), a
+  refused one with a `--damage` edge (`.rz-refused`, `role="alert"`) (before: both with an `--accent` edge).
+- **Log Out First** (a link for another account than the one signed in): "This link is for another account than the one
+  you're playing. Log out, then open the link from the mail again. Nothing has changed.", a "Log Out" button, the Log
+  Out page's own form, and a quiet link "Keep playing as Rowan" (before: "Sign out first", with no way to sign out).
+- **A link that cannot be used** (expired, used, unknown or refused for any reason, a missing grant, an unknown op): the
+  small page, status 400, "Not Now", "This link has expired or was already used. Ask for a new one." and one button,
+  "Home" or "Back to the Game" (before: a line of blue text under "Account" with a menu row).
 
 **Footer** (`--header`, 1px `--border` top, `--muted` text at `--size-small`): at the left the original credit line (the copyright line and license block the template's
 `{copyright}` tag carries, unaltered), the Credits link (`{credits}`, see Components), a Source link (the `sourceurl`
@@ -472,8 +520,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   picture, its way out a row of the menu or beside the title). A page with one thing to say and one way on: a title, a
   message, one wide button. No picture, no menu, and no way out beside the title: the button is it.
   - **What draws it.** Every refusal (`resurrection_refuse_page()`, `resurrection_refuse_action()` and, in a popup's
-    frame, `resurrection_refuse_popup()`), `badnav.php`'s lost navs, `runmodule.php`'s module that is gone and
-    `bio.php`'s player who is gone. On a staff page the staff shell stays around it.
+    frame, `resurrection_refuse_popup()`), `badnav.php`'s lost navs, `runmodule.php`'s module that is gone,
+    `bio.php`'s player who is gone, and `account.php`'s unusable link and old form (maintenance task 50b). On a staff page the staff shell stays around it.
   - **The title** is the caller's; an expired or repeated form's is "Not Now" (before: "That action has expired", which
     its message says).
   - **The message** (`.rz-small`): `--size-body`, `--size-body-phone` on a phone, `--text` (before: `--damage`'s red). A

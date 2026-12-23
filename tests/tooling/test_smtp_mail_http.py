@@ -338,7 +338,7 @@ class SmtpMailHttpTests(unittest.TestCase):
                 _, _, confirm = reader.request('account.php?op=confirm')
                 status, headers, done = reader.request('account.php?op=confirm', {'csrf_token': CSRF.search(confirm).group(1)})
                 self.assertPage(status, headers, done)
-                self.assertIn('Test mail confirmed', text(done))
+                self.assertIn('<h1 class="rz-title">Test Mail Confirmed</h1>', done)
                 # Account mail on, from the section; a new player must confirm their address.
                 _, _, body = self.section(admin)
                 status, headers, on = self.post(admin, 'accountmail_on', body)
@@ -363,7 +363,7 @@ class SmtpMailHttpTests(unittest.TestCase):
                 _, _, page = mailbox.request('account.php?op=confirm')
                 status, headers, page = mailbox.request('account.php?op=confirm', {'csrf_token': CSRF.search(page).group(1)})
                 self.assertPage(status, headers, page)
-                self.assertIn(f'The address {address} is now verified for the account {login}.', said(page))
+                self.assertIn(f'<strong>{address}</strong> belongs to <strong>{login}</strong> now.', page)
                 self.assertEqual((303, 'village.php'), self.sign_in(login, PLAYER_PASSWORD))
                 # Recovery: the link reaches the server, the reset works, and the notice after it goes the same way.
                 forgot = self.client()
@@ -378,7 +378,7 @@ class SmtpMailHttpTests(unittest.TestCase):
                 _, _, form = player.request('account.php?op=reset')
                 status, headers, done = player.request('account.php?op=reset', {'csrf_token': CSRF.search(form).group(1), 'pass1': NEW_PASSWORD, 'pass2': NEW_PASSWORD})
                 self.assertPage(status, headers, done)
-                self.assertIn('Your password was changed. Sign in with it now.', said(done))
+                self.assertIn('Log in with your new password.', said(done))
                 notice = email.message_from_bytes(self.received(smtp, 4)[3]['message'], policy=email.policy.default)
                 self.assertEqual((address, 'Your password was changed'), (notice['To'], notice['Subject']))
                 self.assertEqual((303, 'village.php'), self.sign_in(login, NEW_PASSWORD))

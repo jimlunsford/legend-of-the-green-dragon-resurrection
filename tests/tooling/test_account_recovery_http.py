@@ -36,6 +36,10 @@ ANSWER = ('If an account matches and can receive mail here, a message with a lin
           'Check your spam folder too.')
 OFF = ('Password recovery by email is not available on this game. Use Petition for Help to ask an administrator to reset '
        'your password.')
+# What the pages say since maintenance task 50b.
+CHANGED = ('Log in with your new password. Every other place you were logged in has been logged out, and a notice is on its way '
+           'to your address.')
+OTHER = "This link is for another account than the one you're playing. Log out, then open the link from the mail again. Nothing has changed."
 FLOOR = 1.5
 SETTINGS = ('serverurl', 'gameadminemail', 'account_mail', 'account_mail_proof', 'account_mail_pending', 'account_mail_hourly',
             'account_mail_staff')
@@ -382,8 +386,9 @@ class AccountRecoveryHttpTests(unittest.TestCase):
         other, status, _ = self.sign_in('RoundTripPlayer', PASSWORD)
         self.assertEqual(303, status)
         before = self.row(acctid)
-        # The page's only link is its way out, beside the title (maintenance task 47): "The game", by its whole name.
-        self.assertRegex(other.request('account.php?op=forgot')[2], r'<a class="rz-wayout" href="village\.php[^"]*"[^>]* aria-label="Return to the game">')
+        # The page's only link is its way out, beside the title (maintenance task 47); since task 50b it is Back to the Game,
+        # which is badnav.php, showing the page the player left.
+        self.assertRegex(other.request('account.php?op=forgot')[2], r'<a class="rz-wayout" href="badnav\.php[^"]*"[^>]* aria-label="Back to the Game">')
         # A request with a forged Host: the link still comes from serverurl.
         forged = {'Host': 'evil.example.net:8443', 'X-Forwarded-Host': 'evil.example.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '203.0.113.9'}
         token = self.link('RoundTripPlayer', forged)
@@ -409,11 +414,12 @@ class AccountRecoveryHttpTests(unittest.TestCase):
         self.assertExpired(Client(self.port).request('account.php?op=reset'), 'no grant')
         # The form: the account's login, never the token.
         csrf, form = self.reset_form(player)
-        self.assertIn('Choose a new password for the account RoundTripPlayer', text(form))
+        self.assertIn('For <strong>RoundTripPlayer</strong>. It signs you out everywhere else.', form)
         self.assertNotIn(token, form)
         # Without CSRF, nothing; two passwords that differ, or one too short: the form again, nothing changed.
         self.assertEqual(403, player.request('account.php?op=reset', {'pass1': 'New recovered password', 'pass2': 'New recovered password'})[0])
-        for one, two, why in [('New recovered password', 'Other recovered password', 'The two passwords are not the same.'), ('short', 'short', 'A password has 12 to 72 bytes.')]:
+        for one, two, why in [('New recovered password', 'Other recovered password', "This isn't the same as the one above."),
+                              ('short', 'short', 'Too short. Use at least 12 characters. A short sentence works.')]:
             status, headers, body = player.request('account.php?op=reset', {'csrf_token': csrf, 'pass1': one, 'pass2': two})
             self.assertPage(status, headers, body)
             self.assertIn(why, text(body))
@@ -422,7 +428,7 @@ class AccountRecoveryHttpTests(unittest.TestCase):
         status, headers, done = player.request('account.php?op=reset', {'csrf_token': csrf, 'pass1': 'New recovered password', 'pass2': 'New recovered password'})
         self.assertPage(status, headers, done)
         self.assertAccountHeaders(headers)
-        self.assertIn('Your password was changed. Sign in with it now.', text(done))
+        self.assertIn(CHANGED, text(done))
         self.assertIn('Set-Cookie', headers, 'the session id is rotated')
         after = self.row(acctid)
         self.assertEqual((int(before['authversion']) + 1, '0'), (int(after['authversion']), after['loggedin']))
@@ -447,7 +453,7 @@ class AccountRecoveryHttpTests(unittest.TestCase):
         self.assertIsNotNone(csrf_scanner)
         status, headers, _ = other.request('account.php?op=forgot')
         self.assertEqual((303, 'index.php?op=timeout'), (status, headers['Location']))
-        self.assertIn('Login page', text(other.request('account.php?op=forgot')[2]))
+        self.assertRegex(other.request('account.php?op=forgot')[2], r'<a class="rz-wayout" href="home\.php[^"]*"[^>]* aria-label="Home">')
         # The old password no longer signs in; the new one does.
         self.assertEqual((303, 'index.php'), self.sign_in('RoundTripPlayer', PASSWORD)[1:])
         self.assertEqual((303, 'village.php'), self.sign_in('RoundTripPlayer', 'New recovered password')[1:])
@@ -485,7 +491,7 @@ class AccountRecoveryHttpTests(unittest.TestCase):
             thread.join(timeout=60)
         self.assertEqual([200, 400], sorted(answer[0] for answer in answers))
         winner = [i for i in range(2) if answers[i][0] == 200][0]
-        self.assertIn('Your password was changed.', text(answers[winner][2]))
+        self.assertIn(CHANGED, text(answers[winner][2]))
         self.assertExpired(answers[1 - winner], 'the second reset')
         self.assertEqual(int(before['authversion']) + 1, int(self.row(acctid)['authversion']))
         self.assertEqual((303, 'village.php'), self.sign_in('RaceReset', f'Racing new password {winner}')[1:])
@@ -540,14 +546,14 @@ class AccountRecoveryHttpTests(unittest.TestCase):
         status, headers, page = admin.request('account.php?op=reset')
         self.assertPage(status, headers, page)
         self.assertAccountHeaders(headers)
-        self.assertIn('Sign out first', text(page))
-        self.assertIn('This link is for another account than the one you are signed in as.', text(page))
+        self.assertIn('<h1 class="rz-title">Log Out First</h1>', page)
+        self.assertIn(OTHER, text(page))
         self.assertNotIn('name="pass1"', page)
         # The session's CSRF token, from a page that has a form; a POST changes nothing either.
         csrf = CSRF.search(admin.request('account.php?op=forgot')[2]).group(1)
         status, headers, page = admin.request('account.php?op=reset', {'csrf_token': csrf, 'pass1': 'Visitor new password', 'pass2': 'Visitor new password'})
         self.assertPage(status, headers, page)
-        self.assertIn('Sign out first', text(page))
+        self.assertIn(OTHER, text(page))
         self.assertEqual(before, self.row(acctid))
         self.assertEqual([{'used': None}], self.query('SELECT used FROM account_tokens WHERE tokenhash=SHA2(?,256)', [token]))
         restore = self.query('SELECT restorepage FROM accounts WHERE acctid=?', [self.admin])[0]['restorepage'] or ''
@@ -563,7 +569,7 @@ class AccountRecoveryHttpTests(unittest.TestCase):
         csrf, _ = self.reset_form(client)
         status, headers, done = client.request('account.php?op=reset', {'csrf_token': csrf, 'pass1': 'Staff new password', 'pass2': 'Staff new password'})
         self.assertPage(status, headers, done)
-        self.assertIn('Your password was changed.', text(done))
+        self.assertIn(CHANGED, text(done))
         for _ in range(50):
             if len(self.query("SELECT messageid FROM mail WHERE subject='Staff password reset by email'")) == 2:
                 break
@@ -635,7 +641,7 @@ class AccountRecoveryHttpTests(unittest.TestCase):
                 self.assertEqual(1, home.count("<a href='account.php?op=forgot'>Forgot your password?</a>"))
                 self.assertIn('Forgot your password? Ask for a link by email', text(failed))
                 self.assertEqual(1, failed.count('account.php?op=forgot'))
-                self.assertIn('Login or email address', text(page))
+                self.assertIn('Character name or email address', text(page))
                 self.assertIn('name="who"', page)
                 # The message, and its link, show once.
                 _, _, again = client.request('home.php')

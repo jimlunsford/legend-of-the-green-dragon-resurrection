@@ -830,6 +830,27 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-signup-login { margin-top: 12px; font-family: var(--font-ui); font-size: var(--size-ui); }
 .rz-refused { max-width: 440px; box-sizing: border-box; margin: 0 0 20px; padding: 12px 16px; border: 1px solid var(--damage); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.45; overflow-wrap: anywhere; }
 
+/*
+  The pages a mailed link opens (Maintenance task 50b, account.php): the words in the page's text color, then a form or
+  one wide gold button, as wide as its words above --breakpoint-phone and as wide as the card below it. A new password's
+  fields are sign-up's. What came of sending a link again stands over the words: a sent one with a plain edge, a refused
+  one in sign-up's box (.rz-refused). The picture is left off on a phone.
+*/
+.rz-account { overflow-wrap: anywhere; }
+.rz-account > :last-child { margin-bottom: 0; }
+.rz-account > .rz-lead + .rz-lead { margin-top: -12px; }
+.rz-account-form { display: grid; gap: 18px; max-width: 640px; margin: 0; font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
+.rz-account-form > * { min-width: 0; }
+.rz-account-form .rz-field { gap: 6px; }
+.rz-account-form .rz-field > label { padding: 0; color: var(--text); font-weight: var(--weight-ui-bold); }
+.rz-account-form .rz-field > input { box-sizing: border-box; width: 100%; }
+.rz-account-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; }
+.rz-account-bar > form { margin: 0; }
+.rz-content .rz-account .rz-button-big { display: inline-flex; align-items: center; justify-content: center; width: auto; min-height: 52px; margin: 0; padding: 0 28px; }
+.rz-account > .rz-refused, .rz-account-said { max-width: 640px; }
+.rz-account-said { box-sizing: border-box; margin: 0 0 20px; padding: 12px 16px; border: 1px solid var(--input-border); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.45; }
+.rz-account-hint { margin: 24px 0 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.6; }
+
 /* Character column. Each stat section is its own card; the signed-out online list sits in one card. */
 
 .rz-character-inner { display: flex; flex-direction: column; gap: 16px; }
@@ -1741,6 +1762,15 @@ a.hotmotd { color: var(--accent); }
   .rz-content:has(> .rz-signup) > .rz-scene { display: none; }
   .rz-signup, .rz-refused { max-width: none; }
   .rz-signup { gap: 18px; }
+  /* The pages a mailed link opens (Maintenance task 50b): no picture, a button the card's width, and a link in a
+     sentence as tall as a tap target without moving its lines. */
+  .rz-content:has(> .rz-account) > .rz-scene, .rz-main:has(> .rz-content > .rz-account) > .rz-scene { display: none; }
+  /* A player's card is its own again, with no picture to join. */
+  .rz-main:has(> .rz-content > .rz-account) > .rz-content { border-top: 1px solid var(--border); border-radius: var(--radius-panel); }
+  .rz-account-form, .rz-account > .rz-refused, .rz-account-said { max-width: none; }
+  .rz-account-bar > form { flex: 1 1 100%; }
+  .rz-content .rz-account .rz-button-big { width: 100%; padding: 0 12px; white-space: normal; }
+  .rz-account-hint a { padding: 14px 0; white-space: nowrap; }
   .rz-content .rz-askbar .button { flex: 1 1 100%; }
 
   .rz-header-inner, .rz-footer-inner { padding-left: var(--space-side-phone); padding-right: var(--space-side-phone); }

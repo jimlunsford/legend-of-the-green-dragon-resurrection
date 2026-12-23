@@ -701,7 +701,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         new = 'Synthetic recovered anonymous password'
         status, _, done = reader.request('account.php?op=reset', {**self.form(hops[1][3], 'account.php?op=reset'), 'pass1': new, 'pass2': new})
         self.assertEqual(200, status, text(done)[:800])
-        self.assertIn('Your password was changed. Sign in with it now.', text(done))
+        self.assertIn('Log in with your new password.', text(done))
         self.wait_for_mail(2)  # the link, then the notice that the password changed, sent once the page is complete
         hops = self.sign_in(reader, 'AnonRecover', new)
         self.assertSignedIn(hops, player)
@@ -736,7 +736,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         self.assertEqual(['account.php?op=open&t=' + token, 'account.php?op=confirm'], [hop[0] for hop in hops])
         status, _, confirmed = mailbox.request('account.php?op=confirm', self.form(hops[-1][3], 'account.php?op=confirm'))
         self.assertEqual(200, status, text(confirmed)[:800])
-        self.assertIn('is now verified for the account AnonPending', text(confirmed))
+        self.assertIn('belongs to <strong>AnonPending</strong> now.', confirmed)
         hops = self.sign_in(pending, 'AnonPending')
         self.assertSignedIn(hops, acctid)
 
@@ -795,7 +795,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         signin = self.form(home, 'login.php')
         status, _, body = self.assertRefusesEveryBadToken(browser, 'account.php?op=reset', reset, 'reset-password', reset['csrf_token'], signin['csrf_token'])
         self.assertEqual(200, status)
-        self.assertIn('Your password was changed. Sign in with it now.', text(body))
+        self.assertIn('Log in with your new password.', text(body))
         self.wait_for_mail(2)  # the link, then the notice that the password changed, sent once the page is complete
         # Resend and confirm: a sign-up that has not confirmed its address.
         self.mail.clear()
@@ -824,7 +824,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         signin = self.form(home, 'login.php')
         status, _, body = self.assertRefusesEveryBadToken(browser, 'account.php?op=confirm', confirm, 'confirm-link', confirm['csrf_token'], signin['csrf_token'])
         self.assertEqual(200, status)
-        self.assertIn('is now verified for the account AnonRefusedPending', text(body))
+        self.assertIn('belongs to <strong>AnonRefusedPending</strong> now.', body)
 
     def test_a_signed_in_post_with_an_anonymous_token_is_refused(self):
         # Jim's test 7: an anonymous token never authorizes a signed-in action. The player got the sign-out form's
@@ -854,11 +854,13 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
             with self.subTest(action=action, token=token[:8]):
                 status, _, body = browser.request(action, {**data, 'csrf_token': token})
                 self.assertEqual(403, status, text(body)[:500])
-                # Maintenance task 50: the petition says so in its own window; to a signed-in player login.php and account.php
-                # answer as they did.
+                # Maintenance task 50: the petition says so in its own window; to a signed-in player login.php answers as it
+                # did. Since task 50b account.php gives the small page, with Try Again to the form.
                 if action.startswith('petition'):
                     self.assertTooOld(status, body, 'petition', action, data)
-                elif action.startswith(('login', 'account')):
+                elif action.startswith('account'):
+                    self.assertTooOld(status, body, 'forgot-password', action, data)
+                elif action.startswith('login'):
                     self.assertEqual(PLAIN, body)
                 self.assertEqual(before, stored())
                 self.assertEqual([session], self.files())

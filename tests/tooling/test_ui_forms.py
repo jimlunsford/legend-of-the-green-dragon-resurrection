@@ -400,6 +400,21 @@ class PhoneTablesTest(unittest.TestCase):
         self.assertIn('max-width: none;', self.phone_rule('.rz-signup, .rz-refused'))
         self.assertNotIn('<table', (ROOT / 'create.php').read_text())
 
+    def test_the_pages_a_mailed_link_opens(self):
+        """Maintenance task 50b (approved by Jim on 2026-12-22 and 2026-12-23): account.php. A button is as wide as its
+        words, and as wide as the card on a phone, where the picture is left off and a player's card keeps its own edge;
+        a field is sign-up's, as wide as the form with its label over it."""
+        css = self.outside
+        for rule in ('.rz-account-form { display: grid; gap: 18px; max-width: 640px;', '.rz-account-form .rz-field > input { box-sizing: border-box; width: 100%; }',
+                     '.rz-content .rz-account .rz-button-big { display: inline-flex; align-items: center; justify-content: center; width: auto;',
+                     '.rz-account-said { box-sizing: border-box;', 'border: 1px solid var(--input-border);',
+                     '.rz-account-hint { margin: 24px 0 0; color: var(--muted);'):
+            self.assertIn(rule, css, rule)
+        self.assertIn('display: none;', self.phone_rule('.rz-content:has(> .rz-account) > .rz-scene, .rz-main:has(> .rz-content > .rz-account) > .rz-scene'))
+        self.assertIn('border-top: 1px solid var(--border);', self.phone_rule('.rz-main:has(> .rz-content > .rz-account) > .rz-content'))
+        self.assertIn('width: 100%;', self.phone_rule('.rz-content .rz-account .rz-button-big'))
+        self.assertIn('padding: 14px 0;', self.phone_rule('.rz-account-hint a'))
+
     def test_player_lists_fit_the_screen(self):
         for path, text in self.FIT.items():
             self.assertIn(text, (ROOT / path).read_text(), path)
