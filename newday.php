@@ -35,6 +35,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['setrace']) || isset(
 
 if (array_key_exists('resurrection', $_GET) && $session['user']['race'] &&
     $session['user']['race'] !== RACE_UNKNOWN && $session['user']['specialty'] !== '') {
+    // The words of a choice made on the way to Ramius stand over his form (Maintenance task 51).
+    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        require_once 'lib/newday_page.php';
+        rawoutput(resurrection_day_choice_html());
+    }
     resurrection_ramius('resurrection');
 }
 
@@ -49,4 +54,3 @@ if (httpget('resurrection') !== 'true' && $session['user']['race'] &&
 $resline = httpget('resurrection') === 'true' ? '&resurrection=true' : '';
 if (!$session['user']['race'] || $session['user']['race'] === RACE_UNKNOWN) require_once 'lib/newday/setrace.php';
 else require_once 'lib/newday/setspecialty.php';
-page_footer();

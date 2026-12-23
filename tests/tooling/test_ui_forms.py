@@ -402,18 +402,38 @@ class PhoneTablesTest(unittest.TestCase):
 
     def test_the_pages_a_mailed_link_opens(self):
         """Maintenance task 50b (approved by Jim on 2026-12-22 and 2026-12-23): account.php. A button is as wide as its
-        words, and as wide as the card on a phone, where the picture is left off and a player's card keeps its own edge;
-        a field is sign-up's, as wide as the form with its label over it."""
+        words, and as wide as the card on a phone; a field is sign-up's, as wide as the form with its label over it. Since
+        maintenance task 51 no picture and a player's card with its own edge at every width (before: on a phone only)."""
         css = self.outside
         for rule in ('.rz-account-form { display: grid; gap: 18px; max-width: 640px;', '.rz-account-form .rz-field > input { box-sizing: border-box; width: 100%; }',
                      '.rz-content .rz-account .rz-button-big { display: inline-flex; align-items: center; justify-content: center; width: auto;',
                      '.rz-account-said { box-sizing: border-box;', 'border: 1px solid var(--input-border);',
-                     '.rz-account-hint { margin: 24px 0 0; color: var(--muted);'):
+                     '.rz-account-hint { margin: 24px 0 0; color: var(--muted);',
+                     '.rz-content:has(> .rz-account) > .rz-scene, .rz-main:has(> .rz-content > .rz-account) > .rz-scene { display: none; }',
+                     '.rz-main:has(> .rz-content > .rz-account) > .rz-content { border-top: 1px solid var(--border); border-radius: var(--radius-panel); }'):
             self.assertIn(rule, css, rule)
-        self.assertIn('display: none;', self.phone_rule('.rz-content:has(> .rz-account) > .rz-scene, .rz-main:has(> .rz-content > .rz-account) > .rz-scene'))
-        self.assertIn('border-top: 1px solid var(--border);', self.phone_rule('.rz-main:has(> .rz-content > .rz-account) > .rz-content'))
         self.assertIn('width: 100%;', self.phone_rule('.rz-content .rz-account .rz-button-big'))
         self.assertIn('padding: 14px 0;', self.phone_rule('.rz-account-hint a'))
+
+    def test_the_first_day_and_every_new_day(self):
+        """Maintenance task 51 (approved by Jim on 2026-12-22): newday.php's pages. Two race cards a row and three specialty
+        cards, one a row on a phone, where the gold button is as wide as the card; each button at its card's foot."""
+        for rule in ('.rz-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));', '.rz-choices-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }',
+                     '.rz-choice > form { margin: auto 0 0; }', '.rz-content .rz-choice .button { width: 100%;', '.rz-content .rz-daybar .rz-button-big { width: auto;'):
+            self.assertIn(rule, self.outside, rule)
+        self.assertIn('grid-template-columns: minmax(0, 1fr);', self.phone_rule('.rz-choices, .rz-choices-three'))
+        self.assertIn('width: 100%;', self.phone_rule('.rz-content .rz-daybar .rz-button-big'))
+
+    def test_a_phones_card_has_12px_at_its_sides_on_a_players_page(self):
+        """Maintenance task 51 (approved by Jim on 2026-12-22): --space-card-phone-player, on a signed-in player's page only;
+        every other card keeps --space-card-phone, and what reaches the card's edge follows whichever it is in."""
+        card = self.phone_rule('.rz-content')
+        self.assertIn('--card-side: var(--space-card-phone);', card)
+        self.assertIn('padding: var(--space-card-phone) var(--card-side);', card)
+        self.assertIn('.rz-main-player > .rz-content { --card-side: var(--space-card-phone-player); }', self.phone)
+        fit = self.phone_rule('.rz-content table.rz-fit, .rz-content .rz-fit > table')
+        for value in ('width: calc(100% + 2 * (var(--card-side) - 8px));', 'margin-left: calc(8px - var(--card-side));', 'margin-right: calc(8px - var(--card-side));'):
+            self.assertIn(value, fit, value)
 
     def test_player_lists_fit_the_screen(self):
         for path, text in self.FIT.items():

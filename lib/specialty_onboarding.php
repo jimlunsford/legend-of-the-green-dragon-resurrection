@@ -33,17 +33,10 @@ function resurrection_specialty_context(array $choices): string {
     return hash('sha256', json_encode([$state,$choices,resurrection_specialty_preferences($choices)], JSON_THROW_ON_ERROR));
 }
 
-function resurrection_specialty_form(string $specialty): void {
-    global $resline;
-    $choices = resurrection_specialty_choices();
-    if (!isset($choices[$specialty])) return;
-    $url = 'newday.php?continue=1' . $resline;
-    addnav('', $url);
-    rawoutput('<form method="POST" action="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' .
-        resurrection_action_fields('specialty-onboarding', resurrection_specialty_context($choices)) .
-        '<input type="hidden" name="onboarding" value="specialty"><input type="hidden" name="setspecialty" value="' .
-        htmlspecialchars($specialty, ENT_QUOTES, 'UTF-8') . '"><button class="button">' .
-        htmlspecialchars(translate_inline(['DA'=>'Dark Arts','MP'=>'Mystical Powers','TS'=>'Thieving Skills'][$specialty]), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button></form>');
+/** The fields of a specialty's own form, or of the one Continue when no specialty module is active (RESURRECTION_SPECIALTY_FALLBACK). */
+function resurrection_specialty_fields(string $specialty, string $context): string {
+    return resurrection_action_fields('specialty-onboarding', $context) . '<input type="hidden" name="onboarding" value="specialty">' .
+        '<input type="hidden" name="setspecialty" value="' . htmlspecialchars($specialty, ENT_QUOTES, 'UTF-8') . '">';
 }
 
 /**
@@ -80,23 +73,23 @@ function resurrection_specialty_eligible(): void {
     }
 }
 
-/** Shared HTTP choice boundary; shipped hooks retain their story and runtime. */
-function resurrection_specialty_onboarding(): void {
-    global $session, $resline;
+/**
+ * Shared HTTP choice boundary; shipped hooks retain their story and runtime. A good choice answers with a 303 to
+ * newday.php, whose page shows what its hook printed (Maintenance task 51); when it leaves nothing to choose and a day
+ * is due, the same press begins that day (resurrection_newday_after_choice()).
+ */
+function resurrection_specialty_onboarding(): never {
     try {
         resurrection_specialty_eligible();
         $choices = resurrection_specialty_choices();
         $context = resurrection_specialty_context($choices);
-        // With no specialty module active, 1.1.2 made the player a student of the mystical powers and went on
-        // (lib/newday/setspecialty.php, "No Specialties Installed"); so does this page, by its one Continue (Phase 6 task 28).
-        page_header($choices === [] ? 'No Specialties Installed' : 'A little history about yourself');
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             resurrection_consume_action('specialty-onboarding', $context);
             if (array_diff(array_keys($_POST), ['csrf_token','action_token','onboarding','setspecialty']) !== [] ||
                 array_diff(array_keys($_GET), ['continue','resurrection','c']) !== []) throw new InvalidArgumentException('Unexpected field.');
             \Resurrection\Http\Input::choice($_POST, 'onboarding', ['specialty'], '');
             $specialty = \Resurrection\Http\Input::choice($_POST, 'setspecialty', $choices === [] ? [RESURRECTION_SPECIALTY_FALLBACK] : array_keys($choices), '');
-            resurrection_player_mutation(function () use ($specialty, $context) {
+            $words = resurrection_day_printed(static fn () => resurrection_player_mutation(function () use ($specialty, $context) {
                 global $session;
                 resurrection_specialty_eligible();
                 $locked = resurrection_specialty_choices(true);
@@ -114,21 +107,15 @@ function resurrection_specialty_onboarding(): void {
                     set_module_pref($key, $value, $locked[$specialty]);
                 }
                 modulehook('set-specialty', [], false, $locked[$specialty]);
-            });
-            // The fallback has no specialty's story to show: on to the rest of the new day, as 1.1.2's one Continue went.
-            if ($choices === []) redirect('newday.php?continue=1' . $resline, 'No specialty module active.');
-            addnav('Continue', 'newday.php?continue=1' . $resline);
+            }));
         } elseif ($_SERVER['REQUEST_METHOD'] === 'GET') {
-            if ($choices === []) {
-                output('Since there are no suitable specialties available, we\'ll make you a student of the mystical powers and get on with it.');
-                require_once __DIR__ . '/race_onboarding.php';
-                resurrection_onboarding_fallback_form('specialty', 'setspecialty', RESURRECTION_SPECIALTY_FALLBACK, $context);
-            } else {
-                output('What do you recall doing as a child?`n`n');
-                foreach ($choices as $module) modulehook('choose-specialty', [], false, $module);
-            }
+            // With no specialty module active, 1.1.2 made the player a student of the mystical powers and went on
+            // (lib/newday/setspecialty.php, "No Specialties Installed"); so does this page, by its one Continue, a POST
+            // form (Phase 6 task 28).
+            resurrection_newday_show('specialty', $choices, static fn (string $specialty): string => resurrection_specialty_fields($specialty, $context));
         } else {
             resurrection_require_post();
+            exit;
         }
     } catch (InvalidArgumentException $error) {
         resurrection_newday_refuse(400, 'Invalid specialty selection.');
@@ -137,5 +124,6 @@ function resurrection_specialty_onboarding(): void {
     } catch (Throwable $error) {
         \Resurrection\Http\FailureLog::record($error); resurrection_newday_refuse(500, 'Specialty selection was not completed. Nothing was changed.');
     }
-    page_footer();
+    // Outside the try: the choice is made, and nothing after it may say that it is not.
+    resurrection_newday_after_choice('specialty', $specialty, $words);
 }

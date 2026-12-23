@@ -68,6 +68,13 @@ PART_KEYS = {
     'signupfield': {'bad', 'label', 'type', 'name', 'attributes', 'note', 'id'}, 'fieldhelp': {'id', 'text'}, 'fieldwhy': {'id', 'text'},
     'signuppick': {'bad', 'attributes', 'label', 'female', 'femalechecked', 'male', 'malechecked', 'note'},
     'signupend': {'button', 'link', 'text'},
+    # The first day and every new day (Maintenance task 51): resurrection_day_part() in lib/newday_page.php.
+    'choicewords': {'art', 'words'}, 'choices': {'three', 'cards'}, 'choice': {'art', 'name', 'gives', 'story', 'skills', 'action', 'fields', 'button'},
+    'choiceart': {'src', 'width', 'height'}, 'choicegives': {'icon', 'text'}, 'choiceskills': {'skills'}, 'choiceskill': {'name', 'text'},
+    'dayicon': {'src', 'size'}, 'dayform': {'action', 'fields', 'button'}, 'daytwo': {'text', 'note'}, 'dayslept': {'title', 'items', 'where'},
+    'daysleptitem': {'icon', 'subject'}, 'dayfirst': {'title', 'items'}, 'dayfirstitem': {'what', 'why'}, 'daylist': {'rows'},
+    'dayrow': {'icon', 'number', 'words', 'note'}, 'daybar': {'button', 'more'}, 'dayway': {'link', 'accesskey', 'text'},
+    'daymore': {'link', 'attributes', 'text'}, 'daystory': {'words'},
 }
 # The tags page_header(), page_footer(), popup_header() and popup_footer() fill in the frame parts, and the four ad
 # slots modules fill through the footer hooks (1.1.2's {headerad}, {navad}, {verticalad}, {bodyad}).
@@ -119,6 +126,9 @@ def parts_the_code_uses(sources):
             used.setdefault(part, set()).add(name)
         # Home's and the invitation's, through theirs (Maintenance task 49), which falls back the same way.
         for part in re.findall(r'''resurrection_getting_in_part\(\s*["']([A-Za-z0-9_]+)["']''', text):
+            used.setdefault(part, set()).add(name)
+        # The first day's and every new day's, through theirs (Maintenance task 51), which falls back the same way.
+        for part in re.findall(r'''resurrection_day_part\(\s*["']([A-Za-z0-9_]+)["']''', text):
             used.setdefault(part, set()).add(name)
     return {part: sorted(files) for part, files in used.items()}
 

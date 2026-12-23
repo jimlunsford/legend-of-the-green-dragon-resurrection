@@ -160,6 +160,26 @@ final class SafeFrame
 <!--!fieldwhy--><p class="rz-why" id="{id}">{text}</p>
 <!--!signuppick--><fieldset class="rz-pickone{bad}" role="radiogroup"{attributes}><legend>{label}</legend><div class="rz-pick"><label><input type="radio" name="sex" value="1" required{femalechecked}>{female}</label><label><input type="radio" name="sex" value="0" required{malechecked}>{male}</label></div>{note}</fieldset>
 <!--!signupend--><input type="submit" class="button rz-button-primary rz-button-big" value="{button}"></form><a class="rz-quietlink rz-signup-login" href="{link}">{text}</a>
+<!--!choicewords--><div class="rz-gained">{art}<div>{words}</div></div>
+<!--!choices--><ul class="rz-choices{three}">{cards}</ul>
+<!--!choice--><li class="rz-choice"><div class="rz-choice-top">{art}<div><h2>{name}</h2>{gives}</div></div><div class="rz-story">{story}</div>{skills}<form method="POST" action="{action}">{fields}<button class="button">{button}</button></form></li>
+<!--!choiceart--><img class="rz-choice-art" src="{src}" alt="" width="{width}" height="{height}">
+<!--!choicegives--><p class="rz-gives">{icon}{text}</p>
+<!--!choiceskills--><ul class="rz-skills">{skills}</ul>
+<!--!choiceskill--><li><b>{name}</b> <span>{text}</span></li>
+<!--!dayicon--><img src="{src}" alt="" width="{size}" height="{size}">
+<!--!dayform--><div class="rz-next"><form method="POST" action="{action}">{fields}<button class="button rz-button-primary">{button}</button></form></div>
+<!--!daytwo--><span class="rz-two"><b>{text}</b> <small>{note}</small></span>
+<!--!dayslept--><section class="rz-day-part"><h2>{title}</h2><ul class="rz-slept">{items}</ul><p class="rz-hint">{where}</p></section>
+<!--!daysleptitem--><li>{icon}<span>{subject}</span></li>
+<!--!dayfirst--><section class="rz-day-part"><h2>{title}</h2><ol class="rz-first">{items}</ol></section>
+<!--!dayfirstitem--><li><b>{what}</b> <span>{why}</span></li>
+<!--!daylist--><ul class="rz-today">{rows}</ul>
+<!--!dayrow--><li>{icon}<div><b>{number}</b> <span>{words}</span></div><p>{note}</p></li>
+<!--!daybar--><div class="rz-daybar">{button}{more}</div>
+<!--!dayway--><a href="{link}"{accesskey} class="button rz-button-primary rz-button-big">{text}</a>
+<!--!daymore--><a class="rz-quietlink" href="{link}"{attributes}>{text}</a>
+<!--!daystory--><div class="rz-daystory">{words}</div>
 <!--!phonehead--><div class="rz-phonehead"><div class="rz-phonehead-top">{portrait}<div class="rz-phonehead-id"><p class="rz-phonehead-name">{name}</p><p class="rz-phonehead-sub">{subtitle}</p></div><div class="rz-phonehead-mail">{mail}</div></div><div class="rz-phonehead-bars">{bars}</div></div>
 <!--!phoneportrait--><img class="rz-phonehead-img" src="{src}" alt="{alt}" width="{width}" height="{height}">
 <!--!phonebar--><div class="rz-phonebar rz-phonebar-{kind}"><div class="rz-phonebar-text"><span class="rz-phonebar-label">{icon}{label}</span><span class="rz-phonebar-value">{value}</span></div><div class="rz-phonebar-track" aria-hidden="true"><div class="rz-phonebar-fill rz-fill-{percent}"></div></div></div>

@@ -9,6 +9,9 @@ require_once __DIR__ . '/../src/Game/TransmutationState.php';
 require_once __DIR__ . '/../src/Game/Expression.php';
 use Resurrection\Game\NewDayState;
 
+/** The bundled specialties and their modules. */
+const RESURRECTION_SPECIALTY_MODULES = ['DA' => 'specialtydarkarts', 'MP' => 'specialtymysticpower', 'TS' => 'specialtythiefskills'];
+
 /**
  * The way out of a refusal on newday.php (Phase 6 task 27, no dead ends): back to the new day (its GET shows the
  * question or form the player is at: Dragon Points, race, specialty, the new day; with resurrection=true, Ramius's), or
@@ -29,7 +32,20 @@ function resurrection_newday_way(): ?array {
 
 /** A refusal on newday.php in the game's frame (Phase 6 task 27): the same status and message, with the way out. */
 function resurrection_newday_refuse(int $status, string $message): never {
-    resurrection_refuse_page($status, $message, 'It is a new day!', $message, resurrection_newday_way());
+    resurrection_refuse_page($status, $message, 'Not Now', $message, resurrection_newday_way());
+}
+
+/**
+ * Spend the New Day form's one-use token: resurrection_consume_action(), with the way back to the new day in the refusal,
+ * so that a second press of Begin Your Day leads to the day the first one began (Maintenance task 51).
+ */
+function resurrection_newday_consume(string $context): void {
+    resurrection_require_post();
+    try {
+        \Resurrection\Security\ActionToken::consume($_SESSION, 'normal-newday', $context, $_POST['action_token'] ?? null);
+    } catch (DomainException) {
+        resurrection_refuse_action(409, 'Expired or repeated action.', resurrection_newday_way());
+    }
 }
 
 /** Read authoritative sources afresh; never invoke gameplay hooks while issuing a form.
@@ -146,15 +162,203 @@ function resurrection_newday_master_fight_kept(): bool {
     return is_array($state) && is_array($state['options'] ?? null) && ($state['options']['type'] ?? null) === 'train';
 }
 
-function resurrection_newday_continue(): void {
-    global $session;
-    $route = cmd_sanitize((string)$session['user']['restorepage']);
-    if ($route === '' || preg_match('/^(?:newday|badnav|graveyard)\.php/', $route)) $route = 'village.php';
-    addnav('Continue', $route);
+// ---------------------------------------------------------------------------------------------------------------------
+// What a choice or a day printed, kept for the page after it (Maintenance task 51): $_SESSION['newday_page'], for one
+// account and one game day, replaced by the next. It is never a reason to do anything, only something to show, and a
+// page without it still works.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** The page's output so far, whole: every tag a color code left open is closed, and the page's output starts again empty. */
+function resurrection_day_take(): string {
+    global $output, $nestedtags;
+    $html = (string)$output;
+    foreach (['font' => 'span', 'b' => 'b', 'i' => 'i', 'h' => 'em', 'div' => 'div', '<' => 'div', '>' => 'div'] as $key => $tag) {
+        if (!empty($nestedtags[$key])) $html .= "</$tag>";
+    }
+    $nestedtags = [];
+    $output = '';
+    return $html;
 }
 
-function resurrection_newday_daily(): void {
-    global $session, $baseaccount, $playermount, $companions;
+/**
+ * What $print printed, as output() encoded it. The page's own output is as it was afterwards, also when $print throws.
+ *
+ * @param callable(): mixed $print
+ */
+function resurrection_day_printed(callable $print): string {
+    global $output, $nestedtags;
+    [$before, $open] = [$output, $nestedtags];
+    [$output, $nestedtags] = ['', []];
+    try {
+        $print();
+        return resurrection_day_take();
+    } finally {
+        [$output, $nestedtags] = [$before, $open];
+    }
+}
+
+/** A printed text without the line breaks around it; the ones inside it stay. */
+function resurrection_day_trim(string $html): string {
+    return (string)preg_replace('#\A(?:\s|<br>)+|(?:\s|<br>)+\z#', '', $html);
+}
+
+/**
+ * Keep $page for the player's next page of newday.php, bound to this account, this game day and where the character
+ * stands. It replaces what was kept.
+ *
+ * @param array<string, mixed> $page
+ */
+function resurrection_day_keep(array $page): void {
+    $_SESSION['newday_page'] = $page + resurrection_day_binding();
+}
+
+/** @return array<string, string> */
+function resurrection_day_binding(): array {
+    global $session;
+    $bound = ['day' => gmdate('Y-m-d', gametime())];
+    foreach (['acctid', 'race', 'specialty', 'dragonkills', 'age'] as $key) $bound[$key] = (string)$session['user'][$key];
+    return $bound;
+}
+
+/**
+ * What is kept for this account on this game day, or null. Anything else is forgotten.
+ *
+ * @return array<string, mixed>|null
+ */
+function resurrection_day_kept(): ?array {
+    $kept = $_SESSION['newday_page'] ?? null;
+    if (!is_array($kept)) return null;
+    foreach (resurrection_day_binding() as $key => $value) {
+        if (($kept[$key] ?? null) === $value) continue;
+        unset($_SESSION['newday_page']);
+        return null;
+    }
+    return $kept;
+}
+
+/**
+ * The choice kept for the next page: which question it answered, what was chosen and the words its hook printed.
+ *
+ * @return array{question: string, value: string, words: string}|null
+ */
+function resurrection_day_choice(): ?array {
+    $kept = resurrection_day_kept();
+    return isset($kept['choice']) && !isset($kept['turnstoday']) ? $kept['choice'] : null;
+}
+
+/** Keep a choice's words for the next page, whichever it is; one that printed nothing leaves nothing kept. */
+function resurrection_day_keep_choice(string $question, string $value, string $words): void {
+    $words = resurrection_day_trim($words);
+    unset($_SESSION['newday_page']);
+    if ($words !== '') resurrection_day_keep(['choice' => ['question' => $question, 'value' => $value, 'words' => $words]]);
+}
+
+/** The answer to a good choice and to a begun day: a 303 to newday.php, with resurrection=true where the request had it. */
+function resurrection_day_next(): never {
+    resurrection_day_stay();
+    resurrection_done_go('newday.php' . (httpget('resurrection') === 'true' ? '?resurrection=true' : ''));
+}
+
+/** The page may be opened again: a reload, and its own form once more. */
+function resurrection_day_stay(): void {
+    $ramius = httpget('resurrection') === 'true';
+    addnav('', 'newday.php' . ($ramius ? '?resurrection=true' : ''));
+    addnav('', 'newday.php?continue=1' . ($ramius ? '&resurrection=true' : ''));
+}
+
+/**
+ * Draw one of lib/newday_page.php's pages (resurrection_day_<page>_page()), which ends the request. Loaded only here, so
+ * that a request that answers with a redirect draws nothing.
+ */
+function resurrection_newday_show(string $page, mixed ...$with): never {
+    require_once __DIR__ . '/newday_page.php';
+    ('resurrection_day_' . $page . '_page')(...$with);
+    exit;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The day.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Begin the due day: the one path, for Begin Your Day and for the choice that leaves nothing more to choose. The caller
+ * has spent a one-use token in this request and worked out $context from resurrection_newday_sources(); everything is
+ * read again and compared under the locks, in the day's own transaction. What the day printed is kept for its page.
+ */
+function resurrection_newday_begin(string $context): void {
+    global $session;
+    $choice = resurrection_day_choice();
+    $day = [];
+    resurrection_day_printed(function () use ($context, &$day): void {
+        resurrection_player_mutation(function () use ($context, &$day): void {
+            global $session, $baseaccount, $playermount;
+            $sources = resurrection_newday_sources(true);
+            resurrection_newday_validate();
+            if (!resurrection_newday_eligible() || resurrection_newday_context($sources) !== $context) throw new DomainException('Daily state changed.');
+            $today = gmdate('Y-m-d', gametime());
+            $turnsperday = NewDayState::integer(getsetting('turns',10));
+            $mininterest = NewDayState::rate(getsetting('mininterest',1))/100 + 1;
+            $maxinterest = NewDayState::rate(getsetting('maxinterest',10))/100 + 1;
+            $dailypvpfights = NewDayState::integer(getsetting('pvpday',3));
+            modulehook('newday-intercept', []);
+            $day['before'] = resurrection_day_take();
+            require __DIR__ . '/newday_daily_outcomes.php';
+            $day['story'] = resurrection_day_take();
+            restore_buff_fields();
+            resurrection_newday_validate();
+            $session['user']['lastnewday'] = $today;
+            if (gmdate('Y-m-d', gametime()) !== $today) throw new DomainException('Game day changed during reset.');
+            $day += resurrection_newday_numbers();
+        });
+    });
+    resurrection_day_keep($day + ['choice' => $choice, 'first' => (int)$session['user']['dragonkills'] === 0 && (int)$session['user']['age'] === 1]);
+}
+
+/**
+ * What the day's page says of the character once the day and its modules are done, beside what
+ * lib/newday_daily_outcomes.php put in $day itself. Reads only.
+ *
+ * @return array<string, mixed>
+ */
+function resurrection_newday_numbers(): array {
+    global $session;
+    $user = $session['user'];
+    $module = RESURRECTION_SPECIALTY_MODULES[$user['specialty']];
+    return ['turns' => (int)$user['turns'], 'hitpoints' => (int)$user['hitpoints'], 'maxhitpoints' => (int)$user['maxhitpoints'],
+        'spirits' => (int)$user['spirits'], 'specialty' => (string)$user['specialty'],
+        'uses' => is_module_active($module) ? (int)get_module_pref('uses', $module) : null];
+}
+
+/**
+ * After a good choice of a race or a specialty, which has committed in its own transaction: keep the words its hook
+ * printed, begin the day when nothing more is to be chosen and one is due, and go to newday.php. The choice's one-use
+ * token, spent in this same request, is what authorizes the day, which runs in its own transaction with every check of
+ * its own. A day that cannot begin leaves the choice as it is and writes nothing: the page is A New Day Awaits. Ramius's
+ * resurrection (resurrection=true) goes on to his own form.
+ */
+function resurrection_newday_after_choice(string $question, string $value, string $words): never {
+    global $session, $baseaccount;
+    resurrection_day_keep_choice($question, $value, $words);
+    if (httpget('resurrection') !== 'true' && $session['user']['specialty'] !== '' && $session['user']['race'] && $session['user']['race'] !== RACE_UNKNOWN) {
+        if (!defined('RESURRECTION_NEWDAY_PRESENTATION')) define('RESURRECTION_NEWDAY_PRESENTATION', true);
+        // common.php makes alive a boolean, and the choice's commit handed it on; the day compares the account with its
+        // stored row, where it is 0 or 1.
+        $baseaccount = array_map(static fn (mixed $stored): mixed => is_bool($stored) ? (int)$stored : $stored, $baseaccount);
+        tlschema('newday');
+        try {
+            resurrection_newday_validate();
+            if (resurrection_newday_eligible()) resurrection_newday_begin(resurrection_newday_context(resurrection_newday_sources()));
+        } catch (DomainException | InvalidArgumentException) {
+            // The day's own checks refuse it now; its page says so, or offers it again.
+        } catch (Throwable $error) {
+            \Resurrection\Http\FailureLog::record($error);
+        }
+        tlschema();
+    }
+    resurrection_day_next();
+}
+
+function resurrection_newday_daily(): never {
     define('RESURRECTION_NEWDAY_PRESENTATION', true);
     tlschema('newday');
     try {
@@ -162,44 +366,19 @@ function resurrection_newday_daily(): void {
         $sources = resurrection_newday_sources();
         $context = resurrection_newday_context($sources);
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            resurrection_consume_action('normal-newday', $context);
+            resurrection_newday_consume($context);
             if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/x-www-form-urlencoded') throw new InvalidArgumentException('Invalid encoding.');
             \Resurrection\Game\DragonPointState::transport((string)file_get_contents('php://input'), $_POST);
             if (array_diff(array_keys($_POST), ['csrf_token','action_token','newday']) !== [] || ($_POST['newday'] ?? null) !== 'normal' ||
                 array_diff(array_keys($_GET), ['continue','c']) !== []) throw new InvalidArgumentException('Invalid daily form.');
-            resurrection_player_mutation(function () use ($context): void {
-                global $session, $baseaccount, $playermount;
-                $sources = resurrection_newday_sources(true);
-                resurrection_newday_validate();
-                if (!resurrection_newday_eligible() || resurrection_newday_context($sources) !== $context) throw new DomainException('Daily state changed.');
-                $day = gmdate('Y-m-d', gametime());
-                $turnsperday = NewDayState::integer(getsetting('turns',10));
-                $mininterest = NewDayState::rate(getsetting('mininterest',1))/100 + 1;
-                $maxinterest = NewDayState::rate(getsetting('maxinterest',10))/100 + 1;
-                $dailypvpfights = NewDayState::integer(getsetting('pvpday',3));
-                modulehook('newday-intercept', []);
-                require __DIR__ . '/newday_daily_outcomes.php';
-                restore_buff_fields();
-                resurrection_newday_validate();
-                $session['user']['lastnewday'] = $day;
-                if (gmdate('Y-m-d', gametime()) !== $day) throw new DomainException('Game day changed during reset.');
-            });
-            page_header('It is a new day!');
-            resurrection_newday_continue();
-            page_footer();
-        }
-        if ($_SERVER['REQUEST_METHOD'] !== 'GET') resurrection_newday_refuse(405, 'Use a New Day form.');
-        page_header('It is a new day!');
-        if (resurrection_newday_eligible()) {
-            $url = 'newday.php?continue=1'; addnav('', $url);
-            output('A new day awaits you. Begin your day to restore your daily adventures.`n');
-            rawoutput('<form method="POST" action="'.$url.'">'.resurrection_action_fields('normal-newday', $context).
-                '<input type="hidden" name="newday" value="normal"><button class="button">Begin New Day</button></form>');
+            resurrection_newday_begin($context);
+        } elseif ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+            resurrection_newday_refuse(405, 'Use a New Day form.');
+        } elseif (resurrection_newday_eligible()) {
+            resurrection_newday_show('waiting', resurrection_action_fields('normal-newday', $context) . '<input type="hidden" name="newday" value="normal">');
         } else {
-            output('Your normal New Day is already complete for this game day.`n');
-            resurrection_newday_continue();
+            resurrection_newday_show('begun');
         }
-        page_footer();
     } catch (InvalidArgumentException $error) {
         resurrection_newday_refuse(400, 'Invalid New Day form. Nothing was changed.');
     } catch (DomainException $error) {
@@ -207,4 +386,6 @@ function resurrection_newday_daily(): void {
     } catch (Throwable $error) {
         \Resurrection\Http\FailureLog::record($error); resurrection_newday_refuse(500, 'New Day was not completed. Nothing was changed.');
     }
+    // Outside the try: the day has begun, and nothing after it may say that it has not.
+    resurrection_day_next();
 }

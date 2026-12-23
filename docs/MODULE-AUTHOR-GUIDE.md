@@ -257,6 +257,24 @@ function mymodule_bought(int $price){
 }
 ```
 
+### What your new day hook prints
+
+Since maintenance task 51 a choice of a race or a specialty and a begun day answer with a redirect, and the page after it
+shows what the hooks printed. For `setrace`, `set-specialty`, `newday-intercept`, `pre-newday` and `newday`:
+
+- Print with `output()` as before. Your lines stand whole on the page after, in the order they were printed: a choice's in
+  a box or as the story, a day's under its list and its button. A tag a color code left open is closed for you.
+- Your hook runs once, inside the transaction, and never to draw a page: a reload shows the kept lines again. They are kept
+  in the session for this player and this game day only.
+- Do not call `page_header()`, `addnav()` or `page_footer()` there: there is no page yet, and the title is the page's.
+- `newday` and `pre-newday` get `turnstoday`, and since 1.1.2 a module adds its part as `, My Module: 2`. The page's list
+  shows it under the forest fights as "2 from My Module", or "1 lost to My Module" for a negative one, as plain text. Use a
+  label with no comma or colon in it, and add the same number to `$session['user']['turns']`: when the parts do not add up
+  to the turns the day ended on, or one cannot be read, the list shows the number alone. A part of 0 is not shown.
+
+`chooserace` and `choose-specialty` run when the question is drawn, for the bundled modules only: they print their own words,
+and the page adds the card, the button and its form.
+
 ### A staff page of your own: the staff shell
 
 Since maintenance task 13 every page only staff can open renders in the staff shell (`lib/staff_shell.php`; the design

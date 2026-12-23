@@ -1,6 +1,6 @@
 """Real loopback application requests against the preceding clean CI install."""
 import base64
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import hashlib
 import html
 from html.parser import HTMLParser
@@ -48,10 +48,11 @@ def page_navs(body):
     """A page's navigation links, in its order: the menu's rows. Since maintenance task 47 a page whose only link is its way
     out has no menu: that link, beside the title, is then the page's one nav. With a menu the way out beside the title is
     one of the menu's rows, the same address, so it is no second nav, and that is checked here. Since maintenance task 48 a
-    refusal's way out is the small page's wide button, once, and never also beside the title or in the menu."""
+    refusal's way out is the small page's wide button, once, and never also beside the title or in the menu; since
+    maintenance task 51 a day's page has its way on as its gold button, held the same way."""
     rows = [html.unescape(link) for link in re.findall(r'<a href="([^"#]+)"[^>]*class="rz-navitem nav"', body)]
     ways = [html.unescape(link) for link in re.findall(r'<a class="rz-wayout" href="([^"#]+)"', body)]
-    wide = [html.unescape(link) for link in re.findall(r'<div class="rz-next"><a href="([^"#]+)"[^>]* class="button rz-button-primary">', body)]
+    wide = [html.unescape(link) for link in re.findall(r'<div class="rz-(?:next|daybar)"><a href="([^"#]+)"[^>]* class="button rz-button-primary(?: rz-button-big)?">', body)]
     if wide:
         if len(wide) > 1 or ways or wide[0] in rows: raise AssertionError(f'the wide button {wide} is not the one way out: {ways}, {rows}')
         return rows + wide
@@ -896,7 +897,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
                         if data['csrf_token'] is None: del data['csrf_token']
                         self.assertEqual(403,adversarial(url,data)[0]); self.assertEqual(before,state())
                     forms,_=form()
-                    self.assertEqual(200,call(url,forms[spec])[0]); after=state()
+                    self.assertEqual((303,''),call(url,forms[spec])); after=state()
                     self.assertEqual(spec,after['specialty']); self.assertEqual(before['location'],after['location'])
                     self.assertEqual([{'setting':'skill','value':'0'},{'setting':'uses','value':'0'}], self.query('SELECT setting,value FROM module_userprefs WHERE userid=? AND modulename=? ORDER BY setting',[player,module]))
                     self.assertEqual({k:v for k,v in before.items() if k not in ['specialty','internal']},{k:v for k,v in after.items() if k not in ['specialty','internal']})
@@ -915,7 +916,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
                     setup()
                     for key,value in [('skill','9'),('uses','2')]:
                         self.query('INSERT INTO module_userprefs(modulename,setting,userid,value) VALUES (?,?,?,?)',[module,key,player,value])
-                    forms,_=form(); self.assertEqual(200,call(url,forms[spec])[0])
+                    forms,_=form(); self.assertEqual((303,''),call(url,forms[spec]))
                     self.assertEqual([{'setting':'skill','value':'9'},{'setting':'uses','value':'2'}],self.query('SELECT setting,value FROM module_userprefs WHERE userid=? AND modulename=? ORDER BY setting',[player,module]))
                     self.query('UPDATE accounts SET lasthit=? WHERE acctid=?',['2000-01-01 00:00:00',player])
                     self.assertEqual(200,self._advance_normal_day(adversarial,player)[0])
@@ -951,7 +952,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
                     try: self.assertEqual(500,call(url,forms[spec])[0])
                     finally: self.query('ALTER TABLE accounts DROP CONSTRAINT fixture_specialty_failure')
                     self.assertEqual(before,state()); self.assertEqual(409,adversarial(url,forms[spec])[0]); self.assertEqual(before,state())
-                    forms,_=form(); self.assertEqual(200,call(url,forms[spec])[0]); self.assertEqual(spec,state()['specialty'])
+                    forms,_=form(); self.assertEqual((303,''),call(url,forms[spec])); self.assertEqual(spec,state()['specialty'])
             for patch in [{'setspecialty':'Unknown'},{'setspecialty':'../modules/specialtydarkarts.php'},{'setspecialty':'specialtydarkarts'},{'setspecialty':''},
                           {'setspecialty[]':'DA'},{'module':'specialtydarkarts'},{'module':'../common.php'},{'location':'Forged'},
                           {'skill':'999'},{'uses':'999'},{'prefs[skill]':'999'},{'setspecialty':'drinks'},{'attack':'999'},{'defense':'999'},{'name':'DA'},{'onboarding':'race'}]:
@@ -973,7 +974,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
             for patch in [{'setspecialty':'DA'},{'setspecialty':'specialtymysticpower'},{'setspecialty':''}]:
                 offered,_=form(); before=state()
                 self.assertEqual(400,call(url,offered['MP']|patch)[0]); self.assertEqual(before,state())
-            offered,_=form(); before=state(); status,_=call(url,offered['MP']); self.assertEqual(302,status)
+            offered,_=form(); before=state(); self.assertEqual((303,''),call(url,offered['MP']))
             self.assertEqual(before|{'specialty':'MP'},state())
             self.assertEqual(409,adversarial(url,offered['MP'])[0]); self.assertEqual(before|{'specialty':'MP'},state())
         finally:
@@ -1013,7 +1014,11 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
                 if choice: data['type']=choice[1]
                 found[choice[1] if choice else 'bulk']=data
             self.assertTrue(found,body[:2000]);return found,body
-        try: yield dict(player=player,call=call,url=url,prepare=prepare,state=state,request=request,forms=forms,encode=encode)
+        def begin(form,path=url):
+            """Begin the day: a 303 with no page (maintenance task 51), then the page that shows it."""
+            self.assertEqual((303,''),request(path,form));self.assertEqual('newday.php',call.headers['Location'])
+            return call('newday.php')
+        try: yield dict(player=player,call=call,url=url,prepare=prepare,state=state,request=request,forms=forms,encode=encode,begin=begin)
         finally:
             self.query('UPDATE accounts SET '+','.join(k+'=?' for k in original if k!='acctid')+' WHERE acctid=?',[*[v for k,v in original.items() if k!='acctid'],player])
             for row in modules: self.query('UPDATE modules SET active=? WHERE modulename=?',[row['active'],row['modulename']])
@@ -1042,9 +1047,9 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
             status,body=f['request']();self.assertEqual(200,status,body[:1000]);self.assertIn('name="setspecialty"',body)
             # Fully onboarded handoff exercises only the existing ff downstream consumer.
             f['prepare'](race='Human',specialty='DA',lastnewday='',lasthit='2000-01-01 00:00:00');forms,_=f['forms']();self.assertEqual(200,f['request'](data=forms['ff'])[0])
-            status,body=f['request']();self.assertEqual(200,status,body[:1000]);self.assertIn('Begin New Day',body)
+            status,body=f['request']();self.assertEqual(200,status,body[:1000]);self.assertIn('Begin Your Day',body)
             self.assertEqual('1',f['state']()['age'])
-            status,body=f['request'](data=self._security_fields(body)|{'newday':'normal'});self.assertEqual(200,status,body[:1500])
+            status,body=f['begin'](self._security_fields(body)|{'newday':'normal'});self.assertEqual(200,status,body[:1500])
             self.assertRegex(body,r'You gain.*?1.*?forest.*?fight.*?from spent dragon points')
             self.assertEqual('2',f['state']()['age']); self.assertEqual(f['encode'](['ff']),f['state']()['dragonpoints'])
             # Resurrection is routing context, never allocation authority or immediate revival.
@@ -1226,7 +1231,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                         if data['csrf_token'] is None: del data['csrf_token']
                         self.assertEqual(403,adversarial(url,data)[0]); self.assertEqual(before,state())
                     forms,_=form()
-                    self.assertEqual(200,call(url,forms[race])[0]); after=state()
+                    self.assertEqual((303,''),call(url,forms[race])); after=state()
                     self.assertEqual(race,after['race']); self.assertEqual(village,after['location'])
                     self.assertEqual({k:v for k,v in before.items() if k not in ['race','location']},{k:v for k,v in after.items() if k not in ['race','location']})
                     self.assertEqual(409,adversarial(url,forms[race])[0]); self.assertEqual(after,state())
@@ -1247,7 +1252,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     try: self.assertEqual(500,call(url,forms[race])[0])
                     finally: self.query('ALTER TABLE accounts DROP CONSTRAINT fixture_race_failure')
                     self.assertEqual(before,state()); self.assertEqual(409,adversarial(url,forms[race])[0]); self.assertEqual(before,state())
-                    forms,_=form(); self.assertEqual(200,call(url,forms[race])[0]); self.assertEqual(race,state()['race'])
+                    forms,_=form(); self.assertEqual((303,''),call(url,forms[race])); self.assertEqual(race,state()['race'])
             for patch in [{'setrace':'Unknown'},{'setrace':'../modules/racehuman.php'},{'setrace':'racehuman'},{'setrace':''},
                           {'setrace[]':'Human'},{'module':'racehuman'},{'module':'../common.php'},{'location':'Forged'},
                           {'attack':'999'},{'defense':'999'},{'name':'Human'},{'onboarding':'specialty'}]:
@@ -1269,7 +1274,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             for patch in [{'setrace':'Elf'},{'setrace':'racehuman'},{'setrace':''}]:
                 offered,_=form(); before=state()
                 self.assertEqual(400,call(url,offered['Human']|patch)[0]); self.assertEqual(before,state())
-            offered,_=form(); before=state(); status,_=call(url,offered['Human']); self.assertEqual(302,status)
+            offered,_=form(); before=state(); self.assertEqual((303,''),call(url,offered['Human']))
             self.assertEqual(before|{'race':'Human','location':village},state())
             self.assertEqual(409,adversarial(url,offered['Human'])[0]); self.assertEqual(before|{'race':'Human','location':village},state())
         finally:
@@ -2068,7 +2073,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             # evidence only, not certification of onboarding authority or New Day replay.
             status,body=request('newday.php'); self.assertEqual(200,status)
             raceform=self._security_fields(body)|{'onboarding':'race','setrace':'Human'}
-            self.assertEqual(200,call('newday.php?continue=1',raceform)[0])
+            self.assertEqual((303,''),call('newday.php?continue=1',raceform))
             self.assertEqual(200,self._advance_normal_day(request,player)[0]); self.assertEqual(4,buffs()['transmute']['rounds'])
             self.assertEqual(200,request('newday.php?continue=1')[0]); self.assertEqual(4,buffs()['transmute']['rounds'])
             # Failure on final account write must undo the preceding real potion debug log.
@@ -2095,7 +2100,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             stored({}); self.assertEqual(200,buy()[2][0]); self.assertEqual(0,buffs()['transmute']['survivenewday'])
             status,body=request('newday.php'); self.assertEqual(200,status)
             raceform=self._security_fields(body)|{'onboarding':'race','setrace':'Human'}
-            self.assertEqual(200,call('newday.php?continue=1',raceform)[0]); self.assertEqual(200,self._advance_normal_day(request,player)[0]); self.assertNotIn('transmute',buffs())
+            self.assertEqual((303,''),call('newday.php?continue=1',raceform)); self.assertEqual(200,self._advance_normal_day(request,player)[0]); self.assertNotIn('transmute',buffs())
             for invalid in [None,{},dict(first,rounds=0),dict(first,rounds=-1),dict(first,rounds=2147483648),dict(first,atkmod='<attack>'),dict(first,defmod=[]),dict(first,forged=1)]:
                 stored({'transmute':invalid}); before=self.query('SELECT gems,race,bufflist FROM accounts WHERE acctid=?',[player])
                 self.assertEqual(400,request(base)[0]); self.assertEqual(before,self.query('SELECT gems,race,bufflist FROM accounts WHERE acctid=?',[player]))
@@ -5202,7 +5207,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
             for alive in [1,0]:
                 f['prepare']();self.query('UPDATE accounts SET alive=?,hitpoints=? WHERE acctid=?',[alive,8 if alive else 0,f['player']]);seed(1)
                 before=f['state']();form=f['form'](); self.assertEqual(before,f['state']()); f['form']();self.assertEqual(before,f['state']())
-                status,body=f['request'](data=form);self.assertEqual(200,status,body[:2500]); after,prefs,news=f['state']()
+                status,body=f['begin'](form);self.assertEqual(200,status,body[:2500]); after,prefs,news=f['state']()
                 self.assertEqual(2,int(after['age']));self.assertEqual(2+(not alive),int(after['resurrections']));self.assertEqual('1',after['alive'])
                 self.assertEqual('100',after['hitpoints']);self.assertEqual('0',after['seenmaster']);self.assertEqual('1100',after['goldinbank'])
                 # Fixed 10% interest consumes no RNG; seed 1 gives (0,1), spirits +1.
@@ -5231,7 +5236,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                 for balance,turns,cap,expected in [(101,7,100000,111),(-101,99,100000,-111),(1000,8,100000,1000),(1000,7,1000,1000),(1000,7,0,1100)]:
                     f['prepare']();f['setting']('maxgoldforinterest',cap);seed(1)
                     self.query('UPDATE accounts SET goldinbank=?,turns=? WHERE acctid=?',[balance,turns,f['player']])
-                    self.assertEqual(200,f['request'](data=f['form']())[0]);self.assertEqual(expected,int(f['state']()[0]['goldinbank']))
+                    self.assertEqual(200,f['begin'](f['form']())[0]);self.assertEqual(expected,int(f['state']()[0]['goldinbank']))
                 for rng,spirits,mff in [(0,0,0),(2,-2,-2),(1,1,3)]:
                     f['prepare']();seed(rng)
                     buff={'name':'Daily mount','rounds':5,'atkmod':1.1,'schema':'mounts'}
@@ -5240,7 +5245,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                     effects={'ordinary':{'name':'ordinary','rounds':3,'atkmod':1.2,'schema':'test'},'carried':{'name':'carried','rounds':2,'defmod':1.3,'survivenewday':1,'newdaymessage':'Carried once','schema':'test'}}
                     self.query('UPDATE accounts SET hashorse=?,bufflist=?,companions=? WHERE acctid=?',[mount['mountid'],f['encode'](effects),f['encode']({'allowed':companion|{'allowinshades':1},'excluded':companion|{'allowinshades':0}}),f['player']])
                     before=f['state']();form=f['form']();self.assertEqual(before,f['state']())
-                    status,body=f['request'](data=form);self.assertEqual(200,status,body[:2500]);after=f['state']()[0]
+                    status,body=f['begin'](form);self.assertEqual(200,status,body[:2500]);after=f['state']()[0]
                     self.assertEqual(spirits,int(after['spirits']));self.assertEqual(11+spirits+mff,int(after['turns']))
                     decoded=self._normal_day_decode(after['bufflist']);self.assertNotIn('ordinary',decoded);self.assertEqual(2,decoded['carried']['rounds']);self.assertEqual(5,decoded['mount']['rounds']);self.assertEqual(1,body.count('Carried once'))
                     for comp in self._normal_day_decode(after['companions']).values(): self.assertFalse(comp['suspended'])
@@ -5255,7 +5260,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
             mount={'name':'`&Pony Attack','roundmsg':'Your pony fights with you!','rounds':'7','atkmod':'1.2','activate':'offense','schema':'mounts'}
             buzz={'name':'`#Buzz','rounds':'10','roundmsg':"You've got a nice buzz going.",'wearoff':'Your buzz fades.','atkmod':'1.25','schema':'module-drinks'}
             self.query('UPDATE accounts SET hashorse=1,bufflist=? WHERE acctid=?',[f['encode']({'mount':mount,'buzz':buzz}),f['player']])
-            status,body=f['request'](data=f['form']()); self.assertEqual(200,status,body[:2500])
+            status,body=f['begin'](f['form']()); self.assertEqual(200,status,body[:2500])
             decoded=self._normal_day_decode(f['state']()[0]['bufflist'])
             # New Day restores the mount buff from the installer row, in the types combat uses; the buzz does not survive it.
             self.assertEqual({'mount':{'name':'`&Pony Attack','roundmsg':'Your pony fights with you!','rounds':20,'atkmod':1.2,'activate':'offense','schema':'mounts'}},
@@ -5273,7 +5278,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                 self.assertEqual(409,f['request'](data=first)[0]);self.assertEqual(before,f['state']())
             f['prepare']();form=f['form']();f['setting']('gameoffsetseconds',86400);before=f['state']()
             self.assertEqual(409,f['request'](data=form)[0]);self.assertEqual(before,f['state']());f['setting']('gameoffsetseconds',0)
-            f['prepare']();first=f['form']();second=f['form']();self.assertEqual(200,f['request'](data=first)[0]);before=f['state']()
+            f['prepare']();first=f['form']();second=f['form']();self.assertEqual(200,f['begin'](first)[0]);before=f['state']()
             self.assertEqual(409,f['request'](data=second)[0]);self.assertEqual(before,f['state']())
             for extra in [{'csrf_token':'0'*64},{'turns':'999'},{'age':'999'},{'newday':'early'},{'current_day':'x'}]:
                 f['prepare']();form=f['form']();before=f['state']();self.assertIn(f['request'](data=form|extra)[0],[400,403]);self.assertEqual(before,f['state']())
@@ -5306,7 +5311,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                 finally: self.query('ALTER TABLE '+table+' DROP CONSTRAINT fixture_daily_failure')
                 self.assertEqual(before,f['state']());self.assertEqual(logs,self.query('SELECT * FROM debuglog WHERE actor=? ORDER BY id',[f['player']]))
                 self.assertEqual(409,f['request'](data=form)[0]);self.assertEqual(before,f['state']())
-                self.assertEqual(200,f['request'](data=f['form']())[0]);self.assertEqual('2',f['state']()[0]['age'])
+                self.assertEqual(200,f['begin'](f['form']())[0]);self.assertEqual('2',f['state']()[0]['age'])
 
     def test_normal_newday_locked_revalidation_after_competing_commit(self):
         import threading
@@ -5319,7 +5324,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
 db_query('UPDATE accounts SET age=age+1,lastnewday=? WHERE acctid=?',true,[$argv[2],(int)$argv[1]]);$db->commit();"""
             # Obtain today's actual application identity from a successful reset of
             # this fixture, then restore yesterday before the competing lock test.
-            self.assertEqual(200,f['request'](data=form)[0]);day=f['state']()[0]['lastnewday'];f['prepare']();form=f['form']()
+            self.assertEqual(200,f['begin'](form)[0]);day=f['state']()[0]['lastnewday'];f['prepare']();form=f['form']()
             self._security_allow(player,f['url'])
             process=subprocess.Popen([shutil.which('php'),'-r',PHP_STRICT+code,str(player),day],cwd=ROOT,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
             results=[];thread=None
@@ -5343,7 +5348,7 @@ db_query('UPDATE accounts SET age=age+1,lastnewday=? WHERE acctid=?',true,[$argv
         with self._normal_day_fixture() as f:
             for race,spec in [('Human','DA'),('Elf','MP'),('Troll','TS'),('Dwarf','DA')]:
                 f['prepare']();self.query('UPDATE accounts SET race=?,specialty=? WHERE acctid=?',[race,spec,f['player']]);form=f['form']()
-                self.assertEqual(200,f['request'](data=form)[0]);state,prefs,_=f['state']();buffs=self._normal_day_decode(state['bufflist'])
+                self.assertEqual(200,f['begin'](form)[0]);state,prefs,_=f['state']();buffs=self._normal_day_decode(state['bufflist'])
                 if race in ['Elf','Troll']: self.assertEqual(-1,buffs['racialbenefit']['rounds']);self.assertIn('defmod' if race=='Elf' else 'atkmod',buffs['racialbenefit'])
                 elif race=='Dwarf': self.assertNotIn('racialbenefit',buffs)
                 values={(r['modulename'],r['setting']):r['value'] for r in prefs}
@@ -5352,7 +5357,7 @@ db_query('UPDATE accounts SET age=age+1,lastnewday=? WHERE acctid=?',true,[$argv
             f['prepare']();buff={'name':'Carry','schema':'test','rounds':2,'survivenewday':1,'defmod':1.1}
             self.query('UPDATE accounts SET bufflist=? WHERE acctid=?',[f['encode']({'carry':buff}),f['player']]);form=f['form']()
             self.query('UPDATE accounts SET bufflist=? WHERE acctid=?',[f['encode']({'carry':dict(reversed(list(buff.items())))}),f['player']])
-            self.assertEqual(200,f['request'](data=form)[0])
+            self.assertEqual(200,f['begin'](form)[0])
             # Missing authoritative mount and malformed raw mount effect both reject.
             mount=self.query('SELECT * FROM mounts ORDER BY mountid LIMIT 1')[0]
             try:
@@ -5376,7 +5381,7 @@ function resurrectiondailyfixture_dohook($hook,$args){
                     self.query('INSERT INTO module_hooks(modulename,location,`function`,whenactive,priority) VALUES (?,?,?,?,?)',[name,hook,name+'_dohook','',0]);f['setting']('fx_'+hook,0)
                 form=f['form']();f['form']()
                 def counts(): return [r['value'] for r in self.query("SELECT value FROM settings WHERE setting LIKE 'fx_%newday%' ORDER BY setting")]
-                self.assertEqual(['0','0','0'],counts());self.assertEqual(200,f['request'](data=form)[0]);self.assertEqual(['1','1','1'],counts())
+                self.assertEqual(['0','0','0'],counts());self.assertEqual(200,f['begin'](form)[0]);self.assertEqual(['1','1','1'],counts())
                 self.assertEqual(409,f['request'](data=form)[0]);self.assertEqual(['1','1','1'],counts())
                 for change in [lambda:f['setting']('turns',11),lambda:f['pref']('drinks','drunkeness',0),lambda:self.query('UPDATE module_hooks SET priority=priority+1 WHERE modulename=?',[name])]:
                     f['prepare']();form=f['form']();change();before=f['state']();self.assertEqual(409,f['request'](data=form)[0]);self.assertEqual(before,f['state']())
@@ -5385,7 +5390,7 @@ function resurrectiondailyfixture_dohook($hook,$args){
                     f['prepare']();self.query('UPDATE accounts SET hashorse=? WHERE acctid=?',[mount['mountid'],f['player']]);form=f['form']()
                     self.query('UPDATE mounts SET mountforestfights=mountforestfights+1 WHERE mountid=?',[mount['mountid']]);before=f['state']()
                     self.assertEqual(409,f['request'](data=form)[0]);self.assertEqual(before,f['state']())
-                    form=f['form']();self.assertEqual(200,f['request'](data=form)[0])
+                    form=f['form']();self.assertEqual(200,f['begin'](form)[0])
                     self.assertEqual(20,self._normal_day_decode(f['state']()[0]['bufflist'])['mount']['rounds'])
                 finally:self.query('UPDATE mounts SET mountforestfights=? WHERE mountid=?',[mount['mountforestfights'],mount['mountid']])
             finally:
@@ -5470,7 +5475,7 @@ echo json_encode(['day'=>gmdate('Y-m-d',$now),'headroom'=>intdiv(86400-$now%8640
     def _ramius_fixture(self):
         with self._normal_day_fixture() as f:
             # Retain the accepted daily transition, but do not cache its day across cases.
-            self.assertEqual(200,f['request'](data=f['form']())[0])
+            self.assertEqual(200,f['begin'](f['form']())[0])
             url='newday.php?resurrection=true'
             fixture = dict(f)
             def prepare(**patch):
@@ -5541,20 +5546,20 @@ echo json_encode(['day'=>gmdate('Y-m-d',$now),'headroom'=>intdiv(86400-$now%8640
                 for module,key in [('dag','bounties'),('drinks','harddrinks'),('drinks','drunkeness'),('lovers','seenlover'),('outhouse','usedouthouse'),('outhouse','stage'),('sethsong','been'),('crazyaudrey','played'),('crazyaudrey','paidvisit'),('game_fivesix','playstoday')]:self.assertEqual('0',values[(module,key)])
                 settled=f['state']();self.assertEqual(409,f['request'](data=ritual)[0]);self.assertEqual(settled,f['state']())
                 self.assertEqual(409,f['request']()[0]);self.assertEqual(settled,f['state']())
-                status,body=f['request']('newday.php?continue=1');self.assertEqual(200,status);self.assertNotIn('Begin New Day',body);self.assertEqual(settled,f['state']())
+                status,body=f['request']('newday.php?continue=1');self.assertEqual(200,status);self.assertNotIn('Begin Your Day',body);self.assertEqual(settled,f['state']())
                 self.assertEqual(200,f['request']('village.php?c=1')[0])
             # Due ordinary resurrection takes no favor, uses ordinary daily-only counters.
             f['prepare'](lastnewday='2000-01-01');before=f['state']()
             self.assertEqual(409,f['request']()[0]);self.assertEqual(before,f['state']())
             url='newday.php?continue=1';status,body=f['request'](url);self.assertEqual(200,status)
             normal=self._security_fields(body)|{'newday':'normal'}
-            self.assertEqual(200,f['request'](url,normal)[0]);after=f['state']()[0]
+            self.assertEqual(200,f['begin'](normal)[0]);after=f['state']()[0]
             for key,value in dict(deathpower=113,playerfights=4,soulpoints=80,gravefights=12).items():self.assertEqual(value,int(after[key]))
             self.assertIn(int(after['spirits']),range(-2,3));self.assertEqual(409,f['request'](url,normal)[0])
             # Next actual day remains eligible after early resurrection.
             f['prepare']();self.assertEqual(200,f['request'](data=f['form']())[0]);f['setting']('gameoffsetseconds',86400)
-            status,body=f['request'](url);self.assertEqual(200,status);self.assertIn('Begin New Day',body)
-            self.assertEqual(200,f['request'](url,self._security_fields(body)|{'newday':'normal'})[0]);self.assertNotEqual(f['day'],f['state']()[0]['lastnewday'])
+            status,body=f['request'](url);self.assertEqual(200,status);self.assertIn('Begin Your Day',body)
+            self.assertEqual(200,f['begin'](self._security_fields(body)|{'newday':'normal'})[0]);self.assertNotEqual(f['day'],f['state']()[0]['lastnewday'])
 
     def test_ramius_turns_interest_mount_buffs_and_companions(self):
         with self._ramius_fixture() as f:
@@ -5767,7 +5772,10 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
         self._security_allow(player,url)
         status,body=request(url)
         self.assertEqual(200,status,body[:2000])
-        result=request(url,self._security_fields(body)|{'newday':'normal'})
+        self.assertEqual(303,request(url,self._security_fields(body)|{'newday':'normal'})[0])
+        # The page after it shows the day (maintenance task 51).
+        self._security_allow(player,'newday.php')
+        result=request('newday.php')
         self.assertEqual(200,result[0],result[1][:3000])
         return result
 
@@ -12080,8 +12088,8 @@ function MODULE_run() {
                 self.assertEqual('a:1:{s:10:"newday.php";b:1;}',f['account']('allowednavs')['allowednavs'])
                 self.assertEqual(before,f['account']('alive','hitpoints','turns','gold','badguy'))
                 # The new day, played as the player plays it, then the forest.
-                status,body=call('newday.php'); self.assertEqual(200,status,body[:1000]); self.assertIn('Begin New Day',body)
-                status,body=call('newday.php?continue=1',self._security_fields(body)|{'newday':'normal'})
+                status,body=call('newday.php'); self.assertEqual(200,status,body[:1000]); self.assertIn('Begin Your Day',body)
+                self.assertEqual((303,''),call('newday.php?continue=1',self._security_fields(body)|{'newday':'normal'})); status,body=call('newday.php')
                 self.assertEqual(200,status,body[:2000])
                 after=f['account']('alive','hitpoints','maxhitpoints','lastnewday')
                 self.assertEqual(('1',self._current_game_day()),(str(after['alive']),after['lastnewday']))
@@ -12110,8 +12118,8 @@ function MODULE_run() {
         f['roll_over']()
         self._security_allow(player,search); status,body=call(search); self.assertEqual(302,status,body[:500])
         self.assertTrue(f['account']('restorepage')['restorepage'].startswith('forest.php?op=search'))
-        status,body=call('newday.php'); self.assertEqual(200,status,body[:1000]); self.assertIn('Begin New Day',body)
-        status,body=call('newday.php?continue=1',self._security_fields(body)|{'newday':'normal'}); self.assertEqual(200,status,body[:2000])
+        status,body=call('newday.php'); self.assertEqual(200,status,body[:1000]); self.assertIn('Begin Your Day',body)
+        self.assertEqual((303,''),call('newday.php?continue=1',self._security_fields(body)|{'newday':'normal'})); status,body=call('newday.php'); self.assertEqual(200,status,body[:2000])
         self.assertEqual(('1',self._current_game_day()),tuple(str(v) for v in f['account']('alive','lastnewday').values()))
         cont=[link for link in f['links'](body) if link.startswith('forest.php')]
         self.assertEqual(1,len(cont),body[-3000:]); self.assertRegex(cont[0],r'^forest\.php\?op=search(&c=[0-9a-z-]+)?$')
@@ -12285,7 +12293,7 @@ function MODULE_run() {
                 return self._security_fields(found[0])
             def post(action,fields):
                 status,location,body=request(action,fields)
-                if status in (301,302,303): return get(location)[1]
+                if status in (301,302,303): return 200,get(location)[1]  # get() asserts the 200
                 return status,body
             def account(*keys): return self.query('SELECT '+','.join(keys)+' FROM accounts WHERE acctid=?',[player])[0]
             def roll_over():
@@ -12300,7 +12308,7 @@ function MODULE_run() {
                 return body
             def new_day(body):
                 """The new day as the player plays it; returns the page its Continue leads to."""
-                self.assertIn('Begin New Day',body)
+                self.assertIn('Begin Your Day',body)
                 status,page=post('newday.php?continue=1',self._security_fields(body)|{'newday':'normal'})
                 self.assertEqual(200,status,page[:2000])
                 self.assertEqual(self._current_game_day(),account('lastnewday')['lastnewday'])
@@ -12515,7 +12523,7 @@ function MODULE_run() {
             self.assertEqual('newday.php',path,' -> '.join(chain)+' '+body[:1500])
             self.assertEqual(before,f['account']('charm','gold','turns','seendragon','badguy','location'))
             status,location,body=f['request']('newday.php?continue=1',self._security_fields(body)|{'newday':'normal'})
-            self.assertEqual(200,status,body[:1500])
+            self.assertEqual((303,'newday.php',''),(status,location,body)); _,body,_=f['get'](location)
             cont=[link for link in f['navs'](body) if link.startswith('inn.php')]; self.assertEqual(1,len(cont),body[-3000:])
             status,_,body=f['request'](cont[0])
             self.assertEqual(409,status,body[:1500])
@@ -12961,7 +12969,7 @@ function MODULE_run() {
             action=html.unescape(re.search(r'<form id="dkForm" method="POST" action="([^"]+)"',body).group(1))
             spend=self._security_fields(body,action)|{'allocation':'bulk','hp':'1','ff':'0','at':'0','de':'0'}
             status,body=f['post'](action,spend)
-            body=self._one_way_out(f,status,body,400,'It is a new day!','Invalid Dragon Point allocation. Nothing was changed.','newday.php','Dragon Points')
+            body=self._one_way_out(f,status,body,400,'Not Now','Invalid Dragon Point allocation. Nothing was changed.','newday.php','Dragon Points')
             self.assertEqual(before,f['account'](*columns))
             action=html.unescape(re.search(r'<form id="dkForm" method="POST" action="([^"]+)"',body).group(1))
             status,body=f['post'](action,self._security_fields(body,action)|{'allocation':'bulk','hp':'2','ff':'0','at':'0','de':'0'})
@@ -12970,14 +12978,18 @@ function MODULE_run() {
                 self.assertIn('set'+question,body)
                 with self._refused_write('DayRefusals',column,''):
                     status,body=f['post']('newday.php?continue=1',self._security_fields(body)|{'onboarding':question,'set'+question:value})
-                    body=self._one_way_out(f,status,body,500,'It is a new day!',f'{question.capitalize()} selection was not completed. Nothing was changed.','newday.php','')
+                    body=self._one_way_out(f,status,body,500,'Not Now',f'{question.capitalize()} selection was not completed. Nothing was changed.','newday.php','')
                 self.assertIn('set'+question,body); self.assertEqual('',f['account'](column)[column])
-                status,body=f['post']('newday.php?continue=1',self._security_fields(body)|{'onboarding':question,'set'+question:value})
-                self.assertEqual(200,status,body[:1500]); self.assertEqual(value,f['account'](column)[column])
-                _,body,_=f['follow'](body,'newday.php?continue=1')
+                # The last choice begins the day too (maintenance task 51); here the database refuses that day, and the
+                # choice stands, with the day still waiting.
+                refused=self._refused_write('DayRefusals','turns',0) if question=='specialty' else nullcontext()
+                with refused: status,location,body=f['request']('newday.php?continue=1',self._security_fields(body)|{'onboarding':question,'set'+question:value})
+                self.assertEqual((303,'newday.php',''),(status,location,body)); self.assertEqual(value,f['account'](column)[column])
+                _,body,_=f['get']('newday.php')
+            self.assertIn('Begin Your Day',body); self.assertEqual(before['lastnewday'],f['account']('lastnewday')['lastnewday'])
             with self._refused_write('DayRefusals','turns',0):
                 status,body=f['post']('newday.php?continue=1',self._security_fields(body)|{'newday':'normal'})
-                body=self._one_way_out(f,status,body,500,'It is a new day!','New Day was not completed. Nothing was changed.','newday.php','')
+                body=self._one_way_out(f,status,body,500,'Not Now','New Day was not completed. Nothing was changed.','newday.php','')
             self.assertEqual(before['lastnewday'],f['account']('lastnewday')['lastnewday'])
             page=f['new_day'](body)
             self.assertNotEqual('0',str(f['account']('turns')['turns']))
@@ -13395,17 +13407,19 @@ function MODULE_run() {
                     return {name:html.unescape(value) for name,value in re.findall(r'<input type="hidden" name="([a-z_]+)" value="([^"]*)"',forms[0])}
                 def press_continue(body):
                     status,location,page=f['request']('newday.php?continue=1',continue_fields(body))
-                    self.assertEqual(302,status,page[:1500]); return f['get'](location)[1]
+                    self.assertEqual((303,'newday.php',''),(status,location,page)); return f['get'](location)[1]
                 path,body,chain=f['sign_in'](); self.assertEqual('newday.php',path,' -> '.join(chain))
-                self.assertIn('<title>No Races Installed',body)
+                self.assertIn('<title>Choose Your Race',body)
                 self.assertIn("No races were installed in this game. So we'll call you a 'human' and get on with it.",html.unescape(body))
                 self.assertNotIn('administrator',body); self.assertEqual('',f['account']('race')['race'])
                 body=press_continue(body); self.assertEqual('Human',f['account']('race')['race'])
-                self.assertIn('<title>No Specialties Installed',body)
+                self.assertIn('<title>Choose Your Specialty',body)
                 self.assertIn("Since there are no suitable specialties available, we'll make you a student of the mystical powers and get on with it.",html.unescape(body))
                 self.assertNotIn('administrator',body)
                 body=press_continue(body); self.assertEqual('MP',f['account']('specialty')['specialty'])
-                page=f['new_day'](body)
+                # Nothing more to choose, and the day is due: the same press began it (maintenance task 51).
+                page=body; self.assertIn('<title>Your First Day' if str(f['account']('age')['age'])=='1' else '<title>A New Day',page)
+                self.assertEqual(self._current_game_day(),f['account']('lastnewday')['lastnewday'])
                 self.assertNotEqual('0',str(f['account']('turns')['turns']))
                 _,village,_=f['follow'](page,'village.php'); self.assertIn('<title>Degolburg Square',village)
             finally:
@@ -14410,13 +14424,16 @@ function MODULE_run() {
             body = page('newday.php')
             for race in ['Dwarf', 'Elf', 'Human', 'Troll']:
                 self.assertRegex(body, r'name=[\'"]setrace[\'"] value=[\'"]' + race)
-            body = page('newday.php?continue=1', self._security_fields(body) | {'onboarding': 'race', 'setrace': 'Elf'})
-            body = page(link(body, 'newday.php?continue=1'))
+            def choose(fields):
+                # A good choice answers with a 303, and the page after it is the next one (maintenance task 51).
+                status, answer = request('newday.php?continue=1', self._security_fields(body) | fields)
+                self.assertEqual((303, 'newday.php', ''), (status, request.headers.get('Location'), answer))
+                return page('newday.php')
+            body = choose({'onboarding': 'race', 'setrace': 'Elf'})
             for specialty in ['DA', 'MP', 'TS']:
                 self.assertRegex(body, r'name=[\'"]setspecialty[\'"] value=[\'"]' + specialty)
-            body = page('newday.php?continue=1', self._security_fields(body) | {'onboarding': 'specialty', 'setspecialty': 'TS'})
-            body = page(link(body, 'newday.php?continue=1'))
-            body = page('newday.php?continue=1', self._security_fields(body) | {'newday': 'normal'})
+            body = choose({'onboarding': 'specialty', 'setspecialty': 'TS'})
+            self.assertIn('<title>Your First Day', body)
             body = page(link(body, 'village.php'))
             self.assertIn(login, body)
             player = self.query('SELECT race,specialty,alive,turns,location FROM accounts WHERE login=?', [login])[0]
@@ -14495,15 +14512,17 @@ function MODULE_run() {
             again = self._security_fields(body)
             # The replayed form works (1.1.2's tokens-free page did; before this task it answered 403).
             status, _, chosen = request('newday.php?continue=1', again | {'onboarding': 'race', 'setrace': 'Human'})
-            self.assertEqual(200, status, chosen[:1500])
+            self.assertEqual((303, ''), (status, chosen))
             self.assertEqual('Human', self.query('SELECT race FROM accounts WHERE acctid=?', [player])[0]['race'])
             self.assertNotEqual(first['csrf_token'], again['csrf_token'])
             self.assertNotEqual(first['action_token'], again['action_token'])
-            # Used once: the same form again is refused (the race page's link is no longer allowed).
-            self.assertEqual((302, 'badnav.php'), request('newday.php?continue=1', again | {'onboarding': 'race', 'setrace': 'Elf'})[:2])
+            # Used once: the same form again is refused, in the game's frame with the way back to the new day.
+            status, _, refused = request('newday.php?continue=1', again | {'onboarding': 'race', 'setrace': 'Elf'})
+            self.assertEqual(409, status, refused[:500])
             self.assertEqual('Human', self.query('SELECT race FROM accounts WHERE acctid=?', [player])[0]['race'])
-            status, _, body = request(next(html.unescape(link) for link in re.findall(r'href=[\'"]([^\'"]+)', chosen)
-                                           if html.unescape(link).startswith('newday.php?continue=1')))
+            back, = page_navs(refused)
+            self.assertTrue(back.startswith('newday.php'), back)
+            status, _, body = request(back)
             self.assertEqual(200, status, body[:1500])
             self.assertIn('setspecialty', body)
             # Signed out at the specialty question (Quit, then Log out), and signed in again. The sign-out page is not
@@ -14531,13 +14550,15 @@ function MODULE_run() {
             self.assertEqual(409, status, body[:500])
             self.assertEqual('', self.query('SELECT specialty FROM accounts WHERE acctid=?', [player])[0]['specialty'])
             status, _, body = request('newday.php?continue=1', again | {'onboarding': 'specialty', 'setspecialty': 'MP'})
-            self.assertEqual(200, status, body[:1500])
+            self.assertEqual((303, ''), (status, body))
             self.assertEqual('MP', self.query('SELECT specialty FROM accounts WHERE acctid=?', [player])[0]['specialty'])
-            # The day's last question, the New Day form: the session runs out again, and it still begins the day.
-            link = next(html.unescape(link) for link in re.findall(r'href=[\'"]([^\'"]+)', body) if html.unescape(link).startswith('newday.php?continue=1'))
-            status, _, body = request(link)
+            # The day's last question, the New Day form, which that choice answered (maintenance task 51), so the day is
+            # made due again: the session runs out at it, and it still begins the day.
+            self.assertNotEqual('', self.query('SELECT lastnewday FROM accounts WHERE acctid=?', [player])[0]['lastnewday'])
+            self.query("UPDATE accounts SET lastnewday='',lasthit='2000-01-01 00:00:00' WHERE acctid=?", [player])
+            status, _, body = request('newday.php')
             self.assertEqual(200, status, body[:1500])
-            self.assertIn('Begin New Day', body)
+            self.assertIn('Begin Your Day', body)
             first = self._security_fields(body)
             request.expire(player)
             request.login(login, password)
@@ -14549,6 +14570,8 @@ function MODULE_run() {
             self.assertEqual(409, status, body[:500])
             self.assertEqual('', self.query('SELECT lastnewday FROM accounts WHERE acctid=?', [player])[0]['lastnewday'])
             status, _, body = request('newday.php?continue=1', again | {'newday': 'normal'})
+            self.assertEqual((303, ''), (status, body))
+            status, _, body = request('newday.php')
             self.assertEqual(200, status, body[:1500])
             self.assertNotEqual('', self.query('SELECT lastnewday FROM accounts WHERE acctid=?', [player])[0]['lastnewday'])
             link = next(html.unescape(link) for link in re.findall(r'href=[\'"]([^\'"]+)', body) if html.unescape(link).startswith('village.php'))
@@ -14738,17 +14761,16 @@ function MODULE_run() {
             status, _, body = request('newday.php')
             self.assertEqual(200, status, headers.get('Location', 'Unexpected HTTP status'))
             race_form=self._security_fields(body) | {'onboarding':'race','setrace':'Human'}
-            status, _, body=request('newday.php?continue=1',race_form)
-            self.assertEqual(200,status)
-            status, _, body=request(issued_link(body,'newday.php?continue=1'))
+            status, headers, body=request('newday.php?continue=1',race_form)
+            self.assertEqual((303,'newday.php',''),(status,headers['Location'],body))
+            status, _, body=request('newday.php')
             self.assertEqual(200,status)
             specialty_form=self._security_fields(body) | {'onboarding':'specialty','setspecialty':'MP'}
-            status, _, body=request('newday.php?continue=1',specialty_form)
-            self.assertEqual(200,status)
-            status, _, body=request(issued_link(body,'newday.php?continue=1'))
-            self.assertEqual(200,status)
-            status, _, body = request('newday.php?continue=1', self._security_fields(body) | {'newday':'normal'})
-            self.assertEqual(200,status,body[:2000])
+            # The last choice begins the day: one press, then its page (maintenance task 51).
+            status, headers, body=request('newday.php?continue=1',specialty_form)
+            self.assertEqual((303,'newday.php',''),(status,headers['Location'],body))
+            status, _, body=request('newday.php')
+            self.assertEqual(200,status,body[:2000]); self.assertIn('<title>Your First Day',body)
             status, headers, body = request(issued_link(body, 'village.php'))
         self.assertEqual(200, status, headers.get('Location', 'Unexpected HTTP status'))
         self.assertIn('WebPlayer', body)

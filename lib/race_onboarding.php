@@ -23,21 +23,6 @@ function resurrection_race_choices(bool $lock = false): array {
 /** The race 1.1.2 gave a player when no race module was installed (lib/newday/setrace.php). */
 const RESURRECTION_RACE_FALLBACK = 'Human';
 
-/**
- * The one Continue of a new day question that has nothing to choose (Phase 6 task 28): a POST form with this question's
- * action token that sets 1.1.2's fallback, so the page is never a dead end and a GET changes nothing.
- */
-function resurrection_onboarding_fallback_form(string $question, string $field, string $value, string $context): void {
-    global $resline;
-    $url = 'newday.php?continue=1' . $resline;
-    addnav('', $url);
-    rawoutput('<form method="POST" action="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' .
-        resurrection_action_fields($question . '-onboarding', $context) .
-        '<input type="hidden" name="onboarding" value="' . $question . '"><input type="hidden" name="' . $field . '" value="' .
-        htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '"><button class="button">' .
-        htmlspecialchars(translate_inline('Continue'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button></form>');
-}
-
 /** @param array<string, string> $choices */
 function resurrection_race_context(array $choices): string {
     global $session;
@@ -48,17 +33,10 @@ function resurrection_race_context(array $choices): string {
     return hash('sha256', json_encode([$state,$choices,getsetting('villagename', LOCATION_FIELDS)], JSON_THROW_ON_ERROR));
 }
 
-function resurrection_race_form(string $race): void {
-    global $resline;
-    $choices = resurrection_race_choices();
-    if (!isset($choices[$race])) return;
-    $url = 'newday.php?continue=1' . $resline;
-    addnav('', $url);
-    rawoutput('<form method="POST" action="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' .
-        resurrection_action_fields('race-onboarding', resurrection_race_context($choices)) .
-        '<input type="hidden" name="onboarding" value="race"><input type="hidden" name="setrace" value="' .
-        htmlspecialchars($race, ENT_QUOTES, 'UTF-8') . '"><button class="button">' .
-        htmlspecialchars(translate_inline($race), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button></form>');
+/** The fields of a race's own form, or of the one Continue when no race module is active (RESURRECTION_RACE_FALLBACK). */
+function resurrection_race_fields(string $race, string $context): string {
+    return resurrection_action_fields('race-onboarding', $context) . '<input type="hidden" name="onboarding" value="race">' .
+        '<input type="hidden" name="setrace" value="' . htmlspecialchars($race, ENT_QUOTES, 'UTF-8') . '">';
 }
 
 function resurrection_race_eligible(): void {
@@ -71,23 +49,23 @@ function resurrection_race_eligible(): void {
     }
 }
 
-/** Shared HTTP choice boundary; the four race hooks keep their own story/runtime. */
-function resurrection_race_onboarding(): void {
-    global $session, $resline;
+/**
+ * Shared HTTP choice boundary; the four race hooks keep their own story/runtime. A good choice answers with a 303 to
+ * newday.php, whose page shows what its hook printed (Maintenance task 51); when it leaves nothing to choose and a day
+ * is due, the same press begins that day (resurrection_newday_after_choice()).
+ */
+function resurrection_race_onboarding(): never {
     try {
         resurrection_race_eligible();
         $choices = resurrection_race_choices();
         $context = resurrection_race_context($choices);
-        // With no race module active, 1.1.2 made the player Human and went on (lib/newday/setrace.php, "No Races
-        // Installed"); so does this page, by its one Continue (Phase 6 task 28).
-        page_header($choices === [] ? 'No Races Installed' : 'A little history about yourself');
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             resurrection_consume_action('race-onboarding', $context);
             if (array_diff(array_keys($_POST), ['csrf_token','action_token','onboarding','setrace']) !== [] ||
                 array_diff(array_keys($_GET), ['continue','resurrection','c']) !== []) throw new InvalidArgumentException('Unexpected field.');
             \Resurrection\Http\Input::choice($_POST, 'onboarding', ['race'], '');
             $race = \Resurrection\Http\Input::choice($_POST, 'setrace', $choices === [] ? [RESURRECTION_RACE_FALLBACK] : array_keys($choices), '');
-            resurrection_player_mutation(function () use ($race, $context) {
+            $words = resurrection_day_printed(static fn () => resurrection_player_mutation(function () use ($race, $context) {
                 global $session;
                 resurrection_race_eligible();
                 $locked = resurrection_race_choices(true);
@@ -102,20 +80,14 @@ function resurrection_race_onboarding(): void {
                 $session['user']['race'] = $race;
                 $session['user']['location'] = getsetting('villagename', LOCATION_FIELDS);
                 if ($locked !== []) modulehook('setrace', [], false, $locked[$race]);
-            });
-            // The fallback has no race's story to show: on to the rest of the new day, as 1.1.2's one Continue went.
-            if ($choices === []) redirect('newday.php?continue=1' . $resline, 'No race module active.');
-            addnav('Continue', 'newday.php?continue=1' . $resline);
+            }));
         } elseif ($_SERVER['REQUEST_METHOD'] === 'GET') {
-            if ($choices === []) {
-                output("No races were installed in this game. So we'll call you a 'human' and get on with it.");
-                resurrection_onboarding_fallback_form('race', 'setrace', RESURRECTION_RACE_FALLBACK, $context);
-            } else {
-                output('Where do you recall growing up?`n`n');
-                foreach ($choices as $module) modulehook('chooserace', [], false, $module);
-            }
+            // With no race module active, 1.1.2 made the player Human and went on (lib/newday/setrace.php, "No Races
+            // Installed"); so does this page, by its one Continue, a POST form, so it is never a dead end (Phase 6 task 28).
+            resurrection_newday_show('race', $choices, static fn (string $race): string => resurrection_race_fields($race, $context));
         } else {
             resurrection_require_post();
+            exit;
         }
     } catch (InvalidArgumentException $error) {
         resurrection_newday_refuse(400, 'Invalid race selection.');
@@ -124,5 +96,6 @@ function resurrection_race_onboarding(): void {
     } catch (Throwable $error) {
         \Resurrection\Http\FailureLog::record($error); resurrection_newday_refuse(500, 'Race selection was not completed. Nothing was changed.');
     }
-    page_footer();
+    // Outside the try: the choice is made, and nothing after it may say that it is not.
+    resurrection_newday_after_choice('race', $race, $words);
 }

@@ -81,14 +81,11 @@ function specialtymysticpower_dohook($hookname,$args){
 		set_module_pref("skill", 0);
 		break;
 	case "choose-specialty":
-        require_once __DIR__ . '/../lib/specialty_onboarding.php';
         output("Dabbling in mystical forces");
-        resurrection_specialty_form($spec);
         break;
 	case "set-specialty":
 		if($session['user']['specialty'] == $spec) {
-			page_header($name);
-			output("`3Growing up, you remember knowing there was more to the world than the physical, and what you could place your hands on.");
+			output("Growing up, you remember knowing there was more to the world than the physical, and what you could place your hands on.");
 			output("You realized that your mind itself, with training, could be turned into a weapon.");
 			output("Over time, you began to control the thoughts of small creatures, commanding them to do your bidding, and also to begin to tap into the mystical force known as mana, which could be shaped into the elemental forms of fire, water, ice, earth, and wind.");
 			output("To your delight, it could also be used as a weapon against your foes.");
@@ -130,9 +127,9 @@ function specialtymysticpower_dohook($hookname,$args){
 		if($session['user']['specialty'] == $spec) {
 			$name = translate_inline($name);
 			if ($bonus == 1) {
-				output("`n`2For being interested in %s%s`2, you receive `^1`2 extra `&%s%s`2 use for today.`n",$ccode,$name,$ccode,$name);
+				output("`nFor being interested in %s%s`0, you receive `^1`0 extra `&%s%s`0 use for today.`n",$ccode,$name,$ccode,$name);
 			} else {
-				output("`n`2For being interested in %s%s`2, you receive `^%s`2 extra `&%s%s`2 uses for today.`n",$ccode,$name,$bonus,$ccode,$name);
+				output("`nFor being interested in %s%s`0, you receive `^%s`0 extra `&%s%s`0 uses for today.`n",$ccode,$name,$bonus,$ccode,$name);
 			}
 		}
 		$amt = (int)(get_module_pref("skill") / 3);

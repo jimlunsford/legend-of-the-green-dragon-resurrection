@@ -76,6 +76,8 @@ final class TemplateRenderTest extends TestCase
     private const array FRAME_BEFORE = ['<div class="rz-frame">', '<main class="rz-main" id="rz-content">', '{title}</h1>', '<div class="rz-card rz-content">', '{label}</a>'];
     /** The parts maintenance task 49 added, and the sign-in part before and after it. */
     /** Maintenance task 50's parts: signing up, and the invitation with sign-up off. */
+    private const array DAY_PARTS = ['choicewords', 'choices', 'choice', 'choiceart', 'choicegives', 'choiceskills', 'choiceskill', 'dayicon', 'dayform', 'daytwo',
+        'dayslept', 'daysleptitem', 'dayfirst', 'dayfirstitem', 'daylist', 'dayrow', 'daybar', 'dayway', 'daymore', 'daystory'];
     private const array SIGNUP_PARTS = ['invitegoonclosed', 'formalert', 'signupstart', 'signupfield', 'fieldhelp', 'fieldwhy', 'signuppick', 'signupend'];
     private const array HOME_PARTS = ['lead', 'bigbutton', 'waynew', 'waynewclosed', 'forest', 'foe', 'rightnow', 'rightnowitem', 'invitefrom', 'invitefromportrait', 'invitegoon'];
     private const string LOGIN_NOW = ' <div class="rz-passrow"><div class="rz-field"><label for="password">{password}</label><input name="password" id="password" accesskey="p" type="password" autocomplete="current-password"></div>' . "\n"
@@ -360,6 +362,9 @@ final class TemplateRenderTest extends TestCase
             self::assertSame(count(self::FRAME_TAGS), $replaced);
             $old = (string)preg_replace('#<!--!(?:wayout|strip|stripportrait|stripcount)-->[^\n]*\n#', '', $old, -1, $removed);
             self::assertSame(4, $removed);
+            // Nor maintenance task 51's twenty parts.
+            $old = (string)preg_replace('#<!--!(?:' . implode('|', self::DAY_PARTS) . ')-->[^\n]*\n#', '', $old, -1, $removed);
+            self::assertSame(count(self::DAY_PARTS), $removed);
             // Nor maintenance task 50's eight parts.
             $old = (string)preg_replace('#<!--!(?:' . implode('|', self::SIGNUP_PARTS) . ')-->[^\n]*\n#', '', $old, -1, $removed);
             self::assertSame(count(self::SIGNUP_PARTS), $removed);

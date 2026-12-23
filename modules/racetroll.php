@@ -91,14 +91,12 @@ function racetroll_dohook($hookname,$args){
 		}
 		break;
 	case "chooserace":
-		output("In the swamps of %s`2 as a `@Troll`2, fending for yourself from the very moment you crept out of your leathery egg, slaying your yet unhatched siblings, and feasting on their bones.`n`n",$city);
-		require_once('lib/race_onboarding.php');
-		resurrection_race_form($race);
+		output("In the swamps of %s as a `@Troll`0, fending for yourself from the very moment you crept out of your leathery egg, slaying your yet unhatched siblings, and feasting on their bones.`n`n",$city);
 		break;
 	case "setrace":
 		if ($session['user']['race']==$race){
-			output("`@As a troll, and having always fended for yourself, the ways of battle are not foreign to you.`n");
-			output("`^You gain extra attack!");
+			output("As a troll, and having always fended for yourself, the ways of battle are not foreign to you.`n");
+			output("`bYou gain extra attack!`b");
 			if (is_module_active("cities")) {
 				if ($session['user']['dragonkills']==0 &&
 						$session['user']['age']==0){

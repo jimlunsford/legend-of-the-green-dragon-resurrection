@@ -16,7 +16,8 @@ the picture's size, the tab bar's icons, the strip and the character panel's lab
 logging out) and the asking card are approved by Jim on 2026-12-22, the done note and the answer on 2026-12-23
 (maintenance task 48), marked the same way. Signing up, its refusal and the signed-out small page are approved by Jim on
 2026-12-22 (maintenance task 50), marked the same way. The pages a mailed link opens are approved by Jim on 2026-12-22
-and 2026-12-23 (maintenance task 50b), marked the same way.
+and 2026-12-23 (maintenance task 50b), marked the same way. The first day, every new day and the card's sides on a phone
+are approved by Jim on 2026-12-22 (maintenance task 51), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -206,7 +207,10 @@ centered block, `` `> `` and `` `< `` floated blocks, `` `w `` the player's weap
 container at most `--width-container` wide, centered, with `--space-side` padding (`--space-side-phone` on a phone)
 and `--space-gutter` between columns. The content column holds the page title (Manrope 700, `--size-title`, tracking
 `--tracking-title`) and below it the page in a `--panel` card (1px `--border`, `--radius-panel`, padding
-`--space-card-y` by `--space-card-x`, `--space-card-phone` on a phone), set as story text (Inter `--size-body`,
+`--space-card-y` by `--space-card-x`, `--space-card-phone` on a phone; on a signed-in player's page a phone's card has
+`--space-card-phone-player` at its sides, approved by Jim on 2026-12-22, maintenance task 51, `--space-card-phone`
+before, and what reaches the card's edge follows it; signed-out, staff and operator pages and popups keep theirs), set
+as story text (Inter `--size-body`,
 `--leading-body`). Nav rows are 44px high with `--radius-control` and `--text` (see Components, "Navigation"). The character
 panel's sections sit in `--panel` cards with `--space-panel` padding. Links are `--accent`, hover `--accent-hover`.
 
@@ -339,6 +343,44 @@ A signed-out page shows the way out beside its title only when it names one with
 other link. It stands there at every width, and there is no menu. The invitation's is "Home", and so is every page of
 `account.php` (maintenance task 50b).
 
+**The first day and every new day** (approved by Jim on 2026-12-22, maintenance task 51): `newday.php`, drawn by
+`lib/newday_page.php`. The frame is every player's page's. No page has a menu, so a phone has no Go tab. The story is in
+`--text`; a color code stays on a name, a number or speech (before: whole lines in green, yellow, magenta and grey).
+
+- **One press, one page.** A choice and a begun day answer with a redirect to `newday.php`, whose page shows what the
+  press brought and shows it again on a reload (before: the answer was a page, and a reload was refused as an expired
+  action). The last choice begins the day when one is due. A new player sees six pages from home to the village (before:
+  nine).
+- **Choose Your Race** (before: "A little history about yourself"). "Where do you recall growing up?" (`.rz-lead`), then a
+  card a race (`.rz-choices`), two a row, one a row at 600 and below. A card (`--header`, 1px `--border`,
+  `--radius-control`, 16px padding, 14px on a phone): the portrait 96px wide (76px on a phone) beside the name (22px) and
+  what the race gives with its 20px icon, the race's own words at `--size-ui`, and "Choose Dwarf", as wide as the card,
+  at its foot. (Before: the words of all four, each with a small button under it.)
+- **Choose Your Specialty** (before: the same title as the race's). The words of the race just chosen stand on top in a box
+  (`.rz-gained`), its last sentence in bold, beside the race's portrait at 48px (before: on a page of their own). "What do
+  you recall doing as a child?", then a card a specialty, three a row, one a row at 600 and below: its icon at 44px, its
+  name, its line, its four abilities, each with what it does (`.rz-skills`), and its button.
+- **No module to choose from**: the same titles, 1.1.2's sentence and one wide gold "Continue" (before: "No Races
+  Installed" and "No Specialties Installed", a small button).
+- **Your First Day**, for a player with no dragon kill on day 1 (before: the page of any new day). The village's picture;
+  what the character has, in one sentence; "Do These First", a numbered list (`.rz-first`: the number in a 32px `--accent`
+  ring, what to do in bold, why under it); "Enter Degolburg" (the player's own village) with the quiet link "Read the New
+  Player Primer" beside it (`.rz-daybar`); then the whole story.
+- **A New Day Awaits** (before: "It is a new day!", a sentence and a small button). One wide gold button of two lines
+  (`.rz-two`): "Begin Your Day" over "Your fights and hit points come back", or "You come back to life, with all your
+  fights" for the dead. No key badge. Under it, with a letter unread, "While You Slept": the newest five subjects, each
+  with the letter's icon at 40px, "and 3 more", and "The letters are in your mail." in `--muted` at 15px.
+- **A New Day** (before: "It is a new day!"). The village's picture; the day's first lines; a list (`.rz-today`), a row each
+  with its 28px icon, the number at 22px bold, what it is, and why in `--muted` at 15px, under it on a phone: forest
+  fights, hit points, the bank, special ability uses; "Go On to Degolburg", or "Go On" anywhere else, with "Read the Daily
+  News" beside it where the way on is the village; then the words of the choice that began the day, if one did, and every
+  other line the day printed. (Before: the lines alone, and
+  "Continue" in the menu.)
+- **A choice on a day already begun**: the specialty's name as the title, its words and one wide button on.
+- **The small page after them**: a day already begun with nothing kept is "A New Day", "Your day has already begun." and
+  one wide button (before: "Your normal New Day is already complete for this game day." and the menu's "Continue"). A
+  refusal on `newday.php` is titled "Not Now" (before: "It is a new day!").
+
 **The pages a mailed link opens** (approved by Jim on 2026-12-22 and 2026-12-23, maintenance task 50b): every page of
 `account.php`. Each has one title, its own, in title case, and no other heading (before: sentence case, "Forgot your
 password", with a second heading that repeated it; "Account" for an unusable link).
@@ -350,8 +392,8 @@ password", with a second heading that repeated it; "Account" for an unusable lin
 - **The words** are in `--text` (`.rz-lead`), a name or an address in bold; then a form or one gold button, at least
   52px. Above `--breakpoint-phone` the button is as wide as its words; at 600 and below it is as wide as the card
   (before: a small gold button, or only the menu's link).
-- **The picture** stays above `--breakpoint-phone`; at 600 and below there is none, and a signed-in player's card keeps
-  its own edge (before: a picture at every width).
+- **The picture**: none at any width, and a signed-in player's card keeps its own edge (approved by Jim on 2026-12-22,
+  maintenance task 51; before: none at 600 and below only, since maintenance task 50b, and one at every width until then).
 - **A form** is one column to 640px, as wide as the card at 600 and below; a field's label over it, 16px bold, as
   sign-up's (before: a label beside its field).
 - **Forgot Your Password?** (account mail on): "Character name or email address" and "Email Me a Link"; under it, in
@@ -405,6 +447,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--space-card-y` | `32px` | Content card padding, top and bottom (mockup) |
 | `--space-card-x` | `36px` | Content card padding, left and right (mockup) |
 | `--space-card-phone` | `20px` | Content card padding on a phone (mockup) |
+| `--space-card-phone-player` | `12px` | The same card's left and right padding on a phone, on a signed-in player's page (approved, Jim, 2026-12-22; maintenance task 51; `--space-card-phone` before) |
 | `--space-panel` | `20px` | Character and nav panel padding (mockup; was 16px) |
 | `--space-panel-phone` | `12px` | Panel padding on a phone |
 | `--radius-panel` | `12px` | Panels and cards (mockup; was 6px) |

@@ -1539,3 +1539,26 @@ checks, the limits, the sessions' rotation and every mail do not change.
 | A link for another account than the one signed in | None | "Sign out first", and no way to sign out on the page | "Log Out First", the Log Out button, and "Keep playing as Rowan" | A page with nothing to press is a dead end | `test_account_pages_http.py` |
 | A link that cannot be used | "Your email could not be verified." and two lines | A line of blue text under "Account", status 400 | The small page: "This link has expired or was already used. Ask for a new one." and one button, status 400 | Jim's decision of 2026-12-22, with the other refusals | `test_account_pages_http.py`, `test_account_mail_http.py` |
 | A signed-in player's form of these pages that is too old | No form tokens | The bare text "Invalid form submission." | The small page: "That form is too old to use. Nothing was sent." and "Try Again". The status stays 403 | Jim's decision of 2026-12-23: never a bare page | `test_account_pages_http.py`, `test_anonymous_sessions_http.py` |
+
+### Maintenance task 51: the first day and every new day
+
+Jim's decisions of 2026-12-22 (`docs/history/maintenance/MAINT51-20261223.md`): the last task of "Getting In". The version
+stays `1.2.0-dev`. No setting, schema, row or upgrade step changes. What a race, a specialty and a day give, the dice, and
+every check on them do not change. No line of the story is dropped or reworded.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The pages from home to the village for a new player | Each choice a link, its words on a page of their own, then the day at once | Nine: each choice's words on their own page, then a form to begin the day | Six: the words of a choice stand on the next page, and the last choice begins the day | Jim's decision of 2026-12-22: one press, one page | `test_new_day_http.py` |
+| Reloading the page after a choice or a new day | Not among the links the player may follow any more: "badnav.php" | Refused as an expired action | The same page again; nothing is done twice | As above | `test_new_day_http.py` |
+| The race question | "A little history about yourself", the four stories, each with a link in it | The same, a small button under each | "Choose Your Race": a card a race with its portrait, what it gives, its story and its button | A choice should say what it gives | `test_new_day_http.py` |
+| The specialty question | The same title, three lines with a link in each | The same, a small button beside each | "Choose Your Specialty": a card each with its icon, its line, its four abilities and what they do | As above | `test_new_day_http.py` |
+| Neither a race nor a specialty module active | "No Races Installed", "No Specialties Installed", and "Continue" | The same, as forms | The questions' titles, the same sentences and one wide "Continue" | As above | `test_new_day_http.py`, `test_web_application.py` |
+| A new player's first day | The page of any new day | The same | "Your First Day": what the character has, four things to do first, "Enter Degolburg", the primer, then the whole story | A new player is told where to start | `test_new_day_http.py` |
+| A new day that waits | None: opening `newday.php` began it | "It is a new day!", a sentence and "Begin New Day" | "A New Day Awaits": "Begin Your Day", and the subjects of up to five unread letters. They stay unread | Jim's decision of 2026-12-22 | `test_new_day_http.py` |
+| A new day | "It is a new day!" twice, its lines and "Continue" | The title once, its lines and "Continue" | "A New Day": its first lines, a list of what it brought and why, the way on, the Daily News, then every other line | As above: the numbers first | `test_new_day_http.py` |
+| The way on | "Continue", to the page the day interrupted, or the Daily News | "Continue", to that page, or the village | The same address: "Go On to Degolburg", with the village's name, or "Go On" | As above | `test_new_day_http.py` |
+| `newday.php` on a day already begun | No check of the day: opening it began another | "Your normal New Day is already complete for this game day." | What the day or the choice printed, while it is kept; else "Your day has already begun." on the small page | As above | `test_new_day_http.py` |
+| A refusal on `newday.php` | None | Titled "It is a new day!" | Titled "Not Now", the message and status as before | As every other refusal | `test_new_day_http.py`, `test_web_application.py` |
+| Colors of these lines | Whole lines in green, yellow, cyan, magenta and grey | The same | The text color, with color on names, numbers and speech. The last sentence of a race's words is bold | Jim's decision of 2026-12-22 | `test_new_day_http.py` |
+| The card on a phone, on a signed-in player's page | The skins' | 20px at its sides | 12px | More room for the words | `test_ui_forms.py`, `test_ui_tokens.py` |
+| The pages a mailed link opens | None | No picture on a phone only | No picture at any width | As drawn | `test_ui_forms.py` |
