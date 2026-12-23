@@ -406,22 +406,26 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         cases = [(' \n ', "Say what's wrong first. Nothing was sent.", ()), (long, "That's too long to send. Shorten it and send it again.", ((label, long),)),
                  (b'\xff' * 5000, "That's too long to send. Shorten it and send it again.", ())]
 
-        def send(browser, description):
+        def opened(browser):
+            """The petition's page, opened: its token."""
             _, _, body = browser.request('petition.php')
-            token = re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([^\'"]+)', body).group(1)
+            return re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([^\'"]+)', body).group(1)
+
+        def send(browser, token, description):
             return browser.request('petition.php?op=submit', {'csrf_token': token, 'description': description})
         browser, _ = self.sign_in(WRITER)
         for description, sentence, kept in cases:
             with self.subTest(sentence, signed='in'):
-                browser.request('petition.php')
+                token = opened(browser)
                 account = self.row(self.accounts[WRITER])
-                answer = send(browser, description)
+                answer = send(browser, token, description)
                 self.small(answer, 400, title, sentence, PETITION, kept)
-                # The petition's own page saved the navigation as it always does; the refusal changes nothing after it.
+                # The petition's own page saved the navigation and the time as every page does, so it is opened before the
+                # copy; the refusal changes nothing after it.
                 self.assertEqual(account, self.row(self.accounts[WRITER]))
         for description, sentence, kept in cases[:2]:
             with self.subTest(sentence, signed='out'):
-                self.visitor(lambda visitor: send(visitor, description), 400, title, sentence, PETITION, kept)
+                self.visitor(lambda visitor: send(visitor, opened(visitor), description), 400, title, sentence, PETITION, kept)
         self.assertEqual(before, petitions())
 
     # Refusals on the game's pages --------------------------------------------------------------------------------------
