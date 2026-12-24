@@ -37,7 +37,7 @@ function resurrection_dragon_form(string $op, string $label, string $extra = '',
     $url = 'dragon.php?op='.$op;
     addnav('', $url);
     $html = '<form method="POST" action="'.$url.'">'.resurrection_action_fields('dragon-'.$op,resurrection_dragon_context()).
-        $extra.'<button class="'.resurrection_button_class($primary).'">'.htmlspecialchars(translate_inline($label), ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8').'</button></form>';
+        $extra.'<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label), ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8').'</button></form>';
     if ($group === '') rawoutput($html); else resurrection_battle_action($group, $html);
 }
 
@@ -140,6 +140,7 @@ function resurrection_dragon_refuse(int $status, string $message): never {
 
 function resurrection_dragon_controller(): void {
     global $session;
+    resurrection_fight_form_again();
     try {
         $op = \Resurrection\Http\Input::choice($_GET,'op',['','begin','fight','run','specialty','prologue1','godmode','restart'],'');
         if (array_diff(array_keys($_GET),['op','c','nointro']) !== [] ||
@@ -155,13 +156,20 @@ function resurrection_dragon_controller(): void {
                 resurrection_dragon_form('begin','Confront the Green Dragon');
             } else {
                 if ($op === 'specialty') resurrection_combat_specialty(false,'dragon');
+                // The stored fight's fighters (maintenance task 52: until then its page showed the player's card alone).
+                if ($op !== 'prologue1') {
+                    require_once __DIR__ . '/extended-battle.php';
+                    $state = \Resurrection\Game\DragonCombatState::read($session['user']['badguy']);
+                    $GLOBALS['options'] = $state['options'];
+                    show_enemies($state['enemies']);
+                }
                 resurrection_dragon_forms();
             }
             return;
         }
         $specialty = $op === 'specialty' ? resurrection_combat_specialty(false,'dragon') : null;
         $context = resurrection_dragon_context($specialty);
-        resurrection_consume_action('dragon-'.$op,$context);
+        resurrection_consume_action('dragon-'.$op,$context,true);
         $allowed = ['csrf_token','action_token'];
         if ($op === 'specialty') $allowed[] = 'level';
         if ($op === 'fight') $allowed[] = 'auto';

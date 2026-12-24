@@ -1,21 +1,27 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 /**
- * The battle screen (Phase 5 task 10, docs/history/phase-5/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md).
+ * The battle screen (Phase 5 task 10, docs/history/phase-5/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md; maintenance task
+ * 52, docs/UI-DESIGN-SPEC.md, "The fight page").
  *
  * battle.php and the combat routes print as they always did; this file sorts what they print into the screen's parts
- * and page_footer() puts them back in this order:
+ * and page_footer() puts them back in this order, on every page with a fight:
  *
- *  1. the fighter cards: the player, then each foe, with their hitpoint bars (show_enemies() registers the foes);
- *  2. the actions: Fight (the one primary) and Run in a row, then automatic fighting, the specialty skills and the
- *     superuser actions, each a labelled group of secondary buttons (resurrection_battle_action());
- *  3. the battle log: the lines before the first round, then an ordered list, one item per round, each line a row;
- *  4. the result block: what was printed after the last round (victory or defeat, gold, experience, gems, death).
+ *  1. the fighter cards, your side and theirs: the player and the companions that take part, then each foe, with their
+ *     hitpoint bars and what this request changed (show_enemies() registers the foes);
+ *  2. the bar: Fight (the one primary) and Run (resurrection_battle_action('main', ...)), in one place every round;
+ *  3. this round's lines: what the page printed before the fight, the lines before the first round, then an ordered
+ *     list, one item per round, each line a row;
+ *  4. the result block: what was printed after the last round (victory or defeat, gold, experience, gems, death);
+ *  5. the other actions, each a labelled group of secondary buttons: the special abilities, automatic fighting, the
+ *     superuser actions.
  *
- * What the page printed before the fight comes first, as it was; what a route prints after resurrection_battle_close()
- * comes last. Until Phase 5 task 15 a 1.1.2 skin got battle.php's output as 1.1.2 printed it (resurrection_battle_ui()
- * was false there); the skins and that check are gone.
+ * What a route prints after resurrection_battle_close() comes last. Until maintenance task 52 the groups stood between
+ * the bar and the lines, and what the page printed before the fight over the cards.
  */
+
+require_once __DIR__ . '/web_security.php';
+require_once __DIR__ . '/../src/Ui/Art.php';
 
 $resurrection_battle = null;
 
@@ -27,8 +33,9 @@ function resurrection_battle_open(): void {
 	global $resurrection_battle, $output;
 	if ($resurrection_battle !== null) return;
 	$resurrection_battle = array(
-		'prefix'=>(string)$output, 'phase'=>'after', 'intro'=>'', 'rounds'=>array(), 'after'=>'', 'tail'=>'',
-		'enemies'=>null, 'fight'=>'', 'counter'=>1, 'actions'=>array(), 'notes'=>array(), 'victory'=>false, 'defeat'=>false,
+		'prefix'=>(string)$output, 'phase'=>'after', 'intro'=>'', 'rounds'=>array(), 'tail'=>'',
+		'enemies'=>null, 'fight'=>'', 'before'=>null, 'after'=>'', 'end'=>null, 'actions'=>array(), 'notes'=>array(), 'targets'=>array(),
+		'victory'=>false, 'defeat'=>false,
 	);
 	$output = '';
 }
@@ -50,12 +57,29 @@ function resurrection_battle_flush(): void {
  * @param array<int|string, array<string, mixed>> $enemies
  */
 function resurrection_battle_enemies(array $enemies): void {
-	global $resurrection_battle, $enemycounter, $options;
+	global $resurrection_battle, $options;
 	resurrection_battle_open();
 	$resurrection_battle['enemies'] = $enemies;
-	// The fight's type picks each foe's portrait (Phase 5 task 14): battle.php's $options, as the route stored them.
+	// The fight's type picks each foe's portrait (Phase 5 task 14) and what its fighters lose, hit points or soul: battle.php's
+	// $options, as the route stored them; a route that only shows a stored fight sets them from it.
 	$resurrection_battle['fight'] = is_array($options ?? null) && is_string($options['type'] ?? null) ? $options['type'] : '';
-	$resurrection_battle['counter'] = (int)($enemycounter ?? count($enemies));
+}
+
+/**
+ * Each fighter's hitpoints now, by its place: the player's, each foe's and each companion's that takes part. battle.php's
+ * rounds work on these; a card shows what a request's rounds changed.
+ *
+ * @param array<array-key, mixed>|null $enemies
+ * @return array{you: float, foes: array<array-key, float>, companions: array<array-key, float>}
+ */
+function resurrection_battle_hitpoints(?array $enemies): array {
+	global $session, $companions;
+	$now = array('you'=>(float)($session['user']['hitpoints'] ?? 0), 'foes'=>array(), 'companions'=>array());
+	foreach ($enemies ?? array() as $place=>$enemy) if (is_array($enemy)) $now['foes'][$place] = (float)($enemy['creaturehealth'] ?? 0);
+	foreach (is_array($companions) ? $companions : array() as $place=>$companion) {
+		if (is_array($companion)) $now['companions'][$place] = (float)($companion['hitpoints'] ?? 0);
+	}
+	return $now;
 }
 
 /** battle.php begins: what it prints before its first round opens the log. */
@@ -87,19 +111,27 @@ function resurrection_battle_release(): void {
 	resurrection_battle_flush();
 }
 
-/** battle.php starts a round: one more item in the log. */
+/** battle.php starts a round: one more item in the log. The request's first one finds each fighter as it stood before. */
 function resurrection_battle_round(): void {
-	global $resurrection_battle;
+	global $resurrection_battle, $enemies;
 	if ($resurrection_battle === null) return;
 	resurrection_battle_flush();
+	$resurrection_battle['before'] ??= resurrection_battle_hitpoints(is_array($enemies) ? $enemies : null);
 	$resurrection_battle['rounds'][] = '';
 	$resurrection_battle['phase'] = count($resurrection_battle['rounds']) - 1;
 }
 
-/** battle.php's rounds are over: what follows is the result. */
+/**
+ * battle.php's rounds are over: what follows is the result. The cards show the fighters as they stand here, before a win or
+ * a loss heals, revives or takes anyone (a master's lesson, the mushrooms, a companion that leaves after the fight).
+ */
 function resurrection_battle_rounds_end(bool $victory, bool $defeat): void {
-	global $resurrection_battle;
+	global $resurrection_battle, $newenemies, $companions, $session;
 	if ($resurrection_battle === null) return;
+	if ($resurrection_battle['before'] !== null) {
+		$resurrection_battle['end'] = resurrection_battle_hitpoints(is_array($newenemies) ? $newenemies : null)
+			+ array('party'=>is_array($companions) ? $companions : array(), 'level'=>$session['user']['level'] ?? 1, 'max'=>$session['user']['maxhitpoints'] ?? 0);
+	}
 	resurrection_battle_flush();
 	$resurrection_battle['phase'] = 'after';
 	$resurrection_battle['victory'] = $resurrection_battle['victory'] || $victory;
@@ -129,8 +161,32 @@ function resurrection_battle_fightoutput(): string {
 }
 
 /**
- * One of the fight's action forms: it joins its group in the action bar: 'main' (Fight and Run, in a row), 'auto'
- * (automatic fighting), 'special' (specialty skills) or 'other' (superuser actions).
+ * One line of a round, as battle.php and lib/extended-battle.php print it: a hit, a miss or a riposte (maintenance task
+ * 52). The line is in the page's text color, and the number of a hit is bold: yours, the damage you and your companions do,
+ * in --accent, or theirs, the damage you and they take, in --damage. $text is translated as output() translates it, with a
+ * %s for each name and the last one for the number; a name goes in as a value and keeps its own color codes, closed after it.
+ *
+ * @param list<mixed> $names
+ */
+function resurrection_battle_line(string $text, array $names, int|float|null $number = null, bool $yours = true): void {
+	global $output, $block_new_output;
+	if ($block_new_output) return;
+	// The number's mark goes through output_notl() as two characters no text has, and becomes its element after it.
+	$marks = array("\x02", "\x03");
+	$values = array_map(static fn (mixed $name): string => str_replace($marks, '', (string)$name).'`0', $names);
+	if ($number !== null) $values[] = $marks[0].$number.$marks[1];
+	$printed = strlen((string)$output);
+	// "`0" first: a color a module's line left open ends with that line.
+	output_notl('`0'.translate($text), ...$values);
+	$output = substr($output, 0, $printed)
+		.str_replace($marks, array('<b class="rz-hit-'.($yours ? 'you' : 'foe').'">', '</b>'), substr($output, $printed));
+}
+
+/**
+ * One of the fight's action forms: it joins the bar, 'main' (Fight, then Run, one way out of the round beside it), or a
+ * group under the lines: 'special' (special abilities), 'auto' (automatic fighting) or 'other' (superuser actions). A
+ * button takes a key with resurrection_button_key(), and a form of the screen is sent once from a page
+ * (assets/ui/behaviors.js).
  */
 function resurrection_battle_action(string $group, string $html): void {
 	global $resurrection_battle;
@@ -138,11 +194,39 @@ function resurrection_battle_action(string $group, string $html): void {
 	$resurrection_battle['actions'][$group][] = $html;
 }
 
-/** A line under a group's heading (the specialty's uses left). */
+/** Text beside a group's heading (the specialty's uses left). */
 function resurrection_battle_note(string $group, string $text): void {
 	global $resurrection_battle;
 	resurrection_battle_open();
 	$resurrection_battle['notes'][$group] = $text;
+}
+
+/** The form that turns you to the foe at this place in the list, on that foe's card (maintenance task 52). */
+function resurrection_battle_target(int|string $place, string $html): void {
+	global $resurrection_battle;
+	resurrection_battle_open();
+	$resurrection_battle['targets'][$place] = $html;
+}
+
+/**
+ * What a fight's form puts in its button's tag: in the bar its key, the same in every fight, F for Fight and R for Run; in
+ * a form outside the screen, one that begins a fight, that it goes once (the screen's forms all do).
+ */
+function resurrection_battle_attributes(string $group, string $op): string {
+	if ($group === '') return resurrection_button_once();
+	return $group === 'main' ? resurrection_button_key(array('fight'=>'F', 'run'=>'R')[$op] ?? '') : '';
+}
+
+/**
+ * A special ability's button, its name over what it costs, "1 use" or "2 uses" (maintenance task 52; "Regeneration (1)"
+ * until then). $label is the ability's name, already translated.
+ */
+function resurrection_battle_ability(string $label, int $cost): string {
+	tlschema('battle');
+	$uses = $cost === 1 ? translate_inline('1 use') : sprintf_translate('%s uses', $cost);
+	tlschema();
+	return resurrection_template_part('daytwo', array('text'=>htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+		'note'=>htmlspecialchars($uses, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')));
 }
 
 /** A form's button class: the one primary action (Fight) and every other, secondary. */
@@ -218,16 +302,16 @@ function resurrection_battle_reopening(array $stack): string {
 /**
  * A foe's maximum hitpoints, when the game knows them: recorded when the fight started (creaturemaxhealth: the forest
  * and the Dragon, since task 10), the master's (trainingmaxhp) or the PvP victim's (pvpmaxhp) as their routes record
- * them, or a graveyard torment's, which 1.1.2 always created with the player's level × 5 + 50. Null otherwise (a fight
- * that started before task 10, an enemy a script added during the fight): the card shows the number with no bar.
+ * them, or a graveyard torment's ($soul), which 1.1.2 always created with the player's level × 5 + 50. Null otherwise (a
+ * fight that started before task 10, an enemy a script added during the fight): the card shows the number with no bar.
  *
  * @param array<string, mixed> $enemy
  */
-function resurrection_battle_foe_max(array $enemy, bool $alive): ?float {
+function resurrection_battle_foe_max(array $enemy, bool $soul): ?float {
 	foreach (array('creaturemaxhealth', 'trainingmaxhp', 'pvpmaxhp') as $key) {
 		if (isset($enemy[$key]) && is_numeric($enemy[$key]) && (float)$enemy[$key] > 0) return (float)$enemy[$key];
 	}
-	if (!$alive && isset($enemy['creaturelevel']) && is_numeric($enemy['creaturelevel'])) return (float)$enemy['creaturelevel'] * 5 + 50;
+	if ($soul && isset($enemy['creaturelevel']) && is_numeric($enemy['creaturelevel'])) return (float)$enemy['creaturelevel'] * 5 + 50;
 	return null;
 }
 
@@ -238,17 +322,35 @@ function resurrection_battle_plain(mixed $text): string {
 }
 
 /**
- * One fighter's hitpoints: a bar with "current / max" when the maximum is known, else the number alone.
+ * What a request's rounds changed: the whole hitpoints the card shows after them less the ones it showed before, 0 for no
+ * change or none known. Hitpoints below 0 are 0 on a card, so they are here.
  */
-function resurrection_battle_hp(string $label, int|float|string $current, ?float $max, ?string $text = null): string {
-	$num = function ($value) { return (string)round((float)$value); };
-	if ($text !== null || $max === null) {
-		return templatereplace('fighterhp', array('label'=>$label, 'value'=>$text ?? $num($current)));
+function resurrection_battle_change(?float $before, ?float $after): int {
+	if ($before === null || $after === null) return 0;
+	return (int)round(max(0.0, $after)) - (int)round(max(0.0, $before));
+}
+
+/**
+ * One fighter's hitpoints: "current / max" with what this request changed beside it, "−22" or "+5", over a bar when the
+ * maximum is known; the piece a loss took shows on the bar in a second color. $text stands in place of the number (a
+ * fallen foe's, "???"); with $bar false there is no bar.
+ */
+function resurrection_battle_hp(string $label, float $current, ?float $max, int $change = 0, ?string $text = null, bool $bar = true): string {
+	$num = static fn (float $value): string => (string)round($value);
+	$current = max(0.0, $current);
+	$shown = '';
+	if ($change !== 0) {
+		$shown = resurrection_template_part('fightchange', array('kind'=>$change < 0 ? 'lost' : 'gained', 'text'=>($change < 0 ? '&minus;' : '+').abs($change)));
 	}
-	// The fill's class (rz-fill-0 to rz-fill-100), as the character panel's bars (Phase 6 task 3).
-	$fill = $max > 0 ? resurrection_fill_percent((float)$current / $max * 100) : "0";
-	return templatereplace('fighterbar', array('label'=>$label, 'percent'=>$fill,
-		'value'=>$num(max(0, (float)$current)).' / '.$num($max)));
+	$track = '';
+	if ($max !== null && $bar) {
+		// The fill's class (rz-fill-0 to rz-fill-100), as the character panel's bars (Phase 6 task 3).
+		$fill = static fn (float $value): string => $max > 0 ? resurrection_fill_percent($value / $max * 100) : '0';
+		$track = resurrection_template_part('fightbar', array('percent'=>$fill($current),
+			'was'=>$change < 0 ? resurrection_template_part('fightbarwas', array('percent'=>$fill(round($current) - $change))) : ''));
+	}
+	return resurrection_template_part('fighthp', array('label'=>htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+		'value'=>$text ?? $num($current).($max === null ? '' : ' / '.$num($max)), 'change'=>$shown, 'bar'=>$track));
 }
 
 /**
@@ -261,79 +363,161 @@ function resurrection_battle_hp(string $label, int|float|string $current, ?float
  */
 function resurrection_battle_portrait(array $enemy, string $fight): string {
 	require_once __DIR__ . '/sanitize.php';
-	require_once __DIR__ . '/../src/Ui/Art.php';
 	$alt = trim(full_sanitize((string)($enemy['creaturename'] ?? '')));
 	$art = \Resurrection\Ui\Art::foe($enemy, $fight, $alt, function (array $args) { return modulehook('creatureportrait', $args); });
+	return resurrection_battle_picture($art);
+}
+
+/**
+ * A card's portrait, or nothing.
+ *
+ * @param array{src: string, alt: string, width: int, height: int}|null $art
+ */
+function resurrection_battle_picture(?array $art): string {
 	if ($art === null) return '';
-	return templatereplace('fighterportrait', array(
+	return rtrim(templatereplace('fighterportrait', array(
 		'src'=>htmlspecialchars($art['src'], ENT_QUOTES, 'UTF-8'),
 		'alt'=>htmlspecialchars($art['alt'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
 		'width'=>(string)$art['width'],
 		'height'=>(string)$art['height'],
-	));
+	)), "\n");
 }
 
-/** The fighter cards: the player, then each foe, as the fight left them. */
-function resurrection_battle_cards(): string {
-	global $resurrection_battle, $session;
-	$u = $session['user'];
-	$alive = !empty($u['alive']);
-	tlschema('battle');
-	$level = function ($value) { return sprintf_translate('Level %s', (int)$value); };
-	$cards = '';
-	if (!empty($session['loggedin']) && !empty($u['loggedin'])) {
-		$hp = $alive
-			? resurrection_battle_hp(translate_inline('HP', 'common'), $u['hitpoints'], (float)$u['maxhitpoints'])
-			: resurrection_battle_hp(translate_inline('Soul', 'common'), $u['soulpoints'], (float)($u['level'] * 5 + 50));
-		$cards .= templatereplace('fighter', array('kind'=>'player', 'state'=>'', 'sub'=>htmlspecialchars($level($u['level']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
-			'hp'=>$hp, 'name'=>resurrection_battle_plain($u['name']), 'portrait'=>''));
-	}
-	foreach ($resurrection_battle['enemies'] ?? array() as $enemy) {
-		if (!is_array($enemy)) continue;
-		$sub = htmlspecialchars($level($enemy['creaturelevel'] ?? 0), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-		if (trim((string)($enemy['creatureweapon'] ?? '')) !== '') $sub .= ' &middot; <i>'.resurrection_battle_plain($enemy['creatureweapon']).'</i>';
-		$label = $alive ? translate_inline('HP', 'common') : translate_inline('Soul', 'common');
-		$state = '';
-		$text = null;
-		$max = resurrection_battle_foe_max($enemy, $alive);
-		if ((float)($enemy['creaturehealth'] ?? 0) <= 0) {
-			$state = ' rz-fighter-down';
-			$text = resurrection_battle_plain(translate_inline($alive ? '`7DEAD`0' : '`7DEFEATED`0'));
-			if ($max !== null) $text = '0 / '.round($max).' &middot; '.$text;
-		} elseif (!empty($enemy['hidehitpoints'])) {
-			$text = '???';
-		}
-		$target = '';
-		if (!empty($enemy['istarget']) && $resurrection_battle['counter'] > 1) {
-			$state .= ' rz-fighter-target';
-			$target = ' <span class="rz-fighter-mark">'.htmlspecialchars(translate_inline('Target'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</span>';
-		}
-		$cards .= templatereplace('fighter', array('kind'=>'foe', 'state'=>$state, 'sub'=>$sub,
-			'hp'=>resurrection_battle_hp($label, $enemy['creaturehealth'] ?? 0, $max, $text),
-			'name'=>resurrection_battle_plain($enemy['creaturename'] ?? '').$target,
-			'portrait'=>resurrection_battle_portrait($enemy, (string)$resurrection_battle['fight'])));
-	}
-	tlschema();
-	return $cards === '' ? '' : templatereplace('fighters', array('cards'=>$cards));
-}
-
-/** The action bar: Fight and Run in a row, then each labelled group. */
-function resurrection_battle_actions(): string {
+/** Whether the fight's fighters lose soul in place of hitpoints: a graveyard torment, whoever is alive when the page is drawn. */
+function resurrection_battle_soul(): bool {
 	global $resurrection_battle;
-	$actions = $resurrection_battle['actions'];
-	if ($actions === array()) return '';
+	return ($resurrection_battle['fight'] ?? '') === 'graveyard';
+}
+
+/**
+ * Whether a foe still stands.
+ * @param array<array-key, mixed> $enemy
+ */
+function resurrection_battle_stands(array $enemy): bool {
+	return empty($enemy['dead']) && (float)($enemy['creaturehealth'] ?? 0) > 0;
+}
+
+/**
+ * One card: a fighter's portrait, name, level and weapon, hitpoints, and on a foe's the target's mark or its button.
+ *
+ * @param array{kind: string, state?: string, portrait: string, mark?: string, name: string, sub?: string, hp: string, pick?: string} $card HTML
+ */
+function resurrection_battle_card(array $card): string {
+	$sub = $card['sub'] ?? '';
+	return resurrection_template_part('fightcard', array('kind'=>$card['kind'], 'state'=>$card['state'] ?? '', 'portrait'=>$card['portrait'], 'mark'=>$card['mark'] ?? '', 'name'=>$card['name'],
+		'sub'=>$sub === '' ? '' : resurrection_template_part('fightsub', array('text'=>$sub)), 'hp'=>$card['hp'], 'pick'=>$card['pick'] ?? ''));
+}
+
+/** "Level 8 · Broadsword": a fighter's level and its weapon, when it uses one, as HTML. */
+function resurrection_battle_sub(mixed $level, mixed $weapon): string {
+	$sub = htmlspecialchars(sprintf_translate('Level %s', (int)$level), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	$weapon = resurrection_battle_plain($weapon);
+	return $weapon === '' ? $sub : $sub.' &middot; <i>'.$weapon.'</i>';
+}
+
+/** Your side: the player's card, then one for each companion that takes part. */
+function resurrection_battle_yours(): string {
+	global $resurrection_battle, $session, $companions;
+	$u = $session['user'];
+	if (empty($session['loggedin']) || empty($u['loggedin'])) return '';
+	$soul = resurrection_battle_soul();
+	$before = $resurrection_battle['before'];
+	// A fight that ended here shows the fighters as its last round left them; one that goes on, as they are.
+	$end = $resurrection_battle['victory'] || $resurrection_battle['defeat'] ? $resurrection_battle['end'] : null;
+	$level = $end['level'] ?? $u['level'];
+	$label = $soul ? translate_inline('Soul', 'common') : translate_inline('HP', 'common');
+	$cards = resurrection_battle_card(array('kind'=>'player', 'portrait'=>resurrection_battle_picture(resurrection_player_portrait()),
+		'name'=>resurrection_battle_plain($u['name']), 'sub'=>resurrection_battle_sub($level, $soul ? '' : ($u['weapon'] ?? '')),
+		'hp'=>resurrection_battle_hp($label, (float)($end['you'] ?? ($soul ? $u['soulpoints'] : $u['hitpoints'])),
+			$soul ? (float)((int)$level * 5 + 50) : (float)($end['max'] ?? $u['maxhitpoints']),
+			resurrection_battle_change($before['you'] ?? null, $resurrection_battle['end']['you'] ?? null))));
+	foreach ($end['party'] ?? (is_array($companions) ? $companions : array()) as $place=>$companion) {
+		if (!is_array($companion) || !empty($companion['suspended'])) continue;
+		$now = (float)($companion['hitpoints'] ?? 0);
+		$max = isset($companion['maxhitpoints']) && (float)$companion['maxhitpoints'] > 0 ? (float)$companion['maxhitpoints'] : null;
+		list($state, $text) = resurrection_battle_fallen($now, $max, $soul);
+		$icon = \Resurrection\Ui\Art::icon('companions');
+		$cards .= resurrection_battle_card(array('kind'=>'companion', 'state'=>$state,
+			'portrait'=>$icon === null ? '' : resurrection_battle_picture(array('alt'=>'') + $icon),
+			'name'=>resurrection_battle_plain($companion['name'] ?? $place),
+			'hp'=>resurrection_battle_hp($label, $now, $max, resurrection_battle_change($before['companions'][$place] ?? null, $resurrection_battle['end']['companions'][$place] ?? null), $text)));
+	}
+	return $cards;
+}
+
+/**
+ * What a fallen fighter's card says in place of its number: "0 / 84 · DEAD", or "DEFEATED" in the graveyard; for one that
+ * stands, nothing.
+ *
+ * @return array{0: string, 1: string|null} the card's state class, and the text as HTML
+ */
+function resurrection_battle_fallen(float $health, ?float $max, bool $soul): array {
+	if ($health > 0) return array('', null);
+	$text = resurrection_battle_plain(translate_inline($soul ? '`7DEFEATED`0' : '`7DEAD`0'));
+	return array(' rz-fighter-down', $max === null ? $text : '0 / '.round($max).' &middot; '.$text);
+}
+
+/** Their side: a card for each foe, in the fight's order. */
+function resurrection_battle_theirs(): string {
+	global $resurrection_battle;
+	$soul = resurrection_battle_soul();
+	$label = $soul ? translate_inline('Soul', 'common') : translate_inline('HP', 'common');
+	$enemies = array_filter($resurrection_battle['enemies'] ?? array(), 'is_array');
+	$several = count(array_filter($enemies, 'resurrection_battle_stands')) > 1;
+	$cards = '';
+	foreach ($enemies as $place=>$enemy) {
+		$health = (float)($enemy['creaturehealth'] ?? 0);
+		$max = resurrection_battle_foe_max($enemy, $soul);
+		$change = resurrection_battle_change($resurrection_battle['before']['foes'][$place] ?? null, $resurrection_battle['end']['foes'][$place] ?? null);
+		list($state, $text) = resurrection_battle_fallen($health, $max, $soul);
+		$hidden = $text === null && !empty($enemy['hidehitpoints']);
+		$mark = ''; $pick = '';
+		if ($several && resurrection_battle_stands($enemy)) {
+			if (!empty($enemy['istarget'])) {
+				$state .= ' rz-fighter-target';
+				$mark = resurrection_template_part('fightmark', array('text'=>htmlspecialchars(translate_inline('Your target'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')));
+			} else {
+				$pick = $resurrection_battle['targets'][$place] ?? '';
+			}
+		}
+		$cards .= resurrection_battle_card(array('kind'=>'foe', 'state'=>$state, 'portrait'=>resurrection_battle_portrait($enemy, (string)$resurrection_battle['fight']),
+			'mark'=>$mark, 'name'=>resurrection_battle_plain($enemy['creaturename'] ?? ''), 'sub'=>resurrection_battle_sub($enemy['creaturelevel'] ?? 0, $enemy['creatureweapon'] ?? ''),
+			// "???" hides what the foe has, so it hides what it lost too.
+			'hp'=>resurrection_battle_hp($label, $health, $max, $hidden ? 0 : $change, $hidden ? '???' : $text, !$hidden), 'pick'=>$pick));
+	}
+	return $cards;
+}
+
+/** The fighter cards, your side and theirs, as the fight left them. */
+function resurrection_battle_cards(): string {
+	tlschema('battle');
+	$yours = resurrection_battle_yours();
+	$theirs = resurrection_battle_theirs();
+	tlschema();
+	return $yours.$theirs === '' ? '' : resurrection_template_part('fightsides', array('yours'=>$yours, 'theirs'=>$theirs));
+}
+
+/** The bar: Fight, twice as wide as Run; one button alone goes across. */
+function resurrection_battle_bar(): string {
+	global $resurrection_battle;
+	$buttons = $resurrection_battle['actions']['main'] ?? array();
+	return $buttons === array() ? '' : resurrection_template_part('fightmain', array('buttons'=>implode('', $buttons)));
+}
+
+/** The labelled groups under the lines: the special abilities, automatic fighting, a superuser's actions. */
+function resurrection_battle_groups(): string {
+	global $resurrection_battle;
 	// The headings fightnav() gave these groups as nav headings, in its translation schema.
-	$titles = array('auto'=>'Automatic Fighting', 'special'=>'Special Abilities', 'other'=>'`&Super user`0');
-	$main = isset($actions['main']) ? templatereplace('battlemain', array('buttons'=>implode('', $actions['main']))) : '';
+	$titles = array('special'=>'Special Abilities', 'auto'=>'Automatic Fighting', 'other'=>'`&Super user`0');
 	$groups = '';
 	foreach ($titles as $group=>$title) {
-		if (empty($actions[$group])) continue;
+		if (empty($resurrection_battle['actions'][$group])) continue;
 		$note = isset($resurrection_battle['notes'][$group])
-			? templatereplace('battlenote', array('text'=>htmlspecialchars($resurrection_battle['notes'][$group], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))) : '';
-		$groups .= templatereplace('battlegroup', array('id'=>$group, 'note'=>$note, 'buttons'=>implode('', $actions[$group]),
+			? resurrection_template_part('fightnote', array('text'=>htmlspecialchars($resurrection_battle['notes'][$group], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))) : '';
+		$groups .= resurrection_template_part('fightgroup', array('id'=>$group, 'note'=>$note, 'buttons'=>implode('', $resurrection_battle['actions'][$group]),
 			'title'=>resurrection_battle_plain(translate_inline($title, 'fightnav'))));
 	}
-	return templatereplace('battleactions', array('main'=>$main, 'groups'=>$groups));
+	return $groups;
 }
 
 /** Lines as rows of the log or the result block. */
@@ -343,10 +527,26 @@ function resurrection_battle_rows(string $html): string {
 	return $out;
 }
 
-/** The battle log: the opening lines, then one item per round. */
-function resurrection_battle_log(): string {
+/**
+ * What the page printed before the fight ("You failed to flee your opponent!", the drink that wears off): the marks it left
+ * (checkday()'s, which badnav.php reads) and its lines, which open this round's (maintenance task 52). Markup a line break
+ * would cut in two (a table, a form, a list, a superuser's debug lines) stays one piece.
+ *
+ * @return array{0: string, 1: string}
+ */
+function resurrection_battle_opening(): array {
 	global $resurrection_battle;
-	$intro = resurrection_battle_rows($resurrection_battle['intro']);
+	$marks = '';
+	$html = (string)preg_replace_callback('/<!--.*?-->\s*/s', static function (array $mark) use (&$marks): string { $marks .= $mark[0]; return ''; }, $resurrection_battle['prefix']);
+	if (preg_match('/<(?:(?:table|form|ul|ol|dl|p|pre|section|fieldset|details|h[1-6])\b|div class=\'debug\')/i', $html) !== 1) return array($marks, resurrection_battle_rows($html));
+	$whole = resurrection_battle_lines($html, false)[0];
+	return array($marks, trim($whole) === '' ? '' : templatereplace('battleline', array('text'=>$whole)));
+}
+
+/** This round's lines: what the page printed before the fight, the opening lines, then one item per round. */
+function resurrection_battle_log(string $opening = ''): string {
+	global $resurrection_battle;
+	$intro = $opening.resurrection_battle_rows($resurrection_battle['intro']);
 	$rounds = '';
 	tlschema('battle');
 	foreach ($resurrection_battle['rounds'] as $round) {
@@ -376,19 +576,25 @@ function resurrection_battle_result(): string {
 		'title'=>htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')));
 }
 
+/** Whether this page has a fight: its picture is a strip then, but for the Green Dragon's (maintenance task 52). */
+function resurrection_battle_strip(): bool {
+	global $resurrection_battle;
+	return $resurrection_battle !== null && $resurrection_battle['fight'] !== \Resurrection\Ui\Art::FIGHT_DRAGON;
+}
+
 /**
- * page_footer(): puts the page back together when it has a battle screen: what came before the fight, the cards, the
- * actions, the log, the result, then what the route printed after the battle. Each piece is balanced, so no color or
- * bold the fight left open runs into the next.
+ * page_footer(): puts the page back together when it has a battle screen: the cards, the bar, this round's lines, the
+ * result, the other actions, then what the route printed after the battle. Each piece is balanced, so no color or bold the
+ * fight left open runs into the next.
  */
 function resurrection_battle_assemble(): void {
 	global $resurrection_battle, $output, $nestedtags;
 	if ($resurrection_battle === null) return;
 	resurrection_battle_flush();
-	$prefix = resurrection_battle_lines($resurrection_battle['prefix'], false)[0];
+	list($marks, $opening) = resurrection_battle_opening();
 	$tail = resurrection_battle_lines($resurrection_battle['tail'], false)[0];
-	$screen = resurrection_battle_cards().resurrection_battle_actions().resurrection_battle_log().resurrection_battle_result();
-	$output = $prefix.templatereplace('battle', array('screen'=>$screen)).$tail;
+	$screen = resurrection_battle_cards().resurrection_battle_bar().resurrection_battle_log($opening).resurrection_battle_result().resurrection_battle_groups();
+	$output = $marks.templatereplace('battle', array('screen'=>$screen)).$tail;
 	if (is_array($nestedtags)) foreach ($nestedtags as $key=>$open) $nestedtags[$key] = false;
 	$resurrection_battle = null;
 }

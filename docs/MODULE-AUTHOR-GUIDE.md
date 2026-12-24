@@ -513,7 +513,7 @@ changes nothing. A game action also carries a one-use action token, so a repeate
 | `resurrection_require_post()` | stops the request with 403 unless it is a POST with a valid token: the session's while a player is signed in, and a visitor's token never passes for a signed-in player; else a visitor's token for the form named, the name the form gave, as in `resurrection_require_post('mymodule-form')`, whose cookie matches. Refused: on a game page, the small page (see "How a module refuses") titled "Not Now", with "That action has expired. Nothing was changed." and one wide button back to the player's own page, saving nothing; elsewhere the plain text "Invalid form submission." (`resurrection_refuse_action()`), but for the game's own forms outside a game page, which say so in a frame (maintenance task 50, `resurrection_refuse_form()`). A page of yours in a popup may do the same: name its refusal with `resurrection_form_refusal()`, given a function that ends with `resurrection_refuse_popup()` and status 403, before the check |
 | `resurrection_action_fields()` | the CSRF field and a one-use action token for a scope and a context |
 | `resurrection_content_form()` | the opening `<form method='POST'>` tag with both, the action allowed as a navigation target (`addnav('', $url)`) |
-| `resurrection_consume_action()` | checks both and uses the token up; 409 if it is gone or does not match: on a game page, the same small page with a button to the village (or the Shades), kept as the player's last page; elsewhere the plain text "Expired or repeated action." |
+| `resurrection_consume_action()` | checks both and uses the token up; 409 if it is gone or does not match: on a game page, the same small page with a button to the village (or the Shades), kept as the player's last page; elsewhere the plain text "Expired or repeated action." While a fight is stored that its route can continue, the button leads back to that fight (maintenance task 52). A third argument, `true`, is for a form that starts, fights or leaves a fight: sent again, it gets the page its first press gave ("A module's fight" below) |
 | `resurrection_refuse_page()` | refuses your page's request with a status and message: on a game page, the small page: your title, your message in the page's own text color (your color codes in it stay) and one wide button, the way out (your `[label, address]`, or the village, the Shades for the dead), with no picture and no menu, kept as the player's page and made the return page, writing only the navigation; elsewhere your plain text. Use it in place of a bare status and text on a page a player can come back to. Its last argument, optional, is what the player typed into the refused form, a list of `[label, text]`, shown under the message read-only so it is not lost (maintenance task 4) |
 | `resurrection_refuse_popup()` | the same for a page that opens in the popup, as `mail.php` and `motd.php` do (maintenance task 4): the popup's own frame with the credits, your title, your message, what the player typed and one wide button, your `[label, address]`, a link inside the popup; nothing else is written. Your message may be a list, a text with `%s` and its values, as `output()` takes it. Since maintenance task 48 a visitor who is not signed in gets the same page, with nothing kept and no session started |
 | `resurrection_checkday_on_rollover()` | on the GET of a page whose form a new day would refuse: begins the due new day first (`checkday()`, whose Continue comes back to your page), else leaves `checkday()`'s mark, so a replay of the page after the rollover (`badnav.php`, as a sign-in does) begins it first. `resurrection_day_rolled_over()` says whether the game day has rolled over since the player's new day (unfinished race or specialty choices are not a rollover); refuse a POST that arrives after it with `resurrection_refuse_page()`, before your action token is used |
@@ -575,7 +575,9 @@ such dead ends). A refusal is the small page (maintenance task 48): a title, a m
 which is the page's only link. Refuse with `resurrection_refuse_page()`, or, for an expired or repeated form, let
 `resurrection_require_post()` and `resurrection_consume_action()` answer. Give exactly one way out, chosen in this order (Phase 6 task 27):
 
-1. While a fight your module stored is waiting on its own route, that fight.
+1. While a fight is stored that its route can continue, that fight. Since maintenance task 52 core does this for every
+   refusal on a player's page, whatever way you name: the forest's, the road's, a master's, a torment, a player's and the
+   Green Dragon's fight (`resurrection_fight_way()`). For a fight on a route of your own, name it yourself.
 2. Else the page the request came from, when a GET of it only shows it (a form page, never an address that acts).
 3. Else pass `null`: the village, or the Shades for the dead.
 
@@ -600,8 +602,8 @@ would need a reason of its own. Their ways out show the order at work:
 - The staff editors a module adds (Dag's bounty lists, the drink editor): their own list, dead or alive, as the game's
   own staff pages are.
 - Multiple Cities: the road's fight while one waits there; else the travel page, whose GET only shows the places to go
-  (its form page for one place only shows that place's form); a fight the road cannot continue (the forest's, the
-  Dragon's) goes to the village, since the road would refuse it again.
+  (its form page for one place only shows that place's form); another route's fight (the forest's, the Dragon's) is that
+  route's to continue, and the way is there.
 
 **A fight on a route of its own** (maintenance task 28, Multiple Cities' road). A module that runs a fight outside the
 forest stores it in the player's `badguy` as the forest does, with its own type in the options and on each enemy, and
@@ -614,6 +616,27 @@ argument names (by default `{type}.php?op=specialty`), and their POST is consume
 A secured event (`resurrection_run_event()`) runs only at the places it names, the forest (`forest.php?`) and, since
 maintenance task 28, the road (`RESURRECTION_CITIES_ROAD`), whose refusals lead back to the road; the Dark Horse tavern
 returns only to a page in `RESURRECTION_DARKHORSE_RETURNS`. Only these routes are known: a new one is a core change.
+
+**A module's fight** (maintenance task 52). A page that runs `battle.php`, or calls `show_enemies()`, gets the fight page
+whole (`docs/UI-DESIGN-SPEC.md`, "The fight page"): the cards with what the request changed, the bar, the round's lines, the
+result, then the groups. Whatever your page prints before `battle.php` opens the round's lines.
+
+- **Your lines** keep their words and colors. Print a hit of your own as the round does with
+  `resurrection_battle_line()`: a text with a `%s` for each name and the last for the number, the names, the number, and
+  whether the damage is yours; a name goes in as a value.
+- **A form in the bar.** Give the form's HTML to `resurrection_battle_action()` with a group: `'main'` is the bar, where the
+  first button is twice as wide and the others stand beside it; `'special'`, `'auto'` and `'other'` are the groups under the
+  lines. Only one button of a page is the gold one (`resurrection_button_class()`). Before you call `show_enemies()` on a
+  page that only shows a stored fight, set the global `$options` from the stored fight: its `type` picks the portraits.
+- **A key.** Put what `resurrection_button_key()` returns, for one letter or digit, in the `<button>` tag, in a fight or on
+  any other page. F and R are Fight and Run and 1 to 4 the abilities. The button shows the key as the menu does, and the key
+  presses the button. A key a link on the page has stays the link's, and your button then has none.
+- **Once.** A page sends one of a fight's forms, once: a second press while the next page loads does nothing. For a form
+  outside the battle screen, put what `resurrection_button_once()` returns in its `<button>` tag.
+- **A form sent twice** (a reload, a double press) gets the page its first press gave, with a 409, and nothing is done,
+  when your route calls `resurrection_fight_form_again()` before anything else and spends the form's token with
+  `resurrection_consume_action()` and `true` as its third argument. Any other old form gets the small page. Never write your
+  own answer for a used form, and never do the action again.
 
 The **scope** names the action (your module's name, or `mymodule-buy`). The **context** binds the token to the state
 it was shown for: the account and what the form does, such as the player's id and the step. Never put `authversion` or

@@ -99,13 +99,14 @@ function resurrection_training_form(string $op,string $label,string $context,str
     $url='train.php?op='.$op; addnav('',$url);
     $html='<form method="POST" action="'.$url.'">'.resurrection_action_fields('training-'.$op,$context).
         ($rounds!==''?'<input type="hidden" name="rounds" value="'.$rounds.'">':'').
-        '<button class="'.resurrection_button_class($primary).'">'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>';
+        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>';
     if ($group==='') rawoutput($html); else resurrection_battle_action($group,$html);
 }
 
 /** GET never heals, starts a fight, spends a daily challenge or settles advancement. */
 function resurrection_training(): never {
     global $session,$companions;
+    resurrection_fight_form_again();
     try {
         $op=\Resurrection\Http\Input::choice($_GET,'op',['','question','challenge','autochallenge','fight','run'],'');
         $get=($_SERVER['REQUEST_METHOD'] ?? '')==='GET';
@@ -133,7 +134,7 @@ function resurrection_training(): never {
         restore_buff_fields(); $state=resurrection_training_state(); calculate_buff_fields();
         if (($_SERVER['REQUEST_METHOD'] ?? '')!=='GET') {
             if (!in_array($op,['challenge','autochallenge','fight','run'],true)) throw new InvalidArgumentException();
-            resurrection_consume_action('training-'.$op,$context);
+            resurrection_consume_action('training-'.$op,$context,true);
             $rounds=\Resurrection\Http\Input::choice($_POST,'rounds',['','five','ten','full'],'');
             if ($rounds!=='' && (!in_array($op,['fight','run'],true) || !getsetting('autofight',0) ||
                 ($rounds==='full' && !getsetting('autofightfull',0)))) throw new InvalidArgumentException();
@@ -204,7 +205,7 @@ function resurrection_training(): never {
             restore_buff_fields(); $state=resurrection_training_state(); calculate_buff_fields();
         }
         if ($state['combat']!==[]) {
-            $GLOBALS['enemycounter']=1; show_enemies($state['combat']['enemies']);
+            $GLOBALS['enemycounter']=1; $GLOBALS['options']=$state['combat']['options']; show_enemies($state['combat']['enemies']);
             resurrection_training_form('fight','Fight',$context,'','main',true);
             if (getsetting('autofight',0)) {
                 foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $rounds=>$label) resurrection_training_form('fight',$label,$context,$rounds,'auto');
@@ -230,6 +231,14 @@ function resurrection_training(): never {
     } catch (InvalidArgumentException) { resurrection_training_refuse(400,'Invalid training action.'); }
     catch (DomainException) { resurrection_training_refuse(409,'Training unavailable. Nothing was changed.'); }
     catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); resurrection_training_refuse(500,'Training action was not completed. Nothing was changed.'); }
+}
+
+/** Whether a master fight is stored that this route continues (maintenance task 52, resurrection_fight_way()). */
+function resurrection_training_fight_stored(): bool {
+    restore_buff_fields();
+    try { return resurrection_training_state()['combat']!==[]; }
+    catch (Throwable) { return false; }
+    finally { calculate_buff_fields(); }
 }
 
 /**

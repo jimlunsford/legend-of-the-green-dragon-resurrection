@@ -4,6 +4,7 @@ parameters:
         - src
         - lib/accounts.php
         - lib/newday_daily.php
+        - lib/newday_page.php
         - lib/ramius_resurrection.php
         - lib/dragon_points.php
         - lib/player_mutation.php
@@ -102,8 +103,10 @@ parameters:
         - lib/addnews.php
         - lib/translator.php
         - lib/pageparts.php
+        - lib/arrayutil.php
         - lib/template.php
         - modules/goldmine.php
+        - modules/cities.php
         - lib/su_access.php
         - lib/gamelog.php
         - lib/buffs.php

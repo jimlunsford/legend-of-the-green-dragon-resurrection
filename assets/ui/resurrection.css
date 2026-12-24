@@ -6,7 +6,7 @@
   used in a media query. Plain CSS, no build step, no request outside the game.
 */
 @import url('fonts.css?v=9cdede330893');
-@import url('tokens.css?v=08f7b09c82f1');
+@import url('tokens.css?v=5d07e902b4fd');
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -1126,90 +1126,125 @@ a.motd { color: var(--text); }
 a.hotmotd { color: var(--accent); }
 
 /*
-  The battle screen (Phase 5 task 10, lib/battle_view.php). From the top: the fighter cards, the action bar, the battle
-  log and the result block. The player's card has a --health bar, a foe's a --foe bar and a 1px --foe border; the
-  bars are --bar-height-fight (10px) with "current / max" beside their label.
+  The battle screen (Phase 5 task 10, lib/battle_view.php; maintenance task 52, "The fight page" in docs/UI-DESIGN-SPEC.md).
+  From the top: the fighter cards, the bar with Fight and Run, this round's lines, the result block, then the special
+  abilities, automatic fighting and a superuser's actions. The picture over it is a strip, so that all of a round is on
+  the first screen.
 */
-.rz-fighters { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 0 0 20px; }
+.rz-main-fight > .rz-scene { height: var(--scene-height-fight); }
+.rz-main-fight > .rz-scene .rz-scene-img { object-position: center 62%; }
+
+/*
+  Your side and theirs, a card a fighter: the portrait, the name, the level and the weapon, the hit points with what this
+  request changed, and the bar, --bar-height-fight (10px), with the piece a loss took in a second color. A foe's card has
+  a --foe edge, your target's an --accent one. A companion's card is small.
+*/
+.rz-fighters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0 0 16px; }
+.rz-fighters-side { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .rz-fighter {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
   min-width: 0;
-  padding: 16px;
+  padding: 12px 14px;
   background: var(--header);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   font-family: var(--font-ui);
   font-size: var(--size-ui);
-  line-height: var(--leading-ui);
+  line-height: 1.3;
 }
 .rz-fighter-foe { border-color: var(--foe); }
-/*
-  The fighter's name and level (task 14): a foe's portrait (--portrait-width-foe, 80px, at every width) stands beside
-  them, as in the approved mockup; the player's card has none (the character panel shows the race portrait).
-*/
-.rz-fighter-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.rz-fighter-target { border-color: var(--accent); }
+.rz-fighter-down { border-color: var(--border); }
 .rz-fighter-portrait { display: block; flex: 0 0 auto; width: var(--portrait-width-foe); height: auto; }
-.rz-fighter-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rz-fighter-down .rz-fighter-portrait { opacity: 0.45; filter: grayscale(1); }
+.rz-fighter-text { flex: 1 1 96px; min-width: 0; }
+.rz-fighter-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
 .rz-content .rz-fighter-name {
+  min-width: 0;
   margin: 0;
   font-family: var(--font-display);
   font-weight: var(--weight-display-bold);
   font-size: var(--size-heading);
+  line-height: 1.25;
   color: var(--text);
   overflow-wrap: anywhere;
 }
-.rz-fighter-foe .rz-fighter-name { color: var(--damage); }
-.rz-fighter-sub { margin: 0; color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }
+.rz-fighter-sub { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
 .rz-fighter-sub i { color: var(--text); }
-.rz-fighter-mark {
-  margin-left: 6px;
-  color: var(--accent);
-  font-family: var(--font-ui);
-  font-size: var(--size-small);
-  font-weight: var(--weight-ui-bold);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  vertical-align: middle;
-}
-.rz-fighter-target { box-shadow: inset 3px 0 0 var(--accent); }
-.rz-fighterbar { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
-.rz-fighterbar-text { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.rz-fighterbar-label { color: var(--muted); }
-.rz-fighterbar-value { color: var(--text); font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; text-align: right; }
-.rz-fighterbar-track { height: var(--bar-height-fight); background: var(--track); border-radius: var(--radius-bar); overflow: hidden; }
-.rz-fighterbar-fill { height: 100%; max-width: 100%; border-radius: var(--radius-bar); background: var(--health); }
+.rz-fighter-mark { color: var(--accent); font-size: 14px; font-weight: var(--weight-ui-bold); line-height: 1.35; }
+.rz-fighter-hp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 4px 0 6px; }
+.rz-fighterbar-label { color: var(--muted); font-size: 14px; }
+.rz-fighterbar-value { color: var(--text); font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; }
+.rz-fighter-change { margin-left: auto; font-size: var(--size-heading); font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; }
+.rz-fighter-lost { color: var(--damage); }
+.rz-fighter-foe .rz-fighter-lost { color: var(--accent); }
+.rz-fighter-gained { color: var(--health); }
+.rz-fighterbar-track { position: relative; height: var(--bar-height-fight); background: var(--track); border-radius: var(--radius-bar); overflow: hidden; }
+.rz-fighterbar-track > div { position: absolute; inset: 0 auto 0 0; max-width: 100%; border-radius: var(--radius-bar); }
+.rz-fighterbar-was { background: var(--damage); opacity: 0.55; }
+.rz-fighter-foe .rz-fighterbar-was { background: var(--accent); opacity: 0.6; }
+.rz-fighterbar-fill { background: var(--health); }
 .rz-fighter-foe .rz-fighterbar-fill { background: var(--foe); }
 .rz-fighter-down .rz-fighterbar-value { color: var(--muted); }
+.rz-fighter-companion { padding: 8px 14px; }
+.rz-fighter-companion .rz-fighter-portrait { width: 32px; margin: 0 20px; }
+.rz-content .rz-fighter-companion .rz-fighter-name { font-size: 15px; }
+.rz-fighter-companion .rz-fighter-hp { margin: 2px 0 4px; font-size: 14px; }
+.rz-fighter-companion .rz-fighterbar-track { height: var(--bar-height-compact); }
+/* Turning to another foe: its card has the button. */
+.rz-fighter-pick { flex: 0 0 auto; margin: 0 0 0 auto; }
+.rz-content .rz-fighter-pick .button { margin: 0; padding: 0 14px; }
 
-/* The action bar: Fight (the one primary) and Run in a row, then each labelled group of secondary buttons. */
-.rz-battle-actions { margin: 0 0 24px; }
+/* Fight, the one primary, and Run: in one place every round, Fight twice as wide. One button alone goes across. */
+.rz-fightbar { display: grid; grid-template-columns: minmax(0, 2fr); grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; margin: 0 0 16px; }
+.rz-fightbar form { display: flex; margin: 0; }
+.rz-content .rz-fightbar .button { gap: 10px; width: 100%; min-height: var(--button-height-fight); margin: 0; font-size: 18px; }
+.rz-button-primary .rz-key { color: inherit; border-color: currentColor; }
+
+/* The groups under the lines: a heading, with the uses left beside it, and its buttons. An ability has its name over its cost. */
+.rz-battle-group { margin: 0 0 20px; font-family: var(--font-ui); }
+.rz-battle-group:last-child { margin-bottom: 0; }
+.rz-content .rz-battle-grouphead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 0 0 8px; font-size: 16px; }
+.rz-battle-note { color: var(--muted); font-family: var(--font-ui); font-size: 14px; font-weight: 400; }
 .rz-battle-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .rz-battle-buttons form { margin: 0; }
-.rz-battle-buttons .button { margin: 0; }
-.rz-content .rz-battle-grouphead {
-  margin: 16px 0 8px;
-  color: var(--muted);
-  font-family: var(--font-display);
-  font-size: var(--size-label);
-  font-weight: var(--weight-display-bold);
-  letter-spacing: var(--tracking-nav-heading);
-  text-transform: uppercase;
+.rz-battle-buttons .button { gap: 10px; margin: 0; }
+.rz-battle-group-special .rz-battle-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rz-battle-group-special form { display: flex; }
+.rz-content .rz-battle-group-special .button { gap: 12px; width: 100%; min-height: 56px; padding: 6px 14px; text-align: left; }
+.rz-battle-group .rz-two { overflow-wrap: anywhere; }
+.rz-battle-group .rz-two b { font-size: 16px; font-weight: var(--weight-ui-medium); }
+.rz-battle-group .rz-two small { color: var(--muted); }
+/* Two columns in little more than a phone's width: the portraits and the abilities' buttons are the phone's size. */
+@media (max-width: 720px) {
+  .rz-fighter-portrait { width: var(--portrait-width-foe-phone); }
+  .rz-fighter-companion .rz-fighter-portrait { width: 28px; margin: 0 14px; }
+  .rz-content .rz-battle-group-special .button { gap: 8px; padding: 6px 8px; }
+  .rz-battle-group .rz-two b { font-size: 15px; }
 }
-.rz-battle-note { margin: -4px 0 8px; color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); }
 
-/* The battle log: the encounter lines, then one item per round (no label; a quiet divider between rounds), each line a row. */
-.rz-battle-log { padding-top: 16px; border-top: 1px solid var(--border); font-size: var(--size-ui); line-height: 1.45; }
-.rz-battle-intro { padding-bottom: 8px; }
+/*
+  This round's lines: what opened it, then one item per round (no label; a quiet divider between rounds), each line a row in
+  the text color. The damage you and your companions do is --accent, the damage you and they take --damage, both bold.
+*/
+.rz-battle-log { margin: 0 0 20px; font-family: var(--font-ui); font-size: 17px; line-height: 1.45; }
+.rz-battle-log .rz-hit-you { color: var(--accent); font-weight: var(--weight-ui-bold); }
+.rz-battle-log .rz-hit-foe { color: var(--damage); font-weight: var(--weight-ui-bold); }
+.rz-battle-intro .rz-center { text-align: left; }
 .rz-battle-rounds { margin: 0; padding: 0; list-style: none; }
 .rz-battle-round { padding: 10px 0; border-top: 1px solid var(--border); }
-.rz-battle-intro + .rz-battle-rounds > .rz-battle-round:first-child, .rz-battle-rounds:first-child > .rz-battle-round:first-child { border-top: 0; }
-.rz-battle-line { padding: 2px 0; overflow-wrap: anywhere; }
+.rz-battle-round:first-child { padding-top: 0; border-top: 0; }
+.rz-battle-round:last-child { padding-bottom: 0; }
+.rz-battle-line { padding: 1px 0; overflow-wrap: anywhere; }
+
+.rz-battle > :last-child { margin-bottom: 0; }
 
 /* The result block: what followed the last round, headed Victory (--accent) or Defeat (--damage). */
 .rz-battle-result, .rz-battle-after {
-  margin-top: 16px;
+  margin: 0 0 20px;
   padding: 16px;
   background: var(--header);
   border: 1px solid var(--border);
@@ -1831,6 +1866,18 @@ a.hotmotd { color: var(--accent); }
   .rz-today p { grid-column: 2; font-size: 14px; }
   .rz-today p:empty { display: none; }
   .rz-content .rz-daybar .rz-button-big { width: 100%; }
+  /* The battle screen (Maintenance task 52): one column, yours first, smaller portraits, no key badges. */
+  .rz-fighters { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+  .rz-fighter { gap: 8px 12px; padding: 8px 12px; }
+  .rz-fighter-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rz-fighter-hp { margin: 2px 0 4px; }
+  .rz-content .rz-fighter-pick .button { padding: 0 10px; }
+  .rz-battle .rz-key { display: none; }
+  .rz-battle-log { margin-bottom: 16px; font-size: 16px; }
+  .rz-battle-group { margin-bottom: 16px; }
+  .rz-battle-group-special .rz-battle-buttons { grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); }
+  .rz-content .rz-battle-group-special .button { padding: 6px 2px; text-align: center; }
+  .rz-battle-group .rz-two b { font-size: 14px; }
 
   .rz-header-inner, .rz-footer-inner { padding-left: var(--space-side-phone); padding-right: var(--space-side-phone); }
   /* The header controls fit one row: icons with their badges; the labels stay as aria-labels. */
@@ -1860,6 +1907,7 @@ a.hotmotd { color: var(--accent); }
   .rz-header-inner { column-gap: 12px; }
   /* A player's page (Maintenance task 47): a shorter picture, and 12px between its cards. The strip is the header here. */
   .rz-main-player > .rz-scene { height: var(--scene-height-player-phone); margin: 0; }
+  .rz-main-fight > .rz-scene { height: var(--scene-height-fight-phone); }
   /* A list too wide for the screen (the warrior list) scrolls in the story's card, never the page. */
   .rz-main-player > .rz-content { overflow-x: auto; }
   /* Its sides are narrower than another card's (Maintenance task 51); what reaches the card's edge follows --card-side. */
@@ -2172,6 +2220,28 @@ a.hotmotd { color: var(--accent); }
   .rz-navmore-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* No More section when it holds nothing: staff pages have no MoTD or petition control. */
   .rz-staff .rz-more:has(.rz-more-links:empty) { display: none; }
+}
+
+/*
+  On a phone held upright the bar stands over the tabs, under the thumb (Maintenance task 52), the safe area counted, and
+  the page is padded, so that nothing ends under it. On a screen under 480px high it stands in the page.
+*/
+@media (max-width: 600px) and (min-height: 480px) {
+  .rz-fightbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4;
+    margin: 0;
+    padding: 8px var(--space-side-phone) calc(8px + env(safe-area-inset-bottom));
+    background: var(--header);
+    border-top: 1px solid var(--border);
+  }
+  .rz-page:has(.rz-fightbar) { padding-bottom: calc(var(--button-height-fight) + 17px + env(safe-area-inset-bottom)); }
+  .rz-page:has(.rz-tabbar) .rz-fightbar { bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom)); padding-bottom: 8px; }
+  .rz-page:has(.rz-fightbar):has(.rz-tabbar) { padding-bottom: calc(var(--tab-height) + var(--button-height-fight) + 18px + env(safe-area-inset-bottom)); }
+  html:has(.rz-fightbar) { scroll-padding-bottom: calc(var(--tab-height) + var(--button-height-fight) + 18px + env(safe-area-inset-bottom)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

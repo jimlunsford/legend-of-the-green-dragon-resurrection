@@ -461,6 +461,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--breakpoint-stack` | `900px` | Below it the columns stack |
 | `--breakpoint-phone` | `600px` | Below it the phone chrome takes over |
 | `--touch-target` | `44px` | Smallest touch target, both directions |
+| `--button-height-fight` | `52px` | Fight and Run (approved by Jim on 2026-12-22, maintenance task 52; was 44px, as every button) |
 | `--bar-height` | `8px` | HP and XP bars in the character panel (mockup; was 10px) |
 | `--bar-height-fight` | `10px` | HP bars in a fight (mockup) |
 | `--bar-height-compact` | `6px` | Bars in the phone's compact header |
@@ -474,10 +475,13 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--scene-height-phone` | `150px` | Scene banner height on a phone, signed out (Jim, task 5; signed in too until maintenance task 47) |
 | `--scene-height-player` | `160px` | Scene banner height on a signed-in player's page (approved by Jim on 2026-12-22, maintenance task 47; was 240px) |
 | `--scene-height-player-phone` | `96px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 47; was 150px) |
+| `--scene-height-fight` | `104px` | The strip on a page with a fight (approved by Jim on 2026-12-22, maintenance task 52; was 160px; the Green Dragon's keeps that) |
+| `--scene-height-fight-phone` | `64px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 52; was 96px) |
 | `--portrait-width` | `64px` | Race portrait in the character panel (Jim, task 5) |
 | `--portrait-width-phone` | `44px` | Race portrait in the phone header (Jim, task 5) |
 | `--portrait-width-strip` | `36px` | Race portrait in the strip (approved by Jim on 2026-12-22, maintenance task 47; there was no strip) |
-| `--portrait-width-foe` | `80px` | A foe's portrait on its fighter card, every width (mockup, task 14) |
+| `--portrait-width-foe` | `72px` | A fighter's portrait on its card (approved by Jim on 2026-12-22, maintenance task 52; was 80px at every width, a foe's only, task 14) |
+| `--portrait-width-foe-phone` | `56px` | The same to 720px wide (approved by Jim on 2026-12-22, maintenance task 52; was 80px) |
 | `--portrait-width-chat` | `32px` | A comment author's portrait in the commentary row (Jim, 2026-12-19, maintenance task 36) |
 | `--icon-stroke` | `1.8` | Icon stroke width |
 | `--focus-ring-width` | `2px` | Focus ring |
@@ -532,6 +536,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **Hotkeys.** The page carries its key map as JSON data (`<script type="application/json" id="rz-keys">`) and loads
     the static `assets/ui/keys.js`: a key goes where its nav goes (a popup nav opens its popup window), except while
     typing in an input or a textarea, or with Alt or Ctrl held. No inline script. Every nav works without JavaScript.
+    Since maintenance task 52 a form's button may have a key too ("A form's button and its key" below).
   - **No nav, no column.** A page with no nav item, heading or help text, and nothing in `{navad}` (a forest fight,
     whose actions are forms), has no nav column at all; the content takes its space. No empty card.
 - **The way out** (approved by Jim on 2026-12-22, maintenance task 47; before: a row in its group like any other). The
@@ -765,51 +770,96 @@ query, so the template writes the two breakpoints as literals equal to these tok
 - **Equipment rows.** An icon, the item name, and its value (attack or defense), one row each: weapon, armor, mount.
   Task 7: the label left (`--muted`), the item's name right (`--text`, bold, its color codes kept), 8px padding, a 1px
   `--track` line between rows. Task 13: the icon before the label (Character panel, Icons).
-- **Fighter cards** (Phase 5 task 10, `lib/battle_view.php`). At the top of every fight that runs `battle.php` (the
-  forest, PvP, graveyard torments, training masters, the Green Dragon, module fights), a grid of cards, 16px apart,
-  each at least 220px wide (one column on a phone): the player first, then each foe in the fight's order. A card is
-  `--header` with a 1px `--border` edge, `--radius-control`, 16px padding. The name is Manrope 700 `--size-heading`
-  (`--text` for the player, `--damage` for a foe), plain text (color codes dropped); under it, `--muted`
-  `--size-small`, "Level N" (`battle` namespace, "Level %s"), and for a foe " · " and the weapon in italics (`--text`).
-  Then the hitpoints: the label left (`--muted`; "HP", or "Soul" for a dead player and their torment, `common`) and
-  "current / max" right (`--text`, 700, tabular figures), over a `--bar-height-fight` (10px) `--track` bar filled
-  `--health` (the player) or `--foe` (a foe); the fill is current ÷ max, one decimal, held between 0% and 100%. A foe's
-  card has a 1px `--foe` border.
+- **The fight page** (approved by Jim on 2026-12-22, maintenance task 52). Every page with a battle screen (the forest,
+  the road, the masters, the torments, player fights, the Green Dragon, module fights) has one order: the fighter cards;
+  Fight and Run; this round's lines; then the result block when the fight has ended; the special abilities; automatic
+  fighting; a superuser's actions (before: the cards, every button, the lines, the result). The cards and the bar stand in
+  one place every round. The picture over them is a strip, `--scene-height-fight` (104px) and
+  `--scene-height-fight-phone` (64px), cropped 62% from the top (before: 160px and 96px, cropped 12%); the Green Dragon's
+  fight keeps those. With one foe and a round of two lines, a phone of 390 by 844 shows the lines above the bar, and a
+  window of 1280 by 650 the cards, the bar and the lines.
+- **Fighter cards** (Phase 5 task 10, `lib/battle_view.php`; as maintenance task 52 drew them). Two columns, 16px apart:
+  your side at the left, theirs at the right, the cards of a side 8px apart; at 600px and below one column, yours first
+  (before: one grid of cards, each at least 220px wide). A card is `--header` with a 1px `--border` edge,
+  `--radius-control`, 12px by 14px padding (before: 16px): the portrait, then beside it the name, "Level 8 · Broadsword"
+  (`battle` namespace, "Level %s", `--muted`, 14px, before 13px; the weapon in italics, `--text`), the hit points and the
+  bar. The name is Manrope 700 `--size-heading`, plain text, `--text` on both sides (before: `--damage` for a foe). On a
+  phone a long weapon ends in an ellipsis.
+  - **The hit points.** The label ("HP", `common`, `--muted`), "78 / 96" beside it (`--text`, 700, tabular figures;
+    before: at the other end of the line), over a `--bar-height-fight` (10px) `--track` bar filled `--health` (your side)
+    or `--foe` (theirs), a whole percent between 0 and 100. A fight that began with a living player shows hit points to
+    its end, "0 / 96" after a death, on both sides (before: "Soul" on a page drawn for a dead player). Only a torment in
+    the graveyard shows "Soul", and there the player's card has no weapon. The fight's type decides, not whether the
+    player is alive when the page is drawn. A fight that ended shows the fighters as its last round left them.
+  - **What the request changed** (there was none). The difference between the whole hit points a fighter had before the
+    request's first round and after its last, at the right end of the line, 18px 700: a loss "−22" with a minus sign,
+    `--accent` on a foe and `--damage` on your side, and the bar shows the piece it took in the same color at 60% and 55%;
+    a gain "+5" in `--health`, with no second piece. No difference shows nothing, and so does a page that only shows a
+    stored fight. Hit points below 0 count as 0, as the card shows them, so a last blow of 12 on a foe with 5 left is "−5".
   - **The foe's maximum.** Recorded when the fight starts as `creaturemaxhealth` (forest and Green Dragon, since task
     10), or the route's own record (`trainingmaxhp` for a master, `pvpmaxhp` for a PvP victim), or for a graveyard
     torment the value 1.1.2 always gave it (level × 5 + 50). When none is known (a fight stored before task 10, a foe
-    a script added during the fight), the card shows the number with no bar (`rz-fighterbar-nobar`). A module's
-    `hidehitpoints` shows "???" with no bar.
-  - **The fallen and the target.** A dead foe's card reads "0 / max · DEAD" ("DEFEATED" in the graveyard) in
-    `--muted`, its bar empty. With more than one foe, the target's card has a 3px `--accent` marker on its left and a
-    "Target" label (`battle` namespace) after its name.
-  - **Foe portraits** (Phase 5 task 14). A foe's card opens with its portrait (the `fighterportrait` part, an
-    `<img>`), `--portrait-width-foe` (80px) wide at every width, its height from the file's 200x240, beside the name
-    and the level line, 14px apart, centered on them; the hitpoints follow under both. The alt text is the foe's name as
-    the card shows it (color codes dropped, no "Target" mark). The player's card has no portrait (the character panel
-    shows the race portrait). Which portrait: Art, "Foe portraits" below.
-- **Battle action bar** (task 10). Under the cards: Fight (the one primary) and Run (secondary) in a row, 8px apart;
-  then each group of secondary buttons under a small uppercase Manrope heading in `--muted`: "Automatic Fighting" (5
-  rounds, 10 rounds, until the end, where the settings offer them), "Special Abilities" (the specialty's skills, with
-  "N uses left" under the heading, `battle` namespace "%s uses left"), and a superuser's actions. The headings are
-  `fightnav()`'s, in its `fightnav` namespace. Each button is the route's own form, with the same name, field, action
-  token and target as before; only its place and class are new. A fight that has no Run (training) shows Fight alone.
-  A module fight that uses `fightnav()` keeps its links in the nav column and gets the cards, log and result.
-- **Battle log** (task 10). Under the actions, after a 1px `--border` line: the lines `battle.php` prints before its
-  first round ("You have encountered … which lunges at you with …!" first, then a surprise attack or a skill's text),
-  each its own row; then an ordered list, one item per round fought in this request, with no label (Jim, task 10
-  fix: no "Round N"), each line of the round in its own row, in the colors its codes give. A quiet divider, a 1px
-  `--border` line with 10px above and below, separates one round from the next; the first round has none. Fight is
-  one round, "For 5 Rounds" up to five items, drawn the same way. A round that printed nothing shows no item.
-  1.1.2's "~ ~ ~ Fight ~ ~ ~" divider, "Next round:" and "End of Round:" (with its hitpoint list) are left out: the
-  page title, the cards and the dividers say them. The list's name for assistive technology is "Battle log".
+    a script added during the fight), the card shows the number with no bar. A module's `hidehitpoints` shows "???" with
+    no bar and no change.
+  - **The fallen and the target.** A fallen foe's card reads "0 / max · DEAD" ("DEFEATED" in the graveyard) in `--muted`,
+    its bar empty, its portrait gray and its edge `--border`. A foe's card has a 1px `--foe` edge. With more than one foe
+    standing, the one you're hitting has an `--accent` edge and says "Your target" (`battle` namespace, `--accent`, 14px
+    700) at the end of the name's line, or under the name where both don't fit (before: "Target" in capitals after its
+    name, and a 3px `--accent` marker). In a forest fight every other foe that stands and may be a target has a "Target"
+    button on its card: a form of its own that turns you to that foe and does nothing else.
+  - **Companions** (there were none). A companion that takes part has a small card under yours: the companions icon (32px,
+    28px on a phone), its name (15px), its hit points (14px), what it lost, and a `--bar-height-compact` (6px) bar. A
+    suspended one has none. One at 0 that stays says "DEAD" as a foe does.
+  - **Foe portraits** (Phase 5 task 14, the `fighterportrait` part, an `<img>`), `--portrait-width-foe` wide, 72px, and
+    `--portrait-width-foe-phone`, 56px, to 720px wide (before: 80px at every width, over the hit points), the height from
+    the file's 200x240. The alt text is the foe's name as the card shows it. The player's card has a portrait too (approved
+    by Jim on 2026-12-22, maintenance task 52; before: none, because the character panel shows it): the player's own, a
+    bought one included (`resurrection_player_portrait()`), its alt text what it shows. Which portrait a foe has: Art,
+    "Foe portraits" below.
+- **Battle action bar** (task 10), as maintenance task 52 drew it. Under the cards, Fight (the one primary) and Run, 8px
+  apart, Fight twice as wide, `--button-height-fight` (52px) tall, 18px labels; a fight with no Run has one button across
+  (before: two buttons as wide as their words, 44px). At 600px and below, on a screen at least 480px high, the bar is fixed
+  over the tab bar, on `--header` with a 1px `--border` line over it, the safe area counted, and the page is padded so that
+  nothing ends under it (before: in the page). On a lower screen it stands in the page.
+  - **The groups** follow the lines: "Special Abilities", "Automatic Fighting" (5 rounds, 10 rounds, until the end, where
+    the settings offer them), then a superuser's actions. The headings are `fightnav()`'s, in its `fightnav` namespace, an
+    `<h2>` of 16px (before: small capitals in `--muted`), with "3 uses left" at the other end of the abilities' line
+    (`battle` namespace, "%s uses left"; before: under it).
+  - **An ability's button** has the name over what it costs, "1 use" or "2 uses" (`battle` namespace; before:
+    "Regeneration (1)"), at least 56px tall, three to a row, and as many as fit on a phone. The Thieving Skills' second is
+    "Poison Blade", as 1.1.2's fight menu had it (before: "Poison Attack").
+  - Each button is the route's own form, with the same name, field, action token and target as before. A module fight that
+    uses `fightnav()` keeps its links in the nav column and gets the cards, the lines and the result.
+- **A form's button and its key** (approved by Jim on 2026-12-22, maintenance task 52; before: only links had keys). In
+  every fight F is Fight and R is Run, and 1, 2, 3 and 4 are the abilities in the order they stand. A button asks for a key
+  with `resurrection_button_key()`; `page_footer()` gives it out after every link has its own (`resurrection_button_keys()`).
+  A key a link on the page has stays the link's, and then the button has no key and no badge. The badge is the menu's, before
+  the button's words, `aria-hidden`, in the button's own color on the gold one, and hidden at 600px and below; the button has
+  `aria-keyshortcuts`. The key is in the page's data as `[key, "press"]`, and `assets/ui/keys.js` presses the page's own
+  button, so the same form goes with the same token. Its rules hold: nothing while typing, nor with Alt or Ctrl held, and
+  since this task nor with the Command key; a key held down counts once, on the page after it too.
+- **A form that goes once** (maintenance task 52; `data-rz-once`, `resurrection_button_once()`, `assets/ui/behaviors.js`).
+  A page sends one of a fight's forms, once: a second press, tap or key while the next page loads does nothing. The
+  browser's Back gives a page whose buttons work. With no script, a form sent twice gets the same page twice from the server.
+- **Battle log** (task 10), as maintenance task 52 drew it. Under the bar, Inter 17px, 16px on a phone, with no line over
+  it (before: 16px under a 1px `--border` line). First what the page printed before the fight ("You failed to flee your
+  opponent!", the drink that wears off; before: over the cards), then the lines `battle.php` prints before its first round
+  ("You have encountered … which lunges at you with …!" on the page that begins the fight, once a foe, and no longer again
+  every round; a surprise attack; a skill's text), each its own row; then an ordered list, one item per round fought in this
+  request, with no label (Jim, task 10
+  fix: no "Round N"), each line of the round in its own row. A quiet divider, a 1px `--border` line with 10px above and
+  below, separates one round from the next. A round that printed nothing shows no item. The list's name for assistive
+  technology is "Battle log".
+  - **Whose hit it is.** A hit, a miss and a riposte are in `--text` (before: `` `4 `` with names in `` `^ ``). The number
+    of the damage you and your companions do is bold in `--accent` (`rz-hit-you`), of the damage you and they take bold in
+    `--damage` (`rz-hit-foe`); the words say who hit whom. "for 22 damage!" (before: "for 22 points of damage!"). A name
+    keeps its own color codes, and the lines a module, a buff, a creature or a companion brings keep their words and colors.
 - **Battle result** (task 10). What the fight printed after its last round, when it ended: a `--header` box with a 1px
   `--border` edge and `--radius-control`, headed "Victory" (`--accent`, with a 3px `--accent` marker) or "Defeat"
   (`--damage`, with a `--damage` marker), each line a row: the creature's last words, "You have slain …", the gold,
   experience and gems, the flawless bonus, or the death text and what it cost. Lines printed after the rounds of a
   fight that goes on sit in the same box without a heading. What a route prints after the fight (the graveyard's page,
-  the Dragon's epilogue) follows the battle screen as ordinary content. What a page printed before the fight ("You
-  failed to flee") stays above the cards.
+  the Dragon's epilogue) follows the battle screen as ordinary content.
 - **Commentary** (task 10, `lib/commentary.php`; the row since Jim, 2026-12-19, maintenance task 36). The comments
   are a list (`rz-comments`), one row per comment (`li.rz-comment`) with a 1px `--border` line between, built in one
   place, `resurrection_comment_row()` (since maintenance task 37; until then inside `viewcommentary()`), for the page
@@ -1374,7 +1424,8 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   (`object-fit: cover`), never letterboxed. On a signed-in player's page (approved by Jim on 2026-12-22, maintenance
   task 47; before: as signed out) it stands between the title and the menu, before the story's card, is
   `--scene-height-player` (160px) tall and `--scene-height-player-phone` (96px) on a phone, and is cropped 12% from the
-  top, the village's 70%, so the shorter picture keeps the faces and the houses. The `width` and `height` attributes are the file's own size, 1200x320.
+  top, the village's 70%, so the shorter picture keeps the faces and the houses. On a page with a fight it is a strip
+  (maintenance task 52, "The fight page"). The `width` and `height` attributes are the file's own size, 1200x320.
 - **Which scene.** `src/Ui/Art.php`, by page script: `home.php` and `village.php` the village, `forest.php` the forest
   (its fights included), each place's own page its place and a bundled module's page the place it happens in or its own
   scene (task 12 and maintenance task 44, "Location scenes" below), every other player page the fallback. No scene on popups, on superuser and editor pages (a

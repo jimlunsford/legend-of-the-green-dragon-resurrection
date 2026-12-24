@@ -7,9 +7,10 @@ require_once __DIR__ . '/../src/Game/CompanionState.php';
 require_once __DIR__ . '/../src/Game/Expression.php';
 
 /**
- * The way out of a PvP refusal (Phase 6 task 27, no dead ends): back to the PvP fight while one is stored and valid,
- * else the fields' list of players (pvp.php's GET only shows it); null (the village; the Shades for the dead) when PvP's
- * own stored-state checks refuse, or another route's fight is stored, so that pvp.php would refuse again.
+ * The way out of a PvP refusal (Phase 6 task 27, no dead ends): back to the PvP fight while one is stored and valid and
+ * pvp.php would fight its next round, else the fields' list of players (pvp.php's GET only shows it); null (the village;
+ * the Shades for the dead) when PvP's own stored-state checks refuse, when the opponent is no longer as they were attacked
+ * (maintenance task 52), or when another route's fight is stored, so that pvp.php would refuse again.
  * @return array{0: string, 1: string}|null
  */
 function resurrection_pvp_way(): ?array {
@@ -18,7 +19,10 @@ function resurrection_pvp_way(): ?array {
     try {
         resurrection_pvp_participants(false);
         if ($session['user']['badguy'] !== '') {
-            \Resurrection\Security\PvpState::read($session['user']['badguy'], (int)$session['user']['acctid']);
+            $combat = \Resurrection\Security\PvpState::read($session['user']['badguy'], (int)$session['user']['acctid']);
+            // The two checks of a round that its page's form does not show (pvp.php).
+            if (resurrection_pvp_account_hash($combat['options']['target']) !== $combat['options']['victimhash']) return null;
+            resurrection_pvp_bodyguard($combat);
             return ['Return to the fight', 'pvp.php'];
         }
     } catch (Throwable) { return null; }

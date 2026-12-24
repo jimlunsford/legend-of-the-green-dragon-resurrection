@@ -14,10 +14,17 @@ function resurrection_action_fields(string $scope, string $context): string {
         \Resurrection\Security\ActionToken::issue($_SESSION, $scope, $context) . '">';
 }
 
-function resurrection_consume_action(string $scope, string $context): void {
+/**
+ * Spend a form's one-use token, or refuse the request. $fight is for a form that starts, fights or leaves a fight
+ * (maintenance task 52): sent again, it gets the page its first press gave, with the same 409
+ * (resurrection_fight_form_again()); any other old form gets the refusal, whose way out is the stored fight.
+ */
+function resurrection_consume_action(string $scope, string $context, bool $fight = false): void {
     resurrection_require_post();
+    if ($fight) resurrection_fight_form_again();
     try {
         \Resurrection\Security\ActionToken::consume($_SESSION, $scope, $context, $_POST['action_token'] ?? null);
+        if ($fight) resurrection_fight_form_used((string)$_POST['action_token']);
     } catch (DomainException $error) {
         // The stale token stays refused, with the same status; a game page answers in its frame (Phase 6 task 22).
         resurrection_refuse_action(409, 'Expired or repeated action.');

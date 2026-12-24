@@ -112,6 +112,123 @@ function resurrection_refusal_framed(): bool {
         !empty($session['loggedin']) && !empty($session['user']['acctid']);
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// A fight's form sent twice, and the way back to a fight (Maintenance task 52).
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * A form that starts, fights or leaves a fight was used by this request (resurrection_consume_action() with $fight): the
+ * page this request gives is the answer to it, and to the same form sent again.
+ */
+function resurrection_fight_form_used(#[\SensitiveParameter] string $token): void {
+    global $session;
+    require_once __DIR__ . '/../src/Security/KeptPage.php';
+    \Resurrection\Security\KeptPage::formUsed($_SESSION, (int)($session['user']['acctid'] ?? 0), $token);
+    $GLOBALS['resurrection_fight_form'] = true;
+}
+
+/**
+ * page_footer(), before the page's navs: the page a used form gives keeps that form's own address among the ones it allows,
+ * so that the form sent again reaches its page (as resurrection_done_go() does). It adds no link, and the address leads to
+ * that page alone (resurrection_fight_form_again()). Not while an event waits: its place would run it.
+ */
+function resurrection_fight_form_address(): void {
+    global $session, $REQUEST_URI;
+    if (empty($GLOBALS['resurrection_fight_form']) || ($session['user']['specialinc'] ?? '') !== '') return;
+    if (!is_string($REQUEST_URI) || $REQUEST_URI === '' || !empty($session['allowednavs'][$REQUEST_URI])) return;
+    addnav('', $REQUEST_URI);
+    // Opened as a link, the address of a form that was refused goes to its route, which shows the fight.
+    if (!defined('RESURRECTION_REFUSAL_PRESENTATION')) $GLOBALS['resurrection_fight_form_address'] = $REQUEST_URI;
+}
+
+/** page_footer(), with the copy of the page it keeps, once every nav is added: the page the used form gave. */
+function resurrection_fight_form_page(string $kept): void {
+    global $session;
+    if (empty($GLOBALS['resurrection_fight_form'])) return;
+    $address = $GLOBALS['resurrection_fight_form_address'] ?? null;
+    \Resurrection\Security\KeptPage::formAnswered($_SESSION, $kept, $address === null ? null : resurrection_fight_form_navs($address, $session['allowednavs']));
+}
+
+/**
+ * A form's own address with every address the page it gave allows: an address allowed in any other way is its route's.
+ * @param array<string, bool> $navs
+ */
+function resurrection_fight_form_navs(string $address, array $navs): string {
+    return implode("\n", [$address, ...array_keys($navs)]);
+}
+
+/**
+ * The first thing a route with a fight does: a form that was already used, sent again (a reload, a double press), gets the
+ * page its first press gave, the same round, win or loss, with this session's tokens (\Resurrection\Security\KeptPage), and
+ * the request ends here. The status is 409, as for any used form. Nothing is done, rolled, counted or saved, and the
+ * navs and the return page stay what they were.
+ *
+ * Only for the form used last in this session, with this session's form token, and only while the kept page is still the
+ * one that press gave; never one that begins a new day once the game day has rolled over (as badnav.php). Anything else
+ * goes on to the route, which refuses it.
+ *
+ * A GET of the form's own address, when that page allows it for that form alone, shows the kept page too, as badnav.php
+ * would have.
+ */
+function resurrection_fight_form_again(): void {
+    global $session;
+    if (!resurrection_refusal_framed()) return;
+    require_once __DIR__ . '/../src/Security/KeptPage.php';
+    $account = (int)$session['user']['acctid'];
+    $post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+    if ($post) {
+        if (!\Resurrection\Security\Csrf::valid($_SESSION, $_POST['csrf_token'] ?? null) ||
+            !\Resurrection\Security\KeptPage::formAgain($_SESSION, $account, $_POST['action_token'] ?? null)) return;
+    } else {
+        $address = resurrection_fight_form_navs((string)($GLOBALS['REQUEST_URI'] ?? ''), \Resurrection\Security\NavigationState::read($GLOBALS['baseaccount']['allowednavs'] ?? ''));
+        if (!\Resurrection\Security\KeptPage::formAgain($_SESSION, $account, null, $address)) return;
+    }
+    $rows = db_query('SELECT output FROM ' . db_prefix('accounts_output') . ' WHERE acctid=?', true, [$account]);
+    $kept = is_array($rows) ? ($rows[0]['output'] ?? null) : null;
+    if (!is_string($kept) || !\Resurrection\Security\KeptPage::formPage($_SESSION, $kept)) return;
+    if (str_contains($kept, '<!--CheckNewDay()-->') && resurrection_day_rolled_over()) return;
+    $page = \Resurrection\Security\KeptPage::replay($kept, $_SESSION, false);
+    // The session keeps of the account what a saved page leaves in it; nothing is saved here.
+    unset($session['bufflist']);
+    $session['user'] = ['acctid' => $session['user']['acctid'], 'login' => $session['user']['login']];
+    header('Cache-Control: no-store');
+    http_response_code($post ? 409 : 200);
+    echo $page;
+    exit;
+}
+
+/**
+ * The way back to the player's stored fight: the one the route that can continue it has for it, asked in turn, each by its
+ * own check of what is stored. Null with no fight stored, or one no route can continue.
+ *
+ * @return array{0: string, 1: string}|null
+ */
+function resurrection_fight_way(): ?array {
+    global $session;
+    if (empty($session['loggedin']) || ($session['user']['badguy'] ?? '') === '') return null;
+    foreach (['forest', 'road', 'training', 'graveyard', 'pvp', 'dragon'] as $route) {
+        try {
+            if ($route === 'road') {
+                // Multiple Cities' own, while the module is on.
+                if (injectmodule('cities', false) && cities_has_fight()) return cities_way();
+                continue;
+            }
+            require_once __DIR__ . '/' . $route . '_combat.php';
+            $way = match ($route) {
+                'forest' => resurrection_forest_way(),
+                'training' => resurrection_training_fight_stored() ? resurrection_training_way() : null,
+                'graveyard' => resurrection_graveyard_way(),
+                'pvp' => resurrection_pvp_way(),
+                'dragon' => resurrection_dragon_way(),
+            };
+            if ($way !== null) return $way;
+        } catch (Throwable) {
+            // Not a fight this route can read.
+        }
+    }
+    return null;
+}
+
 /**
  * Refuse a form: the CSRF refusal (403) or a spent, stale or missing action token (409) (Phase 6 task 22, R10). The
  * status and the refusal stay as they were; nothing the form asked for is done. Outside a game page (see
@@ -129,8 +246,8 @@ function resurrection_refusal_framed(): bool {
  *   page is shown, never kept or saved, and its link goes to badnav.php, which shows the player's own last page
  *   again with this session's form tokens.
  *
- * $way, [label, address], replaces the 409's way back to the village (Phase 6 task 24, R11: a search pressed while a
- * fight is stored goes back to that fight).
+ * $way, [label, address], replaces the 409's way back to the village (Phase 6 task 24, R11). While a fight is stored that
+ * its route can continue, the way is back to that fight, whichever route refuses (Maintenance task 52).
  *
  * @param array{0: string, 1: string}|null $way
  */
@@ -139,6 +256,7 @@ function resurrection_refuse_action(int $status, string $plain, ?array $way = nu
     http_response_code($status);
     header('Cache-Control: no-store');
     if (!resurrection_refusal_framed()) exit($plain);
+    if ($status !== 403) $way = resurrection_fight_way() ?? $way;
     require_once __DIR__ . '/villagenav.php';
     if (!defined('RESURRECTION_REFUSAL_PRESENTATION')) define('RESURRECTION_REFUSAL_PRESENTATION', true);
     // Whatever the refused page began to print or offer is dropped: only the refusal and its way out remain, without
@@ -185,7 +303,8 @@ function resurrection_refuse_action(int $status, string $plain, ?array $way = nu
  *
  * On a game page (resurrection_refusal_framed()) the answer is the small page (Maintenance task 48,
  * resurrection_small_page()) with $title, $message in the page's text color (its own color codes stay) and one nav as a
- * wide button: $way, [label, address], or the village (the Shades for the dead) without one. The page is kept, and the return page becomes
+ * wide button: the player's stored fight while its route can continue it (Maintenance task 52, resurrection_fight_way());
+ * else $way, [label, address], or the village (the Shades for the dead) without one. The page is kept, and the return page becomes
  * that nav, so badnav.php and a later sign-in lead to the way out. Only the navigation is written (saveuser() under
  * RESURRECTION_REFUSAL_PRESENTATION), so whatever the refused request changed in the session is never stored. Anywhere
  * else, or if the frame itself fails, the answer is $plain, as before.
@@ -204,6 +323,7 @@ function resurrection_refuse_page(int $status, string $plain, string $title, str
     if ($framing || !resurrection_refusal_framed()) exit($plain);
     $framing = true;
     try {
+        $way = resurrection_fight_way() ?? $way;
         require_once __DIR__ . '/villagenav.php';
         if (!defined('RESURRECTION_REFUSAL_PRESENTATION')) define('RESURRECTION_REFUSAL_PRESENTATION', true);
         // Only the refusal and its way out: not what the page printed, nor the battle screen of a round that was rolled

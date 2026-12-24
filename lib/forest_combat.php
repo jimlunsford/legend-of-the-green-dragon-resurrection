@@ -51,11 +51,14 @@ function resurrection_forest_context(bool $entry = false): string {
     return $context;
 }
 
-/** A Forest form; a fight's action joins the battle screen's $group (Phase 5 task 10), the same form either way. */
+/**
+ * A Forest form; a fight's action joins the battle screen's $group (Phase 5 task 10), the same form either way. Either is
+ * sent once from a page, and Fight and Run have their keys (maintenance task 52).
+ */
 function resurrection_forest_form(string $op,string $label,string $context,string $fields='',string $group='',bool $primary=false): void {
     $url='forest.php?op='.$op; addnav('',$url);
     $html='<form method="POST" action="'.$url.'">'.resurrection_action_fields('forest-'.$op,$context).$fields.
-        '<button class="'.resurrection_button_class($primary).'">'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>';
+        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>';
     if ($group==='') rawoutput($html); else resurrection_battle_action($group,$html);
 }
 
@@ -68,6 +71,51 @@ function resurrection_forest_forms(): void {
         if (getsetting('autofightfull',0)==1) resurrection_forest_form('fight','Until current enemy dies',$context,'<input type="hidden" name="rounds" value="full">','auto');
     }
     resurrection_combat_forms();
+    resurrection_forest_targets($context);
+}
+
+/**
+ * The foes you could turn to (maintenance task 52; 1.1.2 listed them as links under "Targets"): with more than one foe
+ * standing, each one that may be a target and is not yours has a form on its card, whose one field is its place.
+ */
+function resurrection_forest_targets(string $context): void {
+    require_once __DIR__ . '/extended-battle.php';
+    $enemies=autosettarget(resurrection_forest_state()['enemies']);
+    if (count(array_filter($enemies,'resurrection_battle_stands'))<2) return;
+    $url='forest.php?op=newtarget'; addnav('',$url);
+    tlschema('battle');
+    foreach ($enemies as $place=>$enemy) {
+        if (!empty($enemy['istarget']) || !resurrection_forest_may_target($enemy)) continue;
+        resurrection_battle_target($place,'<form method="POST" action="'.$url.'" class="rz-fighter-pick">'.resurrection_action_fields('forest-newtarget',$context).
+            '<input type="hidden" name="target" value="'.(int)$place.'"><button class="'.resurrection_button_class().'" aria-label="'.
+            htmlspecialchars(sprintf_translate('Target %s',trim(full_sanitize((string)$enemy['creaturename']))),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'">'.
+            htmlspecialchars(translate_inline('Target'),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>');
+    }
+    tlschema();
+}
+
+/**
+ * Whether a foe stands and may be a target, as battle.php chooses one.
+ * @param array<string,mixed> $enemy
+ */
+function resurrection_forest_may_target(array $enemy): bool {
+    return resurrection_battle_stands($enemy) && (!isset($enemy['cannotbetarget']) || !$enemy['cannotbetarget']);
+}
+
+/**
+ * Turn to the foe at $place, inside the round's transaction: that foe is the target afterwards, and no other. No round, no
+ * roll, no turn: 1.1.2's new target ran none either (battle.php, "newtarget"). Nothing but the flag changes.
+ */
+function resurrection_forest_turn_to(int $place): void {
+    global $session;
+    $state=resurrection_forest_state();
+    if (!isset($state['enemies'][$place]) || !resurrection_forest_may_target($state['enemies'][$place])) throw new DomainException('No such target.');
+    foreach ($state['enemies'] as $index=>$enemy) {
+        if ($index===$place) $state['enemies'][$index]['istarget']=true;
+        elseif (!empty($enemy['istarget'])) $state['enemies'][$index]['istarget']=false;
+    }
+    $session['user']['badguy']=createstring($state);
+    resurrection_forest_state();
 }
 
 /**
@@ -81,6 +129,16 @@ function resurrection_forest_round_navs(): void {
     elseif ($session['user']['specialinc']==='') { addnav('The Forest','forest.php'); addnav('Return to the village','village.php'); }
 }
 
+/** The stored fight as it stands: its fighters and its forms, with no round. */
+function resurrection_forest_show(): void {
+    require_once __DIR__ . '/extended-battle.php';
+    $state=resurrection_forest_state();
+    $GLOBALS['enemycounter']=count($state['enemies']);
+    $GLOBALS['options']=$state['options'];
+    show_enemies(autosettarget($state['enemies']));
+    resurrection_forest_forms();
+}
+
 /** Whether the game day has rolled over since the player's last new day (resurrection_day_rolled_over(), lib/datetime.php). */
 function resurrection_forest_day_rolled_over(): bool {
     return resurrection_day_rolled_over();
@@ -89,6 +147,7 @@ function resurrection_forest_day_rolled_over(): bool {
 /** GET is presentation only. Invalid state is preserved for the user editor's repair (the host guide, section 12). */
 function resurrection_forest_combat(): never {
     global $session, $companions;
+    resurrection_fight_form_again();
     $op=httpget('op');
     if ($op === '') $op='fight';
     try {
@@ -131,17 +190,24 @@ function resurrection_forest_combat(): never {
                 $type=\Resurrection\Http\Input::choice($_GET,'type',['','slum','thrill','suicide'],'');
                 resurrection_forest_form($op,$op==='search'?'Look for Something to Kill':'Seek Out the Green Dragon',$context,
                     $op==='search'?'<input type="hidden" name="type" value="'.$type.'">':'');
-            } else {
-                require_once __DIR__ . '/extended-battle.php';
-                $GLOBALS['enemycounter']=count($state['enemies']);
-                show_enemies(autosettarget($state['enemies']));
-                resurrection_forest_forms();
-            }
+            } else resurrection_forest_show();
             page_footer(); exit;
         }
-        resurrection_consume_action('forest-'.$op,$context);
-        if ($op==='newtarget' || array_diff(array_keys($_GET),['op','c']) !== [] ||
-            array_diff(array_keys($_POST),['csrf_token','action_token','type','rounds']) !== []) throw new InvalidArgumentException();
+        resurrection_consume_action('forest-'.$op,$context,true);
+        if (array_diff(array_keys($_GET),['op','c']) !== [] ||
+            array_diff(array_keys($_POST),$op==='newtarget' ? ['csrf_token','action_token','target'] : ['csrf_token','action_token','type','rounds']) !== []) throw new InvalidArgumentException();
+        if ($op==='newtarget') {
+            $place=\Resurrection\Http\Input::integer($_POST,'target',-1);
+            if ($place<0) throw new InvalidArgumentException();
+            resurrection_player_mutation(function () use ($context,$place) {
+                try {
+                    if (resurrection_forest_context()!==$context) throw new DomainException();
+                    resurrection_forest_turn_to($place);
+                } finally { restore_buff_fields(); }
+            });
+            resurrection_forest_show();
+            page_footer(); exit;
+        }
         $type=\Resurrection\Http\Input::choice($_POST,'type',['','slum','thrill','suicide'],'');
         $rounds=\Resurrection\Http\Input::choice($_POST,'rounds',['','five','ten','full'],'');
         if (($type!=='' && $op!=='search') || ($rounds!=='' && ($op!=='fight' || !getsetting('autofight',0))) ||

@@ -3682,15 +3682,15 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                 self.assertEqual(injured,c['skeleton_warrior']['hitpoints'])
                 self.assertEqual(maxhp,c['skeleton_warrior']['maxhitpoints'])
                 self.assertEqual('500',a['hitpoints']); self.assertEqual(99929 if route=='forest' else 99923,d(a['badguy'])['enemies'][0]['creaturehealth'])
-                f['ordered'](body,'You hit Accounting Target for 47 points','you RIPOSTE for 14 points',
-                    'Skeleton Warrior hits Accounting Target','hits Skeleton Warrior for '+str(maxhp-injured)+' points')
+                f['ordered'](body,'You hit Accounting Target for 47 damage','you RIPOSTE for 14 damage',
+                    'Skeleton Warrior hits Accounting Target','hits Skeleton Warrior for '+str(maxhp-injured)+' damage')
                 # Curse halves companion retaliation with historical integer rounding.
                 body,_=f['cast'](3); a,c,b=f['state'](); wounded=c
                 self.assertEqual(injured-hurt,c['skeleton_warrior']['hitpoints'])
                 self.assertEqual(4,b['da3']['rounds']); self.assertEqual('500',a['hitpoints'])
                 self.assertEqual(99858 if route=='forest' else 99846,d(a['badguy'])['enemies'][0]['creaturehealth'])
-                f['ordered'](body,'You hit Accounting Target for 47 points','deals only half damage',
-                    'Skeleton Warrior hits Accounting Target','hits Skeleton Warrior for '+str(hurt)+' points')
+                f['ordered'](body,'You hit Accounting Target for 47 damage','deals only half damage',
+                    'Skeleton Warrior hits Accounting Target','hits Skeleton Warrior for '+str(hurt)+' damage')
                 # Lethal companion riposte/retaliation is a multi-write transition.
                 f['patch'](badguy=f['combat'](120,80)); failed=f['form'](3); before=f['snapshot']()
                 escaped=before[0]['companions'].replace("'","''")
@@ -3814,7 +3814,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                         f['ordered'](body,'Skeleton Warrior hits Accounting Target','Your curse has faded.')
                     else:
                         self.assertEqual([],c); self.assertEqual(1,body.count('Your skeleton warrior crumbles to dust.'))
-                        f['ordered'](body,'Skeleton Warrior hits Accounting Target','hits Skeleton Warrior for 12 points',
+                        f['ordered'](body,'Skeleton Warrior hits Accounting Target','hits Skeleton Warrior for 12 damage',
                             'Your skeleton warrior crumbles to dust.','Your curse has faded.')
                     continuation=self._security_fields(body,'dragon.php?op=prologue1')
                     before=f['snapshot'](); self.assertEqual(409,request(path,action)[0]); self.assertEqual(before,f['snapshot']())
@@ -4611,18 +4611,18 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
         # spec, level, enemy attack/defense, starting HP, exact terminal enemy
         # HP, retained rounds, and ordered historical combat messages.
         cases=[
-            ('DA',1,1000,1000,1,100000,None,['RIPOSTED for 22 points']),
-            ('DA',2,120,80,24,99737,None,['doll hurting it for 263 points','RIPOSTED for 24 points']),
-            ('DA',3,1000,1000,11,100000,5,['RIPOSTED for 11 points']),
-            ('DA',3,1000,80,89,99960,4,['You hit Accounting Target for 40 points','hits you for 89 points']),
-            ('MP',1,1000,80,167,99960,4,['regenerate for 10 health','You hit Accounting Target for 40 points','hits you for 177 points']),
-            ('MP',2,120,80,24,99999,4,['earth pummels Accounting Target for 1 points','RIPOSTED for 24 points']),
-            ('MP',3,1000,1000,22,100000,4,['RIPOSTED for 22 points','weapon wails as you deal no damage']),
-            ('MP',5,1000,80,177,99606,4,['You hit Accounting Target for 40 points','hits you for 177 points','hitting for 354 damage']),
-            ('TS',1,1000,80,70,99960,4,['You hit Accounting Target for 40 points','hits you for 70 points']),
-            ('TS',2,1000,80,177,99912,4,['You hit Accounting Target for 88 points','hits you for 177 points']),
-            ('TS',3,1000,1000,22,100000,5,['RIPOSTED for 22 points']),
-            ('TS',5,1000,80,104,99865,4,['You hit Accounting Target for 135 points','hits you for 104 points']),
+            ('DA',1,1000,1000,1,100000,None,['RIPOSTED for 22 damage']),
+            ('DA',2,120,80,24,99737,None,['doll hurting it for 263 points','RIPOSTED for 24 damage']),
+            ('DA',3,1000,1000,11,100000,5,['RIPOSTED for 11 damage']),
+            ('DA',3,1000,80,89,99960,4,['You hit Accounting Target for 40 damage','hits you for 89 damage']),
+            ('MP',1,1000,80,167,99960,4,['regenerate for 10 health','You hit Accounting Target for 40 damage','hits you for 177 damage']),
+            ('MP',2,120,80,24,99999,4,['earth pummels Accounting Target for 1 points','RIPOSTED for 24 damage']),
+            ('MP',3,1000,1000,22,100000,4,['RIPOSTED for 22 damage','weapon wails as you deal no damage']),
+            ('MP',5,1000,80,177,99606,4,['You hit Accounting Target for 40 damage','hits you for 177 damage','hitting for 354 damage']),
+            ('TS',1,1000,80,70,99960,4,['You hit Accounting Target for 40 damage','hits you for 70 damage']),
+            ('TS',2,1000,80,177,99912,4,['You hit Accounting Target for 88 damage','hits you for 177 damage']),
+            ('TS',3,1000,1000,22,100000,5,['RIPOSTED for 22 damage']),
+            ('TS',5,1000,80,104,99865,4,['You hit Accounting Target for 135 damage','hits you for 104 damage']),
         ]
         with self._specialty_accounting_fixture() as f, self._specialty_terminal_capture() as terminal:
             for spec,level,attack,defense,hp,targethp,rounds,messages in cases:
@@ -4677,7 +4677,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                     self.assertEqual(4,f['decode'](after['bufflist'])['mp5']['rounds'])
                     self.assertEqual('4',self.query("SELECT value FROM module_userprefs WHERE userid=? AND modulename='specialtymysticpower' AND setting='uses'",[f['player']])[0]['value'])
                     text=re.sub(r'\s+',' ',html.unescape(re.sub('<[^>]+>',' ',body)))
-                    self.assertLess(text.index('hits you for 177 points'),text.index('hitting for 354 damage'))
+                    self.assertLess(text.index('hits you for 177 damage'),text.index('hitting for 354 damage'))
                     events=terminal()
                     if outcome is None:
                         self.assertEqual([],events); self.assertEqual(endingtarget,f['decode'](after['badguy'])['enemies'][0]['creaturehealth'])
@@ -4784,20 +4784,20 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
         # explicit totals account for hits/ripostes as well as the named effect.
         cases=[
             ('DA',1,120,80,5000,99955,['Your skeleton warrior crumbles to dust.']),
-            ('DA',2,120,80,4914,99737,['doll hurting it for 263 points!','RIPOSTED for 24 points','hits you for 62 points']),
-            ('DA',3,1000,80,4911,99960,['You hit Accounting Target for 40 points','hits you for 89 points']),
-            ('DA',5,1000,80,5000,99951,['You hit Accounting Target for 47 points','RIPOSTE for 2 points']),
+            ('DA',2,120,80,4914,99737,['doll hurting it for 263 points!','RIPOSTED for 24 damage','hits you for 62 damage']),
+            ('DA',3,1000,80,4911,99960,['You hit Accounting Target for 40 damage','hits you for 89 damage']),
+            ('DA',5,1000,80,5000,99951,['You hit Accounting Target for 47 damage','RIPOSTE for 2 damage']),
             ('MP',1,120,80,5010,99955,['You regenerate for 10 health.']),
-            ('MP',2,120,80,4914,99999,['earth pummels Accounting Target for 1 points.','RIPOSTED for 24 points','hits you for 62 points']),
+            ('MP',2,120,80,4914,99999,['earth pummels Accounting Target for 1 points.','RIPOSTED for 24 damage','hits you for 62 damage']),
             ('MP',3,120,80,5045,99955,['You are healed for 40 health.','You are healed for 5 health.']),
             ('MP',5,120,80,5000,99955,['slightly singed by your lightning, but otherwise unharmed.']),
-            ('MP',5,1000,80,4823,99606,['hits you for 177 points','hitting for 354 damage.']),
-            ('TS',1,1000,80,4930,99960,['hits you for 70 points']),
-            ('TS',2,120,80,5000,99907,['You hit Accounting Target for 88 points','RIPOSTE for 5 points']),
-            ('TS',3,1000,80,5000,99942,['You hit Accounting Target for 40 points','RIPOSTE for 18 points']),
-            ('TS',5,120,80,5000,99823,['You hit Accounting Target for 135 points','RIPOSTE for 42 points']),
-            ('TS',5,1000,80,4896,99865,['You hit Accounting Target for 135 points','hits you for 104 points']),
-            ('DA',1,1,1,5000,99924,['Skeleton Warrior hits Accounting Target for 10 points','Skeleton Warrior RIPOSTES for 1 points']),
+            ('MP',5,1000,80,4823,99606,['hits you for 177 damage','hitting for 354 damage.']),
+            ('TS',1,1000,80,4930,99960,['hits you for 70 damage']),
+            ('TS',2,120,80,5000,99907,['You hit Accounting Target for 88 damage','RIPOSTE for 5 damage']),
+            ('TS',3,1000,80,5000,99942,['You hit Accounting Target for 40 damage','RIPOSTE for 18 damage']),
+            ('TS',5,120,80,5000,99823,['You hit Accounting Target for 135 damage','RIPOSTE for 42 damage']),
+            ('TS',5,1000,80,4896,99865,['You hit Accounting Target for 135 damage','hits you for 104 damage']),
+            ('DA',1,1,1,5000,99924,['Skeleton Warrior hits Accounting Target for 10 damage','Skeleton Warrior RIPOSTES for 1 damage']),
         ]
         with self._specialty_accounting_fixture() as f:
             for spec,level,attack,defense,hp,targethp,messages in cases:
@@ -12203,12 +12203,15 @@ function MODULE_run() {
     def test_a_search_posted_while_a_fight_is_stored_is_refused_with_the_way_back_to_the_fight_http(self):
         """Phase 6 task 24 (R11): a search posted while a fight is stored answered the plain 409 with no link. It is
         refused in the game's frame, with the same status, and its one way out leads back to the fight; nothing about
-        the fight or the player changes."""
+        the fight or the player changes. Since maintenance task 52 the search's own form sent again gets the page it gave
+        (test_fight_page_http.py), so this one is sent after a round."""
         self._forest_without_events()
         with self._refusal_fixture() as f:
             call,player=f['call'],f['player']
             stale,_=f['forest_search_form'](); fields,_=f['forest_search_form']()
             status,body=call('forest.php?op=search',fields); self.assertEqual(200,status,body[:1000])
+            status,again=call('forest.php?op=search',stale); self.assertEqual((409,body),(status,again))
+            status,body=call('forest.php?op=fight',self._security_fields(body,'forest.php?op=fight')); self.assertEqual(200,status,body[:1000])
             before=f['account']('badguy','turns','gold','hitpoints','experience'); self.assertNotEqual('',before['badguy'])
             self._security_allow(player,'forest.php?op=search')
             status,body=call('forest.php?op=search',stale)
@@ -12611,7 +12614,7 @@ function MODULE_run() {
         translate. Reached by the forest's own forms: the fight with two uses of Regeneration, then the ability pressed."""
         with self._ability_fixture('UsesNote','MP') as f:
             body=f['fight']()
-            notes=lambda page: re.findall(r'<p class="rz-battle-note">([^<]*)</p>',page)
+            notes=lambda page: re.findall(r'<span class="rz-battle-note">([^<]*)</span>',page)
             self.assertEqual(['2 uses left'],notes(body),body[-3000:])
             forms=f['ability_forms'](body); self.assertEqual(1,len(forms))
             status,body=f['post']('forest.php?op=specialty',self._security_fields(forms[0])|{'level':'1'})
@@ -13037,20 +13040,21 @@ function MODULE_run() {
     def test_the_forest_with_no_op_shows_the_stored_fight_or_the_forest_http(self):
         """Phase 6 task 27, DO 4: forest.php with no op while a forest fight is stored showed the forest menu, as 1.1.2's
         did (its search links led back into the fight). It now shows that fight, with Fight, Run and autofight, and
-        nothing is spent; with no fight stored it is the forest, as before. The player reaches it as one can: a fight's
-        form pressed twice is refused with the way to the village, whose forest link is forest.php. The fight is played
-        to its end."""
+        nothing is spent; with no fight stored it is the forest, as before. A fight's form pressed twice gets the page its
+        first press gave (maintenance task 52), so the address is allowed here as the village's forest link would be. The
+        fight is played to its end."""
         with self._forest_fixture('ForestNoOp') as f:
             _,village,_=f['sign_in']()
             _,forest,_=f['follow'](village,'forest.php'); _,search,_=f['follow'](forest,'forest.php?op=search')
             status,fight=f['post']('forest.php?op=search',f['form'](search,'forest.php?op=search')|{'type':''})
             self.assertEqual(200,status,fight[:1500]); self._the_fights_forms(fight)
-            # The first page's Fight pressed again after a round: refused, with the way to the village.
+            # The first page's Fight pressed again after a round: the round's page again, with the same status, 409, and no
+            # way but the fight (until maintenance task 52, the refusal).
             first=f['form'](fight,'forest.php?op=fight')
             status,body=f['post']('forest.php?op=fight',first); self.assertEqual(200,status,body[:1500])
-            status,refused=f['post']('forest.php?op=fight',first); self.assertEqual(409,status,refused[:1500])
-            self.assertIn(self.REFUSAL_TEXT,re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',refused)))
-            _,village,_=f['follow'](refused,'village.php'); self.assertIn('<title>Degolburg Square',village)
+            status,again=f['post']('forest.php?op=fight',first); self.assertEqual((409,body),(status,again))
+            self._the_fights_forms(again); self.assertEqual([],f['navs'](again))
+            self._security_allow(f['player'],'village.php'); _,village,_=f['get']('village.php'); self.assertIn('<title>Degolburg Square',village)
             columns=('badguy','hitpoints','turns','gold','experience','bufflist','specialinc')
             before=f['account'](*columns); self.assertNotEqual('',before['badguy'])
             # The village's forest link, forest.php with no op: the stored fight, nothing spent.

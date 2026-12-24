@@ -1,0 +1,991 @@
+"""The fight page (maintenance task 52; docs/UI-DESIGN-SPEC.md, "The fight page"): the forest's, the road's, a master's, a
+torment, a player's and the Green Dragon's, played over HTTP as a player plays them.
+
+- The page's order, the cards with what the request changed, this round's lines, and the keys of the buttons.
+- A form sent twice gets the same answer: the page its first press gave, with a 409, and nothing done or saved.
+- A refusal while a fight is stored leads back to that fight, whichever route refuses.
+- A target turns you to a foe and does nothing else.
+
+As test_new_day_http.py: the fixtures of test_account_recovery_http.py, on a symlinked copy of the tree, with the game's
+clock pinned to a day that has just begun, and put back. The dice are fixed: a module seeds them from a setting when a
+request begins. What a round did is read from the account before and after it, never from the page alone.
+"""
+import html
+import json
+import os
+import re
+import subprocess
+import unittest
+
+import test_account_pages_http as pages
+import test_account_recovery_http as recovery
+from php_runtime import PHP_STRICT, php_line
+from test_account_mail_http import text
+
+ROOT, PASSWORD = recovery.ROOT, recovery.PASSWORD
+MODULES = ['cities', 'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'specialtydarkarts', 'specialtymysticpower', 'specialtythiefskills', 'gallery']
+FIXTURE = 'resurrectionfightfixture'
+SETTINGS = {'forestchance': 0, 'gravechance': 0, 'multichance': 0, 'autofight': 0, 'autofightfull': 0, 'pvp': 1, 'pvpimmunity': 5, 'maxattacks': 4, 'instantexp': 0,
+            'enablecompanions': 1, 'fixture_fight_seed': 1, 'fixture_fight_line': 0, 'fixture_fight_nav': 0}
+ROAD = 'runmodule.php?module=cities&op='
+CREDITS = ('Eric Stevens', 'creativecommons.org', 'https://jimlunsford.com', 'https://phoenix233.com')
+MINUS = '\u2212'
+ETTIN, STEAM = 304, 62
+# Each kind of fight: the type its route stores, its page's title, and where its stored fight is shown.
+KINDS = {'forest': ('forest', 'The Forest', 'forest.php?op=fight'), 'road': ('travel', "You've been waylaid!", ROAD + 'fight'),
+         'master': ('train', "Bluspring's Warrior Training", 'train.php?op=fight'), 'torment': ('graveyard', 'The Graveyard', 'graveyard.php?op=fight'),
+         'player': ('pvp', 'PvP Combat!', 'pvp.php'), 'dragon': ('dragon', 'The Green Dragon!', 'dragon.php')}
+FIGHT = {'forest': 'forest.php?op=fight', 'road': ROAD + 'fight', 'master': 'train.php?op=fight', 'torment': 'graveyard.php?op=fight',
+         'player': 'pvp.php?op=fight', 'dragon': 'dragon.php?op=fight'}
+RUN = {'forest': 'forest.php?op=run', 'road': ROAD + 'run', 'torment': 'graveyard.php?op=run'}
+SPECIAL = {'forest': 'forest.php?op=specialty', 'road': ROAD + 'specialty', 'dragon': 'dragon.php?op=specialty'}
+
+
+def said(body):
+    """A page's main part as a reader sees it."""
+    return re.sub(r'\s+([.,;:?!)])', r'\1', text(body[body.index('<h1'):body.index('</main>')])).strip()
+
+
+def plain(markup):
+    return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', markup))).strip()
+
+
+def cards(body):
+    """Each fighter's card, in the page's order."""
+    found = []
+    for kind, state, card in re.findall(r'<section class="rz-fighter rz-fighter-(player|companion|foe)([^"]*)">(.*?)</section>', body, re.S):
+        first = lambda pattern: next(iter(re.findall(pattern, card, re.S)), None)  # noqa: E731
+        found.append({'kind': kind, 'state': state.split(), 'name': plain(first(r'<h2 class="rz-fighter-name">(.*?)</h2>')), 'sub': plain(first(r'<p class="rz-fighter-sub">(.*?)</p>') or ''),
+                      'label': plain(first(r'rz-fighterbar-label">(.*?)</span>')), 'hp': plain(first(r'rz-fighterbar-value">(.*?)</b>')),
+                      'change': first(r'<span class="rz-fighter-change rz-fighter-(lost|gained)">'), 'number': html.unescape(first(r'rz-fighter-change[^>]*>([^<]*)<') or ''),
+                      'fill': first(r'rz-fighterbar-fill rz-fill-(\d+)'), 'was': first(r'rz-fighterbar-was rz-fill-(\d+)'), 'mark': first(r'rz-fighter-mark">([^<]*)<'),
+                      'pick': first(r'<form[^>]*class="rz-fighter-pick">(.*?)</form>'), 'src': (first(r'<img class="rz-fighter-portrait" src="([^"?]+)') or ''),
+                      'alt': html.unescape(first(r'<img class="rz-fighter-portrait"[^>]* alt="([^"]*)"') or '')})
+    return found
+
+
+def lines(body):
+    """This round's lines as the page prints them, as HTML."""
+    log = re.search(r'<section class="rz-battle-log".*?</section>', body, re.S)
+    return [] if log is None else [line.strip() for line in re.findall(r'<div class="rz-battle-line">(.*?)</div>\n(?=<div class="rz-battle-line">|</div>|</li>)', log.group(0), re.S)]
+
+
+def shown(value):
+    return max(0, round(float(value)))
+
+
+class FightPageHttpTests(unittest.TestCase):
+    maxDiff = None
+    for _name in ('php_eval', 'account', 'allow', 'sign_in', 'setting'):
+        locals()[_name] = recovery.AccountRecoveryHttpTests.__dict__[_name]
+    del _name
+    put_clock = pages.AccountPagesHttpTests.__dict__['put_clock']
+
+    @classmethod
+    def setUpClass(cls):
+        cls.worker = None
+        pages.AccountPagesHttpTests.__dict__['setUpClass'].__func__(cls)
+        cls.kept_settings = cls.query('SELECT setting,value FROM settings')
+        cls.kept_modules = cls.query('SELECT modulename,active FROM modules')
+        cls.kept_module_settings = cls.query('SELECT modulename,setting,value FROM module_settings')
+        cls.fixture = ROOT / 'modules' / (FIXTURE + '.php')
+        with cls.fixture.open('x') as file:
+            file.write("<?php\nfunction " + FIXTURE + "_getmoduleinfo(){return ['name'=>'Fixture','version'=>'1','author'=>'Tests','category'=>'Tests'];}\n"
+                       "function " + FIXTURE + "_dohook($hook,$args){\n if ($hook==='everyhit') mt_srand((int)getsetting('fixture_fight_seed',1));\n"
+                       " if ($hook==='battle' && getsetting('fixture_fight_line',0)) output(\"`5The fixture`0 `^glows`0 for 3 points of damage!`n\");\n"
+                       " if ($hook==='footer-forest' && getsetting('fixture_fight_nav',0)) addnav('F?Fixture Place','village.php');\n return $args;\n}\n")
+        cls.query('INSERT INTO modules (modulename,active,version) VALUES (?,1,?)', [FIXTURE, '1'])
+        for hook in ('everyhit', 'battle', 'footer-forest'):
+            cls.query("INSERT INTO module_hooks (modulename,location,`function`,priority,whenactive) VALUES (?,?,?,0,'')", [FIXTURE, hook, FIXTURE + '_dohook'])
+        cls.today = cls.game('echo gmdate("Y-m-d",gametime());')
+        cls.creatures = {int(row['creatureid']): row for row in cls.query('SELECT * FROM creatures WHERE creatureid IN (?,?)', [ETTIN, STEAM])}
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.fixture.unlink()
+            cls.query('DELETE FROM module_hooks WHERE modulename=?', [FIXTURE])
+            cls.query('DELETE FROM modules WHERE modulename=?', [FIXTURE])
+        finally:
+            try:
+                pages.AccountPagesHttpTests.__dict__['tearDownClass'].__func__(cls)
+            finally:
+                cls.worker.stdin.close()
+                cls.worker.wait(timeout=10)
+                cls.worker.stdout.close()
+                cls.worker.stderr.close()
+
+    def setUp(self):
+        self.query('UPDATE modules SET active=(modulename IN (' + ','.join('?' * (len(MODULES) + 1)) + '))', [*MODULES, FIXTURE])
+        for name, value in SETTINGS.items():
+            self.setting(name, value)
+        self.query("DELETE FROM module_settings WHERE modulename='cities'")
+        for name, value in (('safechance', 100), ('dangerchance', 100), ('travelspecialchance', 0), ('allowance', 3), ('coward', 1)):
+            self.query("INSERT INTO module_settings (modulename,setting,value) VALUES ('cities',?,?)", [name, str(value)])
+
+    def tearDown(self):
+        ids = ','.join(str(i) for i in self.made) or '0'
+        for table, column in [('module_userprefs', 'userid'), ('news', 'accountid'), ('debuglog', 'actor'), ('mail', 'msgto'), ('accounts_output', 'acctid'), ('accounts', 'acctid')]:
+            self.query(f'DELETE FROM {table} WHERE {column} IN ({ids})')
+        self.made.clear()
+        was = {row['setting']: row['value'] for row in self.kept_settings}
+        for row in self.query('SELECT setting,value FROM settings'):
+            if row['setting'] not in was:
+                self.query('DELETE FROM settings WHERE setting=?', [row['setting']])
+            elif was[row['setting']] != row['value']:
+                self.setting(row['setting'], was[row['setting']])
+        self.query('DELETE FROM module_settings')
+        for row in self.kept_module_settings:
+            self.query('INSERT INTO module_settings (modulename,setting,value) VALUES (?,?,?)', list(row.values()))
+        active = [row['modulename'] for row in self.kept_modules if int(row['active'])]
+        self.query('UPDATE modules SET active=(modulename IN (' + ','.join('?' * (len(active) + 1)) + '))', [*active, FIXTURE])
+        log = self.error_log.read_text()
+        self.error_log.write_text('')
+        self.assertEqual('', log)
+
+    # Fixtures -------------------------------------------------------------------------------------------------------
+
+    @classmethod
+    def ask(cls, what, *parameters):
+        """One lasting PHP process answers every query and reads and writes PHP's stored values: this file asks thousands."""
+        if cls.worker is None:
+            code = ("chdir(getenv('ROOT')); define('RESURRECTION_ENTRY', true); require 'lib/dbwrapper_pdo.php'; require getenv('CONFIG'); db_connect($DB_HOST,$DB_USER,$DB_PASS); db_select_db($DB_NAME);"
+                    " while (($line = fgets(STDIN)) !== false) { [$what, $given] = json_decode($line, true, 512, JSON_THROW_ON_ERROR);"
+                    " if ($what === 'serialize') $answer = serialize($given[0]); elseif ($what === 'unserialize') $answer = unserialize($given[0], ['allowed_classes' => false]);"
+                    " else { $rows = db_query($what, true, $given); $answer = is_array($rows) ? $rows : []; }"
+                    " echo json_encode($answer, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION), \"\\n\"; }")
+            cls.worker = subprocess.Popen([cls.php, '-r', PHP_STRICT + code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                          env=dict(os.environ, ROOT=str(ROOT), CONFIG=str(cls.config)))
+        cls.worker.stdin.write(json.dumps([what, list(parameters)]) + '\n')
+        cls.worker.stdin.flush()
+        return json.loads(php_line(cls.worker, what))
+
+    @classmethod
+    def query(cls, sql, parameters=()):
+        return cls.ask(sql, *parameters)
+
+    @classmethod
+    def game(cls, code):
+        """PHP over the game's settings and clock, in the served tree."""
+        return cls.php_eval("define('RESURRECTION_ENTRY',true);chdir(" + json.dumps(str(cls.tree)) + ");require 'dbconnect.php';require 'lib/dbwrapper_pdo.php';"
+                            "require 'lib/datacache.php';require 'lib/settings.php';require 'lib/datetime.php';db_connect($DB_HOST,$DB_USER,$DB_PASS);db_select_db($DB_NAME);" + code)
+
+    def serialized(self, value):
+        """A value as PHP stores it: JSON's objects are PHP's arrays."""
+        return self.ask('serialize', value)
+
+    def read(self, stored):
+        return self.ask('unserialize', stored) if stored else {}
+
+    def put(self, acctid, **fields):
+        self.query('UPDATE accounts SET ' + ','.join(f'`{k}`=?' for k in fields) + ' WHERE acctid=?', [*fields.values(), acctid])
+
+    def player(self, login, prefs=(), **fields):
+        """A signed-in player who can fight anywhere, hard to kill and slow to kill, unless `fields` say otherwise."""
+        values = dict(race='Human', specialty='MP', age=20, level=8, hitpoints=500, maxhitpoints=500, attack=16, defense=16, gold=100, turns=10, experience=4980, weapon='Broadsword',
+                      armor='Chain Mail', location='Degolburg', lastnewday=self.today, soulpoints=90, gravefights=10, deathpower=50, playerfights=10, alive=1)
+        acctid = self.account(login)
+        self.put(acctid, **{**values, **fields})
+        for module, name, value in [('specialtymysticpower', 'skill', 9), ('specialtymysticpower', 'uses', 9), *prefs]:
+            self.query('INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (?,?,?,?)', [module, name, acctid, str(value)])
+        client, status, _ = self.sign_in(login, PASSWORD)
+        self.assertEqual(303, status)
+        client.acctid = acctid
+        # A new account's first page fills in what its forms are bound to.
+        self.allow(acctid, 'news.php')
+        self.assertEqual(200, client.request('news.php')[0])
+        return client
+
+    def foe(self, creature, health, most, **more):
+        row = {key: (int(value) if str(value).isdigit() else value) for key, value in self.creatures[creature].items()}
+        row.update({'creatureaiscript': '', 'creaturehealth': health, 'creaturemaxhealth': most, 'playerstarthp': 500, 'diddamage': 0, 'dead': health <= 0, 'istarget': False}, **more)
+        return {key: value for key, value in row.items() if value is not None}
+
+    def stored_fight(self, client, kind, *foes, **fields):
+        """A fight the forest or the road stored: these foes, the first the target unless one says so."""
+        foes = list(foes)
+        if not any(foe['istarget'] for foe in foes):
+            foes[0]['istarget'] = True
+        self.put(client.acctid, badguy=self.serialized({'enemies': foes, 'options': {'type': KINDS[kind][0], 'maxattacks': 4, 'didsurprise': 1, 'encounter': '0123456789abcdef' * 2}}), **fields)
+        if kind == 'road':
+            self.journey(client)
+
+    def journey(self, client):
+        for name, value in (('paidcost', 1), ('destination', 'Qexelcrag')):
+            self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('cities',?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)", [name, client.acctid, str(value)])
+
+    def change_foe(self, client, **values):
+        """The stored foe with these values, as a fight that has gone on so far would have them."""
+        state = self.read(self.row(client)['badguy'])
+        if 'creaturename' in state:
+            state.update(values)
+        else:
+            state['enemies'][0].update(values)
+        self.put(client.acctid, badguy=self.serialized(state))
+
+    def row(self, client):
+        return self.query('SELECT * FROM accounts WHERE acctid=?', [client.acctid])[0]
+
+    def foes(self, client):
+        return self.read(self.row(client)['badguy']).get('enemies', [])
+
+    def everything(self, client):
+        """All of the player that a page could change, the kept page and where they may go included."""
+        return {'account': self.row(client), 'kept': self.query('SELECT output FROM accounts_output WHERE acctid=?', [client.acctid]),
+                'prefs': self.query('SELECT modulename,setting,value FROM module_userprefs WHERE userid=? ORDER BY modulename,setting', [client.acctid]),
+                'settings': self.query("SELECT setting,value FROM settings WHERE setting NOT LIKE 'fixture%' ORDER BY setting"),
+                'modules': self.query('SELECT modulename,setting,value FROM module_settings ORDER BY modulename,setting'),
+                'news': self.query('SELECT * FROM news ORDER BY newsid'), 'mail': self.query('SELECT * FROM mail ORDER BY messageid'),
+                'log': self.query('SELECT * FROM debuglog ORDER BY id')}
+
+    def seed(self, number):
+        self.setting('fixture_fight_seed', number)
+
+    # Pages ----------------------------------------------------------------------------------------------------------
+
+    def page(self, answer, status=200, title=None):
+        """A whole page: its status, its title once, the credits, no PHP message and no missing part."""
+        found, headers, body = answer
+        self.assertEqual(status, found, text(body)[:1500])
+        self.assertIn('</html>', body)
+        for credit in CREDITS:
+            self.assertIn(credit, body)
+        self.assertNotRegex(body, r'(?i)fatal error|warning:|deprecated:|notice:|template part was not found|piece was not found')
+        self.assertNotRegex(body, r'<[^>]+ (?:style|on[a-z]+)=')
+        if title is not None:
+            self.assertEqual([title], [html.unescape(name) for name in re.findall(r'<h1[^>]*>([^<]*)</h1>', body)], said(body)[:600])
+        return body
+
+    def show(self, client, address, title=None):
+        self.allow(client.acctid, address)
+        return self.page(client.request(address), 200, title)
+
+    def form(self, body, address, **values):
+        """The fields of the page's form that posts to `address`, with these values, else with no field but the tokens."""
+        for action, part in re.findall(r'<form method="POST" action="([^"]+)"[^>]*>(.*?)</form>', body, re.S):
+            fields = {name: html.unescape(found) for name, found in re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', part)}
+            if html.unescape(action).startswith(address) and {k: v for k, v in fields.items() if k not in ('csrf_token', 'action_token')} == values:
+                return html.unescape(action), fields
+        self.fail(f'no form for {address} {values}: ' + said(body)[:900])
+
+    def actions(self, body):
+        return [html.unescape(action) for action in re.findall(r'<form method="POST" action="([^"]+)"', body)]
+
+    def press(self, client, body, address, **values):
+        """A good press: (the request, the page)."""
+        request = self.form(body, address, **values)
+        return request, self.page(client.request(*request))
+
+    def begin(self, kind, login, **fields):
+        """The page that begins a fight of this kind, by its own form: (client, the request, the page)."""
+        if kind == 'forest':
+            client = self.player(login, **fields)
+            body = self.show(client, 'forest.php?op=search')
+            return (client, *self.press(client, body, 'forest.php?op=search', type=''))
+        if kind == 'road':
+            client = self.player(login, **fields)
+            address = ROAD + 'travel&city=Qexelcrag'
+            for seed in range(1, 40):
+                self.seed(seed)
+                body = self.show(client, address)
+                request = self.form(body, address)
+                status, _, answer = client.request(*request)
+                if status == 200:
+                    return client, request, self.page((200, None, answer))
+                # Arrived unharmed: back to the capital, and the dice again.
+                self.assertEqual(302, status)
+                self.query("DELETE FROM module_userprefs WHERE modulename='cities' AND userid=?", [client.acctid])
+                self.put(client.acctid, location='Degolburg', turns=10)
+            self.fail('never waylaid')
+        if kind == 'master':
+            client = self.player(login, **{'experience': 99999, **fields})
+            body = self.show(client, 'train.php')
+            return (client, *self.press(client, body, 'train.php?op=challenge'))
+        if kind == 'torment':
+            client = self.player(login, **{'alive': 0, 'hitpoints': 0, 'soulpoints': 90, **fields})
+            body = self.show(client, 'graveyard.php')
+            return (client, *self.press(client, body, 'graveyard.php?op=search'))
+        if kind == 'player':
+            victim = self.account(login + 'Foe')
+            self.put(victim, race='Elf', level=8, hitpoints=400, maxhitpoints=400, attack=16, defense=16, weapon='Rusty Halberd', age=20, experience=9000, gold=70, alive=1,
+                     location='Degolburg', loggedin=0, pvpflag='2000-01-01 00:00:00', lastnewday=self.today)
+            client = self.player(login, **fields)
+            address = f'pvp.php?act=attack&name={victim}'
+            body = self.show(client, address)
+            return (client, *self.press(client, body, address))
+        client = self.player(login, **{'level': 15, 'hitpoints': 5000, 'maxhitpoints': 5000, 'attack': 40, 'defense': 40, **fields})
+        body = self.show(client, 'dragon.php')
+        return (client, *self.press(client, body, 'dragon.php?op=begin'))
+
+    def until(self, prepare, press, ended):
+        """The first seed whose press ends as asked: what `press` gave."""
+        for seed in range(1, 60):
+            self.seed(seed)
+            answer = press(prepare())
+            if ended(answer[-1]):
+                return answer
+        self.fail('no seed gives it')
+
+    # The page's order and its cards -------------------------------------------------------------------------------------
+
+    def order(self, body):
+        """The parts of the battle screen, in the page's order."""
+        screen = body[body.index('<div class="rz-battle">'):body.index('</main>')]
+        names = {'rz-fighters': 'cards', 'rz-fightbar': 'bar', 'rz-battle-log': 'lines', 'rz-battle-result': 'result', 'rz-battle-after': 'result',
+                 'rz-battle-group-special': 'special', 'rz-battle-group-auto': 'auto', 'rz-battle-group-other': 'other'}
+        found = [names[name] for name in re.findall(r'class="(?:rz-battle-group )?(rz-fighters|rz-fightbar|rz-battle-log|rz-battle-result|rz-battle-after|rz-battle-group-[a-z]+)[" ]', screen)]
+        self.assertEqual(len(set(found)), len(found), found)
+        return found
+
+    def test_the_order_of_every_fights_page(self):
+        for name in ('autofight', 'autofightfull'):
+            self.setting(name, 1)
+        for kind, (_, title, _) in KINDS.items():
+            with self.subTest(kind=kind):
+                client, _, body = self.begin(kind, 'Order' + kind)
+                groups = (['special'] if kind in SPECIAL else []) + ['auto']
+                self.page((200, None, body), 200, title)
+                self.assertEqual(['cards', 'bar', 'lines', *groups], self.order(body))
+                request, body = self.press(client, body, FIGHT[kind])
+                self.assertEqual(['cards', 'bar', 'lines', *groups], self.order(body))
+                # The picture is a strip, but for the Green Dragon's.
+                self.assertEqual(kind != 'dragon', ' rz-main-fight' in re.search(r'<main class="([^"]*)"', body).group(1))
+                # Fight first, the one gold button, then Run where the fight has one.
+                bar = re.search(r'<div class="rz-fightbar">(.*?)</div>', body, re.S).group(1)
+                self.assertEqual([FIGHT[kind]] + ([RUN[kind]] if kind in RUN else []), [re.sub('&inn=1', '', action) for action in self.actions(bar)])
+                self.assertEqual(1, body.count('rz-button-primary'))
+                # A page that only shows the stored fight has the cards and the buttons, and no line and no number of a round.
+                body = self.show(client, KINDS[kind][2], title)
+                self.assertEqual([part for part in ['cards', 'bar', *groups] if (kind, part) != ('player', 'auto')], self.order(body))
+                self.assertEqual(['player', 'foe'], [card['kind'] for card in cards(body)])
+                self.assertEqual([None, None], [card['change'] for card in cards(body)])
+
+    def test_a_superusers_actions_come_last(self):
+        client, _, body = self.begin('dragon', 'OrderStaff', superuser=0x100000)  # SU_DEVELOPER, checked below
+        if 'godmode' not in body:
+            self.put(client.acctid, superuser=int(self.game("require 'lib/constants.php';echo SU_DEVELOPER;")))
+            body = self.show(client, 'dragon.php')
+        self.assertEqual(['cards', 'bar', 'special', 'other'], [part for part in self.order(body) if part != 'lines'])
+
+    def test_what_the_page_said_before_the_fight_opens_the_lines(self):
+        client = self.player('OpensLines')
+        def prepare():
+            self.stored_fight(client, 'forest', self.foe(ETTIN, 300, 300), hitpoints=500)
+            return self.show(client, 'forest.php?op=fight')
+        _, body = self.until(prepare, lambda page: self.press(client, page, RUN['forest']), lambda page: 'You failed to flee your opponent!' in page)
+        self.assertEqual(['cards', 'bar', 'lines', 'special'], self.order(body))
+        self.assertEqual('You failed to flee your opponent!', plain(lines(body)[0]))
+        self.assertIn('You are too busy trying to run away like a cowardly dog', plain(lines(body)[1]))
+        self.assertEqual(1, body.count('You failed to flee your opponent!'))
+        self.assertNotIn('You failed to flee', body[:body.index('<div class="rz-battle">')])
+        # The master's: pride, before the round, on the page of a run.
+        client, _, body = self.begin('master', 'OpensMaster')
+        action, fields = self.form(body, FIGHT['master'])
+        self.assertNotIn('train.php?op=run', self.actions(body))
+
+    def assertCard(self, card, before, after, most):
+        """What a request changed: the difference of the whole hit points the card shows, its color, and the bar's two pieces."""
+        change = shown(after) - shown(before)
+        label = f'{before} -> {after} of {most}: {card}'
+        self.assertEqual(None if change == 0 else 'lost' if change < 0 else 'gained', card['change'], label)
+        self.assertEqual('' if change == 0 else (MINUS if change < 0 else '+') + str(abs(change)), card['number'], label)
+        self.assertTrue(card['hp'].startswith(f'{shown(after)} / {shown(most)}'), label)
+        def step(value):
+            percent = max(0, min(100, shown(value) / most * 100))
+            return str(1 if 0 < percent < 1 else 99 if 99 < percent < 100 else int(percent + 0.5))
+        self.assertEqual(step(after), card['fill'], label)
+        self.assertEqual(step(before) if change < 0 else None, card['was'], label)
+
+    def test_the_cards_say_what_the_request_changed(self):
+        """Every kind of fight, one round and five, and each side losing, gaining and unhurt."""
+        for name in ('autofight', 'autofightfull'):
+            self.setting(name, 1)
+        seen = set()
+        for kind in KINDS:
+            client, _, body = self.begin(kind, 'Change' + kind)
+            soul = kind == 'torment'
+            column, most = ('soulpoints', 90) if soul else ('hitpoints', int(self.row(client)['maxhitpoints']))
+            for seed in range(1, 5):
+                self.seed(seed)
+                if kind == 'torment':
+                    self.put(client.acctid, soulpoints=88)
+                    body = self.show(client, KINDS[kind][2])
+                before, foe = int(self.row(client)[column]), self.foes(client)[0]
+                field = {'player': None, 'dragon': 'auto'}.get(kind, 'rounds')
+                if seed % 2 == 0 and field is not None:
+                    _, body = self.press(client, body, FIGHT[kind], **{field: 'five'})
+                    if self.row(client)['badguy'] == '':
+                        break
+                    self.assertGreater(body.count('<li class="rz-battle-round">'), 1)
+                else:
+                    _, body = self.press(client, body, FIGHT[kind])
+                    if self.row(client)['badguy'] == '':
+                        break
+                after = self.foes(client)[0]
+                yours, theirs = cards(body)
+                self.assertEqual(['Soul'] * 2 if soul else ['HP'] * 2, [yours['label'], theirs['label']])
+                foemost = float(foe.get('creaturemaxhealth') or foe.get('trainingmaxhp') or foe.get('pvpmaxhp') or 90)
+                self.assertCard(yours, before, self.row(client)[column], most)
+                self.assertCard(theirs, foe['creaturehealth'], after['creaturehealth'], foemost)
+                seen |= {('you', yours['change']), ('foe', theirs['change'])}
+        # A gain on each side: the healing of Regeneration, and an ally whose blow heals.
+        client = self.player('ChangeGain', hitpoints=50, attack=1, defense=300)
+        heals = {'gift': {'name': 'Gift', 'rounds': 5, 'minioncount': 1, 'minbadguydamage': -40, 'maxbadguydamage': -40, 'effectmsg': '', 'effectnodmgmsg': '', 'effectfailmsg': 'The gift heals {badguy}.',
+                          'regen': 60, 'schema': 'battle'}}
+        self.stored_fight(client, 'forest', self.foe(ETTIN, 100, 300, creatureattack=1, creaturedefense=1), bufflist=self.serialized(heals))
+        body = self.show(client, 'forest.php?op=fight')
+        _, body = self.press(client, body, FIGHT['forest'])
+        yours, theirs = cards(body)
+        self.assertCard(yours, 50, self.row(client)['hitpoints'], 500)
+        self.assertCard(theirs, 100, self.foes(client)[0]['creaturehealth'], 300)
+        self.assertEqual(['gained', 'gained'], [yours['change'], theirs['change']], said(body))
+        self.assertIsNone(yours['was'])
+        self.assertLessEqual({('you', 'lost'), ('you', None), ('foe', 'lost'), ('foe', None)}, seen)
+
+    def test_the_cards_of_several_foes_and_companions(self):
+        client = self.player('ManyCards', name='Yeoman Rowan')
+        def companion(name, hitpoints, most, **more):
+            return {'name': name, 'hitpoints': hitpoints, 'maxhitpoints': most, 'attack': 1, 'defense': 1, 'abilities': {'fight': True, 'heal': 0, 'magic': 0, 'defend': False}, 'dyingtext': '', **more}
+        party = {'Brave': companion('`^Brave', 20000, 20000), 'Weak': companion('Weak', 1, 60), 'Asleep': companion('Asleep', 60, 60, suspended=True),
+                 'Stubborn': companion('Stubborn', 1, 60, cannotdie=True)}
+        for seed in range(1, 40):
+            self.seed(seed)
+            self.stored_fight(client, 'forest', self.foe(STEAM, 90000, 90000, creatureattack=200, creaturedefense=300), self.foe(STEAM, 90000, 90000), self.foe(ETTIN, 0, 84),
+                              companions=self.serialized(party), hitpoints=5000, maxhitpoints=5000, defense=300)
+            _, body = self.press(client, self.show(client, 'forest.php?op=fight'), FIGHT['forest'])
+            left = self.read(self.row(client)['companions'])
+            if 'Weak' not in left and left['Stubborn']['hitpoints'] == 0 and left['Brave']['hitpoints'] < 20000:
+                break
+        else:
+            self.fail('no seed hurts them all')
+        found = cards(body)
+        # Your side first: you, then those who take part; the one asleep has no card, nor the one who died.
+        self.assertEqual([('player', 'Yeoman Rowan'), ('companion', 'Brave'), ('companion', 'Stubborn'), ('foe', 'Steam Elemental'), ('foe', 'Steam Elemental'), ('foe', 'Ettin Warrior')],
+                         [(card['kind'], card['name']) for card in found])
+        self.assertIn('catches his last breath', said(body))
+        self.assertEqual(2, body.count('<div class="rz-fighters-side">'))
+        sides = body.split('<div class="rz-fighters-side">')
+        self.assertEqual((3, 3), (len(cards(sides[1])), len(cards(sides[2]))))
+        self.assertCard(found[1], 20000, left['Brave']['hitpoints'], 20000)
+        self.assertEqual(('0 / 60 · DEAD', 'lost', MINUS + '1', ['rz-fighter-down']), (found[2]['hp'], found[2]['change'], found[2]['number'], found[2]['state']))
+        self.assertEqual(['assets/icons/companions.svg'] * 2, [card['src'] for card in found[1:3]])
+        self.assertEqual(('', 'HP', ''), (found[1]['sub'], found[1]['label'], found[1]['alt']))
+        # The first of the two with one name is yours, the second has the button, the fallen one neither.
+        self.assertEqual(['Your target', None, None], [card['mark'] for card in found[3:]])
+        self.assertEqual([False, True, False], [card['pick'] is not None for card in found[3:]])
+        self.assertEqual(('0 / 84 · DEAD', None), (found[5]['hp'], found[5]['change']))
+        self.assertEqual(['rz-fighter-target'], found[3]['state'])
+        # With one foe left standing there is nothing to choose, and nothing says so.
+        self.stored_fight(client, 'forest', self.foe(STEAM, 90, 400), self.foe(ETTIN, 0, 84), companions='a:0:{}')
+        body = self.show(client, 'forest.php?op=fight')
+        self.assertEqual([(None, None)] * 2, [(card['mark'], card['pick']) for card in cards(body) if card['kind'] == 'foe'])
+        self.assertNotIn('op=newtarget', body)
+
+    def test_a_foe_with_no_maximum_and_one_that_hides_its_own(self):
+        client = self.player('OddFoes')
+        unknown = self.foe(ETTIN, 300, 300)
+        del unknown['creaturemaxhealth']
+        self.stored_fight(client, 'forest', unknown, self.foe(STEAM, 300, 300, hidehitpoints=1))
+        body = self.show(client, 'forest.php?op=fight')
+        for change in (False, True):
+            first, second = cards(body)[1:]
+            health = shown(self.foes(client)[0]['creaturehealth'])
+            self.assertEqual((str(health), None, None), (first['hp'], first['fill'], first['was']))
+            self.assertEqual(change, first['change'] is not None)
+            self.assertEqual(('???', None, None, None), (second['hp'], second['fill'], second['was'], second['change']))
+            if not change:
+                _, body = self.until(lambda: body, lambda page: self.press(client, page, FIGHT['forest']), lambda page: cards(page)[1]['change'] is not None)
+
+    def test_the_players_card_has_the_portrait_the_panel_shows(self):
+        client = self.player('OwnPortrait', name='Yeoman Rowan')
+        self.stored_fight(client, 'forest', self.foe(ETTIN, 300, 300))
+        body = self.show(client, 'forest.php?op=fight')
+        card = cards(body)[0]
+        self.assertEqual(('assets/portraits/race/human.svg', 'Human', 'Level 8 · Broadsword'), (card['src'], card['alt'], card['sub']))
+        self.assertIn('class="rz-statportrait" src="assets/portraits/race/human.svg', body)
+        # One bought at Thornquill's Gallery, and shown.
+        for name, value in (('o:c:62', '1'), ('shown', 'c:62')):
+            self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery',?,?,?)", [name, client.acctid, value])
+        card = cards(self.show(client, 'forest.php?op=fight'))[0]
+        self.assertEqual(('assets/portraits/creature/62.svg', 'Steam Elemental'), (card['src'], card['alt']))
+
+    def losing(self, kind, login):
+        """A fight of this kind the player is about to lose: (client, the losing request, its page)."""
+        client, _, _ = self.begin(kind, login)
+        weak = {'soulpoints': 1} if kind == 'torment' else {'hitpoints': 1, 'defense': 0}
+        def prepare():
+            self.put(client.acctid, badguy=kept, **weak)
+            if kind == 'road':
+                self.journey(client)
+            return self.show(client, KINDS[kind][2])
+        kept = self.row(client)['badguy']
+        request, body = self.until(prepare, lambda page: self.press(client, page, FIGHT[kind]), lambda page: 'rz-battle-result-defeat' in page or self.row(client)['badguy'] == '' and self.fail('won'))
+        return client, request, body
+
+    def winning(self, kind, login, **fields):
+        """A fight of this kind the player is about to win: (client, the killing request, its page)."""
+        client, _, _ = self.begin(kind, login, **fields)
+        self.change_foe(client, creaturehealth=1)
+        kept = self.row(client)['badguy']
+        def prepare():
+            self.put(client.acctid, badguy=kept)
+            return self.show(client, KINDS[kind][2])
+        request, body = self.until(prepare, lambda page: self.press(client, page, FIGHT[kind]), lambda page: 'rz-battle-result-victory' in page)
+        return client, request, body
+
+    def test_after_a_loss_both_sides_still_show_what_they_fought_with(self):
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                client, _, body = self.losing(kind, 'Loses' + kind)
+                yours, theirs = cards(body)
+                most = 90 if kind == 'torment' else 5000 if kind == 'dragon' else 500
+                self.assertEqual(('Soul' if kind == 'torment' else 'HP',) * 2, (yours['label'], theirs['label']))
+                self.assertEqual((f'0 / {most}', 'lost', MINUS + '1'), (yours['hp'], yours['change'], yours['number']))
+                self.assertNotIn('DEFEATED', theirs['hp'])
+                self.assertEqual(['cards', 'lines', 'result'], self.order(body))
+                self.assertEqual({'torment': 0, 'master': 1}.get(kind, 0), int(self.row(client)['alive']))
+                # The graveyard's page, where nothing is hit with it, says no weapon.
+                self.assertEqual('Level 8' if kind == 'torment' else 'Level 15 · Broadsword' if kind == 'dragon' else 'Level 8 · Broadsword', yours['sub'])
+
+    def test_after_a_win_the_cards_are_the_fights(self):
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                client, _, body = self.winning(kind, 'Wins' + kind)
+                yours, theirs = cards(body)
+                self.assertEqual('DEFEATED' if kind == 'torment' else 'DEAD', theirs['hp'].split(' · ')[1])
+                self.assertEqual(('lost', MINUS + '1', '0', ['rz-fighter-down']), (theirs['change'], theirs['number'], theirs['fill'], theirs['state']))
+                # The level the player fought at: a master's lesson comes after.
+                self.assertTrue(yours['sub'].startswith('Level 15' if kind == 'dragon' else 'Level 8'), yours)
+                self.assertEqual(9 if kind == 'master' else 15 if kind == 'dragon' else 8, int(self.row(client)['level']))
+                self.assertEqual(['cards', 'lines', 'result'], self.order(body))
+
+    # This round's lines ------------------------------------------------------------------------------------------------
+
+    PLAYER_LINES = {'You hit Ettin Warrior for N damage!': 'you', 'You try to hit Ettin Warrior but are RIPOSTED for N damage!': 'foe', 'You try to hit Ettin Warrior but MISS!': None,
+                    'Ettin Warrior hits you for N damage!': 'foe', 'Ettin Warrior tries to hit you but you RIPOSTE for N damage!': 'you', 'Ettin Warrior tries to hit you but MISSES!': None}
+    COMPANION_LINES = {'Brave hits Ettin Warrior for N damage!': 'you', 'Brave tries to hit Ettin Warrior but Ettin Warrior RIPOSTES for N damage!': 'foe', 'Brave tries to hit Ettin Warrior but MISSES!': None,
+                       'Ettin Warrior hits Brave for N damage!': 'foe', 'Ettin Warrior tries to hit Brave but Brave RIPOSTES for N damage!': 'you', 'Ettin Warrior tries to hit Brave but MISSES!': None}
+
+    def hits(self, body):
+        """The round's own lines: {the line with N for its number: (whose the number is, the number)}."""
+        found = {}
+        for line in lines(body):
+            number = re.findall(r'<b class="rz-hit-(you|foe)">(\d+)</b>', line)
+            words = plain(re.sub(r'<b class="rz-hit-(?:you|foe)">\d+</b>', 'N', line))
+            if words in self.PLAYER_LINES or words in self.COMPANION_LINES:
+                # Text color: no color code's class, and nothing bold but the number.
+                self.assertNotRegex(line, r"class='col")
+                self.assertEqual(len(number), line.count('<b'), line)
+                found[words] = number[0][0] if number else None
+        return found
+
+    def test_the_lines_of_a_round(self):
+        self.setting('autofight', 1)
+        client = self.player('Lines')
+        seen = {}
+        for ability in ({'fight': True}, {'defend': True}, {'heal': 1}):
+            party = {'Brave': {'name': 'Brave', 'hitpoints': 90000, 'maxhitpoints': 90000, 'attack': 16, 'defense': 16, 'dyingtext': '',
+                               'abilities': {'fight': False, 'heal': 0, 'magic': 0, 'defend': False, **ability}}}
+            for seed in range(1, 7):
+                self.seed(seed)
+                self.stored_fight(client, 'forest', self.foe(ETTIN, 90000, 90000, creatureattack=16, creaturedefense=16), companions=self.serialized(party), hitpoints=90000, maxhitpoints=90000)
+                _, body = self.press(client, self.show(client, 'forest.php?op=fight'), FIGHT['forest'], rounds='ten')
+                self.assertNotIn('points of damage', body)
+                self.assertNotIn('You have encountered', body)
+                seen.update(self.hits(body))
+        self.assertEqual({**self.PLAYER_LINES, **self.COMPANION_LINES}, seen)
+
+    def test_the_two_files_say_damage_the_short_way(self):
+        wanted = {'battle.php': 6, 'lib/extended-battle.php': 15}
+        for path, count in wanted.items():
+            source = (ROOT / path).read_text()
+            self.assertNotIn('points of damage', source, path)
+            calls = re.findall(r'resurrection_battle_line\("([^"]+)",array\((.*?)\)(?:,(.*),(true|false))?\);', source)
+            self.assertEqual(count, len(calls), path)
+            self.assertEqual(count, source.count('resurrection_battle_line('), path)
+            for line, names, number, yours in calls:
+                self.assertTrue(line.endswith('!`n'), line)
+                self.assertNotRegex(line, r'`[^n]')
+                self.assertEqual(line.count('%s'), len(names.split(',')) + (number != ''), line)
+                self.assertEqual(' for %s damage!' in line, number != '', line)
+
+    def test_a_modules_line_and_a_name_keep_their_own_words_and_colors(self):
+        self.setting('fixture_fight_line', 1)
+        client = self.player('OwnWords')
+        self.stored_fight(client, 'forest', self.foe(ETTIN, 300, 300, creaturename='`@Green <b>Thing'))
+        _, body = self.until(lambda: self.show(client, 'forest.php?op=fight'), lambda page: self.press(client, page, FIGHT['forest']), lambda page: '">You hit' in page.replace('\n', ''))
+        own = next(line for line in lines(body) if 'fixture' in line)
+        self.assertEqual("<span class='colDkMagenta'>The fixture</span> <span class='colLtYellow'>glows</span> for 3 points of damage!", own)
+        hit = next(line for line in lines(body) if line.startswith('You hit'))
+        self.assertRegex(hit, r"\AYou hit <span class='colLtGreen'>Green &lt;b&gt;Thing</span> for <b class=\"rz-hit-you\">\d+</b> damage!\Z")
+        self.assertEqual('Green <b>Thing', cards(body)[1]['name'])
+
+    def test_a_foe_is_met_once(self):
+        """The line that names a foe and its weapon is on the page that begins the fight, once a foe, and on no other."""
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                client, _, body = self.begin(kind, 'Meets' + kind)
+                foe = cards(body)[-1]
+                self.assertEqual(1, body.count('You have encountered'))
+                self.assertIn(f"You have encountered {foe['name']} which lunges at you with {foe['sub'].split(' · ')[1]}!", said(body))
+                _, body = self.press(client, body, FIGHT[kind])
+                self.assertNotIn('You have encountered', body)
+        for name, value in (('multifightdk', 0), ('multichance', 100), ('multibasemin', 3), ('multibasemax', 3), ('allowpackofmonsters', 0)):
+            self.setting(name, value)
+        client, _, body = self.begin('forest', 'MeetsThree')
+        self.assertEqual(3, body.count('You have encountered'))
+        for foe in cards(body)[1:]:
+            self.assertIn(f"You have encountered {foe['name']} which lunges at you", said(body))
+        _, body = self.press(client, body, FIGHT['forest'])
+        self.assertNotIn('You have encountered', body)
+
+    # A form sent twice -------------------------------------------------------------------------------------------------
+
+    def assertSameAnswer(self, client, request, first):
+        """The form sent again: a 409 with the page its first press gave, byte for byte, and nothing done, counted or saved."""
+        before = self.everything(client)
+        for _ in range(2):
+            status, headers, body = client.request(*request)
+            self.assertEqual(409, status, said(body)[:800])
+            self.assertEqual(['no-store'], headers.get_all('Cache-Control'))
+            self.assertEqual(first, body)
+        after = self.everything(client)
+        for part in before:
+            self.assertEqual(before[part], after[part], part)
+
+    def assertSmall(self, answer, label, address, status=409):
+        """The small page, with this one button and no other way: its address."""
+        found, _, body = answer
+        self.page(answer, status, 'Not Now' if status == 409 else None)
+        self.assertIn('<div class="rz-small">', body)
+        self.assertNotIn('id="rz-nav"', body)
+        ways = re.findall(r'<a [^>]*href="([^"]+)"[^>]*class="button rz-button-primary">([^<]*)</a>', body)
+        self.assertEqual([label], [html.unescape(name) for _, name in ways], said(body)[:800])
+        self.assertRegex(html.unescape(ways[0][0]), r'\A' + re.escape(address) + r'[?&]c=[0-9-]+\Z')
+        return html.unescape(ways[0][0])
+
+    def test_every_fights_forms_sent_twice(self):
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                client, request, body = self.begin(kind, 'Twice' + kind)
+                self.assertSameAnswer(client, request, body)
+                # The page's forms still work: from the second answer, a round, and that round's form again.
+                _, _, again = client.request(*request)
+                request, body = self.press(client, again, FIGHT[kind])
+                self.assertIn('<li class="rz-battle-round">', body)
+                self.assertSameAnswer(client, request, body)
+                if kind in SPECIAL:
+                    uses = lambda: self.query("SELECT value FROM module_userprefs WHERE modulename='specialtymysticpower' AND setting='uses' AND userid=?", [client.acctid])[0]['value']  # noqa: E731
+                    request, body = self.press(client, body, SPECIAL[kind], level='1')
+                    self.assertEqual('8', uses())
+                    self.assertSameAnswer(client, request, body)
+                    self.assertEqual('8', uses())
+                if kind in RUN:
+                    # A run that fails is a round; one that works leaves the fight. Each is answered once.
+                    for wanted in ('Fight', 'fled'):
+                        kept = self.row(client)
+                        def prepare():
+                            self.put(client.acctid, badguy=kept['badguy'], hitpoints=kept['hitpoints'], soulpoints=kept['soulpoints'])
+                            if kind == 'road':
+                                self.journey(client)
+                            return self.show(client, KINDS[kind][2])
+                        request, body = self.until(prepare, lambda page: self.press(client, page, RUN[kind]), lambda page: ('rz-fightbar' in page) == (wanted == 'Fight'))
+                        self.assertSameAnswer(client, request, body)
+                self.query('DELETE FROM debuglog WHERE actor=?', [client.acctid])
+
+    def test_the_killing_blow_and_the_losing_round_sent_twice(self):
+        for kind in KINDS:
+            with self.subTest(kind=kind, ends='win'):
+                client, request, body = self.winning(kind, 'KillsTwice' + kind)
+                self.assertSameAnswer(client, request, body)
+                if kind == 'dragon':
+                    # The epilogue's own form: one Dragon kill, whatever is pressed.
+                    self.allow(client.acctid, 'dragon.php?op=prologue1')
+                    request, body = self.press(client, self.page(client.request('dragon.php?op=prologue1')), 'dragon.php?op=prologue1')
+                    self.assertEqual(1, int(self.row(client)['dragonkills']))
+                    self.assertSameAnswer(client, request, body)
+                    self.assertEqual(1, int(self.row(client)['dragonkills']))
+            with self.subTest(kind=kind, ends='loss'):
+                client, request, body = self.losing(kind, 'DiesTwice' + kind)
+                self.assertSameAnswer(client, request, body)
+
+    def test_the_address_of_the_last_press_shows_its_page_too(self):
+        """A page keeps the form's address for the form; opened as a link, it shows the page, as the game does with any address
+        a page does not allow, and does nothing. An address a page allows of its own is its route's."""
+        def opened(client, request, body):
+            self.assertIn(request[0], self.read(self.row(client)['allowednavs']))
+            before = self.everything(client)
+            status, _, answer = client.request(request[0])
+            self.assertEqual((200, body), (status, answer))
+            self.assertEqual(before, self.everything(client))
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                opened(*self.begin(kind, 'Opens' + kind))
+        client, request, body = self.winning('forest', 'OpensAWin')
+        opened(client, request, body)
+        self.allow(client.acctid, request[0])
+        self.assertIn('Return to the forest', said(client.request(request[0])[2]))
+
+    def test_any_other_old_form_gets_the_way_back_to_the_fight(self):
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                client, _, first = self.begin(kind, 'Older' + kind)
+                old, second = self.press(client, first, FIGHT[kind])
+                newer, third = self.press(client, second, FIGHT[kind])
+                # Another tab's page, two presses behind.
+                way = self.assertSmall(client.request(*old), 'Return to the fight', KINDS[kind][2])
+                self.assertEqual(KINDS[kind][2], self.row(client)['restorepage'])
+                body = self.page(client.request(way), 200, KINDS[kind][1])
+                self.assertEqual('bar', self.order(body)[1])
+                # The last press's own form, once the page it gave is no longer the one kept.
+                self.assertSmall(client.request(*newer), 'Return to the fight', KINDS[kind][2])
+                # A form of the last page with a changed token.
+                body = self.show(client, KINDS[kind][2])
+                action, fields = self.form(body, FIGHT[kind])
+                self.assertSmall(client.request(action, {**fields, 'action_token': 'f' * 64}), 'Return to the fight', KINDS[kind][2])
+
+    def test_a_form_from_before_signing_in_again(self):
+        client, request, body = self.begin('forest', 'SignsInAgain')
+        request, body = self.press(client, body, FIGHT['forest'])
+        other, status, _ = self.sign_in('SignsInAgain', PASSWORD)
+        self.assertEqual(303, status)
+        other.acctid = client.acctid
+        self.page(other.request('badnav.php'), 200, 'The Forest')
+        before = self.row(client)
+        way = self.assertSmall(other.request(*request), 'Return to the game', 'badnav.php', 403)
+        self.assertEqual(before['badguy'], self.row(client)['badguy'])
+        self.assertEqual(['cards', 'bar', 'lines', 'special'], self.order(self.page(other.request(way), 200, 'The Forest')))
+
+    def test_a_kept_page_that_begins_a_new_day_is_not_shown_after_the_rollover(self):
+        client, request, body = self.begin('master', 'DayTurns')
+        self.assertIn('<!--CheckNewDay()-->', body)
+        self.assertSameAnswer(client, request, body)
+        self.put(client.acctid, lastnewday='2000-01-01')
+        status, _, answer = client.request(*request)
+        self.assertEqual(409, status)
+        self.assertNotIn('class="rz-battle"', answer)
+        self.assertIn('Begin the new day', said(answer))
+
+    def test_the_session_never_keeps_the_token(self):
+        client, request, body = self.begin('forest', 'KeepsNoToken')
+        session = next(self.sessions.joinpath('sess_' + cookie.value).read_text() for cookie in client.jar if self.sessions.joinpath('sess_' + cookie.value).exists())
+        self.assertNotIn(request[1]['action_token'], session)
+        self.assertIn('fight_form', session)
+        self.assertNotIn(request[1]['action_token'], self.query('SELECT output FROM accounts_output WHERE acctid=?', [client.acctid])[0]['output'])
+
+    # The way back ------------------------------------------------------------------------------------------------------
+
+    def test_a_refusal_during_a_fight_has_no_other_way(self):
+        """Pages of other places refuse a form or a request while each kind of fight is stored: the one way is the fight."""
+        elsewhere = {'bank.php?op=depositfinish': {'amount': '5'}, 'forest.php?op=search': {'type': ''}, 'train.php?op=challenge': {}, 'dragon.php?op=begin': {}, 'pvp.php?op=fight': {},
+                     'graveyard.php?op=search': {}, ROAD + 'fight': {}, 'gypsy.php?op=pay': {'amount': '5'}}
+        for kind in KINDS:
+            client, _, body = self.begin(kind, 'Refused' + kind)
+            token = self.form(body, FIGHT[kind])[1]['csrf_token']
+            for address, fields in elsewhere.items():
+                with self.subTest(kind=kind, address=address):
+                    self.allow(client.acctid, address)
+                    status, headers, answer = client.request(address, {'csrf_token': token, 'action_token': 'e' * 64, **fields})
+                    if status in (302, 303) or (address.startswith(('bank', 'gypsy')) and kind == 'torment' and status == 200):
+                        continue  # a page that sends the dead away
+                    self.assertIn(status, (400, 409), said(answer)[:300])
+                    self.page((status, None, answer), status)
+                    links = [re.sub(r'[?&]c=[0-9-]+\Z', '', html.unescape(link)) for link in re.findall(r'<a [^>]*href="([^"#]+)"[^>]*class="button rz-button-primary">', answer)]
+                    self.assertEqual([KINDS[kind][2]], links, (kind, address, said(answer)[:300]))
+                    self.assertNotIn('id="rz-nav"', answer)
+                    self.assertEqual(KINDS[kind][2], self.row(client)['restorepage'])
+            # A GET of a place whose own fight it is not.
+            for address in {'forest': ('pvp.php', ROAD + 'travel'), 'road': ('pvp.php',), 'dragon': ('pvp.php', ROAD + 'fight')}.get(kind, ()):
+                with self.subTest(kind=kind, shows=address):
+                    self.allow(client.acctid, address)
+                    status, _, answer = client.request(address)
+                    self.assertEqual(409, status, said(answer)[:300])
+                    self.assertIn('Return to the fight', said(answer))
+                    self.assertNotIn('Return to Degolburg', said(answer))
+
+    def test_with_no_fight_its_route_can_continue_the_way_is_the_village(self):
+        client = self.player('NoFight')
+        body = self.show(client, 'forest.php?op=search')
+        action, fields = self.form(body, 'forest.php?op=search', type='')
+        self.assertSmall(client.request(action, {**fields, 'action_token': 'e' * 64}), 'Return to Degolburg', 'village.php')
+        # A stored fight no route reads: not a way anyone could follow.
+        self.stored_fight(client, 'forest', self.foe(ETTIN, 90, 90, cannotbetarget=1))
+        self.allow(client.acctid, action)
+        self.assertIn('Return to Degolburg', said(client.request(action, fields)[2]))
+
+    def test_a_players_fight_that_cannot_go_on_is_no_way(self):
+        """An opponent who is no longer as they were attacked: pvp.php fights no more rounds, so no refusal leads there."""
+        client, request, body = self.begin('player', 'Changes')
+        _, body = self.press(client, body, FIGHT['player'])
+        self.put(int(re.search(r'name=(\d+)', request[0]).group(1)), gold=71)
+        self.assertSmall(client.request(*self.form(body, FIGHT['player'])), 'Return to Degolburg', 'village.php')
+        before = self.row(client)
+        body = self.show(client, 'pvp.php')
+        answer = client.request(*self.form(body, FIGHT['player']))
+        self.assertIn('PvP action no longer available. Nothing was changed.', said(answer[2]))
+        self.assertSmall((*answer[:2], answer[2].replace('PvP Combat!', 'Not Now')), 'Return to Degolburg', 'village.php')
+        self.assertEqual((before['badguy'], before['hitpoints'], '71'), (self.row(client)['badguy'], self.row(client)['hitpoints'], str(self.query('SELECT gold FROM accounts WHERE acctid=?', [int(re.search(r'name=(\d+)', request[0]).group(1))])[0]['gold'])))
+
+    # Choosing a foe ------------------------------------------------------------------------------------------------------
+
+    def three(self, client, **fields):
+        self.stored_fight(client, 'forest', self.foe(STEAM, 300, 300, creatureattack=1), self.foe(STEAM, 300, 300, creatureattack=1), self.foe(ETTIN, 0, 84), self.foe(ETTIN, 300, 300, creatureattack=1), **fields)
+        return self.show(client, 'forest.php?op=fight')
+
+    def test_a_target_turns_you_and_does_nothing_else(self):
+        client = self.player('Turns', name='Yeoman Rowan')
+        body = self.three(client)
+        self.assertEqual(['Your target', None, None, None], [card['mark'] for card in cards(body)[1:]])
+        self.assertEqual([None, '1', None, '3'], [re.search(r'name="target" value="(\d+)"', card['pick']).group(1) if card['pick'] else None for card in cards(body)[1:]])
+        self.assertIn('aria-label="Target Ettin Warrior">Target</button>', cards(body)[4]['pick'])
+        before = self.everything(client)
+        request, body = self.press(client, body, 'forest.php?op=newtarget', target='3')
+        after = self.everything(client)
+        # The account copied before and after: one flag moved, and of the rest only what making a page writes.
+        was, now = self.read(before['account'].pop('badguy')), self.read(after['account'].pop('badguy'))
+        self.assertEqual([False, False, False, True], [bool(foe['istarget']) for foe in now['enemies']])
+        for foe in was['enemies'] + now['enemies']:
+            foe.pop('istarget')
+        self.assertEqual(was, now)
+        for name in ('laston', 'allowednavs', 'restorepage', 'gentime', 'gentimecount', 'gensize'):
+            before['account'].pop(name), after['account'].pop(name)
+        before.pop('kept'), after.pop('kept')
+        self.assertEqual(before, after)
+        # The page is the fight's, with the cards and the buttons and no round.
+        self.assertEqual(['cards', 'bar', 'special'], self.order(body))
+        self.assertEqual([None, None, None, 'Your target'], [card['mark'] for card in cards(body)[1:]])
+        self.assertEqual([None] * 5, [card['change'] for card in cards(body)])
+        self.assertSameAnswer(client, request, body)
+        # The next round hits the new target.
+        _, body = self.until(lambda: self.show(client, 'forest.php?op=fight'), lambda page: self.press(client, page, FIGHT['forest']), lambda page: 'You hit ' in said(page))
+        self.assertIn('You hit Ettin Warrior for', said(body))
+        self.assertNotIn('You hit Steam Elemental', said(body))
+        self.assertLess(self.foes(client)[3]['creaturehealth'], 300)
+        # A GET of the address shows the fight.
+        self.assertEqual(['cards', 'bar', 'special'], self.order(self.show(client, 'forest.php?op=newtarget')))
+
+    def test_a_target_that_is_not_one_is_refused(self):
+        client = self.player('TurnsNowhere')
+        def fields(body):
+            action, found = self.form(body, 'forest.php?op=newtarget', target='1')
+            found.pop('target')
+            return action, found
+        cases = {'a dead foe': ({'target': '2'}, 409), 'a place that is not there': ({'target': '4'}, 409), 'a word': ({'target': 'first'}, 400), 'below the first': ({'target': '-1'}, 400), 'no field': ({}, 400),
+                 'nothing in it': ({'target': ''}, 400), 'two fields': ({'target': '1', 'rounds': ''}, 400), 'a list': ({'target[]': '1'}, 400), 'another field': ({'targets': '1'}, 400)}
+        for label, (sent, status) in cases.items():
+            with self.subTest(label):
+                action, found = fields(self.three(client))
+                before = self.row(client)
+                answer = client.request(action, {**found, **sent})
+                self.page(answer, status)
+                self.assertIn('Nothing was changed.' if status == 409 else 'Invalid Forest action.', said(answer[2]))
+                self.assertIn('Return to the fight', said(answer[2]))
+                after = self.row(client)
+                for name in ('laston', 'allowednavs', 'restorepage', 'gentime', 'gentimecount', 'gensize'):
+                    before.pop(name), after.pop(name)
+                self.assertEqual(before, after)
+        # Sent with a round, a run or an ability, it is refused, as it was.
+        for address, values in ((FIGHT['forest'], {}), (RUN['forest'], {}), (SPECIAL['forest'], {'level': '1'})):
+            with self.subTest(address):
+                body = self.three(client)
+                action, found = self.form(body, address, **values)
+                self.page(client.request(action, {**found, 'target': '1'}), 400)
+                self.assertEqual([300, 300, 0, 300], [foe['creaturehealth'] for foe in self.foes(client)])
+        # A foe that may not be a target has no button.
+        self.assertEqual([1, 3], [int(place) for place in re.findall(r'name="target" value="(\d+)"', self.three(client))])
+
+    def test_two_tabs_that_choose(self):
+        client = self.player('TwoTabs')
+        first = second = self.three(client)
+        self.press(client, first, 'forest.php?op=newtarget', target='1')
+        # The second tab's form is the same form, used: it gets the page the first one gave.
+        status, _, body = client.request(*self.form(second, 'forest.php?op=newtarget', target='3'))
+        self.assertEqual((409, [None, 'Your target', None, None]), (status, [card['mark'] for card in cards(body)[1:]]))
+        self.assertEqual([False, True, False, False], [bool(foe['istarget']) for foe in self.foes(client)])
+        # After a round it is an old form like any other.
+        self.press(client, body, FIGHT['forest'])
+        self.assertSmall(client.request(*self.form(second, 'forest.php?op=newtarget', target='3')), 'Return to the fight', KINDS['forest'][2])
+        self.assertEqual([False, True, False, False], [bool(foe['istarget']) for foe in self.foes(client)])
+
+    # The buttons and their keys ---------------------------------------------------------------------------------------------
+
+    def keys(self, body):
+        found = re.search(r"data-rz-keys='([^']*)'", body)
+        return [] if found is None else json.loads(html.unescape(found.group(1)))
+
+    def test_the_abilities_and_the_keys(self):
+        names = {'MP': ('specialtymysticpower', ['Regeneration', 'Earth Fist', 'Siphon Life', 'Lightning Aura']), 'TS': ('specialtythiefskills', ['Insult', 'Poison Blade', 'Hidden Attack', 'Backstab']),
+                 'DA': ('specialtydarkarts', ['Skeleton Crew', 'Voodoo', 'Curse Spirit', 'Wither Soul'])}
+        for specialty, (module, abilities) in names.items():
+            client = self.player('Skilled' + specialty, [] if specialty == 'MP' else [(module, 'skill', 9), (module, 'uses', 9)], specialty=specialty)
+            for uses, count in ((9, 4), (4, 3), (1, 1), (0, 0)):
+                self.query('UPDATE module_userprefs SET value=? WHERE modulename=? AND setting=? AND userid=?', [str(uses), module, 'uses', client.acctid])
+                self.stored_fight(client, 'forest', self.foe(ETTIN, 300, 300))
+                body = self.show(client, 'forest.php?op=fight')
+                group = re.search(r'<section class="rz-battle-group rz-battle-group-special".*?</section>', body, re.S)
+                self.assertEqual(count > 0, group is not None)
+                pressed = re.findall(r'<button class="button" data-rz-key="(\d)" aria-keyshortcuts="(\d)"><span class="rz-key" aria-hidden="true">(\d)</span>'
+                                     r'<span class="rz-two"><b>([^<]*)</b> <small>([^<]*)</small></span></button>', group.group(0) if group else '')
+                self.assertEqual([(str(n + 1),) * 3 + (abilities[n], ['1 use', '2 uses', '3 uses', '5 uses'][n]) for n in range(count)], pressed)
+                if group:
+                    self.assertIn('<span class="rz-battle-note">' + ('1 use left' if uses == 1 else f'{uses} uses left') + '</span>', group.group(0))
+                # Fight and Run first in the page's data, then the abilities, each a press of the page's own button.
+                self.assertEqual([['F', 'press'], ['R', 'press'], *([str(n + 1), 'press'] for n in range(count))], sorted(self.keys(body), key=lambda key: (key[0].isdigit(), key[0])))
+        # The effect keeps the name it is stored with.
+        client = self.player('Poisons', [('specialtythiefskills', 'skill', 9), ('specialtythiefskills', 'uses', 9)], specialty='TS')
+        self.stored_fight(client, 'forest', self.foe(ETTIN, 300, 300))
+        _, body = self.press(client, self.show(client, 'forest.php?op=fight'), SPECIAL['forest'], level='2')
+        self.assertIn('`^Poison Attack', self.row(client)['bufflist'])
+
+    def test_a_key_a_link_has_stays_the_links(self):
+        self.setting('fixture_fight_nav', 1)
+        client = self.player('LinkFirst')
+        self.stored_fight(client, 'forest', self.foe(ETTIN, 300, 300))
+        body = self.show(client, 'forest.php?op=fight')
+        keys = self.keys(body)
+        self.assertEqual([['F', 'go']], [key[:2] for key in keys if key[0] == 'F'])
+        self.assertIn(['R', 'press'], keys)
+        self.assertRegex(body, r'<button class="button rz-button-primary">Fight</button>')
+        self.assertRegex(body, r'<button class="button" data-rz-key="R" aria-keyshortcuts="R"><span class="rz-key" aria-hidden="true">R</span>Run</button>')
+
+    def test_every_form_of_a_fight_goes_once(self):
+        """What behaviors.js reads (tests/browser/fight_page.py presses them): every form of the battle screen, and the mark on
+        the forms that begin a fight."""
+        self.setting('autofight', 1)
+        for kind in KINDS:
+            client, _, body = self.begin(kind, 'Once' + kind)
+            screen = body[body.index('<div class="rz-battle">'):body.index('</main>')]
+            self.assertEqual(body.count('<form'), screen.count('<form'))
+            self.assertGreater(screen.count('<form'), 2 if kind != 'player' else 1)
+        client = self.player('OnceBegins')
+        for address, label in (('forest.php?op=search', 'Look for Something to Kill'), ('train.php', 'Challenge Master'), (ROAD + 'travel&city=Qexelcrag', 'Go to Qexelcrag')):
+            self.assertRegex(self.show(client, address), r'<button class="[^"]+" data-rz-once>' + label + '</button>')
+
+    def test_an_older_template_still_gives_whole_fights(self):
+        """A host's own copy of the template from before these pages: each part it lacks is the safe frame's."""
+        template = (ROOT / 'templates/resurrection.htm').read_text()
+        older = re.sub(r'(?m)^<!--!(?:fight|day|choice)[a-z]*-->.*\n', '', template)
+        self.assertLess(older.count('<!--!'), template.count('<!--!') - 9)
+        folder = self.tree / 'templates'
+        target = folder.readlink()
+        folder.unlink()
+        folder.mkdir()
+        try:
+            (folder / 'resurrection.htm').write_text(older)
+            for kind in KINDS:
+                client, request, body = self.begin(kind, 'OldFrame' + kind)
+                self.assertEqual(['player', 'foe'], [card['kind'] for card in cards(body)])
+                request, body = self.press(client, body, FIGHT[kind])
+                self.assertEqual(['cards', 'bar', 'lines'], self.order(body)[:3])
+                self.assertSameAnswer(client, request, body)
+            client = self.player('OldFrameTurns')
+            _, body = self.press(client, self.three(client), 'forest.php?op=newtarget', target='1')
+            self.assertEqual('Your target', cards(body)[2]['mark'])
+        finally:
+            (folder / 'resurrection.htm').unlink()
+            folder.rmdir()
+            folder.symlink_to(target)
+
+
+if __name__ == '__main__':
+    unittest.main()

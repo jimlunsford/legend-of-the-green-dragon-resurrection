@@ -74,6 +74,20 @@ final class TemplateRenderTest extends TestCase
     private const array FRAME_TAGS = ['{strip}<div class="rz-frame">', '<main class="rz-main{mainclass}"{mainid}>', '{title}</h1>{wayout}', '{pagescene}{pagemenu}<div class="rz-card rz-content"{storyid}>',
         '{icon}<span class="rz-tab-label">{label}</span></a>'];
     private const array FRAME_BEFORE = ['<div class="rz-frame">', '<main class="rz-main" id="rz-content">', '{title}</h1>', '<div class="rz-card rz-content">', '{label}</a>'];
+    /** Maintenance task 52's parts, and the eight they replaced, over and under the fighter's portrait. */
+    private const array FIGHT_PARTS = ['fightsides', 'fightcard', 'fightsub', 'fighthp', 'fightchange', 'fightbar', 'fightbarwas', 'fightmark', 'fightmain', 'fightgroup', 'fightnote'];
+    private const array FIGHT_OVER_BEFORE = [
+        '<!--!fighters--><div class="rz-fighters">{cards}</div>',
+        '<!--!fighter--><section class="rz-fighter rz-fighter-{kind}{state}"><div class="rz-fighter-id">{portrait}<div class="rz-fighter-text"><h2 class="rz-fighter-name">{name}</h2><p class="rz-fighter-sub">{sub}</p></div></div>{hp}</section>',
+    ];
+    private const array FIGHT_UNDER_BEFORE = [
+        '<!--!fighterbar--><div class="rz-fighterbar"><div class="rz-fighterbar-text"><span class="rz-fighterbar-label">{label}</span><span class="rz-fighterbar-value">{value}</span></div><div class="rz-fighterbar-track" aria-hidden="true"><div class="rz-fighterbar-fill rz-fill-{percent}"></div></div></div>',
+        '<!--!fighterhp--><div class="rz-fighterbar rz-fighterbar-nobar"><div class="rz-fighterbar-text"><span class="rz-fighterbar-label">{label}</span><span class="rz-fighterbar-value">{value}</span></div></div>',
+        '<!--!battleactions--><div class="rz-battle-actions">{main}{groups}</div>',
+        '<!--!battlemain--><div class="rz-battle-buttons rz-battle-main">{buttons}</div>',
+        '<!--!battlegroup--><section class="rz-battle-group" aria-labelledby="rz-battle-{id}"><h3 class="rz-battle-grouphead" id="rz-battle-{id}">{title}</h3>{note}<div class="rz-battle-buttons">{buttons}</div></section>',
+        '<!--!battlenote--><p class="rz-battle-note">{text}</p>',
+    ];
     /** The parts maintenance task 49 added, and the sign-in part before and after it. */
     /** Maintenance task 50's parts: signing up, and the invitation with sign-up off. */
     private const array DAY_PARTS = ['choicewords', 'choices', 'choice', 'choiceart', 'choicegives', 'choiceskills', 'choiceskill', 'dayicon', 'dayform', 'daytwo',
@@ -362,6 +376,12 @@ final class TemplateRenderTest extends TestCase
             self::assertSame(count(self::FRAME_TAGS), $replaced);
             $old = (string)preg_replace('#<!--!(?:wayout|strip|stripportrait|stripcount)-->[^\n]*\n#', '', $old, -1, $removed);
             self::assertSame(4, $removed);
+            // Nor maintenance task 52's eleven parts, but the eight they replaced.
+            $old = (string)preg_replace('#<!--!(?:' . implode('|', self::FIGHT_PARTS) . ')-->[^\n]*\n#', '', $old, -1, $removed);
+            self::assertSame(count(self::FIGHT_PARTS), $removed);
+            $old = (string)preg_replace_callback('#<!--!fighterportrait-->[^\n]*\n#', static fn (array $portrait): string =>
+                implode("\n", self::FIGHT_OVER_BEFORE) . "\n" . $portrait[0] . implode("\n", self::FIGHT_UNDER_BEFORE) . "\n", $old, -1, $replaced);
+            self::assertSame(1, $replaced);
             // Nor maintenance task 51's twenty parts.
             $old = (string)preg_replace('#<!--!(?:' . implode('|', self::DAY_PARTS) . ')-->[^\n]*\n#', '', $old, -1, $removed);
             self::assertSame(count(self::DAY_PARTS), $removed);
@@ -405,13 +425,17 @@ final class TemplateRenderTest extends TestCase
             $this->assertCleanPage($fight, 'forest.php?op=fight');
             self::assertStringContainsString('Scene Test Target', $fight);
             $this->assertScene($fight, 'forest', 'The Forest', true);
-            // No nav to show: no nav column, no empty card, no key map; the content takes the space. (The page's one
-            // <nav> is the phone's tab bar since Phase 5 task 8, without a Go tab; checked below.)
+            // No nav to show: no nav column, no empty card; the content takes the space. (The page's one <nav> is the
+            // phone's tab bar since Phase 5 task 8, without a Go tab; checked below.) The key map has the fight's two
+            // buttons and no link (none until maintenance task 52).
             self::assertSame(1, substr_count($fight, '<nav'));
-            foreach (['<nav class="rz-nav"', 'id="rz-nav"', 'rz-nav-panel', 'rz-navitem', 'rz-keys', 'assets/ui/keys.js'] as $absent) {
+            foreach (['<nav class="rz-nav"', 'id="rz-nav"', 'rz-nav-panel', 'rz-navitem'] as $absent) {
                 self::assertStringNotContainsString($absent, $fight, $absent);
             }
-            self::assertStringContainsString('<div class="rz-columns">' . "\n  \n" . '  <main class="rz-main rz-main-player">', $fight);
+            self::assertSame(1, preg_match("#<script src=\"assets/ui/keys\\.js\\?v=[a-f0-9]+\" defer data-rz-keys='([^']*)'></script>#", $fight, $keys));
+            self::assertSame([['F', 'press'], ['R', 'press']], json_decode(html_entity_decode($keys[1], ENT_QUOTES), true));
+            // The picture is a strip there (maintenance task 52).
+            self::assertStringContainsString('<div class="rz-columns">' . "\n  \n" . '  <main class="rz-main rz-main-player rz-main-fight">', $fight);
             self::assertStringNotContainsString('rz-wayout', $fight);
             $this->assertPortrait($fight, 'dwarf', 'Dwarf', $name);
             // The phone: no nav column and no commentary, so no Go and no Talk.
@@ -658,7 +682,8 @@ final class TemplateRenderTest extends TestCase
         $menu = '<nav class="rz-nav" id="rz-nav"';
         $order = $portrait === null
             ? [$menu, '<main class="rz-main" id="rz-content">', '<h1 class="rz-title">', '<div class="rz-card rz-content"><div class="rz-scene">']
-            : ['<div class="rz-strip' . (isset($tabs['rz-nav']) ? ' rz-strip-menu' : '') . '">', '<main class="rz-main rz-main-player' . (isset($tabs['rz-nav']) ? ' rz-main-menu' : '') . '">',
+            : ['<div class="rz-strip' . (isset($tabs['rz-nav']) ? ' rz-strip-menu' : '') . '">', '<main class="rz-main rz-main-player' . (isset($tabs['rz-nav']) ? ' rz-main-menu' : '')
+                . (str_contains($page, '<div class="rz-battle">') ? ' rz-main-fight' : '') . '">',
                 '<h1 class="rz-title">', '<div class="rz-scene">', ...(isset($tabs['rz-nav']) ? [$menu] : []), '<div class="rz-card rz-content" id="rz-content">'];
         $at = array_map(fn (string $needle): int|false => strpos($page, $needle), [...$order, '<aside class="rz-character"', '<section class="rz-more"', '<footer', '<nav class="rz-tabbar"']);
         self::assertNotContains(false, $at);

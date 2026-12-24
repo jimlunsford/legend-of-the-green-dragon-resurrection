@@ -76,12 +76,13 @@ function resurrection_graveyard_form(string $op,string $label,string $context,st
     $url='graveyard.php?op='.$op; addnav('',$url);
     $html='<form method="POST" action="'.$url.'">'.resurrection_action_fields('graveyard-'.$op,$context).
         ($rounds!==''?'<input type="hidden" name="rounds" value="'.$rounds.'">':'').
-        '<button class="'.resurrection_button_class($primary).'">'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>';
+        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>';
     if ($group==='') rawoutput($html); else resurrection_battle_action($group,$html);
 }
 /** Combat GETs render only. Noncombat mausoleum and event routes retain their ownership. */
 function resurrection_graveyard_combat(): never {
     global $session,$companions;
+    resurrection_fight_form_again();
     try {
         $op=\Resurrection\Http\Input::choice($_GET,'op',['','search','fight','run'],'');
         if (array_diff(array_keys($_GET),['op','c'])!==[] || array_diff(array_keys($_POST),['csrf_token','action_token','rounds'])!==[]) throw new InvalidArgumentException();
@@ -92,7 +93,7 @@ function resurrection_graveyard_combat(): never {
         restore_buff_fields(); $state=resurrection_graveyard_state(); calculate_buff_fields();
         if (($_SERVER['REQUEST_METHOD'] ?? '')!=='GET') {
             if ($op==='') throw new InvalidArgumentException();
-            resurrection_consume_action('graveyard-'.$op,$context);
+            resurrection_consume_action('graveyard-'.$op,$context,true);
             $rounds=\Resurrection\Http\Input::choice($_POST,'rounds',['','five','ten','full'],'');
             if ($rounds!=='' && ($op!=='fight' || !getsetting('autofight',0) || ($rounds==='full' && !getsetting('autofightfull',0)))) throw new InvalidArgumentException();
             resurrection_player_mutation(function () use ($op,$context,$rounds) {
@@ -166,7 +167,7 @@ function resurrection_graveyard_combat(): never {
             restore_buff_fields(); $state=resurrection_graveyard_state(); calculate_buff_fields();
         }
         if ($state!==[]) {
-            $GLOBALS['enemycounter']=1; show_enemies($state['enemies']);
+            $GLOBALS['enemycounter']=1; $GLOBALS['options']=$state['options']; show_enemies($state['enemies']);
             resurrection_graveyard_form('fight','Fight',$context,'','main',true); resurrection_graveyard_form('run','Run',$context,'','main');
             if (getsetting('autofight',0)) {
                 foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $rounds=>$label) resurrection_graveyard_form('fight',$label,$context,$rounds,'auto');

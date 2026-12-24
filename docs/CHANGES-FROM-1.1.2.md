@@ -1562,3 +1562,34 @@ every check on them do not change. No line of the story is dropped or reworded.
 | Colors of these lines | Whole lines in green, yellow, cyan, magenta and grey | The same | The text color, with color on names, numbers and speech. The last sentence of a race's words is bold | Jim's decision of 2026-12-22 | `test_new_day_http.py` |
 | The card on a phone, on a signed-in player's page | The skins' | 20px at its sides | 12px | More room for the words | `test_ui_forms.py`, `test_ui_tokens.py` |
 | The pages a mailed link opens | None | No picture on a phone only | No picture at any width | As drawn | `test_ui_forms.py` |
+
+### Maintenance task 52: the fight page
+
+Jim's decisions of 2026-12-22 (`docs/history/maintenance/MAINT52-20261223.md`): the first of three tasks on the fight. The
+version stays `1.2.0-dev`. No setting, schema, row or upgrade step changes. Every number of a fight, every roll and their
+order, and what a fight writes, do not change; nor does any check on them. No line of the story is dropped or reworded, but
+for the one change of words below.
+
+**A host with a translation of its own**: the hits, misses and ripostes of a round (`battle.php` and `lib/extended-battle.php`,
+the `battle` namespace) are new texts, so their translations have to be made again. The color codes are gone from them, and
+"points of" from a hit's number: "You hit %s for %s damage!".
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The order of the page | The encounter, each fighter's hit points as text, the round's lines, "End of Round:" with the hit points again; the actions in the menu | The cards, every button, the lines, the result; what the page printed before the fight over the cards | The cards; Fight and Run; this round's lines, opened by what the page printed before the fight; the result; the special abilities; automatic fighting; a superuser's actions | Jim's decision of 2026-12-22: what a player reads and presses every round is on the first screen, in one place | `test_fight_page_http.py` |
+| The picture on a page with a fight | None | 160px, 96px on a phone | A strip, 104px and 64px; the Green Dragon's as before | As above | `test_ui_battle.py`, `test_ui_tokens.py` |
+| The fighters | A line each: "Ettin Warrior's Hitpoints (Level 8): 41" | A card each; the player's with no portrait; the foe's name in the damage color | Your side beside theirs, each card with its portrait, the name in the text color, the level, the weapon and the hit points; the player's portrait is their own, a bought one included | As drawn | `test_fight_page_http.py`, `BattleCommentaryRenderTest` |
+| What a round cost | To be worked out from the two lists | The hit points after it | "−22" or "+5" beside the hit points, and the lost piece on the bar | As above | `test_fight_page_http.py` |
+| Companions in a fight | In the character stats | The same | A small card each on your side, with what it lost | As above | `test_fight_page_http.py` |
+| The hit points on the page of a death | "YOUR Hitpoints", listed over the last round | "Soul" on both sides | "HP" on both sides, the player's at 0; "Soul" only in the graveyard | The fight was fought with hit points | `test_fight_page_http.py` |
+| A hit's words | "You hit Ettin Warrior for 22 points of damage!" | The same | "You hit Ettin Warrior for 22 damage!" | One line on a phone | `test_fight_page_http.py` |
+| The colors of a round's lines | Dark red, names in yellow | The same | The text color; the damage you and your companions do is bold in gold, the damage you and they take bold in the damage color | The number is what a player looks for | `test_fight_page_http.py`, `test_ui_battle.py` |
+| "You have encountered ... which lunges at you with ...!" | At the top of every round | The same | On the page that begins the fight, once for each foe | It is news once | `test_fight_page_http.py` |
+| Fight and Run | The menu's links, keys F and R | Two buttons as wide as their words, with no key | One bar, Fight twice as wide, 52px tall, over the tabs on a phone held upright; F and R press them in every fight | As drawn; the keys are 1.1.2's again | `test_fight_page_http.py`, `test_ui_battle.py`, `tests/browser/fight_page.py` |
+| The special abilities | The menu's links, "Regeneration (1)" | Buttons with the same words | Buttons with the name over "1 use", and the keys 1 to 4 in the order they stand | As above | `test_fight_page_http.py` |
+| The Thieving Skills' second ability | "Poison Blade" in the fight's menu; the effect's own name is "Poison Attack" | "Poison Attack" on its button | "Poison Blade" on its button; the effect keeps its name | One name for one thing, as 1.1.2 had it and the page where a specialty is chosen has it | `test_fight_page_http.py`, `test_new_day_http.py` |
+| Choosing which of several foes to hit | A link for each under "Targets", which ran no round | No way to choose | A "Target" button on the card of each foe you could hit and aren't, in the forest; no round, roll or turn | 1.1.2's choice, back as a form | `test_fight_page_http.py` |
+| The one you are hitting | An asterisk before its name, in the list and in the menu | "TARGET" after its name | "Your target", and an edge in gold | As drawn | `test_fight_page_http.py` |
+| A fight's form sent twice (a reload, a double press) | Its links were spent with the page | Refused as an expired action | The page its first press gave, again, with the same status, 409; nothing is done twice | Jim's decision of 2026-12-22: one press, one page | `test_fight_page_http.py` |
+| A second press while the next page loads | Sent | Sent, and refused | Not sent | As above | `tests/browser/fight_page.py` |
+| A refusal while a fight is stored | None | The small page with one way out | Its one way out is the fight, whichever route refuses | A player in a fight goes on with the fight | `test_fight_page_http.py` |
