@@ -28,6 +28,9 @@ require_once("lib/villagenav.php");
 
 tlschema("pvp");
 
+require_once 'lib/player_mutation.php';
+resurrection_fight_form_again();
+
 $iname = getsetting("innname", LOCATION_INN);
 $battle = false;
 
@@ -35,7 +38,6 @@ page_header("PvP Combat!");
 $op = '';
 $act = '';
 
-require_once 'lib/player_mutation.php';
 require_once 'lib/pvp_combat.php';
 try { resurrection_pvp_participants(false); }
 catch (DomainException) { resurrection_pvp_refuse(409, 'Invalid stored PvP participants. Nothing was changed.'); }
@@ -57,6 +59,7 @@ if ($op === '' && $act === '') {
     if ($session['user']['badguy'] !== '') {
         try { \Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid']); }
         catch (DomainException $error) { resurrection_pvp_refuse(409, 'A different or invalid combat is pending.'); }
+        resurrection_pvp_show();
         resurrection_pvp_form('pvp.php?op=fight','pvp-round',resurrection_pvp_context(),'Fight','main',true);
     } else {
         checkday(); pvpwarning();
@@ -76,10 +79,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
         catch (DomainException $error) { resurrection_pvp_refuse(409, 'No active PvP combat.'); }
     }
     if ($act === 'attack') resurrection_pvp_form($url,$scope,$context,'Attack');
-    else resurrection_pvp_form($url,$scope,$context,'Fight','main',true);
+    else { resurrection_pvp_show(); resurrection_pvp_form($url,$scope,$context,'Fight','main',true); }
     page_footer();
 }
-resurrection_consume_action($scope,$context);
+resurrection_consume_action($scope,$context,true);
 $GLOBALS['mail_notifications'] = [];
 try {
     resurrection_player_mutation(function () use ($act,$targetId,$iname,$op,$context) {
@@ -95,14 +98,13 @@ try {
             if ($badguy['location'] === $iname) $badguy['bodyguardlevel'] = $badguy['boughtroomtoday'];
             $options = ['type'=>'pvp','owner'=>(int)$session['user']['acctid'],'target'=>$targetId,
                 'encounter'=>bin2hex(random_bytes(16)),'reservation'=>$badguy['pvpflag'],
-                'victimhash'=>resurrection_pvp_account_hash($targetId),
                 'enemyhash'=>\Resurrection\Security\PvpState::enemyHash($badguy)];
             $session['user']['badguy'] = createstring(['enemies'=>[$badguy],'options'=>$options]);
             $session['user']['playerfights']--;
         } else {
+            // The fight goes on against the opponent as they were attacked, the stored one (maintenance task 54b).
             $attackstack = \Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid']);
             $options = $attackstack['options'];
-            if (resurrection_pvp_account_hash($options['target']) !== $options['victimhash']) throw new DomainException('PvP target changed.');
         }
         // Inn/bodyguard behavior comes from the recorded opponent, never a round parameter.
         $recorded = \Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid']);
@@ -201,10 +203,19 @@ if (!$victory && !$defeat) {
 }
 page_footer();
 
+/** The stored fight's fighters, with no round (maintenance task 52: until then its page showed the player's card alone). */
+function resurrection_pvp_show(): void {
+    global $session, $options;
+    require_once 'lib/extended-battle.php';
+    $state = \Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid']);
+    $options = $state['options'];
+    show_enemies($state['enemies']);
+}
+
 /** A PvP form; a fight's action joins the battle screen's $group (Phase 5 task 10), the same form either way. */
 function resurrection_pvp_form(string $url, string $scope, string $context, string $label, string $group = '', bool $primary = false): void {
     addnav('',$url);
     $html = '<form method="POST" action="'.htmlspecialchars($url,ENT_QUOTES,'UTF-8').'">'.
-        resurrection_action_fields($scope,$context).'<button class="'.resurrection_button_class($primary).'">'.$label.'</button></form>';
+        resurrection_action_fields($scope,$context).'<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,'fight').'>'.$label.'</button></form>';
     if ($group === '') rawoutput($html); else resurrection_battle_action($group, $html);
 }

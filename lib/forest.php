@@ -5,42 +5,60 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 // mail ready
 require_once("lib/villagenav.php");
 
-function forest($noshowmessage=false) {
-	global $session,$playermount;
-	tlschema("forest");
-//	mass_module_prepare(array("forest", "validforestloc"));
-	addnav("Heal");
-	addnav("H?Healer's Hut","healer.php");
-	addnav("Fight");
-	addnav("L?Look for Something to Kill","forest.php?op=search");
-	if ($session['user']['level']>1)
-		addnav("S?Go Slumming","forest.php?op=search&type=slum");
-	addnav("T?Go Thrillseeking","forest.php?op=search&type=thrill");
-	if (getsetting("suicide", 0)) {
-		if (getsetting("suicidedk", 10) <= $session['user']['dragonkills']) {
-			addnav("*?Search `\$Suicidally`0", "forest.php?op=search&type=suicide");
-		}
+/**
+ * Whether there is a forest where the player is: one of the places the validforestloc hook names, or anywhere when it names
+ * none. The Green Dragon is sought only there (forest()), and a master's fight leads only there (maintenance task 54,
+ * lib/training_combat.php).
+ */
+function resurrection_forest_here(): bool {
+	global $session;
+	$vloc = modulehook('validforestloc', array());
+	foreach($vloc as $i=>$l) {
+		if ($session['user']['location'] == $i) return true;
 	}
+	return count($vloc)==0;
+}
+
+/**
+ * The forest: its searches, its story, and its menu with the healer, what modules add and the way back. Its searches are a
+ * block of buttons in the page since maintenance task 53 (resurrection_forest_searches(), lib/forest_combat.php); 1.1.2 and
+ * this game until then had them as the menu's links. The healer, the outhouse and an event that ends in the forest show
+ * it with no story: the healer over his own words since maintenance task 54, the others under theirs.
+ *
+ * @param bool $noshowmessage no story
+ * @param bool $afterfight a fight has just ended here: a phone has the healer and the way back over its tabs, where Fight
+ *        and Run stood
+ */
+function forest($noshowmessage=false, $afterfight=false) {
+	global $session, $navbysection;
+	require_once __DIR__ . '/forest_combat.php';
+	tlschema("forest");
+	$alive = !empty($session['user']['alive']);
+	$places = array();
+	// The dead have one way on, the Land of the Shades.
+	if ($alive) {
+		$places[] = array("H?Healer's Hut","healer.php");
+		addnav("Heal");
+		addnav(...$places[0]);
+	}
+	$dragon = false;
 	if ($session['user']['level']>=15  && $session['user']['seendragon']==0){
-		// Only put the green dragon link if we are a location which
+		// Only offer the green dragon if we are a location which
 		// should have a forest.   Don't even ask how we got into a forest()
 		// call if we shouldn't have one.   There is at least one way via
 		// a superuser link, but it shouldn't happen otherwise.. We just
 		// want to make sure however.
-		$isforest = 0;
-		$vloc = modulehook('validforestloc', array());
-		foreach($vloc as $i=>$l) {
-			if ($session['user']['location'] == $i) {
-				$isforest = 1;
-				break;
-			}
-		}
-		if ($isforest || count($vloc)==0) {
-			addnav("G?`@Seek Out the Green Dragon","forest.php?op=dragon");
-		}
+		$dragon = resurrection_forest_here();
 	}
 	addnav("Other");
+	$before = array_map('count', $navbysection);
 	villagenav();
+	$back = resurrection_nav_since($before);
+	if ($back !== null) $places[] = $back;
+	resurrection_forest_searches($dragon);
+	if ($afterfight) resurrection_battle_places($places);
+	// Its own key is V, as on every page; R follows it here too, as it did from the page of a win.
+	if ($alive && $back !== null) resurrection_battle_next(resurrection_second_key($back[1], "R"));
 	if ($noshowmessage!=true){
 		output("The Forest, home to evil creatures and evildoers of all sorts.`n`n");
 		output("The thick foliage of the forest restricts your view to only a few yards in most places.");
@@ -48,7 +66,10 @@ function forest($noshowmessage=false) {
 		output("You move as silently as a soft breeze across the thick moss covering the ground, wary to avoid stepping on a twig or any of the numerous pieces of bleached bone that populate the forest floor, lest you betray your presence to one of the vile beasts that wander the forest.`n");
 		modulehook("forest-desc");
 	}
+	$blocked = $GLOBALS['block_new_navs'] ?? false;
+	if (!$alive) set_block_new_navs(true);
 	modulehook("forest", array());
+	set_block_new_navs($blocked);
 	module_display_events("forest", "forest.php");
 	tlschema();
 }

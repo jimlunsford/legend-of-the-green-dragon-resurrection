@@ -3,14 +3,18 @@ docs/history/phase-5/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md).
 
 Static: runs wherever the suite runs (Baseline integrity too). It checks that
 
-- the stylesheet draws the fighter cards, the action bar, the battle log, the result block, the commentary list, its
+- the stylesheet draws the fighter cards, the bar, the battle log, the result block, the commentary list, its
   pager and the shops' item links as docs/UI-DESIGN-SPEC.md says;
 - every battle form helper puts its button in the battle screen's groups, with Fight the one primary;
 - 1.1.2's draft-saving script (the addEvent call) is gone from previewfield() and recorded in CHANGES-FROM-1.1.2.md;
 - the spec describes each new component.
 
+Maintenance task 52 (docs/history/maintenance/MAINT52-20261223.md) drew the cards, the bar and the lines anew, and gave a
+form's button a key and a form that goes once: this file's rules for them are that task's. Maintenance task 53 gave the
+forest its searches as buttons, and a win and a loss their own pages (test_forest_page_http.py): their styles are here.
+
 The rendered pages (cards with their numbers and bar widths, the log as a list, the result block, the commentary list
-and pager) are checked in tests/unit/BattleCommentaryRenderTest.php, and the shops' links
+and pager) are checked in tests/unit/BattleCommentaryRenderTest.php and test_fight_page_http.py, and the shops' links
 in tests/unit/FormsRenderTest.php.
 """
 from pathlib import Path
@@ -35,23 +39,39 @@ class BattleScreenStyleTests(unittest.TestCase):
     def test_fighter_cards(self):
         self.assertIn('display: grid;', self.rule('.rz-fighters'))
         self.assertIn('border: 1px solid var(--border);', self.rule('.rz-fighter'))
+        self.assertIn('grid-template-columns: repeat(2, minmax(0, 1fr));', self.rule('.rz-fighters'))
         self.assertIn('border-color: var(--foe);', self.rule('.rz-fighter-foe'))
-        self.assertIn('color: var(--damage);', self.rule('.rz-fighter-foe .rz-fighter-name'))
+        # Both names are in the text color (a foe's was --damage until maintenance task 52); the edge says whose card it is.
+        self.assertIn('color: var(--text);', self.rule('.rz-content .rz-fighter-name'))
+        self.assertNotIn('.rz-fighter-foe .rz-fighter-name', self.css)
         self.assertIn('color: var(--text);', self.rule('.rz-fighter-sub i'))
+        self.assertIn('border-color: var(--accent);', self.rule('.rz-fighter-target'))
+        self.assertIn('color: var(--accent);', self.rule('.rz-fighter-mark'))
+        # What a request changed: a loss --damage on your side and --accent on a foe, a gain --health, the bar's piece alike.
+        self.assertIn('color: var(--damage);', self.rule('.rz-fighter-lost'))
+        self.assertIn('color: var(--accent);', self.rule('.rz-fighter-foe .rz-fighter-lost'))
+        self.assertIn('color: var(--health);', self.rule('.rz-fighter-gained'))
+        self.assertIn('background: var(--damage);', self.rule('.rz-fighterbar-was'))
+        self.assertIn('background: var(--accent);', self.rule('.rz-fighter-foe .rz-fighterbar-was'))
+        phone = self.css[self.css.index('@media (max-width: 600px) {'):]
+        self.assertRegex(phone, r'\.rz-fighters \{ grid-template-columns: minmax\(0, 1fr\);')
 
     def test_foe_portrait(self):
-        # Phase 5 task 14: a foe's portrait, 80px wide at every width, beside its name and level.
-        self.assertIn('display: flex;', self.rule('.rz-fighter-id'))
+        # Phase 5 task 14: a foe's portrait beside its name and level, 80px wide at every width until maintenance task 52;
+        # now both sides' are, 72px wide, and 56px to 720px wide.
+        self.assertIn('display: flex;', self.rule('.rz-fighter'))
         portrait = self.rule('.rz-fighter-portrait')
         self.assertIn('width: var(--portrait-width-foe);', portrait)
         self.assertIn('height: auto;', portrait)
         self.assertIn('flex: 0 0 auto;', portrait)
-        self.assertEqual(1, self.css.count('.rz-fighter-portrait'), 'no phone rule resizes it')
+        self.assertRegex(self.css, r'@media \(max-width: 720px\) \{\s*\.rz-fighter-portrait \{ width: var\(--portrait-width-foe-phone\); \}')
         tokens = (ROOT / 'assets' / 'ui' / 'tokens.css').read_text()
-        self.assertIn('--portrait-width-foe: 80px;', tokens)
+        self.assertIn('--portrait-width-foe: 72px;', tokens)
+        self.assertIn('--portrait-width-foe-phone: 56px;', tokens)
         template = (ROOT / 'templates' / 'resurrection.htm').read_text()
-        self.assertIn('<!--!fighter--><section class="rz-fighter rz-fighter-{kind}{state}"><div class="rz-fighter-id">{portrait}'
-                      '<div class="rz-fighter-text"><h2 class="rz-fighter-name">{name}</h2><p class="rz-fighter-sub">{sub}</p></div></div>{hp}</section>\n', template)
+        self.assertIn('<!--!fightcard--><section class="rz-fighter rz-fighter-{kind}{state}">{portrait}<div class="rz-fighter-text"><div class="rz-fighter-top">'
+                      '<h2 class="rz-fighter-name">{name}</h2>{mark}</div>{sub}{hp}</div>{pick}</section>\n', template)
+        self.assertIn('<!--!fightsub--><p class="rz-fighter-sub">{text}</p>\n', template)
         self.assertIn('<!--!fighterportrait--><img class="rz-fighter-portrait" src="{src}" alt="{alt}" width="{width}" height="{height}">\n', template)
         self.assertNotIn('assets/portraits/', template)
 
@@ -61,7 +81,7 @@ class BattleScreenStyleTests(unittest.TestCase):
         self.assertIn('background: var(--track);', track)
         self.assertIn('background: var(--health);', self.rule('.rz-fighterbar-fill'))
         self.assertIn('background: var(--foe);', self.rule('.rz-fighter-foe .rz-fighterbar-fill'))
-        self.assertIn('justify-content: space-between;', self.rule('.rz-fighterbar-text'))
+        self.assertIn('margin-left: auto;', self.rule('.rz-fighter-change'))
         tokens = (ROOT / 'assets' / 'ui' / 'tokens.css').read_text()
         self.assertIn('--bar-height-fight: 10px;', tokens)
 
@@ -69,11 +89,45 @@ class BattleScreenStyleTests(unittest.TestCase):
         row = self.rule('.rz-battle-buttons')
         self.assertIn('display: flex;', row)
         self.assertIn('flex-wrap: wrap;', row)
-        self.assertIn('text-transform: uppercase;', self.rule('.rz-content .rz-battle-grouphead'))
+        # Fight twice as wide as Run, 52px; on a phone held upright fixed over the tabs, the page padded (maintenance task 52).
+        bar = self.rule('.rz-fightbar')
+        for value in ('display: grid;', 'grid-template-columns: minmax(0, 2fr);', 'grid-auto-columns: minmax(0, 1fr);', 'grid-auto-flow: column;'):
+            self.assertIn(value, bar, value)
+        self.assertIn('min-height: var(--button-height-fight);', self.rule('.rz-content .rz-fightbar .button'))
+        self.assertIn('--button-height-fight: 52px;', (ROOT / 'assets' / 'ui' / 'tokens.css').read_text())
+        upright = self.css[self.css.index('@media (max-width: 600px) and (min-height: 480px) {'):]
+        for value in ('position: fixed;', 'env(safe-area-inset-bottom)', '.rz-page:has(.rz-tabbar) .rz-fightbar { bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom));',
+                      '.rz-page:has(.rz-fightbar):has(.rz-tabbar) { padding-bottom: calc(var(--tab-height) + var(--button-height-fight) + 18px + env(safe-area-inset-bottom)); }'):
+            self.assertIn(value, upright, value)
+        # The heading and the uses left on one line, an ability's button at least 56px.
+        self.assertIn('justify-content: space-between;', self.rule('.rz-content .rz-battle-grouphead'))
+        self.assertIn('min-height: 56px;', self.rule('.rz-content .rz-battle-group-special .button'))
+
+    def test_the_picture_is_a_strip(self):
+        self.assertIn('height: var(--scene-height-fight);', self.rule('.rz-main-fight > .rz-scene'))
+        phone = self.css[self.css.index('@media (max-width: 600px) {'):]
+        self.assertIn('.rz-main-fight > .rz-scene { height: var(--scene-height-fight-phone); }', phone)
+        tokens = (ROOT / 'assets' / 'ui' / 'tokens.css').read_text()
+        self.assertIn('--scene-height-fight: 104px;', tokens)
+        self.assertIn('--scene-height-fight-phone: 64px;', tokens)
+
+    def test_a_forms_key_and_a_form_that_goes_once(self):
+        # The markup and the page's data are test_fight_page_http.py's; pressed in Chromium by tests/browser/fight_page.py.
+        self.assertIn('.rz-battle .rz-key { display: none; }', self.css[self.css.index('@media (max-width: 600px) {'):])
+        self.assertIn('color: inherit;', self.rule('.rz-button-primary .rz-key'))
+        script = (ROOT / 'assets' / 'ui' / 'behaviors.js').read_text()
+        self.assertIn('data-rz-once', script.split('*/', 1)[0])
+        self.assertIn("if (form && form.nodeName === 'FORM' && (form.querySelector('[data-rz-once]') || closest(form, '.rz-battle'))) {\n"
+                      "      if (sentOnce) { e.preventDefault(); return; }", script)
+        back = script[script.index("window.addEventListener('pageshow'"):]
+        self.assertLess(back.index('if (!e.persisted) { return; }'), back.index('sentOnce = false;'))
 
     def test_battle_log_and_result(self):
         self.assertIn('list-style: none;', self.rule('.rz-battle-rounds'))
         self.assertIn('border-top: 1px solid var(--border);', self.rule('.rz-battle-round'))
+        # Maintenance task 52: whose damage a number is, bold; the words say who hit whom.
+        for side, color in (('you', '--accent'), ('foe', '--damage')):
+            self.assertIn(f'color: var({color}); font-weight: var(--weight-ui-bold);', self.rule('.rz-battle-log .rz-hit-' + side))
         # Jim, task 10 fix: no "Round N" label; each round is its own item, a quiet divider between rounds.
         self.assertNotIn('rz-battle-roundlabel', self.css)
         template = (ROOT / 'templates' / 'resurrection.htm').read_text()
@@ -83,6 +137,84 @@ class BattleScreenStyleTests(unittest.TestCase):
         self.assertIn('box-shadow: inset 3px 0 0 var(--damage);', self.rule('.rz-battle-result-defeat'))
         self.assertIn('color: var(--accent);', self.rule('.rz-battle-result-victory .rz-battle-resulthead'))
         self.assertIn('color: var(--damage);', self.rule('.rz-battle-result-defeat .rz-battle-resulthead'))
+
+    def block(self, query):
+        """The rules inside the first @media with this query."""
+        start = self.css.index(f'@media {query} {{') + len(f'@media {query} {{')
+        depth = 1
+        for at in range(start, len(self.css)):
+            depth += {'{': 1, '}': -1}.get(self.css[at], 0)
+            if depth == 0:
+                return self.css[start:at]
+        self.fail(query)
+
+    def test_what_to_do_next(self):
+        # Maintenance task 53. The gold one across the whole width, the others two a row, each with its key but for a phone.
+        self.assertIn('grid-template-columns: repeat(2, minmax(0, 1fr));', self.rule('.rz-next-ways'))
+        self.assertIn('grid-column: 1 / -1;', self.rule('.rz-next-ways > .rz-next-main, .rz-next-ways > .rz-next-none, .rz-next-ways > :only-child'))
+        self.assertIn('min-height: 56px;', self.rule('.rz-content .rz-next .button'))
+        phone = self.block('(max-width: 600px)')
+        self.assertIn('\n  .rz-next-ways .rz-key { display: none; }\n', phone)
+        # The healer and the way back stand where Fight and Run stood, on a phone alone: the menu has them above.
+        self.assertIn('display: none;', self.rule('.rz-placebar'))
+        self.assertIn('\n  .rz-placebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }\n', phone)
+        template = (ROOT / 'templates' / 'resurrection.htm').read_text()
+        self.assertIn('<!--!placebar--><div class="rz-fightbar rz-placebar">{links}</div>\n', template)
+        self.assertIn('<!--!placelink--><a class="button" href="{link}">{text}</a>\n', template)
+
+    def test_a_win_and_a_loss(self):
+        # Maintenance task 53. The round's lines under them are muted; the numbers in them keep their colors.
+        self.assertIn('color: var(--muted);', self.rule('.rz-answer ~ .rz-battle-log'))
+        phone = self.block('(max-width: 600px)')
+        # A win on a phone shows no card of your side, whose hit points are in the header; a loss shows every card, but for your
+        # own after a master's fight, which leaves you whole (maintenance task 54).
+        self.assertIn('\n  .rz-battle:has(> .rz-answer:not(.rz-answer-lost)) .rz-fighters-side:first-child { display: none; }\n', phone)
+        self.assertIn('\n  .rz-fighter-whole, .rz-fighters-side:has(> .rz-fighter-whole:only-child) { display: none; }\n', phone)
+        # The menu of a page that opens with a win, or with what the healer did, stands under the story at 900px and below, and
+        # the picture and the story are one card (maintenance task 54; at 600px and below, after a win in the forest, from task
+        # 53). Above 900px nothing moves.
+        narrow = self.block('(max-width: 900px)')
+        self.assertIn('\n  .rz-main-answer > .rz-nav { order: 1; margin: 16px 0 0; }\n', narrow)
+        self.assertIn('\n  .rz-main-answer > .rz-scene { margin-bottom: 0; border-radius: var(--radius-panel) var(--radius-panel) 0 0; }\n', narrow)
+        self.assertIn('\n  .rz-main-answer > .rz-scene ~ .rz-content { border-top: 0; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }\n', narrow)
+        self.assertIn('\n  .rz-main-answer > .rz-nav { margin: 12px 0 0; }\n', phone)
+        self.assertEqual([], [line for line in self.css.splitlines() if line.startswith('.rz-main-answer')])
+        # Where there is little room they stand closer, so that what to do next is on the first screen.
+        close = self.block('(max-width: 600px), (max-height: 700px)')
+        self.assertIn('.rz-main-fight:has(.rz-answer) > .rz-scene { height: var(--scene-height-fight-phone); }', close)
+        self.assertIn('.rz-main-fight > .rz-content:has(.rz-answer) { padding-top: 8px; }', close)
+        self.assertIn('.rz-battle:has(> .rz-answer) > .rz-fighters { margin-bottom: 8px; }', close)
+        self.assertIn('.rz-battle > .rz-answer { margin-bottom: 8px; padding: 10px 14px; }', close)
+        self.assertNotIn('rz-fighter ', close)
+        # So do the healer's answer and what comes under it (maintenance task 54), and a level's three gains, one row where they fit.
+        self.assertIn('.rz-main-answer > .rz-content:has(> .rz-answer) { padding-top: 8px; }', close)
+        self.assertIn('.rz-main-answer > .rz-content > .rz-answer { margin-bottom: 8px; padding: 10px 14px; }', close)
+        self.assertIn('.rz-main-answer > .rz-content > .rz-answer + .rz-next-ways { margin-top: 8px; }', close)
+        self.assertIn('\n  .rz-fighters:has(.rz-fighter-whole) ~ .rz-answer > .rz-gains, .rz-fighters:has(.rz-fighter-whole) ~ .rz-answer > .rz-gains li { gap: 8px; }\n', phone)
+        self.assertIn('\n  .rz-fighters:has(.rz-fighter-whole) ~ .rz-answer .rz-gain-words { max-width: 5em; }\n', phone)
+
+    def test_the_healers_potions_and_the_yard(self):
+        # Maintenance task 54. The potions stand three a row under Complete Healing, at every width.
+        self.assertIn('grid-template-columns: repeat(3, minmax(0, 1fr));', self.rule('.rz-next-three'))
+        phone = self.block('(max-width: 600px)')
+        self.assertNotIn('rz-next-three', phone)
+        # The yard: the master beside how far off the challenge is, whose bar has the words over it, then the button with its
+        # rule beside it; on a phone the button is as wide as the page and has no key.
+        self.assertIn('display: flex;', self.rule('.rz-master'))
+        self.assertIn('width: 132px; height: auto;', self.rule('.rz-master-portrait'))
+        self.assertIn('width: 56px;', self.rule('.rz-newmaster > .rz-master-portrait'))
+        self.assertIn('background: var(--track);', self.rule('.rz-need'))
+        self.assertIn('background: var(--accent);', self.rule('.rz-need-fill'))
+        for rule in ('.rz-daybar > form { flex: 1 1 100%; }', '.rz-daybar .rz-key { display: none; }', '.rz-master-portrait { width: 100px; }', '.rz-content .rz-daybar .rz-button-big { width: 100%; }'):
+            self.assertIn(f'\n  {rule}\n', phone)
+        for source in (ROOT / 'templates' / 'resurrection.htm', ROOT / 'src' / 'Ui' / 'SafeFrame.php'):
+            text = source.read_text()
+            self.assertIn('<!--!nextthree--><div class="rz-next rz-next-ways rz-next-three">{ways}</div>\n', text)
+            self.assertIn('<!--!nexthead--><h2 class="rz-next-head">{text}</h2>\n', text)
+            # The bar says nothing the words beside it do not; the portrait has the name beside it.
+            self.assertIn('<p class="rz-master-need">{need}</p><div class="rz-need" aria-hidden="true"><div class="rz-need-fill rz-fill-{percent}"></div></div>', text)
+            self.assertIn('<!--!masterportrait--><img class="rz-master-portrait" src="{src}" alt="" width="{width}" height="{height}">\n', text)
+            self.assertIn('<!--!newmaster--><div class="rz-newmaster">{portrait}<p><b>{name}</b> {text}</p></div>\n', text)
 
     def test_commentary_and_pager(self):
         self.assertIn('list-style: none;', self.rule('.rz-comments'))
@@ -181,6 +313,21 @@ class SpecTests(unittest.TestCase):
                      '**Battle result** (task 10)', '**Commentary** (task 10', '**Commentary pager** (task 10)',
                      '**Buy lists** (task 10', '**Foe portraits** (Phase 5 task 14'):
             self.assertIn(name, spec, name)
+        # Maintenance task 52: approved, with the old value beside each rule that changed.
+        for name in ('**The fight page** (approved by Jim on 2026-12-22, maintenance task 52)', "**A form's button and its key** (approved by Jim on 2026-12-22, maintenance task 52;",
+                     '**A form that goes once** (maintenance task 52;'):
+            self.assertIn(name, spec, name)
+        # Maintenance task 53: the same, and what it changes of an older rule stands beside that rule.
+        for name in ("**The forest's page** (approved by Jim on 2026-12-22, maintenance task 53)", '**A win, a loss and a flight** (approved by Jim on 2026-12-22, maintenance task 53)',
+                     "Since maintenance task 53 a button's key may also be *"):
+            self.assertIn(name, spec, name)
+        # Maintenance task 54: the same.
+        for name in ("**The healer's page** (approved by Jim on 2026-12-22, maintenance task 54)", '**Healed** (approved by Jim on 2026-12-23, maintenance task 54)',
+                     '**The training yard** (approved by Jim on 2026-12-22, maintenance task 54)', '**A master beaten and a loss to one** (approved by Jim on 2026-12-22, maintenance task 54)',
+                     "Since maintenance task 54 it is a torment's, a player's fight's and the Green Dragon's (since\n  task 53 a master's too;",
+                     '**At 900px and below, a page that opens with an answer the player goes on from** shows its menu under the story'):
+            self.assertIn(name, spec, name)
+        self.assertNotIn('No page uses it yet', spec)
         self.assertNotIn('one entry per combat line', spec)
         self.assertNotIn('"Round %s"', spec)
         self.assertIn('with no label (Jim, task 10\n  fix: no "Round N")', spec)

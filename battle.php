@@ -104,17 +104,19 @@ if ($op=="fight"){
 $victory = false;
 $defeat = false;
 
-// The battle screen's log opens with the encounter lines; what a skill or a target change printed follows them.
+// The page that begins a fight names its foes, once each (maintenance task 52; 1.1.2 named them again every round, and so
+// did this page until then); what a skill or a target change printed follows them.
+$begins = !in_array($op, array("fight", "run", "newtarget"), true);
 resurrection_battle_hold();
 if ($enemycounter > 0) {
 	// The battle screen drops 1.1.2's "~ ~ ~ Fight ~ ~ ~" divider: the page title and the fighter cards say it.
 	modulehook("battle", $enemies);
 	foreach ($enemies as $index=>$badguy) {
-		if ($badguy['creaturehealth']>0 && $session['user']['hitpoints']>0) {
+		if ($begins && $badguy['creaturehealth']>0 && $session['user']['hitpoints']>0) {
 			output("`@You have encountered `^%s`@ which lunges at you with `%%s`@!`0`n",$badguy['creaturename'],$badguy['creatureweapon']);
 		}
 	}
-	output_notl("`n");
+	if ($begins) output_notl("`n");
 	show_enemies($enemies);
 }
 resurrection_battle_release();
@@ -419,6 +421,8 @@ if ($op != "newtarget") {
 					if ($session['user']['hitpoints']<=0){
 						$defeat=true;
 						$victory=false;
+						// The foes this loop has not reached join the ones it has, as the round left them (maintenance task 54b).
+						$verynewenemies += $newenemies;
 						break;
 					}else if(!$leaderisdead) {
 						$defeat=false;
@@ -543,11 +547,11 @@ function battle_player_attacks() {
 		$creaturedmg = report_power_move($atk, $creaturedmg);
 	}
 	if ($creaturedmg==0){
-		output("`4You try to hit `^%s`4 but `\$MISS!`n",$badguy['creaturename']);
+		resurrection_battle_line("You try to hit %s but MISS!`n",array($badguy['creaturename']));
 		process_dmgshield($buffset['dmgshield'], 0);
 		process_lifetaps($buffset['lifetap'], 0);
 	}else if ($creaturedmg<0){
-		output("`4You try to hit `^%s`4 but are `\$RIPOSTED `4for `\$%s`4 points of damage!`n",$badguy['creaturename'],(0-$creaturedmg));
+		resurrection_battle_line("You try to hit %s but are RIPOSTED for %s damage!`n",array($badguy['creaturename']),(0-$creaturedmg),false);
 		$badguy['diddamage']=1;
 		$session['user']['hitpoints']+=$creaturedmg;
 		if ($session['user']['hitpoints'] <= 0) {
@@ -559,7 +563,7 @@ function battle_player_attacks() {
 		process_dmgshield($buffset['dmgshield'],-$creaturedmg);
 		process_lifetaps($buffset['lifetap'],$creaturedmg);
 	}else{
-		output("`4You hit `^%s`4 for `^%s`4 points of damage!`n",$badguy['creaturename'],$creaturedmg);
+		resurrection_battle_line("You hit %s for %s damage!`n",array($badguy['creaturename']),$creaturedmg,true);
 		$badguy['creaturehealth']-=$creaturedmg;
 		process_dmgshield($buffset['dmgshield'],-$creaturedmg);
 		process_lifetaps($buffset['lifetap'],$creaturedmg);
@@ -617,16 +621,16 @@ function battle_badguy_attacks() {
 		$companions = $newcompanions;
 		if ($defended == false) {
 			if ($selfdmg==0){
-				output("`^%s`4 tries to hit you but `^MISSES!`n",$badguy['creaturename']);
+				resurrection_battle_line("%s tries to hit you but MISSES!`n",array($badguy['creaturename']));
 				process_dmgshield($buffset['dmgshield'], 0);
 				process_lifetaps($buffset['lifetap'], 0);
 			}else if ($selfdmg<0){
-				output("`^%s`4 tries to hit you but you `^RIPOSTE`4 for `^%s`4 points of damage!`n",$badguy['creaturename'],(0-$selfdmg));
+				resurrection_battle_line("%s tries to hit you but you RIPOSTE for %s damage!`n",array($badguy['creaturename']),(0-$selfdmg),true);
 				$badguy['creaturehealth']+=$selfdmg;
 				process_lifetaps($buffset['lifetap'], -$selfdmg);
 				process_dmgshield($buffset['dmgshield'], $selfdmg);
 			}else{
-				output("`^%s`4 hits you for `\$%s`4 points of damage!`n",$badguy['creaturename'],$selfdmg);
+				resurrection_battle_line("%s hits you for %s damage!`n",array($badguy['creaturename']),$selfdmg,false);
 				$session['user']['hitpoints']-=$selfdmg;
 				if ($session['user']['hitpoints'] <= 0) {
 					$badguy['killedplayer'] = true;

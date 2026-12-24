@@ -575,6 +575,19 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT51-20261223.md](history/maintenance/MAINT51-20261223.md): maintenance task 51, the first day and every new day: the
   five pages and the small page after them, one press and one page, where every line a day prints stands, the choices the
   brief left open and the tests (2026-12-23).
+- [MAINT52-20261223.md](history/maintenance/MAINT52-20261223.md): maintenance task 52, the fight page: its order, the cards,
+  the round's lines, the bar, the keys, the form sent twice and the way back to the fight, choosing a foe, the choices the
+  brief left open and the tests (2026-12-23).
+- [MAINT53-20261224.md](history/maintenance/MAINT53-20261224.md): maintenance task 53, the forest, a win and a loss: the
+  searches as buttons and when their tokens are made, each page and who shares it, what the game no longer prints and what
+  says it now, the choices the brief left open, a loss that was an error, and the tests (2026-12-24).
+- [MAINT54-20261224.md](history/maintenance/MAINT54-20261224.md): maintenance task 54, the healer and the masters: the
+  potions as buttons and which of them show, what a master's fight leads to, what the game no longer prints and what says
+  it now, 1.1.2's lines that came back, the choices the brief left open, two tests that tested nothing, and the tests
+  (2026-12-24).
+- [MAINT54B-20261224.md](history/maintenance/MAINT54B-20261224.md): maintenance task 54b, a player's fight goes on to its end:
+  what holds a player's fight, what a win and a loss settle against, an opponent who is playing, a loss with instant
+  experience on, the page for lost links, the choices the brief left open and the tests (2026-12-24).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

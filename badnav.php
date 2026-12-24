@@ -38,7 +38,13 @@ if ($session['user']['loggedin'] && $session['loggedin']){
 		$session['allowednavs']=array();
 		page_header("Your Navs Are Corrupted");
 		resurrection_small_page();
-		if ($session['user']['alive']) {
+		// While a fight is stored that its route can continue, the one way on is that fight, as on a refusal (maintenance
+		// task 54b).
+		$way = resurrection_fight_way();
+		if ($way !== null) {
+			addnav($way[0], $way[1]);
+			output("Your navs are corrupted, please return to the fight.");
+		} elseif ($session['user']['alive']) {
 			villagenav();
 			output("Your navs are corrupted, please return to %s.",
 					$session['user']['location']);

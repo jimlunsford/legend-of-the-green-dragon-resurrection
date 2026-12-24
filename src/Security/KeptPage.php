@@ -25,6 +25,8 @@ final class KeptPage
 {
     public const CSRF_MARKER = 'rz-kept-csrf';
     public const ACTION_MARKER = 'rz-kept-action-';
+    /** Where the session keeps what tells a fight's form, or one of the healer's, sent twice (formUsed()). */
+    public const FIGHT_FORM = 'fight_form';
 
     /**
      * The copy of $page to keep: every token of $state replaced by its marker.
@@ -64,6 +66,51 @@ final class KeptPage
             }
             return $reissue ? ActionToken::issue($state, $scope, $context) : '';
         }, $page);
+    }
+
+    /**
+     * A fight's form was used (maintenance task 52), or one of the healer's (maintenance task 54): this account's, told by its
+     * token's SHA-256, never the token itself. The page it gives is not known yet (formAnswered()).
+     * @param array<string, mixed> $state the session ($_SESSION)
+     */
+    public static function formUsed(array &$state, int $account, #[\SensitiveParameter] string $token): void
+    {
+        $state[self::FIGHT_FORM] = ['account' => $account, 'form' => hash('sha256', $token), 'page' => null, 'address' => null];
+    }
+
+    /**
+     * The page the form used last gave, told by the SHA-256 of its kept copy; $address, when that page allows the form's own
+     * address for the form alone, is the address with every address the page allows.
+     * @param array<string, mixed> $state
+     */
+    public static function formAnswered(array &$state, string $kept, ?string $address = null): void
+    {
+        if (!is_array($state[self::FIGHT_FORM] ?? null)) return;
+        $state[self::FIGHT_FORM]['page'] = $kept === '' ? null : hash('sha256', $kept);
+        $state[self::FIGHT_FORM]['address'] = $address === null ? null : hash('sha256', $address);
+    }
+
+    /**
+     * Whether $token is the form this account used last in this session, or, with no token, $address (formAnswered()'s) the
+     * one its page allows for that form alone.
+     * @param array<string, mixed> $state
+     */
+    public static function formAgain(array $state, int $account, #[\SensitiveParameter] mixed $token, ?string $address = null): bool
+    {
+        $last = $state[self::FIGHT_FORM] ?? null;
+        if (!is_array($last) || ($last['account'] ?? null) !== $account || !is_string($last['form'] ?? null) || !is_string($last['page'] ?? null)) return false;
+        if ($address !== null) return ($last['address'] ?? null) === hash('sha256', $address);
+        return is_string($token) && hash_equals($last['form'], hash('sha256', $token));
+    }
+
+    /**
+     * Whether $kept is still the page the form used last gave.
+     * @param array<string, mixed> $state
+     */
+    public static function formPage(array $state, mixed $kept): bool
+    {
+        $page = $state[self::FIGHT_FORM]['page'] ?? null;
+        return is_string($page) && is_string($kept) && hash_equals($page, hash('sha256', $kept));
     }
 
     /** The kept copy for the user editor's last-page view: the markers left empty, no token filled in. */

@@ -183,23 +183,23 @@ function report_companion_move($companion, $activate="fight") {
 		$damage_done = $roll['creaturedmg'];
 		$damage_received = $roll['selfdmg'];
 		if ($damage_done==0){
-			output("`^%s`4 tries to hit %s but `\$MISSES!`n",$companion['name'],$badguy['creaturename']);
+			resurrection_battle_line("%s tries to hit %s but MISSES!`n",array($companion['name'],$badguy['creaturename']));
 		}else if ($damage_done<0){
-			output("`^%s`4 tries to hit %s but %s `\$RIPOSTES`4 for `^%s`4 points of damage!`n",$companion['name'],$badguy['creaturename'], $badguy['creaturename'], abs($damage_done));
+			resurrection_battle_line("%s tries to hit %s but %s RIPOSTES for %s damage!`n",array($companion['name'],$badguy['creaturename'],$badguy['creaturename']),abs($damage_done),false);
 			$companion['hitpoints']+=$damage_done;
 		}else{
-			output("`^%s`4 hits %s for `^%s`4 points of damage!`n",$companion['name'],$badguy['creaturename'],$damage_done);
+			resurrection_battle_line("%s hits %s for %s damage!`n",array($companion['name'],$badguy['creaturename']),$damage_done,true);
 			$badguy['creaturehealth']-=$damage_done;
 		}
 
 		if ($badguy['creaturehealth'] >= 0) {
 			if ($damage_received==0){
-				output("`^%s`4 tries to hit `\$%s`4 but `^MISSES!`n",$badguy['creaturename'], $companion['name']);
+				resurrection_battle_line("%s tries to hit %s but MISSES!`n",array($badguy['creaturename'],$companion['name']));
 			}else if ($damage_received<0){
-				output("`^%s`4 tries to hit `\$%s`4 but %s `^RIPOSTES`4 for `^%s`4 points of damage!`n",$badguy['creaturename'], $companion['name'], $companion['name'], abs($damage_received));
+				resurrection_battle_line("%s tries to hit %s but %s RIPOSTES for %s damage!`n",array($badguy['creaturename'],$companion['name'],$companion['name']),abs($damage_received),true);
 				$badguy['creaturehealth']+=$damage_received;
 			}else{
-				output("`^%s`4 hits `\$%s`4 for `\$%s`4 points of damage!`n",$badguy['creaturename'],$companion['name'],$damage_received);
+				resurrection_battle_line("%s hits %s for %s damage!`n",array($badguy['creaturename'],$companion['name']),$damage_received,false);
 				$companion['hitpoints']-=$damage_received;
 			}
 		}
@@ -282,12 +282,12 @@ function report_companion_move($companion, $activate="fight") {
 		$damage_received = $roll['selfdmg'];
 		if ($badguy['creaturehealth'] >= 0) {
 			if ($damage_received==0){
-				output("`^%s`4 tries to hit `\$%s`4 but `^MISSES!`n",$badguy['creaturename'], $companion['name']);
+				resurrection_battle_line("%s tries to hit %s but MISSES!`n",array($badguy['creaturename'],$companion['name']));
 			}else if ($damage_received<0){
-				output("`^%s`4 tries to hit `\$%s`4 but %s `^RIPOSTES`4 for `^%s`4 points of damage!`n",$badguy['creaturename'], $companion['name'], $companion['name'], abs($damage_received));
+				resurrection_battle_line("%s tries to hit %s but %s RIPOSTES for %s damage!`n",array($badguy['creaturename'],$companion['name'],$companion['name']),abs($damage_received),true);
 				$badguy['creaturehealth']+=$damage_received;
 			}else{
-				output("`^%s`4 hits `\$%s`4 for `\$%s`4 points of damage!`n",$badguy['creaturename'],$companion['name'],$damage_received);
+				resurrection_battle_line("%s hits %s for %s damage!`n",array($badguy['creaturename'],$companion['name']),$damage_received,false);
 				$companion['hitpoints']-=$damage_received;
 			}
 		}
@@ -298,23 +298,23 @@ function report_companion_move($companion, $activate="fight") {
 		$damage_done = $roll['creaturedmg'];
 		$damage_received = $roll['selfdmg'];
 		if ($damage_done==0){
-			output("`^%s`4 tries to hit %s but `^MISSES!`n",$companion['name'],$badguy['creaturename']);
+			resurrection_battle_line("%s tries to hit %s but MISSES!`n",array($companion['name'],$badguy['creaturename']));
 		}else if ($damage_done<0){
-			output("`^%s`4 tries to hit %s but %s `^RIPOSTES`4 for `^%s`4 points of damage!`n",$companion['name'],$badguy['creaturename'], $badguy['creaturename'], abs($damage_done));
+			resurrection_battle_line("%s tries to hit %s but %s RIPOSTES for %s damage!`n",array($companion['name'],$badguy['creaturename'],$badguy['creaturename']),abs($damage_done),false);
 			$companion['hitpoints']+=$damage_done;
 		}else{
-			output("`^%s`4 hits %s for `\$%s`4 points of damage!`n",$companion['name'],$badguy['creaturename'],$damage_done);
+			resurrection_battle_line("%s hits %s for %s damage!`n",array($companion['name'],$badguy['creaturename']),$damage_done,true);
 			$badguy['creaturehealth']-=$damage_done;
 		}
 
 		if ($badguy['creaturehealth'] >= 0) {
 			if ($damage_received==0){
-				output("`^%s`4 tries to hit `\$%s`4 but `^MISSES!`n",$badguy['creaturename'], $companion['name']);
+				resurrection_battle_line("%s tries to hit %s but MISSES!`n",array($badguy['creaturename'],$companion['name']));
 			}else if ($damage_received<0){
-				output("`^%s`4 tries to hit `\$%s`4 but %s `^RIPOSTES`4 for `^%s`4 points of damage!`n",$badguy['creaturename'], $companion['name'], $companion['name'], abs($damage_received));
+				resurrection_battle_line("%s tries to hit %s but %s RIPOSTES for %s damage!`n",array($badguy['creaturename'],$companion['name'],$companion['name']),abs($damage_received),true);
 				$badguy['creaturehealth']+=$damage_received;
 			}else{
-				output("`^%s`4 hits `\$%s`4 for `\$%s`4 points of damage!`n",$badguy['creaturename'],$companion['name'],$damage_received);
+				resurrection_battle_line("%s hits %s for %s damage!`n",array($badguy['creaturename'],$companion['name']),$damage_received,false);
 				$companion['hitpoints']-=$damage_received;
 			}
 		}

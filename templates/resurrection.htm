@@ -168,15 +168,32 @@
 <!--!tabbar--><nav class="rz-tabbar" aria-label="Sections">{tabs}</nav>
 <!--!tab--><a class="rz-tab" href="#{target}">{icon}<span class="rz-tab-label">{label}</span></a>
 <!--!battle--><div class="rz-battle">{screen}</div>
-<!--!fighters--><div class="rz-fighters">{cards}</div>
-<!--!fighter--><section class="rz-fighter rz-fighter-{kind}{state}"><div class="rz-fighter-id">{portrait}<div class="rz-fighter-text"><h2 class="rz-fighter-name">{name}</h2><p class="rz-fighter-sub">{sub}</p></div></div>{hp}</section>
+<!--!fightsides--><div class="rz-fighters"><div class="rz-fighters-side">{yours}</div><div class="rz-fighters-side">{theirs}</div></div>
+<!--!fightcard--><section class="rz-fighter rz-fighter-{kind}{state}">{portrait}<div class="rz-fighter-text"><div class="rz-fighter-top"><h2 class="rz-fighter-name">{name}</h2>{mark}</div>{sub}{hp}</div>{pick}</section>
 <!--!fighterportrait--><img class="rz-fighter-portrait" src="{src}" alt="{alt}" width="{width}" height="{height}">
-<!--!fighterbar--><div class="rz-fighterbar"><div class="rz-fighterbar-text"><span class="rz-fighterbar-label">{label}</span><span class="rz-fighterbar-value">{value}</span></div><div class="rz-fighterbar-track" aria-hidden="true"><div class="rz-fighterbar-fill rz-fill-{percent}"></div></div></div>
-<!--!fighterhp--><div class="rz-fighterbar rz-fighterbar-nobar"><div class="rz-fighterbar-text"><span class="rz-fighterbar-label">{label}</span><span class="rz-fighterbar-value">{value}</span></div></div>
-<!--!battleactions--><div class="rz-battle-actions">{main}{groups}</div>
-<!--!battlemain--><div class="rz-battle-buttons rz-battle-main">{buttons}</div>
-<!--!battlegroup--><section class="rz-battle-group" aria-labelledby="rz-battle-{id}"><h3 class="rz-battle-grouphead" id="rz-battle-{id}">{title}</h3>{note}<div class="rz-battle-buttons">{buttons}</div></section>
-<!--!battlenote--><p class="rz-battle-note">{text}</p>
+<!--!fightsub--><p class="rz-fighter-sub">{text}</p>
+<!--!fighthp--><div class="rz-fighter-hp"><span class="rz-fighterbar-label">{label}</span><b class="rz-fighterbar-value">{value}</b>{change}</div>{bar}
+<!--!fightchange--><span class="rz-fighter-change rz-fighter-{kind}">{text}</span>
+<!--!fightbar--><div class="rz-fighterbar-track" aria-hidden="true">{was}<div class="rz-fighterbar-fill rz-fill-{percent}"></div></div>
+<!--!fightbarwas--><div class="rz-fighterbar-was rz-fill-{percent}"></div>
+<!--!fightmark--><span class="rz-fighter-mark">{text}</span>
+<!--!fightmain--><div class="rz-fightbar">{buttons}</div>
+<!--!fightgroup--><section class="rz-battle-group rz-battle-group-{id}" aria-labelledby="rz-battle-{id}"><h2 class="rz-battle-grouphead"><span id="rz-battle-{id}">{title}</span>{note}</h2><div class="rz-battle-buttons">{buttons}</div></section>
+<!--!fightnote--><span class="rz-battle-note">{text}</span>
+<!--!next--><div class="rz-next rz-next-ways">{ways}</div>
+<!--!nextform--><form method="POST" action="{action}" class="rz-next-form{main}">{fields}<button class="{class}"{attributes}>{words}</button></form>
+<!--!nextlink--><a class="{class}{main}" href="{link}"{attributes}>{key}{words}</a>
+<!--!nextkey--><span class="rz-key" aria-hidden="true">{key}</span>
+<!--!nextword--><span class="rz-two"><b>{text}</b></span>
+<!--!nextnone--><p class="rz-next-none">{text}</p>
+<!--!nextthree--><div class="rz-next rz-next-ways rz-next-three">{ways}</div>
+<!--!nexthead--><h2 class="rz-next-head">{text}</h2>
+<!--!master--><div class="rz-master">{portrait}<div class="rz-master-text"><h2>{name}</h2><p class="rz-master-line">{line}</p><p class="rz-master-need">{need}</p><div class="rz-need" aria-hidden="true"><div class="rz-need-fill rz-fill-{percent}"></div></div></div></div>
+<!--!masterportrait--><img class="rz-master-portrait" src="{src}" alt="" width="{width}" height="{height}">
+<!--!challenge--><div class="rz-daybar"><form method="POST" action="{action}">{fields}<button class="{class} rz-button-big"{attributes}>{text}</button></form><p class="rz-hint">{note}</p></div>
+<!--!newmaster--><div class="rz-newmaster">{portrait}<p><b>{name}</b> {text}</p></div>
+<!--!placebar--><div class="rz-fightbar rz-placebar">{links}</div>
+<!--!placelink--><a class="button" href="{link}">{text}</a>
 <!--!battlelog--><section class="rz-battle-log" aria-label="{label}">{intro}{rounds}</section>
 <!--!battleintro--><div class="rz-battle-intro">{lines}</div>
 <!--!battlerounds--><ol class="rz-battle-rounds">{rounds}</ol>

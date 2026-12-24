@@ -51,12 +51,108 @@ function resurrection_forest_context(bool $entry = false): string {
     return $context;
 }
 
-/** A Forest form; a fight's action joins the battle screen's $group (Phase 5 task 10), the same form either way. */
-function resurrection_forest_form(string $op,string $label,string $context,string $fields='',string $group='',bool $primary=false): void {
+/**
+ * A form of the Forest's fight, in the battle screen's $group (Phase 5 task 10). It is sent once from a page, and Fight and
+ * Run have their keys (maintenance task 52). The forms that begin a fight are the searches (resurrection_forest_searches()).
+ */
+function resurrection_forest_form(string $op,string $label,string $context,string $fields,string $group,bool $primary=false): void {
     $url='forest.php?op='.$op; addnav('',$url);
-    $html='<form method="POST" action="'.$url.'">'.resurrection_action_fields('forest-'.$op,$context).$fields.
-        '<button class="'.resurrection_button_class($primary).'">'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>';
-    if ($group==='') rawoutput($html); else resurrection_battle_action($group,$html);
+    resurrection_battle_action($group,'<form method="POST" action="'.$url.'">'.resurrection_action_fields('forest-'.$op,$context).$fields.
+        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>');
+}
+
+/** Whether the player can search: alive, with no fight stored and no event open, and buffs and companions the search can read. */
+function resurrection_forest_can_search(): bool {
+    try { resurrection_forest_state(true); }
+    catch (Throwable) { return false; }
+    return true;
+}
+
+/** How many forest fights are left today, in English with a place for the number: a search says it, and a way that leads there. */
+function resurrection_forest_fights_left(int $turns): string {
+    return $turns===1 ? '1 forest fight left today' : '%s forest fights left today';
+}
+
+/**
+ * What the player can look for in the forest now, in the order it is shown: each search under 1.1.2's conditions, none
+ * with no forest fights left, then the Green Dragon ($dragon: whether the forest is a place to seek it, forest()). One
+ * whose address a module blocks (blocknav(), as it blocked 1.1.2's link) is not among them. Each is the form's op and
+ * type, its words and a second line under them, both in English, and its key, 1.1.2's.
+ *
+ * @return list<array{op: string, type: string, text: string, note: string, key: string}>
+ */
+function resurrection_forest_offers(bool $dragon): array {
+    global $session;
+    if (!resurrection_forest_can_search()) return [];
+    $user=$session['user']; $offers=[];
+    if ((int)$user['turns']>0) {
+        $offers[]=['op'=>'search','type'=>'','text'=>'Look for Something to Kill','note'=>resurrection_forest_fights_left((int)$user['turns']),'key'=>'L'];
+        if ($user['level']>1) $offers[]=['op'=>'search','type'=>'slum','text'=>'Go Slumming','note'=>'Weaker foes','key'=>'S'];
+        $offers[]=['op'=>'search','type'=>'thrill','text'=>'Go Thrillseeking','note'=>'Tougher foes','key'=>'T'];
+        if (getsetting('suicide',0) && getsetting('suicidedk',10)<=$user['dragonkills']) {
+            $offers[]=['op'=>'search','type'=>'suicide','text'=>'Search Suicidally','note'=>'The toughest foes','key'=>'*'];
+        }
+    }
+    if ($dragon && $user['level']>=15 && $user['seendragon']==0) $offers[]=['op'=>'dragon','type'=>'','text'=>'Seek Out the Green Dragon','note'=>'','key'=>'G'];
+    return array_values(array_filter($offers,static fn (array $offer): bool => !is_blocked('forest.php?op='.$offer['op']) &&
+        ($offer['type']==='' || !is_blocked('forest.php?op='.$offer['op'].'&type='.$offer['type']))));
+}
+
+/**
+ * The searches (maintenance task 53): one block of buttons where forest() is asked for the forest, under a win and on the
+ * page of a flight. Each is the POST that starts it, so one press does; until then a link led to a page that held that one
+ * button. They are made last (resurrection_made_last()), so that the first press works whatever else the page changed. With
+ * no forest fights left the game says so in their place. A player who cannot search gets none.
+ */
+function resurrection_forest_searches(bool $dragon): void {
+    resurrection_battle_next(resurrection_made_last(static function () use ($dragon): void {
+        foreach (resurrection_forest_offers($dragon) as $offer) { addnav('','forest.php?op='.$offer['op']); resurrection_hold_key($offer['key']); }
+    }, static function () use ($dragon): string {
+        try { return resurrection_forest_searches_html($dragon); }
+        // The rest of the page stands without them.
+        catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); return ''; }
+        finally { restore_buff_fields(); }
+    }));
+}
+
+/** The searches' block. */
+function resurrection_forest_searches_html(bool $dragon): string {
+    global $session;
+    if (!resurrection_forest_can_search()) return '';
+    resurrection_forest_as_saved();
+    $context=resurrection_forest_context(true);
+    tlschema('forest');
+    $ways='';
+    if ((int)$session['user']['turns']<=0) {
+        $ways.=resurrection_template_part('nextnone',['text'=>resurrection_appoencode_closed(translate_inline(RESURRECTION_FOREST_TIRED))]);
+    }
+    foreach (resurrection_forest_offers($dragon) as $offer) {
+        $first=$offer['op']==='search' && $offer['type']==='';
+        $ways.=resurrection_template_part('nextform',['main'=>$first ? ' rz-next-main' : '','action'=>'forest.php?op='.$offer['op'],
+            'fields'=>resurrection_action_fields('forest-'.$offer['op'],$context).($offer['op']==='search' ? '<input type="hidden" name="type" value="'.$offer['type'].'">' : ''),
+            'class'=>resurrection_button_class($first),'attributes'=>resurrection_button_key($offer['key']).resurrection_button_once(),
+            'words'=>resurrection_next_words(translate_inline($offer['text']),$offer['note']==='' ? '' : sprintf_translate($offer['note'],number_format((int)$session['user']['turns'])))]);
+    }
+    tlschema();
+    return $ways==='' ? '' : resurrection_template_part('next',['ways'=>$ways]);
+}
+
+/** What 1.1.2 said to a search with no forest fights left (its forest.php, line 58). */
+const RESURRECTION_FOREST_TIRED="`\$`bYou are too tired to search the forest any longer today.  Perhaps tomorrow you will have more energy.`b`0";
+
+/**
+ * The player as the page's save stores them and the next request reads them (lib/saveuser.php, common.php): the buffs and
+ * companions through their schemas, and each number of the search's context as its column holds it. A token made of this
+ * state fits the next request, whatever wrote a value on this page and in what type.
+ */
+function resurrection_forest_as_saved(): void {
+    global $session,$companions;
+    restore_buff_fields();
+    $session['bufflist']=\Resurrection\Game\BuffState::collection($session['bufflist'],$session['user']);
+    $companions=\Resurrection\Game\CompanionState::collection($companions);
+    foreach (['hitpoints','maxhitpoints','attack','defense','level','gold','gems','experience','turns','dragonkills','seendragon'] as $key) {
+        if (preg_match('/\A(?:0|[1-9][0-9]*)\z/',(string)$session['user'][$key])!==1) $session['user'][$key]=(int)round((float)$session['user'][$key]);
+    }
 }
 
 function resurrection_forest_forms(): void {
@@ -68,17 +164,105 @@ function resurrection_forest_forms(): void {
         if (getsetting('autofightfull',0)==1) resurrection_forest_form('fight','Until current enemy dies',$context,'<input type="hidden" name="rounds" value="full">','auto');
     }
     resurrection_combat_forms();
+    resurrection_forest_targets($context);
 }
 
 /**
- * What follows a forest round, the Fight round's and a special ability's alike (Phase 6 task 26, R13): while the fight
- * goes on, the fight's forms (resurrection_forest_forms()); after its end, the forest and the village; during an event,
- * the event's own navs.
+ * The foes you could turn to (maintenance task 52; 1.1.2 listed them as links under "Targets"): with more than one foe
+ * standing, each one that may be a target and is not yours has a form on its card, whose one field is its place.
  */
-function resurrection_forest_round_navs(): void {
+function resurrection_forest_targets(string $context): void {
+    require_once __DIR__ . '/extended-battle.php';
+    $enemies=autosettarget(resurrection_forest_state()['enemies']);
+    if (count(array_filter($enemies,'resurrection_battle_stands'))<2) return;
+    $url='forest.php?op=newtarget'; addnav('',$url);
+    tlschema('battle');
+    foreach ($enemies as $place=>$enemy) {
+        if (!empty($enemy['istarget']) || !resurrection_forest_may_target($enemy)) continue;
+        resurrection_battle_target($place,'<form method="POST" action="'.$url.'" class="rz-fighter-pick">'.resurrection_action_fields('forest-newtarget',$context).
+            '<input type="hidden" name="target" value="'.(int)$place.'"><button class="'.resurrection_button_class().'" aria-label="'.
+            htmlspecialchars(sprintf_translate('Target %s',trim(full_sanitize((string)$enemy['creaturename']))),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'">'.
+            htmlspecialchars(translate_inline('Target'),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>');
+    }
+    tlschema();
+}
+
+/**
+ * Whether a foe stands and may be a target, as battle.php chooses one.
+ * @param array<string,mixed> $enemy
+ */
+function resurrection_forest_may_target(array $enemy): bool {
+    return resurrection_battle_stands($enemy) && (!isset($enemy['cannotbetarget']) || !$enemy['cannotbetarget']);
+}
+
+/**
+ * Turn to the foe at $place, inside the round's transaction: that foe is the target afterwards, and no other. No round, no
+ * roll, no turn: 1.1.2's new target ran none either (battle.php, "newtarget"). Nothing but the flag changes.
+ */
+function resurrection_forest_turn_to(int $place): void {
     global $session;
-    if ($session['user']['badguy']!=='' && $session['user']['specialinc']==='') resurrection_forest_forms();
-    elseif ($session['user']['specialinc']==='') { addnav('The Forest','forest.php'); addnav('Return to the village','village.php'); }
+    $state=resurrection_forest_state();
+    if (!isset($state['enemies'][$place]) || !resurrection_forest_may_target($state['enemies'][$place])) throw new DomainException('No such target.');
+    foreach ($state['enemies'] as $index=>$enemy) {
+        if ($index===$place) $state['enemies'][$index]['istarget']=true;
+        elseif (!empty($enemy['istarget'])) $state['enemies'][$index]['istarget']=false;
+    }
+    $session['user']['badguy']=createstring($state);
+    resurrection_forest_state();
+}
+
+/**
+ * What follows a forest round that has not ended the fight, the Fight round's and a special ability's alike (Phase 6 task
+ * 26, R13): the fight's forms (resurrection_forest_forms()); during an event, the event's own navs. Whether that is all.
+ */
+function resurrection_forest_round_navs(): bool {
+    global $session;
+    if ($session['user']['specialinc']!=='') return true;
+    if ($session['user']['badguy']==='') return false;
+    resurrection_forest_forms();
+    return true;
+}
+
+/**
+ * What follows the end of a forest fight, once it is saved (maintenance task 53; until then links to the forest and the
+ * village). After a win, the searches and the forest's menu, as 1.1.2 had them, with no story; after a flight, the
+ * forest's page; after an event that ended in the forest, the searches under its words. After a loss forestdefeat() has
+ * said where to go. $ended is what the round's transaction returned: 'won', 'lost', 'fled' or ''.
+ */
+function resurrection_forest_after(string $ended): void {
+    if ($ended==='lost') return;
+    require_once __DIR__ . '/forest.php';
+    // What the forest's hooks print comes after the battle screen.
+    resurrection_battle_close();
+    forest($ended!=='fled',$ended!=='');
+}
+
+/** The forest's page, for a GET of its searches' addresses and a search with no forest fights left. */
+function resurrection_forest_page(): never {
+    require_once __DIR__ . '/forest.php';
+    page_header('The Forest');
+    forest();
+    page_footer(); exit;
+}
+
+/**
+ * The forest's page is about to show: a new day that is due begins first, so that no search it shows is one the new day
+ * would refuse; its Continue comes back here. Not while a fight is stored, whose page is the fight's, nor while an event
+ * is open.
+ */
+function resurrection_forest_day(): void {
+    global $session;
+    if ($session['user']['badguy']==='' && $session['user']['specialinc']==='') resurrection_checkday_on_rollover();
+}
+
+/** The stored fight as it stands: its fighters and its forms, with no round. */
+function resurrection_forest_show(): void {
+    require_once __DIR__ . '/extended-battle.php';
+    $state=resurrection_forest_state();
+    $GLOBALS['enemycounter']=count($state['enemies']);
+    $GLOBALS['options']=$state['options'];
+    show_enemies(autosettarget($state['enemies']));
+    resurrection_forest_forms();
 }
 
 /** Whether the game day has rolled over since the player's last new day (resurrection_day_rolled_over(), lib/datetime.php). */
@@ -89,6 +273,7 @@ function resurrection_forest_day_rolled_over(): bool {
 /** GET is presentation only. Invalid state is preserved for the user editor's repair (the host guide, section 12). */
 function resurrection_forest_combat(): never {
     global $session, $companions;
+    resurrection_fight_form_again();
     $op=httpget('op');
     if ($op === '') $op='fight';
     try {
@@ -100,10 +285,16 @@ function resurrection_forest_combat(): never {
         // action is spent, in the game's frame with the way back (Phase 6 task 22, R10). Unfinished onboarding (no race
         // or specialty) is not a rollover: its search keeps the refusal below, as before. The check comes before the
         // forest state's, as 1.1.2's checkday() came first: a dead, 0 HP or mid-fight player's search after the rollover
-        // begins the new day too, not the plain refusal (Phase 6 task 23, Jim's rc.2 server, 2026-11-16).
-        if ($op==='search' && resurrection_forest_day_rolled_over()) {
-            if (($_SERVER['REQUEST_METHOD'] ?? '')==='GET') checkday();
-            else resurrection_refuse_action(409,'Forest combat unavailable. Nothing was changed.');
+        // begins the new day too, not the plain refusal (Phase 6 task 23, Jim's rc.2 server, 2026-11-16). Maintenance task
+        // 53: the Green Dragon's button is refused then too, and the refusal says why, and leads to the forest's page,
+        // whose GET begins the new day and whose Continue comes back there; while a fight is stored, below.
+        if ($entry && resurrection_forest_day_rolled_over()) {
+            if (($_SERVER['REQUEST_METHOD'] ?? '')==='GET') { if ($op==='search') checkday(); }
+            elseif ($session['user']['badguy']==='') {
+                resurrection_require_post();
+                tlschema('refusal');
+                resurrection_refuse_page(409,'A new day has begun.','Not Now','A new day has begun.',['Begin the new day','forest.php']);
+            }
         }
         // A search while a fight is stored (Phase 6 task 24, R11: the new day's Continue to the search link that began
         // it): its link shows that fight, the page forest.php shows, with nothing spent or reset; a search posted is
@@ -117,37 +308,47 @@ function resurrection_forest_combat(): never {
                     resurrection_forest_way());
             }
         }
+        // A GET of a search's or the Green Dragon's address is the forest's page, with every search on it (maintenance task
+        // 53; until then a page with that one button), and nothing is spent. A player who cannot search gets it without them.
+        if ($entry && ($_SERVER['REQUEST_METHOD'] ?? '')==='GET' && $session['user']['badguy']==='') {
+            \Resurrection\Http\Input::choice($_GET,'type',['','slum','thrill','suicide'],'');
+            resurrection_forest_day();
+            resurrection_forest_page();
+        }
         $state=resurrection_forest_state($entry);
-        // A search with no forest fights left is 1.1.2's tired page (its forest.php, line 58) with the forest's navs,
-        // never a search form or a refusal; nothing is spent (Phase 6 task 24).
+        // A search with no forest fights left is the forest's page, which says so where the searches would stand, as
+        // 1.1.2's did (its forest.php, line 58), never a refusal; nothing is spent (Phase 6 task 24).
         if ($op==='search' && (int)$session['user']['turns']<=0) {
-            if (($_SERVER['REQUEST_METHOD'] ?? '')!=='GET') resurrection_require_post();
-            resurrection_forest_tired();
+            resurrection_require_post();
+            resurrection_forest_page();
         }
         page_header('The Forest');
         $context=resurrection_forest_context($entry);
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
-            if ($entry) {
-                $type=\Resurrection\Http\Input::choice($_GET,'type',['','slum','thrill','suicide'],'');
-                resurrection_forest_form($op,$op==='search'?'Look for Something to Kill':'Seek Out the Green Dragon',$context,
-                    $op==='search'?'<input type="hidden" name="type" value="'.$type.'">':'');
-            } else {
-                require_once __DIR__ . '/extended-battle.php';
-                $GLOBALS['enemycounter']=count($state['enemies']);
-                show_enemies(autosettarget($state['enemies']));
-                resurrection_forest_forms();
-            }
+            resurrection_forest_show();
             page_footer(); exit;
         }
-        resurrection_consume_action('forest-'.$op,$context);
-        if ($op==='newtarget' || array_diff(array_keys($_GET),['op','c']) !== [] ||
-            array_diff(array_keys($_POST),['csrf_token','action_token','type','rounds']) !== []) throw new InvalidArgumentException();
+        resurrection_consume_action('forest-'.$op,$context,true);
+        if (array_diff(array_keys($_GET),['op','c']) !== [] ||
+            array_diff(array_keys($_POST),$op==='newtarget' ? ['csrf_token','action_token','target'] : ['csrf_token','action_token','type','rounds']) !== []) throw new InvalidArgumentException();
+        if ($op==='newtarget') {
+            $place=\Resurrection\Http\Input::integer($_POST,'target',-1);
+            if ($place<0) throw new InvalidArgumentException();
+            resurrection_player_mutation(function () use ($context,$place) {
+                try {
+                    if (resurrection_forest_context()!==$context) throw new DomainException();
+                    resurrection_forest_turn_to($place);
+                } finally { restore_buff_fields(); }
+            });
+            resurrection_forest_show();
+            page_footer(); exit;
+        }
         $type=\Resurrection\Http\Input::choice($_POST,'type',['','slum','thrill','suicide'],'');
         $rounds=\Resurrection\Http\Input::choice($_POST,'rounds',['','five','ten','full'],'');
         if (($type!=='' && $op!=='search') || ($rounds!=='' && ($op!=='fight' || !getsetting('autofight',0))) ||
             ($rounds==='full' && getsetting('autofightfull',0)!=1)) throw new InvalidArgumentException();
         if ($op==='search' && is_new_day()) throw new DomainException('Begin the new day first.');
-        resurrection_player_mutation(function () use ($context,$entry,$op,$type,$rounds) {
+        $ended=resurrection_player_mutation(function () use ($context,$entry,$op,$type,$rounds): string {
             global $session,$companions,$options,$newenemies;
             if (resurrection_forest_context($entry)!==$context) throw new DomainException();
             try {
@@ -169,12 +370,12 @@ function resurrection_forest_combat(): never {
 	output("You clamber up the debris pile leading to the mouth of the cave, your feet crunching on the apparent remains of previous heroes, or perhaps hors d'oeuvres.`n`n");
 	output("Every instinct in your body wants to run, and run quickly, back to the warm inn, and the even warmer %s`\$.", get_partner());
 	output("What do you do?`0");
-                return;
+                return 'dragon';
             }
             if ($op==='search') {
                 if ($session['user']['turns']<=0 || ($type==='slum' && $session['user']['level']<=1) ||
                     ($type==='suicide' && (!getsetting('suicide',0) || $session['user']['dragonkills']<getsetting('suicidedk',10)))) throw new DomainException();
-                if (!resurrection_forest_encounter()) return;
+                if (!resurrection_forest_encounter()) return '';
                 resurrection_forest_state();
             }
             if ($op==='run' && e_rand()%3===0) {
@@ -182,7 +383,7 @@ function resurrection_forest_combat(): never {
                 foreach ($companions as $key=>$companion) if (!empty($companion['expireafterfight'])) unset($companions[$key]);
                 $session['user']['badguy']='';
                 output('`c`b`&You have successfully fled your opponent!`0`b`c`n');
-                return;
+                return 'fled';
             }
             if ($op==='run') output('`c`b`$You failed to flee your opponent!`0`b`c');
             $victory=false; $defeat=false;
@@ -190,15 +391,19 @@ function resurrection_forest_combat(): never {
             /** @var bool $victory */
             /** @var bool $defeat */
             require_once __DIR__ . '/forestoutcomes.php';
-            if ($victory) { forestvictory($newenemies,$options['denyflawless'] ?? false); $session['user']['badguy']=''; }
-            elseif ($defeat) { forestdefeat($newenemies,'in the forest',false); $session['user']['badguy']=''; }
-            else resurrection_forest_state();
+            if ($victory) { forestvictory($newenemies,$options['denyflawless'] ?? false); $session['user']['badguy']=''; return 'won'; }
+            if ($defeat) { forestdefeat($newenemies,'in the forest',false); $session['user']['badguy']=''; return 'lost'; }
+            resurrection_forest_state();
+            return '';
             } finally { restore_buff_fields(); }
         });
-        resurrection_forest_round_navs();
+        if ($ended==='dragon') { addnav('The Forest','forest.php'); addnav('Return to the village','village.php'); $over=true; }
+        else $over=resurrection_forest_round_navs();
     } catch (InvalidArgumentException) { resurrection_forest_refuse(400,'Invalid Forest action.'); }
     catch (DomainException) { resurrection_forest_refuse(409,'Forest combat unavailable. Nothing was changed.'); }
     catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); resurrection_forest_refuse(500,'Forest action was not completed. Nothing was changed.'); }
+    // Outside the refusals: the fight's end is saved, whatever a hook of the forest does now.
+    if (!$over) resurrection_forest_after($ended);
     page_footer(); exit;
 }
 
@@ -220,15 +425,4 @@ function resurrection_forest_way(): ?array {
 /** A forest refusal in the game's frame (Phase 6 task 24, R11): the same status and message, with the way out. */
 function resurrection_forest_refuse(int $status, string $plain): never {
     resurrection_refuse_page($status,$plain,'The Forest',$plain,resurrection_forest_way());
-}
-
-/** 1.1.2's search with no forest fights left: the tired text and the forest, nothing spent (Phase 6 task 24). */
-function resurrection_forest_tired(): never {
-    require_once __DIR__ . '/forest.php';
-    page_header('The Forest');
-    tlschema('forest');
-    output("`\$`bYou are too tired to search the forest any longer today.  Perhaps tomorrow you will have more energy.`b`0");
-    tlschema();
-    forest();
-    page_footer(); exit;
 }

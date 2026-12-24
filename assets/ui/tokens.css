@@ -89,6 +89,7 @@
 
   /* Controls, bars, icons and focus */
   --touch-target: 44px;
+  --button-height-fight: 52px;
   --bar-height: 8px;
   --bar-height-fight: 10px;
   --bar-height-compact: 6px;
@@ -102,10 +103,13 @@
   --scene-height-phone: 150px;
   --scene-height-player: 160px;
   --scene-height-player-phone: 96px;
+  --scene-height-fight: 104px;
+  --scene-height-fight-phone: 64px;
   --portrait-width: 64px;
   --portrait-width-phone: 44px;
   --portrait-width-strip: 36px;
-  --portrait-width-foe: 80px;
+  --portrait-width-foe: 72px;
+  --portrait-width-foe-phone: 56px;
   --portrait-width-chat: 32px;
   --icon-stroke: 1.8;
   --focus-ring-width: 2px;

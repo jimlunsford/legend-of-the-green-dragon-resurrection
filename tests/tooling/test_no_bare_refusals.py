@@ -80,7 +80,9 @@ EXCEPTIONS = {
                      'fallback, plain only when the page never reached forced navigation (else framed by training)'),
     'pvp.php': (1, "the load-time fallback: plain only when the page never reached forced navigation (else framed by PvP's way out)"),
     # Maintenance task 4 added the third: resurrection_refuse_popup(), the popup's framed refusal (the mail and MoTD limits).
-    'lib/web_security.php': (3, "the framed helpers' own plain fallback, for a request outside a game page or a frame that fails"),
+    # Maintenance task 52 added the fourth, resurrection_fight_form_again(): not a bare refusal but a whole page, the kept one
+    # a fight's form gave, printed with its 409 when the form is sent again (test_fight_page_http.py).
+    'lib/web_security.php': (4, "the framed helpers' own plain fallback, for a request outside a game page or a frame that fails, and the kept page of a fight's form sent twice"),
 }
 
 STATUS_CALL = re.compile(r'\\?\bhttp_response_code\s*\(')

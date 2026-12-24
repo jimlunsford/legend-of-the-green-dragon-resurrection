@@ -23,9 +23,13 @@ use Resurrection\Configuration\LegacyConfig;
  * The settings changed for the fights, the players, their mail, news and comments, and the clan are restored or removed.
  *
  * Phase 5 task 14 (docs/history/phase-5/PHASE5-TASK14-PORTRAITS-20261105.md): every foe card shows the foe's portrait, 200x240 with
- * the foe's name as its alt text, and the player's card none: a forest or graveyard creature its own (by creatureid), a
+ * the foe's name as its alt text: a forest or graveyard creature its own (by creatureid), a
  * training master the master's (by masterid), the Green Dragon its own, a PvP victim their race portrait; with two
  * foes, each card its own.
+ *
+ * Maintenance task 52 (docs/history/maintenance/MAINT52-20261223.md): the cards, then Fight and Run, then the round's lines,
+ * then the abilities and automatic fighting; the player's card has the portrait of their race and their weapon; the foe is
+ * named once, on the page that begins the fight. The cards' numbers and the lines are in tests/tooling/test_fight_page_http.py.
  */
 final class BattleCommentaryRenderTest extends TestCase
 {
@@ -130,6 +134,8 @@ final class BattleCommentaryRenderTest extends TestCase
             self::assertStringStartsWith('You have encountered ', trim($intro->textContent));
             self::assertStringContainsString('which lunges at you with ', $intro->textContent);
             foreach ($pages as $label => $page) {
+                // Maintenance task 52: once, on the page that begins the fight, and no longer again every round.
+                self::assertSame($label === 'encounter' ? 1 : 0, substr_count($page, 'which lunges at you with '), $label);
                 self::assertStringNotContainsString('~ ~ ~ Fight ~ ~ ~', $page, $label);
                 self::assertStringNotContainsString('Next round:', $page, $label);
                 self::assertStringNotContainsString('End of Round:', $page, $label);
@@ -157,43 +163,57 @@ final class BattleCommentaryRenderTest extends TestCase
         });
     }
 
-    /** A win: the result block, headed Victory, with the gold and experience lines, after the last round. */
+    /**
+     * A win: the answer, headed by the foe, with the gold and the experience large, over the round's lines and the forest's
+     * searches (maintenance task 53; until then a block headed Victory, with a line for each, after the last round).
+     */
     public function testForestWinShowsTheVictoryResultBlock(): void
     {
         $this->withPlayer('RzWin', ['level' => 1, 'hitpoints' => 500, 'maxhitpoints' => 500, 'attack' => 400, 'defense' => 50], function (array $s): void {
             $pages = $this->forestFight($s, 'victory', 6);
             $document = $this->document(end($pages));
-            $result = $document->querySelector('.rz-battle > .rz-battle-result.rz-battle-result-victory');
-            self::assertNotNull($result, 'victory result block');
-            self::assertSame('Victory', trim((string)$result->querySelector('.rz-battle-resulthead')?->textContent));
-            self::assertStringContainsString('You have slain ', $result->textContent);
-            self::assertStringContainsString('gold', $result->textContent);
-            self::assertStringContainsString('experience', $result->textContent);
-            // The result follows the log; the foe's card says it is dead; no fight action is left.
-            self::assertSame('rz-battle-log', $result->previousElementSibling?->getAttribute('class'));
+            // The cards, the result, what to do next, then this round's lines, and nothing after them.
+            $parts = $this->elements($document->querySelector('.rz-battle'));
+            self::assertSame(['rz-fighters', 'rz-answer', 'rz-next rz-next-ways', 'rz-fightbar rz-placebar', 'rz-battle-log'], array_map(static fn (\Dom\Element $e): string => (string)$e->getAttribute('class'), $parts));
+            $result = $parts[1];
             $foe = $document->querySelector('.rz-fighter-foe');
             self::assertNotNull($foe);
+            self::assertSame('You Have Slain ' . trim((string)$foe->querySelector('.rz-fighter-name')?->textContent) . '!', trim((string)$result->querySelector('h2')?->textContent), 'victory result block');
+            self::assertStringNotContainsString('You have slain ', $result->textContent);
+            $gains = [];
+            foreach ($result->querySelectorAll('.rz-gains li') as $gain) { $gains[trim((string)$gain->querySelector('.rz-gain-words')?->textContent)] = trim((string)$gain->querySelector('.rz-gain-number')?->textContent); }
+            self::assertArrayHasKey('experience', $gains);
+            foreach ($gains as $gain) { self::assertMatchesRegularExpression('/\A\+[0-9][0-9,]*\z/', $gain); }
+            // The foe's card says it is dead; no fight action is left, only the searches.
             self::assertStringContainsString('rz-fighter-down', (string)$foe->getAttribute('class'));
             self::assertStringContainsString('DEAD', $foe->textContent);
-            self::assertNull($document->querySelector('.rz-battle-actions'));
+            self::assertNull($document->querySelector('.rz-battle form:not([action="forest.php?op=search"]), .rz-fightbar:not(.rz-placebar), .rz-battle-group'));
+            self::assertSame(2, $document->querySelectorAll('.rz-battle form')->length, 'level 1 has two searches');
             self::assertSame('', $this->state($s)['badguy']);
         });
     }
 
-    /** A loss: the result block, headed Defeat, with the death text. */
+    /**
+     * A loss: the answer in the damage color, headed by the foe, with the death text, over its two ways on and the round's
+     * lines (maintenance task 53; until then a block headed Defeat, after them).
+     */
     public function testForestLossShowsTheDefeatResultBlock(): void
     {
         $this->withPlayer('RzLoss', ['level' => 5, 'hitpoints' => 1, 'maxhitpoints' => 50, 'attack' => 1, 'defense' => 0], function (array $s): void {
             $pages = $this->forestFight($s, 'defeat', 6);
             $document = $this->document(end($pages));
-            $result = $document->querySelector('.rz-battle > .rz-battle-result.rz-battle-result-defeat');
-            self::assertNotNull($result, 'defeat result block');
-            self::assertSame('Defeat', trim((string)$result->querySelector('.rz-battle-resulthead')?->textContent));
+            $parts = $this->elements($document->querySelector('.rz-battle'));
+            self::assertSame(['rz-fighters', 'rz-answer rz-answer-lost', 'rz-next rz-next-ways', 'rz-battle-log'], array_map(static fn (\Dom\Element $e): string => (string)$e->getAttribute('class'), $parts), 'defeat result block');
+            $result = $parts[1];
+            self::assertSame('You Have Been Slain by ' . trim((string)$document->querySelector('.rz-fighter-foe .rz-fighter-name')?->textContent), trim((string)$result->querySelector('h2')?->textContent));
             self::assertStringContainsString('All gold on hand has been lost!', $result->textContent);
-            self::assertStringContainsString('You may begin fighting again tomorrow.', $result->textContent);
+            self::assertMatchesRegularExpression("/You may begin fighting again tomorrow\\.\\s+That's in [0-9]+h [0-9]+m\\./", $result->textContent);
+            self::assertSame(['Go to the Land of the Shades', 'Daily News'], array_map(static fn (\Dom\Element $e): string => trim((string)$e->querySelector('b')?->textContent), $this->elements($parts[2])));
             $player = $document->querySelector('.rz-fighter-player');
             self::assertNotNull($player);
-            self::assertNull($document->querySelector('.rz-battle-actions'));
+            // Maintenance task 52: a fight that began with hit points shows them to its end, and the player has none left.
+            self::assertSame(['HP', '0 / 50'], [trim((string)$player->querySelector('.rz-fighterbar-label')?->textContent), trim((string)$player->querySelector('.rz-fighterbar-value')?->textContent)]);
+            self::assertNull($document->querySelector('.rz-battle form, .rz-fightbar, .rz-battle-group'));
             self::assertSame(0, (int)$this->state($s)['alive']);
         });
     }
@@ -716,26 +736,34 @@ final class BattleCommentaryRenderTest extends TestCase
      */
     private function assertCards(\Dom\HTMLDocument $document, array $state, string $label, string $fight = 'forest'): void
     {
-        $cards = $document->querySelectorAll('.rz-battle > .rz-fighters > section.rz-fighter');
-        self::assertSame(1 + count($state['enemies']), $cards->length, $label);
-        $player = $cards->item(0);
+        // Maintenance task 52: your side, then theirs (one list of cards until then).
+        $sides = $this->elements($document->querySelector('.rz-battle > .rz-fighters'));
+        self::assertSame(['rz-fighters-side', 'rz-fighters-side'], array_map(static fn (\Dom\Element $e): string => (string)$e->getAttribute('class'), $sides), $label);
+        $yours = $sides[0]->querySelectorAll('section.rz-fighter');
+        $cards = $sides[1]->querySelectorAll('section.rz-fighter');
+        self::assertSame([1, count($state['enemies'])], [$yours->length, $cards->length], $label);
+        $player = $yours->item(0);
         self::assertStringContainsString('rz-fighter-player', (string)$player->getAttribute('class'), $label);
         self::assertSame($state['plainname'], trim((string)$player->querySelector('.rz-fighter-name')?->textContent), $label);
-        self::assertSame('Level ' . $state['level'], trim((string)$player->querySelector('.rz-fighter-sub')?->textContent), $label);
+        // The weapon beside the level, but in the graveyard, where it is not used.
+        self::assertSame('Level ' . $state['level'] . ($fight === 'graveyard' ? '' : ' · ' . $state['plainweapon']),
+            trim((string)$player->querySelector('.rz-fighter-sub')?->textContent), $label);
         $alive = (int)$state['alive'] === 1;
         $mine = $alive ? [(int)$state['hitpoints'], (int)$state['maxhitpoints']] : [(int)$state['soulpoints'], (int)$state['level'] * 5 + 50];
         self::assertSame($alive ? 'HP' : 'Soul', trim((string)$player->querySelector('.rz-fighterbar-label')?->textContent), $label);
         self::assertSame($mine, $this->hp($player), $label);
         self::assertSame($this->width($mine[0], $mine[1]), $this->bar($player), $label);
-        // Phase 5 task 14: the player's card has no portrait; each foe's has its own.
-        self::assertNull($player->querySelector('img'), $label);
+        // Maintenance task 52: the player's card has the portrait of their race (none until then); each foe's has its own.
+        self::assertSame([self::v('assets/portraits/race/unknown.svg'), 'Not chosen yet'], [$player->querySelector('img')?->getAttribute('src'), $player->querySelector('img')?->getAttribute('alt')], $label);
+        $standing = count(array_filter($state['enemies'], static fn (array $enemy): bool => $enemy['creaturehealth'] > 0));
         foreach ($state['enemies'] as $index => $enemy) {
-            $card = $cards->item($index + 1);
+            $card = $cards->item($index);
             self::assertStringContainsString('rz-fighter-foe', (string)$card->getAttribute('class'), $label);
-            // With more than one foe, the target's name is followed by its "Target" mark (task 10).
-            $mark = $card->querySelector('.rz-fighter-name > .rz-fighter-mark') !== null ? ' Target' : '';
-            self::assertSame($mark !== '', count($state['enemies']) > 1 && !empty($enemy['istarget']), $label);
-            self::assertSame($enemy['plainname'] . $mark, trim((string)$card->querySelector('.rz-fighter-name')?->textContent), $label);
+            // With more than one foe standing, the target's card says "Your target" ("Target" after its name until maintenance task 52).
+            $marked = $standing > 1 && !empty($enemy['istarget']);
+            self::assertSame($marked ? 'Your target' : null, $card->querySelector('.rz-fighter-mark')?->textContent, $label);
+            self::assertSame($marked, str_contains((string)$card->getAttribute('class'), 'rz-fighter-target'), $label);
+            self::assertSame($enemy['plainname'], trim((string)$card->querySelector('.rz-fighter-name')?->textContent), $label);
             $sub = $card->querySelector('.rz-fighter-sub');
             self::assertNotNull($sub);
             self::assertStringStartsWith('Level ' . $enemy['creaturelevel'], trim($sub->textContent), $label);
@@ -779,35 +807,36 @@ final class BattleCommentaryRenderTest extends TestCase
     {
         $images = $card->querySelectorAll('img');
         self::assertSame(1, $images->length, $label);
-        $image = $card->querySelector('.rz-fighter-id > img.rz-fighter-portrait');
+        $image = $card->querySelector('.rz-fighter > img.rz-fighter-portrait');
         self::assertNotNull($image, $label);
         self::assertSame([$src, $alt, '200', '240'], [$image->getAttribute('src'), $image->getAttribute('alt'),
             $image->getAttribute('width'), $image->getAttribute('height')], $label);
         self::assertNotSame('', trim($alt), $label);
-        self::assertSame($image->nextElementSibling, $card->querySelector('.rz-fighter-id > .rz-fighter-text'), $label);
+        self::assertSame($image->nextElementSibling, $card->querySelector('.rz-fighter > .rz-fighter-text'), $label);
     }
 
-    /** Fight, the one primary, with Run beside it (when the fight has Run), then the automatic fighting group. */
+    /** Fight, the one primary, with Run beside it (when the fight has Run), each with its key; the automatic fighting group. */
     private function assertActionBar(\Dom\HTMLDocument $document, bool $run, string $label): void
     {
         $primaries = $document->querySelectorAll('.rz-button-primary');
         self::assertSame(1, $primaries->length, $label . ': one primary');
-        $main = $document->querySelector('.rz-battle-actions > .rz-battle-main');
+        $main = $document->querySelector('.rz-battle > .rz-fightbar');
         self::assertNotNull($main, $label);
         $buttons = [];
         foreach ($main->querySelectorAll('form button') as $button) {
-            $buttons[] = [trim($button->textContent), str_contains((string)$button->getAttribute('class'), 'rz-button-primary')];
+            $buttons[] = [$button->querySelector('.rz-key')?->textContent, trim((string)$button->lastChild?->textContent), str_contains((string)$button->getAttribute('class'), 'rz-button-primary')];
         }
-        self::assertSame($run ? [['Fight', true], ['Run', false]] : [['Fight', true]], $buttons, $label);
-        $auto = $document->querySelector('.rz-battle-actions > .rz-battle-group[aria-labelledby="rz-battle-auto"]');
+        self::assertSame($run ? [['F', 'Fight', true], ['R', 'Run', false]] : [['F', 'Fight', true]], $buttons, $label);
+        $auto = $document->querySelector('.rz-battle > .rz-battle-group[aria-labelledby="rz-battle-auto"]');
         self::assertNotNull($auto, $label);
-        self::assertSame('Automatic Fighting', trim((string)$auto->querySelector('h3')?->textContent), $label);
+        self::assertSame('Automatic Fighting', trim((string)$auto->querySelector('h2')?->textContent), $label);
         self::assertSame(3, $auto->querySelectorAll('form button.button')->length, $label);
         self::assertSame(0, $auto->querySelectorAll('.rz-button-primary')->length, $label);
-        // The cards, the actions, the log: in that order.
+        // The cards, the bar, the log, the groups: in that order (the bar and the groups together, before the log, until
+        // maintenance task 52).
         $order = [];
         foreach ($this->elements($document->querySelector('.rz-battle')) as $child) { $order[] = explode(' ', (string)$child->getAttribute('class'))[0]; }
-        self::assertSame(['rz-fighters', 'rz-battle-actions', 'rz-battle-log'], $order, $label);
+        self::assertSame(['rz-fighters', 'rz-fightbar', 'rz-battle-log', 'rz-battle-group'], array_values(array_unique($order)), $label);
     }
 
     /** @return list<list<string>> each round's lines' text; no round carries a label */
@@ -1013,10 +1042,10 @@ final class BattleCommentaryRenderTest extends TestCase
      */
     private function state(array $s): array
     {
-        $state = json_decode(self::php('require_once "lib/sanitize.php"; $a = db_query("SELECT name, level, alive, hitpoints, maxhitpoints, soulpoints, badguy FROM accounts WHERE acctid=?", true, [' . $s['acctid'] . '])[0];'
+        $state = json_decode(self::php('require_once "lib/sanitize.php"; $a = db_query("SELECT name, weapon, level, alive, hitpoints, maxhitpoints, soulpoints, badguy FROM accounts WHERE acctid=?", true, [' . $s['acctid'] . '])[0];'
             . ' $b = $a["badguy"] === "" ? [] : unserialize($a["badguy"], ["allowed_classes" => false]); $e = $b["enemies"] ?? [];'
             . ' foreach ($e as $i => $x) { $e[$i]["plainname"] = trim(full_sanitize($x["creaturename"])); $e[$i]["plainweapon"] = trim(full_sanitize($x["creatureweapon"])); }'
-            . ' $a["plainname"] = trim(full_sanitize($a["name"])); $a["enemies"] = array_values($e); echo json_encode($a);'), true);
+            . ' $a["plainname"] = trim(full_sanitize($a["name"])); $a["plainweapon"] = trim(full_sanitize($a["weapon"])); $a["enemies"] = array_values($e); echo json_encode($a);'), true);
         self::assertIsArray($state);
         return $state;
     }

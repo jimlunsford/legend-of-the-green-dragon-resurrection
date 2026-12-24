@@ -35,6 +35,9 @@
   - data-rz-busy="id" on a form (setup.php's long steps, Phase 6 task 5b): when it is sent, its submit buttons are
     disabled, the hidden note with that id is shown, and a second press sends nothing. Without this file the form is
     sent as any other; the server refuses a second install or upgrade on its own.
+  - data-rz-once on a form's button, and every form of a fight's screen (.rz-battle; maintenance task 52): a page sends one
+    such form, once. A second press, tap or key on any of them while the next page loads does nothing. The browser's Back
+    gives a page whose buttons work. Without this file a form sent twice gets the same answer from the server.
   - data-rz-feed="chatfeed.php?section=..." on a chat's list (ul.rz-comments; maintenance task 37), with
     data-rz-feed-after (its newest comment's id) and data-rz-feed-limit (the page's size), printed only on the newest
     page of a section's list, which records the feed's grant (lib/commentary.php): while the tab is visible, every 15
@@ -171,8 +174,15 @@
     }
   });
 
+  // Whether this page has sent a form that goes once.
+  var sentOnce = false;
+
   document.addEventListener('submit', function (e) {
     var form = e.target;
+    if (form && form.nodeName === 'FORM' && (form.querySelector('[data-rz-once]') || closest(form, '.rz-battle'))) {
+      if (sentOnce) { e.preventDefault(); return; }
+      if (!e.defaultPrevented) { sentOnce = true; }
+    }
     if (form && form.nodeName === 'FORM' && form.hasAttribute('data-rz-busy')) {
       if (form.hasAttribute('data-rz-busy-sent')) { e.preventDefault(); return; }
       form.setAttribute('data-rz-busy-sent', '1');
@@ -186,9 +196,10 @@
     }
   });
 
-  // A page restored from the back/forward cache gets its busy forms back.
+  // A page restored from the back/forward cache gets its busy forms back, and its form that goes once.
   window.addEventListener('pageshow', function (e) {
     if (!e.persisted) { return; }
+    sentOnce = false;
     each('form[data-rz-busy-sent]', function (form) {
       form.removeAttribute('data-rz-busy-sent');
       var note = byId(form.getAttribute('data-rz-busy'));

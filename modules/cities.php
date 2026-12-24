@@ -437,13 +437,19 @@ function cities_travel_context(string $action, string $to, bool $su, bool $lock 
 	return hash('sha256', json_encode([$action, $to, $su, $player, (string)($playermount['mountid'] ?? ''), cities_stored($lock)], JSON_THROW_ON_ERROR));
 }
 
-/** A road form: its action is $url (the road's op by default); a fight's joins the battle screen's $group. */
+/**
+ * A road form: its action is $url (the road's op by default); a fight's joins the battle screen's $group, and one that
+ * follows a win ('next') stands under its result.
+ */
 function cities_form(string $scope, string $label, string $context, string $url, string $fields = '', string $group = '', bool $primary = false): void {
+	require_once 'lib/battle_view.php';
 	addnav('', $url);
 	$html = '<form method="POST" action="' . htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">' .
-		resurrection_action_fields('cities-' . $scope, $context) . $fields . '<button class="' . resurrection_button_class($primary) . '">' .
+		resurrection_action_fields('cities-' . $scope, $context) . $fields . '<button class="' . resurrection_button_class($primary) . '"' . resurrection_battle_attributes($group, $scope) . '>' .
 		htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button></form>';
-	if ($group === '') rawoutput($html); else resurrection_battle_action($group, $html);
+	if ($group === '') rawoutput($html);
+	elseif ($group === 'next') resurrection_battle_next(resurrection_template_part('next', array('ways'=>$html)));
+	else resurrection_battle_action($group, $html);
 }
 
 /** The stored road fight's forms: Fight and Run, automatic fighting where the settings allow it, the special abilities. */
@@ -465,10 +471,10 @@ function cities_fight_forms(): void {
 	resurrection_combat_forms('travel', RESURRECTION_CITIES_ROAD . 'op=specialty');
 }
 
-/** The Continue your journey form, free: the journey was paid when it began. */
-function cities_continue_form(string $to): void {
+/** The Continue your journey form, free: the journey was paid when it began. $group is cities_form()'s. */
+function cities_continue_form(string $to, string $group = ''): void {
 	tlschema("module-cities");
-	cities_form('continue', translate_inline("Continue your journey"), cities_travel_context('continue', $to, false), RESURRECTION_CITIES_ROAD . 'op=continue', '', '', true);
+	cities_form('continue', translate_inline("Continue your journey"), cities_travel_context('continue', $to, false), RESURRECTION_CITIES_ROAD . 'op=continue', '', $group, true);
 	tlschema();
 }
 
@@ -582,7 +588,10 @@ function cities_battle(array $get, string $to): string {
 	}
 }
 
-/** The page after a trip's or a fight's request, by what happened. */
+/**
+ * The page after a trip's or a fight's request, by what happened. A win's and a loss's are the forest's (maintenance task
+ * 53): after a win the journey's own form stands where the searches would, over the round's lines.
+ */
 function cities_outcome(string $result, string $to): never {
 	global $session;
 	if ($result === 'arrived') redirect("village.php");
@@ -597,12 +606,14 @@ function cities_outcome(string $result, string $to): never {
 	if ($result === 'fight') {
 		cities_fight_forms();
 	} elseif ($result === 'won') {
+		// What follows the fight's result: the form in its own place, a developer's list of events after the screen.
+		resurrection_battle_close();
 		$journey = cities_journey();
-		if ($journey !== '') cities_continue_form($journey);
+		if ($journey !== '') cities_continue_form($journey, 'next');
 		else cities_travel_navs();
 		module_display_events("travel", rtrim(RESURRECTION_CITIES_ROAD, '&'));
 	}
-	// A defeat's page is forestdefeat()'s, with its Daily news.
+	// A defeat's page is forestdefeat()'s, with its two ways on.
 	page_footer(); exit;
 }
 
@@ -653,6 +664,7 @@ function cities_road_page(): never {
 		page_header("You've been waylaid!");
 		require_once 'lib/extended-battle.php';
 		$GLOBALS['enemycounter'] = count($state['enemies']);
+		$GLOBALS['options'] = $state['options'];
 		show_enemies(autosettarget($state['enemies']));
 		cities_fight_forms();
 		page_footer(); exit;
@@ -692,6 +704,7 @@ function cities_destination(): string {
  */
 function cities_set_out(): never {
 	global $session;
+	resurrection_fight_form_again();
 	$to = cities_destination();
 	$su = httpget('su') === '1';
 	if ($su && !($session['user']['superuser'] & SU_EDIT_USERS)) cities_refuse(403, "You did not set out: only staff who can edit users travel as a superuser. Nothing was changed.");
@@ -720,7 +733,7 @@ function cities_set_out(): never {
 			"You did not set out: a new day has begun. Nothing was changed.", ['Travel', RESURRECTION_CITIES_ROAD . 'op=travel']);
 	}
 	$context = cities_travel_context('travel', $to, $su);
-	resurrection_consume_action('cities-travel', $context);
+	resurrection_consume_action('cities-travel', $context, true);
 	if (array_diff(array_keys($_GET), ['module','op','city','d','su','c']) !== [] ||
 		array_diff(array_keys($_POST), ['csrf_token','action_token']) !== []) cities_refuse(400, "You did not set out: the request was not one this page sends. Nothing was changed.");
 	// module_events() offers its own Continue to the script alone ("runmodule.php"), which runs no module; the road's
@@ -769,11 +782,12 @@ function cities_set_out(): never {
 /** Continue your journey: the road again to the journey's own destination, free. */
 function cities_continue(): never {
 	global $session;
+	resurrection_fight_form_again();
 	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') cities_road_page();
 	cities_road_scene(true);
 	$to = cities_journey();
 	$context = cities_travel_context('continue', $to, false);
-	resurrection_consume_action('cities-continue', $context);
+	resurrection_consume_action('cities-continue', $context, true);
 	if (array_diff(array_keys($_GET), ['module','op','c']) !== [] ||
 		array_diff(array_keys($_POST), ['csrf_token','action_token']) !== []) cities_refuse(400, "You did not go on: the request was not one this page sends. Nothing was changed.");
 	blocknav("runmodule.php");
@@ -811,6 +825,7 @@ function cities_continue(): never {
 /** A round of the road's fight (op fight or run): the POST fights; a GET shows the fight. */
 function cities_round(string $op): never {
 	global $session;
+	resurrection_fight_form_again();
 	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') cities_road_page();
 	cities_road_scene(true);
 	try { $context = cities_fight_context(); }
@@ -818,7 +833,7 @@ function cities_round(string $op): never {
 		resurrection_require_post();
 		cities_refuse(409, "There is no fight on the road. Nothing was changed.");
 	}
-	resurrection_consume_action('cities-' . $op, $context);
+	resurrection_consume_action('cities-' . $op, $context, true);
 	try {
 		if (array_diff(array_keys($_GET), ['module','op','c']) !== [] ||
 			array_diff(array_keys($_POST), ['csrf_token','action_token','rounds']) !== []) throw new InvalidArgumentException();
@@ -875,6 +890,7 @@ function cities_round(string $op): never {
  */
 function cities_specialty(): never {
 	global $session;
+	resurrection_fight_form_again();
 	require_once 'lib/specialty_combat.php';
 	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') cities_road_page();
 	cities_road_scene(true);
@@ -883,7 +899,7 @@ function cities_specialty(): never {
 	try {
 		$specialty = resurrection_combat_specialty(false, 'travel');
 		$context = resurrection_combat_context($specialty);
-		resurrection_consume_action('travel-specialty', $context);
+		resurrection_consume_action('travel-specialty', $context, true);
 		if (array_diff(array_keys($_POST), ['csrf_token','action_token','level']) !== [] ||
 			array_diff(array_keys($_GET), ['module','op','c']) !== []) throw new InvalidArgumentException();
 		$level = \Resurrection\Http\Input::choice($_POST, 'level', ['1','2','3','5'], '');

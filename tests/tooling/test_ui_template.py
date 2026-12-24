@@ -46,14 +46,25 @@ PART_KEYS = {
     'labelicon': {'src', 'width', 'height'},
     # The ready-to-challenge line (Phase 6 task 20, R8): resurrection_levelready_html() in lib/pageparts.php.
     'levelready': {'text'},
-    # The battle screen (Phase 5 task 10): lib/battle_view.php; a foe's portrait on its card (Phase 5 task 14).
-    'battle': {'screen'}, 'fighters': {'cards'}, 'fighter': {'kind', 'state', 'name', 'sub', 'hp', 'portrait'},
-    'fighterportrait': {'src', 'alt', 'width', 'height'},
-    'fighterbar': {'label', 'value', 'percent'}, 'fighterhp': {'label', 'value'}, 'battleactions': {'main', 'groups'},
-    'battlemain': {'buttons'}, 'battlegroup': {'id', 'title', 'note', 'buttons'}, 'battlenote': {'text'},
+    # The battle screen (Phase 5 task 10): lib/battle_view.php; a foe's portrait on its card (Phase 5 task 14); the cards,
+    # the bar and the groups as maintenance task 52 drew them, through resurrection_template_part() in lib/pageparts.php.
+    'battle': {'screen'}, 'fightsides': {'yours', 'theirs'}, 'fightcard': {'kind', 'state', 'portrait', 'name', 'mark', 'sub', 'hp', 'pick'},
+    'fighterportrait': {'src', 'alt', 'width', 'height'}, 'fightsub': {'text'}, 'fighthp': {'label', 'value', 'change', 'bar'},
+    'fightchange': {'kind', 'text'}, 'fightbar': {'was', 'percent'}, 'fightbarwas': {'percent'}, 'fightmark': {'text'},
+    'fightmain': {'buttons'}, 'fightgroup': {'id', 'title', 'note', 'buttons'}, 'fightnote': {'text'},
     'battlelog': {'label', 'intro', 'rounds'}, 'battleintro': {'lines'}, 'battlerounds': {'rounds'},
     'battleround': {'lines'}, 'battleline': {'text'}, 'battleresult': {'kind', 'title', 'lines'},
     'battleafter': {'lines'},
+    # What to do next (Maintenance task 53): the forest's searches (lib/forest_combat.php), where a loss leads
+    # (resurrection_next_links(), lib/pageparts.php), and the two links over a phone's tabs (lib/battle_view.php).
+    'next': {'ways'}, 'nextform': {'action', 'main', 'fields', 'class', 'attributes', 'words'},
+    'nextlink': {'class', 'main', 'link', 'attributes', 'key', 'words'}, 'nextkey': {'key'}, 'nextword': {'text'}, 'nextnone': {'text'},
+    'placebar': {'links'}, 'placelink': {'link', 'text'},
+    # The healer's potions and companions (Maintenance task 54): resurrection_healer_forms() in lib/service_authority.php; the
+    # yard, its challenge and the new master: lib/training_combat.php.
+    'nextthree': {'ways'}, 'nexthead': {'text'}, 'master': {'portrait', 'name', 'line', 'need', 'percent'},
+    'masterportrait': {'src', 'width', 'height'}, 'challenge': {'action', 'fields', 'class', 'attributes', 'text', 'note'},
+    'newmaster': {'portrait', 'name', 'text'},
     # The staff shell (Maintenance task 13): resurrection_staff_shell_part() in lib/staff_shell.php.
     'staffmark': {'text'}, 'staffnavstart': {'menu', 'label'}, 'staffnavend': set(), 'staffnavhead': {'title'},
     'staffnavsub': {'title'}, 'staffback': {'item'}, 'pagenav': {'title', 'navs'},
@@ -129,6 +140,9 @@ def parts_the_code_uses(sources):
             used.setdefault(part, set()).add(name)
         # The first day's and every new day's, through theirs (Maintenance task 51), which falls back the same way.
         for part in re.findall(r'''resurrection_day_part\(\s*["']([A-Za-z0-9_]+)["']''', text):
+            used.setdefault(part, set()).add(name)
+        # The battle screen's, through the one every page may use (Maintenance task 52), which falls back the same way.
+        for part in re.findall(r'''resurrection_template_part\(\s*["']([A-Za-z0-9_]+)["']''', text):
             used.setdefault(part, set()).add(name)
     return {part: sorted(files) for part, files in used.items()}
 
@@ -309,9 +323,13 @@ class TemplateTests(unittest.TestCase):
         self.assertIn("document.querySelector('script[data-rz-keys]')", keys)
         self.assertIn("JSON.parse(data.getAttribute('data-rz-keys'))", keys)
         self.assertIn("document.addEventListener('keypress'", keys)
-        # 1.1.2's rule: no key while typing in an input or a textarea, or with Alt or Ctrl held.
-        self.assertIn("if (name === 'INPUT' || name === 'TEXTAREA' || e.altKey || e.ctrlKey) { return; }", keys)
-        for action in ("'go'", "'open'", "'popup'"):
+        # 1.1.2's rule: no key while typing in an input or a textarea, or with Alt or Ctrl held; since maintenance task 52
+        # nor with the Command key, and a key held down counts once.
+        self.assertIn("if (name === 'INPUT' || name === 'TEXTAREA' || e.altKey || e.ctrlKey || e.metaKey) { return; }", keys)
+        self.assertIn("document.addEventListener('keydown', function (e) { held = !!e.repeat; });", keys)
+        self.assertLess(keys.index("if (held || e.repeat) { return; }"), keys.index("if (action[0] === 'press') {"))
+        self.assertIn("document.querySelector('button[data-rz-key=\"' + c + '\"]')", keys)
+        for action in ("'go'", "'open'", "'popup'", "'press'"):
             self.assertIn(action, keys)
         for unsafe in ('eval(', 'innerHTML', 'document.write', 'new Function', 'http:', 'https:', 'import '):
             self.assertNotIn(unsafe, keys, unsafe)

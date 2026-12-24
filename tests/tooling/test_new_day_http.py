@@ -16,6 +16,7 @@ import unittest
 
 import test_account_pages_http as pages
 import test_account_recovery_http as recovery
+import test_fight_page_http as fights
 from test_account_mail_http import text
 
 ROOT, PASSWORD = recovery.ROOT, recovery.PASSWORD
@@ -64,6 +65,7 @@ class NewDayHttpTests(unittest.TestCase):
         locals()[_name] = recovery.AccountRecoveryHttpTests.__dict__[_name]
     del _name
     put_clock = pages.AccountPagesHttpTests.__dict__['put_clock']
+    older_template = fights.FightPageHttpTests.__dict__['older_template']
 
     @classmethod
     def setUpClass(cls):
@@ -168,6 +170,8 @@ class NewDayHttpTests(unittest.TestCase):
         self.assertEqual(title, html.unescape(re.search(r'<title>([^<]*)</title>', body).group(1)))
         for credit in CREDITS:
             self.assertIn(credit, body)
+        if getattr(self, 'older', False):
+            self.assertIn(fights.OLDER, body, 'not of the older template')
         self.assertNotIn('id="rz-nav"', body)
         self.assertNotIn('href="#rz-nav"', body)
         self.assertNotRegex(body, r'(?i)fatal error|warning:|deprecated:|notice:|template part was not found')
@@ -714,26 +718,15 @@ class NewDayHttpTests(unittest.TestCase):
         self.assertIn('Invalid New Day form. Nothing was changed.', said(self.titled(body, 'Not Now')))
 
     def test_an_older_template_still_gives_whole_pages(self):
-        """A host's own copy of the template from before these pages: each part it lacks is the safe frame's."""
-        template = (ROOT / 'templates/resurrection.htm').read_text()
-        older = re.sub(r'(?m)^<!--!(?:choice|day)[a-z]*-->.*\n', '', template)
-        self.assertLess(older.count('<!--!'), template.count('<!--!'))
-        folder = self.tree / 'templates'
-        target = folder.readlink()
-        folder.unlink()
-        folder.mkdir()
-        try:
-            (folder / 'resurrection.htm').write_text(older)
+        """A host's own copy of the template from before these pages: each part it lacks is the safe frame's. The game reads it on a
+        server of its own, and every page shows that it did (maintenance task 54b)."""
+        with self.older_template('choice|day', 19):
             client = self.player('NewdayOldFrame')
             self.press(client, self.get(client, 'Choose Your Race'), 'setrace', 'Elf')
             self.press(client, self.get(client, 'Choose Your Specialty'), 'setspecialty', 'MP')
             body = self.get(client, 'Your First Day')
             self.assertIn('Do These First', said(body))
             self.way(body, 'Enter Degolburg', 'village.php')
-        finally:
-            (folder / 'resurrection.htm').unlink()
-            folder.rmdir()
-            folder.symlink_to(target)
 
 
 def said_only(body):

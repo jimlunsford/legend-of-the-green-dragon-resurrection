@@ -64,8 +64,11 @@ function pvpvictory($badguy, $killedloc, $options)
 	global $session;
 	// If the victim has logged on and banked some, give the lessor of
 	// the gold amounts.
-	$result = db_query('SELECT gold FROM '.db_prefix('accounts').' WHERE acctid=? FOR UPDATE',true,[(int)$badguy['acctid']]);
+	$result = db_query('SELECT gold,experience FROM '.db_prefix('accounts').' WHERE acctid=? FOR UPDATE',true,[(int)$badguy['acctid']]);
 	$row = db_fetch_assoc($result);
+	// An account that is gone since the fight began has nothing to take, and nobody to write to (maintenance task 54b).
+	$there = is_array($row);
+	if (!$there) $row = array('gold'=>0,'experience'=>0);
 	$badguy['creaturegold'] =
 		((int)$row['gold']>(int)$badguy['creaturegold']?
 		 (int)$badguy['creaturegold']:(int)$row['gold']);
@@ -100,11 +103,13 @@ function pvpvictory($badguy, $killedloc, $options)
 	$session['user']['experience']+=$wonexp;
 
 	$lostexp = round($badguy['creatureexp']*getsetting("pvpdeflose",5)/100,0);
+	// Never more than they have now: they may have killed the Dragon since the fight began (maintenance task 54b).
+	$lostexp = min($lostexp,(int)$row['experience']);
 
 //	debuglog("gained $winamount ({$badguy['creaturegold']} base) gold and $wonexp exp (loser lost $lostexp) for killing ", $badguy['acctid']);
 	//player wins gold and exp from badguy
 	debuglog("started the fight and defeated {$badguy['creaturename']} in $killedloc (earned $winamount of {$badguy['creaturegold']} gold and $wonexp of $lostexp exp)",false,$session['user']['acctid']);
-	debuglog("was victim and has been defeated by {$session['user']['name']} in $killedloc (lost {$badguy['creaturegold']} gold and $lostexp exp, actor tooks $winamount gold and $wonexp exp)",false,$badguy['acctid']);
+	if ($there) debuglog("was victim and has been defeated by {$session['user']['name']} in $killedloc (lost {$badguy['creaturegold']} gold and $lostexp exp, actor tooks $winamount gold and $wonexp exp)",false,$badguy['acctid']);
 
 	$args=array('pvpmessageadd'=>"", 'handled'=>false, 'badguy'=>$badguy, 'options'=>$options);
 	$args = modulehook("pvpwin", $args);
@@ -156,6 +161,9 @@ function pvpdefeat($badguy, $killedloc, $taunt, $options)
 
 	$wonexp = round($session['user']['experience']*getsetting("pvpdefgain",10)/100,0);
 	if ($badguy['creaturelevel'] == 15)	$wonexp = 0;
+	// An account that is gone since the fight began: nobody to pay, and nobody to write to (maintenance task 54b).
+	$there = is_array($row);
+	if (!$there) $winamount = $wonexp = 0;
 
 	$lostexp = round($session['user']['experience'] * getsetting("pvpattlose",15) / 100,0);
 
@@ -163,7 +171,7 @@ function pvpdefeat($badguy, $killedloc, $taunt, $options)
 	$args = modulehook("pvploss", $args);
 
 	$msg = "`^%s`2 attacked you while you were in %s`2, but you were victorious!`n`n";
-	if ($row['level'] < $badguy['creaturelevel']) {
+	if ($there && $row['level'] < $badguy['creaturelevel']) {
 		// if the player has leveled DOWN some how from when we started
 		// attacking them, let's assume they DK'd, and these rewards are
 		// way too rich for them.
@@ -180,7 +188,7 @@ function pvpdefeat($badguy, $killedloc, $taunt, $options)
 			array($msg, $session['user']['name'], $killedloc, $wonexp,
 				$winamount, $args['pvpmessageadd']));
 
-	if ($row['level'] >= $badguy['creaturelevel']) {
+	if ($there && $row['level'] >= $badguy['creaturelevel']) {
 		// Only give the reward if the person didn't level down
 		$sql = "UPDATE " . db_prefix("accounts") . " SET gold=gold+".$winamount.", experience=experience+".$wonexp." WHERE acctid=".(int)$badguy['acctid']."";
 		db_query($sql);
@@ -190,7 +198,7 @@ function pvpdefeat($badguy, $killedloc, $taunt, $options)
 	//debuglog("lost {$session['user']['gold']} ($winamount to winner) gold and $lostexp exp ($wonexp to winner) being slain by ", $badguy['acctid']);
 	
 	debuglog("started the fight and has been defeated by {$badguy['creaturename']} in $killedloc (lost {$session['user']['gold']} gold and $lostexp exp, victim tooks $winamount gold and $wonexp exp)",false,$session['user']['acctid']);
-	debuglog("was the victim and won aginst {$session['user']['name']} in $killedloc (earned $winamount gold and $wonexp exp)",false,$badguy['acctid']);	
+	if ($there) debuglog("was the victim and won aginst {$session['user']['name']} in $killedloc (earned $winamount gold and $wonexp exp)",false,$badguy['acctid']);
 	
 	$session['user']['gold']=0;
 	$session['user']['hitpoints']=0;

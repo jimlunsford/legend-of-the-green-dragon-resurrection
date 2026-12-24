@@ -53,7 +53,8 @@ function resurrection_combat_context(array $specialty): string {
 }
 
 /**
- * The special abilities' forms for a fight of $type: each posts to $url, by default the route's own page
+ * The special abilities' forms for a fight of $type (maintenance task 52: the name over what it costs, and the keys 1 to 4
+ * in the order they stand): each posts to $url, by default the route's own page
  * (`$type.php?op=specialty`); a module's route names its own (the Cities road's, maintenance task 28), and its POST
  * uses the scope `$type-specialty`.
  */
@@ -64,7 +65,7 @@ function resurrection_combat_forms(string $type = 'forest', ?string $url = null)
     $labels = [
         'DA'=>[1=>'Skeleton Crew',2=>'Voodoo',3=>'Curse Spirit',5=>'Wither Soul'],
         'MP'=>[1=>'Regeneration',2=>'Earth Fist',3=>'Siphon Life',5=>'Lightning Aura'],
-        'TS'=>[1=>'Insult',2=>'Poison Attack',3=>'Hidden Attack',5=>'Backstab'],
+        'TS'=>[1=>'Insult',2=>'Poison Blade',3=>'Hidden Attack',5=>'Backstab'],
     ];
     // Bind the committed-form state, after battle has serialized buffs/companions.
     $context = $type === 'dragon' ? resurrection_dragon_context($specialty) : resurrection_combat_context($specialty);
@@ -74,11 +75,12 @@ function resurrection_combat_forms(string $type = 'forest', ?string $url = null)
     tlschema('battle');
     resurrection_battle_note('special', (int)$specialty['uses'] === 1 ? translate_inline('1 use left') : sprintf_translate('%s uses left', $specialty['uses']));
     tlschema();
+    $key = 0;
     foreach ($labels[$session['user']['specialty']] as $level=>$label) {
         if ($specialty['skill'] < $level || $specialty['uses'] < $level) continue;
         resurrection_battle_action('special', '<form method="POST" action="'.htmlspecialchars($url,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'">'.resurrection_action_fields($type.'-specialty',$context).
-            '<input type="hidden" name="level" value="'.$level.'"><button class="'.resurrection_button_class().'">'.
-            htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').' ('.$level.')</button></form>');
+            '<input type="hidden" name="level" value="'.$level.'"><button class="'.resurrection_button_class().'"'.resurrection_button_key((string)++$key).'>'.
+            resurrection_battle_ability((string)translate_inline($label), $level).'</button></form>');
     }
 }
 
@@ -88,18 +90,19 @@ function resurrection_combat_forms(string $type = 'forest', ?string $url = null)
  */
 function resurrection_forest_specialty(): never {
     global $session;
+    resurrection_fight_form_again();
     // The round's page is the forest fight, as the ordinary Fight round shows it (Phase 6 task 26, R13; 1.1.2 ran an
     // ability inside the fight, forest.php?op=fight&skill=..&l=..).
     page_header('The Forest');
     try {
         $specialty = resurrection_combat_specialty();
         $context = resurrection_combat_context($specialty);
-        resurrection_consume_action('forest-specialty',$context);
+        resurrection_consume_action('forest-specialty',$context,true);
         if (array_diff(array_keys($_POST),['csrf_token','action_token','level']) !== [] ||
             array_diff(array_keys($_GET),['op','c']) !== []) throw new InvalidArgumentException();
         $level = \Resurrection\Http\Input::choice($_POST,'level',['1','2','3','5'],'');
         if ($level === '') throw new InvalidArgumentException();
-        resurrection_player_mutation(function () use ($context,$level) {
+        $ended = resurrection_player_mutation(function () use ($context,$level): string {
             global $session, $options, $newenemies;
             $locked = resurrection_combat_specialty(true);
             if (resurrection_combat_context($locked) !== $context || $locked['skill'] < (int)$level || $locked['uses'] < (int)$level) throw new DomainException();
@@ -112,27 +115,32 @@ function resurrection_forest_specialty(): never {
             /** @var bool $victory */
             /** @var bool $defeat */
             require_once __DIR__ . '/forestoutcomes.php';
+            $ended = '';
             if ($victory) {
                 forestvictory($newenemies,$options['denyflawless'] ?? false);
                 $session['user']['badguy']='';
+                $ended = 'won';
             } elseif ($defeat) {
                 forestdefeat($newenemies,'in the forest',false);
                 $session['user']['badguy']='';
+                $ended = 'lost';
             } else {
                 // As the ordinary Forest round, with its helper: the state battle.php wrote must pass before it is committed.
                 require_once __DIR__ . '/forest_combat.php';
                 resurrection_forest_state();
             }
             restore_buff_fields();
+            return $ended;
         });
         // While the fight goes on: the enemies (battle.php), the Fight and Run forms, the abilities with uses left and the
-        // autofight forms where the settings allow them; after a win or a loss, the forest's outcome and its navs. Never a
+        // autofight forms where the settings allow them; after a win or a loss, what follows one from Fight. Never a
         // Continue to a page with nothing to press (Phase 6 task 26, R13).
         require_once __DIR__ . '/forest_combat.php';
-        resurrection_forest_round_navs();
+        $over = resurrection_forest_round_navs();
     } catch (InvalidArgumentException) { resurrection_forest_specialty_refuse(400,'Invalid specialty action.'); }
     catch (DomainException) { resurrection_forest_specialty_refuse(409,'Specialty combat is unavailable. Nothing was changed.'); }
     catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); resurrection_forest_specialty_refuse(500,'Specialty combat was not completed. Nothing was changed.'); }
+    if (!$over) resurrection_forest_after($ended);
     page_footer(); exit;
 }
 

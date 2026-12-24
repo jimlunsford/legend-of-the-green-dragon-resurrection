@@ -5,6 +5,7 @@ require_once __DIR__ . '/../src/Security/KeptPage.php';
 require_once __DIR__ . '/../src/Ui/AssetUrl.php';
 require_once __DIR__ . '/../src/Ui/WayOut.php';
 require_once __DIR__ . '/what_happened.php';
+require_once __DIR__ . '/web_security.php';
 /**
  * Library (supporting) functions for page output
  *		addnews ready
@@ -252,6 +253,11 @@ function page_footer($saveuser=true){
 	// with the Grotto, the page's own links are built first, as before (the keys of the two links superusernav() folded
 	// into the shell held for them, and their "Navigation" heading not shown), and go under "This page"; the side
 	// navigation's entries follow, through the same nav code, so the page allows each of them.
+	// The parts this page makes last (Maintenance task 53) name their addresses and their keys before any link gets one.
+	$lastparts = resurrection_last_parts();
+	foreach ($lastparts as $part) $part['ready']();
+	// A fight's form that was used here keeps its own address (Maintenance task 52): sent again, it gets this same page.
+	resurrection_fight_form_address();
 	$operator = resurrection_operator_frame_active();
 	$shell = !$operator && function_exists('resurrection_staff_shell_active') && resurrection_staff_shell_active();
 	if ($shell) {
@@ -341,7 +347,8 @@ function page_footer($saveuser=true){
 	if (!isset($session['user']['name'])) $session['user']['name']="";
 	if (!isset($session['user']['login'])) $session['user']['login']="";
 
-	// A page with a battle screen (Phase 5 task 10): its cards, actions, log and result in their order.
+	// A page with a battle screen (Phase 5 task 10): its cards, bar, lines and result in their order.
+	$strip = function_exists('resurrection_battle_strip') && resurrection_battle_strip();
 	if (function_exists('resurrection_battle_assemble')) resurrection_battle_assemble();
 	//clean up unclosed output tags.
 	while (list($key,$val)=resurrection_array_next($nestedtags)){
@@ -351,6 +358,8 @@ function page_footer($saveuser=true){
 	}
 	if (resurrection_small_page_active()) $output = "<div class=\"rz-small\">".$output."</div>".$bigway;
 	elseif (is_array($placed)) $output = str_replace(RESURRECTION_PLACED_WAY, $bigway, $output);
+	// Everything on this page has changed what it changes: the parts made last, whose forms' tokens fit what is saved.
+	foreach ($lastparts as $mark=>$part) $output = str_replace($mark, $part['html'](), $output);
 	// The verify prompt (Phase 6 task 13c, S11): one line at the top of the content, on a signed-in page that links to
 	// Preferences, while account mail is on and the player's address is not verified and not dismissed for. Never on
 	// account.php (its quiet footer) or an operator page.
@@ -359,6 +368,8 @@ function page_footer($saveuser=true){
 	}
 	// What the player just did on the page before (Maintenance task 48): one line at the top, once.
 	if (!$operator && $saveuser === true) $output = resurrection_done_note_take() . $output;
+	// The buttons that take a key (Maintenance task 52), now that every link has its own.
+	$output = resurrection_button_keys($output);
 	// The page's hotkeys (Phase 5 task 6): 1.1.2 wrote an inline key handler script here; the page now carries
 	// its key map as data and loads the static assets/ui/keys.js, which does what that script did.
 	$script.=resurrection_nav_script();
@@ -388,7 +399,8 @@ function page_footer($saveuser=true){
 	}
 	$storyid = $inmain && strpos($header, "{mainid}") !== false && strpos($header, "{storyid}") !== false;
 	$header = str_replace(array("{mainclass}", "{mainid}", "{storyid}", "{wayout}"), array(
-		$inmain ? " rz-main-player".($navcolumn[0] !== "" ? " rz-main-menu" : "") : (!$player && $wayout !== "" ? " rz-main-way" : ""),
+		$inmain ? " rz-main-player".($navcolumn[0] !== "" ? " rz-main-menu" : "").($strip ? " rz-main-fight" : "").(!empty($GLOBALS['resurrection_answer_opens']) ? " rz-main-answer" : "")
+			: (!$player && $wayout !== "" ? " rz-main-way" : ""),
 		$storyid ? "" : ' id="rz-content"', $storyid ? ' id="rz-content"' : "", $wayout), $header);
 	$header=str_replace(array("{navstart}","{navend}"),$navcolumn,$header);
 	$footer=str_replace(array("{navstart}","{navend}"),$navcolumn,$footer);
@@ -507,6 +519,8 @@ function page_footer($saveuser=true){
 	$session['output']=resurrection_done_note_strip($session['output']);
 	// A page that is never kept (account.php, Phase 6 task 13a): saveuser() keeps nothing, the earlier copy stays.
 	if (defined('RESURRECTION_NO_KEPT_PAGE')) $session['output']='';
+	// The page a fight's form gave, told by its own bytes (Maintenance task 52).
+	if ($saveuser === true) resurrection_fight_form_page($session['output']);
 	// This session issued the page now kept, so a later replay never issues its actions afresh.
 	unset($_SESSION['kept_page_reissue']);
 	if ($saveuser === true) {
@@ -565,6 +579,130 @@ function resurrection_done_go(string $location): never {
 	exit;
 }
 
+/**
+ * A part of the page that is made last (Maintenance task 53): print what this returns where the part goes. page_footer()
+ * calls $ready before it gives any link its key, for the addresses the part needs (addnav('', $address)) and its keys
+ * (resurrection_hold_key()), and $html, the part, once everything on the page, a hook's work too, has changed what it
+ * changes: a form made there has a token that fits the player as the page saves them. A part whose place is no longer on
+ * the page (a refusal drops what was printed) is never made.
+ *
+ * @param callable(): mixed $ready
+ * @param callable(): string $html
+ */
+function resurrection_made_last(callable $ready, callable $html): string {
+	global $resurrection_made_last;
+	$resurrection_made_last[] = array('ready'=>$ready, 'html'=>$html);
+	return "<!--rz-made-last-".array_key_last($resurrection_made_last)."-->";
+}
+
+/**
+ * The parts to make last whose place is on the page, by the mark that holds it: in the page's words, or in the battle
+ * screen until it is put together.
+ *
+ * @return array<string, array{ready: callable(): mixed, html: callable(): string}>
+ */
+function resurrection_last_parts(): array {
+	global $output, $resurrection_battle, $resurrection_made_last;
+	if (empty($resurrection_made_last)) return array();
+	$page = (string)$output.implode("", array_filter(is_array($resurrection_battle) ? $resurrection_battle : array(), 'is_string'));
+	$parts = array();
+	foreach ($resurrection_made_last as $number=>$part) {
+		if (strpos($page, "<!--rz-made-last-$number-->") !== false) $parts["<!--rz-made-last-$number-->"] = $part;
+	}
+	return $parts;
+}
+
+/**
+ * What to do next, as links in the page in place of rows of its menu (Maintenance task 53: the two ways on from a loss).
+ * Each is an address, its key, its words and a second line under them, or ''; the first is the gold one, across the whole
+ * width. The page allows each address and gives it its key as it would a menu's link; a blocked one is not shown. Print
+ * what this returns where they go.
+ *
+ * $form is a form that stands before them as the gold one, made last as resurrection_made_last() takes a part, its two
+ * functions (Maintenance task 54: the next master's challenge). With a form that makes nothing the first link is gold.
+ *
+ * @param list<array{0: string, 1: string, 2: string, 3: string}> $links plain text, already translated
+ * @param array{0: callable(): mixed, 1: callable(): string}|null $form
+ */
+function resurrection_next_links(array $links, ?array $form = null): string {
+	return resurrection_made_last(static function () use ($links, $form): void {
+		global $accesskeys, $quickkeys;
+		if ($form !== null) $form[0]();
+		foreach ($links as list($link, $key)) {
+			if (is_blocked($link)) continue;
+			addnav("", $link);
+			if (!empty($accesskeys[strtolower($key)])) continue;
+			$accesskeys[strtolower($key)] = 1;
+			$quickkeys[$key] = array("go", $link);
+		}
+	}, static function () use ($links, $form): string {
+		global $quickkeys, $session;
+		$html = $form === null ? "" : $form[1]();
+		foreach ($links as $place=>list($link, $key, $text, $note)) {
+			if (is_blocked($link) || empty($session['allowednavs'][$link])) continue;
+			$mine = ($quickkeys[$key] ?? null) === array("go", $link);
+			$html .= resurrection_next_link(htmlspecialchars($link, ENT_QUOTES, "UTF-8"), $mine ? $key : "", resurrection_next_words($text, $note), $place === 0 && $html === "");
+		}
+		return $html === "" ? "" : resurrection_template_part("next", array("ways"=>$html));
+	});
+}
+
+/**
+ * One link of what to do next: the gold one across the whole width ($first), or a plain one after it. $link is escaped for
+ * HTML, $words resurrection_next_words()'s.
+ */
+function resurrection_next_link(string $link, string $key, string $words, bool $first): string {
+	return resurrection_template_part("nextlink", array("main"=>$first ? " rz-next-main" : "", "class"=>resurrection_button_class($first), "link"=>$link,
+		"attributes"=>$key === "" ? "" : " accesskey=\"$key\" aria-keyshortcuts=\"$key\"", "key"=>$key === "" ? "" : resurrection_template_part("nextkey", array("key"=>$key)), "words"=>$words));
+}
+
+/**
+ * One form of what to do next (Maintenance task 54: the healer's potions, a master's challenge): its button goes once from a
+ * page, has the key it asks for, and is the gold one across the whole width ($first) or a plain one. $fields is HTML, the
+ * tokens among them; $words resurrection_next_words()'s.
+ */
+function resurrection_next_form(string $action, string $fields, string $words, string $key = "", bool $first = false): string {
+	return resurrection_template_part("nextform", array("main"=>$first ? " rz-next-main" : "", "action"=>htmlspecialchars($action, ENT_QUOTES, "UTF-8"), "fields"=>$fields,
+		"class"=>resurrection_button_class($first), "attributes"=>resurrection_button_key($key).resurrection_button_once(), "words"=>$words));
+}
+
+/**
+ * What to do next is the page's way out (Maintenance task 54: the village): print what this returns where it goes, then add
+ * its nav, villagenav()'s say, as resurrection_placed_way() has it. It is the gold button, or a plain one after $before, the
+ * place of a form made last (resurrection_made_last()).
+ */
+function resurrection_next_way(string $before = ""): string {
+	return resurrection_template_part("next", array("ways"=>$before.resurrection_placed_way(static function (string $link, string $text, string $attributes) use ($before): string {
+		$key = preg_match('/ accesskey="([^"]+)"/', $attributes, $found) === 1 ? $found[1] : "";
+		return resurrection_next_link($link, $key, resurrection_next_words($text), $before === "");
+	})));
+}
+
+/**
+ * A second key for a link of this page's menu (Maintenance task 53), when nothing on the page has it: print what this
+ * returns anywhere on the page. The link shows its own key alone.
+ */
+function resurrection_second_key(string $link, string $key): string {
+	return resurrection_made_last(static function (): void {}, static function () use ($link, $key): string {
+		global $accesskeys, $quickkeys;
+		if (!empty($accesskeys[strtolower($key)])) return "";
+		foreach ($quickkeys as $action) {
+			if ($action[0] !== "go" || preg_replace('/[?&]c=[0-9]+-[0-9]{6}\z/', "", (string)$action[1]) !== $link) continue;
+			$accesskeys[strtolower($key)] = 1;
+			$quickkeys[$key] = $action;
+			break;
+		}
+		return "";
+	});
+}
+
+/** What a button or a link of what to do next says: its words, and a second line under them, or ''. Plain text. */
+function resurrection_next_words(string $text, string $note = ""): string {
+	$text = trim(resurrection_plain_text($text));
+	return $note === "" ? resurrection_template_part("nextword", array("text"=>$text))
+		: resurrection_template_part("daytwo", array("text"=>$text, "note"=>trim(resurrection_plain_text($note))));
+}
+
 /** Where a page's one way on stands among its words, until page_footer() puts it there. */
 const RESURRECTION_PLACED_WAY = '<!--rz-way-on-->';
 
@@ -584,17 +722,43 @@ function resurrection_placed_way(callable $html): string {
 
 /** Name the first nav the caller of the small page, or of resurrection_placed_way(), added as its way out, for buildnavs() to hand over. */
 function resurrection_small_page_way(){
-	global $navbysection, $resurrection_small_page, $resurrection_way_out;
-	$before = $resurrection_small_page ?? $GLOBALS['resurrection_placed_way']['before'];
-	$resurrection_way_out = null;
-	foreach ($navbysection as $section=>$navs) {
+	global $resurrection_small_page, $resurrection_way_out;
+	$nav = resurrection_nav_since($resurrection_small_page ?? $GLOBALS['resurrection_placed_way']['before']);
+	$resurrection_way_out = $nav === null ? null : array('link'=>$nav[1], 'label'=>\Resurrection\Ui\WayOut::LEAVE);
+}
+
+/**
+ * The first nav with a text and an address of its own that the page added since $before, how many each section had then
+ * (array_map('count', $navbysection)), as addnav() took it; null with none. A blocked one is none, nor one that opens a popup.
+ *
+ * @param array<array-key, int> $before
+ * @return array<array-key, mixed>|null
+ */
+function resurrection_nav_since(array $before): ?array {
+	global $navbysection;
+	foreach (is_array($navbysection) ? $navbysection : array() as $section=>$navs) {
 		if (count_viable_navs($section) == 0) continue;
 		foreach (array_slice($navs, $before[$section] ?? 0) as $nav) {
 			if (!is_array($nav) || !is_string($nav[1] ?? null) || in_array($nav[1], array("", "!!!addraw!!!"), true) || !empty($nav[3]) || is_blocked($nav[1])) continue;
-			$resurrection_way_out = array('link'=>$nav[1], 'label'=>\Resurrection\Ui\WayOut::LEAVE);
-			return;
+			return $nav;
 		}
 	}
+	return null;
+}
+
+/**
+ * A nav's words as plain text, as the menu shows them: translated where the nav was added, its key and its colors dropped.
+ *
+ * @param array<array-key, mixed> $nav a nav as addnav() took it
+ */
+function resurrection_nav_words(array $nav): string {
+	global $navschema, $notranslate;
+	$values = is_array($nav[0]) ? array_values($nav[0]) : array($nav[0]);
+	$text = (string)array_shift($values);
+	if (!in_array(array($nav[0], $nav[1]), is_array($notranslate) ? $notranslate : array(), true)) $text = translate_inline($text, $navschema[$text] ?? false);
+	if ($values !== array()) $text = \Resurrection\Compatibility\LegacySprintf::format($text, $values);
+	if (substr($text, 1, 1) == "?") $text = substr($text, 2);
+	return trim(full_sanitize(holidayize(str_replace("__", "", $text), 'nav')));
 }
 
 /**
@@ -1208,9 +1372,21 @@ function creditslink(){
  * @return string
  */
 function resurrection_newday_text($details=false){
-	if ($details === false) $details = gametimedetails();
+	return sprintf(translate_inline("Next new day in %sh %sm", 'common'), ...resurrection_newday_left($details));
+}
+
+/**
+ * The whole hours and minutes to the next game day. With no $details the clock is read once a page, so that a page which
+ * says the time in its words (a loss, Maintenance task 53) says the one its footer shows.
+ *
+ * @param array<string, mixed>|false $details gametimedetails(), or false for the page's own time
+ * @return array{0: int, 1: int}
+ */
+function resurrection_newday_left($details=false): array {
+	static $page = null;
+	if ($details === false) $details = $page ??= gametimedetails();
 	$seconds = max(0, (int)secondstonextgameday($details) - (int)strtotime($details['now']));
-	return sprintf(translate_inline("Next new day in %sh %sm", 'common'), intdiv($seconds, 3600), intdiv($seconds % 3600, 60));
+	return array(intdiv($seconds, 3600), intdiv($seconds % 3600, 60));
 }
 
 /**
@@ -1269,9 +1445,8 @@ function resurrection_portrait_html(){
 	global $session;
 	require_once __DIR__ . '/../src/Ui/Art.php';
 	if (empty($session['user']['loggedin']) || empty($session['loggedin'])) return "";
-	list($race, $racename) = resurrection_charpanel_race((string)($session['user']['race'] ?? ''));
-	$racename = trim(full_sanitize($racename));
-	$portrait = resurrection_portrait_chosen(modulehook("playerportrait", array("kind"=>"race", "id"=>$race)), $race, $racename);
+	$racename = trim(full_sanitize(resurrection_charpanel_race((string)($session['user']['race'] ?? ''))[1]));
+	$portrait = resurrection_player_portrait();
 	if ($portrait === null) return "";
 	return templatereplace("portrait", array(
 		"src"=>htmlspecialchars($portrait['src'], ENT_QUOTES, "UTF-8"),
@@ -1281,6 +1456,22 @@ function resurrection_portrait_html(){
 		"name"=>htmlspecialchars(trim(full_sanitize((string)($session['user']['name'] ?? ''))), ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"),
 		"race"=>htmlspecialchars($racename, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"),
 	));
+}
+
+/**
+ * The signed-in player's portrait: the one a module chose for them (the `playerportrait` hook: a bought one), else their
+ * race's. The hook is asked once a page, for the header's portrait and the player's card in a fight (Maintenance task 52).
+ *
+ * @return array{src: string, alt: string, width: int, height: int}|null
+ */
+function resurrection_player_portrait(){
+	global $session;
+	static $asked = array();
+	list($race, $racename) = resurrection_charpanel_race((string)($session['user']['race'] ?? ''));
+	$racename = trim(full_sanitize($racename));
+	$key = (int)($session['user']['acctid'] ?? 0)."\n".$race;
+	if (!array_key_exists($key, $asked)) $asked[$key] = modulehook("playerportrait", array("kind"=>"race", "id"=>$race));
+	return resurrection_portrait_chosen($asked[$key], $race, $racename);
 }
 
 /**
@@ -1301,19 +1492,92 @@ function resurrection_portrait_chosen($chosen, string $race, string $racename){
 }
 
 /**
+ * A key for a form's button (Maintenance task 52), as an attribute to put in its <button> tag: "F" presses it as a click
+ * does, so the same form goes with the same token, and the button shows the key before its words as the menu shows a
+ * link's. page_footer() gives the key out (resurrection_button_keys()): a key a link on the page has stays the link's, and
+ * the button has no key then. One letter or digit, or * (Maintenance task 53: 1.1.2's key for the suicidal search);
+ * anything else is no key.
+ *
+ * @return string " data-rz-key=\"F\"" or ""
+ */
+function resurrection_button_key(string $key): string {
+	return preg_match('/\A[A-Za-z0-9*]\z/', $key) === 1 ? ' data-rz-key="'.strtoupper($key).'"' : '';
+}
+
+/**
+ * A form that is sent once from a page (Maintenance task 52), as an attribute to put in its <button> tag: a second press, tap
+ * or key while the next page loads does nothing (assets/ui/behaviors.js). Every form of a fight's screen is one without it.
+ */
+function resurrection_button_once(): string {
+	return ' data-rz-once';
+}
+
+/**
+ * Hold a key for a button this page makes last (Maintenance task 53): no link of the page takes it, as 1.1.2 gave the
+ * forest's searches their keys before the links under them. One a link has already stays the link's.
+ */
+function resurrection_hold_key(string $key): void {
+	global $accesskeys, $resurrection_held_keys;
+	if (!empty($accesskeys[strtolower($key)])) return;
+	$accesskeys[strtolower($key)] = 1;
+	$resurrection_held_keys[strtoupper($key)] = true;
+}
+
+/**
+ * The page with its buttons' keys given out: each button that asks for one (resurrection_button_key()) and gets it says so
+ * to a screen reader and has the key's badge, and the key is in the page's data (resurrection_nav_keys()). A key a link
+ * has, or a button before it, is taken; one held for a button (resurrection_hold_key()) is not.
+ */
+function resurrection_button_keys(string $html): string {
+	global $accesskeys, $quickkeys, $resurrection_pressed_keys, $resurrection_held_keys;
+	$resurrection_pressed_keys = array();
+	if (strpos($html, ' data-rz-key="') === false) return $html;
+	$taken = array();
+	foreach (is_array($accesskeys) ? $accesskeys : array() as $key=>$on) {
+		if ($on && !isset($resurrection_held_keys[strtoupper((string)$key)])) $taken[strtoupper((string)$key)] = true;
+	}
+	foreach (is_array($quickkeys) ? $quickkeys : array() as $key=>$action) $taken[strtoupper((string)$key)] = true;
+	return (string)preg_replace_callback('/(<button\b[^>]*?) data-rz-key="([A-Z0-9*])"([^>]*>)/', static function (array $button) use (&$taken): string {
+		global $resurrection_pressed_keys;
+		list(, $before, $key, $after) = $button;
+		if (isset($taken[$key])) return $before.$after;
+		$taken[$key] = true;
+		$resurrection_pressed_keys[] = $key;
+		return $before.' data-rz-key="'.$key.'" aria-keyshortcuts="'.$key.'"'.$after.'<span class="rz-key" aria-hidden="true">'.$key.'</span>';
+	}, $html);
+}
+
+/**
+ * One of the template's parts, filled in one pass, so that a value is never read as a tag. A host's own copy of an older
+ * template lacks the newer parts: each one it lacks is the safe frame's, and the page is whole (Maintenance task 52).
+ *
+ * @param array<string, string> $values HTML
+ */
+function resurrection_template_part(string $name, array $values): string {
+	global $template;
+	require_once __DIR__ . '/../src/Ui/SafeFrame.php';
+	$part = $template[$name] ?? \Resurrection\Ui\SafeFrame::parts()[$name];
+	$tags = array();
+	foreach ($values as $key => $value) $tags['{'.$key.'}'] = $value;
+	return rtrim(strtr($part, $tags), "\n");
+}
+
+/**
  * The page's hotkeys as data, in the order the navs were added: [key, "go", url] follows the link,
- * [key, "open", url] opens it in a new window, [key, "popup", url, name, features] opens it as popup() does. The key is
+ * [key, "open", url] opens it in a new window, [key, "popup", url, name, features] opens it as popup() does; then
+ * [key, "press"] presses the page's button that has it (Maintenance task 52). The key is
  * uppercase, as 1.1.2's script compared it; the URL is the link's own, without HTML escaping (Phase 5 task 6).
  *
  * @return list<list<string>>
  */
 function resurrection_nav_keys(){
-	global $quickkeys;
+	global $quickkeys, $resurrection_pressed_keys;
 	$keys = array();
 	foreach ($quickkeys as $key => $action) {
 		if (!is_array($action)) continue;
 		$keys[] = array_merge(array(strtoupper((string)$key)), array_map('strval', $action));
 	}
+	foreach ($resurrection_pressed_keys ?? array() as $key) $keys[] = array((string)$key, 'press');
 	return $keys;
 }
 

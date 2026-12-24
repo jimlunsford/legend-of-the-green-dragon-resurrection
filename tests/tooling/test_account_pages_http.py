@@ -396,11 +396,9 @@ class AccountPagesHttpTests(unittest.TestCase):
         else:
             status, _, forest = client.request(self.link(village, 'forest.php'))
             self.assertEqual(200, status, text(forest)[:800])
-            status, _, left = client.request(self.link(forest, 'forest.php?op=search'))
-            if 'action="forest.php?op=search' in left:
-                action = html.unescape(re.search(r'action="(forest\.php\?op=search[^"]*)"', left).group(1))
-                hidden = dict(re.findall(r'<input type="hidden" name="([a-z_]+)" value="([^"]*)"', left))
-                status, _, left = client.request(action, hidden)
+            # The forest's first search, a form of its page (maintenance task 53).
+            action, search = re.search(r'<form method="POST" action="(forest\.php\?op=search)"[^>]*>(.*?)</form>', forest, re.S).groups()
+            status, _, left = client.request(action, dict(re.findall(r'<input type="hidden" name="([a-z_]+)" value="([^"]*)"', search)))
             self.assertNotEqual('', self.query('SELECT badguy FROM accounts WHERE acctid=?', [acctid])[0]['badguy'], text(left)[:800])
         self.assertEqual(200, status, text(left)[:800])
         before = self.row(acctid)
