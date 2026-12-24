@@ -586,7 +586,9 @@ form on such a page.
   No password is in `$_POST` then.
 - `check-create`, when every field of the form is right: `name`, `email` and `sex`. Set `blockaccount` to refuse the sign-up.
   Since this task your reason in `msg` is shown over the form, as in 1.1.2: text with its color codes, never HTML, so
-  translate it first. Without `msg`, or with an empty one, the player reads one sentence that names no reason.
+  translate it first. Without `msg`, or with an empty one, the player reads one sentence that names no reason. The game's
+  sign-up limit (`signup_hourly`) is asked before it (maintenance task 84): the hook isn't called once the limit is reached,
+  and a sign-up it refuses counts.
 - `process-create`, when the account is made: the same with `acctid`. The account is read again after it, so what you change
   in its row is what signs in.
 - `check-login`, then `player-login`: a good sign-up now signs the player in at once, as `login.php` does

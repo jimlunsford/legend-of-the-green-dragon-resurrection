@@ -649,6 +649,36 @@ class FightPageHttpTests(unittest.TestCase):
                     name = plain(re.sub(r'`.', '', foe['creaturename']))
                     self.assertSlain(client, kind, body, before, [(name, 1)], name)
 
+    def test_the_page_the_news_and_the_taunt_name_the_foe_that_struck_the_last_blow(self):
+        """A loss to three foes who all stand, each of them the one that kills in turn (maintenance task 84): the page's heading, the
+        news and the taunt under its line are his, by name and by weapon."""
+        names, weapons = ('First Foe', 'Second Foe', 'Third Foe'), ('a rusty rake', 'a bent spoon', 'a wet sock')
+        taunts = self.query('SELECT tauntid,taunt FROM taunts')
+        self.query('UPDATE taunts SET taunt=?', ['`5"`6You stood no chance against %X`5," laughs %W`5 at %w`5.'])
+        try:
+            for instant, kind, killer in ((instant, kind, killer) for instant in (0, 1) for kind in ('forest', 'road') for killer in range(3)):
+                with self.subTest(instant=instant, kind=kind, killer=names[killer]):
+                    self.setting('instantexp', instant)
+                    login = f'Taunted{instant}{kind}{killer}'
+                    client = self.player(login)
+                    foes = [self.foe(ETTIN, 90, 90, creaturename=name, creatureweapon=weapon, creatureattack=10 ** 6 if place == killer else 1, istarget=place == killer)
+                            for place, (name, weapon) in enumerate(zip(names, weapons))]
+                    self.stored_fight(client, kind, *foes, hitpoints=400, attack=1, gold=10, experience=7000)
+                    page = self.show(client, KINDS[kind][2])
+                    before = self.row(client)
+                    _, body = self.press(client, page, FIGHT[kind])
+                    self.assertSlain(client, kind, body, before, [(name, 90) for name in names], names[killer])
+                    self.assertEqual(f'Level 8 · {weapons[killer]}', cards(body)[1 + killer]['sub'])
+                    news, = self.query('SELECT newstext,arguments FROM news WHERE accountid=?', [client.acctid])
+                    where = 'in the forest' if kind == 'forest' else 'travelling to Qexelcrag'
+                    self.assertEqual(("`%%s`5 has been slain %s by %s.`n%s", ['Farmboy ' + login, where, names[killer], [True, 'taunts', '`5"`6You stood no chance against %s`5," laughs %s`5 at %s`5.',
+                                      weapons[killer], names[killer], f'`^Farmboy {login}`^']]), (news['newstext'], list(self.read(news['arguments']))))
+                    self.assertIn(f'Farmboy {login} has been slain {where} by {names[killer]}. " You stood no chance against {weapons[killer]}," laughs {names[killer]} at Farmboy {login}.',
+                                  said(self.show(client, 'news.php')))
+        finally:
+            for row in taunts:
+                self.query('UPDATE taunts SET taunt=? WHERE tauntid=?', [row['taunt'], row['tauntid']])
+
     def test_after_a_win_the_cards_are_the_fights(self):
         for kind in KINDS:
             with self.subTest(kind=kind):

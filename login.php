@@ -17,6 +17,8 @@ require_once 'lib/sign_in.php';
 
 use Resurrection\Http\Input;
 
+// The name 1.1.2 kept this page's words under (its login.php, 11), so that a host's translation is found (maintenance task 84).
+tlschema('login');
 try {
     $op = Input::choice($_GET, 'op', ['', 'logout'], '');
     if ($op === 'logout') {
@@ -122,7 +124,7 @@ try {
         resurrection_signin_record(RESURRECTION_SIGNIN_FAILED, $name);
         // The message is carried to the sign-in page, so this request keeps a session (Maintenance task 2).
         resurrection_session_keep();
-        $session['message'] = '`4Error, your login was incorrect`0';
+        $session['message'] = translate_inline('`4Error, your login was incorrect`0');
         // home.php links to password recovery beside this message while account mail is on (Phase 6 task 13b).
         $session['login_incorrect'] = true;
         header('Location: index.php', true, 303);

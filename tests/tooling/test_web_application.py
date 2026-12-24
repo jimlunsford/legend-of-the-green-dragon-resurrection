@@ -1093,7 +1093,8 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
             # Two separately rendered tabs each have a valid intent. Exactly one wins.
             f['prepare']();first,_=f['forms']();second,_=f['forms']();self.assertEqual(200,f['request'](data=first['hp'])[0]);after=f['state']()
             self.assertEqual(409,f['request'](data=second['at'])[0]);self.assertEqual(after,f['state']())
-            for encoded in ['broken','b:0;',f['encode'](['hp','at']),f['encode']([None]),f['encode']([1]),f['encode']([[]]),f['encode']({'bad':'hp'})]:
+            # More points than kills is no broken history (maintenance task 84): test_new_day_http.py has it.
+            for encoded in ['broken','b:0;',f['encode']([None]),f['encode']([1]),f['encode']([[]]),f['encode']({'bad':'hp'})]:
                 f['prepare'](dragonpoints=encoded);before=f['state']()
                 status,body=f['request']();self.assertEqual(409,status,body[:1000]);self.assertEqual(before,f['state']())
                 self.assertNotIn('name="setrace"',body)

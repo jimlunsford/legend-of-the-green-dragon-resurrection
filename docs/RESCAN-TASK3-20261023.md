@@ -147,7 +147,7 @@ of the account is shown or editable: this is not a raw editor. The code is `lib/
 A stored fight is judged by the route that continues it, chosen from the fight itself: `options.type` names it
 (`forest`: `ForestCombatState::read()`; `dragon`: `DragonCombatState::read()`; `pvp`: `PvpState::read()` for this account;
 `graveyard`: the Graveyard route's check, `GraveyardCombatState::read()` with the player's state and the creature it names;
-`train`: the Training route's check, the master for the player's level, the challenge made and the experience to train,
+`train`: the Training route's check, the master for the player's level and the challenge made (maintenance task 84),
 then `TrainingCombatState::read()`, with its 1.1.2 upgrade). A creature stored without the envelope is 1.1.2's Dragon
 shape, which only the Dragon reads; a pending Dragon victory is checked by `DragonCombatState::victory()`. A fight no
 route reads fails. The Graveyard and Training checks were already in `lib/graveyard_combat.php` and
@@ -349,6 +349,7 @@ are not listed.
 | `hof.php` | `$superusermask` | 1 | server | The constant `SU_HIDE_FROM_LEADERBOARD`. |
 | `home.php` | `$newplayer` | 1 | server | `(int)` of the `newestplayer` setting. |
 | `home.php` | `date("Y-m-d H:i:s",strtotime("-".getsetting("LOGINTIMEOUT",900)." seconds"))` | 1 | server | `date()` output: digits, dashes, colons and a space only. |
+| `lib/abuse_limits.php` | `db_identifier(db_prefix('account_mail_log'))` | 1 | server | `db_identifier()` of a fixed table name (a sign-up's own row, taken back when its account's stands in its place, maintenance task 84); the row's number is bound. |
 | `lib/account_mail.php` | `$log` | 2 | server | `db_identifier(db_prefix('account_mail_log'))`: the Account mail status's last test mail and 24-hour counts; the time is bound. |
 | `lib/account_mail.php` | `$tokens` | 2 | server | `db_identifier(db_prefix('account_tokens'))`: a token's lookup by its hash and its open count; the hash, the times and the cap are bound. |
 | `lib/account_mail.php` | `$where` | 2 | server | The WHERE clause `resurrection_account_mail_limit_rows()` joins from fixed predicates chosen by the constant `RESURRECTION_ACCOUNT_MAIL_LIMITS` row, for the limit's count and its wait; the times, purposes, keys and account ID are bound. |
@@ -367,7 +368,7 @@ are not listed.
 | `lib/account_verify.php` | `$accounts` | 4 | server | `db_identifier(db_prefix('accounts'))`: the confirmation's reads and updates of the account (task 13c); the account ID, the addresses and `authversion` are bound. |
 | `lib/account_verify.php` | `$tokens` | 4 | server | `db_identifier(db_prefix('account_tokens'))`: the change request's companion row and the confirmation's lookup and use of it; the hash, the address, the account ID, the token ID and the times are bound. |
 | `lib/account_verify.php` | `db_identifier(db_prefix('account_tokens'))` | 2 | server | `db_identifier()` of a fixed table name (retiring an account's live tokens of fixed purposes, the confirmation page's token lookup). |
-| `lib/account_verify.php` | `db_identifier(db_prefix('accounts'))` | 6 | server | `db_identifier()` of a fixed table name (the verify mail's and the change request's account read, the change's lock and update, the duplicate address check). |
+| `lib/account_verify.php` | `db_identifier(db_prefix('accounts'))` | 7 | server | `db_identifier()` of a fixed table name (the verify mail's and the change request's account read, the change's read before its lock, since maintenance task 84, its lock and update, the duplicate address check). |
 | `lib/account_verify.php` | `implode(',', array_fill(0, count($purposes), '?'))` | 1 | server | One `?` placeholder per purpose of a fixed list given in the code; the purposes themselves are bound. |
 | `lib/char_expiration.php` | `$verified` | 1 | server | A fixed condition literal in the function, added while account mail is on (task 13c, F3): only verified addresses get the expiration warning. |
 | `lib/gamelog_view.php` | `$where` | 1 | server | Maintenance task 17: the fixed `WHERE` of `resurrection_game_log_where()` without the category, for the category counts; its values are bound. |

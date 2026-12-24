@@ -588,6 +588,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT54B-20261224.md](history/maintenance/MAINT54B-20261224.md): maintenance task 54b, a player's fight goes on to its end:
   what holds a player's fight, what a win and a loss settle against, an opponent who is playing, a loss with instant
   experience on, the page for lost links, the choices the brief left open and the tests (2026-12-24).
+- [MAINT84-20261224.md](history/maintenance/MAINT84-20261224.md): maintenance task 84, eight small fixes: the limits on signing
+  up and on changing an address asked first, a master's fight, more Dragon Points than kills, the reminder, two names for a
+  translation, the taunt, the debug log, every way a sign-up and a change of address can end, and the tests (2026-12-24).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

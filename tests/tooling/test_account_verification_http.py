@@ -333,7 +333,7 @@ class AccountVerificationHttpTests(unittest.TestCase):
         self.assertEqual(429, status)
         wait = int(headers['Retry-After'])
         self.assertTrue(3000 <= wait <= 3600, wait)
-        self.assertIn('Your account was not created: too many accounts were made from your address in the last hour. Try again in '
+        self.assertIn('Your account was not created: too many sign-ups came from your network in the last hour. Try again in '
                       + str((wait + 59) // 60) + ' minutes. Nothing was changed.', said(page))
         self.assertEqual([], self.query("SELECT acctid FROM accounts WHERE login='VerifySignupSix'"))
         self.assertEqual('', self.error_log.read_text(errors='replace').strip())
@@ -362,7 +362,7 @@ class AccountVerificationHttpTests(unittest.TestCase):
             self.assertNotIn(PASSWORD, body)
             wait = int(headers['Retry-After'])
             self.assertTrue(3000 <= wait <= 3600, wait)
-            self.assertIn('Your account was not created: too many accounts were made from your address in the last hour. Try again in '
+            self.assertIn('Your account was not created: too many sign-ups came from your network in the last hour. Try again in '
                           + str((wait + 59) // 60) + ' minutes. Nothing was changed.', said(body))
             # create.php's own way on, its sign-in link, as before.
             self.assertRegex(body, r'<a href="index\.php(?:\?c=[0-9a-z-]+)?"[^>]*class="rz-navitem nav"')
@@ -579,6 +579,79 @@ class AccountVerificationHttpTests(unittest.TestCase):
         self.assertExpired(Client(self.port).request('account.php?op=open&t=' + token2), 'after a sign-in')
         self.assertEqual(('verifychange-new@example.org', 'verifychange-new@example.org', ''), self.address(acctid))
         self.assertNoSecret([token, token2, PASSWORD])  # and the current password the change needed
+        self.assertEqual('', self.error_log.read_text(errors='replace').strip())
+
+    # A change of address: its limit, three a day for an account ---------------------------------------------------------
+
+    def change(self, client, acctid, new, password=PASSWORD):
+        """Preferences' own form, opened and sent: (its status, its headers, its page, the line over the section)."""
+        status, headers, prefs = self.page(client, acctid, 'prefs.php')
+        self.assertPage(status, headers, prefs)
+        status, headers, page = client.request('prefs.php?op=changeemail', {**fields(prefs, 'prefs.php?op=changeemail'), 'newemail': new, 'emailpassword': password})
+        self.assertPage(status, headers, page)
+        return status, headers, page, html.unescape(re.search(r'<p class="rz-setting-refused" role="status">(.*?)</p>', page).group(1))
+
+    def tries(self, acctid):
+        """The rows an account's changes of address left, in their order."""
+        return [row['result'] for row in self.query("SELECT result FROM account_mail_log WHERE purpose='email-request' AND acctid=? ORDER BY eventid", [acctid])]
+
+    def without_the_clock(self, page):
+        """A page of Preferences without its tokens and its clocks: the count in a link's address holds the second it was made in, two
+        of the options show the time as the player has it written, and the footer has the time to the new day."""
+        page = re.sub(r'(name=[\'"](?:csrf|action)_token[\'"] value=[\'"])[a-f0-9]+', r'\1', page)
+        page, times = re.subn(r'\[[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}[ap]m\]', '[]', re.sub(r'c=[0-9]+-[0-9]{6}', 'c=', page))
+        page, footers = re.subn(r'<span class="rz-newday">[^<]*</span>', '', page)
+        self.assertEqual((3, 1), (times, footers))
+        return page
+
+    USED, OVER = 'That address cannot be used.', 'Too many address changes were asked for this account. Try again later.'
+    SENT = 'A link to confirm the new address is on its way to it. Your address changes only when you open the link and confirm it.'
+
+    def test_a_change_of_address_asks_its_limit_first_and_every_try_from_there_counts(self):
+        """Maintenance task 84: the password and the new address are looked at, then the limit is asked, then blockdupeemail, with
+        account mail on and off."""
+        self.account('VerifyTriesOther', emailaddress='verifytries-used@example.org')
+        for mode, done in (('1', self.SENT), ('0', 'Your email address has been changed. It is not verified.')):
+            with self.subTest(account_mail=mode):
+                self.setting('blockdupeemail', '1')
+                self.setting('account_mail', mode)
+                login = 'VerifyTries' + mode
+                acctid, own = self.account(login), login.lower() + '@example.org'
+                client, status, _ = self.sign_in(login, PASSWORD)
+                self.assertEqual(303, status)
+                # What counts for nothing: a wrong password, no address, the player's own, and removing it.
+                for address in ('verifytries-used@example.org', ''):
+                    self.assertEqual('Address change rejected. Check your current password.', self.change(client, acctid, address, 'Not the synthetic password')[3])
+                self.assertEqual('That is not a valid email address.', self.change(client, acctid, 'not an address')[3])
+                self.assertEqual('That is already your address.', self.change(client, acctid, own.upper())[3])
+                self.assertEqual('That is not a valid email address.' if mode == '1' else 'Your email address has been removed.', self.change(client, acctid, '')[3])
+                self.assertEqual([], self.tries(acctid))
+                self.query('UPDATE accounts SET emailaddress=? WHERE acctid=?', [own, acctid])
+                # A free address after two that another account has goes through, and is the day's third.
+                for count in (1, 2):
+                    self.assertEqual(self.USED, self.change(client, acctid, 'verifytries-used@example.org')[3])
+                    self.assertEqual(['counted'] * count, self.tries(acctid))
+                self.assertEqual(done, self.change(client, acctid, f'verifytries-new{mode}@example.org')[3])
+                self.assertEqual(['counted'] * 3, self.tries(acctid))
+                self.assertEqual(self.OVER, self.change(client, acctid, 'verifytries-more@example.org')[3])
+                # With the rows a day old it is open again: three that another account has.
+                self.query('UPDATE account_mail_log SET date=DATE_SUB(date,INTERVAL 1 DAY) WHERE acctid=?', [acctid])
+                self.query('UPDATE accounts SET emailaddress=? WHERE acctid=?', [own, acctid])
+                self.query('DELETE FROM account_tokens')
+                self.mail.clear()
+                for _ in range(3):
+                    self.assertEqual(self.USED, self.change(client, acctid, 'verifytries-used@example.org')[3])
+                # From then on the page, its status and its headers are one, but for the tokens and the clock, whether another account
+                # has the address or not; and nothing changes.
+                answers = []
+                for address in ('verifytries-used@example.org', 'verifytries-free@example.org'):
+                    status, headers, page, line = self.change(client, acctid, address)
+                    self.assertEqual(self.OVER, line)
+                    answers.append((status, [(name, value) for name, value in headers.items() if name != 'Date'], self.without_the_clock(page)))
+                self.assertEqual(answers[0], answers[1])
+                self.assertEqual(['counted'] * 3 + ['limited'] + ['counted'] * 3 + ['limited'] * 2, self.tries(acctid))
+                self.assertEqual((own, '', ''), self.address(acctid))
+                self.assertEqual(([], []), (self.query('SELECT tokenid FROM account_tokens'), self.mail.raw()))
         self.assertEqual('', self.error_log.read_text(errors='replace').strip())
 
     def test_requirevalidemail_in_game_settings(self):

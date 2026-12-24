@@ -20,4 +20,6 @@ if ($resurrection_train_refusal !== null) {
     http_response_code($resurrection_train_refusal[0]); exit($resurrection_train_refusal[1]);
 }
 require_once __DIR__ . '/lib/training_combat.php';
+// The name 1.1.2 kept this page's words under (its train.php, 15), so that a host's translation is found (maintenance task 84).
+tlschema('train');
 resurrection_training();

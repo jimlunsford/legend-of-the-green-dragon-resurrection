@@ -12,7 +12,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * - Sign-up (4.1, decision 4): while requirevalidemail is effectively on, an account is made with emailvalidation
  *   'rz-pending' and cannot sign in while account mail is on until it is confirmed. After a correct password the
  *   refusal offers to send the link again, behind a 10-minute grant from that sign-in.
- * - The email change (4.2, F2): the current password, a valid new address and blockdupeemail. While account mail is on,
+ * - The email change (4.2, F2): the current password, a valid new address, the account's three tries a day and
+ *   blockdupeemail, asked in that order with account mail on and off (maintenance task 84). While account mail is on,
  *   nothing changes until the link mailed to the new address is confirmed; a notice goes to the old verified address,
  *   naming neither the new address nor any link, when it is asked and when it is done. The token is bound to the new
  *   address (where its mail goes), and a companion row, purpose 'email-from', holds the address the account had when
@@ -88,10 +89,11 @@ function resurrection_account_verify_send(int $acctid, ?int $now = null): string
 }
 
 /**
- * The checks every address change makes (4.2, F2): the current password, then the new address. Returns null when the
- * change may go ahead, else the refusal: password, invalid, same, taken (blockdupeemail) or required (requireemail and
- * an empty address). An empty new address (removing it) is allowed only while account mail is off.
- * @param array<string, mixed> $account the row with acctid, password and emailaddress
+ * The checks every address change makes first (4.2, F2): the current password, then the new address. Returns null when
+ * they pass, else the refusal: password, invalid, same or required (requireemail and an empty address). An empty new
+ * address (removing it) is allowed only while account mail is off. A refusal here counts for nothing; the limit and
+ * then blockdupeemail follow (the two functions below).
+ * @param array<string, mixed> $account the row with password and emailaddress
  */
 function resurrection_account_email_change_refusal(array $account, #[\SensitiveParameter] mixed $password, string $new, bool $mailOn): ?string {
     if (!is_string($password) || $password === '' || !\Resurrection\Security\Passwords::verify($password, (string)$account['password'])) return 'password';
@@ -100,26 +102,50 @@ function resurrection_account_email_change_refusal(array $account, #[\SensitiveP
         return (int)getsetting('requireemail', 0) === 1 ? 'required' : (((string)$account['emailaddress'] === '') ? 'same' : null);
     }
     if (!resurrection_mail_address_valid($new)) return 'invalid';
-    if (strtolower($new) === strtolower((string)$account['emailaddress'])) return 'same';
-    if ((int)getsetting('blockdupeemail', 0) === 1) {
-        $taken = db_query('SELECT acctid FROM ' . db_identifier(db_prefix('accounts')) . ' WHERE LOWER(emailaddress)=LOWER(?) AND acctid<>? LIMIT 1', true, [$new, (int)$account['acctid']]);
-        if ($taken !== []) return 'taken';
-    }
-    return null;
+    return strtolower($new) === strtolower((string)$account['emailaddress']) ? 'same' : null;
 }
 
 /**
- * Change the address at once (account mail off, 4.2): the current password, the anchored validator and blockdupeemail;
- * the account is left unverified, and every live verify and change link of the account dies. Returns changed or the
- * refusal (see resurrection_account_email_change_refusal()).
+ * Whether an account has had its changes of address for today: three (email-account-day, lib/account_mail.php), with
+ * account mail on and off (maintenance task 84). Asked once the checks above have passed and before anything else is. A
+ * change it lets through is counted here, whatever becomes of it, so the caller has no transaction open: the row stays when
+ * the change does not happen. A refusal has a "limited" row, which counts for nothing.
+ */
+function resurrection_account_email_change_limited(int $acctid, int $now): bool {
+    $limited = resurrection_account_mail_limited('email-request', $acctid, '', $now) !== null;
+    resurrection_account_mail_log('email-request', $limited ? 'limited' : 'counted', $acctid, '', $now);
+    return $limited;
+}
+
+/** Whether blockdupeemail refuses an address for this account: another one has it. */
+function resurrection_account_email_change_taken(int $acctid, string $new): bool {
+    return $new !== '' && (int)getsetting('blockdupeemail', 0) === 1
+        && db_query('SELECT acctid FROM ' . db_identifier(db_prefix('accounts')) . ' WHERE LOWER(emailaddress)=LOWER(?) AND acctid<>? LIMIT 1', true, [$new, $acctid]) !== [];
+}
+
+/**
+ * Change the address at once (account mail off, 4.2): the current password, the anchored validator, the limit and
+ * blockdupeemail; the account is left unverified, and every live verify and change link of the account dies. The limit is
+ * asked, and the change counted, before the account is locked, once the first checks pass; under the lock they are all made
+ * again, on the account as it is then. Removing the address asks no limit and counts for nothing. Returns changed, limited
+ * or the refusal (see resurrection_account_email_change_refusal()), or taken.
  */
 function resurrection_account_email_change_now(int $acctid, #[\SensitiveParameter] mixed $password, string $new, ?int $now = null): string {
+    $now ??= time();
+    if ($new !== '') {
+        $rows = db_query('SELECT password,emailaddress FROM ' . db_identifier(db_prefix('accounts')) . ' WHERE acctid=?', true, [$acctid]);
+        if (count($rows) !== 1) throw new DomainException('Account removed.');
+        $refusal = resurrection_account_email_change_refusal($rows[0], $password, $new, false);
+        if ($refusal !== null) return $refusal;
+        if (resurrection_account_email_change_limited($acctid, $now)) return 'limited';
+    }
     $connection = $GLOBALS['dbinfo']['connection'];
     $connection->beginTransaction();
     try {
         $rows = db_query('SELECT acctid,password,emailaddress,authversion FROM ' . db_identifier(db_prefix('accounts')) . ' WHERE acctid=? FOR UPDATE', true, [$acctid]);
         if (count($rows) !== 1) throw new DomainException('Account removed.');
-        $refusal = resurrection_account_email_change_refusal($rows[0], $password, $new, false);
+        $refusal = resurrection_account_email_change_refusal($rows[0], $password, $new, false)
+            ?? (resurrection_account_email_change_taken($acctid, $new) ? 'taken' : null);
         if ($refusal !== null) { $connection->rollBack(); return $refusal; }
         db_query('UPDATE ' . db_identifier(db_prefix('accounts')) . " SET emailaddress=?,emailverified='' WHERE acctid=? AND authversion=?", true,
             [$new, $acctid, (int)$rows[0]['authversion']]);
@@ -134,10 +160,11 @@ function resurrection_account_email_change_now(int $acctid, #[\SensitiveParamete
 }
 
 /**
- * Ask for an address change while account mail is on (4.2): nothing changes yet. After the checks and the limits, an
- * email token (24 hours) for the new address and its companion row holding the current address replace any earlier
- * request; the link goes to the new address, and a notice (no new address, no link) to the old address if it is
- * verified. Returns: off, the refusal (see resurrection_account_email_change_refusal()), limited, sent or refused.
+ * Ask for an address change while account mail is on (4.2): nothing changes yet. After the checks, the account's limit,
+ * blockdupeemail and the mail's own limits, an email token (24 hours) for the new address and its companion row holding
+ * the current address replace any earlier request; the link goes to the new address, and a notice (no new address, no
+ * link) to the old address if it is verified. Returns: off, the refusal (see
+ * resurrection_account_email_change_refusal()), limited, taken, sent or refused.
  */
 function resurrection_account_email_change_request(int $acctid, #[\SensitiveParameter] mixed $password, string $new, ?int $now = null): string {
     $now ??= time();
@@ -147,11 +174,8 @@ function resurrection_account_email_change_request(int $acctid, #[\SensitivePara
     $account = $rows[0];
     $refusal = resurrection_account_email_change_refusal($account, $password, $new, true);
     if ($refusal !== null) return $refusal;
-    if (resurrection_account_mail_limited('email-request', $acctid, '', $now) !== null) {
-        resurrection_account_mail_log('email-request', 'limited', $acctid, '', $now);
-        return 'limited';
-    }
-    resurrection_account_mail_log('email-request', 'counted', $acctid, '', $now);
+    if (resurrection_account_email_change_limited($acctid, $now)) return 'limited';
+    if (resurrection_account_email_change_taken($acctid, $new)) return 'taken';
     if (resurrection_account_mail_limited('email', $acctid, $new, $now) !== null) {
         resurrection_account_mail_log('email', 'limited', $acctid, '', $now);
         return 'limited';

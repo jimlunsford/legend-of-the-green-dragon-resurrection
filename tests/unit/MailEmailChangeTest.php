@@ -24,6 +24,7 @@ final class MailEmailChangeTest extends TestCase
     /** @var list<int> */
     private array $made = [];
     private ?string $savedDupe = null;
+    private ?string $savedRequired = null;
 
     public static function setUpBeforeClass(): void
     {
@@ -41,6 +42,7 @@ final class MailEmailChangeTest extends TestCase
             $this->made = [];
         }
         if ($this->savedDupe !== null) { self::settings(['blockdupeemail' => $this->savedDupe === '' ? null : $this->savedDupe]); $this->savedDupe = null; }
+        if ($this->savedRequired !== null) { self::settings(['requireemail' => $this->savedRequired === '' ? null : $this->savedRequired]); $this->savedRequired = null; }
         $this->restoreAccountMailFixture();
         parent::tearDown();
     }
@@ -243,9 +245,78 @@ final class MailEmailChangeTest extends TestCase
         try { resurrection_account_confirm($grant); self::fail('Confirmed an address another account now holds.'); }
         catch (\DomainException $error) { self::assertSame('Expired link.', $error->getMessage()); }
         self::assertSame(['changedupe@example.org', 'changedupe@example.org'], self::address($id));
-        // With blockdupeemail off, the same address is allowed.
+        // With blockdupeemail off, the same address is allowed: not today, since the three tries above were the day's
+        // (maintenance task 84), and once they are a day old.
         self::settings(['blockdupeemail' => 0]);
+        self::assertSame(['limited', []], $this->request($id, self::PASSWORD, 'taken@example.org'));
+        db_query('UPDATE account_mail_log SET date=? WHERE acctid=?', true, [date('Y-m-d H:i:s', time() - 86400), $id]);
         self::assertSame('sent', $this->request($id, self::PASSWORD, 'taken@example.org')[0]);
+    }
+
+    /** What the account's tries left in the log, in their order: the results of its email-request rows. */
+    private static function tries(int $acctid): array
+    {
+        return array_column(db_query("SELECT result FROM account_mail_log WHERE purpose='email-request' AND acctid=? ORDER BY eventid", true, [$acctid]), 'result');
+    }
+
+    public function testTheLimitIsAskedAfterTheFirstChecksAndEveryTryFromThereCounts(): void
+    {
+        $this->on();
+        $this->savedDupe = (string)(db_query("SELECT value FROM settings WHERE setting='blockdupeemail'")[0]['value'] ?? '');
+        $this->savedRequired = (string)(db_query("SELECT value FROM settings WHERE setting='requireemail'")[0]['value'] ?? '');
+        self::settings(['blockdupeemail' => 1]);
+        $this->account('ChangeTriesOther', ['emailaddress' => 'tries-used@example.org']);
+        foreach ([1, 0] as $mail) {
+            self::settings(['account_mail' => $mail]);
+            $id = $this->account('ChangeTries' . $mail);
+            $own = ["changetries$mail@example.org", "changetries$mail@example.org"];
+            $change = fn (string $password, string $new): string => $mail ? $this->request($id, $password, $new)[0] : resurrection_account_email_change_now($id, $password, $new);
+            // What the checks before the limit refuse counts for nothing.
+            foreach (['tries-used@example.org', ''] as $address) self::assertSame('password', $change('Not the synthetic password', $address));
+            self::assertSame($own, self::address($id), 'Removing it needs the password too.');
+            self::assertSame('invalid', $change(self::PASSWORD, 'not an address'));
+            self::assertSame('same', $change(self::PASSWORD, strtoupper($own[0])));
+            self::settings(['requireemail' => 1]);
+            self::assertSame($mail ? 'invalid' : 'required', $change(self::PASSWORD, ''));
+            self::settings(['requireemail' => 0]);
+            self::assertSame([], self::tries($id));
+            // From the limit on every try has its row, whatever becomes of it, and the row stays.
+            self::assertSame('taken', $change(self::PASSWORD, 'Tries-Used@example.org'));
+            self::assertSame(['counted'], self::tries($id));
+            db_query("ALTER TABLE accounts ADD CONSTRAINT fixture_tries CHECK (emailaddress <> 'tries-broken@example.org')");
+            db_query("ALTER TABLE account_tokens ADD CONSTRAINT fixture_tries_token CHECK (address <> 'tries-broken@example.org')");
+            try {
+                if ($mail) resurrection_account_email_change_request($id, self::PASSWORD, 'tries-broken@example.org');
+                else $change(self::PASSWORD, 'tries-broken@example.org');
+                self::fail('The change went through.');
+            } catch (\RuntimeException $error) {
+                self::assertSame('Database operation failed.', $error->getMessage());
+            } finally {
+                db_query('ALTER TABLE accounts DROP CONSTRAINT fixture_tries');
+                db_query('ALTER TABLE account_tokens DROP CONSTRAINT fixture_tries_token');
+            }
+            self::assertSame(['counted', 'counted'], self::tries($id));
+            self::assertSame($own, self::address($id));
+            // Two spent, the third goes through, and then none does, whatever the address.
+            self::assertSame($mail ? 'sent' : 'changed', $change(self::PASSWORD, "tries-new$mail@example.org"));
+            foreach (['tries-used@example.org', 'tries-free@example.org'] as $address) self::assertSame('limited', $change(self::PASSWORD, $address));
+            self::assertSame(['counted', 'counted', 'counted', 'limited', 'limited'], self::tries($id));
+            // The checks before it are asked still, and so is the removal while account mail is off, which asks no limit.
+            self::assertSame('password', $change('Not the synthetic password', 'tries-free@example.org'));
+            self::assertSame($mail ? 'invalid' : 'changed', $change(self::PASSWORD, ''));
+            self::assertSame(5, count(self::tries($id)));
+        }
+        // One count, whether account mail is on or off.
+        $id = $this->account('ChangeTriesBoth');
+        self::assertSame('taken', resurrection_account_email_change_now($id, self::PASSWORD, 'tries-used@example.org'));
+        self::settings(['account_mail' => 1]);
+        self::assertSame('taken', $this->request($id, self::PASSWORD, 'tries-used@example.org')[0]);
+        self::settings(['account_mail' => 0]);
+        self::assertSame('changed', resurrection_account_email_change_now($id, self::PASSWORD, 'tries-both@example.org'));
+        self::settings(['account_mail' => 1]);
+        self::assertSame(['limited', []], $this->request($id, self::PASSWORD, 'tries-more@example.org'));
+        // Another account's day is its own.
+        self::assertSame('taken', $this->request($this->account('ChangeTriesApart'), self::PASSWORD, 'tries-used@example.org')[0]);
     }
 
     public function testChangeRequestLimits(): void

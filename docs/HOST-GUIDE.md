@@ -447,7 +447,8 @@ changes. The modules' settings are under **Module settings** in This page, close
   with numbers Settings keeps inside their ranges:
   - **Sign-ups one address can make per hour** (`signup_hourly`, under Sign-ups and accounts): default 5, 1 to
     100. It holds whether or not new players must confirm their address. It counts the same address as the
-    sign-in limits, so behind a proxy set the real address as above, or every visitor shares one count.
+    sign-in limits, so behind a proxy set the real address as above, or every visitor shares one count. A sign-up
+    counts as soon as its form is in order, whether or not it makes an account.
   - **Comments one player can post in the time below** (`comment_post_limit`), within
     **Seconds the comment limit counts back** (`comment_post_window`), under Chat and player mail: default 6 comments
     in 60 seconds, in every place with comments together; 1 to 100 comments, 10 to 3,600 seconds. Staff with the

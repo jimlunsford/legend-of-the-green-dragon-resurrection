@@ -192,6 +192,9 @@ function pvpdefeat($badguy, $killedloc, $taunt, $options)
 		// Only give the reward if the person didn't level down
 		$sql = "UPDATE " . db_prefix("accounts") . " SET gold=gold+".$winamount.", experience=experience+".$wonexp." WHERE acctid=".(int)$badguy['acctid']."";
 		db_query($sql);
+	} else {
+		// Nothing was paid, and the log's two lines say so (maintenance task 84); the letter above says what would have been.
+		$winamount = $wonexp = 0;
 	}
 
 	$session['user']['alive']=false;

@@ -1,8 +1,9 @@
 """Signing up (maintenance task 50; docs/history/maintenance/MAINT50-20261223.md).
 
 - A refused sign-up is the form again: 400, everything wrong with it found at once and said at its field, the name, the
-  address, Female or Male and the invitation kept, both passwords empty. It makes no account, counts nothing against the
-  limit and starts no session.
+  address, Female or Male and the invitation kept, both passwords empty. It makes no account and starts no session.
+- The sign-up limit is asked first, once the form is in order, and from there every sign-up counts once, however it ends
+  (maintenance task 84). A form with something to fix counts for nothing.
 - An address another account has, a module that refuses with no reason and an account that could not be made for a reason
   the game does not know get one and the same page. A module's own reason is shown as text.
 - A good sign-up signs the player in as login.php does (lib/sign_in.php): the same account row, the same session, both ban
@@ -14,7 +15,8 @@
 The tests take the visitor's path: the page's own links and forms, and every redirect by its Location header. The server
 runs on a symlinked copy of the tree, as test_what_just_happened_http.py's, with a probe module of the test's own that
 answers the sign-up's hooks as the test asks. The class removes its accounts and rows and puts back every setting. Each
-test fails at 82ffa6f, but the two that hold what did not change: a GET's refusal, and a signed-in player sent back.
+test fails at 82ffa6f, but the two that hold what did not change: a GET's refusal, and a signed-in player sent back. Those
+of maintenance task 84 fail at d5d0608.
 """
 import html
 import json
@@ -66,6 +68,7 @@ function rzsignupprobe_dohook($hook, $args){
 	if ($hook === 'check-create' && isset($ask['first'])) resurrection_create_account($args['name'], $ask['first']);
 	if ($hook === 'process-create' && isset($ask['sql'])) db_query($ask['sql'], true, [$args['acctid']]);
 	if (($ask['throw'] ?? '') === $hook) throw new RuntimeException('Synthetic probe failure');
+	if (($ask['ends'] ?? '') === $hook) { output('Synthetic probe page'); page_footer(); }
 	return $args;
 }
 '''
@@ -243,6 +246,18 @@ class SignUpHttpTests(unittest.TestCase):
     def main(self, body):
         return body[body.index('<main'):body.index('</main>')]
 
+    def without_the_clock(self, body):
+        """A page without its token and its clock: the count in a link's address holds the second it was made in, and the footer
+        the time to the new day."""
+        page, footers = re.subn(r'<span class="rz-newday">[^<]*</span>', '', re.sub(r'c=[0-9]+-[0-9]{6}', 'c=', CSRF.sub('', body)))
+        self.assertEqual(1, footers)
+        return page
+
+    def tries(self):
+        """The rows this test's sign-ups left, in their order: (what became of it, its account)."""
+        return [(row['result'], int(row['acctid'])) for row in self.query(
+            "SELECT result,acctid FROM account_mail_log WHERE purpose='signup' AND requesterkey='127.0.0.1' AND eventid>? ORDER BY eventid", [self.logs['account_mail_log']])]
+
     def assertWhole(self, body):
         self.assertNotRegex(body, ERROR)
         self.assertEqual((1, 1), (body.count(COPYRIGHT), body.count(ATTRIBUTION)))
@@ -344,8 +359,7 @@ class SignUpHttpTests(unittest.TestCase):
         sent = self.good(email=address)
 
         def page(prepare, undo):
-            """The refusal's whole page without its token, and without the clock: the count in a link's address holds the second it
-            was made in, and the footer the time to the new day."""
+            """The refusal's whole page without its token, and without the clock."""
             prepare()
             try:
                 answer = self.signup(sent)
@@ -353,10 +367,7 @@ class SignUpHttpTests(unittest.TestCase):
                 undo()
             self.assertRefused(answer, sent, said=UNSAID)
             self.assertIsNone(self.account())
-            clock = re.sub(r'c=[0-9]+-[0-9]{6}', 'c=', CSRF.sub('', answer[2]))
-            clock, footers = re.subn(r'<span class="rz-newday">[^<]*</span>', '', clock)
-            self.assertEqual(1, footers)
-            return clock
+            return self.without_the_clock(answer[2])
         off = lambda: self.query('DELETE FROM modules WHERE modulename=?', [PROBE])  # noqa: E731
         free = lambda: self.setting('blockdupeemail', '0')  # noqa: E731
         taken = lambda: self.setting('blockdupeemail', '1')  # noqa: E731
@@ -384,20 +395,101 @@ class SignUpHttpTests(unittest.TestCase):
         self.ask(msg='Welcome.')
         self.assertEqual(303, self.signup(self.good())[0])
 
-    def test_the_limit_is_asked_last_and_a_name_taken_in_the_meantime_is_said(self):
+    def test_the_limit_is_asked_first_and_a_name_taken_in_the_meantime_is_said(self):
         self.setting('signup_hourly', '1')
         self.assertEqual(303, self.signup(self.good('SignUpFirst'))[0])
         sent = self.good(name='ab')
         self.assertRefused(self.signup(sent), sent, {'name': SHAPE})
         status, headers, body = answer = self.signup(self.good())
         minutes = (int(headers['Retry-After']) + 59) // 60
-        self.assertRefused(answer, self.good(), status=429, said='Your account was not created: too many accounts were made from your address in the last hour.'
+        self.assertRefused(answer, self.good(), status=429, said='Your account was not created: too many sign-ups came from your network in the last hour.'
                            f' Try again in {minutes} minutes. Nothing was changed.')
         self.setting('signup_hourly', '100')
         # Someone takes the name after the form was checked: the probe makes that account when check-create runs.
         self.ask(first='Synthetic other phrase')
         self.assertRefused(self.signup(self.good()), self.good(), {'name': 'SignUpGood is taken. Try another name.'})
         self.assertEqual('0', self.account()['loggedin'])
+
+    def test_every_way_a_sign_up_can_end_leaves_one_row(self):
+        """From the limit on: an account made leaves its number, and every other end 0, whoever ends the page."""
+        self.setting('blockdupeemail', '1')
+        used = {'email': INVITER.lower() + '@example.org'}
+        constraint = ("ALTER TABLE accounts ADD CONSTRAINT fixture_signup CHECK (login <> 'SignUpGood')", 'ALTER TABLE accounts DROP CONSTRAINT fixture_signup')
+        cases = {'an account made': ({}, {}, 303), 'an address in use': ({}, used, 400),
+                 "a module's refusal, with its reason": (dict(blockaccount=True, msg='No farmers today.'), {}, 400), "a module's refusal, without one": (dict(blockaccount=True), {}, 400),
+                 'a name somebody took in the meantime': (dict(first='Synthetic other phrase'), {}, 400), 'a failure nobody knows': (constraint, {}, 400),
+                 'a page a module ends itself': (dict(ends='check-create'), {}, 200), 'a module that fails before the account is made': (dict(throw='check-create'), {}, 500),
+                 'a module that fails once it is made': (dict(throw='process-create'), {}, 500)}
+        left = []
+        for label, (ask, fields, status) in cases.items():
+            with self.subTest(label):
+                self.query('DELETE FROM accounts WHERE login=?', ['SignUpGood'])
+                self.ask(**(ask if isinstance(ask, dict) else {}))
+                if ask is constraint:
+                    self.query(constraint[0])
+                try:
+                    got, _, body = self.signup(self.good(**fields))
+                finally:
+                    if ask is constraint:
+                        self.query(constraint[1])
+                self.assertEqual(status, got, text(body)[:600])
+                left.append(('counted', int(self.account()['acctid']) if label == 'an account made' else 0))
+                self.assertEqual(left, self.tries())
+                # What it left in PHP's error log: nothing, the game's one line, or PHP's own for a failure nothing catches.
+                with self.error_log.open(errors='replace') as log:
+                    log.seek(self.log_start)
+                    self.assertRegex(log.read(), r'\A' + (r'\[[^\]]*\] Resurrection: create\.php failed: RuntimeException at lib/dbwrapper_pdo\.php:\d+\n\Z' if ask is constraint else
+                                                         r'\[[^\]]*\] PHP Fatal error:  Uncaught RuntimeException: Synthetic probe failure in \S+/' + PROBE + r'\.php:\d+\n' if 'throw' in ask else r'\Z'))
+                self.log_start = self.error_log.stat().st_size
+        self.query('DELETE FROM accounts WHERE login=?', ['SignUpGood'])
+        self.ask()
+        # A form with something to fix leaves none.
+        short = self.good(pass1='tiny word', pass2='tiny word')
+        self.assertRefused(self.signup(short), short, {'pass1': SHORT})
+        self.assertEqual(left, self.tries())
+        # Each of them counts, once: over the limit is one more than there are rows. A try the limit refuses leaves "limited" alone, which counts for nothing.
+        self.setting('signup_hourly', str(len(left)))
+        for _ in range(2):
+            self.assertEqual(429, self.signup(self.good())[0])
+            left.append(('limited', 0))
+            self.assertEqual(left, self.tries())
+        self.assertIsNone(self.account())
+        self.setting('signup_hourly', str(len(cases) + 1))
+        self.assertEqual(303, self.signup(self.good())[0])
+        self.assertEqual([*left, ('counted', int(self.account()['acctid']))], self.tries())
+        self.assertEqual(429, self.signup(self.good('SignUpMore'))[0])
+
+    def test_over_the_limit_the_answer_is_one_whatever_address_is_typed(self):
+        """Two an hour, and two sign-ups were refused. The page, its status and its headers are the same from then on, but for the
+        token and the clock, whether another account has the address or not, and no module is asked about it."""
+        self.setting('blockdupeemail', '1')
+        self.setting('signup_hourly', '2')
+        self.ask()
+        inviter, address = self.accounts[INVITER], INVITER.lower() + '@example.org'
+        sent = self.good(email=address)
+        for _ in range(2):
+            self.assertRefused(self.signup(sent), sent, said=UNSAID)
+        self.assertEqual([('counted', 0)] * 2, self.tries())
+        accounts = self.count('SELECT COUNT(*) AS n FROM accounts')
+        answers = []
+        try:
+            for used in (True, False):
+                self.query('UPDATE accounts SET emailaddress=? WHERE acctid=?', [address if used else 'moved-' + address, inviter])
+                self.assertEqual(used, self.query('SELECT acctid FROM accounts WHERE emailaddress=?', [address]) != [])
+                status, headers, body = answer = self.signup(sent)
+                wait = int(headers['Retry-After'])
+                self.assertTrue(3000 <= wait <= 3600, wait)
+                said = 'Your account was not created: too many sign-ups came from your network in the last hour. Try again in {} minutes. Nothing was changed.'
+                self.assertRefused(answer, sent, status=429, said=said.format((wait + 59) // 60))
+                # The form's cookie is its token's.
+                answers.append((status, [(name, re.sub(r'=[a-f0-9]{24}; expires=[^;]*;', '=;', value)) for name, value in headers.items() if name not in ('Date', 'Retry-After')],
+                                self.without_the_clock(body).replace(f'Try again in {(wait + 59) // 60} minutes', '')))
+        finally:
+            self.query('UPDATE accounts SET emailaddress=? WHERE acctid=?', [address, inviter])
+        self.assertEqual(answers[0], answers[1])
+        self.assertEqual({'create-form'}, {call['0'] for call in self.called()})
+        self.assertEqual([('counted', 0)] * 2 + [('limited', 0)] * 2, self.tries())
+        self.assertEqual(accounts, self.count('SELECT COUNT(*) AS n FROM accounts'))
 
     # Straight into the game -------------------------------------------------------------------------------------------
 

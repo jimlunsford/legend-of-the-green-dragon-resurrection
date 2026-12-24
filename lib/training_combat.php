@@ -61,7 +61,8 @@ function resurrection_training_state(): array {
 
 /**
  * A player's stored Training fight, as the Training route accepts it: against one of the masters for the player's
- * level, after the player has challenged, with the experience to train. The user editor's repair path asks the same.
+ * level, after the player has challenged. The experience a challenge needs is asked for once, when it begins, as in 1.1.2
+ * (its train.php, 82; maintenance task 84). The user editor's repair path asks the same.
  * @param array<string,mixed> $player
  * @param list<array<string,mixed>> $masters
  * @return array<string,mixed>
@@ -72,8 +73,7 @@ function resurrection_training_fight(array $player, array $masters): array {
     if (!is_int($id) && !is_string($id)) throw new DomainException('Invalid master identity.');
     $selected=null;
     foreach ($masters as $master) if ((string)$master['creatureid']===(string)$id) $selected=$master;
-    if ($selected===null || !$player['seenmaster'] ||
-        $player['experience']<exp_for_next_level($player['level'],$player['dragonkills'])) throw new DomainException('Invalid master.');
+    if ($selected===null || !$player['seenmaster']) throw new DomainException('Invalid master.');
     return \Resurrection\Game\TrainingCombatState::read($player['badguy'],$player,$selected);
 }
 

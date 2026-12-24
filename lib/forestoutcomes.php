@@ -129,9 +129,10 @@ function forestvictory($enemies,$denyflawless=false){
 		}elseif ($session['user']['level']<=$creaturelevel){
 			// Maintenance task 27 (docs/CHANGES-FROM-1.1.2.md; Jim, 2026-12-19): once this fight's experience has
 			// brought the player to what the master needs to be challenged, below level 15 (the test of
-			// resurrection_levelready_html(), lib/pageparts.php), a flawless win gives no extra turn. A character
-			// keeps its dragon point stats after a Dragon kill, so at level 1 it won nearly every fight without a
-			// scratch, and the turn back made its forest fights unlimited.
+			// resurrection_levelready_html(), lib/pageparts.php, but for the day's challenge: that line goes once it is
+			// spent, since maintenance task 84, and this rule holds all the same), a flawless win gives no extra turn. A
+			// character keeps its dragon point stats after a Dragon kill, so at level 1 it won nearly every fight without
+			// a scratch, and the turn back made its forest fights unlimited.
 			require_once __DIR__ . '/experience.php';
 			$level = (int)$session['user']['level'];
 			if ($level >= 1 && $level < 15 && (float)$session['user']['experience'] >= (float)exp_for_next_level($level, (int)$session['user']['dragonkills'])) {
@@ -178,7 +179,16 @@ function forestdefeat($enemies,$where="in the forest",$finishpage=true){
 	$enemystring = join(", ", $names);
 	$and = translate_inline("and");
 	if (isset($lastname) && $lastname > "") $enemystring = "$enemystring $and $lastname";
-	$taunt = select_taunt_array();
+	// The taunt reads its foe from the global, which the fight left at the last of the list: here it is the foe the page and
+	// the news name (maintenance task 84), and the global is given back as it was.
+	$kept = array_key_exists('badguy', $GLOBALS) ? array($GLOBALS['badguy']) : array();
+	$GLOBALS['badguy'] = $badguy;
+	try {
+		$taunt = select_taunt_array();
+	} finally {
+		if ($kept) $GLOBALS['badguy'] = $kept[0];
+		else unset($GLOBALS['badguy']);
+	}
 	if (is_array($where)) {
 		$where=sprintf_translate($where);
 	} else {

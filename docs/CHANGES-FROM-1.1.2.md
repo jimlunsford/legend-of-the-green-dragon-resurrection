@@ -1641,8 +1641,8 @@ check on them get weaker. Every line of the story stays, but for the ones named 
 **A host with a translation of its own**: these texts are new, in the namespace the lines beside them have. At the healer's
 (`healer`): "Complete Healing, %s Gold", "Complete Healing, Free", "%s to %s HP", "+%s HP", "%s gold", "Free", "Heal Companions"
 with no color code, "+%s HP for %s gold", "You Are Healed", "%s Is Healed", "Not Enough Gold" and "hit points, %s of %s"; and his
-own lines without the color code they began with. In the yard, whose texts are kept under the page's own address, as those
-beside them are: "%s, Your Master", "Level %s, `i%s`i", "`b%s`b more
+own lines without the color code they began with. In the yard, whose texts are kept under `train`, 1.1.2's name for the page
+(maintenance task 84): "%s, Your Master", "Level %s, `i%s`i", "`b%s`b more
 experience before you're ready to challenge %s.", "You're ready to challenge %s.", "Challenge Now Anyway", "Challenge Master" as
 a button's words, "One challenge a day, unless you win.", "One challenge a day.", the truant's and level 15's sentences, "You
 Are Level %s!", "You Have Been Defeated by %s!", "You Are Disarmed", "most hit points", "attack", "defense", "Go to the Forest",
@@ -1696,3 +1696,30 @@ the fight.". Its link's words, "Return to the fight", are looked up there too.
 | A loss to several foes with "Give each foe's experience as it falls" on (`instantexp`, off by default) | The news named a foe that had fallen, or none: `battle.php` handed over only the ones that fell before the first one standing | The page and the news named a fallen foe, and the ones left out had no card | The page and the news name the foe that struck the last blow, every foe has its card, and each says its own last words | The one who won is named | `test_fight_page_http.py` |
 | A lost torment, with the same setting on | "You have been defeated by !!!", with no name | An error page, and nothing saved | The loss, saved, with the torment's name on the page and in the news | An error in the player's way | `test_fight_page_http.py` |
 | The page for lost links, "Your Navs Are Corrupted", while a fight is stored that can go on | No word of the fight | The same | Its one link leads back to the fight, and it says so: "Your navs are corrupted, please return to the fight." | As a refusal during a fight does, since maintenance task 52 | `test_fight_page_http.py` |
+
+### Maintenance task 84: eight small fixes
+
+The first task of "The Village and Its Players" (`docs/history/maintenance/MAINT84-20261224.md`). The version stays
+`1.2.0-dev`. No setting, schema, row or upgrade step changes, and no page gets a new look. The numbers of every limit, what a
+fight gives and takes, every roll and their order, and what a new day gives do not change. Of the words two change: the
+sign-up limit's line, and the help beside its setting.
+
+**A host with a translation of its own**: the texts of the training yard (`train.php`) and of the sign-in page (`login.php`,
+the Log Out page among them) are kept under `train` and `login` again, 1.1.2's names, so a text of theirs that is still
+1.1.2's is found as it was translated there; the news of a master's fight is kept under `train` too. What was translated for
+these two pages on `1.0.0` or `1.1.0` is kept under their addresses (`train.php`, `train.php?op=fight` and the others,
+`login.php?op=logout`), so it has to be saved again under the names. A refused sign-in's "`4Error, your login was incorrect`0"
+can be translated again.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The sign-up limit | None | At most `signup_hourly` (5) accounts an hour from one address | The same number, asked first, once the form is in order. From there every sign-up counts once, however it ends; a form with something to fix counts for nothing | A limit on sign-ups counts sign-ups | `test_sign_up_http.py`, `PostingLimitsTest` |
+| What it says | None | "Your account was not created: too many accounts were made from your address in the last hour. Try again in 42 minutes. Nothing was changed." | "Your account was not created: too many sign-ups came from your network in the last hour. Try again in 42 minutes. Nothing was changed." | As above; an address may be a whole network's | `test_sign_up_http.py`, `test_account_verification_http.py`, `PostingLimitsTest` |
+| Changing an email address in Preferences | No limit | Three a day for an account, one of account mail's limits | Three a day, with account mail on and off. The limit is asked once the password and the new address are in order, and from there every try counts once, however it ends. Removing the address, which only a game with account mail off allows, asks no limit | One rule for every change | `test_account_verification_http.py`, `MailEmailChangeTest` |
+| The experience a master's challenge needs | Asked for once, when the challenge began (its `train.php`, line 82) | Asked for when the challenge began, and at every page and round of the fight | Asked for once, when the challenge begins | 1.1.2's rule | `test_training_page_http.py` |
+| A new day for a player with fewer Dragon kills than Dragon Points spent, which the user editor can leave | It began: the points were asked about only while they were fewer than the kills (its `newday.php`, line 99) | "Dragon Point allocation is unavailable. Nothing was changed.", every day | It begins, and the points already spent stay. Once the kills are more than the points again, the question is back, for the difference | 1.1.2's rule | `test_new_day_http.py`, `DragonPointStateTest` |
+| "You are ready to challenge your master at the Warrior Training.", under the experience bar | None; the line came with `1.0.0` | It stayed once the day's challenge was spent, when the yard says to come back another day | Not while the day's challenge is spent; there again the next day, or after a win that gives the challenge back | The panel and the yard say one thing | `test_training_page_http.py`, `test_web_application.py` |
+| The names a host's translation of `train.php` and `login.php` is kept under | `train` and `login` (their lines 15 and 11) | The pages' addresses | `train` and `login` | A translation made for 1.1.2 is found | `test_training_page_http.py` |
+| A refused sign-in's "Error, your login was incorrect" | Could be translated | Could not | Can be translated, under `login` | As above | `test_training_page_http.py` |
+| The taunt in the news after a loss to several foes, in the forest and on the road | Of the last foe of the list, whichever struck the last blow | The same | Of the foe that struck the last blow, by name and by weapon: the one the page and the news name | The news names one foe | `test_fight_page_http.py`, `LostFightTauntTest` |
+| The debug log after a loss to a player who is on a lower level than when they were attacked, and so gets nothing | The gold and the experience they would have had, in both lines | The same | 0 in both; the letter still says what they would have received | The log says what was paid | `test_player_fight_http.py` |

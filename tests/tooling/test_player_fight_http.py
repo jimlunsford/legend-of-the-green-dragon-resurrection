@@ -294,7 +294,8 @@ class PlayerFightHttpTests(unittest.TestCase):
             self.assertEqual([location, one['name'], one['weapon'], str(attacked['playerstarthp']), one['hitpoints'], '5', str(lost), str(gold), '', location, location], rest[:11])
 
     def assertLost(self, before, after, body):
-        """A loss's page, and all it wrote. An opponent on a lower level than when they were attacked gets nothing, and is told so."""
+        """A loss's page, and all it wrote. An opponent on a lower level than when they were attacked gets nothing: the page and their
+        letter say so, the letter with what they would have received, and both of the debug log's lines say 0 (maintenance task 84)."""
         one, other = before['one'], before['other']
         attacked = self.read(one['badguy'])['enemies'][0]
         name, location = attacked['creaturename'], attacked['location']
@@ -309,9 +310,9 @@ class PlayerFightHttpTests(unittest.TestCase):
         self.assertEqual(('`%%s`5 has been slain while attacking `^%s`5 in the fields of `&%s`5.`n%s`0', [one['name'], name, location], one['acctid']),
                          (news['newstext'], list(self.read(news['arguments']))[:3], news['accountid']))
         log = [(line['actor'], line['message']) for line in self.new(before, after, 'log')]
-        got = (gold, experience) if other else (0, 0)
+        got = (gold, experience) if other and not down else (0, 0)
         mine = f"started the fight and has been defeated by {name} in {location} (lost {one['gold']} gold and {whole(int(one['experience']) * 0.15)} exp, victim tooks {got[0]} gold and {got[1]} exp)"
-        theirs = f"was the victim and won aginst {one['name']} in {location} (earned {gold} gold and {experience} exp)"
+        theirs = f"was the victim and won aginst {one['name']} in {location} (earned {got[0]} gold and {got[1]} exp)"
         self.assertEqual([(one['acctid'], mine)] + ([(other['acctid'], theirs)] if other else []), log)
         letters = self.new(before, after, 'mail')
         self.assertEqual([(other['acctid'], '0', one['acctid'])] if other else [], [(letter['msgto'], letter['msgfrom'], letter['originator']) for letter in letters])

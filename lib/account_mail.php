@@ -41,7 +41,9 @@ const RESURRECTION_ACCOUNT_MAIL_SETTINGS = ['account_mail', 'account_mail_proof'
 /**
  * The limits (section 5): name => [what is counted, the purposes counted (null: every purpose), whether only mail
  * handed to the transport counts (results sent and refused) or every row, the window in seconds, the most allowed].
- * The global limit's most allowed is the account_mail_hourly setting.
+ * The global limit's most allowed is the account_mail_hourly setting. Two hold with account mail off too: signup-requester
+ * for every sign-up (create.php), and email-account-day for every change of address (lib/account_verify.php; maintenance
+ * task 84).
  */
 const RESURRECTION_ACCOUNT_MAIL_LIMITS = [
     'recover-requester' => ['requester', ['recover-request'], false, 3600, 10],

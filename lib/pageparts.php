@@ -1832,7 +1832,8 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
  * player's experience has reached what the next level needs: LoGD levels up only by beating your master at the
  * Warrior Training, and the full bar alone never said so. The same test as the training's own (lib/training_combat.php:
  * a challenge needs experience at least exp_for_next_level()), alive and below level 15 (the level cap, where the panel
- * already says to seek out the Green Dragon). It changes nothing in the game.
+ * already says to seek out the Green Dragon). Not once the day's challenge is spent (seenmaster), when the yard says to
+ * come back another day (maintenance task 84). It changes nothing in the game.
  *
  * "the Warrior Training" links to the training only where the page already lets the player go there (the village's
  * own nav, as the verify prompt links Preferences and the footer links Credits), so it never breaks forced
@@ -1844,7 +1845,7 @@ function resurrection_levelready_html(){
 	global $session;
 	require_once __DIR__ . '/experience.php';
 	$u = $session['user'] ?? array();
-	if (empty($session['loggedin']) || empty($u['alive']) || (int)($u['level'] ?? 0) < 1 || (int)$u['level'] >= 15) return "";
+	if (empty($session['loggedin']) || empty($u['alive']) || !empty($u['seenmaster']) || (int)($u['level'] ?? 0) < 1 || (int)$u['level'] >= 15) return "";
 	if ((float)($u['experience'] ?? 0) < (float)exp_for_next_level((int)$u['level'], (int)($u['dragonkills'] ?? 0))) return "";
 	$nav = null;
 	foreach (array_keys(is_array($session['allowednavs'] ?? null) ? $session['allowednavs'] : array()) as $allowed) {

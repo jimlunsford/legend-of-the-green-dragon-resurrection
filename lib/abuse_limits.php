@@ -5,9 +5,11 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * docs/history/maintenance/MAINT4-20261130.md). Each counts rows the game already stores, in a window that ends now, and each number is a
  * bounded Game Settings value (lib/settings.php):
  *
- * - Sign-ups: the accounts made from one address in an hour, at most signup_hourly (5), in every mode. They are
+ * - Sign-ups: those that came from one address in an hour, at most signup_hourly (5), in every mode. They are
  *   counted in account_mail_log, keyed by REMOTE_ADDR (the IPv4 address, or the IPv6 /64; never a forwarded header),
- *   as the sign-up limit always was while new players had to confirm their address (lib/account_mail.php).
+ *   as the sign-up limit always was while new players had to confirm their address (lib/account_mail.php). Since
+ *   maintenance task 84 each counts once its form is in order, whether or not it makes an account, and create.php asks
+ *   the limit before it does anything else with one.
  * - Commentary: the comments one account has posted in the last comment_post_window seconds (60), every section
  *   together, at most comment_post_limit (6), counted in the commentary table. Moderators (SU_EDIT_COMMENTS) are not
  *   limited. A game master's /game post is stored as the game's own comment (author 0) and is never counted.
@@ -95,17 +97,33 @@ function resurrection_mail_limited_message(int $wait): string {
 }
 
 /**
- * The seconds this address must wait before its next sign-up (0: it may sign up now): the accounts made from it in the
- * last hour, counted in account_mail_log (lib/account_mail.php), against signup_hourly.
+ * The seconds this address must wait before its next sign-up (0: it may sign up now): the sign-ups that came from it in
+ * the last hour, counted in account_mail_log (lib/account_mail.php), against signup_hourly.
  */
 function resurrection_signup_wait(?int $now = null): int {
     require_once __DIR__ . '/account_mail.php';
     return resurrection_account_mail_limit_wait('signup-requester', 0, '', $now);
 }
 
+/**
+ * Counts a sign-up the limit has let through (maintenance task 84): its row in account_mail_log, with account 0, written
+ * before anything else is done with it, so that it counts once however it ends. Returns the row's number, for
+ * resurrection_signup_uncount().
+ */
+function resurrection_signup_count(): int {
+    require_once __DIR__ . '/account_mail.php';
+    resurrection_account_mail_log('signup', 'counted');
+    return db_insert_id();
+}
+
+/** Takes that row back for a sign-up that has made its account: the account's own row, with its number, is written in its place (create.php). */
+function resurrection_signup_uncount(int $row): void {
+    db_query('DELETE FROM ' . db_identifier(db_prefix('account_mail_log')) . " WHERE eventid=? AND purpose='signup' AND acctid=0", true, [$row]);
+}
+
 /** The sign-up refusal: what did not happen, how long to wait, and that nothing was changed. */
 function resurrection_signup_limited_message(int $wait): string {
-    return 'Your account was not created: too many accounts were made from your address in the last hour. Try again in '
+    return 'Your account was not created: too many sign-ups came from your network in the last hour. Try again in '
         . resurrection_limit_duration($wait) . '. Nothing was changed.';
 }
 

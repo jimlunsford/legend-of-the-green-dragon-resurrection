@@ -5,15 +5,20 @@ master beaten and a loss to one"), played over HTTP as a player plays them.
 - A truant is told what 1.1.2 told him, and his one way on is the fight. A GET spends nothing, whatever its address.
 - A win, a loss and a challenge too early say all the game says, once, and what the account changed by; the way on under them
   opens for that player, and its first press works, whatever the page changed.
+- The experience is asked for when the challenge begins, and not again during the fight; the reminder that the master waits goes
+  with the day's challenge; and a host's translation is found under the names 1.1.2 gave this page and the sign-in's
+  (maintenance task 84).
 
 The fixtures are test_fight_page_http.py's: its players, its dice and its pinned clock. A second module of this file's stands
 for a host's: it counts the hooks that ran, and says and changes what a test asks in them.
 """
 import html
 import re
+import subprocess
 import unittest
 
 import test_fight_page_http as fights
+from test_account_mail_http import Client
 
 ROOT = fights.ROOT
 said, plain, cards = fights.said, fights.plain, fights.cards
@@ -61,7 +66,7 @@ function NAME_dohook($hook,$args){
 class TrainingPageHttpTests(unittest.TestCase):
     maxDiff = None
     for _name in ('php_eval', 'account', 'allow', 'sign_in', 'setting', 'put_clock', 'ask', 'query', 'game', 'serialized', 'read', 'put', 'player', 'journey', 'row', 'change_foe',
-                  'foes', 'everything', 'seed', 'page', 'show', 'form', 'actions', 'press', 'until', 'keys', 'older_template', 'assertSameAnswer', 'assertSmall'):
+                  'foes', 'everything', 'seed', 'page', 'show', 'form', 'actions', 'press', 'until', 'keys', 'older_template', 'assertSameAnswer', 'assertSmall', 'lose_links'):
         locals()[_name] = fights.FightPageHttpTests.__dict__[_name]
     del _name
 
@@ -565,6 +570,137 @@ class TrainingPageHttpTests(unittest.TestCase):
             self.unchanged({**before, 'seenmaster': '1'}, self.row(client))
             self.assertSameAnswer(client, request, body)
             self.opens(client, body, way[1])
+
+    # Once the challenge has begun ------------------------------------------------------------------------------------------
+
+    def new_day(self, client):
+        """The player's next day, begun by its own button."""
+        self.put(client.acctid, lastnewday='2000-01-01')
+        waiting = self.show(client, 'newday.php', 'A New Day Awaits')
+        status, headers, _ = client.request(*self.form(waiting, 'newday.php', newday='normal'))
+        self.assertEqual((303, 'newday.php'), (status, headers['Location']))
+        self.page(client.request('newday.php'), 200, 'A New Day')
+        self.assertEqual(self.today, self.row(client)['lastnewday'])
+
+    def repairs(self, staff, client):
+        """What the user editor's repair page offers to repair of this player's."""
+        body = html.unescape(self.show(staff, f'user.php?op=repair&userid={client.acctid}'))
+        return sorted(set(re.findall(r'op=repair&userid=\d+&field=([a-z]+)', body)))
+
+    def test_a_fight_stored_with_less_experience_than_a_challenge_needs(self):
+        """Maintenance task 84: the experience is asked for once, when the challenge begins, as in 1.1.2. The fight is shown and goes
+        on, over a new day too, to either end."""
+        staff = self.player('RepairsFights', superuser=64)
+        client = self.player('HasLessNow', experience=NEEDS[8])
+        less = {'experience': NEEDS[8] - 2500}
+        for wins in (True, False):
+            with self.subTest(wins=wins):
+                self.put(client.acctid, level=8, experience=NEEDS[8], seenmaster=0, badguy='', attack=16, defense=16, hitpoints=500, maxhitpoints=500)
+                self.press(client, self.yard(client), CHALLENGE)
+                self.put(client.acctid, **less)
+                fighting = self.row(client)['badguy']
+                for address in ('train.php', 'train.php?op=question', CHALLENGE, FIGHT):
+                    body = self.still(client, address)
+                    self.assertIn('class="rz-fightbar"', body)
+                    self.assertEqual([FIGHT], self.actions(body))
+                self.assertEqual([], self.repairs(staff, client))
+                _, body = self.press(client, self.yard(client), FIGHT)
+                self.assertIn('<li class="rz-battle-round">', body)
+                self.assertNotEqual(fighting, self.row(client)['badguy'])
+                # The page for lost links leads to it, and it is there after a new day.
+                self.lose_links(client, 'the links')
+                way = self.assertSmall(client.request('badnav.php'), 'Return to the fight', FIGHT, 200)
+                self.assertIn('class="rz-fightbar"', self.page(client.request(way), 200, YARD))
+                fighting = self.row(client)['badguy']
+                self.new_day(client)
+                self.assertEqual((fighting, '1', str(less['experience'])), tuple(self.row(client)[name] for name in ('badguy', 'seenmaster', 'experience')))
+                self.assertIn('class="rz-fightbar"', self.yard(client))
+                before, _, body = self.ends(client, wins, turns=10)
+                self.assertEqual(str(less['experience']), before['experience'])
+                (self.assertWon if wins else self.assertLost)(client, before, body, [self.wood(10)])
+        # Everything else a stored fight is asked for is asked still: the day's challenge made, and a master of the player's level.
+        self.put(client.acctid, level=8, experience=NEEDS[8], seenmaster=0, badguy='')
+        self.press(client, self.yard(client), CHALLENGE)
+        for fields in ({'seenmaster': 0}, {'level': 9}):
+            with self.subTest(fields=fields):
+                self.put(client.acctid, **{'level': 8, 'seenmaster': 1, **less, **fields})
+                self.allow(client.acctid, 'train.php')
+                self.page(client.request('train.php'), 409)
+                self.assertEqual(['badguy'], self.repairs(staff, client))
+
+    def reminded(self, client, address):
+        """The line that the master waits, in the panel and in the phone's header: None on a page without it, else whether it links the
+        yard."""
+        found = re.findall(r'<p class="rz-levelready">(.*?)</p>', self.show(client, address), re.S)
+        if not found:
+            return None
+        self.assertEqual([found[0]] * 2, found)
+        self.assertEqual('You are ready to challenge your master at the Warrior Training.', plain(found[0]))
+        return re.search(r'<a class="rz-levelready-link" href="train\.php\?c=[0-9]+-[0-9]{6}">the Warrior Training</a>', found[0]) is not None
+
+    def test_the_reminder_goes_with_the_days_challenge(self):
+        """Maintenance task 84: once the challenge is spent the yard says to come back another day, and no line says otherwise. The
+        village links the yard, the bank does not."""
+        client = self.player('Reminded', experience=NEEDS[8])
+        both = lambda: (self.reminded(client, 'village.php'), self.reminded(client, 'bank.php'))  # noqa: E731
+        self.assertEqual((True, False), both())
+        self.ends(client, False)
+        self.assertEqual('1', self.row(client)['seenmaster'])
+        self.assertEqual((None, None), both())
+        yard = self.yard(client)
+        self.assertIn(ENOUGH, said(yard))
+        self.assertNotIn('rz-levelready', yard)
+        self.new_day(client)
+        self.assertEqual((True, False), both())
+        # Ready for the next master at once: the day's challenge is given back after a win, unless there is one a day.
+        for multimaster, after in ((0, (None, None)), (1, (True, False))):
+            with self.subTest(multimaster=multimaster):
+                self.setting('multimaster', multimaster)
+                self.put(client.acctid, level=8, experience=NEEDS[9], seenmaster=0, attack=16, defense=16, hitpoints=500, maxhitpoints=500)
+                self.assertEqual((True, False), both())
+                self.ends(client, True)
+                self.assertEqual(('9', '0' if multimaster else '1'), (self.row(client)['level'], self.row(client)['seenmaster']))
+                self.assertEqual(after, both())
+
+    def test_a_translation_from_1_1_2_is_found_under_its_own_name(self):
+        """1.1.2 kept the words of this page under "train" and the sign-in's under "login" (maintenance task 84)."""
+        def old(page):
+            return subprocess.run(['git', '-C', str(ROOT), 'show', 'historical-source-1.1.2:' + page], capture_output=True, text=True, check=True, encoding='latin-1').stdout
+        asks, lost = 'You approach `^%s`0 timidly and inquire as to your standing in the class.', "`%%s`5 has challenged their master, %s and lost!`n%s"
+        wrong = '`4Error, your login was incorrect`0'
+        for page, name, line in (('train.php', 'train', asks), ('train.php', 'train', lost), ('login.php', 'login', wrong)):
+            self.assertIn(f'tlschema("{name}");', old(page))
+            self.assertIn('"' + line + '"', old(page))
+        def translates(uri, line, own):
+            self.query("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('en',?,?,?,'Names112','1.1.2 DragonPrime Edition')", [uri, line, own])
+        def refused():
+            visitor = Client(self.port)
+            _, _, home = visitor.request('home.php')
+            status, headers, _ = visitor.request('login.php', {'csrf_token': re.search(r'name="csrf_token" value="([a-f0-9]{64})"', home).group(1), 'name': 'NobodyHere', 'password': 'wrong'})
+            self.assertEqual((303, 'index.php'), (status, headers['Location']))
+            return plain(re.search(r"<div class='rz-signin-error' role='alert'>(.*?)</div>", visitor.request('home.php')[2], re.S).group(1))
+        client = self.player('ReadsHisOwn', experience=NEEDS[8])
+        english = 'You approach Ceiloth timidly and inquire as to your standing in the class.'
+        try:
+            # What stands under the pages' addresses is not theirs.
+            translates('train.php', asks, 'The address, not the name.')
+            self.assertIn(english, said(self.yard(client)))
+            self.assertEqual('Error, your login was incorrect', refused())
+            translates('train', asks, 'You ask `^%s`0 how you stand, as the host has it.')
+            translates('login', wrong, '`4The host does not know you.`0')
+            yard = said(self.yard(client))
+            self.assertIn('You ask Ceiloth how you stand, as the host has it.', yard)
+            self.assertNotIn(english, yard)
+            self.assertNotIn('The address, not the name.', yard)
+            self.assertEqual('The host does not know you.', refused())
+            # And the news a master's fight writes is read under the page's name, as 1.1.2's was. The translator keeps a text with
+            # the color code `% written twice (sprintf_translate(), lib/translator.php).
+            translates('train', lost.replace('`%', '`%%'), "`%%%s`5 fell to %s, as the host has it.`n%s")
+            self.ends(client, False)
+            self.assertEqual(['train'], [row['tlschema'] for row in self.query('SELECT tlschema FROM news WHERE accountid=?', [client.acctid])])
+            self.assertIn('Farmboy ReadsHisOwn fell to Ceiloth, as the host has it.', said(self.show(client, 'news.php')))
+        finally:
+            self.query("DELETE FROM translations WHERE author='Names112'")
 
     # What the lines around a fight say ------------------------------------------------------------------------------------
 
