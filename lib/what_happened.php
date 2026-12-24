@@ -62,6 +62,14 @@ function resurrection_answer(string $headline, array $lines, array $gains = [], 
 }
 
 /**
+ * This page opens with an answer the player goes on from, a fight won or what the healer just did (Maintenance task 54): at
+ * --breakpoint-stack and below its menu stands under the story, so that what to do next is on the first screen.
+ */
+function resurrection_answer_opens(): void {
+    $GLOBALS['resurrection_answer_opens'] = true;
+}
+
+/**
  * The answer's box as HTML (Maintenance task 53: a fight's win and loss, whose lines the page printed). $parts is what it
  * says, each [headline, lines]: a headline is plain text, and a line is HTML, whole, every tag it opens closed in it. One
  * that holds a block of its own (a centered line, a module's table) is a <div>, any other a <p>.

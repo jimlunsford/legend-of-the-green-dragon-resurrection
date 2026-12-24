@@ -273,14 +273,36 @@ Since maintenance task 53 the forest's searches are buttons in the page, one pre
 - **To hide a search**, block the address it posts to, with its type as 1.1.2's link had it, on a page that shows the forest:
   `blocknav("forest.php?op=search&type=slum")` hides Go Slumming, `blocknav("forest.php?op=search", true)` every one, and
   `blocknav("forest.php?op=dragon")` the Green Dragon's button.
-- **The `forest` hook** runs once wherever `forest()` is called: on the forest's page, the healer's at full health, the
-  outhouse's and an event's that ended in the forest, and, as in 1.1.2, on the page of a win in the forest and of a flight,
+- **The `forest` hook** runs once wherever `forest()` is called: on the forest's page, the healer's with nothing to heal, a
+  potion's that left nothing (maintenance task 54), the outhouse's and an event's that ended in the forest, and, as in 1.1.2, on the page of a win in the forest and of a flight,
   after the fight is saved (until this task on neither). The `villagenav` hook runs there too, and `validforestloc` for a
   player who may seek the Green Dragon. Add your links as before. L, S, T, * and G are the searches' keys while they show, so
   a link of yours that asks for one of them gets another. What your hook prints on a win's page stands under the fight's
   lines. For a dead player the hook runs, and the links it adds are left out: the dead have one way on, the Shades.
 - **The `forest-desc` hook** runs with the story: on the forest's page and a flight's, not on a win's.
 - Neither of the two runs during a fight, after a loss, or on the road.
+
+### The healer and the masters
+
+Since maintenance task 54 what the healer sells and the masters' challenge are buttons in the page, one press each, and not
+links in its menu.
+
+- **The `potion` hook** runs where it did: on the healer's page while the player's hit points are under the most, and on the
+  page a potion gives when it leaves them so. Add your links with `addnav()` as before: they stand in the menu under
+  "Potions", which has nothing else in it now. What the hook prints comes last in the page. C and 9 to 1 are the potions' keys
+  while they show, so a link of yours that asks for one of them gets another.
+- **The `healmultiply` hook** makes every price the page says and takes. It may run once more after a potion, for the prices of
+  what is left to heal, so work the factor out from the player as they stand, and change nothing in it.
+- **To hide a button** of the healer's, block the address it posts to, as its link had it, before the page ends:
+  `blocknav("healer.php?op=buy&pct=50")`.
+- **A master's fight.** What your `battle-victory` or `battle-defeat` hook prints stands in the result, right under its heading
+  ("You Are Level 10!", "You Have Been Defeated by Dwiredan!"), and what your `training-victory` or `training-defeat` hook
+  prints after the master's words and the specialty's, over the button that leads on. Each keeps its words and its colors, and
+  each hook runs once, as before. The large numbers are the level's own: say what your module gave in a line.
+- **After the fight** `villagenav` runs once (until this task twice), and `validforestloc` is asked where there may be a forest
+  to go to. What they print comes last in the page, and the links they add are in the menu.
+- **The `master-autochallenge` hook** runs when a truant presses "Fight Your Master", as before, and never when the page is
+  shown.
 
 ### What your new day hook prints
 

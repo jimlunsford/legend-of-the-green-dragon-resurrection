@@ -18,7 +18,9 @@ logging out) and the asking card are approved by Jim on 2026-12-22, the done not
 2026-12-22 (maintenance task 50), marked the same way. The pages a mailed link opens are approved by Jim on 2026-12-22
 and 2026-12-23 (maintenance task 50b), marked the same way. The first day, every new day and the card's sides on a phone
 are approved by Jim on 2026-12-22 (maintenance task 51), marked the same way. The fight page (maintenance task 52) and the
-forest's page, a win, a loss and a flight (maintenance task 53) are approved by Jim on 2026-12-22, marked the same way.
+forest's page, a win, a loss and a flight (maintenance task 53) are approved by Jim on 2026-12-22, marked the same way. The
+healer's page, the training yard, a master beaten and a loss to one are approved by Jim on 2026-12-22, and the healed page on
+2026-12-23 (maintenance task 54), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -247,9 +249,13 @@ has between `{navstart}` and `{navend}` to `{pagemenu}`, inside `<main>`, and gi
 - **From 601 to 900px.** The picture, the menu and the story are three cards, 16px apart. The menu keeps its rows, in
   two columns (before: one).
 - **At 600px and below.** The menu keeps its tiles; the cards are 12px apart. A list too wide for the screen (the warrior
-  list, the Hall of Fame at 320) scrolls inside the story's card (before: the whole page scrolled sideways). One page
-  shows its menu under the story, in place of over it, and keeps the source's order: a win in the forest (approved by Jim
-  on 2026-12-22, maintenance task 53; see Components, "A win, a loss and a flight").
+  list, the Hall of Fame at 320) scrolls inside the story's card (before: the whole page scrolled sideways).
+- **At 900px and below, a page that opens with an answer the player goes on from** shows its menu under the story, in place
+  of over it, and keeps the source's order; the picture and the story are one card (approved by Jim on 2026-12-22 and
+  2026-12-23, maintenance task 54; `rz-main-answer`, `resurrection_answer_opens()` in `lib/what_happened.php`). It is a page
+  that opens with a win, and one that opens with what the healer just did (before: a win in the forest alone, at 600px and
+  below, since maintenance task 53, so from 601 to 900px its menu pushed the fighters down 213 pixels when the fight ended,
+  and after a heal the searches began at 851 pixels on a phone, under the tab bar). Above 900px nothing moves.
 - **A page with no menu** (a fight, or a page whose only link is its way out) has no menu column, as before.
 
 **Phone** (set here: below 900px the columns stack; below 600px the phone chrome takes over; Phase 5 task 8). Signed out,
@@ -601,7 +607,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     `--damage` for something lost; a 20px headline in the border's color; the game's own lines, whole, with their
     colors; then what was gained or lost, side by side (`.rz-gains`): a 28px icon, the number at 20px in bold tabular
     figures, its words under it in `--muted`. The first pages that use it are a fight's win and loss (maintenance task 53;
-    "A win, a loss and a flight" below), which may have several headlines, each over its own lines; the shops and the bank
+    "A win, a loss and a flight" below), which may have several headlines, each over its own lines; then the healer's and a
+    master's fight (maintenance task 54; "Healed" and "A master beaten and a loss to one" below); the shops and the bank
     come later (before: no page). Its lines stand 4px apart, and 12px over the numbers, 8px on a phone (before: 12px and
     8px apart too).
 - **Phone header** (Phase 5 task 8). Below `--breakpoint-phone`, signed in, the header bar holds the `phonehead` part
@@ -654,11 +661,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
   Buttons side by side line up in a row 8px apart and wrap. No full-width buttons. A button drawn as a link (the
   editors' delete, `rz-link-button`) keeps the link's look. (Until task 15 a 1.1.2 skin kept 1.1.2's button markup.)
 - **Primary actions** (task 9). The form's primary button is: log in; create a character; the bank's deposit, borrow
-  and withdraw; the inn's room; the healer's heal (each potion's form); commentary Send (Add until maintenance task
-  36); preferences Save; mail Send;
-  in a fight, Fight (task 10); of the forest's searches, Look for Something to Kill (maintenance task 53). Every other
-  button is secondary. Task 9 also made each weapon and armor shop item a
-  primary; task 10 (Jim's review of task 9) made them links (**Buy lists**, below).
+  and withdraw; the inn's room; commentary Send (Add until maintenance task 36); preferences Save; mail Send;
+  in a fight, Fight (task 10); of the forest's searches, Look for Something to Kill (maintenance task 53); of the healer's
+  potions, Complete Healing (before: each potion's form); the yard's challenge once the player is ready, a truant's fight,
+  and the way on after a master's fight (maintenance task 54). Every other button is secondary. Task 9 also made each weapon
+  and armor shop item a primary; task 10 (Jim's review of task 9) made them links (**Buy lists**, below).
 - **Inputs** (task 9). Text, password, number and email inputs and selects are `--touch-target` (44px) tall, a
   textarea at least 88px; `--panel` fill (never `--raised`), 1px `--input-border` outline (3.04:1 on `--panel`, 3.16:1
   on `--header`), `--radius-control`, `--text`, the focus ring. Placeholder text is `--muted` (6.76:1 on `--panel`).
@@ -797,8 +804,57 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **Who gets no search**: the dead, whose page has one way on, "The Shades" beside its title, and no menu (before: the
     healer, every search and what modules add); a player with a fight stored, an event open, or buffs the search would
     refuse.
-  - **The searches with no story** (`forest(true)`): under the healer's own words at full health, the outhouse's and an
-    event's that ended in the forest, 16px under them (before: rows of the menu).
+  - **The searches with no story** (`forest(true)`): under the outhouse's own words and an event's that ended in the forest,
+    16px under them (before: rows of the menu). At the healer's they stand over his words since maintenance task 54 (task 53:
+    under them).
+- **The healer's page** (approved by Jim on 2026-12-22, maintenance task 54). `healer.php`, in the order of every player's
+  page: the picture, the menu, what the healer sells, then the story, whole (before: the potions were ten rows of the menu,
+  under "Potions", and each led to a page that held one button).
+  - **The potions** (`.rz-next-three`, `resurrection_healer_forms()`): one block of buttons, 8px apart, three columns of one
+    width at every width, each button at least 56px tall. "Complete Healing, 69 Gold" is the gold one, across the three
+    columns, 18px bold over "73 to 96 HP" at 14px; "Complete Healing, Free" at level 1 (before: "Complete Healing" in a
+    color of 1.41:1 on the gold, with no price). The others, 16px at weight 500 over a second line in `--muted`: "+21 HP"
+    over "62 gold" (before: "90% - 62 gold"; what it gave was not said). A button says exactly what its press gives and costs.
+  - **Which potions**: Complete Healing always; another only when it gives something and no other beats it, as many hit points
+    for less gold or more for the same (before: always all ten).
+  - **One press** heals: each button is the form that held the one button on the page between, which is gone. A page sends one
+    of them, once. Their keys are 1.1.2's, C, and 9 for the 90% one to 1, each in a badge, with none on a phone.
+  - **Companions**: under the potions, under a heading of their own, "Heal Companions" (`.rz-next-head`), a plain button for
+    each that is hurt and can be healed, two a row, one alone across the whole width: its name over "+40 HP for 159 gold"
+    (before: rows of the menu under the same heading, each to a page with one button). They have no key.
+  - **The menu** has what a module sells, under "Potions", and the ways back.
+  - **The story** is in `--text` (before: in the color of `` `3 ``); what is said, and the price, keep their colors.
+  - **With nothing to heal**, the player's or a companion's: the forest's searches, then the healer's words, and the forest's
+    menu without the healer's own hut (before: his words, then the searches, and a link to the page itself). From a village
+    (`return=village.php`) that village is the gold button, with no searches (before: a link beside the title alone).
+- **Healed** (approved by Jim on 2026-12-23, maintenance task 54). What the healer just did is the answer (`.rz-answer`), at the
+  top, and under it what his page has next: what is left to heal, at its new prices, or the searches, so a healed player is one
+  press from the next fight (before: his words, a sentence with the number, and the old potions at the old prices in the menu).
+  - A potion: "You Are Healed", his words, "+23" with "hit points, 96 of 96" (before: "You have been healed for 23 points!").
+    A companion's: "Mortimer teh javelin man Is Healed", its three sentences, "+40" with "hit points, 180 of 180".
+  - Too little gold: "Not Enough Gold", in `--damage`, with the lines about his gaze and what he asked for, and the potions
+    under it again. A companion's button says so when it is pressed, as a potion's does (before: on the page between).
+  - **The first screen.** On a phone and on any screen up to 700px high the answer's padding is 10px by 14px, its lines stand
+    2px apart and what follows 8px under it, as on a win's. At 390 by 844 every potion and a healed player's three searches
+    stand above the tabs, and at 1280 by 650 every potion and Look for Something to Kill are whole.
+- **The training yard** (approved by Jim on 2026-12-22, maintenance task 54). `train.php`: the master and the challenge over the
+  story (before: two sentences, a small "Challenge Master" button under them, and "Question Master" in the menu).
+  - **The master** (`.rz-master`): his portrait, 132px wide, 100px on a phone (`Art::master()`; one a host added has the
+    unknown one), then "Ceiloth, Your Master" at 22px, 19px on a phone, "Level 8, Orkos Broadsword", and how far off the
+    challenge is: "4,110 more experience before you're ready to challenge Ceiloth.", or "You're ready to challenge Ceiloth.",
+    over a bar of the player's experience against what the next level needs (`.rz-need`, `--bar-height-fight`, `--accent` on
+    `--track`, at most 420px wide, hidden from assistive technology, which has the words). Before: his answer to a question
+    said it, and nothing on the yard's first page.
+  - **The challenge** (`.rz-daybar`): one button, 52px tall, 18px, key M: "Challenge Now Anyway", plain, until the player is
+    ready, then "Challenge Master", gold; beside it, in `--muted`, "One challenge a day, unless you win.", or "One challenge a
+    day." with that setting off. On a phone the button is as wide as the page and the words stand under it. It goes once.
+    Challenged already today, 1.1.2's sentence stands there, whole (before: a shorter one, "You have seen enough of your
+    master for today.").
+  - **The story** has the master's answer in it, after "... stands ready to evaluate you." There is no Question Master.
+  - **A truant** (`train.php?op=autochallenge`, where the village sends one) gets 1.1.2's words and one gold button, "Fight Your
+    Master", key F, and no way to the village (before: the yard's page, which said nothing of it, and a link to the village
+    that led straight back).
+  - **At level 15** 1.1.2's six sentences, whole, and the way to the village as the gold button (before: one sentence).
 - **The fight page** (approved by Jim on 2026-12-22, maintenance task 52). Every page with a battle screen (the forest,
   the road, the masters, the torments, player fights, the Green Dragon, module fights) has one order: the fighter cards;
   Fight and Run; this round's lines; then the result block when the fight has ended; the special abilities; automatic
@@ -871,10 +927,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - Since maintenance task 53 a button's key may also be * (1.1.2's for the suicidal search; before: one letter or digit),
     and the forest's searches hold theirs before any link gets one, as 1.1.2 gave them out, so that a module's link that
     asks for L has another (`resurrection_hold_key()`; before: every link came first).
+  - Since maintenance task 54 the healer's potions, the challenge and a truant's fight have their keys the same way.
 - **A form that goes once** (maintenance task 52; `data-rz-once`, `resurrection_button_once()`, `assets/ui/behaviors.js`).
-  A page sends one of a fight's forms, or of the forest's searches (maintenance task 53), once: a second press, tap or key
-  while the next page loads does nothing. The browser's Back gives a page whose buttons work. With no script, a form sent
-  twice gets the same page twice from the server.
+  A page sends one of a fight's forms, or of the forest's searches (maintenance task 53), or of the healer's, or a challenge
+  (maintenance task 54), once: a second press, tap or key while the next page loads does nothing. The browser's Back gives a
+  page whose buttons work. With no script, a form sent twice gets the same page twice from the server.
 - **Battle log** (task 10), as maintenance task 52 drew it. Under the bar, Inter 17px, 16px on a phone, with no line over
   it (before: 16px under a 1px `--border` line). First what the page printed before the fight ("You failed to flee your
   opponent!", the drink that wears off; before: over the cards), then the lines `battle.php` prints before its first round
@@ -919,9 +976,33 @@ query, so the template writes the two breakpoints as literals equal to these tok
     the cards do, the picture is 64px tall, the answer's padding 10px by 14px and its lines 2px apart. So against one foe of
     the player's own level, whichever of the game's it is, at 390 by 844 the three searches of a win stand above the two
     links and the gold button of a loss shows whole, and at 1280 by 650 Look for Something to Kill is whole.
-- **Battle result** (task 10). Since maintenance task 53 it is a master's, a torment's, a player's fight's and the Green
-  Dragon's (before: every fight's); the forest's, the road's and a module's have the answer, above. What the fight printed
-  after its last round, when it ended: a `--header` box with a 1px
+- **A master beaten and a loss to one** (approved by Jim on 2026-12-22, maintenance task 54). The order of a win in the forest:
+  the cards; the result; the way on; after a win the new master; this round's lines, in `--muted`; then what a module prints
+  after them (before: the cards, the lines, the result, and "Question Master", "Challenge Master" and the village in the menu,
+  twice).
+  - **A win's result** is the answer, headed "You Are Level 10!" (before: "Victory", over "You advance to level 10!"), with the
+    master's last words, "You have defeated Dwiredan!" and what the specialty and the modules say, each whole and in its order.
+    Then what the level gave, large with their icons: "111" with "most hit points", "+1" with "attack" and "+1" with "defense"
+    (before: a line each); on a phone they stand 8px apart, "most hit points" in two lines, so that from 390px the three are
+    one row.
+  - **The way on** is one gold button, "Go to the Forest" over "12 forest fights left today", key F. A player ready for the new
+    master, who may challenge him today, has "Challenge Master" over it, gold, key M, and the forest second. With no forest
+    fights left, or no forest where the player is, the village is the way on. Nothing of it is in the menu, which such a page
+    has only when a module or a superuser has something in it; the village stands beside the title.
+  - **The new master** (`.rz-newmaster`): his portrait, 56px wide, beside "Your new master is Sensei Noetha.", bold, and "Level
+    10, Martial Arts Skills. 3,153 more experience and you're ready.", or "You're ready now." (before: "You have a new
+    master."). The drawing had him over the button; under it the button stays on the first screen. None at level 15.
+  - **A loss's result** is the answer in `--damage`, headed "You Have Been Defeated by Dwiredan!" (before: "Defeat", over a line
+    that said it), with the line about the final blow and the potion, and his words. Nothing is lost, so it has no numbers.
+  - **On a phone** neither shows your own card, since you are whole again and the header has it; a loss shows your companions'
+    (`rz-fighter-whole`).
+  - **A challenge too early** has no fight: the answer in `--damage`, headed "You Are Disarmed", with its five sentences, and
+    the same way on (before: the sentences alone, and the menu).
+  - **The first screen.** At 390 by 844 the gold button stands above the tabs after each of the 14 masters is beaten and after a
+    loss to each, and at 1280 by 650 it is whole.
+- **Battle result** (task 10). Since maintenance task 54 it is a torment's, a player's fight's and the Green Dragon's (since
+  task 53 a master's too; before: every fight's); the forest's, the road's, a module's and a master's have the answer, above.
+  What the fight printed after its last round, when it ended: a `--header` box with a 1px
   `--border` edge and `--radius-control`, headed "Victory" (`--accent`, with a 3px `--accent` marker) or "Defeat"
   (`--damage`, with a `--damage` marker), each line a row: the creature's last words, "You have slain …", the gold,
   experience and gems, the flawless bonus, or the death text and what it cost. Lines printed after the rounds of a
@@ -990,8 +1071,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   buy form's button drawn as a link: `--accent` text, weight 700, no fill or outline (`rz-shop-link`); its tap area is
   the whole table row, at least `--touch-target` (44px) tall, and the row darkens to `--ground` on hover. The form,
   its action token and target are unchanged. An item the player cannot afford is plain text, as before. No primary on
-  the page. The stables' and mercenary camp's lists, and the healer's potions, are navs or one form each, not buy
-  tables, and are unchanged.
+  the page. The stables' and mercenary camp's lists are navs or one form each, not buy tables, and are unchanged; the healer's
+  potions were too until maintenance task 54 ("The healer's page" above).
 
 ### One template (Phase 5 task 15)
 

@@ -7,9 +7,10 @@ require_once __DIR__ . '/../src/Game/CompanionState.php';
 /*
  * Paid player services: the mercenary camp (hire, heal a companion), the healer (potions, heal a companion) and the
  * gypsy seance. 1.1.2 charged on a GET, guarded only by allowed navigation, and the camp and the healer's companion
- * heal took the price from the URL. Now a GET shows a confirming form; only its POST, with CSRF and a one-use intent
- * bound to the player's current state, charges, on the locked account inside resurrection_player_mutation(), with
- * the price and eligibility worked out by the server. Prices, formulas, texts and hooks are 1.1.2's.
+ * heal took the price from the URL. Now a GET shows a confirming form (at the healer, since maintenance task 54, the
+ * page with a form for each potion and companion); only its POST, with CSRF and a one-use intent bound to the player's
+ * current state, charges, on the locked account inside resurrection_player_mutation(), with the price and eligibility
+ * worked out by the server. Prices, formulas, texts and hooks are 1.1.2's.
  */
 
 /**
@@ -172,16 +173,29 @@ function resurrection_mercenary_hire(int $id, array $price): array {
     return ['outcome'=>'hired', 'row'=>$row];
 }
 
-/** The healer's price for a complete heal, 1.1.2's formula with the healmultiply hook. */
-function resurrection_healer_cost(): int {
-    global $session;
-    $cost = log($session['user']['level']) * (($session['user']['maxhitpoints'] - $session['user']['hitpoints']) + 10);
+/**
+ * The healer's price for a complete heal, 1.1.2's formula with the healmultiply hook. $alterpct is what the hook made of it,
+ * for the other figures of the page (resurrection_healer_price()).
+ */
+function resurrection_healer_cost(mixed &$alterpct = null): int {
+    $cost = resurrection_healer_base();
     $result = modulehook("healmultiply", array("alterpct"=>1.0));
-    $cost *= $result['alterpct'];
-    return (int)round($cost, 0);
+    $alterpct = $result['alterpct'];
+    return (int)round($cost * $alterpct, 0);
 }
 
-/** The potion sizes the healer lists: 100% and 90% down to 10%. */
+/** 1.1.2's formula, before the hook: what the player's hit points now make of the price. */
+function resurrection_healer_base(): float {
+    global $session;
+    return log($session['user']['level']) * (($session['user']['maxhitpoints'] - $session['user']['hitpoints']) + 10);
+}
+
+/** A complete heal's price for the hit points as they stand, with what the healmultiply hook has said; the hook does not run. */
+function resurrection_healer_price(mixed $alterpct): int {
+    return (int)round(resurrection_healer_base() * $alterpct, 0);
+}
+
+/** The potion sizes the healer sells: 100% and 90% down to 10%. */
 function resurrection_healer_percent(): int {
     return (int)\Resurrection\Http\Input::choice($_GET, 'pct', ['100', '90', '80', '70', '60', '50', '40', '30', '20', '10'], '100');
 }
@@ -194,13 +208,145 @@ function resurrection_healer_percent(): int {
 function resurrection_healer_potion(int $pct): array {
     global $session;
     if ($session['user']['hitpoints'] >= $session['user']['maxhitpoints']) throw new DomainException('Nothing to heal.');
-    $newcost = (int)round($pct * resurrection_healer_cost() / 100, 0);
+    [$newcost, $diff] = resurrection_healer_figures($pct, resurrection_healer_cost());
     if ($session['user']['gold'] < $newcost) return [$newcost, null];
     $session['user']['gold'] -= $newcost;
     debuglog("spent gold on healing", false, false, "healing", $newcost);
-    $diff = (int)round(($session['user']['maxhitpoints'] - $session['user']['hitpoints']) * $pct / 100, 0);
     $session['user']['hitpoints'] += $diff;
     return [$newcost, $diff];
+}
+
+/**
+ * What a potion of this size costs and how many hit points it gives, by 1.1.2's rounding, of the hit points as they stand;
+ * $cost is a complete heal's price. The potion and its button both take their figures here.
+ *
+ * @return array{0: int, 1: int}
+ */
+function resurrection_healer_figures(int $pct, int $cost): array {
+    global $session;
+    return [(int)round($pct * $cost / 100, 0), (int)round(($session['user']['maxhitpoints'] - $session['user']['hitpoints']) * $pct / 100, 0)];
+}
+
+/**
+ * The potions the healer's page offers (maintenance task 54), each with its figures. Complete Healing always; another only
+ * when it gives something and no other potion beats it: as many hit points for less gold, or more for the same. Of two that
+ * give the same for the same only the larger stands, so a complete heal that is free stands alone. None when nothing is hurt.
+ *
+ * A potion is sold on the account's own hit points: resurrection_player_mutation() takes off what a buff lends the most of
+ * them first. Call this with them off too (restore_buff_fields()), and a button says what its press does.
+ *
+ * @return array<int, array{0: int, 1: int}> by size, in percent, the largest first
+ */
+function resurrection_healer_offers(mixed $alterpct): array {
+    global $session;
+    if ($session['user']['hitpoints'] >= $session['user']['maxhitpoints']) return [];
+    $cost = resurrection_healer_price($alterpct);
+    $potions = [];
+    for ($pct = 100; $pct > 0; $pct -= 10) $potions[$pct] = resurrection_healer_figures($pct, $cost);
+    $offers = [];
+    foreach ($potions as $pct => [$price, $points]) {
+        $beaten = $points <= 0;
+        foreach ($potions as $other => [$less, $more]) {
+            if ($more >= $points && $less <= $price && ($more > $points || $less < $price || $other > $pct)) $beaten = true;
+        }
+        if ($pct === 100 || !$beaten) $offers[$pct] = [$price, $points];
+    }
+    return $offers;
+}
+
+/**
+ * A potion's form is bound to the player and the complete heal's price as the page has them, as before, and since maintenance
+ * task 54 to the two figures its button says.
+ *
+ * @param array{0: int, 1: int} $figures
+ */
+function resurrection_healer_potion_context(int $pct, int $cost, array $figures): string {
+    return resurrection_service_context('healer-buy', (string)$pct, [$cost, ...$figures]);
+}
+
+/** The scope of a companion's form at the healer: one of its own for each, since a page may offer several (maintenance task 54). */
+function resurrection_healer_companion_scope(string $name): string {
+    return 'healer-companion-' . hash('sha256', $name);
+}
+
+/**
+ * The companions the healer can heal: hurt, and not one that cannot be healed.
+ *
+ * @return array<int|string, int> the price of each, by its key
+ */
+function resurrection_healer_companions(): array {
+    global $companions;
+    return array_filter(array_map('resurrection_companion_heal_cost', is_array($companions) ? $companions : []), static fn (?int $cost): bool => $cost !== null);
+}
+
+/**
+ * The healer's buttons (maintenance task 54): one for each potion, Complete Healing the gold one and the others three a row,
+ * then one for each companion that can be healed. Each is the POST it always was, with its own one-use token; until then the
+ * menu listed them, and each row led to a page that held the one button. They are made last (resurrection_made_last()), of
+ * the player as the page saves them, so that the first press works whatever else the page changed.
+ *
+ * $alterpct is what the healmultiply hook said on this page, $returnline what the addresses carry of where the player came
+ * from, $offers and $hurt what the page found to heal.
+ *
+ * @param array<int, array{0: int, 1: int}> $offers
+ * @param array<int|string, int> $hurt
+ */
+function resurrection_healer_forms(mixed $alterpct, string $returnline, array $offers, array $hurt): void {
+    require_once __DIR__ . '/forest_combat.php';
+    $potion = static fn (int $pct): string => "healer.php?op=buy&pct=$pct$returnline";
+    $companion = static fn (int|string $name): string => 'healer.php?op=companion&name=' . rawurlencode((string)$name) . $returnline;
+    resurrection_battle_next(resurrection_made_last(static function () use ($offers, $hurt, $potion, $companion): void {
+        foreach (array_keys($offers) as $pct) {
+            if (is_blocked($potion($pct))) continue;
+            addnav('', $potion($pct));
+            resurrection_hold_key(resurrection_healer_key($pct));
+        }
+        foreach (array_keys($hurt) as $name) addnav('', $companion($name));
+    }, static function () use ($alterpct, $potion, $companion): string {
+        global $session, $companions;
+        $offered = static fn (string $address): bool => !is_blocked($address) && !empty($session['allowednavs'][$address]);
+        $potions = '';
+        $others = '';
+        tlschema('healer');
+        try {
+            resurrection_forest_as_saved();
+            $offers = resurrection_healer_offers($alterpct);
+            [$now, $most] = [(int)$session['user']['hitpoints'], (int)$session['user']['maxhitpoints']];
+            // The next request reads its tokens with what the buffs lend on.
+            calculate_buff_fields();
+            $cost = resurrection_healer_price($alterpct);
+            foreach ($offers as $pct => [$price, $points]) {
+                if (!$offered($potion($pct))) continue;
+                $words = $pct === 100
+                    ? resurrection_next_words($price > 0 ? sprintf_translate('Complete Healing, %s Gold', number_format($price)) : translate_inline('Complete Healing, Free'),
+                        sprintf_translate('%s to %s HP', number_format($now), number_format($most)))
+                    : resurrection_next_words(sprintf_translate('+%s HP', number_format($points)), $price > 0 ? sprintf_translate('%s gold', number_format($price)) : translate_inline('Free'));
+                $potions .= resurrection_next_form($potion($pct), resurrection_action_fields("healer-buy-$pct", resurrection_healer_potion_context($pct, $cost, [$price, $points])),
+                    $words, resurrection_healer_key($pct), $pct === 100);
+            }
+            foreach (resurrection_healer_companions() as $name => $price) {
+                if (!$offered($companion($name))) continue;
+                $others .= resurrection_next_form($companion($name), resurrection_action_fields(resurrection_healer_companion_scope((string)$name),
+                    resurrection_service_context('healer-companion', (string)$name, [$price])),
+                    resurrection_next_words((string)$companions[$name]['name'], sprintf_translate('+%s HP for %s gold',
+                        number_format((float)$companions[$name]['maxhitpoints'] - (float)$companions[$name]['hitpoints']), number_format($price))));
+            }
+            if ($others !== '') $others = resurrection_template_part('nexthead', ['text' => resurrection_plain_text(translate_inline('Heal Companions'))]) . resurrection_template_part('next', ['ways' => $others]);
+        } catch (Throwable $error) {
+            // The rest of the page stands without them.
+            \Resurrection\Http\FailureLog::record($error);
+            return '';
+        } finally {
+            tlschema();
+            restore_buff_fields();
+        }
+        return ($potions === '' ? '' : resurrection_template_part('nextthree', ['ways' => $potions])) . $others;
+    }));
+}
+
+/** A potion's key, 1.1.2's: C for Complete Healing, 9 for the 90% one and so on to 1. */
+function resurrection_healer_key(int $pct): string {
+    return $pct === 100 ? 'C' : (string)intdiv($pct, 10);
 }
 
 /** The healer's return target: none (the forest) or the village; 1.1.2 also offered any URL the request named. */

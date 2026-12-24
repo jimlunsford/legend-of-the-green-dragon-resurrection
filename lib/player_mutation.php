@@ -16,8 +16,9 @@ function resurrection_action_fields(string $scope, string $context): string {
 
 /**
  * Spend a form's one-use token, or refuse the request. $fight is for a form that starts, fights or leaves a fight
- * (maintenance task 52): sent again, it gets the page its first press gave, with the same 409
- * (resurrection_fight_form_again()); any other old form gets the refusal, whose way out is the stored fight.
+ * (maintenance task 52), and for the healer's potions and companions (maintenance task 54): sent again, it gets the page its
+ * first press gave, with the same 409 (resurrection_fight_form_again()); any other old form gets the refusal, whose way out
+ * is the stored fight.
  */
 function resurrection_consume_action(string $scope, string $context, bool $fight = false): void {
     resurrection_require_post();

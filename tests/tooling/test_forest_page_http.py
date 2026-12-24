@@ -94,7 +94,7 @@ function NAME_run(){
 class ForestPageHttpTests(unittest.TestCase):
     maxDiff = None
     for _name in ('php_eval', 'account', 'allow', 'sign_in', 'setting', 'put_clock', 'ask', 'query', 'game', 'serialized', 'read', 'put', 'player', 'foe', 'stored_fight', 'journey', 'row',
-                  'foes', 'everything', 'seed', 'page', 'show', 'form', 'actions', 'press', 'until', 'keys', 'assertSameAnswer', 'assertSmall'):
+                  'foes', 'everything', 'seed', 'page', 'show', 'form', 'actions', 'press', 'until', 'keys', 'older_template', 'assertSameAnswer', 'assertSmall'):
         locals()[_name] = fights.FightPageHttpTests.__dict__[_name]
     del _name
 
@@ -744,8 +744,10 @@ class ForestPageHttpTests(unittest.TestCase):
     def test_the_healer_and_the_outhouse_show_the_searches_with_no_story(self):
         client = self.player('HealthyAnd')
         body = self.show(client, 'healer.php', "Healer's Hut")
-        self.assertIn('You think you had best leave. L Look for Something to Kill', said(body))
+        # The searches first since maintenance task 54, then the healer's words; its menu has no link to the hut itself.
+        self.assertRegex(said(body), r'Healer\'s Hut .*L Look for Something to Kill .* T Go Thrillseeking Tougher foes You duck into .* You think you had best leave\.\Z')
         self.assertEqual([PLAIN, SLUM, THRILL], self.searches(body))
+        self.assertNotIn('healer.php', ' '.join(self.menu(body).values()))
         self.assertEqual([], self.places(body))
         self.press(client, body, SEARCH, type='slum')
         self.put(client.acctid, badguy='', turns=10)
@@ -877,16 +879,8 @@ class ForestPageHttpTests(unittest.TestCase):
 
     def test_an_older_template_still_gives_whole_pages(self):
         """A host's own copy of the template from before these pages: each part it lacks is the safe frame's."""
-        template = (ROOT / 'templates/resurrection.htm').read_text()
-        older = re.sub(r'(?m)^<!--!(?:next|place|fight|day|choice)[a-z]*-->.*\n', '', template)
-        self.assertLess(older.count('<!--!'), template.count('<!--!') - 16)
-        folder = self.tree / 'templates'
-        target = folder.readlink()
-        client = self.player('OldFramed')
-        folder.unlink()
-        folder.mkdir()
-        try:
-            (folder / 'resurrection.htm').write_text(older)
+        with self.older_template('next|place|fight(?!erportrait)|day|choice|master|challenge|newmaster', 44):
+            client = self.player('OldFramed')
             self.press(client, self.forest(client), SEARCH, type='slum')
             before, _, body = self.win(client, self.foe(ETTIN, 1, 84, diddamage=1), turns=10)
             self.assertWin(client, before, body, [('You Have Slain Ettin Warrior!', [ETTIN_SAID])])
@@ -897,10 +891,6 @@ class ForestPageHttpTests(unittest.TestCase):
             self.assertEqual(TIRED, plain(self.next(self.forest(client))))
             before, _, body = self.lose(client, self.foe(ETTIN, 90, 90))
             self.assertLoss(client, before, body, 'Ettin Warrior')
-        finally:
-            (folder / 'resurrection.htm').unlink()
-            folder.rmdir()
-            folder.symlink_to(target)
 
 
 def said_whole(body):

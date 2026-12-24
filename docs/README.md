@@ -581,6 +581,10 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT53-20261224.md](history/maintenance/MAINT53-20261224.md): maintenance task 53, the forest, a win and a loss: the
   searches as buttons and when their tokens are made, each page and who shares it, what the game no longer prints and what
   says it now, the choices the brief left open, a loss that was an error, and the tests (2026-12-24).
+- [MAINT54-20261224.md](history/maintenance/MAINT54-20261224.md): maintenance task 54, the healer and the masters: the
+  potions as buttons and which of them show, what a master's fight leads to, what the game no longer prints and what says
+  it now, 1.1.2's lines that came back, the choices the brief left open, two tests that tested nothing, and the tests
+  (2026-12-24).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

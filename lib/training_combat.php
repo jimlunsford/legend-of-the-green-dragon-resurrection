@@ -1,6 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 require_once __DIR__ . '/forest_combat.php';
+require_once __DIR__ . '/forest.php';
 require_once __DIR__ . '/experience.php';
 require_once __DIR__ . '/increment_specialty.php';
 require_once __DIR__ . '/systemmail.php';
@@ -94,19 +95,182 @@ function resurrection_training_context(): string {
     } finally { calculate_buff_fields(); }
 }
 
-/** A Training form; a master fight's action joins the battle screen's $group (Phase 5 task 10), the same form either way. */
-function resurrection_training_form(string $op,string $label,string $context,string $rounds='',string $group='',bool $primary=false): void {
+/** A form of a master's fight, in the battle screen's $group (Phase 5 task 10). The challenges are resurrection_training_challenge()'s. */
+function resurrection_training_form(string $op,string $label,string $context,string $rounds,string $group,bool $primary=false): void {
     $url='train.php?op='.$op; addnav('',$url);
-    $html='<form method="POST" action="'.$url.'">'.resurrection_action_fields('training-'.$op,$context).
+    resurrection_battle_action($group,'<form method="POST" action="'.$url.'">'.resurrection_action_fields('training-'.$op,$context).
         ($rounds!==''?'<input type="hidden" name="rounds" value="'.$rounds.'">':'').
-        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>';
-    if ($group==='') rawoutput($html); else resurrection_battle_action($group,$html);
+        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>');
 }
 
-/** GET never heals, starts a fight, spends a daily challenge or settles advancement. */
+/**
+ * The form that begins a master's fight, as a part the page makes last (resurrection_made_last(), maintenance task 54), its two
+ * functions: a challenge, or a truant's fight ($op). It is the POST it always was, with a token that fits the player as the
+ * page saves them. $html makes it of its address, its fields and its button's attributes. A player who may not challenge by
+ * then gets none.
+ *
+ * @param callable(string, string, string): string $html
+ * @return array{0: callable(): void, 1: callable(): string}
+ */
+function resurrection_training_challenge(string $op,string $key,callable $html): array {
+    $url='train.php?op='.$op;
+    return [static function () use ($url,$key): void { addnav('',$url); resurrection_hold_key($key); }, static function () use ($op,$url,$key,$html): string {
+        global $session;
+        try {
+            resurrection_forest_as_saved();
+            if ($session['user']['seenmaster'] || $session['user']['badguy']!=='') return '';
+            return $html($url,resurrection_action_fields('training-'.$op,resurrection_training_context()),resurrection_button_key($key).resurrection_button_once());
+        }
+        // The rest of the page stands without it.
+        catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); return ''; }
+        finally { restore_buff_fields(); }
+    }];
+}
+
+/** What a master's page says, as HTML: translated, its names and numbers put in as values, its color codes closed in it. */
+function resurrection_training_words(string $text,string ...$values): string {
+    return resurrection_appoencode_closed($values===[] ? translate_inline($text) : sprintf_translate($text,...$values));
+}
+
+/** The experience the player still needs to challenge a master of their level: none once they are ready. */
+function resurrection_training_needs(): int {
+    global $session;
+    return max(0,(int)ceil(exp_for_next_level($session['user']['level'],$session['user']['dragonkills'])-$session['user']['experience']));
+}
+
+/** Whether the player may challenge a master now, whatever their experience: no fight stored, none challenged today, no new day due. */
+function resurrection_training_open(): bool {
+    global $session;
+    return $session['user']['badguy']==='' && !$session['user']['seenmaster'] && !is_new_day();
+}
+
+/** Whether the masters hunt the player down (village.php): with automaster on, experience for a level beyond the next one. */
+function resurrection_training_truant(): bool {
+    global $session;
+    return getsetting('automaster',1) && $session['user']['experience']>exp_for_next_level($session['user']['level']+1,$session['user']['dragonkills']);
+}
+
+/**
+ * A master's portrait, or the unknown one for a master a host added. The name stands beside it, so it has no words of its own.
+ * @param array<string,mixed> $master
+ */
+function resurrection_training_portrait(array $master): string {
+    $art=\Resurrection\Ui\Art::master($master['creatureid'],full_sanitize((string)$master['creaturename']));
+    return $art===null ? '' : resurrection_template_part('masterportrait',['src'=>htmlspecialchars($art['src'],ENT_QUOTES,'UTF-8'),'width'=>(string)$art['width'],'height'=>(string)$art['height']]);
+}
+
+/**
+ * The yard (maintenance task 54): the player's master, how far off the challenge is, in words and as a bar, the challenge, and
+ * under them the story with the master's answer in it, which 1.1.2 gave to a question of its own. A level with several
+ * masters, a host's, shows its first; the challenge picks one of them.
+ *
+ * @param array<string,mixed> $master
+ */
+function resurrection_training_yard(array $master): void {
+    global $session;
+    $name=$master['creaturename'].'`0'; $needs=resurrection_training_needs();
+    $required=exp_for_next_level($session['user']['level'],$session['user']['dragonkills']);
+    rawoutput(resurrection_template_part('master',['portrait'=>resurrection_training_portrait($master),
+        'name'=>resurrection_training_words('%s, Your Master',$name),
+        'line'=>resurrection_training_words('Level %s, `i%s`i',(string)(int)$master['creaturelevel'],$master['creatureweapon'].'`0'),
+        'need'=>$needs>0 ? resurrection_training_words("`b%s`b more experience before you're ready to challenge %s.",number_format($needs),$name)
+            : resurrection_training_words("You're ready to challenge %s.",$name),
+        'percent'=>resurrection_charpanel_percent((float)$session['user']['experience'],(float)$required)]));
+    if (!$session['user']['seenmaster']) {
+        [$text,$note]=[resurrection_plain_text(translate_inline($needs>0 ? 'Challenge Now Anyway' : 'Challenge Master')),
+            resurrection_plain_text(translate_inline(getsetting('multimaster',1)==1 ? 'One challenge a day, unless you win.' : 'One challenge a day.'))];
+        rawoutput(resurrection_made_last(...resurrection_training_challenge('challenge','M',static fn (string $url,string $fields,string $attributes): string =>
+            resurrection_template_part('challenge',['action'=>$url,'fields'=>$fields,'class'=>resurrection_button_class($needs===0),'attributes'=>$attributes,'text'=>$text,'note'=>$note]))));
+    } else output("You think that, perhaps, you've seen enough of your master for today, the lessons you learned earlier prevent you from so willingly subjecting yourself to that sort of humiliation again.`n`n");
+    output("The sound of conflict surrounds you. The clang of weapons in grisly battle inspires your warrior heart. ");
+    output("`n`n`^%s`0 stands ready to evaluate you.",$master['creaturename']);
+    output("You approach `^%s`0 timidly and inquire as to your standing in the class.",$master['creaturename']);
+    if ($needs===0) output("`n`n`^%s`0 says, \"Gee, your muscles are getting bigger than mine...\"",$master['creaturename']);
+    else output("`n`n`^%s`0 states that you will need `%%s`0 more experience before you are ready to challenge him in battle.",$master['creaturename'],$required-$session['user']['experience']);
+    villagenav();
+}
+
+/**
+ * A truant's page (maintenance task 54): village.php sends here the player the masters hunt down. 1.1.2's words (its train.php,
+ * 143 to 147), and one way on, the fight. The healing, the hook and the news are its POST's, so the line about the potion
+ * only says what that press will do.
+ *
+ * @param array<string,mixed> $master
+ */
+function resurrection_training_truant_page(array $master): void {
+    global $session;
+    $name=$master['creaturename'];
+    $said=[implode(' ',[resurrection_training_words("`^%s`0 has heard of your prowess as a warrior, and heard of rumors that you think you are so much more powerful than he that you don't even need to fight him to prove anything.",$name),
+        resurrection_training_words("His ego is understandably bruised, and so he has come to find you."),
+        resurrection_training_words("`^%s`0 demands an immediate battle from you, and your own pride prevents you from refusing the demand.",$name)])];
+    if ($session['user']['hitpoints']<$session['user']['maxhitpoints']) $said[]=resurrection_training_words("Being a fair person, your master gives you a healing potion before the fight begins.");
+    foreach ($said as $words) rawoutput(resurrection_template_part('daystory',['words'=>$words]));
+    $words=resurrection_next_words(translate_inline('Fight Your Master'));
+    resurrection_battle_next(resurrection_next_links([],resurrection_training_challenge('autochallenge','F',
+        static fn (string $url,string $fields): string => resurrection_next_form($url,$fields,$words,'F',true))));
+}
+
+/** The yard at level 15, where no master is left (maintenance task 54): all 1.1.2 said (its train.php, 265 to 270), and the way back. */
+function resurrection_training_memories(): never {
+    rawoutput(resurrection_template_part('daystory',['words'=>implode(' ',array_map('resurrection_training_words',[
+        "You stroll into the battle grounds.","Younger warriors huddle together and point as you pass by.","You know this place well.",
+        "Bluspring hails you, and you grasp her hand firmly.","There is nothing left for you here but memories.",
+        "You remain a moment longer, and look at the warriors in training before you turn to return to the village."]))]));
+    resurrection_battle_next(resurrection_next_way());
+    villagenav();
+    page_footer(); exit;
+}
+
+/**
+ * What follows a master's fight, once it is saved, or a challenge made too early (maintenance task 54; until then links to the
+ * yard and the village, twice). The way on is the forest, with the fights left today, or the village when none is left or
+ * there is no forest here; a player ready for the next master, who may challenge him today, may do that first. After a win
+ * the new master is shown. $ended is what the transaction returned: 'won', 'lost' or 'early'.
+ */
+function resurrection_training_after(string $ended): void {
+    global $session;
+    if ($ended==='won') {
+        // The account's own numbers: what a buff lent them is off again here.
+        resurrection_outcome_end([['hitpoints',number_format((int)$session['user']['maxhitpoints']),translate_inline('most hit points')],
+            ['attack','+1',translate_inline('attack')],['defense','+1',translate_inline('defense')]],false);
+    } elseif ($ended==='lost') resurrection_outcome_end([],true);
+    // What the hooks here print comes after the battle screen.
+    resurrection_battle_close();
+    $again=null;
+    if ($ended==='won' && $session['user']['level']<15 && resurrection_training_needs()===0 && resurrection_training_open()) {
+        $words=resurrection_next_words(translate_inline('Challenge Master'));
+        $again=resurrection_training_challenge('challenge','M',static fn (string $url,string $fields): string => resurrection_next_form($url,$fields,$words,'M',true));
+    }
+    $turns=(int)$session['user']['turns'];
+    if ($turns>0 && resurrection_forest_here() && !is_blocked('forest.php')) {
+        tlschema('forest'); $note=sprintf_translate(resurrection_forest_fights_left($turns),number_format($turns)); tlschema();
+        resurrection_battle_next(resurrection_next_links([['forest.php','F',translate_inline('Go to the Forest'),$note]],$again));
+    } else resurrection_battle_next(resurrection_next_way($again===null ? '' : resurrection_made_last(...$again)));
+    if ($ended==='won' && $session['user']['level']<15) resurrection_battle_next(resurrection_training_new_master());
+    villagenav();
+}
+
+/** The master of the level just reached, or nothing when the masters cannot be read: the win stands without them. */
+function resurrection_training_new_master(): string {
+    try { $masters=resurrection_training_masters(); }
+    catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); return ''; }
+    if ($masters===[]) return '';
+    $master=$masters[0]; $needs=resurrection_training_needs();
+    return resurrection_template_part('newmaster',['portrait'=>resurrection_training_portrait($master),
+        'name'=>resurrection_training_words('Your new master is %s.',$master['creaturename'].'`0'),
+        'text'=>resurrection_training_words('Level %s, %s.',(string)(int)$master['creaturelevel'],$master['creatureweapon'].'`0').' '.
+            ($needs>0 ? resurrection_training_words("%s more experience and you're ready.",number_format($needs)) : resurrection_training_words("You're ready now."))]);
+}
+
+/**
+ * GET never heals, starts a fight, spends a daily challenge or settles advancement: train.php?op=question and
+ * train.php?op=challenge, where 1.1.2's links led, are the yard (maintenance task 54), and train.php?op=autochallenge is a
+ * truant's page for a truant and the yard for anyone else.
+ */
 function resurrection_training(): never {
     global $session,$companions;
     resurrection_fight_form_again();
+    $ended='';
     try {
         $op=\Resurrection\Http\Input::choice($_GET,'op',['','question','challenge','autochallenge','fight','run'],'');
         $get=($_SERVER['REQUEST_METHOD'] ?? '')==='GET';
@@ -127,9 +291,7 @@ function resurrection_training(): never {
             resurrection_training_refuse(409,'Training unavailable. Nothing was changed.');
         }
         page_header("Bluspring's Warrior Training");
-        if ($get && $session['user']['level']>=15 && $session['user']['badguy']==='') {
-            output('There is nothing left for you here but memories.'); villagenav(); page_footer(); exit;
-        }
+        if ($get && $session['user']['level']>=15 && $session['user']['badguy']==='') resurrection_training_memories();
         $context=resurrection_training_context();
         restore_buff_fields(); $state=resurrection_training_state(); calculate_buff_fields();
         if (($_SERVER['REQUEST_METHOD'] ?? '')!=='GET') {
@@ -140,15 +302,14 @@ function resurrection_training(): never {
                 ($rounds==='full' && !getsetting('autofightfull',0)))) throw new InvalidArgumentException();
             $GLOBALS['mail_notifications']=[];
             try {
-                resurrection_player_mutation(function () use ($op,$context,$rounds) {
+                $ended=resurrection_player_mutation(function () use ($op,$context,$rounds): string {
                     global $session,$companions,$badguy;
                     if (resurrection_training_context()!==$context) throw new DomainException('Stale training.');
                     restore_buff_fields(); $state=resurrection_training_state(); calculate_buff_fields();
                     try {
                         if (in_array($op,['challenge','autochallenge'],true)) {
-                            if ($state['combat']!==[] || $session['user']['seenmaster'] || is_new_day()) throw new DomainException('Challenge unavailable.');
-                            $truant=getsetting('automaster',1) && $session['user']['experience']>exp_for_next_level($session['user']['level']+1,$session['user']['dragonkills']);
-                            if ($op==='autochallenge' && !$truant) throw new DomainException('Not truant.');
+                            if ($state['combat']!==[] || !resurrection_training_open()) throw new DomainException('Challenge unavailable.');
+                            if ($op==='autochallenge' && !resurrection_training_truant()) throw new DomainException('Not truant.');
                             $master=$state['masters'][e_rand(0,count($state['masters'])-1)];
                             if ($op==='autochallenge') {
                                 if ($session['user']['hitpoints']<$session['user']['maxhitpoints']) $session['user']['hitpoints']=$session['user']['maxhitpoints'];
@@ -158,12 +319,16 @@ function resurrection_training(): never {
                             $session['user']['seenmaster']=1;
                             debuglog('Challenged master, setting seenmaster to 1');
                             if ($session['user']['experience']<exp_for_next_level($session['user']['level'],$session['user']['dragonkills'])) {
+				// No fight, so a box of its own (maintenance task 54), the lines as they were.
+				resurrection_outcome_begin();
+				resurrection_outcome_heading(translate_inline("You Are Disarmed"));
 				output("You ready your %s and %s and approach `^%s`0.`n`n",$session['user']['weapon'],$session['user']['armor'],$master['creaturename']);
 				output("A small crowd of onlookers has gathered, and you briefly notice the smiles on their faces, but you feel confident. ");
 				output("You bow before `^%s`0, and execute a perfect spin-attack, only to realize that you are holding NOTHING!", $master['creaturename']);
 				output("`^%s`0 stands before you holding your weapon.",$master['creaturename']);
 				output("Meekly you retrieve your %s, and slink out of the training grounds to the sound of boisterous guffaws.",$session['user']['weapon']);
-                                return;
+				resurrection_outcome_end([],true);
+                                return 'early';
                             }
                             restore_buff_fields(); $budget=\Resurrection\Game\TrainingCombatState::budget($session['user']); calculate_buff_fields();
                             $attack=min(e_rand(0,$budget),round($budget*.25));
@@ -179,18 +344,19 @@ function resurrection_training(): never {
                         else $session['user']['badguy']=serialize($state['combat']);
                         $_GET=['op'=>in_array($op,['challenge','autochallenge'],true)?'challenge':'fight','auto'=>$rounds];
                         if ($op==='run') output('Your pride prevents you from running from this conflict!');
-                        suspend_buffs('allowintrain'); suspend_companions('allowintrain');
+                        suspend_buffs('allowintrain',"`&Your pride prevents you from using extra abilities during the fight!`0`n"); suspend_companions('allowintrain');
                         $victory=false; $defeat=false;
                         require __DIR__ . '/../battle.php';
                         /** @var bool $victory */
                         /** @var bool $defeat */
                         require __DIR__ . '/training_outcomes.php';
                         if ($victory || $defeat) {
-                            unsuspend_buffs('allowintrain'); unsuspend_companions('allowintrain');
+                            unsuspend_buffs('allowintrain',"`&You now feel free to make use of your buffs again!`0`n"); unsuspend_companions('allowintrain');
                             $session['user']['badguy']='';
-                        } else {
-                            restore_buff_fields(); resurrection_training_state(); calculate_buff_fields();
+                            return $victory ? 'won' : 'lost';
                         }
+                        restore_buff_fields(); resurrection_training_state(); calculate_buff_fields();
+                        return '';
                     } finally { restore_buff_fields(); }
                 });
                 $notifications=$GLOBALS['mail_notifications'];
@@ -198,39 +364,29 @@ function resurrection_training(): never {
             foreach ($notifications as $notification) {
                 try { resurrection_systemmail_notification(...$notification); } catch (Throwable) { /* Committed game state is authoritative. */ }
             }
-            if ($session['user']['badguy']==='') {
-                addnav('Question Master','train.php?op=question'); addnav('Challenge Master','train.php?op=challenge'); villagenav(); page_footer(); exit;
+            if ($ended==='') {
+                $context=resurrection_training_context();
+                restore_buff_fields(); $state=resurrection_training_state(); calculate_buff_fields();
             }
-            $context=resurrection_training_context();
-            restore_buff_fields(); $state=resurrection_training_state(); calculate_buff_fields();
         }
-        if ($state['combat']!==[]) {
-            $GLOBALS['enemycounter']=1; $GLOBALS['options']=$state['combat']['options']; show_enemies($state['combat']['enemies']);
-            resurrection_training_form('fight','Fight',$context,'','main',true);
-            if (getsetting('autofight',0)) {
-                foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $rounds=>$label) resurrection_training_form('fight',$label,$context,$rounds,'auto');
-                if (getsetting('autofightfull',0)) resurrection_training_form('fight','Until End',$context,'full','auto');
-            }
-        } else {
-            $required=exp_for_next_level($session['user']['level'],$session['user']['dragonkills']);
-            $master=$state['masters'][0];
-            if ($op==='question') {
-                output("You approach `^%s`0 timidly and inquire as to your standing in the class.",$master['creaturename']);
-                if ($session['user']['experience']>=$required) output("`n`n`^%s`0 says, \"Gee, your muscles are getting bigger than mine...\"",$master['creaturename']);
-                else output("`n`n`^%s`0 states that you will need `%%s`0 more experience before you are ready to challenge him in battle.",$master['creaturename'],$required-$session['user']['experience']);
-            } else {
-                output("The sound of conflict surrounds you. The clang of weapons in grisly battle inspires your warrior heart. ");
-                output("`n`n`^%s stands ready to evaluate you.`0",$master['creaturename']);
-            }
-            addnav('Question Master','train.php?op=question');
-            if (!$session['user']['seenmaster']) resurrection_training_form($op==='autochallenge'?'autochallenge':'challenge','Challenge Master',$context);
-            else output('You have seen enough of your master for today.');
-            villagenav();
+        if ($ended==='') {
+            if ($state['combat']!==[]) {
+                $GLOBALS['enemycounter']=1; $GLOBALS['options']=$state['combat']['options']; show_enemies($state['combat']['enemies']);
+                resurrection_training_form('fight','Fight',$context,'','main',true);
+                if (getsetting('autofight',0)) {
+                    foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $rounds=>$label) resurrection_training_form('fight',$label,$context,$rounds,'auto');
+                    if (getsetting('autofightfull',0)) resurrection_training_form('fight','Until End',$context,'full','auto');
+                }
+            } elseif ($op==='autochallenge' && resurrection_training_open() && resurrection_training_truant()) resurrection_training_truant_page($state['masters'][0]);
+            else resurrection_training_yard($state['masters'][0]);
+            page_footer(); exit;
         }
-        page_footer(); exit;
     } catch (InvalidArgumentException) { resurrection_training_refuse(400,'Invalid training action.'); }
     catch (DomainException) { resurrection_training_refuse(409,'Training unavailable. Nothing was changed.'); }
     catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); resurrection_training_refuse(500,'Training action was not completed. Nothing was changed.'); }
+    // Outside the refusals: what the fight did is saved, whatever a hook does now.
+    resurrection_training_after($ended);
+    page_footer(); exit;
 }
 
 /** Whether a master fight is stored that this route continues (maintenance task 52, resurrection_fight_way()). */

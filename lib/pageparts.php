@@ -399,7 +399,8 @@ function page_footer($saveuser=true){
 	}
 	$storyid = $inmain && strpos($header, "{mainid}") !== false && strpos($header, "{storyid}") !== false;
 	$header = str_replace(array("{mainclass}", "{mainid}", "{storyid}", "{wayout}"), array(
-		$inmain ? " rz-main-player".($navcolumn[0] !== "" ? " rz-main-menu" : "").($strip ? " rz-main-fight" : "") : (!$player && $wayout !== "" ? " rz-main-way" : ""),
+		$inmain ? " rz-main-player".($navcolumn[0] !== "" ? " rz-main-menu" : "").($strip ? " rz-main-fight" : "").(!empty($GLOBALS['resurrection_answer_opens']) ? " rz-main-answer" : "")
+			: (!$player && $wayout !== "" ? " rz-main-way" : ""),
 		$storyid ? "" : ' id="rz-content"', $storyid ? ' id="rz-content"' : "", $wayout), $header);
 	$header=str_replace(array("{navstart}","{navend}"),$navcolumn,$header);
 	$footer=str_replace(array("{navstart}","{navend}"),$navcolumn,$footer);
@@ -617,11 +618,16 @@ function resurrection_last_parts(): array {
  * width. The page allows each address and gives it its key as it would a menu's link; a blocked one is not shown. Print
  * what this returns where they go.
  *
+ * $form is a form that stands before them as the gold one, made last as resurrection_made_last() takes a part, its two
+ * functions (Maintenance task 54: the next master's challenge). With a form that makes nothing the first link is gold.
+ *
  * @param list<array{0: string, 1: string, 2: string, 3: string}> $links plain text, already translated
+ * @param array{0: callable(): mixed, 1: callable(): string}|null $form
  */
-function resurrection_next_links(array $links): string {
-	return resurrection_made_last(static function () use ($links): void {
+function resurrection_next_links(array $links, ?array $form = null): string {
+	return resurrection_made_last(static function () use ($links, $form): void {
 		global $accesskeys, $quickkeys;
+		if ($form !== null) $form[0]();
 		foreach ($links as list($link, $key)) {
 			if (is_blocked($link)) continue;
 			addnav("", $link);
@@ -629,20 +635,47 @@ function resurrection_next_links(array $links): string {
 			$accesskeys[strtolower($key)] = 1;
 			$quickkeys[$key] = array("go", $link);
 		}
-	}, static function () use ($links): string {
+	}, static function () use ($links, $form): string {
 		global $quickkeys, $session;
-		$html = "";
+		$html = $form === null ? "" : $form[1]();
 		foreach ($links as $place=>list($link, $key, $text, $note)) {
 			if (is_blocked($link) || empty($session['allowednavs'][$link])) continue;
 			$mine = ($quickkeys[$key] ?? null) === array("go", $link);
-			$html .= resurrection_template_part("nextlink", array("main"=>$place === 0 ? " rz-next-main" : "",
-				"class"=>resurrection_button_class($place === 0), "link"=>htmlspecialchars($link, ENT_QUOTES, "UTF-8"),
-				"attributes"=>$mine ? " accesskey=\"$key\" aria-keyshortcuts=\"$key\"" : "",
-				"key"=>$mine ? resurrection_template_part("nextkey", array("key"=>$key)) : "",
-				"words"=>resurrection_next_words($text, $note)));
+			$html .= resurrection_next_link(htmlspecialchars($link, ENT_QUOTES, "UTF-8"), $mine ? $key : "", resurrection_next_words($text, $note), $place === 0 && $html === "");
 		}
 		return $html === "" ? "" : resurrection_template_part("next", array("ways"=>$html));
 	});
+}
+
+/**
+ * One link of what to do next: the gold one across the whole width ($first), or a plain one after it. $link is escaped for
+ * HTML, $words resurrection_next_words()'s.
+ */
+function resurrection_next_link(string $link, string $key, string $words, bool $first): string {
+	return resurrection_template_part("nextlink", array("main"=>$first ? " rz-next-main" : "", "class"=>resurrection_button_class($first), "link"=>$link,
+		"attributes"=>$key === "" ? "" : " accesskey=\"$key\" aria-keyshortcuts=\"$key\"", "key"=>$key === "" ? "" : resurrection_template_part("nextkey", array("key"=>$key)), "words"=>$words));
+}
+
+/**
+ * One form of what to do next (Maintenance task 54: the healer's potions, a master's challenge): its button goes once from a
+ * page, has the key it asks for, and is the gold one across the whole width ($first) or a plain one. $fields is HTML, the
+ * tokens among them; $words resurrection_next_words()'s.
+ */
+function resurrection_next_form(string $action, string $fields, string $words, string $key = "", bool $first = false): string {
+	return resurrection_template_part("nextform", array("main"=>$first ? " rz-next-main" : "", "action"=>htmlspecialchars($action, ENT_QUOTES, "UTF-8"), "fields"=>$fields,
+		"class"=>resurrection_button_class($first), "attributes"=>resurrection_button_key($key).resurrection_button_once(), "words"=>$words));
+}
+
+/**
+ * What to do next is the page's way out (Maintenance task 54: the village): print what this returns where it goes, then add
+ * its nav, villagenav()'s say, as resurrection_placed_way() has it. It is the gold button, or a plain one after $before, the
+ * place of a form made last (resurrection_made_last()).
+ */
+function resurrection_next_way(string $before = ""): string {
+	return resurrection_template_part("next", array("ways"=>$before.resurrection_placed_way(static function (string $link, string $text, string $attributes) use ($before): string {
+		$key = preg_match('/ accesskey="([^"]+)"/', $attributes, $found) === 1 ? $found[1] : "";
+		return resurrection_next_link($link, $key, resurrection_next_words($text), $before === "");
+	})));
 }
 
 /**

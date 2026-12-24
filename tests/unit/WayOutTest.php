@@ -34,7 +34,8 @@ final class WayOutTest extends TestCase
             'the mausoleum' => [[['G?Return to the Graveyard', 'graveyard.php'], ['Places'], ['S?Land of the Shades', 'shades.php'], ['G?Return to the Graveyard', 'graveyard.php']],
                 ['The Graveyard', 'graveyard.php', 'Return to the Graveyard']],
             'haunting' => [[['S?Return to the Shades', 'shades.php'], ['M?Return to the Mausoleum', 'graveyard.php?op=enter']], ['The Mausoleum', 'graveyard.php?op=enter', 'Return to the Mausoleum']],
-            'the healer with something to heal' => [[['Potions'], ['Complete Healing', 'healer.php?op=buy&pct=100'], ['`bReturn`b'], ['F?Back to the Forest', 'forest.php'], $village],
+            // Its potions are buttons in the page since maintenance task 54: under "Potions" is what a module adds.
+            'the healer with something to heal' => [[['Potions'], ['A Strange Brew', 'runmodule.php?module=brew'], ['`bReturn`b'], ['F?Back to the Forest', 'forest.php'], $village],
                 ['The Forest', 'forest.php', 'Back to the Forest']],
             'the healer from elsewhere' => [[['R?Return whence you came', 'village.php']], ['Back', 'village.php', 'Return whence you came']],
             "Thornquill's Gallery: a module's link, by the player's location" => [[['The easel', 'runmodule.php?module=gallery&op=easel'], [['V?Return to %s', 'Degolburg'], 'runmodule.php?module=gallery&op=leave']],

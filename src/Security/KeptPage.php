@@ -25,7 +25,7 @@ final class KeptPage
 {
     public const CSRF_MARKER = 'rz-kept-csrf';
     public const ACTION_MARKER = 'rz-kept-action-';
-    /** Where the session keeps what tells a fight's form sent twice (formUsed()). */
+    /** Where the session keeps what tells a fight's form, or one of the healer's, sent twice (formUsed()). */
     public const FIGHT_FORM = 'fight_form';
 
     /**
@@ -69,8 +69,8 @@ final class KeptPage
     }
 
     /**
-     * A fight's form was used (maintenance task 52): this account's, told by its token's SHA-256, never the token itself.
-     * The page it gives is not known yet (formAnswered()).
+     * A fight's form was used (maintenance task 52), or one of the healer's (maintenance task 54): this account's, told by its
+     * token's SHA-256, never the token itself. The page it gives is not known yet (formAnswered()).
      * @param array<string, mixed> $state the session ($_SESSION)
      */
     public static function formUsed(array &$state, int $account, #[\SensitiveParameter] string $token): void

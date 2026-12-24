@@ -700,6 +700,10 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-next-ways .rz-button-primary .rz-two b { font-size: 18px; font-weight: var(--weight-ui-bold); }
 .rz-next-ways .rz-button-primary .rz-two small { color: inherit; }
 .rz-next-none { margin: 0; line-height: 1.45; }
+/* The healer's potions (Maintenance task 54) stand three a row under Complete Healing; a heading over what heals companions. */
+.rz-next-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rz-content .rz-next-head { margin: 0 0 8px; }
+.rz-content > .rz-next-head + .rz-next-ways { margin-top: 0; }
 .rz-also { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
 .rz-content .rz-also a { display: flex; align-items: center; min-height: var(--touch-target); box-sizing: border-box; padding: 0 12px; border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); font-family: var(--font-ui); font-size: 15px; text-decoration: none; }
 .rz-content .rz-also a:hover { border-color: var(--accent); color: var(--accent-hover); }
@@ -724,6 +728,22 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-gain-text { min-width: 0; }
 .rz-gain-number { display: block; font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .rz-gain-words { display: block; color: var(--muted); font-size: 14px; line-height: 1.3; }
+
+/*
+  The training yard (Maintenance task 54): the player's master, with how far off the challenge is, in words and as a bar
+  under them, then the challenge with its rule beside it (.rz-daybar). After a win the new master stands in one line.
+*/
+.rz-master { display: flex; align-items: center; gap: 24px; margin: 0 0 20px; font-family: var(--font-ui); }
+.rz-master-portrait { flex: none; width: 132px; height: auto; }
+.rz-master-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rz-content .rz-master h2 { margin: 0 0 2px; font-size: 22px; }
+.rz-master-line { margin: 0; font-size: 18px; line-height: 1.45; }
+.rz-master-need { margin: 12px 0 8px; font-size: 16px; line-height: 1.45; }
+.rz-need { max-width: 420px; height: var(--bar-height-fight); background: var(--track); border-radius: var(--radius-bar); overflow: hidden; }
+.rz-need-fill { height: 100%; max-width: 100%; background: var(--accent); border-radius: var(--radius-bar); }
+.rz-newmaster { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; font-family: var(--font-ui); font-size: 16px; line-height: 1.45; }
+.rz-newmaster > .rz-master-portrait { width: 56px; }
+.rz-newmaster p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 
 /*
   The card that asks first (Maintenance task 48; resurrection_staff_question()): raised, a border, the question its
@@ -921,6 +941,8 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-hint { margin: 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.6; }
 .rz-daybar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 24px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.5; }
 .rz-content .rz-daybar .rz-button-big { width: auto; padding: 0 28px; }
+.rz-daybar > form { margin: 0; }
+.rz-content .rz-daybar > form .rz-button-big { gap: 12px; }
 .rz-daystory { margin: 0 0 16px; overflow-wrap: anywhere; }
 .rz-content > .rz-daystory:last-child, .rz-content > .rz-daybar:last-child, .rz-content > .rz-day-part:last-child { margin-bottom: 0; }
 
@@ -1283,6 +1305,13 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-battle > .rz-answer h2 { margin-bottom: 2px; }
   .rz-battle > .rz-answer :is(p, .rz-answer-line) { margin-bottom: 4px; }
   .rz-battle > .rz-answer :is(p, .rz-answer-line):has(+ :is(p, .rz-answer-line)) { margin-bottom: 2px; }
+  /* What the healer just did (Maintenance task 54): the potions left, or the searches, are on the first screen under it. */
+  .rz-main-answer > .rz-content:has(> .rz-answer) { padding-top: 8px; }
+  .rz-main-answer > .rz-content > .rz-answer { margin-bottom: 8px; padding: 10px 14px; }
+  .rz-main-answer > .rz-content > .rz-answer h2 { margin-bottom: 2px; }
+  .rz-main-answer > .rz-content > .rz-answer :is(p, .rz-answer-line) { margin-bottom: 4px; }
+  .rz-main-answer > .rz-content > .rz-answer :is(p, .rz-answer-line):has(+ :is(p, .rz-answer-line)) { margin-bottom: 2px; }
+  .rz-main-answer > .rz-content > .rz-answer + .rz-next-ways { margin-top: 8px; }
 }
 
 /* The result block: what followed the last round, headed Victory (--accent) or Defeat (--damage). */
@@ -1857,6 +1886,14 @@ a.hotmotd { color: var(--accent); }
   .rz-main-menu > .rz-scene ~ .rz-content { border-top: 1px solid var(--border); border-radius: var(--radius-panel); }
   .rz-main-menu .rz-nav-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
   .rz-main-menu .rz-navhead, .rz-main-menu .rz-navhelp { grid-column: 1 / -1; }
+  /*
+    A page that opens with an answer the player goes on from (Maintenance task 54): a fight won, what the healer just did.
+    Its menu stands under the story, so that what to do next is on the first screen, and the picture and the story are one
+    card; its source stays where every page has it. On a phone after a win in the forest it was so since task 53.
+  */
+  .rz-main-answer > .rz-scene { margin-bottom: 0; border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+  .rz-main-answer > .rz-scene ~ .rz-content { border-top: 0; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
+  .rz-main-answer > .rz-nav { order: 1; margin: 16px 0 0; }
   .rz-navout { display: none; }
   /* The strip: the counts show their icon and number; their words stay for a screen reader. */
   .rz-strip { display: block; }
@@ -1914,6 +1951,13 @@ a.hotmotd { color: var(--accent); }
   .rz-today p { grid-column: 2; font-size: 14px; }
   .rz-today p:empty { display: none; }
   .rz-content .rz-daybar .rz-button-big { width: 100%; }
+  /* The training yard (Maintenance task 54). */
+  .rz-daybar > form { flex: 1 1 100%; }
+  .rz-daybar .rz-key { display: none; }
+  .rz-master { gap: 16px; margin-bottom: 16px; }
+  .rz-master-portrait { width: 100px; }
+  .rz-content .rz-master h2 { font-size: 19px; }
+  .rz-master-line { font-size: 16px; }
   /* The battle screen (Maintenance task 52): one column, yours first, smaller portraits, no key badges. */
   .rz-fighters { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
   .rz-fighter { gap: 8px 12px; padding: 8px 12px; }
@@ -1928,10 +1972,14 @@ a.hotmotd { color: var(--accent); }
   .rz-battle-group .rz-two b { font-size: 14px; }
   /*
     A win (Maintenance task 53): the header has your hit points, so only the fallen foes have cards. The two links where
-    Fight and Run stood have the healer and the way back, so the menu they are of stands under the story, and the picture
-    and the story are one card; its source stays where every page has it.
+    Fight and Run stood have the healer and the way back; the menu they are of stands under the story. After a loss to a
+    master you are whole again too, and only your own card goes (Maintenance task 54).
   */
   .rz-battle:has(> .rz-answer:not(.rz-answer-lost)) .rz-fighters-side:first-child { display: none; }
+  .rz-fighter-whole, .rz-fighters-side:has(> .rz-fighter-whole:only-child) { display: none; }
+  /* What a level gave stands closer, its longest words in two lines: one row where it fits, so that the button under it is on the first screen. */
+  .rz-fighters:has(.rz-fighter-whole) ~ .rz-answer > .rz-gains, .rz-fighters:has(.rz-fighter-whole) ~ .rz-answer > .rz-gains li { gap: 8px; }
+  .rz-fighters:has(.rz-fighter-whole) ~ .rz-answer .rz-gain-words { max-width: 5em; }
   .rz-placebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }
   .rz-placebar > :only-child { grid-column: 1 / -1; }
   .rz-content .rz-placebar .button { padding: 0 8px; font-size: 16px; line-height: 1.25; text-align: center; }
@@ -1970,9 +2018,8 @@ a.hotmotd { color: var(--accent); }
   /* Its sides are narrower than another card's (Maintenance task 51); what reaches the card's edge follows --card-side. */
   .rz-main-player > .rz-content { --card-side: var(--space-card-phone-player); }
   .rz-main-menu > .rz-scene, .rz-main-menu > .rz-nav { margin-bottom: 12px; }
-  .rz-main-fight:has(.rz-placebar) > .rz-scene { margin: 0; border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
-  .rz-main-fight:has(.rz-placebar) > .rz-scene ~ .rz-content { border-top: 0; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
-  .rz-main-fight:has(.rz-placebar) > .rz-nav { order: 1; margin: 12px 0 0; }
+  .rz-main-answer > .rz-scene { margin-bottom: 0; }
+  .rz-main-answer > .rz-nav { margin: 12px 0 0; }
   .rz-wayout { padding: 0 12px 0 6px; }
   .rz-strip { display: none; }
   .rz-character .rz-portrait, .rz-statportrait { display: none; }

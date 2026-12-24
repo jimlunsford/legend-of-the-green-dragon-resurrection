@@ -68,6 +68,11 @@ function resurrection_forest_can_search(): bool {
     return true;
 }
 
+/** How many forest fights are left today, in English with a place for the number: a search says it, and a way that leads there. */
+function resurrection_forest_fights_left(int $turns): string {
+    return $turns===1 ? '1 forest fight left today' : '%s forest fights left today';
+}
+
 /**
  * What the player can look for in the forest now, in the order it is shown: each search under 1.1.2's conditions, none
  * with no forest fights left, then the Green Dragon ($dragon: whether the forest is a place to seek it, forest()). One
@@ -81,7 +86,7 @@ function resurrection_forest_offers(bool $dragon): array {
     if (!resurrection_forest_can_search()) return [];
     $user=$session['user']; $offers=[];
     if ((int)$user['turns']>0) {
-        $offers[]=['op'=>'search','type'=>'','text'=>'Look for Something to Kill','note'=>(int)$user['turns']===1 ? '1 forest fight left today' : '%s forest fights left today','key'=>'L'];
+        $offers[]=['op'=>'search','type'=>'','text'=>'Look for Something to Kill','note'=>resurrection_forest_fights_left((int)$user['turns']),'key'=>'L'];
         if ($user['level']>1) $offers[]=['op'=>'search','type'=>'slum','text'=>'Go Slumming','note'=>'Weaker foes','key'=>'S'];
         $offers[]=['op'=>'search','type'=>'thrill','text'=>'Go Thrillseeking','note'=>'Tougher foes','key'=>'T'];
         if (getsetting('suicide',0) && getsetting('suicidedk',10)<=$user['dragonkills']) {

@@ -60,6 +60,11 @@ PART_KEYS = {
     'next': {'ways'}, 'nextform': {'action', 'main', 'fields', 'class', 'attributes', 'words'},
     'nextlink': {'class', 'main', 'link', 'attributes', 'key', 'words'}, 'nextkey': {'key'}, 'nextword': {'text'}, 'nextnone': {'text'},
     'placebar': {'links'}, 'placelink': {'link', 'text'},
+    # The healer's potions and companions (Maintenance task 54): resurrection_healer_forms() in lib/service_authority.php; the
+    # yard, its challenge and the new master: lib/training_combat.php.
+    'nextthree': {'ways'}, 'nexthead': {'text'}, 'master': {'portrait', 'name', 'line', 'need', 'percent'},
+    'masterportrait': {'src', 'width', 'height'}, 'challenge': {'action', 'fields', 'class', 'attributes', 'text', 'note'},
+    'newmaster': {'portrait', 'name', 'text'},
     # The staff shell (Maintenance task 13): resurrection_staff_shell_part() in lib/staff_shell.php.
     'staffmark': {'text'}, 'staffnavstart': {'menu', 'label'}, 'staffnavend': set(), 'staffnavhead': {'title'},
     'staffnavsub': {'title'}, 'staffback': {'item'}, 'pagenav': {'title', 'navs'},

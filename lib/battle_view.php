@@ -235,6 +235,7 @@ function resurrection_outcome_heading(string $headline): void {
  */
 function resurrection_outcome_end(array $gains, bool $lost): void {
 	global $output, $nestedtags, $block_new_output, $resurrection_battle, $resurrection_outcome;
+	if (!$lost && !$block_new_output) resurrection_answer_opens();
 	if ($resurrection_outcome === null) {
 		if (!$block_new_output) $resurrection_battle['outcome'] = array('gains'=>$gains, 'lost'=>$lost);
 		return;
@@ -541,7 +542,9 @@ function resurrection_battle_yours(): string {
 	$end = $resurrection_battle['victory'] || $resurrection_battle['defeat'] ? $resurrection_battle['end'] : null;
 	$level = $end['level'] ?? $u['level'];
 	$label = $soul ? translate_inline('Soul', 'common') : translate_inline('HP', 'common');
-	$cards = resurrection_battle_card(array('kind'=>'player', 'portrait'=>resurrection_battle_picture(resurrection_player_portrait()),
+	// A master's fight that ended leaves you whole again, as the header says: a phone shows no card of yours (maintenance task 54).
+	$whole = $end !== null && $resurrection_battle['fight'] === \Resurrection\Ui\Art::FIGHT_TRAINING ? ' rz-fighter-whole' : '';
+	$cards = resurrection_battle_card(array('kind'=>'player', 'state'=>$whole, 'portrait'=>resurrection_battle_picture(resurrection_player_portrait()),
 		'name'=>resurrection_battle_plain($u['name']), 'sub'=>resurrection_battle_sub($level, $soul ? '' : ($u['weapon'] ?? '')),
 		'hp'=>resurrection_battle_hp($label, (float)($end['you'] ?? ($soul ? $u['soulpoints'] : $u['hitpoints'])),
 			$soul ? (float)((int)$level * 5 + 50) : (float)($end['max'] ?? $u['maxhitpoints']),

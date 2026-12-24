@@ -6,10 +6,24 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 require_once("lib/villagenav.php");
 
 /**
+ * Whether there is a forest where the player is: one of the places the validforestloc hook names, or anywhere when it names
+ * none. The Green Dragon is sought only there (forest()), and a master's fight leads only there (maintenance task 54,
+ * lib/training_combat.php).
+ */
+function resurrection_forest_here(): bool {
+	global $session;
+	$vloc = modulehook('validforestloc', array());
+	foreach($vloc as $i=>$l) {
+		if ($session['user']['location'] == $i) return true;
+	}
+	return count($vloc)==0;
+}
+
+/**
  * The forest: its searches, its story, and its menu with the healer, what modules add and the way back. Its searches are a
  * block of buttons in the page since maintenance task 53 (resurrection_forest_searches(), lib/forest_combat.php); 1.1.2 and
  * this game until then had them as the menu's links. The healer, the outhouse and an event that ends in the forest show
- * it with no story, under their own words.
+ * it with no story: the healer over his own words since maintenance task 54, the others under theirs.
  *
  * @param bool $noshowmessage no story
  * @param bool $afterfight a fight has just ended here: a phone has the healer and the way back over its tabs, where Fight
@@ -34,15 +48,7 @@ function forest($noshowmessage=false, $afterfight=false) {
 		// call if we shouldn't have one.   There is at least one way via
 		// a superuser link, but it shouldn't happen otherwise.. We just
 		// want to make sure however.
-		$isforest = 0;
-		$vloc = modulehook('validforestloc', array());
-		foreach($vloc as $i=>$l) {
-			if ($session['user']['location'] == $i) {
-				$isforest = 1;
-				break;
-			}
-		}
-		$dragon = $isforest || count($vloc)==0;
+		$dragon = resurrection_forest_here();
 	}
 	addnav("Other");
 	$before = array_map('count', $navbysection);

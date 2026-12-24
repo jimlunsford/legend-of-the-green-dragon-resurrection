@@ -2798,8 +2798,9 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
         with self._training_fixture() as f:
             f['prepare_training'](level=5,experience=0)
             # The game's output writes the letter as an entity (Un&eacute;lith); either way the browser shows Unélith.
-            code,body=f['request']('train.php'); self.assertEqual(200,code,body[:3000]); body=html.unescape(body)
-            self.assertIn('Unélith stands ready to evaluate you.',body); self.assertNotIn('\ufffd',body)
+            code,body=f['request']('train.php'); self.assertEqual(200,code,body[:3000]); body=html.unescape(re.sub(r'<[^>]*>','',body))
+            # The name has a color of its own in the story since maintenance task 54, and stands over it with the portrait.
+            self.assertIn('Unélith, Your Master',body); self.assertIn('Unélith stands ready to evaluate you.',body); self.assertNotIn('\ufffd',body)
         with self._content_editor_fixture() as f:
             f['login'](4)
             for path in ['masters.php','masters.php?op=edit&id=5']:
@@ -2972,8 +2973,12 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
 
     def test_training_autochallenge_maximum_and_multimaster(self):
         with self._training_fixture() as f:
-            f['setting']('automaster',1); f['training_master'](attack=0); f['prepare_training'](experience=19121,hitpoints=50)
-            before=f['training_snapshot'](); data=f['training_form']('autochallenge'); self.assertEqual(before,f['training_snapshot']()); f['training_reject'](data,'autochallenge')
+            # One experience short of a truant's: the yard, which has no form of a truant's since maintenance task 54, and a truant's
+            # form, pressed by one who is none any more, is refused (test_training_page_http.py: with a token that fits him too).
+            f['setting']('automaster',1); f['training_master'](attack=0); f['prepare_training'](experience=19122,hitpoints=50)
+            data=f['training_form']('autochallenge'); f['prepare_training'](experience=19121,hitpoints=50)
+            before=f['training_snapshot'](); code,body=f['request']('train.php?op=autochallenge'); self.assertEqual(200,code,body[:3000]); self.assertEqual(before,f['training_snapshot']())
+            self.assertIn('stands ready to evaluate you',body); self.assertEqual(['train.php?op=challenge'],re.findall(r'<form[^>]*action="([^"]+)"',body)); f['training_reject'](data,'autochallenge')
             f['prepare_training'](experience=19122,hitpoints=50)
             before=f['training_snapshot'](); data=f['training_form']('autochallenge'); self.assertEqual(before,f['training_snapshot']())
             self.assertEqual(200,f['training_action'](data,'autochallenge')[0]); self.assertEqual('100',f['training_snapshot']()[0]['hitpoints']); f['training_reject'](data,'autochallenge')
@@ -7196,7 +7201,8 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             for url in ['healer.php?op=buy&pct=55','healer.php?op=buy&pct=abc','healer.php?return=evil.php','healer.php?op=bogus']:
                 self.assertEqual(400,request(url)[0],url)
             status,body=request('healer.php?return=village.php');self.assertEqual(200,status)
-            status,body=request(buy);self.assertEqual(200,status);self.assertIn('50% - 69 gold',f['form_text'](body,buy));self.assertEqual(before,state())
+            # Since maintenance task 54 that address is the healer's page, whose button says what its press gives and costs.
+            status,body=request(buy);self.assertEqual(200,status);self.assertIn('+25 HP 69 gold',f['form_text'](body,buy));self.assertEqual(before,state())
             form=lambda url=buy:fields(request(url)[1],url)
             data=form()
             self.assertEqual(403,request(buy,{'action_token':data['action_token']})[0]);self.assertEqual(403,request(buy,{**data,'csrf_token':'0'*64})[0])
@@ -7213,7 +7219,9 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             with f['failing']('hitpoints <> 75'):
                 self.assertEqual(500,request(buy,data)[0]);self.assertEqual(before,state())
                 self.assertEqual(409,request(buy,data)[0])
-            status,body=request(buy,form());self.assertEqual(200,status,body[:2000]);self.assertIn('You have been healed for 25 points!',body)
+            status,body=request(buy,form());self.assertEqual(200,status,body[:2000])
+            # The large number says it since maintenance task 54.
+            self.assertIn('<b class="rz-gain-number">+25</b> <span class="rz-gain-words">hit points, 75 of 100</span>',body);self.assertNotIn('You have been healed for',body)
             after=state();self.assertEqual(('931','75'),(after[0],after[2]))
             self.assertEqual({'message':'spent gold on healing (69)','value':'69'},f['logs']()[-1])
             self.assertEqual(409,request(buy,data)[0]);self.assertEqual('931',state()[0])
@@ -7226,13 +7234,15 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             heal='healer.php?op=companion&name='+urllib.parse.quote(key,safe='')
             status,body=request('healer.php');self.assertIn(heal,html.unescape(body));self.assertNotIn('compcost',body)
             for url in [heal,heal+'&compcost=1']:
-                status,body=request(url);self.assertEqual(200,status,body[:2000]);self.assertIn('(159 Gold)',f['form_text'](body,heal));self.assertEqual(before,state())
+                status,body=request(url);self.assertEqual(200,status,body[:2000]);self.assertIn('+40 HP for 159 gold',f['form_text'](body,heal));self.assertEqual(before,state())
             data=form(heal)
             self.assertEqual(403,request(heal,{**data,'csrf_token':'0'*64})[0]);self.assertEqual(400,request(heal,{**data,'compcost':'1'})[0])
             self.assertEqual(409,request('healer.php?op=companion&name=Nobody',data)[0]);self.assertEqual(before,state())
             q('UPDATE accounts SET gold=158 WHERE acctid=?',[f['player']]);mine=state()
-            status,body=request(heal);self.assertEqual(200,status);self.assertIn('asked for',body);self.assertNotIn(heal,forms(body))
+            # Too little gold is said when the button is pressed, as for a potion (maintenance task 54; the page between is gone).
+            status,body=request(heal);self.assertEqual(200,status);self.assertNotIn('asked for',body);self.assertIn(heal,forms(body));self.assertEqual(mine,state())
             self.assertEqual(409,request(heal,data)[0]);self.assertEqual(mine,state())
+            status,body=request(heal,form(heal));self.assertEqual(200,status);self.assertIn('Not Enough Gold',body);self.assertIn('asked for',body);self.assertIn('159',body);self.assertEqual(mine,state())
             q('UPDATE accounts SET gold=1000 WHERE acctid=?',[f['player']]);data=form(heal)
             with f['failing']('gold <> 841'):
                 self.assertEqual(500,request(heal,data)[0]);self.assertEqual(before,state())
@@ -12452,9 +12462,22 @@ function MODULE_run() {
             before=f['account'](*columns)
             page=refused('train.php?op=bogus',None,400,'Invalid training action.','train.php')
             self.assertIn('stands ready to evaluate you',page)
-            # Autochallenge is for truants only (automaster): refused for this player.
-            self._security_allow(player,'train.php?op=autochallenge'); status,_,auto=f['request']('train.php?op=autochallenge')
-            self.assertEqual(200,status,auto[:1500])
+            # Autochallenge is for truants only (automaster): refused for this player. His page of it is the yard since maintenance
+            # task 54, which has no form for it, so the form pressed is one a module printed there, with the token the yard's had.
+            def autochallenge():
+                self._security_allow(player,'train.php?op=autochallenge'); status,_,auto=f['request']('train.php?op=autochallenge')
+                self.assertEqual(200,status,auto[:1500]); self.assertIn('stands ready to evaluate you',auto); return auto
+            self.assertNotIn('action="train.php?op=autochallenge"',autochallenge())
+            module='resurrectiontruantform'+os.urandom(4).hex(); source=ROOT/'modules'/f'{module}.php'
+            source.write_text('<?php\nfunction '+module+'_getmoduleinfo(){return ["name"=>"Truant Form Fixture","version"=>"1.0","author"=>"CI","category"=>"Fixtures"];}\n'
+                'function '+module+"_dohook($hook,$args){addnav('','train.php?op=autochallenge');rawoutput('<form method=\"POST\" action=\"train.php?op=autochallenge\">'"
+                ".resurrection_action_fields('training-autochallenge',resurrection_training_context()).'</form>');return $args;}\n")
+            try:
+                self.query('INSERT INTO modules (modulename,active,version) VALUES (?,1,?)',[module,'1.0'])
+                self.query('INSERT INTO module_hooks(modulename,location,`function`,priority,whenactive) VALUES (?,?,?,100,?)',[module,'footer-train',module+'_dohook',''])
+                auto=autochallenge()
+            finally:
+                self.query('DELETE FROM module_hooks WHERE modulename=?',[module]); self.query('DELETE FROM modules WHERE modulename=?',[module]); source.unlink()
             refused('train.php?op=autochallenge',f['form'](auto,'train.php?op=autochallenge'),409,self.TRAINING_UNAVAILABLE,'train.php')
             self.assertEqual(before,f['account'](*columns))
             # The database refuses the challenge's write: 500, nothing written, the yard as the way out.
@@ -12843,9 +12866,9 @@ function MODULE_run() {
                 status,body=f['post']('gypsy.php?op=pay',self._security_fields(pay,'gypsy.php?op=pay'))
                 body=self._one_way_out(f,status,body,500,"Gypsy Seer's tent",'Nothing was changed. Return to the gypsy and try again.','gypsy.php',"Gypsy Seer's tent")
                 _,forest,_=f['follow'](village(body),'forest.php'); _,healer,_=f['follow'](forest,'healer.php')
-                _,potion,_=f['follow'](healer,'healer.php?op=buy&pct=100')
-                action=html.unescape(re.search(r'<form[^>]*action=[\'"](healer\.php\?op=buy&(?:amp;)?pct=100[^\'"]*)[\'"]',potion).group(1))
-                status,body=f['post'](action,self._security_fields(potion,action))
+                # The potions are buttons on the healer's page since maintenance task 54.
+                action=html.unescape(re.search(r'<form[^>]*action=[\'"](healer\.php\?op=buy&(?:amp;)?pct=100[^\'"]*)[\'"]',healer).group(1))
+                status,body=f['post'](action,self._security_fields(healer,action))
                 body=self._one_way_out(f,status,body,500,"Healer's Hut",'Nothing was changed. Return to the healer and try again.','healer.php',"Healer's Hut")
             # The stables: the database refuses the mount.
             with self._refused_write('VillageRefusals','hashorse',0):

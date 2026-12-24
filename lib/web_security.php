@@ -113,12 +113,13 @@ function resurrection_refusal_framed(): bool {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// A fight's form sent twice, and the way back to a fight (Maintenance task 52).
+// A fight's form sent twice, or one of the healer's (Maintenance task 54), and the way back to a fight (Maintenance task 52).
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * A form that starts, fights or leaves a fight was used by this request (resurrection_consume_action() with $fight): the
- * page this request gives is the answer to it, and to the same form sent again.
+ * A form that starts, fights or leaves a fight, or buys a potion of the healer's, was used by this request
+ * (resurrection_consume_action() with $fight): the page this request gives is the answer to it, and to the same form sent
+ * again.
  */
 function resurrection_fight_form_used(#[\SensitiveParameter] string $token): void {
     global $session;
@@ -158,10 +159,11 @@ function resurrection_fight_form_navs(string $address, array $navs): string {
 }
 
 /**
- * The first thing a route with a fight does: a form that was already used, sent again (a reload, a double press), gets the
- * page its first press gave, the same round, win or loss, with this session's tokens (\Resurrection\Security\KeptPage), and
- * the request ends here. The status is 409, as for any used form. Nothing is done, rolled, counted or saved, and the
- * navs and the return page stay what they were.
+ * The first thing a route with a fight does, and healer.php once it knows its values are ones it takes (Maintenance task 54):
+ * a form that was already used, sent again (a reload, a double press), gets the page its first press gave, the same round,
+ * win, loss or potion, with this session's tokens (\Resurrection\Security\KeptPage), and the request ends here. The status is
+ * 409, as for any used form. Nothing is done, rolled, charged, counted or saved, and the navs and the return page stay what
+ * they were.
  *
  * Only for the form used last in this session, with this session's form token, and only while the kept page is still the
  * one that press gave; never one that begins a new day once the game day has rolled over (as badnav.php). Anything else

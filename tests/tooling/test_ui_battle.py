@@ -166,10 +166,19 @@ class BattleScreenStyleTests(unittest.TestCase):
         # Maintenance task 53. The round's lines under them are muted; the numbers in them keep their colors.
         self.assertIn('color: var(--muted);', self.rule('.rz-answer ~ .rz-battle-log'))
         phone = self.block('(max-width: 600px)')
-        # A win on a phone shows no card of your side, whose hit points are in the header, and its menu under the story, as the
-        # two links have what is in it; a loss shows every card.
+        # A win on a phone shows no card of your side, whose hit points are in the header; a loss shows every card, but for your
+        # own after a master's fight, which leaves you whole (maintenance task 54).
         self.assertIn('\n  .rz-battle:has(> .rz-answer:not(.rz-answer-lost)) .rz-fighters-side:first-child { display: none; }\n', phone)
-        self.assertIn('\n  .rz-main-fight:has(.rz-placebar) > .rz-nav { order: 1; margin: 12px 0 0; }\n', phone)
+        self.assertIn('\n  .rz-fighter-whole, .rz-fighters-side:has(> .rz-fighter-whole:only-child) { display: none; }\n', phone)
+        # The menu of a page that opens with a win, or with what the healer did, stands under the story at 900px and below, and
+        # the picture and the story are one card (maintenance task 54; at 600px and below, after a win in the forest, from task
+        # 53). Above 900px nothing moves.
+        narrow = self.block('(max-width: 900px)')
+        self.assertIn('\n  .rz-main-answer > .rz-nav { order: 1; margin: 16px 0 0; }\n', narrow)
+        self.assertIn('\n  .rz-main-answer > .rz-scene { margin-bottom: 0; border-radius: var(--radius-panel) var(--radius-panel) 0 0; }\n', narrow)
+        self.assertIn('\n  .rz-main-answer > .rz-scene ~ .rz-content { border-top: 0; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }\n', narrow)
+        self.assertIn('\n  .rz-main-answer > .rz-nav { margin: 12px 0 0; }\n', phone)
+        self.assertEqual([], [line for line in self.css.splitlines() if line.startswith('.rz-main-answer')])
         # Where there is little room they stand closer, so that what to do next is on the first screen.
         close = self.block('(max-width: 600px), (max-height: 700px)')
         self.assertIn('.rz-main-fight:has(.rz-answer) > .rz-scene { height: var(--scene-height-fight-phone); }', close)
@@ -177,6 +186,35 @@ class BattleScreenStyleTests(unittest.TestCase):
         self.assertIn('.rz-battle:has(> .rz-answer) > .rz-fighters { margin-bottom: 8px; }', close)
         self.assertIn('.rz-battle > .rz-answer { margin-bottom: 8px; padding: 10px 14px; }', close)
         self.assertNotIn('rz-fighter ', close)
+        # So do the healer's answer and what comes under it (maintenance task 54), and a level's three gains, one row where they fit.
+        self.assertIn('.rz-main-answer > .rz-content:has(> .rz-answer) { padding-top: 8px; }', close)
+        self.assertIn('.rz-main-answer > .rz-content > .rz-answer { margin-bottom: 8px; padding: 10px 14px; }', close)
+        self.assertIn('.rz-main-answer > .rz-content > .rz-answer + .rz-next-ways { margin-top: 8px; }', close)
+        self.assertIn('\n  .rz-fighters:has(.rz-fighter-whole) ~ .rz-answer > .rz-gains, .rz-fighters:has(.rz-fighter-whole) ~ .rz-answer > .rz-gains li { gap: 8px; }\n', phone)
+        self.assertIn('\n  .rz-fighters:has(.rz-fighter-whole) ~ .rz-answer .rz-gain-words { max-width: 5em; }\n', phone)
+
+    def test_the_healers_potions_and_the_yard(self):
+        # Maintenance task 54. The potions stand three a row under Complete Healing, at every width.
+        self.assertIn('grid-template-columns: repeat(3, minmax(0, 1fr));', self.rule('.rz-next-three'))
+        phone = self.block('(max-width: 600px)')
+        self.assertNotIn('rz-next-three', phone)
+        # The yard: the master beside how far off the challenge is, whose bar has the words over it, then the button with its
+        # rule beside it; on a phone the button is as wide as the page and has no key.
+        self.assertIn('display: flex;', self.rule('.rz-master'))
+        self.assertIn('width: 132px; height: auto;', self.rule('.rz-master-portrait'))
+        self.assertIn('width: 56px;', self.rule('.rz-newmaster > .rz-master-portrait'))
+        self.assertIn('background: var(--track);', self.rule('.rz-need'))
+        self.assertIn('background: var(--accent);', self.rule('.rz-need-fill'))
+        for rule in ('.rz-daybar > form { flex: 1 1 100%; }', '.rz-daybar .rz-key { display: none; }', '.rz-master-portrait { width: 100px; }', '.rz-content .rz-daybar .rz-button-big { width: 100%; }'):
+            self.assertIn(f'\n  {rule}\n', phone)
+        for source in (ROOT / 'templates' / 'resurrection.htm', ROOT / 'src' / 'Ui' / 'SafeFrame.php'):
+            text = source.read_text()
+            self.assertIn('<!--!nextthree--><div class="rz-next rz-next-ways rz-next-three">{ways}</div>\n', text)
+            self.assertIn('<!--!nexthead--><h2 class="rz-next-head">{text}</h2>\n', text)
+            # The bar says nothing the words beside it do not; the portrait has the name beside it.
+            self.assertIn('<p class="rz-master-need">{need}</p><div class="rz-need" aria-hidden="true"><div class="rz-need-fill rz-fill-{percent}"></div></div>', text)
+            self.assertIn('<!--!masterportrait--><img class="rz-master-portrait" src="{src}" alt="" width="{width}" height="{height}">\n', text)
+            self.assertIn('<!--!newmaster--><div class="rz-newmaster">{portrait}<p><b>{name}</b> {text}</p></div>\n', text)
 
     def test_commentary_and_pager(self):
         self.assertIn('list-style: none;', self.rule('.rz-comments'))
@@ -281,8 +319,13 @@ class SpecTests(unittest.TestCase):
             self.assertIn(name, spec, name)
         # Maintenance task 53: the same, and what it changes of an older rule stands beside that rule.
         for name in ("**The forest's page** (approved by Jim on 2026-12-22, maintenance task 53)", '**A win, a loss and a flight** (approved by Jim on 2026-12-22, maintenance task 53)',
-                     "Since maintenance task 53 a button's key may also be *", 'Since maintenance task 53 it is a master\'s, a torment\'s, a player\'s fight\'s and the Green\n  Dragon\'s',
-                     "One page\n  shows its menu under the story"):
+                     "Since maintenance task 53 a button's key may also be *"):
+            self.assertIn(name, spec, name)
+        # Maintenance task 54: the same.
+        for name in ("**The healer's page** (approved by Jim on 2026-12-22, maintenance task 54)", '**Healed** (approved by Jim on 2026-12-23, maintenance task 54)',
+                     '**The training yard** (approved by Jim on 2026-12-22, maintenance task 54)', '**A master beaten and a loss to one** (approved by Jim on 2026-12-22, maintenance task 54)',
+                     "Since maintenance task 54 it is a torment's, a player's fight's and the Green Dragon's (since\n  task 53 a master's too;",
+                     '**At 900px and below, a page that opens with an answer the player goes on from** shows its menu under the story'):
             self.assertIn(name, spec, name)
         self.assertNotIn('No page uses it yet', spec)
         self.assertNotIn('one entry per combat line', spec)
