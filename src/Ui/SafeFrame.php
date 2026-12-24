@@ -201,6 +201,14 @@ final class SafeFrame
 <!--!fightmain--><div class="rz-fightbar">{buttons}</div>
 <!--!fightgroup--><section class="rz-battle-group rz-battle-group-{id}" aria-labelledby="rz-battle-{id}"><h2 class="rz-battle-grouphead"><span id="rz-battle-{id}">{title}</span>{note}</h2><div class="rz-battle-buttons">{buttons}</div></section>
 <!--!fightnote--><span class="rz-battle-note">{text}</span>
+<!--!next--><div class="rz-next rz-next-ways">{ways}</div>
+<!--!nextform--><form method="POST" action="{action}" class="rz-next-form{main}">{fields}<button class="{class}"{attributes}>{words}</button></form>
+<!--!nextlink--><a class="{class}{main}" href="{link}"{attributes}>{key}{words}</a>
+<!--!nextkey--><span class="rz-key" aria-hidden="true">{key}</span>
+<!--!nextword--><span class="rz-two"><b>{text}</b></span>
+<!--!nextnone--><p class="rz-next-none">{text}</p>
+<!--!placebar--><div class="rz-fightbar rz-placebar">{links}</div>
+<!--!placelink--><a class="button" href="{link}">{text}</a>
 <!--!battlelog--><section class="rz-battle-log" aria-label="{label}">{intro}{rounds}</section>
 <!--!battleintro--><div class="rz-battle-intro">{lines}</div>
 <!--!battlerounds--><ol class="rz-battle-rounds">{rounds}</ol>

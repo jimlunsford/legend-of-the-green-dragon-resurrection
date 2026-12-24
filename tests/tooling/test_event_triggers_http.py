@@ -454,18 +454,15 @@ class EventTriggersHttpTests(unittest.TestCase):
 
     def search_forest(self, port):
         """The player's draw: PLAYER signs in on the server at `port`, presses Forest, then Look for Something to Kill
-        and its button (a POST, the form the page offers). The forest's chance of a special event is 100 for the test, so
-        the search draws (module_events(), lib/forest_encounter.php): (path, body)."""
+        (a POST, the form that page offers; until maintenance task 53 a link to a page with that button). The forest's
+        chance of a special event is 100 for the test, so the search draws (module_events(), lib/forest_encounter.php):
+        (path, body)."""
         self.query("UPDATE accounts SET badguy='', turns=10 WHERE acctid=?", [self.accounts[PLAYER]])
         browser, path, body = self.sign_in(PLAYER, port=port)
         path, body = self.go(browser, body, 'forest.php')
-        search = [href for href in offered(body) if bare(href) == 'forest.php?op=search']
-        self.assertTrue(search, text(body)[:400])
-        path, status, body, errors = self.press(browser, search[0])
-        self.assertEqual((200, []), (status, errors), text(body)[:300])
         forms = Forms()
         forms.feed(body)
-        form = [dict(fields) for action, fields in forms.forms if action == 'forest.php?op=search']
+        form = [dict(fields) for action, fields in forms.forms if action == 'forest.php?op=search' and dict(fields)['type'] == '']
         self.assertEqual(1, len(form), text(body)[:400])
         path, status, body, errors = self.press(browser, 'forest.php?op=search', form[0], 'POST')
         self.assertEqual((200, []), (status, errors), text(body)[:300])

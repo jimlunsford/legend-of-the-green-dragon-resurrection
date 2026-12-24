@@ -377,9 +377,10 @@ class DebugOutputHttpTests(unittest.TestCase):
 
     def test_a_player_with_only_the_flag_sees_the_debug_lines_of_a_forest_fight(self):
         """TESTS 5: the debug output still shows. A player with only the flag presses Forest, then Look for Something to
-        Kill and its button (a POST, the form the page offers): the fight answers 200 with nothing in the PHP error log,
-        and shows the lines debug() writes for the creature (lib/forestoutcomes.php) and the hook comments. The forest's
-        chance of a special event is 0 for the test, so that the search finds a creature; the class puts it back."""
+        Kill (a POST, the form that page offers; until maintenance task 53 a link to a page with that button): the fight
+        answers 200 with nothing in the PHP error log, and shows the lines debug() writes for the creature
+        (lib/forestoutcomes.php) and the hook comments. The forest's chance of a special event is 0 for the test, so that
+        the search finds a creature; the class puts it back."""
         found = self.query("SELECT value FROM settings WHERE setting='forestchance'")
         self.query("INSERT INTO settings (setting,value) VALUES ('forestchance','0') ON DUPLICATE KEY UPDATE value='0'")
         try:
@@ -387,12 +388,9 @@ class DebugOutputHttpTests(unittest.TestCase):
             forest = next(h for h, _ in offered(village) if kind(h) == 'forest.php?')
             path, status, body, errors = self.press(browser, forest)
             self.assertEqual((200, []), (status, errors))
-            search = next(h for h, _ in offered(body) if kind(h) == 'forest.php?op=search')
-            path, status, body, errors = self.press(browser, search)
-            self.assertEqual((200, []), (status, errors))
             forms = Forms()
             forms.feed(body)
-            form = [dict(fields) for action, fields in forms.forms if action == 'forest.php?op=search']
+            form = [dict(fields) for action, fields in forms.forms if action == 'forest.php?op=search' and dict(fields)['type'] == '']
             self.assertEqual(1, len(form))
             path, status, body, errors = self.press_form(browser, 'forest.php?op=search', form[0])
             self.assertEqual((200, []), (status, errors), text(body)[:300])
@@ -422,7 +420,7 @@ class DebugOutputHttpTests(unittest.TestCase):
 
     def test_a_staff_member_with_the_flag_kills_the_dragon_and_no_debug_line_shows_a_code(self):
         """TESTS 2 (maintenance task 22d): a staff member with the flag, at level 15 and strong enough to win, presses
-        Forest, Seek Out the Green Dragon and its button, Enter the cave, Confront the Green Dragon, Fight until the dragon
+        Forest, Seek Out the Green Dragon, Enter the cave, Confront the Green Dragon, Fight until the dragon
         falls, and Continue. Every page answers 200 with nothing in the PHP error log; the first page of the fight shows the
         dragon's four debug lines (lib/dragon_outcomes.php), each ending in a line break, and no debug line on any page
         holds a backtick. The dragon is slain: the account's dragon kills count 1. At a7f5775 the four lines ended in
@@ -433,9 +431,6 @@ class DebugOutputHttpTests(unittest.TestCase):
         browser, village = self.sign_in(SLAYER)
         forest = next(h for h, _ in offered(village) if kind(h) == 'forest.php?')
         path, status, body, errors = self.press(browser, forest)
-        self.assertEqual((200, []), (status, errors))
-        seek = next(h for h, _ in offered(body) if kind(h) == 'forest.php?op=dragon')
-        path, status, body, errors = self.press(browser, seek)
         self.assertEqual((200, []), (status, errors))
         path, status, body, errors = self.press_form(browser, 'forest.php?op=dragon', self.form(body, 'forest.php?op=dragon'))
         self.assertEqual((200, []), (status, errors), text(body)[:300])

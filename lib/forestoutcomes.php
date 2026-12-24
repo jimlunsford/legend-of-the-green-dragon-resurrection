@@ -8,9 +8,18 @@ require_once("lib/taunt.php");
 require_once("lib/e_rand.php");
 require_once("lib/pageparts.php");
 require_once("lib/output.php");
+require_once("lib/battle_view.php");
 
+/**
+ * A win over $enemies: what it brings, and its words. Maintenance task 53: they are the answer (lib/what_happened.php), a
+ * heading for each foe with its own last words under it, every other line in its order, then what the win brought, large:
+ * the gold, the fight's experience in total and a gem, which 1.1.2 said in a line each. It is the fight's result on a page
+ * with a battle screen, and a box of its own on any other.
+ */
 function forestvictory($enemies,$denyflawless=false){
 	global $session, $options;
+	resurrection_outcome_begin();
+	$gains = array();
 	$diddamage = false;
 	$creaturelevel = 0;
 	$gold = 0;
@@ -26,10 +35,11 @@ function forestvictory($enemies,$denyflawless=false){
 		}
 		$gold += $badguy['creaturegold'];
 		tlschema("battle");
-		if(isset($badguy['creaturelose'])) $msg = translate_inline($badguy['creaturelose']);
+		// Its own last words, or none: 1.1.2 repeated the foe before's for a foe that has none.
+		$msg = isset($badguy['creaturelose']) ? translate_inline($badguy['creaturelose']) : "";
 		tlschema();
-		if(isset($msg)) output_notl("`b`&%s`0`b`n",$msg);
-		output("`b`\$You have slain %s!`0`b`n",$badguy['creaturename']);
+		resurrection_outcome_heading(sprintf_translate("You Have Slain %s!",$badguy['creaturename']));
+		if ($msg != "") output_notl("`b`&%s`0`b`n",$msg);
 		$count++;
 		// If any creature did damage, we have no flawless fight. Easy as that.
 		if ($badguy['diddamage'] == 1) {
@@ -54,13 +64,15 @@ function forestvictory($enemies,$denyflawless=false){
 	$expbonus = round ($expbonus/$count,0);
 
 	if ($gold) {
-		output("`#You receive `^%s`# gold!`n",$gold);
+		$gains[] = array("gold","+".number_format($gold),translate_inline("gold"));
 		debuglog("received gold for slaying a monster.",false,false,"forestwin",$badguy['creaturegold']);
 	}
 	// No gem hunters allowed!
 	$args = modulehook("alter-gemchance", array("chance"=>getsetting("forestgemchance", 25)));
 	$gemchances = $args['chance'];
+	$foundgem = false;
 	if ($session['user']['level'] < 15 && e_rand(1,$gemchances) == 1) {
+		$foundgem = true;
 		output("`&You find A GEM!`n`#");
 		$session['user']['gems']++;
 		debuglog("found gem when slaying a monster.",false,false,"forestwingem",1);
@@ -82,10 +94,9 @@ function forestvictory($enemies,$denyflawless=false){
 		} elseif ($expbonus<0){
 			output("`#***Because of the simplistic nature of this fight, you are penalized `^%s`# experience! `n",abs($expbonus));
 		}
-		if (count($enemies) > 1) {
-			output("During this fight you received `^%s`# total experience!`n`0",$exp+$expbonus);
-		}
 		$session['user']['experience']+=$expbonus;
+		// Each foe's part was paid as it fell; with the rest, what the fight changed the account by.
+		$total = $expgained+$expbonus;
 	} else {
 		if (floor($exp + $expbonus) < 0) {
 			$expbonus = -$exp+1;
@@ -96,9 +107,13 @@ function forestvictory($enemies,$denyflawless=false){
 		} elseif ($expbonus<0){
 			output("`#***Because of the simplistic nature of this fight, you are penalized `^%s`# experience! `n(%s - %s = %s) ",abs($expbonus),$exp,abs($expbonus),$exp+$expbonus);
 		}
-		output("You receive `^%s`# total experience!`n`0",$exp+$expbonus);
+		// The sum ends its line, as "You receive ... total experience!" after it did.
+		if ($expbonus!=0) output_notl("`n`0");
 		$session['user']['experience']+=($exp+$expbonus);
+		$total = $exp+$expbonus;
 	}
+	$gains[] = array("experience","+".number_format($total),translate_inline("experience"));
+	if ($foundgem) $gains[] = array("gems","+1",translate_inline("gem"));
 	$session['user']['gold']+=$gold;
 	// Increase the level for each enemy by one half, so flawless fights can be achieved for
 	// fighting multiple low-level critters
@@ -135,24 +150,31 @@ function forestvictory($enemies,$denyflawless=false){
 		output("Even raw they have some restorative properties.`n");
 		$session['user']['hitpoints'] = 1;
 	}
+	resurrection_outcome_end($gains,false);
 }
 
+/**
+ * A loss against $enemies: what it takes, and its words. Maintenance task 53: they are the answer in the damage color,
+ * headed by the foe that struck the last blow, with the gold and the experience it took, large, and when the player fights
+ * again; then the two ways on, the Land of the Shades and the news, in the page itself. $finishpage ends the page here.
+ */
 function forestdefeat($enemies,$where="in the forest",$finishpage=true){
 	global $session;
 	$percent=getsetting('forestexploss',10);
-	addnav("Daily news","news.php");
+	resurrection_outcome_begin();
+	$enemies = resurrection_battle_left($enemies,true);
 	$names = array();
+	$said = array();
 	$killer = false;
 	foreach ($enemies as $index=>$badguy) {
 		$names[] = $badguy['creaturename'];
 		if (isset($badguy['killedplayer']) && $badguy['killedplayer'] == true) $killer = $badguy;
-		if (isset($badguy['creaturewin']) && $badguy['creaturewin'] > "") {
-			$msg = translate_inline($badguy['creaturewin'],"battle");
-			output_notl("`b`&%s`0`b`n",$msg);
-		}
+		if (isset($badguy['creaturewin']) && $badguy['creaturewin'] > "") $said[] = translate_inline($badguy['creaturewin'],"battle");
 	}
 	if($killer) $badguy = $killer;
 	elseif(!isset($badguy['creaturename'])) $badguy = $enemies[0];
+	resurrection_outcome_heading(sprintf_translate("You Have Been Slain by %s",$badguy['creaturename']));
+	foreach ($said as $msg) output_notl("`b`&%s`0`b`n",$msg);
 	if (count($names) > 1) $lastname = array_pop($names);
 	$enemystring = join(", ", $names);
 	$and = translate_inline("and");
@@ -166,12 +188,23 @@ function forestdefeat($enemies,$where="in the forest",$finishpage=true){
 	addnews("`%%s`5 has been slain %s by %s.`n%s",$session['user']['name'],$where,$badguy['creaturename'],$taunt);
 	$session['user']['alive']=false;
 	debuglog("lost gold when they were slain $where",false,false,"forestlose",-$session['user']['gold']);
+	$losses = array();
+	if ($session['user']['gold'] > 0) $losses[] = array("gold","\u{2212}".number_format($session['user']['gold']),translate_inline("gold"));
 	$session['user']['gold']=0;
 	$session['user']['hitpoints']=0;
+	$experience = $session['user']['experience'];
 	$session['user']['experience']=round($session['user']['experience']*(1-($percent/100)),0);
+	if ($experience > $session['user']['experience']) $losses[] = array("experience","\u{2212}".number_format($experience-$session['user']['experience']),translate_inline("experience"));
 	output("`4All gold on hand has been lost!`n");
 	output("`4%s %% of experience has been lost!`b`n",$percent);
 	output("You may begin fighting again tomorrow.");
+	// The time the page's footer shows (resurrection_newday_text()).
+	output("That's in %sh %sm.",...resurrection_newday_left());
+	resurrection_outcome_end($losses,true);
+	resurrection_battle_next(resurrection_next_links(array(
+		array("shades.php","L",translate_inline("Go to the Land of the Shades"),translate_inline("Earn favor while you wait")),
+		array("news.php","D",translate_inline("Daily News"),""),
+	)));
 	if ($finishpage) page_footer();
 }
 

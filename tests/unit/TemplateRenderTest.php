@@ -74,6 +74,8 @@ final class TemplateRenderTest extends TestCase
     private const array FRAME_TAGS = ['{strip}<div class="rz-frame">', '<main class="rz-main{mainclass}"{mainid}>', '{title}</h1>{wayout}', '{pagescene}{pagemenu}<div class="rz-card rz-content"{storyid}>',
         '{icon}<span class="rz-tab-label">{label}</span></a>'];
     private const array FRAME_BEFORE = ['<div class="rz-frame">', '<main class="rz-main" id="rz-content">', '{title}</h1>', '<div class="rz-card rz-content">', '{label}</a>'];
+    /** Maintenance task 53's parts: the forest's searches, where a loss leads, and the two links over a phone's tabs. */
+    private const array NEXT_PARTS = ['next', 'nextform', 'nextlink', 'nextkey', 'nextword', 'nextnone', 'placebar', 'placelink'];
     /** Maintenance task 52's parts, and the eight they replaced, over and under the fighter's portrait. */
     private const array FIGHT_PARTS = ['fightsides', 'fightcard', 'fightsub', 'fighthp', 'fightchange', 'fightbar', 'fightbarwas', 'fightmark', 'fightmain', 'fightgroup', 'fightnote'];
     private const array FIGHT_OVER_BEFORE = [
@@ -376,6 +378,9 @@ final class TemplateRenderTest extends TestCase
             self::assertSame(count(self::FRAME_TAGS), $replaced);
             $old = (string)preg_replace('#<!--!(?:wayout|strip|stripportrait|stripcount)-->[^\n]*\n#', '', $old, -1, $removed);
             self::assertSame(4, $removed);
+            // Nor maintenance task 53's eight parts.
+            $old = (string)preg_replace('#<!--!(?:' . implode('|', self::NEXT_PARTS) . ')-->[^\n]*\n#', '', $old, -1, $removed);
+            self::assertSame(count(self::NEXT_PARTS), $removed);
             // Nor maintenance task 52's eleven parts, but the eight they replaced.
             $old = (string)preg_replace('#<!--!(?:' . implode('|', self::FIGHT_PARTS) . ')-->[^\n]*\n#', '', $old, -1, $removed);
             self::assertSame(count(self::FIGHT_PARTS), $removed);

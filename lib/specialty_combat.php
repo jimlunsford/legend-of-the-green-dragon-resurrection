@@ -102,7 +102,7 @@ function resurrection_forest_specialty(): never {
             array_diff(array_keys($_GET),['op','c']) !== []) throw new InvalidArgumentException();
         $level = \Resurrection\Http\Input::choice($_POST,'level',['1','2','3','5'],'');
         if ($level === '') throw new InvalidArgumentException();
-        resurrection_player_mutation(function () use ($context,$level) {
+        $ended = resurrection_player_mutation(function () use ($context,$level): string {
             global $session, $options, $newenemies;
             $locked = resurrection_combat_specialty(true);
             if (resurrection_combat_context($locked) !== $context || $locked['skill'] < (int)$level || $locked['uses'] < (int)$level) throw new DomainException();
@@ -115,27 +115,32 @@ function resurrection_forest_specialty(): never {
             /** @var bool $victory */
             /** @var bool $defeat */
             require_once __DIR__ . '/forestoutcomes.php';
+            $ended = '';
             if ($victory) {
                 forestvictory($newenemies,$options['denyflawless'] ?? false);
                 $session['user']['badguy']='';
+                $ended = 'won';
             } elseif ($defeat) {
                 forestdefeat($newenemies,'in the forest',false);
                 $session['user']['badguy']='';
+                $ended = 'lost';
             } else {
                 // As the ordinary Forest round, with its helper: the state battle.php wrote must pass before it is committed.
                 require_once __DIR__ . '/forest_combat.php';
                 resurrection_forest_state();
             }
             restore_buff_fields();
+            return $ended;
         });
         // While the fight goes on: the enemies (battle.php), the Fight and Run forms, the abilities with uses left and the
-        // autofight forms where the settings allow them; after a win or a loss, the forest's outcome and its navs. Never a
+        // autofight forms where the settings allow them; after a win or a loss, what follows one from Fight. Never a
         // Continue to a page with nothing to press (Phase 6 task 26, R13).
         require_once __DIR__ . '/forest_combat.php';
-        resurrection_forest_round_navs();
+        $over = resurrection_forest_round_navs();
     } catch (InvalidArgumentException) { resurrection_forest_specialty_refuse(400,'Invalid specialty action.'); }
     catch (DomainException) { resurrection_forest_specialty_refuse(409,'Specialty combat is unavailable. Nothing was changed.'); }
     catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); resurrection_forest_specialty_refuse(500,'Specialty combat was not completed. Nothing was changed.'); }
+    if (!$over) resurrection_forest_after($ended);
     page_footer(); exit;
 }
 

@@ -17,7 +17,8 @@ logging out) and the asking card are approved by Jim on 2026-12-22, the done not
 (maintenance task 48), marked the same way. Signing up, its refusal and the signed-out small page are approved by Jim on
 2026-12-22 (maintenance task 50), marked the same way. The pages a mailed link opens are approved by Jim on 2026-12-22
 and 2026-12-23 (maintenance task 50b), marked the same way. The first day, every new day and the card's sides on a phone
-are approved by Jim on 2026-12-22 (maintenance task 51), marked the same way.
+are approved by Jim on 2026-12-22 (maintenance task 51), marked the same way. The fight page (maintenance task 52) and the
+forest's page, a win, a loss and a flight (maintenance task 53) are approved by Jim on 2026-12-22, marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -246,7 +247,9 @@ has between `{navstart}` and `{navend}` to `{pagemenu}`, inside `<main>`, and gi
 - **From 601 to 900px.** The picture, the menu and the story are three cards, 16px apart. The menu keeps its rows, in
   two columns (before: one).
 - **At 600px and below.** The menu keeps its tiles; the cards are 12px apart. A list too wide for the screen (the warrior
-  list, the Hall of Fame at 320) scrolls inside the story's card (before: the whole page scrolled sideways).
+  list, the Hall of Fame at 320) scrolls inside the story's card (before: the whole page scrolled sideways). One page
+  shows its menu under the story, in place of over it, and keeps the source's order: a win in the forest (approved by Jim
+  on 2026-12-22, maintenance task 53; see Components, "A win, a loss and a flight").
 - **A page with no menu** (a fight, or a page whose only link is its way out) has no menu column, as before.
 
 **Phone** (set here: below 900px the columns stack; below 600px the phone chrome takes over; Phase 5 task 8). Signed out,
@@ -476,7 +479,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--scene-height-player` | `160px` | Scene banner height on a signed-in player's page (approved by Jim on 2026-12-22, maintenance task 47; was 240px) |
 | `--scene-height-player-phone` | `96px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 47; was 150px) |
 | `--scene-height-fight` | `104px` | The strip on a page with a fight (approved by Jim on 2026-12-22, maintenance task 52; was 160px; the Green Dragon's keeps that) |
-| `--scene-height-fight-phone` | `64px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 52; was 96px) |
+| `--scene-height-fight-phone` | `64px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 52; was 96px); since maintenance task 53 also on a win's and a loss's page on any screen up to 700px high (was 104px) |
 | `--portrait-width` | `64px` | Race portrait in the character panel (Jim, task 5) |
 | `--portrait-width-phone` | `44px` | Race portrait in the phone header (Jim, task 5) |
 | `--portrait-width-strip` | `36px` | Race portrait in the strip (approved by Jim on 2026-12-22, maintenance task 47; there was no strip) |
@@ -597,7 +600,10 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **The answer** (approved by Jim on 2026-12-23; `.rz-answer`): a box on `--header` with a 1px `--accent` border, or
     `--damage` for something lost; a 20px headline in the border's color; the game's own lines, whole, with their
     colors; then what was gained or lost, side by side (`.rz-gains`): a 28px icon, the number at 20px in bold tabular
-    figures, its words under it in `--muted`. No page uses it yet: the forest, the shops and the bank come next.
+    figures, its words under it in `--muted`. The first pages that use it are a fight's win and loss (maintenance task 53;
+    "A win, a loss and a flight" below), which may have several headlines, each over its own lines; the shops and the bank
+    come later (before: no page). Its lines stand 4px apart, and 12px over the numbers, 8px on a phone (before: 12px and
+    8px apart too).
 - **Phone header** (Phase 5 task 8). Below `--breakpoint-phone`, signed in, the header bar holds the `phonehead` part
   in place of the wordmark row (the stylesheet hides that row when the part is there): the race portrait
   (`phoneportrait` part, `--portrait-width-phone`, 44px), then the character's name (Manrope 700, `--size-phone-name`
@@ -650,7 +656,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
 - **Primary actions** (task 9). The form's primary button is: log in; create a character; the bank's deposit, borrow
   and withdraw; the inn's room; the healer's heal (each potion's form); commentary Send (Add until maintenance task
   36); preferences Save; mail Send;
-  in a fight, Fight (task 10). Every other button is secondary. Task 9 also made each weapon and armor shop item a
+  in a fight, Fight (task 10); of the forest's searches, Look for Something to Kill (maintenance task 53). Every other
+  button is secondary. Task 9 also made each weapon and armor shop item a
   primary; task 10 (Jim's review of task 9) made them links (**Buy lists**, below).
 - **Inputs** (task 9). Text, password, number and email inputs and selects are `--touch-target` (44px) tall, a
   textarea at least 88px; `--panel` fill (never `--raised`), 1px `--input-border` outline (3.04:1 on `--panel`, 3.16:1
@@ -770,14 +777,37 @@ query, so the template writes the two breakpoints as literals equal to these tok
 - **Equipment rows.** An icon, the item name, and its value (attack or defense), one row each: weapon, armor, mount.
   Task 7: the label left (`--muted`), the item's name right (`--text`, bold, its color codes kept), 8px padding, a 1px
   `--track` line between rows. Task 13: the icon before the label (Character panel, Icons).
+- **The forest's page** (approved by Jim on 2026-12-22, maintenance task 53). `forest.php`, in the order of every player's
+  page: the picture (`--scene-height-player`, `--scene-height-player-phone` on a phone), the menu with the healer, what
+  modules add and the way back, then the searches, then the story, whole, with what a module adds to it (before: the
+  searches were rows of the menu, under "Fight", and each led to a page that held one button).
+  - **The searches** (`.rz-next-ways`): one block of buttons, 8px apart, two columns of one width at every width, each
+    button at least 56px tall. "Look for Something to Kill" is the gold one, across both columns, 18px bold over "59
+    forest fights left today" ("1 forest fight left today") at 14px (before: the count was only in the panel, as Turns).
+    Under it, 16px at weight 500 over a second line at 14px in `--muted`: "Go Slumming" over "Weaker foes", "Go
+    Thrillseeking" over "Tougher foes", "Search Suicidally" over "The toughest foes" (before: "Suicidally" in red) and
+    "Seek Out the Green Dragon", which has none (before: in green). On a phone the words are 15px and the second line
+    13px. Each shows under the conditions it had.
+  - **One press** starts the search: each button is the form that held the one button on the page between, which is gone.
+    A page sends one of them, once. Their keys are 1.1.2's, L, S, T, * and G, each in a badge before the words, with no
+    badge on a phone.
+  - **With no forest fights left** the game's own line, bold in its red, stands where the searches would: "You are too tired
+    to search the forest any longer today. Perhaps tomorrow you will have more energy." (before: over the page, with every
+    search still in the menu). The Green Dragon's button stays.
+  - **Who gets no search**: the dead, whose page has one way on, "The Shades" beside its title, and no menu (before: the
+    healer, every search and what modules add); a player with a fight stored, an event open, or buffs the search would
+    refuse.
+  - **The searches with no story** (`forest(true)`): under the healer's own words at full health, the outhouse's and an
+    event's that ended in the forest, 16px under them (before: rows of the menu).
 - **The fight page** (approved by Jim on 2026-12-22, maintenance task 52). Every page with a battle screen (the forest,
   the road, the masters, the torments, player fights, the Green Dragon, module fights) has one order: the fighter cards;
   Fight and Run; this round's lines; then the result block when the fight has ended; the special abilities; automatic
-  fighting; a superuser's actions (before: the cards, every button, the lines, the result). The cards and the bar stand in
-  one place every round. The picture over them is a strip, `--scene-height-fight` (104px) and
-  `--scene-height-fight-phone` (64px), cropped 62% from the top (before: 160px and 96px, cropped 12%); the Green Dragon's
-  fight keeps those. With one foe and a round of two lines, a phone of 390 by 844 shows the lines above the bar, and a
-  window of 1280 by 650 the cards, the bar and the lines.
+  fighting; a superuser's actions (before: the cards, every button, the lines, the result). A win and a loss in the forest,
+  on the road and in a module's fight have their result over the lines since maintenance task 53 ("A win, a loss and a
+  flight" below). The cards and the bar stand in one place every round. The picture over them is a strip,
+  `--scene-height-fight` (104px) and `--scene-height-fight-phone` (64px), cropped 62% from the top (before: 160px and
+  96px, cropped 12%); the Green Dragon's fight keeps those. With one foe and a round of two lines, a phone of 390 by 844
+  shows the lines above the bar, and a window of 1280 by 650 the cards, the bar and the lines.
 - **Fighter cards** (Phase 5 task 10, `lib/battle_view.php`; as maintenance task 52 drew them). Two columns, 16px apart:
   your side at the left, theirs at the right, the cards of a side 8px apart; at 600px and below one column, yours first
   (before: one grid of cards, each at least 220px wide). A card is `--header` with a 1px `--border` edge,
@@ -838,9 +868,13 @@ query, so the template writes the two breakpoints as literals equal to these tok
   `aria-keyshortcuts`. The key is in the page's data as `[key, "press"]`, and `assets/ui/keys.js` presses the page's own
   button, so the same form goes with the same token. Its rules hold: nothing while typing, nor with Alt or Ctrl held, and
   since this task nor with the Command key; a key held down counts once, on the page after it too.
+  - Since maintenance task 53 a button's key may also be * (1.1.2's for the suicidal search; before: one letter or digit),
+    and the forest's searches hold theirs before any link gets one, as 1.1.2 gave them out, so that a module's link that
+    asks for L has another (`resurrection_hold_key()`; before: every link came first).
 - **A form that goes once** (maintenance task 52; `data-rz-once`, `resurrection_button_once()`, `assets/ui/behaviors.js`).
-  A page sends one of a fight's forms, once: a second press, tap or key while the next page loads does nothing. The
-  browser's Back gives a page whose buttons work. With no script, a form sent twice gets the same page twice from the server.
+  A page sends one of a fight's forms, or of the forest's searches (maintenance task 53), once: a second press, tap or key
+  while the next page loads does nothing. The browser's Back gives a page whose buttons work. With no script, a form sent
+  twice gets the same page twice from the server.
 - **Battle log** (task 10), as maintenance task 52 drew it. Under the bar, Inter 17px, 16px on a phone, with no line over
   it (before: 16px under a 1px `--border` line). First what the page printed before the fight ("You failed to flee your
   opponent!", the drink that wears off; before: over the cards), then the lines `battle.php` prints before its first round
@@ -854,7 +888,40 @@ query, so the template writes the two breakpoints as literals equal to these tok
     of the damage you and your companions do is bold in `--accent` (`rz-hit-you`), of the damage you and they take bold in
     `--damage` (`rz-hit-foe`); the words say who hit whom. "for 22 damage!" (before: "for 22 points of damage!"). A name
     keeps its own color codes, and the lines a module, a buff, a creature or a companion brings keep their words and colors.
-- **Battle result** (task 10). What the fight printed after its last round, when it ended: a `--header` box with a 1px
+- **A win, a loss and a flight** (approved by Jim on 2026-12-22, maintenance task 53). A win and a loss in the forest, on
+  the road and in a module's fight that calls `forestvictory()` or `forestdefeat()`, and a flight in the forest. The
+  order of a win and a loss: the cards; the result; what to do next; this round's lines, in `--muted` with the damage still
+  in its colors; then what a module prints after them (before: the cards, the lines, the result, and the way on in the
+  menu, "The Forest" and "Return to the village").
+  - **A win's result** is the answer (`.rz-answer`, `--accent`), headed "You Have Slain Ettin Warrior!" (before: "Victory"
+    in the result block, over a line that said it). With several foes each has its heading, and its own last words under it.
+    Every other line stands whole, in its order. Then the gains, large with their icons: the gold, the experience in total,
+    and a gem (before: "You receive 250 gold!" and "You receive 89 total experience!", a line each; the gem keeps its line).
+  - **What to do next after a win**: the searches, as on the forest's page (before: two rows of the menu, so three presses
+    to the next fight, now one). The menu is the forest's: the healer, what modules add, the way back. On the road the
+    journey's own gold button stands there (before: last on the page).
+  - **A loss's result** is the answer in `--damage`, headed "You Have Been Slain by A Hell Hound", the foe that struck the
+    last blow (before: "Defeat", with the foe not named). Then the foes' own words, "All gold on hand has been lost!", the
+    line about the experience, and "You may begin fighting again tomorrow. That's in 1h 5m.", the footer's time (before: no
+    time). Then the losses, the gold and the experience, each only when there was some (before: in words only).
+  - **What to do next after a loss**: "Go to the Land of the Shades" over "Earn favor while you wait", gold, across the
+    whole width, key L, to `shades.php`; under it "Daily News", key D, to `news.php`. No menu, unless a module or a
+    superuser has something in it (before: "Daily news", "The Forest" and "Return to the village" in the menu).
+  - **A flight** is the forest's page, with "You have successfully fled your opponent!" over the searches and the story
+    whole under them (before: that line alone, with "The Forest" and "Return to the village" in the menu). A run that fails
+    is the fight's page.
+  - **On a phone** (600px and below) a win and a flight have two links where Fight and Run stood, over the tab bar: "Healer's
+    Hut" and the way back to the village (`.rz-placebar`: the fight's bar, two of one width, 16px). Neither costs anything,
+    so a tap too many starts no fight. On a screen under 480px high they stand in the page, and above 600px they do not
+    show, since the menu has them. A win shows only the fallen foes' cards, since the header has your hit points; its menu
+    stands under the story (before: every card, no such links, the menu over the story).
+  - **The first screen.** On a phone and on any screen up to 700px high, the parts of a win and a loss stand 8px apart, as
+    the cards do, the picture is 64px tall, the answer's padding 10px by 14px and its lines 2px apart. So against one foe of
+    the player's own level, whichever of the game's it is, at 390 by 844 the three searches of a win stand above the two
+    links and the gold button of a loss shows whole, and at 1280 by 650 Look for Something to Kill is whole.
+- **Battle result** (task 10). Since maintenance task 53 it is a master's, a torment's, a player's fight's and the Green
+  Dragon's (before: every fight's); the forest's, the road's and a module's have the answer, above. What the fight printed
+  after its last round, when it ended: a `--header` box with a 1px
   `--border` edge and `--radius-control`, headed "Victory" (`--accent`, with a 3px `--accent` marker) or "Defeat"
   (`--damage`, with a `--damage` marker), each line a row: the creature's last words, "You have slain …", the gold,
   experience and gems, the flawless bonus, or the death text and what it cost. Lines printed after the rounds of a

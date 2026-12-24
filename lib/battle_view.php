@@ -12,9 +12,13 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  *  2. the bar: Fight (the one primary) and Run (resurrection_battle_action('main', ...)), in one place every round;
  *  3. this round's lines: what the page printed before the fight, the lines before the first round, then an ordered
  *     list, one item per round, each line a row;
- *  4. the result block: what was printed after the last round (victory or defeat, gold, experience, gems, death);
+ *  4. the result block: what was printed after the last round (victory or defeat, gold, experience, gems, death), then
+ *     what to do next (resurrection_battle_next());
  *  5. the other actions, each a labelled group of secondary buttons: the special abilities, automatic fighting, the
  *     superuser actions.
+ *
+ * A win or a loss that forestvictory() or forestdefeat() words (maintenance task 53: the forest, the road, a module's
+ * fight) has its result over this round's lines: the cards, the result, what to do next, the lines, the other actions.
  *
  * What a route prints after resurrection_battle_close() comes last. Until maintenance task 52 the groups stood between
  * the bar and the lines, and what the page printed before the fight over the cards.
@@ -35,7 +39,7 @@ function resurrection_battle_open(): void {
 	$resurrection_battle = array(
 		'prefix'=>(string)$output, 'phase'=>'after', 'intro'=>'', 'rounds'=>array(), 'tail'=>'',
 		'enemies'=>null, 'fight'=>'', 'before'=>null, 'after'=>'', 'end'=>null, 'actions'=>array(), 'notes'=>array(), 'targets'=>array(),
-		'victory'=>false, 'defeat'=>false,
+		'victory'=>false, 'defeat'=>false, 'outcome'=>null, 'next'=>'',
 	);
 	$output = '';
 }
@@ -59,10 +63,23 @@ function resurrection_battle_flush(): void {
 function resurrection_battle_enemies(array $enemies): void {
 	global $resurrection_battle, $options;
 	resurrection_battle_open();
-	$resurrection_battle['enemies'] = $enemies;
+	$resurrection_battle['enemies'] = resurrection_battle_left($enemies, $resurrection_battle['defeat']);
 	// The fight's type picks each foe's portrait (Phase 5 task 14) and what its fighters lose, hit points or soul: battle.php's
 	// $options, as the route stored them; a route that only shows a stored fight sets them from it.
 	$resurrection_battle['fight'] = is_array($options ?? null) && is_string($options['type'] ?? null) ? $options['type'] : '';
+}
+
+/**
+ * The foes battle.php's rounds left. With instant experience on it keeps only the ones that had fallen when the player
+ * falls (1.1.2's), so a loss to one foe leaves none: that foe is its $badguy (maintenance task 53; until then such a loss
+ * had no foe to show or to name, and forestdefeat() was an error).
+ *
+ * @param array<int|string, array<string, mixed>> $enemies
+ * @return array<int|string, array<string, mixed>>
+ */
+function resurrection_battle_left(array $enemies, bool $defeat): array {
+	global $badguy;
+	return $enemies === array() && $defeat && isset($badguy['creaturename']) ? array($badguy) : $enemies;
 }
 
 /**
@@ -129,7 +146,7 @@ function resurrection_battle_rounds_end(bool $victory, bool $defeat): void {
 	global $resurrection_battle, $newenemies, $companions, $session;
 	if ($resurrection_battle === null) return;
 	if ($resurrection_battle['before'] !== null) {
-		$resurrection_battle['end'] = resurrection_battle_hitpoints(is_array($newenemies) ? $newenemies : null)
+		$resurrection_battle['end'] = resurrection_battle_hitpoints(is_array($newenemies) ? resurrection_battle_left($newenemies, $defeat) : null)
 			+ array('party'=>is_array($companions) ? $companions : array(), 'level'=>$session['user']['level'] ?? 1, 'max'=>$session['user']['maxhitpoints'] ?? 0);
 	}
 	resurrection_battle_flush();
@@ -147,6 +164,104 @@ function resurrection_battle_close(): void {
 	if ($resurrection_battle === null) return;
 	resurrection_battle_flush();
 	$resurrection_battle['phase'] = 'tail';
+}
+
+/**
+ * What to do next, HTML (maintenance task 53: the searches, the ways on from a loss): on a page with a battle screen it
+ * stands under the result, whenever it is printed; on any other page it stands here, and a color the page's words left
+ * open ends before it.
+ */
+function resurrection_battle_next(string $html): void {
+	global $resurrection_battle;
+	if ($resurrection_battle !== null) {
+		$resurrection_battle['next'] .= $html;
+		return;
+	}
+	output_notl('`0');
+	rawoutput($html);
+}
+
+/**
+ * On the page of a fight that has just ended, places of this page's menu where Fight and Run stood, over a phone's tabs
+ * (maintenance task 53). Each is a nav as addnav() took it, with its words, and an address the page allows. Above a phone
+ * the menu alone has them. Only places that cost nothing: a tap too many on Fight or Run lands on one.
+ *
+ * @param list<array<array-key, mixed>> $navs
+ */
+function resurrection_battle_places(array $navs): void {
+	resurrection_battle_next(resurrection_made_last(static function () use ($navs): void {
+		foreach ($navs as $nav) if (!is_blocked($nav[1])) addnav('', $nav[1]);
+	}, static function () use ($navs): string {
+		global $session;
+		$links = '';
+		foreach ($navs as $nav) {
+			if (is_blocked($nav[1]) || empty($session['allowednavs'][$nav[1]])) continue;
+			$links .= resurrection_template_part('placelink', array('link'=>htmlspecialchars($nav[1], ENT_QUOTES, 'UTF-8'),
+				'text'=>htmlspecialchars(resurrection_nav_words($nav), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')));
+		}
+		return $links === '' ? '' : resurrection_template_part('placebar', array('links'=>$links));
+	}));
+}
+
+/**
+ * A win's or a loss's own words begin (maintenance task 53; forestvictory() and forestdefeat(), lib/forestoutcomes.php).
+ * They print as they always did, with a heading where each stands (resurrection_outcome_heading()), until
+ * resurrection_outcome_end(). On a page with a battle screen they are its result block, with what a module printed after
+ * the last round; on a page with none, a box of their own where they were printed.
+ */
+function resurrection_outcome_begin(): void {
+	global $output, $nestedtags, $resurrection_battle, $resurrection_outcome;
+	$resurrection_outcome = null;
+	if (($resurrection_battle['phase'] ?? null) === 'after') return;
+	// A color the page left open ends here; the words have colors of their own.
+	output_notl('`0');
+	$resurrection_outcome = array('page'=>(string)$output, 'tags'=>$nestedtags);
+	$output = '';
+	$nestedtags = array();
+}
+
+/** A heading among a win's or a loss's words: plain text, already translated. */
+function resurrection_outcome_heading(string $headline): void {
+	global $resurrection_outcome_heads;
+	$resurrection_outcome_heads[] = $headline;
+	rawoutput('<!--rz-outcome-'.array_key_last($resurrection_outcome_heads).'-->');
+}
+
+/**
+ * The words end: with what was gained or lost, they are the answer (resurrection_answer_html(), lib/what_happened.php).
+ * Nothing when the page takes no output (set_block_new_output()).
+ *
+ * @param list<array{0: string, 1: string, 2: string}> $gains
+ */
+function resurrection_outcome_end(array $gains, bool $lost): void {
+	global $output, $nestedtags, $block_new_output, $resurrection_battle, $resurrection_outcome;
+	if ($resurrection_outcome === null) {
+		if (!$block_new_output) $resurrection_battle['outcome'] = array('gains'=>$gains, 'lost'=>$lost);
+		return;
+	}
+	$printed = (string)$output;
+	$output = $resurrection_outcome['page'];
+	$nestedtags = $resurrection_outcome['tags'];
+	$resurrection_outcome = null;
+	if (!$block_new_output) rawoutput(resurrection_outcome_html($printed, $gains, $lost));
+}
+
+/**
+ * The answer made of a win's or a loss's printed words: each heading with its lines, every line in the order it was
+ * printed. A line from before the first heading (a module's, as the fight ended) stands under it.
+ *
+ * @param list<array{0: string, 1: string, 2: string}> $gains
+ */
+function resurrection_outcome_html(string $printed, array $gains, bool $lost): string {
+	global $resurrection_outcome_heads;
+	$pieces = preg_split('/<!--rz-outcome-(\d+)-->/', $printed, -1, PREG_SPLIT_DELIM_CAPTURE) ?: array('');
+	$early = resurrection_battle_lines($pieces[0]);
+	$parts = array();
+	for ($place = 1; $place + 1 < count($pieces); $place += 2) {
+		$parts[] = array((string)$resurrection_outcome_heads[(int)$pieces[$place]], array_merge($early, resurrection_battle_lines($pieces[$place + 1])));
+		$early = array();
+	}
+	return resurrection_answer_html($parts, $gains, $lost);
 }
 
 /**
@@ -563,9 +678,14 @@ function resurrection_battle_log(string $opening = ''): string {
 		'label'=>htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')));
 }
 
-/** The result block: what followed the last round, headed Victory or Defeat when the fight ended. */
+/**
+ * The result block: what followed the last round, headed Victory or Defeat when the fight ended; a win or a loss that
+ * forestvictory() or forestdefeat() worded is the answer (resurrection_outcome_html()).
+ */
 function resurrection_battle_result(): string {
 	global $resurrection_battle;
+	$ended = $resurrection_battle['outcome'];
+	if ($ended !== null) return resurrection_outcome_html($resurrection_battle['after'], $ended['gains'], $ended['lost']);
 	$rows = resurrection_battle_rows($resurrection_battle['after']);
 	if ($rows === '') return '';
 	if (!$resurrection_battle['victory'] && !$resurrection_battle['defeat']) return templatereplace('battleafter', array('lines'=>$rows));
@@ -584,8 +704,9 @@ function resurrection_battle_strip(): bool {
 
 /**
  * page_footer(): puts the page back together when it has a battle screen: the cards, the bar, this round's lines, the
- * result, the other actions, then what the route printed after the battle. Each piece is balanced, so no color or bold the
- * fight left open runs into the next.
+ * result, what to do next, the other actions, then what the route printed after the battle; the result and what to do next
+ * before the lines when it is the answer. Each piece is balanced, so no color or bold the fight left open runs into the
+ * next.
  */
 function resurrection_battle_assemble(): void {
 	global $resurrection_battle, $output, $nestedtags;
@@ -593,7 +714,9 @@ function resurrection_battle_assemble(): void {
 	resurrection_battle_flush();
 	list($marks, $opening) = resurrection_battle_opening();
 	$tail = resurrection_battle_lines($resurrection_battle['tail'], false)[0];
-	$screen = resurrection_battle_cards().resurrection_battle_bar().resurrection_battle_log($opening).resurrection_battle_result().resurrection_battle_groups();
+	$lines = resurrection_battle_log($opening);
+	$result = resurrection_battle_result().$resurrection_battle['next'];
+	$screen = resurrection_battle_cards().resurrection_battle_bar().($resurrection_battle['outcome'] === null ? $lines.$result : $result.$lines).resurrection_battle_groups();
 	$output = $marks.templatereplace('battle', array('screen'=>$screen)).$tail;
 	if (is_array($nestedtags)) foreach ($nestedtags as $key=>$open) $nestedtags[$key] = false;
 	$resurrection_battle = null;

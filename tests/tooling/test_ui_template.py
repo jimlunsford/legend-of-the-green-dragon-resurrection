@@ -55,6 +55,11 @@ PART_KEYS = {
     'battlelog': {'label', 'intro', 'rounds'}, 'battleintro': {'lines'}, 'battlerounds': {'rounds'},
     'battleround': {'lines'}, 'battleline': {'text'}, 'battleresult': {'kind', 'title', 'lines'},
     'battleafter': {'lines'},
+    # What to do next (Maintenance task 53): the forest's searches (lib/forest_combat.php), where a loss leads
+    # (resurrection_next_links(), lib/pageparts.php), and the two links over a phone's tabs (lib/battle_view.php).
+    'next': {'ways'}, 'nextform': {'action', 'main', 'fields', 'class', 'attributes', 'words'},
+    'nextlink': {'class', 'main', 'link', 'attributes', 'key', 'words'}, 'nextkey': {'key'}, 'nextword': {'text'}, 'nextnone': {'text'},
+    'placebar': {'links'}, 'placelink': {'link', 'text'},
     # The staff shell (Maintenance task 13): resurrection_staff_shell_part() in lib/staff_shell.php.
     'staffmark': {'text'}, 'staffnavstart': {'menu', 'label'}, 'staffnavend': set(), 'staffnavhead': {'title'},
     'staffnavsub': {'title'}, 'staffback': {'item'}, 'pagenav': {'title', 'navs'},

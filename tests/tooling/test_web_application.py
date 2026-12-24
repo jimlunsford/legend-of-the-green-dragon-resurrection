@@ -2283,7 +2283,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                     for row in chance: self.query("INSERT INTO settings(setting,value) VALUES ('forestchance',?)",[row['value']])
             def search():
                 code,body=request('forest.php?op=search'); self.assertEqual(200,code,body[:2000])
-                code,body=request('forest.php?op=search',self._security_fields(body,'forest.php?op=search')); self.assertEqual(200,code,body[:2000])
+                code,body=request('forest.php?op=search',self._security_fields(body,'forest.php?op=search','')); self.assertEqual(200,code,body[:2000])
                 return decode(snapshot()[0]['badguy'])['enemies'][0]
             # 1.1.2's doppleganger, from the real Forest search when no creature matches: no creature ID.
             with self.subTest(case='doppleganger'), forest_only([]):
@@ -5144,7 +5144,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
             self.query("UPDATE accounts SET hashorse=0,specialinc='',turns=10 WHERE acctid=?",[player])
             _,body=request('forest.php?eventhandler=module:darkhorse&op=tavern'); self.assertEqual('',state()[0]['specialinc'])
             status,body=request('forest.php?op=search'); self.assertEqual(200,status,body[:1000])
-            status,body=request('forest.php?op=search',self._security_fields(body,'forest.php?op=search')); self.assertEqual(200,status,body[:1000])
+            status,body=request('forest.php?op=search',self._security_fields(body,'forest.php?op=search','')); self.assertEqual(200,status,body[:1000])
             status,body=request('forest.php'); self.assertEqual(200,status,body[:1000]); self.assertIn('cluster of trees',body)
             self.assertEqual('module:darkhorse',state()[0]['specialinc']); self.assertEqual('1000',state()[0]['gold'])
             _,body=request('forest.php?op=tavern'); self.assertIn('Configured Tavern',body)
@@ -11188,10 +11188,12 @@ function MODULE_run() {
         forms=[part for url,part in re.findall(r'<form[^>]*action="([^"]+)"[^>]*>(.*?)</form>',body,re.S) if html.unescape(url)==action]
         self.assertTrue(forms,body[:2000]); return forms[0]
 
-    def _security_fields(self, body, action=None):
+    def _security_fields(self, body, action=None, kind=None):
+        """The tokens of the page's one form for `action`; `kind` names one of the forest's searches, which share an address
+        (maintenance task 53): '' is Look for Something to Kill."""
         if action:
             forms=re.findall(r'<form\b[^>]*action=[\'"]([^\'"]+)[\'"][^>]*>(.*?)</form>',body,re.S|re.I)
-            matches=[part for url,part in forms if html.unescape(url)==action]
+            matches=[part for url,part in forms if html.unescape(url)==action and (kind is None or f'name="type" value="{kind}"' in part)]
             self.assertEqual(1,len(matches),action+' '+body[:2000]); body=matches[0]
         result={}
         for key in ['csrf_token','action_token']:
@@ -11949,7 +11951,7 @@ function MODULE_run() {
             for played in [['game_dice','game_stones'],['game_fivesix'],['game_dice']]:
                 self.query("UPDATE accounts SET hashorse=0,specialinc='',specialmisc='',gold=1000,turns=10 WHERE acctid=?",[player])
                 # Into the hut from the forest, as a player finds it.
-                body=request('forest.php?op=search'); request('forest.php?op=search',form(body,'forest.php?op=search'))
+                body=request('forest.php?op=search'); request('forest.php?op=search',self._security_fields(body,'forest.php?op=search',''))
                 self.assertIn('cluster of trees',request('forest.php')); self.assertEqual('module:darkhorse',account()['specialinc'])
                 request('forest.php?op=tavern')
                 for game in played:
@@ -12006,19 +12008,18 @@ function MODULE_run() {
             def links(body): return [html.unescape(link) for link in re.findall(r'href=[\'"]([^\'"#]+)',body)]
             def account(*keys): return self.query('SELECT '+','.join(keys)+' FROM accounts WHERE acctid=?',[player])[0]
             def forest_search_form():
+                # The forest's page has the search's own button (maintenance task 53; until then a link to a page that held it).
                 self._security_allow(player,'forest.php'); status,body=call('forest.php'); self.assertEqual(200,status,body[-2000:])
-                search=next(link for link in links(body) if re.fullmatch(r'forest\.php\?op=search&c=[0-9a-z-]+',link))
-                status,body=call(search); self.assertEqual(200,status,body[-2000:])
-                return self._security_fields(body,'forest.php?op=search'),body
+                return self._security_fields(body,'forest.php?op=search',''),body
             def roll_over():
                 day=self._current_game_day()
                 yesterday=time.strftime('%Y-%m-%d',time.gmtime(time.mktime(time.strptime(day,'%Y-%m-%d'))-86400))
                 self.query('UPDATE accounts SET lastnewday=? WHERE acctid=?',[yesterday,player])
-            def framed(status,body,expected):
+            def framed(status,body,expected,says=self.REFUSAL_TEXT):
                 # The refusal keeps its status and is the game's page: frame, credits, the fixed message, a way out.
                 self.assertEqual(expected,status,body[:500])
                 self.assertIn('<title>Not Now',body,body[:500])
-                self.assertIn(self.REFUSAL_TEXT,re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',body)))
+                self.assertIn(says,re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',body)))
                 for credit in self.REFUSAL_CREDITS: self.assertIn(credit,body)
                 self.assertNotIn('<form method="POST" action="forest.php?op=search"',body)
                 self.assertNotIn('superuser.php',links(body))
@@ -12037,21 +12038,22 @@ function MODULE_run() {
         nothing, so every later page went to badnav.php, which replays the kept page: that search form, its token now
         spent and left empty, refused as "Expired or repeated action." on every press. A search when the new day is due
         now begins the new day, as 1.1.2's search link did (checkday()), and one posted after the rollover is refused
-        before its token is spent, in the game's frame with the way back."""
+        before its token is spent, in the game's frame with the way back. Since maintenance task 53 the refusal says a new
+        day has begun, and its way on is the forest's page, which begins the day before it offers any search."""
         with self._refusal_fixture() as f:
             call=f['call']; fields,_=f['forest_search_form']()
             before=f['account']('turns','gold','badguy','specialinc','hitpoints')
             f['roll_over']()
             status,body=call('forest.php?op=search',fields)
-            f['framed'](status,body,409)
+            f['framed'](status,body,409,'A new day has begun.')
             self.assertEqual(before,f['account']('turns','gold','badguy','specialinc','hitpoints'))
-            self.assertEqual('village.php',f['account']('restorepage')['restorepage'])
-            # Every search link the forest offers begins the due new day instead of offering a search to refuse.
-            self._security_allow(f['player'],'forest.php'); _,forest=call('forest.php')
-            searches=[link for link in f['links'](forest) if link.startswith('forest.php?op=search')]
-            self.assertGreaterEqual(len(searches),2,forest[-2000:])
-            for link in searches:
-                self._security_allow(f['player'],link); status,body=call(link)
+            self.assertEqual('forest.php',f['account']('restorepage')['restorepage'])
+            ways=[link for link in f['links'](body) if link.startswith(('forest.php','village.php','newday.php'))]
+            self.assertEqual(['forest.php'],[re.sub(r'[?&]c=[0-9a-z-]+$','',link) for link in ways],body[-3000:])
+            # The forest's page, and every address a search ever had, begins the due new day instead of offering a search to refuse.
+            for link in [ways[0],'forest.php','forest.php?op=search','forest.php?op=search&type=slum','forest.php?op=search&type=thrill','forest.php?op=search&type=suicide']:
+                if link!=ways[0]: self._security_allow(f['player'],link)
+                status,body=call(link)
                 self.assertEqual(302,status,link+' '+body[:500])
                 self.assertEqual('a:1:{s:10:"newday.php";b:1;}',f['account']('allowednavs')['allowednavs'])
             self.assertEqual(before,f['account']('turns','gold','badguy','specialinc','hitpoints'))
@@ -12076,9 +12078,8 @@ function MODULE_run() {
         for name,prepare in [('dead',"alive=0,hitpoints=0"),('no hitpoints',"hitpoints=0"),('in a fight',fight)]:
             with self.subTest(name), self._refusal_fixture() as f:
                 call,player=f['call'],f['player']
-                # The forest's own search link, as Jim pressed it.
-                self._security_allow(player,'forest.php'); status,forest=call('forest.php'); self.assertEqual(200,status,forest[:500])
-                search=next(link for link in f['links'](forest) if re.fullmatch(r'forest\.php\?op=search&c=[0-9a-z-]+',link))
+                # The forest's own search link, as Jim pressed it (a page's until maintenance task 53; a return page may still be one).
+                search='forest.php?op=search&c=5-101010'
                 if callable(prepare): prepare(f)
                 else: self.query('UPDATE accounts SET '+prepare+' WHERE acctid=?',[player])
                 before=f['account']('alive','hitpoints','turns','gold','badguy')
@@ -12109,8 +12110,8 @@ function MODULE_run() {
         search link (302 to the new day, which keeps it as the return page), the new day, then the new day's Continue,
         followed as the player follows it. Returns the Continue page and the fight's state before and after it."""
         call,player=f['call'],f['player']
-        self._security_allow(player,'forest.php'); status,forest=call('forest.php'); self.assertEqual(200,status,forest[:500])
-        search=next(link for link in f['links'](forest) if re.fullmatch(r'forest\.php\?op=search&c=[0-9a-z-]+',link))
+        # The search's address as a link had it: no page links to it since maintenance task 53, but a return page may still be one.
+        search='forest.php?op=search&c=5-101010'
         fields,_=f['forest_search_form']()
         status,body=call('forest.php?op=search',fields); self.assertEqual(200,status,body[:1000])
         fight=f['account']('badguy')['badguy']; self.assertNotEqual('',fight)
@@ -12172,7 +12173,8 @@ function MODULE_run() {
         """Phase 6 task 24: with no forest fights left, the search link offered a search form whose POST answered the
         plain 409 "Forest combat unavailable. ...". 1.1.2 printed "You are too tired to search the forest any longer
         today.  Perhaps tomorrow you will have more energy." and stayed in the forest (its forest.php, line 58). Both now
-        show that text in the game's frame with the forest's own navs; nothing is spent."""
+        show that text in the game's frame with the forest's own navs; nothing is spent. Since maintenance task 53 it stands
+        where the searches would, on the forest's page itself too, and there is no search to press."""
         self._forest_without_events()
         tired='You are too tired to search the forest any longer today. Perhaps tomorrow you will have more energy.'
         with self._refusal_fixture() as f:
@@ -12180,21 +12182,18 @@ function MODULE_run() {
             fields,_=f['forest_search_form']()
             self.query('UPDATE accounts SET turns=0 WHERE acctid=?',[player])
             before=f['account']('turns','gold','badguy','hitpoints','experience','specialinc')
-            self._security_allow(player,'forest.php'); status,forest=call('forest.php'); self.assertEqual(200,status)
-            search=next(link for link in f['links'](forest) if re.fullmatch(r'forest\.php\?op=search&c=[0-9a-z-]+',link))
-            for name,data in [('the link',None),('the form',fields)]:
+            for name,address,data in [('the page','forest.php',None),('the link','forest.php?op=search&c=5-101010',None),('the form','forest.php?op=search',fields)]:
                 with self.subTest(name):
-                    self._security_allow(player,'forest.php?op=search' if data else search)
-                    status,body=call('forest.php?op=search' if data else search,data)
+                    self._security_allow(player,address)
+                    status,body=call(address,data)
                     self.assertEqual(200,status,body[:2000])
                     text=re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
                     self.assertIn(tired,text); self.assertIn('<title>The Forest',body)
                     self.assertNotIn('Forest combat unavailable',body); self.assertNotIn(self.REFUSAL_TEXT,text)
-                    self.assertNotIn('<form method="POST" action="forest.php?op=search"',body)
+                    self.assertNotIn('forest.php?op=search',body)
                     for credit in self.REFUSAL_CREDITS: self.assertIn(credit,body)
                     links=f['links'](body)
                     for nav in ['healer.php','village.php']: self.assertTrue(any(link.startswith(nav) for link in links),nav+' '+body[-3000:])
-                    self.assertTrue(any(re.fullmatch(r'forest\.php\?op=search&c=[0-9a-z-]+',link) for link in links),body[-3000:])
                     self.assertEqual(before,f['account']('turns','gold','badguy','hitpoints','experience','specialinc'))
             # The forest's own links work from it.
             village=next(link for link in f['links'](body) if link.startswith('village.php'))
@@ -12230,7 +12229,8 @@ function MODULE_run() {
         """Phase 6 task 24 (R11): the forest's other refusals (400 "Invalid Forest action.", 409 "Forest combat
         unavailable. ...", the specialty round's 409 "Specialty combat is unavailable. ...") were bare text with no
         link. They keep their status and message, in the game's frame, with the forest as the way out while the forest
-        works, else the village, or the Shades for the dead."""
+        works, else the village, or the Shades for the dead. A dead player's GET of a search is the forest's page, with that
+        one way on, since maintenance task 53; the search itself, posted, is refused as before."""
         with self._refusal_fixture() as f:
             call,player=f['call'],f['player']
             def refused(path,status,message,way,data=None):
@@ -12249,8 +12249,14 @@ function MODULE_run() {
             # stored); the round's own refusal is its POST's.
             refused('forest.php?op=specialty',409,'Specialty combat is unavailable. Nothing was changed.','forest.php',{'level':'1'})
             self.assertEqual(before,f['account']('turns','gold','badguy','hitpoints','alive'))
+            fields,_=f['forest_search_form']()
             self.query('UPDATE accounts SET alive=0,hitpoints=0 WHERE acctid=?',[player])
-            body=refused('forest.php?op=search',409,'Forest combat unavailable. Nothing was changed.','shades.php')
+            dead=f['account']('turns','gold','badguy','hitpoints','alive')
+            self._security_allow(player,'forest.php?op=search'); status,page=call('forest.php?op=search'); self.assertEqual(200,status,page[:1000])
+            self.assertIn('<title>The Forest',page); self.assertIn('home to evil creatures and evildoers',page); self.assertNotIn('action="forest.php?op=search"',page)
+            self.assertEqual({'shades.php'},{re.sub(r'[?&]c=[0-9a-z-]+$','',link) for link in f['links'](page) if link.startswith(('forest.php','village.php','shades.php','healer.php'))})
+            body=refused('forest.php?op=search',409,'Forest combat unavailable. Nothing was changed.','shades.php',fields)
+            self.assertEqual(dead,f['account']('turns','gold','badguy','hitpoints','alive'))
             status,page=call(next(link for link in f['links'](body) if link.startswith('shades.php')))
             self.assertEqual(200,status,page[:500]); self.assertIn('<title>Land of the Shades',page)
 
@@ -12291,7 +12297,8 @@ function MODULE_run() {
                 self.assertTrue(found,prefix+' '+body[-3000:])
                 return get(found[0])
             def form(body,action):
-                found=re.findall(r'<form method="POST" action="'+re.escape(action)+r'">(.*?)</form>',body,re.S)
+                """The page's first form for this action: of the forest's searches, Look for Something to Kill."""
+                found=re.findall(r'<form method="POST" action="'+re.escape(action)+r'"[^>]*>(.*?)</form>',body,re.S)
                 self.assertTrue(found,action+' '+body[-3000:])
                 return self._security_fields(found[0])
             def post(action,fields):
@@ -12515,8 +12522,7 @@ function MODULE_run() {
             self.query("UPDATE accounts SET level=15,experience=100000,seendragon=0,hitpoints=150,maxhitpoints=150 WHERE acctid=?",[f['player']])
             _,village,_=f['sign_in']()
             _,forest,_=f['follow'](village,'forest.php')
-            _,seek,_=f['follow'](forest,'forest.php?op=dragon')
-            status,cave=f['post']('forest.php?op=dragon',f['form'](seek,'forest.php?op=dragon')); self.assertEqual(200,status,cave[:1500])
+            status,cave=f['post']('forest.php?op=dragon',f['form'](forest,'forest.php?op=dragon')); self.assertEqual(200,status,cave[:1500])
             flee=[link for link in f['links'](cave) if link.startswith('inn.php?op=fleedragon')]; self.assertTrue(flee,cave[-3000:])
             path,page,_=f['get'](flee[0]); self.assertIn('<form method="POST" action="inn.php?op=fleedragon"',page)
             f['roll_over']()
@@ -12553,11 +12559,10 @@ function MODULE_run() {
                                [modules[specialty],key,f['player'],value])
                 def uses(): return int(self.query('SELECT value FROM module_userprefs WHERE modulename=? AND setting=? AND userid=?',[modules[specialty],'uses',f['player']])[0]['value'])
                 def fight():
-                    """The village, the forest, its search link and search: the battle screen."""
+                    """The village, the forest and its search: the battle screen."""
                     _,village,_=f['sign_in']()
                     _,forest,_=f['follow'](village,'forest.php')
-                    _,search,_=f['follow'](forest,'forest.php?op=search')
-                    status,body=f['post']('forest.php?op=search',f['form'](search,'forest.php?op=search')|{'type':''})
+                    status,body=f['post']('forest.php?op=search',f['form'](forest,'forest.php?op=search')|{'type':''})
                     self.assertEqual(200,status,body[:1500]); self.assertNotEqual('',f['account']('badguy')['badguy'],re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',body))[:3000])
                     return body
                 def ability_forms(body):
@@ -12591,14 +12596,13 @@ function MODULE_run() {
             body=None
             for _ in range(40):
                 if f['account']('badguy')['badguy']=='':
-                    _,search,_=f['follow'](forest,'forest.php?op=search')
-                    status,fight=f['post']('forest.php?op=search',f['form'](search,'forest.php?op=search')|{'type':''})
+                    status,fight=f['post']('forest.php?op=search',f['form'](forest,'forest.php?op=search')|{'type':''})
                     self.assertEqual(200,status,fight[:1500]); self.assertNotEqual('',f['account']('badguy')['badguy'])
                 status,page=f['post']('forest.php?op=run',f['form'](fight,'forest.php?op=run')); self.assertEqual(200,status,page[:1500])
                 if 'You failed to flee your opponent!' in page: body=page; break
                 if f['account']('badguy')['badguy']=='':
-                    # The flee succeeded: the page's forest link, then a new search.
-                    self.assertIn('You have successfully fled your opponent!',page); _,forest,_=f['follow'](page,'forest.php')
+                    # The flee succeeded: its page is the forest's, whose search begins another fight (maintenance task 53).
+                    self.assertIn('You have successfully fled your opponent!',page); forest=page
                 else: fight=page
             self.assertIsNotNone(body,'no flee failed in 40 presses')
             text=html.unescape(re.sub(r'<[^>]+>','',body))
@@ -12666,7 +12670,7 @@ function MODULE_run() {
             self._security_allow(f['player'],'forest.php?op=specialty'); _,page,_=f['get']('forest.php?op=specialty')
             self.assertIn('<title>The Forest',page); self.assertEqual([],f['ability_forms'](page))
             self.assertNotIn('action="forest.php?op=fight"',page)
-            self.assertTrue(any(link.startswith('forest.php?op=search') for link in f['links'](page)),page[-3000:])
+            self.assertIn('<form method="POST" action="forest.php?op=search"',page)
             self.assertEqual(uses,f['uses']())
 
     # Phase 6 task 27 (no dead ends, part 1): every refusal on the game's own player pages answers in the game's frame
@@ -12952,8 +12956,8 @@ function MODULE_run() {
           try:
             self.query("UPDATE accounts SET level=15,experience=100000,seendragon=0,hitpoints=150,maxhitpoints=150 WHERE acctid=?",[f['player']])
             _,village,_=f['sign_in']()
-            _,forest,_=f['follow'](village,'forest.php'); _,seek,_=f['follow'](forest,'forest.php?op=dragon')
-            status,cave=f['post']('forest.php?op=dragon',f['form'](seek,'forest.php?op=dragon')); self.assertEqual(200,status,cave[:1500])
+            _,forest,_=f['follow'](village,'forest.php')
+            status,cave=f['post']('forest.php?op=dragon',f['form'](forest,'forest.php?op=dragon')); self.assertEqual(200,status,cave[:1500])
             _,begin,_=f['follow'](cave,'dragon.php')
             with self._refused_write('DayRefusals','badguy',''):
                 status,body=f['post']('dragon.php?op=begin',self._security_fields(begin,'dragon.php?op=begin'))
@@ -13025,8 +13029,8 @@ function MODULE_run() {
         with self._forest_fixture('EventRefusals') as f:
             self.query("UPDATE settings SET value='100' WHERE setting='forestchance'")
             _,village,_=f['sign_in']()
-            _,forest,_=f['follow'](village,'forest.php'); _,search,_=f['follow'](forest,'forest.php?op=search')
-            status,event=f['post']('forest.php?op=search',f['form'](search,'forest.php?op=search')|{'type':''})
+            _,forest,_=f['follow'](village,'forest.php')
+            status,event=f['post']('forest.php?op=search',f['form'](forest,'forest.php?op=search')|{'type':''})
             self.assertEqual(200,status,event[:1500]); self.assertEqual('module:findgold',f['account']('specialinc')['specialinc'])
             _,event,_=f['follow'](event,'forest.php')
             with self._refused_write('EventRefusals','gold',5000):
@@ -13039,14 +13043,14 @@ function MODULE_run() {
 
     def test_the_forest_with_no_op_shows_the_stored_fight_or_the_forest_http(self):
         """Phase 6 task 27, DO 4: forest.php with no op while a forest fight is stored showed the forest menu, as 1.1.2's
-        did (its search links led back into the fight). It now shows that fight, with Fight, Run and autofight, and
+        did (its searches led back into the fight). It now shows that fight, with Fight, Run and autofight, and
         nothing is spent; with no fight stored it is the forest, as before. A fight's form pressed twice gets the page its
         first press gave (maintenance task 52), so the address is allowed here as the village's forest link would be. The
         fight is played to its end."""
         with self._forest_fixture('ForestNoOp') as f:
             _,village,_=f['sign_in']()
-            _,forest,_=f['follow'](village,'forest.php'); _,search,_=f['follow'](forest,'forest.php?op=search')
-            status,fight=f['post']('forest.php?op=search',f['form'](search,'forest.php?op=search')|{'type':''})
+            _,forest,_=f['follow'](village,'forest.php')
+            status,fight=f['post']('forest.php?op=search',f['form'](forest,'forest.php?op=search')|{'type':''})
             self.assertEqual(200,status,fight[:1500]); self._the_fights_forms(fight)
             # The first page's Fight pressed again after a round: the round's page again, with the same status, 409, and no
             # way but the fight (until maintenance task 52, the refusal).
@@ -13061,7 +13065,7 @@ function MODULE_run() {
             path,page,_=f['follow'](village,'forest.php')
             self.assertRegex(path,r'\Aforest\.php(\?c=[0-9a-z-]+)?\Z')
             self._the_fights_forms(page); self.assertIn('<title>The Forest',page)
-            self.assertNotIn('forest.php?op=search',' '.join(f['links'](page)))
+            self.assertNotIn('forest.php?op=search',page)
             self.assertEqual(before,f['account'](*columns))
             # Played to its end with its autofight ("Until current enemy dies").
             for _ in range(10):
@@ -13069,11 +13073,12 @@ function MODULE_run() {
                 full=[part for part in re.findall(r'<form method="POST" action="forest\.php\?op=fight">(.*?)</form>',page,re.S) if 'value="full"' in part]
                 status,page=f['post']('forest.php?op=fight',self._security_fields(full[0])|{'rounds':'full'}); self.assertEqual(200,status,page[:2000])
             self.assertEqual('',f['account']('badguy')['badguy'])
-            # With no fight stored, forest.php is the forest.
-            path,page,_=f['follow'](page,'forest.php')
+            # With no fight stored, forest.php is the forest: the page of the win leads to the village, and its link here.
+            _,village,_=f['follow'](page,'village.php')
+            path,page,_=f['follow'](village,'forest.php')
             self.assertRegex(path,r'\Aforest\.php(\?c=[0-9a-z-]+)?\Z'); self.assertIn('<title>The Forest',page)
             self.assertNotIn('action="forest.php?op=fight"',page)
-            self.assertTrue(any(link.startswith('forest.php?op=search') for link in f['links'](page)),page[-3000:])
+            self.assertIn('<form method="POST" action="forest.php?op=search"',page)
 
     def test_a_refused_action_answers_in_the_game_frame_with_a_way_to_the_village_http(self):
         """Phase 6 task 22 (R10): a refused action on a game page was a bare text page with no link. A player without
@@ -13105,7 +13110,7 @@ function MODULE_run() {
             self.assertEqual(kept,self.query('SELECT output FROM accounts_output WHERE acctid=?',[player]))
             # Its way out shows the player's own page again, with this session's working form.
             status,body=call('badnav.php'); self.assertEqual(200,status)
-            status,body=call('forest.php?op=search',self._security_fields(body,'forest.php?op=search'))
+            status,body=call('forest.php?op=search',self._security_fields(body,'forest.php?op=search',''))
             self.assertEqual(200,status,body[:1000]); self.assertNotIn(self.REFUSAL_TEXT,body)
 
     def test_badnav_never_sends_a_player_back_to_a_refused_form_http(self):
@@ -13258,8 +13263,8 @@ function MODULE_run() {
                 self.query('UPDATE accounts SET gold=1000,hashorse=0 WHERE acctid=?',[f['player']])
                 def tavern():
                     _,village,_=f['sign_in']()
-                    _,forest,_=f['follow'](village,'forest.php'); _,search,_=f['follow'](forest,'forest.php?op=search')
-                    status,event=f['post']('forest.php?op=search',f['form'](search,'forest.php?op=search')|{'type':''})
+                    _,forest,_=f['follow'](village,'forest.php')
+                    status,event=f['post']('forest.php?op=search',f['form'](forest,'forest.php?op=search')|{'type':''})
                     self.assertEqual('module:darkhorse',f['account']('specialinc')['specialinc'])
                     _,event,_=f['follow'](event,'forest.php'); self.assertIn('cluster of trees',event)
                     return f['follow'](event,'forest.php?op=tavern')[1]
@@ -14603,7 +14608,7 @@ function MODULE_run() {
                    "attack=1,defense=20,level=5,alive=1,badguy='',specialinc='',location='Degolburg',allowednavs='a:1:{s:11:\"village.php\";b:1;}',restorepage='' WHERE acctid=?",
                    [self._current_game_day(), player])
         def form(body, action):
-            found = re.findall(r'<form method="POST" action="' + re.escape(action) + r'">(.*?)</form>', body, re.S)
+            found = re.findall(r'<form method="POST" action="' + re.escape(action) + r'"[^>]*>(.*?)</form>', body, re.S)
             self.assertTrue(found, action + ' ' + body[:1500])
             return self._security_fields(found[0])
         try:
@@ -14616,7 +14621,7 @@ function MODULE_run() {
                 return body
             status, _, body = request('village.php')
             self.assertEqual(200, status, body[:1500])
-            body = follow(follow(body, 'forest.php'), 'forest.php?op=search')
+            body = follow(body, 'forest.php')
             status, _, body = request('forest.php?op=search', form(body, 'forest.php?op=search') | {'type': ''})
             self.assertEqual(200, status, body[:1500])
             first = form(body, 'forest.php?op=fight')

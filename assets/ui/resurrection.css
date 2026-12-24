@@ -683,6 +683,23 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-two { display: grid; min-width: 0; line-height: 1.3; }
 .rz-two b { font-weight: var(--weight-ui-bold); font-size: 18px; }
 .rz-two small { font-size: 14px; font-weight: 400; }
+/*
+  Several ways on (Maintenance task 53): the forest's searches, and where a loss leads. The first is the gold one, across
+  the whole width; the others stand under it, two a row. Each has its key's badge before its words, but for a phone.
+*/
+.rz-next-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* Under a page's own words (the healer's, an event's) it stands clear of them; an empty line does that already. */
+.rz-content > .rz-next-ways:not(:first-child) { margin-top: 16px; }
+.rz-content > .rz-center + br + .rz-next-ways { margin-top: 0; }
+.rz-next-ways > form { display: flex; margin: 0; }
+.rz-next-ways > .rz-next-main, .rz-next-ways > .rz-next-none, .rz-next-ways > :only-child { grid-column: 1 / -1; }
+.rz-content .rz-next-ways .button { gap: 12px; }
+.rz-next-ways .rz-two { text-align: left; }
+.rz-next-ways .rz-two b { font-size: 16px; font-weight: var(--weight-ui-medium); }
+.rz-next-ways .rz-two small { color: var(--muted); }
+.rz-next-ways .rz-button-primary .rz-two b { font-size: 18px; font-weight: var(--weight-ui-bold); }
+.rz-next-ways .rz-button-primary .rz-two small { color: inherit; }
+.rz-next-none { margin: 0; line-height: 1.45; }
 .rz-also { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
 .rz-content .rz-also a { display: flex; align-items: center; min-height: var(--touch-target); box-sizing: border-box; padding: 0 12px; border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); font-family: var(--font-ui); font-size: 15px; text-decoration: none; }
 .rz-content .rz-also a:hover { border-color: var(--accent); color: var(--accent-hover); }
@@ -694,7 +711,10 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-donenote { margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--health); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: 16px; font-weight: var(--weight-ui-bold); overflow-wrap: anywhere; }
 .rz-answer { margin: 0 0 16px; padding: 16px; background: var(--header); border: 1px solid var(--accent); border-radius: var(--radius-control); overflow-wrap: anywhere; }
 .rz-content .rz-answer h2 { margin: 0 0 4px; color: var(--accent); font-size: 20px; }
-.rz-answer p { margin: 0 0 12px; line-height: 1.45; }
+.rz-answer p, .rz-answer-line { margin: 0 0 12px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.45; }
+/* The lines of one fight or one deed stand together (Maintenance task 53). */
+.rz-answer :is(p, .rz-answer-line):has(+ :is(p, .rz-answer-line)) { margin-bottom: 4px; }
+.rz-answer-line .rz-center { text-align: left; }
 .rz-answer > :last-child { margin-bottom: 0; }
 .rz-answer-lost { border-color: var(--damage); }
 .rz-content .rz-answer-lost h2 { color: var(--damage); }
@@ -1204,6 +1224,12 @@ a.hotmotd { color: var(--accent); }
 .rz-content .rz-fightbar .button { gap: 10px; width: 100%; min-height: var(--button-height-fight); margin: 0; font-size: 18px; }
 .rz-button-primary .rz-key { color: inherit; border-color: currentColor; }
 
+/*
+  Where Fight and Run stood, once the fight has ended (Maintenance task 53): the healer and the way back to the village. The
+  menu has them above a phone's width, and there this does not show.
+*/
+.rz-placebar { display: none; }
+
 /* The groups under the lines: a heading, with the uses left beside it, and its buttons. An ability has its name over its cost. */
 .rz-battle-group { margin: 0 0 20px; font-family: var(--font-ui); }
 .rz-battle-group:last-child { margin-bottom: 0; }
@@ -1233,6 +1259,8 @@ a.hotmotd { color: var(--accent); }
 .rz-battle-log { margin: 0 0 20px; font-family: var(--font-ui); font-size: 17px; line-height: 1.45; }
 .rz-battle-log .rz-hit-you { color: var(--accent); font-weight: var(--weight-ui-bold); }
 .rz-battle-log .rz-hit-foe { color: var(--damage); font-weight: var(--weight-ui-bold); }
+/* Under a win or a loss they are what led to it. */
+.rz-answer ~ .rz-battle-log { color: var(--muted); }
 .rz-battle-intro .rz-center { text-align: left; }
 .rz-battle-rounds { margin: 0; padding: 0; list-style: none; }
 .rz-battle-round { padding: 10px 0; border-top: 1px solid var(--border); }
@@ -1241,6 +1269,21 @@ a.hotmotd { color: var(--accent); }
 .rz-battle-line { padding: 1px 0; overflow-wrap: anywhere; }
 
 .rz-battle > :last-child { margin-bottom: 0; }
+
+/*
+  A win and a loss (Maintenance task 53) have what to do next on the first screen, whichever one foe it was. So their parts
+  stand 8px apart, as the cards do, where there is little room: on a phone, and on a wide screen up to 700px high, whose
+  picture is the phone's strip.
+*/
+@media (max-width: 600px), (max-height: 700px) {
+  .rz-main-fight:has(.rz-answer) > .rz-scene { height: var(--scene-height-fight-phone); }
+  .rz-main-fight > .rz-content:has(.rz-answer) { padding-top: 8px; }
+  .rz-battle:has(> .rz-answer) > .rz-fighters { margin-bottom: 8px; }
+  .rz-battle > .rz-answer { margin-bottom: 8px; padding: 10px 14px; }
+  .rz-content .rz-battle > .rz-answer h2 { margin-bottom: 2px; }
+  .rz-battle > .rz-answer :is(p, .rz-answer-line) { margin-bottom: 4px; }
+  .rz-battle > .rz-answer :is(p, .rz-answer-line):has(+ :is(p, .rz-answer-line)) { margin-bottom: 2px; }
+}
 
 /* The result block: what followed the last round, headed Victory (--accent) or Defeat (--damage). */
 .rz-battle-result, .rz-battle-after {
@@ -1836,7 +1879,12 @@ a.hotmotd { color: var(--accent); }
   .rz-also { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rz-content .rz-also a { justify-content: center; padding: 0 6px; text-align: center; }
   .rz-answer { padding: 12px 14px; }
-  .rz-answer p { margin-bottom: 8px; }
+  .rz-answer p, .rz-answer-line { margin-bottom: 8px; }
+  /* Several ways on (Maintenance task 53): no key badges, the words in the middle. */
+  .rz-next-ways .rz-key { display: none; }
+  .rz-content .rz-next-ways .button { padding: 6px 8px; }
+  .rz-next-ways .rz-two { text-align: center; }
+  .rz-next-ways .rz-two b { font-size: 15px; }
   /* Home and the invitation (Maintenance task 49): one way in over the other, and only the new character's button. */
   .rz-lead { margin-bottom: 16px; font-size: var(--size-body-phone); line-height: 1.5; }
   .rz-ways { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -1878,6 +1926,15 @@ a.hotmotd { color: var(--accent); }
   .rz-battle-group-special .rz-battle-buttons { grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); }
   .rz-content .rz-battle-group-special .button { padding: 6px 2px; text-align: center; }
   .rz-battle-group .rz-two b { font-size: 14px; }
+  /*
+    A win (Maintenance task 53): the header has your hit points, so only the fallen foes have cards. The two links where
+    Fight and Run stood have the healer and the way back, so the menu they are of stands under the story, and the picture
+    and the story are one card; its source stays where every page has it.
+  */
+  .rz-battle:has(> .rz-answer:not(.rz-answer-lost)) .rz-fighters-side:first-child { display: none; }
+  .rz-placebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }
+  .rz-placebar > :only-child { grid-column: 1 / -1; }
+  .rz-content .rz-placebar .button { padding: 0 8px; font-size: 16px; line-height: 1.25; text-align: center; }
 
   .rz-header-inner, .rz-footer-inner { padding-left: var(--space-side-phone); padding-right: var(--space-side-phone); }
   /* The header controls fit one row: icons with their badges; the labels stay as aria-labels. */
@@ -1913,6 +1970,9 @@ a.hotmotd { color: var(--accent); }
   /* Its sides are narrower than another card's (Maintenance task 51); what reaches the card's edge follows --card-side. */
   .rz-main-player > .rz-content { --card-side: var(--space-card-phone-player); }
   .rz-main-menu > .rz-scene, .rz-main-menu > .rz-nav { margin-bottom: 12px; }
+  .rz-main-fight:has(.rz-placebar) > .rz-scene { margin: 0; border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+  .rz-main-fight:has(.rz-placebar) > .rz-scene ~ .rz-content { border-top: 0; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
+  .rz-main-fight:has(.rz-placebar) > .rz-nav { order: 1; margin: 12px 0 0; }
   .rz-wayout { padding: 0 12px 0 6px; }
   .rz-strip { display: none; }
   .rz-character .rz-portrait, .rz-statportrait { display: none; }

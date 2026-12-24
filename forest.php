@@ -45,6 +45,9 @@ if ($session['user']['specialinc'] === '' && (in_array(httpget('op'), ['fight','
 tlschema("forest");
 
 $fight = false;
+// The forest's page begins a new day that is due before it shows a search (maintenance task 53): an event's page, or a
+// developer's trigger of one, does not.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !httpget('op') && !httpget('eventhandler')) resurrection_forest_day();
 page_header("The Forest");
 $dontdisplayforestmessage=handle_event("forest");
 

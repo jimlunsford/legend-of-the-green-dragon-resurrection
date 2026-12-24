@@ -58,9 +58,27 @@ function resurrection_done_note_strip(string $page): string {
  * @param list<array{0: string, 1: string, 2: string}> $gains
  */
 function resurrection_answer(string $headline, array $lines, array $gains = [], bool $lost = false): void {
+    rawoutput(resurrection_answer_html([[$headline, array_map('resurrection_appoencode_closed', $lines)]], $gains, $lost));
+}
+
+/**
+ * The answer's box as HTML (Maintenance task 53: a fight's win and loss, whose lines the page printed). $parts is what it
+ * says, each [headline, lines]: a headline is plain text, and a line is HTML, whole, every tag it opens closed in it. One
+ * that holds a block of its own (a centered line, a module's table) is a <div>, any other a <p>.
+ *
+ * @param list<array{0: string, 1: list<string>}> $parts
+ * @param list<array{0: string, 1: string, 2: string}> $gains
+ */
+function resurrection_answer_html(array $parts, array $gains = [], bool $lost = false): string {
     require_once __DIR__ . '/../src/Ui/Art.php';
-    $html = '<section class="rz-answer' . ($lost ? ' rz-answer-lost' : '') . '" role="status"><h2>' . resurrection_plain_text($headline) . '</h2>';
-    foreach ($lines as $line) $html .= '<p>' . resurrection_appoencode_closed($line) . '</p>';
+    $html = '<section class="rz-answer' . ($lost ? ' rz-answer-lost' : '') . '" role="status">';
+    foreach ($parts as [$headline, $lines]) {
+        $html .= '<h2>' . resurrection_plain_text($headline) . '</h2>';
+        foreach ($lines as $line) {
+            $block = preg_match('/<(?:div|p|table|ul|ol|dl|pre|form|section|fieldset|details|hr|h[1-6])\b/i', $line) === 1;
+            $html .= $block ? '<div class="rz-answer-line">' . $line . '</div>' : '<p>' . $line . '</p>';
+        }
+    }
     if ($gains !== []) {
         $html .= '<ul class="rz-gains">';
         foreach ($gains as [$name, $number, $words]) {
@@ -70,5 +88,5 @@ function resurrection_answer(string $headline, array $lines, array $gains = [], 
         }
         $html .= '</ul>';
     }
-    rawoutput($html . '</section>');
+    return $html . '</section>';
 }

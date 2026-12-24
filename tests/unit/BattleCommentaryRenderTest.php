@@ -163,41 +163,52 @@ final class BattleCommentaryRenderTest extends TestCase
         });
     }
 
-    /** A win: the result block, headed Victory, with the gold and experience lines, after the last round. */
+    /**
+     * A win: the answer, headed by the foe, with the gold and the experience large, over the round's lines and the forest's
+     * searches (maintenance task 53; until then a block headed Victory, with a line for each, after the last round).
+     */
     public function testForestWinShowsTheVictoryResultBlock(): void
     {
         $this->withPlayer('RzWin', ['level' => 1, 'hitpoints' => 500, 'maxhitpoints' => 500, 'attack' => 400, 'defense' => 50], function (array $s): void {
             $pages = $this->forestFight($s, 'victory', 6);
             $document = $this->document(end($pages));
-            $result = $document->querySelector('.rz-battle > .rz-battle-result.rz-battle-result-victory');
-            self::assertNotNull($result, 'victory result block');
-            self::assertSame('Victory', trim((string)$result->querySelector('.rz-battle-resulthead')?->textContent));
-            self::assertStringContainsString('You have slain ', $result->textContent);
-            self::assertStringContainsString('gold', $result->textContent);
-            self::assertStringContainsString('experience', $result->textContent);
-            // The result follows the log and ends the screen; the foe's card says it is dead; no fight action is left.
-            self::assertSame('rz-battle-log', $result->previousElementSibling?->getAttribute('class'));
-            self::assertNull($result->nextElementSibling);
+            // The cards, the result, what to do next, then this round's lines, and nothing after them.
+            $parts = $this->elements($document->querySelector('.rz-battle'));
+            self::assertSame(['rz-fighters', 'rz-answer', 'rz-next rz-next-ways', 'rz-fightbar rz-placebar', 'rz-battle-log'], array_map(static fn (\Dom\Element $e): string => (string)$e->getAttribute('class'), $parts));
+            $result = $parts[1];
             $foe = $document->querySelector('.rz-fighter-foe');
             self::assertNotNull($foe);
+            self::assertSame('You Have Slain ' . trim((string)$foe->querySelector('.rz-fighter-name')?->textContent) . '!', trim((string)$result->querySelector('h2')?->textContent), 'victory result block');
+            self::assertStringNotContainsString('You have slain ', $result->textContent);
+            $gains = [];
+            foreach ($result->querySelectorAll('.rz-gains li') as $gain) { $gains[trim((string)$gain->querySelector('.rz-gain-words')?->textContent)] = trim((string)$gain->querySelector('.rz-gain-number')?->textContent); }
+            self::assertArrayHasKey('experience', $gains);
+            foreach ($gains as $gain) { self::assertMatchesRegularExpression('/\A\+[0-9][0-9,]*\z/', $gain); }
+            // The foe's card says it is dead; no fight action is left, only the searches.
             self::assertStringContainsString('rz-fighter-down', (string)$foe->getAttribute('class'));
             self::assertStringContainsString('DEAD', $foe->textContent);
-            self::assertNull($document->querySelector('.rz-battle form, .rz-fightbar, .rz-battle-group'));
+            self::assertNull($document->querySelector('.rz-battle form:not([action="forest.php?op=search"]), .rz-fightbar:not(.rz-placebar), .rz-battle-group'));
+            self::assertSame(2, $document->querySelectorAll('.rz-battle form')->length, 'level 1 has two searches');
             self::assertSame('', $this->state($s)['badguy']);
         });
     }
 
-    /** A loss: the result block, headed Defeat, with the death text. */
+    /**
+     * A loss: the answer in the damage color, headed by the foe, with the death text, over its two ways on and the round's
+     * lines (maintenance task 53; until then a block headed Defeat, after them).
+     */
     public function testForestLossShowsTheDefeatResultBlock(): void
     {
         $this->withPlayer('RzLoss', ['level' => 5, 'hitpoints' => 1, 'maxhitpoints' => 50, 'attack' => 1, 'defense' => 0], function (array $s): void {
             $pages = $this->forestFight($s, 'defeat', 6);
             $document = $this->document(end($pages));
-            $result = $document->querySelector('.rz-battle > .rz-battle-result.rz-battle-result-defeat');
-            self::assertNotNull($result, 'defeat result block');
-            self::assertSame('Defeat', trim((string)$result->querySelector('.rz-battle-resulthead')?->textContent));
+            $parts = $this->elements($document->querySelector('.rz-battle'));
+            self::assertSame(['rz-fighters', 'rz-answer rz-answer-lost', 'rz-next rz-next-ways', 'rz-battle-log'], array_map(static fn (\Dom\Element $e): string => (string)$e->getAttribute('class'), $parts), 'defeat result block');
+            $result = $parts[1];
+            self::assertSame('You Have Been Slain by ' . trim((string)$document->querySelector('.rz-fighter-foe .rz-fighter-name')?->textContent), trim((string)$result->querySelector('h2')?->textContent));
             self::assertStringContainsString('All gold on hand has been lost!', $result->textContent);
-            self::assertStringContainsString('You may begin fighting again tomorrow.', $result->textContent);
+            self::assertMatchesRegularExpression("/You may begin fighting again tomorrow\\.\\s+That's in [0-9]+h [0-9]+m\\./", $result->textContent);
+            self::assertSame(['Go to the Land of the Shades', 'Daily News'], array_map(static fn (\Dom\Element $e): string => trim((string)$e->querySelector('b')?->textContent), $this->elements($parts[2])));
             $player = $document->querySelector('.rz-fighter-player');
             self::assertNotNull($player);
             // Maintenance task 52: a fight that began with hit points shows them to its end, and the player has none left.

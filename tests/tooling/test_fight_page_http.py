@@ -39,6 +39,10 @@ FIGHT = {'forest': 'forest.php?op=fight', 'road': ROAD + 'fight', 'master': 'tra
          'player': 'pvp.php?op=fight', 'dragon': 'dragon.php?op=fight'}
 RUN = {'forest': 'forest.php?op=run', 'road': ROAD + 'run', 'torment': 'graveyard.php?op=run'}
 SPECIAL = {'forest': 'forest.php?op=specialty', 'road': ROAD + 'specialty', 'dragon': 'dragon.php?op=specialty'}
+# How each says it is won or lost: the forest and the road with the answer, over the round's lines, and what to do next under
+# it (maintenance task 53; test_forest_page_http.py has what they say), the others with the block under the lines.
+WON = {kind: '<section class="rz-answer" role="status">' if kind in ('forest', 'road') else 'rz-battle-result-victory' for kind in KINDS}
+LOST = {kind: '<section class="rz-answer rz-answer-lost" role="status">' if kind in ('forest', 'road') else 'rz-battle-result-defeat' for kind in KINDS}
 
 
 def said(body):
@@ -331,9 +335,10 @@ class FightPageHttpTests(unittest.TestCase):
     def order(self, body):
         """The parts of the battle screen, in the page's order."""
         screen = body[body.index('<div class="rz-battle">'):body.index('</main>')]
-        names = {'rz-fighters': 'cards', 'rz-fightbar': 'bar', 'rz-battle-log': 'lines', 'rz-battle-result': 'result', 'rz-battle-after': 'result',
-                 'rz-battle-group-special': 'special', 'rz-battle-group-auto': 'auto', 'rz-battle-group-other': 'other'}
-        found = [names[name] for name in re.findall(r'class="(?:rz-battle-group )?(rz-fighters|rz-fightbar|rz-battle-log|rz-battle-result|rz-battle-after|rz-battle-group-[a-z]+)[" ]', screen)]
+        names = {'rz-fighters': 'cards', 'rz-fightbar': 'bar', 'rz-battle-log': 'lines', 'rz-battle-result': 'result', 'rz-battle-after': 'result', 'rz-answer': 'result',
+                 'rz-next-ways': 'next', 'rz-placebar': 'places', 'rz-battle-group-special': 'special', 'rz-battle-group-auto': 'auto', 'rz-battle-group-other': 'other'}
+        found = [names[name] for name in re.findall(r'class="(?:rz-battle-group |rz-next |rz-fightbar (?=rz-placebar))?(rz-fighters|rz-fightbar|rz-placebar|rz-battle-log|rz-battle-result|rz-battle-after|'
+                                                    r'rz-answer|rz-next-ways|rz-battle-group-[a-z]+)[" ]', screen)]
         self.assertEqual(len(set(found)), len(found), found)
         return found
 
@@ -519,7 +524,7 @@ class FightPageHttpTests(unittest.TestCase):
                 self.journey(client)
             return self.show(client, KINDS[kind][2])
         kept = self.row(client)['badguy']
-        request, body = self.until(prepare, lambda page: self.press(client, page, FIGHT[kind]), lambda page: 'rz-battle-result-defeat' in page or self.row(client)['badguy'] == '' and self.fail('won'))
+        request, body = self.until(prepare, lambda page: self.press(client, page, FIGHT[kind]), lambda page: LOST[kind] in page or self.row(client)['badguy'] == '' and self.fail('won'))
         return client, request, body
 
     def winning(self, kind, login, **fields):
@@ -530,7 +535,7 @@ class FightPageHttpTests(unittest.TestCase):
         def prepare():
             self.put(client.acctid, badguy=kept)
             return self.show(client, KINDS[kind][2])
-        request, body = self.until(prepare, lambda page: self.press(client, page, FIGHT[kind]), lambda page: 'rz-battle-result-victory' in page)
+        request, body = self.until(prepare, lambda page: self.press(client, page, FIGHT[kind]), lambda page: WON[kind] in page)
         return client, request, body
 
     def test_after_a_loss_both_sides_still_show_what_they_fought_with(self):
@@ -542,7 +547,7 @@ class FightPageHttpTests(unittest.TestCase):
                 self.assertEqual(('Soul' if kind == 'torment' else 'HP',) * 2, (yours['label'], theirs['label']))
                 self.assertEqual((f'0 / {most}', 'lost', MINUS + '1'), (yours['hp'], yours['change'], yours['number']))
                 self.assertNotIn('DEFEATED', theirs['hp'])
-                self.assertEqual(['cards', 'lines', 'result'], self.order(body))
+                self.assertEqual(['cards', 'result', 'next', 'lines'] if kind in ('forest', 'road') else ['cards', 'lines', 'result'], self.order(body))
                 self.assertEqual({'torment': 0, 'master': 1}.get(kind, 0), int(self.row(client)['alive']))
                 # The graveyard's page, where nothing is hit with it, says no weapon.
                 self.assertEqual('Level 8' if kind == 'torment' else 'Level 15 · Broadsword' if kind == 'dragon' else 'Level 8 · Broadsword', yours['sub'])
@@ -557,7 +562,7 @@ class FightPageHttpTests(unittest.TestCase):
                 # The level the player fought at: a master's lesson comes after.
                 self.assertTrue(yours['sub'].startswith('Level 15' if kind == 'dragon' else 'Level 8'), yours)
                 self.assertEqual(9 if kind == 'master' else 15 if kind == 'dragon' else 8, int(self.row(client)['level']))
-                self.assertEqual(['cards', 'lines', 'result'], self.order(body))
+                self.assertEqual({'forest': ['cards', 'result', 'next', 'places', 'lines'], 'road': ['cards', 'result', 'next', 'lines']}.get(kind, ['cards', 'lines', 'result']), self.order(body))
 
     # This round's lines ------------------------------------------------------------------------------------------------
 
@@ -689,7 +694,7 @@ class FightPageHttpTests(unittest.TestCase):
                             if kind == 'road':
                                 self.journey(client)
                             return self.show(client, KINDS[kind][2])
-                        request, body = self.until(prepare, lambda page: self.press(client, page, RUN[kind]), lambda page: ('rz-fightbar' in page) == (wanted == 'Fight'))
+                        request, body = self.until(prepare, lambda page: self.press(client, page, RUN[kind]), lambda page: ('class="rz-fightbar">' in page) == (wanted == 'Fight'))
                         self.assertSameAnswer(client, request, body)
                 self.query('DELETE FROM debuglog WHERE actor=?', [client.acctid])
 
@@ -958,13 +963,16 @@ class FightPageHttpTests(unittest.TestCase):
             self.assertEqual(body.count('<form'), screen.count('<form'))
             self.assertGreater(screen.count('<form'), 2 if kind != 'player' else 1)
         client = self.player('OnceBegins')
-        for address, label in (('forest.php?op=search', 'Look for Something to Kill'), ('train.php', 'Challenge Master'), (ROAD + 'travel&city=Qexelcrag', 'Go to Qexelcrag')):
+        for address, label in (('train.php', 'Challenge Master'), (ROAD + 'travel&city=Qexelcrag', 'Go to Qexelcrag')):
             self.assertRegex(self.show(client, address), r'<button class="[^"]+" data-rz-once>' + label + '</button>')
+        # The forest's searches, each with its key (maintenance task 53): test_forest_page_http.py holds each to the mark.
+        body = self.show(client, 'forest.php')
+        self.assertEqual((3, 3), (body.count('action="forest.php?op=search"'), len(re.findall(r'<button class="[^"]+" data-rz-key="[LST]" aria-keyshortcuts="[LST]" data-rz-once>', body))))
 
     def test_an_older_template_still_gives_whole_fights(self):
         """A host's own copy of the template from before these pages: each part it lacks is the safe frame's."""
         template = (ROOT / 'templates/resurrection.htm').read_text()
-        older = re.sub(r'(?m)^<!--!(?:fight|day|choice)[a-z]*-->.*\n', '', template)
+        older = re.sub(r'(?m)^<!--!(?:fight|day|choice|next|place)[a-z]*-->.*\n', '', template)
         self.assertLess(older.count('<!--!'), template.count('<!--!') - 9)
         folder = self.tree / 'templates'
         target = folder.readlink()

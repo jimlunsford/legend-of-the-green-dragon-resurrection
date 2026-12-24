@@ -10,7 +10,8 @@ Static: runs wherever the suite runs (Baseline integrity too). It checks that
 - the spec describes each new component.
 
 Maintenance task 52 (docs/history/maintenance/MAINT52-20261223.md) drew the cards, the bar and the lines anew, and gave a
-form's button a key and a form that goes once: this file's rules for them are that task's.
+form's button a key and a form that goes once: this file's rules for them are that task's. Maintenance task 53 gave the
+forest its searches as buttons, and a win and a loss their own pages (test_forest_page_http.py): their styles are here.
 
 The rendered pages (cards with their numbers and bar widths, the log as a list, the result block, the commentary list
 and pager) are checked in tests/unit/BattleCommentaryRenderTest.php and test_fight_page_http.py, and the shops' links
@@ -137,6 +138,46 @@ class BattleScreenStyleTests(unittest.TestCase):
         self.assertIn('color: var(--accent);', self.rule('.rz-battle-result-victory .rz-battle-resulthead'))
         self.assertIn('color: var(--damage);', self.rule('.rz-battle-result-defeat .rz-battle-resulthead'))
 
+    def block(self, query):
+        """The rules inside the first @media with this query."""
+        start = self.css.index(f'@media {query} {{') + len(f'@media {query} {{')
+        depth = 1
+        for at in range(start, len(self.css)):
+            depth += {'{': 1, '}': -1}.get(self.css[at], 0)
+            if depth == 0:
+                return self.css[start:at]
+        self.fail(query)
+
+    def test_what_to_do_next(self):
+        # Maintenance task 53. The gold one across the whole width, the others two a row, each with its key but for a phone.
+        self.assertIn('grid-template-columns: repeat(2, minmax(0, 1fr));', self.rule('.rz-next-ways'))
+        self.assertIn('grid-column: 1 / -1;', self.rule('.rz-next-ways > .rz-next-main, .rz-next-ways > .rz-next-none, .rz-next-ways > :only-child'))
+        self.assertIn('min-height: 56px;', self.rule('.rz-content .rz-next .button'))
+        phone = self.block('(max-width: 600px)')
+        self.assertIn('\n  .rz-next-ways .rz-key { display: none; }\n', phone)
+        # The healer and the way back stand where Fight and Run stood, on a phone alone: the menu has them above.
+        self.assertIn('display: none;', self.rule('.rz-placebar'))
+        self.assertIn('\n  .rz-placebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }\n', phone)
+        template = (ROOT / 'templates' / 'resurrection.htm').read_text()
+        self.assertIn('<!--!placebar--><div class="rz-fightbar rz-placebar">{links}</div>\n', template)
+        self.assertIn('<!--!placelink--><a class="button" href="{link}">{text}</a>\n', template)
+
+    def test_a_win_and_a_loss(self):
+        # Maintenance task 53. The round's lines under them are muted; the numbers in them keep their colors.
+        self.assertIn('color: var(--muted);', self.rule('.rz-answer ~ .rz-battle-log'))
+        phone = self.block('(max-width: 600px)')
+        # A win on a phone shows no card of your side, whose hit points are in the header, and its menu under the story, as the
+        # two links have what is in it; a loss shows every card.
+        self.assertIn('\n  .rz-battle:has(> .rz-answer:not(.rz-answer-lost)) .rz-fighters-side:first-child { display: none; }\n', phone)
+        self.assertIn('\n  .rz-main-fight:has(.rz-placebar) > .rz-nav { order: 1; margin: 12px 0 0; }\n', phone)
+        # Where there is little room they stand closer, so that what to do next is on the first screen.
+        close = self.block('(max-width: 600px), (max-height: 700px)')
+        self.assertIn('.rz-main-fight:has(.rz-answer) > .rz-scene { height: var(--scene-height-fight-phone); }', close)
+        self.assertIn('.rz-main-fight > .rz-content:has(.rz-answer) { padding-top: 8px; }', close)
+        self.assertIn('.rz-battle:has(> .rz-answer) > .rz-fighters { margin-bottom: 8px; }', close)
+        self.assertIn('.rz-battle > .rz-answer { margin-bottom: 8px; padding: 10px 14px; }', close)
+        self.assertNotIn('rz-fighter ', close)
+
     def test_commentary_and_pager(self):
         self.assertIn('list-style: none;', self.rule('.rz-comments'))
         self.assertIn('font-family: var(--font-display);', self.rule('.rz-comment .rz-plain-link, .rz-comment-name'))
@@ -238,6 +279,12 @@ class SpecTests(unittest.TestCase):
         for name in ('**The fight page** (approved by Jim on 2026-12-22, maintenance task 52)', "**A form's button and its key** (approved by Jim on 2026-12-22, maintenance task 52;",
                      '**A form that goes once** (maintenance task 52;'):
             self.assertIn(name, spec, name)
+        # Maintenance task 53: the same, and what it changes of an older rule stands beside that rule.
+        for name in ("**The forest's page** (approved by Jim on 2026-12-22, maintenance task 53)", '**A win, a loss and a flight** (approved by Jim on 2026-12-22, maintenance task 53)',
+                     "Since maintenance task 53 a button's key may also be *", 'Since maintenance task 53 it is a master\'s, a torment\'s, a player\'s fight\'s and the Green\n  Dragon\'s',
+                     "One page\n  shows its menu under the story"):
+            self.assertIn(name, spec, name)
+        self.assertNotIn('No page uses it yet', spec)
         self.assertNotIn('one entry per combat line', spec)
         self.assertNotIn('"Round %s"', spec)
         self.assertIn('with no label (Jim, task 10\n  fix: no "Round N")', spec)

@@ -245,7 +245,8 @@ function mymodule_lantern_lit(): never {
 **The answer** is a box with a gold edge, or the damage color's for something lost: `resurrection_answer($headline,
 $lines, $gains, $lost)`. The headline is plain text. The lines are your own story lines, already translated, whole, with
 their color codes. Each gain is a list of three: an icon of `assets/icons/` by its name (one that does not exist shows no
-icon), the number as it should be read, and the words under it. Pass `true` last when the player lost something.
+icon), the number as it should be read, and the words under it. Pass `true` last when the player lost something. A fight
+your module ends with `forestvictory()` or `forestdefeat()` has it already ("A module's fight" in section 5).
 
 ```php
 <?php
@@ -256,6 +257,30 @@ function mymodule_bought(int $price){
 			array("gems", "+1", translate_inline("gem, found inside"))));
 }
 ```
+
+### The forest and its hooks
+
+Since maintenance task 53 the forest's searches are buttons in the page, one press each, and not links in its menu.
+
+- **`forest()`** shows the forest on the page that calls it: the searches, the story, and the menu with the healer, what
+  modules add and the way back to the village. `forest(true)` leaves the story out, for a page with words of its own: print
+  them first, and the searches stand under them. A second `true`, as in `forest(true, true)`, is for the page of a fight that
+  has just ended: a phone then has the healer and the way back over its tabs too.
+- **The searches** show only to a player who can search: alive, with no fight stored and no event open, and buffs and
+  companions the game can read. With no forest fights left the game says so in their place. They are made when the page is
+  finished, so what your hook changes on the player (gold, a turn, a buff) is counted and the first press works. Never print
+  a search of your own: its token is the forest's.
+- **To hide a search**, block the address it posts to, with its type as 1.1.2's link had it, on a page that shows the forest:
+  `blocknav("forest.php?op=search&type=slum")` hides Go Slumming, `blocknav("forest.php?op=search", true)` every one, and
+  `blocknav("forest.php?op=dragon")` the Green Dragon's button.
+- **The `forest` hook** runs once wherever `forest()` is called: on the forest's page, the healer's at full health, the
+  outhouse's and an event's that ended in the forest, and, as in 1.1.2, on the page of a win in the forest and of a flight,
+  after the fight is saved (until this task on neither). The `villagenav` hook runs there too, and `validforestloc` for a
+  player who may seek the Green Dragon. Add your links as before. L, S, T, * and G are the searches' keys while they show, so
+  a link of yours that asks for one of them gets another. What your hook prints on a win's page stands under the fight's
+  lines. For a dead player the hook runs, and the links it adds are left out: the dead have one way on, the Shades.
+- **The `forest-desc` hook** runs with the story: on the forest's page and a flight's, not on a win's.
+- Neither of the two runs during a fight, after a loss, or on the road.
 
 ### What your new day hook prints
 
@@ -628,9 +653,19 @@ result, then the groups. Whatever your page prints before `battle.php` opens the
   first button is twice as wide and the others stand beside it; `'special'`, `'auto'` and `'other'` are the groups under the
   lines. Only one button of a page is the gold one (`resurrection_button_class()`). Before you call `show_enemies()` on a
   page that only shows a stored fight, set the global `$options` from the stored fight: its `type` picks the portraits.
-- **A key.** Put what `resurrection_button_key()` returns, for one letter or digit, in the `<button>` tag, in a fight or on
-  any other page. F and R are Fight and Run and 1 to 4 the abilities. The button shows the key as the menu does, and the key
-  presses the button. A key a link on the page has stays the link's, and your button then has none.
+- **Its win and its loss** (maintenance task 53). `forestvictory()` and `forestdefeat()` take what they took, and give and
+  take what they did. Their words are now the answer ("What just happened" in section 3): the foe's name in the heading, a
+  heading for each foe of a win, every other line of the game in its order, and the gold, the experience and a gem as
+  large numbers. On a page with a battle screen it stands under the cards and over the round's lines, and what your
+  `battle-victory` or `battle-defeat` hook printed is in it. On a page with none, it is a box where you called the function.
+  - After a win nothing leads on by itself: add your links with `addnav()` as before. A form of yours may stand right under
+    the result: give its HTML to `resurrection_battle_next()`.
+  - `forestdefeat()` adds the two ways on in the page, the Land of the Shades and the news, allows both, and ends the page,
+    unless its third argument is `false`. Add no way back of your own: the dead cannot use the forest or the village.
+- **A key.** Put what `resurrection_button_key()` returns, for one letter, one digit or, since maintenance task 53, `*`, in
+  the `<button>` tag, in a fight or on any other page. F and R are Fight and Run and 1 to 4 the abilities. The button shows
+  the key as the menu does, and the key presses the button. A key a link on the page has stays the link's, and your button
+  then has none.
 - **Once.** A page sends one of a fight's forms, once: a second press while the next page loads does nothing. For a form
   outside the battle screen, put what `resurrection_button_once()` returns in its `<button>` tag.
 - **A form sent twice** (a reload, a double press) gets the page its first press gave, with a 409, and nothing is done,
