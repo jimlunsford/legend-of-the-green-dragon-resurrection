@@ -40,7 +40,8 @@ EXCEPTIONS = {
     'cron.php': (1, GROUP_TWO + ': the command line, not a web page'),
     'installer.php': (1, GROUP_TWO + ': the removed web installer, 403 for every request'),
     'lib/forcednavigation.php': (6, GROUP_TWO + ': stored-state checks inside forced navigation itself'),
-    'login.php': (5, GROUP_TWO + ': the sign-in, before a game page is drawn'),
+    # Maintenance task 50 moved the four stored-state checks to lib/sign_in.php, which throws; login.php answers them in one place.
+    'login.php': (2, GROUP_TWO + ': the sign-in, before a game page is drawn'),
     'runmodule.php': (1, GROUP_TWO + ': an unknown module, refused before the module page loads'),
     'scripts/install.php': (1, GROUP_TWO + ': a command, 404 to the web'),
     'scripts/upgrade.php': (1, GROUP_TWO + ': a command, 404 to the web'),

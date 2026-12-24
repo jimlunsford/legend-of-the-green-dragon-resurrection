@@ -14,7 +14,10 @@ here when it does. Changing an approved value needs Jim. The frame of a signed-i
 the picture's size, the tab bar's icons, the strip and the character panel's label icons) is approved by Jim on
 2026-12-22 (maintenance task 47); each rule it changed says so, with the old value beside it. The small page (a refusal,
 logging out) and the asking card are approved by Jim on 2026-12-22, the done note and the answer on 2026-12-23
-(maintenance task 48), marked the same way.
+(maintenance task 48), marked the same way. Signing up, its refusal and the signed-out small page are approved by Jim on
+2026-12-22 (maintenance task 50), marked the same way. The pages a mailed link opens are approved by Jim on 2026-12-22
+and 2026-12-23 (maintenance task 50b), marked the same way. The first day, every new day and the card's sides on a phone
+are approved by Jim on 2026-12-22 (maintenance task 51), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -204,7 +207,10 @@ centered block, `` `> `` and `` `< `` floated blocks, `` `w `` the player's weap
 container at most `--width-container` wide, centered, with `--space-side` padding (`--space-side-phone` on a phone)
 and `--space-gutter` between columns. The content column holds the page title (Manrope 700, `--size-title`, tracking
 `--tracking-title`) and below it the page in a `--panel` card (1px `--border`, `--radius-panel`, padding
-`--space-card-y` by `--space-card-x`, `--space-card-phone` on a phone), set as story text (Inter `--size-body`,
+`--space-card-y` by `--space-card-x`, `--space-card-phone` on a phone; on a signed-in player's page a phone's card has
+`--space-card-phone-player` at its sides, approved by Jim on 2026-12-22, maintenance task 51, `--space-card-phone`
+before, and what reaches the card's edge follows it; signed-out, staff and operator pages and popups keep theirs), set
+as story text (Inter `--size-body`,
 `--leading-body`). Nav rows are 44px high with `--radius-control` and `--text` (see Components, "Navigation"). The character
 panel's sections sit in `--panel` cards with `--space-panel` padding. Links are `--accent`, hover `--accent-hover`.
 
@@ -246,13 +252,179 @@ has between `{navstart}` and `{navend}` to `{pagemenu}`, inside `<main>`, and gi
 **Phone** (set here: below 900px the columns stack; below 600px the phone chrome takes over; Phase 5 task 8). Signed out,
 the columns stack content first: the page title, scene, story and forms, then the page's navs, then the character panel,
 then the More section, then the footer. The order is the stylesheet's (`order` below `--breakpoint-stack`); the page's
-source keeps the desktop order, nav column first, with the skip link. (Signed in too until maintenance task 47: above.) Below `--breakpoint-phone` the signed-in header
+source keeps the desktop order, nav column first, with the skip link. (Signed in too until maintenance task 47: above.) Signed out, a page with a way out keeps its title and that control in one row (maintenance task 49: above). Below `--breakpoint-phone` the signed-in header
 is the compact phone header, the navs are tiles, and a bottom tab bar (`--header`) has up to four tabs: Go, Talk,
 Character, More (their order approved by Jim on 2026-12-22, maintenance task 47; before: Go, Character, Talk, More; Jim, 2026-10-31: in-page anchors, never links to other pages; see Components, "Tab bar"). The mockup's
 "Village" tab is not used: a fixed link to the village would break forced navigation in a fight, a shop or the
 graveyard. Between `--breakpoint-phone` and `--breakpoint-stack` (a tablet) the same stacking order with the desktop
 header, the strip under it when signed in (see Components, "Strip"), nav rows and no tab bar. The page never scrolls sideways at 320px or wider; wide tables scroll inside their
 own box.
+
+**Home** (approved by Jim on 2026-12-22, maintenance task 49). The heading is "Welcome to Resurrection" (before: the tab
+and the heading were both "Legend of the Green Dragon"); the tab is "Legend of the Green Dragon: Resurrection", named
+apart from the heading by `resurrection_tab_title()`, on this page only. Under the picture, in this order:
+
+- **The first lines** (`.rz-lead`, `--size-body`, `--size-body-phone` on a phone), shared with the invitation: "A free
+  fantasy game you play in your browser. Fight in the forest, train under the masters, and get strong enough to slay the
+  Green Dragon." (before: "Welcome to Legend of the Green Dragon, a browser based role playing game, based on Seth Able's
+  Legend of the Red Dragon.").
+- **The two ways in** (`.rz-ways`), side by side above `--breakpoint-phone` with a 1px `--border` between, one over the
+  other at 600 and below (before: the village's facts, then the sign-in form; a new character was in the menu only).
+  "New Here?": a sentence and the gold "Create a Character" (`.rz-button-big`, at least 52px, 18px); at 600 and below
+  the button alone. With `requirevalidemail` the sentence asks for the confirmed address. With `allowcreation` off there
+  is no button and "New characters can't be made right now." shows at every width, and "Create a character" leaves the
+  menu too. "Already Playing?": the sign-in form, "Character name" then "Password" with "Log In" beside it, not gold
+  (before: "Username" and "Password" side by side, a gold "Log in"). "Forgot your password?" as before.
+- **What went wrong** with a sign-in or a session stands over the form in a box with a 1px `--damage` edge,
+  `role="alert"` (before: a red bold line over the form). A full game shows its own message in the form's place: "Server
+  Full!" once, in `--damage`, then "Please wait until some users have logged out." in `--text` (maintenance task 50;
+  before: "Server full!" in red, the sentence in yellow, then "Server Full!" again).
+- **The host's own text** (`loginbanner`), under the form in `--text` with its color codes, only when it is not the
+  fresh install's default (before: always, centered, bold and white under everything).
+- **What's in the Forest**: the counts, then six portraits with name and level, weakest first, six in a row, three at
+  600 and below. Five creatures the host still has, then the Green Dragon. Pictures load lazily. There was none.
+- **Right Now in** the village: the village's time, "Until next day" without seconds and the newest player with their
+  portrait, the value 18px bold over what it is (`--muted`, 14px); two columns at 600 and below, an odd last one across.
+  Each by its setting; with none, no section (before: three colored sentences above the form).
+- **The menu**: "New Here?" (before: "New to LoGD?") and "About Resurrection" (before: "About LoGD").
+
+**The invitation** (approved by Jim on 2026-12-22, maintenance task 49): `referral.php?r=` signed out. The title is
+"Yeoman Rowan Invites You", or "Welcome to Resurrection" when `r` names nobody or a locked player; no picture; the first
+lines; the player's portrait (48px, as the chat shows it, the unknown one for none), name and "Level 8 Human, 1 dragon
+kill"; the gold "Create a Character" (as wide as the card at 600 and below) and "Look around first". No menu. Before:
+the title "Welcome to Legend of the Green Dragon", the village picture, two sentences about the Legend of the Red Dragon
+and a menu of "Create a character" and "Login Page". With `allowcreation` off, "New characters can't be made right now."
+stands in the button's place and "Look around first" stays (maintenance task 50; before: the button, to a page that
+refused).
+
+**Signing up** (approved by Jim on 2026-12-22, maintenance task 50): `create.php`. The title is "Create a Character"
+(before: "Create A Character"). The menu keeps its one link, "Login". Under the picture, one column of fields to 440px
+wide (`.rz-signup`), as wide as the card at 600 and below (before: a table of labels beside fields, above each other on a
+phone):
+
+- **The picture** is `--scene-height-player` (160px) tall, cropped near its top, on a desktop and a tablet; at 600 and
+  below there is none, so that at 390 by 844 the whole form, its button included, is over the tab bar (before:
+  `--scene-height`, `--scene-height-phone` on a phone).
+- **A field**: its label over it, 16px bold in `--text`; its help under it (`.rz-help`), 14px in `--muted`, tied to it with
+  `aria-describedby`; 6px between, 20px to the next (18px on a phone). "Character Name": "3 to 25 letters and numbers.
+  Others see it." "Password": "At least 12 characters. A short sentence works." "Password, Again". "Email (Optional)",
+  or "Email" while the game needs one: "The only way to reset a lost password." while account mail is on, "A link to
+  confirm it is mailed there. You can log in once it's confirmed." while `requirevalidemail` is, nothing otherwise
+  (before: "Character name:", "Password (12 to 72 bytes):", "Confirm password:", "Email:", no help).
+- **Your Character Is**: Female and Male as two boxes side by side (`.rz-pick`), each at least 48px tall, the whole box the
+  target, a 1px `--input-border` edge, `--accent` for the picked one. Neither is picked at first, and one has to be
+  (before: two small choices, Male picked).
+- **The button**, "Create Your Character": gold, as wide as the form, at least 52px, 18px (before: "Create your character",
+  a gold button at the end of the last line). Under it the quiet link "Already have a character? Log in" (there was
+  none).
+
+**A refused sign-up** (approved by Jim on 2026-12-22, maintenance task 50; before: a page that said "Invalid account
+details. Check the name, email, and matching passwords." and nothing else). The form again, what was typed in it but for
+the passwords. Over it a box (`.rz-refused`, 1px `--damage` edge, `role="alert"`) that counts what is marked: "Your
+character isn't made yet. Fix the two things marked below, and type the password again." Each marked field has a
+`--damage` edge and `aria-invalid`, and its reason in the help's place (`.rz-why`, 14px, weight 500, `--damage`). A
+refusal that no field explains (a module's, the limit's, one the game does not explain) is the box alone, in its own
+words.
+
+**The signed-out small page** (approved by Jim on 2026-12-22, maintenance task 50). The small page (Components) for a
+visitor, in the game's own frame: a sentence and one wide button, no picture, no menu. A form of `login.php`, `create.php`
+or `account.php` that is too old is "Not Now", "That form is too old to use. Nothing was sent." and "Try Again", to that
+form's own page (before: the bare text "Invalid form submission."), and since maintenance task 50b a signed-in player's
+form of `account.php` gets the same page (before: the bare text); the petition, the letter and the Message of the day
+say the same in their own window, with the way back each has. On `create.php`: sign-up off ("New characters can't be made
+right now.", "Home"), an old confirmation link ("This link is from an old version of the game. It doesn't work any more.",
+"Log In"), an unknown page ("That page isn't here. Nothing was changed.", "Create a Character"), and a character made while
+the game is full or not signed in ("Log In"), under "Create a Character" (before: a line of text over the picture). An
+address still to be confirmed keeps its words, its picture and its menu, titled "Check Your Inbox" (before: that as a
+second heading under "Create A Character").
+
+**A signed-out page's way out** (approved by Jim on 2026-12-22, maintenance task 49; before: signed-out pages had none).
+A signed-out page shows the way out beside its title only when it names one with `resurrection_way_out()` and has no
+other link. It stands there at every width, and there is no menu. The invitation's is "Home", and so is every page of
+`account.php` (maintenance task 50b).
+
+**The first day and every new day** (approved by Jim on 2026-12-22, maintenance task 51): `newday.php`, drawn by
+`lib/newday_page.php`. The frame is every player's page's. No page has a menu, so a phone has no Go tab. The story is in
+`--text`; a color code stays on a name, a number or speech (before: whole lines in green, yellow, magenta and grey).
+
+- **One press, one page.** A choice and a begun day answer with a redirect to `newday.php`, whose page shows what the
+  press brought and shows it again on a reload (before: the answer was a page, and a reload was refused as an expired
+  action). The last choice begins the day when one is due. A new player sees six pages from home to the village (before:
+  nine).
+- **Choose Your Race** (before: "A little history about yourself"). "Where do you recall growing up?" (`.rz-lead`), then a
+  card a race (`.rz-choices`), two a row, one a row at 600 and below. A card (`--header`, 1px `--border`,
+  `--radius-control`, 16px padding, 14px on a phone): the portrait 96px wide (76px on a phone) beside the name (22px) and
+  what the race gives with its 20px icon, the race's own words at `--size-ui`, and "Choose Dwarf", as wide as the card,
+  at its foot. (Before: the words of all four, each with a small button under it.)
+- **Choose Your Specialty** (before: the same title as the race's). The words of the race just chosen stand on top in a box
+  (`.rz-gained`), its last sentence in bold, beside the race's portrait at 48px (before: on a page of their own). "What do
+  you recall doing as a child?", then a card a specialty, three a row, one a row at 600 and below: its icon at 44px, its
+  name, its line, its four abilities, each with what it does (`.rz-skills`), and its button.
+- **No module to choose from**: the same titles, 1.1.2's sentence and one wide gold "Continue" (before: "No Races
+  Installed" and "No Specialties Installed", a small button).
+- **Your First Day**, for a player with no dragon kill on day 1 (before: the page of any new day). The village's picture;
+  what the character has, in one sentence; "Do These First", a numbered list (`.rz-first`: the number in a 32px `--accent`
+  ring, what to do in bold, why under it); "Enter Degolburg" (the player's own village) with the quiet link "Read the New
+  Player Primer" beside it (`.rz-daybar`); then the whole story.
+- **A New Day Awaits** (before: "It is a new day!", a sentence and a small button). One wide gold button of two lines
+  (`.rz-two`): "Begin Your Day" over "Your fights and hit points come back", or "You come back to life, with all your
+  fights" for the dead. No key badge. Under it, with a letter unread, "While You Slept": the newest five subjects, each
+  with the letter's icon at 40px, "and 3 more", and "The letters are in your mail." in `--muted` at 15px.
+- **A New Day** (before: "It is a new day!"). The village's picture; the day's first lines; a list (`.rz-today`), a row each
+  with its 28px icon, the number at 22px bold, what it is, and why in `--muted` at 15px, under it on a phone: forest
+  fights, hit points, the bank, special ability uses; "Go On to Degolburg", or "Go On" anywhere else, with "Read the Daily
+  News" beside it where the way on is the village; then the words of the choice that began the day, if one did, and every
+  other line the day printed. (Before: the lines alone, and
+  "Continue" in the menu.)
+- **A choice on a day already begun**: the specialty's name as the title, its words and one wide button on.
+- **The small page after them**: a day already begun with nothing kept is "A New Day", "Your day has already begun." and
+  one wide button (before: "Your normal New Day is already complete for this game day." and the menu's "Continue"). A
+  refusal on `newday.php` is titled "Not Now" (before: "It is a new day!").
+
+**The pages a mailed link opens** (approved by Jim on 2026-12-22 and 2026-12-23, maintenance task 50b): every page of
+`account.php`. Each has one title, its own, in title case, and no other heading (before: sentence case, "Forgot your
+password", with a second heading that repeated it; "Account" for an unusable link).
+
+- **The way out** stands beside the title at every width, and there is no menu: "Home" (`home.php`) for a visitor,
+  "Back to the Game" for a signed-in player, which is `badnav.php` and shows the page they left (before: "Login page" in
+  a menu row, or "Return to the game", shown beside the title as "The game"). No page of `account.php` adds anywhere a
+  signed-in player may go.
+- **The words** are in `--text` (`.rz-lead`), a name or an address in bold; then a form or one gold button, at least
+  52px. Above `--breakpoint-phone` the button is as wide as its words; at 600 and below it is as wide as the card
+  (before: a small gold button, or only the menu's link).
+- **The picture**: none at any width, and a signed-in player's card keeps its own edge (approved by Jim on 2026-12-22,
+  maintenance task 51; before: none at 600 and below only, since maintenance task 50b, and one at every width until then).
+- **A form** is one column to 640px, as wide as the card at 600 and below; a field's label over it, 16px bold, as
+  sign-up's (before: a label beside its field).
+- **Forgot Your Password?** (account mail on): "Character name or email address" and "Email Me a Link"; under it, in
+  `--muted` at 15px: "If your account has an address you've confirmed, a link to choose a new password goes to it. No
+  address, or no way into it? Ask the staff to reset your password." "Ask the staff" opens the petition as the header's
+  Petition for Help does, and is 44px tall on a phone. (Before: two paragraphs, "Login or email address", "Send me a
+  link".) After it is sent, **Check Your Mail**: the answer in its words. Account mail off: the sentence as before and a
+  wide button, "Petition for Help".
+- **Choose a New Password**: "For Rowan. It signs you out everywhere else.", "New password" with "At least 12
+  characters. A short sentence works.", "The same again", and "Save the New Password". Refused, the form again with both
+  fields empty, "Your password isn't changed yet. Fix what's marked below." over it (`.rz-refused`, `role="alert"`), and
+  each problem at its field as sign-up shows it, in sign-up's words (before: one line, "A password has 12 to 72 bytes."
+  or "The two passwords are not the same."). Then **Password Changed**: "Log in with your new password. Every other place
+  you were logged in has been logged out, and a notice is on its way to your address." and "Log In" to `home.php`, the
+  page a visitor's, a browser that was signed in included.
+- **Confirm Your Email Address**: "Confirm rowan@example.com as the address of Rowan? Nothing changes until you press
+  Confirm.", or for a change of address "Make rowan@example.com the address of Rowan? ..."; "Confirm". Then **Address
+  Confirmed** or **Address Changed**: "rowan@example.com belongs to Rowan now. If you ever lose your password, a link
+  goes there.", with "You can log in now." for an account that waited for it, or "A notice is on its way to the old
+  address." when one is. **Confirm the Test Mail** and **Test Mail Confirmed** keep their sentences. After each, one
+  button: "Log In" (`home.php`) for a visitor, "Back to the Game" for a signed-in player.
+- **Confirm Your Email Address First**: "Rowan can log in once its email address is confirmed. Open the link in the
+  mail sent when the account was made, and press Confirm on the page it shows." and "Send the Link Again". What came of
+  sending it stands over that: a sent one with a plain `--input-border` edge (`.rz-account-said`, `role="status"`), a
+  refused one with a `--damage` edge (`.rz-refused`, `role="alert"`) (before: both with an `--accent` edge).
+- **Log Out First** (a link for another account than the one signed in): "This link is for another account than the one
+  you're playing. Log out, then open the link from the mail again. Nothing has changed.", a "Log Out" button, the Log
+  Out page's own form, and a quiet link "Keep playing as Rowan" (before: "Sign out first", with no way to sign out).
+- **A link that cannot be used** (expired, used, unknown or refused for any reason, a missing grant, an unknown op): the
+  small page, status 400, "Not Now", "This link has expired or was already used. Ask for a new one." and one button,
+  "Home" or "Back to the Game" (before: a line of blue text under "Account" with a menu row).
 
 **Footer** (`--header`, 1px `--border` top, `--muted` text at `--size-small`): at the left the original credit line (the copyright line and license block the template's
 `{copyright}` tag carries, unaltered), the Credits link (`{credits}`, see Components), a Source link (the `sourceurl`
@@ -275,6 +447,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--space-card-y` | `32px` | Content card padding, top and bottom (mockup) |
 | `--space-card-x` | `36px` | Content card padding, left and right (mockup) |
 | `--space-card-phone` | `20px` | Content card padding on a phone (mockup) |
+| `--space-card-phone-player` | `12px` | The same card's left and right padding on a phone, on a signed-in player's page (approved, Jim, 2026-12-22; maintenance task 51; `--space-card-phone` before) |
 | `--space-panel` | `20px` | Character and nav panel padding (mockup; was 16px) |
 | `--space-panel-phone` | `12px` | Panel padding on a phone |
 | `--radius-panel` | `12px` | Panels and cards (mockup; was 6px) |
@@ -390,8 +563,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   picture, its way out a row of the menu or beside the title). A page with one thing to say and one way on: a title, a
   message, one wide button. No picture, no menu, and no way out beside the title: the button is it.
   - **What draws it.** Every refusal (`resurrection_refuse_page()`, `resurrection_refuse_action()` and, in a popup's
-    frame, `resurrection_refuse_popup()`), `badnav.php`'s lost navs, `runmodule.php`'s module that is gone and
-    `bio.php`'s player who is gone. On a staff page the staff shell stays around it.
+    frame, `resurrection_refuse_popup()`), `badnav.php`'s lost navs, `runmodule.php`'s module that is gone,
+    `bio.php`'s player who is gone, and `account.php`'s unusable link and old form (maintenance task 50b). On a staff page the staff shell stays around it.
   - **The title** is the caller's; an expired or repeated form's is "Not Now" (before: "That action has expired", which
     its message says).
   - **The message** (`.rz-small`): `--size-body`, `--size-body-phone` on a phone, `--text` (before: `--damage`'s red). A

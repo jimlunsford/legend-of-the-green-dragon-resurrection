@@ -28,6 +28,8 @@ if (empty($session['loggedin']) || empty($session['user']['acctid'])) {
 }
 $op = httpget('op');
 $id = (int)httpget('id');
+// A letter whose form is too old (Maintenance task 50): as every other refusal here, with what the player wrote.
+resurrection_form_refusal(static fn (): never => resurrection_mail_refuse(403, 'Invalid form submission.', RESURRECTION_OLD_FORM));
 try {
     if (in_array($op, ['address','write','send'], true)) resurrection_mail_transport($op);
     if ($op === 'write') {

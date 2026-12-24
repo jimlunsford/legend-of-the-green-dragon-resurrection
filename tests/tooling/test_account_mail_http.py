@@ -263,7 +263,7 @@ class AccountMailHttpTests(unittest.TestCase):
         status, headers, confirm = reader.request('account.php?op=confirm')
         self.assertPage(status, headers, confirm)
         self.assertAccountHeaders(headers)
-        self.assertIn('Confirm the test mail', text(confirm))
+        self.assertIn('<h1 class="rz-title">Confirm the Test Mail</h1>', confirm)
         self.assertIn('the account ' + ADMIN, text(confirm))
         self.assertNotIn(token, confirm)
         self.assertEqual([{'emailverified': ''}], self.query('SELECT emailverified FROM accounts WHERE acctid=?', [self.admin]))
@@ -273,7 +273,7 @@ class AccountMailHttpTests(unittest.TestCase):
         status, headers, done = reader.request('account.php?op=confirm', {'csrf_token': csrf})
         self.assertPage(status, headers, done)
         self.assertAccountHeaders(headers)
-        self.assertIn('Test mail confirmed', text(done))
+        self.assertIn('<h1 class="rz-title">Test Mail Confirmed</h1>', done)
         self.assertEqual([{'emailverified': ADDRESS}], self.query('SELECT emailverified FROM accounts WHERE acctid=?', [self.admin]))
         # Used up: the link and the grant are dead.
         self.assertExpired(reader.request('account.php?op=open&t=' + token), 'used link')

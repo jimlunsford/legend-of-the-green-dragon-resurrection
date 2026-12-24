@@ -53,7 +53,8 @@ UNLABELLED_TYPES = {'hidden', 'submit', 'button', 'reset', 'image'}
 # checkboxes were 20px targets. Maintenance task 26 added Deimos' Haberdashery's gold box, which 2.6 left unlabelled.
 S5_LABELLED = ['list.php', 'modules/cedrikspotions.php', 'modules/dag/run.php', 'modules/dag/misc_functions.php',
                'modules/haberdasher.php']
-S5_CHOICES = ['create.php', 'modules/cedrikspotions.php', 'modules/dag/misc_functions.php', 'companions.php', 'modules.php']
+# Since maintenance task 50 sign-up's Female and Male are in the template's signuppick part.
+S5_CHOICES = ['templates/resurrection.htm', 'src/Ui/SafeFrame.php', 'modules/cedrikspotions.php', 'modules/dag/misc_functions.php', 'companions.php', 'modules.php']
 # The small links that are 44px tap targets: the write-mail icon (class rz-tap), and the module list's links, each inside
 # an rz-tap-wrap span because the about pages keep 1.1.2's markup (test_license_text.py). File => (links, how).
 S5_TAP_LINKS = {'list.php': (1, 'class'), 'bio.php': (1, 'class'), 'lib/about/about_listmodules.php': (2, 'wrap')}
@@ -350,8 +351,9 @@ class PhoneTablesTest(unittest.TestCase):
     desktop layout does not change. The browser check (390 wide, every crawled page) is in docs/history/phase-6/PHASE6-TASK9-20261112.md."""
 
     # Maintenance task 16: the mount and companion forms are grouped under headings, each group a stacking table.
-    STACK = {'create.php': 'rawoutput(\'<table class="rz-stack"><tr><td><label for="create-name">',
-             'companions.php': "rawoutput(\"</h3><table width='100%' class='rz-stack'>\");",
+    # Maintenance task 50: sign-up is no table any more; each label stands over its field at every width
+    # (test_sign_up_is_one_column_of_fields).
+    STACK = {'companions.php': "rawoutput(\"</h3><table width='100%' class='rz-stack'>\");",
              'mounts.php': "rawoutput(\"</h3><table class='rz-stack'>\");"}
     # Maintenance task 26: Deimos' Customer List, whose 2.6 table set its own grid colour (bgcolor). Maintenance task 31:
     # Thornquill's Gallery's wall and rolls.
@@ -382,6 +384,56 @@ class PhoneTablesTest(unittest.TestCase):
         self.assertIn('display: block;', rule)
         self.assertIn('width: 100%;', rule)
         self.assertIn('width: 100%;', self.phone_rule('.rz-stack select, .rz-stack textarea'))
+
+    def test_sign_up_is_one_column_of_fields(self):
+        """Maintenance task 50 (approved by Jim on 2026-12-22): sign-up's form, new or refused. Each field is as wide as the
+        form with its label over it; the picture is the short one, and none on a phone, where the form is as wide as the card."""
+        css = self.outside
+        for rule in ('.rz-signup { display: grid; gap: 20px; max-width: 440px;', '.rz-signup .rz-field > input { width: 100%; }',
+                     '.rz-help { color: var(--muted); }', '.rz-why { color: var(--damage);', '.rz-bad > input { border-color: var(--damage); }',
+                     '.rz-content:has(> .rz-signup) > .rz-scene { height: var(--scene-height-player); }',
+                     '.rz-content .rz-signup .rz-button-big { min-height: 52px; }'):
+            self.assertIn(rule, css, rule)
+        pick = re.search(r'\.rz-content \.rz-pick > label:has\(> input\[type="radio"\]\) \{([^}]*)\}', css).group(1)
+        self.assertIn('min-height: 48px;', pick)
+        self.assertIn('display: none;', self.phone_rule('.rz-content:has(> .rz-signup) > .rz-scene'))
+        self.assertIn('max-width: none;', self.phone_rule('.rz-signup, .rz-refused'))
+        self.assertNotIn('<table', (ROOT / 'create.php').read_text())
+
+    def test_the_pages_a_mailed_link_opens(self):
+        """Maintenance task 50b (approved by Jim on 2026-12-22 and 2026-12-23): account.php. A button is as wide as its
+        words, and as wide as the card on a phone; a field is sign-up's, as wide as the form with its label over it. Since
+        maintenance task 51 no picture and a player's card with its own edge at every width (before: on a phone only)."""
+        css = self.outside
+        for rule in ('.rz-account-form { display: grid; gap: 18px; max-width: 640px;', '.rz-account-form .rz-field > input { box-sizing: border-box; width: 100%; }',
+                     '.rz-content .rz-account .rz-button-big { display: inline-flex; align-items: center; justify-content: center; width: auto;',
+                     '.rz-account-said { box-sizing: border-box;', 'border: 1px solid var(--input-border);',
+                     '.rz-account-hint { margin: 24px 0 0; color: var(--muted);',
+                     '.rz-content:has(> .rz-account) > .rz-scene, .rz-main:has(> .rz-content > .rz-account) > .rz-scene { display: none; }',
+                     '.rz-main:has(> .rz-content > .rz-account) > .rz-content { border-top: 1px solid var(--border); border-radius: var(--radius-panel); }'):
+            self.assertIn(rule, css, rule)
+        self.assertIn('width: 100%;', self.phone_rule('.rz-content .rz-account .rz-button-big'))
+        self.assertIn('padding: 14px 0;', self.phone_rule('.rz-account-hint a'))
+
+    def test_the_first_day_and_every_new_day(self):
+        """Maintenance task 51 (approved by Jim on 2026-12-22): newday.php's pages. Two race cards a row and three specialty
+        cards, one a row on a phone, where the gold button is as wide as the card; each button at its card's foot."""
+        for rule in ('.rz-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));', '.rz-choices-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }',
+                     '.rz-choice > form { margin: auto 0 0; }', '.rz-content .rz-choice .button { width: 100%;', '.rz-content .rz-daybar .rz-button-big { width: auto;'):
+            self.assertIn(rule, self.outside, rule)
+        self.assertIn('grid-template-columns: minmax(0, 1fr);', self.phone_rule('.rz-choices, .rz-choices-three'))
+        self.assertIn('width: 100%;', self.phone_rule('.rz-content .rz-daybar .rz-button-big'))
+
+    def test_a_phones_card_has_12px_at_its_sides_on_a_players_page(self):
+        """Maintenance task 51 (approved by Jim on 2026-12-22): --space-card-phone-player, on a signed-in player's page only;
+        every other card keeps --space-card-phone, and what reaches the card's edge follows whichever it is in."""
+        card = self.phone_rule('.rz-content')
+        self.assertIn('--card-side: var(--space-card-phone);', card)
+        self.assertIn('padding: var(--space-card-phone) var(--card-side);', card)
+        self.assertIn('.rz-main-player > .rz-content { --card-side: var(--space-card-phone-player); }', self.phone)
+        fit = self.phone_rule('.rz-content table.rz-fit, .rz-content .rz-fit > table')
+        for value in ('width: calc(100% + 2 * (var(--card-side) - 8px));', 'margin-left: calc(8px - var(--card-side));', 'margin-right: calc(8px - var(--card-side));'):
+            self.assertIn(value, fit, value)
 
     def test_player_lists_fit_the_screen(self):
         for path, text in self.FIT.items():

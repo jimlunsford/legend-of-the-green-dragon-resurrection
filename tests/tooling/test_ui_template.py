@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / 'templates' / 'resurrection.htm'
 
 # The keys each part is filled with, as the code passes them (templatereplace() calls in lib/output.php,
-# lib/pageparts.php and home.php). A key missing from its part prints a warning into the page.
+# lib/pageparts.php, home.php and referral.php). A key missing from its part prints a warning into the page.
 PART_KEYS = {
     'statstart': set(), 'statend': set(),
     'stathead': {'title'}, 'statrow': {'title', 'value'}, 'statbuff': {'title', 'value'},
@@ -57,6 +57,24 @@ PART_KEYS = {
     # The staff shell (Maintenance task 13): resurrection_staff_shell_part() in lib/staff_shell.php.
     'staffmark': {'text'}, 'staffnavstart': {'menu', 'label'}, 'staffnavend': set(), 'staffnavhead': {'title'},
     'staffnavsub': {'title'}, 'staffback': {'item'}, 'pagenav': {'title', 'navs'},
+    # Home and the invitation (Maintenance task 49): home.php and referral.php, through resurrection_getting_in_part()
+    # in lib/getting_in.php.
+    'lead': {'text'}, 'bigbutton': {'link', 'text'}, 'waynew': {'title', 'text', 'button'}, 'waynewclosed': {'title', 'text'},
+    'forest': {'title', 'count', 'foes'}, 'foe': {'src', 'width', 'height', 'level', 'name'}, 'rightnow': {'title', 'items'},
+    'rightnowitem': {'icon', 'label', 'value'}, 'invitefrom': {'portrait', 'line', 'name'},
+    'invitefromportrait': {'src', 'alt', 'width', 'height'}, 'invitegoon': {'button', 'link', 'text'},
+    # Signing up (Maintenance task 50): resurrection_signup_form() in lib/getting_in.php, and the invitation with sign-up off.
+    'invitegoonclosed': {'text'}, 'formalert': {'text'}, 'signupstart': {'action', 'token'},
+    'signupfield': {'bad', 'label', 'type', 'name', 'attributes', 'note', 'id'}, 'fieldhelp': {'id', 'text'}, 'fieldwhy': {'id', 'text'},
+    'signuppick': {'bad', 'attributes', 'label', 'female', 'femalechecked', 'male', 'malechecked', 'note'},
+    'signupend': {'button', 'link', 'text'},
+    # The first day and every new day (Maintenance task 51): resurrection_day_part() in lib/newday_page.php.
+    'choicewords': {'art', 'words'}, 'choices': {'three', 'cards'}, 'choice': {'art', 'name', 'gives', 'story', 'skills', 'action', 'fields', 'button'},
+    'choiceart': {'src', 'width', 'height'}, 'choicegives': {'icon', 'text'}, 'choiceskills': {'skills'}, 'choiceskill': {'name', 'text'},
+    'dayicon': {'src', 'size'}, 'dayform': {'action', 'fields', 'button'}, 'daytwo': {'text', 'note'}, 'dayslept': {'title', 'items', 'where'},
+    'daysleptitem': {'icon', 'subject'}, 'dayfirst': {'title', 'items'}, 'dayfirstitem': {'what', 'why'}, 'daylist': {'rows'},
+    'dayrow': {'icon', 'number', 'words', 'note'}, 'daybar': {'button', 'more'}, 'dayway': {'link', 'accesskey', 'text'},
+    'daymore': {'link', 'attributes', 'text'}, 'daystory': {'words'},
 }
 # The tags page_header(), page_footer(), popup_header() and popup_footer() fill in the frame parts, and the four ad
 # slots modules fill through the footer hooks (1.1.2's {headerad}, {navad}, {verticalad}, {bodyad}).
@@ -105,6 +123,12 @@ def parts_the_code_uses(sources):
             used.setdefault(part, set()).add(name)
         # The staff shell's parts, through its helper (Maintenance task 13), which falls back to the safe frame's.
         for part in re.findall(r'''resurrection_staff_shell_part\(\s*["']([A-Za-z0-9_]+)["']''', text):
+            used.setdefault(part, set()).add(name)
+        # Home's and the invitation's, through theirs (Maintenance task 49), which falls back the same way.
+        for part in re.findall(r'''resurrection_getting_in_part\(\s*["']([A-Za-z0-9_]+)["']''', text):
+            used.setdefault(part, set()).add(name)
+        # The first day's and every new day's, through theirs (Maintenance task 51), which falls back the same way.
+        for part in re.findall(r'''resurrection_day_part\(\s*["']([A-Za-z0-9_]+)["']''', text):
             used.setdefault(part, set()).add(name)
     return {part: sorted(files) for part, files in used.items()}
 

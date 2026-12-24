@@ -6,7 +6,7 @@
   used in a media query. Plain CSS, no build step, no request outside the game.
 */
 @import url('fonts.css?v=9cdede330893');
-@import url('tokens.css?v=5db30618a122');
+@import url('tokens.css?v=08f7b09c82f1');
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -197,6 +197,14 @@ pre { max-width: 100%; overflow-x: auto; }
   .rz-main-menu > .rz-wayout { display: none; }
 }
 @media (min-width: 901px) and (max-width: 1151px) { .rz-main-menu { flex-basis: 100%; } }
+
+/*
+  A signed-out page with a way out (Maintenance task 49: the invitation): it stands beside the title at every width.
+*/
+.rz-main-way { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; }
+.rz-main-way > * { grid-column: 1 / -1; min-width: 0; }
+.rz-main-way > .rz-title { grid-column: 1; overflow-wrap: anywhere; }
+.rz-main-way > .rz-wayout { grid-column: 2; }
 
 /* The way out beside the title: a 44px outlined control, as the header's are, with a chevron before its place. */
 .rz-wayout {
@@ -743,19 +751,158 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-indent { padding-left: 20pt; }
 .rz-plain-link { text-decoration: none; }
 
-/* Sign-in box on the home page (the login part). */
-.rz-login {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 12px 16px;
-  margin: 16px 0;
-}
+/*
+  Home and the invitation (Maintenance task 49). The first lines; the two ways in, side by side; What's in the Forest; Right
+  Now in the village; and, for an invited friend, who asked. All in the interface face.
+*/
+.rz-lead { margin: 0 0 24px; font-size: var(--size-body); line-height: 1.55; text-wrap: pretty; }
+.rz-ways, .rz-home-part, .rz-from, .rz-goon { font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.5; }
+.rz-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+.rz-content .rz-ways h2, .rz-content .rz-home-part h2 { margin: 0 0 8px; }
+.rz-ways p, .rz-home-part > p { margin: 0 0 16px; }
+.rz-way-new { min-width: 0; }
+.rz-way-in { min-width: 0; padding-left: 32px; border-left: 1px solid var(--border); }
+.rz-content .rz-button-big { display: flex; width: 100%; min-height: 52px; margin: 0; font-size: 18px; text-align: center; }
+/* Sign-in box on the home page (the login part): the name, then the password beside its button. */
+.rz-login { display: grid; gap: 12px; margin: 0; }
 .rz-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .rz-field label { color: var(--muted); font-weight: var(--weight-ui-medium); }
 .rz-field input { width: 220px; }
-.rz-loginfull { margin: 16px 0; color: var(--damage); font-weight: var(--weight-ui-bold); text-align: center; }
+.rz-login .rz-field label { color: var(--text); }
+.rz-login .rz-field input { width: 100%; }
+.rz-passrow { display: flex; align-items: flex-end; gap: 8px; }
+.rz-passrow .rz-field { flex: 1 1 auto; }
+.rz-content .rz-login input[type="submit"] { flex: none; margin: 0; white-space: nowrap; }
+.rz-login-forgot { margin: 4px 0 0; }
+.rz-login-forgot a, .rz-quietlink { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+.rz-loginfull { margin: 16px 0; color: var(--damage); font-weight: var(--weight-ui-bold); }
+.rz-signin-error { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--damage); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-login-banner { margin: 16px 0 0; color: var(--text); overflow-wrap: anywhere; }
+
+.rz-home-part { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--border); }
+.rz-foes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.rz-foes li { min-width: 0; overflow-wrap: anywhere; }
+.rz-foes img { display: block; width: 100%; height: auto; }
+.rz-foes b { display: block; margin-top: 8px; font-family: var(--font-display); font-size: 14px; line-height: 1.3; }
+.rz-foes span { display: block; color: var(--muted); font-size: var(--size-small); line-height: 1.3; }
+.rz-rightnow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 20px; margin: 16px 0 0; padding: 0; list-style: none; }
+.rz-rightnow li { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 48px; }
+.rz-rightnow div { min-width: 0; overflow-wrap: anywhere; }
+.rz-rightnow svg, .rz-rightnow img { flex: none; width: 32px; height: 32px; color: var(--accent); }
+.rz-rightnow .rz-rightnow-face { width: 40px; height: 48px; }
+.rz-rightnow b { display: block; font-size: 18px; font-weight: var(--weight-ui-bold); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.rz-rightnow span { display: block; color: var(--muted); font-size: 14px; line-height: 1.35; }
+
+.rz-from { display: flex; align-items: center; gap: 14px; margin: 0 0 20px; }
+.rz-from-img { flex: none; width: 48px; height: auto; }
+.rz-from p { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.rz-from b, .rz-from span { display: block; }
+.rz-from b { font-size: 18px; }
+.rz-from span { color: var(--muted); font-size: 15px; }
+.rz-goon { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.rz-content .rz-goon .rz-button-big { width: auto; padding: 0 28px; }
+.rz-goon-closed { flex: 1 1 100%; margin: 0; }
+
+/*
+  Signing up (Maintenance task 50): one column of fields, each label over its field and its help under it; Female and Male as
+  two boxes; the wide gold button. A refused one: a box over the form, and each marked field with its reason in the help's
+  place, both in the damage color. The page's picture is the short one.
+*/
+.rz-content:has(> .rz-signup) > .rz-scene { height: var(--scene-height-player); }
+.rz-content:has(> .rz-signup) > .rz-scene .rz-scene-img { object-position: center 12%; }
+.rz-signup { display: grid; gap: 20px; max-width: 440px; margin: 0; font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
+.rz-signup > * { min-width: 0; }
+.rz-signup .rz-field { gap: 6px; }
+.rz-signup .rz-field > label, .rz-pickone > legend { padding: 0; color: var(--text); font-weight: var(--weight-ui-bold); }
+.rz-signup .rz-field > input { width: 100%; }
+.rz-help, .rz-why { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.rz-help { color: var(--muted); }
+.rz-why { color: var(--damage); font-weight: var(--weight-ui-medium); }
+.rz-bad > input { border-color: var(--damage); }
+.rz-pickone { min-width: 0; margin: 0; padding: 0; border: 0; }
+.rz-pickone > .rz-why { margin-top: 6px; }
+.rz-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.rz-content .rz-pick > label:has(> input[type="radio"]) { display: flex; justify-content: center; gap: 10px; min-height: 48px; box-sizing: border-box; margin: 0; border: 1px solid var(--input-border); border-radius: var(--radius-control); font-weight: var(--weight-ui-medium); }
+.rz-content .rz-pick > label:has(> input[type="radio"]:checked) { border-color: var(--accent); }
+.rz-content .rz-bad .rz-pick > label:has(> input[type="radio"]) { border-color: var(--damage); }
+/* On a phone too, where a form's buttons are otherwise 44px. */
+.rz-content .rz-signup .rz-button-big { min-height: 52px; }
+.rz-signup-login { margin-top: 12px; font-family: var(--font-ui); font-size: var(--size-ui); }
+.rz-refused { max-width: 440px; box-sizing: border-box; margin: 0 0 20px; padding: 12px 16px; border: 1px solid var(--damage); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.45; overflow-wrap: anywhere; }
+
+/*
+  The pages a mailed link opens (Maintenance task 50b, account.php): the words in the page's text color, then a form or
+  one wide gold button, as wide as its words above --breakpoint-phone and as wide as the card below it. A new password's
+  fields are sign-up's. What came of sending a link again stands over the words: a sent one with a plain edge, a refused
+  one in sign-up's box (.rz-refused). No picture at any width (Maintenance task 51; until then only a phone left it off),
+  so a signed-in player's card has its own top edge again, with no picture to join.
+*/
+.rz-content:has(> .rz-account) > .rz-scene, .rz-main:has(> .rz-content > .rz-account) > .rz-scene { display: none; }
+.rz-main:has(> .rz-content > .rz-account) > .rz-content { border-top: 1px solid var(--border); border-radius: var(--radius-panel); }
+.rz-account { overflow-wrap: anywhere; }
+.rz-account > :last-child { margin-bottom: 0; }
+.rz-account > .rz-lead + .rz-lead { margin-top: -12px; }
+.rz-account-form { display: grid; gap: 18px; max-width: 640px; margin: 0; font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
+.rz-account-form > * { min-width: 0; }
+.rz-account-form .rz-field { gap: 6px; }
+.rz-account-form .rz-field > label { padding: 0; color: var(--text); font-weight: var(--weight-ui-bold); }
+.rz-account-form .rz-field > input { box-sizing: border-box; width: 100%; }
+.rz-account-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; }
+.rz-account-bar > form { margin: 0; }
+.rz-content .rz-account .rz-button-big { display: inline-flex; align-items: center; justify-content: center; width: auto; min-height: 52px; margin: 0; padding: 0 28px; }
+.rz-account > .rz-refused, .rz-account-said { max-width: 640px; }
+.rz-account-said { box-sizing: border-box; margin: 0 0 20px; padding: 12px 16px; border: 1px solid var(--input-border); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.45; }
+.rz-account-hint { margin: 24px 0 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.6; }
+
+/*
+  The first day and every new day (Maintenance task 51, lib/newday_page.php). A choice: a card each, two a row, three for
+  the specialties, with its portrait or icon, its name, what it gives, its story, and its own button at the card's foot.
+  What the last choice brought stands in a box over the page. The day: its first lines, a list of what it brought, the
+  gold button with a quiet link beside it, then its story.
+*/
+.rz-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; font-family: var(--font-ui); font-size: var(--size-ui); }
+.rz-choices-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rz-choice { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; background: var(--header); border: 1px solid var(--border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-choice-top { display: flex; align-items: center; gap: 16px; }
+.rz-choice-top > img { flex: none; }
+.rz-choice-top > .rz-choice-art { width: 96px; height: auto; }
+.rz-choice-top > div { min-width: 0; }
+.rz-content .rz-choice h2 { margin: 0; font-size: 22px; }
+.rz-gives { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-weight: var(--weight-ui-medium); line-height: 1.35; }
+.rz-gives img { flex: none; }
+.rz-story { line-height: 1.5; }
+.rz-skills { margin: 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.4; }
+.rz-skills li { padding: 7px 0; border-top: 1px solid var(--border); }
+.rz-skills b { display: block; font-weight: var(--weight-ui-bold); }
+.rz-skills span { color: var(--muted); }
+.rz-choice > form { margin: auto 0 0; }
+.rz-content .rz-choice .button { width: 100%; margin: 0; }
+.rz-gained { display: flex; align-items: center; gap: 14px; margin: 0 0 24px; padding: 12px 16px; background: var(--header); border: 1px solid var(--border); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.5; overflow-wrap: anywhere; }
+.rz-gained > img { flex: none; }
+.rz-gained > .rz-choice-art { width: 48px; height: auto; }
+.rz-gained > div { min-width: 0; }
+.rz-gained br { display: none; }
+.rz-next > form { margin: 0; }
+.rz-day-part { margin: 0 0 24px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.5; overflow-wrap: anywhere; }
+.rz-content .rz-day-part h2 { margin: 0 0 8px; }
+.rz-first { margin: 0; padding: 0; list-style: none; counter-reset: rz-first; }
+.rz-first li { counter-increment: rz-first; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 0 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.rz-first li::before { content: counter(rz-first); grid-row: span 2; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; box-sizing: border-box; border: 1px solid var(--accent); border-radius: var(--radius-bar); color: var(--accent); font-weight: var(--weight-ui-bold); }
+.rz-first b { font-size: 17px; }
+.rz-today { margin: 0 0 20px; padding: 0; list-style: none; font-family: var(--font-ui); font-size: var(--size-ui); }
+.rz-today li { display: grid; grid-template-columns: 28px minmax(150px, auto) minmax(0, 1fr); align-items: center; gap: 0 14px; padding: 10px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.rz-today li > div { display: flex; align-items: baseline; gap: 8px; }
+.rz-today b { font-size: 22px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rz-today p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.rz-slept { margin: 0 0 12px; padding: 0; list-style: none; }
+.rz-slept li { display: flex; align-items: center; gap: 14px; min-height: 40px; padding: 12px 0; border-top: 1px solid var(--border); font-size: 17px; }
+.rz-slept img { flex: none; }
+.rz-slept span { min-width: 0; }
+.rz-hint { margin: 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.6; }
+.rz-daybar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 24px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.5; }
+.rz-content .rz-daybar .rz-button-big { width: auto; padding: 0 28px; }
+.rz-daystory { margin: 0 0 16px; overflow-wrap: anywhere; }
+.rz-content > .rz-daystory:last-child, .rz-content > .rz-daybar:last-child, .rz-content > .rz-day-part:last-child { margin-bottom: 0; }
 
 /* Character column. Each stat section is its own card; the signed-out online list sits in one card. */
 
@@ -1655,7 +1802,35 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-also a { justify-content: center; padding: 0 6px; text-align: center; }
   .rz-answer { padding: 12px 14px; }
   .rz-answer p { margin-bottom: 8px; }
+  /* Home and the invitation (Maintenance task 49): one way in over the other, and only the new character's button. */
+  .rz-lead { margin-bottom: 16px; font-size: var(--size-body-phone); line-height: 1.5; }
+  .rz-ways { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .rz-way-in { padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+  .rz-way-wide { display: none; }
+  .rz-foes { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; }
+  .rz-rightnow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rz-rightnow li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .rz-content .rz-goon .rz-button-big { width: 100%; }
+  /* Signing up (Maintenance task 50): no picture, so that the whole form and its button are on the first screen. */
+  .rz-content:has(> .rz-signup) > .rz-scene { display: none; }
+  .rz-signup, .rz-refused { max-width: none; }
+  .rz-signup { gap: 18px; }
+  /* The pages a mailed link opens (Maintenance task 50b): a button the card's width, and a link in a sentence as tall as
+     a tap target without moving its lines. */
+  .rz-account-form, .rz-account > .rz-refused, .rz-account-said { max-width: none; }
+  .rz-account-bar > form { flex: 1 1 100%; }
+  .rz-content .rz-account .rz-button-big { width: 100%; padding: 0 12px; white-space: normal; }
+  .rz-account-hint a { padding: 14px 0; white-space: nowrap; }
   .rz-content .rz-askbar .button { flex: 1 1 100%; }
+  /* The first day and every new day (Maintenance task 51): one card a row, and the button the card's width. */
+  .rz-choices, .rz-choices-three { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .rz-choice { padding: 14px; }
+  .rz-choice-top > .rz-choice-art { width: 76px; }
+  .rz-gained { margin-bottom: 16px; }
+  .rz-today li { grid-template-columns: 28px minmax(0, 1fr); padding: 9px 0; }
+  .rz-today p { grid-column: 2; font-size: 14px; }
+  .rz-today p:empty { display: none; }
+  .rz-content .rz-daybar .rz-button-big { width: 100%; }
 
   .rz-header-inner, .rz-footer-inner { padding-left: var(--space-side-phone); padding-right: var(--space-side-phone); }
   /* The header controls fit one row: icons with their badges; the labels stay as aria-labels. */
@@ -1672,11 +1847,12 @@ a.hotmotd { color: var(--accent); }
   .rz-frame { padding: 16px var(--space-side-phone) 24px; }
   .rz-title { font-size: var(--size-title-phone); }
   .rz-content {
-    padding: var(--space-card-phone);
+    --card-side: var(--space-card-phone);
+    padding: var(--space-card-phone) var(--card-side);
     font-size: var(--size-body-phone);
     line-height: var(--leading-body-phone);
   }
-  .rz-scene { height: var(--scene-height-phone); margin: calc(-1 * var(--space-card-phone)) calc(-1 * var(--space-card-phone)) var(--space-card-phone); }
+  .rz-scene { height: var(--scene-height-phone); margin: calc(-1 * var(--space-card-phone)) calc(-1 * var(--card-side, var(--space-card-phone))) var(--space-card-phone); }
   /*
     Task 5 put the portrait in the header here, beside the wordmark; since task 8 the signed-in phone header is the
     compact character header below, with its own portrait, and the header's portrait slot stays hidden.
@@ -1686,6 +1862,8 @@ a.hotmotd { color: var(--accent); }
   .rz-main-player > .rz-scene { height: var(--scene-height-player-phone); margin: 0; }
   /* A list too wide for the screen (the warrior list) scrolls in the story's card, never the page. */
   .rz-main-player > .rz-content { overflow-x: auto; }
+  /* Its sides are narrower than another card's (Maintenance task 51); what reaches the card's edge follows --card-side. */
+  .rz-main-player > .rz-content { --card-side: var(--space-card-phone-player); }
   .rz-main-menu > .rz-scene, .rz-main-menu > .rz-nav { margin-bottom: 12px; }
   .rz-wayout { padding: 0 12px 0 6px; }
   .rz-strip { display: none; }
@@ -1813,7 +1991,7 @@ a.hotmotd { color: var(--accent); }
   .rz-form-section select, .rz-form-section textarea { width: 100%; }
 
   /*
-    Phase 6 task 9: a label-and-field table (create.php, the companion and mount editors) stacks the same way, each label
+    Phase 6 task 9: a label-and-field table (the companion and mount editors) stacks the same way, each label
     above its field and the field the full width.
   */
   .rz-content table.rz-stack, .rz-stack > tbody, .rz-stack > tbody > tr, .rz-stack > tbody > tr > td { display: block; width: 100%; }
@@ -1829,10 +2007,10 @@ a.hotmotd { color: var(--accent); }
   */
   .rz-content table.rz-fit, .rz-content .rz-fit > table {
     display: table;
-    width: calc(100% + 2 * (var(--space-card-phone) - 8px));
+    width: calc(100% + 2 * (var(--card-side) - 8px));
     max-width: none;
-    margin-left: calc(8px - var(--space-card-phone));
-    margin-right: calc(8px - var(--space-card-phone));
+    margin-left: calc(8px - var(--card-side));
+    margin-right: calc(8px - var(--card-side));
     overflow: visible;
     font-size: var(--size-small);
   }

@@ -65,10 +65,40 @@ function page_header(){
 	calculate_buff_fields();
 
 	$header = $template['header'];
+	// A page may name its tab apart from its heading (Maintenance task 49, resurrection_tab_title()).
+	$tab = $GLOBALS['resurrection_tab_title'] ?? null;
+	if (is_string($tab) && $tab !== "") {
+		$header=str_replace("<title>{title}</title>","<title>".htmlspecialchars(full_sanitize($tab),ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8")."</title>",$header);
+	}
 	$header=str_replace("{title}",htmlspecialchars($title,ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8"),$header);
 	$header.=tlbutton_pop();
 	// A refused template's notice, at the top of the content, for a superuser only (Phase 5 close-out).
 	$header.=resurrection_template_notice();
+}
+
+/**
+ * The browser tab's title for the page page_header() is about to make, where it is not the heading (Maintenance task 49:
+ * home). Plain text, already translated; color codes are dropped. Every other page's two are one.
+ */
+function resurrection_tab_title(string $title): void {
+	$GLOBALS['resurrection_tab_title'] = $title;
+}
+
+/**
+ * Whether the way out the page named (resurrection_way_out()) is its only link: nothing else in its menu, and nothing a
+ * module put there. A signed-out page shows a way out only then (Maintenance task 49).
+ */
+function resurrection_named_way_alone(string $navad): bool {
+	global $navbysection, $resurrection_way_out;
+	$link = $resurrection_way_out['link'] ?? '';
+	if ($link === '' || ($resurrection_way_out['label'] ?? '') === '' || is_blocked($link) || trim($navad) !== '') return false;
+	foreach (is_array($navbysection) ? $navbysection : array() as $section=>$navs) {
+		if (count_viable_navs($section) == 0) continue;
+		foreach ($navs as $nav) {
+			if (is_array($nav) && !in_array($nav[1] ?? '', array('', $link), true) && !is_blocked($nav[1])) return false;
+		}
+	}
+	return true;
 }
 
 /**
@@ -239,17 +269,25 @@ function page_footer($saveuser=true){
 	$navad = isset($replacementbits['navad']) ? join("", $replacementbits['navad']) : "";
 	$wayout = "";
 	$bigway = "";
-	if (resurrection_small_page_active()) {
+	$placed = $GLOBALS['resurrection_placed_way'] ?? null;
+	if (resurrection_small_page_active() || is_array($placed)) {
 		// The small page (Maintenance task 48): its way out is the wide button under its message, on every frame. Anything
-		// else a module gave this page is still its menu.
+		// else a module gave this page is still its menu. A day's page (Maintenance task 51) puts its own among its words.
 		resurrection_small_page_way();
 		$leave = array();
 		$builtnavs = buildnavs($leave);
-		list($builtnavs, $bigway) = resurrection_small_page_out($builtnavs, $leave);
+		list($builtnavs, $bigway) = resurrection_small_page_out($builtnavs, $leave,
+			resurrection_small_page_active() ? 'resurrection_big_link' : $placed['html']);
 	} elseif ($player && strpos($header, "{wayout}") !== false && isset($template['wayout'])) {
 		$leave = array();
 		$builtnavs = buildnavs($leave);
 		list($builtnavs, $wayout) = resurrection_wayout_menu($builtnavs, $leave, trim($navad) != "");
+	} elseif (!$operator && !$shell && empty($session['user']['loggedin']) && strpos($header, "{wayout}") !== false
+			&& isset($template['wayout']) && resurrection_named_way_alone($navad)) {
+		// A signed-out page that names its way out and has no other link (Maintenance task 49).
+		$leave = array();
+		$builtnavs = buildnavs($leave);
+		list($builtnavs, $wayout) = resurrection_wayout_menu($builtnavs, $leave, false);
 	} else {
 		$builtnavs = buildnavs();
 	}
@@ -312,6 +350,7 @@ function page_footer($saveuser=true){
 		unset($nestedtags[$key]);
 	}
 	if (resurrection_small_page_active()) $output = "<div class=\"rz-small\">".$output."</div>".$bigway;
+	elseif (is_array($placed)) $output = str_replace(RESURRECTION_PLACED_WAY, $bigway, $output);
 	// The verify prompt (Phase 6 task 13c, S11): one line at the top of the content, on a signed-in page that links to
 	// Preferences, while account mail is on and the player's address is not verified and not dismissed for. Never on
 	// account.php (its quiet footer) or an operator page.
@@ -349,7 +388,7 @@ function page_footer($saveuser=true){
 	}
 	$storyid = $inmain && strpos($header, "{mainid}") !== false && strpos($header, "{storyid}") !== false;
 	$header = str_replace(array("{mainclass}", "{mainid}", "{storyid}", "{wayout}"), array(
-		$inmain ? " rz-main-player".($navcolumn[0] !== "" ? " rz-main-menu" : "") : "",
+		$inmain ? " rz-main-player".($navcolumn[0] !== "" ? " rz-main-menu" : "") : (!$player && $wayout !== "" ? " rz-main-way" : ""),
 		$storyid ? "" : ' id="rz-content"', $storyid ? ' id="rz-content"' : "", $wayout), $header);
 	$header=str_replace(array("{navstart}","{navend}"),$navcolumn,$header);
 	$footer=str_replace(array("{navstart}","{navend}"),$navcolumn,$footer);
@@ -493,6 +532,14 @@ function resurrection_small_page(){
 	resurrection_page_without_picture();
 }
 
+/**
+ * This page's picture is another place's than its script's (Maintenance task 51: a day begins in the village). $alt is
+ * that place's name.
+ */
+function resurrection_page_scene(string $scene, string $alt): void {
+	$GLOBALS['resurrection_page_scene'] = array($scene, $alt);
+}
+
 /** This page has no picture (Maintenance task 48): the small page, and logging out. */
 function resurrection_page_without_picture(){
 	$GLOBALS['resurrection_no_picture'] = true;
@@ -503,13 +550,46 @@ function resurrection_small_page_active(){
 	return is_array($GLOBALS['resurrection_small_page'] ?? null);
 }
 
-/** Name the first nav the small page's caller added as its way out, for buildnavs() to hand over. */
+/**
+ * Answer an action that is done with a 303 to the page that shows it, so that a reload shows that page and never asks
+ * for the action again (Maintenance task 51). As redirect(), but with that status, and the navs the request named itself
+ * stay allowed beside $location: a form's own address, so that a second press of the form is refused in the game's frame.
+ */
+function resurrection_done_go(string $location): never {
+	global $session;
+	addnav("", $location);
+	$session['output'] = "<a href=\"".htmlspecialchars($location, ENT_QUOTES, "UTF-8")."\">".translate_inline("Click here.", "badnav")."</a>";
+	restore_buff_fields();
+	saveuser();
+	header("Location: ".$location, true, 303);
+	exit;
+}
+
+/** Where a page's one way on stands among its words, until page_footer() puts it there. */
+const RESURRECTION_PLACED_WAY = '<!--rz-way-on-->';
+
+/**
+ * This page has one way on, a gold button among its words (Maintenance task 51: a day's pages): print what this returns
+ * where it goes, then add its nav with addnav(). As on the small page, it is the same nav it would be in the menu, with
+ * its address and its key, and gets no menu of its own.
+ *
+ * @param callable(string, string, string): string $html the button for an address, plain text, which it escapes,
+ *        and a key's attributes; address and attributes are escaped for HTML
+ */
+function resurrection_placed_way(callable $html): string {
+	global $navbysection;
+	$GLOBALS['resurrection_placed_way'] = array('before'=>array_map('count', is_array($navbysection) ? $navbysection : array()), 'html'=>$html);
+	return RESURRECTION_PLACED_WAY;
+}
+
+/** Name the first nav the caller of the small page, or of resurrection_placed_way(), added as its way out, for buildnavs() to hand over. */
 function resurrection_small_page_way(){
 	global $navbysection, $resurrection_small_page, $resurrection_way_out;
+	$before = $resurrection_small_page ?? $GLOBALS['resurrection_placed_way']['before'];
 	$resurrection_way_out = null;
 	foreach ($navbysection as $section=>$navs) {
 		if (count_viable_navs($section) == 0) continue;
-		foreach (array_slice($navs, $resurrection_small_page[$section] ?? 0) as $nav) {
+		foreach (array_slice($navs, $before[$section] ?? 0) as $nav) {
 			if (!is_array($nav) || !is_string($nav[1] ?? null) || in_array($nav[1], array("", "!!!addraw!!!"), true) || !empty($nav[3]) || is_blocked($nav[1])) continue;
 			$resurrection_way_out = array('link'=>$nav[1], 'label'=>\Resurrection\Ui\WayOut::LEAVE);
 			return;
@@ -522,12 +602,13 @@ function resurrection_small_page_way(){
  *
  * @param string $navs what buildnavs() built
  * @param array<int, array{row: string, nav: array{link: string, accesskey: string, text: string}, english: string, chosen: bool, label: string|null}> $leave its ways out
+ * @param callable(string, string, string): string $html the button (resurrection_big_link())
  * @return array{0: string, 1: string}
  */
-function resurrection_small_page_out($navs, $leave){
+function resurrection_small_page_out($navs, $leave, $html = 'resurrection_big_link'){
 	$rows = ""; $button = "";
 	foreach ($leave as $way) {
-		if ($way['chosen'] && $button === "") $button = resurrection_big_link($way['nav']['link'], trim(full_sanitize((string)$way['nav']['text'])), $way['nav']['accesskey']);
+		if ($way['chosen'] && $button === "") $button = $html($way['nav']['link'], trim(full_sanitize((string)$way['nav']['text'])), $way['nav']['accesskey']);
 		elseif (!$way['chosen']) $rows .= $way['row'];
 	}
 	if ($rows !== "") $rows = templatereplace("navhead", array("title"=>resurrection_plain_text(translate_inline(\Resurrection\Ui\WayOut::LEAVE, "nav")))).$rows;
@@ -1165,8 +1246,10 @@ function resurrection_scene_html(){
 			$title);
 		return trim(full_sanitize($name));
 	};
-	$scene = \Resurrection\Ui\Art::scene((string)$SCRIPT_NAME, $kind, $names, function ($args) { return modulehook("scene", $args); },
-		(string)($resurrection_running_module ?? ''), $_GET);
+	list($own, $place) = $GLOBALS['resurrection_page_scene'] ?? array('', '');
+	$scene = \Resurrection\Ui\Art::scene((string)$SCRIPT_NAME, $kind,
+		function ($scene) use ($names, $own, $place) { return $own !== '' && $scene === $own ? $place : $names($scene); },
+		function ($args) { return modulehook("scene", $args); }, (string)($resurrection_running_module ?? ''), $_GET, $own);
 	if ($scene === null) return "";
 	return templatereplace("scene", array(
 		"src"=>htmlspecialchars($scene['src'], ENT_QUOTES, "UTF-8"),

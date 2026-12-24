@@ -217,6 +217,11 @@ is never shown.
 
 A staff page has no way out beside its title: its navigation is the staff shell's, below.
 
+A signed-out page (one that allows anonymous visitors) shows a way out only when it names one with
+`resurrection_way_out()` and has no other link (maintenance task 49): the control then stands beside the title at every
+width and the page has no menu. With any other link, or without the call, a signed-out page is as it was. The words are
+never picked for you there, so name both.
+
 ### What just happened
 
 Since maintenance task 48 (`lib/what_happened.php`, loaded on every page) two small parts tell a player what an action
@@ -251,6 +256,24 @@ function mymodule_bought(int $price){
 			array("gems", "+1", translate_inline("gem, found inside"))));
 }
 ```
+
+### What your new day hook prints
+
+Since maintenance task 51 a choice of a race or a specialty and a begun day answer with a redirect, and the page after it
+shows what the hooks printed. For `setrace`, `set-specialty`, `newday-intercept`, `pre-newday` and `newday`:
+
+- Print with `output()` as before. Your lines stand whole on the page after, in the order they were printed: a choice's in
+  a box or as the story, a day's under its list and its button. A tag a color code left open is closed for you.
+- Your hook runs once, inside the transaction, and never to draw a page: a reload shows the kept lines again. They are kept
+  in the session for this player and this game day only.
+- Do not call `page_header()`, `addnav()` or `page_footer()` there: there is no page yet, and the title is the page's.
+- `newday` and `pre-newday` get `turnstoday`, and since 1.1.2 a module adds its part as `, My Module: 2`. The page's list
+  shows it under the forest fights as "2 from My Module", or "1 lost to My Module" for a negative one, as plain text. Use a
+  label with no comma or colon in it, and add the same number to `$session['user']['turns']`: when the parts do not add up
+  to the turns the day ended on, or one cannot be read, the list shows the number alone. A part of 0 is not shown.
+
+`chooserace` and `choose-specialty` run when the question is drawn, for the bundled modules only: they print their own words,
+and the page adds the card, the button and its form.
 
 ### A staff page of your own: the staff shell
 
@@ -487,7 +510,7 @@ changes nothing. A game action also carries a one-use action token, so a repeate
 | Helper | What it does |
 | --- | --- |
 | `resurrection_csrf_field()` | the hidden CSRF field for a form: the session's token for a signed-in player, else a visitor's token for the form it names, as in `resurrection_csrf_field('mymodule-form')` (with no name, `AnonymousForm::DEFAULT_PURPOSE`). A name is 1 to 64 lower-case letters, digits and hyphens, starting with a letter |
-| `resurrection_require_post()` | stops the request with 403 unless it is a POST with a valid token: the session's while a player is signed in, and a visitor's token never passes for a signed-in player; else a visitor's token for the form named, the name the form gave, as in `resurrection_require_post('mymodule-form')`, whose cookie matches. Refused: on a game page, the small page (see "How a module refuses") titled "Not Now", with "That action has expired. Nothing was changed." and one wide button back to the player's own page, saving nothing; elsewhere the plain text "Invalid form submission." (`resurrection_refuse_action()`) |
+| `resurrection_require_post()` | stops the request with 403 unless it is a POST with a valid token: the session's while a player is signed in, and a visitor's token never passes for a signed-in player; else a visitor's token for the form named, the name the form gave, as in `resurrection_require_post('mymodule-form')`, whose cookie matches. Refused: on a game page, the small page (see "How a module refuses") titled "Not Now", with "That action has expired. Nothing was changed." and one wide button back to the player's own page, saving nothing; elsewhere the plain text "Invalid form submission." (`resurrection_refuse_action()`), but for the game's own forms outside a game page, which say so in a frame (maintenance task 50, `resurrection_refuse_form()`). A page of yours in a popup may do the same: name its refusal with `resurrection_form_refusal()`, given a function that ends with `resurrection_refuse_popup()` and status 403, before the check |
 | `resurrection_action_fields()` | the CSRF field and a one-use action token for a scope and a context |
 | `resurrection_content_form()` | the opening `<form method='POST'>` tag with both, the action allowed as a navigation target (`addnav('', $url)`) |
 | `resurrection_consume_action()` | checks both and uses the token up; 409 if it is gone or does not match: on a game page, the same small page with a button to the village (or the Shades), kept as the player's last page; elsewhere the plain text "Expired or repeated action." |
@@ -509,6 +532,21 @@ the visitor's token from `resurrection_csrf_field()`; fields added inside the si
 action token (`resurrection_action_fields()`) is kept in the session, so a form that carries one on such a page needs
 `resurrection_session_keep()` on the page that prints it, or the POST is refused with 409. No bundled module prints a
 form on such a page.
+
+**Signing up** (maintenance task 50). The hooks of a sign-up, in the order they run, each once a request:
+
+- `create-form`, inside the form, before its button: whenever the form is shown, so also when a refused sign-up comes back.
+  No password is in `$_POST` then.
+- `check-create`, when every field of the form is right: `name`, `email` and `sex`. Set `blockaccount` to refuse the sign-up.
+  Since this task your reason in `msg` is shown over the form, as in 1.1.2: text with its color codes, never HTML, so
+  translate it first. Without `msg`, or with an empty one, the player reads one sentence that names no reason.
+- `process-create`, when the account is made: the same with `acctid`. The account is read again after it, so what you change
+  in its row is what signs in.
+- `check-login`, then `player-login`: a good sign-up now signs the player in at once, as `login.php` does
+  (`resurrection_sign_in()`, `lib/sign_in.php`), so both follow `process-create` in the same request, with `create.php` the
+  page. Neither runs when the address must be confirmed first or the game is full; the player's first sign-in runs them then.
+  If your module holds the account back in `process-create` (`locked`, or a text in `emailvalidation`), or a hook throws,
+  the player is told that the character is made and to log in.
 
 **The game's limits on comments and mail** (maintenance task 4). A comment a player posts through the comment form
 (`addcommentary()`) is refused, with nothing stored, once the player has posted the number the `comment_post_limit`

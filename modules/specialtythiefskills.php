@@ -80,14 +80,11 @@ function specialtythiefskills_dohook($hookname,$args){
 		set_module_pref("skill", 0);
 		break;
 	case "choose-specialty":
-        require_once __DIR__ . '/../lib/specialty_onboarding.php';
         output("Stealing from the rich and giving to yourself");
-        resurrection_specialty_form($spec);
         break;
 	case "set-specialty":
 		if($session['user']['specialty'] == $spec) {
-			page_header($name);
-			output("`6Growing up, you recall discovering that a casual bump in a crowded room could earn you the coin purse of someone otherwise more fortunate than you.");
+			output("Growing up, you recall discovering that a casual bump in a crowded room could earn you the coin purse of someone otherwise more fortunate than you.");
 			output("You also discovered that the back side of your enemies were considerably more prone to a narrow blade than the front side was to even a powerful weapon.");
 		}
 		break;
@@ -127,9 +124,9 @@ function specialtythiefskills_dohook($hookname,$args){
 		if($session['user']['specialty'] == $spec) {
 			$name = translate_inline($name);
 			if ($bonus == 1) {
-				output("`n`2For being interested in %s%s`2, you receive `^1`2 extra `&%s%s`2 use for today.`n",$ccode,$name,$ccode,$name);
+				output("`nFor being interested in %s%s`0, you receive `^1`0 extra `&%s%s`0 use for today.`n",$ccode,$name,$ccode,$name);
 			} else {
-				output("`n`2For being interested in %s%s`2, you receive `^%s`2 extra `&%s%s`2 uses for today.`n",$ccode,$name,$bonus,$ccode,$name);
+				output("`nFor being interested in %s%s`0, you receive `^%s`0 extra `&%s%s`0 uses for today.`n",$ccode,$name,$bonus,$ccode,$name);
 			}
 		}
 		$amt = (int)(get_module_pref("skill") / 3);

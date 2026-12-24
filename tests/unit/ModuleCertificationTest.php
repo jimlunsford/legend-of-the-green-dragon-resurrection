@@ -337,7 +337,12 @@ final class ModuleCertificationTest extends TestCase
             self::assertSame(['DA'=>'specialtydarkarts','MP'=>'specialtymysticpower','TS'=>'specialtythiefskills'], modulehook('specialtymodules', []));
             $GLOBALS['session']['user']['specialty'] = '';
             modulehook('choose-specialty', []);
-            foreach (['DA','MP','TS'] as $spec) self::assertStringContainsString('name="setspecialty" value="' . $spec . '"', $GLOBALS['output']);
+            // Each hook tells its own line and nothing else; the page gives it its form (maintenance task 51,
+            // lib/newday_page.php; test_new_day_http.py holds the forms).
+            foreach (['Killing a lot of woodland creatures', 'Dabbling in mystical forces', 'Stealing from the rich and giving to yourself'] as $line) {
+                self::assertSame(1, substr_count($GLOBALS['output'], $line));
+            }
+            self::assertStringNotContainsString('<form', $GLOBALS['output']);
             foreach (['DA'=>'specialtydarkarts','MP'=>'specialtymysticpower','TS'=>'specialtythiefskills'] as $spec=>$module) {
                 $GLOBALS['session']['user']['specialty'] = $spec;
                 set_module_pref('skill', 2, $module);
@@ -404,8 +409,9 @@ final class ModuleCertificationTest extends TestCase
                 $GLOBALS['session']['user']['race'] = $race;
                 $GLOBALS['output'] = '';
                 modulehook('chooserace', [], false, $module);
-                self::assertStringContainsString('name="setrace" value="' . $race . '"', $GLOBALS['output']);
-                self::assertStringContainsString('method="POST"', $GLOBALS['output']);
+                // The story alone; the page gives it its form (maintenance task 51).
+                self::assertStringContainsString(get_module_setting('villagename', $module), $GLOBALS['output']);
+                self::assertStringNotContainsString('<form', $GLOBALS['output']);
                 modulehook('setrace', [], false, $module);
                 $old = get_module_setting('villagename', $module);
                 $new = "O'Reilly \\ village 🐉";

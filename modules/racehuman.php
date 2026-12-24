@@ -81,9 +81,7 @@ function racehuman_dohook($hookname,$args){
 		}
 		break;
 	case "chooserace":
-		output("`0On the plains in the city of %s, the city of `&men`0; always following your father and looking up to his every move, until he sought out the `@Green Dragon`0, never to be seen again.`n`n", $city);
-		require_once('lib/race_onboarding.php');
-		resurrection_race_form($race);
+		output("On the plains in the city of %s, the city of `&men`0; always following your father and looking up to his every move, until he sought out the `@Green Dragon`0, never to be seen again.`n`n", $city);
 		break;
 	case "setrace":
 		if ($session['user']['race']==$race){
@@ -94,7 +92,7 @@ function racehuman_dohook($hookname,$args){
 			$word = ($bonus==1 ? $one : ($bonus==2 ? $two : $three));
 			$fight = translate_inline("fight");
 			$fights = translate_inline("fights");
-			output("`&As a human, your size and strength permit you the ability to effortlessly wield weapons, tiring much less quickly than other races.`n`^You gain %s extra forest %s each day!", $word, $bonus==1?$fight:$fights);
+			output("As a human, your size and strength permit you the ability to effortlessly wield weapons, tiring much less quickly than other races.`n`bYou gain %s extra forest %s each day!`b", $word, $bonus==1?$fight:$fights);
 			if (is_module_active("cities")) {
 				if ($session['user']['dragonkills']==0 &&
 						$session['user']['age']==0){
@@ -124,7 +122,7 @@ function racehuman_dohook($hookname,$args){
 			$session['user']['turns']+=$bonus;
 			$fight = translate_inline("fight");
 			$fights = translate_inline("fights");
-			output("`n`&Because you are human, you gain `^%s extra`& forest fights for today!`n`0", $word, $bonus==1?$fight:$fights);
+			output("`nBecause you are human, you gain `^%s extra`0 forest fights for today!`n", $word, $bonus==1?$fight:$fights);
 		}
 		break;
 	case "validforestloc":

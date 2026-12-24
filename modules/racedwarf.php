@@ -99,13 +99,11 @@ function racedwarf_dohook($hookname,$args){
 		break;
 	case "chooserace":
 		output("Deep in the subterranean strongholds of %s, home to the noble and fierce `#Dwarven`0 people whose desire for privacy and treasure bears no resemblance to their tiny stature.`n`n", $city);
-		require_once('lib/race_onboarding.php');
-		resurrection_race_form($race);
 		break;
 	case "setrace":
 		if ($session['user']['race']==$race){
-			output("`#As a dwarf, you are more easily able to identify the value of certain goods.`n");
-			output("`^You gain extra gold from forest fights!");
+			output("As a dwarf, you are more easily able to identify the value of certain goods.`n");
+			output("`bYou gain extra gold from forest fights!`b");
 			if (is_module_active("cities")) {
 				if ($session['user']['dragonkills']==0 &&
 						$session['user']['age']==0){

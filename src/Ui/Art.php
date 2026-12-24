@@ -126,9 +126,10 @@ final class Art
      * @param array<string, string>|callable(string): string $names
      * @param (callable(array{script: string, scene: string, alt: string}): mixed)|null $hook
      * @param array<array-key, mixed> $request the request's values (the query string), for MODULE_EDITORS
+     * @param string $own the scene the page itself names in place of its script's (Maintenance task 51: a day's page), or ''
      * @return array{src: string, alt: string, width: int, height: int}|null
      */
-    public static function scene(string $script, string $kind, array|callable $names, ?callable $hook = null, string $module = '', array $request = []): ?array
+    public static function scene(string $script, string $kind, array|callable $names, ?callable $hook = null, string $module = '', array $request = [], string $own = ''): ?array
     {
         if ($kind !== self::PLAYER) { return null; }
         $script = basename($script);
@@ -136,7 +137,7 @@ final class Art
             [$key, $value] = self::MODULE_EDITORS[$module];
             if (($request[$key] ?? null) === $value) { return null; }
         }
-        $scene = self::place($script, $module);
+        $scene = $own !== '' && self::file('scenes', $own) !== null ? $own : self::place($script, $module);
         $name = is_array($names)
             ? static fn (string $scene): string => (string)($names[$scene] ?? $names[self::FALLBACK] ?? '')
             : static fn (string $scene): string => (string)$names($scene);

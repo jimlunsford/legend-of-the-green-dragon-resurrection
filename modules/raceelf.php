@@ -92,13 +92,11 @@ function raceelf_dohook($hookname,$args){
 		break;
 	case "chooserace":
 		output("High among the trees of the %s forest, in frail looking elaborate `^Elvish`0 structures that look as though they might collapse under the slightest strain, yet have existed for centuries.`n`n", $city);
-		require_once('lib/race_onboarding.php');
-		resurrection_race_form($race);
 		break;
 	case "setrace":
 		if ($session['user']['race']==$race){
-			output("`^As an elf, you are keenly aware of your surroundings at all times; very little ever catches you by surprise.`n");
-			output("You gain extra defense!");
+			output("As an elf, you are keenly aware of your surroundings at all times; very little ever catches you by surprise.`n");
+			output("`bYou gain extra defense!`b");
 			if (is_module_active("cities")) {
 				if ($session['user']['dragonkills']==0 &&
 						$session['user']['age']==0){

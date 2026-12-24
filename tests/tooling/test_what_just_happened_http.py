@@ -25,6 +25,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import urllib.parse
 
@@ -36,7 +37,7 @@ from loopback_server import start_php_server  # noqa: E402
 import mail_capture  # noqa: E402
 import page_record  # noqa: E402
 from test_account_mail_http import ATTRIBUTION, COPYRIGHT, text  # noqa: E402
-from test_anonymous_sessions_http import Browser  # noqa: E402
+from test_anonymous_sessions_http import Browser, TOO_OLD, signed  # noqa: E402
 import test_players_admin_http as players  # noqa: E402
 import test_staff_home_http as home  # noqa: E402
 import test_staff_shell_http as shell  # noqa: E402
@@ -427,6 +428,58 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
             with self.subTest(sentence, signed='out'):
                 self.visitor(lambda visitor: send(visitor, opened(visitor), description), 400, title, sentence, PETITION, kept)
         self.assertEqual(before, petitions())
+
+    def test_a_form_that_is_too_old_says_so_in_its_own_window(self):
+        """Maintenance task 50: the letter, the petition and every form of the Message of the day, a comment's included, with no
+        token, a changed one and one from an earlier session (signed in) or past its two hours (signed out). Until then each
+        was the bare text "Invalid form submission."."""
+        mail_title, petition_title, motd_title = 'Ye Olde Poste Office', 'Petition for Help', 'Message of the day'
+        poll = self.php_eval("require getenv('ROOT') . '/src/autoload.php'; echo \\Resurrection\\Security\\MotdPoll::encode(['body'=>'Which?','opt'=>['Pony','Gelding']]);")
+        self.query('INSERT INTO motd (motdtitle,motdbody,motddate,motdtype,motdauthor) VALUES (?,?,NOW(),1,?)', ['Old forms ' + MARKER, poll, self.accounts[READER]])
+        item = str(self.query('SELECT motditem FROM motd WHERE motdtitle=?', ['Old forms ' + MARKER])[0]['motditem'])
+        words = 'The well ate my <b>bucket</b> & rope ' + MARKER + '.\nTwice.'
+        rows = lambda: [self.query(f'SELECT * FROM {table}') for table in ('mail', 'petitions', 'motd', 'pollresults', 'commentary', 'news')]
+        early, _ = self.sign_in(WRITER)
+        earlier = self.write(early)['csrf_token']
+        browser, _ = self.sign_in(WRITER)
+        # As staff who may post there, so that each of its forms is one the player has.
+        self.query('UPDATE accounts SET superuser=? WHERE acctid=?', [int(self.php_eval("require getenv('ROOT') . '/lib/constants.php'; echo SU_POST_MOTD;")), self.accounts[WRITER]])
+        self.assertEqual(200, browser.request('motd.php')[0])  # the flag's change renews the session's own token here
+        letter = self.write(browser)
+        own, before = letter['csrf_token'], rows()
+        self.assertNotEqual(earlier, own)
+        comment = {'insertcommentary': 'Synthetic comment', 'section': 'motd', 'counter': '1'}
+        for label, token in (('none', {}), ('changed', {'csrf_token': own[:-1] + ('1' if own[-1] == '0' else '0')}), ('too old', {'csrf_token': earlier})):
+            for path, fields, title, way, kept in (
+                    (SEND, {k: v for k, v in letter.items() if k != 'csrf_token'}, mail_title, INBOX, self.KEPT),
+                    ('petition.php?op=submit', {'description': words}, petition_title, PETITION, (('Your petition, not sent:', words),)),
+                    ('motd.php?op=vote', {'motditem': item, 'choice': '0'}, motd_title, MOTD, ()), ('motd.php', comment, motd_title, MOTD, ()),
+                    ('motd.php?op=add&id=0', {'subject': 'Synthetic', 'body': 'Synthetic'}, motd_title, MOTD, ()),
+                    ('motd.php?op=addpoll', {'subject': 'Synthetic', 'body': 'Synthetic', 'opt[]': 'One'}, motd_title, MOTD, ()),
+                    (f'motd.php?op=del&id={item}', {'confirmed': '1'}, motd_title, MOTD, ())):
+                with self.subTest(path, token=label):
+                    self.unwritten(lambda: browser.request(path, {**fields, **token}), 403, title, TOO_OLD, way, kept=kept)
+                    self.assertEqual(before, rows())
+        # The letter's draft and its token were not spent: it goes.
+        self.assertEqual((303, 'mail.php'), (lambda answer: (answer[0], answer[1]['Location']))(browser.request(SEND, letter)))
+        before = rows()
+        # Signed out: the petition, and a vote.
+        secret = self.query("SELECT value FROM settings WHERE setting='anon_form_secret'")[0]['value']
+
+        def opened(visitor):
+            visitor.request('petition.php')
+            return visitor.cookies['rzform']
+        tokens = {'none': lambda nonce, purpose: {}, 'changed': lambda nonce, purpose: {'csrf_token': signed(secret, purpose, nonce, int(time.time()) + 60)[:-4] + 'zzzz'},
+                  'too old': lambda nonce, purpose: {'csrf_token': signed(secret, purpose, nonce, int(time.time()) - 60)}}
+        for label, token in tokens.items():
+            for path, purpose, fields, title, way, kept in (
+                    ('petition.php?op=submit', 'petition', {'description': words}, petition_title, PETITION, (('Your petition, not sent:', words),)),
+                    ('motd.php?op=vote', 'form', {'motditem': item, 'choice': '0'}, motd_title, MOTD, ())):
+                with self.subTest(path, token=label, signed='out'):
+                    self.visitor(lambda visitor: visitor.request(path, {**fields, **token(opened(visitor), purpose)}), 403, title, TOO_OLD, way, kept)
+        self.assertEqual(before, rows())
+        # A GET of an address that takes a form only is refused as it was.
+        self.assertEqual((403, 'Invalid form submission.'), browser.request('motd.php?op=vote')[::2])
 
     # Refusals on the game's pages --------------------------------------------------------------------------------------
 

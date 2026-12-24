@@ -17,10 +17,11 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  *   report, which is a petition.
  *
  * A request over a limit is refused with 429 and Retry-After, and nothing is stored. The refusal says what did not
- * happen, how long to wait and "Nothing was changed." The sign-up refusal is create.php's plain page with its sign-in
- * link; the commentary refusal is framed with the way back to the page (resurrection_commentary_limit(),
- * lib/commentary.php), and the mail refusal is framed in the mail popup with the way back to the inbox (mail.php). Both
- * keep what the player typed, read-only (resurrection_refusal_kept(), lib/web_security.php).
+ * happen, how long to wait and "Nothing was changed." The sign-up refusal stands over create.php's form, which keeps what
+ * was typed but the passwords (Maintenance task 50); the commentary refusal is framed with the way back to the page
+ * (resurrection_commentary_limit(), lib/commentary.php), and the mail refusal is framed in the mail popup with the way back
+ * to the inbox (mail.php). Those two keep what the player typed, read-only (resurrection_refusal_kept(),
+ * lib/web_security.php).
  */
 
 /**
