@@ -63,23 +63,10 @@ function resurrection_battle_flush(): void {
 function resurrection_battle_enemies(array $enemies): void {
 	global $resurrection_battle, $options;
 	resurrection_battle_open();
-	$resurrection_battle['enemies'] = resurrection_battle_left($enemies, $resurrection_battle['defeat']);
+	$resurrection_battle['enemies'] = $enemies;
 	// The fight's type picks each foe's portrait (Phase 5 task 14) and what its fighters lose, hit points or soul: battle.php's
 	// $options, as the route stored them; a route that only shows a stored fight sets them from it.
 	$resurrection_battle['fight'] = is_array($options ?? null) && is_string($options['type'] ?? null) ? $options['type'] : '';
-}
-
-/**
- * The foes battle.php's rounds left. With instant experience on it keeps only the ones that had fallen when the player
- * falls (1.1.2's), so a loss to one foe leaves none: that foe is its $badguy (maintenance task 53; until then such a loss
- * had no foe to show or to name, and forestdefeat() was an error).
- *
- * @param array<int|string, array<string, mixed>> $enemies
- * @return array<int|string, array<string, mixed>>
- */
-function resurrection_battle_left(array $enemies, bool $defeat): array {
-	global $badguy;
-	return $enemies === array() && $defeat && isset($badguy['creaturename']) ? array($badguy) : $enemies;
 }
 
 /**
@@ -146,7 +133,7 @@ function resurrection_battle_rounds_end(bool $victory, bool $defeat): void {
 	global $resurrection_battle, $newenemies, $companions, $session;
 	if ($resurrection_battle === null) return;
 	if ($resurrection_battle['before'] !== null) {
-		$resurrection_battle['end'] = resurrection_battle_hitpoints(is_array($newenemies) ? resurrection_battle_left($newenemies, $defeat) : null)
+		$resurrection_battle['end'] = resurrection_battle_hitpoints(is_array($newenemies) ? $newenemies : null)
 			+ array('party'=>is_array($companions) ? $companions : array(), 'level'=>$session['user']['level'] ?? 1, 'max'=>$session['user']['maxhitpoints'] ?? 0);
 	}
 	resurrection_battle_flush();

@@ -585,6 +585,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   potions as buttons and which of them show, what a master's fight leads to, what the game no longer prints and what says
   it now, 1.1.2's lines that came back, the choices the brief left open, two tests that tested nothing, and the tests
   (2026-12-24).
+- [MAINT54B-20261224.md](history/maintenance/MAINT54B-20261224.md): maintenance task 54b, a player's fight goes on to its end:
+  what holds a player's fight, what a win and a loss settle against, an opponent who is playing, a loss with instant
+  experience on, the page for lost links, the choices the brief left open and the tests (2026-12-24).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

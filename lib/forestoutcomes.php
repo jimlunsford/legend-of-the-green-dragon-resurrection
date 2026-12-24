@@ -162,7 +162,6 @@ function forestdefeat($enemies,$where="in the forest",$finishpage=true){
 	global $session;
 	$percent=getsetting('forestexploss',10);
 	resurrection_outcome_begin();
-	$enemies = resurrection_battle_left($enemies,true);
 	$names = array();
 	$said = array();
 	$killer = false;

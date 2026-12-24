@@ -589,6 +589,66 @@ class FightPageHttpTests(unittest.TestCase):
                 # The graveyard's page, where nothing is hit with it, says no weapon.
                 self.assertEqual('Level 8' if kind == 'torment' else 'Level 15 · Broadsword' if kind == 'dragon' else 'Level 8 · Broadsword', yours['sub'])
 
+    # How each says who won, on its page and in the news; the fight's page has a card for each foe.
+    SLAIN = {'forest': 'You Have Been Slain by {}', 'road': 'You Have Been Slain by {}', 'master': 'You Have Been Defeated by {}!', 'torment': 'You have been defeated by {}.',
+             'player': 'You have been slain by {}!!!', 'dragon': 'You have been slain by {}!!!'}
+
+    def assertSlain(self, client, kind, body, before, foes, slayer):
+        """A loss is told and saved: the foe that stood, a card for every foe in the fight's order, the news, and the account."""
+        self.page((200, None, body), 200, KINDS[kind][1])
+        self.assertIn(self.SLAIN[kind].format(slayer), said(body))
+        self.assertEqual([(name, health <= 0) for name, health in foes], [(card['name'], 'rz-fighter-down' in card['state']) for card in cards(body) if card['kind'] == 'foe'])
+        after = self.row(client)
+        self.assertEqual('', after['badguy'])
+        if kind == 'master':
+            self.assertEqual((before['maxhitpoints'], before['gold'], before['experience'], '1'), tuple(after[name] for name in ('hitpoints', 'gold', 'experience', 'alive')))
+        elif kind == 'torment':
+            self.assertEqual(('0', '0', '0', before['deathpower']), tuple(after[name] for name in ('gravefights', 'soulpoints', 'alive', 'deathpower')))
+        else:
+            self.assertEqual(('0', '0', '0'), tuple(after[name] for name in ('alive', 'hitpoints', 'gold')))
+        news = self.query('SELECT newstext,arguments FROM news WHERE accountid=? ORDER BY newsid DESC LIMIT 1', [client.acctid])[0]
+        self.assertIn(slayer, news['newstext'].replace('`@', '') + ' '.join(str(word) for word in self.read(news['arguments'])))
+
+    def test_a_loss_names_the_foe_that_stood_and_shows_every_foe(self):
+        """With "Give each foe's experience as it falls" on, and off: battle.php's loop over the foes stops at the first one standing,
+        and the ones it has not reached are in the fight all the same (maintenance task 54b)."""
+        names = ('First Foe', 'Second Foe', 'Third Foe')
+        for instant in (0, 1):
+            self.setting('instantexp', instant)
+            for kind in ('forest', 'road'):
+                client = self.player(f'Slain{instant}{kind}')
+                for health in ((90,), (90, 90, 90), (0, 90, 90), (90, 0, 90), (90, 90, 0), (0, 0, 90), (0, 90, 0), (90, 0, 0)):
+                    with self.subTest(instant=instant, kind=kind, foes=health):
+                        first = next(place for place, stands in enumerate(health) if stands)
+                        foes = [self.foe(ETTIN, stands, 90, creaturename=name, creatureattack=5000, creaturewin=name + ' laughs.', istarget=place == first)
+                                for place, (name, stands) in enumerate(zip(names, health))]
+                        self.stored_fight(client, kind, *foes, hitpoints=1, defense=0, attack=1, alive=1, gold=1457, experience=7000)
+                        page = self.show(client, KINDS[kind][2])
+                        before = self.row(client)
+                        _, body = self.press(client, page, FIGHT[kind])
+                        self.assertSlain(client, kind, body, before, list(zip(names, health)), names[first])
+                        # Each says its own last words, the fallen too, in their order.
+                        self.assertEqual([name + ' laughs.' for name in names[:len(health)]], re.findall(r'\w+ Foe laughs\.', said(body)))
+                        # A foe that has fallen is paid for as the loop reaches it, with the setting on; then the loss takes a tenth.
+                        paid = [int(part) for part in re.findall(r'You receive (\d+) experience!', said(body))]
+                        self.assertEqual(instant * first, len(paid))
+                        self.assertEqual(int((7000 + sum(paid)) * 0.9 + 0.5), int(self.row(client)['experience']))
+            for kind in ('master', 'torment', 'player', 'dragon'):
+                with self.subTest(instant=instant, kind=kind):
+                    client, _, _ = self.begin(kind, f'Slain{instant}{kind}')
+                    kept = self.row(client)['badguy']
+                    def prepare():
+                        self.put(client.acctid, badguy=kept, **({'soulpoints': 1} if kind == 'torment' else {'hitpoints': 1, 'defense': 0}))
+                        return self.show(client, KINDS[kind][2])
+                    def press(page):
+                        before = self.row(client)
+                        return before, *self.press(client, page, FIGHT[kind])
+                    before, _, body = self.until(prepare, press, lambda page: LOST[kind] in page)
+                    foe = self.read(before['badguy'])
+                    foe = foe['enemies'][0] if 'enemies' in foe else foe
+                    name = plain(re.sub(r'`.', '', foe['creaturename']))
+                    self.assertSlain(client, kind, body, before, [(name, 1)], name)
+
     def test_after_a_win_the_cards_are_the_fights(self):
         for kind in KINDS:
             with self.subTest(kind=kind):
@@ -856,18 +916,87 @@ class FightPageHttpTests(unittest.TestCase):
         self.allow(client.acctid, action)
         self.assertIn('Return to Degolburg', said(client.request(action, fields)[2]))
 
-    def test_a_players_fight_that_cannot_go_on_is_no_way(self):
-        """An opponent who is no longer as they were attacked: pvp.php fights no more rounds, so no refusal leads there."""
+    def test_a_players_fight_is_the_way_back_whatever_the_opponent_does(self):
+        """An opponent who is no longer as they were attacked: the fight goes on (maintenance task 54b; test_player_fight_http.py), so
+        every refusal leads back to it, pvp.php's own too."""
         client, request, body = self.begin('player', 'Changes')
+        old, body = self.press(client, body, FIGHT['player'])
+        who = int(re.search(r'name=(\d+)', request[0]).group(1))
+        self.put(who, gold=71)
         _, body = self.press(client, body, FIGHT['player'])
-        self.put(int(re.search(r'name=(\d+)', request[0]).group(1)), gold=71)
-        self.assertSmall(client.request(*self.form(body, FIGHT['player'])), 'Return to Degolburg', 'village.php')
-        before = self.row(client)
+        self.assertSmall(client.request(*old), 'Return to the fight', 'pvp.php')
+        # A round pvp.php itself refuses: the player's own account says they are dead, as another player's win leaves it.
         body = self.show(client, 'pvp.php')
+        self.put(client.acctid, alive=0)
+        before = self.row(client)
         answer = client.request(*self.form(body, FIGHT['player']))
         self.assertIn('PvP action no longer available. Nothing was changed.', said(answer[2]))
-        self.assertSmall((*answer[:2], answer[2].replace('PvP Combat!', 'Not Now')), 'Return to Degolburg', 'village.php')
-        self.assertEqual((before['badguy'], before['hitpoints'], '71'), (self.row(client)['badguy'], self.row(client)['hitpoints'], str(self.query('SELECT gold FROM accounts WHERE acctid=?', [int(re.search(r'name=(\d+)', request[0]).group(1))])[0]['gold'])))
+        way = self.assertSmall((*answer[:2], answer[2].replace('PvP Combat!', 'Not Now')), 'Return to the fight', 'pvp.php')
+        self.assertEqual((before['badguy'], before['hitpoints'], '71'), (self.row(client)['badguy'], self.row(client)['hitpoints'], self.query('SELECT gold FROM accounts WHERE acctid=?', [who])[0]['gold']))
+        # The way is the fight, and its first press works.
+        self.press(client, self.page(client.request(way), 200, 'PvP Combat!'), FIGHT['player'])
+        self.assertNotEqual((before['badguy'], before['hitpoints']), (self.row(client)['badguy'], self.row(client)['hitpoints']))
+
+    def lose_links(self, client, lost):
+        """What brings a player to the page for lost links: no link is allowed, the kept page is empty, or what the staff's Fix Broken
+        Navs leaves, neither of them."""
+        if lost == 'the links':
+            self.put(client.acctid, allowednavs='a:0:{}')
+        elif lost == 'the page':
+            self.query("UPDATE accounts_output SET output='' WHERE acctid=?", [client.acctid])
+        else:
+            self.put(client.acctid, allowednavs='', restorepage='', specialinc='')
+            self.query('DELETE FROM accounts_output WHERE acctid=?', [client.acctid])
+
+    def test_the_page_for_lost_links_leads_back_to_the_fight(self):
+        """badnav.php, while a fight is stored that its route can continue: its one way on is that fight, and it says so, in a host's own
+        words where it has some for this page."""
+        for kind in KINDS:
+            client, _, _ = self.begin(kind, 'Lost' + kind)
+            for lost in ('the links', 'the page', 'both'):
+                with self.subTest(kind=kind, lost=lost):
+                    self.show(client, KINDS[kind][2])
+                    self.lose_links(client, lost)
+                    before = self.row(client)
+                    answer = client.request('badnav.php')
+                    way = self.assertSmall(answer, 'Return to the fight', KINDS[kind][2], 200)
+                    self.assertEqual(['Your Navs Are Corrupted'], re.findall(r'<h1[^>]*>([^<]*)</h1>', answer[2]))
+                    self.assertIn('Your navs are corrupted, please return to the fight.', said(answer[2]))
+                    # It shows, and does nothing; and its link opens for this player.
+                    after = self.row(client)
+                    for name in ('laston', 'allowednavs', 'gentime', 'gentimecount', 'gensize'):
+                        before.pop(name), after.pop(name)
+                    self.assertEqual(before, after)
+                    self.assertEqual('bar', self.order(self.page(client.request(way), 200, KINDS[kind][1]))[1])
+            with self.subTest(kind=kind, translated=True):
+                self.lose_links(client, 'the page')
+                for says, own in (('Your navs are corrupted, please return to the fight.', 'The host says it so.'), ('Return to the fight', 'The host names it so')):
+                    self.query("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('en','badnav',?,?,'LostLinks','1')", [says, own])
+                try:
+                    answer = client.request('badnav.php')
+                finally:
+                    self.query("DELETE FROM translations WHERE author='LostLinks'")
+                self.assertSmall(answer, 'The host names it so', KINDS[kind][2], 200)
+                self.assertIn('The host says it so.', said(answer[2]))
+
+    def test_the_page_for_lost_links_with_no_fight_to_go_on_with(self):
+        """Alive and dead, and with a fight stored that its route cannot continue: the page it was."""
+        cases = ((dict(alive=1), 'Return to Degolburg', 'village.php', 'Degolburg'), (dict(alive=0, hitpoints=0), 'Return to Shades', 'shades.php', 'the Shades'),
+                 (dict(cannotbetarget=1), 'Return to Degolburg', 'village.php', 'Degolburg'))
+        for number, (fields, label, address, says) in enumerate(cases):
+            client = self.player(f'LostNone{number}')
+            if 'cannotbetarget' in fields:
+                self.stored_fight(client, 'forest', self.foe(ETTIN, 90, 90, **fields))
+            else:
+                self.put(client.acctid, **fields)
+            for lost in ('the links', 'the page', 'both'):
+                with self.subTest(fields=fields, lost=lost):
+                    self.show(client, 'news.php')
+                    self.lose_links(client, lost)
+                    answer = client.request('badnav.php')
+                    way = self.assertSmall(answer, label, address, 200)
+                    self.assertIn(f'Your navs are corrupted, please return to {says}.', said(answer[2]))
+                    self.page(client.request(way), 200)
 
     # Choosing a foe ------------------------------------------------------------------------------------------------------
 

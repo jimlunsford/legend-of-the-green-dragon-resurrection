@@ -9,8 +9,8 @@ require_once __DIR__ . '/../src/Game/Expression.php';
 /**
  * The way out of a PvP refusal (Phase 6 task 27, no dead ends): back to the PvP fight while one is stored and valid and
  * pvp.php would fight its next round, else the fields' list of players (pvp.php's GET only shows it); null (the village;
- * the Shades for the dead) when PvP's own stored-state checks refuse, when the opponent is no longer as they were attacked
- * (maintenance task 52), or when another route's fight is stored, so that pvp.php would refuse again.
+ * the Shades for the dead) when PvP's own stored-state checks refuse, or when another route's fight is stored, so that
+ * pvp.php would refuse again. What the opponent does meanwhile changes nothing here (maintenance task 54b).
  * @return array{0: string, 1: string}|null
  */
 function resurrection_pvp_way(): ?array {
@@ -20,8 +20,7 @@ function resurrection_pvp_way(): ?array {
         resurrection_pvp_participants(false);
         if ($session['user']['badguy'] !== '') {
             $combat = \Resurrection\Security\PvpState::read($session['user']['badguy'], (int)$session['user']['acctid']);
-            // The two checks of a round that its page's form does not show (pvp.php).
-            if (resurrection_pvp_account_hash($combat['options']['target']) !== $combat['options']['victimhash']) return null;
+            // The check of a round that its page's form does not show (pvp.php).
             resurrection_pvp_bodyguard($combat);
             return ['Return to the fight', 'pvp.php'];
         }
@@ -44,6 +43,9 @@ function resurrection_pvp_account_hash(int $id, bool $actor=false): string {
     // Availability is historical loggedin + timeout, not the loggedin bit alone.
     $row['online']=!empty($rows[0]['loggedin']) && strtotime($rows[0]['laston'])>strtotime('-'.getsetting('LOGINTIMEOUT',900).' seconds');
     if ($actor) {
+        // The player as this page saves them: every page finds them alive or dead by their hit points (common.php), so one whom
+        // another player has beaten is alive again on their next page, and its form is for that (maintenance task 54b).
+        $row['alive']=!empty($session['user']['alive']);
         unset($row['bufflist'],$row['companions']);
         $buffs=[]; foreach ($session['bufflist'] as $name=>$buff) {
             if (is_array($buff)) unset($buff['fields_calculated'],$buff['tempstats_calculated']);
@@ -55,17 +57,19 @@ function resurrection_pvp_account_hash(int $id, bool $actor=false): string {
     return hash('sha256',serialize($row));
 }
 
-/** Bind both actors, the encounter, settings and module configuration to a one-use form. */
+/**
+ * What a one-use form is bound to: the player's account, with the fight stored in it, the settings and the modules; and for the
+ * form that attacks, $target, the opponent as they stand. A round is fought against the opponent as they were attacked, who is
+ * in the stored fight, so its form asks nothing of their account (maintenance task 54b).
+ */
 function resurrection_pvp_context(int $target=0): string {
     global $session;
     $selection=$target>0 ? $target.':'.httpget('inn') : '';
-    if ($target===0 && $session['user']['badguy']!=='') {
-        $combat=\Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid']);
-        $target=$combat['options']['target'];
-    }
+    $opponent=$target>0 ? resurrection_pvp_account_hash($target) : '';
+    if ($target===0 && $session['user']['badguy']!=='') \Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid']);
     $settings=db_query('SELECT setting,value FROM '.db_prefix('settings')." WHERE setting IN ('pvp','pvpimmunity','pvpminexp','LOGINTIMEOUT','innname','pvpattgain','pvpdeflose','pvpdefgain','pvpattlose','autofight','autofightfull','maxattacks','enablecompanions') ORDER BY setting");
     $modules=db_query('SELECT modulename,active FROM '.db_prefix('modules').' ORDER BY modulename');
-    return hash('sha256',serialize([resurrection_pvp_account_hash((int)$session['user']['acctid'],true),resurrection_pvp_account_hash($target),$settings,$modules,$selection]));
+    return hash('sha256',serialize([resurrection_pvp_account_hash((int)$session['user']['acctid'],true),$opponent,$settings,$modules,$selection]));
 }
 
 /** Validate the actual battle consumer vocabulary; unrelated producers remain uncertified. */

@@ -17,7 +17,8 @@ final class PvpState
         if (array_diff(array_keys($state),['enemies','options'])!==[]) throw new \DomainException('Invalid PvP root.');
         $options = $state['options'];
         if (array_diff(array_keys($options),['type','owner','target','encounter','reservation','victimhash','enemyhash','maxattacks','didsurprise'])!==[]) throw new \DomainException('Invalid PvP options.');
-        foreach (['victimhash','enemyhash'] as $key) if (!is_string($options[$key] ?? null) || !preg_match('/^[a-f0-9]{64}$/D',$options[$key])) throw new \DomainException('Invalid PvP snapshot.');
+        // A fight stored before maintenance task 54b holds a hash of the opponent's account too (victimhash). Nothing reads it any more.
+        foreach (array_key_exists('victimhash',$options) ? ['victimhash','enemyhash'] : ['enemyhash'] as $key) if (!is_string($options[$key] ?? null) || !preg_match('/^[a-f0-9]{64}$/D',$options[$key])) throw new \DomainException('Invalid PvP snapshot.');
         if (isset($options['maxattacks'])) {
             self::number($options['maxattacks'],1,100);
             if (floor((float)$options['maxattacks'])!=(float)$options['maxattacks']) throw new \DomainException('Invalid PvP attack limit.');

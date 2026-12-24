@@ -98,14 +98,13 @@ try {
             if ($badguy['location'] === $iname) $badguy['bodyguardlevel'] = $badguy['boughtroomtoday'];
             $options = ['type'=>'pvp','owner'=>(int)$session['user']['acctid'],'target'=>$targetId,
                 'encounter'=>bin2hex(random_bytes(16)),'reservation'=>$badguy['pvpflag'],
-                'victimhash'=>resurrection_pvp_account_hash($targetId),
                 'enemyhash'=>\Resurrection\Security\PvpState::enemyHash($badguy)];
             $session['user']['badguy'] = createstring(['enemies'=>[$badguy],'options'=>$options]);
             $session['user']['playerfights']--;
         } else {
+            // The fight goes on against the opponent as they were attacked, the stored one (maintenance task 54b).
             $attackstack = \Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid']);
             $options = $attackstack['options'];
-            if (resurrection_pvp_account_hash($options['target']) !== $options['victimhash']) throw new DomainException('PvP target changed.');
         }
         // Inn/bodyguard behavior comes from the recorded opponent, never a round parameter.
         $recorded = \Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid']);

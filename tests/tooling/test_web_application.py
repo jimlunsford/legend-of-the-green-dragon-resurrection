@@ -11265,11 +11265,15 @@ function MODULE_run() {
             self.assertEqual(200,f['request']('pvp.php')[0]); self.assertEqual(after,f['pvp_snapshot']())
             f['pvp_reject'](stale); f['pvp_reject'](data)
             for key,value in [('location','Elsewhere'),('pk','1'),('hitpoints','249'),('alive','0'),('locked','1'),('pvpflag',years_from_now()),('gold','90'),('experience','999'),('boughtroomtoday','1')]:
-                data=f['pvp_form'](); prior=f['pvp_snapshot']()[1][key]; f['patch'](f['target'],**{key:value}); f['pvp_reject'](data)
-                # Even a newly issued form cannot reinterpret the original encounter.
-                fresh=f['pvp_form'](); f['pvp_reject'](fresh)
-                f['patch'](f['target'],**{key:prior})
-            # Explicit repair restores continuation. Request-selected enemy/result cannot bypass it.
+                data=f['pvp_form'](); before=f['pvp_snapshot'](); f['patch'](f['target'],**{key:value}); changed=f['pvp_snapshot'](); self.assertEqual(value,changed[1][key])
+                # The round goes on against the opponent as they were attacked (maintenance task 54b), from the form drawn before
+                # the change and from a new one. It asks nothing of their account and writes nothing to it.
+                for form in [lambda: data,f['pvp_form']]:
+                    held=f['decode'](f['pvp_snapshot']()[0]['badguy']); code,body=f['request']('pvp.php?op=fight',form()); self.assertEqual(200,code,body[:3000]); after=f['pvp_snapshot']()
+                    self.assertEqual(changed[1:],after[1:]); self.assertEqual('9',after[0]['playerfights']); now=f['decode'](after[0]['badguy'])
+                    self.assertEqual(40,held['enemies'][0].pop('creaturehealth')-now['enemies'][0].pop('creaturehealth')); self.assertEqual(held,now)
+                f['patch'](f['target'],**{key:before[1][key]})
+            # Request-selected enemy/result cannot stand in for the stored fight.
             data=f['pvp_form'](); self.assertEqual(200,f['request']('pvp.php?op=fight',data)[0])
             for path in ['pvp.php?op=fight&victory=1','pvp.php?op=fight&newtarget=2','pvp.php?op=fight&skill=godmode','pvp.php?op=result']:
                 before=f['pvp_snapshot'](); self.assertEqual(400,f['request'](path)[0]); self.assertEqual(before,f['pvp_snapshot']())

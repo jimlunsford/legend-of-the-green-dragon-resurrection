@@ -421,6 +421,8 @@ if ($op != "newtarget") {
 					if ($session['user']['hitpoints']<=0){
 						$defeat=true;
 						$victory=false;
+						// The foes this loop has not reached join the ones it has, as the round left them (maintenance task 54b).
+						$verynewenemies += $newenemies;
 						break;
 					}else if(!$leaderisdead) {
 						$defeat=false;

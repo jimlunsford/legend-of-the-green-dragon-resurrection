@@ -84,8 +84,8 @@ function pvplist($location=false,$link=false,$extra=false,$sql=false){
 		rawoutput("<td>");
 		if ($row['clanshort']>"" && $row['clanrank'] > CLAN_APPLICANT) {
 			output_notl("%s&lt;`2%s%s&gt;`0 ",
-					$clanrankcolors[$row['clanrank']], $row['clanshort'],
-					$clanrankcolors[$row['clanrank']], true);
+					$clanrankcolors[(int)ceil($row['clanrank']/10)] ?? '', $row['clanshort'],
+					$clanrankcolors[(int)ceil($row['clanrank']/10)] ?? '', true);
 		}
 		output_notl("`@%s`0", $row['name']);
 		rawoutput("</td>");

@@ -1676,3 +1676,23 @@ ready to evaluate you.", "`bYou have defeated %s`0!`b`n" and the line about the 
 | "You have defeated Dwiredan!" and the line about the final blow | In red | The same | In the text color, the name in its own | The box says it in its heading's color | `test_training_page_http.py` |
 | Your own card after a master's fight, on a phone | The skins' | At the hit points the fight ended with | Not shown: the master made you whole again, and the header says so | The way on is on the first screen | `test_ui_battle.py`, `tests/browser/healer_and_yard.py` |
 | The menu of a page that opens with a fight won, or with what the healer did, at 900px and below | The skins' | Over the story; after a win in the forest, at 600px and below, under it | Under the story | What to do next is on the first screen, and the page no longer jumps when a fight ends | `test_ui_battle.py` |
+
+### Maintenance task 54b: a player's fight goes on to its end
+
+The last of four tasks on the fight (`docs/history/maintenance/MAINT54B-20261224.md`). The version stays `1.2.0-dev`. No
+setting, schema, row or upgrade step changes. Who may be attacked, the reservation, the daily fights, what a win and a loss take
+and pay but for the second and third row below, every roll and their order, and the words of the mail, the news and the help do
+not change. Nor does any check on a player's fight get weaker, but for the one that stopped it, the first row.
+
+**A host with a translation of its own**: one text is new, in the `badnav` namespace: "Your navs are corrupted, please return to
+the fight.". Its link's words, "Return to the fight", are looked up there too.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A fight with a player who signs in during it | It went on to its end | It stopped: every later round was refused, and the fight stayed stored | It goes on to its end, against the opponent as they were attacked; the first press works on a page from before they signed in, and a fight stored by 1.1.0 goes on after an upgrade | The game's own rule, in the first answer of its help's "Specific and Technical Questions": whoever starts a fight has to finish it, though the opponent may be playing by then | `test_player_fight_http.py`, `test_web_application.py`, `PvpStateTest` |
+| The experience a win takes from an opponent who has less than that by then, a Dragon's slayer for one | The whole share, taken from a column that holds no number below zero | As above | What they have left, and no more. The mail, the debug log and the account say that number; the winner's share is as it was | A win must be able to end the fight | `test_player_fight_http.py` |
+| An opponent whose account is gone by the end | The fight ended; a letter was written to nobody, and a loss said "This player has leveled down!!!" | As above | The fight ends, won or lost: nobody is taken from, paid or written to, and nothing is said of a level | There is nobody there | `test_player_fight_http.py` |
+| A clan's members on the list of players to attack, in the fields and in the inn | The brackets around the clan's short name with no color: the list looked the color up by the rank itself, 10, 20, 30 or 31, in a list of five | An empty page with status 500, as soon as a member, an officer or a leader stood on it | The brackets in the color of the rank, as the chat has them; in none for a rank the game does not know | An error in the player's way | `test_player_fight_http.py` |
+| A loss to several foes with "Give each foe's experience as it falls" on (`instantexp`, off by default) | The news named a foe that had fallen, or none: `battle.php` handed over only the ones that fell before the first one standing | The page and the news named a fallen foe, and the ones left out had no card | The page and the news name the foe that struck the last blow, every foe has its card, and each says its own last words | The one who won is named | `test_fight_page_http.py` |
+| A lost torment, with the same setting on | "You have been defeated by !!!", with no name | An error page, and nothing saved | The loss, saved, with the torment's name on the page and in the news | An error in the player's way | `test_fight_page_http.py` |
+| The page for lost links, "Your Navs Are Corrupted", while a fight is stored that can go on | No word of the fight | The same | Its one link leads back to the fight, and it says so: "Your navs are corrupted, please return to the fight." | As a refusal during a fight does, since maintenance task 52 | `test_fight_page_http.py` |
