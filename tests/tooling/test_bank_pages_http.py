@@ -802,7 +802,8 @@ class BankPagesHttpTests(unittest.TestCase):
         self.assertTrue(found[2]['you'])
         self.assertIn('in the Shades', found[3]['line'])
         self.assertIn('rz-who-dead', found[3]['classes'])
-        self.assertEqual(f'bio.php?char={corwin}&ret=inn.php', re.sub(r'&c=[0-9-]+', '', found[0]['link']))
+        # A name leads to that player's page, whose way back is Dag (maintenance task 60; until then the inn).
+        self.assertEqual(f'bio.php?char={corwin}&ret=runmodule.php%3Fmodule%3Ddag', re.sub(r'&c=[0-9-]+', '', found[0]['link']))
         self.assertIn('"Well, it be lookin like ye have 250 gold on yer head currently.', block(body, 'rz-lead'))
         self.assertNotIn('5,000', body)
         self.assertRegex(body, r'<a href="runmodule\.php\?module=dag&amp;op=list&amp;sort=bounty" aria-current="true">By Bounty</a>')
@@ -817,9 +818,9 @@ class BankPagesHttpTests(unittest.TestCase):
         # A name leads to that player's page.
         link = people(self.table(client))[0]['link']
         bio = self.page(client.request(link), 200, 'Yeoman Zqorwin')
-        # Its way back is the inn: a player's page does not take Dag's address to return to.
-        self.assertRegex(bio, r'href="inn\.php\?c=[0-9-]+"')
-        self.assertNotRegex(bio, r'href="runmodule\.php\?module=dag')
+        # Its way back is Dag, not the inn (maintenance task 60).
+        self.assertRegex(bio, r'href="runmodule\.php\?module=dag&(?:amp;)?c=[0-9-]+"')
+        self.assertNotRegex(bio, r'href="inn\.php')
 
     def test_the_form_and_his_talk(self):
         client = self.customer('Reader', gold=1457)
@@ -1007,7 +1008,7 @@ class BankPagesHttpTests(unittest.TestCase):
         self.bounty(client.acctid, 100)
         self.table(client)
         self.assertEqual(sorted(['inn.php', 'runmodule.php?module=dag&op=finalize', 'runmodule.php?module=dag&op=list&sort=bounty', 'runmodule.php?module=dag&op=list&sort=level',
-                                 f'bio.php?char={corwin}&ret=inn.php', f'bio.php?char={client.acctid}&ret=inn.php']), self.allowed(client))
+                                 f'bio.php?char={corwin}&ret=runmodule.php%3Fmodule%3Ddag', f'bio.php?char={client.acctid}&ret=runmodule.php%3Fmodule%3Ddag']), self.allowed(client))
         # A page that answers a press also keeps that press's own address, for the same form sent again.
         self.set_bounty(client, 'Zqo', '450')
         self.assertEqual(['runmodule.php?module=dag', 'runmodule.php?module=dag&op=finalize', 'runmodule.php?module=dag&op=finalize&subfinal=1'], self.allowed(client))

@@ -73,7 +73,11 @@ function cedrikspotions_dohook($hookname,$args){
 		$act = httpget("act");
 		if($op=="bartender" && $act == "") {
 			addnav_notl(sanitize(getsetting("barkeep","`tCedrik")));
-			addnav("Gems","runmodule.php?module=cedrikspotions&op=gems");
+			// What it is and what one costs, in place of 1.1.2's "Gems" (maintenance task 60); no price where they differ.
+			$price = cedrikspotions_one_price();
+			if ($price === null) addnav("G?Magic Elixirs","runmodule.php?module=cedrikspotions&op=gems");
+			elseif ($price === 1) addnav("G?Magic Elixirs, 1 Gem Each","runmodule.php?module=cedrikspotions&op=gems");
+			else addnav(array("G?Magic Elixirs, %s Gems Each", number_format($price)),"runmodule.php?module=cedrikspotions&op=gems");
 		}
 		break;
 	case "newday-runonce":
@@ -96,12 +100,27 @@ function cedrikspotions_dohook($hookname,$args){
 function cedrikspotions_run(){
     global $session;
     require_once 'lib/player_mutation.php';
+    require_once 'lib/shop_view.php';
+    $barkeep = getsetting("barkeep","`tCedrik");
+    // One elixir's button (maintenance task 60): its wish, and the price it said.
+    $drink = 0;
+    $shown = '';
     if ($_SERVER['REQUEST_METHOD'] === 'POST' || isset($_POST['gemcount'])) {
-        resurrection_consume_action('cedrik-purchase',(string)$session['user']['acctid']);
+        // A scope of its own for each button, bound to its price; the box for more keeps the one it had.
+        $one = $_POST['drink'] ?? null;
+        if (is_string($one) && preg_match('/\A[1-5]\z/', $one)) {
+            $drink = (int)$one;
+            $shown = resurrection_shop_price_shown('cedrik-drink-'.$drink);
+            try { $shown = (string)cedrikspotions_price($drink); } catch (DomainException $error) {}
+            resurrection_shop_consume('cedrik-drink-'.$drink, cedrikspotions_context($drink, $shown),
+                static function () use ($drink, $barkeep): void { cedrikspotions_why($drink, $barkeep); });
+        } else {
+            resurrection_shop_consume('cedrik-purchase', (string)$session['user']['acctid'], static function (): void {});
+        }
         try {
             $wish=\Resurrection\Http\Input::integer($_POST,'wish',0,1);
             $quantity=\Resurrection\Http\Input::integer($_POST,'gemcount',0,1);
-            if ($wish>5 || $wish<1 || $quantity<1 || $quantity>2147483647) throw new InvalidArgumentException();
+            if ($wish>5 || $wish<1 || $quantity<1 || $quantity>2147483647 || ($drink && $wish !== $drink)) throw new InvalidArgumentException();
         } catch (InvalidArgumentException $error) { cedrikspotions_refuse(400, 'Invalid potion request. Nothing was changed.'); }
         $availability=[1=>'ischarm',2=>'ismax',3=>'istemp',4=>'isforget',5=>'istrans'];
         if (!get_module_setting($availability[$wish],'cedrikspotions')) cedrikspotions_refuse(400, 'Potion unavailable. Nothing was changed.');
@@ -110,168 +129,27 @@ function cedrikspotions_run(){
 	$op = httpget("op");
 	$iname = getsetting("innname", LOCATION_INN);
 	tlschema("inn");
-	page_header($iname);
-	rawoutput(resurrection_presentation("violet"));
+	if ($op=="gems") page_header("Magic Elixirs");
+	else {
+		page_header($iname);
+		rawoutput(resurrection_presentation("violet"));
+	}
 	tlschema();
-	$barkeep = getsetting("barkeep","`tCedrik");
-	$mincost = 0;
-	$maxcost = 0;
-	$cost = 0;
+	if($op!="gems"){
+		rawoutput("</span>");
+		page_footer();
+	}
 	$gemcount = httppost('gemcount');
-	if ($gemcount == "") {
-		if(get_module_setting("random")) {
-			$cost =get_module_setting("randcost");
-		} else {
-			if (get_module_setting("ischarm")) {
-				$cm = get_module_setting("charmcost");
-				if ($mincost==0 || $cm < $mincost) $mincost = $cm;
-				if ($maxcost==0 || $cm > $maxcost) $maxcost = $cm;
-			}
-			if (get_module_setting("ismax")) {
-				$cm = get_module_setting("maxcost");
-				if ($mincost==0 || $cm < $mincost) $mincost = $cm;
-				if ($maxcost==0 || $cm > $maxcost) $maxcost = $cm;
-			}
-			if (get_module_setting("istemp")) {
-				$cm = get_module_setting("tempcost");
-				if ($mincost==0 || $cm < $mincost) $mincost = $cm;
-				if ($maxcost==0 || $cm > $maxcost) $maxcost = $cm;
-			}
-			if (get_module_setting("isforget")) {
-				$cm = get_module_setting("forgcost");
-				if ($mincost==0 || $cm < $mincost) $mincost = $cm;
-				if ($maxcost==0 || $cm > $maxcost) $maxcost = $cm;
-			}
-			if (get_module_setting("istrans")) {
-				$cm = get_module_setting("transcost");
-				if ($mincost==0 || $cm < $mincost) $mincost = $cm;
-				if ($maxcost==0 || $cm > $maxcost) $maxcost = $cm;
-			}
-			if ($mincost == $maxcost) $cost = $mincost;
-		}
-	}
-
-	if (!get_module_setting("random")){
-		switch ($wish){
-		case 1:
-			$cost = get_module_setting("charmcost");
-			break;
-		case 2:
-			$cost = get_module_setting("maxcost");
-			break;
-		case 3:
-			$cost = get_module_setting("tempcost");
-			break;
-		case 4:
-			$cost = get_module_setting("forgcost");
-			break;
-		case 5:
-			$cost = get_module_setting("transcost");
-			break;
-		}
-	}else{
-		$cost = get_module_setting("randcost");
-	}
-
-	if($op=="gems"){
-		if ($gemcount==""){
-			if (get_module_setting("random") || $mincost == $maxcost) {
-				output("\"`%You have gems, do ya?`0\" %s`0 asks.  \"`%Well, I'll make you a magic elixir for `^ %s %s`%!`0\"",$barkeep,$cost, translate_inline($cost == 1?"gem" : "gems"));
-			} else {
-				output("\"`%You have gems, do ya?`0\" %s`0 asks.  \"`%Well, I'll make you a magic elixir for between `^%s and %s gems`%, depending on which one you want!`0\"",$barkeep,$mincost, $maxcost);
-			}
-			output_notl("`n`n");
-			// Phase 6 task 8 (S5): the question labels the gem count, and each wish's label holds its radio button.
-			resurrection_label_open('cedrik-gemcount');
-			output("Give him how many gems?");
-			resurrection_label_close();
-			$give = translate_inline("Give");
-			$link = appendcount("runmodule.php?module=cedrikspotions&op=gems");
-			addnav("", $link);
-			rawoutput("<form action='$link' method='POST'>");
-            rawoutput(resurrection_action_fields('cedrik-purchase',(string)$session['user']['acctid']));
-			rawoutput("<input name='gemcount'".resurrection_control_id('cedrik-gemcount')." value='0'>");
-			rawoutput("<input type='submit' class='button' value='$give'>");
-			output("`nAnd what do you wish for?`n");
-			if (get_module_setting("ischarm") == 1) {
-				output_notl("`0");
-				rawoutput("<label><input type='radio' name='wish' value='1' checked>");
-				output("Charm");
-				if ($mincost != $maxcost) {
-					$cm = get_module_setting("charmcost");
-					output("(%s %s for %s charm)", $cm, translate_inline($cm==1?"gem":"gems"), get_module_setting("charmgain"));
-				}
-				output_notl("`0");
-				rawoutput("</label>");
-				output_notl("`n");
-			}
-			if (get_module_setting("ismax") == 1) {
-				output_notl("`0");
-				rawoutput("<label><input type='radio' name='wish' value='2'>");
-				output("Vitality");
-				if ($mincost != $maxcost) {
-					$cm = get_module_setting("maxcost");
-					$hm = get_module_setting("vitalgain");
-					$hptype = "permanent";
-					if (!get_module_setting("carrydk") ||
-							(is_module_active("globalhp") &&
-							 !get_module_setting("carrydk", "globalhp")))
-						$hptype = "temporary";
-					$hptype = translate_inline($hptype);
-
-					output("(%s %s for %s %s max %s)", $cm,
-							translate_inline($cm==1?"gem":"gems"), $hm,
-							$hptype,
-							translate_inline($hm==1?"hitpoint":"hitpoints"));
-				}
-				output_notl("`0");
-				rawoutput("</label>");
-				output_notl("`n");
-			}
-			if (get_module_setting("istemp") == 1) {
-				output_notl("`0");
-				rawoutput("<label><input type='radio' name='wish' value='3'>");
-				output("Health");
-				if ($mincost != $maxcost) {
-					$cm = get_module_setting("tempcost");
-					$hm = get_module_setting("tempgain");
-					output("(%s %s for %s %s)", $cm, translate_inline($cm==1?"gem":"gems"), $hm, translate_inline($hm == 1? "hitpoint":"hitpoints"));
-				}
-				output_notl("`0");
-				rawoutput("</label>");
-				output_notl("`n");
-			}
-			if (get_module_setting("isforget") == 1) {
-				output_notl("`0");
-				rawoutput("<label><input type='radio' name='wish' value='4'>");
-				output("Forgetfulness");
-				if ($mincost != $maxcost) {
-					$cm = get_module_setting("forgcost");
-					output_notl("(%s %s)", $cm, translate_inline($cm==1?"gem":"gems"));
-				}
-				output_notl("`0");
-				rawoutput("</label>");
-				output_notl("`n");
-			}
-			if (get_module_setting("istrans") == 1) {
-				output_notl("`0");
-				rawoutput("<label><input type='radio' name='wish' value='5'>");
-				output("Transmutation");
-				if ($mincost != $maxcost) {
-					$cm = get_module_setting("transcost");
-					output_notl("(%s %s)", $cm, translate_inline($cm==1?"gem":"gems"));
-				}
-				output_notl("`0");
-				rawoutput("</label>");
-				output_notl("`n");
-			}
-			rawoutput("</form>");
-		}else{
+	// What just happened: its headline, what the game printed while it was carried out, and what was gained.
+	$done = null;
+	if ($gemcount != ""){
             $gemcount=$quantity;
             try { $cost = cedrikspotions_price((int)$wish); }
             catch (DomainException $error) { cedrikspotions_refuse(400, 'Invalid potion cost. Nothing was changed.'); }
+            $heard = '';
             try {
-                resurrection_player_mutation(function () use ($gemcount,$cost,$wish,$barkeep) {
+                $heard = resurrection_village_heard(function () use ($gemcount,$cost,$wish,$barkeep,$drink,$shown,&$done) {
+                $done = resurrection_player_mutation(function () use ($gemcount,$cost,$wish,$barkeep,$drink,$shown) {
                     global $session;
                     require_once 'lib/typed_editor.php';
                     $schema=\Resurrection\Http\SettingDescriptor::declare(cedrikspotions_getmoduleinfo()['settings']);
@@ -285,7 +163,11 @@ function cedrikspotions_run(){
                     $available=[1=>'ischarm',2=>'ismax',3=>'istemp',4=>'isforget',5=>'istrans'];
                     if ((string)get_module_setting($available[$wish],'cedrikspotions')!=='1') throw new DomainException('Potion unavailable.');
                     $cost=cedrikspotions_price((int)$wish);
+                    // The price the button said is the price paid, and one press is one elixir.
+                    if ($drink && ((string)$cost !== $shown || $gemcount !== $cost)) throw new DomainException('Potion repriced.');
+                    $done = ['headline' => 'none', 'gains' => []];
 			if ($gemcount>$session['user']['gems']){
+				$done['headline'] = 'short';
 				output("%s`0 stares at you blankly.",$barkeep);
 				output("\"`%You don't have that many gems, `bgo get some more gems!`b`0\" he says.");
 			}else{
@@ -305,6 +187,7 @@ function cedrikspotions_run(){
 					$session['user']['gems']-=$gemcount;
 					switch($wish){
 					case 1:
+						$done = ['headline' => 'A Charm Elixir', 'gains' => [['charm', $strength*get_module_setting("charmgain"), 'charm']]];
 						$session['user']['charm'] += ($strength *
 								get_module_setting("charmgain"));
 						output("`&You feel charming!");
@@ -316,6 +199,7 @@ function cedrikspotions_run(){
 						$potiontype = "charm";
 						break;
 					case 2:
+						$done = ['headline' => 'A Vitality Elixir', 'gains' => [['hitpoints', $strength*get_module_setting("vitalgain"), 'max hitpoints']]];
 						$session['user']['maxhitpoints'] +=
 							($strength*get_module_setting("vitalgain"));
 						$session['user']['hitpoints'] +=
@@ -339,6 +223,7 @@ function cedrikspotions_run(){
 								($strength * get_module_setting("vitalgain")));
 						break;
 					case 3:
+						$done = ['headline' => 'A Health Elixir', 'gains' => [['hitpoints', $strength*get_module_setting("tempgain"), 'temporary hitpoints']]];
 						if ($session['user']['hitpoints'] <
 								$session['user']['maxhitpoints'])
 							$session['user']['hitpoints'] =
@@ -354,6 +239,7 @@ function cedrikspotions_run(){
 						$potiontype = "health";
 						break;
 					case 4:
+						$done = ['headline' => 'A Forgetfulness Elixir', 'gains' => []];
 						$session['user']['specialty']="";
 						output("`&You feel completely directionless in life.");
 						output("You should rest and make some important decisions about your life!");
@@ -361,6 +247,7 @@ function cedrikspotions_run(){
 						$potiontype = "forgetfulness";
 						break;
 					case 5:
+						$done = ['headline' => 'A Transmutation Elixir', 'gains' => []];
 						$session['user']['race']=RACE_UNKNOWN;
 						output("`@You double over retching from the effects of transformation potion as your bones turn to gelatin!`n");
 						output("`^(Your race has been reset and you will be able to chose a new one tomorrow.)");
@@ -388,15 +275,232 @@ function cedrikspotions_run(){
                     }
                     if ($session['user']['charm']<0 || $session['user']['charm']>4294967295) throw new DomainException('Charm exceeds bounds.');
                     if (isset($session['bufflist']['transmute']['rounds']) && $session['bufflist']['transmute']['rounds']>2147483647) throw new DomainException('Potion duration exceeds bounds.');
+                    return $done;
                 });
-            } catch (DomainException|InvalidArgumentException $error) { cedrikspotions_refuse(400, 'Potion purchase rejected. Nothing was changed.'); }
+                });
+            } catch (DomainException|InvalidArgumentException $error) {
+                if ($drink) cedrikspotions_why($drink, $barkeep, true);
+                cedrikspotions_refuse(400, 'Potion purchase rejected. Nothing was changed.');
+            }
             catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); cedrikspotions_refuse(500, 'Potion purchase was not completed. Nothing was changed.'); }
-		}
-		addnav("I?Return to the Inn","inn.php");
-		villagenav();
 	}
-	rawoutput("</span>");
+	cedrikspotions_page($barkeep, $done, $heard ?? '');
 	page_footer();
+}
+
+/** What one elixir's button is bound to: the price it says, the player and their gems. */
+function cedrikspotions_context(int $wish, string $price): string {
+    global $session;
+    return resurrection_shop_context($price, [$wish, (string)$session['user']['acctid'], (string)$session['user']['gems']]);
+}
+
+/** The five elixirs: the setting that offers each, and its name, in 1.1.2's order. */
+function cedrikspotions_potions(): array {
+    return [1=>['ischarm','Charm'], 2=>['ismax','Vitality'], 3=>['istemp','Health'], 4=>['isforget','Forgetfulness'], 5=>['istrans','Transmutation']];
+}
+
+/** The one price of every elixir offered, for his menu's line, or null where they differ, none is offered or a price cannot be read. */
+function cedrikspotions_one_price(): ?int {
+    $prices = [];
+    foreach (cedrikspotions_potions() as $wish => [$setting]) {
+        if (get_module_setting($setting, 'cedrikspotions') != 1) continue;
+        try { $prices[] = cedrikspotions_price($wish); }
+        catch (DomainException $error) { return null; }
+    }
+    $prices = array_unique($prices);
+    return count($prices) === 1 ? (int)reset($prices) : null;
+}
+
+/** Whether the vitality elixir's hitpoints last until the next Green Dragon: 1.1.2's rule. */
+function cedrikspotions_vitality_temporary(): bool {
+    return !get_module_setting("carrydk") || (is_module_active("globalhp") && !get_module_setting("carrydk", "globalhp"));
+}
+
+/** What one dose does, in one line, from the module's settings. Plain text. */
+function cedrikspotions_line(int $wish): string {
+    $one = static fn (int $count, string $single, string $many): string => $count === 1
+        ? (string)translate_inline($single) : resurrection_shop_format($many, [number_format($count)]);
+    switch ($wish) {
+    case 1: return $one((int)get_module_setting('charmgain'), '1 more charm.', '%s more charm.');
+    case 2:
+        $count = (int)get_module_setting('vitalgain');
+        return cedrikspotions_vitality_temporary()
+            ? $one($count, '1 more max hitpoint, until you slay the Green Dragon.', '%s more max hitpoints, until you slay the Green Dragon.')
+            : $one($count, '1 more max hitpoint, permanent.', '%s more max hitpoints, permanent.');
+    case 3: return $one((int)get_module_setting('tempgain'), 'Heals you completely, then adds 1 hitpoint.', 'Heals you completely, then adds %s hitpoints.');
+    case 4: return (string)translate_inline('You lose your specialty and choose another on your next new day.');
+    case 5:
+        $costs = [];
+        foreach (['atkmod' => ['%s%% less attack', '%s%% more attack'], 'defmod' => ['%s%% less defense', '%s%% more defense']] as $setting => [$less, $more]) {
+            $percent = round(((float)get_module_setting($setting) - 1) * 100, 2);
+            if ($percent != 0) $costs[] = resurrection_shop_format($percent < 0 ? $less : $more, [resurrection_shop_number(abs($percent))]);
+        }
+        $count = (int)get_module_setting('transmuteturns');
+        $sick = $one($count, '1 round', '%s rounds');
+        $with = count($costs) === 2 ? resurrection_shop_format('%s and %s', $costs) : ($costs[0] ?? '');
+        return translate_inline('You lose your race and choose another on your next new day.') . ' '
+            . ($with === '' ? resurrection_shop_format("You're sick for %s.", [$sick]) : resurrection_shop_format("You're sick for %s, with %s.", [$sick, $with]));
+    }
+    return '';
+}
+
+/**
+ * Why a pressed elixir was refused, in the game's words, where one is true now; then the request ends (409, nothing changed,
+ * the way back to the elixirs). Without one this returns, and the refusal is the one any old form gets. Before the press was
+ * spent ($spent false) only this session's own token for this button is answered: the account under it changed.
+ */
+function cedrikspotions_why(int $wish, string $barkeep, bool $spent = false): void {
+    global $session;
+    if (!$spent) {
+        $entry = $_SESSION['actions']['cedrik-drink-'.$wish] ?? null;
+        $token = $_POST['action_token'] ?? null;
+        if (!is_array($entry) || !is_string($token) || !hash_equals((string)($entry['token'] ?? ''), $token)) return;
+    }
+    if (get_module_setting(cedrikspotions_potions()[$wish][0], 'cedrikspotions') != 1) return;
+    try { $price = cedrikspotions_price($wish); }
+    catch (DomainException $error) { return; }
+    if ((int)$session['user']['gems'] < $price) {
+        $lines = [resurrection_shop_words("%s`0 stares at you blankly.", [$barkeep]),
+            resurrection_shop_words("\"`%You don't have that many gems, `bgo get some more gems!`b`0\" he says.")];
+    } elseif (!$spent) {
+        $lines = [(string)translate_inline('Your situation changed. Return to the inn and ask again.', 'inn')];
+    } else {
+        return;
+    }
+    require_once 'lib/inn_economy.php';
+    resurrection_shop_refuse((string)translate_inline('Magic Elixirs', 'inn'), $lines,
+        !empty($session['user']['alive']) ? [(string)translate_inline('Return to the potions'), 'runmodule.php?module=cedrikspotions&op=gems'] : null);
+}
+
+/**
+ * The elixirs (maintenance task 60): after a press the answer, else 1.1.2's line about gems and the price; how many gems you
+ * have; each elixir offered as a row, one press for one, Forgetfulness and Transmutation asking first; and under them 1.1.2's
+ * box, to give him more at once.
+ *
+ * @param array{headline: string, gains: list<array{0: string, 1: int|float, 2: string}>}|null $done
+ */
+function cedrikspotions_page(string $barkeep, ?array $done, string $heard): void {
+    global $session;
+    $random = get_module_setting("random");
+    $mincost = 0;
+    $maxcost = 0;
+    foreach (cedrikspotions_potions() as $wish => [$setting]) {
+        if (!get_module_setting($setting)) continue;
+        $cm = get_module_setting(['', 'charmcost', 'maxcost', 'tempcost', 'forgcost', 'transcost'][$wish]);
+        if ($mincost==0 || $cm < $mincost) $mincost = $cm;
+        if ($maxcost==0 || $cm > $maxcost) $maxcost = $cm;
+    }
+    if ($done !== null) {
+        $headline = ['short' => 'Not Enough Gems', 'none' => 'No Elixir'][$done['headline']] ?? $done['headline'];
+        $gains = [];
+        foreach ($done['gains'] as [$icon, $number, $words]) {
+            if ((int)$number > 0) $gains[] = [$icon, '+'.number_format((int)$number), (string)translate_inline($words)];
+        }
+        // What the game printed stands in the box as it was printed, its colors and its lines.
+        resurrection_shop_answer((string)translate_inline($headline), [], $gains, $done['headline'] === 'short', $heard);
+    } else {
+        if ($random || $mincost == $maxcost) {
+            $cost = $random ? get_module_setting("randcost") : $mincost;
+            $line = resurrection_shop_words("\"`%You have gems, do ya?`0\" %s`0 asks.  \"`%Well, I'll make you a magic elixir for `^ %s %s`%!`0\"",
+                [$barkeep, $cost, translate_inline($cost == 1?"gem" : "gems")]);
+        } else {
+            $line = resurrection_shop_words("\"`%You have gems, do ya?`0\" %s`0 asks.  \"`%Well, I'll make you a magic elixir for between `^%s and %s gems`%, depending on which one you want!`0\"",
+                [$barkeep, $mincost, $maxcost]);
+        }
+        rawoutput(resurrection_shop_story([$line], null, 'rz-inn-story rz-inn-lead'));
+    }
+
+    $gems = (int)$session['user']['gems'];
+    rawoutput('<p class="rz-inn-have">'.resurrection_plain_text($gems === 1 ? translate_inline('You have 1 gem.')
+        : resurrection_shop_format('You have %s gems.', [number_format($gems)])).'</p>');
+
+    $link = appendcount("runmodule.php?module=cedrikspotions&op=gems");
+    $address = "runmodule.php?module=cedrikspotions&op=gems";
+    $rows = [];
+    $offered = [];
+    foreach (cedrikspotions_potions() as $wish => [$setting, $name]) {
+        if (get_module_setting($setting) != 1) continue;
+        $offered[$wish] = $name;
+        $said = (string)translate_inline($name);
+        try { $price = cedrikspotions_price($wish); }
+        catch (DomainException $error) { $price = null; }
+        $side = '';
+        $far = false;
+        if ($price !== null) {
+            $amounts = resurrection_shop_amounts(0, $price);
+            if ($gems < $price) {
+                $far = true;
+                $side = resurrection_shop_short(resurrection_plain_text($amounts), resurrection_shop_missing(0, $price - $gems, false));
+            } else {
+                $asks = $wish === 4 || $wish === 5;
+                $verb = (string)translate_inline('Drink');
+                $press = $asks ? (string)translate_inline('Yes, Drink It') : $verb;
+                $form = cedrikspotions_button($address, $wish, $price, resurrection_shop_face($press, resurrection_plain_text($amounts)),
+                    resurrection_shop_label($asks ? $press.':' : $press, $said, $amounts));
+                if (!$asks) $side = $form;
+                else {
+                    $loses = translate_inline($wish === 4 ? "You'll have no specialty until your next new day, when you choose one."
+                        : "You'll have no race until your next new day, when you choose one.");
+                    if ($wish === 5) {
+                        $count = (int)get_module_setting('transmuteturns');
+                        $loses .= ' '.($count === 1 ? translate_inline("You'll be sick for 1 round.") : resurrection_shop_format("You'll be sick for %s rounds.", [number_format($count)]));
+                    }
+                    $side = '<details class="rz-sure"><summary class="'.resurrection_button_class().'" aria-label="'
+                        .htmlspecialchars(resurrection_shop_label($verb, $said, $amounts), ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8').'">'
+                        .resurrection_shop_face($verb, resurrection_plain_text($amounts)).'</summary><div class="rz-sure-ask"><p>'
+                        .resurrection_plain_text($loses).'</p>'.$form.'</div></details>';
+                }
+            }
+        }
+        $rows[] = resurrection_shop_row(['name' => resurrection_shop_name($said), 'line' => resurrection_plain_text(cedrikspotions_line($wish)), 'side' => $side, 'far' => $far]);
+    }
+    if ($rows !== []) {
+        rawoutput('<div class="rz-bar rz-elixirs">'.resurrection_shop_head((string)translate_inline('And What Do You Wish For?')).resurrection_shop_rows($rows).'</div>');
+        // 1.1.2's box, folded away under the rows: more than one dose at once.
+        addnav("", $link);
+        $give = translate_inline("Give");
+        rawoutput('<details class="rz-atonce"><summary>'.resurrection_plain_text(translate_inline('Give Him More at Once')).'</summary>');
+        rawoutput("<form action='".htmlspecialchars($link, ENT_QUOTES, 'UTF-8')."' method='POST'>");
+        rawoutput(resurrection_action_fields('cedrik-purchase',(string)$session['user']['acctid']));
+        rawoutput('<div class="rz-field">'.resurrection_label_for('cedrik-gemcount', "Give him how many gems?", true));
+        rawoutput("<input name='gemcount'".resurrection_control_id('cedrik-gemcount')." inputmode='numeric' value='0'></div>");
+        rawoutput("<fieldset><legend class='rz-sr'>".resurrection_plain_text(translate_inline('And what do you wish for?')).'</legend>');
+        foreach ($offered as $wish => $name) {
+            rawoutput('<label><input type="radio" name="wish" value="'.$wish.'"'.($wish === 1 ? ' checked' : '').'>');
+            output($name);
+            if ($mincost != $maxcost) {
+                $cm = get_module_setting(['', 'charmcost', 'maxcost', 'tempcost', 'forgcost', 'transcost'][$wish]);
+                $unit = translate_inline($cm==1?"gem":"gems");
+                if ($wish === 1) output("(%s %s for %s charm)", $cm, $unit, get_module_setting("charmgain"));
+                elseif ($wish === 2) {
+                    $hm = get_module_setting("vitalgain");
+                    $hptype = translate_inline(cedrikspotions_vitality_temporary() ? "temporary" : "permanent");
+                    output("(%s %s for %s %s max %s)", $cm, $unit, $hm, $hptype, translate_inline($hm==1?"hitpoint":"hitpoints"));
+                } elseif ($wish === 3) {
+                    $hm = get_module_setting("tempgain");
+                    output("(%s %s for %s %s)", $cm, $unit, $hm, translate_inline($hm == 1? "hitpoint":"hitpoints"));
+                } else output_notl("(%s %s)", $cm, $unit);
+            }
+            output_notl("`0");
+            rawoutput("</label>");
+        }
+        rawoutput('</fieldset><button type="submit" class="'.resurrection_button_class().'" data-rz-once>'.resurrection_plain_text($give).'</button></form></details>');
+    }
+    addnav(array("Return to %s`0", $barkeep), "inn.php?op=bartender");
+}
+
+/** One elixir's button: a POST with a scope of its own, bound to its price, made last so that it fits the player as saved. */
+function cedrikspotions_button(string $url, int $wish, int $price, string $face, string $label): string {
+    return resurrection_made_last(static function () use ($url): void {
+        if (!is_blocked($url)) addnav('', $url);
+    }, static function () use ($url, $wish, $price, $face, $label): string {
+        global $session;
+        if (is_blocked($url) || empty($session['allowednavs'][$url])) return '';
+        $fields = resurrection_action_fields('cedrik-drink-'.$wish, resurrection_shop_as_saved(static fn (): string => cedrikspotions_context($wish, (string)$price)));
+        return '<form method="POST" action="'.htmlspecialchars($url, ENT_QUOTES, 'UTF-8').'" class="rz-buy">'.$fields
+            .'<input type="hidden" name="drink" value="'.$wish.'"><input type="hidden" name="wish" value="'.$wish.'"><input type="hidden" name="gemcount" value="'.$price.'">'
+            .'<button type="submit" class="'.resurrection_button_class().' rz-ware-button"'.resurrection_button_once().' aria-label="'.htmlspecialchars($label, ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8').'">'.$face.'</button></form>';
+    });
 }
 
 /**

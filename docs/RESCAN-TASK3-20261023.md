@@ -529,8 +529,8 @@ are not listed.
 | `modules/dag/misc_functions.php` | `$s` | 1 | server | A fixed ` ORDER BY` column, chosen by a switch. |
 | `modules/dag/misc_functions.php` | `$t` | 2 | server | Fixed conditions and lists of `(int)` account IDs read from the database. |
 | `modules/dag/misc_functions.php` | `join(",",$ids)` | 3 | server | `(int)` account IDs read from the database (0 when none). |
-| `modules/drinks/dohook.php` | `$hard` | 1 | server | Empty or the fixed `AND harddrink=0`. |
 | `modules/drinks/install.php` | `$row['Field']` | 4 | server | A column name from `SHOW COLUMNS`, used only after matching one of the fixed names. |
+| `modules/drinks/misc_functions.php` | `$hard` | 1 | server | Empty or the fixed `AND harddrink=0`. |
 | `modules/drinks/misc_functions.php` | `implode(',',$sets)` | 1 | server | `db_identifier()` of the drink form's declared columns with placeholders; the values are bound. |
 | `modules/drinks/misc_functions.php` | `implode(',',array_fill(0,count($values),'?'))` | 1 | server | Placeholders; the values are bound. |
 | `modules/drinks/misc_functions.php` | `implode(',',array_map('db_identifier',array_keys($values)))` | 1 | server | `db_identifier()` of the drink form's declared columns (`DrinkInput::parse()`). |

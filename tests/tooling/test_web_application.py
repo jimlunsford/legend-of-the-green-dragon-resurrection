@@ -1719,7 +1719,8 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                 self.query("UPDATE accounts SET superuser=0,gems=100,race='Human',bufflist='a:0:{}' WHERE acctid=?",[player]); call=self._security_client()
                 potion='runmodule.php?module=cedrikspotions&op=gems'; _,body=request(potion)
                 purchase=html.unescape(re.search(r'<form action=[\'\"]([^\'\"]+)',body).group(1))
-                self.assertEqual(200,request(purchase,dict(self._security_fields(body),wish='5',gemcount='10'))[0])
+                # The box for more than one dose; each elixir's row has a form of its own (maintenance task 60).
+                self.assertEqual(200,request(purchase,dict(self._security_fields(body,purchase),wish='5',gemcount='10'))[0])
                 actual=self.query('SELECT gems,bufflist FROM accounts WHERE acctid=?',[player])[0]
                 self.assertEqual('95',actual['gems']); self.assertIn('s:6:"rounds";i:5;',actual['bufflist'])
             finally:
@@ -2057,7 +2058,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         def buy():
             status,body=request(base); self.assertEqual(200,status,body[:1500])
             url=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)',body).group(1))
-            form=dict(self._security_fields(body),wish='5',gemcount='10',rounds='999',atkmod='999',race='Elf')
+            form=dict(self._security_fields(body,url),wish='5',gemcount='10',rounds='999',atkmod='999',race='Elf')
             return url,form,request(url,form)
         try:
             for key,value in {'random':0,'transcost':2,'transmuteturns':2,'atkmod':'.5','defmod':'.75','survive':1}.items(): setting(key,value)
@@ -5074,7 +5075,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
         def buy(wish):
             base='runmodule.php?module=cedrikspotions&op=gems'; _,body=request(base)
             url=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)',body).group(1))
-            status,body=request(url,dict(self._security_fields(body),wish=str(wish),gemcount='10')); self.assertEqual(200,status,body[:1500])
+            status,body=request(url,dict(self._security_fields(body,url),wish=str(wish),gemcount='10')); self.assertEqual(200,status,body[:1500])
         try:
             for carry in [1,0]:
                 self.query('UPDATE accounts SET '+','.join(k+'=?' for k in original if k!='acctid')+' WHERE acctid=?',[*[v for k,v in original.items() if k!='acctid'],player])
@@ -6310,7 +6311,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             # Level 5: expense round(5*(10+ln 5))=58; the 5% bank fee makes 61.
             status,body=request('inn.php?op=room');self.assertEqual(200,status);self.assertIn('58',body);self.assertNotIn('pay=2',html.unescape(body))
             # GET only displays; a forced bank payment with an empty bank is refused, never driven negative.
-            status,body=request('inn.php?op=room&pay=2');self.assertEqual(200,status);self.assertIn("so that's how it is",html.unescape(body));self.assertNotIn('action_token',body)
+            # The bank's address shows the room (maintenance task 60), with his word for it and no bank button.
+            status,body=request('inn.php?op=room&pay=2');self.assertEqual(200,status);self.assertIn("so that's how it is",html.unescape(body));self.assertNotIn('inn.php?op=room&pay=2',html.unescape(body))
             self.assertEqual(400,request('inn.php?op=room&pay=3')[0]);self.assertEqual(before,state())
             q('UPDATE accounts SET goldinbank=1000 WHERE acctid=?',[player]);bank=self._security_fields(request('inn.php?op=room&pay=2')[1],'inn.php?op=room&pay=2')
             q('UPDATE accounts SET goldinbank=0 WHERE acctid=?',[player])
@@ -11696,9 +11698,9 @@ function MODULE_run() {
             self.query('INSERT INTO module_settings(modulename,setting,value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['cedrikspotions',key,str(value)])
         def buy(wish,quantity):
             self._security_allow(player,url); status,body=request(url); self.assertEqual(200,status,body[:1000])
-            form=self._security_fields(body)
             match=re.search(r'<form action=[\'"]([^\'"]+)[\'"] method=[\'"]POST',body)
             actual=html.unescape(match.group(1))
+            form=self._security_fields(body,actual)
             self._security_allow(player,actual)
             post={**form,'wish':str(wish),'gemcount':str(quantity),'cost':'0','randcost':'0'}
             status,body=request(actual,post)
@@ -12882,14 +12884,17 @@ function MODULE_run() {
             body=self._one_way_out(f,status,body,400,'Commentary','Invalid comment.','village.php','Degolburg Square')
             # Every gold payment below: the database refuses the write, the page answers 500.
             with self._refused_write('VillageRefusals','gold',5000):
-                _,inn,_=f['follow'](body,'inn.php'); _,room,_=f['follow'](inn,'inn.php?op=room'); _,pay,_=f['follow'](room,'inn.php?op=room&pay=1')
-                status,body=f['post']('inn.php?op=room&pay=1',self._security_fields(pay,'inn.php?op=room&pay=1'))
+                _,inn,_=f['follow'](body,'inn.php'); _,room,_=f['follow'](inn,'inn.php?op=room')
+                status,body=f['post']('inn.php?op=room&pay=1',self._security_fields(room,'inn.php?op=room&pay=1'))
                 body=self._one_way_out(f,status,body,500,"The Boar's Head Inn",'The room was not rented. Return to the inn and ask again.','inn.php',"The Boar's Head Inn")
                 _,bar,_=f['follow'](body,'inn.php?op=bartender'); _,bribe,_=f['follow'](bar,'inn.php?op=bartender&act=bribe')
                 _,offer,_=f['follow'](bribe,'inn.php?op=bartender&act=bribe&type=gold')
                 action=html.unescape(re.search(r'<form[^>]*action="(inn\.php\?op=bartender&amp;act=bribe&amp;type=gold&amp;amt=\d+)"',offer).group(1))
                 status,body=f['post'](action,self._security_fields(offer,action))
-                body=self._one_way_out(f,status,body,500,"The Boar's Head Inn",'Nothing was paid. Return to the bartender and try again.','inn.php?op=bartender',"The Boar's Head Inn")
+                body=self._one_way_out(f,status,body,500,"The Boar's Head Inn",'Nothing was paid. Return to the bartender and try again.','inn.php?op=bartender','Cedrik the Barkeep')
+                # His page's way out is the inn, not the village (maintenance task 60).
+                self.assertFalse([link for link in f['navs'](body) if link.startswith('village.php')])
+                _,body,_=f['follow'](body,'inn.php')
                 for shop,title in [('weapons.php',"MightyE's Weaponry"),('armor.php','Pegasus Armor')]:
                     _,page,_=f['follow'](village(body),shop)
                     status,body=f['post'](shop+'?op=buy&id=1',self._security_fields(page,shop+'?op=buy&id=1'))
@@ -13265,19 +13270,21 @@ function MODULE_run() {
                 self.assertIn('Listen to',html.unescape(body))
                 # A drink: the bartender's drink form, after the gold went elsewhere.
                 _,bar,_=f['follow'](f['follow'](body,'inn.php')[1],'inn.php?op=bartender')
-                drink,confirm,_=f['follow'](bar,'runmodule.php?module=drinks&act=buy&id=')
-                drink=re.sub(r'&c=[0-9a-z-]+$','',drink); fields=self._security_fields(confirm,drink)
+                drink=html.unescape(re.search(r'<form method="POST" action="(runmodule\.php\?module=drinks[^"]+)"',bar).group(1)); fields=self._security_fields(bar,drink)
                 self.query('UPDATE accounts SET gold=0 WHERE acctid=?',[player])
                 status,body=f['post'](drink,fields)
-                body=refused(status,body,400,inn,'Drink unavailable, limit reached, or insufficient funds.','inn.php?op=bartender',inn)
+                # Refused with the game's own words for it (maintenance task 60), nothing changed, back to the bar.
+                stored=wealth()
+                body=self._one_way_out(f,status,body,409,inn,"You don't have enough money.",'inn.php?op=bartender','Cedrik the Barkeep')
+                self.assertEqual(stored,wealth())
                 self.query('UPDATE accounts SET gold=5000 WHERE acctid=?',[player])
                 # Cedrik's potions: a gem count of 0 typed into the form.
                 _,gems,_=f['follow'](body,'runmodule.php?module=cedrikspotions&op=gems')
                 action=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)[\'"] method=[\'"]POST',gems).group(1))
                 status,body=f['post'](action,self._security_fields(gems,action)|{'wish':'1','gemcount':'0'})
-                body=refused(status,body,400,inn,'Invalid potion request.','runmodule.php?module=cedrikspotions&op=gems',inn)
-                # Dag's bounty: an amount typed as a word.
-                _,body,_=f['follow'](body,'inn.php')
+                body=refused(status,body,400,inn,'Invalid potion request.','runmodule.php?module=cedrikspotions&op=gems','Magic Elixirs')
+                # Dag's bounty: an amount typed as a word. From the elixirs the way out is the bar, then the inn.
+                _,body,_=f['follow'](f['follow'](body,'inn.php?op=bartender')[1],'inn.php')
                 _,dag,_=f['follow'](body,'runmodule.php?module=dag')
                 fields=self._security_fields(dag,'runmodule.php?module=dag&op=finalize')|{'contractname':'Nobody','amount':'ten'}
                 status,body=f['post']('runmodule.php?module=dag&op=finalize',fields)
@@ -14278,8 +14285,8 @@ function MODULE_run() {
                 allow(url); before=snapshot()
                 status,body=request(url)
                 self.assertEqual(200,status)
-                post=fields(body)
                 action=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)[\'"] method=[\'"]POST',body).group(1))
+                post=self._security_fields(body,action)
                 self.assertEqual(before,snapshot())
                 status,_=request(action,{'wish':str(wish),'gemcount':'2'})
                 self.assertEqual(403,status)
@@ -14300,8 +14307,9 @@ function MODULE_run() {
                 self.assertEqual(409,status)
                 self.assertEqual(after,snapshot())
             for invalid in ['-2','0','2e1','99999999999999999999999']:
-                allow(url); status,body=request(url); post=fields(body)
+                allow(url); status,body=request(url)
                 action=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)[\'"] method=[\'"]POST',body).group(1))
+                post=self._security_fields(body,action)
                 before=snapshot(); status,_=request(action,{**post,'wish':'1','gemcount':invalid})
                 self.assertEqual(400,status); self.assertEqual(before,snapshot())
             # Shared real Forest dispatcher: pending event, POST, consumed reward, replay.
@@ -14360,15 +14368,17 @@ function MODULE_run() {
             self.query('UPDATE accounts SET alive=1,hitpoints=100,turns=30,specialinc=? WHERE acctid=?',['',player])
             # Server availability applies even when a forged form selects a hidden potion.
             self.query('UPDATE module_settings SET value=? WHERE modulename=? AND setting=?',['0','cedrikspotions','ischarm'])
-            allow(url); status,body=request(url); post=fields(body)
+            allow(url); status,body=request(url)
             action=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)[\'"] method=[\'"]POST',body).group(1))
+            post=self._security_fields(body,action)
             before=snapshot(); status,_=request(action,{**post,'wish':'1','gemcount':'2'})
             self.assertEqual(400,status); self.assertEqual(before,snapshot())
             self.query('UPDATE module_settings SET value=? WHERE modulename=? AND setting=?',['1','cedrikspotions','ischarm'])
             drink=self.query('SELECT drinkid,costperlevel FROM drinks WHERE harddrink=1 ORDER BY drinkid LIMIT 1')[0]
             url='runmodule.php?module=drinks&act=buy&id='+drink['drinkid']
+            # The drink's address shows the bar (maintenance task 60); the press is that drink's row's form.
             allow(url); before=snapshot(); status,body=request(url)
-            self.assertEqual(200,status); self.assertEqual(before,snapshot()); post=fields(body)
+            self.assertEqual(200,status); self.assertEqual(before,snapshot()); post=self._security_fields(body,url)
             status,_=request(url,{})
             self.assertEqual(403,status)
             status,body=request(url,post)
@@ -14377,10 +14387,13 @@ function MODULE_run() {
             self.assertEqual(int(before['gold'])-level*int(drink['costperlevel']),int(after['gold']))
             allow(url); status,_=request(url,post)
             self.assertEqual(409,status); self.assertEqual(after,snapshot())
+            # The day's hard drinks had since the page was drawn: refused, with the barkeep's words, and nothing changed.
+            allow(url); status,body=request(url); post=self._security_fields(body,url)
             self.query('UPDATE module_userprefs SET value=? WHERE modulename=? AND setting=? AND userid=?',['3','drinks','harddrinks',player])
-            allow(url); status,body=request(url); post=fields(body)
-            status,_=request(url,post)
-            self.assertEqual(400,status); self.assertEqual(after,snapshot())
+            status,body=request(url,post)
+            self.assertEqual(409,status); self.assertIn('had enough of the hard stuff',body); self.assertEqual(after,snapshot())
+            allow(url); status,body=request(url)
+            self.assertEqual(200,status); self.assertNotIn('action="'+html.escape(url)+'"',body)
             url='runmodule.php?module=sethsong'
             allow(url); before=snapshot(); status,body=request(url)
             self.assertEqual(200,status); self.assertEqual(before,snapshot()); post=fields(body)

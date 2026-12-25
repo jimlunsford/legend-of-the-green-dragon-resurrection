@@ -1,17 +1,16 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 require_once __DIR__ . '/../inn_economy.php';
+require_once __DIR__ . '/../inn_view.php';
 $post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 if ($act==""){
-	output("%s`0 looks at you sort-of sideways like.",$barkeep);
-	output("He never was the sort who would trust a man any farther than he could throw them, which gave dwarves a decided advantage, except in provinces where dwarf tossing was made illegal.");
-	output("%s`0 polishes a glass, holds it up to the light of the door as another patron opens it to stagger out into the street.",$barkeep);
-	output("He then makes a face, spits on the glass and goes back to polishing it.");
-	output("\"`%What d'ya want?`0\" he asks gruffly.");
+	// His drinks, how drunk you are, what else he has, then his talk (maintenance task 60).
 	addnav_notl(sanitize($barkeep));
-	addnav("Bribe","inn.php?op=bartender&act=bribe");
+	addnav("B?Bribe Him to Talk","inn.php?op=bartender&act=bribe");
 	addnav("Drinks");
 	modulehook("ale", array());
+	rawoutput(resurrection_inn_else((string)$barkeep));
+	resurrection_inn_talk((string)$barkeep);
 }elseif ($act=="bribe"){
 	$g1 = $session['user']['level']*10;
 	$g2 = $session['user']['level']*50;

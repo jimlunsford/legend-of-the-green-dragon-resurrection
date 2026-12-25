@@ -1941,3 +1941,61 @@ their colors after that. No longer asked for: "`bTransfer Money`b:", "`bConfirm 
 | A bounty's form | Not bound to its cost | A one-use token | Bound to the fee its page said, the gold and the day's count; a row's button to its player, amount and cost | A press does what its button said, or nothing | The same |
 | Dag's refusals and no bounties left | His line alone, on a page of its own | The same | At the top of his page, with what was typed still in the boxes; with none left, his line in the form's place | No dead ends | The same |
 | The stables after a sale (task 58) | (the Examine pages) | The sold animal's worth came off every price under the answer, and the first press was refused | The prices of a player with no animal | A fault of task 58 | `test_shop_pages_http.py` |
+
+### Maintenance task 60: the inn, its drinks and its rooms
+
+The seventh task of "The Village and Its Players" (`docs/history/maintenance/MAINT60-20261225.md`), as drawn and approved by Jim on
+2026-12-22 and 2026-12-23: the inn, the barkeep, his drinks and elixirs, the dwarves' bar and a room. The version stays
+`1.2.0-dev`. No setting, schema or upgrade step changes. What a drink, an elixir and a room cost and do, the limits, the odds and
+the order of what they change do not change, but for one thing: a drink writes 1.1.2's debug log line again. No line of the
+game's story is gone. A form is now bound to the price its button says, and a refused press says why.
+
+**A host with a translation of its own**: under `inn` these are new: "Converse with Patrons", "Get a Room (Log Out)", "Things to
+Do" (modules still add their links under "Things to do", whose translation no longer shows), "%s the Barkeep", "A Room for the
+Night", "B?Bribe Him to Talk", "What Else He Has", "Magic Elixirs", "Sleep here and it's far harder for anyone to attack you than
+in the fields. Taking the room logs you out.", "Take the Room", "%s gold", "%s short", "Pay from the Bank, %s Gold", "%s more, for
+the transaction.", "%s gold more, for the transaction.", "Go to Your Room", "Not Enough Gold", "Return to the room", "Return to the
+bartender" and "Your situation changed. Return to the inn and ask again.". Under `module-drinks`: "Drinks", "Drink", "%s gold",
+"%s short", "%s%% more attack", "%s%% less attack" (the same two of "damage" and "defense"), "%s and %s", "all day", "for 1 round",
+"for %s rounds", "%s %s.", "%s %s, and foes who hit you are hurt back.", "Foes who hit you are hurt back %s.", "heal you", "hurt
+you", "heal or hurt you", "Heals you.", "Hurts you.", "add a forest fight", "add forest fights", "cost a forest fight", "cost
+forest fights", "add or cost a forest fight", "add or cost forest fights", "Adds a forest fight.", "Adds forest fights.", "Costs a
+forest fight.", "Costs forest fights.", "May %s.", "May %s or %s.", "May %s, or %s.", "May %s, and may %s.", "Nothing is on tap
+here today.", "%s of 100.", "Not Enough Gold", "Go Back to Talking to %s" and "Return to the bar". Under `module-cedrikspotions`:
+"G?Magic Elixirs", "G?Magic Elixirs, 1 Gem Each", "G?Magic Elixirs, %s Gems Each", "Return to %s`0", "Return to the potions", "You
+have 1 gem.", "You have %s gems.", "And What Do You Wish For?", "Drink", "Yes, Drink It", "1 gem", "%s gems", "%s short", "1 more
+charm.", "%s more charm.", "1 more max hitpoint, permanent.", "%s more max hitpoints, permanent.", "1 more max hitpoint, until you
+slay the Green Dragon.", "%s more max hitpoints, until you slay the Green Dragon.", "Heals you completely, then adds 1 hitpoint.",
+"Heals you completely, then adds %s hitpoints.", "You lose your specialty and choose another on your next new day.", "You lose your
+race and choose another on your next new day.", "%s%% less attack", "%s%% more attack", "%s%% less defense", "%s%% more defense",
+"%s and %s", "1 round", "%s rounds", "You're sick for %s.", "You're sick for %s, with %s.", "You'll have no specialty until your
+next new day, when you choose one.", "You'll have no race until your next new day, when you choose one.", "You'll be sick for 1
+round.", "You'll be sick for %s rounds.", "Give Him More at Once", "Not Enough Gems", "No Elixir", "A Charm Elixir", "A Vitality
+Elixir", "A Health Elixir", "A Forgetfulness Elixir", "A Transmutation Elixir", "charm", "max hitpoints" and "temporary
+hitpoints". The game's own lines are looked up as they were, with 1.1.2's color codes; the story loses its colors after that.
+No longer asked for: "Converse with patrons", "Get a room (log out)", "Bribe", "Gems", the drinks' " ?%s  (`^%s`0 gold)", "Buy %s
+for %s gold?", "Buy", "Give him %s gold", "Pay %s gold from bank", "Go to room" and "Go back to talking to %s`0".
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The inn's menu | "Things to do" and "Other", "Get a room (log out)" over the group | The same | One group, "Things to Do", labels in title case, "Get a Room (Log Out)" last; every key the same; on a phone two across | Jim's decision of 2026-12-22, as drawn | `test_inn_pages_http.py`, `tests/browser/inn.py` |
+| The inn's story | In the inn's violet | The same | Whole, in the page's text color; the lost charm point keeps its red; the hooks' words their own | As drawn, and as the village has it | `test_inn_pages_http.py` |
+| The barkeep's page | His talk, then a menu with "Bribe", "Gems" and the drinks | The same | "Cedrik the Barkeep": the drinks as rows, how drunk you are, "What Else He Has", then his talk; the inn beside the title, no village | What a player comes for first | `test_inn_pages_http.py`, `test_talk_http.py` |
+| A drink | A link "Ale  (80 gold)" that bought it | Since `1.0.0` the link led to "Buy Ale for 80 gold?" and a "Buy" button | One press on the row; the old address shows the bar | One press, with the check that came with `1.0.0` | `test_inn_pages_http.py`, `test_web_application.py` |
+| What a drink does | Not said | Not said | One line on its row, written from the drink's row in the database; "may" for a chance, no odds | So that nobody drinks blind, a host's drinks too | `DrinkLineTest.php`, `test_inn_pages_http.py` |
+| How drunk you are | "You now feel almost drunk." | The same | The same, with "33 of 100." once above 0 | The number was nowhere | `test_inn_pages_http.py` |
+| "Pounding your fist on the bar, you demand another drink" | Before what he poured, and before the line about no money | Nowhere | Back in both places, and with "but Cedrik continues to clean the glass ..." in the rows' place when you are too drunk | The port lost it | `test_inn_pages_http.py` |
+| "You don't have enough money. How can you buy %s ..." | The answer to a drink you could not pay for | "Drink unavailable, limit reached, or insufficient funds." | The answer to the quiet link of such a drink, and a refused press | The port lost it | `test_inn_pages_http.py` |
+| The line about the day's hard drinks | Meant once; it printed nothing (misnamed variables) | Twice, the second time with a raw "{barkeep}" | Once, with his name | A fault | `test_inn_pages_http.py` |
+| After a drink | What he poured, "Return to the Inn", "Go back to talking to Cedrik", the village | The same | The answer at the top (the drink's name, his words, "+10" "You feel healthy!"), the drinks as they are now, "Go Back to Talking to Cedrik"; the inn beside the title | What just happened, and what you can do next | `test_inn_pages_http.py` |
+| The debug log | "spent 80 on Ale" | Nothing | "spent 80 on Ale" again, in the purchase's transaction | The port lost it | `test_inn_pages_http.py` |
+| The dwarves' bar | The story, then drinks in the menu; after a drink its title with "Return to the Bar" | The same | The rows, then the story; "Nothing is on tap here today." with none; after a drink its rows and "Return to the Bar", the village as the way out | The same page for every bar | `test_inn_pages_http.py` |
+| "Gems" | A link under Cedrik's name | The same | "Magic Elixirs, 2 Gems Each" under "What Else He Has", with G; without the price where they differ | It says what it is | `test_inn_pages_http.py` |
+| The elixirs | "Give him how many gems?", five radio buttons, "Give" | The same | "Magic Elixirs": a row each with what one does and "Drink" over its price, one press for one; 1.1.2's box folded under them | As drawn | `test_inn_pages_http.py`, `tests/browser/inn.py` |
+| Forgetfulness and Transmutation | Drunk on the press | The same | Ask first, in the row, in a part that opens without a script | They cannot be undone | `test_inn_pages_http.py`, `tests/browser/inn.py` |
+| Bribe | "Bribe" | The same | "Bribe Him to Talk", with B | Title case, and what it does | `test_inn_pages_http.py` |
+| A room | The story, then "Give him %s gold" and "Pay %s gold from bank" in the menu, which paid | Since `1.0.0` each led to a page with one button | "A Room for the Night": the two buttons, one press, then the story; the two addresses show this page | One press, with the check that came with `1.0.0` | `test_inn_pages_http.py`, `test_web_application.py` |
+| A room you can't pay for | The bank's link only when the bank held enough; the purse's link led to "Aah, so that's how it is" | The same | "97 gold", "1 short", a quiet link to "Aah, so that's how it is"; the bank's button gold when only it can pay | As drawn | `test_inn_pages_http.py` |
+| A room paid for already | "You already paid ..." and "Go to room" | Then a page with one button | His line and "Go to Your Room", one press | One press | `test_inn_pages_http.py` |
+| A press after the price, your level or your gold changed | Carried out on the new figures | "That action has expired", and the village | Refused, with the game's reason where one is true ("too little money", "too drunk", "too many", "Your situation changed."), and the way back to the place | A press does what its button said, or nothing | `test_inn_pages_http.py` |
+| A name in Dag's list | Not a link | A link to the player's page (maintenance task 59), its way back to the inn | Its way back leads to Dag | It came from there | `test_inn_pages_http.py`, `test_bank_pages_http.py` |

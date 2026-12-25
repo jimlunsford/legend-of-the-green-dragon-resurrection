@@ -13,6 +13,7 @@ require_once("lib/http.php");
 require_once("lib/buffs.php");
 require_once("lib/events.php");
 require_once("lib/villagenav.php");
+require_once("lib/inn_view.php");
 
 tlschema("inn");
 
@@ -59,7 +60,12 @@ if ($op == "fleedragon") {
 // The inn's tables (maintenance task 55) are a place of their own: their title, their words in the page's text color, and
 // one way out, the inn.
 $tables = $op == "converse";
+// The barkeep's page and the room have their own names (maintenance task 60); a bribe and what it buys keep the inn's.
+$bar = $op == "bartender" && $act == "";
+$room = $op == "room";
 if ($tables) page_header("The Common Room");
+elseif ($bar) page_header(array("%s the Barkeep",sanitize($barkeep)));
+elseif ($room) page_header("A Room for the Night");
 else page_header(array("%s",sanitize($iname)));
 if ($op == "fleedragon" && !$fled) {
 	output("Every instinct in your body wants to run, and run quickly, back to the warm inn.");
@@ -69,9 +75,12 @@ if ($op == "fleedragon" && !$fled) {
 }
 $skipinndesc = handle_event("inn");
 
+// The inn's own words stand in the page's text color (maintenance task 60); what a bribe buys keeps 1.1.2's violet.
+// With no op, httpget() gives false.
+$plain = $tables || $bar || $room || in_array((string)$op, ['', 'strolldown', 'fleedragon'], true);
 if (!$skipinndesc) {
 	checkday();
-	if (!$tables) rawoutput(resurrection_presentation("violet"));
+	if (!$plain) rawoutput(resurrection_presentation("violet"));
 }
 
 $subop = httpget('subop');
@@ -82,7 +91,8 @@ $comment = httppost('insertcommentary');
 require_once("lib/partner.php");
 $partner = get_partner();
 addnav("Other");
-villagenav();
+// From the barkeep and from a room the way out is the inn, and only the inn (maintenance task 60).
+if (!$bar && !$room) villagenav();
 addnav("I?Return to the Inn","inn.php");
 
 switch ($op) {
@@ -107,7 +117,7 @@ switch ($op) {
 		break;
 }
 
-if (!$skipinndesc && !$tables) rawoutput("</span>");
+if (!$skipinndesc && !$plain) rawoutput("</span>");
 
 page_footer();
 ?>

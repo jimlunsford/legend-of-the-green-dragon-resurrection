@@ -433,10 +433,13 @@ class TalkHttpTests(unittest.TestCase):
         self.page(me.request('rock.php?comment=1', {'csrf_token': '0' * 64, 'section': 'veterans', 'insertcommentary': 'Let me in.', 'counter': '1'}), 200, 'Curious Looking Rock')
         self.assertEqual(1, len(self.query('SELECT commentid FROM commentary')))
 
-    def test_every_other_page_of_the_inn_has_the_village_too(self):
+    def test_every_other_page_of_the_inn_has_its_own_way_out(self):
         me = self.player('PlaceInn')
         self.assertEqual(VILLAGE, self.ways(self.show(me, 'inn.php', "The Boar's Head Inn")))
-        self.assertEqual({**VILLAGE, **INN}, self.ways(self.show(me, 'inn.php?op=bartender', "The Boar's Head Inn")))
+        # From the barkeep the one way out is the inn (maintenance task 60; until then the village stood too), and a bribe's
+        # page keeps both.
+        self.assertEqual(INN, self.ways(self.show(me, 'inn.php?op=bartender', 'Cedrik the Barkeep')))
+        self.assertEqual({**VILLAGE, **INN}, self.ways(self.show(me, 'inn.php?op=bartender&act=bribe', "The Boar's Head Inn")))
 
     # Posting and deleting -------------------------------------------------------------------------------------------
 

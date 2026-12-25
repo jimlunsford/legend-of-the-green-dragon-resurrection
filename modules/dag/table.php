@@ -284,7 +284,7 @@ function dag_wanted(string $sort): void {
         else $line[] = full_sanitize((string)translate_inline((string)$row['location']));
         if (!$online) $line[] = resurrection_shop_format('last on: %s', [full_sanitize((string)relativedate($row['laston']))]);
         $rows[] = resurrection_player_row(['acctid' => $row['acctid'], 'name' => $row['name'], 'race' => $row['race'], 'line' => $line,
-            'dead' => !$row['alive'], 'link' => 'bio.php?char=' . (int)$row['acctid'] . '&ret=inn.php',
+            'dead' => !$row['alive'], 'link' => 'bio.php?char=' . (int)$row['acctid'] . '&ret=' . rawurlencode('runmodule.php?module=dag'),
             'chip' => resurrection_shop_format('%s gold', [number_format((int)$row['total'])])]);
     }
     rawoutput($html . resurrection_player_rows($rows));

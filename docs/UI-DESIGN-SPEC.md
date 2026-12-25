@@ -24,7 +24,8 @@ healer's page, the training yard, a master beaten and a loss to one are approved
 approved by Jim on 2026-12-22 (maintenance task 56), marked the same way. The shops' card and row, the page after a purchase,
 the question before a sale or a trade and the four shop pages are approved by Jim on 2026-12-22 (maintenance task 58), marked
 the same way. The bank, Send Gold, the loan and Dag are approved by Jim on 2026-12-22, and the bank after a press and who gets
-the gold on 2026-12-23 (maintenance task 59), marked the same way.
+the gold on 2026-12-23 (maintenance task 59), marked the same way. The inn, the barkeep, the elixirs and a room are approved
+by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 60), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -1383,6 +1384,66 @@ query, so the template writes the two breakpoints as literals equal to these tok
   Each of his refusals is an answer at the top, with what was typed still in the boxes. A press after the gold or the day's
   count changed says "Your account changed. Return to Dag Durnick and try again." What a module adds in `dagnav` is in the
   menu.
+- **The inn** (approved by Jim on 2026-12-22, maintenance task 60; `inn.php`, `lib/inn_view.php`; before: the groups "Other"
+  with "Get a room (log out)" and "Things to do", sentence case, and the story in the inn's violet). One group, "Things to Do"
+  (before: "Things to do" and "Other"), in today's order: "Converse with Patrons" (before: "Converse with patrons"), "Talk to
+  Cedrik the Barkeep", what the modules add, then "Get a Room (Log Out)" last (before: "Get a room (log out)", in "Other", over
+  the group). Every key is what it was: the room's link takes its key first, as it did, and only its row moves. The way out is
+  the village. The story is whole in `--text` (before: `` `V `` violet), the time in bold; "You lose a charm point." keeps its
+  red. What the `inn-desc` hooks print stands in the story, after its words; what `inn` hooks and the events print stays in its
+  place. On a phone (`--breakpoint-phone`) the picture, then the links two across, each a 1px `--border` button on `--panel`
+  without the card, the keys or, with one group, the heading (before: rows in the menu's card), then the story; on a desktop
+  the menu stays at the left.
+- **The barkeep** (approved by Jim on 2026-12-22, maintenance task 60; `inn.php?op=bartender`; before: his talk in violet and a
+  menu with "Bribe", "Gems" and the drinks, each "Ale  (80 gold)" to a page that asked "Buy Ale for 80 gold?"). The title "Cedrik
+  the Barkeep" (before: the inn's name), the way out "The Inn" (before: the village too). In this order: "Drinks", a row each
+  (the shops' row) with its name, one line about what it does, and "Drink" over "80 gold"; one press buys it. One you can't pay
+  for has no button: "80 gold", "75 short", a quiet link to the same address, whose answer is "Not Enough Gold" with the game's
+  line. Over the host's limit, the words stand in the rows' place ("Pounding your fist on the bar, you demand another drink, but
+  Cedrik continues to clean the glass he was working on. ..."); with nothing to serve, "Nothing is on tap here today."; after
+  the day's hard drinks, his line once, under the rows. Then how drunk you are (`.rz-banknote`), "You now feel almost drunk. 33
+  of 100.", the number only above 0. Then "What Else He Has": the links under his name in the menu, whichever module added them,
+  as quiet buttons with their keys, the keys not shown on a phone (`.rz-also.rz-else`): "Magic Elixirs, 2 Gems Each" (before: "Gems"; without the price when
+  they differ) with G, "Bribe Him to Talk" (before: "Bribe") with B. Then his talk, whole, in `--text`. A menu column only when a
+  module adds a link elsewhere.
+- **A drink's line** (maintenance task 60, `drinks_line()`): written from the drink's own row, so a host's drink describes
+  itself. Attack, damage and defense more or less in percent, for how many rounds; "foes who hit you are hurt back"; whether it
+  heals, hurts or may do either, and adds, costs or may do either to forest fights; "may" for a chance, and never the chances.
+  A modifier that is not a plain number says nothing. The bundled three: "25% more attack for 10 rounds. May heal you or add a
+  forest fight."; "10% more attack, 50% more damage and 10% less defense for 12 rounds. May heal or hurt you, and may add or
+  cost a forest fight."; "30% more damage for 15 rounds, and foes who hit you are hurt back. May hurt you or add forest fights."
+- **The bar after a drink** (approved by Jim on 2026-12-23, maintenance task 60; before: the pour alone, on a page with "Return
+  to the Inn" and "Go back to talking to Cedrik"). The answer at the top: the drink's name; "Pounding your fist on the bar, you
+  demand another drink." and his words whole; what it brought or cost as numbers with the game's line under each ("+10", "You
+  feel healthy!"; "-1", "You feel lethargic!"), the box in `--damage` when it only cost. Under it the drinks as they are now,
+  how drunk, then "Go Back to Talking to Cedrik" (before: "Go back to talking to Cedrik") in place of his other links, the way
+  out "The Inn". His talk is not told again. At a module's bar (the dwarves' "Great Kegs of Ale"): its title, its rows, "Return
+  to the Bar", the village as the way out. The dwarves' bar itself shows the rows, then its two lines of story (before: the
+  story, then a menu), and its words for everything its `drinks-text` gives.
+- **The elixirs** (approved by Jim on 2026-12-22, maintenance task 60; `modules/cedrikspotions.php`; before: one box "Give him
+  how many gems?", five radio buttons and "Give", under violet). The title "Magic Elixirs" (before: the inn's name), the way out
+  his bar, "Cedrik" (before: "Return to the Inn" and the village). His line about gems and the price, "You have 6 gems.", "And
+  What Do You Wish For?", then a row each in today's order, only those the host has on: the name, what one does from the
+  settings, "Drink" over "2 gems"; one press gives one. "1 more charm."; "1 more max hitpoint, permanent." (or "until you slay
+  the Green Dragon."); "Heals you completely, then adds 20 hitpoints."; "You lose your specialty and choose another on your next
+  new day."; "You lose your race and choose another on your next new day. You're sick for 10 rounds, with 25% less attack and
+  25% less defense.". Forgetfulness and Transmutation ask first, in the row, in a `<details>` part that opens with no script:
+  what you lose and until when, then "Yes, Drink It" over the price. One you can't pay for has no button: "2 gems", "1 short".
+  Under the rows, closed, "Give Him More at Once": 1.1.2's box, "Give him how many gems?", the wishes and "Give". After a press
+  the answer stands at the top ("A Vitality Elixir", his words whole, "+1" with "max hitpoints"), then the rows as they are.
+- **A room for the night** (approved by Jim on 2026-12-22, maintenance task 60; before: the story and two menu rows, each to a
+  page with one button). The title "A Room for the Night" (before: the inn's name), the way out "The Inn" (before: the village
+  too). "Sleep here and it's far harder for anyone to attack you than in the fields. Taking the room logs you out."; the gold
+  button "Take the Room" over "97 gold" (G); "Pay from the Bank, 102 Gold" (P) where the bank holds enough, with "5% more, for
+  the transaction." (a flat fee "10 gold more, for the transaction."; no fee, nothing), gold when only the bank does; then
+  1.1.2's story, whole, in `--text` with its own numbers. Where the purse is short: "97 gold", "1 short", a quiet link whose
+  answer is "Aah, so that's how it is". Already paid today: his line and one gold button, "Go to Your Room". What `innrooms`
+  prints stands under the buttons, before the story. The page with one button is gone; its two addresses show this page.
+- **The inn's presses** (maintenance task 60). Each form has a one-use token and a scope of its own, bound to the price its
+  button says, is sent once, made last, and gets the page its first press gave when sent again. A press refused because
+  something changed says why in the game's words (too little money, too drunk, too many hard drinks, "Your situation changed.
+  Return to the inn and ask again."), 409, nothing changed, the way back to the place; where no reason is true, the refusal is
+  the one of before.
 
 ### One template (Phase 5 task 15)
 

@@ -1636,6 +1636,44 @@ a.hotmotd { color: var(--accent); }
 .rz-shop-ask { margin-bottom: 0; }
 .rz-shop-ask .rz-askbar form { display: flex; margin: 0; }
 .rz-content .rz-shop-ask .rz-askbar .button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
+/*
+  The inn (maintenance task 60, lib/inn_view.php, approved by Jim on 2026-12-22 and 2026-12-23): its story, the bar's drinks and
+  the elixirs as rows (the shops' row), what else the barkeep has, the room, and the elixirs' two parts that open.
+*/
+.rz-inn-story { overflow-wrap: anywhere; }
+.rz-content > * + .rz-inn-story, .rz-content > .rz-shop-module + .rz-inn-story { margin-top: 20px; }
+.rz-content > .rz-scene + .rz-inn-story, .rz-content > .rz-inn-mark + .rz-inn-story { margin-top: 0; }
+.rz-content > .rz-inn-lead { margin-bottom: 0; }
+.rz-inn-have { margin: 0 0 10px; line-height: 1.5; }
+.rz-bar .rz-ware-text p { color: var(--text); }
+.rz-content .rz-bar + .rz-shop-lines, .rz-content .rz-bar > .rz-shop-lines:last-child { margin-bottom: 0; }
+.rz-bar > .rz-shop-lines { margin: 8px 0 0; }
+.rz-else { margin-bottom: 16px; }
+.rz-content .rz-else a { gap: 8px; }
+.rz-inn-short .rz-short { width: 100%; }
+.rz-inn-short { margin: 0 0 12px; }
+.rz-inn-bank { margin: 0 0 20px; }
+.rz-content .rz-inn-bank .rz-button-big { gap: 12px; }
+.rz-inn-rooms { margin: 0 0 16px; }
+
+/* Forgetfulness and Transmutation ask first, in their row, in a part that opens with no script. */
+.rz-elixirs .rz-ware { flex-wrap: wrap; padding: 6px 0; }
+.rz-elixirs .rz-ware-text { flex: 1 1 0; }
+.rz-sure { flex: none; }
+.rz-sure[open] { flex: 1 1 100%; }
+.rz-sure > summary { width: max-content; margin-left: auto; list-style: none; cursor: pointer; }
+.rz-sure > summary::-webkit-details-marker { display: none; }
+.rz-sure-ask p { margin: 8px 0; color: var(--text); font-size: 15px; line-height: 1.4; }
+.rz-content .rz-sure-ask .button { min-width: 156px; }
+
+/* 1.1.2's box for more than one dose, folded under the elixirs. */
+.rz-atonce { margin: 12px 0 0; font-family: var(--font-ui); }
+.rz-atonce > summary { display: flex; align-items: center; width: fit-content; min-height: var(--touch-target); color: var(--accent); font-size: var(--size-ui); text-decoration: underline; cursor: pointer; }
+.rz-atonce > summary:hover { color: var(--accent-hover); }
+.rz-atonce .rz-field { margin: 8px 0; }
+.rz-atonce fieldset { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
+.rz-atonce fieldset label { display: flex; align-items: center; gap: 10px; }
 /*
   Tap targets (Phase 6 task 8, S5): a small link marked rz-tap (a name in the Crier's Board's lists, a staff pager's page),
   or inside an rz-tap-wrap span (each module's link on about.php's module list, whose markup stays 1.1.2's), is at least
@@ -2613,6 +2651,18 @@ a.hotmotd { color: var(--accent); }
   .rz-spend p { display: inline; margin-left: 6px; }
   .rz-shop-ask .rz-askbar > * { flex: 1 1 100%; }
   .rz-content .rz-shop-ask .rz-askbar .button { width: 100%; }
+  /*
+    On a phone the inn's links are what you can do there: two across under the picture, each a button of its own, without the
+    menu's card, keys and, with one group, heading.
+  */
+  .rz-main:has(.rz-inn-mark) > .rz-nav .rz-nav-panel { gap: 8px; padding: 0; background: transparent; border: 0; }
+  .rz-main:has(.rz-inn-mark) > .rz-nav .rz-navitem { margin: 0; padding: 6px 12px; background: var(--panel); border: 1px solid var(--border); }
+  .rz-main:has(.rz-inn-mark) > .rz-nav .rz-navitem .rz-key { display: none; }
+  .rz-main:has(.rz-inn-mark) > .rz-nav .rz-navitem:hover, .rz-main:has(.rz-inn-mark) > .rz-nav .rz-navitem:focus-visible { border-color: var(--accent); }
+  .rz-main:has(.rz-inn-mark) > .rz-nav .rz-navhead:first-child:not(:has(~ .rz-navhead)) { display: none; }
+  .rz-else .rz-key { display: none; }
+  .rz-content .rz-inn-bank .rz-button-big { width: 100%; }
+  .rz-inn-bank > form { flex: 1 1 100%; }
 }
 
 /*

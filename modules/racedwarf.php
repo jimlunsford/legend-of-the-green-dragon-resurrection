@@ -323,11 +323,15 @@ function racedwarf_run(){
 	switch($op){
 	case "ale":
 		require_once("lib/villagenav.php");
+		require_once("lib/shop_view.php");
 		page_header("Great Kegs of Ale");
-		output("`3You make your way over to the great kegs of ale lined up near by, looking to score a hearty draught from their mighty reserves.");
-		output("A mighty dwarven barkeep named `\$G`4argoyle`3 stands at least 4 feet tall, and is serving out the drinks to the boisterous crowd.");
 		addnav("Drinks");
 		modulehook("ale");
+		// The bar's two lines of story, under its drinks, in the page's text color (maintenance task 60).
+		rawoutput(resurrection_shop_story([
+			resurrection_shop_words("`3You make your way over to the great kegs of ale lined up near by, looking to score a hearty draught from their mighty reserves."),
+			resurrection_shop_words("A mighty dwarven barkeep named `\$G`4argoyle`3 stands at least 4 feet tall, and is serving out the drinks to the boisterous crowd."),
+		]));
 		addnav("Other");
 		villagenav();
 		page_footer();

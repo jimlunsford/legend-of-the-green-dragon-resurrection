@@ -351,6 +351,33 @@ each thing for sale with its button, then their story (`docs/UI-DESIGN-SPEC.md`,
 - **To hide the healing** at the camp, block `mercenarycamp.php?op=heal` as before (`blocknav()` with `true`): the wounded, the
   surgeon's lines and the buttons are then all left out.
 
+### The inn and the bar
+
+Since maintenance task 60 the barkeep's page shows the drinks as rows with a button each, then how drunk the player is,
+then "What Else He Has", then his talk; a room is one press; the elixirs are rows (`docs/UI-DESIGN-SPEC.md`, "The inn",
+"The barkeep", "The elixirs" and "A room for the night").
+
+- **The `ale` hook** is run where the drinks go: on the barkeep's page and on a bar of your own that calls
+  `modulehook("ale")`. The drinks module answers it with the rows (until this task, links of the menu), so what your hook
+  prints stands before or after them by its priority. A link your hook adds with `addnav()` stays in the menu under
+  "Drinks". It is not run on the page after a drink, which shows the rows alone.
+- **The `drinks-text` hook** still gives the bar its words: `title`, `barkeep`, `demand`, `toodrunk`, `toomany`, `return`,
+  `returnlink`, `drinksubs` and their `schemas`. `demand` now stands before what is poured and before the line about no
+  money, `toodrunk` stands where the rows would when the player is over the limit, and `toomany` is said once. With
+  `return` and `returnlink` set, the page after a drink is your bar's: your title, the rows, your way back as a link in the
+  page under them (its key from the text's `B?`), the village as the way out, and the picture a module's page has.
+- **The `drinks-check` hook** is asked as before, for each row drawn and again under the account's lock at a purchase:
+  `allowdrink` empty leaves the row out. A drink's line is written from its own row of the `drinks` table
+  (`drinks_line()`), so a drink you add describes itself; a modifier that is an expression is not put into words.
+- **The inn's links.** A link your `inn` hook adds under "Things to do" is in the inn's one group, now headed "Things to
+  Do", before "Get a Room (Log Out)", which stays last with the key it had.
+- **Under the barkeep's name.** A link added to the menu section named after him, as
+  `addnav_notl(sanitize(getsetting("barkeep","`tCedrik")))` and then `addnav()` by the time
+  his drinks are drawn (the bundled elixirs do it in their header hook for the inn), is shown on his page
+  under "What Else He Has", with its key; the menu no longer has it.
+- **The words.** `inn-desc` and `innchatter` keep their places in the story, which is now in the page's text color; what
+  `inn-desc`, `inn` and `innrooms` print keeps its own colors. `innrooms` stands under the room's buttons, before the story.
+
 ### The talk
 
 Since maintenance task 55 a page may put its talk first, and a comment's row has a new look (`docs/UI-DESIGN-SPEC.md`,
@@ -774,7 +801,8 @@ would need a reason of its own. Their ways out show the order at work:
   forest once the player has left it.
 - Cedrik's potions and Seth's song: their own page (the potions, the bard). The lovers: the inn, because their page's
   GET checks the same state and would refuse again. A drink: the bartender, or the bar a race module's `drinks-text`
-  hook names. Each goes through `resurrection_inn_refuse()`, whose title is the inn's name.
+  hook names. Each goes through `resurrection_inn_refuse()`, whose title is the inn's name. A drink, an elixir or a room
+  refused because something changed says why, in the game's words, and leads back to that place (maintenance task 60).
 - Dag's bounty office: Dag's table. Crazy Audrey: the village. The outhouse: the forest.
 - For the dead, each of those passes `null`: the Shades.
 - The staff editors a module adds (Dag's bounty lists, the drink editor): their own list, dead or alive, as the game's

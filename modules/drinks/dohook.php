@@ -8,54 +8,9 @@ function drinks_dohook_private($hookname,$args) {
 		set_module_pref("drunkeness",0);
 		break;
 	case "ale":
+		// The drinks as rows in the page (maintenance task 60); until then links of the menu, with a page that asked first.
 		require_once("modules/drinks/misc_functions.php");
-		$texts = drinks_gettexts();
-		$drinktext = modulehook("drinks-text",$texts);
-
-		$drunk = get_module_pref("drunkeness");
-		$drunklist = array(
-				-1=>"stone cold sober",
-				0=>"quite sober",
-				1=>"barely buzzed",
-				2=>"pleasantly buzzed",
-				3=>"almost drunk",
-				4=>"barely drunk",
-				5=>"solidly drunk",
-				6=>"sloshed",
-				7=>"hammered",
-				8=>"really hammered",
-				9=>"almost unconscious",
-				10=>"about to pass out");
-		$drunklist = translate_inline($drunklist);
-		$drunk = round($drunk/10-.5, 0);
-		if ($drunk > 10) $drunk = 10;
-		$hard = "";
-		if (get_module_pref('harddrinks')>=get_module_setting('hardlimit')) {
-			tlschema($drinktext['schemas']['toomany']);
-			output_notl("`n`n");
-			$remark = translate_inline($drinktext['toomany']);
-            require_once 'lib/partner.php';
-            $remark = str_replace("{lover}",get_partner()."`0", $remark);
-			$remark = str_replace("{barkeep}", $drinktext['barkeep']."`0", $remark);
-			output_notl("%s`n", $remark);
-			output($drinktext['toomany']);
-			output_notl("`n");
-			$hard = "AND harddrink=0";
-		}
-		output("`n`n`7You now feel %s.`n`n", $drunklist[$drunk]);
-		$sql = "SELECT * FROM " . db_prefix("drinks") . " WHERE active=1 $hard ORDER BY costperlevel";
-		$result = db_query($sql);
-		while ($row = db_fetch_assoc($result)) {
-			$row['allowdrink'] = 1;
-			$row = modulehook("drinks-check", $row);
-			if ($row['allowdrink']) {
-				$drinkcost = $row['costperlevel']*$session['user']['level'];
-				// No hotkeys on drinks.  Too easy for them to interfere
-				// with and modify stock navs randomly.
-				addnav(array(" ?%s  (`^%s`0 gold)", $row['name'], $drinkcost),
-						"runmodule.php?module=drinks&act=buy&id={$row['drinkid']}");
-			}
-		}
+		drinks_bar(modulehook("drinks-text",drinks_gettexts()));
 		break;
 	case "newday":
 		set_module_pref("harddrinks", 0);

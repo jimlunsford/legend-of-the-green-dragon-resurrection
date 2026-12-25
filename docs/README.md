@@ -607,6 +607,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT59-20261225.md](history/maintenance/MAINT59-20261225.md): maintenance task 59, the bank and Dag: the bank on one page,
   Send Gold, the loan and Dag's table, the proof about the gold, every line that moved or lost its color, the numbers of the
   first screen, the stables' fault of task 58, and the tests (2026-12-25).
+- [MAINT60-20261225.md](history/maintenance/MAINT60-20261225.md): maintenance task 60, the inn, its drinks and its rooms: the
+  inn's one group, the bar's rows and the line about each drink, the elixirs and a room, the proof about the gold and the gems,
+  every line that moved, came back or lost its color, the numbers of the first screen, and the tests (2026-12-25).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of
