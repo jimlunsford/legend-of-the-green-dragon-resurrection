@@ -288,17 +288,23 @@ class BattleScreenStyleTests(unittest.TestCase):
         # Task 8's phone rule for the old paging links is replaced by the pager's buttons (44px at every width).
         self.assertNotIn('a[href*="refresh=1"]', self.css)
 
-    def test_shop_links(self):
-        link = self.rule('.rz-content .rz-shop-link, .rz-content .rz-shop-link:hover')
-        for value in ('color: var(--accent);', 'font-weight: var(--weight-ui-bold);', 'background: none;', 'border: 0;',
-                      'min-height: 0;'):
-            self.assertIn(value, link, value)
-        self.assertIn('height: var(--touch-target);', self.rule('.rz-content tr:has(.rz-shop-link) > td'))
-        self.assertIn('position: relative;', self.rule('.rz-content tr:has(.rz-shop-link)'))
-        self.assertIn('inset: 0;', self.rule('.rz-shop-link::after'))
-        output = (ROOT / 'lib' / 'output.php').read_text()
-        self.assertIn('"shop-button" => " class=\'rz-shop-link\'",', output)
-        self.assertNotIn("rz-button-primary'\", \" style='background:none;border:0;padding:0;margin:0;font:inherit;cursor:pointer", output)
+    def test_the_shops_card_and_rows(self):
+        # Maintenance task 58: the shops' items are rows with a button (lib/shop_view.php). The link that was drawn as a
+        # button's text, and its rules, are gone.
+        row = self.rule('.rz-ware')
+        for value in ('display: flex;', 'justify-content: space-between;', 'border-bottom: 1px solid var(--border);'):
+            self.assertIn(value, row, value)
+        button = self.rule('.rz-content .rz-ware .button, .rz-content .rz-yours-does .button')
+        for value in ('display: grid;', 'min-width: 116px;', 'min-height: 48px;', 'margin: 0;', 'font-weight: var(--weight-ui-bold);'):
+            self.assertIn(value, button, value)
+        short = self.rule('.rz-short')
+        for value in ('min-height: 48px;', 'color: var(--muted);'):
+            self.assertIn(value, short, value)
+        self.assertIn('text-decoration: underline;', self.rule('.rz-content a.rz-short-link, .rz-content a.rz-short-link:hover'))
+        self.assertIn('min-height: var(--touch-target);', self.rule('.rz-weaker > summary'))
+        self.assertIn('background: var(--raised);', self.rule('.rz-yours'))
+        for gone in ('rz-shop-link', 'shop-button'):
+            self.assertNotIn(gone, self.css + (ROOT / 'lib' / 'output.php').read_text(), gone)
 
 
 class BattleActionTests(unittest.TestCase):
@@ -346,6 +352,11 @@ class SpecTests(unittest.TestCase):
         for name in ('**Fighter cards** (Phase 5 task 10', '**Battle action bar** (task 10)', '**Battle log** (task 10)',
                      '**Battle result** (task 10)', '**Commentary** (task 10', '**Commentary pager** (task 10)',
                      '**Buy lists** (task 10', '**Foe portraits** (Phase 5 task 14'):
+            self.assertIn(name, spec, name)
+        # Maintenance task 58: the shops, approved, with the old value beside each rule that changed.
+        for name in ("**Buy lists** (task 10, Jim's review of task 9; changed by maintenance task 58", "**The shops' card and row** (approved by Jim on 2026-12-22, maintenance task 58",
+                     '**The page after a purchase** (approved by Jim on 2026-12-22, maintenance task 58', '**The question before a sale or a trade** (approved by Jim on 2026-12-22, maintenance task 58',
+                     '**The weapon shop and Pegasus Armor** (approved', '**The stables** (approved', '**The Mercenary Camp** (approved'):
             self.assertIn(name, spec, name)
         # Maintenance task 52: approved, with the old value beside each rule that changed.
         for name in ('**The fight page** (approved by Jim on 2026-12-22, maintenance task 52)', "**A form's button and its key** (approved by Jim on 2026-12-22, maintenance task 52;",

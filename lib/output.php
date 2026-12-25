@@ -373,9 +373,6 @@ function resurrection_presentation($key){
 		"inline-form-flush" => " class='rz-inline'",
 		// A button drawn as a link: the editors' delete buttons.
 		"link-button" => " class='rz-link-button'",
-		// The weapon and armor shops' item buttons: a link in --accent whose tap area is its row (Phase 5 task 10, Jim's
-		// review of task 9; task 9 drew them as filled primary buttons).
-		"shop-button" => " class='rz-shop-link'",
 		// Larger text: a heading-like line.
 		"larger" => "<span class='rz-larger'>",
 		"larger-end" => "</span>",

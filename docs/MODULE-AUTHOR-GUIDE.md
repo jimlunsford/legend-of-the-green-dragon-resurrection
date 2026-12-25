@@ -322,6 +322,35 @@ links in its menu.
 - **The `master-autochallenge` hook** runs when a truant presses "Fight Your Master", as before, and never when the page is
   shown.
 
+### The shops
+
+Since maintenance task 58 the weapon shop, the armor shop, the stables and the camp show what the player has, then a row for
+each thing for sale with its button, then their story (`docs/UI-DESIGN-SPEC.md`, "The shops' card and row").
+
+- **The texts** still come through the `weaponstext`, `armortext`, `stabletext` and `mercenarycamptext` hooks, so a race's or a
+  city's words reach the page as before. `desc` and `tradein` are the story under the rows, in the page's text color: their
+  color codes are taken out. The words of an answer and a refusal keep theirs.
+  - `tryagain` is no longer a link: it is the last line of the answer when a weapon or a piece of armor is not there any more,
+    under `nosuchweapon`, with the shop under it.
+  - `finebeast`, the stables' five remarks, was the Examine page's: that page is gone, and one of them ends the answer after a
+    purchase.
+  - `toolittle` is also the answer a quiet link gives for an animal the player cannot pay for.
+  - `buynav` is the heading over the camp's rows (until this task a heading of the menu), and `healnav` the heading over the
+    wounded. Give them in title case. The camp's own words are now "Hire a Mercenary" and "Heal a Companion".
+  - `hire`, new with this task, is the button on each row of the camp: "Hire", and "Buy" in the dwarves' city. Set it and
+    `schemas['hire']` to give your camp a word of its own.
+- **The `alter-companion` hook** is asked with each companion as a hire would make it at the player's level: `attack`, `defense`,
+  `maxhitpoints` and `hitpoints` already have the per-level figures added, once for each row of the camp's page and once in a
+  hire, so what your hook changes shows on the row and is what is hired. Until this task the camp's list asked with the stored
+  figures and only the hire with the scaled ones. A price your hook changes is the price the button says.
+- **The `modify-weapon` and `modify-armor` hooks** run once for each row, as before: `skip` leaves the row out, `unavailable`
+  shows it with no button, and `alternatetext` stands in the price's place. The price a button says is bound into its form, so
+  a price your hook changes between the page and the press is refused, and nothing is paid.
+- **The `stables-desc` hook** prints in its place in the stables' story, and what your `stables-nav` hook adds is in the menu,
+  which the page has only when something does. A link you add to the camp is there too.
+- **To hide the healing** at the camp, block `mercenarycamp.php?op=heal` as before (`blocknav()` with `true`): the wounded, the
+  surgeon's lines and the buttons are then all left out.
+
 ### The talk
 
 Since maintenance task 55 a page may put its talk first, and a comment's row has a new look (`docs/UI-DESIGN-SPEC.md`,

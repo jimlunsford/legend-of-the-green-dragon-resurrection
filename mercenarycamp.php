@@ -9,6 +9,8 @@ require_once("common.php");
 require_once("lib/http.php");
 require_once("lib/villagenav.php");
 require_once("lib/service_authority.php");
+require_once("lib/shop_view.php");
+require_once("lib/buffs.php");
 
 tlschema("mercenarycamp");
 
@@ -60,8 +62,11 @@ $basetext=array(
 		"\"`PYes. As a matter of fact I am looking for someone.`Q\"  you reply.",
 		"\"`PI have gold in my purse to pay for the best fighter willing to join me in ridding this realm of vermin.`Q\"`n`n",
 	),
-	"buynav"		=> "Hire a mercenary",
-	"healnav"		=> "Heal a companion",
+	// Headings on the page since maintenance task 58, so in title case (1.1.2: the menu's "Hire a mercenary").
+	"buynav"		=> "Hire a Mercenary",
+	"healnav"		=> "Heal a Companion",
+	// The button on each row (maintenance task 58).
+	"hire"			=> "Hire",
 	"healtext"        => array(
 		"`QA surgeon takes a careful look at the many wounds of your companion.",
 		"After murmuring to himself as he makes the evaluation, he turns to you to name the price to care for the wounds.",
@@ -89,6 +94,7 @@ $schemas = array(
 	"desc"=>"mercenarycamp",
 	"buynav"=>"mercenarycamp",
 	"healnav"=>"mercenarycamp",
+	"hire"=>"mercenarycamp",
 	"healtext"=>"mercenarycamp",
 	"healnotenough"=>"mercenarycamp",
 	"healpaid"=>"mercenarycamp",
@@ -106,210 +112,88 @@ tlschema($schemas['title']);
 page_header($texts['title']);
 tlschema();
 
-// Only the protected POST of the confirming form hires or heals; a GET (a link, a restored page, New Day's
-// "Continue") asks, with the price the server works out. The URL's cost is never read.
+// Only the protected POST of a row's button hires or heals; a GET (a link, a restored page, New Day's "Continue") shows the
+// camp, with the prices the server works out. The URL's cost is never read.
 $posted = resurrection_service_posted();
 
-if ($op==""){
-  	if (httpget('skip') != 1) {
-		tlschema($schemas['desc']);
-	  	if (is_array($texts['desc'])) {
-	  		foreach ($texts['desc'] as $description) {
-	  			output_notl(sprintf_translate($description));
-	  		}
-	  	} else {
-	  		output($texts['desc']);
-	  	}
-	  	tlschema();
-  	}
-
-	// Bound: 1.1.2 pasted the session location and dragon kills into this query.
-	$result = db_query("SELECT * FROM " . db_prefix("companions") . "
-				WHERE companioncostdks<=?
-				AND (companionlocation = ? OR companionlocation = 'all')
-				AND companionactive = 1", true, [(int)$session['user']['dragonkills'], (string)$session['user']['location']]);
-  	tlschema($schemas['buynav']);
-	addnav($texts['buynav']);
-	tlschema();
-	switch (db_num_rows($result)) {
-		case 0:
-			if (is_array($texts['nocompanions'])) {
-				foreach ($texts['nocompanions'] as $description) {
-					output_notl(sprintf_translate($description));
-				}
-			} else {
-				output($texts['nocompanions']);
-			}
-			break;
-		case 1:
-			if (is_array($texts['onecompanion'])) {
-				foreach ($texts['onecompanion'] as $description) {
-					output_notl(sprintf_translate($description));
-				}
-			} else {
-				output($texts['onecompanion']);
-			}
-			break;
-		default:
-			if (is_array($texts['manycompanions'])) {
-				foreach ($texts['manycompanions'] as $description) {
-					output_notl(sprintf_translate($description));
-				}
-			} else {
-				output($texts['manycompanions']);
-			}
-			break;
-	}
-	while ($row = db_fetch_assoc($result)) {
-		$row = modulehook("alter-companion", $row);
-		if ($row['companioncostgold'] && $row['companioncostgems']) {
-			if ($session['user']['gold'] >= $row['companioncostgold'] && $session['user']['gems'] >= $row['companioncostgems'] && !isset($companions[$row['name']])) {
-				addnav(array("%s`n`^%s Gold, `%%%s Gems`0",$row['name'], $row['companioncostgold'], $row['companioncostgems']), "mercenarycamp.php?op=buy&id={$row['companionid']}");
-			} else {
-				addnav(array("%s`n`^%s Gold, `%%%s Gems`0",$row['name'], $row['companioncostgold'], $row['companioncostgems']), "");
-			}
-		} else if ($row['companioncostgold']) {
-			if ($session['user']['gold'] >= $row['companioncostgold'] && !isset($companions[$row['name']])) {
-				addnav(array("%s`n`^%s Gold`0",$row['name'], $row['companioncostgold']), "mercenarycamp.php?op=buy&id={$row['companionid']}");
-			} else {
-				addnav(array("%s`n`^%s Gold`0",$row['name'], $row['companioncostgold']), "");
-			}
-		} else if ($row['companioncostgems']) {
-			if ($session['user']['gems'] >= $row['companioncostgems'] && !isset($companions[$row['name']])) {
-				addnav(array("%s`n`%%%s Gems`0",$row['name'], $row['companioncostgems']), "mercenarycamp.php?op=buy&id={$row['companionid']}");
-			} else {
-				addnav(array("%s`n`%%%s Gems`0",$row['name'], $row['companioncostgems']), "");
-			}
-		} else if (!isset($companions[$row['name']])) {
-			addnav(array("%s",$row['name']), "mercenarycamp.php?op=buy&id={$row['companionid']}");
-		}
-		output("`#%s`n`7%s`n`n",$row['name'], $row['description']);
-	}
-	healnav($companions, $texts, $schemas);
-} else if ($op == "heal") {
+if ($posted && $op == "heal") {
+	// A form sent again gets the page its first press gave, before anything is read for this one.
+	resurrection_fight_form_again();
 	try {
 		$name = resurrection_companion_key();
 		$cost = resurrection_companion_heal_cost($companions[$name]);
 		if ($cost === null) throw new DomainException('Nothing to heal.');
-		$paid = null;
-		if ($posted) {
-			resurrection_service_fields();
-			resurrection_consume_action('mercenary-heal', resurrection_service_context('mercenary-heal', $name, [$cost]));
-			$paid = resurrection_player_mutation(fn () => resurrection_companion_heal($name, true));
-		}
-	} catch (Throwable $error) { resurrection_service_failure($error, 'the camp'); }
-	if ($posted ? $paid === null : $session['user']['gold'] < $cost) {
-		tlschema($schemas['healpaid']);
-	  	if (is_array($texts['healnotenough'])) {
-	  		foreach ($texts['healnotenough'] as $healnotenough) {
-	  			output_notl(sprintf_translate($healnotenough));
-	  		}
-	  	} else {
-	  		output($texts['healnotenough']);
-	  	}
-		tlschema();
-	} elseif (!$posted) {
-		// 1.1.2 healed on this GET; the healing is now this form's protected POST.
-		resurrection_service_form("mercenarycamp.php?op=heal&name=" . rawurlencode($name), 'mercenary-heal',
-			resurrection_service_context('mercenary-heal', $name, [$cost]), array("%s`0 (`^%s Gold`0)", $companions[$name]['name'], $cost));
-	} else {
-		tlschema($schemas['healpaid']);
-	  	if (is_array($texts['healpaid'])) {
-	  		foreach ($texts['healpaid'] as $healpaid) {
-	  			output_notl(sprintf_translate($healpaid));
-	  		}
-	  	} else {
-	  		output($texts['healpaid']);
-	  	}
-		tlschema();
+		resurrection_service_fields();
+		$why = static function () use ($name, $texts, $schemas): void { resurrection_camp_reason('heal', $name, $texts, $schemas); };
+		resurrection_shop_consume(resurrection_camp_heal_scope($name), resurrection_service_context('mercenary-heal', $name, [$cost]), $why);
+		$before = $companions[$name]['hitpoints'];
+		$paid = resurrection_player_mutation(fn () => resurrection_companion_heal($name, true));
+	} catch (Throwable $error) {
+		if ($error instanceof DomainException) resurrection_camp_reason('heal', (string)httpget('name'), $texts, $schemas);
+		resurrection_service_failure($error, 'the camp');
 	}
-	healnav($companions, $texts, $schemas);
-	addnav("Navigation");
-	addnav("Return to the camp", "mercenarycamp.php?skip=1");
-} else if ($op == "buy") {
-	if (!$posted) {
-		// 1.1.2 hired on this GET; the hire is now this form's protected POST. The offer is the listing's.
+	if ($paid === null) {
+		tlschema($schemas['healpaid']);
+		$lines = resurrection_shop_lines($texts['healnotenough']);
+		tlschema();
+		resurrection_shop_answer((string)translate_inline('Not Enough Gold'), $lines, [], true);
+	} else {
+		$companion = $companions[$name];
+		tlschema($schemas['healpaid']);
+		$lines = resurrection_shop_lines($texts['healpaid']);
+		tlschema();
+		resurrection_shop_answer((string)\Resurrection\Compatibility\LegacySprintf::format((string)translate_inline('%s Is Healed'), [$companion['name']]), $lines, [
+			['hitpoints', '+'.resurrection_shop_number($companion['hitpoints'] - $before),
+				resurrection_shop_format('hit points, %s of %s', [resurrection_shop_number($companion['hitpoints']), resurrection_shop_number($companion['maxhitpoints'])])]]);
+	}
+	resurrection_camp_page($texts, $schemas);
+} elseif ($posted && $op == "buy") {
+	try {
+		resurrection_service_fields();
+		resurrection_fight_form_again();
+		// The form is bound to the price it showed; a companion repriced or withdrawn since is refused.
 		$row = resurrection_mercenary_offered($id);
-		if ($row) {
-			$row = modulehook("alter-companion", $row);
-			output("`#%s`n`7%s`n`n",$row['name'], $row['description']);
-			if (resurrection_mercenary_affordable($row)) {
-				tlschema($schemas['buynav']);
-				resurrection_service_form("mercenarycamp.php?op=buy&id=$id", "mercenary-hire-$id",
-					resurrection_mercenary_context($id, $row), translate_inline($texts['buynav']));
-				tlschema();
-			}
-		}
-	} else {
-		try {
-			resurrection_service_fields();
-			// The form is bound to the price it showed; a companion repriced or withdrawn since is refused.
-			$row = resurrection_mercenary_offered($id);
-			if ($row === null) throw new DomainException('Companion not offered.');
-			$row = modulehook("alter-companion", $row);
-			resurrection_consume_action("mercenary-hire-$id", resurrection_mercenary_context($id, $row));
-			$price = [(int)$row['companioncostgold'], (int)$row['companioncostgems']];
-			$hire = resurrection_player_mutation(fn () => resurrection_mercenary_hire($id, $price));
-		} catch (Throwable $error) { resurrection_service_failure($error, 'the camp'); }
-		$row = $hire['row'];
-		if ($hire['outcome'] == 'hired') {
-			output("`QYou hand over `^%s gold`Q and `%%s %s`Q.`n`n", (int)$row['companioncostgold'], (int)$row['companioncostgems'],translate_inline($row['companioncostgems'] == 1?"gem":"gems"));
-			if (isset($row['jointext']) && $row['jointext'] > "") {
-				output($row['jointext']);
-			}
-		} else {
-			// applying the companion failed. Most likely they already have more than enough companions...
-			tlschema($schemas['toomanycompanions']);
-			if (is_array($texts['toomanycompanions'])) {
-				foreach ($texts['toomanycompanions'] as $toomanycompanions) {
-					output_notl(sprintf_translate($toomanycompanions));
-				}
-			} else {
-				output($texts['toomanycompanions']);
-			}
-			tlschema();
-		}
+		if ($row === null) throw new DomainException('Companion not offered.');
+		$row = resurrection_mercenary_scaled($row);
+		$why = static function () use ($id, $texts, $schemas): void { resurrection_camp_reason('buy', $id, $texts, $schemas); };
+		resurrection_shop_consume("mercenary-hire-$id", resurrection_mercenary_context($id, $row), $why);
+		$price = [(int)$row['companioncostgold'], (int)$row['companioncostgems']];
+		$hire = resurrection_player_mutation(fn () => resurrection_mercenary_hire($id, $price));
+	} catch (Throwable $error) {
+		if ($error instanceof DomainException) resurrection_camp_reason('buy', $id, $texts, $schemas);
+		resurrection_service_failure($error, 'the camp');
 	}
-	addnav("Navigation");
-	addnav("Return to the camp", "mercenarycamp.php?skip=1");
+	$row = $hire['row'];
+	if ($hire['outcome'] == 'hired') {
+		$lines = [resurrection_shop_words("`QYou hand over `^%s gold`Q and `%%s %s`Q.`n`n", [number_format((int)$row['companioncostgold']),
+			number_format((int)$row['companioncostgems']), translate_inline($row['companioncostgems'] == 1?"gem":"gems")])];
+		if (isset($row['jointext']) && $row['jointext'] > "") {
+			$lines[] = resurrection_shop_words($row['jointext']);
+		}
+		resurrection_shop_answer((string)\Resurrection\Compatibility\LegacySprintf::format((string)translate_inline('%s Joins You'), [$row['name']]), $lines, [
+			['attack', resurrection_shop_number($row['attack']), translate_inline('attack')],
+			['defense', resurrection_shop_number($row['defense']), translate_inline('defense')],
+			['hitpoints', resurrection_shop_number($row['maxhitpoints']), translate_inline('hit points')]]);
+	} else {
+		// applying the companion failed. Most likely they already have more than enough companions...
+		tlschema($schemas['toomanycompanions']);
+		$lines = resurrection_shop_lines($texts['toomanycompanions']);
+		tlschema();
+		resurrection_shop_answer((string)translate_inline('No One Will Follow You'), $lines, [], true);
+	}
+	resurrection_camp_page($texts, $schemas);
+} else {
+	// The camp (maintenance task 58): the page that asked before a hire or a healing is gone, and their addresses show this.
+	$story = '';
+	if (httpget('skip') != 1) {
+		tlschema($schemas['desc']);
+		$lines = resurrection_shop_lines($texts['desc']);
+		tlschema();
+		$story = resurrection_shop_story($lines);
+	}
+	resurrection_camp_page($texts, $schemas, $story);
 }
 addnav("Navigation");
 villagenav();
 page_footer();
-
-
-function healnav($companions, $texts, $schemas) {
-	global $session;
-	tlschema($schemas['healnav']);
-	addnav($texts['healnav']);
-	tlschema();
-	$healable = false;
-	foreach ($companions as $name => $companion) {
-		if (isset($companion['cannotbehealed']) && $companion['cannotbehealed'] == true) {
-		} else {
-			$pointstoheal = $companion['maxhitpoints'] - $companion['hitpoints'];
-			if ($pointstoheal > 0) {
-				$healable = true;
-				$costtoheal = round(log($session['user']['level']+1) * ($pointstoheal + 10)*1.33);
-				// The link no longer carries the price; the heal page works it out again.
-				if ($session['user']['gold'] >= $costtoheal) {
-					addnav(array("%s`0 (`^%s Gold`0)", $companion['name'], $costtoheal), "mercenarycamp.php?op=heal&name=".rawurlencode($name));
-				} else {
-					addnav(array("%s`0 (`\$Not enough gold`0)", $companion['name']), "mercenarycamp.php?op=heal&name=".rawurlencode($name));
-				}
-			}
-		}
-	}
-	if ($healable == true) {
-	  	tlschema($schemas['healtext']);
-	  	if (is_array($texts['healtext'])) {
-	  		foreach ($texts['healtext'] as $healtext) {
-	  			output_notl(sprintf_translate($healtext));
-	  		}
-	  	} else {
-	  		output($texts['healtext']);
-	  	}
-		tlschema();
-	}
-}
 ?>

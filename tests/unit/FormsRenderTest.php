@@ -9,7 +9,8 @@ require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
  * Forms and buttons on real pages (Phase 5 task 9, docs/history/phase-5/PHASE5-TASK9-FORMS-20261031.md). In the Resurrection template:
  * each form has at most one primary button, and the forms task 9 names (create a character, bank deposit, borrow and
  * withdraw, the inn's room, the healer's heal, commentary Add, preferences Save, mail Send) exactly one; the weapon and
- * armor shops none, each affordable item a link (task 10, docs/history/phase-5/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md); every
+ * armor shops none, each affordable item's row holding its one Buy button (maintenance task 58; until then a link, task 10,
+ * docs/history/phase-5/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md); every
  * control a player fills in has a bound label; preferences' sections are server-drawn tabs, one aria-selected, each
  * controlling its section, with no inline event handler or inline script in the page's content.
  * Preferences has no Skin control (Phase 5 task 15: the skins and skin selection are gone).
@@ -35,7 +36,7 @@ final class FormsRenderTest extends TestCase
 
     /**
      * The form, by its action, whose one primary button task 9 names on each page. The weapon and armor shops have
-     * none since task 10 (Jim's review of task 9): an item the player can afford is a link, not a filled button.
+     * none since task 10 (Jim's review of task 9): an item the player can afford has an outlined button, not a filled one.
      */
     private const array PRIMARY = [
         'create.php' => ['create.php?op=create'],
@@ -101,7 +102,7 @@ final class FormsRenderTest extends TestCase
                 $document = \Dom\HTMLDocument::createFromString($page, LIBXML_NOERROR);
                 $this->assertPrimaries($document, $url);
                 $this->assertLabelled($document, $url);
-                if (in_array($url, ['weapons.php', 'armor.php'], true)) { $this->assertShopLinks($document, $url); }
+                if (in_array($url, ['weapons.php', 'armor.php'], true)) { $this->assertShopButtons($document, $url); }
                 if ($url === 'prefs.php') {
                     $this->assertTabs($document, $page);
                     // No Skin row (1.1.2's "Skin" select of templates/*.htm), and no other control named template.
@@ -157,10 +158,11 @@ final class FormsRenderTest extends TestCase
     }
 
     /**
-     * The weapon and armor shops (task 10): each item the player can afford is its buy form's one button, drawn as a
-     * link (rz-shop-link), not a primary or any other button; the page has no primary.
+     * The weapon and armor shops (maintenance task 58): each item the player can afford is one row's one buy form, with one
+     * button that says what it buys, goes once, and is not a primary; the page has no primary and no other button, and no
+     * table.
      */
-    private function assertShopLinks(\Dom\HTMLDocument $document, string $url): void
+    private function assertShopButtons(\Dom\HTMLDocument $document, string $url): void
     {
         $forms = 0;
         foreach ($document->querySelectorAll('.rz-content form') as $form) {
@@ -168,11 +170,18 @@ final class FormsRenderTest extends TestCase
             $forms++;
             $buttons = $form->querySelectorAll('button');
             self::assertSame(1, $buttons->length, $url);
-            self::assertSame('rz-shop-link', $buttons->item(0)->getAttribute('class'), $url);
-            self::assertNotNull($form->closest('tr'), $url . ': the link sits in its row');
+            $button = $buttons->item(0);
+            self::assertSame('button', $button->getAttribute('class'), $url);
+            self::assertTrue($button->hasAttribute('data-rz-once'), $url);
+            $row = $form->closest('li.rz-ware');
+            self::assertNotNull($row, $url . ': the button sits in its row');
+            $name = trim((string)$row->querySelector('.rz-ware-text b')?->textContent);
+            self::assertStringStartsWith('Buy ' . $name . ', ', (string)$button->getAttribute('aria-label'), $url);
+            self::assertMatchesRegularExpression('/\ABuy\s+[0-9,]+ gold\z/', trim((string)$button->textContent), $url);
         }
         self::assertSame(9, $forms, $url . ': every item affordable at 5,000 gold');
-        self::assertSame(0, $document->querySelectorAll('.rz-button-primary, .rz-content .button')->length, $url);
+        self::assertSame(0, $document->querySelectorAll('.rz-content .rz-button-primary, .rz-content table')->length, $url);
+        self::assertSame($forms, $document->querySelectorAll('.rz-content .button')->length, $url);
     }
 
     /** Every control a player fills in, in the page's content, has a <label for> or sits inside its <label>. */

@@ -280,6 +280,10 @@ function racedwarf_dohook($hookname,$args){
 			$args['buynav'] = "Buy a Beast";
 			$args['schemas']['buynav'] = "module-racedwarf";
 
+			// The button on each beast's row (maintenance task 58).
+			$args['hire'] = "Buy";
+			$args['schemas']['hire'] = "module-racedwarf";
+
 			$args['healnav'] = "";
 			$args['schemas']['healnav'] = "";
 

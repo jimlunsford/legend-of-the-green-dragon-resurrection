@@ -21,7 +21,9 @@ are approved by Jim on 2026-12-22 (maintenance task 51), marked the same way. Th
 forest's page, a win, a loss and a flight (maintenance task 53) are approved by Jim on 2026-12-22, marked the same way. The
 healer's page, the training yard, a master beaten and a loss to one are approved by Jim on 2026-12-22, and the healed page on
 2026-12-23 (maintenance task 54), marked the same way. The village's map, its square and the small pictures of the places are
-approved by Jim on 2026-12-22 (maintenance task 56), marked the same way.
+approved by Jim on 2026-12-22 (maintenance task 56), marked the same way. The shops' card and row, the page after a purchase,
+the question before a sale or a trade and the four shop pages are approved by Jim on 2026-12-22 (maintenance task 58), marked
+the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -261,7 +263,8 @@ has between `{navstart}` and `{navend}` to `{pagemenu}`, inside `<main>`, and gi
 - **A page with no menu** (a fight, or a page whose only link is its way out) has no menu column, as before. The village is
   one since maintenance task 56 (approved by Jim on 2026-12-22; before: a menu column of five groups): its menu is a map in
   the story's card (Components, "The village's map"), so the character panel is beside it from 901px and the strip shows from
-  601 to 900px.
+  601 to 900px. So are the stables and the Mercenary Camp since maintenance task 58 (approved by Jim on 2026-12-22; before: a
+  menu column of their rows), unless a module adds a link.
 
 **Phone** (set here: below 900px the columns stack; below 600px the phone chrome takes over; Phase 5 task 8). Signed out,
 the columns stack content first: the page title, scene, story and forms, then the page's navs, then the character panel,
@@ -726,9 +729,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
     colors; then what was gained or lost, side by side (`.rz-gains`): a 28px icon, the number at 20px in bold tabular
     figures, its words under it in `--muted`. The first pages that use it are a fight's win and loss (maintenance task 53;
     "A win, a loss and a flight" below), which may have several headlines, each over its own lines; then the healer's and a
-    master's fight (maintenance task 54; "Healed" and "A master beaten and a loss to one" below); the shops and the bank
-    come later (before: no page). Its lines stand 4px apart, and 12px over the numbers, 8px on a phone (before: 12px and
-    8px apart too).
+    master's fight (maintenance task 54; "Healed" and "A master beaten and a loss to one" below), then the shops' (maintenance
+    task 58; "The page after a purchase" below); the bank comes later (before: no page). Its lines stand 4px apart, and 12px
+    over the numbers, 8px on a phone (before: 12px and 8px apart too).
 - **Phone header** (Phase 5 task 8). Below `--breakpoint-phone`, signed in, the header bar holds the `phonehead` part
   in place of the wordmark row (the stylesheet hides that row when the part is there): the player's own portrait, bought or
   their race's (approved by Jim on 2026-12-22, maintenance task 57; before: the race's)
@@ -1245,12 +1248,84 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **The first screen.** At 390 by 844, with three comments of one line each and "New since you were here", Send ends at 642
     pixels, above the tabs, which begin at 791 (before: at 1,185 in the gardens and the club, and at 887 at the inn's tables).
   The village's talk is one too since maintenance task 56, beside the village's words ("In the square" above).
-- **Buy lists** (task 10, Jim's review of task 9). In the weapon and armor shops an item the player can afford is its
-  buy form's button drawn as a link: `--accent` text, weight 700, no fill or outline (`rz-shop-link`); its tap area is
-  the whole table row, at least `--touch-target` (44px) tall, and the row darkens to `--ground` on hover. The form,
-  its action token and target are unchanged. An item the player cannot afford is plain text, as before. No primary on
-  the page. The stables' and mercenary camp's lists are navs or one form each, not buy tables, and are unchanged; the healer's
-  potions were too until maintenance task 54 ("The healer's page" above).
+- **Buy lists** (task 10, Jim's review of task 9; changed by maintenance task 58, approved by Jim on 2026-12-22). Buying is on a
+  row's button ("The shops' card and row" below). Before: in the weapon and armor shops an item the player could afford was
+  its buy form's button drawn as a link, `--accent` text in bold with no fill or outline (`rz-shop-link`), its tap area the
+  whole table row, an item they could not afford was plain text, and there was no primary on the page; the stables' and the
+  camp's lists were rows of the menu.
+- **The shops' card and row** (approved by Jim on 2026-12-22, maintenance task 58; `lib/shop_view.php`; there was none). The
+  weapon shop, Pegasus Armor, the stables and the Mercenary Camp. In this order: what you have, what's for sale, then the story, whole, in `--text` with its color codes
+  gone, as the village has it (before: the story first, in its own colors). A shop's texts still come through `weaponstext`,
+  `armortext`, `stabletext` and `mercenarycamptext`, so another race's own words get the same. One function makes the row
+  and one the card; the markup is code's, so a host's older template and the safe frame have it. The way out is the village
+  beside the title; a page has a menu column only when a module adds a link to it (before: a menu column of rows).
+  - **The card** (`.rz-yours`, `--raised`, `--radius-control`, 14px 16px): a 40px icon, the name (18px bold), one line under it
+    (15px, `--muted`), and at the right what you can spend or do.
+  - **A row** (`li.rz-ware`, `ul.rz-wares`, 52px at least, a 1px `--border` under it): the name (17px, weight 500), one line about
+    what it does for you, its description where it has one (italic, `--muted`; then the line is in `--text`), and at the right a
+    button, 116px wide at least and 48px tall (104px on a phone), with what it does over what it costs ("Buy" over "2,430 gold",
+    bold over 14px). The price is what you really pay, the worth of yours taken off; where yours is worth more, what comes back
+    ("1,575 gold back"). Every number has its comma; a price of nothing is not shown (before: the item's value, `2430`, and the
+    trade-in in the story alone). A button's name for a screen reader says what it buys ("Buy Hatchet, 3,240 gold"). Buying is
+    on the row: each form is the POST it was, with a one-use token and a scope of its own, sent once from a page, made last so
+    that it fits the player as the page saves them, and bound to the price its button says (before: in the weapon and armor
+    shops and the stables not bound to it, so that a price the staff raised after the page was drawn was paid without a word).
+  - **What you can't pay for** (`.rz-short`) has no button: it is gray, says what it costs and how short you are ("5,040 gold",
+    "840 short"; "6 short" of gems; in two monies each by name), and the name is `--muted` (before: plain text in the table, or
+    a row of the menu with no link).
+  - Where gold is what's short somewhere on the page and there's gold in the bank: "You have 3,741 gold in the bank."
+    (`.rz-banknote`, 15px, `--muted`; there was none). Nothing scrolls sideways at 320px or wider; there is no table.
+- **The page after a purchase** (approved by Jim on 2026-12-22, maintenance task 58; before: the shop's words alone, and no
+  shop). What just happened stands at the top (the answer, above): a headline that names the thing ("Your New Hatchet",
+  "You Sold Your Pony", "Mortimer teh javelin man Joins You"), the game's own words whole with their colors, and what you
+  gained as numbers (the weapon's damage and how much more; the armor's defense; a mount's forest fights a day and its rounds;
+  what a sale brought; a hired companion's attack, defense and hit points; what a healing gave). Under it is the page as it is
+  now: the card, what's for sale, what you have left. The story is not told again. At 900px and below the menu, where a module
+  adds one, stands under it, as after a fight.
+  - **A weapon, a piece of armor or an animal withdrawn since the page was drawn** is answered on the shop: "Nothing Bought",
+    the shop's own line (for a weapon or armor with "Try again?" as its last line; before: a link of that name) and the shop as it
+    is now under it. Nothing changes.
+  - **A press refused because something changed** says why, when the game has a reason that is true now: the status is 409,
+    nothing changes and the way back is the shop (the small page). Out of reach now: the shop's own words for that (MightyE's
+    and Pegasus's story of the theft, on a page of its own with no shop under it and the village as the way out, since it ends
+    in the street; Merick's sideways look; the surgeon's three lines); for a companion you would now lead too many, "It seems no
+    one is willing to follow you."; with no mercenary offered at all, the camp's line for that; no longer offered, when something
+    of yours changed too, the shop's own line. With no reason true, the refusal is as before.
+- **The question before a sale or a trade** (approved by Jim on 2026-12-22, maintenance task 58; `stables.php`; before: the
+  page's picture, Merick's question, and "Yes" and "No" in the menu). A page without a picture, the card that asks
+  (`.rz-ask`): "Sell Your Pony?" or "Trade Your Pony for the Gelding?", what you get or pay ("You get 4 gems.", "You pay 6
+  gems."), how your forest fights a day change, then Merick's own question whole in `--text`; "Sell It" outlined in
+  `--damage`, or "Trade", and "Keep Your Pony" back to the stables. The way out beside the title is "The Stables"; the village
+  is not offered there. On a phone the two buttons are each across the card.
+- **The weapon shop and Pegasus Armor** (approved by Jim on 2026-12-22, maintenance task 58; before: the story, then a table of
+  Name, Damage or Defense, and Cost). The card: "Your Broadsword", "Damage 8. Worth 1,800 gold in trade.", and "6,000 gold"
+  over "to spend, trade-in included"; an item worth nothing in trade says only its damage, and "4,200 gold" over "to spend".
+  "Better Than Yours": each with more damage (defense) than yours, in the table's order, "Damage 9 +1" (`--health`); with none,
+  "Nothing here is better than yours." Then "8 more that are no better than yours", folded closed with no script
+  (`details.rz-weaker`): each says what you'd lose ("−1", `--damage`) and gives gold back where it does; every item that could
+  be bought can be. `modify-weapon` and `modify-armor` hold as before: `skip` leaves the row out, `unavailable` shows it
+  with no button, `alternatetext` stands in the price's place.
+- **The stables** (approved by Jim on 2026-12-22, maintenance task 58; before: the story, the offer line, and the menu's
+  "Examine" rows, a page of each animal, "Buy this creature" and a page with one button). The card, when you have an animal:
+  "Your Pony" (or its own name), "1 more forest fight a day. Fights beside you for 20 rounds." (fewer fights, no extra fights,
+  "Fights beside you all day." for rounds of -1; a stored buff that cannot be read says nothing), "Sell" over what you get,
+  which asks first, and where feeding is on and the animal has not been fed today, "Feed" over its price, which can be pressed
+  with too little gold, since Merick answers. The rows under their category ("Horses"), in the menu's order, with the
+  description; "Prices have your Pony's 4 gems taken off." under them; then "Merick offers you ..." as before, then the story
+  with what `stables-desc` prints in its place. The first animal is bought from its row; with one of your own the button is a
+  link that asks, "Trade Up" when it costs more than yours did (gems, then gold), "Trade" when it doesn't. One you can't pay
+  for is a quiet underlined link in the price's place to the same address, and the answer is Merick's sideways look, with
+  nothing asked and nothing taken. The Examine page and the page with one button are gone: their addresses show the stables,
+  for an animal not offered with "Ach, thar dinnae be any such beestie here!" over them. One of the Examine page's five
+  remarks ends the answer after a purchase.
+- **The Mercenary Camp** (approved by Jim on 2026-12-22, maintenance task 58; before: the hires and the healing as rows of the
+  menu, each to a page with one button, and "Return to the camp"). The wounded stand first, only while someone is hurt: the
+  heading "Heal a Companion", the surgeon's lines, then a row each, the name, "42 of 180 hit points" and "Heal" over its price;
+  when one can't be paid, how short you are, and the surgeon's three lines for an empty purse under the rows. Where a module
+  blocks the healing, as the dwarves' city does, none of that shows. Then the heading the menu had, "Hire a Mercenary" ("Buy a
+  Beast" in the dwarves' city), the camp's own line, and a row each: "Knight. 21 attack, 17 defense, 180 hit points.", as a hire
+  makes them at your level and as `alter-companion` changes them, the description, and "Hire" ("Buy" for the dwarves) over the
+  price, or "Already with you" in its place. The page with one button and "Return to the camp" are gone.
 
 ### One template (Phase 5 task 15)
 

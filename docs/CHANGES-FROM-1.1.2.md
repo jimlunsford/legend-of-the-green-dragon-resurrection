@@ -1842,3 +1842,55 @@ under `common`, "Level %s".
 | A new character's line in the phone's header and the strip | None; it came with `1.0.0` | "Level 1 Not chosen yet" | "Level 1" | It broke over two lines | `test_player_pages_http.py` |
 | The names of who is playing, on a signed-out page | In yellow | The same | In the page's text color, with their own codes | As every list | `CharacterPanelTest`, `TemplateRenderTest` |
 | The fields' picture | None | On a desktop its sky and the helm; the sleeping fighters were cut off | The fighters asleep | The page is about them | `tests/browser/players.py` |
+
+### Maintenance task 58: the shops
+
+The fifth task of "The Village and Its Players" (`docs/history/maintenance/MAINT58-20261225.md`), as drawn and approved by Jim on
+2026-12-22: the weapon shop, Pegasus Armor, Merick's Stables and the Mercenary Camp. The version stays `1.2.0-dev`. No setting,
+schema or upgrade step changes. What a thing costs, what yours is worth, what a purchase, a sale, a trade, a hire, a feeding or a
+healing changes, who may buy what, the mail, the news and the debug log do not change, but for one thing: a price changed after
+the page was drawn is no longer paid. No line of the game's story is gone.
+
+**A host with a translation of its own**: under `weapon` and `armor` these are new: "Buy", "%s gold", "1 gem", "%s gems", "%s back",
+"%s short", "Your %s", "Damage %s", "Damage %s." ("Defense %s", "Defense %s."), "Worth %s gold in trade.", "to spend, trade-in
+included", "to spend", "Better Than Yours", "Nothing here is better than yours.", "1 more that is no better than yours", "%s more
+that are no better than yours", "You have %s gold in the bank.", "Nothing Bought", "Your New %s", "damage, %s more", "damage, %s less",
+"damage, no change" (the same three of "defense") and "Return to the shop". Under `stables`: the same words for a price, and "Sell",
+"Feed", "Trade", "Trade Up", "Sell It", "Keep %s", "The Stables", what an animal does ("1 more forest fight a day.", "%s more forest
+fights a day.", "1 fewer forest fight a day.", "%s fewer forest fights a day.", "No extra forest fights.", "Fights beside you for 1
+round.", "Fights beside you for %s rounds.", "Fights beside you all day."), "Prices have %s's %s taken off.", the question ("Sell %s?",
+"Trade %s for the %s?", "You get %s.", "You pay %s.", "You get %s back.", "You pay %s and get %s back.", "You lose the forest fight %s
+adds each day." and its "%s forest fights", "You get back the forest fight %s takes each day." and its "%s forest fights", "Your forest
+fights a day stay the same.", "1 more forest fight a day than now." and the other three, "your mount"), the answers ("Not Enough for the
+%s", "Nothing Bought", "Your New %s", "You Sold %s", "%s Is Fed", "Not Hungry", "Not Enough Gold", "No Feed Here", "forest fights a
+day" and its "%s more", "%s less" and "no change", "rounds beside you", "gold", "gems") and "Return to the stables". Under
+`mercenarycamp`: "Hire a Mercenary" and "Heal a Companion" in place of "Hire a mercenary" and "Heal a companion", whose translations
+have to be saved again, "Hire", "Heal", "%s of %s hit points", "%s attack, %s defense, %s hit points.", "Already with you", "%s Joins
+You", "%s Is Healed", "hit points, %s of %s", "attack", "defense", "hit points", "Not Enough Gold", "No One Will Follow You" and "Return
+to the camp"; under `module-racedwarf`, "Buy". The game's own lines are looked up as they were, with 1.1.2's color codes; the story
+loses its colors after that. No longer asked for: "`bName`b", "`bDamage`b", "`bCost`b" and the Examine page's "Buy this creature",
+"Creature:", "Description:", "Cost:", "Examine %s", "New %s", "Confirm trade", "Confirm sale", "Yes", "No", "Sell %s", "Feed %s (%s
+gold)".
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The order of the four pages | The story, then what's for sale (the camp's and the stables' in the menu) | The same | What you have, what's for sale, then the story, whole, in the page's text color. The races' own words the same | Jim's decision of 2026-12-22, as drawn: what a player comes for is on the first screen | `test_shop_pages_http.py`, `tests/browser/shops.py` |
+| What you have | In the story ("I'll give you `^1800`# trade-in value"), the camp's and the stables' in the character panel | The same | A card: "Your Broadsword", "Damage 8. Worth 1,800 gold in trade.", and what you have to spend; your animal with what it does, "Sell" and "Feed" | As drawn | `test_shop_pages_http.py` |
+| Weapons and armor for sale | A table of Name, Damage or Defense and Cost, the name a link where you could pay | The same; the link a button since `1.0.0` | A row each: the name, "Damage 9 +1", and "Buy" over what you really pay, or what you get back; what you can't pay for gray, with how short you are; those no better than yours folded away | As drawn | The same, `FormsRenderTest` |
+| A price on a button | The item's value | The same | What you pay, yours taken off; "1,575 gold back" where yours is worth more | What it costs is what you pay | The same |
+| Numbers | Without commas | The same | With commas, on the rows, the card, the offer line and the answers | As every other list | The same |
+| A price the staff raised or lowered after your page was drawn | Paid at the new price | The same, without a word | Not paid: the refusal. Out of reach, the theft story (the stables: Merick's sideways look) | A press pays what its button said, or nothing | `test_shop_pages_http.py` |
+| Gold spent since your page was drawn | Paid if enough, else the theft story | "That action has expired" | Refused; out of reach, 1.1.2's story of the theft (MightyE's, Pegasus's), alone, and the way to the street | The story comes back | The same |
+| After a purchase, a sale, a feeding, a hire or a healing | The shop's words alone | The same | At the top: a headline that names the thing, the game's words whole, what you gained as numbers; under it the page as it is now | What just happened, and what you can do next | `test_shop_pages_http.py` |
+| "Try again?" | A link under MightyE's or Pegasus's line, back to the shop | The same | The last words of the line, with the shop under it | The shop is there | `test_shop_pages_http.py` |
+| The menu of the four pages | The animals, companions and ways out in the menu | The same | No menu, the village beside the title, unless a module adds a link | As drawn | `test_web_application.py`, `test_village_page_http.py` |
+| "Examine Pony" and the animals' other keys and links | A link each; a page of the animal | The same | Gone. Every animal is a row: its forest fights and rounds, its description, and its button | One page | `test_shop_pages_http.py`, `test_web_application.py` |
+| A first animal | The Examine page, then "Buy this creature" (1.1.2 bought on that link) | Then a page with one button | "Buy" on its row | One press, with the check that came with `1.0.0` | The same |
+| The five remarks ("Aye, tha' be a foyne beastie indeed!" and the others) | On the Examine page | The same | One ends the answer after a purchase | The page is gone; the words are not | `test_shop_pages_http.py` |
+| An animal you can't pay for | Examine it, "Buy this creature", then Merick's sideways look | The same | Its price and how short you are, a quiet link whose answer is Merick's sideways look | The line stays | The same |
+| Sell and a trade | "Yes" and "No" in the menu under Merick's question | The same | A page without a picture: "Sell Your Pony?", what you get or pay, how your forest fights change, his question, and "Sell It" and "Keep Your Pony" | As drawn: a sale cannot be undone | The same |
+| An animal that isn't offered | "Ach, thar dinnae be any such beestie here!" alone | The same | Over the stables | The address shows the stables | The same |
+| Feeding | "Feed your Pony (%s gold)" in the menu | A page with one button | "Feed" on the card, pressed even with too little gold | One press | The same |
+| The camp's hires and healing | Rows of the menu under "Hire a mercenary" and "Heal a companion" | Each to a page with one button, and "Return to the camp" | "Hire a Mercenary" and "Heal a Companion" in the page, a row each with its button; the wounded first; a companion you lead "Already with you" | One page | `test_shop_pages_http.py` |
+| A companion's row | The name and the price, the description in the story | The same | The category and the numbers a hire gives at your level, with what `alter-companion` does, and its description | What you buy, before you buy it | The same |
+| A heal when you can't pay | "Not enough gold" in the menu, then the surgeon's three lines | The same | The row says how short you are, and the three lines stand under the rows | As above | The same |

@@ -1894,7 +1894,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         # Phase 6 task 8 (S5; PHASE6-RC-READINESS-20261106.md, 6.5 and 6.6), as each page renders: every control a player
         # fills in has a label; every radio button and checkbox sits inside its label (the stylesheet's 44px tap target);
         # the write-mail icon links carry rz-tap and the module list's links sit in an rz-tap-wrap span; each affordable
-        # shop item is a button.rz-shop-link. The sizes themselves are measured in a browser
+        # shop item has a button in its row. The sizes themselves are measured in a browser
         # (docs/history/phase-6/PHASE6-TASK8-20261112.md); test_ui_forms.StylesheetTest.test_tap_targets holds the rules.
         class Content(HTMLParser):
             def __init__(self):
@@ -1973,7 +1973,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             for url in ['weapons.php','armor.php']:
                 with self.subTest(url=url):
                     self.assertTrue(pages[url].buttons,url)
-                    self.assertEqual({'rz-shop-link'},set(pages[url].buttons),url)
+                    self.assertEqual({'button'},set(pages[url].buttons),url)
         finally:
             self.query('UPDATE accounts SET superuser=?,gold=?,gems=?,level=?,alive=?,hitpoints=?,specialinc=?,allowednavs=? WHERE acctid=?',
                        [original['superuser'],original['gold'],original['gems'],original['level'],original['alive'],original['hitpoints'],original['specialinc'],original['allowednavs'],player])
@@ -6928,7 +6928,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
                 self.assertEqual(409,request(buy('tier'),fields)[0]);self.assertEqual('0',state()[0])
                 # Funds count the trade-in under lock (round(130 x .75) = 98): a price raised after the form shows the theft text and changes nothing.
                 q('UPDATE accounts SET gold=33 WHERE acctid=?',[player]);fields=form('costly');q(f'UPDATE {table} SET value=132 WHERE {idc}=?',[items['costly']]);mine=state()
-                status,body=request(buy('costly'),fields);self.assertEqual(200,status);self.assertIn('Secure in your theft',body);self.assertEqual(mine,state(),page)
+                # Since maintenance task 58 the button's price is in its token: the raised one is refused, with the story alone.
+                status,body=request(buy('costly'),fields);self.assertEqual(409,status);self.assertIn('Secure in your theft',body);self.assertNotIn('rz-ware',body);self.assertEqual(mine,state(),page)
                 q(f'UPDATE {table} SET value=131 WHERE {idc}=?',[items['costly']])
                 self.assertEqual(200,request(buy('costly'),form('costly'))[0]);self.assertEqual(('0','Tier Costly','8','131','15'),state(),page)
                 # The item must still be in the offered tier when the purchase runs.
@@ -6971,11 +6972,14 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
                 status,body=request(page);self.assertEqual(200,status,body[:1500]);return self._security_fields(body,action)
             # The listing offers only active mounts stabled here within the dragon-kill cost; examining others shows nothing.
             status,body=request('stables.php');self.assertEqual(200,status,body[:1500])
-            offered={int(i) for i in re.findall(r'op=examine&(?:amp;)?id=(\d+)',body)}&set(ids.values())
+            offered={int(i) for i in re.findall(r'op=(?:confirmbuy|buymount)&(?:amp;)?id=(\d+)',body)}&set(ids.values())
             self.assertEqual({ids['pony'],ids['horse'],ids['broken']},offered)
             for key in ['inactive','elsewhere','costly']:
-                status,body=request(f"stables.php?op=examine&id={ids[key]}");self.assertIn('dinnae be any such beestie',body,key);self.assertNotIn('op=buymount',body)
-            status,body=request(f"stables.php?op=examine&id={ids['pony']}");self.assertIn(f"op=buymount&amp;id={ids['pony']}",body);self.assertNotIn('<b>',body.split('Creature:')[1][:200])
+                status,body=request(f"stables.php?op=examine&id={ids[key]}");self.assertIn('dinnae be any such beestie',body,key)
+                self.assertNotRegex(body,rf"op=(?:confirmbuy|buymount)&(?:amp;)?id={ids[key]}\b",key)
+            status,body=request(f"stables.php?op=examine&id={ids['pony']}");self.assertIn(f"op=confirmbuy&amp;id={ids['pony']}",body);self.assertNotIn('dinnae be',body)
+            # The name is escaped in its row (the character panel is the frame's).
+            self.assertNotIn("\\ 雪 <b>",body[body.index('<h1'):body.index('</main>')])
             # GET only asks: 1.1.2 bought on GET buymount (no mount) and confirmbuy, fed on GET feed and sold on GET confirmsell.
             before=state()
             for url in [f"stables.php?op=buymount&id={ids['pony']}",buy('pony'),'stables.php?op=feed','stables.php?op=confirmsell']:
@@ -6987,7 +6991,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(400,request(buy('pony'),{**fields,'hashorse':'1'})[0])
             # Unknown, inactive, elsewhere and too-costly mounts: no form, and a forged POST changes nothing.
             for key in ['inactive','elsewhere','costly']:
-                status,body=request(f"stables.php?op=buymount&id={ids[key]}");self.assertNotIn('op=confirmbuy',body,key)
+                status,body=request(f"stables.php?op=buymount&id={ids[key]}");self.assertNotRegex(body,rf"op=confirmbuy&(?:amp;)?id={ids[key]}\b",key)
                 self.assertEqual(409,request(buy(key),fields)[0],key)
             self.assertEqual(409,request('stables.php?op=confirmbuy&id=99999999',fields)[0]);self.assertEqual(before,state())
             # The offer is rechecked under lock: a mount withdrawn after its form was issued is not sold.
@@ -7019,10 +7023,13 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                     if process.poll() is None:process.terminate();process.wait(timeout=5)
                     if thread:thread.join(timeout=60)
             q('UPDATE mounts SET mountactive=1 WHERE mountid=?',[ids['pony']])
-            # Too little gold: the 1.1.2 refusal, nothing charged. A stale form (purse changed) is refused.
-            q('UPDATE accounts SET gold=99 WHERE acctid=?',[player]);fields=form(f"stables.php?op=buymount&id={ids['pony']}",buy('pony'))
-            status,body=request(buy('pony'),fields);self.assertIn('Cannae ye see that',body);self.assertEqual(('99','10','0','0'),state())
-            fields=form(f"stables.php?op=buymount&id={ids['pony']}",buy('pony'));q('UPDATE accounts SET gold=1000 WHERE acctid=?',[player])
+            # Too little gold: 1.1.2's words, nothing charged. Since maintenance task 58 a price out of reach has no button, only a
+            # quiet link to the answer; a form from before the gold was spent is refused with the same words.
+            fields=form(f"stables.php?op=buymount&id={ids['pony']}",buy('pony'));q('UPDATE accounts SET gold=99 WHERE acctid=?',[player])
+            status,body=request(buy('pony'),fields);self.assertEqual(409,status);self.assertIn('Cannae ye see that',body);self.assertEqual(('99','10','0','0'),state())
+            status,body=request(f"stables.php?op=buymount&id={ids['pony']}");self.assertEqual(200,status);self.assertIn('Cannae ye see that',body)
+            self.assertNotRegex(body,rf"<form[^>]*op=confirmbuy&(?:amp;)?id={ids['pony']}\b");self.assertEqual(('99','10','0','0'),state())
+            q('UPDATE accounts SET gold=999 WHERE acctid=?',[player]);fields=form(f"stables.php?op=buymount&id={ids['pony']}",buy('pony'));q('UPDATE accounts SET gold=1000 WHERE acctid=?',[player])
             self.assertEqual(409,request(buy('pony'),fields)[0]);self.assertEqual(before,state())
             # A malformed stored buff stops the purchase before anything is charged or logged.
             n=logs();fields=form(f"stables.php?op=buymount&id={ids['broken']}",buy('broken'))
@@ -7038,8 +7045,8 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             self.assertEqual(200,status);self.assertIn('leads out a fine',body);self.assertEqual(('900','8',str(ids['pony']),'0'),state());self.assertEqual('20',rounds());self.assertEqual(n+1,logs())
             self.assertEqual(409,request(buy('pony'),fields)[0]);self.assertEqual(('900','8',str(ids['pony']),'0'),state())
             # Trading in: 2/3 of the old mount counts toward gold and gems (round(100x2/3)=67, round(2x2/3)=1).
-            q('UPDATE accounts SET gems=0 WHERE acctid=?',[player]);fields=form(f"stables.php?op=buymount&id={ids['horse']}",buy('horse'))
-            status,body=request(buy('horse'),fields);self.assertIn('Cannae ye see that',body);self.assertEqual(('900','0',str(ids['pony']),'0'),state())
+            q('UPDATE accounts SET gems=0 WHERE acctid=?',[player]);status,body=request(f"stables.php?op=buymount&id={ids['horse']}")
+            self.assertIn('Cannae ye see that',body);self.assertNotIn('Trade Your',body);self.assertEqual(('900','0',str(ids['pony']),'0'),state())
             q('UPDATE accounts SET gems=8 WHERE acctid=?',[player]);fields=form(f"stables.php?op=buymount&id={ids['horse']}",buy('horse'))
             status,body=request(buy('horse'),fields);self.assertIn('You hand over the reins',body);self.assertEqual(('667','7',str(ids['horse']),'0'),state())
             # Feeding: disabled, not hungry, half price, once a day, full price and too little gold. Grub is round(5 x 5) = 25.
@@ -7060,7 +7067,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             status,body=request('stables.php?op=confirmsell',fields);self.assertEqual(200,status);self.assertIn('lone tear',body);self.assertEqual(('829','8','0','0'),state());self.assertIsNone(rounds())
             self.assertEqual(409,request('stables.php?op=confirmsell',fields)[0]);self.assertEqual(('829','8','0','0'),state())
             status,body=request('stables.php?op=sellmount');self.assertNotIn('op=confirmsell',body)
-            status,body=request('stables.php?op=feed');self.assertNotIn('action_token',body);self.assertEqual(409,request('stables.php?op=feed',fields)[0])
+            status,body=request('stables.php?op=feed');self.assertNotRegex(body,r'<form[^>]*op=feed');self.assertEqual(409,request('stables.php?op=feed',fields)[0])
             self.assertEqual(('829','8','0','0'),state())
         finally:
             for mount in ids.values(): q('DELETE FROM mounts WHERE mountid=?',[mount])
@@ -7169,7 +7176,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 heal='mercenarycamp.php?op=heal&name='+urllib.parse.quote(name,safe='')
                 status,body=request('mercenarycamp.php');self.assertEqual(200,status);self.assertIn(heal,html.unescape(body));self.assertNotIn('cost=',html.unescape(body))
                 for url in [heal,heal+'&cost=1',heal+'&cost=notenough']:
-                    status,body=request(url);self.assertEqual(200,status,body[:2000]);self.assertIn(f'({cost} Gold)',f['form_text'](body,heal));self.assertEqual(before,state())
+                    status,body=request(url);self.assertEqual(200,status,body[:2000]);self.assertIn(f'Heal {cost} gold',f['form_text'](body,heal));self.assertEqual(before,state())
                 hform=lambda:fields(request(heal)[1],heal)
                 data=hform()
                 self.assertEqual(403,request(heal,{**data,'csrf_token':'0'*64})[0]);self.assertEqual(400,request(heal,{**data,'cost':'1'})[0])
@@ -7187,7 +7194,8 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 gold,_,_,_,stored=state();self.assertEqual(str(1000-cost),gold);self.assertEqual(60,f['decode'](stored)[name]['hitpoints'])
                 self.assertEqual({'message':f'spent {cost} gold on healing a companion ({cost})','value':str(cost)},f['logs']()[-1])
                 self.assertEqual(409,request(heal,data)[0]);self.assertEqual(str(1000-cost),state()[0])
-                self.assertEqual(409,request(heal)[0])
+                # Since maintenance task 58 the address shows the camp, with nothing to heal.
+                status,body=request(heal);self.assertEqual(200,status);self.assertNotIn(heal,forms(body));self.assertEqual(str(1000-cost),state()[0])
             finally:
                 q('DELETE FROM companions WHERE companionid=?',[cid])
 
@@ -8566,7 +8574,9 @@ function MODULE_dohook($hook,$args) {
                     # The accepted shop offers the saved item at its tier and price, and the purchase copies it whole.
                     q(f"UPDATE accounts SET dragonkills=?,dragonpoints=?,race='Human',specialty='DA',alive=1,gold=20000,{item}='Old Stick',{itemstat}=3,{itemvalue}=40,{total}=10,lasthit=NOW() WHERE acctid=?",
                       [level,'a:%d:{%s}'%(level,''.join('i:%d;s:2:"ff";'%i for i in range(level))),player])
-                    buy=f'{shop}?op=buy&id={ident}';status,body=request(shop);self.assertEqual(200,status,body[:2000]);self.assertIn('10350',body)
+                    buy=f'{shop}?op=buy&id={ident}';status,body=request(shop);self.assertEqual(200,status,body[:2000])
+                    # The row says what you pay, the old item's 30 taken off 10350 (maintenance task 58).
+                    self.assertIn('<span>Buy</span> <small>10,320 gold</small>',body);self.assertIn('Worth 30 gold in trade.',body)
                     status,body=request(buy,self._security_fields(body,buy));self.assertEqual(200,status,body[:2000])
                     self.assertEqual(('9680','雪'*50,'15','10350','22'),tuple(q(f'SELECT gold,{item},{itemstat},{itemvalue},{total} FROM accounts WHERE acctid=?',[player])[0].values()))
                     # Delete: the list's protected form, bound to the row it showed.
@@ -12879,9 +12889,8 @@ function MODULE_run() {
                 body=self._one_way_out(f,status,body,500,"Healer's Hut",'Nothing was changed. Return to the healer and try again.','healer.php',"Healer's Hut")
             # The stables: the database refuses the mount.
             with self._refused_write('VillageRefusals','hashorse',0):
-                _,stables,_=f['follow'](village(body),'stables.php'); _,mount,_=f['follow'](stables,'stables.php?op=examine&id=1')
-                _,buy,_=f['follow'](mount,'stables.php?op=buymount&id=1')
-                action=html.unescape(re.search(r'<form[^>]*action=[\'"](stables\.php\?op=confirmbuy[^\'"]*)[\'"]',buy).group(1))
+                _,buy,_=f['follow'](village(body),'stables.php')
+                action=html.unescape(re.search(r'<form[^>]*action=[\'"](stables\.php\?op=confirmbuy[^\'"]*id=1)[\'"]',buy).group(1))
                 status,body=f['post'](action,self._security_fields(buy,action))
                 body=self._one_way_out(f,status,body,500,"Merick's Stables",'Nothing was changed. Return to the stables and try again.','stables.php',"Merick's Stables")
             self.assertEqual(before,f['account'](*columns))

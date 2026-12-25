@@ -200,7 +200,8 @@ final class NavigationTest extends TestCase
             $navs = [...self::NAVS, ['Return to the Lobby', 'clan.php'], ['A line'], ['`#Text`0 of a module', ''], ['<i>Raw</i>', '!!!addraw!!!', true]];
             $menu = $this->render($navs, more: $more);
             $page = $this->render($navs, more: $more + ['map' => true]);
-            foreach (['keys', 'accesskeys', 'allowednavs', 'script'] as $same) { self::assertSame($menu[$same], $page[$same], "$n $same"); }
+            // The two are drawn one after the other, and an address carries the time it was drawn, to the second.
+            foreach (['keys', 'accesskeys', 'allowednavs', 'script'] as $same) { self::assertSame($this->timeless($menu[$same]), $this->timeless($page[$same]), "$n $same"); }
             self::assertNull($menu['map']);
             $rows = '';
             foreach ($page['map'] as $group) {
@@ -225,7 +226,7 @@ final class NavigationTest extends TestCase
                 self::assertStringNotContainsString('village.php', $page['html']);
             } else {
                 self::assertSame('', $page['html']);
-                self::assertSame($menu['html'], $rows);
+                self::assertSame($this->timeless($menu['html']), $this->timeless($rows));
             }
             if ($more === $blocked) { self::assertDoesNotMatchRegularExpression('/bank\.php|armor\.php|Read the help/', $rows); }
         }
@@ -280,6 +281,16 @@ final class NavigationTest extends TestCase
         // Nothing the nav code printed into the page (a template warning would be).
         self::assertSame('', $page['output']);
         return $page;
+    }
+
+    /** A render's value with the time taken out of every address in it, as items() takes it out of a link. */
+    private function timeless(mixed $value): mixed
+    {
+        if (is_string($value)) return preg_replace('/(c=\d+)-\d{6}/', '$1', $value);
+        if (!is_array($value)) return $value;
+        $out = [];
+        foreach ($value as $key => $one) $out[$this->timeless($key)] = $this->timeless($one);
+        return $out;
     }
 
     /**

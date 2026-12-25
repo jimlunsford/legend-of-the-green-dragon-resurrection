@@ -51,111 +51,26 @@ $shop = resurrection_equipment_shop("armor");
 // Only the protected POST buys; a GET of the old buy link (a restored page, the New Day "Continue") shows the shop.
 if ($op=="buy" && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') $op = "";
 if ($op==""){
-  	tlschema($schemas['desc']);
-  	if (is_array($texts['desc'])) {
-  		foreach ($texts['desc'] as $description) {
-  			output_notl(sprintf_translate($description));
-  		}
-  	} else {
-  		output($texts['desc']);
-  	}
-  	tlschema();
+	// What you have and what is for sale, then the story, whole (maintenance task 58).
+	tlschema($schemas['desc']);
+	$story = resurrection_shop_lines($texts['desc']);
+	tlschema();
 
 	// The offered tier: the highest level at or below the dragon kills, as 1.1.2 listed it; bound.
 	$tier = resurrection_equipment_tier($shop, (int)$session['user']['dragonkills']);
-	$result = db_query("SELECT * FROM " . db_prefix("armor") . " WHERE level=? ORDER BY value", true, [$tier]);
 
- 	tlschema($schemas['tradein']);
-  	if (is_array($texts['tradein'])) {
-  		foreach ($texts['tradein'] as $description) {
-  			output_notl(sprintf_translate($description));
-  		}
-  	} else {
-  		output($texts['tradein']);
-  	}
-  	tlschema();
+	tlschema($schemas['tradein']);
+	$story = array_merge($story, resurrection_shop_lines($texts['tradein']));
+	tlschema();
+	$story = resurrection_shop_story($story);
 
-	$aname = translate_inline("`bName`b");
-	$adef = translate_inline("`bDefense`b");
-	$acost = translate_inline("`bCost`b");
-	rawoutput("<table border='0' cellpadding='0'>");
-	rawoutput("<tr class='trhead'><td>");
-	output_notl($aname);
-	rawoutput("</td><td align='center'>");
-	output_notl($adef);
-	rawoutput("</td><td align='right'>");
-	output_notl($acost);
-	rawoutput("</td></tr>");
-	$i = 0;
-	while($row = db_fetch_assoc($result)) {
-		$link = true;
-		$row = modulehook("modify-armor", $row);
-		if (isset($row['skip']) && $row['skip'] === true) {
-			continue;
-		}
-		if (isset($row['unavailable']) && $row['unavailable'] == true) {
-			$link = false;
-		}
-		rawoutput("<tr class='".($i%2==1?"trlight":"trdark")."'>");
-		rawoutput("<td>");
-		$color = "`)";
-		if ($row['value']<=($session['user']['gold']+$tradeinvalue)){
-			if ($link) {
-				$color = "`&";
-				// 1.1.2 drew a GET link here; the purchase is now this item's protected POST form.
-				resurrection_equipment_form_open($shop, (int)$row['armorid'], $tier);
-			} else {
-				$color = "`7";
-			}
-			output_notl("%s%s`0", $color, $row['armorname']);
-			if ($link) {
-				resurrection_equipment_form_close();
-			}
-		}else{
-			output_notl("%s%s`0", $color, $row['armorname']);
-		}
-		rawoutput("</td><td align='center'>");
-		output_notl("%s%s`0", $color, $row['defense']);
-		rawoutput("</td><td align='right'>");
-		if (isset($row['alternatetext']) && $row['alternatetext'] > "") {
-			output("%s%s`0", $color, $row['alternatetext']);
-		} else {
-			output_notl("%s%s`0",$color,$row['value']);
-		}
-		rawoutput("</td></tr>");
-		++$i;
-	}
-	rawoutput("</table>",true);
+	resurrection_equipment_listing($shop, $tier, resurrection_equipment_rows($shop, $tier), $story);
 	villagenav();
 }elseif ($op=="buy"){
-	// POST + CSRF + the one-use intent issued with this item's form; the purchase runs on the locked account.
-	try {
-		$id = resurrection_equipment_request();
-	} catch (InvalidArgumentException $error) { resurrection_equipment_failure($error); }
-	resurrection_consume_action("armor-buy-$id", resurrection_equipment_context($shop, $id, resurrection_equipment_tier($shop, (int)$session['user']['dragonkills'])));
-	try {
-		$purchase = resurrection_player_mutation(fn () => resurrection_equipment_purchase($shop, $id));
-	} catch (Throwable $error) { resurrection_equipment_failure($error); }
-	if ($purchase['outcome']=='missing'){
-		tlschema($schemas['nosuchweapon']);
-		output($texts['nosuchweapon']);
-		tlschema();
-		tlschema($schemas['tryagain']);
-		addnav($texts['tryagain'],"armor.php");
-		tlschema();
-		villagenav();
-	}elseif ($purchase['outcome']=='short'){
-		// Text only, as in 1.1.2: nothing about the account changes.
-		tlschema($schemas['notenoughgold']);
-		output($texts['notenoughgold'],$purchase['row']['armorname']);
-		tlschema();
-		villagenav();
-	}else{
-		tlschema($schemas['payarmor']);
-		output($texts['payarmor'],$purchase['old'],$purchase['row']['armorname'],$purchase['row']['armorname']);
-		tlschema();
-		villagenav();
-	}
+	// POST + CSRF + the one-use intent issued with this item's button; the purchase runs on the locked account.
+	resurrection_equipment_press($shop, $texts, $schemas, 'payarmor');
+	villagenav();
 }
+
 page_footer();
 ?>

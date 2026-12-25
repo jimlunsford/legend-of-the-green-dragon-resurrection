@@ -287,13 +287,13 @@ class StylesheetTest(unittest.TestCase):
         self.assertIn('min-height: 88px;', self.rule('textarea'))
 
     def test_tap_targets(self):
-        # Phase 6 task 8 (S5): 44px (--touch-target) for the shop item button's own box, the rz-tap links, and each
+        # Phase 6 task 8 (S5): 44px (--touch-target) for the rz-tap links, and each
         # radio button's and checkbox's label.
         tokens = (ROOT / 'assets' / 'ui' / 'tokens.css').read_text()
         self.assertRegex(tokens, r'--touch-target:\s*44px;')
-        shop = self.rule('.rz-content button.rz-shop-link')
-        for value in ('display: inline-flex;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
-            self.assertIn(value, shop, value)
+        # A shop's button is 48px tall and at least 104px wide at every width, and its quiet link 48px tall (maintenance task 58).
+        self.assertIn('min-height: 48px;', self.rule('.rz-content .rz-ware .button, .rz-content .rz-yours-does .button'))
+        self.assertIn('min-height: 48px;', self.rule('.rz-short'))
         tap = self.rule('.rz-content a.rz-tap, .rz-content .rz-tap-wrap > a')
         for value in ('display: inline-flex;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
             self.assertIn(value, tap, value)
