@@ -39,7 +39,7 @@ ALLOWED = [
 # The pages task 9 fixes by hand: every input they print has a bound label (<label for> or a wrapping <label>). The
 # commentary's player form only (talkform(); its Add box is labelled in viewcommentary()): the moderation controls in
 # viewcommentary() are an operator's, listed for task 11.
-HAND_FIXED = [('create.php', None), ('bank.php', None), ('prefs.php', None), ('lib/commentary.php', 'talkform'),
+HAND_FIXED = [('create.php', None), ('bank.php', None), ('lib/bank_page.php', None), ('prefs.php', None), ('lib/commentary.php', 'talkform'),
               ('lib/mail/case_write.php', None), ('lib/mail/case_address.php', None), ('lib/petition/petition_default.php', None),
               ('lib/inn/inn_room.php', None), ('healer.php', None), ('lib/equipment_authority.php', None)]
 # Operator controls inside a hand-fixed page, left for task 11 (admin and editor forms) with the others it lists. Task 11
@@ -51,8 +51,8 @@ UNLABELLED_TYPES = {'hidden', 'submit', 'button', 'reset', 'image'}
 
 # Phase 6 task 8 (S5): the pages whose inputs the readiness review found unlabelled, and the pages whose radio buttons and
 # checkboxes were 20px targets. Maintenance task 26 added Deimos' Haberdashery's gold box, which 2.6 left unlabelled.
-S5_LABELLED = ['list.php', 'modules/cedrikspotions.php', 'modules/dag/run.php', 'modules/dag/misc_functions.php',
-               'modules/haberdasher.php']
+S5_LABELLED = ['list.php', 'modules/cedrikspotions.php', 'modules/dag/run.php', 'modules/dag/table.php',
+               'modules/dag/misc_functions.php', 'modules/haberdasher.php']
 # Since maintenance task 50 sign-up's Female and Male are in the template's signuppick part.
 S5_CHOICES = ['templates/resurrection.htm', 'src/Ui/SafeFrame.php', 'modules/cedrikspotions.php', 'modules/dag/misc_functions.php', 'companions.php', 'modules.php']
 # The small links that are 44px tap targets: the envelope that writes to a player (maintenance task 57: in the row of every list
@@ -363,10 +363,10 @@ class PhoneTablesTest(unittest.TestCase):
              'mounts.php': "rawoutput(\"</h3><table class='rz-stack'>\");"}
     # Maintenance task 26: Deimos' Customer List, whose 2.6 table set its own grid colour (bgcolor). Maintenance task 31:
     # Thornquill's Gallery's wall and rolls.
-    FIT = {'modules/dag/run.php': 'resurrection_presentation("grid-fit")',
-           'modules/haberdasher.php': 'resurrection_presentation("grid-fit")', 'modules/gallery.php': 'resurrection_presentation("grid-fit")'}
+    FIT = {'modules/haberdasher.php': 'resurrection_presentation("grid-fit")', 'modules/gallery.php': 'resurrection_presentation("grid-fit")'}
     # Maintenance task 57: these lists of players are rows, not tables: one a line on a phone, and nothing of them scrolls.
-    ROWS = ['list.php', 'hof.php', 'lib/pvplist.php']
+    # Maintenance task 59: Dag's wanted list is one of them.
+    ROWS = ['list.php', 'hof.php', 'lib/pvplist.php', 'modules/dag/table.php']
 
     @classmethod
     def setUpClass(cls):

@@ -30,7 +30,7 @@ final class FormsRenderTest extends TestCase
     private const string PASSWORD = 'Synthetic forms render player password';
 
     /** The pages, each in the state set here (level 7, 5,000 gold, 2,000 in the bank, 30 of 70 hitpoints). */
-    private const array PAGES = ['create.php', 'petition.php', 'village.php', 'bank.php?op=deposit', 'bank.php?op=withdraw',
+    private const array PAGES = ['create.php', 'petition.php', 'village.php', 'bank.php', 'bank.php?op=deposit', 'bank.php?op=withdraw',
         'bank.php?op=borrow', 'weapons.php', 'armor.php', 'inn.php?op=room&pay=1', 'healer.php?op=buy&pct=100', 'prefs.php',
         'mail.php?op=address', 'mail.php?op=write&to=' . self::LOGIN];
 
@@ -41,8 +41,11 @@ final class FormsRenderTest extends TestCase
     private const array PRIMARY = [
         'create.php' => ['create.php?op=create'],
         'village.php' => ['village.php?comment=1'],
-        'bank.php?op=deposit' => ['bank.php?op=depositfinish'],
-        'bank.php?op=withdraw' => ['bank.php?op=withdrawfinish'],
+        // Maintenance task 59: the bank is one page, whose gold button is its primary; the deposit's and the withdrawal's
+        // addresses show it.
+        'bank.php' => ['bank.php?op=depositall'],
+        'bank.php?op=deposit' => ['bank.php?op=depositall'],
+        'bank.php?op=withdraw' => ['bank.php?op=depositall'],
         'bank.php?op=borrow' => ['bank.php?op=withdrawfinish'],
         'inn.php?op=room&pay=1' => ['inn.php?op=room&pay=1'],
         'healer.php?op=buy&pct=100' => ['healer.php?op=buy&pct=100'],
@@ -103,6 +106,7 @@ final class FormsRenderTest extends TestCase
                 $this->assertPrimaries($document, $url);
                 $this->assertLabelled($document, $url);
                 if (in_array($url, ['weapons.php', 'armor.php'], true)) { $this->assertShopButtons($document, $url); }
+                if (in_array($url, ['bank.php', 'bank.php?op=deposit', 'bank.php?op=withdraw'], true)) { $this->assertBankBox($document, $url); }
                 if ($url === 'prefs.php') {
                     $this->assertTabs($document, $page);
                     // No Skin row (1.1.2's "Skin" select of templates/*.htm), and no other control named template.
@@ -182,6 +186,27 @@ final class FormsRenderTest extends TestCase
         self::assertSame(9, $forms, $url . ': every item affordable at 5,000 gold');
         self::assertSame(0, $document->querySelectorAll('.rz-content .rz-button-primary, .rz-content table')->length, $url);
         self::assertSame($forms, $document->querySelectorAll('.rz-content .button')->length, $url);
+    }
+
+    /**
+     * The bank's box (maintenance task 59): one form and one one-use token for Deposit, which Enter presses, and
+     * Withdraw, neither a primary; the gold button its own form, sent once.
+     */
+    private function assertBankBox(\Dom\HTMLDocument $document, string $url): void
+    {
+        $box = $document->querySelectorAll('.rz-content form.rz-bankform');
+        self::assertSame(1, $box->length, $url);
+        $form = $box->item(0);
+        self::assertSame('bank.php?op=depositfinish', $form->getAttribute('action'), $url);
+        self::assertSame(1, $form->querySelectorAll('input[name="action_token"]')->length, $url);
+        $buttons = $form->querySelectorAll('button');
+        self::assertSame(['Deposit', 'Withdraw'], [trim((string)$buttons->item(0)?->textContent), trim((string)$buttons->item(1)?->textContent)], $url);
+        self::assertSame('bank.php?op=withdrawfinish', $buttons->item(1)?->getAttribute('formaction'), $url);
+        self::assertSame(0, $form->querySelectorAll('.rz-button-primary')->length, $url);
+        $all = $document->querySelector('.rz-content form[action="bank.php?op=depositall"] button');
+        self::assertNotNull($all, $url);
+        self::assertTrue($all->hasAttribute('data-rz-once'), $url);
+        self::assertStringContainsString('Deposit It All', (string)$all->textContent, $url);
     }
 
     /** Every control a player fills in, in the page's content, has a <label for> or sits inside its <label>. */

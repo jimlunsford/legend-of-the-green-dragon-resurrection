@@ -10,16 +10,6 @@ function dag_sortbounties($x, $y) {
 	}
 }
 
-function dag_sortbountieslevel($x, $y) {
-	if ($x['Level'] == $y['Level']) {
-		return dag_sortbounties($x, $y);
-	} elseif ($x['Level'] > $y['Level']) {
-		return -1;
-	} elseif ($x['Level'] < $y['Level']) {
-		return 1;
-	}
-}
-
 /**
  * A refused bounty list request in the game's frame (Phase 6 task 28, no dead ends, part 2): the status and message, and
  * one way out, the staff's bounty lists (their GET only shows them).

@@ -6773,6 +6773,10 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             for url in [deposit,withdraw,'bank.php?op=transfer3']:
                 self.assertEqual(200,request(url)[0],url);self.assertEqual(before,state(),url)
             form=lambda op,action:self._security_fields(request('bank.php?op='+op)[1],action)
+            # Maintenance task 59: the bank is one page, and its box's one token is Deposit's and Withdraw's.
+            def box():
+                body=request('bank.php?op=withdraw')[1];self.assertIn('formaction="bank.php?op=withdrawfinish"',body)
+                return self._security_fields(body,deposit)
             fields=form('deposit',deposit)
             self.assertEqual(403,request(deposit,{'action_token':fields['action_token'],'amount':'10'})[0])
             self.assertEqual(403,request(deposit,{**fields,'csrf_token':'0'*64,'amount':'10'})[0])
@@ -6788,9 +6792,9 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(409,request(deposit,{**fields,'amount':'10'})[0]);self.assertEqual(('450','300','0','0'),state())
             # Deposit all (empty or 0), withdraw, the bank refusal, withdraw all.
             self.assertEqual(200,request(deposit,{**form('deposit',deposit),'amount':''})[0]);self.assertEqual(('0','750','0','0'),state())
-            self.assertEqual(200,request(withdraw,{**form('withdraw',withdraw),'amount':'50'})[0]);self.assertEqual(('50','700','0','0'),state())
-            status,body=request(withdraw,{**form('withdraw',withdraw),'amount':'701'});self.assertIn('Not enough gold in the bank to withdraw',body);self.assertEqual(('50','700','0','0'),state())
-            self.assertEqual(200,request(withdraw,{**form('withdraw',withdraw),'amount':'0'})[0]);self.assertEqual(('750','0','0','0'),state())
+            self.assertEqual(200,request(withdraw,{**box(),'amount':'50'})[0]);self.assertEqual(('50','700','0','0'),state())
+            status,body=request(withdraw,{**box(),'amount':'701'});self.assertIn('Not enough gold in the bank to withdraw',body);self.assertEqual(('50','700','0','0'),state())
+            self.assertEqual(200,request(withdraw,{**box(),'amount':'0'})[0]);self.assertEqual(('750','0','0','0'),state())
             # Borrowing: level 5 x 20 = 100 in total, existing debt included; the balance is withdrawn first.
             setup(gold=0,goldinbank=30);status,body=request(withdraw,{**form('borrow',withdraw),'amount':'130','borrow':'x'})
             self.assertEqual(200,status);self.assertIn('You withdraw your remaining',body);self.assertIn('Additionally, you borrow',body);self.assertEqual(('130','-100','0','0'),state())
@@ -6803,7 +6807,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             setup(gold=70,goldinbank=-100);status,body=request(deposit,{**form('deposit',deposit),'amount':'70'})
             self.assertIn('debt of',html.unescape(body));self.assertEqual(('0','-30','0','0'),state())
             # The withdraw form cannot borrow, and a borrow form's intent cannot withdraw.
-            setup(gold=0,goldinbank=10);fields=form('withdraw',withdraw)
+            setup(gold=0,goldinbank=10);fields=box()
             self.assertEqual(409,request(withdraw,{**fields,'amount':'50','borrow':'x'})[0]);self.assertEqual(('0','10','0','0'),state())
 
     def test_bank_transfer_authority_http(self):
@@ -6833,7 +6837,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             # Search binds a literal pattern: apostrophes, backslashes, UTF-8, % and _ match only themselves; locked accounts never appear.
             body=offer("O'Reilly \\ 雪 %_!",'50');self.assertNotIn('<img src=x',body)
             self.assertEqual(['BankRecipient'],[html.unescape(v) for v in re.findall(r'name=[\'"]to[\'"] value=[\'"]([^\'"]*)',body)])
-            body=offer("O'Reilly",'50');self.assertNotIn('<img src=x',body);options=[html.unescape(v) for v in re.findall(r'<option value=[\'"]([^\'"]*)',body)]
+            body=offer("O'Reilly",'50');self.assertNotIn('<img src=x',body);options=[html.unescape(v) for v in re.findall(r'name="to" value="([^"]*)"',body)]
             self.assertIn('BankRecipient',options);self.assertIn('BankDecoy',options);self.assertNotIn('BankLockedRecipient',options)
             for bad in ['-50','5.5','abc','99999999999999999999999']: self.assertEqual(400,request(search,{'to':'BankRecipient','amount':bad})[0],bad)
             # The completing POST needs CSRF and the intent issued for this amount; GET only displays.
@@ -6842,17 +6846,28 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(409,request(complete,{**form,'to':'BankRecipient','amount':'100'})[0]);self.assertEqual(before,state())
             for bad in [{'to':'BankRecipient','amount':'-50'},{'to[]':'BankRecipient','amount':'50'},{'to':'BankRecipient','amount':'50','goldinbank':'1'}]:
                 self.assertEqual(400,request(complete,{**fields(),**bad})[0],bad)
-            # Every historical limit, on the locked rows; nothing moves. The intent binds the amount; the recipient is checked at completion.
-            cases=[('NoSuchLogin','50',{},'run into an accounting error'),('BankLockedRecipient','50',{},'run into an accounting error'),
-                   ('WebPlayer','50',{},'You may not transfer money to yourself'),('BankRecipient','150',{},'How can you transfer'),
-                   ('BankRecipient','50',{'amountouttoday':100},'not allowed to transfer more than'),('BankRecipient','101',{'gold':500},'may only receive up to'),
-                   ('BankRecipient','4',{},'at least as much as your level')]
-            for to,amount,changes,message in cases:
-                setup(**{'gold':30,'goldinbank':100,**changes});mine=state();form=fields(amount)
-                status,body=request(complete,{**form,'to':to,'amount':amount});self.assertEqual(200,status,to);self.assertIn(message,html.unescape(body),to)
+            # Every historical limit, and nothing moves. What can be known before a name is looked for is said on Send Gold
+            # (maintenance task 59), and a player who cannot take that much has no button: her line stands under their row.
+            for amount,changes,message in [('150',{},'How can you transfer'),('50',{'amountouttoday':100},'not allowed to transfer more than'),
+                    ('101',{'gold':500},'may only receive up to'),('4',{},'at least as much as your level')]:
+                setup(**{'gold':30,'goldinbank':100,**changes});mine=state();body=offer("O'Reilly \\ 雪 %_!",amount)
+                self.assertIn(message,html.unescape(body),amount);self.assertNotIn('op=transfer3',body,amount)
+                self.assertEqual(mine,state(),amount);self.assertEqual(other,state(recipient),amount);self.assertEqual(0,mails())
+            # The intent binds the amount; the recipient is checked at completion, on the locked rows.
+            for to,message in [('NoSuchLogin','run into an accounting error'),('BankLockedRecipient','run into an accounting error'),
+                    ('WebPlayer','You may not transfer money to yourself')]:
+                setup(gold=30,goldinbank=100);mine=state();form=fields('50')
+                status,body=request(complete,{**form,'to':to,'amount':'50'});self.assertEqual(200,status,to);self.assertIn(message,html.unescape(body),to)
                 self.assertEqual(mine,state(),to);self.assertEqual(other,state(recipient),to);self.assertEqual(0,mails())
-            setup(gold=30,goldinbank=100);q('UPDATE accounts SET transferredtoday=3 WHERE acctid=?',[recipient])
-            status,body=request(complete,{**fields(),'to':'BankRecipient','amount':'50'});self.assertIn('has received too many transfers today',html.unescape(body))
+            # What changes between the row and the press: the day's limit and what they may receive.
+            for amount,key,low,message in [('50','maxtransferout','5','not allowed to transfer more than'),
+                    ('50','transferperlevel','10','may only receive up to')]:
+                setup(gold=30,goldinbank=100);mine=state();form=fields(amount);f['setting'](key,low)
+                status,body=request(complete,{**form,'to':'BankRecipient','amount':amount});self.assertEqual(200,status,key)
+                self.assertIn(message,html.unescape(body),key);self.assertEqual(mine,state(),key);self.assertEqual(other,state(recipient),key);self.assertEqual(0,mails())
+                f['setting'](key,'25')
+            setup(gold=30,goldinbank=100);form=fields();q('UPDATE accounts SET transferredtoday=3 WHERE acctid=?',[recipient])
+            status,body=request(complete,{**form,'to':'BankRecipient','amount':'50'});self.assertIn('has received too many transfers today',html.unescape(body))
             q('UPDATE accounts SET transferredtoday=0 WHERE acctid=?',[recipient])
             # A debtor is refused at search and at completion.
             setup(gold=500,goldinbank=-10)
@@ -12843,8 +12858,8 @@ function MODULE_run() {
                 return body if 'Degolburg Square' in body else f['follow'](body,'village.php')[1]
             _,body,_=f['sign_in']()
             # The bank: an amount typed as a word.
-            _,bank,_=f['follow'](body,'bank.php'); _,deposit,_=f['follow'](bank,'bank.php?op=deposit')
-            status,body=f['post']('bank.php?op=depositfinish',self._security_fields(deposit,'bank.php?op=depositfinish')|{'amount':'ten'})
+            _,bank,_=f['follow'](body,'bank.php')
+            status,body=f['post']('bank.php?op=depositfinish',self._security_fields(bank,'bank.php?op=depositfinish')|{'amount':'ten'})
             body=self._one_way_out(f,status,body,400,'Ye Olde Bank','Invalid bank request.','bank.php','Ye Olde Bank')
             # The list: a name longer than the search takes.
             _,listed,_=f['follow'](village(body),'list.php')
@@ -13264,8 +13279,7 @@ function MODULE_run() {
                 # Dag's bounty: an amount typed as a word.
                 _,body,_=f['follow'](body,'inn.php')
                 _,dag,_=f['follow'](body,'runmodule.php?module=dag')
-                _,place,_=f['follow'](dag,'runmodule.php?module=dag&op=addbounty')
-                fields=self._security_fields(place,'runmodule.php?module=dag&op=finalize')|{'contractname':'Nobody','amount':'ten'}
+                fields=self._security_fields(dag,'runmodule.php?module=dag&op=finalize')|{'contractname':'Nobody','amount':'ten'}
                 status,body=f['post']('runmodule.php?module=dag&op=finalize',fields)
                 body=refused(status,body,400,"Dag Durnick's Table",'Invalid bounty input.','runmodule.php?module=dag',"Dag Durnick's Table")
                 # The outhouse: the private toilet's Continue, after the gold went elsewhere.
@@ -14903,7 +14917,9 @@ function MODULE_run() {
                     self.query('UPDATE accounts SET gold=1000 WHERE acctid=?', [player_id])
                     self.query('UPDATE accounts SET level=5,age=10 WHERE acctid=?', [target['acctid']])
                     try:
-                        status, _, body = request(issued_link(body, 'runmodule.php?module=dag&op=addbounty'))
+                        # His page again, drawn with that gold: the form is bound to it (maintenance task 59).
+                        self._security_allow(player_id, 'runmodule.php?module=dag')
+                        status, _, body = request('runmodule.php?module=dag')
                         self.assertEqual(200, status)
                         nonce = re.search(r'name="action_token" value="([a-f0-9]{64})"', body).group(1)
                         fields = {'csrf_token':token(body),'action_token':nonce,'contractname':'FixtureAdmin','amount':'250'}

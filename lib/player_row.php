@@ -22,8 +22,9 @@ require_once __DIR__ . '/../src/Compatibility/LegacySprintf.php';
  * - dead: the portrait is gray; the line says it in words.
  * - rank: the player's number in a ranking, which marks the player's own row too.
  * - clanshort, clanrank: the clan's tag after the name, as a comment has it.
+ * - chip: a short figure after the name, plain text (Maintenance task 59: the bounty on a wanted player's head).
  *
- * @param array{acctid: mixed, name: mixed, race: mixed, line: list<string>, link?: ?string, do?: string, dead?: bool, rank?: ?int, clanshort?: mixed, clanrank?: mixed} $who
+ * @param array{acctid: mixed, name: mixed, race: mixed, line: list<string>, link?: ?string, do?: string, dead?: bool, rank?: ?int, clanshort?: mixed, clanrank?: mixed, chip?: string} $who
  */
 function resurrection_player_row(array $who): string {
 	$own = resurrection_player_is_me((int)$who['acctid']);
@@ -36,7 +37,9 @@ function resurrection_player_row(array $who): string {
 	$parts = array_values(array_filter($who['line'], static fn (string $part): bool => trim($part) !== ''));
 	$line = '';
 	foreach ($parts as $place => $part) $line .= ($place > 0 ? ' ' : '') . '<span>' . resurrection_plain_text($part) . (isset($parts[$place + 1]) ? ' &middot;' : '') . '</span>';
-	$text = '<span class="rz-who-name"><b>' . resurrection_comment_markup((string)$who['name']) . '</b>' . resurrection_player_clan((string)($who['clanshort'] ?? ''), (int)($who['clanrank'] ?? 0)) . '</span>'
+	$chip = (string)($who['chip'] ?? '');
+	$text = '<span class="rz-who-name"><b>' . resurrection_comment_markup((string)$who['name']) . '</b>' . resurrection_player_clan((string)($who['clanshort'] ?? ''), (int)($who['clanrank'] ?? 0))
+		. ($chip === '' ? '' : ' <span class="rz-chip">' . resurrection_plain_text($chip) . '</span>') . '</span>'
 		. ($line === '' ? '' : ' <small>' . $line . '</small>');
 	$link = $who['link'] ?? null;
 	if ($link !== null) {

@@ -419,10 +419,16 @@ class PlayerFightHttpTests(unittest.TestCase):
         deposit = self.fields(self.show(theirs, 'bank.php?op=deposit'), DEPOSIT)
         had = self.beats(client, theirs)
         self.assertEqual('500', had['gold'])
-        # The form counted gold they no longer have: it does nothing, and leads on. The bank's next one takes what is left.
-        self.assertSmall(theirs.request(DEPOSIT, {**deposit, 'amount': ''}), 'Return to Degolburg', 'village.php')
+        # The form counted gold they no longer have: it does nothing, says so and leads back to the bank (maintenance task 59;
+        # before: "That action has expired", and the village). The bank's next one takes what is left.
+        refused = theirs.request(DEPOSIT, {**deposit, 'amount': ''})
+        body = self.page(refused, 409, 'Ye Olde Bank')
+        self.assertIn('Your account changed. Return to the bank and try again.', said(body))
+        [(way, label)] = re.findall(r'<a [^>]*href="([^"]+)"[^>]*class="button rz-button-primary">([^<]*)</a>', body)
+        self.assertEqual('Return to the bank', html.unescape(label))
+        self.assertRegex(html.unescape(way), r'\Abank\.php\?c=[0-9-]+\Z')
         self.assertEqual(('500', '0'), tuple(self.row(theirs)[what] for what in ('gold', 'goldinbank')))
-        body = self.show(theirs, 'bank.php?op=deposit')
+        body = self.show(theirs, 'bank.php?op=deposit')  # the deposit's address shows the bank
         self.assertPlaysOn(theirs, had)
         self.page(theirs.request(DEPOSIT, {**self.fields(body, DEPOSIT), 'amount': ''}), 200)
         self.assertEqual(('0', '500'), tuple(self.row(theirs)[what] for what in ('gold', 'goldinbank')))

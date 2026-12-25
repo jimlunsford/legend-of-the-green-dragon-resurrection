@@ -697,6 +697,31 @@ class ShopPagesHttpTests(unittest.TestCase):
         self.assertNotIn('rz-shop-ask', body)
         self.assertIn('rz-shop-story', body)
 
+    def test_the_page_after_a_sale_has_the_prices_of_no_animal(self):
+        """The sold animal's worth came off every price under the answer, so the first press from that page was refused
+        (task 58's fault)."""
+        pony = self.animal('Fixture Pony', gems=6)
+        gelding = self.animal('Fixture Gelding', gold=200, gems=10, fights=2)
+        client = self.shopper('SellsBuys', gold=1000, gems=9, hashorse=pony, bufflist='a:0:{}')
+        page = self.show(client, 'stables.php', STABLES)
+        self.assertEqual(('Trade', 'Trade Up'), (self.row_of(page, 'Fixture Pony')['face'].split()[0], ' '.join(self.row_of(page, 'Fixture Gelding')['face'].split()[:2])))
+        ask = self.page(client.request(does(page)[0]['address']), 200, STABLES)
+        [sell] = [control(found) for found in re.findall(r'<form method="POST" action="[^"]+" class="rz-buy">.*?</form>', ask, re.S)]
+        body = self.post(client, sell, title=STABLES)
+        self.assertEqual(('1000', '13', '0'), (self.row(client)['gold'], self.row(client)['gems'], self.row(client)['hashorse']))
+        self.assertEqual('You Sold Your Fixture Pony', answer(body)[0])
+        self.assertIsNone(card(body))
+        self.assertNotIn('taken off', body)
+        self.assertEqual(('form', 'Buy 6 gems'), (self.row_of(body, 'Fixture Pony')['kind'], self.row_of(body, 'Fixture Pony')['face']))
+        self.assertEqual('Buy 200 gold, 10 gems', self.row_of(body, 'Fixture Gelding')['face'])
+        # The first press from that page buys, at the full price.
+        body = self.post(client, self.row_of(body, 'Fixture Gelding'), title=STABLES)
+        self.assertEqual(('800', '3', str(gelding)), (self.row(client)['gold'], self.row(client)['gems'], self.row(client)['hashorse']))
+        self.assertEqual('spent 200 gold and spent 10 gems trading  for a new mount, a Fixture Gelding', self.logs(client)[-1])
+        self.assertEqual('Your New Fixture Gelding', answer(body)[0])
+        # And under that answer the new animal's worth, 133 gold and 7 gems, is what comes off.
+        self.assertEqual('Trade 133 gold, 1 gem back', self.row_of(body, 'Fixture Pony')['face'])
+
     def test_a_trade_down_and_for_the_same_one(self):
         self.animal('Fixture Pony', gold=100, gems=6, fights=1)
         gelding = self.animal('Fixture Gelding', gold=200, gems=10, fights=2)

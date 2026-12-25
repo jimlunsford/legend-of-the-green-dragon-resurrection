@@ -1894,3 +1894,50 @@ gold)".
 | The camp's hires and healing | Rows of the menu under "Hire a mercenary" and "Heal a companion" | Each to a page with one button, and "Return to the camp" | "Hire a Mercenary" and "Heal a Companion" in the page, a row each with its button; the wounded first; a companion you lead "Already with you" | One page | `test_shop_pages_http.py` |
 | A companion's row | The name and the price, the description in the story | The same | The category and the numbers a hire gives at your level, with what `alter-companion` does, and its description | What you buy, before you buy it | The same |
 | A heal when you can't pay | "Not enough gold" in the menu, then the surgeon's three lines | The same | The row says how short you are, and the three lines stand under the rows | As above | The same |
+
+### Maintenance task 59: the bank and Dag
+
+The sixth task of "The Village and Its Players" (`docs/history/maintenance/MAINT59-20261225.md`), as drawn and approved by Jim on
+2026-12-22 and 2026-12-23: Ye Olde Bank, sending gold, the loan and Dag Durnick's table. The version stays `1.2.0-dev`. No
+setting, schema or upgrade step changes. What a deposit, a withdrawal, a loan, a transfer and a bounty change, the limits, the
+fee, the mail to the one who gets gold and the debug log do not change. No line of the game's story is gone. A form is now bound
+to what its button says, and a refused press says why. It also fixes a fault of maintenance task 58: the stables after a sale
+took the sold animal's worth off every price, so the first press from that page was refused.
+
+**A host with a translation of its own**: under `bank` these are new: "Deposit It All", "Pay Off the Debt", "Pay What You Have",
+"Or an amount", "Pay", "In the bank", "You owe", "On you", "%s gold", "Send Gold to a Player", "Take Out a Loan", "Borrow More",
+the four lines of when the bank pays and "Your debt grows with interest each new day.", "Send Gold", "The Bank", "To", "How much",
+"Next", "From %s to %s gold today, and no more than %s for each of their levels.", "Nothing more can be sent today: the least is
+%s gold, and you have %s left.", "Who gets the %s?", "You typed "%s". Who gets the %s?", "%s at most", "can't take more today",
+"Send %s", "Send %s gold to %s", "It leaves your hand, then your account. You can't take it back.", "At level %s the bank lends you
+up to %s.", "You owe %s of it already.", "You owe interest on it every new day.", "What you have in the bank goes first: %s gold.
+Only the rest is a loan.", and the answers ("%s Gold Is in the Bank", "%s Gold Is on You", "%s Gold Borrowed", "%s Gold Paid on
+Your Debt", "Your Debt Is Paid Off", "%s Gold Sent to %s", "Gold Not Sent", "Not Lent", "Not Enough on You", "Not Enough in the
+Bank", "Nothing to Deposit", "Nothing to Withdraw"). Under `module-dag`: "Wanted", "By Bounty", "By Level", "Nobody is wanted.",
+"online now", "in the Shades", "last on: %s", "%s gold", "Who", "How much gold", "Set the Bounty", "%s to %s gold for each of
+their levels, level %s or higher.", "Dag takes %s%% on top.", "You can set %s more today.", "Set %s", "Set %s gold on %s, %s gold
+in all", "A Bounty on %s", "No Bounty Set", "gold paid", "The Inn", "Dag" and "Your account changed. Return to Dag Durnick and try
+again.". The game's own lines are looked up as they were, with 1.1.2's color codes; the story and the lines under the forms lose
+their colors after that. No longer asked for: "`bTransfer Money`b:", "`bConfirm Transfer`b:", "`bTransfer Completion`b",
+"Transfer how much: ", "To: ", "Preview Transfer", "Complete Transfer", "Transfer `^%s`6 to `&%s`6.", "Transfer `^%s`6 to ",
+"Deposit how much?", "Pay off how much?", the menu's "Withdraw", "Deposit", "Pay off Debt", "Take out a Loan", "Borrow More" and
+"Transfer Money" (with their codes and keys), "The Bounty List", the columns of Dag's list, "Check the Wanted List", "Sort List",
+"View by Bounty" and "View by Level" (the staff's "Target:", "Amount to Place:" and "Finalize Contract" are still asked for).
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The bank | The story and a menu of "Withdraw", "Deposit", "Take out a Loan" and "Transfer Money" | The same | One page: two tiles, "Deposit It All", a box with Deposit and Withdraw, the two ways on, when the bank pays, then the story; no menu, the village beside the title | Jim's decision of 2026-12-22, as drawn | `test_bank_pages_http.py`, `tests/browser/bank.py` |
+| A deposit and a withdrawal | A page each, with a box; the page's GET moved gold (all of it) | A page each; the POST moved gold | On the bank; the two pages' lines end the story, and their balance lines end a refused answer | One page; no line lost | The same |
+| Paying a debt | "Pay off Debt", a box | The same | "Pay Off the Debt" or "Pay What You Have" over the amount, or the box's "Pay" | As drawn | The same |
+| When the bank pays | Not said | Not said | In plain words, as the host's settings and this balance have it | Nobody could know before | The same |
+| After a press | Elessa's words alone | The same | A headline, her words whole with their numbers' commas, then the bank; too little is an answer with what was typed still there | What just happened, and what you can do next | The same |
+| A press after your account changed (gold sent to you) | Carried out on the new figures | "That action has expired", and the village | "Your account changed. Return to the bank and try again.", and the bank | The words were there | `test_bank_pages_http.py`, `test_player_fight_http.py` |
+| Sending gold | Two boxes and "Preview Transfer", then "Complete Transfer" for the one found, or a list of names; you among them | The same | "Send Gold": the limits as they are now under the boxes; then a row for each found, with "Send 100", or why they can't take that much; not you | As drawn | `test_bank_pages_http.py`, `test_web_application.py` |
+| Too little gold, over the day's limit, under your level | Said after "Complete Transfer" | The same | Said on Send Gold before a name is looked for, in Elessa's words | What can be known is said first | The same |
+| The loan | The balance, the question and a box in a row | The same | "Take Out a Loan": what the bank lends, what comes out of the account first, a box that must be filled in, Borrow, then 1.1.2's lines | As drawn | `test_bank_pages_http.py` |
+| Dag | His greeting and a menu; the wanted list and the form a page each, in violet | The same | One page: the price on your head, "Wanted", "Set a Bounty", then his talk; the inn beside the title | As drawn | `test_bank_pages_http.py` |
+| The wanted list | A table of seven columns, added up by name, by level first | The same | A row each, added up by player, the name a link to their page, the bounty a chip, the largest first ("By Level" beside it); the sex is on their page | As drawn and task 57's row | The same |
+| A part of a name | One match: the bounty set at once; several: a list | The same | A row each, even for one, with what it really costs; the whole name or the login still sets it at once | So that the gold goes where you meant | The same |
+| A bounty's form | Not bound to its cost | A one-use token | Bound to the fee its page said, the gold and the day's count; a row's button to its player, amount and cost | A press does what its button said, or nothing | The same |
+| Dag's refusals and no bounties left | His line alone, on a page of its own | The same | At the top of his page, with what was typed still in the boxes; with none left, his line in the form's place | No dead ends | The same |
+| The stables after a sale (task 58) | (the Examine pages) | The sold animal's worth came off every price under the answer, and the first press was refused | The prices of a player with no animal | A fault of task 58 | `test_shop_pages_http.py` |

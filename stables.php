@@ -367,6 +367,8 @@ if ($op==""){
 			   $playermount['newname']:$playermount['mountname']),
 			$amtstr]);
 	tlschema();
+	// The animal is sold: the prices under the answer ask $playermount, so it goes now that the words above have its name.
+	$playermount = [];
 	$gains = [];
 	if ($repaygold > 0) $gains[] = ['gold', '+'.number_format($repaygold), translate_inline('gold')];
 	if ($repaygems > 0) $gains[] = ['gems', '+'.number_format($repaygems), translate_inline('gems')];

@@ -23,7 +23,8 @@ healer's page, the training yard, a master beaten and a loss to one are approved
 2026-12-23 (maintenance task 54), marked the same way. The village's map, its square and the small pictures of the places are
 approved by Jim on 2026-12-22 (maintenance task 56), marked the same way. The shops' card and row, the page after a purchase,
 the question before a sale or a trade and the four shop pages are approved by Jim on 2026-12-22 (maintenance task 58), marked
-the same way.
+the same way. The bank, Send Gold, the loan and Dag are approved by Jim on 2026-12-22, and the bank after a press and who gets
+the gold on 2026-12-23 (maintenance task 59), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -640,6 +641,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     where the row is too narrow for both (92px for the words), as Attack is at 320 and just over 600 and 900 pixels wide.
     The row of the player who is looking says "You" and has none.
   - **The dead**: the portrait gray at .45, and the line says so in words. The unconscious are not gray.
+  - **A figure after the name** (maintenance task 59, `.rz-chip`; there was none): Dag's bounty, 13px `--accent` in a 1px
+    `--border` at `--radius-badge`.
   - **In a ranking** the number stands first (18px bold, `--muted`), and the player's own row has an `--accent` border besides "You".
   - Lines of words between lists (`.rz-people-note`) are in `--text`.
 - **The warriors** (`list.php`, "List Warriors"; approved by Jim on 2026-12-22, maintenance task 57). The village's picture. The
@@ -730,7 +733,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     figures, its words under it in `--muted`. The first pages that use it are a fight's win and loss (maintenance task 53;
     "A win, a loss and a flight" below), which may have several headlines, each over its own lines; then the healer's and a
     master's fight (maintenance task 54; "Healed" and "A master beaten and a loss to one" below), then the shops' (maintenance
-    task 58; "The page after a purchase" below); the bank comes later (before: no page). Its lines stand 4px apart, and 12px
+    task 58; "The page after a purchase" below), and the bank's and Dag's (maintenance task 59; "The bank" and "Dag" below;
+    before: the bank came later, with no page). Its lines stand 4px apart, and 12px
     over the numbers, 8px on a phone (before: 12px and 8px apart too).
 - **Phone header** (Phase 5 task 8). Below `--breakpoint-phone`, signed in, the header bar holds the `phonehead` part
   in place of the wordmark row (the stylesheet hides that row when the part is there): the player's own portrait, bought or
@@ -782,8 +786,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
 
   Buttons side by side line up in a row 8px apart and wrap. No full-width buttons. A button drawn as a link (the
   editors' delete, `rz-link-button`) keeps the link's look. (Until task 15 a 1.1.2 skin kept 1.1.2's button markup.)
-- **Primary actions** (task 9). The form's primary button is: log in; create a character; the bank's deposit, borrow
-  and withdraw; the inn's room; commentary Send (Add until maintenance task 36); preferences Save; mail Send;
+- **Primary actions** (task 9). The form's primary button is: log in; create a character; the bank's "Deposit It All",
+  Send Gold's "Next" and the loan's "Borrow" (maintenance task 59; before: the bank's deposit, borrow and withdraw); the inn's room; commentary Send (Add until maintenance task 36); preferences Save; mail Send;
   in a fight, Fight (task 10); of the forest's searches, Look for Something to Kill (maintenance task 53); of the healer's
   potions, Complete Healing (before: each potion's form); the yard's challenge once the player is ready, a truant's fight,
   and the way on after a master's fight (maintenance task 54). Every other button is secondary. Task 9 also made each weapon
@@ -1326,6 +1330,59 @@ query, so the template writes the two breakpoints as literals equal to these tok
   Beast" in the dwarves' city), the camp's own line, and a row each: "Knight. 21 attack, 17 defense, 180 hit points.", as a hire
   makes them at your level and as `alter-companion` changes them, the description, and "Hire" ("Buy" for the dwarves) over the
   price, or "Already with you" in its place. The page with one button and "Return to the camp" are gone.
+- **The bank** (approved by Jim on 2026-12-22, maintenance task 59; `bank.php`, `lib/bank_page.php`; before: the story, a menu
+  of "Withdraw", "Deposit", "Take out a Loan" and "Transfer Money", and a page each for a deposit and a withdrawal). One page,
+  in this order: two tiles (`.rz-facts-two`), "3,741 gold" over "In the bank" and "1,457 gold" over "On you", in debt "You owe"
+  in place of the first; the gold button "Deposit It All" over what's on you, not there with nothing on you, in debt "Pay Off
+  the Debt" over the debt, or "Pay What You Have" over what's on you when that's less; "Or an amount", one box with "Deposit"
+  and "Withdraw" beside it (`.rz-bankform`), in debt "Pay" alone; under it 1.1.2's "Enter 0 or nothing to deposit it all" and,
+  out of debt, "Enter 0 or nothing to withdraw it all" (`.rz-bankhint`, one line where there is room); "Send Gold to a Player"
+  and "Take Out a Loan" (in debt "Borrow More") side by side (`.rz-also-two`), each only where the menu had it; when the bank
+  pays, in plain words, only what is true under the host's settings and this balance ("Gold in the bank is safe when you die.
+  It earns interest each new day, if you had 4 forest fights or fewer left."; at or over the limit for interest, that the bank
+  pays nothing on that much; in debt, "Your debt grows with interest each new day."); then the story, whole, in `--text`, ending
+  with the deposit's line about your pockets and, out of debt, the withdrawal's question. The keys D, L and M stay with their
+  buttons (W went with its page). Enter in the box deposits; either button spends the box's one token, which cannot borrow.
+  The way out is the village, and there is no menu column unless a module adds a link.
+- **The bank after a press** (approved by Jim on 2026-12-23, maintenance task 59; before: Elessa's words alone). The answer at
+  the top: a headline ("500 Gold Is in the Bank", "700 Gold Is on You", "Your Debt Is Paid Off", "30 Gold Paid on Your Debt",
+  "100 Gold Borrowed", "100 Gold Sent to Yeoman Corwin"), Elessa's words whole with their colors and every number with its
+  comma, then the bank as it is now; the story is not told again. Too much on you or in the bank is an answer there too ("Not
+  Enough on You", "Not Enough in the Bank"), ending with Elessa's balance line from that page, with what was typed still in
+  the box. A press refused because the account changed since the page was drawn says "Your account changed. Return to the bank
+  and try again." and leads back to the bank (409; before: "That action has expired" and the village).
+- **Send Gold** (approved by Jim on 2026-12-22, maintenance task 59; `bank.php?op=transfer`; before: "Transfer Money:", the
+  policy, two bare boxes and "Preview Transfer", and a menu). The title "Send Gold" and "The Bank" beside it; the two tiles,
+  "On you" first; "To", with 1.1.2's words about partial names under it; "How much", with the limits as they are now under it
+  ("From 8 to 200 gold today, and no more than 25 for each of their levels."); "Next"; then Elessa's policy lines, whole. What
+  can be known before a name is looked for (debt, too little gold, over the day's limit, under your level), and nobody or
+  more than a hundred found, is said on this page in Elessa's words, over it, with what was typed still in the boxes. In debt,
+  opening it shows her refusal and no boxes, as before.
+- **Who gets the gold** (approved by Jim on 2026-12-23, maintenance task 59; before: one name and "Complete Transfer", or a list
+  to choose from). "You typed "co". Who gets the 100 gold?", then a player's row for each, without a link: the portrait, the
+  name, "Level 9 Elf", and "Send 100". One who can't take that much has no button, and the row says why: "75 at most", or that
+  they can't take more today. You are not in the list; when only you are found, Elessa's line says so on Send Gold. When one
+  is found, it is this page with one row, and where they can't take it, her line stands under the row. Under the rows: "It
+  leaves your hand, then your account. You can't take it back."
+- **The loan** (approved by Jim on 2026-12-22, maintenance task 59; `bank.php?op=borrow`; before: the balance, the question and
+  a box in a row, with a menu). "Take Out a Loan" ("Borrow More" in debt) and "The Bank": "At level 8 the bank lends you up to
+  160 gold." (and, in debt, what you owe of it already) "You owe interest on it every new day."; "How much", a box that must be
+  filled in, with what comes out of the account first under it where the balance is above 0; "Borrow"; then 1.1.2's three lines,
+  whole.
+- **Dag** (approved by Jim on 2026-12-22, maintenance task 59; `runmodule.php?module=dag`, `modules/dag/table.php`; before:
+  his greeting with a menu, a page with a table of seven columns, and a page with the form, in violet). One page, under its
+  title, with the inn beside it: his answer about the price on your head, whole; "Wanted", with "By Bounty" (the order it opens
+  in) and "By Level" beside it when more than one is wanted: a player's row each, added up by player, the name a link to their
+  page, the bounty a chip after it ("1,350 gold"), and one line, level, where they are or "online now", when they were last
+  on, and "in the Shades" for the dead, gray; "Nobody is wanted."; "Set a Bounty": "Who", "How much gold", "Set the Bounty",
+  and "50 to 200 gold for each of their levels, level 3 or higher. Dag takes 10% on top. You can set 5 more today." with the
+  host's numbers (his line about today's bounties in the form's place once there are none left); then his talk, whole, from
+  the three pages it came from. The whole name or the login, in any case, sets it at once. Part of a name shows who it is
+  first, on a page whose way out is "Dag": his line, and a row for each with "Set 500" over "550 gold", what it really costs.
+  After one is set: "A Bounty on Yeoman Corwin", his words whole, what you paid as a number, and the page without his talk.
+  Each of his refusals is an answer at the top, with what was typed still in the boxes. A press after the gold or the day's
+  count changed says "Your account changed. Return to Dag Durnick and try again." What a module adds in `dagnav` is in the
+  menu.
 
 ### One template (Phase 5 task 15)
 

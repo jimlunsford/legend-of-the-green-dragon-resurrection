@@ -492,8 +492,8 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         writer = self.accounts[WRITER]
         self.query('UPDATE accounts SET gold=500,goldinbank=0 WHERE acctid=?', [writer])
         browser, village = self.sign_in(WRITER)
-        bank = self.press(browser, village, 'bank.php')[2]
-        deposit = self.press(browser, bank, 'bank.php?op=deposit')[2]
+        # The bank's box is on the bank (maintenance task 59).
+        deposit = self.press(browser, village, 'bank.php')[2]
         action, fields = self.form(deposit, lambda target: 'op=depositfinish' in target)
         before = self.row(writer)
         way = self.small(browser.request(action, dict(fields, amount='100', csrf_token='0' * 64)), 403, 'Not Now', 'That action has expired. Nothing was changed.',
@@ -505,10 +505,15 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         action, fields = self.form(again, lambda target: 'op=depositfinish' in target)
         self.assertEqual(200, browser.request(action, dict(fields, amount='100'))[0])
         self.assertEqual(('400', '100'), tuple(str(self.query('SELECT gold,goldinbank FROM accounts WHERE acctid=?', [writer])[0][k]) for k in ('gold', 'goldinbank')))
-        # The same form again: spent, a 409. Of the account only the navigation changes.
+        # The same form again gets the page its first press gave, with a 409, and nothing is done (maintenance task 59).
+        self.allow(action)
+        status, _, resent = browser.request(action, dict(fields, amount='100'))
+        self.assertEqual((409, True), (status, '100 Gold Is in the Bank' in resent))
+        self.assertEqual(('400', '100'), tuple(str(self.query('SELECT gold,goldinbank FROM accounts WHERE acctid=?', [writer])[0][k]) for k in ('gold', 'goldinbank')))
+        # A token this session never issued: spent, a 409. Of the account only the navigation changes.
         self.allow(action)
         before = self.row(writer)[0][0]
-        answer = browser.request(action, dict(fields, amount='100'))
+        answer = browser.request(action, dict(fields, amount='100', action_token='0' * 64))
         name = re.search(r'Return to [^<]*', self.content(answer[2])).group(0)
         way = self.small(answer, 409, 'Not Now', 'That action has expired. Nothing was changed.', ('village.php', html.unescape(name)), popup=False)
         after = self.row(writer)[0][0]

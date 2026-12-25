@@ -714,6 +714,43 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-content .rz-also a:hover { border-color: var(--accent); color: var(--accent-hover); }
 
 /*
+  The bank and Dag (Maintenance task 59, approved by Jim on 2026-12-22 and 2026-12-23; lib/bank_page.php, modules/dag/table.php).
+  The bank: the two tiles, the gold button, the box with its two buttons and the note under it, the two ways on, when the
+  bank pays. Send Gold and the loan: the fields down the page. Dag: Wanted with its two orders beside it, then the form.
+*/
+.rz-facts-two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
+.rz-facts-two dd { font-size: 24px; }
+.rz-bank-all > .rz-next { margin: 0 0 16px; }
+.rz-bank-all .rz-next-ways .rz-two { text-align: center; }
+.rz-bankform { display: flex; align-items: flex-end; gap: 8px; max-width: 520px; margin: 0; font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
+.rz-content .rz-bankform .rz-field { flex: 1 1 0; }
+.rz-bankform .rz-field > input { box-sizing: border-box; width: 100%; margin: 0; }
+.rz-content .rz-bankform .button { flex: none; margin: 0; }
+.rz-content .rz-bankhint { margin: 0 0 4px; line-height: 1.4; }
+.rz-content .rz-also-two { margin-bottom: 16px; }
+.rz-also-two a { gap: 8px; }
+.rz-bankpays { margin: 0 0 16px; }
+.rz-bankpays + .rz-shop-story { margin-top: 0; }
+.rz-paperform { max-width: 640px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
+.rz-paperform .rz-field { margin: 0 0 18px; }
+.rz-paperform .rz-field > label { color: var(--text); font-weight: var(--weight-ui-bold); }
+.rz-paperform .rz-field > input { box-sizing: border-box; width: 100%; margin: 0; }
+.rz-paperform .rz-help { margin: 2px 0 0; font-size: 15px; }
+.rz-content .rz-paperform .rz-daybar .rz-button-big { min-width: 200px; }
+.rz-content .rz-lead + .rz-people { margin-top: 0; }
+.rz-people + .rz-shop-lines { margin-bottom: 12px; }
+.rz-wares-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 8px; }
+.rz-content .rz-wares-bar .rz-wares-head, .rz-wares-bar .rz-views { margin: 0; }
+.rz-content .rz-who .button:has(small) { display: grid; justify-items: center; align-content: center; min-width: 104px; min-height: 48px; padding: 4px 14px; line-height: 1.25; font-weight: var(--weight-ui-bold); }
+.rz-who .button small { font-size: 14px; font-weight: 400; }
+.rz-chip { flex: none; padding: 1px 7px; border: 1px solid var(--border); border-radius: var(--radius-badge); color: var(--accent); font-size: 13px; line-height: 1.4; white-space: nowrap; }
+.rz-bounty { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0 0 8px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
+.rz-content .rz-bounty .rz-field { flex: 1 1 200px; }
+.rz-bounty .rz-field > input { box-sizing: border-box; width: 100%; margin: 0; }
+.rz-content .rz-bounty .button { flex: none; margin: 0; }
+.rz-bounty + .rz-hint { margin-bottom: 16px; }
+
+/*
   What just happened (Maintenance task 48, lib/what_happened.php). The done note: one line, a green edge. The answer: a
   box with a gold edge, or the damage color's for something lost, with the game's lines and what they brought or cost.
 */
@@ -2104,6 +2141,14 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-also a { justify-content: center; padding: 0 6px; text-align: center; }
   .rz-answer { padding: 12px 14px; }
   .rz-answer p, .rz-answer-line { margin-bottom: 8px; }
+  /* The bank's box stays one row, its buttons as narrow as their words; Dag's amount stands beside his button. */
+  .rz-bankform { gap: 6px; }
+  .rz-content .rz-bankform .button { padding: 0 12px; }
+  .rz-bank-all .rz-key, .rz-also-two .rz-key { display: none; }
+  .rz-content .rz-bankhint { margin: 4px 0 12px; }
+  .rz-content .rz-bounty .rz-field:first-of-type { flex: 1 1 100%; }
+  .rz-content .rz-bounty .rz-field { flex: 1 1 0; }
+  .rz-content .rz-paperform .rz-daybar .rz-button-big { width: 100%; }
   /* The village's map (Maintenance task 56): three tiles a row, the names alone, and the words and the talk one over the other. */
   .rz-map > .rz-next, .rz-places, .rz-map .rz-also { margin-bottom: 8px; }
   .rz-places { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
