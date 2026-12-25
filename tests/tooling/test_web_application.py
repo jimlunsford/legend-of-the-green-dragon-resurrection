@@ -1305,6 +1305,10 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             # Permit transport through the legacy nav filter only for negative tests, so
             # the new business boundary must itself reject a forged or replayed action.
             self._security_allow(player,path); return call(path,data)
+        def used():
+            # Maintenance task 61: a second visit is her page or his with 1.1.2's line and nothing to press, not a refusal.
+            status,body=adversarial(url);self.assertEqual(200,status,body[:1500])
+            self.assertIn('You think you had better not push your luck with',body);self.assertNotIn('name="action_token"',body)
         def forms():
             # Enter via the real Inn link and submit the real rendered form. Neither
             # Lovers entry nor its valid POST receives fixture navigation authorization.
@@ -1345,7 +1349,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                                 self.assertEqual(choice==7 and positive,'lover' in account['bufflist'])
                                 self.assertIn(adversarial(url,data)[0],[409]); self.assertEqual(saved,state())
                                 self.assertEqual(409,adversarial(url,available[0 if choice!=1 else 1])[0]); self.assertEqual(saved,state())
-                                self.assertEqual(409,adversarial(url)[0]); self.assertEqual(saved,state())
+                                used(); self.assertEqual(saved,state())
                     # Married visit historically has no choice, and both +/- charm outcomes.
                     for rng,delta in [(0,-1),(1,1)]:
                         setup(sex,10,4294967295); seed(rng)
@@ -1354,6 +1358,11 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                         saved=state(); self.assertEqual(10+delta,int(saved[0]['charm']))
                         self.assertEqual(delta==1,'lover' in saved[0]['bufflist']); self.assertEqual([{'value':'1'}],saved[1])
                         self.assertEqual(409,adversarial(url,available[0])[0]); self.assertEqual(saved,state())
+                    # With no charm to lose (maintenance task 61; until then an error page, the database refusing charm
+                    # below 0): the visit counts, charm stays 0, and no point is said lost.
+                    setup(sex,0,4294967295); seed(0); available,_=forms()
+                    status,body=call(url,available[0]); self.assertEqual(200,status,body[:1500])
+                    saved=state(); self.assertEqual((0,[{'value':'1'}]),(int(saved[0]['charm']),saved[1])); self.assertNotIn('LOSE',body)
                     # Capped positive charm and exhaustion floors preserve old formulas.
                     for charm,turns,choice,expected_charm,expected_turns in [(30,10,1,30,10),(18,1,6,19,0),(18,0,6,19,0)]:
                         setup(sex,charm,turns=turns); seed(1); available,_=forms()
@@ -1406,7 +1415,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     available,_=forms(); self.assertEqual(200,call(url,available[choice-1])[0])
                 # Normal New Day resets availability; the previous day's form stays stale.
                 setup(); seed(1); available,_=forms(); old=available[1]
-                self.assertEqual(200,call(url,available[0])[0]); self.assertEqual(409,adversarial(url)[0])
+                self.assertEqual(200,call(url,available[0])[0]); used()
                 self.query('UPDATE accounts SET lasthit=? WHERE acctid=?',['2000-01-01 00:00:00',player])
                 self.assertEqual(200,self._advance_normal_day(adversarial,player)[0]); self.assertEqual([{'value':'0'}],state()[1])
                 self.assertEqual(409,adversarial(url,old)[0])
@@ -6385,9 +6394,12 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(403,request(bribe+'&type=gem&amt=1',{**form,'csrf_token':'0'*64})[0]);self.assertEqual(before,state());self.assertEqual(logged,logs())
             # Without a successful bribe, the services it unlocks are closed.
             for url in [switch,upstairs]: self.assertEqual(403,request(url)[0]);self.assertEqual(403,request(url,{'specialty':'MP'})[0])
-            # A short purse costs nothing and keeps 1.1.2's words.
-            f['setup'](gems=0);form=self._security_fields(request(bribe+'&type=gem&amt=1')[1],bribe+'&type=gem&amt=1')
-            status,body=request(bribe+'&type=gem&amt=1',form);self.assertEqual(200,status);self.assertIn("You don't have 1 gems!",html.unescape(body))
+            # A short purse costs nothing and keeps 1.1.2's words: the offer has no button (maintenance task 61), and its
+            # address answers with them; a button from a fuller purse, pressed now, is refused with them.
+            f['setup'](gems=10);full=self._security_fields(request(bribe+'&type=gem&amt=1')[1],bribe+'&type=gem&amt=1')
+            f['setup'](gems=0);status,body=request(bribe+'&type=gem&amt=1');self.assertEqual(200,status);self.assertIn("You don't have 1 gems!",html.unescape(body))
+            self.assertIn('stands there staring at you blankly',body);self.assertNotIn(f'action="{html.escape(bribe)}&amp;type=gem&amp;amt=1"',body)
+            status,body=request(bribe+'&type=gem&amt=1',full);self.assertEqual(409,status);self.assertIn("You don't have 1 gems!",html.unescape(body))
             self.assertIn('stands there staring at you blankly',body);self.assertEqual('0',state()['gems']);self.assertEqual(logged,logs())
             # Seeded outcomes: chance 90 (3 gems) answers, chance 30 (1 gem) does not; both are paid exactly once.
             f['setup'](gems=10)
@@ -6407,13 +6419,17 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             q('INSERT INTO module_userprefs(modulename,setting,userid,value) VALUES (?,?,?,?),(?,?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',
                 ['specialtydarkarts','skill',player,'7','specialtydarkarts','uses',player,'3']);prefs=q('SELECT modulename,setting,value FROM module_userprefs WHERE userid=? ORDER BY modulename,setting',[player])
             status,body=request(switch+'&specialty=XX');self.assertEqual(200,status);self.assertEqual('DA',state()['specialty'])
-            form=self._security_fields(body,switch)
+            # A form for each specialty but the player's own (maintenance task 61): this is the mystical powers'.
+            def mystic(page):
+                found=[part for url,part in re.findall(r'<form\b[^>]*action="([^"]+)"[^>]*>(.*?)</form>',page,re.S) if html.unescape(url)==switch and 'name="specialty" value="MP"' in part]
+                self.assertEqual(1,len(found),page[:2000]);return self._security_fields(found[0])
+            self.assertNotIn('name="specialty" value="DA"',body);form=mystic(body)
             for bad in [{'specialty':'XX'},{'specialty':''},{},{'specialty[]':'MP'},{'specialty':'MP','skill':'99'}]: self.assertEqual(400,request(switch,{**form,**bad})[0],bad)
             q("UPDATE modules SET active=0 WHERE modulename='specialtymysticpower'");self.assertEqual(400,request(switch,{**form,'specialty':'MP'})[0])
             q("UPDATE modules SET active=1 WHERE modulename='specialtymysticpower'");q("UPDATE accounts SET specialty='TS' WHERE acctid=?",[player])
             self.assertEqual(409,request(switch,{**form,'specialty':'MP'})[0]);self.assertEqual('TS',state()['specialty'])
             q("UPDATE accounts SET specialty='DA' WHERE acctid=?",[player])
-            form=self._security_fields(request(switch)[1],switch)
+            form=mystic(request(switch)[1])
             status,body=request(switch,{**form,'specialty':'MP'});self.assertEqual(200,status);self.assertIn("You're all set",html.unescape(body))
             # Only the selection changes; every specialty keeps its stored skill and uses.
             self.assertEqual('MP',state()['specialty']);self.assertEqual(prefs,q('SELECT modulename,setting,value FROM module_userprefs WHERE userid=? ORDER BY modulename,setting',[player]))
@@ -12888,13 +12904,13 @@ function MODULE_run() {
                 status,body=f['post']('inn.php?op=room&pay=1',self._security_fields(room,'inn.php?op=room&pay=1'))
                 body=self._one_way_out(f,status,body,500,"The Boar's Head Inn",'The room was not rented. Return to the inn and ask again.','inn.php',"The Boar's Head Inn")
                 _,bar,_=f['follow'](body,'inn.php?op=bartender'); _,bribe,_=f['follow'](bar,'inn.php?op=bartender&act=bribe')
-                _,offer,_=f['follow'](bribe,'inn.php?op=bartender&act=bribe&type=gold')
-                action=html.unescape(re.search(r'<form[^>]*action="(inn\.php\?op=bartender&amp;act=bribe&amp;type=gold&amp;amt=\d+)"',offer).group(1))
-                status,body=f['post'](action,self._security_fields(offer,action))
-                body=self._one_way_out(f,status,body,500,"The Boar's Head Inn",'Nothing was paid. Return to the bartender and try again.','inn.php?op=bartender','Cedrik the Barkeep')
-                # His page's way out is the inn, not the village (maintenance task 60).
+                # The offers are on the page (maintenance task 61); a refusal leads back to them.
+                action=html.unescape(re.search(r'<form[^>]*action="(inn\.php\?op=bartender&amp;act=bribe&amp;type=gold&amp;amt=\d+)"',bribe).group(1))
+                status,body=f['post'](action,self._security_fields(bribe,action))
+                body=self._one_way_out(f,status,body,500,"The Boar's Head Inn",'Nothing was paid. Return to the bartender and try again.','inn.php?op=bartender&act=bribe','Loosen His Tongue')
+                # His pages' way out is not the village (maintenance tasks 60 and 61).
                 self.assertFalse([link for link in f['navs'](body) if link.startswith('village.php')])
-                _,body,_=f['follow'](body,'inn.php')
+                _,body,_=f['follow'](f['follow'](body,'inn.php?op=bartender')[1],'inn.php')
                 for shop,title in [('weapons.php',"MightyE's Weaponry"),('armor.php','Pegasus Armor')]:
                     _,page,_=f['follow'](village(body),shop)
                     status,body=f['post'](shop+'?op=buy&id=1',self._security_fields(page,shop+'?op=buy&id=1'))
@@ -13251,12 +13267,20 @@ function MODULE_run() {
                 status,body=f['post']('runmodule.php?module=crazyaudrey&op=pet',fields)
                 village=refused(status,body,409,'Crazy Audrey','This visit is unavailable.','village.php','Degolburg Square')
                 self.query('UPDATE accounts SET gold=5000 WHERE acctid=?',[player])
-                # The lovers: the inn's flirt link, after the day's visit was used.
+                # The lovers: a try's form on her page, after the day's visit was used. Maintenance task 61: the inn's link then
+                # shows her page with 1.1.2's line, and the press that comes too late is refused with it, back to her.
                 _,body,_=f['follow'](village,'inn.php')
+                _,her,_=f['follow'](body,'runmodule.php?module=lovers&op=flirt')
+                tried=next(part for url,part in re.findall(r'<form\b[^>]*action="([^"]+)"[^>]*>(.*?)</form>',her,re.S)
+                           if html.unescape(url)=='runmodule.php?module=lovers&op=flirt' and 'name="flirt" value="1"' in part)
+                fields={**self._security_fields(tried),'action':'flirt','flirt':'1'}
                 pref('lovers','seenlover',1)
-                flirt=[link for link in f['links'](body) if link.startswith('runmodule.php?module=lovers&op=flirt')][0]
-                status,location,body=f['request'](flirt)
-                body=refused(status,body,409,inn,'Lovers is unavailable.','inn.php',inn)
+                stored=wealth()
+                status,body=f['post']('runmodule.php?module=lovers&op=flirt',fields)
+                line='You think you had better not push your luck with Violet today.'
+                body=self._one_way_out(f,status,body,409,'Violet',line,'runmodule.php?module=lovers&op=flirt','Violet')
+                self.assertEqual(stored,wealth()); self.assertIn(line,html.unescape(re.sub(r'<[^>]+>','',body)))
+                body=f['follow'](body,'inn.php')[1]
                 pref('lovers','seenlover',0)
                 # Seth's song: the bard's form, the database refusing the song's count (a fixture).
                 _,bard,_=f['follow'](body,'runmodule.php?module=sethsong')

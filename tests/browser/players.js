@@ -101,8 +101,9 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     // The bartender tells it after a bribe he takes.
     for (let n = 0; n < 40; n++) {
       await set(page, ['UPDATE accounts SET gems=60 WHERE acctid=4', []]);
-      await page.goto(base + 'inn.php?op=bartender&act=bribe&type=gem&amt=3');
-      await Promise.all([page.waitForNavigation(), page.click('.rz-content form button')]);
+      // One press pays (maintenance task 61).
+      await page.goto(base + 'inn.php?op=bartender&act=bribe');
+      await Promise.all([page.waitForNavigation(), page.click('.rz-content button[aria-label="Offer 3 Gems"]')]);
       if (await page.getByText('What can I do for you, kid?').count()) break;
     }
     await set(page, ['UPDATE accounts SET gems=6 WHERE acctid=4', []]);
@@ -129,7 +130,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     'warriors-visitor': [visitor, go('list.php'), 'List Warriors'],
     'slay': [rowan, go('pvp.php'), 'Slay Other Players'],
     'slay-tired': [rowan, go('pvp.php'), 'Slay Other Players', [['UPDATE accounts SET playerfights=0 WHERE acctid=4', []], ['UPDATE accounts SET pvpflag=NOW() WHERE acctid=15', []]]],
-    'slay-inn': [rowan, go('inn.php?op=bartender&act=listupstairs'), "The Boar's Head Inn", [], upstairs],
+    'slay-inn': [rowan, go('inn.php?op=bartender&act=listupstairs'), "Who's Upstairs", [], upstairs],
     'slay-refused': [rowan, attacked, 'PvP Combat!'],
     'fame': [rowan, go('hof.php'), 'Hall of Fame'],
     ...Object.fromEntries(['money', 'gems', 'charm', 'tough', 'resurrects', 'days'].map((op) => [`fame-${op}`, [rowan, go(`hof.php?op=${op}&subop=least&page=1`), 'Hall of Fame']])),

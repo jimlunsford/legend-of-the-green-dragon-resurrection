@@ -800,8 +800,9 @@ would need a reason of its own. Their ways out show the order at work:
   to the tavern's Main Room instead, as do the tavern's own refusals (`resurrection_darkhorse_refuse()`), or the
   forest once the player has left it.
 - Cedrik's potions and Seth's song: their own page (the potions, the bard). The lovers: the inn, because their page's
-  GET checks the same state and would refuse again. A drink: the bartender, or the bar a race module's `drinks-text`
-  hook names. Each goes through `resurrection_inn_refuse()`, whose title is the inn's name. A drink, an elixir or a room
+  GET checks the same state and would refuse again; but a try that comes after the day's visit, or after the player
+  changed, goes back to her page or his, whose GET shows it (maintenance task 61). A drink: the bartender, or the bar a
+  race module's `drinks-text` hook names. Each goes through `resurrection_inn_refuse()`, whose title is the inn's name. A drink, an elixir or a room
   refused because something changed says why, in the game's words, and leads back to that place (maintenance task 60).
 - Dag's bounty office: Dag's table. Crazy Audrey: the village. The outhouse: the forest.
 - For the dead, each of those passes `null`: the Shades.

@@ -394,6 +394,8 @@ function cedrikspotions_page(string $barkeep, ?array $done, string $heard): void
         $headline = ['short' => 'Not Enough Gems', 'none' => 'No Elixir'][$done['headline']] ?? $done['headline'];
         $gains = [];
         foreach ($done['gains'] as [$icon, $number, $words]) {
+            // One is a hitpoint, not hitpoints (maintenance task 61).
+            if ((int)$number === 1) $words = ['max hitpoints' => 'max hitpoint', 'temporary hitpoints' => 'temporary hitpoint'][$words] ?? $words;
             if ((int)$number > 0) $gains[] = [$icon, '+'.number_format((int)$number), (string)translate_inline($words)];
         }
         // What the game printed stands in the box as it was printed, its colors and its lines.

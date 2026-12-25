@@ -1430,7 +1430,10 @@ query, so the template writes the two breakpoints as literals equal to these tok
   25% less defense.". Forgetfulness and Transmutation ask first, in the row, in a `<details>` part that opens with no script:
   what you lose and until when, then "Yes, Drink It" over the price. One you can't pay for has no button: "2 gems", "1 short".
   Under the rows, closed, "Give Him More at Once": 1.1.2's box, "Give him how many gems?", the wishes and "Give". After a press
-  the answer stands at the top ("A Vitality Elixir", his words whole, "+1" with "max hitpoints"), then the rows as they are.
+  the answer stands at the top ("A Vitality Elixir", his words whole, "+1" with "max hitpoint"; before maintenance task 61
+  "max hitpoints" for one, and "temporary hitpoints" the same), then the rows as they are. A question opened in a row leaves its
+  "Drink" button where it was pressed, at the row's end (before task 61 it jumped to the left, the row's button rule taking the
+  margin that held it).
 - **A room for the night** (approved by Jim on 2026-12-22, maintenance task 60; before: the story and two menu rows, each to a
   page with one button). The title "A Room for the Night" (before: the inn's name), the way out "The Inn" (before: the village
   too). "Sleep here and it's far harder for anyone to attack you than in the fields. Taking the room logs you out."; the gold
@@ -1444,6 +1447,58 @@ query, so the template writes the two breakpoints as literals equal to these tok
   something changed says why in the game's words (too little money, too drunk, too many hard drinks, "Your situation changed.
   Return to the inn and ask again."), 409, nothing changed, the way back to the place; where no reason is true, the refusal is
   the one of before.
+- **A bribe** (approved by Jim on 2026-12-22, maintenance task 61; `inn.php?op=bartender&act=bribe`, `lib/inn_view.php`; before:
+  1.1.2's lines in violet, six rows of the menu, "1 gem" to "800 gold", and a page with one button for each). The title "Loosen
+  His Tongue" (before: the inn's name), the way out "Cedrik" (before: "Return to the Inn" and the village). "Pay Cedrik and he may
+  tell you **who's sleeping upstairs**, let you **switch your specialty**, or teach you **colors**." with only what the host has
+  on, then "More is better. He keeps it either way."; "How much would you like to offer him?"; "Gems, You Have 6" over "1 Gem",
+  "2 Gems", "3 Gems" and "Gold, You Have 1,457" over the three amounts for the level, three across (`nextthree`), keys 1 to 6
+  (before: the keys 1, 2, 3, 8, 4, 0). One press pays. An offer you can't make has no button: "3 Gems" over "1 short", a quiet
+  underlined link to the same address (`.rz-inn-cant`), whose answer is "Not Enough Gems" (or "Gold"), "You don't have 3 gems!"
+  and "Cedrik stands there staring at you blankly.". Under the offers his two lines, whole, in `--text`. The page with one button
+  is gone; its six addresses show this page. The chances are shown nowhere.
+- **What a bribe brings** (approved by Jim on 2026-12-23, maintenance task 61; before: the line alone, in violet, and what he
+  offers as rows of the menu under "What do you want?"; a loss, his words and "Talk to Cedrik again"). Where he takes it: the
+  title "Cedrik Will Talk", the answer "It Worked" with his words whole, then "What Do You Want?" over "Who's Upstairs?" ("Who
+  sleeps here, and which key"), "Tell Me About Colors" ("For what you say and your name") and "Switch Specialty" ("Choose
+  another, today"), two across (`.rz-inn-choices`), each only where the host has it on, with today's keys W, T and S; then "He
+  answers one question.". Where he doesn't: the title stays, the answer in `--damage`, "Your Gem Is Gone", "Your Gems Are Gone"
+  or "Your Gold Is Gone", his words whole, and the six offers under it.
+- **Who's upstairs** (approved by Jim on 2026-12-23, maintenance task 61; `act=listupstairs`; before: the inn's name, a menu of
+  "Refresh the list", the village and the inn). The title "Who's Upstairs", the way out "Cedrik", his line about the keys, the
+  player fight's list as "The player fight's list" has it, then "Refresh the List", a quiet link in the page with R.
+- **Colors** (approved by Jim on 2026-12-22, maintenance task 61; `act=colors`; before: 1.1.2's lesson in violet, a box and
+  "Try" in the middle of it, under it "You entered" and "It looks like" even when empty). The title "Colors", the way out
+  "Cedrik". "Put a mark before your words and they take its color. It works wherever you talk."; the fourteen as tiles
+  (`ul.rz-colors`, `--raised`), the mark in `--text` and "Words" in its color, three across on a phone; "On a phone it's among
+  the symbols. On an iPhone, hold the apostrophe key." (`.rz-hint`); 1.1.2's "You can practice below:" as the box's label,
+  what was typed still in the box, "Show Me"; once something was typed, "You entered ..." and "It looks like ..." on
+  `--raised`; then his lesson whole, in `--text`, with its two lines of samples in their colors. His line that the mark is found
+  above the tab key stays.
+- **A new specialty** (approved by Jim on 2026-12-23, maintenance task 61; `act=specialty`; before: the story in violet, then
+  his question and a row of buttons, the player's own among them). The title "Switch Specialty", the way out "Cedrik". "What new
+  specialty did you have in mind?"; a button for each but the player's own, two across, with D, M or T and one line: "The dead
+  fight beside you", "Healing, an earthen fist and lightning", "Tricks, poison and a backstab"; with none, "There's no other
+  specialty for you to choose."; then the story, whole. After the press: the answer "Your New Specialty: Dark Arts" with his
+  words whole, and under it "Go Back to Talking to Cedrik". Each button is a form with a one-use token of its own.
+- **Violet and Seth** (approved by Jim on 2026-12-22, maintenance task 61; `modules/lovers.php`; before: the inn's name, the
+  story in violet, "Flirt" in the menu and a button each, sentence case, and the village). The title is her name, or his, the way
+  out "The Inn". "She has a moment. You can try once a day." ("He"); the seven tries as buttons, two across on a phone and three
+  wider (`.rz-inn-tries`), each over what it can cost: "Nothing to lose" (the first three), "Can cost you charm", "Costs 2
+  fights, or charm", "A no ends your day's fights"; "Each one asks for more charm than the one before. Win her smile and you
+  gain some."; then the story, whole (his page has none). Married: "Spend some time with Violet?", the gold button "Visit" over
+  "Can cost you charm". The line about cost is the same for everyone: it never says how much charm the player has.
+- **What either answers** (approved by Jim on 2026-12-23, maintenance task 61; before: the lines alone, under violet). The
+  answer at the top, its headline the try's own name ("Kiss Her Hand", "Visit"), the words whole with their colors, then what it
+  brought or cost as numbers with 1.1.2's line under each ("+1", "You gain a charm point!"; "-2", "You feel exhausted!"), gold
+  where it went well, `--damage` where it didn't; under it "You think you had better not push your luck with Violet today.". A
+  second visit that day is her page with that line and nothing to press (before: "Lovers is unavailable. Nothing was
+  changed."); a press that comes too late gets the line with 409, and the way back to her.
+- **A chat** (approved by Jim on 2026-12-23, maintenance task 61; `op=chat`; before: the story in violet, the questions as rows
+  of the menu, and after one no more). The title "A Chat With Seth", or "Gossip With Violet" for a woman, the way out "The Inn".
+  The two questions as links drawn as buttons, two across, with today's keys, "Ask About Your Manliness" over "He says what he
+  thinks" ("Ask If Your Chain Mail Makes You Look Fat" over "She says what she thinks"), then the story. After one, what was said
+  at the top, headed by the question, and the two questions under it. A chat changes nothing and stays a GET.
 
 ### One template (Phase 5 task 15)
 

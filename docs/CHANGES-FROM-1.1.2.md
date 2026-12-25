@@ -1999,3 +1999,57 @@ for %s gold?", "Buy", "Give him %s gold", "Pay %s gold from bank", "Go to room" 
 | A room paid for already | "You already paid ..." and "Go to room" | Then a page with one button | His line and "Go to Your Room", one press | One press | `test_inn_pages_http.py` |
 | A press after the price, your level or your gold changed | Carried out on the new figures | "That action has expired", and the village | Refused, with the game's reason where one is true ("too little money", "too drunk", "too many", "Your situation changed."), and the way back to the place | A press does what its button said, or nothing | `test_inn_pages_http.py` |
 | A name in Dag's list | Not a link | A link to the player's page (maintenance task 59), its way back to the inn | Its way back leads to Dag | It came from there | `test_inn_pages_http.py`, `test_bank_pages_http.py` |
+
+### Maintenance task 61: Cedrik's other business, Violet and Seth
+
+The eighth and last task of "The Village and Its Players" (`docs/history/maintenance/MAINT61-20261225.md`), as drawn and approved
+by Jim on 2026-12-22 and 2026-12-23: a bribe and what it buys, Violet, Seth and their chats, and two small things on the
+elixirs. The version stays `1.2.0-dev`. No setting, schema or upgrade step changes. What a bribe costs and its odds, what each of
+the seven tries asks, gives and takes, the news, the lover's buff, the wedding, the once a day, the debug log and the order of it
+all do not change, but for one thing: a married visit to a player with no charm left keeps charm at 0, where the port answered
+with an error page. No line of the game's story is gone.
+
+**A host with a translation of its own**: under `inn` these are new: "Loosen His Tongue", "%s Will Talk", "Who's Upstairs",
+"Colors", "Switch Specialty", "Return to %s`0", "Pay %s`0 and he may tell you `bwho's sleeping upstairs`b, let you `bswitch your
+specialty`b, or teach you `bcolors`b." and its three shorter forms ("... `bwho's sleeping upstairs`b or teach you ...", "... may
+let you `bswitch your specialty`b or teach you ...", "... may teach you `bcolors`b."), "More is better. He keeps it either way.",
+"Gems, You Have %s", "Gold, You Have %s", "1 Gem", "%s Gems", "%s Gold", "Offer %s", "%s short", "Not Enough Gems", "Your Gem Is
+Gone", "Your Gems Are Gone", "Your Gold Is Gone", "It Worked", "What Do You Want?", "Who's Upstairs?", "Tell Me About Colors",
+"Who sleeps here, and which key", "For what you say and your name", "Choose another, today", "He answers one question.",
+"Upstairs", "Refresh the List", "Put a mark before your words and they take its color. It works wherever you talk.", "Words",
+"On a phone it's among the symbols. On an iPhone, hold the apostrophe key.", "You can practice below:", "Show Me", "`% Got
+it?`0\"", "The dead fight beside you", "Healing, an earthen fist and lightning", "Tricks, poison and a backstab", "Switch to %s",
+"There's no other specialty for you to choose.", "Your New Specialty: %s", "Back" and "Go Back to Talking to %s`0". Under
+`module-lovers`: "A Chat With %s", "Gossip With %s", "She has a moment. You can try once a day.", "He has a moment. You can try
+once a day.", "Kiss Her Hand", "Peck Her on the Lips", "Sit Her on Your Lap", "Grab Her Backside", "Carry Her Upstairs", "Marry
+Her", "Ask Him to Buy You a Drink", "Kiss Him Soundly", "Completely Seduce Him", "Marry Him", "Nothing to lose", "Can cost you
+charm", "Costs %s fights, or charm", "A no ends your day's fights", "Each one asks for more charm than the one before. Win her
+smile and you gain some.", the same with "his", "Ask About Your Manliness", "He says what he thinks", "Ask If Your %s Makes You
+Look Fat", "She says what she thinks", "Chat" and "Return to %s". Under `module-cedrikspotions`: "max hitpoint" and "temporary
+hitpoint". The game's own lines are looked up as they were, with 1.1.2's color codes; the stories lose their colors after that,
+and the answers keep theirs. No longer asked for: the menu's "1 gem", "2 gems", "3 gems" and "%s gold", "What do you want?",
+"Who's upstairs?", "Tell me about colors", "Switch specialty", "Refresh the list", "Try", "`% Got it?`0\"  You can practice
+below:", "B?Talk to %s`0 again", "Flirt", "Kiss her hand", "Peck her on the lips", "Sit her on your lap", "Grab her backside",
+"Carry her upstairs", "Marry her", "Ask him to buy you a drink", "Kiss him soundly", "Completely seduce him", "Marry him", "Ask
+about your manliness" and "Ask if your %s makes you look fat".
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A bribe | His two lines and his question, then six rows of the menu; the row paid | The same rows; since `1.0.0` each led to a page with one button | "Loosen His Tongue": what a bribe gets, his question, six buttons three across with keys 1 to 6, one press; his lines under them | Jim's decision of 2026-12-22, as drawn | `test_cedrik_pages_http.py`, `tests/browser/cedrik.py` |
+| An offer you can't make | A row like the others; the press answered "You don't have 3 gems!" | The same | No button: "3 Gems", "1 short", a quiet link to the same address with the same answer | As the shops have it | `test_cedrik_pages_http.py`, `test_web_application.py` |
+| After a bribe he takes | His line, then rows of the menu under "What do you want?" | The same | "Cedrik Will Talk", "It Worked" with his words, then "What Do You Want?" over what he offers, each with a line; "He answers one question." | As drawn; the rule was not said | `test_cedrik_pages_http.py` |
+| After one he doesn't | His words and "Talk to Cedrik again" | The same | The answer ("Your Gem Is Gone"), and the six offers under it | What just happened, and what you can do next | `test_cedrik_pages_http.py` |
+| Who's upstairs | The inn's name, "Refresh the list" in the menu | Task 57's rows, the village and the inn | "Who's Upstairs", him beside the title, "Refresh the List" in the page | As drawn | `test_cedrik_pages_http.py`, `test_player_pages_http.py` |
+| Colors | The lesson in violet, the box in the middle of it; "You entered" and "It looks like" even when empty | The same | "Colors": how to, the fourteen as tiles, where the mark is on a phone, the box with what you typed still in it, the two lines only once something was typed, then the lesson | A phone has no tab key; as drawn | `test_cedrik_pages_http.py` |
+| A new specialty | His question and a link for each in the menu, your own among them; pressing your own wasted the bribe | Buttons, your own among them | "Switch Specialty": his question, a button for each but your own with what it does, then the story; with no other, a line | A bribe was wasted | `test_cedrik_pages_http.py`, `test_web_application.py` |
+| After the switch | His words | The same | "Your New Specialty: Dark Arts" with his words, and the way back to him | What just happened | `test_cedrik_pages_http.py` |
+| Violet and Seth | A heading with the inn's name, the story in violet, "Flirt" in the menu | A button each under the story | Her name (or his), "She has a moment. You can try once a day.", the seven tries as buttons with what each can cost, then the story; "Visit" when married | Jim's decision of 2026-12-22, as drawn | `test_cedrik_pages_http.py`, `tests/browser/cedrik.py` |
+| What either answers | The lines alone | The same | The answer at the top under the try's name, what it brought or cost as numbers with the game's line under each, then that today's visit is used | As drawn | `test_cedrik_pages_http.py` |
+| A second visit the same day | "You think you had better not push your luck with Violet today." | The inn's link led to "Lovers is unavailable. Nothing was changed." | Her page with 1.1.2's line and nothing to press; a press that comes too late gets the line, still a 409 | The port lost it | `test_cedrik_pages_http.py`, `test_web_application.py` |
+| A married visit with no charm left, one in four | "You LOSE a charm point!", charm stayed 0 (the column was unsigned) | An error page: the database refused charm below 0, and the visit did not count | Charm stays 0, the visit counts, the same words; the line about a lost point only where one was lost | A fault of the port | `test_cedrik_pages_http.py`, `LoversTriesTest.php` |
+| A chat | The story, the two questions in the menu | The same | "A Chat With Seth" or "Gossip With Violet": the two questions as buttons, then the story; after one, the answer and the two questions | As drawn | `test_cedrik_pages_http.py` |
+| "Return to the village" | On these pages | The same | Gone from them: the way out is the inn, or from a bribe's pages him | As drawn and as the barkeep has it (task 60) | `test_cedrik_pages_http.py`, `test_talk_http.py` |
+| A press after your gold, gems, level or charm changed | Carried out on the new figures | "That action has expired", and the village | Refused, saying why (a short purse in his words; else "Your situation changed."), and the way back to the page it was on | A press does what its button said, or nothing | `test_cedrik_pages_http.py`, `test_web_application.py` |
+| A bribe, a switch or a try sent twice | A bribe paid twice, a switch made again; a second try got the line about your luck | Once; the second "That action has expired" (a bribe), "The bartender has nothing to tell you." (a switch) or "Lovers is unavailable." (a try) | Once; the second gets the page the first one gave | As the other presses since task 58 | `test_cedrik_pages_http.py` |
+| The elixirs' two that ask | Drunk on the press | A question in the row; its "Drink" jumped to the left when open (task 60) | The button stays where it was pressed | A fault of task 60 | `tests/browser/cedrik.py` |
+| One vitality or temporary hitpoint | "max hitpoint" in his words | "+1 max hitpoints" in the answer's number (task 60) | "+1 max hitpoint", "+1 temporary hitpoint" | A fault of task 60 | `test_cedrik_pages_http.py`, `test_inn_pages_http.py` |

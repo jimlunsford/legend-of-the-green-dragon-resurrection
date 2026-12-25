@@ -720,7 +720,8 @@ class InnPagesHttpTests(unittest.TestCase):
         _, body = self.sip(guest, body, 2)
         self.assertEqual((16, 97, 74), self.purse(guest, 'gems', 'maxhitpoints', 'hitpoints'))
         self.assertEqual('1', self.pref(guest, 'cedrikspotions', 'extrahps'))
-        self.assertEqual(('A Vitality Elixir', [('hitpoints', '+1', 'max hitpoints')]), (answer(body)[0], answer(body)[2]))
+        # One is a hitpoint (maintenance task 61; until then "+1 max hitpoints").
+        self.assertEqual(('A Vitality Elixir', [('hitpoints', '+1', 'max hitpoint')]), (answer(body)[0], answer(body)[2]))
         self.assertIn('(You permanently gain 1 max hitpoint.)', answer(body)[1])
         _, body = self.sip(guest, body, 3)
         self.assertEqual((14, 97, 117), self.purse(guest, 'gems', 'maxhitpoints', 'hitpoints'))

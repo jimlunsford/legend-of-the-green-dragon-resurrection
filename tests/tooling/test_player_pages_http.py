@@ -623,7 +623,7 @@ class PlayerPagesHttpTests(unittest.TestCase):
                             self.assertEqual(body[:body.index('</html>')], self.page(self.unchanged(client, who, lambda: client.request(*request)), 409).split('</html>')[0])
                         self.assertEqual(('', way), (self.row(client)['badguy'], self.row(client)['restorepage']))
                         # The way leads to the list, which says it too, or no longer has them.
-                        self.page(client.request(html.unescape(re.search(r'<div class="rz-next"><a href="([^"]+)"', body).group(1))), 200, INN if inn else 'Slay Other Players')
+                        self.page(client.request(html.unescape(re.search(r'<div class="rz-next"><a href="([^"]+)"', body).group(1))), 200, "Who's Upstairs" if inn else 'Slay Other Players')
                         self.query('DELETE FROM accounts WHERE acctid=?', [who])
 
     def test_an_attack_with_no_reason_is_refused_as_it_was(self):
@@ -938,6 +938,10 @@ class PlayerPagesHttpTests(unittest.TestCase):
                 self.assertEqual(rowsthen, [[{key: value for key, value in row.items() if key != 'race'} for row in found_rows] for found_rows in rowsnow])
                 # What the page allows: the clan's page from a member's, the Hall of Fame's players, and of a list's pages the first and those a step away.
                 more, less = set(found['allowed']) - set(was['allowed']), set(was['allowed']) - set(found['allowed'])
+                if name == 'inn':
+                    # The bartender's list leads back to him, its one way out (maintenance task 61; until then to the inn and the village).
+                    self.assertEqual(({'inn.php?op=bartender'}, {'inn.php', 'village.php'}), (more, less))
+                    continue
                 clans = name.startswith('bio') and name not in ("bio, nobody's member", 'bio, clans off', 'bio, dead')
                 self.assertEqual({'clan.php?detail=CLAN'} if clans else {link for link in more if name.startswith('fame') and link.startswith('bio.php?char=')}, more)
                 listed = re.fullmatch(r'(list|fame), page (\d) of 3', name)

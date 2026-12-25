@@ -436,10 +436,11 @@ class TalkHttpTests(unittest.TestCase):
     def test_every_other_page_of_the_inn_has_its_own_way_out(self):
         me = self.player('PlaceInn')
         self.assertEqual(VILLAGE, self.ways(self.show(me, 'inn.php', "The Boar's Head Inn")))
-        # From the barkeep the one way out is the inn (maintenance task 60; until then the village stood too), and a bribe's
-        # page keeps both.
+        # From the barkeep the one way out is the inn (maintenance task 60; until then the village stood too), and from a
+        # bribe's page it is him (task 61; until then the inn and the village).
         self.assertEqual(INN, self.ways(self.show(me, 'inn.php?op=bartender', 'Cedrik the Barkeep')))
-        self.assertEqual({**VILLAGE, **INN}, self.ways(self.show(me, 'inn.php?op=bartender&act=bribe', "The Boar's Head Inn")))
+        bribe = self.ways(self.show(me, 'inn.php?op=bartender&act=bribe', 'Loosen His Tongue'))
+        self.assertEqual({'Return to Cedrik': 'inn.php?op=bartender'}, {words: re.sub(r'&amp;c=[0-9-]+\Z', '', link) for words, link in bribe.items()})
 
     # Posting and deleting -------------------------------------------------------------------------------------------
 

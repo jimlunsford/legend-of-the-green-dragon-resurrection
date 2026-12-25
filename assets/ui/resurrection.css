@@ -1663,6 +1663,8 @@ a.hotmotd { color: var(--accent); }
 .rz-sure { flex: none; }
 .rz-sure[open] { flex: 1 1 100%; }
 .rz-sure > summary { width: max-content; margin-left: auto; list-style: none; cursor: pointer; }
+/* Its margin again (maintenance task 61): the row's own button rule takes it, and the button jumped to the left when open. */
+.rz-content .rz-ware .rz-sure > summary.button { margin-left: auto; }
 .rz-sure > summary::-webkit-details-marker { display: none; }
 .rz-sure-ask p { margin: 8px 0; color: var(--text); font-size: 15px; line-height: 1.4; }
 .rz-content .rz-sure-ask .button { min-width: 156px; }
@@ -1674,6 +1676,36 @@ a.hotmotd { color: var(--accent); }
 .rz-atonce .rz-field { margin: 8px 0; }
 .rz-atonce fieldset { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
 .rz-atonce fieldset label { display: flex; align-items: center; gap: 10px; }
+
+/*
+  Cedrik's other business, Violet and Seth (Maintenance task 61, approved by Jim on 2026-12-22 and 2026-12-23;
+  lib/inn_view.php). A bribe's six offers stand three across, one that can't be made a quiet link in its place; what he
+  offers, a specialty and a chat's questions two across; the tries two across on a phone and three on a desktop; the
+  colors as tiles, three across on a phone, then the box to try them in.
+*/
+.rz-content .rz-lead:has(+ .rz-inn-ask) { margin-bottom: 12px; }
+.rz-inn-ask { margin: 0 0 8px; line-height: 1.5; }
+.rz-inn-offers > .rz-next { margin-bottom: 16px; }
+.rz-inn-offers .rz-two, .rz-inn-choices .rz-two, .rz-inn-visit .rz-two { text-align: center; }
+.rz-content .rz-inn-offers .button, .rz-content .rz-inn-choices .button { min-width: 0; }
+.rz-content a.rz-inn-cant { display: flex; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box; min-height: 56px; padding: 4px 8px; border-radius: var(--radius-control); color: var(--muted); font-family: var(--font-ui); line-height: 1.3; text-decoration: underline; overflow-wrap: anywhere; }
+.rz-content a.rz-inn-cant:hover { color: var(--accent-hover); }
+.rz-content .rz-inn-cant .rz-two b { font-size: 16px; font-weight: var(--weight-ui-medium); }
+.rz-content .rz-inn-tries .button { min-height: 60px; }
+@media (min-width: 601px) { .rz-inn-tries > .rz-next-ways { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.rz-inn-rule { margin: -8px 0 16px; }
+.rz-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; font-family: var(--font-ui); }
+.rz-colors li { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 10px 4px; background: var(--raised); border-radius: var(--radius-control); font-weight: var(--weight-ui-bold); white-space: nowrap; }
+.rz-colors code { color: var(--text); }
+.rz-inn-phone { margin: 0 0 16px; }
+.rz-inn-try { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0 0 12px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
+.rz-content .rz-inn-try .rz-field { flex: 1 1 12rem; min-width: 0; margin: 0; }
+.rz-inn-try .rz-field > input { box-sizing: border-box; width: 100%; margin: 0; }
+.rz-content .rz-inn-try .button { flex: none; margin: 0; }
+.rz-tried { margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-tried p { margin: 0; }
+.rz-tried p + p { margin-top: 8px; }
+.rz-content > .rz-inn-offers:last-child > .rz-next, .rz-content > .rz-inn-choices:last-child > .rz-next, .rz-content > .rz-inn-visit:last-child > .rz-next { margin-bottom: 0; }
 /*
   Tap targets (Phase 6 task 8, S5): a small link marked rz-tap (a name in the Crier's Board's lists, a staff pager's page),
   or inside an rz-tap-wrap span (each module's link on about.php's module list, whose markup stays 1.1.2's), is at least
@@ -2663,6 +2695,7 @@ a.hotmotd { color: var(--accent); }
   .rz-else .rz-key { display: none; }
   .rz-content .rz-inn-bank .rz-button-big { width: 100%; }
   .rz-inn-bank > form { flex: 1 1 100%; }
+  .rz-colors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /*
