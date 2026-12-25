@@ -1,0 +1,513 @@
+"""The talk (maintenance task 55; docs/UI-DESIGN-SPEC.md, "Commentary" and "A place to talk"), over HTTP as a player reads it.
+
+- "New since you were here" stands where a real sign-in says: over the first comment after the player's last page before it,
+  under their own last one, on each page and in each list, with PHP on three clocks, whatever a new day does.
+- The gardens, the Veteran's Club and the inn's tables have the heading, the talk, the short line under the box, then the
+  whole story and what a module prints under it: with the talk closed, an event, a muted player, one out of posts.
+- A comment posted and one deleted there lead back to that page, and each page has its one way out.
+- Every hook runs as often as before the task and where it did, but for gardens and rock, which run after the talk.
+
+The fixtures are test_fight_page_http.py's: its players and its pinned clock. A second module of this file's stands for a
+host's: it writes each hook into the page where it runs, closes a talk, mutes a player and has an event in the gardens, and
+leaves a color open, as 1.1.2's modules did. The commentary is this file's own while it runs, and is put back. A comment's date
+is minutes from now, and what a test expects of it holds for minutes more: none compares a clock to the second. How a row
+looks is in tests/browser/talk.py.
+"""
+import base64
+import html
+import json
+import os
+import re
+import tempfile
+import time
+import unittest
+from contextlib import contextmanager
+from pathlib import Path
+
+import test_fight_page_http as fights
+import test_forest_page_http as forests
+from loopback_server import start_php_server
+from test_account_mail_http import Client, text
+from test_account_recovery_http import CSRF
+
+ROOT, PASSWORD = fights.ROOT, fights.PASSWORD
+said, plain = fights.said, fights.plain
+FIXTURE = 'resurrectiontalkfixture'
+HOOKS = ['villagenav', 'gardens', 'rock', 'blockcommentarea', 'viewcommentary', 'insertcomment', 'commentary', 'collapse{', '}collapse', 'moderate', 'playerportrait']
+LINE = 'New since you were here'
+SU_EDIT_COMMENTS = 16
+OUT = "Sorry, you've exhausted your posts in this section for now."
+OUT_ABOVE = "(You are out of posts for the time being. Once some of your existing posts have moved out of the comment area, you'll be allowed to post again.)"
+MUTED = 'The fixture says hush.'
+# The game's own words, as 1.1.2 has them, but for the inn's, which ended in a colon.
+GARDENS = ('You walk through a gate and on to one of the many winding paths that makes its way through the well-tended gardens. From the flowerbeds that bloom even in darkest winter, to the '
+           'hedges whose shadows promise forbidden secrets, these gardens provide a refuge for those seeking out the Green Dragon; a place where they can forget their troubles for a while and '
+           'just relax. One of the fairies buzzing about the garden flies up to remind you that the garden is a place for roleplaying and peaceful conversation, and to confine out-of-character '
+           'comments to the other areas of the game.')
+CLUB = ('Something in you compels you to examine the curious rock. Some dark magic, locked up in age old horrors. When you arrive at the rock, an old scar on your arm begins to throb in '
+        'succession with a mysterious light that now seems to come from the rock. As you stare at it, the rock shimmers, shaking off an illusion. You realize that this is more than a rock. It is, '
+        'in fact, a doorway, and over the threshold you see others bearing an identical scar to yours. It somehow reminds you of the head of one of the great serpents from legend. You have '
+        "discovered The Veteran's Club.")
+TABLES = 'You stroll over to a table, place your foot up on the bench and listen in on the conversation.'
+ROCK = ('You approach the curious looking rock. After staring and looking at it for a little while, it continues to look just like a curious looking rock. Bored, you decide to leave the rock alone.')
+VILLAGE, INN = {'Return to Degolburg': 'village.php'}, {'Return to the Inn': 'inn.php'}
+# Each place: its section, its address, its title, its heading, the box's label, the short line, the story, how many comments a
+# page has, the verb, the one way out, and what the module adds under the story.
+PLACES = {'gardens': ('gardens.php', 'The Gardens', 'In the Gardens', 'Whisper here', 'For roleplaying and peaceful conversation.', GARDENS, 30, 'whispers', VILLAGE, 'The fixture adds a bench.'),
+          'veterans': ('rock.php', "The Veteran's Club", 'The Veterans', 'Boast here', 'Only dragon slayers see this door.', CLUB, 30, 'boasts', VILLAGE, 'The fixture adds a stone.'),
+          'inn': ('inn.php?op=converse', 'The Common Room', 'At the Next Table', 'Add to the conversation?', '', TABLES, 20, '', INN, '')}
+
+MODULE = r"""<?php
+function NAME_getmoduleinfo(){return ['name'=>'Talk Fixture','version'=>'1','author'=>'Tests','category'=>'Tests'];}
+function NAME_does($what){return in_array($what, explode(' ', (string)getsetting('fixture_talk_does', '')), true);}
+function NAME_dohook($hook,$args){
+	if (NAME_does('trace')) rawoutput('<!--ran '.$hook.' '.base64_encode(json_encode($args, JSON_THROW_ON_ERROR)).'-->');
+	if ($hook==='blockcommentarea' && NAME_does('closes')) $args['block']='yes';
+	if ($hook==='insertcomment' && NAME_does('mutes')) { $args['mute']=true; $args['mutemsg']='`$The fixture says hush.`n'; }
+	if ($hook==='gardens' && NAME_does('adds')) output('`3The fixture adds a bench.`0`n');
+	if ($hook==='rock' && NAME_does('adds')) output('`3The fixture adds a stone.`0`n');
+	return $args;
+}
+function NAME_runevent($type,$link){
+	output('`^A fairy of the fixture bows to you.`n');
+	if (NAME_does('leads')) addnav('Follow the fairy', $link.'op=follow');
+}
+"""
+
+
+def lists(body):
+    """The talk's lists, each as what its items say, in the page's order: a comment's words, or LINE."""
+    found = []
+    for markup in re.findall(r"<ul class='rz-comments'[^>]*>(.*?)</ul>", body, re.S):
+        items = re.findall(r"<li class='([^']*)'>(.*?)</li>", markup, re.S)
+        assert ''.join(f"<li class='{kind}'>{inside}</li>" for kind, inside in items) == re.sub(r'\s*\n\s*(?=<li|\Z)', '', markup).strip(), 'something in the list is no item: ' + markup[:900]
+        found.append([])
+        for kind, inside in items:
+            if kind == 'rz-comment-since':
+                assert inside == f'<span>{LINE}</span>', inside
+                found[-1].append(LINE)
+            else:
+                assert kind.split()[0] == 'rz-comment', kind
+                found[-1].append(plain(re.search(r"<div class='rz-comment-text[^']*'>(.*?)</div>", inside, re.S).group(1)))
+    return found
+
+
+def order(body):
+    """The parts of a place to talk, each once at the most, in the page's order: what a player sees from the top down."""
+    parts = {'<span class="rz-talk" id="rz-talk">': 'anchor', "<h2 class='rz-talkplace-head'>": 'heading', "<ul class='rz-comments'": 'list', "<label for='inputinsertcommentary'>": 'label',
+             "<p class='rz-talk-label'>": 'no box', "class='rz-talkform'": 'box', "<p class='rz-hint'>": 'hint', "<nav class='rz-pager'": 'pager', "<div class='rz-daystory'>": 'story',
+             'The fixture adds a ': 'module', 'Something Special!': 'event', 'A fairy of the fixture bows to you.': 'fairy', MUTED: 'muted', '(You are out of posts for the time being.': 'out'}
+    main = re.sub(r'(?s)<!--.*?-->', '', body[body.index('<h1'):body.index('</main>')])
+    found = [parts[part] for part in re.findall('|'.join(map(re.escape, parts)), main)]
+    assert len(set(found)) == len(found), found
+    return found
+
+
+class TalkHttpTests(unittest.TestCase):
+    maxDiff = None
+    for _name in ('php_eval', 'account', 'allow', 'sign_in', 'setting', 'put_clock', 'ask', 'query', 'game', 'serialized', 'read', 'put', 'player', 'row', 'page', 'show', 'form', 'older_template'):
+        locals()[_name] = fights.FightPageHttpTests.__dict__[_name]
+    del _name
+    menu = forests.ForestPageHttpTests.__dict__['menu']
+
+    @classmethod
+    def setUpClass(cls):
+        fights.FightPageHttpTests.__dict__['setUpClass'].__func__(cls)
+        cls.kept_comments = cls.query('SELECT * FROM commentary ORDER BY commentid')
+        cls.offset = int(cls.php_eval("echo date('Z');"))
+        cls.second = ROOT / 'modules' / (FIXTURE + '.php')
+        with cls.second.open('x') as file:
+            file.write(MODULE.replace('NAME', FIXTURE))
+        cls.query('INSERT INTO modules (modulename,active,version) VALUES (?,1,?)', [FIXTURE, '1'])
+        for hook in HOOKS:
+            cls.query("INSERT INTO module_hooks (modulename,location,`function`,priority,whenactive) VALUES (?,?,?,100,'')", [FIXTURE, hook, FIXTURE + '_dohook'])
+        cls.query("INSERT INTO module_event_hooks (event_type,modulename,event_chance) VALUES ('gardens',?,'100')", [FIXTURE])
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.second.unlink()
+            for table in ('module_hooks', 'module_event_hooks', 'modules'):
+                cls.query(f'DELETE FROM {table} WHERE modulename=?', [FIXTURE])
+            cls.query('DELETE FROM commentary')
+            for row in cls.kept_comments:
+                cls.query('INSERT INTO commentary (' + ','.join(row) + ') VALUES (' + ','.join('?' * len(row)) + ')', list(row.values()))
+        finally:
+            fights.FightPageHttpTests.__dict__['tearDownClass'].__func__(cls)
+
+    def setUp(self):
+        fights.FightPageHttpTests.__dict__['setUp'](self)
+        self.query('UPDATE modules SET active=1 WHERE modulename=?', [FIXTURE])
+        for name, value in (('fixture_talk_does', ''), ('gardenchance', 0), ('innchance', 0), ('villagechance', 0), ('postinglimit', 1), ('comment_post_limit', 100)):
+            self.setting(name, value)
+        self.query('DELETE FROM commentary')
+
+    def tearDown(self):
+        self.query('DELETE FROM moderatedcomments WHERE moderator IN (' + (','.join(str(i) for i in self.made) or '0') + ')')
+        self.query('DELETE FROM commentary')
+        fights.FightPageHttpTests.__dict__['tearDown'](self)
+
+    # Fixtures -------------------------------------------------------------------------------------------------------
+
+    def at(self, minutes):
+        """The server's own time so many minutes ago, as the game stores it."""
+        return time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(time.time() + self.offset - 60 * minutes))
+
+    @contextmanager
+    def clock_of(self, zone):
+        """The game on a server whose PHP is on another zone's time; None is the server every test has."""
+        if zone is None:
+            yield
+            return
+        with tempfile.TemporaryDirectory(prefix='resurrection-talk-zone-') as work:
+            arguments = [self.php, '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' + str(self.error_log), '-d', 'error_reporting=-1',
+                         '-d', 'session.save_path=' + str(self.sessions), '-d', 'date.timezone=' + zone, *self.mail.args()]
+            server, port = start_php_server(arguments, self.tree, self.tree, {k: v for k, v in os.environ.items() if k != 'LOGD_DBCONNECT'}, Path(work) / 'server.out')
+            kept = self.port, self.offset
+            self.port, self.offset = port, int(self.php_eval("date_default_timezone_set('" + zone + "');echo date('Z');"))
+            try:
+                yield
+            finally:
+                self.port, self.offset = kept
+                server.terminate()
+                server.wait(timeout=10)
+
+    def says(self, section, *rows):
+        """More of a section's talk: (author, words, minutes ago or a date), the oldest first."""
+        for author, words, when in rows:
+            self.query('INSERT INTO commentary (section,author,comment,postdate) VALUES (?,?,?,?)', [section, author, words, when if isinstance(when, str) else self.at(when)])
+
+    def said(self, section, *rows):
+        """All that was ever said, anywhere."""
+        self.query('DELETE FROM commentary')
+        self.says(section, *rows)
+
+    def does(self, *what):
+        self.setting('fixture_talk_does', ' '.join(what))
+
+    def talk(self, client, address='gardens.php'):
+        """What the page's one talk says."""
+        found = lists(self.show(client, address))
+        self.assertLessEqual(len(found), 1)
+        return found[0] if found else []
+
+    def slayer(self, login, **fields):
+        return self.player(login, dragonkills=1, dragonpoints='a:1:{i:0;s:2:"ff";}', **fields)
+
+    # New since you were here ----------------------------------------------------------------------------------------
+
+    def test_the_line_stands_over_the_first_new_comment(self):
+        for number, zone in enumerate((None, 'America/New_York', 'Asia/Tokyo')):
+            with self.subTest(zone=zone), self.clock_of(zone):
+                last = self.at(60)
+                me = self.player(f'LineReader{number}', laston=last)
+                you, i = self.account(f'LineTalker{number}'), me.acctid
+                for case, rows, expected in (
+                        ('over the first new one', [(you, 'a', 90), (you, 'b', 61), (you, 'c', 30), (you, 'd', 10)], ['a', 'b', LINE, 'c', 'd']),
+                        ("under the player's own last one", [(you, 'a', 90), (you, 'b', 50), (i, 'mine', 20), (you, 'c', 10)], ['a', 'b', 'mine', LINE, 'c']),
+                        ("only the player's last one counts", [(i, 'first', 50), (you, 'a', 40), (i, 'second', 30), (you, 'b', 20), (you, 'c', 10)], ['first', 'a', 'second', LINE, 'b', 'c']),
+                        ('their own from the last visit is no bound', [(i, 'mine', 90), (you, 'a', 70), (you, 'b', 30)], ['mine', 'a', LINE, 'b']),
+                        ("none when the newest is the player's", [(you, 'a', 30), (i, 'mine', 5)], ['a', 'mine']),
+                        ('none with nothing new', [(you, 'a', 90), (you, 'b', 61)], ['a', 'b']),
+                        ('at the top when everything is new', [(you, 'a', 40), (you, 'b', 30)], [LINE, 'a', 'b']),
+                        ("over a game master's line", [(you, 'a', 90), (0, '/game The gates close.', 30)], ['a', LINE, 'The gates close.']),
+                        ('what stood there at the last page is not new', [(you, 'a', last), (you, 'b', 30)], ['a', LINE, 'b']),
+                        ('nothing said', [], [])):
+                    with self.subTest(case):
+                        self.said('gardens', *rows)
+                        self.assertEqual(expected, self.talk(me))
+
+    def test_each_page_of_a_talk_has_its_own_line(self):
+        me, you = self.player('LinePager', laston=self.at(60)), self.account('LinePaged')
+        self.said('gardens', *((you, f'c{n}', 70 - n if n < 3 else 59 - n) for n in range(40)))
+        body = self.show(me, 'gardens.php')
+        self.assertEqual([[LINE] + [f'c{n}' for n in range(10, 40)]], lists(body))
+        older, refresh = re.findall(r'<a class=\'button\' href="([^"]*)"(?: data-rz-refresh)?>', body)
+        self.assertEqual(('gardens.php?comscroll=1&refresh=1#gardens', True), (older, refresh.startswith('gardens.php?refresh=1')))
+        body = self.show(me, older.split('#')[0])
+        self.assertEqual([['c0', 'c1', 'c2', LINE] + [f'c{n}' for n in range(3, 10)]], lists(body))
+        # From the older page there is no older one, and Newer leads back.
+        links = re.findall(r"<a class='button' href=\"([^\"]*)\"( data-rz-refresh)?>([^<]*)</a>", body)
+        self.assertEqual([('Refresh', True), ('Newer', False)], [(words, bool(mark)) for _, mark, words in links])
+        self.assertEqual([[LINE] + [f'c{n}' for n in range(10, 40)]], lists(self.show(me, links[1][0].split('#')[0])))
+
+    def test_the_message_of_the_day(self):
+        """A popup's talk has the line for a player, none for a visitor."""
+        me, you = self.player('LineMotd', laston=self.at(60)), self.account('LineMotdOther')
+        self.said('motd', (you, 'a', 90), (you, 'b', 30))
+        self.assertEqual(['a', LINE, 'b'], self.talk(me, 'motd.php'))
+        self.assertEqual([['a', 'b']], lists(self.page(Client(self.port).request('motd.php'))))
+
+    def test_each_list_of_the_moderation_pages_has_its_own_line(self):
+        staff, you = self.player('LineStaff', laston=self.at(60), superuser=SU_EDIT_COMMENTS), self.account('LineSaid')
+        self.said('gardens', (you, 'g1', 90), (you, 'g2', 30))
+        self.says('inn', (you, 'i1', 20))
+        self.says('veterans', (you, 'v1', 40), (staff.acctid, 'v2', 30), (you, 'v3', 10))
+        self.says('village', (you, 'w1', 90))
+        body = self.show(staff, 'moderate.php')
+        found = dict(zip(re.findall(r"<hr><a href='moderate\.php\?area=([a-z]+)'>", body), lists(body)))
+        self.assertEqual({'gardens': ['g1', LINE, 'g2'], 'inn': [LINE, 'i1'], 'veterans': ['v1', 'v2', LINE, 'v3'], 'village': ['w1']}, found)
+        self.assertEqual(['g1', LINE, 'g2'], self.talk(staff, 'moderate.php?area=gardens'))
+
+    def test_a_new_character_has_no_line_over_what_was_said_before(self):
+        you = self.account('LineOldHand')
+        self.said('gardens', (you, 'long ago', 9000), (you, 'a', 30), (you, 'b', 2))
+        client = Client(self.port)
+        _, _, body = client.request('create.php')
+        status, headers, body = client.request('create.php?op=create', {'csrf_token': CSRF.search(body).group(1), 'name': 'LineNewcomer', 'pass1': PASSWORD, 'pass2': PASSWORD, 'email': '', 'sex': '0'})
+        self.assertEqual((303, 'village.php'), (status, headers['Location']), text(body)[:900])
+        client.acctid = int(self.query("SELECT acctid FROM accounts WHERE login='LineNewcomer'")[0]['acctid'])
+        self.made.append(client.acctid)
+        # Who they are is asked on their first page; that is not this test's.
+        self.put(client.acctid, race='Human', specialty='MP', lastnewday=self.today)
+        self.assertEqual(['long ago', 'a', 'b'], self.talk(client))
+        self.says('gardens', (you, 'after that', -1))
+        self.assertEqual(['long ago', 'a', 'b', LINE, 'after that'], self.talk(client))
+
+    def test_the_next_sign_in_moves_it(self):
+        me, you = self.player('LineTwice', laston=self.at(60)), self.account('LineOften')
+        self.said('gardens', (you, 'a', 90), (you, 'b', 40))
+        self.assertEqual(['a', LINE, 'b'], self.talk(me))
+        # As long as this visit lasts it stands where it did.
+        self.assertEqual(['a', LINE, 'b'], self.talk(me))
+        # The page just made is the last one before the next sign-in, and all of it was read.
+        again, status, _ = self.sign_in('LineTwice', PASSWORD)
+        self.assertEqual(303, status)
+        again.acctid = me.acctid
+        self.assertEqual(['a', 'b'], self.talk(again))
+        self.says('gardens', (you, 'c', -1))
+        self.assertEqual(['a', 'b', LINE, 'c'], self.talk(again))
+
+    def begin_day(self, client):
+        """A new day that is due sends the player there before anything of the talk is printed, and they begin it."""
+        self.put(client.acctid, lastnewday='2000-01-01')
+        self.allow(client.acctid, 'gardens.php')
+        status, headers, body = client.request('gardens.php')
+        self.assertEqual((302, 'newday.php'), (status, (headers['Location'] or '').split('?')[0]))
+        self.assertNotIn('rz-comment', body)
+        body = self.show(client, 'newday.php')
+        status, headers, body = client.request(*self.form(body, 'newday.php', newday='normal'))
+        self.assertEqual((303, 'newday.php'), (status, headers['Location']), text(body)[:900])
+        self.show(client, 'newday.php')
+
+    def test_a_new_day_moves_nothing(self):
+        """1.1.2's New ran from recentcomments, which a new day sets to a time long before the last visit's end."""
+        me, you = self.player('LineDays', laston=self.at(60)), self.account('LineDaily')
+        self.said('gardens', (you, 'a', 90), (you, 'b', 40))
+        self.assertEqual(['a', LINE, 'b'], self.talk(me))
+        before = self.row(me)
+        self.begin_day(me)
+        after = self.row(me)
+        self.assertEqual((before['lasthit'], self.today), (after['recentcomments'], after['lastnewday'][:10]), 'the new day keeps its own time for the bios')
+        self.assertEqual(['a', LINE, 'b'], self.talk(me))
+        # The next visit begins with a new day: what the last one read stays read.
+        self.put(me.acctid, laston=self.at(20))
+        self.says('gardens', (you, 'c', 10))
+        again, status, _ = self.sign_in('LineDays', PASSWORD)
+        self.assertEqual(303, status)
+        again.acctid = me.acctid
+        self.begin_day(again)
+        self.assertEqual(['a', 'b', LINE, 'c'], self.talk(again))
+
+    def test_a_session_without_that_time_has_none(self):
+        """One from before the upgrade, and one of an account that never had a page."""
+        me, you = self.player('LineBefore', laston=self.at(60)), self.account('LineBeforeOther')
+        self.said('gardens', (you, 'a', 90), (you, 'b', 40))
+        self.assertEqual(['a', LINE, 'b'], self.talk(me))
+        file = self.sessions / ('sess_' + next(cookie.value for cookie in me.jar if cookie.name.lower().endswith('sessid')))
+        older, times = re.subn(rb'last_visit\|s:19:"[^"]*";', b'', file.read_bytes())
+        self.assertEqual(1, times)
+        file.write_bytes(older)
+        self.assertEqual(['a', 'b'], self.talk(me))
+        self.assertEqual(['a', 'b'], self.talk(self.player('LineNever', laston=None)))
+
+    # Three places to talk -------------------------------------------------------------------------------------------
+
+    def ways(self, body):
+        """The ways out, by what they say: the one beside the title, and any in the menu."""
+        beside = re.search(r'<a class="rz-wayout" href="([^"]*)"[^>]* aria-label="([^"]*)">', body)
+        return {html.unescape(beside.group(2)): re.sub(r'\?c=[0-9-]+\Z', '', beside.group(1)), **{words: link for words, link in self.menu(body).items() if link in ('village.php', 'inn.php', 'shades.php')}}
+
+    def place(self, client, section, address=None):
+        """One of the three pages: its title, its menu's one way out and its parts in their order: (the order, the page)."""
+        where, title, heading, label, hint, story, _, _, way, module = PLACES[section]
+        body = self.show(client, address or where, title)
+        self.assertEqual(way, self.ways(body))
+        found = order(body)
+        for part, expected, pattern in (('heading', heading, r"<h2 class='rz-talkplace-head'>(.*?)</h2>"), ('label', label, r"<label for='inputinsertcommentary'>(.*?)</label>"),
+                                        ('no box', label, r"<p class='rz-talk-label'>(.*?)</p>"), ('hint', hint, r"<p class='rz-hint'>(.*?)</p>"), ('story', story, r"<div class='rz-daystory'>(.*?)</div>")):
+            says = re.findall(pattern, body, re.S)
+            self.assertEqual([expected] if part in found else [], [plain(re.sub(r'<br\s*/?>', ' ', words)) for words in says], part)
+            # None of it has a color of its own.
+            self.assertNotRegex(''.join(says), r'<span|<font', part)
+        # Nor does the page round them: nothing is left open over the talk or the story.
+        content = re.sub(r'(?s)<!--.*?-->', '', body[body.index('<div class="rz-card rz-content"'):])
+        for start in ("<section class='rz-talkplace'>", "<div class='rz-daystory'>"):
+            above = content[:content.index(start)] if start in content else ''
+            self.assertEqual(above.count('<span'), above.count('</span>'), start)
+        self.assertEqual([module] if 'module' in found else [], re.findall(r"<span class='colDkCyan'>(The fixture adds a [a-z]+\.)</span>", body), 'what a module prints keeps its color')
+        return found, body
+
+    def test_the_talk_first_and_the_story_whole_under_it(self):
+        me, you = self.slayer('PlaceReader', laston=self.at(60)), self.account('PlaceTalker')
+        self.does('adds')
+        for section, (_, _, _, _, hint, _, _, _, _, module) in PLACES.items():
+            for rows, expected in (((), []), (((you, 'Well met.', 90), (you, 'And you.', 30)), [['Well met.', LINE, 'And you.']])):
+                with self.subTest(section=section, rows=len(rows)):
+                    self.said(section, *rows)
+                    found, body = self.place(me, section)
+                    self.assertEqual(['anchor', 'heading'] + ['list'] * bool(rows) + ['label', 'box'] + ['hint'] * bool(hint) + ['pager', 'story'] + ['module'] * bool(module), found)
+                    self.assertEqual(expected, lists(body))
+                    # The pages lead on: Refresh alone, on this page.
+                    self.assertEqual(['Refresh'], re.findall(r"<a class='button' href=\"[^\"]*\"(?: data-rz-refresh)?>([^<]*)</a>", body))
+                    # No empty line opens the story.
+                    self.assertNotRegex(body, r"<div class='rz-daystory'>\s*<br")
+
+    def test_a_talk_a_module_closes(self):
+        """The heading and the short line go with it; the gardens and the club keep their story, the inn has none without it."""
+        me = self.slayer('PlaceClosed')
+        self.does('adds', 'closes')
+        for section, (_, _, _, _, _, _, _, _, _, module) in PLACES.items():
+            with self.subTest(section=section):
+                self.said(section, (me.acctid, 'Well met.', 90))
+                found, body = self.place(me, section)
+                self.assertEqual(['story', 'module'] if module else [], found)
+                self.assertNotIn('Well met.', body)
+                self.assertEqual(section == 'inn', 'You stroll over to a table' not in body and not module)
+
+    def test_an_event_in_the_gardens(self):
+        """Its text is first, over the talk, and then there is no story: by the draw, and one that was waiting."""
+        me = self.player('PlaceEvent')
+        self.does('adds')
+        self.said('gardens', (me.acctid, 'Well met.', 90))
+        expected = ['event', 'fairy', 'anchor', 'heading', 'list', 'label', 'box', 'hint', 'pager', 'module']
+        self.setting('gardenchance', 100)
+        self.assertEqual(expected, self.place(me, 'gardens')[0])
+        # The pager's links and the talk's own draw none.
+        self.assertEqual(expected[2:-1] + ['story', 'module'], self.place(me, 'gardens', 'gardens.php?refresh=1')[0])
+        self.setting('gardenchance', 0)
+        self.put(me.acctid, specialinc='module:' + FIXTURE)
+        self.assertEqual(expected, self.place(me, 'gardens')[0])
+        # An event that leads somewhere has the page to itself, as before.
+        self.does('leads')
+        self.put(me.acctid, specialinc='module:' + FIXTURE)
+        self.assertEqual(['event', 'fairy'], order(self.show(me, 'gardens.php', 'The Gardens')))
+
+    def test_a_player_who_may_not_speak(self):
+        """Without the box there is no short line."""
+        for section, (_, _, _, _, _, _, size, _, _, module) in PLACES.items():
+            with self.subTest(section=section):
+                me, you = self.slayer('PlaceMute' + section), self.account('PlaceLoud' + section)
+                end = ['pager', 'story'] + ['module'] * bool(module)
+                self.said(section, (you, 'Well met.', 90))
+                self.does('adds', 'mutes')
+                self.assertEqual(['anchor', 'heading', 'list', 'muted', *end], self.place(me, section)[0])
+                # Out of posts: half a page of one's own today, on the page that shows them and on the one before it.
+                self.does('adds')
+                for _ in range(2):
+                    day = self.at(0)[:10]
+                    self.said(section, *((you, f'c{n}', 90) for n in range(size // 2 + 3)), *((me.acctid, f'm{n}', 0) for n in range(size // 2)))
+                    found, body = self.place(me, section)
+                    self.assertIn(plain(OUT), fights.said(body) if day == self.at(0)[:10] else OUT)
+                    earlier, above = self.place(me, section, PLACES[section][0] + ('&' if '?' in PLACES[section][0] else '?') + 'comscroll=1')
+                    if day == self.at(0)[:10]:
+                        break
+                self.assertEqual(['anchor', 'heading', 'list', 'no box', *end], found)
+                self.assertEqual(['anchor', 'heading', 'list', 'label', 'out', *end], earlier)
+                self.assertIn(OUT_ABOVE, fights.said(above))
+
+    def test_who_sees_the_club(self):
+        """A dragon slayer, and staff who moderate comments whether they ever slew it or not; to anyone else it is a rock."""
+        for login, fields in (('PlaceSlayer', {'dragonkills': 1, 'dragonpoints': 'a:1:{i:0;s:2:"ff";}'}), ('PlaceStaff', {'dragonkills': 0, 'superuser': SU_EDIT_COMMENTS})):
+            with self.subTest(login):
+                self.assertEqual(['anchor', 'heading', 'label', 'box', 'hint', 'pager', 'story'], self.place(self.player(login, **fields), 'veterans')[0])
+        me = self.player('PlaceNew', dragonkills=0)
+        self.said('veterans', (me.acctid, 'Not for you.', 30))
+        self.does('adds')
+        body = self.show(me, 'rock.php', 'Curious Looking Rock')
+        self.assertEqual(ROCK, plain(re.sub(r'<br\s*/?>', ' ', re.search(r'<div class="rz-card rz-content"[^>]*>(.*?)</div>', re.sub(r'(?s)<!--.*?-->', '', body), re.S).group(1))))
+        self.assertEqual([], order(body))
+        self.assertEqual(VILLAGE, self.ways(body))
+        # They post nothing there either.
+        self.allow(me.acctid, 'rock.php?comment=1')
+        self.page(me.request('rock.php?comment=1', {'csrf_token': '0' * 64, 'section': 'veterans', 'insertcommentary': 'Let me in.', 'counter': '1'}), 200, 'Curious Looking Rock')
+        self.assertEqual(1, len(self.query('SELECT commentid FROM commentary')))
+
+    def test_every_other_page_of_the_inn_has_the_village_too(self):
+        me = self.player('PlaceInn')
+        self.assertEqual(VILLAGE, self.ways(self.show(me, 'inn.php', "The Boar's Head Inn")))
+        self.assertEqual({**VILLAGE, **INN}, self.ways(self.show(me, 'inn.php?op=bartender', "The Boar's Head Inn")))
+
+    # Posting and deleting -------------------------------------------------------------------------------------------
+
+    def talkform(self, body):
+        """The page's one box: (its address, its fields)."""
+        found = re.findall(r"<form action=\"([^\"]*)\" method='POST' autocomplete='false' class='rz-talkform'>(.*?)</form>", body, re.S)
+        self.assertEqual(1, len(found))
+        fields = {name: html.unescape(value) for name, value in re.findall(r"<input type=['\"]hidden['\"] name=['\"]([^'\"]+)['\"] value=['\"]([^'\"]*)['\"]", found[0][1])}
+        self.assertEqual({'csrf_token', 'talkline', 'schema', 'counter', 'section'}, set(fields))
+        return html.unescape(found[0][0]), fields
+
+    def test_posting_and_deleting_lead_back_to_the_page(self):
+        me, staff = self.slayer('PostPlayer', laston=self.at(60)), self.slayer('PostStaff', laston=self.at(60), superuser=SU_EDIT_COMMENTS)
+        words = "It's <b>I</b>, `%all`0 of me & you."
+        for section, (address, title, _, _, hint, _, _, verb, _, _) in PLACES.items():
+            with self.subTest(section=section):
+                self.said(section, (staff.acctid, 'Well met.', 30))
+                shown = ['anchor', 'heading', 'list', 'label', 'box'] + ['hint'] * bool(hint) + ['pager', 'story']
+                action, fields = self.talkform(self.show(me, address, title))
+                self.assertEqual(address + ('&' if '?' in address else '?') + 'comment=1', action)
+                body = self.page(me.request(action, {**fields, 'insertcommentary': words}), 200, title)
+                self.assertEqual((shown, [['Well met.', "It's <b>I</b>, all of me & you."]]), (order(body), lists(body)))
+                self.assertIn("It's &lt;b&gt;I&lt;/b&gt;, <span class='colLtMagenta'>all</span> of me &amp; you.", body)
+                self.assertEqual([(section, me.acctid, f':`3{verb}, "`#{words}`3"' if verb else words)],
+                                 [(row['section'], int(row['author']), row['comment']) for row in self.query('SELECT * FROM commentary WHERE author=?', [me.acctid])])
+                self.assertIn(f"<span class='rz-comment-verb'>{verb}</span>" if verb else 'rz-comment-own', body)
+                # What the player posted is their own; to the other it is new.
+                body = self.show(staff, address, title)
+                self.assertEqual([['Well met.', LINE, "It's <b>I</b>, all of me & you."]], lists(body))
+                deletes = re.findall(r'<form action="([^"]*)" method="POST"[^>]*>(?:(?!</form>).)*?name="csrf_token" value="([a-f0-9]{64})"(?:(?!</form>).)*?name="removecomment" value="(\d+)"', body, re.S)
+                self.assertEqual(2, len(deletes))
+                self.assertEqual({address}, {html.unescape(action) for action, _, _ in deletes})
+                body = self.page(staff.request(html.unescape(deletes[1][0]), {'csrf_token': deletes[1][1], 'removecomment': deletes[1][2]}), 200, title)
+                self.assertEqual((shown, [['Well met.']]), (order(body), lists(body)))
+                self.assertEqual(1, len(self.query('SELECT commentid FROM commentary')))
+
+    # A host's modules and template ----------------------------------------------------------------------------------
+
+    def test_every_hook_runs_as_often_and_where_it_did(self):
+        """What c67f702, the commit before this one, ran on each page, but for gardens and rock, which ran before the talk."""
+        me, you = self.slayer('HookReader', laston=self.at(60)), self.account('HookTalker')
+        talk = ['blockcommentarea', 'blockcommentarea', 'playerportrait', 'moderate', 'collapse{', 'viewcommentary', 'viewcommentary', 'viewcommentary', 'insertcomment', '}collapse']
+        self.does('trace')
+        # The last portrait of each page is the player's own, in the frame.
+        for section, expected in (('gardens', ['villagenav', *talk, 'gardens', 'playerportrait']), ('veterans', [*talk, 'rock', 'villagenav', 'playerportrait']), ('inn', ['villagenav', *talk, 'playerportrait'])):
+            with self.subTest(section=section):
+                self.said(section, (you, 'a', 90), (you, 'b', 40), (you, 'c', 30))
+                body = self.show(me, PLACES[section][0])
+                self.assertEqual([['a', LINE, 'b', 'c']], lists(re.sub(r'<!--ran .*?-->', '', body)))
+                ran = [(hook, json.loads(base64.b64decode(given))) for hook, given in re.findall(r'<!--ran (\S+) (\S+)-->', body)]
+                self.assertEqual(expected, [hook for hook, _ in ran])
+                given = {hook: args for hook, args in ran if hook not in ('viewcommentary', 'playerportrait', 'moderate')}
+                self.assertEqual({'villagenav': [], 'gardens': [], 'rock': [], 'blockcommentarea': {'section': section}, 'insertcomment': {'section': section},
+                                  'collapse{': {'name': 'com-' + section}, '}collapse': []}, {'gardens': [], 'rock': [], **given})
+                rows = [args for hook, args in ran if hook == 'viewcommentary']
+                self.assertEqual([['commentline']] * 3, [list(args) for args in rows])
+                self.assertEqual(['a', 'b', 'c'], [plain(re.search(r"<div class='rz-comment-text'>(.*?)</div>", args['commentline'], re.S).group(1)) for args in rows], 'each comment, and never the line')
+
+    def test_an_older_template_still_gives_whole_pages(self):
+        """A host's own copy of the template from before the pages of tasks 47 to 54."""
+        with self.older_template('next|place|fight(?!erportrait)|day|choice|master|challenge|newmaster', 44):
+            me, you = self.slayer('OldFramed', laston=self.at(60)), self.account('OldFramedToo')
+            for section, (address, title, _, _, hint, _, _, _, _, _) in PLACES.items():
+                with self.subTest(section=section):
+                    self.said(section, (you, 'a', 90), (you, 'b', 30))
+                    found, body = self.place(me, section)
+                    self.assertEqual(['anchor', 'heading', 'list', 'label', 'box'] + ['hint'] * bool(hint) + ['pager', 'story'], found)
+                    self.assertEqual([['a', LINE, 'b']], lists(body))
+                    action, fields = self.talkform(body)
+                    self.assertEqual([['a', 'b', 'c']], lists(self.page(me.request(action, {**fields, 'insertcommentary': 'c'}), 200, title)))
+
+
+if __name__ == '__main__':
+    unittest.main()

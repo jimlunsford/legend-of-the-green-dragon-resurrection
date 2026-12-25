@@ -4,8 +4,9 @@ Read as source: the feed asks only the address a chat's list names in data-rz-fe
 origin, credentials included, redirects not followed), writes innerHTML only from a 200 JSON answer's rows, waits a
 429's Retry-After, stops on any other answer, a network error or 15 minutes without a key press, click or touch, asks
 every 15 seconds only while the tab is visible, announces the rows politely, and has no inline handler, eval or
-Function. The page's half (the attributes, the grant) is LiveChatFeedTest's; CI has no browser, so the script's run in
-one is a local check (docs/history/maintenance/MAINT37-20261221.md).
+Function. Since maintenance task 55 it counts comments, not the line "New since you were here", keeps every age in the list
+right by the server's time, and finds Refresh by its mark. The page's half (the attributes, the grant) is LiveChatFeedTest's;
+CI has no browser, so the script's run in one is a local check (tests/browser/talk.py).
 """
 from pathlib import Path
 import re
@@ -38,8 +39,9 @@ class LiveChatScriptTests(unittest.TestCase):
     def test_the_header_documents_the_feed(self):
         header = SCRIPT.read_text().split('*/', 1)[0]
         for words in ('data-rz-feed="chatfeed.php?section=..."', 'data-rz-feed-after', 'data-rz-feed-limit', 'every 15', 'New messages are waiting.',
-                      'Retry-After', '15 minutes without a key press, click or touch', 'innerHTML'):
-            self.assertIn(words, header)
+                      'Retry-After', '15 minutes without a key press, click or touch', 'innerHTML', 'data-rz-refresh', 'data-rz-ago-now, -m, -h and -d', "the server's time",
+                      "never from this browser's clock"):
+            self.assertIn(words, re.sub(r'\s+', ' ', header))
         self.assertIn("each('ul.rz-comments[data-rz-feed]', startFeed);", SCRIPT.read_text())
 
     def test_it_asks_only_the_lists_own_feed_address(self):
@@ -93,11 +95,59 @@ class LiveChatScriptTests(unittest.TestCase):
         self.assertIn('var FEED_IDLE = 15 * 60 * 1000;', code)
         self.assertIn('var FEED_EVERY = 15000;', code)
         self.assertIn("['keydown', 'click', 'touchstart'].forEach(", code)
-        self.assertIn('if (answer.more) { waiting(); return; }', answered)
+        self.assertIn('if (answer.more) { times(answer.now); waiting(); return; }', answered)
         waiting = function(code, 'waiting')
         self.assertIn('stop();', waiting)
         self.assertIn("document.createTextNode('New messages are waiting. ')", waiting)
         self.assertIn("link.href = refresh.getAttribute('href');", waiting)
+        # Refresh is found by its mark, wherever it stands in the pager after the list, and nothing else is (maintenance
+        # task 55: with no older page it is the first).
+        refresh = function(code, 'refreshLink')
+        self.assertIn("document.querySelectorAll('nav.rz-pager > a[data-rz-refresh]')", refresh)
+        self.assertNotIn('children', refresh)
+        self.assertIn('Node.DOCUMENT_POSITION_FOLLOWING', refresh)
+
+    def test_the_list_keeps_its_size_in_comments(self):
+        add = function(feed_code(), 'add')
+        self.assertIn("filter.call(list.children, function (item) { return item.classList.contains('rz-comment'); });", add)
+        self.assertIn('while (comments.length > limit) { list.removeChild(comments.shift()); }', add)
+        self.assertNotIn('list.children.length', add)
+        self.assertNotIn('firstElementChild', add)
+
+    def test_every_age_goes_by_the_servers_time_into_the_text_that_is_there(self):
+        code = feed_code()
+        times, ago = function(code, 'times'), function(code, 'ago')
+        # Only for a player who reads Relative Time, and only with a time in the answer.
+        self.assertIn("if (!list.hasAttribute('data-rz-ago-now') || typeof now !== 'number') { return; }", times)
+        self.assertIn("Date.parse(time.getAttribute('datetime')) / 1000", times)
+        self.assertIn('ago(now - then, word)', times)
+        self.assertNotRegex(times + ago, r'Date\.now|new Date|getTime')
+        # The text node's own value: a live region that announces additions has nothing to say.
+        self.assertIn('text.nodeValue = says;', times)
+        self.assertNotRegex(times, r'textContent|innerHTML|innerText|appendChild|replace')
+        # The rule of resurrection_ago(), with the page's words; no word of its own.
+        for part in ("if (seconds < 60) { return word('now'); }", "if (seconds < 3600) { return Math.floor(seconds / 60) + word('m'); }",
+                     "if (seconds < 86400) { return Math.floor(seconds / 3600) + word('h'); }", "return Math.floor(seconds / 86400) + word('d');"):
+            self.assertIn(part, ago)
+        self.assertIn("list.getAttribute('data-rz-ago-' + name)", code)
+        self.assertNotIn('just now', code)
+        # After every answer: the rows it brought too, and before "New messages are waiting.".
+        answered = function(code, 'answered')
+        self.assertEqual(2, answered.count('times(answer.now);'))
+        self.assertLess(answered.index('add(answer.rows);'), answered.rindex('times(answer.now);'))
+
+    def test_the_preview_has_the_words_in_the_text_color(self):
+        """The words a player types stand in the preview as they will in the row (maintenance task 55); its name, its verb, its
+        quotes and a game master's line are as they were, and mail's, which has no talk line, never comes here."""
+        text = SCRIPT.read_text()
+        preview = function(text, 'preview')
+        talk = preview[preview.index("if (data('talk') === '1') {"):preview.index("if (data('chars') === '1') {")]
+        self.assertEqual(4, talk.count("<span class='rz-preview-words'>"))
+        self.assertEqual(4, preview.count('rz-preview-words'))
+        self.assertNotIn('colLtCyan', preview)
+        self.assertIn("out = \"<span class='colLtWhite'>\";", talk, "a game master's line")
+        self.assertIn("var out = \"<span class='colLtWhite'>\" + data('start') + ' ';", preview)
+        self.assertEqual(2, talk.count("<span class='colDkCyan'>"))
 
     def test_it_asks_only_while_the_tab_is_visible(self):
         code = feed_code()

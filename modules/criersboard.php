@@ -1172,7 +1172,7 @@ function criersboard_box(string $op, string $id, string $label, string $button, 
  */
 function criersboard_row(array $row, string $board, bool $private = false, string $ret = CRIERSBOARD_ADDRESS): string {
 	require_once 'lib/commentary.php';
-	$item = resurrection_comment_row($row, true, false, '', $board);
+	$item = resurrection_comment_row($row, true, false, $board);
 	$link = $private ? criersboard_bio_link((int)$row['acctid']) : "bio.php?char=" . (int)$row['acctid'] . "&ret=" . urlencode($ret);
 	if (!$private) addnav("", $link);
 	$item['html'] = str_replace("<a href='" . $item['link'] . "'", "<a href='" . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . "'", $item['html']);
@@ -1477,7 +1477,7 @@ function criersboard_ask(array $row): void {
 		$text = static fn (string $words): string => htmlspecialchars(translate_inline($words), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 		addnav("", $url);
 		addnav("", CRIERSBOARD_ADDRESS);
-		$item = resurrection_comment_row($row, false, false, '', '');
+		$item = resurrection_comment_row($row, false, false, '');
 		output_notl("`0");
 		rawoutput("<ul class='rz-comments'><li class='" . $item['class'] . "'>" . $item['html'] . "</li></ul>"
 			. "<p>" . $text("Staff read every report. The player is not told, and the line stays on the board until staff decide.") . "</p>"

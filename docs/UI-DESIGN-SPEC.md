@@ -491,7 +491,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--portrait-width-strip` | `36px` | Race portrait in the strip (approved by Jim on 2026-12-22, maintenance task 47; there was no strip) |
 | `--portrait-width-foe` | `72px` | A fighter's portrait on its card (approved by Jim on 2026-12-22, maintenance task 52; was 80px at every width, a foe's only, task 14) |
 | `--portrait-width-foe-phone` | `56px` | The same to 720px wide (approved by Jim on 2026-12-22, maintenance task 52; was 80px) |
-| `--portrait-width-chat` | `32px` | A comment author's portrait in the commentary row (Jim, 2026-12-19, maintenance task 36) |
+| `--portrait-width-chat` | `36px` | A comment author's portrait in the commentary row (approved by Jim on 2026-12-22, maintenance task 55; `32px` until then, Jim, 2026-12-19, maintenance task 36) |
 | `--icon-stroke` | `1.8` | Icon stroke width |
 | `--focus-ring-width` | `2px` | Focus ring |
 | `--focus-ring-offset` | `2px` | Its offset |
@@ -1008,40 +1008,65 @@ query, so the template writes the two breakpoints as literals equal to these tok
   experience and gems, the flawless bonus, or the death text and what it cost. Lines printed after the rounds of a
   fight that goes on sit in the same box without a heading. What a route prints after the fight (the graveyard's page,
   the Dragon's epilogue) follows the battle screen as ordinary content.
-- **Commentary** (task 10, `lib/commentary.php`; the row since Jim, 2026-12-19, maintenance task 36). The comments
-  are a list (`rz-comments`), one row per comment (`li.rz-comment`) with a 1px `--border` line between, built in one
-  place, `resurrection_comment_row()` (since maintenance task 37; until then inside `viewcommentary()`), for the page
-  and for the chat feed:
-  1. The author's portrait, `--portrait-width-chat` (32px) wide at the character panel's 200x240 aspect, its `alt`
-     what it shows: the portrait the `playerportrait` hook chooses for the author (the hook's `acctid`), else the
+- **Commentary** (task 10, `lib/commentary.php`; the row since Jim, 2026-12-19, maintenance task 36; as maintenance task 55
+  drew it, approved by Jim on 2026-12-22, with what each rule was until then beside it). The comments are a list
+  (`rz-comments`), one row per comment (`li.rz-comment`) with a 1px `--border` line under each (before: between them), built
+  in one place, `resurrection_comment_row()` (since maintenance task 37; until then inside `viewcommentary()`), for the page,
+  for the chat feed and for the Crier's Board. A row with one line of words is 66px tall at every width, its line in it
+  (before: 85 to 88px on a phone):
+  1. The author's portrait, `--portrait-width-chat` (36px; before: 32px) wide at the character panel's 200x240 aspect, its
+     `alt` what it shows: the portrait the `playerportrait` hook chooses for the author (the hook's `acctid`), else the
      race's (`resurrection_portrait_chosen()`). An author whose race has no portrait of its own and whom no module gave
      one gets an empty round frame drawn in CSS (`rz-comment-portrait-none`, 1px `--input-border`, `--radius-bar`): no
      new art. The hook is asked once per author on a page.
-  2. The head line (`rz-comment-head`, Inter): the name in Manrope 700 in its colors (1.1.2's `` `& `` and its own),
-     linked to the bio as before; the clan tag after it as a small tag in its rank's color, 1.1.2's brackets; the
+  2. The head line (`rz-comment-head`, Inter 15px): the name in Manrope 700 in `--text` (before: 1.1.2's `` `& `` white),
+     a color code of its own as it is, linked to the bio as before; the signed-in player's own name in `--accent`, unless a
+     code in it says otherwise (before: the name like any other, and a 3px `--accent` bar at the left edge of the row); the
+     clan tag after it (`rz-comment-clan`), its letters in `--health` or in their own codes, in a 1px border of the rank's
+     color (before: 1.1.2's brackets, which had that color, round letters in dark green, in a `--border` box); the
      area's verb, when there is one, in `--muted` at `--size-small`; the time stamp, when the player shows them, in a
      `<time>` with the comment's postdate in ISO 8601, `--muted` at `--size-small`: Real Time in the player's own
-     format, Relative Time as `reltime()` gives it ("1h35m"), Relative Time when the player never chose; then "New" as
-     a small `--accent` tag (`--ground` text) for a comment since the player's last look (1.1.2's `images/new.gif`).
-  3. The text (`rz-comment-text`) under the head line, in Inter, in its colors (1.1.2's `` `# `` and its own).
+     format, Relative Time as one number (`resurrection_ago()`, `lib/datetime.php`), in whole minutes, hours or days,
+     rounded down: "9m", "1h", "3d", and "just now" under a minute and for a time ahead of the clock (before: as
+     `reltime()` gives it, "1h35m"), Relative Time when the player never chose. No comment has a mark for being new (before:
+     a small `--accent` "New" tag; the line below).
+  3. The words (`rz-comment-text`) under the head line, in Inter at `--size-ui`, in `--text` whatever color the page round
+     the talk has (before: 1.1.2's `` `# `` aqua); a color code the player typed counts as before.
 
-  The kinds: a plain comment is the head line, then the text, with no "says," and no quotes. An emote (`:`, `::`,
-  `/me`) is the name, then the action on the same line in italics (`rz-comment-action`), in its colors, with no text
-  line; as in 1.1.2 each of the three joins the action to the name with one space. A comment in an area with its own
+  The kinds: a plain comment is the head line, then the words, with no "says," and no quotes. An emote (`:`, `::`,
+  `/me`) has its action where the words stand, in italics (`rz-comment-action`), in its colors (before: beside the name, with
+  no line of words; as in 1.1.2 one space joined it to the name). A comment in an area with its own
   talk line, stored by `injectcommentary()` as `` :`3<verb>, "`#<text>`3" ``, shows as a plain comment with the verb
   beside the name; nothing in how comments are stored changed. A game master's `/game` line (author 0) has no
-  portrait and no name; its text is `--muted` italics (`rz-comment-game`). The signed-in player's own comments carry
-  a 3px `--accent` bar on the left edge (`rz-comment-own`), and nothing else marks them. Each part of the row is
+  portrait and no name; its text is `--muted` italics (`rz-comment-game`). Each part of the row is
   escaped on its own (HTMLEntities, then `appoencode()` for the color codes, its colors closed inside the part); no
   attribute holds a player's value, and a portrait's address comes only from `\Resurrection\Ui\Art`. The moderator's
   Del button (`SU_EDIT_COMMENTS`) is the same POST form, at the row's end. The `viewcommentary` module hook still runs
   once per comment with the row as `commentline`, before it is printed, and what it returns is printed. The moderation
   screen (`moderate.php`, all sections) uses the same rows: each keeps its checkbox, its label and its Ban link at its
-  end, the section's name in the head line, and each section its heading link. The talk form (the composer): its label
-  (the page's message, for example "Speak" in the village) on its own line, then the 44px input and Send (primary) in
+  end, the section's name in the head line, and each section its heading link. On a phone the name is a target of 44px that
+  reaches from the top of its row to 13px under its line, on top of the words there, so the row is no taller (before: a line
+  44px tall); a moderator's checkbox and Ban lie on top of it, where a narrow row has both. On a phone
+  320px wide the words of "Delete checked and ban (3 days)" wrap (before: the button was wider than its card, and the
+  moderation page scrolled sideways).
+
+  The talk form (the composer): its label (the page's message, for example "Speak" in the village) on its own line, in
+  `--muted` 500 at `--size-ui` (before: 1.1.2's green, 16px over it and 8px under), then the 44px input and Send (primary) in
   a row that wraps, then the preview's characters left (`previewfield()`, `assets/ui/behaviors.js`, its words
-  unchanged) under them in `--muted` at `--size-small`. 1.1.2's draft-saving script is gone (`CHANGES-FROM-1.1.2.md`).
-  New messages appear without a reload since maintenance task 37 (below).
+  unchanged) under them in `--muted` at `--size-small`. The preview has the words in `--text`, as the row will
+  (`rz-preview-words`; before: white for an emote's, aqua for the others); its name, its verb and a game master's line are
+  1.1.2's. A player out of posts has the label, muted too, over 1.1.2's sentence. 1.1.2's draft-saving script is gone
+  (`CHANGES-FROM-1.1.2.md`). New messages appear without a reload since maintenance task 37 (below).
+
+  New since you were here (approved by Jim on 2026-12-22, maintenance task 55; before: the "New" tag on every comment since
+  `recentcomments`, which a new day sets to the moment the player's game day before it began, in UTC). One line in the list, an item of
+  its own (`li.rz-comment-since`): its words in `--accent`, bold, at `--size-small`, between two 1px `--accent` lines. It
+  stands over the first comment on the page that came after the player's last page before this sign-in
+  (`resurrection_comment_since()`; the sign-in keeps that time in the session, `lib/sign_in.php`) and stands after the
+  player's own last comment on that page, so nobody's own words have it over them. There is none where nothing is new, for a
+  visitor and for a session from before an upgrade; a moderation page has one in each place's list; the Crier's Board has
+  none. A new day during the visit does not move it, the next sign-in does. It is no comment: the `viewcommentary` hook does
+  not get it.
 
   Live updates (Jim, 2026-12-19, maintenance task 37). Where scripts run, new comments appear without a reload, from
   the game's own script file (`assets/ui/behaviors.js`) within the content security policy; without scripts the page
@@ -1050,23 +1075,52 @@ query, so the template writes the two breakpoints as literals equal to these tok
   (`chatfeed.php?section=...`), `data-rz-feed-after` (its newest comment) and `data-rz-feed-limit` (the page's size).
   While the tab is visible the script asks the feed every 15 seconds for the comments after the newest and adds each
   as a row where a reload would put it: at the list's newest end, the bottom, as the page orders its rows oldest
-  first, the oldest taken off the top to keep the page's size. A row from the feed is the page's own row, byte for
-  byte, with two differences: the name is the unlinked `span.rz-comment-name` the page uses where it does not link
-  bios (a link would need a navigation grant the feed does not write), and there are no moderator controls (no Del,
-  no checkbox, no Ban). The `viewcommentary` hook runs on it as on the page; "New" and `rz-comment-own` are the
-  page's. When more than 25 are waiting the script adds none and shows one line after the list, "New messages are
-  waiting." with the pager's Refresh link (the page's own address) as a button (`p.rz-comment-waiting`), and stops.
+  first, the oldest taken off the top to keep the page's size, which counts the comments, not the line "New since you were
+  here" (before maintenance task 55, which brought the line: everything in the list). A row from the feed is the page's own
+  row, byte for byte, with two differences: the name is the unlinked `span.rz-comment-name` the page uses where it does not
+  link bios (a link would need a navigation grant the feed does not write), and there are no moderator controls (no Del,
+  no checkbox, no Ban). The `viewcommentary` hook runs on it as on the page; `rz-comment-own` is the page's; what comes in
+  has no mark and brings no line (before: the page's "New"). When more than 25 are waiting the script adds none and shows one
+  line after the list, "New messages are waiting." with the pager's Refresh link (the page's own address, found by its
+  `data-rz-refresh`; before: the pager's second item) as a button (`p.rz-comment-waiting`), and stops.
   It stops on any answer but a 200 or a 429 (whose Retry-After it waits), on a network error and after 15 minutes
   without a key press, click or touch; a hidden tab does not ask, and shown again it asks once. The list gets
   `aria-live="polite"` and `aria-relevant="additions"` when the feed starts, so a screen reader reads each new row
   without moving the focus. No inline script or style, no `eval`; the row's markup from the feed's JSON is the one
   `innerHTML` the feed writes.
+
+  The times move on (approved by Jim on 2026-12-22, maintenance task 55; before: each stayed as it came, "7s" for as long as
+  the page was open). The feed's answer has the server's time (`now`), and after each answer the script writes every relative
+  time in that list anew by it, never by the browser's clock, into the text that is there, so a screen reader says nothing.
+  The list brings the words, translated: `data-rz-ago-now`, `-m`, `-h` and `-d`, for a player who reads Relative Time alone;
+  Real Time and None stay as the page wrote them.
 - **Commentary pager** (task 10). Three buttons since Jim's decision of 2026-12-19 (maintenance task 36): "Older"
   (1.1.2's Previous link, the next page back), "Refresh" (1.1.2's Refresh link, its count kept) and "Newer" (1.1.2's
   Next link) as a row of 44px secondary buttons, 8px apart, wrapping; each an `<a class="button">` with 1.1.2's link, key and target.
-  First Unseen and Last Page went. A page that does not exist is the same label as a `<span>` with
-  `aria-disabled="true"`, `--muted` with a `--border` outline. The row is a `<nav>` named "Comment pages". None is
-  primary (Send is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged.
+  First Unseen and Last Page went. Older and Newer show only when there is a page to go to, and Refresh always does
+  (approved by Jim on 2026-12-22, maintenance task 55; before: a page that does not exist was the same label as a `<span>`
+  with `aria-disabled="true"`, `--muted` with a `--border` outline, and Older led to an empty page when a talk had exactly
+  one page of comments). The row is a `<nav>` named "Comment pages", 8px under the box (before: 12px). None is
+  primary (Send is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged, and so is the
+  Crier's Board's.
+- **A place to talk** (approved by Jim on 2026-12-22, maintenance task 55; before: the place's story, then the talk under it).
+  `resurrection_talk_place()` in `lib/commentary.php`, for a page whose talk is what a player comes for: a heading
+  (`h2.rz-talkplace-head`), the talk, and a short line right under the box, over the pager (`.rz-hint`, `--muted`). The page's
+  story follows it (`.rz-daystory`, in `--text`), then what its hook prints. The phone's Talk tab leads to the heading. The
+  short line is there only where the box is: not for a muted player, nor for one out of posts. Where a module closes the talk
+  (`blockcommentarea`) none of it shows. The three:
+  - The gardens (`gardens.php`): "In the Gardens"; "For roleplaying and peaceful conversation."; then both paragraphs of the
+    story, without the two empty lines over the first, and what the `gardens` hook prints. An event's own text stands over
+    the talk, and then there is no story, as before.
+  - The Veteran's Club (`rock.php`): "The Veterans"; "Only dragon slayers see this door."; then the club's whole text, in
+    `--text` (before: `` `4 ``), and what the `rock` hook prints. For a player who has not slain the Dragon the page is
+    "Curious Looking Rock" (before: "Curious looking rock"), with its three sentences and no talk.
+  - The inn's tables (`inn.php?op=converse`): the title "The Common Room" (before: the inn's name), one way out, the inn (before:
+    the village too), "At the Next Table", no short line; then "You stroll over to a table, place your foot up on the bench
+    and listen in on the conversation.", in `--text` with a period (before: over the talk, in the inn's violet, with a
+    colon). With the talk closed that line is not there, as before.
+  - **The first screen.** At 390 by 844, with three comments of one line each and "New since you were here", Send ends at 642
+    pixels, above the tabs, which begin at 791 (before: at 1,185 in the gardens and the club, and at 887 at the inn's tables).
 - **Buy lists** (task 10, Jim's review of task 9). In the weapon and armor shops an item the player can afford is its
   buy form's button drawn as a link: `--accent` text, weight 700, no fill or outline (`rz-shop-link`); its tap area is
   the whole table row, at least `--touch-target` (44px) tall, and the row darkens to `--ground` on hover. The form,

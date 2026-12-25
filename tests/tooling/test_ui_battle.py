@@ -218,14 +218,25 @@ class BattleScreenStyleTests(unittest.TestCase):
 
     def test_commentary_and_pager(self):
         self.assertIn('list-style: none;', self.rule('.rz-comments'))
-        self.assertIn('font-family: var(--font-display);', self.rule('.rz-comment .rz-plain-link, .rz-comment-name'))
         # Maintenance task 36 (Jim, 2026-12-19): each comment a row, the portrait 12px from the body, the line between
-        # rows kept; the player's own marked by a 3px --accent bar; a game master's line --muted italics; the verb and
-        # the time --muted and small; "New" a small --accent tag; the emote's action in italics.
+        # rows kept; a game master's line --muted italics; the verb and the time --muted and small; the emote's action in
+        # italics. Maintenance task 55 (Jim, 2026-12-22): the row's words and names have the text color of their own, so
+        # that a page with colored words round the talk does not color them; the player's own name is --accent, found by its
+        # place, since a notice of theirs on the Crier's Board holds other players' replies; the 3px bar at the left and the
+        # "New" tag are gone; the clan tag's letters are --health and its border has the color of the rank's class.
         row = self.rule('.rz-comment')
-        for value in ('display: flex;', 'gap: var(--space-unit) calc(var(--space-unit) * 3);', 'border-bottom: 1px solid var(--border);'):
+        for value in ('display: flex;', 'gap: var(--space-unit) calc(var(--space-unit) * 3);', 'padding: 10px 0;', 'border-bottom: 1px solid var(--border);', 'color: var(--text);'):
             self.assertIn(value, row, value)
-        self.assertIn('border-left: 3px solid var(--accent);', self.rule('.rz-comment-own'))
+        name = self.rule('.rz-comment-name')
+        for value in ('color: var(--text);', 'font-family: var(--font-display);', 'font-size: var(--size-ui);', 'font-weight: var(--weight-display-bold);'):
+            self.assertIn(value, name, value)
+        self.assertEqual('color: var(--accent);', self.rule('.rz-comment-own > .rz-comment-body > .rz-comment-head > .rz-comment-name').strip())
+        self.assertNotIn('border-left', self.css[self.css.index('.rz-comments {'):self.css.index('.rz-pager {')])
+        self.assertNotIn('rz-comment-new', self.css)
+        self.assertNotRegex(self.css, r'(?m)^\.rz-comment-own\s*\{')
+        self.assertIn('border: 1px solid currentColor;', self.rule('.rz-comment-clan'))
+        self.assertNotRegex(self.rule('.rz-comment-clan'), r'(?<!-)color:')
+        self.assertEqual('color: var(--health);', self.rule('.rz-comment-tag').strip())
         self.assertIn('border-radius: var(--radius-bar);', self.rule('.rz-comment-portrait-none'))
         game = self.rule('.rz-comment-game .rz-comment-text')
         self.assertIn('color: var(--muted);', game)
@@ -233,24 +244,47 @@ class BattleScreenStyleTests(unittest.TestCase):
         small = self.rule('.rz-comment-verb, .rz-comment-time, .rz-comment-section')
         self.assertIn('color: var(--muted);', small)
         self.assertIn('font-size: var(--size-small);', small)
-        new = self.rule('.rz-comment-new')
-        self.assertIn('background: var(--accent);', new)
-        self.assertIn('font-size: var(--size-small);', new)
         self.assertIn('font-style: italic;', self.rule('.rz-comment-action'))
-        self.assertIn('font-family: var(--font-story);', self.rule('.rz-comment-text'))
+        words = self.rule('.rz-comment-text')
+        for value in ('font-family: var(--font-story);', 'font-size: var(--size-ui);', 'line-height: 1.45;'):
+            self.assertIn(value, words, value)
+        self.assertIn('line-height: 1.35;', self.rule('.rz-comment-head'))
+        # "New since you were here" is one item of the list, a line at each side of it.
+        since = self.rule('.rz-comment-since')
+        for value in ('display: flex;', 'color: var(--accent);', 'font-size: var(--size-small);', 'font-weight: var(--weight-ui-bold);'):
+            self.assertIn(value, since, value)
+        self.assertIn('background: var(--accent);', self.rule('.rz-comment-since::before, .rz-comment-since::after'))
         # The composer: the characters left under the input and Send, --muted and small.
         count = self.rule('.rz-talkform [id^="charsleft"]')
         self.assertIn('order: 1;', count)
         self.assertIn('color: var(--muted);', count)
         self.assertIn('display: none;', self.rule('.rz-talkform [id^="charsleft"] br'))
-        # On a phone the speaker, in the head line, is a tap target.
+        # The preview's words are the text color's too, as the row's will be; mail's preview is not in a talk form.
+        self.assertIn('color: var(--text);', self.rule('.rz-talkform [id^="previewtext"]'))
+        self.assertIn('color: var(--text);', self.rule('.rz-preview-words'))
+        # On a phone the speaker, in the head line, is a tap target, which since maintenance task 55 reaches from the top of
+        # its row (the row's 10px, no further, so that it covers nothing over the list) to 13px under its line, on top of the
+        # words: what it is taller by, its margins take back, so the row is as tall as on a desktop.
         phone = self.css[self.css.index('@media (max-width: 600px)'):]
-        self.assertRegex(phone, r'\.rz-content \.rz-comment-head > a\.rz-comment-name \{[^}]*min-height: var\(--touch-target\);')
+        target = re.search(r'\.rz-content \.rz-comment-head > a\.rz-comment-name \{([^}]*)\}', phone).group(1)
+        for value in ('display: inline-block;', 'position: relative;', 'min-width: var(--touch-target);', 'padding: 10px 0 13px;', 'margin-top: -10px;', 'margin-bottom: -13px;'):
+            self.assertIn(value, target, value)
+        self.assertNotIn('min-height', target)
+        # A moderator's controls stay on top of it: they come after it and are placed as it is.
+        self.assertIn('\n  .rz-content .rz-comment-mod { position: relative; flex-wrap: wrap; }\n', phone)
+        # The moderation page's longest button is wider than the card on a phone 320 wide: its words wrap there, so that the
+        # page does not scroll sideways (maintenance task 55).
+        self.assertIn('\n  .rz-content input[name="delnban"] { max-width: 100%; height: auto; white-space: normal; }\n', phone)
         pager = self.rule('.rz-pager')
         self.assertIn('display: flex;', pager)
         self.assertIn('flex-wrap: wrap;', pager)
-        self.assertIn('display: block;', self.rule('.rz-content label[for="inputinsertcommentary"]'))
+        label = self.rule('.rz-content label[for="inputinsertcommentary"], .rz-talk-label')
+        self.assertIn('display: block;', label)
+        self.assertIn('color: var(--muted);', label)
         self.assertIn('display: flex;', self.rule('.rz-talkform'))
+        # A place to talk (maintenance task 55): the empty line its story ends with does not show.
+        self.assertIn('margin: 0 0 24px;', self.rule('.rz-talkplace'))
+        self.assertIn('display: none;', self.rule('.rz-talkplace ~ .rz-daystory > br:last-child'))
         # Task 8's phone rule for the old paging links is replaced by the pager's buttons (44px at every width).
         self.assertNotIn('a[href*="refresh=1"]', self.css)
 

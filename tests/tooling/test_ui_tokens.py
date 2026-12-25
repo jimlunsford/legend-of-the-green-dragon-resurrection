@@ -317,8 +317,9 @@ class UiTokenTests(unittest.TestCase):
         self.assertRegex(phone, r'(?m)^  \.rz-main-player > \.rz-scene \{[^}]*height: var\(--scene-height-player-phone\);')
         # Since Phase 5 task 8 the phone's portrait is the compact character header's.
         self.assertRegex(phone, r'\.rz-phonehead-img \{[^}]*width: var\(--portrait-width-phone\);')
-        # Maintenance task 36 (Jim, 2026-12-19): a comment's portrait is 32px wide, the character panel's aspect.
-        self.assertEqual('32px', self.properties.get('--portrait-width-chat'))
+        # A comment's portrait is 36px wide (maintenance task 55, Jim, 2026-12-22; 32px since maintenance task 36), the
+        # character panel's aspect.
+        self.assertEqual('36px', self.properties.get('--portrait-width-chat'))
         self.assertRegex(css, r'\.rz-comment-portrait \{[^}]*width: var\(--portrait-width-chat\); height: auto;')
         self.assertRegex(css, r'\.rz-comment-portrait-none \{[^}]*aspect-ratio: 200 / 240;')
 

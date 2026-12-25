@@ -532,8 +532,10 @@ class SignUpHttpTests(unittest.TestCase):
         # pages each visitor had opened.
         a, b = self.session(mine['acctid']), self.session(theirs['acctid'])
         self.assertEqual(set(b), set(a))
-        self.assertEqual({'session', 'csrf', 'kept_page_reissue', 'auth_version', 'auth_privileges'}, set(a))
+        self.assertEqual({'session', 'csrf', 'kept_page_reissue', 'auth_version', 'auth_privileges', 'last_visit'}, set(a))
         self.assertEqual((mine['authversion'], '0', True), (str(a['auth_version']), str(a['auth_privileges']), a['kept_page_reissue']))
+        # The last page before the sign-in (maintenance task 55): for a new account, the moment it was made.
+        self.assertEqual((mine['regdate'], theirs['regdate']), (a['last_visit'], b['last_visit']))
         self.assertEqual({k: v for k, v in b['session'].items() if k not in ('user', 'lasthit', 'counter')},
                          {k: v for k, v in a['session'].items() if k not in ('user', 'lasthit', 'counter')})
         self.assertEqual(set(b['session']), set(a['session']))

@@ -42,12 +42,17 @@
     data-rz-feed-after (its newest comment's id) and data-rz-feed-limit (the page's size), printed only on the newest
     page of a section's list, which records the feed's grant (lib/commentary.php): while the tab is visible, every 15
     seconds, it asks that address, on this origin, for the comments after the newest, and adds each at the list's
-    newest end (the bottom, as the page orders them), taking the oldest off the other end to keep the page's size. The
-    list is announced politely (aria-live). An answer with "more" shows "New messages are waiting." with the pager's
-    Refresh link instead, and polling stops. A 429 waits its Retry-After; any other answer (a redirect, a refusal, a
-    network error) stops it, as do 15 minutes without a key press, click or touch. A hidden tab does not ask; shown
-    again, it asks once. The row's markup from a 200 JSON answer is the one innerHTML this feed writes. Without this
-    file the Refresh button shows new comments, as before.
+    newest end (the bottom, as the page orders them), taking the oldest off the other end to keep the page's size, which
+    counts comments, not the list's line "New since you were here". The list is announced politely (aria-live). An
+    answer with "more" shows "New messages are waiting." with the pager's Refresh link instead (data-rz-refresh on that
+    link), and polling stops. A 429 waits its Retry-After; any other answer (a redirect, a refusal, a network error)
+    stops it, as do 15 minutes without a key press, click or touch. A hidden tab does not ask; shown again, it asks
+    once. The row's markup from a 200 JSON answer is the one innerHTML this feed writes. Without this file the Refresh
+    button shows new comments, as before.
+  - data-rz-ago-now, -m, -h and -d on the same list (maintenance task 55): the words of a comment's age, for a player who
+    reads Relative Time. After each answer the script writes every age in the list anew from the server's time in it
+    ("now"), never from this browser's clock, into the text that is there: the list announces additions, so a screen
+    reader says nothing. Without them (Real Time, or no time) the times stay as the page wrote them.
 
   Every one of these was an enhancement in 1.1.2 too: the game works without this file.
 */
@@ -237,20 +242,21 @@
     var end = '</span>';
     var x = 0;
     if (data('talk') === '1') {
+      // The words in the page's text color, as the comment's row has them (maintenance task 55).
       if (t.substr(0, 2) === '::') {
         x = 2;
-        out += "</span><span class='colLtWhite'>";
+        out += "</span><span class='rz-preview-words'>";
       } else if (t.substr(0, 1) === ':') {
         x = 1;
-        out += "</span><span class='colLtWhite'>";
+        out += "</span><span class='rz-preview-words'>";
       } else if (t.substr(0, 3) === '/me') {
         x = 3;
-        out += "</span><span class='colLtWhite'>";
+        out += "</span><span class='rz-preview-words'>";
       } else if (data('gm') === '1' && t.substr(0, 5) === '/game') {
         x = 5;
         out = "<span class='colLtWhite'>";
       } else {
-        out += "</span><span class='colDkCyan'>" + data('talkline') + ", \"</span><span class='colLtCyan'>";
+        out += "</span><span class='colDkCyan'>" + data('talkline') + ", \"</span><span class='rz-preview-words'>";
         end += "</span><span class='colDkCyan'>\"";
       }
     }
@@ -319,13 +325,19 @@
 
   // The pager's Refresh link after the list: the page's own address, as the pager prints it.
   function refreshLink(list) {
-    var pagers = document.querySelectorAll('nav.rz-pager');
-    for (var i = 0; i < pagers.length; i++) {
-      if (!(list.compareDocumentPosition(pagers[i]) & Node.DOCUMENT_POSITION_FOLLOWING)) { continue; }
-      var refresh = pagers[i].children[1];
-      return refresh && refresh.nodeName === 'A' ? refresh : null;
+    var links = document.querySelectorAll('nav.rz-pager > a[data-rz-refresh]');
+    for (var i = 0; i < links.length; i++) {
+      if (list.compareDocumentPosition(links[i]) & Node.DOCUMENT_POSITION_FOLLOWING) { return links[i]; }
     }
     return null;
+  }
+
+  // How old a comment is, as the page says it (resurrection_ago(), lib/datetime.php): one number, rounded down.
+  function ago(seconds, word) {
+    if (seconds < 60) { return word('now'); }
+    if (seconds < 3600) { return Math.floor(seconds / 60) + word('m'); }
+    if (seconds < 86400) { return Math.floor(seconds / 3600) + word('h'); }
+    return Math.floor(seconds / 86400) + word('d');
   }
 
   function startFeed(list) {
@@ -333,6 +345,7 @@
     var after = Number(list.getAttribute('data-rz-feed-after'));
     var limit = Number(list.getAttribute('data-rz-feed-limit'));
     if (!address || !window.fetch || !(after >= 0) || !(limit >= 1)) { return; }
+    var word = function (name) { return list.getAttribute('data-rz-ago-' + name) || ''; };
     var timer = null;
     var busy = false;
     var stopped = false;
@@ -376,7 +389,20 @@
         list.appendChild(item);
         after = row.id;
       }
-      while (list.children.length > limit) { list.removeChild(list.firstElementChild); }
+      var comments = Array.prototype.filter.call(list.children, function (item) { return item.classList.contains('rz-comment'); });
+      while (comments.length > limit) { list.removeChild(comments.shift()); }
+    }
+
+    // Every age in the list, by the server's time: only the text that is there changes.
+    function times(now) {
+      if (!list.hasAttribute('data-rz-ago-now') || typeof now !== 'number') { return; }
+      Array.prototype.forEach.call(list.querySelectorAll('time.rz-comment-time'), function (time) {
+        var then = Date.parse(time.getAttribute('datetime')) / 1000;
+        var text = time.firstChild;
+        if (isNaN(then) || !text || text.nodeType !== Node.TEXT_NODE) { return; }
+        var says = ago(now - then, word);
+        if (text.nodeValue !== says) { text.nodeValue = says; }
+      });
     }
 
     function answered(response) {
@@ -391,8 +417,9 @@
       response.json().then(function (answer) {
         if (stopped) { return; }
         if (!answer || !Array.isArray(answer.rows) || typeof answer.more !== 'boolean') { stop(); return; }
-        if (answer.more) { waiting(); return; }
+        if (answer.more) { times(answer.now); waiting(); return; }
         add(answer.rows);
+        times(answer.now);
         if (!document.hidden) { later(FEED_EVERY); }
       }, stop);
     }

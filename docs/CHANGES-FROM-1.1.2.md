@@ -1723,3 +1723,38 @@ can be translated again.
 | A refused sign-in's "Error, your login was incorrect" | Could be translated | Could not | Can be translated, under `login` | As above | `test_training_page_http.py` |
 | The taunt in the news after a loss to several foes, in the forest and on the road | Of the last foe of the list, whichever struck the last blow | The same | Of the foe that struck the last blow, by name and by weapon: the one the page and the news name | The news names one foe | `test_fight_page_http.py`, `LostFightTauntTest` |
 | The debug log after a loss to a player who is on a lower level than when they were attacked, and so gets nothing | The gold and the experience they would have had, in both lines | The same | 0 in both; the letter still says what they would have received | The log says what was paid | `test_player_fight_http.py` |
+
+### Maintenance task 55: the talk
+
+The second task of "The Village and Its Players" (`docs/history/maintenance/MAINT55-20261224.md`), as drawn and approved by Jim on
+2026-12-22. The version stays `1.2.0-dev`. No setting, schema, row or upgrade step changes. What a comment may be, how long, how
+many and how it is stored, who may read, post and delete, the order of a talk and how many comments a page shows do not change,
+nor does the chat feed's grant, its limits or any status of it. No line of the game's story is gone.
+
+**A host with a translation of its own**: under `commentary`, "New since you were here" is new, and "New" is not asked for any
+more. Under `datetime`, "just now" stands beside the letters d, h and m, which are found as they were. Under `gardens`, "In the
+Gardens" and "For roleplaying and peaceful conversation." are new, and the story's first line, "You walk through a gate and on to
+...", has lost the two line breaks before it. Under `rock`, "The Veterans" and "Only dragon slayers see this door." are new, the
+club's first line, "Something in you compels you ...", has lost its line breaks and its color code, and the title is "Curious
+Looking Rock". Under `inn`, "The Common Room" and "At the Next Table" are new, and "You stroll over to a table, ..." ends in a period,
+with no line break. These lines have to be saved again. The boxes' labels are found as they were, with 1.1.2's marks.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A comment's words, wherever people talk | In aqua, in one line with the name | In aqua, under the name | In the page's text color, whatever color the page round them has; a color the player typed counts | Approved by Jim on 2026-12-22, as drawn | `BattleCommentaryRenderTest`, `test_ui_battle.py`, `tests/browser/talk.py` |
+| The name | In white | In white, and a gold bar at the left of your own comments | In the text color, your own in gold, unless a color code in it says otherwise; no bar | As above | The same |
+| The clan's tag | Before the name, dark green letters in brackets of the rank's color | After the name, the same in a box | After the name, green letters in a border of the rank's color, no brackets | As above | The same |
+| An emote's action | After the name, in one line | Beside the name, in italics, with no words under it | Where the words stand, in italics | As above | The same |
+| A row | A line of text | 85 to 88 pixels tall on a phone, with a portrait 32 pixels wide | 66 pixels at every width with one line of words, with a portrait 36 pixels wide; on a phone the name is still a target of 44 pixels | More of the talk on the first screen | `test_ui_tokens.py`, `tests/browser/talk.py` |
+| Which comments are new | A small picture (`images/new.gif`) before each | "New" on each | One line, "New since you were here", over the first one that is; never over your own words, and none where nothing is | One line says it for all of them | `test_talk_http.py`, `TalkTest` |
+| Since when they are | Since `recentcomments`, which every new day set to the moment the player's game day before it had begun, in UTC: what was read all through the last visit was new again, a server on another zone's time was hours off, and to a new character everything was new | The same | Since your last page before this sign-in, in the server's own time. A new day during the visit does not move it. A visitor, and a player who signed in before an upgrade, have no line | The time has to be a true one | `test_talk_http.py`, on three clocks |
+| Relative Time | "(1h35m)" before the comment, off until chosen | "1h35m" in the row, for a player who never chose | One number: "9m", "1h", "3d", rounded down; "just now" under a minute | As drawn. `reltime()` is as it was, for other pages and modules | `TalkTest`, `LiveChatFeedTest` |
+| The times on a page that stays open | As the page wrote them | The same: a comment that came in said "7s" for as long as the page was open | They move on, by the server's time, with every answer of the feed; Real Time and None stay | A time that stands still is wrong | `test_live_chat_script.py`, `tests/browser/talk.py` |
+| The words over the box | In green | The same | Muted | As drawn | `TalkTest`, `test_ui_battle.py` |
+| The preview under the box | The words in aqua, an emote's in white | The same | In the text color, as the row will have them; mail's preview is as it was | As above | `test_live_chat_script.py`, `tests/browser/talk.py` |
+| The links under the talk | First Unseen, Previous, Refresh, Next, Last Page, the ones that led nowhere as plain words | Older, Refresh and Newer, the ones that led nowhere greyed; with exactly one page of comments Older led to an empty page | Older and Newer only when there is a page to go to; Refresh always | As above | `BattleCommentaryRenderTest`, `test_talk_http.py` |
+| The gardens and the Veteran's Club | The story, what modules add, then the talk | The same | A heading, the talk, a short line under its box ("For roleplaying and peaceful conversation.", "Only dragon slayers see this door."), then the whole story and what modules add. The `gardens` and `rock` hooks run after the talk. An event's own text in the gardens is still first | Jim's decision of 2026-12-22: what a player comes for is on the first screen | `test_talk_http.py`, `tests/browser/talk.py` |
+| The club's story | In dark red | In the palette's coral | In the text color | As drawn | `test_talk_http.py` |
+| The rock, for a player who has not slain the Dragon | "Curious looking rock" | The same | "Curious Looking Rock" | Titles are in title case | `test_talk_http.py` |
+| The inn's tables | The inn's name for a title, "You stroll over to a table, ... listen in on the conversation:" over the talk, all in violet; the village and the inn in the menu | The same | "The Common Room", with one way out, the inn; a heading, the talk, then the line, in the text color, with a period: nothing follows it now | As drawn | `test_talk_http.py` |
+| "Delete checked and ban (3 days)", on the moderation pages, on a phone 320 pixels wide | The skins' | Wider than its card: the page scrolled sideways by 11 pixels | Its words wrap | Nothing scrolls sideways | `test_ui_battle.py`, `tests/browser/talk.py` |

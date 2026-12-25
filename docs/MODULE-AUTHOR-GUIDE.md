@@ -304,6 +304,44 @@ links in its menu.
 - **The `master-autochallenge` hook** runs when a truant presses "Fight Your Master", as before, and never when the page is
   shown.
 
+### The talk
+
+Since maintenance task 55 a page may put its talk first, and a comment's row has a new look (`docs/UI-DESIGN-SPEC.md`,
+"Commentary").
+
+- **`commentdisplay()`, `viewcommentary()` and `talkform()`** take what they took in 1.1.2, and a page of yours that calls them
+  shows the talk where it did. `viewcommentary()` has two more arguments, the last ones, which a place to talk gives it: leave
+  them out.
+- **`resurrection_talk_place()`** (`lib/commentary.php`) is for a page whose talk is what a player comes for: a heading, the
+  talk, and a short line right under the box. Print it first, and your story under it in an `rz-daystory` block. The heading and
+  the short line are plain words, translated in your page's namespace; the arguments between them are `commentdisplay()`'s,
+  and so are the hooks that run. It answers false where a module closed the talk: then the heading and the line are not there
+  either, and your page leaves out what it says of the talk. The line shows only where the box does.
+- **The `viewcommentary` hook** gets each comment once, before it is printed, as `commentline`: the row's own markup, the
+  portrait, then the head line (`.rz-comment-head`: the name, the clan's tag, the area's verb, the time), then the words
+  (`.rz-comment-text`), where an emote's action stands too now, and a moderator's controls at the end. What you return is
+  printed. The words and the name hold no color code of the game's any more, only what the player typed: the stylesheet
+  gives them their color. No comment is marked as new. "New since you were here" is an item of the list and no comment, so the
+  hook never gets it; a comment that comes in while the page is open does pass through it, as before.
+- **The time in a row** is one number ("9m", "1h", "3d"), and on a page that stays open the game's script writes it anew. Read
+  the comment's date from the `<time>` element's `datetime`, never from its text.
+- **The `gardens` and `rock` hooks** run after the talk now: what they print stands under the page's story, the last thing on
+  the page. Until this task they ran before the talk.
+- **`recentcomments`** keeps its meaning, the time a new day gives it, for your module and for the staff's list of bios. The talk
+  no longer reads it.
+
+```php
+require_once "lib/commentary.php";
+addcommentary();
+page_header("The Old Mill");
+$open = resurrection_talk_place("At the Mill", "mymodule", "Speak up", 25, "shouts", "The wheel is loud.");
+rawoutput("<div class='rz-daystory'>");
+output("The mill's great wheel turns in the stream, and the flour hangs in the air like fog.");
+if ($open) output("Some farmers are leaning on their sacks.");
+rawoutput("</div>");
+page_footer();
+```
+
 ### What your new day hook prints
 
 Since maintenance task 51 a choice of a race or a specialty and a begun day answer with a redirect, and the page after it

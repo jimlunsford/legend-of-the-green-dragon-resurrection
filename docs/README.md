@@ -591,6 +591,10 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT84-20261224.md](history/maintenance/MAINT84-20261224.md): maintenance task 84, eight small fixes: the limits on signing
   up and on changing an address asked first, a master's fight, more Dragon Points than kills, the reminder, two names for a
   translation, the taunt, the debug log, every way a sign-up and a change of address can end, and the tests (2026-12-24).
+- [MAINT55-20261224.md](history/maintenance/MAINT55-20261224.md): maintenance task 55, the talk: a comment's row, "New since
+  you were here" and the time it goes by, the times that move on, the box and the pages, and the talk first in the gardens, the
+  Veteran's Club and at the inn's tables; every line that moved or lost its color, the numbers of the first screen, and the tests
+  (2026-12-24).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

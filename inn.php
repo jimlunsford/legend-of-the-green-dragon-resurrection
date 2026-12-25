@@ -56,7 +56,11 @@ if ($op == "fleedragon") {
 	}
 }
 
-page_header(array("%s",sanitize($iname)));
+// The inn's tables (maintenance task 55) are a place of their own: their title, their words in the page's text color, and
+// one way out, the inn.
+$tables = $op == "converse";
+if ($tables) page_header("The Common Room");
+else page_header(array("%s",sanitize($iname)));
 if ($op == "fleedragon" && !$fled) {
 	output("Every instinct in your body wants to run, and run quickly, back to the warm inn.");
 	resurrection_inn_form("inn.php?op=fleedragon", 'inn-fleedragon', resurrection_inn_flee_context(), resurrection_inn_button(translate_inline("Run away like a baby")));
@@ -67,7 +71,7 @@ $skipinndesc = handle_event("inn");
 
 if (!$skipinndesc) {
 	checkday();
-	rawoutput(resurrection_presentation("violet"));
+	if (!$tables) rawoutput(resurrection_presentation("violet"));
 }
 
 $subop = httpget('subop');
@@ -87,7 +91,13 @@ switch ($op) {
 		blocknav("inn.php");
 		break;
 	case "converse":
-		commentdisplay("You stroll over to a table, place your foot up on the bench and listen in on the conversation:`n", "inn","Add to the conversation?",20);
+		// The talk, then the line that leads to it (until maintenance task 55 it stood first), which a closed talk does not have.
+		if (resurrection_talk_place("At the Next Table", "inn", "Add to the conversation?", 20)) {
+			rawoutput("<div class='rz-daystory'>");
+			output("You stroll over to a table, place your foot up on the bench and listen in on the conversation.");
+			rawoutput("</div>");
+		}
+		blocknav("village.php");
 		break;
 	case "bartender":
 		require("lib/inn/inn_bartender.php");
@@ -97,7 +107,7 @@ switch ($op) {
 		break;
 }
 
-if (!$skipinndesc) rawoutput("</span>");
+if (!$skipinndesc && !$tables) rawoutput("</span>");
 
 page_footer();
 ?>

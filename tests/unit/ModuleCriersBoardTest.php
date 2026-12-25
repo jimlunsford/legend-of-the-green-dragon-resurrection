@@ -495,7 +495,9 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertStringNotContainsString("href='https://evil", $page);
         self::assertSame(1, preg_match_all('/<a [^>]*href=[\'"]https:/', $page), 'the one outside link is Bonumark Stream\'s');
         self::assertStringContainsString("<a href='https://bonumark.org/' rel='noopener'>Bonumark Stream</a>", $page);
-        // Every row is the chat's (resurrection_comment_row(), its board form): no emote, verb or game line on the board.
+        // Every row is the chat's (resurrection_comment_row(), its board form): no emote, verb or game line on the board, and
+        // nothing that says what is new, though this player was last here before it was pinned.
+        $_SESSION['last_visit'] = '2001-01-01 00:00:00';
         foreach ([':waves', '::waves', '/me waves', '/game says'] as $text) {
             $GLOBALS['output'] = '';
             $id = self::row($a, 0, $text);
@@ -503,7 +505,7 @@ final class ModuleCriersBoardTest extends TestCase
             self::assertStringContainsString("<div class='rz-comment-text'>", $GLOBALS['output'], $text);
             self::assertStringNotContainsString('rz-comment-action', $GLOBALS['output'], $text);
             self::assertStringNotContainsString('rz-comment-game', $GLOBALS['output'], $text);
-            self::assertStringNotContainsString('rz-comment-new', $GLOBALS['output'], $text);
+            self::assertDoesNotMatchRegularExpression('/rz-comment-(?:new|since)|New since/', $GLOBALS['output'], $text);
             db_query('DELETE FROM criersboard WHERE noticeid=?', true, [$id]);
         }
     }
@@ -1889,14 +1891,15 @@ final class ModuleCriersBoardTest extends TestCase
     }
 
     /**
-     * The chat's rows, as resurrection_comment_row() made them at 3602a9e, before the board's parameter: every kind (a
-     * plain comment, the three emotes, an area's verb, a game master's line), with a clan tag and without, linked and not,
-     * on a moderation page and not, new and not, with each time format but the relative one (which reads the clock), and
-     * player values holding markup. Called with the board's parameter left out and given as null, every row is the one
-     * 3602a9e made, byte for byte: its markup, class, link and ban reason. The hash was taken by this same function on a
-     * checkout of 3602a9e (docs/history/maintenance/MAINT39-20261221.md). Since maintenance task 44 a portrait's address
-     * carries its file's version: every one in the rows must be exactly that, and it alone is read back as 3602a9e wrote
-     * it before the hash is compared.
+     * The chat's rows, whatever the board's parameter does to its own: every kind (a plain comment, the three emotes, an
+     * area's verb, a game master's line), with a clan tag and without, linked and not, on a moderation page and not, with
+     * each time format but the relative one (which reads the clock), and player values holding markup. Called with the
+     * board's parameter left out and given as null, every row is the same, byte for byte: its markup, class, link and ban
+     * reason. The first hash was the rows' at 3602a9e, before that parameter (docs/history/maintenance/MAINT39-20261221.md);
+     * this one is the rows' as maintenance task 55 drew them (docs/history/maintenance/MAINT55-20261224.md), whose link and
+     * ban reason are still 3602a9e's, by a hash of their own. Since maintenance task 44 a portrait's address carries its
+     * file's version: every one in the rows must be exactly that, and it alone is read back as 3602a9e wrote it before the
+     * hash is compared.
      */
     public function testTheChatsRowsAreByteForByteUnchanged(): void
     {
@@ -1906,14 +1909,15 @@ final class ModuleCriersBoardTest extends TestCase
             $versioned = $plain . '?v=' . substr((string)hash_file('sha256', 'assets/portraits/race/human.svg'), 0, 12);
             self::assertGreaterThan(0, substr_count($rows, $versioned));
             self::assertSame(substr_count($rows, $plain), substr_count($rows, $versioned), 'every portrait address carries its version');
-            self::assertSame('6de86bb8fa5afab1f086b35663e10d54b7074fb332c0879359603884406e8983', hash('sha256', str_replace($versioned, $plain, $rows)), $explicit ? 'with null' : 'without');
+            self::assertSame('8a8b85f3e35cfe67e976164c85722938fb5efc087d737cb48c53691d57ed9062', hash('sha256', str_replace($versioned, $plain, $rows)), $explicit ? 'with null' : 'without');
+            $kept = array_map(static fn (array $row): array => [$row['class'], $row['link'], $row['ban']], json_decode($rows, true, 512, JSON_THROW_ON_ERROR));
+            self::assertSame('842b3f5737c20fb65a369453742f9bd9ccb1ca3b779e09fe4faa8eda78fd8bd3', hash('sha256', json_encode($kept, JSON_THROW_ON_ERROR)), 'the class, the link and the ban reason');
         }
     }
 
     /** The rows testTheChatsRowsAreByteForByteUnchanged() hashes, as one JSON text. */
     public static function chatRows(bool $explicit): string
     {
-        $GLOBALS['session']['user']['recentcomments'] = '2026-12-01 00:00:00';
         $_SERVER['REQUEST_URI'] = 'village.php?c=4';
         $base = ['commentid' => '9', 'section' => 'village', 'author' => '424242', 'acctid' => '424242', 'name' => '`2Joe <b>&amp;</b>', 'clanrank' => '0', 'clanshort' => null,
             'race' => 'Human', 'postdate' => '2026-11-30 10:00:00'];
@@ -1930,7 +1934,7 @@ final class ModuleCriersBoardTest extends TestCase
             $GLOBALS['session']['user']['prefs'] = ['timestamp' => $timestamp, 'timeoffset' => 0, 'timeformat' => '[m/d h:ia]'];
             foreach ($rows as $row) {
                 foreach ([[true, false], [false, false], [true, true]] as [$linkbios, $moderation]) {
-                    $out[] = $explicit ? resurrection_comment_row($row, $linkbios, $moderation, 'New', null) : resurrection_comment_row($row, $linkbios, $moderation, 'New');
+                    $out[] = $explicit ? resurrection_comment_row($row, $linkbios, $moderation, null) : resurrection_comment_row($row, $linkbios, $moderation);
                 }
             }
         }
