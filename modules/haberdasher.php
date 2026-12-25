@@ -128,7 +128,7 @@ function haberdasher_dohook($hookname, $args){
 		// Only a size the game can read is shown.
 		$hatsize = haberdasher_stored_size((int)$args['acctid']);
 		if ($hatsize){
-			output("`^Hat Size: `@%s`n", $hatsize);
+			resurrection_bio_number("Hat size", (string)$hatsize);
 		}
 		break;
 	case "dragonkilltext":

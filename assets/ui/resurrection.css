@@ -6,7 +6,7 @@
   used in a media query. Plain CSS, no build step, no request outside the game.
 */
 @import url('fonts.css?v=9cdede330893');
-@import url('tokens.css?v=bdaca154b5bd');
+@import url('tokens.css?v=c1755bfdb124');
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -377,6 +377,8 @@ pre { max-width: 100%; overflow-x: auto; }
 .rz-main-player > .rz-scene ~ .rz-content { border-top: 0; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
 .rz-main-player > .rz-scene .rz-scene-img { object-position: center 12%; }
 .rz-main-player > .rz-scene .rz-scene-img[src^="assets/scenes/village."] { object-position: center 70%; }
+/* The fields lower still, where the fighters sleep (Maintenance task 57); a fight's strip keeps its own crop. */
+.rz-main-player:not(.rz-main-fight) > .rz-scene .rz-scene-img[src^="assets/scenes/fields."] { object-position: center 92%; }
 
 .rz-content h1, .rz-content h2, .rz-content h3, .rz-content h4 {
   font-family: var(--font-display);
@@ -1417,6 +1419,82 @@ a.hotmotd { color: var(--accent); }
 .rz-talkplace > .rz-hint { margin: 10px 0 0; }
 
 /*
+  A player in a list (maintenance task 57, approved by Jim on 2026-12-22; resurrection_player_row(), lib/player_row.php): the
+  portrait, then the name over one line about them, both one link, then what can be done. Two rows side by side, one on a
+  phone. The dead are gray. In a ranking the number stands first and the player's own row has the gold border.
+*/
+.rz-people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; font-family: var(--font-ui); line-height: 1.4; }
+.rz-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px clamp(8px, 5%, 14px); min-width: 0; padding: 10px 12px; background: var(--header); border: 1px solid var(--border); border-radius: var(--radius-control); }
+.rz-who-me { border-color: var(--accent); }
+.rz-who > img, .rz-who-none { flex: none; width: var(--portrait-width-row); height: auto; }
+.rz-who-none { box-sizing: border-box; aspect-ratio: 200 / 240; border: 1px solid var(--input-border); border-radius: var(--radius-bar); }
+.rz-who-dead > img { opacity: .45; filter: grayscale(1); }
+.rz-who-text { flex: 1 1 92px; min-width: 0; display: grid; align-content: center; min-height: 48px; overflow-wrap: anywhere; }
+.rz-content a.rz-who-text { color: var(--text); text-decoration: none; }
+.rz-who-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.rz-who-name > b { min-width: 0; font-family: var(--font-display); font-size: 17px; font-weight: var(--weight-display-bold); line-height: 1.35; }
+.rz-who-name > .rz-comment-clan { margin: 0; }
+.rz-content a.rz-who-text:hover .rz-who-name > b { color: var(--accent-hover); text-decoration: underline; }
+.rz-who-text > small, .rz-you, .rz-who-word { color: var(--muted); font-size: 14px; }
+.rz-who-text > small > span { display: inline-block; }
+.rz-you, .rz-who-word { flex: none; margin-left: auto; padding: 0 8px; }
+.rz-who-word { max-width: 104px; padding: 0; text-align: right; }
+.rz-rank { flex: none; min-width: 24px; color: var(--muted); font-size: 18px; font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; text-align: center; }
+/* Where a row is too narrow for its words and its button, just over 600 and 900 pixels, the button stands under them. */
+.rz-who > form { flex: none; margin: 0 0 0 auto; }
+.rz-content .rz-who .button { flex: none; margin: 0 0 0 auto; }
+.rz-content a.rz-who-mail { flex: none; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--touch-target); height: var(--touch-target); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--text); }
+.rz-content a.rz-who-mail:hover { border-color: var(--accent); color: var(--accent-hover); }
+.rz-people-note { margin: 0 0 16px; color: var(--text); }
+/* The players who can be attacked, whatever words and colors stand before them (the bartender's). */
+.rz-slay { color: var(--text); }
+.rz-slay:not(:first-child) { margin-top: 16px; }
+.rz-people ~ .rz-people-note { font-size: var(--size-ui); }
+/* A search, or the ranking to show: its label over the field, its button beside it. */
+.rz-find { display: flex; align-items: flex-end; gap: 8px; max-width: 440px; margin: 0 0 16px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
+.rz-content .rz-find .rz-field { flex: 1 1 0; }
+.rz-find .rz-field > input, .rz-content .rz-find select { box-sizing: border-box; width: 100%; margin: 0; }
+.rz-content .rz-find .button { flex: none; margin: 0; }
+/* The views of one list, the one that shows in gold. */
+.rz-views { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; font-family: var(--font-ui); font-size: 15px; line-height: 1.3; }
+.rz-content .rz-views > a { display: inline-flex; align-items: center; box-sizing: border-box; min-height: var(--touch-target); padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--text); text-decoration: none; }
+.rz-content .rz-views > a:hover { border-color: var(--accent); }
+.rz-content .rz-views > a[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: var(--weight-ui-bold); }
+/* The way to the rest of a list; which page this is stands between. */
+.rz-content .rz-people-links a { border-color: var(--border); }
+.rz-also-words { display: flex; align-items: center; justify-content: center; min-height: var(--touch-target); padding: 0 8px; color: var(--muted); font-family: var(--font-ui); font-size: 15px; }
+.rz-content .rz-fame-line, .rz-content .rz-lead:has(+ .rz-people) { margin-bottom: 16px; }
+.rz-content .rz-fame-line:has(+ .rz-fame-mine) { margin-bottom: 4px; }
+
+/*
+  A player's page (maintenance task 57, approved by Jim on 2026-12-22; bio.php): the portrait large, who they are and their own
+  words beside it, what to do, the numbers as tiles, then the news about them.
+*/
+.rz-person { display: flex; align-items: center; gap: 24px; margin: 0 0 20px; font-size: 18px; line-height: 1.45; }
+.rz-person > img { flex: none; width: var(--portrait-width-person); height: auto; }
+.rz-person > div { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.rz-person-line { margin: 0 0 2px; }
+.rz-person-status { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; }
+.rz-person-online::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--health); }
+.rz-person blockquote { margin: 12px 0 0; padding: 0; border: 0; font-style: italic; }
+.rz-person blockquote::before { content: "\201C"; }
+.rz-person blockquote::after { content: "\201D"; }
+.rz-person-more { margin: 12px 0 0; font-size: var(--size-ui); }
+.rz-person-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 24px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
+/* The Crier's Board's part is one block, whose buttons are items of this row. */
+.rz-person-acts > div { display: contents; }
+.rz-person-acts form { margin: 0; }
+.rz-content .rz-person-acts .button { box-sizing: border-box; min-width: 104px; margin: 0; text-align: center; }
+.rz-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(122px, 25% - 6px), 1fr)); gap: 8px; margin: 0 0 24px; font-family: var(--font-ui); line-height: 1.3; }
+.rz-facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; padding: 12px 14px; background: var(--raised); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-facts dt { color: var(--muted); font-size: 14px; }
+.rz-facts dd { margin: 0; font-size: 20px; font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; }
+.rz-person-lines { margin: 0 0 24px; }
+.rz-content .rz-lately { margin: 0 0 24px; padding: 0; list-style: none; font-size: var(--size-ui); line-height: 1.45; }
+.rz-lately > li { display: grid; grid-template-columns: 96px minmax(0, 1fr); padding: 10px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.rz-lately-day { color: var(--muted); font-family: var(--font-ui); font-size: 14px; line-height: 1.65; }
+
+/*
   The village (maintenance task 56, approved by Jim on 2026-12-22; lib/village_map.php). Its menu is a map in the card: the
   forest's gold button (.rz-next-ways), the places as tiles, the quiet links (.rz-also), the staff's, a module's lines. A
   tile is one link: the place's small picture with the key on it, its name, what it is for. Five a row where the character
@@ -1496,7 +1574,7 @@ a.hotmotd { color: var(--accent); }
 .rz-content tr:has(.rz-shop-link:hover) { background: var(--ground); }
 /*
   Tap targets (Phase 6 task 8, S5): the shop item button's own box is at least 44px each way, not only its row (the rule
-  above keeps the button's fill and padding off); a small link marked rz-tap (the write-mail icon in list.php and bio.php),
+  above keeps the button's fill and padding off); a small link marked rz-tap (a name in the Crier's Board's lists, a staff pager's page),
   or inside an rz-tap-wrap span (each module's link on about.php's module list, whose markup stays 1.1.2's), is at least
   44px each way.
 */
@@ -2017,6 +2095,24 @@ a.hotmotd { color: var(--accent); }
   .rz-sight-line, .rz-sight-module { margin-bottom: 8px; }
   /* The staff's Edit beside the newest player: a full target that does not make its line taller. */
   .rz-sight-line > a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); margin: -12px 0; vertical-align: middle; }
+  /* A player in a list and a player's page (Maintenance task 57): one row a line, two tiles, a day over its news. */
+  .rz-people { grid-template-columns: minmax(0, 1fr); }
+  .rz-who { gap: 8px 12px; padding: 8px 10px; }
+  .rz-views { gap: 6px; font-size: var(--size-small); }
+  .rz-content .rz-views > a { flex: 1 1 auto; justify-content: center; padding: 0 6px; }
+  .rz-people-links:has(> .rz-also-words) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rz-person { gap: 16px; margin-bottom: 16px; font-size: 16px; }
+  .rz-person > img { width: var(--portrait-width-person-phone); }
+  /* The clan's name and a link of the player's are as tall as a tap target without moving their lines. */
+  .rz-person-line > a { padding: 13px 0; }
+  .rz-person-more a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+  .rz-person-acts > .button, .rz-person-acts > div > form { flex: 1 1 0; }
+  .rz-content .rz-person-acts .button { width: 100%; min-width: 0; padding-left: 6px; padding-right: 6px; }
+  .rz-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rz-facts > div { padding: 10px 12px; }
+  .rz-facts dd { font-size: 18px; }
+  .rz-lately > li { grid-template-columns: minmax(0, 1fr); }
+  .rz-lately-day:empty { display: none; }
   /* Several ways on (Maintenance task 53): no key badges, the words in the middle. */
   .rz-next-ways .rz-key { display: none; }
   .rz-content .rz-next-ways .button { padding: 6px 8px; }
@@ -2116,7 +2212,7 @@ a.hotmotd { color: var(--accent); }
   /* The village (Maintenance task 56): a shorter picture, close over its map, so that twelve places are on the first screen. */
   .rz-main-player:has(> .rz-content > .rz-map) > .rz-scene { height: var(--scene-height-village-phone); }
   .rz-main-player > .rz-content:has(> .rz-map) { padding-top: 12px; }
-  /* A list too wide for the screen (the warrior list) scrolls in the story's card, never the page. */
+  /* A list too wide for the screen scrolls in the story's card, never the page. */
   .rz-main-player > .rz-content { overflow-x: auto; }
   /* Its sides are narrower than another card's (Maintenance task 51); what reaches the card's edge follows --card-side. */
   .rz-main-player > .rz-content { --card-side: var(--space-card-phone-player); }
@@ -2266,7 +2362,7 @@ a.hotmotd { color: var(--accent); }
   .rz-stack select, .rz-stack textarea { width: 100%; }
 
   /*
-    Phase 6 task 9: a player-facing list (the warrior list, the Hall of Fame, Dag's bounty list, the about page's module
+    Phase 6 task 9: a player-facing list (Dag's bounty list, the haberdashery's and the gallery's, the about page's module
     list) fits the screen instead of scrolling in its box. The table takes the card's width and most of its padding, in
     smaller type with tighter cells; words wrap between them, never inside one. Admin tables keep their own scroll box.
   */

@@ -183,7 +183,7 @@ final class TemplateRenderTest extends TestCase
             // "None" (an earlier test may leave an account signed in); 1.1.2's words are gone. The page's build time and
             // query count are for the staff.
             self::assertSame(1, preg_match('#<div class="rz-character-inner"><h2 class="rz-playing">Playing Now \((\d+)\)</h2>(.*?)</div>#s', $home, $playing));
-            $names = '#\A<ul class="rz-playing-names">(?:<li><span class=\'colLtYellow\'>[^<]+</span></li>){' . $playing[1] . '}</ul>\z#';
+            $names = '#\A<ul class="rz-playing-names">(?:<li>[^<]+</li>){' . $playing[1] . '}</ul>\z#';
             if ($playing[1] === '0') { self::assertSame('<p class="rz-playing-none">None</p>', $playing[2]); }
             else { self::assertMatchesRegularExpression($names, $playing[2]); }
             self::assertStringNotContainsString('Online Characters', $home);

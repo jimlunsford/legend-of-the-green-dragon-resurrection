@@ -345,6 +345,26 @@ class UiTokenTests(unittest.TestCase):
         self.assertRegex(css, r'\n\.rz-strip-bars \{ display: flex; flex-wrap: wrap; flex: 1 1 0; [^}]*min-width: min-content; \}')
         self.assertIn('\n.rz-strip-bars .rz-phonebar { flex: 1 1 0; min-width: max-content; }\n', css)
 
+    def test_a_players_row_and_page(self):
+        """Maintenance task 57 (Jim, 2026-12-22): two players a row, one on a phone; a row's portrait, its link and its envelope; the
+        dead gray; four tiles a row, two on a phone; and the fields' picture, which shows the sleeping fighters but in a fight. How
+        they look is tests/browser/players.py's."""
+        self.assertEqual(['44px', '132px', '100px'], [self.properties.get('--portrait-width-' + name) for name in ('row', 'person', 'person-phone')])
+        css = without_comments((ROOT / 'assets' / 'ui' / 'resurrection.css').read_text())
+        phone = css[css.index('@media (max-width: 600px) {'):]
+        self.assertRegex(css, r'(?m)^\.rz-people \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); gap: 8px;')
+        self.assertIn('\n  .rz-people { grid-template-columns: minmax(0, 1fr); }\n', phone)
+        self.assertIn('\n.rz-who > img, .rz-who-none { flex: none; width: var(--portrait-width-row); height: auto; }\n', css)
+        self.assertRegex(css, r'\n\.rz-who-text \{[^}]*min-height: 48px;')
+        self.assertIn('\n.rz-who-dead > img { opacity: .45; filter: grayscale(1); }\n', css)
+        self.assertIn('\n.rz-who-me { border-color: var(--accent); }\n', css)
+        self.assertRegex(css, r'(?m)^\.rz-facts \{ display: grid; grid-template-columns: repeat\(auto-fill, minmax\(max\(122px, 25% - 6px\), 1fr\)\);')
+        # A row too narrow for its words and its button has the button under them.
+        self.assertRegex(css, r'(?m)^\.rz-who \{ display: flex; flex-wrap: wrap;')
+        self.assertIn('\n.rz-who-text { flex: 1 1 92px; min-width: 0;', css)
+        self.assertIn('\n  .rz-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }\n', phone)
+        self.assertIn('\n.rz-main-player:not(.rz-main-fight) > .rz-scene .rz-scene-img[src^="assets/scenes/fields."] { object-position: center 92%; }\n', css)
+
     def test_the_label_icons(self):
         # Phase 5 task 13: the character panel's icons beside their labels, --icon-size-label (20px since maintenance task
         # 47, Jim, 2026-12-22; 16px before), 6px from the text, 4px in a stat tile. In a stat tile too narrow for TORMENTS

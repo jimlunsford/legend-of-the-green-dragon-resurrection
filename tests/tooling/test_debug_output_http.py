@@ -357,19 +357,22 @@ class DebugOutputHttpTests(unittest.TestCase):
         the hook comment in each page."""
         for login in (PLAYER, STAFFER):
             browser, village = self.sign_in(login)
+            # The other one is online, so that the warriors' list has someone to write to: no row writes to oneself (maintenance task 57).
+            self.query('UPDATE accounts SET loggedin=1, laston=NOW() WHERE acctid=?', [self.accounts[STAFFER if login == PLAYER else PLAYER]])
             kept = self.stored(login)
             opened = self.crawl(login, browser, 'village.php', village, lambda href: not SKIP.search(href) and href.split('?')[0] not in STAFF, 1)
             scripts = {entry[0].split('?')[0] for entry in opened.values()}
             for script in ('forest.php', 'inn.php', 'prefs.php', 'mail.php', 'list.php', 'news.php', 'hof.php'):
                 self.assertIn(script, scripts, login)  # scripts is a set of names
-            # The preferences and mail pages, and every page their own links open.
-            for script in ('prefs.php', 'mail.php'):
+            # The preferences and mail pages, and every page their own links open; and the letter to someone on the warriors' list, which
+            # the player's own page offered until maintenance task 57.
+            for script in ('prefs.php', 'mail.php', 'list.php'):
                 self.put_back(login, kept)
                 href = next(h for h, _ in offered(village) if h.split('?')[0] == script)
                 path, status, body, errors = self.press(browser, href)
                 self.assertEqual((200, []), (status, errors))
                 opened.update(self.crawl(login, browser, path, body, lambda href: not SKIP.search(href) and href.split('?')[0] not in STAFF
-                                         and href.split('?')[0] != 'village.php', 2))
+                                         and href.split('?')[0] != 'village.php' and (script != 'list.php' or href.startswith('mail.php?op=write')), 2))
             self.assertPages(opened, login)
             for page in ('mail.php?op=address', 'mail.php?op=write&to', 'prefs.php?'):
                 self.assertIn(page, set(opened), login)

@@ -1789,3 +1789,56 @@ Lodge" (`lodge`).
 | The talk | Under the words | The same | "Villagers Talking Nearby", at the right of them | As drawn | The same |
 | The titles of four pages | "MightyE's Weapons", "A Mercenary Camp", "Gypsy Seer's tent", "Hunter's Lodge" | The same | "MightyE's Weaponry", "Mercenary Camp", "Ze Gypsy Tent", "JCP's Hunter Lodge" | A page's title is its name in the village | `test_village_page_http.py`, `test_web_application.py` |
 | The strip under the header, from 601 to about 640 pixels wide | None; it came with maintenance task 47 | A four-digit experience ran into the picture for the turns | The two bars stand one over the other where they do not fit side by side; six digits on each side fit at every width | Nothing runs into anything | `tests/browser/village.py`, `test_ui_tokens.py` |
+
+### Maintenance task 57: players and their lists
+
+The fourth task of "The Village and Its Players" (`docs/history/maintenance/MAINT57-20261225.md`), as drawn and approved by Jim on
+2026-12-22. The version stays `1.2.0-dev`. No setting, schema or upgrade step changes. Who may be attacked, by whom, how often and
+when, what a list holds and in which order, which numbers a ranking hides, and who may follow, block and write to whom do not
+change. No line of the game's story is gone.
+
+**A host with a translation of its own**: under `pvp`, 1.1.2's line "You head out to the fields, where you know some unwitting
+warriors are sleeping. ..." is looked up again with its color codes, "asleep in %s", "Return to the fields" and "Return to Listing" are asked for, and "PvP Combat!"
+is joined by "Slay Other Players"; "Attack", "(Attacked too recently)", "There are no available targets." and the lines about who sleeps
+elsewhere are found as they were. Under `list` these are new: "Online Now (%s)", "My Clan (%s)", "Everyone (%s)", "Previous %s",
+"Page %s of %s", "Next %s", "in the Shades", "unconscious", "online now", "last on: %s", "Which warriors" and the four lines for a
+view with nobody or a clan's; "Search by name: " is found as it was, and shows without its colon. Under `hof`: "Ranked by", "Show", "You're `b%s of %s`b.",
+"You're around `b%s of %s`b.", "%sth", "%sst", "%snd", "%srd", "%s dragon kills", "1 dragon kill", "gold", "Previous %s", "Next %s", "From the Top"
+and "From the Bottom"; the rankings' names, their lines, "Unknown", "Days" and "Best Days" are found as they were. Under `bio`: "%s in", "%s to",
+"Online now", "Offline", "Send Mail", "Dragon kills", "Resurrections", "Mount", "Gender", "Title", "None", "Nothing yet." and "Recent
+Accomplishments (and Defeats) of %s". Under `module-gallery`: "Fastest dragon kill", "1 day", "%s days", "%s of %s", "Creatures
+beaten", "Portraits owned", "Titles reached"; under `module-haberdasher`: "Hat size". On all of them "You" and "Write to %s"; and
+under `common`, "Level %s".
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A player in a list | A row of a table, the name and its numbers in columns | The same | The portrait they show, the name in the page's text color with its own codes, and one line about them, the two one link to their page; two rows side by side, one on a phone; the dead are gray, and the line says so | Jim's decision of 2026-12-22, as drawn: one row for every list | `test_player_pages_http.py`, `tests/browser/players.py` |
+| One's own row | As any other; in the Hall of Fame highlighted | The same | Says "You", and has nothing to do; in the Hall of Fame with a gold border too | As drawn. A letter to oneself is no longer offered | `test_player_pages_http.py` |
+| The warriors' views | "Currently Online", "Online Clan Members", "Clan Hall" and every page of the list, in the menu | The same | "Online Now (8)", "My Clan (2)", "Everyone (14)" over the list, with their true counts; "Previous 50", "Page 2 of 5" and "Next 50" under Everyone; the Clan Hall under My Clan. No menu | As drawn | The same |
+| Where a warrior is | A place, and in a column of its own Yes, No or Unconscious | The same | The place, "in the Shades" or "unconscious" | One line says it | The same, `WarriorListStatsRenderTest` |
+| Their sex, and when they were last on | In columns, on every view | The same | Their sex is on their own page; "online now" or "last on: 5 days" in Everyone and after a search | As drawn | `test_player_pages_http.py` |
+| The search | "Search by name:" beside the box, which it emptied; nobody found was an empty table | The same | Over the views; what was searched for stays, and nobody found says so | As drawn | The same |
+| A page of the list past the last one | An empty table | The same | The last page | Nothing leads nowhere | The same |
+| The warriors' picture | None | The fallback's | The village's | As drawn | `ArtTest` |
+| The Hall of Fame's menu | Seven rankings, "Best" and "Worst", and every page | The same | One list, "Ranked by", and "Show"; "Previous 50" and "Next 50", "From the Bottom" or "From the Top" under the list | As drawn | `test_player_pages_http.py` |
+| One's own place in a ranking | "You rank within around the top 50% in this listing." | The same | "You're 7th of 14.", the number the list gives, ties as the list has them; for gold "You're around 7th of 14."; nothing for one who is not in the list | As above | The same |
+| A ranking's row | The name and the numbers in columns | The same | The numbers in one line, with their names. Gems, which showed only the name, has the level and the race. No ranking shows a number it hid | As above | The same |
+| A name in the Hall of Fame | Not a link | The same | Leads to that player's page, which leads back to this page of this ranking | As above | The same, `RescanTask2Test` |
+| The title of the list of players to attack | "PvP Combat!" | The same | "Slay Other Players", as the village says; a fight keeps its own | As above | `test_player_pages_http.py` |
+| Its first line | "You head out to the fields, where you know some unwitting warriors are sleeping." and "You have 3 PvP fights left for today." | "You head out to the fields. You have 3 PvP fights left today." | 1.1.2's, whole, in the page's text color. The `pvpstart` hook gets it | Jim's decision of 2026-12-22 | The same |
+| Attack | A link that began the fight | A link to a page with one button | A button in the row that begins the fight: a POST with the form token and a one-use token of its own | 1.1.2's one press, with the check that came with `1.0.0`. The page with the button still answers at its address | The same |
+| With no player fight left | "Attack" beside everyone, and "Judging by how tired you are, ..." after it was pressed | "Attack", and "PvP action no longer available." at the end | No Attack, and 1.1.2's line over the list | Said before it is pressed | The same |
+| An attack that can't be made | 1.1.2 said why: out of your level range, engaged by someone else, now online, not alive, not found, too tired | "PvP action no longer available. Nothing was changed." or "That action has expired. Nothing was changed." | 1.1.2's reason, when one is true now, on one small page with the way back to the list, the bartender's or the fields'; the status is as it was. With none, the refusal is as it was | A reason that was written and never read | The same, `test_player_fight_http.py` |
+| The clan's tag in that list | Before the name, in brackets | The same | After the name, in the chat's border | One tag everywhere | The same |
+| A player's page | "Character Biography: " and the name, then lines in yellow and green, one under another | The same, under the fallback's picture | The name for a title and no picture; the portrait large, who they are, their own words; Send Mail, Follow and Block; the numbers as tiles; the news; the Crier's Board | As drawn | `test_player_pages_http.py`, `tests/browser/players.py` |
+| The clan on it | "Page Maren is a Officer to Order of the Ember" | The same | "Officer in Order of the Ember", or "Applicant to"; the name leads to the clan's page for the living, where the Clan Hall is offered | As drawn | The same |
+| The title on it | Always | The same | Only when the name does not begin with it | The name says it | The same |
+| Dragon kills on it | Only with one or more | The same | Always, 0 among them | A tile a number | The same |
+| "Specialty: Unspecified" | For a player without one | The same | Nothing | Nothing to say | The same |
+| The news on it | "Recent accomplishments (and defeats) of ...", each day over its lines, the date by its short name | The same | A heading, a row each with the day once, "Today" and "Yesterday" by name; with none, "Nothing yet." | As drawn | The same |
+| Thornquill's Gallery's and Deimos' numbers on it | Not in 1.1.2 (the haberdashery's own: "Hat Size: 9") | "Fewest days to a dragon kill: 14", "Dragon kill titles reached: 3", "Hat Size: 9", in lines | Tiles: "Fastest dragon kill" "14 days", "Titles reached" "3", "Hat size" "9" | As drawn | `ModuleCertificationTest` |
+| The player's portrait in the character panel, the phone's header and the strip | None; the race's came with `1.0.0` | Their race's | The one they show, bought or their race's | A bought portrait showed everywhere but there | `CharacterPanelTest`, `test_player_pages_http.py` |
+| Gold in the character panel | "1247" | The same | "1,247" | As the phone's header has it | `CharacterPanelTest` |
+| A new character's line in the phone's header and the strip | None; it came with `1.0.0` | "Level 1 Not chosen yet" | "Level 1" | It broke over two lines | `test_player_pages_http.py` |
+| The names of who is playing, on a signed-out page | In yellow | The same | In the page's text color, with their own codes | As every list | `CharacterPanelTest`, `TemplateRenderTest` |
+| The fields' picture | None | On a desktop its sky and the helm; the sleeping fighters were cut off | The fighters asleep | The page is about them | `tests/browser/players.py` |

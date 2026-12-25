@@ -268,7 +268,8 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertContains('criersboard', resurrection_bundled_modules());
         self::assertNotContains('criersboard', resurrection_recommended_modules());
         self::assertSame('criersboard', RESURRECTION_MODULE_UNINSTALL_STEPS['criersboard']);
-        self::assertSame(['bioend', 'delete_character', 'moderatepages', 'newday-runonce', 'scene', 'village'], array_column(db_query("SELECT location FROM module_hooks WHERE modulename='criersboard' ORDER BY location"), 'location'));
+        // The sixth of them, among the bio page's buttons, since maintenance task 57.
+        self::assertSame(['bioactions', 'bioend', 'delete_character', 'moderatepages', 'newday-runonce', 'scene', 'village'], array_column(db_query("SELECT location FROM module_hooks WHERE modulename='criersboard' ORDER BY location"), 'location'));
         self::assertSame([], db_query("SELECT event_type FROM module_event_hooks WHERE modulename='criersboard'"));
         // The three declared settings at their defaults (ModuleCertificationTest's lifecycle round trip, which runs
         // before this file, leaves its own marker setting, certification-preserved, on every module).
@@ -1029,6 +1030,13 @@ final class ModuleCriersBoardTest extends TestCase
             $seen[] = array_keys($GLOBALS['session']['allowednavs']);
         }
         self::assertSame($seen[0], $seen[1]);
+        // Maintenance task 57: the bioactions hook puts the same part among the page's buttons, and the foot leaves it out then.
+        $foot = self::shown(static fn () => criersboard_bio($b, 'Known Ben'));
+        $part = self::shown(static fn () => criersboard_follow_part(criersboard_author($b)));
+        self::assertSame($part, self::shown(static fn () => criersboard_dohook('bioactions', ['acctid' => $b, 'name' => 'Known Ben'])));
+        self::assertStringContainsString('>Follow</button>', $part);
+        self::assertSame(str_replace($part, '', $foot), self::shown(static fn () => criersboard_dohook('bioend', ['acctid' => $b, 'name' => 'Known Ben'])));
+        self::assertSame($foot, self::shown(static fn () => criersboard_dohook('bioend', ['acctid' => $b, 'name' => 'Known Ben'])), 'without the hook, the foot has it');
     }
 
     public function testTheCountsLeaveOutLockedAccountsAndALockedPlayersBioOffersOnlyUnfollow(): void

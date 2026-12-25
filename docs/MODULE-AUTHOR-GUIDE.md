@@ -57,7 +57,8 @@ them in `mymodule_dohook($hookname, $args)`, which returns `$args`. `modulehook(
   module adds) gets the portrait of its type. The hook gets `['creature' => ..., 'fight' => ..., 'type' => 'unknown']`;
   set `type` to one of `Art::CREATURE_TYPES`: humanoid, beast, undead, spirit, monster, demon, construct, plant,
   dragon or unknown. Anything else is unknown.
-- **The `playerportrait` hook.** The character panel shows the player's portrait, their race's by default. Since
+- **The `playerportrait` hook.** The character panel, the phone's header, the strip and the player's card in a fight show the
+  player's portrait, their race's by default. Since
   maintenance task 31 (Thornquill's Gallery is the first module to answer it) the hook gets
   `['kind' => 'race', 'id' => ...]`, the player's own race, and a module may set it to another portrait the game's art
   already has: `kind` one of `race` (`id` human, elf, dwarf or troll), `creature` or `master` (`id` the seeded
@@ -65,9 +66,26 @@ them in `mymodule_dohook($hookname, $args)`, which returns `$args`. `modulehook(
   `''`, the Green Dragon). Answer with a kind and an id, never a path or markup: core finds the file through
   `\Resurrection\Ui\Art`, names it in the alt text, and shows the race portrait for anything it cannot resolve.
   Since maintenance task 36 the commentary asks it too, for each comment's author: then `$args` also holds `acctid`,
-  the author's account id, and the `id` is the author's race. Answer for that account. Without `acctid` (the
-  character panel's portrait) the hook means the signed-in player, as before. The commentary asks once per author on
+  the author's account id, and the `id` is the author's race. Answer for that account. Since maintenance task 57 every
+  list of players and a player's page ask the same way. Without `acctid` (the
+  character panel's portrait) the hook means the signed-in player, as before. The game asks once per player on
   a page and keeps the answer for the rest of it.
+- **A player's page** (`bio.php`; maintenance task 57). Its hooks run as often as they did, in the same order and with the same
+  arguments: `biotop`, `clanranks`, `specialtynames`, `bio-mount`, `biostat`, `bioinfo`, the new `bioactions`, `bioend`. Where what
+  yours does shows:
+  - A number: call `resurrection_bio_number($label, $value)` (`lib/pageparts.php`) in `biostat`, once for each. It is a tile among the
+    game's, after the dragon kills: `$label` is English, translated in your module's namespace, and `$value` plain text, already
+    translated ("0 of 288"). The game has the function since `1.2.0`.
+  - What you print in `biostat` stands under the tiles as it is, what you print in `bioinfo` under the player's own words, and
+    what you print in `biotop` and `bioend` at the top and at the foot of the page. An empty line at either end is left out of the
+    first two.
+  - `bioactions` stands where the buttons are, after Send Mail, and gets what `bioend` gets. Print a form with one button, or
+    a link with the class `button`. Whatever tells something of the player who is looking (the Crier's Board's Follow and
+    Block do) goes through `resurrection_secret_output()`, and the page should allow the same addresses for everybody.
+- **The player fight's list** (maintenance task 57). `pvpstart` gets 1.1.2's line whole again as `atkmsg`, with `%s` for the fights left;
+  the page shows it in the text color, a number in its own. A row of `pvpmodifytargets` has the player's `race` besides what it had: a row
+  you add should have it too, or it shows no portrait. `pvplist()` takes what it took; with an address of your own for `$link` its
+  Attack is a link, with the game's own a form that starts the fight.
 
 ```php
 <?php
@@ -131,7 +149,7 @@ it fires (`header-{script}` is `header-village` on `village.php`, `village-{loca
 A hook not in this list never fires, and a module that registers it is never called.
 
 `about`, `addpetition`, `adjuststats`, `ale`, `alter-companion`, `alter-gemchance`, `apply-specialties`, `armortext`,
-`battle`, `battle-defeat`, `battle-victory`, `bio-mount`, `bioend`, `bioinfo`, `biostat`, `biotop`,
+`battle`, `battle-defeat`, `battle-victory`, `bio-mount`, `bioactions`, `bioend`, `bioinfo`, `biostat`, `biotop`,
 `blockcommentarea`, `boughtmount`, `buffbadguy`, `buffdragon`, `camplocs`, `censor`, `changesetting`, `charstats`,
 `check-create`, `check-login`, `check_su_access`, `checkuserpref`, `choose-specialty`, `chooserace`,
 `cities-usetravel`, `clan-applymember`, `clan-delete`, `clan-enter`, `clan-setrank`, `clan-withdraw`, `clanhall`,

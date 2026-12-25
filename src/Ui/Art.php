@@ -32,7 +32,8 @@ final class Art
         'healer.php' => 'healer', 'gardens.php' => 'gardens', 'rock.php' => 'rock', 'train.php' => 'train',
         'stables.php' => 'stables', 'mercenarycamp.php' => 'mercenarycamp', 'gypsy.php' => 'gypsy', 'lodge.php' => 'lodge',
         'clan.php' => 'clan', 'graveyard.php' => 'graveyard', 'shades.php' => 'shades', 'dragon.php' => 'dragon',
-        'pvp.php' => 'fields',
+        // The warriors are the village's (maintenance task 57; the fallback until then).
+        'pvp.php' => 'fields', 'list.php' => 'village',
     ];
     public const string FALLBACK = 'fallback';
 
@@ -108,8 +109,8 @@ final class Art
         'hitpoints', 'soulpoints', 'experience', 'weapon', 'armor', 'mount', 'buffs', 'companions',
     ];
     /**
-     * The marks a page draws by name (maintenance task 46): assets/icons/<name>.svg, the letter beside a player's name
-     * that writes to them and the "New" beside a bio. icon() gives them; iconName() does not, so a label never does.
+     * The marks a page draws by name (maintenance task 46): assets/icons/<name>.svg, the letter that stood beside a
+     * player's name until maintenance task 57 and the "New" beside a bio. icon() gives them; iconName() does not, so a label never does.
      */
     public const array MARKS = ['mail', 'new'];
     /** The size an icon is drawn at beside a label (the token --icon-size-label); the files are a 24px grid. */

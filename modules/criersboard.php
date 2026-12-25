@@ -262,6 +262,7 @@ function criersboard_drop_tables(array $tables): void {
 
 function criersboard_install(){
 	module_addhook("village");
+	module_addhook("bioactions");
 	module_addhook("bioend");
 	module_addhook("delete_character");
 	module_addhook("newday-runonce");
@@ -298,6 +299,15 @@ function criersboard_dohook($hookname, $args){
 		// (src/Ui/Art.php).
 		if (($args['script'] ?? '') === 'runmodule.php' && ($_GET['module'] ?? '') === 'criersboard') {
 			$args['scene'] = 'board';
+		}
+		break;
+	case "bioactions":
+		// Follow and Block, among the bio page's buttons (maintenance task 57; at its foot until then).
+		if (empty($session['user']['loggedin'])) break;
+		try {
+			criersboard_bio_actions((int)($args['acctid'] ?? 0));
+		} catch (Throwable $error) {
+			\Resurrection\Http\FailureLog::record($error);
 		}
 		break;
 	case "bioend":
@@ -1534,10 +1544,25 @@ function criersboard_follow_part(array $author, string $said = ''): void {
 }
 
 /**
- * The bio page's foot (the bioend hook), on every bio page since maintenance task 40: the two counts, Follow or Unfollow
- * on another player's, then the player's 10 newest notices with their replies and the way to all of them. For a player in a
- * block with this one, either way, it is what it is for a locked one: the heading and the two counts, plus Unblock for the
- * blocker (maintenance task 41). The names in the list lead to a bio whose way back is the warrior list, as from here
+ * The bio page's buttons (the bioactions hook, maintenance task 57), or with $foot whether they still have to stand at its
+ * foot: on a game whose board was installed before it had that hook, until it is reinstalled in Modules.
+ */
+function criersboard_bio_actions(int $acctid, bool $foot = false): void {
+	static $shown = array();
+	if ($foot && isset($shown[$acctid])) {
+		unset($shown[$acctid]);
+		return;
+	}
+	if (!$foot) $shown[$acctid] = true;
+	$author = criersboard_author($acctid, true);
+	if ($author !== null) criersboard_follow_part($author);
+}
+
+/**
+ * The bio page's foot (the bioend hook), on every bio page since maintenance task 40: the two counts, then the player's 10
+ * newest notices with their replies and the way to all of them. Follow or Unfollow, and Block, stand among the page's buttons
+ * (criersboard_bio_actions()). For a player in a block with this one, either way, it is what it is for a locked one: the
+ * heading and the two counts (maintenance task 41). The names in the list lead to a bio whose way back is the warrior list, as from here
  * before, and their addresses do not carry how this bio was opened.
  */
 function criersboard_bio(int $acctid, string $name): void {
@@ -1547,7 +1572,7 @@ function criersboard_bio(int $acctid, string $name): void {
 	$list = criersboard_notices($acctid, 1, CRIERSBOARD_BIO);
 	criersboard_heading("Notices on the Crier's Board");
 	rawoutput("<p>" . htmlspecialchars(sprintf_translate("Following %s, Followers %s", $counts['following'], $counts['followers']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</p>");
-	criersboard_follow_part($author);
+	criersboard_bio_actions($acctid, true);
 	if ($list['rows'] === array()) return;
 	criersboard_list($list['rows'], false, false, 'b', '', "bio.php?char=" . $acctid);
 	$url = "runmodule.php?module=criersboard&op=notices&id=" . $acctid;

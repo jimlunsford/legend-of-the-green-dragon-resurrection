@@ -598,6 +598,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT56-20261225.md](history/maintenance/MAINT56-20261225.md): maintenance task 56, the village's map: how the menu's links
   become a map, the proof that they are the same links, every line of the six villages that moved or lost its color, the words of
   each place, the numbers of the first screen, what the tasks after it can use, and the tests (2026-12-25).
+- [MAINT57-20261225.md](history/maintenance/MAINT57-20261225.md): maintenance task 57, players and their lists: the row, the four
+  pages, the proof about attacks, the kept page and the allowed links, every line that moved, came back or changed, the queries and
+  times, the numbers of the first screen, what the tasks after it can use, and the tests (2026-12-25).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

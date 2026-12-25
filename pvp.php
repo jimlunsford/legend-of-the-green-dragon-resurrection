@@ -34,7 +34,8 @@ resurrection_fight_form_again();
 $iname = getsetting("innname", LOCATION_INN);
 $battle = false;
 
-page_header("PvP Combat!");
+// The list of players has the name the village gives it (maintenance task 57); a fight and its form keep theirs.
+page_header(($_GET['op'] ?? '') === '' && ($_GET['act'] ?? '') === '' && $session['user']['badguy'] === '' ? "Slay Other Players" : "PvP Combat!");
 $op = '';
 $act = '';
 
@@ -62,15 +63,18 @@ if ($op === '' && $act === '') {
         resurrection_pvp_show();
         resurrection_pvp_form('pvp.php?op=fight','pvp-round',resurrection_pvp_context(),'Fight','main',true);
     } else {
-        checkday(); pvpwarning();
-        $args = modulehook('pvpstart',['atkmsg'=>'`4You head out to the fields. You have `^%s`4 PvP fights left today.`n','schemas'=>['atkmsg'=>'pvp']]);
-        output($args['atkmsg'],$session['user']['playerfights']);
+        checkday(); resurrection_pvp_warning();
+        // 1.1.2's line, whole again (maintenance task 57), in the page's text color.
+        $args = modulehook('pvpstart',['atkmsg'=>'`4You head out to the fields, where you know some unwitting warriors are sleeping.`n`nYou have `^%s`4 PvP fights left for today.`n`n','schemas'=>['atkmsg'=>'pvp']]);
+        tlschema($args['schemas']['atkmsg'] ?? 'pvp');
+        resurrection_pvp_words($args['atkmsg'],[$session['user']['playerfights']],'rz-lead');
+        tlschema();
         pvplist(); villagenav();
     }
     page_footer();
 }
 $url = 'pvp.php?' . http_build_query($_GET);
-$scope = $act === 'attack' ? 'pvp-enter' : 'pvp-round';
+$scope = $act === 'attack' ? resurrection_pvp_attack_scope($targetId) : 'pvp-round';
 try { $context = resurrection_pvp_context($targetId); }
 catch (DomainException) { resurrection_pvp_refuse(409, 'Invalid stored PvP state. Nothing was changed.'); }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
@@ -82,7 +86,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
     else { resurrection_pvp_show(); resurrection_pvp_form($url,$scope,$context,'Fight','main',true); }
     page_footer();
 }
-resurrection_consume_action($scope,$context,true);
+if ($act === 'attack') resurrection_pvp_consume_attack($targetId,$context);
+else resurrection_consume_action($scope,$context,true);
 $GLOBALS['mail_notifications'] = [];
 try {
     resurrection_player_mutation(function () use ($act,$targetId,$iname,$op,$context) {
@@ -178,6 +183,7 @@ try {
     }, [$act === 'attack' ? $targetId : \Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid'])['options']['target']]);
 } catch (DomainException $error) {
     unset($GLOBALS['mail_notifications']);
+    if ($act === 'attack') resurrection_pvp_refuse_attack($targetId);
     resurrection_pvp_refuse(409, 'PvP action no longer available. Nothing was changed.');
 } catch (Throwable $error) {
     error_log('PvP transaction failed: '.get_class($error).' at '.basename($error->getFile()).':'.$error->getLine());

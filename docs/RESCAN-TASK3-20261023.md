@@ -331,22 +331,16 @@ are not listed.
 | `common.php` | `$session['user']['clanid']` | 1 | server | Integer `clanid` of the signed-in account row. |
 | `common.php` | `getsetting('charset','ISO-8859-1')` | 1 | not SQL | The `Content-Type` header text (`charset=`), not a query. |
 | `gamelog.php` | `$where` | 2 | server | Maintenance task 17: empty or the fixed `WHERE` of `resurrection_game_log_where()` (`lib/gamelog_view.php`), placeholders only; the category, the dates and the find are bound, and the page's offset and size are bound in the `LIMIT`. |
-| `hof.php` | `$extra` | 5 | server | Empty or one of two fixed `dragonkills`/`bestdragonage` predicates chosen by the checked `op`. |
-| `hof.php` | `$limit` | 7 | server | The fixed `?,?`; the offset and page size are bound. |
-| `hof.php` | `$meop` | 7 | server | `<=` or `>=`, chosen by the checked `op` and `subop`. |
-| `hof.php` | `$order` | 28 | server | `ASC` or `DESC`, chosen by the checked `op` and `subop`. |
-| `hof.php` | `$racesel` | 2 | server | Fixed `IF(race ...)` expression with the constant `RACE_UNKNOWN`. |
-| `hof.php` | `$session['user']['bestdragonage']` | 1 | server | Integer column of the signed-in account row. |
-| `hof.php` | `$session['user']['charm']` | 1 | server | Integer column of the signed-in account row. |
-| `hof.php` | `$session['user']['dragonkills']` | 1 | server | Integer column of the signed-in account row. |
-| `hof.php` | `$session['user']['gems']` | 1 | server | Integer column of the signed-in account row. |
-| `hof.php` | `$session['user']['goldinbank'] + $session['user']['gold']` | 1 | server | Sum of two integer columns of the signed-in account row. |
-| `hof.php` | `$session['user']['maxhitpoints']` | 1 | server | Integer column of the signed-in account row. |
-| `hof.php` | `$session['user']['resurrections']` | 1 | server | Integer column of the signed-in account row. |
-| `hof.php` | `$sexsel` | 1 | server | Fixed `IF(sex, ...)` expression. |
+| `hof.php` | `$before` | 2 | server | `<` or `>`, chosen by the checked `op` and `subop` (maintenance task 57). |
+| `hof.php` | `$columns` | 1 | server | One of seven fixed column lists, chosen by the checked `op` (maintenance task 57). |
+| `hof.php` | `$extra` | 4 | server | Empty or one of two fixed `dragonkills`/`bestdragonage` predicates chosen by the checked `op`. |
+| `hof.php` | `$first` | 3 | server | One of seven fixed column names, chosen by the checked `op` (maintenance task 57). |
+| `hof.php` | `$limit` | 1 | server | The fixed `?,?`; the offset and page size are bound. |
+| `hof.php` | `$order` | 4 | server | `ASC` or `DESC`, chosen by the checked `op` and `subop`. |
 | `hof.php` | `$sql` | 1 | server | The fixed count query above it (only `$standardwhere`). |
-| `hof.php` | `$standardwhere` | 15 | server | Fixed predicate built from the constant `SU_HIDE_FROM_LEADERBOARD`. |
+| `hof.php` | `$standardwhere` | 5 | server | Fixed predicate built from the constant `SU_HIDE_FROM_LEADERBOARD`. |
 | `hof.php` | `$superusermask` | 1 | server | The constant `SU_HIDE_FROM_LEADERBOARD`. |
+| `hof.php` | `$worth` | 1 | server | The fixed expression of the gold list's inexact gold (maintenance task 57). |
 | `home.php` | `$newplayer` | 1 | server | `(int)` of the `newestplayer` setting. |
 | `home.php` | `date("Y-m-d H:i:s",strtotime("-".getsetting("LOGINTIMEOUT",900)." seconds"))` | 1 | server | `date()` output: digits, dashes, colons and a space only. |
 | `lib/abuse_limits.php` | `db_identifier(db_prefix('account_mail_log'))` | 1 | server | `db_identifier()` of a fixed table name (a sign-up's own row, taken back when its account's stands in its place, maintenance task 84); the row's number is bound. |
@@ -475,6 +469,7 @@ are not listed.
 | `lib/player_mail.php` | `$lock ? ' FOR UPDATE' : ''` | 2 | server | Fixed lock clause chosen by a boolean argument. |
 | `lib/player_mail.php` | `$lock ? ' LOCK IN SHARE MODE' : ''` | 1 | server | Fixed lock clause chosen by a boolean argument. |
 | `lib/player_mutation.php` | `implode(',', $sets)` | 1 | server | `db_identifier()` of account columns present in the base row, with placeholders; the values are bound. |
+| `lib/pvp_combat.php` | `implode(',',array_fill(0,count($targets),'?'))` | 1 | server | Placeholders, one per opponent on the list, whose account IDs are integers from the database or the checked `name`; they are bound (maintenance task 57). |
 | `lib/pvpsupport.php` | `$badguy['acctid']` | 1 | server | Cast with `(int)` at the top of `pvpdefeat()`. |
 | `lib/pvpsupport.php` | `$winamount` | 1 | server | `round()` of the account's level and gold. |
 | `lib/pvpsupport.php` | `$wonexp` | 1 | server | `round()` of the account's experience and a typed integer setting. |
@@ -516,9 +511,10 @@ are not listed.
 | `lib/user_editor.php` | `substr($sql, 0, -1)` | 1 | server | `db_identifier()` of account columns present in the stored row, with placeholders; the values are bound. |
 | `lib/webcron.php` | `$table` | 3 | server | `db_identifier(db_prefix('settings'))`: the web maintenance gate's one read and its claim of the attempt time; the times and names are bound. |
 | `lib/webcron.php` | `db_identifier(db_prefix('settings'))` | 3 | server | `db_identifier()` of a fixed table name (web maintenance's settings and its failure record). |
-| `list.php` | `$limit` | 1 | server | Empty or the fixed ` LIMIT ?,? `; the page is bound. |
-| `list.php` | `$search` | 1 | server | Empty or the fixed ` AND name LIKE ? `; the pattern is bound. |
-| `list.php` | `date("Y-m-d H:i:s",strtotime("-".getsetting("LOGINTIMEOUT",900)." seconds"))` | 2 | server | `date()` output. |
+| `list.php` | `$online` | 1 | server | The fixed predicate for who is online, with the `date()` output below (maintenance task 57). |
+| `list.php` | `$order` | 3 | server | The list's fixed order (maintenance task 57). |
+| `list.php` | `$select` | 3 | server | The fixed columns, table and `locked=0` of every view (maintenance task 57). |
+| `list.php` | `date("Y-m-d H:i:s",strtotime("-".getsetting("LOGINTIMEOUT",900)." seconds"))` | 1 | server | `date()` output. |
 | `moderate.php` | `$limit` | 1 | server | The fixed `75`. |
 | `moderate.php` | `$session['user']['clanid']` | 1 | server | Integer `clanid` of the signed-in account row. |
 | `moderate.php` | `$where` | 1 | server | `1=1` and the fixed `AND moderator=?`; the moderator is bound. |

@@ -112,6 +112,9 @@
   --portrait-width-foe: 72px;
   --portrait-width-foe-phone: 56px;
   --portrait-width-chat: 36px;
+  --portrait-width-row: 44px;
+  --portrait-width-person: 132px;
+  --portrait-width-person-phone: 100px;
   --icon-stroke: 1.8;
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;

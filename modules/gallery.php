@@ -799,13 +799,13 @@ function gallery_show_honors(array $target): void {
 	$kills = (int)($target['dragonkills'] ?? 0);
 	if ($kills > 0) {
 		$best = (int)(db_query('SELECT bestdragonage FROM ' . db_prefix('accounts') . ' WHERE acctid=?', true, [$id])[0]['bestdragonage'] ?? 0);
-		if ($best > 0) output("`^Fewest days to a dragon kill: `@%s`n", $best);
+		if ($best > 0) resurrection_bio_number("Fastest dragon kill", $best === 1 ? translate_inline("1 day") : sprintf_translate("%s days", number_format($best)));
 	}
 	$kit = gallery_kit();
-	output("`^Creatures beaten: `@%s of %s`n", gallery_counts($id)['unlocked'], count($kit['creature']));
-	output("`^Portraits owned: `@%s of %s`n", gallery_owned_count($id, gallery_race_key((string)($target['race'] ?? ''))), count($kit['creature']) + count($kit['master']) + 5);
+	resurrection_bio_number("Creatures beaten", sprintf_translate("%s of %s", gallery_counts($id)['unlocked'], count($kit['creature'])));
+	resurrection_bio_number("Portraits owned", sprintf_translate("%s of %s", gallery_owned_count($id, gallery_race_key((string)($target['race'] ?? ''))), count($kit['creature']) + count($kit['master']) + 5));
 	$titles = db_query('SELECT COUNT(DISTINCT dk) AS n FROM ' . db_prefix('titles') . ' WHERE dk<=?', true, [$kills]);
-	output("`^Dragon kill titles reached: `@%s`n", (int)$titles[0]['n']);
+	resurrection_bio_number("Titles reached", (string)(int)$titles[0]['n']);
 }
 
 /** The motto and links of the bio page (the bioinfo hook), after the bio. */

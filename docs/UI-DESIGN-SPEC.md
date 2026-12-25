@@ -249,8 +249,9 @@ has between `{navstart}` and `{navend}` to `{pagemenu}`, inside `<main>`, and gi
   phone's.
 - **From 601 to 900px.** The picture, the menu and the story are three cards, 16px apart. The menu keeps its rows, in
   two columns (before: one).
-- **At 600px and below.** The menu keeps its tiles; the cards are 12px apart. A list too wide for the screen (the warrior
-  list, the Hall of Fame at 320) scrolls inside the story's card (before: the whole page scrolled sideways).
+- **At 600px and below.** The menu keeps its tiles; the cards are 12px apart. A list too wide for the screen scrolls inside
+  the story's card (before: the whole page scrolled sideways); the warrior list and the Hall of Fame, which did, are rows that fit
+  since maintenance task 57.
 - **At 900px and below, a page that opens with an answer the player goes on from** shows its menu under the story, in place
   of over it, and keeps the source's order; the picture and the story are one card (approved by Jim on 2026-12-22 and
   2026-12-23, maintenance task 54; `rz-main-answer`, `resurrection_answer_opens()` in `lib/what_happened.php`). It is a page
@@ -491,12 +492,15 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--scene-height-village-phone` | `72px` | The village's on a phone, close over its map (approved by Jim on 2026-12-22, maintenance task 56; was 96px) |
 | `--scene-height-fight` | `104px` | The strip on a page with a fight (approved by Jim on 2026-12-22, maintenance task 52; was 160px; the Green Dragon's keeps that) |
 | `--scene-height-fight-phone` | `64px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 52; was 96px); since maintenance task 53 also on a win's and a loss's page on any screen up to 700px high (was 104px) |
-| `--portrait-width` | `64px` | Race portrait in the character panel (Jim, task 5) |
-| `--portrait-width-phone` | `44px` | Race portrait in the phone header (Jim, task 5) |
-| `--portrait-width-strip` | `36px` | Race portrait in the strip (approved by Jim on 2026-12-22, maintenance task 47; there was no strip) |
+| `--portrait-width` | `64px` | The player's portrait in the character panel (Jim, task 5; the race's alone until maintenance task 57) |
+| `--portrait-width-phone` | `44px` | The same in the phone header (Jim, task 5) |
+| `--portrait-width-strip` | `36px` | The same in the strip (approved by Jim on 2026-12-22, maintenance task 47; there was no strip) |
 | `--portrait-width-foe` | `72px` | A fighter's portrait on its card (approved by Jim on 2026-12-22, maintenance task 52; was 80px at every width, a foe's only, task 14) |
 | `--portrait-width-foe-phone` | `56px` | The same to 720px wide (approved by Jim on 2026-12-22, maintenance task 52; was 80px) |
 | `--portrait-width-chat` | `36px` | A comment author's portrait in the commentary row (approved by Jim on 2026-12-22, maintenance task 55; `32px` until then, Jim, 2026-12-19, maintenance task 36) |
+| `--portrait-width-row` | `44px` | A player's portrait in a list (approved by Jim on 2026-12-22, maintenance task 57; there was none) |
+| `--portrait-width-person` | `132px` | The portrait on a player's page (approved by Jim on 2026-12-22, maintenance task 57; there was none) |
+| `--portrait-width-person-phone` | `100px` | The same on a phone |
 | `--icon-stroke` | `1.8` | Icon stroke width |
 | `--focus-ring-width` | `2px` | Focus ring |
 | `--focus-ring-offset` | `2px` | Its offset |
@@ -619,10 +623,67 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - The talk is a place to talk (below): "Villagers Talking Nearby", with no short line.
   - **After an event** its text stands over the map, and there is no square: the line to the talk and the hooks' words stand over
     the talk, over the whole width. An event that is still going has its own links in a menu and no map.
+- **A player in a list** (approved by Jim on 2026-12-22, maintenance task 57; before: a row of a table, a name with its numbers in
+  columns, no portrait). `resurrection_player_row()` in `lib/player_row.php` makes every row, for these pages and later ones; the
+  markup is code's, so a host's older template and the safe frame have it. `ul.rz-people` (`ol` in a ranking): two rows side by
+  side from 601px, one at 600px and below, 8px apart. A row (`.rz-who`): `--header` in a 1px `--border`, `--radius-control`,
+  10px 12px of padding (8px 10px on a phone), and in it, 14px apart (12px; to 8px where a row is narrow):
+  - **The portrait** (`--portrait-width-row`, 44px, `alt` empty, loaded lazily): the one that player shows, asked as a comment asks
+    it (`playerportrait` with their `acctid`), else their race's; the empty frame where there is none.
+  - **The name** (Manrope 700, 17px) in `--text` with its own codes, its HTML escaped, and after it the clan's tag as a comment has
+    it, over **one line** about them (`--muted`, 14px), its parts with a middle dot between, each kept in one piece where the
+    line breaks. The two are one link to their page, at least 48px tall.
+  - **What you can do**: an envelope (44px, a 1px `--border`, "Write to Page Maren" its label), a button, or a word in its place; under the words
+    where the row is too narrow for both (92px for the words), as Attack is at 320 and just over 600 and 900 pixels wide.
+    The row of the player who is looking says "You" and has none.
+  - **The dead**: the portrait gray at .45, and the line says so in words. The unconscious are not gray.
+  - **In a ranking** the number stands first (18px bold, `--muted`), and the player's own row has an `--accent` border besides "You".
+  - Lines of words between lists (`.rz-people-note`) are in `--text`.
+- **The warriors** (`list.php`, "List Warriors"; approved by Jim on 2026-12-22, maintenance task 57). The village's picture. The
+  search (`.rz-find`: its label over the box, "Search" beside it, to 440px wide), what was searched for kept in the box; then the
+  views (`.rz-views`, 44px each, the one that shows in `--accent`): "Online Now (8)", "My Clan (2)" for a clan's player,
+  "Everyone (14)", each with its true count (before: "Currently Online" and "Online Clan Members" in the menu, a count over
+  the first alone). A row's line: "Level 15 Dwarf" and the place; "in the Shades" or "unconscious" in the place's stead (before: a
+  column with Yes, No or Unconscious); in Everyone and after a search also "online now" or "last on: 5 days". The sex is on their
+  page. My Clan says over its rows whom it holds, and has the quiet link "Clan Hall" under them for the living. Under Everyone
+  "Previous 50", "Page 2 of 5" and "Next 50", each only where it leads somewhere (before: every page in the menu). A search or a view
+  with nobody says so. No menu. Signed out: the views and the rows with no link, no envelope and no search, and "Login Screen"
+  beside the title.
+- **The Hall of Fame** (`hof.php`; approved by Jim on 2026-12-22, maintenance task 57). "Ranked by" and one list of the seven rankings,
+  "Show" beside it: a form with GET whose addresses are the ones the menu's links had (before: nine links in the menu). The
+  ranking's own line, then "You're **7th of 14**.", the number the list itself gives, or for gold, whose numbers are only near,
+  "You're around **7th of 14**." (before: "You rank within around the top 50% in this listing."); nothing for a player who is not in it.
+  A row's line: "12 dragon kills · Level 15 · Days: 30 · Best Days: 14"; "1,496 gold"; "Female · Elf"; "Level 8 Human"; "Level 8";
+  "Best Days: 14"; a ranking that hid its number still does. Under the list "Previous 50" and "Next 50" where they lead somewhere, and
+  "From the Bottom" or "From the Top" (before: "Best" and "Worst"). A name leads to that player's page, which leads back to this
+  page of this ranking (before: no link).
+- **The player fight's list** (`pvp.php`, "Slay Other Players", before: "PvP Combat!", which a fight keeps; and the bartender's list
+  upstairs; approved by Jim on 2026-12-22, maintenance task 57). 1.1.2's line whole, in `--text`, the number in its own color.
+  A row's line: "Level 10 Human · asleep in Degolburg". Attack is a button in the row that starts the fight, a form with a one-use
+  token of its own (before: a link to a page with one button); "(Attacked too recently)" stands in its place, and with no fight left
+  there is none and 1.1.2's line says why. A refused attack is the small page with 1.1.2's reason, when one is true, and the way back
+  to the list.
+- **A player's page** (`bio.php`; approved by Jim on 2026-12-22, maintenance task 57; before: "Character Biography: " and the name, the
+  fallback picture, and lines of text in yellow and green). The name is the title, and there is no picture:
+  - **Who they are** (`.rz-person`): the portrait at 132px (`--portrait-width-person`; 100px on a phone), beside it, 18px (16px), "Level 12
+    Elf, Dark Arts", "Officer in Order of the Ember" ("Applicant to"), the clan's name a link for the living where clans are on;
+    "Online now" with a 10px `--health` dot, or "Offline", 15px `--muted`; their own words in italics and quotation marks; what the
+    `bioinfo` hook prints.
+  - **What to do** (`.rz-person-acts`): "Send Mail" in gold, then what the `bioactions` hook offers, the board's Follow and Block;
+    on a phone as wide as each other. On one's own page none.
+  - **The numbers** (`dl.rz-facts`): tiles on `--raised`, four a row, three where four would be under 122px wide, two on a phone, the value (20px bold, 18px) over its label
+    (14px `--muted`): dragon kills, the modules' (`resurrection_bio_number()`), resurrections, mount, gender; the title only when the name does
+    not begin with it. What a module prints in `biostat` stands under them.
+  - **"Recent Accomplishments (and Defeats) of Page Maren"**, a heading, then a row each (`ol.rz-lately`), the day once, at the left
+    (over it on a phone), "Today" and "Yesterday" by their names; with none, "Nothing yet."
+  - **The Crier's Board**: its heading, the counts, the notices, as before.
+  - The menu has only "Edit User" for staff and the gallery's "Edit your motto and links"; without either there is no menu.
+- **Playing Now** (maintenance task 47), on every signed-out page: the names are in `--text` with their own codes (approved by Jim on
+  2026-12-22, maintenance task 57; before: in yellow).
 - **Strip** (approved by Jim on 2026-12-22, maintenance task 47; there was none). Under the header, a `--header` bar
   with a 1px `--border` under it, where the character panel is not beside the page: from 601 to 900px on every signed-in
   player's page, and from 901 to 1151px on a page with a menu; from 1152px, and from 901px on a page with no menu, the
-  panel is beside the page by the same media queries (maintenance task 48; see Layout). It holds the race portrait (`--portrait-width-strip`,
+  panel is beside the page by the same media queries (maintenance task 48; see Layout). It holds the player's own portrait, bought or their race's (approved by Jim on 2026-12-22, maintenance task 57; before: the race's) (`--portrait-width-strip`,
   36px), the name (Manrope 700, one line, cut with an ellipsis) over "Level 8 Human" (`--muted`, `--size-small`), the
   phone header's two bars, and turns, gold and gems, each its icon, its number in bold and its word. Dead: the Soul bar,
   and torments, favor and gems. To 900px a count shows its icon and number; the word stays for a screen reader. The
@@ -669,7 +730,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     come later (before: no page). Its lines stand 4px apart, and 12px over the numbers, 8px on a phone (before: 12px and
     8px apart too).
 - **Phone header** (Phase 5 task 8). Below `--breakpoint-phone`, signed in, the header bar holds the `phonehead` part
-  in place of the wordmark row (the stylesheet hides that row when the part is there): the race portrait
+  in place of the wordmark row (the stylesheet hides that row when the part is there): the player's own portrait, bought or
+  their race's (approved by Jim on 2026-12-22, maintenance task 57; before: the race's)
   (`phoneportrait` part, `--portrait-width-phone`, 44px), then the character's name (Manrope 700, `--size-phone-name`
   17px, `--text`, one line, cut with an ellipsis) over the subtitle "Level 7 Elf · 14 turns · 1,247 gold" (`--muted`,
   `--size-small` 13px; the race as the panel names it), then the mail control with its badge (44px, the header's own
@@ -756,13 +818,16 @@ query, so the template writes the two breakpoints as literals equal to these tok
   through `resurrection_charpanel()`. (Until task 15 a 1.1.2 skin got `getcharstats()`'s rows, unchanged;
   `getcharstats()` stays for modules.) From the top, one
   `--panel` card (`--space-panel` padding, 16px between its parts):
-  1. **Header.** The race portrait (`--portrait-width`, 64px; `alt` the race as the subtitle names it), beside the
+  1. **Header.** The portrait the player shows, a bought one or their race's (approved by Jim on 2026-12-22, maintenance task 57;
+     before: the race's; `resurrection_player_portrait()`; `--portrait-width`, 64px; `alt` what it shows, the race as the subtitle names it), beside the
      character's name (Manrope 700, `--size-panel-name` 20px, `--text`, its color codes kept) and the subtitle
      "Level 7 Elf · Mystical Powers": level, race, then " · " and the specialty's name from the `specialtynames` hook
      when the player has one (`--muted`, `--size-panel-sub` 14px). A race not chosen yet (`''`, `0` or `RACE_UNKNOWN`)
-     reads "Not chosen yet", with the unknown portrait.
+     reads "Not chosen yet", with the unknown portrait. In the phone header and the strip it is "Level 1" alone (approved by Jim on
+     2026-12-22, maintenance task 57; before: "Level 1 Not chosen yet", which broke over two lines).
   2. **Bars**, below.
-  3. **Stat tiles**, below: two columns, 8px apart. Alive: Turns, Spirits, Attack, Defense, Gold, Gems.
+  3. **Stat tiles**, below: two columns, 8px apart. Alive: Turns, Spirits, Attack, Defense, Gold, Gems. Gold has its comma,
+     "1,247" (approved by Jim on 2026-12-22, maintenance task 57; before: "1247"); a value a module gave stays as it gave it.
   4. **Equipment rows**, below: Weapon, Armor, and Mount when the player has one, then any row a module added to
      "Equipment Info".
 
@@ -811,8 +876,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **Home City and Free Travel** (Multiple Cities on) stand in one card (approved by Jim on 2026-12-22, maintenance task
     47; before: Free Travel in a card of its own).
   - **The two marks** (maintenance task 46; `Art::MARKS`, `resurrection_mark_html()`), 16px (`Art::MARK_SIZE`), each with its alt text.
-    No label gets one (`Art::iconName()` keeps to the 18). `mail` ("Write Mail") is the link that writes to a player,
-    beside their name on the warrior list and on their bio page. `new` ("New") stands beside a bio newer than the
+    No label gets one (`Art::iconName()` keeps to the 18). `mail` ("Write Mail") was the link that writes to a player,
+    beside their name on the warrior list and on their bio page, until maintenance task 57 (approved by Jim on 2026-12-22): a row
+    has an envelope in the header controls' line style, and a player's page a button. `new` ("New") stands beside a bio newer than the
     viewer's last look on the staff's bios page.
 - **HP and XP bars.** Fully rounded (`--radius-bar`), `--bar-height` in the character panel and `--bar-height-fight` in
   a fight. `--track` behind, the fill in `--health` for the player and `--foe` for enemies; the two fills
@@ -1685,7 +1751,8 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   (`object-fit: cover`), never letterboxed. On a signed-in player's page (approved by Jim on 2026-12-22, maintenance
   task 47; before: as signed out) it stands between the title and the menu, before the story's card, is
   `--scene-height-player` (160px) tall and `--scene-height-player-phone` (96px) on a phone, and is cropped 12% from the
-  top, the village's 70%, so the shorter picture keeps the faces and the houses. On a page with a fight it is a strip
+  top, the village's 70%, so the shorter picture keeps the faces and the houses, and the fields' 92%, so that the sleeping
+  fighters show (approved by Jim on 2026-12-22, maintenance task 57; before: 12%; a fight's strip keeps its own crop). On a page with a fight it is a strip
   (maintenance task 52, "The fight page"). The `width` and `height` attributes are the file's own size, 1200x320.
 - **Which scene.** `src/Ui/Art.php`, by page script: `home.php` and `village.php` the village, `forest.php` the forest
   (its fights included), each place's own page its place and a bundled module's page the place it happens in or its own
@@ -1699,7 +1766,7 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   `--size-small`). Since task 7 the panel's portrait is in its header card (the `statportrait` part; "Character
   panel" above), and the `portrait` part is the header's. Below `--breakpoint-phone` (task 5) it moved into the header
   beside the controls, `--portrait-width-phone` (44px) wide, the image only; since task 8 the signed-in phone header
-  shows it through its own `phoneportrait` part, the same size, and the header's slot stays hidden on a phone. `width` and `height` attributes: the file's 200x240. Signed out: none. The portrait is
+  shows it through its own `phoneportrait` part, the same size, and the header's slot stays hidden on a phone. `width` and `height` attributes: the file's 200x240. Signed out: none. The race's portrait is
   the player's race lowercased (`human`, `elf`, `dwarf`, `troll`); any other race, or none, gets `unknown`.
 - **Alt text** comes from the same data: a scene's is the place's name (the village's and the inn's names from their
   settings, the other places' names translated, and for the fallback the page's own title; a module's hook may give its
@@ -1755,7 +1822,7 @@ and added five: there are 25 scenes (`assets/scenes/<scene>.svg`):
 
 | Scene | Page | Alt text (the place's name) |
 |---|---|---|
-| `village` | `home.php`, `village.php` | the `villagename` setting (default "Degolburg") |
+| `village` | `home.php`, `village.php`, `list.php` (approved by Jim on 2026-12-22, maintenance task 57; before: the fallback) | the `villagename` setting (default "Degolburg") |
 | `forest` | `forest.php`, its fights and forest specials | "The Forest" |
 | `inn` | `inn.php` | the `innname` setting (default "The Boar's Head Inn") |
 | `bank` | `bank.php` | "Ye Olde Bank" |

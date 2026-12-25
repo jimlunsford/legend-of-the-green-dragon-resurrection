@@ -6,15 +6,16 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * bio.php's return link. 1.1.2 cut `ret` after its last "/" and offered whatever was left as an allowed navigation, so a
  * crafted value (or a page with a crafted query, such as an always-reachable MOTD or mail page) could make any page,
  * op or a javascript: URL the next allowed move. Only the file name of a shipped page that links here with a return
- * is accepted; its query is kept only for the user editor's and the petition viewer's record pages. Anything else
- * returns to the warrior list, as no `ret` always did. Maintenance task 41: a name on the Crier's Board opens its bio from
+ * is accepted; its query is kept only for the user editor's and the petition viewer's record pages, and since maintenance task 57 for a page of
+ * the Hall of Fame. Anything else returns to the warrior list, as no `ret` always did. Maintenance task 41: a name on the Crier's Board opens its bio from
  * runmodule.php, so any address there with module=criersboard becomes the board's front page, exactly, never the address
  * it came from; every other runmodule.php address still returns to the warrior list.
  */
 function resurrection_bio_return(mixed $ret): string {
 	$pages = ['village.php','inn.php','gardens.php','rock.php','shades.php','gypsy.php','lodge.php','superuser.php','moderate.php',
-		'motd.php','viewpetition.php','clan.php','prefs.php','user.php','pvp.php','list.php'];
-	$queries = ['user.php'=>'/\Aop=edit&userid=[0-9]{1,10}\z/', 'viewpetition.php'=>'/\Aop=view&id=[0-9]{1,10}\z/'];
+		'motd.php','viewpetition.php','clan.php','prefs.php','user.php','pvp.php','list.php','hof.php'];
+	$queries = ['user.php'=>'/\Aop=edit&userid=[0-9]{1,10}\z/', 'viewpetition.php'=>'/\Aop=view&id=[0-9]{1,10}\z/',
+		'hof.php'=>'/\Aop=(?:kills|money|gems|charm|tough|resurrects|days)&subop=(?:most|least)&page=[1-9][0-9]{0,8}\z/'];
 	if (!is_string($ret) || $ret === "") return "list.php";
 	require_once __DIR__ . "/sanitize.php";
 	$ret = cmd_sanitize($ret);

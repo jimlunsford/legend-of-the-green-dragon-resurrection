@@ -162,6 +162,8 @@ final class ArtTest extends TestCase
         'pvp.php' => ['fields', 'The Fields'],
         // Task 5's three, unchanged.
         'home.php' => ['village', 'Degolburg'], 'village.php' => ['village', 'Degolburg'], 'forest.php' => ['forest', 'The Forest'],
+        // The warriors are the village's (maintenance task 57; the fallback until then).
+        'list.php' => ['village', 'Degolburg'],
     ];
 
     /** Phase 5 task 12: the bundled modules whose pages happen in a place, and that place's scene. */
@@ -279,7 +281,7 @@ final class ArtTest extends TestCase
     public function testAnUnmappedPageOrModuleShowsTheFallbackNamedForThePage(): void
     {
         $fallback = ['src' => self::v('assets/scenes/fallback.svg'), 'alt' => 'Daily News', 'width' => 1200, 'height' => 320];
-        foreach (['news.php', 'list.php', 'hof.php', 'prefs.php', 'bio.php', 'newday.php'] as $script) {
+        foreach (['news.php', 'hof.php', 'prefs.php', 'bio.php', 'newday.php'] as $script) {
             self::assertSame($fallback, Art::scene($script, Art::PLAYER, self::names([], 'Daily News')), $script);
         }
         foreach (array_merge(self::FALLBACK_MODULES, ['', 'somethirdpartymodule', 'Lovers', 'Cities']) as $module) {

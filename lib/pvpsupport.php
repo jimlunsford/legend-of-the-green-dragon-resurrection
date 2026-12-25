@@ -11,8 +11,26 @@ require_once("lib/systemmail.php");
 require_once("lib/datetime.php");
 
 // This contains functions to support pvp
-function setup_target($name) {
+
+/**
+ * Why a player can't be attacked now, in 1.1.2's words and in its order, or null (maintenance task 57: a refusal says it;
+ * until then only setup_target() had these lines, and its caller drops them). $row is the opponent, their level as creaturelevel, or null for an account
+ * that is not there.
+ */
+function resurrection_pvp_obstacle(?array $row): ?string {
 	global $pvptimeout, $session;
+	if ($row === null) return "`\$Error:`4 That user was not found!  It's likely that their account expired just now.";
+	if (abs($session['user']['level']-$row['creaturelevel'])>2) return "`\$Error:`4 That user is out of your level range!";
+	if ($row['pvpflag'] > $pvptimeout) return "`\$Oops:`4 That user is currently engaged by someone else, you'll have to wait your turn!";
+	if (strtotime($row['laston']) > strtotime("-".getsetting("LOGINTIMEOUT",900)." sec") && $row['loggedin'])
+		return "`\$Error:`4 That user is now online, and cannot be attacked until they log off again.";
+	if ((int)$row['alive']!=1) return "`\$Error:`4 That user is not alive.";
+	if ($session['user']['playerfights']<=0) return "`4Judging by how tired you are, you think you had best not engage in battle against other players right now.";
+	return null;
+}
+
+function setup_target($name) {
+	global $session;
     if (!is_int($name) || $name < 1 || $name > 2147483647 || $name === (int)$session['user']['acctid'] ||
         empty($session['user']['alive']) || $session['user']['hitpoints'] <= 0 || !getsetting('pvp',1)) {
         throw new DomainException('Invalid PvP actor or target.');
@@ -25,37 +43,21 @@ function setup_target($name) {
             ($row['age'] <= getsetting('pvpimmunity',5) && $row['dragonkills'] == 0 && $row['pk'] == 0 && $row['creatureexp'] <= getsetting('pvpminexp',1500))) {
             throw new DomainException('Ineligible PvP target.');
         }
-		if (abs($session['user']['level']-$row['creaturelevel'])>2){
-			output("`\$Error:`4 That user is out of your level range!");
-			return false;
-		}elseif ($row['pvpflag'] > $pvptimeout){
-			output("`\$Oops:`4 That user is currently engaged by someone else, you'll have to wait your turn!");
-			return false;
-		}elseif (strtotime($row['laston']) >
-				strtotime("-".getsetting("LOGINTIMEOUT",900)." sec") &&
-				$row['loggedin']){
-			output("`\$Error:`4 That user is now online, and cannot be attacked until they log off again.");
-			return false;
-		} elseif((int)$row['alive']!=1){
-			output("`\$Error:`4 That user is not alive.");
-			return false;
-		}elseif ($session['user']['playerfights']>0){
-			$row['pvpflag'] = date('Y-m-d H:i:s');
-            db_query('UPDATE '.db_prefix('accounts').' SET pvpflag=? WHERE acctid=?',true,[$row['pvpflag'],(int)$row['acctid']]);
-			$row['creatureexp'] = round($row['creatureexp'],0);
-			$row['playerstarthp'] = $session['user']['hitpoints'];
-			$row['fightstartdate'] = strtotime("now");
-			$row = modulehook("pvpadjust", $row);
-			pvpwarning(true);
-			return $row;
-		}else{
-			output("`4Judging by how tired you are, you think you had best not engage in battle against other players right now.");
+		$obstacle = resurrection_pvp_obstacle($row);
+		if ($obstacle !== null) {
+			output($obstacle);
 			return false;
 		}
-	} else {
-		output("`\$Error:`4 That user was not found!  It's likely that their account expired just now.");
-		return false;
+		$row['pvpflag'] = date('Y-m-d H:i:s');
+		db_query('UPDATE '.db_prefix('accounts').' SET pvpflag=? WHERE acctid=?',true,[$row['pvpflag'],(int)$row['acctid']]);
+		$row['creatureexp'] = round($row['creatureexp'],0);
+		$row['playerstarthp'] = $session['user']['hitpoints'];
+		$row['fightstartdate'] = strtotime("now");
+		$row = modulehook("pvpadjust", $row);
+		pvpwarning(true);
+		return $row;
 	}
+	output(resurrection_pvp_obstacle(null));
 	return false;
 }
 

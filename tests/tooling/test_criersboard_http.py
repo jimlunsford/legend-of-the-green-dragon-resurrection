@@ -688,12 +688,15 @@ class CriersBoardHttpTests(unittest.TestCase):
             status, _, _ = self.opened(client, me, BOARD + '&op=' + op, {'id': str(third)})
             self.assertEqual(403, status, 'without the form token')
         self.assertEqual(everything, self.everything())
-        # The blocker's own pages: nothing of theirs on the board; their bio's foot has the counts and Unblock alone.
+        # The blocker's own pages: nothing of theirs on the board; their bio has Unblock alone of the board's buttons, among the
+        # page's own since maintenance task 57 (at its foot until then), and its foot the counts.
         status, _, body = self.opened(client, me, BOARD)
         self.assertNotIn('Loud words', body)
         status, _, body = self.opened(client, me, f'bio.php?char={them}')
         foot = body[body.index('Notices on the Crier'):]
-        self.assertEqual(['Unblock'], re.findall(r'<button type=\'submit\'[^>]*>([^<]*)</button>', foot))
+        self.assertEqual([], re.findall(r'<button', foot))
+        self.assertIn('Following 0, Followers 0', text(foot))
+        self.assertEqual(['Unblock'], re.findall(r'<button type=\'submit\'[^>]*>([^<]*)</button>', body[body.index("<div class='rz-person-acts'>"):body.index("<dl class='rz-facts'>")]))
         self.assertNotIn('Loud words', foot)
         status, _, body = self.opened(client, me, BOARD + f'&op=notices&id={them}')
         self.assertEqual((404, True), (status, 'There is no such player on the board.' in text(body)))
