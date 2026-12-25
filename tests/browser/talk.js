@@ -125,7 +125,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   for (const width of [320, 390, 600, 601, 768, 900, 901, 1024, 1152, 1280, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     const heights = await page.$$eval('ul.rz-comments > li.rz-comment:not(.rz-comment-game)', (all) => all.filter((li) => li.querySelector('.rz-comment-head').offsetHeight < 30 && li.querySelector('.rz-comment-text').offsetHeight < 30).map((li) => Math.round(li.getBoundingClientRect().height)));
-    check(`${width}: a row with one line of words is 66px (${heights.length} of 8)`, [heights.length >= (width === 320 ? 6 : 8), [...new Set(heights)]], [true, [66]]);
+    // The village's talk stands beside its words since maintenance task 56, so where that column is narrowest a long name or line wraps.
+    check(`${width}: a row with one line of words is 66px (${heights.length} of 8)`, [heights.length >= ({ 320: 6, 601: 5, 901: 6 }[width] ?? 8), [...new Set(heights)]], [true, [66]]);
   }
   await page.setViewportSize(PHONE);
   check('390, the village: a tap at a name\'s edge is the name\'s', (await small(page)).filter((words) => words.startsWith('missed') || /Talker|Reader|Rowan|Blob/.test(words)), []);

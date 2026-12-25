@@ -342,6 +342,50 @@ rawoutput("</div>");
 page_footer();
 ```
 
+### A link in the village
+
+Since maintenance task 56 the village's menu is a map in the page's card (`docs/UI-DESIGN-SPEC.md`, "The village's map"; until
+then a column of groups). You add your link as before, with `addnav()` in the `village` hook, under the heading the village
+gives in `$args` (`gatenav`, `fightnav`, `marketnav`, `tavernnav`, `infonav`, `othernav`, each in its own schema) or one of your
+own. It keeps its key, its address, its entry in the pages the player may open, its translation, its colors and its blocks.
+What decides where it shows is its heading:
+
+- **Under Info or Other** (`$args['infonav']`, `$args['othernav']`, whatever the village calls them) it is a quiet link under
+  the map, after the game's own and before the log out.
+- **Under "Superuser"** (in the `nav` schema) it is one of the staff's links, under those.
+- **Under any other heading** it is a tile on the map, after the game's own places, in the order the links were added. The names
+  of the headings are not shown there, nor what a `collapse-nav{` hook puts round a section; the hook still runs.
+- **Text with no address** (`addnav("text", "")`) and raw HTML (`"!!!addraw!!!"`) stand under the quiet links as they are.
+
+A tile shows your text whole, with its colors, and the small picture of the page it leads to. The game knows the picture by the
+page's scene in `src/Ui/Art.php`: a link to a page of the game's shows that page's (`inn.php?op=x` the inn's), and a bundled
+module's page the one `Art::MODULES` gives it. Your own module's page has none, so its tile is plain, with the name alone; the
+`scene` hook is not asked for a link. A text that begins with "Return to" or "Back to" is the way out beside the title here too.
+
+```php
+<?php
+function mymodule_dohook($hookname, $args){
+	if ($hookname === "village") {
+		// A tile on the map, plain: "The Lantern Shop", with the key L if it is free.
+		tlschema($args['schemas']['marketnav']);
+		addnav($args['marketnav']);
+		tlschema();
+		addnav("L?The Lantern Shop", "runmodule.php?module=mymodule");
+	}
+	return $args;
+}
+```
+
+What your `village-desc` hook prints stands among the village's own lines: after the clock in the main village, after the text
+and the clock in a village a module gave its own text. What your `village` hook prints stands last, under the line that leads to
+the talk. Both keep their colors; the empty lines round them go. After an event that has ended there are no village lines, and
+what the `village` hook prints stands over the talk.
+
+A module that gives a village its own words (`villagetext`) writes them as before. The page shows them in its own text color: in
+`text` every color code goes, and in `clock`, `newest` and `talk` the color the line begins with, wherever it comes back, while
+the time and the name keep the color you give them. A first line of `text` that is the page's title word for word is not said
+twice. `talk` leads to a talk that has a heading of its own, so its last colon shows as a period.
+
 ### What your new day hook prints
 
 Since maintenance task 51 a choice of a race or a specialty and a begun day answer with a redirect, and the page after it
@@ -575,8 +619,8 @@ without it.
 **A behavior of your own** goes in a static script file, loaded with `<script src="..." defer></script>` and driven by
 data attributes on your markup. Put the file under `assets/` in its own folder (`assets/<module>/`), not under
 `modules/`: the sample server rules refuse every request for `modules/`, so a browser would never get it. Give the
-folder its own license file: `assets/LICENSE` covers only the game's art (`assets/scenes/`, `assets/portraits/`,
-`assets/icons/`).
+folder its own license file: `assets/LICENSE` covers only the game's art (`assets/scenes/`, `assets/places/`,
+`assets/portraits/`, `assets/icons/`).
 
 **`csp_mode` is the host's call.** The `csp_mode` setting (Settings, "Content Security Policy") is `enforce` by
 default. `report-only` sends the same policy as `Content-Security-Policy-Report-Only`: the browser blocks nothing and

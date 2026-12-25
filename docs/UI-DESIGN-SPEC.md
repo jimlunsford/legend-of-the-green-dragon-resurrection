@@ -20,7 +20,8 @@ and 2026-12-23 (maintenance task 50b), marked the same way. The first day, every
 are approved by Jim on 2026-12-22 (maintenance task 51), marked the same way. The fight page (maintenance task 52) and the
 forest's page, a win, a loss and a flight (maintenance task 53) are approved by Jim on 2026-12-22, marked the same way. The
 healer's page, the training yard, a master beaten and a loss to one are approved by Jim on 2026-12-22, and the healed page on
-2026-12-23 (maintenance task 54), marked the same way.
+2026-12-23 (maintenance task 54), marked the same way. The village's map, its square and the small pictures of the places are
+approved by Jim on 2026-12-22 (maintenance task 56), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -256,7 +257,10 @@ has between `{navstart}` and `{navend}` to `{pagemenu}`, inside `<main>`, and gi
   that opens with a win, and one that opens with what the healer just did (before: a win in the forest alone, at 600px and
   below, since maintenance task 53, so from 601 to 900px its menu pushed the fighters down 213 pixels when the fight ended,
   and after a heal the searches began at 851 pixels on a phone, under the tab bar). Above 900px nothing moves.
-- **A page with no menu** (a fight, or a page whose only link is its way out) has no menu column, as before.
+- **A page with no menu** (a fight, or a page whose only link is its way out) has no menu column, as before. The village is
+  one since maintenance task 56 (approved by Jim on 2026-12-22; before: a menu column of five groups): its menu is a map in
+  the story's card (Components, "The village's map"), so the character panel is beside it from 901px and the strip shows from
+  601 to 900px.
 
 **Phone** (set here: below 900px the columns stack; below 600px the phone chrome takes over; Phase 5 task 8). Signed out,
 the columns stack content first: the page title, scene, story and forms, then the page's navs, then the character panel,
@@ -484,6 +488,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--scene-height-phone` | `150px` | Scene banner height on a phone, signed out (Jim, task 5; signed in too until maintenance task 47) |
 | `--scene-height-player` | `160px` | Scene banner height on a signed-in player's page (approved by Jim on 2026-12-22, maintenance task 47; was 240px) |
 | `--scene-height-player-phone` | `96px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 47; was 150px) |
+| `--scene-height-village-phone` | `72px` | The village's on a phone, close over its map (approved by Jim on 2026-12-22, maintenance task 56; was 96px) |
 | `--scene-height-fight` | `104px` | The strip on a page with a fight (approved by Jim on 2026-12-22, maintenance task 52; was 160px; the Green Dragon's keeps that) |
 | `--scene-height-fight-phone` | `64px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 52; was 96px); since maintenance task 53 also on a win's and a loss's page on any screen up to 700px high (was 104px) |
 | `--portrait-width` | `64px` | Race portrait in the character panel (Jim, task 5) |
@@ -564,6 +569,56 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **In the menu** every way out comes last, under the heading "Leave"; a heading left empty goes. The keys are the
     ones each link had: they are assigned in the page's own order, then the rows move. It is one nav: the same address
     and one entry in the allowed navs.
+- **The village's map** (approved by Jim on 2026-12-22, maintenance task 56; before: a menu column with the groups City Gates,
+  Blades Boulevard, Market Street, Tavern Street, Info and Other). `lib/village_map.php`. The menu of `village.php` is a
+  `<nav class="rz-map" id="rz-map">`, labelled as the menu is, the first thing in the card, under the picture. It is made of
+  the page's own navs: the page asks for a map (`resurrection_village_map()`), `buildnavs()` builds each nav once and in its
+  place and hands it over with the heading it stands under, and a part made last prints it. So each link keeps its key, its
+  address, its entry in the pages a player may open, its translation, its colors and its blocks. The markup is code's, not the
+  template's: a host's older template and the safe frame have the map too. In its order:
+  - **The Forest**, the gold button across the whole width (`.rz-next-ways`): "The Forest" over "60 forest fights left today"
+    ("1 forest fight left today", "No forest fights left today"). Where the forest is blocked there is no button.
+  - **The places** (`ul.rz-places`), each one a tile that is one link (`a.rz-place`): its small picture ("Small pictures of the
+    places" under Art) with the key's badge on its lower left corner (`--header` behind it), the link's own name whole (15px,
+    500), and what the place is for (`--size-small`, `--muted`); `--header` in a 1px `--border`, `--radius-control`,
+    `--accent` on hover and focus. Travel, the healer, weapons, armor, the bank, the training, the inn, the stables, Slay Other
+    Players, the camp, the clan halls, the gypsy, the gallery, the haberdashery, the lodge, the gardens, the rock, each when its
+    link is there; then every other link of a module's in the order it was added. A link whose page has no small picture is a
+    plain tile, its name alone (`.rz-place-plain`). Five a row from 1152px, four from 601 to 1151px, three at 600px and below, 12px
+    apart, 8px on a phone. On a phone neither the badges nor the lines show, and the names (14px, 13px to 360px) stand in the
+    middle. From 601 to 690px and from 901 to 975px, where four tiles are narrowest, the names are 14px, 5px from the left edge, so
+    that no word is broken.
+  - **What a place is for**: "Get your wounds seen to", "Buy a weapon", "Buy armor", "Keep your gold safe", "Challenge your
+    master" (at level 15, where no master is left: "Nothing left but memories"), "Drinks, gossip, a room" (without the drinks
+    module: "Gossip and a room"), "Buy a mount", "Find them asleep", "Hire a companion", "Join or start a clan" (a member: "Meet
+    your clan"), "Talk to the dead", "Buy a portrait", "Buy a hat", "Spend your points", "Stroll and talk", "Just a rock.
+    Probably."; on Travel the free trips left as the character panel counts them. In the `village` namespace.
+  - **The quiet links** (`ul.rz-also`, their border `--border`): Daily News, The Crier's Board, List Warriors, Hall o' Fame, New
+    Player Help (before: "F.A.Q. (newbies start here)"), Preferences, then a module's others under the Info and Other headings,
+    whatever a village calls them; last, across a phone's width, "Log Out and Sleep in the Fields" (before: "Quit to the
+    fields"). Where a host has translated a link's old words and not the new ones, the old ones' translation shows.
+  - **The staff's links**, a group of their own under those with their heading ("Superuser", as the card's other headings).
+  - **A module's lines** of text and raw HTML, as they are. What a module puts in `{navad}` still has the menu column, and a
+    module's link back to somewhere stands beside the title, as on every page.
+  - The names of the streets are not shown; the code keeps them, for the modules that add their links under them.
+  - **The first screen.** At 390 by 844 the gold button and the first twelve places are whole above the tabs, which begin at 791
+    pixels (the twelfth ends at 744); at 1280 by 650 the gold button and the first row (it ends at 563).
+- **In the square** (approved by Jim on 2026-12-22, maintenance task 56; before: the village's words, then the talk, over the
+  whole width, each line in a color of its own). Under the map, after a 1px `--border` (`.rz-square`): from 601px the village's
+  words at the left (`.rz-sight`, two parts of five, 17px) and the talk at the right, 32px apart; on a phone (16px) the words over
+  the talk.
+  - **The village's own page**, with `village.php`'s words, is "In the Square": the clock, what the `village-desc` hooks print, the
+    newest player, the text. A village a module gave a text of its own (the capital's, the races') is "Around You", in the order
+    it always had: the text, the clock, the `village-desc` hooks, the newest player.
+  - Last in both the line that leads to the talk, with a period (before: a colon), not where the talk is closed; then what the
+    `village` hooks print.
+  - **Colors.** The words are in `--text`. In the text every color code goes; in the other lines the color the line begins with,
+    wherever it comes back; the time and the name keep theirs, and what a module prints its own. A translation is looked up
+    before the colors go.
+  - A first line of the text that is the page's title word for word (the capital's) is not said again.
+  - The talk is a place to talk (below): "Villagers Talking Nearby", with no short line.
+  - **After an event** its text stands over the map, and there is no square: the line to the talk and the hooks' words stand over
+    the talk, over the whole width. An event that is still going has its own links in a menu and no map.
 - **Strip** (approved by Jim on 2026-12-22, maintenance task 47; there was none). Under the header, a `--header` bar
   with a 1px `--border` under it, where the character panel is not beside the page: from 601 to 900px on every signed-in
   player's page, and from 901 to 1151px on a page with a menu; from 1152px, and from 901px on a page with no menu, the
@@ -572,7 +627,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
   phone header's two bars, and turns, gold and gems, each its icon, its number in bold and its word. Dead: the Soul bar,
   and torments, favor and gems. To 900px a count shows its icon and number; the word stays for a screen reader. The
   values are the phone header's, from one function (`resurrection_character_summary()`). Never on a phone, a staff page,
-  a popup, an operator page or signed out. New translated text: "%s gems".
+  a popup, an operator page or signed out. New translated text: "%s gems". A bar is never narrower than its label and its
+  numbers: where the two do not fit beside each other they stand one over the other, and then the name gives way to its ellipsis
+  (maintenance task 56; before: from 601 to about 640px a four-digit experience ran into the picture for the turns).
 - **The small page** (approved by Jim on 2026-12-22, maintenance task 48; before: a refusal was red text over the page's
   picture, its way out a row of the menu or beside the title). A page with one thing to say and one way on: a title, a
   message, one wide button. No picture, no menu, and no way out beside the title: the button is it.
@@ -641,7 +698,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   marked by the static `assets/ui/tabs.js`; every tab works without it). The tabs are anchors on the page, so forced
   navigation is never broken:
   - **Go**: the page's navs (`#rz-nav`), only when the page shows the nav column (not in a forest fight, nor on a page
-    whose only link is its way out).
+    whose only link is its way out). In the village it leads to the map (`#rz-map`; maintenance task 56).
   - **Talk**: the page's first commentary (`#rz-talk`, an empty anchor `viewcommentary()` prints before it), only when
     the page rendered commentary. Before Character since maintenance task 47 (approved by Jim on 2026-12-22; after it
     until then): the tabs are in the page's order.
@@ -1121,6 +1178,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     colon). With the talk closed that line is not there, as before.
   - **The first screen.** At 390 by 844, with three comments of one line each and "New since you were here", Send ends at 642
     pixels, above the tabs, which begin at 791 (before: at 1,185 in the gardens and the club, and at 887 at the inn's tables).
+  The village's talk is one too since maintenance task 56, beside the village's words ("In the square" above).
 - **Buy lists** (task 10, Jim's review of task 9). In the weapon and armor shops an item the player can afford is its
   buy form's button drawn as a link: `--accent` text, weight 700, no fill or outline (`rz-shop-link`); its tap area is
   the whole table row, at least `--touch-target` (44px) tall, and the row darkens to `--ground` on hover. The form,
@@ -1615,7 +1673,8 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   missing icon nothing (the text label stays). A lookup never gives a
   broken URL: a missing file means no image.
 - All art is original SVG drawn by Claude for Jim / Phoenix 2:33 LLC, in `assets/` under CC BY-SA 4.0
-  (`assets/LICENSE`, scope `assets/scenes/`, `assets/portraits/` and `assets/icons/`; Phase 5 task 5). Credit: "Art: Copyright (c)
+  (`assets/LICENSE`, scope `assets/scenes/`, `assets/places/`, `assets/portraits/` and `assets/icons/`; Phase 5 task 5). The
+  pictures of `assets/places/` are cut from the scenes as WebP. Credit: "Art: Copyright (c)
   2026 Jim Lunsford, CC BY-SA 4.0".
 
 ### Image rules (Phase 5 task 5)
@@ -1649,7 +1708,7 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
 - **Files.** Plain SVG drawings: no script, no event attribute, no `foreignObject`, no `href` or other external
   reference, every color from the art palette. A scene is under 128 KB (128 * 1024 bytes), a portrait under 40 KB
   (40 * 1024 bytes), every other drawing under 16 KB. `tests/tooling/test_art.py` checks them.
-- **Addresses.** Every scene, portrait and icon the game prints carries `?v=` and the first 12 hex characters of its
+- **Addresses.** Every scene, small picture, portrait and icon the game prints carries `?v=` and the first 12 hex characters of its
   file's SHA-256 (`Art`, through `AssetUrl`; maintenance task 44), so a redrawn picture is fetched again under its old
   name.
 
@@ -1741,6 +1800,18 @@ The rules:
 - **Forest specials** (the fairy, the gem and gold finds, the foil wench, the glowing stream, the gold mine, Crazy
   Audrey's forest visit, the Dark Horse's encounter) run inside `forest.php` and show the forest.
 - **No scene** on popups, superuser, editor and operator pages, whatever the script.
+
+### Small pictures of the places (Maintenance task 56)
+
+Batch 8, approved by Jim on 2026-12-22: seventeen pictures, one for each place on the village's map ("The village's map" under
+Components), `assets/places/<scene>.webp`, 368x160, each cut from the scene of the same name (`assets/README.md` says where):
+`armor`, `bank`, `clan`, `fields`, `gallery`, `gardens`, `gypsy`, `hats`, `healer`, `inn`, `lodge`, `mercenarycamp`, `rock`,
+`stables`, `train`, `travel` and `weapons`. Each is under 20 KB.
+
+- **Which picture.** `Art::small()`, by the scene of the page a link leads to (`Art::place()`): a page of the game's by its
+  script, a bundled module's by its name. A page whose scene has no small picture (the village's own, the forest's, the board's,
+  the fallback), and an address outside the game's folder, has none, and its tile is plain.
+- **Alt text** is empty: the name stands beside the picture. `width` and `height` are the file's, and the pictures load lazily.
 
 ### Art palette (Phase 5 task 5)
 

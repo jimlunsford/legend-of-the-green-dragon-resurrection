@@ -388,7 +388,10 @@ final class BattleCommentaryRenderTest extends TestCase
                     self::assertSame('button', $link->getAttribute('class'));
                     self::assertStringStartsWith('village.php?', (string)$link->getAttribute('href'));
                 }
-                self::assertSame(1, $document->querySelectorAll('.rz-button-primary')->length, 'one primary: Send');
+                self::assertSame(1, $document->querySelectorAll('.rz-talkplace .rz-button-primary')->length, 'one primary: Send');
+                // The page's other gold button is its map's, the forest (maintenance task 56).
+                self::assertSame(1, $document->querySelectorAll('.rz-map a.rz-button-primary[href^="forest.php"]')->length);
+                self::assertSame(2, $document->querySelectorAll('.rz-button-primary')->length);
                 $form = $document->querySelector('form.rz-talkform');
                 self::assertNotNull($form);
                 self::assertSame('Send', $form->querySelector('.rz-button-primary')?->getAttribute('value'));

@@ -595,6 +595,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   you were here" and the time it goes by, the times that move on, the box and the pages, and the talk first in the gardens, the
   Veteran's Club and at the inn's tables; every line that moved or lost its color, the numbers of the first screen, and the tests
   (2026-12-24).
+- [MAINT56-20261225.md](history/maintenance/MAINT56-20261225.md): maintenance task 56, the village's map: how the menu's links
+  become a map, the proof that they are the same links, every line of the six villages that moved or lost its color, the words of
+  each place, the numbers of the first screen, what the tasks after it can use, and the tests (2026-12-25).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

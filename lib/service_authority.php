@@ -53,7 +53,7 @@ function resurrection_service_refuse(int $status, string $message, string $place
     global $session;
     $services = [
         'the camp' => ['mercenarycamp.php', 'Return to the camp', is_string($GLOBALS['texts']['title'] ?? null) ? $GLOBALS['texts']['title'] : 'Mercenary Camp'],
-        'the gypsy' => ['gypsy.php', 'Return to the gypsy', "Gypsy Seer's tent"],
+        'the gypsy' => ['gypsy.php', 'Return to the gypsy', 'Ze Gypsy Tent'],
         'the healer' => ['healer.php', 'Return to the healer', "Healer's Hut"],
     ];
     [$page, $label, $title] = $services[$place] ?? ['village.php', 'Return to the village', 'Legend of the Green Dragon'];

@@ -80,6 +80,9 @@ class ReleasePackageTests(unittest.TestCase):
                      'src/Version.php', 'templates/resurrection.htm', 'favicon.ico', 'favicon.png', 'favicon.svg',
                      'apple-touch-icon.png', 'assets/brand/resurrection-eye.svg', *CREDITS]:
             self.assertIn(name, self.names())
+        # The small pictures of the village's map, with their sums (maintenance task 56).
+        self.assertEqual(['SHA256SUMS'] + sorted(p.name for p in (ROOT / 'assets' / 'places').glob('*.webp')), sorted(n.removeprefix('assets/places/') for n in self.names() if n.startswith('assets/places/')))
+        self.assertEqual(18, sum(n.startswith('assets/places/') for n in self.names()))
         # No document in upload/ but the two notes that travel with their folders.
         self.assertEqual(['assets/README.md', 'upgrades/README.md'], [n for n in self.names() if n.lower().endswith('.md')])
 

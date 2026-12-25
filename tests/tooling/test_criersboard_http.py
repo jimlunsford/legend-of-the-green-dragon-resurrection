@@ -51,7 +51,6 @@ ENTERING = ("A tall oak board stands at the edge of the square, shingled against
             "and in one case stabbed there with a fork. Beside it, Barnaby Wick, the town crier, clears a throat that has been "
             "cleared ten thousand times. \"Hear ye,\" he says, mostly out of habit. \"Pin it short, pin it true, and I'll cry it "
             "to anyone who cares to listen.\"")
-NAV_HEADINGS = re.compile(r'<h2 class="rz-navhead">([^<]+)</h2>')
 CREDIT = "This board is built from Bonumark Stream, software for running your own microblog."
 
 
@@ -203,10 +202,14 @@ class CriersBoardHttpTests(unittest.TestCase):
     def test_the_board_its_posts_its_refusals_and_the_bio(self):
         self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
         client, village = self.signed_in()
-        # The village: the board's link in the Info section.
+        # The village: the board's link among the quiet links, right after the news (maintenance task 56; the Info section
+        # until then).
         _, body = self.page(client, 'village.php')
         board = self.link(body, r'runmodule\.php\?module=criersboard&amp;c=')
-        self.assertIn('Info', NAV_HEADINGS.findall(body[:body.index('module=criersboard&amp;c=')])[-1:])
+        quiet = re.search(r'<ul class="rz-also">(.*?)</ul>', body, re.S).group(1)
+        self.assertEqual(['news.php', 'runmodule.php'], re.findall(r'<a href="([a-z]+\.php)', quiet)[:2])
+        self.assertEqual(1, body.count('module=criersboard&amp;c='))
+        self.assertIn('module=criersboard&amp;c=', quiet)
         # Its key is V, which no other link on the village page has (the Inn has I; the key map holds each key
         # upper-cased, as keys.js reads it).
         keys = json.loads(html.unescape(re.search(r"data-rz-keys='([^']*)'", body).group(1)))

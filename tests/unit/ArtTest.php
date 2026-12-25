@@ -47,6 +47,21 @@ final class ArtTest extends TestCase
             Art::scene('/game/forest.php', Art::PLAYER, self::NAMES));
     }
 
+    /** Maintenance task 56: a link's small picture, by the scene of the page it leads to; none for any other link. */
+    public function testALinkGivesTheSmallPictureOfItsPlace(): void
+    {
+        $links = ['weapons.php' => 'weapons', 'healer.php?return=village.php' => 'healer', 'pvp.php' => 'fields', 'inn.php?op=x&module=gallery' => 'inn',
+            'runmodule.php?module=cities&op=travel' => 'travel', 'runmodule.php?module=gallery' => 'gallery', 'runmodule.php?module=haberdasher' => 'hats', 'runmodule.php?op=y&module=drinks' => 'inn'];
+        foreach ($links as $link => $scene) {
+            self::assertSame(['src' => self::v('assets/places/' . $scene . '.webp'), 'width' => 368, 'height' => 160], Art::small($link), $link);
+            self::assertFileExists(Art::ASSETS . '/places/' . $scene . '.webp');
+        }
+        foreach (['village.php', 'forest.php', 'news.php', 'nowhere.php', '', '?op=x', 'runmodule.php', 'runmodule.php?module=criersboard', 'runmodule.php?module=crazyaudrey&op=pet', 'runmodule.php?module[]=gallery',
+            'https://example.com/inn.php', '//example.com/inn.php', '/inn.php', '../inn.php', 'x/inn.php', 'http:///inn.php'] as $link) {
+            self::assertNull(Art::small($link), $link);
+        }
+    }
+
     public function testAnUnmappedPlayerPageShowsTheFallback(): void
     {
         // bank.php was the example until Phase 5 task 12 gave the bank its scene; news.php has none.

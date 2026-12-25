@@ -16,6 +16,9 @@
  *
  * With "small": true (maintenance task 48, tests/unit/WhatHappenedTest.php) the navs are the small page's: "before" is what
  * a module gave the page first, and "bigway" prints its wide button.
+ *
+ * With "map": true (maintenance task 56, tests/unit/NavigationTest.php) the page asked for its navs as a map, as the village
+ * does: "map" then prints what buildnavs() handed over.
  */
 $input = json_decode((string)stream_get_contents(STDIN), true);
 
@@ -47,6 +50,8 @@ foreach ($input['navs'] as $args) {
     call_user_func_array('addnav', $args);
 }
 foreach ($input['block'] ?? [] as $link) { blocknav($link); }
+foreach ($input['blockcat'] ?? [] as $heading) { blocknavcat($heading); }
+if ($input['map'] ?? false) { $GLOBALS['resurrection_nav_map'] = []; }
 $wayout = null;
 if ($input['small'] ?? false) {
     resurrection_small_page_way();
@@ -65,6 +70,7 @@ echo json_encode([
     'html' => $html,
     'wayout' => $wayout,
     'bigway' => $bigway,
+    'map' => $GLOBALS['resurrection_nav_map'] ?? null,
     'accesskeys' => array_map('strval', array_keys($accesskeys)),
     'keys' => function_exists('resurrection_nav_keys') ? resurrection_nav_keys() : null,
     'script' => function_exists('resurrection_nav_script') ? resurrection_nav_script() : null,

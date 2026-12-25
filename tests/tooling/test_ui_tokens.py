@@ -315,6 +315,9 @@ class UiTokenTests(unittest.TestCase):
         phone = css[css.index('@media (max-width: 600px)'):]
         self.assertRegex(phone, r'(?m)^  \.rz-scene \{[^}]*height: var\(--scene-height-phone\);')
         self.assertRegex(phone, r'(?m)^  \.rz-main-player > \.rz-scene \{[^}]*height: var\(--scene-height-player-phone\);')
+        # The village's on a phone is shorter still, over its map (maintenance task 56, Jim, 2026-12-22).
+        self.assertEqual('72px', self.properties.get('--scene-height-village-phone'))
+        self.assertIn('\n  .rz-main-player:has(> .rz-content > .rz-map) > .rz-scene { height: var(--scene-height-village-phone); }\n', phone)
         # Since Phase 5 task 8 the phone's portrait is the compact character header's.
         self.assertRegex(phone, r'\.rz-phonehead-img \{[^}]*width: var\(--portrait-width-phone\);')
         # A comment's portrait is 36px wide (maintenance task 55, Jim, 2026-12-22; 32px since maintenance task 36), the
@@ -322,6 +325,25 @@ class UiTokenTests(unittest.TestCase):
         self.assertEqual('36px', self.properties.get('--portrait-width-chat'))
         self.assertRegex(css, r'\.rz-comment-portrait \{[^}]*width: var\(--portrait-width-chat\); height: auto;')
         self.assertRegex(css, r'\.rz-comment-portrait-none \{[^}]*aspect-ratio: 200 / 240;')
+
+    def test_the_village_s_map_and_the_strip(self):
+        """Maintenance task 56 (Jim, 2026-12-22): five tiles a row, four to 1151px, three on a phone, whose tiles show neither key
+        nor line; the words beside the talk from 601px; and a bar in the strip as wide as its words and numbers at least. How it
+        looks is tests/browser/village.py's."""
+        css = without_comments((ROOT / 'assets' / 'ui' / 'resurrection.css').read_text())
+        phone = css[css.index('@media (max-width: 600px) {'):]
+        self.assertRegex(css, r'(?m)^\.rz-places \{ display: grid; grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);')
+        four = '@media (max-width: 1151px) { .rz-places { grid-template-columns: repeat(4, minmax(0, 1fr)); } }'
+        self.assertEqual(1, css.count(four))
+        self.assertLess(css.index('\n.rz-places {'), css.index(four))
+        self.assertLess(css.index(four), css.index('@media (max-width: 600px) {'))
+        self.assertIn('\n  .rz-places { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }\n', phone)
+        self.assertIn('\n  .rz-map .rz-key, .rz-place > small { display: none; }\n', phone)
+        self.assertRegex(css, r'\n\.rz-square \{ display: grid; grid-template-columns: minmax\(0, 2fr\) minmax\(0, 3fr\);')
+        self.assertIn('\n  .rz-square { grid-template-columns: minmax(0, 1fr);', phone)
+        self.assertRegex(css, r'\n\.rz-content a\.rz-place \{[^}]*min-height: var\(--touch-target\);')
+        self.assertRegex(css, r'\n\.rz-strip-bars \{ display: flex; flex-wrap: wrap; flex: 1 1 0; [^}]*min-width: min-content; \}')
+        self.assertIn('\n.rz-strip-bars .rz-phonebar { flex: 1 1 0; min-width: max-content; }\n', css)
 
     def test_the_label_icons(self):
         # Phase 5 task 13: the character panel's icons beside their labels, --icon-size-label (20px since maintenance task

@@ -29,7 +29,7 @@ if (isset($companions[$name])) {
 }
 
 $basetext=array(
-	"title"			=>	"A Mercenary Camp",
+	"title"			=>	"Mercenary Camp",
 	"desc"			=>	array(
 		"`n`QYou step out of the gates of the village and stand for a moment to take a look around.",
 		"A slight breeze in the air stirs the pennants mounted above your head before it touches your skin.",

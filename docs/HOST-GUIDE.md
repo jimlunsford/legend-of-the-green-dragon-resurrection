@@ -621,8 +621,9 @@ New versions can change the database. Upgrades go one release at a time. Read th
 4. **Check**: the "Upgrade Needed" page is gone, the footer shows the new version, and the checks in section 8 pass.
    Browsers fetch the new style sheets, scripts and fonts by themselves: every one of their addresses carries a
    version (`?v=` and part of the file's hash) that changes when the file changes. So the server may let browsers
-   cache `assets/ui/` and `assets/fonts/` for a long time. Since 1.2.0 the scenes, portraits and icons carry a
-   version too, so it may let browsers cache `assets/scenes/`, `assets/portraits/` and `assets/icons/` for a long time.
+   cache `assets/ui/` and `assets/fonts/` for a long time. Since 1.2.0 the scenes, portraits, icons and
+   the small pictures of the village's map carry a version too, so it may let browsers cache `assets/scenes/`,
+   `assets/places/`, `assets/portraits/` and `assets/icons/` for a long time.
    The other pictures carry none: let browsers check them again (the server's default), or keep their cache short.
    The scenes are drawings of 51 to 124 KB that shrink to about a third when the server compresses them, so compress
    `image/svg+xml` if the server doesn't already. The portraits are up to 38 KB each, and a page can show a couple of

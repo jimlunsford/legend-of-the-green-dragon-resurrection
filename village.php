@@ -9,6 +9,7 @@ require_once("lib/commentary.php");
 require_once("lib/http.php");
 require_once("lib/events.php");
 require_once("lib/experience.php");
+require_once("lib/village_map.php");
 
 tlschema('village');
 //mass_module_prepare(array("village","validlocation","villagetext","village-desc"));
@@ -257,48 +258,83 @@ addnav("","stats.php");
 addnav("","viewpetition.php");
 addnav("","weaponeditor.php");
 
+// The menu is a map in the page's card (maintenance task 56, lib/village_map.php; until then a column): the links above and
+// every one a module adds, made when the page is. What an event that has ended said stands over it.
+output_notl("`0");
+rawoutput(resurrection_village_map(array($texts['infonav'], $texts['othernav'])));
+
+// Under it the village's own words, then the talk. Its words are in the page's color; a color a line's value has stays.
 if (!$skipvillagedesc) {
-	modulehook("collapse{", array("name"=>"villagedesc-".$session['user']['location']));
+	// In 1.1.2's order the text came first. The village's own page keeps it for last; a village a module gave its own words
+	// keeps the order, since what comes after may speak of it (the elves' clock).
+	$square = $texts['text'] === $origtexts['text'];
+	$heading = translate_inline($square ? "In the Square" : "Around You");
+	rawoutput("<div class='rz-square'><section class='rz-sight'><h2 class='rz-sight-head'>".resurrection_plain_text($heading)."</h2>");
+	$color = "";
 	tlschema($schemas['text']);
-	output($texts['text']);
+	$said = resurrection_village_words($texts['text'], array(), $color, true);
+	$said['words'] = resurrection_village_untitled($said['words'], (string)($GLOBALS['resurrection_page_title'] ?? ""));
 	tlschema();
-	modulehook("}collapse");
+	$saytext = function () use ($said) {
+		global $session;
+		modulehook("collapse{", array("name"=>"villagedesc-".$session['user']['location']));
+		resurrection_village_line($said);
+		modulehook("}collapse");
+	};
+	if (!$square) $saytext();
 	modulehook("collapse{", array("name"=>"villageclock-".$session['user']['location']));
 	tlschema($schemas['clock']);
-	output($texts['clock'],getgametime());
+	resurrection_village_line(resurrection_village_words($texts['clock'], array(getgametime()), $color));
 	tlschema();
 	modulehook("}collapse");
-	modulehook("village-desc",$texts);
-	//support for a special village-only hook
-	modulehook("village-desc-{$session['user']['location']}",$texts);
+	resurrection_village_module(resurrection_village_heard(function () use ($texts) {
+		global $session;
+		modulehook("village-desc",$texts);
+		//support for a special village-only hook
+		modulehook("village-desc-{$session['user']['location']}",$texts);
+	}));
 	if ($texts['newestplayer'] > "" && $texts['newest']) {
 		modulehook("collapse{", array("name"=>"villagenewest-".$session['user']['location']));
 		tlschema($schemas['newest']);
-		output($texts['newest'], $texts['newestplayer']);
+		$newest = resurrection_village_words($texts['newest'], array($texts['newestplayer']), $color);
 		tlschema();
 		$id = $texts['newestid'];
+		$link = "";
 		if ($session['user']['superuser'] & SU_EDIT_USERS && $id) {
 			$edit = translate_inline("Edit");
-			rawoutput(" [<a href='user.php?op=edit&userid=$id'>$edit</a>]");
+			$link = " [<a href='user.php?op=edit&userid=$id'>$edit</a>]";
 			addnav("","user.php?op=edit&userid=$id");
 		}
-		output_notl("`n");
+		resurrection_village_line($newest, $link);
 		modulehook("}collapse");
 	}
+	if ($square) $saytext();
 }
-modulehook("village",$texts);
-//special hook for all villages... saves queries...
-modulehook("village-{$session['user']['location']}",$texts);
+$heard = resurrection_village_heard(function () use ($texts) {
+	global $session;
+	modulehook("village",$texts);
+	//special hook for all villages... saves queries...
+	modulehook("village-{$session['user']['location']}",$texts);
+});
 
-if ($skipvillagedesc) output("`n");
-
+// The line that leads to the talk, which has a heading of its own now: a period in place of its colon.
 $args = modulehook("blockcommentarea", array("section"=>$texts['section']));
-if (!isset($args['block']) || $args['block'] != 'yes') {
-		tlschema($schemas['talk']);
-		output($texts['talk']);
-		tlschema();
-		commentdisplay("",$texts['section'],"Speak",25,$texts['sayline'], $schemas['sayline']);
+$talks = !isset($args['block']) || $args['block'] != 'yes';
+// After an event there is no square, as before: only the line and what the hooks said, over the talk.
+$under = !$skipvillagedesc || $talks || $heard !== "";
+if ($skipvillagedesc && $under) rawoutput("<div class='rz-square rz-square-one'><section class='rz-sight'>");
+if ($talks) {
+	$color = "";
+	tlschema($schemas['talk']);
+	$said = resurrection_village_words($texts['talk'], array(), $color);
+	tlschema();
+	$said['words'] = preg_replace('/:((?:`.|\s)*)\z/', '.$1', $said['words']);
+	resurrection_village_line($said);
 }
+resurrection_village_module($heard);
+if ($under) rawoutput("</section>");
+if ($talks) resurrection_talk_place("Villagers Talking Nearby", $texts['section'], "Speak", 25, $texts['sayline'], "", $schemas['sayline']);
+if ($under) rawoutput("</div>");
 
 module_display_events("village", "village.php");
 page_footer();

@@ -1758,3 +1758,34 @@ with no line break. These lines have to be saved again. The boxes' labels are fo
 | The rock, for a player who has not slain the Dragon | "Curious looking rock" | The same | "Curious Looking Rock" | Titles are in title case | `test_talk_http.py` |
 | The inn's tables | The inn's name for a title, "You stroll over to a table, ... listen in on the conversation:" over the talk, all in violet; the village and the inn in the menu | The same | "The Common Room", with one way out, the inn; a heading, the talk, then the line, in the text color, with a period: nothing follows it now | As drawn | `test_talk_http.py` |
 | "Delete checked and ban (3 days)", on the moderation pages, on a phone 320 pixels wide | The skins' | Wider than its card: the page scrolled sideways by 11 pixels | Its words wrap | Nothing scrolls sideways | `test_ui_battle.py`, `tests/browser/talk.py` |
+
+### Maintenance task 56: the village's map
+
+The third task of "The Village and Its Players" (`docs/history/maintenance/MAINT56-20261225.md`), as drawn and approved by Jim on
+2026-12-22. The version stays `1.2.0-dev`. No setting, schema, row or upgrade step changes. What a player may open from the
+village, every link's address and key, what stands behind it, and what the village decides before it shows anything do not
+change. No line of the game's story is gone but the capital's first, which was the page's title said twice.
+
+**A host with a translation of its own**: under `village` these are new: "The Forest", "New Player Help" and "Log Out and Sleep in
+the Fields", in place of "F?Forest", "??F.A.Q. (newbies start here)" and "Q?`%Quit`0 to the fields", whose translations still show
+until the new words have one; what each place is for ("Buy a weapon" and the others, "%s forest fights left today" and "%s free
+trips left today" with their words for one and none); "In the Square", "Around You" and "Villagers Talking Nearby". The village's
+own lines are looked up as they were, with 1.1.2's color codes, and lose their colors after that. The titles of four pages have to be
+saved again: "MightyE's Weaponry" (`weapon`), "Mercenary Camp" (`mercenarycamp`), "Ze Gypsy Tent" (`gypsy`) and "JCP's Hunter
+Lodge" (`lodge`).
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The village's menu | A column of links under City Gates, Blades Boulevard, Market Street, Tavern Street, Info and Other | The same, with a key's badge before each link | A map in the page's card, under the picture: the forest as one wide gold button, the places as tiles, the quiet links in a row, the staff's links. The streets' names are not shown; modules still add their links under them | Jim's decision of 2026-12-22, as drawn: what a player comes for is on the first screen | `test_village_page_http.py`, `tests/browser/village.py` |
+| A place | Its name | The same | A small picture with the key on it, the name, and what the place is for; on a phone the picture and the name | As above | The same, `ArtTest`, `test_art.py` |
+| "Forest" | The word | The same | "The Forest", and under it how many forest fights are left today | As drawn | `test_village_page_http.py` |
+| "F.A.Q. (newbies start here)" | Under Info | The same | "New Player Help", among the quiet links; it opens as it did | As above | The same |
+| "Quit to the fields" | Under City Gates | The same | "Log Out and Sleep in the Fields", the last of the quiet links | It says what it does | The same |
+| "Travel", with Multiple Cities on | Under the gates (the module's 1.0) | The same | The first place, with the free trips left today, as the character panel counts them | As drawn | The same |
+| The village's words | The text, the clock, what modules say, the newest player, each in colors of its own, over the talk | The same | In the page's text color, the time and the name in theirs: at the left of the talk, over it on a phone. The main village: "In the Square", the clock, what modules say, the newest player, the text. A village a module gave its own words: "Around You", in the old order | As drawn. The elves' clock speaks of the lights their text has just brought in | The same |
+| The capital's first line, "Degolburg, the Capital City" | Under the page's title, which says the same | The same | Not said again | Once is enough | The same |
+| "Nearby some villagers talk:", and the other villages' own | Over the talk, with a colon | The same | The last of the village's words, with a period | The talk has a heading of its own now | The same |
+| What a module prints in the `village` hook | After the newest player, over the line to the talk | The same | After the line to the talk | As above | The same |
+| The talk | Under the words | The same | "Villagers Talking Nearby", at the right of them | As drawn | The same |
+| The titles of four pages | "MightyE's Weapons", "A Mercenary Camp", "Gypsy Seer's tent", "Hunter's Lodge" | The same | "MightyE's Weaponry", "Mercenary Camp", "Ze Gypsy Tent", "JCP's Hunter Lodge" | A page's title is its name in the village | `test_village_page_http.py`, `test_web_application.py` |
+| The strip under the header, from 601 to about 640 pixels wide | None; it came with maintenance task 47 | A four-digit experience ran into the picture for the turns | The two bars stand one over the other where they do not fit side by side; six digits on each side fit at every width | Nothing runs into anything | `tests/browser/village.py`, `test_ui_tokens.py` |

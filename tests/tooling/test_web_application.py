@@ -49,8 +49,10 @@ def page_navs(body):
     out has no menu: that link, beside the title, is then the page's one nav. With a menu the way out beside the title is
     one of the menu's rows, the same address, so it is no second nav, and that is checked here. Since maintenance task 48 a
     refusal's way out is the small page's wide button, once, and never also beside the title or in the menu; since
-    maintenance task 51 a day's page has its way on as its gold button, held the same way."""
+    maintenance task 51 a day's page has its way on as its gold button, held the same way. Since maintenance task 56 the
+    village's are its map's, in the map's order."""
     rows = [html.unescape(link) for link in re.findall(r'<a href="([^"#]+)"[^>]*class="rz-navitem nav"', body)]
+    rows += [html.unescape(link) for link in re.findall(r'<a (?:class="[^"]*" )?href="([^"#]+)"', ''.join(re.findall(r'<nav class="rz-map".*?</nav>', body, re.S)))]
     ways = [html.unescape(link) for link in re.findall(r'<a class="rz-wayout" href="([^"#]+)"', body)]
     wide = [html.unescape(link) for link in re.findall(r'<div class="rz-(?:next|daybar)"><a href="([^"#]+)"[^>]* class="button rz-button-primary(?: rz-button-big)?">', body)]
     if wide:
@@ -3353,7 +3355,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                         # the camp, and keeps that page for the player in place of the camp's, as every framed refusal keeps
                         # its page; nothing else of the account is written.
                         after=snap(); self.assertEqual(before[0],after[0])
-                        self.assertIn('A Mercenary Camp',html.unescape(re.search(r'<title>([^<]*)',body).group(1)))
+                        self.assertEqual('Mercenary Camp',html.unescape(re.search(r'<title>([^<]*)',body).group(1)))
                         navs=page_navs(body)
                         self.assertEqual(['mercenarycamp.php'],[re.sub(r'[?&]c=[0-9a-z-]+$','',link) for link in navs],body[-3000:])
                         self.assertEqual('mercenarycamp.php',q('SELECT restorepage FROM accounts WHERE acctid=?',[player])[0]['restorepage'])
@@ -11093,7 +11095,7 @@ function MODULE_run() {
                 self.query('UPDATE accounts SET lastnewday=? WHERE acctid IN (?,?)', [day, player, admin])
                 self._security_allow(player, 'village.php')
                 self._security_allow(admin, 'configuration.php')
-                pages = [('home.php', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-navitem'),
+                pages = [('home.php', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-place'),
                          ('mail.php', cookies(players), 200, 'rz-popup'), ('configuration.php', cookies(admins), 200, 'csp_mode')]
                 for path, client, status, needle in pages:
                     code, headers, body = self._headers(self.port, path, client)
@@ -11139,7 +11141,7 @@ function MODULE_run() {
                 self._security_allow(player, 'village.php')
                 status, body = call('village.php')
                 self.assertEqual(200, status, body[:1500])
-                self.assertIn('rz-navitem', body)
+                self.assertIn('rz-place', body)
                 status, body = call('mail.php')
                 self.assertEqual(200, status, body[:1500])
                 self._security_allow(player, 'list.php')
@@ -12863,13 +12865,13 @@ function MODULE_run() {
                 action=html.unescape(re.search(r'<form[^>]*action="(inn\.php\?op=bartender&amp;act=bribe&amp;type=gold&amp;amt=\d+)"',offer).group(1))
                 status,body=f['post'](action,self._security_fields(offer,action))
                 body=self._one_way_out(f,status,body,500,"The Boar's Head Inn",'Nothing was paid. Return to the bartender and try again.','inn.php?op=bartender',"The Boar's Head Inn")
-                for shop,title in [('weapons.php',"MightyE's Weapons"),('armor.php','Pegasus Armor')]:
+                for shop,title in [('weapons.php',"MightyE's Weaponry"),('armor.php','Pegasus Armor')]:
                     _,page,_=f['follow'](village(body),shop)
                     status,body=f['post'](shop+'?op=buy&id=1',self._security_fields(page,shop+'?op=buy&id=1'))
                     body=self._one_way_out(f,status,body,500,title,'Nothing was changed. Return to the shop and try again.',shop,title)
                 _,gypsy,_=f['follow'](village(body),'gypsy.php'); _,pay,_=f['follow'](gypsy,'gypsy.php?op=pay')
                 status,body=f['post']('gypsy.php?op=pay',self._security_fields(pay,'gypsy.php?op=pay'))
-                body=self._one_way_out(f,status,body,500,"Gypsy Seer's tent",'Nothing was changed. Return to the gypsy and try again.','gypsy.php',"Gypsy Seer's tent")
+                body=self._one_way_out(f,status,body,500,'Ze Gypsy Tent','Nothing was changed. Return to the gypsy and try again.','gypsy.php','Ze Gypsy Tent')
                 _,forest,_=f['follow'](village(body),'forest.php'); _,healer,_=f['follow'](forest,'healer.php')
                 # The potions are buttons on the healer's page since maintenance task 54.
                 action=html.unescape(re.search(r'<form[^>]*action=[\'"](healer\.php\?op=buy&(?:amp;)?pct=100[^\'"]*)[\'"]',healer).group(1))

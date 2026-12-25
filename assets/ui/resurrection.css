@@ -6,7 +6,7 @@
   used in a media query. Plain CSS, no build step, no request outside the game.
 */
 @import url('fonts.css?v=9cdede330893');
-@import url('tokens.css?v=4142bb51199b');
+@import url('tokens.css?v=bdaca154b5bd');
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -239,8 +239,11 @@ pre { max-width: 100%; overflow-x: auto; }
 .rz-strip-id { flex: 0 1 auto; min-width: 0; max-width: 32%; }
 .rz-strip-name { margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--font-display); font-weight: var(--weight-display-bold); line-height: 1.25; }
 .rz-strip-level { margin: 0; color: var(--muted); font-size: var(--size-small); line-height: 1.35; }
-.rz-strip-bars { display: flex; flex: 1 1 0; gap: 20px; min-width: 0; }
-.rz-strip-bars .rz-phonebar { flex: 1 1 0; }
+/* Each bar is as wide as its words and numbers at least, so no number is cut or runs into the counts: where both do not fit
+   beside each other they stand one over the other, and then the name gives way (Maintenance task 56; before: 0). */
+.rz-strip-bars { display: flex; flex-wrap: wrap; flex: 1 1 0; gap: 4px 20px; min-width: min-content; }
+.rz-strip-bars .rz-phonebar { flex: 1 1 0; min-width: max-content; }
+.rz-strip-bars .rz-phonebar-label { white-space: nowrap; }
 .rz-strip-counts { display: flex; flex: none; gap: 16px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--size-panel-sub); white-space: nowrap; }
 .rz-strip-counts .rz-labelicon { margin-right: 4px; }
 .rz-strip-number { color: var(--text); font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; }
@@ -1414,6 +1417,60 @@ a.hotmotd { color: var(--accent); }
 .rz-talkplace > .rz-hint { margin: 10px 0 0; }
 
 /*
+  The village (maintenance task 56, approved by Jim on 2026-12-22; lib/village_map.php). Its menu is a map in the card: the
+  forest's gold button (.rz-next-ways), the places as tiles, the quiet links (.rz-also), the staff's, a module's lines. A
+  tile is one link: the place's small picture with the key on it, its name, what it is for. Five a row where the character
+  panel is beside the page at its full width, four below, three on a phone, which shows neither the keys nor the lines.
+*/
+.rz-content > .rz-map:not(:first-child) { margin-top: 16px; }
+.rz-map > .rz-next { margin-bottom: 16px; }
+.rz-places { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; }
+@media (max-width: 1151px) { .rz-places { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* A translator's T link stands over its tile. */
+.rz-places > li { display: flex; flex-direction: column; min-width: 0; }
+.rz-content a.rz-place {
+  display: flex; flex: 1 1 auto; flex-direction: column; box-sizing: border-box; min-height: var(--touch-target); padding-bottom: 8px; overflow: hidden;
+  background: var(--header); border: 1px solid var(--border); border-radius: var(--radius-control);
+  color: var(--text); font-family: var(--font-ui); text-decoration: none; overflow-wrap: anywhere;
+}
+.rz-content a.rz-place:hover, .rz-content a.rz-place:focus-visible { border-color: var(--accent); }
+.rz-place-art { position: relative; display: block; border-bottom: 1px solid var(--border); }
+.rz-place-art img { display: block; width: 100%; max-width: none; height: auto; aspect-ratio: 23 / 10; object-fit: cover; }
+.rz-place-art .rz-key { position: absolute; left: 6px; bottom: 6px; background: var(--header); }
+.rz-place > b { padding: 8px 10px 0; font-size: 15px; font-weight: var(--weight-ui-medium); line-height: 1.25; }
+.rz-place > small { padding: 2px 10px 0; color: var(--muted); font-size: var(--size-small); line-height: 1.3; }
+/* Where four tiles are narrowest, just over a phone's width and just where the character panel comes beside the page, a name's
+   longest word (Haberdashery) still stands whole. */
+@media (min-width: 601px) and (max-width: 690px), (min-width: 901px) and (max-width: 975px) {
+  .rz-place > b { padding-left: 5px; padding-right: 0; font-size: 14px; }
+  .rz-place > small { padding-left: 5px; padding-right: 0; }
+}
+/* A page with no small picture (Crazy Audrey's kittens): the name alone, in the middle of the tile's height. */
+.rz-place-plain { justify-content: center; }
+.rz-place-plain > .rz-key { margin: 8px 0 0 10px; }
+.rz-map .rz-also { margin-bottom: 16px; }
+.rz-content .rz-map .rz-also a { gap: 8px; border-color: var(--border); line-height: 1.3; }
+.rz-content .rz-map .rz-also a:hover, .rz-content .rz-map .rz-also a:focus-visible { border-color: var(--accent); }
+/* The heading of the staff's links is one of the card's, not a menu's. */
+.rz-map-staff .rz-navhead { margin: 0 0 9px; padding: 0; color: var(--text); font-size: var(--size-heading); font-weight: var(--weight-display-bold); letter-spacing: normal; text-transform: none; }
+.rz-map-lines { margin: 0 0 16px; }
+.rz-map > :last-child { margin-bottom: 0; }
+
+/*
+  Under the map (maintenance task 56): the village's own words at the left and the talk at the right, one over the other on
+  a phone. After an event there are only the line to the talk and what a module says, over the talk.
+*/
+.rz-square { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 32px; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border); }
+.rz-square > * { min-width: 0; }
+.rz-square-one { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.rz-square > :only-child { grid-column: 1 / -1; }
+.rz-square > .rz-talkplace { margin: 0; }
+.rz-content .rz-sight-head { margin: 0 0 9px; }
+.rz-sight { font-size: 17px; line-height: 1.5; }
+.rz-sight-line, .rz-sight-module { margin: 0 0 12px; overflow-wrap: anywhere; }
+.rz-sight > :last-child { margin-bottom: 0; }
+
+/*
   Shop lists (Phase 5 task 10, Jim's review of task 9): an item the player can afford is a link, --accent and bold,
   whose tap area is its whole row, at least 44px tall; not a filled button. Items out of reach stay as they were.
 */
@@ -1925,7 +1982,7 @@ a.hotmotd { color: var(--accent); }
   /* The strip: the counts show their icon and number; their words stay for a screen reader. */
   .rz-strip { display: block; }
   .rz-strip-inner { gap: 12px 14px; }
-  .rz-strip-bars { gap: 14px; }
+  .rz-strip-bars { gap: 4px 14px; }
   .rz-strip-counts { gap: 10px; }
   .rz-strip-word { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   /* Game Settings (Maintenance task 11): the setup checklist above the update check's status. */
@@ -1944,6 +2001,22 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-also a { justify-content: center; padding: 0 6px; text-align: center; }
   .rz-answer { padding: 12px 14px; }
   .rz-answer p, .rz-answer-line { margin-bottom: 8px; }
+  /* The village's map (Maintenance task 56): three tiles a row, the names alone, and the words and the talk one over the other. */
+  .rz-map > .rz-next, .rz-places, .rz-map .rz-also { margin-bottom: 8px; }
+  .rz-places { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .rz-map .rz-key, .rz-place > small { display: none; }
+  .rz-content a.rz-place { padding-bottom: 6px; }
+  .rz-place > b { padding: 6px 2px 0; font-size: 14px; text-align: center; }
+  .rz-map-leave { grid-column: 1 / -1; }
+  /* The help's link is in a row of its own kind here, not in a sentence. */
+  .rz-content .rz-map .rz-also a { display: flex; max-width: none; }
+  .rz-map-staff .rz-navhead { margin-top: 16px; }
+  .rz-square { grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 20px; padding-top: 20px; }
+  .rz-square-one { gap: 16px; }
+  .rz-sight { font-size: 16px; }
+  .rz-sight-line, .rz-sight-module { margin-bottom: 8px; }
+  /* The staff's Edit beside the newest player: a full target that does not make its line taller. */
+  .rz-sight-line > a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); margin: -12px 0; vertical-align: middle; }
   /* Several ways on (Maintenance task 53): no key badges, the words in the middle. */
   .rz-next-ways .rz-key { display: none; }
   .rz-content .rz-next-ways .button { padding: 6px 8px; }
@@ -2040,6 +2113,9 @@ a.hotmotd { color: var(--accent); }
   /* A player's page (Maintenance task 47): a shorter picture, and 12px between its cards. The strip is the header here. */
   .rz-main-player > .rz-scene { height: var(--scene-height-player-phone); margin: 0; }
   .rz-main-fight > .rz-scene { height: var(--scene-height-fight-phone); }
+  /* The village (Maintenance task 56): a shorter picture, close over its map, so that twelve places are on the first screen. */
+  .rz-main-player:has(> .rz-content > .rz-map) > .rz-scene { height: var(--scene-height-village-phone); }
+  .rz-main-player > .rz-content:has(> .rz-map) { padding-top: 12px; }
   /* A list too wide for the screen (the warrior list) scrolls in the story's card, never the page. */
   .rz-main-player > .rz-content { overflow-x: auto; }
   /* Its sides are narrower than another card's (Maintenance task 51); what reaches the card's edge follows --card-side. */
@@ -2321,7 +2397,7 @@ a.hotmotd { color: var(--accent); }
   .rz-tab-icon { width: var(--icon-size-tab); height: var(--icon-size-tab); flex: none; }
   .rz-tab:hover, .rz-tab-current { color: var(--accent); }
   .rz-page:has(.rz-tabbar) { padding-bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom)); }
-  #rz-nav, #rz-character, #rz-more, #rz-talk { scroll-margin-top: 12px; }
+  #rz-nav, #rz-map, #rz-character, #rz-more, #rz-talk { scroll-margin-top: 12px; }
   /*
     Game Settings (Maintenance task 11): each setting's control under its text, the group list in two short columns
     (its long names shortened), each checklist line's word above its reason, each group's mark beside its title (a long
@@ -2384,6 +2460,10 @@ a.hotmotd { color: var(--accent); }
   .rz-page:has(.rz-fightbar):has(.rz-tabbar) { padding-bottom: calc(var(--tab-height) + var(--button-height-fight) + 18px + env(safe-area-inset-bottom)); }
   html:has(.rz-fightbar) { scroll-padding-bottom: calc(var(--tab-height) + var(--button-height-fight) + 18px + env(safe-area-inset-bottom)); }
 }
+
+/* The narrowest phones: a tile is 80px wide inside, and every word of the game's names fits but Haberdashery, which is hyphenated
+   where the browser can. */
+@media (max-width: 360px) { .rz-place > b { padding-left: 0; padding-right: 0; font-size: 13px; hyphens: auto; } }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

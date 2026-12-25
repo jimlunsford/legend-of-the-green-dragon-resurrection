@@ -2085,16 +2085,18 @@ function resurrection_wayout_menu($navs, $leave, $ad){
  * the page shows the nav column), Talk to the page's commentary (only when commentary was rendered:
  * resurrection_talk_anchor()), Character to the character panel (signed in), More to the section with MoTD, Petition
  * for Help and, where allowed, Credits: the order of the page (Maintenance task 47; until then Character came before
- * Talk). Each has an icon over its word, drawn as the header controls' are.
+ * Talk). In the village Go jumps to the map its navs are (Maintenance task 56, lib/village_map.php). Each has an icon over
+ * its word, drawn as the header controls' are.
  *
  * @param bool $navs whether the page shows its nav column
  * @return string
  */
 function resurrection_tabbar_html($navs){
-	global $session, $template, $resurrection_talk;
+	global $session, $template, $resurrection_talk, $resurrection_nav_map;
 	if (resurrection_page_kind() === \Resurrection\Ui\Art::OPERATOR) return "";
 	$tabs = array();
-	if ($navs) $tabs["rz-nav"] = "Go";
+	if (!empty($resurrection_nav_map)) $tabs["rz-map"] = "Go";
+	elseif ($navs) $tabs["rz-nav"] = "Go";
 	if (!empty($resurrection_talk)) $tabs["rz-talk"] = "Talk";
 	if (!empty($session['loggedin']) && !empty($session['user']['loggedin'])) $tabs["rz-character"] = "Character";
 	$tabs["rz-more"] = "More";
@@ -2124,6 +2126,7 @@ function resurrection_tab_icon($target){
 		"rz-character" => "<circle cx='12' cy='8' r='4'/><path d='M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6'/>",
 		"rz-more" => "<path d='M5 7h14M5 12h14M5 17h14'/>",
 	);
+	$shapes["rz-map"] = $shapes["rz-nav"];
 	if (!isset($shapes[$target])) return "";
 	return "<svg class='rz-tab-icon' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8'"
 		." stroke-linecap='round' stroke-linejoin='round' aria-hidden='true' focusable='false'>{$shapes[$target]}</svg>";

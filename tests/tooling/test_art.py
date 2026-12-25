@@ -1,12 +1,14 @@
 """The game's original art in assets/ (Phase 5 task 5, docs/history/phase-5/PHASE5-TASK5-IMAGES-20261030.md).
 
 The art comes from the command chat with its SHA-256 checksums and is committed byte for byte: every file under
-assets/scenes/, assets/portraits/ and assets/icons/ must be one of the files below, unchanged (the creatures',
+assets/scenes/, assets/places/, assets/portraits/ and assets/icons/ must be one of the files below, unchanged (the creatures',
 masters', Green Dragon's and fallbacks' portraits: the ones assets/portraits/SHA256SUMS lists, batch 6). Every SVG under assets/ must stay a
 plain drawing (no script, no event attribute, no foreignObject, no href or other external reference), use only the art
 palette in docs/UI-DESIGN-SPEC.md, and stay under its folder's size limit (a scene 128 KB, a portrait 40 KB,
-everything else 16 KB). assets/LICENSE licenses exactly four folders and the game's
-four icon files under CC BY-SA 4.0 (assets/brand/ and the icon files since Phase 6 task 17).
+everything else 16 KB). The small pictures in assets/places/ are WebP, cut from the scenes (maintenance task 56), each of its
+size and under its limit. assets/LICENSE licenses exactly five folders and the game's
+four icon files under CC BY-SA 4.0 (assets/brand/ and the icon files since Phase 6 task 17, assets/places/ since maintenance
+task 56).
 
 Static: runs wherever the suite runs, with or without a supported PHP (Baseline integrity too).
 """
@@ -90,7 +92,38 @@ PORTRAIT_KIT = {
     'portraits/SHA256SUMS': '23097b1bc04438c13b6376fc39cf8543e96bc8556ea17ed95cc661bce445a21e',
     'portraits/creature/kit.json': 'a9055f530a98a749c4ffd0fb39b6fda0669270e2f21d6f85bfc7cc6dbff79b7c',
 }
+# Batch 8, the small pictures of the places (Jim, approved 2026-12-22; maintenance task 56), each cut from the scene of its name.
+PLACES = {
+    'places/armor.webp': '2bb014cedfa10d6450516e17541c1f0979b510721e71af9764a43c7dee3923db',
+    'places/bank.webp': '78803171f094f17782b20be2f501c0416b03467ad9cab1e04d20a9a6773ed7a6',
+    'places/clan.webp': 'b807322e613dcf6a2d8a8b857b3822df368501617367a31c7bcf49c44005bfb0',
+    'places/fields.webp': '00700dbc2ff896978c4df2ee21ced5922d896c7d4742ba6549e764240ee0b5b7',
+    'places/gallery.webp': 'e53737fb11f5339eeef9caad0ab22a9b5a6302b67cb55437443faa277cfb2016',
+    'places/gardens.webp': 'b55a0f8e525dd9a50516bed557e3fbfd92511e158cf88aa230d848d77c030297',
+    'places/gypsy.webp': '14084c8467d49b410707bbead6c83887f0822e1c27a9a99910daa4dc5e8fa0db',
+    'places/hats.webp': 'c97f985565304164e47a4b30acf45d07eca5e203e86d32b0a34e1ac9920d8ad5',
+    'places/healer.webp': '95d7320d8f97ae6ff4b04a13a2f56767d3456c1dd78528f875f4bc05d82016dd',
+    'places/inn.webp': '7c16582dcaaa24acaaf0f119b187686e17d242a82a80201f422e46c1b59c8ad0',
+    'places/lodge.webp': 'e71cd0b1252d89f8bb3560061d2ca73a840b27f49ec8979fb54d120da9b7a915',
+    'places/mercenarycamp.webp': '13a168aca38bf3b4aa140572a52a45b3a0802464989208e3605952b42c75c95c',
+    'places/rock.webp': 'ccfc4656b3d04d69cd95d4f38147178814197cdcb388371b84748f297ea5f6b1',
+    'places/stables.webp': 'da6927956cb8f236f19554b777eef444b1cbbea9a8601580d6962a2626678827',
+    'places/train.webp': 'c7450dac78349b25d03a35c7a9f1ddd62610b66d78eb60f79629325379b17689',
+    'places/travel.webp': '6de08c4caa39a7d8b15c8027eccd8b22cf6e76459867ff74406010db410f1745',
+    'places/weapons.webp': 'cffbc9504722bdb7d34d0cca338d171c8db9c86fe002d13e34adb33746e56367',
+}
+PLACE_SUMS = 'b3a172fc8728929f7034dd8b24b02c054ca91e5370e12607891c896e3ecca078'
+PLACE_SIZE_LIMIT = 20 * 1024
 SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
+
+
+def webp_size(data):
+    """A lossy WebP picture's width and height, from its first frame's header."""
+    if data[:4] != b'RIFF' or data[8:16] != b'WEBPVP8 ' or data[23:26] != b'\x9d\x01\x2a':
+        raise AssertionError('not a plain lossy WebP picture')
+    if int.from_bytes(data[4:8], 'little') + 8 != len(data):
+        raise AssertionError('something follows the picture')
+    return tuple(int.from_bytes(data[n:n + 2], 'little') & 0x3FFF for n in (26, 28))
 
 
 def portrait_sums():
@@ -172,6 +205,36 @@ class ArtTests(unittest.TestCase):
         readme = (ASSETS / 'README.md').read_text()
         self.assertEqual(CHECKSUMS, dict(re.findall(r'^\| `([a-z/]+\.svg)` \| `([0-9a-f]{64})` \|', readme, re.M)))
         self.assertEqual(PORTRAIT_KIT, dict(re.findall(r'^\| `(portraits/(?:SHA256SUMS|creature/kit\.json))` \| `([0-9a-f]{64})` \|', readme, re.M)))
+
+    def test_the_small_pictures_of_the_places(self):
+        """Maintenance task 56: seventeen, the ones supplied, 368 by 160, each cut from a scene that is there, inside it; the
+        README has each one's sum and its cut; and each is a place on the village's map."""
+        folder = ASSETS / 'places'
+        self.assertEqual(17, len(PLACES))
+        self.assertEqual(sorted([*PLACES, 'places/SHA256SUMS']), sorted(str(p.relative_to(ASSETS)) for p in folder.rglob('*') if p.is_file()))
+        self.assertEqual(PLACE_SUMS, hashlib.sha256((folder / 'SHA256SUMS').read_bytes()).hexdigest())
+        self.assertEqual({name.removeprefix('places/'): found for name, found in PLACES.items()},
+                         dict(reversed(line.split('  ')) for line in (folder / 'SHA256SUMS').read_text().splitlines()))
+        for name, expected in PLACES.items():
+            data = (ASSETS / name).read_bytes()
+            self.assertEqual(expected, hashlib.sha256(data).hexdigest(), name)
+            self.assertEqual((368, 160), webp_size(data), name)
+            self.assertLess(len(data), PLACE_SIZE_LIMIT, name)
+            self.assertIn('scenes/' + Path(name).stem + '.svg', CHECKSUMS)
+        readme = (ASSETS / 'README.md').read_text()
+        rows = re.findall(r'^\| `(places/[a-z]+\.webp)` \| `(scenes/[a-z]+\.svg)` \| (\d+) \| (\d+) \| (\d+) \| `([0-9a-f]{64})` \|$', readme, re.M)
+        self.assertEqual(PLACES, {name: found for name, _, _, _, _, found in rows})
+        for name, scene, left, top, width, _ in rows:
+            self.assertEqual(Path(name).stem, Path(scene).stem)
+            self.assertLessEqual(int(left) + int(width), 1200, name)
+            self.assertLessEqual(int(top) + int(width) * 160 / 368, 320, name)
+        self.assertIn(f'| `places/SHA256SUMS` | `{PLACE_SUMS}` |', readme)
+        art = (ROOT / 'src' / 'Ui' / 'Art.php').read_text()
+        self.assertIn('public const array SMALL_SIZE = [368, 160];', art)
+        block = re.search(r'const RESURRECTION_MAP_PLACES = \[(.*?)\];', (ROOT / 'lib' / 'village_map.php').read_text(), re.S).group(1)
+        pages = dict(re.findall(r"'([a-z]+\.php)' => '([a-z]+)'", art)) | {'runmodule.php?module=' + module: scene for module, scene in re.findall(r"'([a-z]+)' => '([a-z]+)'", art)}
+        leads = [re.sub(r'&op=.*|\?return=.*', '', link) for link in re.findall(r"^\t'([^']+)' =>", block, re.M)]
+        self.assertEqual(sorted(Path(name).stem for name in PLACES), sorted(pages[link] for link in leads))
 
     def test_every_icon_the_code_names_exists(self):
         # Phase 5 task 13: the names in Art::ICONS, and every label the panel and the phone header pass to
@@ -269,10 +332,11 @@ class ArtTests(unittest.TestCase):
         self.assertIn('Copyright (c) 2026 Jim Lunsford', license_text)
         self.assertIn('Creative Commons Attribution-ShareAlike 4.0 International', license_text)
         self.assertIn('Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0', license_text)
-        # The scope: the folders listed as covered, before "nothing else", are exactly these four (assets/brand/ since
-        # Phase 6 task 17, the icon's source), and the files exactly the game's four icon files.
+        # The scope: the folders listed as covered, before "nothing else", are exactly these five (assets/brand/ since
+        # Phase 6 task 17, the icon's source; assets/places/ since maintenance task 56), and the files exactly the game's four
+        # icon files.
         scope, _, excluded = license_text.partition('nothing else')
-        self.assertEqual(['assets/brand/', 'assets/icons/', 'assets/portraits/', 'assets/scenes/'],
+        self.assertEqual(['assets/brand/', 'assets/icons/', 'assets/places/', 'assets/portraits/', 'assets/scenes/'],
                          sorted(set(re.findall(r'assets/[a-z]+/', scope))))
         self.assertEqual(sorted(ICON_FILES), sorted(set(re.findall(r'(?<![/\w.-])((?:favicon|apple-touch-icon)\.[a-z]+)\b', scope))))
         for name in ICON_FILES:
@@ -284,7 +348,7 @@ class ArtTests(unittest.TestCase):
         for name in ('NOTICE', 'assets/README.md'):
             text = re.sub(r'\s+', ' ', (ROOT / name).read_text())
             self.assertIn('Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0', text, name)
-            for folder in ('scenes/', 'portraits/', 'icons/', 'brand/', *ICON_FILES):
+            for folder in ('scenes/', 'places/', 'portraits/', 'icons/', 'brand/', *ICON_FILES):
                 self.assertIn(folder, text, name)
 
 

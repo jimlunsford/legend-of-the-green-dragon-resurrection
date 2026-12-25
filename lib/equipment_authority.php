@@ -115,7 +115,7 @@ function resurrection_equipment_request(): int {
 function resurrection_equipment_refuse(int $status, string $message): never {
     global $session, $SCRIPT_NAME;
     $shop = ($SCRIPT_NAME ?? '') === 'armor.php' ? 'armor.php' : 'weapons.php';
-    $title = is_string($GLOBALS['texts']['title'] ?? null) ? $GLOBALS['texts']['title'] : ($shop === 'armor.php' ? 'Pegasus Armor' : "MightyE's Weapons");
+    $title = is_string($GLOBALS['texts']['title'] ?? null) ? $GLOBALS['texts']['title'] : ($shop === 'armor.php' ? 'Pegasus Armor' : "MightyE's Weaponry");
     resurrection_refuse_page($status, $message, $title, $message, !empty($session['user']['alive']) ? ['Return to the shop', $shop] : null);
 }
 

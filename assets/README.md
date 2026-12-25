@@ -4,13 +4,15 @@ The files the Resurrection UI serves as they are: its original art, its styleshe
 
 ## The art and its license
 
-The art is original SVG drawn by Claude for Phoenix 2:33 LLC and approved by Jim Lunsford. It is Copyright (c) 2026
+The art is original SVG drawn by Claude for Phoenix 2:33 LLC and approved by Jim Lunsford; the small pictures in `places/` are
+cut from its scenes. It is Copyright (c) 2026
 Jim Lunsford and licensed under the Creative Commons Attribution-ShareAlike 4.0 International license
 (CC BY-SA 4.0); the full text is in [`LICENSE`](LICENSE).
 
-The license covers exactly four folders and four files:
+The license covers exactly five folders and four files:
 
 - `scenes/`
+- `places/`: small pictures cut from the scenes (maintenance task 56)
 - `portraits/`
 - `icons/`
 - `brand/`: the source of the game's icon, the dragon eye (Phase 6 task 17)
@@ -29,9 +31,11 @@ Credit to use wherever the art is shown or shared outside the game:
 
 ```
 assets/
-  LICENSE                     CC BY-SA 4.0 for scenes/, portraits/, icons/, brand/ and the game's icon files
+  LICENSE                     CC BY-SA 4.0 for scenes/, places/, portraits/, icons/, brand/ and the game's icon files
   README.md                   this file
   scenes/<place>.svg          scene banners, 1200x320: 25 of them, batch 5
+  places/<scene>.webp         small pictures of the places on the village's map, 368x160: 17 of them, cut from the scenes, batch 8
+  places/SHA256SUMS           their SHA-256
   portraits/race/<race>.svg   race portraits, 200x240, batch 6: human, elf, dwarf, troll, unknown
   portraits/creature/<id>.svg            foe portraits, 200x240, batch 6: each seeded creature, by creatureid
   portraits/creature/green-dragon.svg    the Green Dragon
@@ -55,7 +59,8 @@ own scene with the `scene` hook), and the portrait by race (the race lowercased;
 `unknown`), and since Phase 5 task 13 the character panel's icons by name (`Art::icon()`: one of the 18 names of
 `Art::ICONS` or, since maintenance task 46, a mark of `Art::MARKS`, `mail` or `new`; otherwise nothing), and since Phase 5 task 14 a foe's portrait on its battle card (a seeded creature's by creatureid,
 a seeded master's by masterid, the Green Dragon's, a PvP victim's race portrait; any other creature the fallback of
-the type a module names with the `creatureportrait` hook, or `unknown`). `docs/UI-DESIGN-SPEC.md` has the image rules, the icon list and where each is used, the scene list with its mapping rules, and the art palette.
+the type a module names with the `creatureportrait` hook, or `unknown`). Since maintenance task 56 `Art::small()` gives the
+village's map a place's small picture, by the scene of the page its link leads to. `docs/UI-DESIGN-SPEC.md` has the image rules, the icon list and where each is used, the scene list with its mapping rules, and the art palette.
 
 ## Batch 1 (Phase 5 task 5)
 
@@ -158,7 +163,7 @@ To add a portrait or change one:
 drawing's title is its name, that no two portraits are the same drawing, and every foe portrait against
 `portraits/SHA256SUMS`.
 
-`tests/tooling/test_art.py` checks every file under `scenes/`, `portraits/` and `icons/` against these tables (the foe
+`tests/tooling/test_art.py` checks every file under `scenes/`, `places/`, `portraits/` and `icons/` against these tables (the foe
 portraits through `portraits/SHA256SUMS`).
 
 ## Batch 7 (maintenance task 46)
@@ -193,6 +198,37 @@ They use only colors already in the art palette. Each is under 16 KB.
 | `icons/torments.svg` | `958e361578b0d98f292f2f67d64aff4dd293d866ed4275aa4131391c8042ffe2` |
 | `icons/turns.svg` | `0cee35c9964740928d7cc83d9af5c29ec19a0570dfd5a86868728f5c59d38a30` |
 | `icons/weapon.svg` | `7517b8e1f7b992debf8aa6a4bdf0bceda9c6699b22ff8aaafd13b9ac8adffc61` |
+
+## Batch 8 (maintenance task 56)
+
+The small pictures of the places, approved by Jim on 2026-12-22: 17 WebP pictures, 368x160, each cut from the scene of the
+same name (batch 5) for a tile of the village's map. They are the scenes' art and under the same license. The table says where
+each was cut from its scene, which is 1200 by 320: left, top and width; the height is the width times 160 / 368. A scene that is
+redrawn needs its small picture cut again. Each is under 20 KB. `sha256sum -c SHA256SUMS`, in `places/`, checks them.
+
+| File | Cut from | Left | Top | Width | SHA-256 |
+|---|---|---|---|---|---|
+| `places/armor.webp` | `scenes/armor.svg` | 420 | 83 | 470 | `2bb014cedfa10d6450516e17541c1f0979b510721e71af9764a43c7dee3923db` |
+| `places/bank.webp` | `scenes/bank.svg` | 400 | 83 | 400 | `78803171f094f17782b20be2f501c0416b03467ad9cab1e04d20a9a6773ed7a6` |
+| `places/clan.webp` | `scenes/clan.svg` | 380 | 70 | 440 | `b807322e613dcf6a2d8a8b857b3822df368501617367a31c7bcf49c44005bfb0` |
+| `places/fields.webp` | `scenes/fields.svg` | 550 | 114 | 420 | `00700dbc2ff896978c4df2ee21ced5922d896c7d4742ba6549e764240ee0b5b7` |
+| `places/gallery.webp` | `scenes/gallery.svg` | 345 | 57 | 430 | `e53737fb11f5339eeef9caad0ab22a9b5a6302b67cb55437443faa277cfb2016` |
+| `places/gardens.webp` | `scenes/gardens.svg` | 490 | 78 | 400 | `b55a0f8e525dd9a50516bed557e3fbfd92511e158cf88aa230d848d77c030297` |
+| `places/gypsy.webp` | `scenes/gypsy.svg` | 400 | 68 | 400 | `14084c8467d49b410707bbead6c83887f0822e1c27a9a99910daa4dc5e8fa0db` |
+| `places/hats.webp` | `scenes/hats.svg` | 250 | 50 | 440 | `c97f985565304164e47a4b30acf45d07eca5e203e86d32b0a34e1ac9920d8ad5` |
+| `places/healer.webp` | `scenes/healer.svg` | 300 | 60 | 560 | `95d7320d8f97ae6ff4b04a13a2f56767d3456c1dd78528f875f4bc05d82016dd` |
+| `places/inn.webp` | `scenes/inn.svg` | 370 | 80 | 460 | `7c16582dcaaa24acaaf0f119b187686e17d242a82a80201f422e46c1b59c8ad0` |
+| `places/lodge.webp` | `scenes/lodge.svg` | 390 | 70 | 460 | `e71cd0b1252d89f8bb3560061d2ca73a840b27f49ec8979fb54d120da9b7a915` |
+| `places/mercenarycamp.webp` | `scenes/mercenarycamp.svg` | 270 | 95 | 460 | `13a168aca38bf3b4aa140572a52a45b3a0802464989208e3605952b42c75c95c` |
+| `places/rock.webp` | `scenes/rock.svg` | 330 | 59 | 560 | `ccfc4656b3d04d69cd95d4f38147178814197cdcb388371b84748f297ea5f6b1` |
+| `places/stables.webp` | `scenes/stables.svg` | 545 | 72 | 430 | `da6927956cb8f236f19554b777eef444b1cbbea9a8601580d6962a2626678827` |
+| `places/train.webp` | `scenes/train.svg` | 380 | 100 | 440 | `c7450dac78349b25d03a35c7a9f1ddd62610b66d78eb60f79629325379b17689` |
+| `places/travel.webp` | `scenes/travel.svg` | 300 | 60 | 560 | `6de08c4caa39a7d8b15c8027eccd8b22cf6e76459867ff74406010db410f1745` |
+| `places/weapons.webp` | `scenes/weapons.svg` | 500 | 78 | 400 | `cffbc9504722bdb7d34d0cca338d171c8db9c86fe002d13e34adb33746e56367` |
+
+| File | SHA-256 |
+|---|---|
+| `places/SHA256SUMS` | `b3a172fc8728929f7034dd8b24b02c054ca91e5370e12607891c896e3ecca078` |
 
 ## Adding or changing art
 

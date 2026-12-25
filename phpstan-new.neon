@@ -18,6 +18,7 @@ parameters:
         - lib/dragon_combat.php
         - lib/battle_view.php
         - lib/what_happened.php
+        - lib/village_map.php
         - lib/mail_view.php
         - lib/typed_editor.php
         - lib/darkhorse_game.php
@@ -89,6 +90,7 @@ parameters:
         - lib/battle-skills.php
         - lib/datetime.php
         - lib/sanitize.php
+        - lib/holiday_texts.php
         - lib/clan/func.php
         - lib/partner.php
         - lib/dragon_outcomes.php

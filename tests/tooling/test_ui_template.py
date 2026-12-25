@@ -381,8 +381,10 @@ class TemplateTests(unittest.TestCase):
         pageparts = (ROOT / 'lib' / 'pageparts.php').read_text(errors='replace')
         function = pageparts[pageparts.index('function resurrection_tabbar_html('):]
         function = function[:function.index('\n}\n')]
-        # The order of the page (Maintenance task 47; Character came before Talk).
-        self.assertEqual([('rz-nav', 'Go'), ('rz-talk', 'Talk'), ('rz-character', 'Character'), ('rz-more', 'More')],
+        # The order of the page (Maintenance task 47; Character came before Talk). In the village Go leads to the map its navs
+        # are (Maintenance task 56), and then not to a column.
+        self.assertIn('if (!empty($resurrection_nav_map)) $tabs["rz-map"] = "Go";\n\telseif ($navs) $tabs["rz-nav"] = "Go";', function)
+        self.assertEqual([('rz-map', 'Go'), ('rz-nav', 'Go'), ('rz-talk', 'Talk'), ('rz-character', 'Character'), ('rz-more', 'More')],
                          re.findall(r'\$tabs\["([a-z-]+)"\] = "([A-Za-z]+)";', function))
         # Go only with the nav column, Character only signed in, Talk only once commentary rendered, More always.
         self.assertIn('if ($navs) $tabs["rz-nav"] = "Go";', function)
@@ -397,6 +399,7 @@ class TemplateTests(unittest.TestCase):
         icons = pageparts[pageparts.index('function resurrection_tab_icon('):]
         icons = icons[:icons.index('\n}\n')]
         self.assertEqual(['rz-nav', 'rz-talk', 'rz-character', 'rz-more'], re.findall(r'"(rz-[a-z]+)" => "<', icons))
+        self.assertIn('$shapes["rz-map"] = $shapes["rz-nav"];', icons)
         style = r"width='(\d+)' height='(\d+)' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1\.8'\"?\s*\.?\"? stroke-linecap='round' stroke-linejoin='round' aria-hidden='true' focusable='false'"
         self.assertEqual([('22', '22')], re.findall(style, icons))
         control = pageparts[pageparts.index('function resurrection_header_icon('):] if 'function resurrection_header_icon(' in pageparts else pageparts

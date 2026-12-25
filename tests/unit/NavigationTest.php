@@ -189,6 +189,62 @@ final class NavigationTest extends TestCase
         self::assertSame(['F', 'Y'], array_column($this->items($page['html']), 'accesskey'));
     }
 
+    /**
+     * A page that asked for its navs as a map (maintenance task 56, the village): the same navs, built once and in their
+     * places, and handed over with their headings in place of the menu, whose rows they are byte for byte.
+     */
+    public function testNavsHandedOverForAMapAreTheMenusOwn(): void
+    {
+        $blocked = ['block' => ['bank.php', 'armor.php'], 'blockcat' => ['Help']];
+        foreach ([[], ['translator' => true], $blocked, ['leave' => true, 'location' => 'Degolburg'], ['leave' => true, 'location' => 'Degolburg', 'navad' => '<p>Ad</p>']] as $n => $more) {
+            $navs = [...self::NAVS, ['Return to the Lobby', 'clan.php'], ['A line'], ['`#Text`0 of a module', ''], ['<i>Raw</i>', '!!!addraw!!!', true]];
+            $menu = $this->render($navs, more: $more);
+            $page = $this->render($navs, more: $more + ['map' => true]);
+            foreach (['keys', 'accesskeys', 'allowednavs', 'script'] as $same) { self::assertSame($menu[$same], $page[$same], "$n $same"); }
+            self::assertNull($menu['map']);
+            $rows = '';
+            foreach ($page['map'] as $group) {
+                self::assertNotSame([], $group['navs']);
+                $rows .= $group['heading'] . implode('', array_column($group['navs'], 'row')) . "\n";
+                foreach ($group['navs'] as $entry) {
+                    if ($entry['made'] === null) {
+                        self::assertContains($entry['nav'][1], ['', '!!!addraw!!!']);
+                        continue;
+                    }
+                    $made = $entry['made'];
+                    self::assertStringContainsString('<a href="' . $made['link'] . '" ' . $made['accesskey'] . ' class="rz-navitem nav" ' . $made['popup'] . '><span class="rz-key" aria-hidden="true">' . $made['key'] . '</span><span class="rz-navlabel">' . $made['html'] . '</span></a>', $entry['row']);
+                    self::assertSame(isset($more['translator']), $made['button'] !== '' && str_starts_with($entry['row'], $made['button']));
+                }
+            }
+            // The page's one way out, the nearest place, stands beside the title; any other is on the map.
+            if (isset($more['leave'])) {
+                self::assertStringContainsString('aria-label="Return to the Lobby"', $page['wayout']);
+                self::assertStringNotContainsString('clan.php', $rows);
+                self::assertStringContainsString('village.php', $rows);
+                self::assertSame(isset($more['navad']), str_contains($page['html'], 'clan.php'));
+                self::assertStringNotContainsString('village.php', $page['html']);
+            } else {
+                self::assertSame('', $page['html']);
+                self::assertSame($menu['html'], $rows);
+            }
+            if ($more === $blocked) { self::assertDoesNotMatchRegularExpression('/bank\.php|armor\.php|Read the help/', $rows); }
+        }
+    }
+
+    /** The village's lines lose their colors by a list of the codes appoencode() makes a color of: the same ones. */
+    public function testTheVillageKnowsEveryColorCode(): void
+    {
+        $output = (string)file_get_contents(self::ROOT . '/lib/output.php');
+        self::assertSame(1, preg_match('/static \$colors = array\((.*?)\n\s*\);/s', $output, $colors));
+        self::assertGreaterThan(40, preg_match_all('/"(\\\\?.)" => "col[A-Za-z]+"/', $colors[1], $codes));
+        $map = (string)file_get_contents(self::ROOT . '/lib/village_map.php');
+        self::assertSame(1, preg_match("/const RESURRECTION_COLOR_CODES = '([^']+)';/", $map, $known));
+        $expected = array_map(static fn (string $code): string => substr($code, -1), $codes[1]);
+        $found = str_split($known[1]);
+        sort($expected); sort($found);
+        self::assertSame($expected, $found);
+    }
+
     public function testAPageWithNoNavHasNoNavColumn(): void
     {
         $navs = $this->render([['Forest', 'forest.php']]);
@@ -207,9 +263,9 @@ final class NavigationTest extends TestCase
      * @param list<list<mixed>>|null $navs
      * @return array{html: string, accesskeys: list<string>, keys: list<list<string>>|null, script: string|null, column: list<string>|null, allowednavs: list<string>, output: string}
      */
-    private function render(?array $navs = null, bool $translator = false, string $navad = ''): array
+    private function render(?array $navs = null, bool $translator = false, string $navad = '', array $more = []): array
     {
-        $input = json_encode(['translator' => $translator, 'translations' => self::TRANSLATIONS,
+        $input = json_encode($more + ['translator' => $translator, 'translations' => self::TRANSLATIONS,
             'navs' => $navs ?? self::NAVS, 'navad' => $navad], JSON_THROW_ON_ERROR);
         $process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', 'tests/fixtures/nav-render.php'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, (string)realpath(self::ROOT));
         self::assertIsResource($process);

@@ -14,7 +14,7 @@ tlschema("weapon");
 checkday();
 $tradeinvalue = round(($session['user']['weaponvalue']*.75),0);
 $basetext=array(
-	"title"			=>	"MightyE's Weapons",
+	"title"			=>	"MightyE's Weaponry",
 	"desc"			=>	array(
 		"`!MightyE `7stands behind a counter and appears to pay little attention to you as you enter, but you know from experience that he has his eye on every move you make.",
 		array("He may be a humble weapons merchant, but he still carries himself with the grace of a man who has used his weapons to kill mightier %s than you.`n`n",translate_inline($session['user']['sex']?"women":"men")),
