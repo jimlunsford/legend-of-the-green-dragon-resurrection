@@ -519,6 +519,8 @@ function page_footer($saveuser=true){
 	$session['output']=resurrection_done_note_strip($session['output']);
 	// A page that is never kept (account.php, Phase 6 task 13a): saveuser() keeps nothing, the earlier copy stays.
 	if (defined('RESURRECTION_NO_KEPT_PAGE')) $session['output']='';
+	// The copy is always valid text, as saveuser() stores it (Maintenance task 85).
+	$session['output']=mb_scrub($session['output'], 'UTF-8');
 	// The page a fight's form gave, told by its own bytes (Maintenance task 52).
 	if ($saveuser === true) resurrection_fight_form_page($session['output']);
 	// This session issued the page now kept, so a later replay never issues its actions afresh.

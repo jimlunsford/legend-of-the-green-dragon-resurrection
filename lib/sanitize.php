@@ -28,7 +28,8 @@ function comment_sanitize($in) {
 }
 
 function full_sanitize($in) {
-	$out = preg_replace("/[`]./", "", $in);
+	// A letter of two to four bytes (well formed UTF-8) is taken whole. Not the u flag: it gives null for a text that is not.
+	$out = preg_replace('/`(?:[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2}|.)/', "", $in);
 	return $out;
 }
 

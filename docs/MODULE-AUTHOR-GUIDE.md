@@ -181,9 +181,9 @@ classes the stylesheet styles, never inline style: no `style` attribute, no `<st
 `bgcolor` (the policy in section 4 blocks inline style).
 
 - Text goes through `output()` and `output_notl()`, which escape HTML and turn 1.1.2's color and format codes into
-  classes (`appoencode()`: `` `2 `` prints `.colDkGreen`, `` `^ `` prints `.colLtYellow`). Markup a module builds goes
-  through `rawoutput()`, and the module escapes every value in it (`resurrection_attribute_value()` or
-  `htmlspecialchars()`).
+  classes (`appoencode()`: `` `2 `` prints `.colDkGreen`, `` `^ `` prints `.colLtYellow`). A mark before a letter that is no
+  code shows both. Markup a module builds goes through `rawoutput()`, and the module escapes every value in it
+  (`resurrection_attribute_value()` or `htmlspecialchars()`).
 - Buttons: `class="button"`, or `resurrection_button_class()` (`resurrection_button_class(true)` gives the primary
   button, `.button` and `.rz-button-primary`).
 - Table rows as in 1.1.2: `.trhead`, `.trlight`, `.trdark`, `.trhilight`.

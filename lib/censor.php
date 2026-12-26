@@ -59,9 +59,11 @@ function soap($input,$debug=false,$skiphook=false){
 		}
 		$y = 0; //position within final output
 		$pad = '#@%$!';
+		$letter = '(?:[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})'; // of two to four bytes, well formed UTF-8
 		for ($x=0; $x<strlen($mix_mask); $x++){
 			while (substr($final_output,$y,1)=="`"){
-				$y+=2; //when encountering appo encoding, skip over it.
+				//when encountering appo encoding, skip over it: the mark and the character after it, a letter whole, as full_sanitize() does.
+				$y += 1 + (preg_match("/\\G$letter/", $final_output, $whole, 0, $y+1) ? strlen($whole[0]) : 1);
 			}
 			//this character should be masked out.
 			if (substr($mix_mask,$x,1)=="_"){
@@ -70,6 +72,14 @@ function soap($input,$debug=false,$skiphook=false){
 					substr($final_output,$y+1);
 			}
 			$y++;
+		}
+		// The mask covers a letter whole or not at all.
+		if ($final_output !== $input && preg_match_all("/$letter/", $input, $letters, PREG_OFFSET_CAPTURE)) {
+			foreach ($letters[0] as list($whole, $p)) {
+				$len = strlen($whole);
+				$now = substr($final_output,$p,$len);
+				if ($now !== $whole && strspn($now,$pad) < $len) $final_output = substr_replace($final_output, substr($pad.$pad,$p % strlen($pad),$len), $p, $len);
+			}
 		}
 		if ($session['user']['superuser'] & SU_EDIT_COMMENTS &&
 				$changed_content){
