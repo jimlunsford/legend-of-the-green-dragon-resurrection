@@ -180,6 +180,7 @@ pre { max-width: 100%; overflow-x: auto; }
 .rz-main-player > * { grid-column: 1 / -1; min-width: 0; }
 .rz-main-player > .rz-title { grid-column: 1; }
 .rz-main-player > .rz-wayout { grid-column: 2; }
+.rz-main-player > .rz-wayout-press > .rz-wayout { grid-column: 2; }
 /* Its place is its place in the source: the order the signed-out frame gives its nav column does not count here. */
 .rz-main-player > .rz-nav { order: 0; max-width: none; }
 @media (min-width: 901px) {
@@ -195,6 +196,7 @@ pre { max-width: 100%; overflow-x: auto; }
   .rz-main-menu > .rz-nav { grid-area: 1 / 1 / -1; align-self: start; }
   /* Here the way out is the menu's last row only. */
   .rz-main-menu > .rz-wayout { display: none; }
+  .rz-main-menu > .rz-wayout-press { display: none; }
 }
 @media (min-width: 901px) and (max-width: 1151px) { .rz-main-menu { flex-basis: 100%; } }
 
@@ -205,6 +207,7 @@ pre { max-width: 100%; overflow-x: auto; }
 .rz-main-way > * { grid-column: 1 / -1; min-width: 0; }
 .rz-main-way > .rz-title { grid-column: 1; overflow-wrap: anywhere; }
 .rz-main-way > .rz-wayout { grid-column: 2; }
+.rz-main-way > .rz-wayout-press > .rz-wayout { grid-column: 2; }
 
 /* The way out beside the title: a 44px outlined control, as the header's are, with a chevron before its place. */
 .rz-wayout {
@@ -224,6 +227,8 @@ pre { max-width: 100%; overflow-x: auto; }
   text-decoration: none;
 }
 .rz-wayout:hover { border-color: var(--accent); color: var(--accent-hover); }
+/* One that is a press (maintenance task 65) is the same control: a button keeps none of its own look. */
+button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: inherit; background: transparent; cursor: pointer; }
 .rz-wayout-icon { flex: none; }
 .rz-wayout-label { min-width: 0; overflow-wrap: anywhere; }
 
@@ -2199,6 +2204,81 @@ a.hotmotd { color: var(--accent); }
 }
 
 /*
+  The Dark Horse Tavern (Maintenance task 65, lib/darkhorse_view.php). The room's doors over its story; the old man's games
+  as rows; the table of a game of dice, the pair of the stones, the pot of five sixes and the box for a bet, with the strip
+  for a picture; and what the barman knows. A die is drawn here, a six of five ringed as well as gilded.
+*/
+.rz-tavern-doors { margin: 0 0 20px; padding: 0; list-style: none; font-family: var(--font-ui); }
+.rz-content .rz-tavern-doors a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--touch-target); box-sizing: border-box; padding: 16px 0; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.rz-tavern-doors a > span:first-child { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.rz-tavern-doors b { color: var(--accent); font-size: 18px; font-weight: var(--weight-ui-bold); line-height: 1.3; }
+.rz-tavern-doors small { color: var(--muted); font-size: 15px; line-height: 1.4; }
+.rz-content .rz-tavern-doors a:hover b, .rz-content .rz-tavern-doors a:focus-visible b { color: var(--accent-hover); text-decoration: underline; }
+.rz-tavern-games { margin-bottom: 20px; }
+.rz-tavern-games .rz-ware { padding: 12px 0; }
+.rz-tavern-games .rz-ware-text p { color: var(--text); }
+.rz-content .rz-tavern-games .button { min-width: 156px; }
+.rz-main-player:has(.rz-tavern-game) > .rz-scene { height: var(--scene-height-fight-phone); }
+.rz-dicetable { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 12px; font-family: var(--font-ui); }
+.rz-seat { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; padding: 20px 12px; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-control); text-align: center; overflow-wrap: anywhere; }
+.rz-seat-you { border-color: var(--accent); }
+.rz-seat p { margin: 0; }
+.rz-seat b, .rz-seat span { display: block; }
+.rz-seat b { font-size: 18px; }
+.rz-seat p span { color: var(--muted); font-size: 15px; }
+.rz-die { flex: none; width: 88px; height: 88px; }
+.rz-die-face { fill: var(--text); stroke: var(--border); stroke-width: 3; }
+.rz-die-mine .rz-die-face, .rz-die-six .rz-die-face { stroke: var(--accent); }
+.rz-die-pip { fill: var(--ground); }
+.rz-nodie { display: grid; place-items: center; width: 88px; height: 88px; box-sizing: border-box; border: 2px dashed var(--input-border); border-radius: 14px; color: var(--muted); font-size: 36px; }
+.rz-stake { margin: 0 0 16px; font-family: var(--font-ui); font-size: 17px; text-align: center; }
+.rz-tavern-choices { margin: 0 0 16px; }
+.rz-bet { max-width: 520px; margin: 0 0 16px; font-family: var(--font-ui); }
+/* The button that keeps Enter from choosing a side is never shown: the buttons' own display would show it. */
+.rz-bet > button[hidden] { display: none; }
+.rz-bet-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 6px; }
+.rz-bet-head label { font-weight: var(--weight-ui-bold); }
+.rz-bet-head span { color: var(--muted); }
+.rz-bet-row { display: flex; align-items: stretch; gap: 8px; }
+.rz-content .rz-bet-row input { flex: 1 1 0; min-width: 0; min-height: 48px; box-sizing: border-box; margin: 0; }
+.rz-content .rz-bet-row .button { flex: none; min-width: 104px; min-height: 48px; margin: 0; }
+.rz-content .rz-bet-row input[aria-invalid="true"] { border-color: var(--damage); }
+.rz-bet-why { margin: 6px 0 0; color: var(--damage); font-size: 15px; line-height: 1.4; }
+.rz-bet > .rz-fightbar.rz-cavebar { margin-top: 12px; }
+.rz-stones { display: grid; justify-items: center; gap: 10px; margin: 0 0 16px; padding: 20px 12px; background: var(--raised); border-radius: var(--radius-control); font-family: var(--font-ui); text-align: center; }
+.rz-stones p { margin: 0; font-size: 18px; }
+.rz-stones > div { display: flex; gap: 16px; }
+.rz-stone { display: grid; place-items: center; width: 72px; height: 60px; border-radius: 50% 46% 52% 48%; color: var(--ground); font-size: 14px; font-weight: var(--weight-ui-bold); }
+.rz-stone-red { background: var(--damage); }
+.rz-stone-blue { background: var(--magic); }
+.rz-facts.rz-facts-three { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
+.rz-fivedice { display: grid; grid-template-columns: repeat(5, minmax(0, 72px)); justify-content: center; gap: 12px; margin: 0 0 16px; }
+.rz-fivedice .rz-die { width: 100%; height: auto; }
+.rz-fivedice .rz-die-six { border-radius: 14px; outline: 3px solid var(--accent); outline-offset: 2px; }
+.rz-pot { margin: 0 0 12px; font-family: var(--font-ui); font-size: var(--size-ui); text-align: center; }
+.rz-pot b { display: block; color: var(--accent); font-size: 40px; font-weight: var(--weight-ui-bold); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.rz-pot-short { margin: 0 0 16px; }
+.rz-tavern-else { margin-top: 16px; }
+.rz-enemy-find { margin-bottom: 16px; }
+/* A found name keeps its words whole: where the row is narrow, "Ask" wraps under it. */
+.rz-tavern-people .rz-who-text { flex-basis: 128px; }
+.rz-tavern-joke { margin: 0 0 16px; padding: 0; list-style: none; font-family: var(--font-ui); line-height: 1.6; }
+.rz-content .rz-also .rz-navpress > button { display: flex; align-items: center; min-height: var(--touch-target); box-sizing: border-box; margin: 0; padding: 0 12px; background: transparent; border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); font-family: var(--font-ui); font-size: 15px; font-weight: var(--weight-ui); text-align: left; cursor: pointer; }
+.rz-content .rz-also .rz-navpress > button:hover { border-color: var(--accent); color: var(--accent-hover); }
+.rz-content .rz-also-two .rz-navpress > button { gap: 8px; width: 100%; }
+.rz-event-over ~ .rz-also .rz-navpress > button { border-color: var(--border); }
+@media (min-width: 601px) { .rz-main-player:has(.rz-tavern-game) > .rz-scene { height: var(--scene-height-fight); } }
+/* A low window: the game's table and the stones close up, so that what to press, and at a game's end the answer, stay on the first screen. */
+@media (min-width: 601px) and (max-height: 700px) {
+  .rz-seat { gap: 8px; padding: 10px 12px; }
+  .rz-die, .rz-nodie { width: 72px; height: 72px; }
+  .rz-stones { gap: 4px; margin-bottom: 8px; padding: 8px 12px; }
+  .rz-stone { height: 48px; }
+  .rz-stones + .rz-facts-three { margin-bottom: 8px; }
+  .rz-facts-three > div { padding: 8px 14px; }
+}
+
+/*
   Below --breakpoint-stack (900px) each column takes the full width, in the phone's order (Phase 5 task 8): the page's
   content first, then its navs, then the character panel. On a signed-in player's page (Maintenance task 47) the navs
   are inside the main part, before the story, in the source's own order. Elsewhere (signed out) the order is CSS only:
@@ -2299,6 +2379,14 @@ a.hotmotd { color: var(--accent); }
   .rz-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rz-facts > div { padding: 10px 12px; }
   .rz-facts dd { font-size: 18px; }
+  /* The Dark Horse (maintenance task 65): the doors' key badges go with the keys, and the old man's buttons are narrow. */
+  .rz-tavern-doors .rz-key, .rz-bet .rz-key { display: none; }
+  /* "You set the bet" on one line, as drawn: a step above the shops' narrower button further down. */
+  .rz-content .rz-tavern-games .rz-ware .button { min-width: 128px; }
+  .rz-seat { gap: 8px; padding: 14px 4px; }
+  .rz-seat p span { font-size: 14px; }
+  .rz-fivedice { gap: 10px; }
+  .rz-content .rz-also .rz-navpress > button { justify-content: center; width: 100%; padding: 0 6px; text-align: center; }
   .rz-lately > li { grid-template-columns: minmax(0, 1fr); }
   .rz-lately-day:empty { display: none; }
   /* A page with much above what there is to press (Maintenance task 62). */

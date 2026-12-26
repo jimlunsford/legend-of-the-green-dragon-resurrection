@@ -80,8 +80,9 @@ function handle_event($location, $baseLink=false, $needHeader=false)
 			}, static fn (): string => ''));
 		}
 		// The bundled events that tell a story have titles of their own, and their ends say what they are (maintenance task
-		// 64); a host's event, the Dark Horse, and gold or a gem that waits keep this line.
-		if (!$secured || (resurrection_event_found($module) && $drawn)) output("`^`c`bSomething Special!`c`b`0");
+		// 64), as the Dark Horse Tavern's pages do (maintenance task 65); a host's event, and gold or a gem that waits, keep
+		// this line.
+		if ((!$secured && $module !== 'darkhorse') || (resurrection_event_found($module) && $drawn)) output("`^`c`bSomething Special!`c`b`0");
 		if (strchr($specialinc, ":")) {
 			//$array = split(":", $specialinc);
 			$array = explode(":", $specialinc);

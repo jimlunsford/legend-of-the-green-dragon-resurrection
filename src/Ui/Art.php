@@ -43,11 +43,15 @@ final class Art
     /**
      * Bundled module => scene, for the module's own pages (runmodule.php): the modules whose pages happen in a place
      * with a scene. Every other module's page shows the fallback; a third-party module names its own scene through the
-     * `scene` hook. The forest specials need no entry: they run inside forest.php.
+     * `scene` hook. The forest specials need no entry: they run inside forest.php. The Dark Horse's ride and games have
+     * pages of their own.
      */
     public const array MODULES = [
         'cedrikspotions' => 'inn', 'dag' => 'inn', 'drinks' => 'inn', 'lovers' => 'inn', 'sethsong' => 'inn',
         'crazyaudrey' => 'village', 'gallery' => 'gallery', 'haberdasher' => 'hats', 'outhouse' => 'forest',
+        // The Dark Horse Tavern's ride in and its games' pages are in the forest; on the road a page names the road's scene
+        // itself (maintenance task 65).
+        'darkhorse' => 'forest', 'game_dice' => 'forest', 'game_stones' => 'forest', 'game_fivesix' => 'forest',
         // Multiple Cities' travel page; its road pages ask for the road's scene through the module's `scene` hook.
         'cities' => 'travel',
     ];

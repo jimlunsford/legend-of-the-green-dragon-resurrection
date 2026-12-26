@@ -26,7 +26,8 @@ const RESURRECTION_EVENT_NUMBERS = [
 
 /**
  * page_header() for a page on which an event may stand: the title of the event that waits, or that a developer's trigger
- * starts in this request, when it has a page of its own; else $title, a host's event's too.
+ * starts in this request, when it has a page of its own, the Dark Horse Tavern's among them (resurrection_darkhorse_header());
+ * else $title, a host's event's too.
  */
 function resurrection_event_header(string $title, ?string $event = null): void {
     global $session;
@@ -36,6 +37,12 @@ function resurrection_event_header(string $title, ?string $event = null): void {
         if (is_string($trigger) && $trigger !== '' && ($session['user']['superuser'] & SU_DEVELOPER)) $event = str_replace('-', ':', $trigger);
     }
     $module = str_starts_with($event, 'module:') ? explode(':', $event)[1] : '';
+    // The Dark Horse Tavern's pages have titles of their own (maintenance task 65).
+    if ($module === 'darkhorse' && is_module_active('darkhorse')) {
+        require_once __DIR__ . '/darkhorse_view.php';
+        resurrection_darkhorse_header($title);
+        return;
+    }
     if (!isset(RESURRECTION_EVENT_TITLES[$module])) {
         page_header($title);
         return;
@@ -258,8 +265,8 @@ function resurrection_event_ends(string $headline, array $lines, bool $lost = fa
  * spends it and the first press works whatever else the page changed; or a link, where `go` says that it changes nothing.
  * The addresses are allowed here and now: handle_event() asks whether the page has a way on before the buttons are made.
  *
- * @param list<array{url: string, label: string, note: string, key: string, go?: bool}> $ways `label` in English, `note`
- *        already translated
+ * @param list<array{url: string, label: string, note: string, key: string, go?: bool, fields?: string}> $ways `label` in
+ *        English, `note` already translated, `fields` HTML that goes with the form
  * @param callable(): string $context
  */
 function resurrection_event_bar(array $ways, string $scope, callable $context): string {
@@ -296,7 +303,7 @@ function resurrection_event_bar(array $ways, string $scope, callable $context): 
             // The rest of the page stands without it.
             catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); continue; }
             $label = $way['note'] === '' ? '' : ' aria-label="' . htmlspecialchars(resurrection_dead_label($way['label'], $way['note']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
-            $html .= '<form method="POST" action="' . $url . '">' . resurrection_action_fields($scope, $bound)
+            $html .= '<form method="POST" action="' . $url . '">' . resurrection_action_fields($scope, $bound) . ($way['fields'] ?? '')
                 . '<button class="' . $class . '"' . resurrection_button_key($way['key']) . resurrection_button_once() . $label . '>' . $words . '</button></form>';
         }
         return $html === '' ? '' : '<div class="rz-fightbar rz-cavebar">' . $html . '</div>';

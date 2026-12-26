@@ -235,6 +235,10 @@ is never shown.
 
 A staff page has no way out beside its title: its navigation is the staff shell's, below.
 
+A way out can be a press (maintenance task 65): name its address to `resurrection_nav_press()` as well ("A menu row that
+is a press", below). Where the page may be shown in a host's older template, which has no control beside the title, add
+the link with `addnav()` before you call `resurrection_way_out()`, so that it is a row of the menu there.
+
 A signed-out page (one that allows anonymous visitors) shows a way out only when it names one with
 `resurrection_way_out()` and has no other link (maintenance task 49): the control then stands beside the title at every
 width and the page has no menu. With any other link, or without the call, a signed-out page is as it was. The words are
@@ -490,6 +494,13 @@ A module that gives a village its own words (`villagetext`) writes them as befor
 the time and the name keep the color you give them. A first line of `text` that is the page's title word for word is not said
 twice. `talk` leads to a talk that has a heading of its own, so its last colon shows as a period.
 
+### A game at the Dark Horse
+
+A game your module adds under the old man's "Old Man" heading (the `darkhorsegame` hook, unchanged) is a row on his page
+since maintenance task 65, beside the bundled games: your link's words, and "Play". Its page is your own, as before.
+While a bundled game holds a bet, the old man asks about it before anything else, so a player with gold on the table does
+not reach your row's page from his.
+
 ### A menu row that is a press
 
 Since maintenance task 64 a link your module adds can be a press: one tap does it, with no page between that asks. Add the link
@@ -505,7 +516,8 @@ It works in the menu, in the inn's one group, on the map, on a phone, in a host'
   lock in `resurrection_player_mutation()`: the price, the limit, whether it may happen at all (section 5).
 - **By a GET** the same address must change nothing: show what the press would do, with a button. An old link and a refused press
   lead there.
-- A link that opens a popup, and one the page shows as its way out ("Return to ..."), cannot be a press.
+- A link that opens a popup cannot be a press. One the page shows as its way out ("Return to ...") can, since maintenance
+  task 65: the control beside the title is then the same form with a button.
 
 ```php
 <?php

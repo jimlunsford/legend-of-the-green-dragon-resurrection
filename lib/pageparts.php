@@ -2113,10 +2113,23 @@ function resurrection_wayout_menu($navs, $leave, $ad){
 		$title = templatereplace("wayout", array("link"=>$way['nav']['link'], "accesskey"=>$alone ? $way['nav']['accesskey'] : "",
 			"name"=>htmlspecialchars($name, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"),
 			"label"=>htmlspecialchars($label, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8")));
+		if (($way['nav']['press'] ?? '') !== '') $title = resurrection_wayout_press($title, $way['nav'], $alone);
 		$rows .= "<div class=\"rz-navout\">".(count($leave) == 1 ? $head : "").$way['row']."</div>\n";
 	}
 	if ($alone) return array("", $title);
 	return array($navs.(count($leave) == 1 ? "" : $head).$rows, $title);
+}
+
+/**
+ * A way out that is a press (resurrection_nav_press(), maintenance task 65), beside the title: the template's own part with
+ * its link made a form with a button, as a row of the menu is (resurrection_nav_press_row()). The class on the form is what
+ * the stylesheet places it by, as it places a link. Its key stays with the menu's row where there is one.
+ *
+ * @param array<string, string> $made what private_addnav() left of the nav
+ */
+function resurrection_wayout_press(string $title, array $made, bool $alone): string {
+	if (!$alone) $made['accesskey'] = ' data-rz-nav'.resurrection_button_once();
+	return str_replace('class="rz-navpress"', 'class="rz-navpress rz-wayout-press"', resurrection_nav_press_row($title, $made));
 }
 
 /**

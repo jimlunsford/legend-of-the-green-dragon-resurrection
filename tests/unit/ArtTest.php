@@ -175,6 +175,9 @@ final class ArtTest extends TestCase
         'gallery' => 'gallery',
         // Multiple Cities (maintenance task 44): its travel page's scene; a road page asks for the road's through the hook.
         'cities' => 'travel',
+        // The Dark Horse Tavern's ride in and its games (maintenance task 65): in the forest; on the road each page names the
+        // road's scene itself.
+        'darkhorse' => 'forest', 'game_dice' => 'forest', 'game_fivesix' => 'forest', 'game_stones' => 'forest',
     ];
 
     /**
@@ -183,7 +186,7 @@ final class ArtTest extends TestCase
      * on (ModuleCriersBoardTest).
      */
     private const array FALLBACK_MODULES = [
-        'criersboard', 'darkhorse', 'game_dice', 'game_fivesix', 'game_stones', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
+        'criersboard', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
         'goldmine', 'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'specialtydarkarts', 'specialtymysticpower',
         'specialtythiefskills',
     ];

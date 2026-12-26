@@ -25,7 +25,9 @@ approved by Jim on 2026-12-22 (maintenance task 56), marked the same way. The sh
 the question before a sale or a trade and the four shop pages are approved by Jim on 2026-12-22 (maintenance task 58), marked
 the same way. The bank, Send Gold, the loan and Dag are approved by Jim on 2026-12-22, and the bank after a press and who gets
 the gold on 2026-12-23 (maintenance task 59), marked the same way. The inn, the barkeep, the elixirs and a room are approved
-by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 60), marked the same way.
+by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 60), marked the same way. The Dark Horse
+Tavern, the old man and his three games, the barman and a way out that is a press are approved by Jim on 2026-12-22
+(maintenance task 65), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -570,6 +572,10 @@ query, so the template writes the two breakpoints as literals equal to these tok
     came". Of several, the nearest place wins: anything before the village (`village.php`, or the player's own location
     by name) and the Shades; of two equally near, the one added last. A page or a module can name another with
     `resurrection_way_out()`. The village, a fight and a new day have none.
+  - **A way out that is a press** (approved by Jim on 2026-12-22, maintenance task 65; before: a way out was always a link).
+    A nav named to `resurrection_nav_press()` that is also the way out is a form with a button beside the title, sent once,
+    and stands and looks as the link does, in a host's older template and the safe frame too, with no script. Where the
+    way out is also the menu's only row, the menu is not drawn for it.
   - **What it says.** The text without "Return to" or "Back to", its first letter capital ("The Forest"); "Return whence
     you came" is "Back". A translated text shows whole. Its accessible name is always the nav's full text.
   - **Where.** To `--breakpoint-stack` it is beside the title, and that one row is not in the menu, nor its heading when
@@ -1640,7 +1646,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     printed before it, the line of a drunk player who sobers up or a `forestsearch` hook's words, stands on top of that page in its
     own colors (`.rz-event-heard`; before: on the page that went). Gold and a gem have no page: the search's own answer is their end.
   - **Its title** is its own: "A Fairy", "Foilwench's Hut", "A Glowing Stream", "An Old Mine", "Crazy Audrey" (before: "The Forest",
-    or the road's), and "Something Special!" is gone from it. A host's own event and the Dark Horse keep the old title and that line.
+    or the road's), and "Something Special!" is gone from it. A host's own event keeps the old title and that line; so did the
+    Dark Horse until maintenance task 65 (below).
   - **The story**, whole, in paragraphs of `--text` (`.rz-tale.rz-cavetale`; before: magenta, green, aqua or yellow as 1.1.2 coded
     it); a name keeps its own color, and Audrey's verses keep their lines.
   - **Two presses** under it, side by side, the first gold; at 600 and below, on a screen 480px high or more, over the tab bar where
@@ -1713,6 +1720,57 @@ query, so the template writes the two breakpoints as literals equal to these tok
   look, its words, its place and its key, and is a form with a button (`form.rz-navpress`), sent once, with a one-use token; its key is
   a `press` in the page's key map. It has its place in the inn's one group, on the map, on a phone's Go tab, in a host's older template
   and in the safe frame, with the translator's link right before it, and it works with no script.
+- **The Dark Horse** (approved by Jim on 2026-12-22, maintenance task 65; `modules/darkhorse.php`, `lib/darkhorse_view.php`;
+  before: the pages under "Something Special!" with the tavern's name under it, the story in color in a gray block, and every
+  choice a row of the menu). The markup is code's, not the template's. The game's lines of story, talk and joke are all
+  there, in `--text`; a name keeps its own color. No number, chance, roll, stake or payout changed.
+  - **Title**: the tavern's name, as the host has it, outside and in the room; "The Old Man", "The Tables", "Ask About an
+    Enemy", "Learn About Colors" on the pages inside. No "Something Special!" (before: it, and the forest's title).
+  - **Outside**: the story, then "Enter the Tavern" (gold, E), a link, and "Leave This Place" (L), one press.
+  - **The room**: the doors as rows (`.rz-tavern-doors`, each a name over a line, with its key), then the story. "Play the
+    Old Man" over the games that are on ("Dice, stones, or five sixes, for your gold") or "Your 200 gold is on the table"
+    (P); "Ask About an Enemy" over "The barman knows. 100 gold a name" (A); "Learn About Colors" over "For your name and what
+    you say" (C); "Read the Tables" over "What others carved, and room for yours" (R), gone where the `blockcommentarea` hook
+    blocks the talk. No menu. "The Forest" beside the title leaves in one press (on the road, "The Road"), and the page after
+    says "The Mist Clears" with the game's words over the searches, or over "Continue your journey" on the road.
+  - **"Take your Pony to Dark Horse Tavern"** is itself the press and the answer is the room. Its address by GET keeps the
+    question and its button, with a way back to the forest.
+  - **The tables**: the talk as task 55 draws it, both lines, "The Tavern" beside the title. Every page inside has it.
+  - **The old man**: a row for each game, then the story (the shops' row, `.rz-wares.rz-tavern-games`): "Dice" and "Stones"
+    with "Play" over "You set the bet", "Five Sixes" with the pot in its line and "Play" over its price. A game a host's
+    module adds under "Old Man" has a row too, with its link's words and "Play". The `darkhorsegame` hook is asked as
+    before; its links are drawn in the page (`resurrection_inn_pulled()`).
+  - **A bet on the table** (another game opened, or leaving): "You have 200 gold on the table. Walk away now, and the old
+    man keeps it.", then "Back to the Game" (gold, B) and "Walk Away" over "Lose your 200 gold" (W).
+  - **The games** have their own pages: the fight's strip for a picture (the road's scene there), "The Tavern" beside the
+    title, the game first, then what to press, then the words, and "Other Games" (O) as a quiet link. On a phone two
+    choices stand where Fight and Run do (`.rz-fightbar.rz-cavebar`, 600 and below on a screen 480px high or more).
+  - **The bet** (`.rz-bet`): "Your Bet" with "You have 1,000 gold" beside it, a box with number keys. A bet he cannot take
+    is answered on the game's own page, with the box, what was typed and why, with status 400: "How much do you bet?" for
+    nothing, zero or a word; his words about the coin purse for more than the player has; "Empty?!?!" in place of the box
+    for no gold.
+  - **Dice**: two dice (`.rz-dicetable`), each read as its number: yours "You rolled 4" over "First roll of three", his
+    "Waits for you". Under them "For 200 gold", "Keep the 4" (gold, K) and "Roll Again" (R; not after the third roll), then
+    1.1.2's lines. At the end both dice and how many rolls he took, the answer "You Beat the Old Man!", "The Old Man Wins"
+    or "A Tie" with "+200 gold", "-200 gold" or "Your bet comes back", the next bet with the last in the box, then every roll
+    of his as 1.1.2 told it.
+  - **Stones**: his rules, the box, and "Like Pairs" over "Same colors are yours" (L) and "Unlike Pairs" over "Different
+    colors are yours" (U): one press picks the side, bets and draws the first pair. Then the pair, its colors in words and
+    "A like pair. Yours." (`.rz-stones`), three tiles (your stones, his, "In the bag: 4 red, 8 blue"), the stake, "Draw the
+    Next Pair" (D) and 1.1.2's four lines. The last pair ends the game at once. A game stored before with nothing left to
+    draw has "See Who Won" (W). The end has the dice's three headlines with 1.1.2's words.
+  - **Five sixes**: the pot large (`.rz-pot`), "Roll the Dice" over its price (R), then 1.1.2's talk. After a roll: five dice
+    (`.rz-fivedice`, a six marked by its ring as well as its color), "Five Sixes!", "Four Sixes!" or "Three Sixes!" with
+    what he hands you, or "Not Enough!" in red with the price lost, his words, the pot now and the button again. A purse
+    that is short says how short in the button's place; the day's rolls used up says come back tomorrow there.
+  - **The barman**: his greeting over a box, "Name" and "Find". Who he found, a row each (`lib/player_row.php`'s), "Level 15
+    Dwarf", with "Ask" over "100 gold": one press. What he tells: portrait, name, "Level 9 Elf" and six tiles (hit points,
+    gold on hand, attack, defense, weapon, armor), then the box again under "Ask About Someone Else". Under 100 gold the
+    button works, and the joke is whole and free.
+  - **Colors**: Cedrik's page's shape (tiles of the codes, a box, "Try"), with the barman's words.
+  - **The first screen.** At 390 by 844, above the tabs: the room's four doors, the old man's first two games, both dice
+    with the stake and both buttons, both dice with the whole answer at the end, the pair with its tiles and button, the
+    five dice with the headline, and the enemy's name and six tiles. At 1280 by 650 the same, but three of the doors.
 
 ### One template (Phase 5 task 15)
 

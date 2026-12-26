@@ -349,7 +349,10 @@ class ForestPageHttpTests(unittest.TestCase):
         # An event that is open: its own page in the forest, and the healer's page without them.
         self.query("UPDATE modules SET active=1 WHERE modulename='darkhorse'")
         self.put(client.acctid, badguy='', specialinc='module:darkhorse')
-        self.assertIn('Something Special!', said(none(self.show(client, 'forest.php'))))
+        # The tavern's own title, its name, in place of "Something Special!" (maintenance task 65).
+        tavern = said(none(self.show(client, 'forest.php'), 'Dark Horse Tavern'))
+        self.assertIn('A cluster of trees nearby looks familiar', tavern)
+        self.assertNotIn('Something Special!', tavern)
         self.put(client.acctid, specialinc='module:darkhorse')
         self.assertIn('You think you had best leave.', said(none(self.show(client, 'healer.php'), "Healer's Hut")))
         # A buff list the search refuses: each effect is one the game knows, and the two together leave less than no attack.

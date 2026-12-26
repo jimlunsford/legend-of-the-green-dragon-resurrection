@@ -281,6 +281,35 @@ final class NavigationTest extends TestCase
         self::assertStringNotContainsString('<form', $page['html']);
     }
 
+    /**
+     * The way out beside the title that is a press (maintenance task 65): the template's own part with a button in its form in
+     * place of the link, with the same class, name, picture and words, in the game's template and in the safe frame. With no
+     * other link it has the key; with one, the menu's row keeps it.
+     */
+    public function testAWayOutThatIsAPressIsTheSameControlAsAForm(): void
+    {
+        $press = ['forest.php?op=leave', 'fixture-scope', 'bound'];
+        $wayout = ['leave' => true, 'wayout' => ['forest.php?op=leave', 'The Forest']];
+        foreach ([[], ['waypart' => \Resurrection\Ui\SafeFrame::parts()['wayout']]] as $n => $part) {
+            foreach ([[['Go'], ['The Forest', 'forest.php?op=leave']], [['Go'], ['Stay', 'stay.php'], ['The Forest', 'forest.php?op=leave']]] as $navs) {
+                $alone = count($navs) === 2;
+                $was = $this->render($navs, more: $part + $wayout);
+                $page = $this->render($navs, more: $part + $wayout + ['presses' => [$press]]);
+                $token = $page['actions']['fixture-scope']['token'];
+                self::assertSame($this->timeless($was['allowednavs']), $this->timeless($page['allowednavs']), "$n");
+                self::assertMatchesRegularExpression('~\A<form method="POST" action="forest\.php\?op=leave&amp;c=7" class="rz-navpress rz-wayout-press"><input type="hidden" name="csrf_token" value="[a-f0-9]{64}">'
+                    . '<input type="hidden" name="action_token" value="' . $token . '"><button type="submit" class="rz-wayout"[^>]*>(.*?)</button></form>\s*\z~s', $this->timeless($page['wayout']), "$n");
+                self::assertStringNotContainsString('href', $page['wayout']);
+                self::assertStringContainsString('aria-label="The Forest"', $page['wayout']);
+                // The same picture and words as the link's.
+                $inside = static fn (string $html): string => (string)preg_replace('~\A.*?<svg~s', '<svg', (string)preg_replace('~</(?:a|button)>(?:</form>)?\s*\z~', '', $html));
+                self::assertSame($inside($was['wayout']), $inside($page['wayout']), "$n");
+                self::assertSame($alone, str_contains($page['wayout'], 'data-rz-key="'), "$n key");
+                self::assertStringContainsString('data-rz-once', $page['wayout']);
+            }
+        }
+    }
+
     /** The village's lines lose their colors by a list of the codes appoencode() makes a color of: the same ones. */
     public function testTheVillageKnowsEveryColorCode(): void
     {

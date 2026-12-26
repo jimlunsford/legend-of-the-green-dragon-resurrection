@@ -30,6 +30,7 @@ parameters:
         - lib/typed_editor.php
         - lib/darkhorse_game.php
         - lib/darkhorse_entry.php
+        - lib/darkhorse_view.php
         - lib/event_security.php
         - lib/event_view.php
         - modules/dag/security.php

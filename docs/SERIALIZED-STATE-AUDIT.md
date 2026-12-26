@@ -106,7 +106,7 @@ Each remaining site is listed below. A writer never instantiates an object by it
 
 - `ScalarStateTest`: scalar/nested-array compatibility; malformed, trailing, oversized, deep, cyclic and malicious object payloads; wakeup probes do not execute.
 - `StonesGameTest`: deterministic completed win, loss/tie, finite draw progression, invalid actions/bets, settlement replay and scope/context/CSRF intent validation.
-- `test_create_login_rotate_render_logout`: real Stones choose/bet/draw/settle forms, duplicate submissions, malformed serialized state and normal return navigation.
+- `test_create_login_rotate_render_logout`: real Stones bet, draw and settle forms (since maintenance task 65 the side goes with the bet), duplicate submissions, malformed serialized state and normal return navigation.
 - `PlayerMutationTest`: account and related DML rollback together, successful retry and rejection of stale account hydration. This is not a guarantee for DDL or external effects.
 - Compatibility reads returning `false` do not confer exact field-level validation. Buff/companion, combat, mount, translated mail/MOTD, preferences and administrative schemas remain merge work. User/editor-controlled values still require typed inputs, bound SQL and context-specific output.
 - `lib/http.php::postparse()` still serializes array fields while building escaped SQL. It must not be treated as the approved boundary for an unreviewed editor.

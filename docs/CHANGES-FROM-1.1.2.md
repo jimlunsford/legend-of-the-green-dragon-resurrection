@@ -2155,3 +2155,33 @@ and `events` for the numbers' words); the game's lines of story, talk and song k
 | The fish with no eyes, where the host's setting gives no gem | "you turn to go back to the inn", then "you notice 0 gems" | The same | The first alone | Only the first is true | `test_event_pages_http.py` |
 | A press sent twice | Not checked | The second was refused | The second gets the page the first one gave | As the other presses since task 58 | `test_event_pages_http.py` |
 | A menu row that is a press | None: a link did it | None | `resurrection_nav_press()`, for the game and for modules | Seth's row and Audrey's tile need it | `NavigationTest.php`, `test_event_pages_http.py`, `docs/MODULE-AUTHOR-GUIDE.md` |
+
+### Maintenance task 65: the Dark Horse and its games
+
+The Dark Horse Tavern, the old man, dice, stones and five sixes, and the barman
+(`docs/history/maintenance/MAINT65-20261226.md`). The version stays `1.2.0-dev`. No setting, schema, row or upgrade step
+changes. The chances, the rolls and their order, the stakes, the payouts, the price of a name, the day's count, the pot, the
+news and the debug log are as before: in a comparison with the code before this task, 590 games, questions, visits
+and continued games with the same dice left the same account, wager, settings, preferences, news and debug log. A host with a
+translation of its own has new texts to translate (the titles, the doors, the rows, the buttons, the headlines and the
+hints, in each module's namespace); the game's lines of story, talk and joke keep their strings.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The tavern's pages | Story in color in a gray block under the tavern's name | The same, under "Something Special!", with the choices in the menu | The tavern's name as the title, the story in the text color, no gray block and no second name; each page inside has its own title | Jim's decision of 2026-12-22, as drawn | `test_tavern_pages_http.py` |
+| Outside | "Enter the tavern", "Leave this place" | The same, each to a page with one button for leaving | "Enter the Tavern", a link, and "Leave This Place", one press | As drawn | `test_tavern_pages_http.py` |
+| The room | A menu: "Talk to the old man", "Talk to the bartender", "Examine the tables", "Exit the tavern" | The same | Four doors in the page, a line each; "The Forest" (on the road, "The Road") beside the title, one press | As drawn | `test_tavern_pages_http.py`, `tests/browser/tavern.py` |
+| Riding in | A link | A link to a page with one button | The link in the menu is the press; its address by GET keeps the question | As 1.1.2 had it, one press | `test_tavern_pages_http.py`, `test_web_application.py` |
+| The old man's games | "Play Dice Game", "Play Stones Game", "Play Sixes Dice Game" in the menu | The same | A row each with what it is and what it costs, then the story; a host's game gets a row too | As drawn | `test_tavern_pages_http.py` |
+| A bet on the table | Another game took over the stored state, or the gold | A page that asked before leaving; another game refused | One question, "Back to the Game" or "Walk Away" over what is lost, for leaving and for another game | No dead ends | `test_tavern_pages_http.py`, `test_web_application.py` |
+| The bet | A box and "Bet" | A box and "Bet" | "Your Bet" with what you have, number keys; a bet he cannot take is answered on the game's page with the box and what was typed (status 400); no gold, his words in the box's place | As drawn | `test_tavern_pages_http.py` |
+| Dice | Links "Keep" and "Pass"; the old man's rolls on a page of their own | A form with the same words | Two dice, the stake, "Keep the 4" and "Roll Again"; at the end both dice, the answer with the number, the next bet, then 1.1.2's lines of his rolls | As drawn | `test_tavern_pages_http.py` |
+| Stones | "Like Pair" or "Unlike Pair", then "Bet", then "Continue" for each pair, then the result | "Like Pair" or "Unlike Pair", then "Bet" with the first pair, "Draw" for each, "Settle" | One press picks the side, bets and draws the first pair; "Draw the Next Pair"; the last pair ends the game | Jim's decision of 2026-12-22 | `test_tavern_pages_http.py`, `test_web_application.py` |
+| A side chosen with no bet | Stored | Stored as a wager with no gold | Not stored; one stored before counts as no game | It holds no gold | `test_tavern_pages_http.py` |
+| Five sixes | A menu to "Roll the Dice", then the roll | The same | The pot large and one button over the price; after a roll five dice and the answer; the title "Five Sixes" | As drawn | `test_tavern_pages_http.py` |
+| A purse short of five sixes, or the day's rolls used up | His two lines | "Invalid or unavailable roll." on a refusal page | His two lines again, on the game's page, with how short you are (status 400) | They are the game's | `test_tavern_pages_http.py`, `test_web_application.py` |
+| The barman | "Learn about my enemies", "Learn about colors", "Search" and a table of names that are links | The same, with a page of one button before the answer | His greeting over a box and "Find"; each found player a row with "Ask" over "100 gold", one press; the answer as a portrait and six tiles; "Learn About Colors" as its own page | Jim's decision of 2026-12-22, as drawn | `test_tavern_pages_http.py` |
+| Accented names in the barman's search | Matched by bytes, so an accented letter was not found | The same | Split by letters, as the bank's search; `%` and `_` are letters | A fault of 1.1.2 | `test_tavern_pages_http.py` |
+| The line about how you look | "%s7 ish alsho": a stray 7 after the name | The same | The 7 is gone | A fault of 1.1.2 | `test_tavern_pages_http.py` |
+| The same form sent twice | Not checked | The second was refused | The second gets the page the first one gave, with status 409 | As the other presses since task 58 | `test_tavern_pages_http.py` |
+| The leaving addresses by GET | The page that left | A page with one button, "Leave the tavern" | The tavern's own page, outside or in, with the way out on it; with a bet on the table, the question | A GET changes nothing | `test_tavern_pages_http.py` |

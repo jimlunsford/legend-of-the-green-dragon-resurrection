@@ -338,7 +338,8 @@ class EventPagesHttpTests(unittest.TestCase):
 
     def test_a_search_opens_the_event_it_meets(self):
         me = self.hero('Meets')
-        for module, title in {**TITLES, HOST: 'The Forest', 'darkhorse': 'The Forest'}.items():
+        # The Dark Horse's title is its name, without "Something Special!" (maintenance task 65).
+        for module, title in {**TITLES, HOST: 'The Forest', 'darkhorse': 'Dark Horse Tavern'}.items():
             with self.subTest(module=module):
                 self.setting('fixture_event_host', 'links')
                 self.meets(module)
@@ -350,7 +351,7 @@ class EventPagesHttpTests(unittest.TestCase):
                 self.assertEqual({**{k: before[k] for k in KEEPS}, 'specialinc': 'module:' + module}, {**{k: after[k] for k in KEEPS}, 'specialinc': after['specialinc']})
                 self.assertEqual({'forest.php', 'forest.php?op=search'}, self.allowed(me))
                 body = self.page(me.request('forest.php'), 200, title)
-                self.assertEqual(module not in TITLES, 'Something Special!' in shown(body))
+                self.assertEqual(module == HOST, 'Something Special!' in shown(body))
                 self.assertNotIn('Continue', shown(body))
                 self.assertEqual([], self.searches(body))
                 # The search's own form again: the same answer, nothing drawn, spent or saved again.

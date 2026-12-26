@@ -1004,6 +1004,11 @@ function cities_run(){
 	if ($op == "continue") cities_continue();
 	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
 		resurrection_require_post();
+		if ($op === 'leave' || $op === 'leaveleave') {
+			// The Dark Horse Tavern met on the road, left: the same press sent again gets the page it gave (maintenance task 65).
+			resurrection_fight_form_again();
+			resurrection_refuse_action(409, 'Expired or repeated action.', cities_way());
+		}
 		if (resurrection_event_choice($op)) {
 			// An event's choice when none waits: sent again it gets the page its first press gave, else the way back to the road.
 			resurrection_fight_form_again();

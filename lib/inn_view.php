@@ -515,11 +515,15 @@ function resurrection_inn_bribe_page(string $barkeep, bool $opening): void {
 /** The fourteen marks 1.1.2's lesson names, in its order. */
 const RESURRECTION_INN_COLORS = ['1', '2', '3', '4', '5', '6', '7', '!', '@', '#', '$', '%', '^', '&'];
 
-/** Each mark beside "Words" in its color. */
-function resurrection_inn_color_tiles(): string {
+/**
+ * Each mark beside "Words" in its color.
+ *
+ * @param list<string> $codes the marks, Cedrik's fourteen unless the page teaches more
+ */
+function resurrection_inn_color_tiles(array $codes = RESURRECTION_INN_COLORS): string {
     $word = (string)translate_inline('Words');
     $tiles = '';
-    foreach (RESURRECTION_INN_COLORS as $code) {
+    foreach ($codes as $code) {
         $tiles .= '<li><code>`' . htmlspecialchars($code, ENT_QUOTES, 'UTF-8') . '</code> ' . resurrection_appoencode_closed('`' . $code . $word) . '</li>';
     }
     return '<ul class="rz-colors">' . $tiles . '</ul>';
@@ -546,13 +550,14 @@ function resurrection_inn_balanced(string $html): string {
 
 /**
  * The box to try the colors in, 1.1.2's "You can practice below:" over it, what was typed still in it, posting to the page's
- * own address; and once something was typed, 1.1.2's "You entered ..." and "It looks like ...".
+ * own address; and once something was typed, 1.1.2's "You entered ..." and "It looks like ...". $label, already translated,
+ * and $button, in English, where a page has its own (the barman's, maintenance task 65).
  */
-function resurrection_inn_color_box(string $action, string $typed): string {
+function resurrection_inn_color_box(string $action, string $typed, string $label = '', string $button = 'Show Me'): string {
     $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $html = '<form class="rz-inn-try" action="' . $escape($action) . '" method="POST"><div class="rz-field"><label for="input">'
-        . resurrection_plain_text(resurrection_shop_words('You can practice below:')) . '</label><input name="testtext" id="input" autocomplete="off" value="' . $escape($typed)
-        . '"></div><button type="submit" class="' . resurrection_button_class() . '">' . resurrection_plain_text(translate_inline('Show Me')) . '</button></form>';
+        . resurrection_plain_text($label !== '' ? $label : resurrection_shop_words('You can practice below:')) . '</label><input name="testtext" id="input" autocomplete="off" value="' . $escape($typed)
+        . '"></div><button type="submit" class="' . resurrection_button_class() . '">' . resurrection_plain_text(translate_inline($button)) . '</button></form>';
     if ($typed === '') return $html;
     $shown = prevent_colors(htmlentities($typed, ENT_COMPAT, getsetting('charset', 'ISO-8859-1')));
     $entered = (string)\Resurrection\Compatibility\LegacySprintf::format(str_replace('`%', '`%%', (string)translate('You entered %s`n')), [$shown]);

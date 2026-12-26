@@ -58,8 +58,10 @@ FOREST_EVENTS = ['crazyaudrey', 'darkhorse', 'fairy', 'findgem', 'findgold', 'fo
 # action token before its entrance runs. The choice that ends each one without a risk, where it offers choices.
 DECLINE = {'crazyaudrey': 'run', 'fairy': 'dont', 'foilwench': 'dont', 'glowingstream': 'nodrink', 'goldmine': 'no'}
 SECURED = ['crazyaudrey', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream', 'goldmine']
-# The titles of the events with a page of their own (maintenance task 64, RESURRECTION_EVENT_TITLES in lib/event_view.php).
-TITLES = {'crazyaudrey': 'Crazy Audrey', 'fairy': 'A Fairy', 'foilwench': "Foilwench's Hut", 'glowingstream': 'A Glowing Stream', 'goldmine': 'An Old Mine'}
+# The titles of the events with a page of their own (maintenance task 64, RESURRECTION_EVENT_TITLES in lib/event_view.php), and
+# the Dark Horse Tavern's, its name (maintenance task 65).
+TITLES = {'crazyaudrey': 'Crazy Audrey', 'fairy': 'A Fairy', 'foilwench': "Foilwench's Hut", 'glowingstream': 'A Glowing Stream', 'goldmine': 'An Old Mine',
+          'darkhorse': 'Dark Horse Tavern'}
 # Test-only modules, never shipped: an event in the four places no bundled module has one, with a choice of its own;
 # and a forest event that takes more than a second. Each event's chance is 0, so none starts but by its trigger.
 FIXTURE, SLOW = 'rztriggerfixture', 'rzslowfixture'
