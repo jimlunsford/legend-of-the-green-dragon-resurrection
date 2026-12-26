@@ -925,7 +925,7 @@ final class ModuleCertificationTest extends TestCase
     /**
      * A real Dragon kill for the fixture account, as dragon.php runs it: resurrection_dragon_complete() inside
      * resurrection_player_mutation(), with the session hydrated as lib/forcednavigation.php hydrates it. Returns the
-     * page's text. The news and debug log lines the kill writes are removed; haberdasher() puts the account back.
+     * words the kill gives the speech page. The news and debug log lines the kill writes are removed; haberdasher() puts the account back.
      */
     private static function dragonKill(int $id): string
     {
@@ -944,8 +944,12 @@ final class ModuleCertificationTest extends TestCase
         $debug = (int)(db_query('SELECT MAX(id) AS id FROM debuglog')[0]['id'] ?? 0);
         $GLOBALS['output'] = '';
         try {
-            resurrection_player_mutation(static function (): void { resurrection_dragon_complete(false); });
-            return trim(html_entity_decode(strip_tags((string)$GLOBALS['output']), ENT_QUOTES));
+            $kill = [];
+            resurrection_player_mutation(static function () use (&$kill): void { $kill = resurrection_dragon_complete(false); });
+            // The kill hands its words to the speech page (maintenance task 63): the tale, what the hooks printed and the rest.
+            $said = implode("\n", [...$kill['tale'], $kill['between'], ...$kill['woke'], $kill['heard'], ...$kill['lines'], $kill['granted']]);
+            self::assertStringContainsString('You wake up in the midst of some trees.', $said);
+            return trim(html_entity_decode(strip_tags($said), ENT_QUOTES));
         } finally {
             db_query('DELETE FROM news WHERE newsid>? AND accountid=?', true, [$news, $id]);
             db_query("DELETE FROM debuglog WHERE id>? AND actor=? AND message LIKE 'slew the dragon%'", true, [$debug, $id]);

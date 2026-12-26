@@ -322,7 +322,8 @@ function resurrection_forest_combat(): never {
             resurrection_require_post();
             resurrection_forest_page();
         }
-        page_header('The Forest');
+        // The cave is a page of its own, the Green Dragon's (maintenance task 63); the forest's hooks run on it as before.
+        page_header($op==='dragon' ? "The Dragon's Cave" : 'The Forest');
         $context=resurrection_forest_context($entry);
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
             resurrection_forest_show();
@@ -348,6 +349,7 @@ function resurrection_forest_combat(): never {
         if (($type!=='' && $op!=='search') || ($rounds!=='' && ($op!=='fight' || !getsetting('autofight',0))) ||
             ($rounds==='full' && getsetting('autofightfull',0)!=1)) throw new InvalidArgumentException();
         if ($op==='search' && is_new_day()) throw new DomainException('Begin the new day first.');
+        if ($op==='dragon') require_once __DIR__ . '/dragon_view.php';
         $ended=resurrection_player_mutation(function () use ($context,$entry,$op,$type,$rounds): string {
             global $session,$companions,$options,$newenemies;
             if (resurrection_forest_context($entry)!==$context) throw new DomainException();
@@ -358,18 +360,7 @@ function resurrection_forest_combat(): never {
                 $session['user']['seendragon']=1;
                 // This encounter, and only it, may flee to the inn once.
                 resurrection_inn_flee_offer();
-	require_once("lib/partner.php");
-	addnav("Enter the cave","dragon.php");
-	addnav("Run away like a baby","inn.php?op=fleedragon");
-	output("`\$You approach the blackened entrance of a cave deep in the forest, though the trees are scorched to stumps for a hundred yards all around.");
-	output("A thin tendril of smoke escapes the roof of the cave's entrance, and is whisked away by a suddenly cold and brisk wind.");
-	output("The mouth of the cave lies up a dozen feet from the forest floor, set in the side of a cliff, with debris making a conical ramp to the opening.");
-	output("Stalactites and stalagmites near the entrance trigger your imagination to inspire thoughts that the opening is really the mouth of a great leech.`n`n");
-	output("You cautiously approach the entrance of the cave, and as you do, you hear, or perhaps feel a deep rumble that lasts thirty seconds or so, before silencing to a breeze of sulfur-air which wafts out of the cave.");
-	output("The sound starts again, and stops again in a regular rhythm.`n`n");
-	output("You clamber up the debris pile leading to the mouth of the cave, your feet crunching on the apparent remains of previous heroes, or perhaps hors d'oeuvres.`n`n");
-	output("Every instinct in your body wants to run, and run quickly, back to the warm inn, and the even warmer %s`\$.", get_partner());
-	output("What do you do?`0");
+                rawoutput(resurrection_dragon_cave_story());
                 return 'dragon';
             }
             if ($op==='search') {
@@ -397,7 +388,8 @@ function resurrection_forest_combat(): never {
             return '';
             } finally { restore_buff_fields(); }
         });
-        if ($ended==='dragon') { addnav('The Forest','forest.php'); addnav('Return to the village','village.php'); $over=true; }
+        // The cave's two ways are its only ones: 1.1.2 had no way back to the forest or the village there.
+        if ($ended==='dragon') { rawoutput(resurrection_dragon_cave_ways()); $over=true; }
         else $over=resurrection_forest_round_navs();
     } catch (InvalidArgumentException) { resurrection_forest_refuse(400,'Invalid Forest action.'); }
     catch (DomainException) { resurrection_forest_refuse(409,'Forest combat unavailable. Nothing was changed.'); }

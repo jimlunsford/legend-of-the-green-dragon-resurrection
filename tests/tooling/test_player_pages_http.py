@@ -1015,7 +1015,8 @@ class PlayerPagesHttpTests(unittest.TestCase):
         self.owns(me.acctid, 'c:285')
         body = self.show(me, 'news.php')
         self.assertEqual(['creature/285'] * 3, self.frame(body)[0])
-        self.assertRegex(body, r'<span class="rz-stattile-value">1,234,567</span>')
+        # A figure too long for its tile is made to fit it (maintenance task 63).
+        self.assertRegex(body, r'<span class="rz-stattile-value"><span class="rz-tileword rz-tileword-9">1,234,567</span></span>')
         self.does('gilds')
         self.assertRegex(self.show(me, 'news.php'), r'<span class="rz-stattile-value">a purse of 12345</span>')
         self.does()

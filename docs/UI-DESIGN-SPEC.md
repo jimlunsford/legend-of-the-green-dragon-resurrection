@@ -907,6 +907,10 @@ query, so the template writes the two breakpoints as literals equal to these tok
     player is alive and has not sought the dragon today, otherwise "None in the land are mightier than you!" (what
     `train.php` says on reaching level 15). 1.1.2 showed only the experience number, at every level.
 - **Stat tiles.** A `--raised` tile with an uppercase Manrope label (`--muted`) over the value (Inter 700).
+  No word in a tile breaks and no tile grows (maintenance task 63; before: "Resurrected" broke in two at 1280 wide): a
+  value of 8 characters or more, or a label of 9 or more, is wrapped with its length (`.rz-tileword-11`, a label's
+  `.rz-tilename-9`), and the stylesheet
+  makes it as small as the tile's width asks.
   In the character panel (task 7): `--radius-control` (8px), 10px by 12px padding; the label Manrope 600,
   `--size-label` (13px, the floor: the mockup's 12px would break it), `--tracking-label`, uppercase; the value
   `--size-tile-value` (18px), `--text`, tabular figures. Attack and defense show the stored value with the buffs'
@@ -1131,15 +1135,16 @@ query, so the template writes the two breakpoints as literals equal to these tok
     the same way on (before: the sentences alone, and the menu).
   - **The first screen.** At 390 by 844 the gold button stands above the tabs after each of the 14 masters is beaten and after a
     loss to each, and at 1280 by 650 it is whole.
-- **Battle result** (task 10). Since maintenance task 62 it is a player's fight's and the Green Dragon's (from maintenance
-  task 54 a torment's too; since task 53 a master's too; before: every fight's); the forest's, the road's, a torment's, a
-  module's and a master's have the answer, above.
+- **Battle result** (task 10). Since maintenance task 63 it is a player's fight's alone (from maintenance task 62 the Green
+  Dragon's too; from task 54 a torment's; since task 53 a master's too; before: every fight's); the forest's, the road's, a
+  torment's, a module's, a master's and the Green Dragon's have the answer, above.
   What the fight printed after its last round, when it ended: a `--header` box with a 1px
   `--border` edge and `--radius-control`, headed "Victory" (`--accent`, with a 3px `--accent` marker) or "Defeat"
   (`--damage`, with a `--damage` marker), each line a row: the creature's last words, "You have slain …", the gold,
   experience and gems, the flawless bonus, or the death text and what it cost. Lines printed after the rounds of a
   fight that goes on sit in the same box without a heading. What a route prints after the fight (the graveyard's page,
-  the Dragon's epilogue) follows the battle screen as ordinary content.
+  the Green Dragon's story of the cave's inside and its last line) follows the battle screen as ordinary content (until
+  maintenance task 63 the Dragon's epilogue did too).
 - **Commentary** (task 10, `lib/commentary.php`; the row since Jim, 2026-12-19, maintenance task 36; as maintenance task 55
   drew it, approved by Jim on 2026-12-22, with what each rule was until then beside it). The comments are a list
   (`rz-comments`), one row per comment (`li.rz-comment`) with a 1px `--border` line under each (before: between them), built
@@ -1570,6 +1575,60 @@ query, so the template writes the two breakpoints as literals equal to these tok
     bar and mausoleum, a round's two buttons, after a win or a loss the answer and the gold button, the mausoleum's three
     rows, three players found, a haunting's answer and both ways on, and "Go On". At 1280 by 650 the same, two rows of the
     mausoleum. Where "The Mausoleum" and its way out share 320px, the title is 21px.
+  - **In the text color** (maintenance task 63): the haunting's and restoration's lines and the flight's two were meant to
+    stand in `--text`, and turned gray partway or stood gray whole; the number under a flight with them.
+  - **The ritual's address** (`newday.php?resurrection=true`, maintenance task 63; before: no way back): the mausoleum's row
+    with "The Graveyard" beside its title.
+
+- **The pages of the Green Dragon** (approved by Jim on 2026-12-22, maintenance task 63; `lib/dragon_view.php`; before:
+  `dragon.php` and the forest's answer to "Seek Out the Green Dragon"). Her cave, her fight, her fall, your loss, what she
+  says and Dragon Points. The markup is code's, not the template's, so a host's older template and the safe frame have it.
+  The game's lines are all there; the stories are in `--text` with their color codes gone (before: red, green, yellow and
+  white as 1.1.2 coded them), and a name keeps its own. Every form is made last and bound to the player as the page saves
+  them. A refused press leads back to where it was pressed: the cave's inside, the fight, her fall or the points (before:
+  a press refused at the cave led to the village). A form sent twice gets the page its first press gave.
+  - **The cave** (`forest.php?op=dragon`; before: titled "The Forest", with "Enter the cave" and "Run away like a baby" as
+    menu rows over "The Forest" and "Return to the village"). Title "The Dragon's Cave", her approach whole in paragraphs,
+    then "Enter the Cave" in gold (key E) and "Run Away Like a Baby" over "1 charm" (key R), with no charm no price. Side by
+    side under the story; at 600 and below, on a screen 480px high or more, where Fight and Run stand, over the tab bar
+    (`.rz-fightbar.rz-cavebar`, two of one width). Each is one press: the first starts the fight, the second lands in the
+    inn. No menu, no way back to the forest or the village. `dragon.php` and `inn.php?op=fleedragon` by address are as
+    before, each with its button.
+  - **The fight** is the fight page ("The fight page" above), with the Dragon's taller picture and no Flee or Run. The first
+    page of a fight begun has the story of the cave's inside under the round, after the abilities. "The creature's tail
+    blocks the only exit to its lair!" stands last on every page of the fight (before: only for an address typed by hand).
+    The special abilities are made last, as Fight is (in the forest and on the road too).
+  - **Her fall** looks as a win in the forest ("A win, a loss and a flight" above): the answer headed "You Have Slain the
+    Green Dragon!", her final blow and "All across the land, people rejoice!", then one gold button, "Go Closer" (key C),
+    then the round (before: the blow under "Victory", and "Continue" both in the menu and as a button). Her address by GET
+    shows the same answer and button (before: a page with "Continue" alone).
+  - **Your loss** looks as a loss in the forest: "You Have Been Slain by The Green Dragon", 1.1.2's three lines, when the
+    next day begins, the gold lost as a number when there was some, then "Go to the Land of the Shades" and "Daily News"
+    (before: the three lines under "Defeat", with "Daily news" in the menu). No experience is lost, as before. Where the
+    window is up to 700px high, and on a phone after a loss, her picture is shorter.
+  - **What she says** (`dragon.php?op=prologue1`, pressed; before: titled "The Green Dragon!", the tale in colors, the extras
+    under it, "It is a new day" in the menu). Title "Victory!", "~~ Flawless Fight ~~" under it when it was one, then the
+    tale in `--text`, 18px (17px on a phone) with a line's height between its paragraphs and at most 68 characters a line
+    (`.rz-tale`). Then what the `dragonkilltext` hook prints, then the answer: "You Are Now Known as Centurion Brannock!",
+    the two sentences about the extras, the charm line, and as numbers what the kill gave, read from the account: the
+    dragon point, the hit points and the gold you start with, the charm, and the gems when it gave some; then "You keep
+    your 18 gems, your mount and your clan.", only what is true. Then "It Is a New Day" in gold (key I). No menu.
+  - **Dragon Points** (`newday.php`; before: two lines, a button for each kind or a box of numbers with "Spend" and "Reset",
+    and a table of what was spent). "You have 1 dragon point to spend. You earn one each time you slay the dragon, and what
+    you choose is permanent." Then a row for each kind (`.rz-wares.rz-points`), its 32px icon, what it does ("+5 Hit
+    Points", "+1 Forest Fight", "+1 Attack", "+1 Defense"), what it makes of your number ("32 becomes 37"; a forest fight
+    "Every day, from today"), and how often it was chosen ("Chosen 2 times before", "Chosen once before", "Not chosen
+    yet"). A module's kinds follow with their own labels and counts; a label a module or a translation changed shows as
+    changed; a spend the game does not know stays listed. With one point each row has "Choose", one press. With several
+    each row has a number, 0 to begin with, then "Spend 4 Points" in gold and beside it, with scripts, "4 left to place.",
+    "All 4 placed. They are spent together." or "1 too many.", and without them "They are spent together.". A total too low
+    or too high brings the form back as it was sent, "You placed 2 of your 4 points. Nothing was changed." on top, status
+    400. After spending, the next page is the next question, the day or the ritual, with "Your Dragon Points have been
+    allocated permanently." on top (before: a page with that line and "Continue").
+  - **The first screen.** At 390 by 844, above the tabs: the cave's two buttons; a round's Fight and, under two lines, the
+    first two abilities; after her fall and after a loss the answer and the gold button; four rows for one point. At 1280
+    by 650: Fight, the answer and the gold button after her fall and after a loss, and three rows of the points. The cave's
+    story comes first there, so its buttons stand below.
 
 ### One template (Phase 5 task 15)
 

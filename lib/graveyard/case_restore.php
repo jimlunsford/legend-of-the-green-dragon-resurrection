@@ -29,7 +29,7 @@ if ($outcome=='granted'){
 	// What he said, and what it brought as numbers.
 	$gains = array(array('soulpoints', '+' . number_format($max - $soul), translate_inline('soul points')));
 	if ($favortoheal > 0) $gains[] = array('favor', "\u{2212}" . number_format($favortoheal), translate_inline('favor'));
-	$words = resurrection_shop_words("`\$%s`) calls you weak for needing restoration, but as you have enough favor with him, he grants your request at the cost of `4%s`) favor.", array($deathoverlord, $favortoheal));
+	$words = resurrection_dead_line("`\$%s`) calls you weak for needing restoration, but as you have enough favor with him, he grants your request at the cost of `4%s`) favor.", array($deathoverlord, $favortoheal));
 	$said = (string)tlbutton_clear() . resurrection_answer_html(array(array(translate_inline('Your Soul Is Restored'), array(resurrection_appoencode_closed($words)))), $gains);
 	resurrection_answer_opens();
 }elseif ($outcome=='cursed'){

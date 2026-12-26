@@ -1032,32 +1032,34 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
                     f['prepare'](); forms,body=f['forms'](); self.assertEqual({'hp','at','de','ff'},set(forms)); self.assertNotIn('newday.php?dk=',body)
                     before=f['state']()
                     self.assertIn(self._security_client(None)(f['url'],forms[kind])[0],[302,303,403]);self.assertEqual(before,f['state']())
-                    self.assertEqual(200,f['request'](data=forms[kind])[0]); after=f['state']()
+                    self.assertEqual((303,''),f['request'](data=forms[kind]));self.assertEqual('newday.php',f['call'].headers['Location']); after=f['state']()
                     expected=before|{'dragonpoints':f['encode']([kind])}
                     if stat: expected[stat]=str(int(expected[stat])+delta)
                     self.assertEqual(expected,after)
-                    self.assertEqual(409,f['request'](data=forms[kind])[0]);self.assertEqual(after,f['state']())
+                    # The same form again gets the way on its first press gave, and spends nothing (maintenance task 63).
+                    self.assertEqual((303,''),f['request'](data=forms[kind]));self.assertEqual(after,f['state']())
                     other=next(v for k,v in forms.items() if k!=kind)
                     self.assertEqual(409,f['request'](data=other)[0]);self.assertEqual(after,f['state']())
                     status,body=f['request'](); self.assertEqual(200,status); self.assertIn('name="setrace"',body);self.assertEqual(after,f['state']())
             f['prepare'](5); forms,_=f['forms'](); data=forms['bulk']|dict(hp='2',at='1',de='1',ff='1'); before=f['state']()
-            self.assertEqual(200,f['request'](data=data)[0]); after=f['state']()
+            self.assertEqual((303,''),f['request'](data=data)); after=f['state']()
             self.assertEqual(before|dict(maxhitpoints='110',attack='11',defense='21',dragonpoints=f['encode'](['at','de','ff','hp','hp'])),after)
-            self.assertEqual(409,f['request'](data=data)[0]);self.assertEqual(after,f['state']())
+            self.assertEqual((303,''),f['request'](data=data));self.assertEqual(after,f['state']())
+            self.assertEqual(409,f['request'](data=data|dict(hp='1',at='2'))[0]);self.assertEqual(after,f['state']())
             # Already chosen race hands off to protected specialty forms.
-            f['prepare'](race='Human'); forms,_=f['forms']();self.assertEqual(200,f['request'](data=forms['ff'])[0])
+            f['prepare'](race='Human'); forms,_=f['forms']();self.assertEqual(303,f['request'](data=forms['ff'])[0])
             status,body=f['request']();self.assertEqual(200,status,body[:1000]);self.assertIn('name="setspecialty"',body)
             # Fully onboarded handoff exercises only the existing ff downstream consumer.
-            f['prepare'](race='Human',specialty='DA',lastnewday='',lasthit='2000-01-01 00:00:00');forms,_=f['forms']();self.assertEqual(200,f['request'](data=forms['ff'])[0])
-            status,body=f['request']();self.assertEqual(200,status,body[:1000]);self.assertIn('Begin Your Day',body)
-            self.assertEqual('1',f['state']()['age'])
-            status,body=f['begin'](self._security_fields(body)|{'newday':'normal'});self.assertEqual(200,status,body[:1500])
+            # With race and specialty chosen and the day due, the press that spends the point begins it (maintenance task 63).
+            f['prepare'](race='Human',specialty='DA',lastnewday='',lasthit='2000-01-01 00:00:00');forms,_=f['forms']();self.assertEqual((303,''),f['request'](data=forms['ff']))
+            status,body=f['call']('newday.php');self.assertEqual(200,status,body[:1500])
+            self.assertIn('Your Dragon Points have been allocated permanently.',body)
             self.assertRegex(body,r'You gain.*?1.*?forest.*?fight.*?from spent dragon points')
             self.assertEqual('2',f['state']()['age']); self.assertEqual(f['encode'](['ff']),f['state']()['dragonpoints'])
             # Resurrection is routing context, never allocation authority or immediate revival.
             f['prepare'](alive=0,hitpoints=0);resurl=f['url']+'&resurrection=true';forms,_=f['forms'](resurl);before=f['state']()
             self.assertEqual(409,f['request'](data=forms['hp'])[0]);self.assertEqual(before,f['state']())
-            forms,_=f['forms'](resurl);self.assertEqual(200,f['request'](resurl,forms['hp'])[0]);self.assertEqual('0',f['state']()['alive'])
+            forms,_=f['forms'](resurl);self.assertEqual(303,f['request'](resurl,forms['hp'])[0]);self.assertEqual('newday.php?resurrection=true',f['call'].headers['Location']);self.assertEqual('0',f['state']()['alive'])
             status,body=f['request'](resurl);self.assertEqual(200,status);self.assertIn('resurrection=true',body);self.assertIn('name="setrace"',body)
 
     def test_dragon_points_invalid_requests_stale_and_corruption(self):
@@ -1093,7 +1095,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
                 f['prepare']();forms,_=f['forms']();self.query('UPDATE accounts SET '+key+'=?'+(',hitpoints=0' if key=='alive' else '')+' WHERE acctid=?',[value,f['player']]);before=f['state']()
                 self.assertEqual(409,f['request'](data=forms['hp'])[0],key);self.assertEqual(before,f['state']())
             # Two separately rendered tabs each have a valid intent. Exactly one wins.
-            f['prepare']();first,_=f['forms']();second,_=f['forms']();self.assertEqual(200,f['request'](data=first['hp'])[0]);after=f['state']()
+            f['prepare']();first,_=f['forms']();second,_=f['forms']();self.assertEqual(303,f['request'](data=first['hp'])[0]);after=f['state']()
             self.assertEqual(409,f['request'](data=second['at'])[0]);self.assertEqual(after,f['state']())
             # More points than kills is no broken history (maintenance task 84): test_new_day_http.py has it.
             for encoded in ['broken','b:0;',f['encode']([None]),f['encode']([1]),f['encode']([[]]),f['encode']({'bad':'hp'})]:
@@ -1110,7 +1112,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
                 status,body=f['request'](data=data);self.assertEqual(500,status);self.assertNotIn('SQLSTATE',body)
             finally: self.query('ALTER TABLE accounts DROP CONSTRAINT fixture_dp_failure')
             self.assertEqual(before,f['state']());self.assertEqual(409,f['request'](data=data)[0]);self.assertEqual(before,f['state']())
-            forms,_=f['forms']();self.assertEqual(200,f['request'](data=forms['bulk']|dict(hp='2',at='1',de='1',ff='1'))[0])
+            forms,_=f['forms']();self.assertEqual(303,f['request'](data=forms['bulk']|dict(hp='2',at='1',de='1',ff='1'))[0])
             self.assertEqual('110',f['state']()['maxhitpoints'])
             for stat,kind in [('maxhitpoints','hp'),('attack','at'),('defense','de')]:
                 f['prepare'](**{stat:4294967295});forms,_=f['forms']();before=f['state']()
@@ -1150,7 +1152,7 @@ function resurrectiondpointfixture_dohook($hook,$args) {
                     self.query('INSERT INTO module_hooks(modulename,location,`function`,whenactive,priority) VALUES (?,?,?,?,?)',[module,hook,module+'_dohook','',100])
                 setting('fixture_dp_called',0)
                 f['prepare']();mode('normal');forms,_=f['forms']();mode('reverse')
-                self.assertEqual(200,f['request'](data=forms['hp'])[0]);self.assertEqual('0',called())
+                self.assertEqual(303,f['request'](data=forms['hp'])[0]);self.assertEqual('0',called())
                 f['prepare']();mode('normal');forms,_=f['forms']();mode('disabled');before=f['state']()
                 self.assertEqual(409,f['request'](data=forms['hp'])[0]);self.assertEqual(before,f['state']())
                 forms,_=f['forms']();self.assertNotIn('hp',forms)
@@ -1158,9 +1160,9 @@ function resurrectiondpointfixture_dohook($hook,$args) {
                 self._dragon_point_locked_writer(f,forms['hp'],"UPDATE settings SET value='disabled' WHERE setting='fixture_dp_mode'",[])
                 self.assertEqual(before,f['state']())
                 f['prepare']();mode('extension');forms,body=f['forms']();self.assertIn('extra',forms);self.assertIn('&lt;safe&gt;',body)
-                self.assertEqual(200,f['request'](data=forms['extra'])[0]);self.assertEqual(f['encode'](['extra']),f['state']()['dragonpoints'])
+                self.assertEqual(303,f['request'](data=forms['extra'])[0]);self.assertEqual(f['encode'](['extra']),f['state']()['dragonpoints'])
                 f['prepare'](5);mode('recalc');forms,_=f['forms']();data=forms['bulk']|dict(hp='5',at='0',de='0',ff='0')
-                self.assertEqual(200,f['request'](data=data)[0]);self.assertEqual('1',called());self.assertEqual('100',f['state']()['maxhitpoints']);self.assertEqual(f['encode'](['ff']*5),f['state']()['dragonpoints'])
+                self.assertEqual(303,f['request'](data=data)[0]);self.assertEqual('1',called());self.assertEqual('100',f['state']()['maxhitpoints']);self.assertEqual(f['encode'](['ff']*5),f['state']()['dragonpoints'])
                 for value,status in [('forged',400),('overspend',400),('negative',400),('authority',409),('late',500)]:
                     f['prepare'](5);mode(value);forms,_=f['forms']();before=f['state']();prior=called()
                     result,body=f['request'](data=forms['bulk']|dict(hp='5',at='0',de='0',ff='0'))
@@ -5060,8 +5062,8 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                     seed(0)
                     status,body=request('dragon.php?op=fight'); self.assertEqual(200,status,body[:1500])
                     status,body=request('dragon.php?op=fight',self._security_fields(body,'dragon.php?op=fight')); self.assertEqual(200,status,body[:1500])
-                link=re.search(r'href=[\'"](dragon.php\?op=prologue1[^\'"]*)',body); self.assertIsNotNone(link,body[:1500])
-                status,body=request(html.unescape(link.group(1)),self._security_fields(body,'dragon.php?op=prologue1')); self.assertEqual(200,status,body[:1500])
+                self.assertIn('<form method="POST" action="dragon.php?op=prologue1">',body); self.assertNotIn('href="dragon.php?op=prologue1',body)
+                status,body=request('dragon.php?op=prologue1',self._security_fields(body,'dragon.php?op=prologue1')); self.assertEqual(200,status,body[:1500])
                 state=self.query('SELECT dragonkills,maxhitpoints,bufflist FROM accounts WHERE acctid=?',[player])[0]
                 self.assertEqual('1',state['dragonkills']); self.assertEqual(str(25 if carry else 10),state['maxhitpoints']); self.assertNotIn('transmute',state['bufflist'])
                 self.assertEqual(str(15 if carry else 0),self.query('SELECT value FROM module_userprefs WHERE userid=? AND modulename=? AND setting=?',[player,'fairy','extrahps'])[0]['value'])
@@ -5103,8 +5105,8 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                     seed(0)
                     status,body=request('dragon.php?op=fight'); self.assertEqual(200,status,body[:1500])
                     status,body=request('dragon.php?op=fight',self._security_fields(body,'dragon.php?op=fight')); self.assertEqual(200,status,body[:1500])
-                link=re.search(r'href=[\'"](dragon.php\?op=prologue1[^\'"]*)',body); self.assertIsNotNone(link,body[:1500])
-                status,body=request(html.unescape(link.group(1)),self._security_fields(body,'dragon.php?op=prologue1')); self.assertEqual(200,status,body[:1500])
+                self.assertIn('<form method="POST" action="dragon.php?op=prologue1">',body); self.assertNotIn('href="dragon.php?op=prologue1',body)
+                status,body=request('dragon.php?op=prologue1',self._security_fields(body,'dragon.php?op=prologue1')); self.assertEqual(200,status,body[:1500])
                 state=self.query('SELECT dragonkills,maxhitpoints,bufflist FROM accounts WHERE acctid=?',[player])[0]
                 self.assertEqual('1',state['dragonkills']); self.assertEqual(str(25 if carry else 10),state['maxhitpoints']); self.assertNotIn('transmute',state['bufflist'])
                 self.assertEqual(str(15 if carry else 0),self.query('SELECT value FROM module_userprefs WHERE userid=? AND modulename=? AND setting=?',[player,'cedrikspotions','extrahps'])[0]['value'])
@@ -12608,7 +12610,9 @@ function MODULE_run() {
             _,village,_=f['sign_in']()
             _,forest,_=f['follow'](village,'forest.php')
             status,cave=f['post']('forest.php?op=dragon',f['form'](forest,'forest.php?op=dragon')); self.assertEqual(200,status,cave[:1500])
-            flee=[link for link in f['links'](cave) if link.startswith('inn.php?op=fleedragon')]; self.assertTrue(flee,cave[-3000:])
+            # The cave's flight is one press since maintenance task 63; its address still shows the choice.
+            self.assertIn('<form method="POST" action="inn.php?op=fleedragon">',cave)
+            flee=['inn.php?op=fleedragon']
             path,page,_=f['get'](flee[0]); self.assertIn('<form method="POST" action="inn.php?op=fleedragon"',page)
             f['roll_over']()
             before=f['account']('charm','gold','turns','seendragon','badguy','location')
@@ -13045,7 +13049,9 @@ function MODULE_run() {
             _,village,_=f['sign_in']()
             _,forest,_=f['follow'](village,'forest.php')
             status,cave=f['post']('forest.php?op=dragon',f['form'](forest,'forest.php?op=dragon')); self.assertEqual(200,status,cave[:1500])
-            _,begin,_=f['follow'](cave,'dragon.php')
+            # The cave's "Enter the Cave" is one press since maintenance task 63; its inside keeps its address.
+            self.assertIn('<form method="POST" action="dragon.php?op=begin">',cave)
+            _,begin,_=f['get']('dragon.php')
             with self._refused_write('DayRefusals','badguy',''):
                 status,body=f['post']('dragon.php?op=begin',self._security_fields(begin,'dragon.php?op=begin'))
                 body=self._one_way_out(f,status,body,500,'The Green Dragon!','Dragon action was not completed. Nothing was changed.','dragon.php','The Green Dragon!')
@@ -13062,12 +13068,18 @@ function MODULE_run() {
             path,body,chain=f['sign_in'](); self.assertEqual('newday.php',path,' -> '.join(chain))
             action=html.unescape(re.search(r'<form id="dkForm" method="POST" action="([^"]+)"',body).group(1))
             spend=self._security_fields(body,action)|{'allocation':'bulk','hp':'1','ff':'0','at':'0','de':'0'}
-            status,body=f['post'](action,spend)
+            # Any other bad form is refused as before, with the way back; a total that is wrong brings the form back with what
+            # is wrong on top, status 400 (maintenance task 63).
+            status,body=f['post'](action,spend|{'extra':'1'})
             body=self._one_way_out(f,status,body,400,'Not Now','Invalid Dragon Point allocation. Nothing was changed.','newday.php','Dragon Points')
             self.assertEqual(before,f['account'](*columns))
             action=html.unescape(re.search(r'<form id="dkForm" method="POST" action="([^"]+)"',body).group(1))
+            status,body=f['post'](action,self._security_fields(body,action)|{'allocation':'bulk','hp':'1','ff':'0','at':'0','de':'0'})
+            self.assertEqual(400,status,body[:1500]); self.assertIn('You placed 1 of your 2 points. Nothing was changed.',body)
+            self.assertIn('<title>Dragon Points</title>',body); self.assertEqual(before,f['account'](*columns))
+            action=html.unescape(re.search(r'<form id="dkForm" method="POST" action="([^"]+)"',body).group(1))
             status,body=f['post'](action,self._security_fields(body,action)|{'allocation':'bulk','hp':'2','ff':'0','at':'0','de':'0'})
-            self.assertEqual(200,status,body[:1500]); _,body,_=f['follow'](body,'newday.php?continue=1')
+            self.assertEqual(200,status,body[:1500]); self.assertIn('Your Dragon Points have been allocated permanently.',body)
             for question,column,value in [('race','race','Human'),('specialty','specialty','MP')]:
                 self.assertIn('set'+question,body)
                 with self._refused_write('DayRefusals',column,''):

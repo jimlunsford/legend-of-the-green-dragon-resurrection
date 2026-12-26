@@ -2092,3 +2092,32 @@ strings, but for the new day's lines that a resurrection now shares with an ordi
 | A module that changes the player as a page ends | No check | The first press of each form on the page was refused | The press is taken: every form is made last and bound to the player as the page saves them | A fault of the port | `test_dead_pages_http.py` |
 | A form sent twice | A haunting or a restoration could run twice | The second was refused | The second gets the page the first one gave | As the other presses since task 58 | `test_dead_pages_http.py` |
 | News and the warriors' list, dead | "Land of Shades" in the news' menu; "Return to the Graveyard" on the list | The same | "The Shades" also beside the news' title; the list leads back to the Shades | The way back to where you came from | `test_dead_pages_http.py`, `test_player_pages_http.py` |
+
+### Maintenance task 63: the Green Dragon and dragon points
+
+The cave, the fight's forms, her fall, yours, what she says and the dragon points
+(`docs/history/maintenance/MAINT63-20261226.md`). The version stays `1.2.0-dev`. No setting, schema, row or upgrade step
+changes. Her strength and rolls, what a kill keeps, takes and gives, the titles, the news, the debug log and what each
+point does are as before: in a comparison with the code before this task, 300 days with the same dice left the same
+account, news and debug log, but that a day which was due when the points were spent now begins with that press, as it
+does after a race since task 51. A host with a translation of its own has new texts to translate; the game's lines of
+story keep their strings.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The cave | The story; "Enter the cave" and "Run away like a baby" in the menu | The same, with "The Forest" and "Return to the village" too | The story, then "Enter the Cave" and "Run Away Like a Baby" with "1 charm", one press each, keys E and R; no other way out | Jim's decision of 2026-12-22, as drawn; 1.1.2 had no other way out | `test_dragon_pages_http.py`, `tests/browser/dragon.py` |
+| The cave's two addresses by GET | The fight began; the flight was made | A page with one button each | The same pages | A refused press, a new sign-in and an old link lead there | `test_dragon_pages_http.py`, `test_web_application.py` |
+| The fight's first page | The story of the cave's inside over the fight | On the page that asked before the fight | Under the round of a fight begun, whole | As drawn | `test_dragon_pages_http.py` |
+| "The creature's tail blocks the only exit to its lair!" | Shown by an address typed by hand | The same | Last on every page of the fight | As drawn; a fight still has no way out | `test_dragon_pages_http.py` |
+| Her fall | Her final blow under the fight, "Continue" in the menu | The same under "Victory", with a "Continue" button too | "You Have Slain the Green Dragon!", her final blow, "All across the land, people rejoice!", one button "Go Closer", key C; the same by GET | As the forest has it since task 53 | `test_dragon_pages_http.py`, `test_fight_page_http.py` |
+| Your fall | "You have been slain by The Green Dragon!!!", two lines, "Daily news" in the menu | The same under "Defeat" | "You Have Been Slain by The Green Dragon", the same two lines, the gold lost as a number, when the next day begins, "Go to the Land of the Shades" and "Daily News" | As the forest has it since task 53 | `test_dragon_pages_http.py` |
+| What she says | "Victory!", the tale in one run, "It is a new day" in the menu | The same | "Victory!" as the title, the tale in paragraphs in the text color, "You Are Now Known as" your new name, the kill's gifts as numbers, what you keep, and "It Is a New Day", key I; no menu | Jim's decision of 2026-12-22, as drawn | `test_dragon_pages_http.py` |
+| One dragon point | The old sentences; each kind a link in the menu; a table of points spent | Each kind a button, and the table | A row for each kind with what it changes and how often you chose it, "Choose" on each, one press | Jim's decision of 2026-12-22, as drawn | `test_dragon_pages_http.py`, `test_new_day_http.py` |
+| Several dragon points | A number for each kind, "Spend", a script's counter, "Reset" in the menu | The same, with "Reset" as a button | The same rows with a number each, "Spend N Points" and how many are left to place; no "Reset" | As drawn | `test_dragon_pages_http.py`, `tests/browser/dragon.py` |
+| A total that does not add up | The form again | The new day's refused page | The same form, filled in as it was sent, with what is wrong on top; status 400, nothing changed | As drawn | `test_dragon_pages_http.py`, `test_web_application.py` |
+| After the points are spent | The next question of the new day | A page with "Your Dragon Points have been allocated permanently." and "Continue" | The next question, the day or the ritual at once, with that line on top | As after a race or a specialty since task 51 | `test_new_day_http.py`, `test_web_application.py` |
+| The same points form sent twice | Not checked | The second was refused | The second gets the page the first one gave | As the other presses since task 58 | `test_dragon_pages_http.py` |
+| A module that changes the player as a page ends | No check | The first press on an ability was refused, in the forest, on the road and on the Green Dragon; so was the first press on her forms and the points | The press is taken: these forms are made last and bound to the player as the page saves them | A fault of the port | `test_dragon_pages_http.py` |
+| The game's words after a haunting, a restoration and a flight from a torment | In the text color | Gray partway, or gray whole | In the text color | A fault of the port | `test_dragon_pages_http.py` |
+| "Resurrected" in the character panel | Not broken | Broken inside the word at some widths | No word in a tile breaks | A fault of the port | `test_dragon_pages_http.py`, `tests/browser/dragon.py` |
+| The ritual's page by address | A link to go on | The same, with no way back | "The Graveyard" also beside its title | A way back | `test_dragon_pages_http.py` |

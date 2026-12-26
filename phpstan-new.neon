@@ -16,6 +16,8 @@ parameters:
         - lib/training_combat.php
         - lib/pvp_combat.php
         - lib/dragon_combat.php
+        - lib/dragon_view.php
+        - lib/newday/dragonpointspend.php
         - lib/battle_view.php
         - lib/what_happened.php
         - lib/village_map.php

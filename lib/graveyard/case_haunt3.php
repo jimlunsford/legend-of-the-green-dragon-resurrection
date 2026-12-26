@@ -53,7 +53,7 @@ if ($posted){
 		resurrection_haunt_result('', resurrection_haunt_done(), false);
 	}elseif ($haunt['outcome']=='success'){
 		resurrection_haunt_result(sprintf_translate("You Haunted %s", $haunt['row']['name']),
-			resurrection_shop_words("You have successfully haunted `7%s`)!", array($haunt['row']['name'])), false);
+			resurrection_dead_line("You have successfully haunted `7%s`)!", array($haunt['row']['name'])), false);
 	}else{
 		switch ($haunt['message']){
 		case 0:
@@ -75,7 +75,7 @@ if ($posted){
 			$msg = "You go to scare `7%s`), but catch a glimpse of yourself in the mirror and panic at the sight of a ghost!";
 			break;
 		}
-		resurrection_haunt_result(translate_inline("The Haunting Failed"), resurrection_shop_words($msg, array($haunt['row']['name'])), true);
+		resurrection_haunt_result(translate_inline("The Haunting Failed"), resurrection_dead_line($msg, array($haunt['row']['name'])), true);
 	}
 }elseif ((int)$session['user']['deathpower'] < RESURRECTION_HAUNT_COST){
 	resurrection_mausoleum_page();

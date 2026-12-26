@@ -370,8 +370,9 @@ class SpecTests(unittest.TestCase):
         # Maintenance task 54: the same.
         for name in ("**The healer's page** (approved by Jim on 2026-12-22, maintenance task 54)", '**Healed** (approved by Jim on 2026-12-23, maintenance task 54)',
                      '**The training yard** (approved by Jim on 2026-12-22, maintenance task 54)', '**A master beaten and a loss to one** (approved by Jim on 2026-12-22, maintenance task 54)',
-                     # Maintenance task 62: a torment's win and loss are the answer now.
-                     "Since maintenance task 62 it is a player's fight's and the Green Dragon's (from maintenance\n  task 54 a torment's too; since task 53 a master's too;",
+                     # Maintenance task 62: a torment's win and loss are the answer now. Maintenance task 63: the Green Dragon's too.
+                     "Since maintenance task 63 it is a player's fight's alone (from maintenance task 62 the Green\n  Dragon's too; from task 54 a torment's; since task 53 a master's too;",
+                     '- **The pages of the Green Dragon** (approved by Jim on 2026-12-22, maintenance task 63;',
                      '- **The pages of the dead** (approved by Jim on 2026-12-22, maintenance task 62;',
                      '**At 900px and below, a page that opens with an answer the player goes on from** shows its menu under the story'):
             self.assertIn(name, spec, name)

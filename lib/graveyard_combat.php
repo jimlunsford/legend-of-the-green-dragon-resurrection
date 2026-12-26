@@ -127,10 +127,11 @@ function resurrection_graveyard_combat(): never {
                 } elseif ($op==='run' && e_rand(0,2)==1) {
                     $favor=min(5+e_rand(0,$session['user']['level']),$session['user']['deathpower']);
                     $session['user']['deathpower']-=$favor;
-                    // 1.1.2's two lines; the second only when some was lost, with the number large under them.
-                    output('`$%s`) curses you for your cowardice.`n`n',$deathoverlord);
+                    // 1.1.2's two lines, in the text color, the lord of the dead's name in its own (maintenance task 63); the
+                    // second only when some was lost, with the number large under them.
+                    output_notl('%s',resurrection_dead_line('`$%s`) curses you for your cowardice.`n`n',[$deathoverlord]));
                     if ($favor>0) {
-                        output('`)You have `$LOST `^%s`) favor with `$%s`).',$favor,$deathoverlord);
+                        output_notl('%s',resurrection_dead_line('`)You have `$LOST `^%s`) favor with `$%s`).',[$favor,$deathoverlord]));
                         rawoutput(resurrection_gains_html([['favor',"\u{2212}".number_format($favor),translate_inline('favor')]]));
                     }
                     // Historical return navigation ended the encounter; discard the orphaned live blob.

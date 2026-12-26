@@ -76,8 +76,9 @@ function resurrection_answer_opens(): void {
  *
  * @param list<array{0: string, 1: list<string>}> $parts
  * @param list<array{0: string, 1: string, 2: string}> $gains
+ * @param string $after HTML under the numbers (what you keep after the dragon, maintenance task 63)
  */
-function resurrection_answer_html(array $parts, array $gains = [], bool $lost = false): string {
+function resurrection_answer_html(array $parts, array $gains = [], bool $lost = false, string $after = ''): string {
     require_once __DIR__ . '/../src/Ui/Art.php';
     $html = '<section class="rz-answer' . ($lost ? ' rz-answer-lost' : '') . '" role="status">';
     foreach ($parts as [$headline, $lines]) {
@@ -87,7 +88,7 @@ function resurrection_answer_html(array $parts, array $gains = [], bool $lost = 
             $html .= $block ? '<div class="rz-answer-line">' . $line . '</div>' : '<p>' . $line . '</p>';
         }
     }
-    return $html . resurrection_gains_html($gains) . '</section>';
+    return $html . resurrection_gains_html($gains) . $after . '</section>';
 }
 
 /**

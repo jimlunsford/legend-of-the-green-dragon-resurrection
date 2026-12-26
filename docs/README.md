@@ -619,6 +619,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT62-20261225.md](history/maintenance/MAINT62-20261225.md): maintenance task 62, the dead: the Shades, the graveyard,
   torments, the mausoleum, haunting and early resurrection, the proof about their numbers, the addresses, every line that
   moved, came back or lost its color, the numbers of the first screen, and the tests (2026-12-25).
+- [MAINT63-20261226.md](history/maintenance/MAINT63-20261226.md): maintenance task 63, the Green Dragon and dragon points:
+  the cave, the fight, her fall, her speech and the points, the comparison with the code before, the addresses, every line that
+  moved, changed or lost its color, the numbers of the first screen, and the tests (2026-12-26).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

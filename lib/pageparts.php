@@ -1654,6 +1654,16 @@ function resurrection_charpanel_percent($current, $max){
 	return resurrection_fill_percent($current / $max * 100);
 }
 
+/**
+ * A tile's words, so that none breaks and no tile grows (Maintenance task 63): where the longest is $from characters or
+ * more, a span whose class says how long, which the stylesheet makes small enough for the tile's width.
+ */
+function resurrection_charpanel_fit(string $words, int $from, string $class): string {
+	$longest = 0;
+	foreach (preg_split('/\s+/u', trim(strip_tags((string)full_sanitize($words)))) ?: array() as $word) $longest = max($longest, mb_strlen($word, 'UTF-8'));
+	return $longest < $from ? $words : '<span class="'.$class.' '.$class.'-'.min(16, $longest).'">'.$words.'`0</span>';
+}
+
 /** A percentage as the whole number of its fill class (resurrection_charpanel_percent()), 0 to 100. */
 function resurrection_fill_percent($percent){
 	$percent = max(0.0, min(100.0, (float)$percent));
@@ -1800,7 +1810,9 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 	foreach ($tiles as $tile) {
 		list($section, $label, $value, $note) = $tile;
 		if (($v = $changed($section, $label)) !== null) { $value = $v; $note = ""; }
-		$tilestr .= templatereplace("stattile", array("icon"=>resurrection_icon_html($label), "label"=>translate_inline($label), "value"=>$value."`0", "note"=>$note."`0"));
+		// A long word, "Resurrected" or a figure in the millions, is made to fit its tile (Maintenance task 63).
+		$tilestr .= templatereplace("stattile", array("icon"=>resurrection_icon_html($label), "label"=>resurrection_charpanel_fit((string)translate_inline($label), 9, 'rz-tilename'),
+			"value"=>resurrection_charpanel_fit((string)$value, 8, 'rz-tileword')."`0", "note"=>$note."`0"));
 	}
 	$str .= templatereplace("stattiles", array("tiles"=>$tilestr));
 

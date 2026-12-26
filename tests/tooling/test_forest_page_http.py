@@ -295,7 +295,10 @@ class ForestPageHttpTests(unittest.TestCase):
         request, body = self.press(client, self.forest(client), 'forest.php?op=dragon')
         self.assertIn('You approach the blackened entrance of a cave deep in the forest', said(body))
         self.assertEqual((1, 10), (int(self.row(client)['seendragon']), int(self.row(client)['turns'])))
-        self.assertIn('dragon.php', self.menu(body).values())
+        # The cave's two ways are its forms, in the page; it has no menu (maintenance task 63).
+        self.assertEqual({}, self.menu(body))
+        self.assertEqual(['dragon.php?op=begin', 'inn.php?op=fleedragon'], re.findall(r'<form method="POST" action="([^"]+)"', body))
+        self.assertLessEqual({'dragon.php', 'dragon.php?op=begin', 'inn.php?op=fleedragon'}, {address.split('&c=')[0].split('?c=')[0] for address in self.read(self.row(client)['allowednavs'])})
         self.assertSameAnswer(client, request, body)
 
     def test_with_no_forest_fights_left(self):

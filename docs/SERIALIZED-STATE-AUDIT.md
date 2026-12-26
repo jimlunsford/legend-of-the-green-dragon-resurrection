@@ -590,7 +590,7 @@ second gives where it is now.
 | `lib/newday_daily.php:60` | `:60` | mounts | CLOSED | `BuffState::mount()`, New Day's 409 |
 | `lib/newday_daily.php:64` | `:63` | mounts | CLOSED | Hash input, same bytes as `:60` |
 | `lib/newday_daily_outcomes.php:76` | `:76` | mounts | CLOSED | Checked at `newday_daily.php:60` in the same transaction; applied through `apply_buff()`, which runs the buff schema |
-| `lib/ramius_outcomes.php:76` | `:76` | mounts | CLOSED | Checked under lock as before; applied through `apply_buff()` |
+| `lib/ramius_outcomes.php:76` | `:86` | mounts | CLOSED | Checked under lock as before; applied through `apply_buff()` |
 | `lib/stables_authority.php:34` | `:38` | mounts | CLOSED | `BuffState::mount()`; a refused buff stops the purchase or feed with 500 before anything is charged (HTTP test) |
 | `mounts.php:234` | `:237` | mounts | CLOSED | Editor display: a buff `BuffState::mount()` refuses is shown empty for repair; display only |
 

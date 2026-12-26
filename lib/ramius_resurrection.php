@@ -142,6 +142,9 @@ function resurrection_ramius(string $stage): never {
         // mausoleum's row, with its form (maintenance task 62; until then the ritual's page with one button).
         tlschema('graveyard');
         page_header('The Mausoleum');
+        // The way back, beside the title (maintenance task 63; until then the page had none).
+        addnav('Places');
+        addnav('G?Return to the Graveyard', 'graveyard.php');
         rawoutput(resurrection_mausoleum_worth());
         rawoutput(resurrection_mausoleum_head());
         rawoutput(resurrection_shop_rows([resurrection_mausoleum_return_row()]));

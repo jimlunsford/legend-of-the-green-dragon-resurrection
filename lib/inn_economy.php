@@ -110,6 +110,22 @@ function resurrection_inn_flee_context(): string {
     return hash('sha256', json_encode($state, JSON_THROW_ON_ERROR));
 }
 
+/**
+ * Spend the flight's one-use token, as resurrection_consume_action() does for a fight's form: the same checks in the same
+ * order, the same page for a form sent twice, and the same 409, with the way back to the flight (maintenance task 63; a
+ * press refused there led to the village).
+ */
+function resurrection_inn_flee_consume(): void {
+    resurrection_require_post();
+    resurrection_fight_form_again();
+    try {
+        \Resurrection\Security\ActionToken::consume($_SESSION, 'inn-fleedragon', resurrection_inn_flee_context(), $_POST['action_token'] ?? null);
+    } catch (DomainException) {
+        resurrection_refuse_action(409, 'Expired or repeated action.', resurrection_inn_flee_way());
+    }
+    resurrection_fight_form_used((string)$_POST['action_token']);
+}
+
 /** Called by the Forest Dragon encounter: this encounter, and only it, may be fled once. */
 function resurrection_inn_flee_offer(): void {
     $_SESSION['inn_flee'] = resurrection_inn_flee_context();
