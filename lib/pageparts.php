@@ -1546,7 +1546,8 @@ function resurrection_hold_key(string $key): void {
 /**
  * The page with its buttons' keys given out: each button that asks for one (resurrection_button_key()) and gets it says so
  * to a screen reader and has the key's badge, and the key is in the page's data (resurrection_nav_keys()). A key a link
- * has, or a button before it, is taken; one held for a button (resurrection_hold_key()) is not.
+ * has, or a button before it, is taken; one held for a button (resurrection_hold_key()) is not. A nav that is a press
+ * (resurrection_nav_press(), maintenance task 64) has its key, and its badge, already.
  */
 function resurrection_button_keys(string $html): string {
 	global $accesskeys, $quickkeys, $resurrection_pressed_keys, $resurrection_held_keys;
@@ -1560,6 +1561,7 @@ function resurrection_button_keys(string $html): string {
 	return (string)preg_replace_callback('/(<button\b[^>]*?) data-rz-key="([A-Z0-9*])"([^>]*>)/', static function (array $button) use (&$taken): string {
 		global $resurrection_pressed_keys;
 		list(, $before, $key, $after) = $button;
+		if (strpos($after, ' data-rz-nav') !== false) return $button[0];
 		if (isset($taken[$key])) return $before.$after;
 		$taken[$key] = true;
 		$resurrection_pressed_keys[] = $key;
@@ -1585,7 +1587,8 @@ function resurrection_template_part(string $name, array $values): string {
 /**
  * The page's hotkeys as data, in the order the navs were added: [key, "go", url] follows the link,
  * [key, "open", url] opens it in a new window, [key, "popup", url, name, features] opens it as popup() does; then
- * [key, "press"] presses the page's button that has it (Maintenance task 52). The key is
+ * [key, "press"] presses the page's button that has it (Maintenance task 52), a nav's among them when it is a press
+ * (Maintenance task 64). The key is
  * uppercase, as 1.1.2's script compared it; the URL is the link's own, without HTML escaping (Phase 5 task 6).
  *
  * @return list<list<string>>

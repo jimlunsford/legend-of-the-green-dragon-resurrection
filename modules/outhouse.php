@@ -98,7 +98,17 @@ function outhouse_dohook($hookname, $args){
 	return $args;
 }
 
-function outhouse_action(){
+/**
+ * What a visit does, inside its transaction: its rolls, what it takes and gives, its words, in 1.1.2's order. outhouse_run() has
+ * checked the visit's stage and shows this once it is saved.
+ *
+ * - inside: the story inside a toilet, whose two ways are washing and leaving.
+ * - gone: the words for gold that is gone; nothing has changed.
+ * - headline, lines, lost: the answer after it, with what the soberup hook printed in `heard`.
+ *
+ * @return array{inside?: list<string>, gone?: list<string>, headline?: string, lines?: list<string>, lost?: bool, heard?: string}
+ */
+function outhouse_visit(string $op): array {
 	global $session;
 	$cost = get_module_setting("cost");
 	$goldinhand = get_module_setting("goldinhand");
@@ -108,190 +118,270 @@ function outhouse_action(){
 	$badmusthit = get_module_setting("badmusthit");
 	$givegempercent = get_module_setting("givegempercent");
 	$giveturnchance= get_module_setting("giveturnchance");
-	$returnto = get_module_setting("returnto");
-	$canpay = false;
-	// Does the player have enough gold to use the Private Toilet?
-	if ($session['user']['gold'] >= $cost)
-		$canpay = true;
 
-	$op = httpget('op');
 	if ($op == "pay"){
-		if (!$canpay) {
-			page_header("Private Toilet");
-			output("`7You reach into your pocket and find that your gold has vanished!");
-			output("Dejected, you return to the forest.");
-			require_once("lib/forest.php");
-			forest(true);
-			return;
+		if ($session['user']['gold'] < $cost) {
+			return ['gone' => [
+				resurrection_dead_line("`7You reach into your pocket and find that your gold has vanished!"),
+				resurrection_dead_line("Dejected, you return to the forest."),
+			]];
 		}
-
-		page_header("Private Toilet");
-		//$session['user']['usedouthouse'] = 1;
+		set_module_pref("stage",1);
 		set_module_pref("usedouthouse",1);
-		output("`7You pay your %s gold to the Toilet Gnome for the privilege of using the paid outhouse.`n", $cost);
-		output("This is the cleanest outhouse in the land!`n");
-		output("The Toilet Paper Gnome tells you if you need anything, just ask.`n");
-		if ($session['user']['sex']) {
-			output("She politely turns her back to you and finishes cleaning the wash stand.`n");
-		} else {
-			output("He politely turns his back to you and finishes cleaning the wash stand.`n");
-		}
 		$session['user']['gold'] -= $cost;
 		debuglog("spent $cost gold to use the outhouse");
-		addnav("Wash your hands", "runmodule.php?module=outhouse&op=washpay");
-		addnav("Leave", "runmodule.php?module=outhouse&op=nowash");
-	}elseif ($op == "free"){
-		page_header("Public Toilet!");
+		return ['inside' => outhouse_inside(1)];
+	}
+	if ($op == "free"){
+		set_module_pref("stage",2);
 		set_module_pref("usedouthouse",1);
-		output("`2The smell is so strong your eyes tear up and your nose hair curls!`n");
-		output("After blowing his nose with it, the Toilet Paper Gnome gives you 1 sheet of single-ply TP to use.`n");
-		output("After looking at the stuff covering his hands, you think you might not want to use it.`n`n");
-		output("While %s over the big hole in the middle of the room with the TP Gnome observing you closely, you almost slip in.`n", translate_inline($session['user']['sex']?"squatting":"standing"));
-		output("You go ahead and take care of business as fast as you can; you can only hold your breath so long.`n");
-		addnav("Wash your hands", "runmodule.php?module=outhouse&op=washfree");
-		addnav("Leave", "runmodule.php?module=outhouse&op=nowash");
-	}elseif ($op == "washpay"|| $op == "washfree"){
-		page_header("Wash Stand");
-		output("`2Washing your hands is always a good thing.  You tidy up, straighten your %s in your reflection in the water, and head on your way.`0`n", $session['user']['armor']);
+		return ['inside' => outhouse_inside(2)];
+	}
+	set_module_pref("stage",0);
+	if ($op == "washpay"|| $op == "washfree"){
+		$headline = "Clean Hands";
+		$said = [resurrection_dead_line("`2Washing your hands is always a good thing.  You tidy up, straighten your %s in your reflection in the water, and head on your way.`0`n", [$session['user']['armor']])];
 		$goodhabits = e_rand(1, 100);
 		if ($goodhabits <= $goodmusthit && $op=="washpay"){
-			output("`^The Wash Room Fairy blesses you!`n");
-			output("`7You receive `^%s`7 gold for being sanitary and clean!`0`n", $giveback);
+			$headline = "The Wash Room Fairy Blesses You!";
+			$said[] = resurrection_dead_line("`^The Wash Room Fairy blesses you!`n");
+			$said[] = resurrection_dead_line("`7You receive `^%s`7 gold for being sanitary and clean!`0`n", [$giveback]);
 			$session['user']['gold'] += $giveback;
 			debuglog("got $giveback gold in the outhouse for washing");
 			$givegemtemp = e_rand(1, 100);
 			if ($givegemtemp <= $givegempercent){
 				$session['user']['gems']++;
 				debuglog("gained 1 gem in the outhouse");
-				output("`&Aren't you the lucky one to find a `%gem`& there by the doorway!`0`n");
+				$said[] = resurrection_dead_line("`&Aren't you the lucky one to find a `%gem`& there by the doorway!`0`n");
 			}
 			$giveturntemp = e_rand(1, 100);
 			if ($giveturntemp <= $giveturnchance) {
 				$session['user']['turns']++;
-				output("`&You gained a turn!`0`n");
+				$said[] = resurrection_dead_line("`&You gained a turn!`0`n");
 			}
 		}elseif ($goodhabits <= $goodmusthit && $op == "washfree"){
 			if (e_rand(1, 3)==1) {
-				output("`&You notice a small bag containing `^%s`7 gold that someone left by the washstand.`0", $giveback);
+				$headline = "A Small Bag of Gold";
+				$said[] = resurrection_dead_line("`&You notice a small bag containing `^%s`7 gold that someone left by the washstand.`0", [$giveback]);
 				$session['user']['gold'] += $giveback;
 				debuglog("got $giveback gold in the outhouse for washing");
 			}
 		}
-		$args = array(
-			'soberval'=>0.9,
-			'sobermsg'=>"`&Leaving the outhouse, you feel a little more sober.`n",
-			'schema'=>"module-outhouse",
-		);
-		modulehook("soberup", $args);
-		require_once("lib/forest.php");
-		forest(true);
-	}elseif (($op == "nowash")){
-		page_header("Stinky Hands");
-		output("`2Your hands are soiled and real stinky!`n");
-		output("Didn't your mother teach you any better?`n");
-		$takeaway = e_rand(1, 100);
-		if ($takeaway >= $badmusthit){
-			if ($session['user']['gold'] >= $goldinhand){
-				$session['user']['gold'] -= min($session['user']['gold'],$takeback);
-				debuglog("lost $takeback gold in the outhouse for not washing");
-				output("`nThe Toilet Paper Gnome has thrown you to the slimy, filthy floor and extracted `\$%s gold`2 %s from you due to your slovenliness!`n", $takeback, translate_inline($takeback ==1?"piece":"pieces"));
-			}
-			output("Aren't you glad an embarrassing moment like this isn't in the news?`n");
-			if ($session['user']['sex']) {
-				$msg = "`2Always cool, %s`2 was seen walking around with a long string of toilet paper stuck to her foot.`n";
-			} else {
-				$msg = "`2Always cool, %s`2 was seen walking around with a long string of toilet paper stuck to his foot.`n";
-			}
-			addnews($msg, $session['user']['name']);
-		}
-		require_once("lib/forest.php");
-		forest(true);
-	}else{
-		page_header("The Outhouses");
-		output("`2The nearby village has two outhouses, which it keeps way out here in the forest because of the warding effect of their smell on creatures.`n`n");
-		if (get_module_pref("usedouthouse")==0){
-			output("In typical caste style, there is a privileged outhouse, and an underprivileged outhouse.");
-			output("The choice is yours!`0`n`n");
-			addnav("Toilets");
-			if ($canpay){
-				addnav(array("Private Toilet: (%s gold)", $cost),
-						"runmodule.php?module=outhouse&op=pay");
-			}else{
-				output("`2The Private Toilet costs `^%s`2 gold.", $cost);
-				output("Looks like you are going to have to hold it or use the Public Toilet!");
-			}
-			addnav("Public Toilet: (free)", "runmodule.php?module=outhouse&op=free");
-			addnav("Hold it", "forest.php");
-		}else{
-			switch(e_rand(1,3)){
-			case 1:
-				output("The Outhouses are closed for repairs.`n");
-				output("You will have to hold it till tomorrow!");
-				break;
-			case 2:
-				output("As you draw close to the Outhouses, you realize that you simply don't think you can bear the smell of another visit to the Outhouses today.");
-				break;
-			case 3:
-				output("You really don't have anything left to relieve today!");
-				break;
-			}
-			output("`n`n`7You return to the forest.`0");
-			require_once("lib/forest.php");
-			forest(true);
-		}
+		$heard = resurrection_village_heard(static function (): void {
+			$args = array(
+				'soberval'=>0.9,
+				'sobermsg'=>"`&Leaving the outhouse, you feel a little more sober.`n",
+				'schema'=>"module-outhouse",
+			);
+			modulehook("soberup", $args);
+		});
+		return ['headline' => $headline, 'lines' => $said, 'lost' => false, 'heard' => $heard];
 	}
-	return;
+	$headline = "Soiled and Real Stinky";
+	$lost = false;
+	$said = [
+		resurrection_dead_line("`2Your hands are soiled and real stinky!`n"),
+		resurrection_dead_line("Didn't your mother teach you any better?`n"),
+	];
+	$takeaway = e_rand(1, 100);
+	if ($takeaway >= $badmusthit){
+		if ($session['user']['gold'] >= $goldinhand){
+			$headline = "Thrown to the Floor";
+			$lost = true;
+			$session['user']['gold'] -= min($session['user']['gold'],$takeback);
+			debuglog("lost $takeback gold in the outhouse for not washing");
+			$said[] = resurrection_dead_line("`nThe Toilet Paper Gnome has thrown you to the slimy, filthy floor and extracted `\$%s gold`2 %s from you due to your slovenliness!`n", [$takeback, translate_inline($takeback ==1?"piece":"pieces")]);
+		}
+		$said[] = resurrection_dead_line("Aren't you glad an embarrassing moment like this isn't in the news?`n");
+		if ($session['user']['sex']) {
+			$msg = "`2Always cool, %s`2 was seen walking around with a long string of toilet paper stuck to her foot.`n";
+		} else {
+			$msg = "`2Always cool, %s`2 was seen walking around with a long string of toilet paper stuck to his foot.`n";
+		}
+		addnews($msg, $session['user']['name']);
+	}
+	return ['headline' => $headline, 'lines' => $said, 'lost' => $lost, 'heard' => ''];
 }
+
+/**
+ * The story inside a toilet, by the visit's stage: 1 the private one, 2 the public one.
+ * @return list<string>
+ */
+function outhouse_inside(int $stage): array {
+	global $session;
+	if ($stage === 1) {
+		return [
+			resurrection_dead_line("`7You pay your %s gold to the Toilet Gnome for the privilege of using the paid outhouse.`n", [get_module_setting("cost")]),
+			resurrection_dead_line("This is the cleanest outhouse in the land!`n"),
+			resurrection_dead_line("The Toilet Paper Gnome tells you if you need anything, just ask.`n"),
+			$session['user']['sex'] ? resurrection_dead_line("She politely turns her back to you and finishes cleaning the wash stand.`n")
+				: resurrection_dead_line("He politely turns his back to you and finishes cleaning the wash stand.`n"),
+		];
+	}
+	return [
+		resurrection_dead_line("`2The smell is so strong your eyes tear up and your nose hair curls!`n"),
+		resurrection_dead_line("After blowing his nose with it, the Toilet Paper Gnome gives you 1 sheet of single-ply TP to use.`n"),
+		resurrection_dead_line("After looking at the stuff covering his hands, you think you might not want to use it.`n`n"),
+		resurrection_dead_line("While %s over the big hole in the middle of the room with the TP Gnome observing you closely, you almost slip in.`n", [translate_inline($session['user']['sex']?"squatting":"standing")]),
+		resurrection_dead_line("You go ahead and take care of business as fast as you can; you can only hold your breath so long.`n"),
+	];
+}
+
+/** The titles inside, and what a visit's forms are bound to: the account, its day, which page they are on and, at the doors, the price the button says. */
+const OUTHOUSE_TITLES = [1 => "Private Toilet", 2 => "Public Toilet!"];
+function outhouse_context(bool $inside): string {
+	global $session;
+	return (string)$session['user']['acctid'].':'.(string)$session['user']['lasthit'].':'.($inside ? 'inside' : 'doors:'.get_module_setting("cost"));
+}
+
+/**
+ * Inside: the story, then washing and leaving, each one press.
+ * @param list<string> $said outhouse_inside()'s
+ */
+function outhouse_inside_page(array $said, int $stage): void {
+	$from = "runmodule.php?module=outhouse&op=";
+	rawoutput(resurrection_event_story($said));
+	rawoutput(resurrection_event_bar([
+		['url' => $from . ($stage === 1 ? 'washpay' : 'washfree'), 'label' => "Wash Your Hands", 'note' => '', 'key' => 'W'],
+		['url' => $from . 'nowash', 'label' => "Leave", 'note' => '', 'key' => 'L'],
+	], 'outhouse', static fn (): string => outhouse_context(true)));
+}
+
+/**
+ * The outhouses: a row for each with its price, where the purse is short how short it is, then the game's story whole. A visit
+ * that has begun is shown inside, and one that is over today says one of its three lines over the searches.
+ */
+function outhouse_page(): void {
+	global $session;
+	$used = get_module_pref("usedouthouse")!=0;
+	$stage = (int)get_module_pref("stage");
+	if ($used && isset(OUTHOUSE_TITLES[$stage])) {
+		page_header(OUTHOUSE_TITLES[$stage]);
+		outhouse_inside_page(outhouse_inside($stage), $stage);
+		return;
+	}
+	page_header("The Outhouses");
+	$story = [resurrection_dead_line("`2The nearby village has two outhouses, which it keeps way out here in the forest because of the warding effect of their smell on creatures.`n`n")];
+	if ($used) {
+		switch(e_rand(1,3)){
+		case 1:
+			$story[] = resurrection_dead_line("The Outhouses are closed for repairs.`n");
+			$story[] = resurrection_dead_line("You will have to hold it till tomorrow!");
+			break;
+		case 2:
+			$story[] = resurrection_dead_line("As you draw close to the Outhouses, you realize that you simply don't think you can bear the smell of another visit to the Outhouses today.");
+			break;
+		case 3:
+			$story[] = resurrection_dead_line("You really don't have anything left to relieve today!");
+			break;
+		}
+		$story[] = resurrection_dead_line("`n`n`7You return to the forest.`0");
+		rawoutput(resurrection_event_story($story));
+		outhouse_forest();
+		return;
+	}
+	$cost = (int)get_module_setting("cost");
+	$short = $cost - (int)$session['user']['gold'];
+	$from = "runmodule.php?module=outhouse&op=";
+	$go = (string)translate_inline("Go In");
+	$price = $cost > 0 ? resurrection_shop_format('%s gold', [number_format($cost)]) : (string)translate_inline("Free");
+	$free = (string)translate_inline("Free");
+	$private = (string)translate_inline("The Private Toilet");
+	$public = (string)translate_inline("The Public Toilet");
+	$bound = static fn (): string => outhouse_context(false);
+	rawoutput('<div class="rz-doors">' . resurrection_shop_rows([
+		resurrection_shop_row(['name' => resurrection_plain_text($private), 'line' => resurrection_plain_text(translate_inline("The cleanest outhouse in the land.")), 'far' => $short > 0,
+			'side' => $short > 0 ? resurrection_shop_short(resurrection_plain_text($price), resurrection_shop_format('%s short', [number_format($short)]))
+				: resurrection_shop_form($from . 'pay', 'outhouse', $bound, resurrection_shop_face($go, resurrection_plain_text($price)), resurrection_shop_label($go, $private, $price))]),
+		resurrection_shop_row(['name' => resurrection_plain_text($public), 'line' => resurrection_plain_text(translate_inline("Hold your breath.")),
+			'side' => resurrection_shop_form($from . 'free', 'outhouse', $bound, resurrection_shop_face($go, resurrection_plain_text($free)), resurrection_shop_label($go, $public, $free))]),
+	]) . '</div>');
+	if (outhouse_washing_pays()) rawoutput(resurrection_shop_note(resurrection_plain_text(translate_inline("Wash your hands after. It pays."))));
+	$story[] = resurrection_dead_line("In typical caste style, there is a privileged outhouse, and an underprivileged outhouse.");
+	$story[] = resurrection_dead_line("The choice is yours!`0`n`n");
+	if ($short > 0) {
+		$story[] = resurrection_dead_line("`2The Private Toilet costs `^%s`2 gold.", [$cost]);
+		$story[] = resurrection_dead_line("Looks like you are going to have to hold it or use the Public Toilet!");
+	}
+	rawoutput(resurrection_event_story($story));
+	addnav("Return to the Forest", "forest.php");
+}
+
+/** Whether washing can bring gold after either toilet: the fairy's gold after the private one, the small bag after the public one. */
+function outhouse_washing_pays(): bool {
+	return (int)get_module_setting("goodmusthit") > 0 && (int)get_module_setting("giveback") > 0;
+}
+
+/** The forest after a visit, as an event that ended there has it. */
+function outhouse_forest(): void {
+	require_once("lib/forest.php");
+	forest(true, false, '');
+}
+
+/**
+ * The outhouses' way back from a refused press: their page, which shows the visit as it stands; the Shades for the dead.
+ * @return array{0: string, 1: string}
+ */
+function outhouse_way(): array {
+    return resurrection_event_back('Return to the outhouses', 'runmodule.php?module=outhouse');
+}
+
 /**
  * A refused visit in the game's frame (Phase 6 task 28, no dead ends, part 2): the status and message, and one way out,
- * the forest the outhouses stand in (forest.php, whose GET only shows it); the Shades for the dead.
+ * back to the outhouses since maintenance task 64 (until then the forest they stand in); the Shades for the dead.
  */
 function outhouse_refuse(int $status, string $message): never {
-    global $session;
-    resurrection_refuse_page($status, $message, 'The Outhouses', $message,
-        !empty($session['user']['alive']) ? ['Return to the forest', 'forest.php'] : null);
+    resurrection_refuse_page($status, $message, 'The Outhouses', $message, outhouse_way());
 }
+
 function outhouse_run(){
     global $session;
     require_once 'lib/typed_editor.php';
+    require_once 'lib/event_view.php';
     try { $op=\Resurrection\Http\Input::choice($_GET,'op',['','pay','free','washpay','washfree','nowash'],''); }
     catch (InvalidArgumentException $error) { outhouse_refuse(400, 'Invalid outhouse action. Nothing was changed.'); }
-    if ($op==='') { outhouse_action(); page_footer(); }
-    $url='runmodule.php?module=outhouse&op='.$op;
-    $context=(string)$session['user']['acctid'].':'.(string)$session['user']['lasthit'].':'.$op;
-    if ($_SERVER['REQUEST_METHOD']!=='POST') {
-        page_header('The Outhouses');
-        output('Continue?');
-        addnav('',$url);
-        rawoutput('<form method="POST" action="'.htmlspecialchars($url,ENT_QUOTES,'UTF-8').'">'.resurrection_action_fields('outhouse',$context).'<button class="button">Continue</button></form>');
-        addnav('Return to the Forest','forest.php');
-        page_footer();
-    }
-    resurrection_consume_action('outhouse',$context);
+    // Any of the addresses opened as a page shows the visit as it stands, and changes nothing.
+    if ($op==='' || $_SERVER['REQUEST_METHOD']!=='POST') { outhouse_page(); page_footer(); }
+    // The two choices of a page share one token, bound to the account and its day, so that a press on either spends it.
+    $door=in_array($op,['pay','free'],true);
+    $context=outhouse_context(!$door);
+    resurrection_dead_consume('outhouse',$context,outhouse_way(),'The Outhouses');
+    page_header(['pay'=>OUTHOUSE_TITLES[1],'free'=>OUTHOUSE_TITLES[2],'washpay'=>"Wash Stand",'washfree'=>"Wash Stand",'nowash'=>"Stinky Hands"][$op]);
+    $visit=[];
+    resurrection_event_begin('');
     try {
-        resurrection_player_mutation(function () use ($op) {
+        resurrection_player_mutation(function () use ($op,$door,$context,&$visit) {
             global $session;
             unset($GLOBALS['module_prefs'][(int)$session['user']['acctid']]['outhouse']);
             $schema=\Resurrection\Http\SettingDescriptor::declare(outhouse_getmoduleinfo()['settings']);
             $values=resurrection_settings_values('outhouse',true);
             resurrection_settings_rules('outhouse',$schema,$values);
             $GLOBALS['module_settings']['outhouse']=$values;
+            // The price the button said, against the locked setting.
+            if (outhouse_context(!$door)!==$context) throw new DomainException('The price changed.');
             $used=get_module_pref('usedouthouse','outhouse');
             $stage=get_module_pref('stage','outhouse');
             if (!in_array((string)$used,['0','1'],true) || !in_array((string)$stage,['0','1','2'],true)) throw new DomainException('Invalid outhouse state.');
             $used=(int)$used; $stage=(int)$stage;
-            if (in_array($op,['pay','free'],true)) {
-                $cost=(int)get_module_setting('cost','outhouse');
-                if ($used!==0 || $stage!==0 || $cost<0 || ($op==='pay' && $session['user']['gold']<$cost)) throw new DomainException('Outhouse unavailable.');
-                set_module_pref('stage',$op==='pay'?1:2,'outhouse');
-            } else {
-                if ($used!==1 || ($op==='washpay' && $stage!==1) || ($op==='washfree' && $stage!==2) || ($op==='nowash' && !in_array($stage,[1,2],true))) throw new DomainException('No current outhouse visit.');
-                set_module_pref('stage',0,'outhouse');
+            if ($door) {
+                if ($used!==0 || $stage!==0 || (int)get_module_setting('cost','outhouse')<0) throw new DomainException('Outhouse unavailable.');
+            } elseif ($used!==1 || ($op==='washpay' && $stage!==1) || ($op==='washfree' && $stage!==2) || ($op==='nowash' && !in_array($stage,[1,2],true))) {
+                throw new DomainException('No current outhouse visit.');
             }
-            outhouse_action();
+            resurrection_event_counted(static function () use ($op,&$visit): void { $visit=outhouse_visit($op); });
         });
     } catch (DomainException | InvalidArgumentException $error) { outhouse_refuse(409, 'Outhouse action rejected. Nothing was changed.'); }
     catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); outhouse_refuse(500, 'Outhouse action was not completed. Nothing was changed.'); }
+    if (isset($visit['inside'])) outhouse_inside_page($visit['inside'],$op==='pay' ? 1 : 2);
+    else {
+        if (isset($visit['gone'])) rawoutput(RESURRECTION_EVENT_OVER . resurrection_event_story($visit['gone']));
+        else {
+            rawoutput(RESURRECTION_EVENT_OVER);
+            resurrection_event_answer((string)translate_inline($visit['headline']),$visit['lines'],resurrection_event_changed(),$visit['lost']);
+            rawoutput(resurrection_event_heard($visit['heard']));
+        }
+        outhouse_forest();
+    }
     page_footer();
 }
 ?>

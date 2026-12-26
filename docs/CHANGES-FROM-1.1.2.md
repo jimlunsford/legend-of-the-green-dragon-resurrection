@@ -2121,3 +2121,37 @@ story keep their strings.
 | The game's words after a haunting, a restoration and a flight from a torment | In the text color | Gray partway, or gray whole | In the text color | A fault of the port | `test_dragon_pages_http.py` |
 | "Resurrected" in the character panel | Not broken | Broken inside the word at some widths | No word in a tile breaks | A fault of the port | `test_dragon_pages_http.py`, `tests/browser/dragon.py` |
 | The ritual's page by address | A link to go on | The same, with no way back | "The Graveyard" also beside its title | A way back | `test_dragon_pages_http.py` |
+
+### Maintenance task 64: events in the forest, the outhouses and Seth's song
+
+How a search opens an event, each event's page and how it ends, the outhouses, Crazy Audrey in the village and Seth's song
+(`docs/history/maintenance/MAINT64-20261226.md`). The version stays `1.2.0-dev`. No setting, schema, row or upgrade step
+changes. The chances, the rolls and their order, what each brings and costs, the news, the debug log, the buff and the
+modules' preferences are as before: in a comparison with the code before this task, 1,977 searches, trips, visits and songs with the
+same dice left the same account, preferences, news and debug log, but for the two that no longer go under zero, below. A host with a
+translation of its own has new texts to translate (the titles, the headlines, the buttons and the hints, in each module's namespace,
+and `events` for the numbers' words); the game's lines of story, talk and song keep their strings.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A search that meets an event | The event's story on the search's page, under "Something Special!" | "Something Special!" and a link, "Continue encounter"; then "Continue this encounter?" with one button | The event opens by itself, on a page with its own title and without that line; a host's own event and the Dark Horse open by themselves too, with it | Jim's decision of 2026-12-22, as drawn; the two pages had come with the event's token | `test_event_pages_http.py`, `test_forest_page_http.py` |
+| Gold and a gem | Found on the search's page | Three presses | Found and paid by the search itself, as the answer over the next search | As 1.1.2 had it | `test_event_pages_http.py` |
+| An event's choices | Links in the menu | Links in the menu, each to "Continue this encounter?" with one button | Two buttons under the story, one press each, with keys; on a phone where Fight and Run stand | Jim's decision of 2026-12-22, as drawn | `test_event_pages_http.py`, `tests/browser/events.py` |
+| The choices' words | "Give her a gem", "Don't give her a gem", "Mine for gold and gems", "Return to the forest", "Play", "Run away from Crazy Audrey" | The same | "Give Her a Gem" over "You have 5", "Don't Give Her a Gem", "Mine for Gold" over "Takes 1 forest fight", "Back to the Forest", "Play Her Game", "Run Away" | As drawn | `test_event_pages_http.py` |
+| How an event ends | Its lines in their colors, over the forest's menu | The same, over the searches, with a menu | An answer: a headline, the event's lines in the text color, what changed as large numbers, red where something was lost; the searches; the healer and the outhouse as quiet links | Jim's decision of 2026-12-22, and the headlines of 2026-12-26 | `test_event_pages_http.py` |
+| The stream's two bad ends, the cave-in and Audrey's three thumps | One run of lines | The same | The ending's own lines in the answer, the long tale whole under the searches | As drawn; the next search is on the first screen | `test_event_pages_http.py` |
+| Audrey's three baskets | Named in the text | The same | Three pictures with the colors' names over the answer too | Jim's decision of 2026-12-26 | `test_event_pages_http.py`, `test_art.py` |
+| A death by the stream or in the mine | "Daily News" in the menu | The same | "Go to the Land of the Shades" and "Daily News", and when the next day begins | As a lost fight has since task 53 | `test_event_pages_http.py` |
+| The fairy with no gem, and no forest fights left | A forest fight under zero | An error page, "Event could not be completed.", and she waited still | The red dust with no forest fight lost | A count under zero cannot be saved | `test_event_pages_http.py` |
+| An event's address with no event waiting | A page with no words | The same, and "Your Navs Are Corrupted" after it | The forest, or the road | No dead ends | `test_event_pages_http.py` |
+| The outhouses | A menu: "Private Toilet: (5 gold)", "Public Toilet: (free)", "Hold it" | The same, each to a page with one button | Two rows with their price and one press each, how short a purse is, "Wash your hands after. It pays."; "The Forest" beside the title in place of "Hold it" | Jim's decision of 2026-12-22, as drawn | `test_event_pages_http.py` |
+| Inside and after | "Wash your hands" and "Leave" in the menu | The same, each to a page with one button | "Wash Your Hands" and "Leave", one press each; the answer and the searches | As drawn | `test_event_pages_http.py`, `test_web_application.py` |
+| The gold gone before the private toilet's button | "You reach into your pocket and find that your gold has vanished! Dejected, you return to the forest." | "Outhouse action rejected." | 1.1.2's words again, and nothing is used | They are the game's | `test_event_pages_http.py`, `test_web_application.py` |
+| Petting Audrey's kittens | The press was the village's link | The link, then "Confirm your visit" with a button | The tile on the map is the press again; the answer says what it cost and what the buff gives; "Look at Her Baskets" | Jim's decision of 2026-12-22, as drawn | `test_event_pages_http.py`, `test_village_page_http.py` |
+| Her page's title | "Crazy Audrey's Zoo" for the petting, "Crazy Audrey" for the rest | "Crazy Audrey" | As 1.1.2 had it | It is the game's | `test_event_pages_http.py` |
+| Too little gold for her | "Not having 5 gold, you wander sadly away." | "This visit is unavailable." | 1.1.2's words again | They are the game's | `test_event_pages_http.py`, `test_web_application.py` |
+| Seth's song | The press was the inn's link; the page violet, his song yellow | The link, then a page with one button; the same colors | The row in the menu is the press again; the page is titled "Seth the Bard"; the song in italics, the rest in the text color; what it did as numbers; how often he sings | Jim's decision of 2026-12-22, as drawn; the violet was hard to read | `test_event_pages_http.py`, `test_inn_pages_http.py` |
+| The song about how ugly you are, with no charm | "If you had any charm, you'd have been offended, instead, Seth breaks a lute string.", and the charm under zero | An error page | 1.1.2's words, and the charm stays at zero | A count under zero cannot be saved | `test_event_pages_http.py` |
+| The fish with no eyes, where the host's setting gives no gem | "you turn to go back to the inn", then "you notice 0 gems" | The same | The first alone | Only the first is true | `test_event_pages_http.py` |
+| A press sent twice | Not checked | The second was refused | The second gets the page the first one gave | As the other presses since task 58 | `test_event_pages_http.py` |
+| A menu row that is a press | None: a link did it | None | `resurrection_nav_press()`, for the game and for modules | Seth's row and Audrey's tile need it | `NavigationTest.php`, `test_event_pages_http.py`, `docs/MODULE-AUTHOR-GUIDE.md` |

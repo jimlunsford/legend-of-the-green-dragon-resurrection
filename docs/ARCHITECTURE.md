@@ -82,8 +82,8 @@ checks. The interface's styles and scripts are in `assets/ui/`: `assets/ui/token
 `assets/ui/resurrection.css` (layout and components), `assets/ui/fonts.css`, `assets/ui/safeframe.css`, and the scripts
 `assets/ui/keys.js` (navigation keys), `assets/ui/showform.js` (form tabs and the settings search),
 `assets/ui/tabs.js` (the phone's tab bar) and `assets/ui/behaviors.js`. The pages run no inline script or style, so
-they pass the Content Security Policy. The art is SVG in `assets/scenes/`, `assets/portraits/` and `assets/icons/`
-([assets/README.md](../assets/README.md)). The design contract is [UI-DESIGN-SPEC.md](UI-DESIGN-SPEC.md).
+they pass the Content Security Policy. The art is SVG in `assets/scenes/`, `assets/portraits/`, `assets/icons/` and
+`assets/events/` ([assets/README.md](../assets/README.md)). The design contract is [UI-DESIGN-SPEC.md](UI-DESIGN-SPEC.md).
 
 ## Modules and hooks
 

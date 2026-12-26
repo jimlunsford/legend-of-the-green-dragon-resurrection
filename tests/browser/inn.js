@@ -134,7 +134,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
 
   // The first screens: what must be whole over the tabs (390 x 844) and in the window (1280 x 650).
   const box = async (page, selector, nth = 0) => { const r = await page.locator(selector).nth(nth).boundingBox(); return r && [Math.round(r.y), Math.round(r.y + r.height)]; };
-  const links = ['.rz-nav a.rz-navitem >> visible=true >> nth=0', '.rz-nav a.rz-navitem >> visible=true >> nth=6'];
+  // Seth's row is a button since maintenance task 64.
+  const links = ['.rz-nav .rz-navitem >> visible=true >> nth=0', '.rz-nav .rz-navitem >> visible=true >> nth=6'];
   const screens = [
     ['inn', go('inn.php'), { 390: [...links, '.rz-inn-story >> nth=0'], 1280: links }],
     ['bar', barkeep, { 390: ['.rz-ware >> nth=0', '.rz-ware >> nth=1', '.rz-ware >> nth=2', '.rz-banknote'], 1280: ['.rz-ware >> nth=0', '.rz-ware >> nth=1', '.rz-ware >> nth=2'] }],

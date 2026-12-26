@@ -940,7 +940,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     healer, every search and what modules add); a player with a fight stored, an event open, or buffs the search would
     refuse.
   - **The searches with no story** (`forest(true)`): under the outhouse's own words and an event's that ended in the forest,
-    16px under them (before: rows of the menu). At the healer's they stand over his words since maintenance task 54 (task 53:
+    16px under them (before: rows of the menu); since maintenance task 64 the healer, the outhouse and what a module adds are quiet
+    links under them there ("How an event ends"; before: the menu). At the healer's they stand over his words since maintenance task 54 (task 53:
     under them).
 - **The healer's page** (approved by Jim on 2026-12-22, maintenance task 54). `healer.php`, in the order of every player's
   page: the picture, the menu, what the healer sells, then the story, whole (before: the potions were ten rows of the menu,
@@ -1630,6 +1631,89 @@ query, so the template writes the two breakpoints as literals equal to these tok
     by 650: Fight, the answer and the gold button after her fall and after a loss, and three rows of the points. The cave's
     story comes first there, so its buttons stand below.
 
+- **An event's page** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; `lib/event_view.php`,
+  `lib/event_security.php`; before: the search answered with "Something Special!" and a link, "Continue encounter", which led to
+  "Continue this encounter?" with one button; the story came next with its choices as menu rows, and each choice led to that
+  question again). The fairy, Foilwench, the glowing stream, the mine and Crazy Audrey, in the forest and on the road. The markup is
+  code's, not the template's, so a host's older template and the safe frame have it.
+  - **It opens by itself**: the search that meets an event leads to its page (before: the two pages between). What the search
+    printed before it, the line of a drunk player who sobers up or a `forestsearch` hook's words, stands on top of that page in its
+    own colors (`.rz-event-heard`; before: on the page that went). Gold and a gem have no page: the search's own answer is their end.
+  - **Its title** is its own: "A Fairy", "Foilwench's Hut", "A Glowing Stream", "An Old Mine", "Crazy Audrey" (before: "The Forest",
+    or the road's), and "Something Special!" is gone from it. A host's own event and the Dark Horse keep the old title and that line.
+  - **The story**, whole, in paragraphs of `--text` (`.rz-tale.rz-cavetale`; before: magenta, green, aqua or yellow as 1.1.2 coded
+    it); a name keeps its own color, and Audrey's verses keep their lines.
+  - **Two presses** under it, side by side, the first gold; at 600 and below, on a screen 480px high or more, over the tab bar where
+    Fight and Run stand (`.rz-fightbar.rz-cavebar`, as in the Green Dragon's cave). "Give Her a Gem" over "You have 5" or "You have
+    none" (key G) and "Don't Give Her a Gem" (D), the fairy's and Foilwench's (before: "Give her a gem" and "Don't give her a gem";
+    with no gem the button still works, since both have their words for it); "Drink" (D) and "Don't Drink" (O); "Mine for Gold" over
+    "Takes 1 forest fight" or "No forest fights left" (M; before: "Mine for gold and gems") and "Back to the Forest" (B; before:
+    "Return to the forest"); "Play Her Game" (P; before: "Play") and "Run Away" (R; before: "Run away from Crazy Audrey"). No menu
+    and nothing beside the title.
+  - **Gold or a gem that already waits** (stored before this task, or started by a developer's trigger): "Something Special!" and
+    one gold button, "Look Closer" (L; before: "Continue").
+- **How an event ends** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; before: the event's lines in their colors
+  over the searches, with the healer and the outhouse in the menu, and nothing of what it brought but in words). In the forest: the
+  answer (`.rz-answer`), then the searches, then "Healer's Hut" and "The Outhouse" with what a module adds as quiet links, two across
+  (`ul.rz-also.rz-also-two`; before: menu rows), and the village beside the title. The picture is the fight's strip
+  (`.rz-event-over` marks the page). On the road "Continue your journey" stands in gold where the searches would.
+  - **The answer** is a headline, the event's own words, and what changed as large numbers with their icons: gold, gems, forest
+    fights, hit points, most hit points, charm and experience, each the difference in the account, and only what changed. The
+    headlines: "Something Special!" (gold and a gem, titled "The Forest"); "A Gift from the Fairy", "Angry Red Fairy Dust", "You Walk
+    Away"; "A Slip of Parchment", "She Throws You Out", "You Stomp Away"; "You Have Died", "You Narrowly Avoid Death", "You Feel
+    Invigorated!", "You Feel Perceptive!", "You Feel Energetic!", "You Feel Healthy!", "You Let It Be"; "Worthless Stones and One
+    Skull", "You Find Gold!", "You Find Gems!", "You Find a Gem!", "The Mother Lode!", "A Close Call", "Crushed Under a Ton of Rock",
+    "Too Tired to Mine", "You Leave the Old Mine Behind"; "Two Alike!", "Three Alike!", "Hedgehogs!", "No Two Alike", "You Run, Very
+    Quickly".
+  - **What was lost** has the red answer, as a lost fight has: the red dust, a death and a near one, the skull, the cave-in either
+    way, and no two alike.
+  - **A long tale** stands whole under the searches as the page's story, and the answer has the ending's own lines: the stream's when
+    it goes badly, the mine's cave-in, and Audrey's three thumps. Every other ending stands whole in its answer.
+  - **Audrey's three baskets** (`ol.rz-baskets`) stand over the answer in the order she thumps them, each a picture
+    ("Audrey's baskets" under Art) over its color's name in `--text` (before: the names in their colors, in the text alone).
+  - **A death** has a lost fight's two ways on, "Go to the Land of the Shades" and "Daily News", and when the next day begins after
+    the event's line about tomorrow, "That's in 1h 5m." (before: "Daily News" in the menu alone, and no time).
+  - **The first screen.** At 390 by 844, above the tabs: both choices of every event, and the answer with Look for Something to Kill
+    after gold, a gem, the fairy, the stream's good ends, the mine and Audrey. At 1280 by 650: the answer and that button after gold, a
+    gem and the stream's good ends. A story comes first, so an event's choices may stand below at 1280.
+- **The outhouses** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; `modules/outhouse.php`; before: the story in
+  green over a menu, "Toilets" with "Private Toilet: (5 gold)" and "Public Toilet: (free)", and "Hold it" under "Other", each to a page
+  with one button, "Continue").
+  - **The doors**: two rows (`.rz-doors .rz-wares`, the shops' row): "The Private Toilet", "The cleanest outhouse in the land.", "Go
+    In" over its price, and "The Public Toilet", "Hold your breath.", "Go In" over "Free". One press goes in. A purse that is short has
+    "5 gold" and "3 short" in place of the button, and the game's two lines about it after the story. Then "Wash your hands after. It
+    pays.", while the host's settings make it true, then the story, whole. The way out is "The Forest"; "Hold it", which led there, is
+    gone.
+  - **Inside**: the titles as they were, the story, then "Wash Your Hands" (W, gold) and "Leave" (L), each one press, where an event's
+    two stand (before: menu rows to a page with one button). The outhouses' address shows a visit that has begun (before: the lines of
+    one that is over).
+  - **After**: the titles as they were, the answer and the searches. "The Wash Room Fairy Blesses You!", "Clean Hands", "A Small Bag of
+    Gold", "Soiled and Real Stinky", and "Thrown to the Floor" in red. The line about sobering up stands after it, where the hook prints
+    it. A second visit the same day says one of its three lines over the searches.
+  - **Gold that is gone** when the button is pressed: 1.1.2's words, "You reach into your pocket and find that your gold has vanished!
+    Dejected, you return to the forest." (before: "Outhouse action rejected.").
+- **Audrey in the village** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; `modules/crazyaudrey.php`). Her tile
+  on the map, with its price, is the press (before: a link to "Confirm your visit" and a button). The page is "Crazy Audrey's Zoo"
+  (1.1.2's title; before: "Crazy Audrey"): the answer, headed with the buff's own name, says what it cost and what it gives, "-5 gold"
+  and "+5% defense for 5 rounds", read from the module's buff; then "Look at Her Baskets" in gold (L; before: "Look at Crazy Audrey's
+  baskets"), or, to a player who has played with her today, her words about it and the village in gold. With too little gold: 1.1.2's
+  "Not having 5 gold, you wander sadly away." (before: "This visit is unavailable."). Her baskets are the event's page with "Play Her
+  Game" and "Run Away", and her game ends as in the forest, with the village as the gold way on.
+- **Seth's song** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; `modules/sethsong.php`). "Listen to Seth the
+  Bard" in the inn's menu is the press (before: a link to a page with one button). The title is his name, "Seth the Bard" (before: the
+  inn's), the way out "The Inn", and no menu.
+  - **The song** as the game prints it, whole, 18px: what 1.1.2 printed in its song's yellow is in italics, the rest in `--text`
+    (before: all on a page turned violet, `#9900FF`, 3.2:1). A name keeps its color.
+  - **What it did**: the answer under it, "It Lifts Your Spirits" or, in red, "That Did You No Good", with the numbers, and none when
+    nothing changed (before: in words only). Then "He sings for you once a day.", or "He sings for you 3 times a day.", from the `visits`
+    setting (`.rz-hint`). When he sings no more today: his two lines and that hint.
+  - **His address** by GET keeps its question, "Listen to Seth the Bard?", and one gold button, "Listen" (L), under the new title.
+- **A menu row that is a press** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; `resurrection_nav_press()` in
+  `lib/output.php`; there was none). A module, or the game, says that a link it added is a press. The row, or the map's tile, keeps its
+  look, its words, its place and its key, and is a form with a button (`form.rz-navpress`), sent once, with a one-use token; its key is
+  a `press` in the page's key map. It has its place in the inn's one group, on the map, on a phone's Go tab, in a host's older template
+  and in the safe frame, with the translator's link right before it, and it works with no script.
+
 ### One template (Phase 5 task 15)
 
 `templates/resurrection.htm` is the game's only template (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). The 18 1.1.2 skins
@@ -2117,7 +2201,8 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   missing icon nothing (the text label stays). A lookup never gives a
   broken URL: a missing file means no image.
 - All art is original SVG drawn by Claude for Jim / Phoenix 2:33 LLC, in `assets/` under CC BY-SA 4.0
-  (`assets/LICENSE`, scope `assets/scenes/`, `assets/places/`, `assets/portraits/` and `assets/icons/`; Phase 5 task 5). The
+  (`assets/LICENSE`, scope `assets/scenes/`, `assets/places/`, `assets/portraits/`, `assets/icons/` and, since maintenance task
+  64, `assets/events/`; Phase 5 task 5). The
   pictures of `assets/places/` are cut from the scenes as WebP. Credit: "Art: Copyright (c)
   2026 Jim Lunsford, CC BY-SA 4.0".
 
@@ -2257,6 +2342,15 @@ Components), `assets/places/<scene>.webp`, 368x160, each cut from the scene of t
   script, a bundled module's by its name. A page whose scene has no small picture (the village's own, the forest's, the board's,
   the fallback), and an address outside the game's folder, has none, and its tile is plain.
 - **Alt text** is empty: the name stands beside the picture. `width` and `height` are the file's, and the pictures load lazily.
+
+### Audrey's baskets (Maintenance task 64)
+
+Batch 9, approved by Jim on 2026-12-26: six pictures, what looks out of each of Crazy Audrey's baskets
+(`assets/events/<name>.svg`, 72x72): `calico`, `tiger`, `ginger` and `white`, the four colors of kitten; `hedgehog`; and `other`,
+which stands for all four colors where the host's animal is not "Kitten".
+
+- **Which picture.** `Art::event()`, by the basket's draw (`crazyaudrey_row()` in `modules/crazyaudrey.php`).
+- **Alt text** is empty: the color's name stands under the picture. `width` and `height` are the file's.
 
 ### Art palette (Phase 5 task 5)
 

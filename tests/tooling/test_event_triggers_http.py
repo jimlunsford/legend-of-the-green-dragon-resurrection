@@ -58,6 +58,8 @@ FOREST_EVENTS = ['crazyaudrey', 'darkhorse', 'fairy', 'findgem', 'findgold', 'fo
 # action token before its entrance runs. The choice that ends each one without a risk, where it offers choices.
 DECLINE = {'crazyaudrey': 'run', 'fairy': 'dont', 'foilwench': 'dont', 'glowingstream': 'nodrink', 'goldmine': 'no'}
 SECURED = ['crazyaudrey', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream', 'goldmine']
+# The titles of the events with a page of their own (maintenance task 64, RESURRECTION_EVENT_TITLES in lib/event_view.php).
+TITLES = {'crazyaudrey': 'Crazy Audrey', 'fairy': 'A Fairy', 'foilwench': "Foilwench's Hut", 'glowingstream': 'A Glowing Stream', 'goldmine': 'An Old Mine'}
 # Test-only modules, never shipped: an event in the four places no bundled module has one, with a choice of its own;
 # and a forest event that takes more than a second. Each event's chance is 0, so none starts but by its trigger.
 FIXTURE, SLOW = 'rztriggerfixture', 'rzslowfixture'
@@ -485,26 +487,32 @@ class EventTriggersHttpTests(unittest.TestCase):
     def pending(self, login):
         return self.query('SELECT specialinc FROM accounts WHERE acctid=?', [self.accounts[login]])[0]['specialinc']
 
-    def assertStarted(self, page, label):
-        """The event began: 200, nothing in the PHP error log, the game's "Something Special!" and no refusal."""
+    def assertStarted(self, page, label, name=None):
+        """The event began: 200, nothing in the PHP error log, and no refusal; the game's "Something Special!", or since
+        maintenance task 64 the title of its own the bundled event has."""
         path, status, body, errors = page
         self.assertEqual(200, status, f'{label}: ' + text(body)[:300])
         self.assertEqual([], errors, label)
-        self.assertIn(SPECIAL, text(body), label)
+        if name in TITLES:
+            self.assertEqual([TITLES[name]], [html.unescape(found) for found in re.findall(r'<h1[^>]*>([^<]*)</h1>', body)], label)
+            self.assertNotIn(SPECIAL, text(body), label)
+        else:
+            self.assertIn(SPECIAL, text(body), label)
         self.assertNotIn('Invalid form submission', body, label)
         self.assertNotIn('That action has expired', text(body), label)
         self.assertNotIn('Event unavailable', body, label)
         self.assertNotRegex(body, PHP_ERROR)
 
-    def continue_form(self, body):
-        """The secured event's confirmation: its one form, "Continue", posting to the forest with an action token."""
+    def choices(self, body):
+        """The secured event's choices on its own page: each a form that posts to the forest, all with one action token
+        (maintenance task 64; until then a page that asked "Continue this encounter?" before each)."""
         forms = Forms()
         forms.feed(body)
-        found = [(action, dict(fields)) for action, fields in forms.forms if action.startswith('forest.php?op=')]
-        self.assertEqual(1, len(found), text(body)[:400])
-        self.assertIn('action_token', found[0][1])
-        self.assertIn('Continue this encounter?', text(body))
-        return found[0]
+        found = {action: dict(fields) for action, fields in forms.forms if action.startswith('forest.php?op=')}
+        self.assertTrue(found, text(body)[:400])
+        self.assertEqual(1, len({fields['action_token'] for fields in found.values()}))
+        self.assertNotIn('Continue this encounter?', text(body))
+        return found
 
     def place_triggers(self, body, place):
         """The place's triggers, its table's headers and its class checked (a subtest, so that the triggers are pressed
@@ -522,7 +530,7 @@ class EventTriggersHttpTests(unittest.TestCase):
 
     def test_every_trigger_starts_its_event_in_all_five_places(self):
         """TESTS 1: a staff account with the Developer flag opens each of the five places by its link and presses every
-        listed trigger through its form; each event starts ("Something Special!") without an error, and its own choices
+        listed trigger through its form; each event starts ("Something Special!", or its own title) without an error, and its own choices
         work after it. The table's headers read Name, Raw Chance and Normalized Chance. At 9499a4f every trigger was a
         link and each answered 403; the third header read "nchance"."""
         self.install_fixture(FIXTURE, FIXTURE_PLACES)
@@ -552,7 +560,7 @@ class EventTriggersHttpTests(unittest.TestCase):
                 with self.subTest(place=place, trigger=name):
                     self.reset(DEVELOPER, kept)
                     page = self.press_control(browser, control)
-                    self.assertStarted(page, f'{place}: {name}')
+                    self.assertStarted(page, f'{place}: {name}', name)
                     record.append((place, name, control[0], page[1]))
                     self.follow_the_event(browser, place, name, page)
             # Every trigger is a POST form that carries this session's form token, its address the link's.
@@ -567,27 +575,19 @@ class EventTriggersHttpTests(unittest.TestCase):
         self.assertEqual(len(FOREST_EVENTS) + len(FIXTURE_PLACES), len(record))
 
     def follow_the_event(self, browser, place, name, page):
-        """After a trigger: the event's own choices. A secured event's confirmation posts its entrance; its declining
-        choice, where it has choices, asks again and ends it. The Dark Horse's entrance offers its tavern; the fixture
-        offers its one choice."""
+        """After a trigger: the event's own choices, on the page it started. A secured event has them there: its declining choice,
+        where it has choices, ends it with one press, and gold or a gem has the one button that finds it. The Dark Horse's
+        entrance offers its tavern; the fixture offers its one choice."""
         path, status, body, errors = page
         login = DEVELOPER
         if name in SECURED:
-            action, fields = self.continue_form(body)
-            self.assertEqual('forest.php?op=', action)
+            choices = self.choices(body)
+            action = f'forest.php?op={DECLINE.get(name, "")}'
+            self.assertEqual(2 if name in DECLINE else 1, len(choices), text(body)[:400])
+            self.assertIn(action, choices)
             self.assertEqual(f'module:{name}', self.pending(login))
-            path, status, body, errors = self.press(browser, action, fields, 'POST')
+            path, status, body, errors = self.press(browser, action, choices[action], 'POST')
             self.assertEqual((200, []), (status, errors), f'{name}: ' + text(body)[:300])
-            self.assertNotRegex(body, PHP_ERROR)
-            if name in DECLINE:
-                decline = [href for href in offered(body) if bare(href) == f'forest.php?op={DECLINE[name]}']
-                self.assertEqual(1, len(decline), f'{name}: ' + text(body)[:600])
-                path, status, body, errors = self.press(browser, decline[0])
-                self.assertEqual((200, []), (status, errors))
-                action, fields = self.continue_form(body)
-                self.assertEqual(f'forest.php?op={DECLINE[name]}', action)
-                path, status, body, errors = self.press(browser, action, fields, 'POST')
-                self.assertEqual((200, []), (status, errors), f'{name}: ' + text(body)[:300])
             self.assertEqual('', self.pending(login), name)
             self.assertNotRegex(body, PHP_ERROR)
         elif name == 'darkhorse':

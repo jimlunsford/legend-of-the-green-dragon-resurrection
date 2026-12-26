@@ -4,6 +4,7 @@ require_once __DIR__.'/forest_combat.php';
 require_once __DIR__.'/extended-battle.php';
 require_once __DIR__.'/taunt.php';
 require_once __DIR__.'/graveyard_view.php';
+require_once __DIR__.'/event_view.php';
 require_once __DIR__.'/../src/Game/GraveyardCombatState.php';
 
 /** @return array<string,mixed> */
@@ -75,6 +76,8 @@ function resurrection_graveyard_context(): string {
 /** Combat GETs render only. Noncombat mausoleum and event routes retain their ownership. */
 function resurrection_graveyard_combat(): never {
     global $session,$companions;
+    // While an event waits, the form of the search that met it, sent again, gets the same answer (maintenance task 64).
+    resurrection_event_opened_again('graveyard.php');
     resurrection_fight_form_again();
     try {
         $op=\Resurrection\Http\Input::choice($_GET,'op',['','search','fight','run'],'');
@@ -84,7 +87,7 @@ function resurrection_graveyard_combat(): never {
         page_header('The Graveyard');
         $context=resurrection_graveyard_context();
         restore_buff_fields(); $state=resurrection_graveyard_state(); calculate_buff_fields();
-        $ended='';
+        $ended=$heard='';
         if (($_SERVER['REQUEST_METHOD'] ?? '')!=='GET') {
             if ($op==='') throw new InvalidArgumentException();
             resurrection_dead_consume('graveyard-'.$op,$context,['Return to the graveyard','graveyard.php'],'The Graveyard',static function () use ($op): ?string {
@@ -94,7 +97,7 @@ function resurrection_graveyard_combat(): never {
             });
             $rounds=\Resurrection\Http\Input::choice($_POST,'rounds',['','five','ten','full'],'');
             if ($rounds!=='' && ($op!=='fight' || !getsetting('autofight',0) || ($rounds==='full' && !getsetting('autofightfull',0)))) throw new InvalidArgumentException();
-            $ended=resurrection_player_mutation(function () use ($op,$context,$rounds): string {
+            $ended=resurrection_player_mutation(function () use ($op,$context,$rounds,&$heard): string {
                 global $session,$companions,$newenemies;
                 if (resurrection_graveyard_context()!==$context) throw new DomainException('Stale torment.');
                 restore_buff_fields(); $state=resurrection_graveyard_state();
@@ -102,6 +105,7 @@ function resurrection_graveyard_combat(): never {
                 if ($op==='search') {
                     if ($state!==[] || $session['user']['gravefights']<=0 || is_new_day()) throw new DomainException('Search unavailable.');
                 } elseif ($state===[]) throw new DomainException('No torment.');
+                $printed=(string)$GLOBALS['output'];
                 // The shipped drinks header hook sobers the dead player, also transaction-owned.
                 modulehook('header-graveyard');
                 // Historical stripping belongs to the committed combat transition, never rendering.
@@ -109,7 +113,11 @@ function resurrection_graveyard_combat(): never {
                 $_GET=['op'=>$op,'auto'=>$rounds];
                 if ($op==='search') {
                     suspend_companions('allowinshades',true);
-                    if (module_events('graveyard',getsetting('gravechance',0),'graveyard.php?',true)!==0) return '';
+                    if (module_events('graveyard',getsetting('gravechance',0),'graveyard.php?',true)!==0) {
+                        // An event waits: what was printed before it stands on top of its page (maintenance task 64).
+                        $heard=resurrection_event_since($printed);
+                        return 'event';
+                    }
                     $session['user']['gravefights']--;
                     $rows=db_query('SELECT creatureid,creaturename,creatureweapon,creaturelose,creaturewin,creatureaiscript FROM '.db_prefix('creatures').' WHERE graveyard=1 ORDER BY rand('.e_rand().') LIMIT 1');
                     if (count($rows)!==1 || (string)$rows[0]['creatureaiscript']!=='') throw new DomainException('Unsupported torment enemy.');
@@ -180,6 +188,7 @@ function resurrection_graveyard_combat(): never {
                 \Resurrection\Game\CompanionState::collection($companions);
                 return $over;
             });
+            if ($ended==='event') resurrection_event_opens('graveyard.php',$heard);
             if ($session['user']['specialinc']!=='') { page_footer(); exit; }
             restore_buff_fields(); $state=resurrection_graveyard_state(); calculate_buff_fields();
         }

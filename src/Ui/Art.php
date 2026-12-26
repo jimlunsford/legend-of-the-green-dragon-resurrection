@@ -113,6 +113,13 @@ final class Art
      * player's name until maintenance task 57 and the "New" beside a bio. icon() gives them; iconName() does not, so a label never does.
      */
     public const array MARKS = ['mail', 'new'];
+    /**
+     * What looks out of Crazy Audrey's baskets (maintenance task 64): assets/events/<name>.svg, one for each of her four
+     * colors and the hedgehog, and `other` for the animals a host keeps in place of her kittens.
+     */
+    public const array EVENTS = ['calico', 'tiger', 'ginger', 'white', 'hedgehog', 'other'];
+    /** The size they are drawn at, their own. */
+    public const int EVENT_SIZE = 72;
     /** The size an icon is drawn at beside a label (the token --icon-size-label); the files are a 24px grid. */
     public const int ICON_SIZE = 20;
     /** The size a mark is drawn at in a page's own text; until Maintenance task 47 both sizes were 16. */
@@ -364,6 +371,18 @@ final class Art
         $src = self::file('icons', $name);
         $size = in_array($name, self::MARKS, true) ? self::MARK_SIZE : self::ICON_SIZE;
         return $src === null ? null : ['src' => $src, 'width' => $size, 'height' => $size];
+    }
+
+    /**
+     * One of Crazy Audrey's baskets by its name (EVENTS), or null for any other name or a missing file. It is decorative: the
+     * color's name stands under it.
+     * @return array{src: string, width: int, height: int}|null
+     */
+    public static function event(string $name): ?array
+    {
+        if (!in_array($name, self::EVENTS, true)) { return null; }
+        $src = self::file('events', $name);
+        return $src === null ? null : ['src' => $src, 'width' => self::EVENT_SIZE, 'height' => self::EVENT_SIZE];
     }
 
     /**

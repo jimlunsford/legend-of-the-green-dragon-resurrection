@@ -9,12 +9,13 @@ cut from its scenes. It is Copyright (c) 2026
 Jim Lunsford and licensed under the Creative Commons Attribution-ShareAlike 4.0 International license
 (CC BY-SA 4.0); the full text is in [`LICENSE`](LICENSE).
 
-The license covers exactly five folders and four files:
+The license covers exactly six folders and four files:
 
 - `scenes/`
 - `places/`: small pictures cut from the scenes (maintenance task 56)
 - `portraits/`
 - `icons/`
+- `events/`: Crazy Audrey's six baskets (maintenance task 64)
 - `brand/`: the source of the game's icon, the dragon eye (Phase 6 task 17)
 - the icon built from it, in the game's top folder: `favicon.ico`, `favicon.png`, `favicon.svg` and
   `apple-touch-icon.png` (`scripts/art/build_favicon.py`)
@@ -31,7 +32,7 @@ Credit to use wherever the art is shown or shared outside the game:
 
 ```
 assets/
-  LICENSE                     CC BY-SA 4.0 for scenes/, places/, portraits/, icons/, brand/ and the game's icon files
+  LICENSE                     CC BY-SA 4.0 for scenes/, places/, portraits/, icons/, events/, brand/ and the game's icon files
   README.md                   this file
   scenes/<place>.svg          scene banners, 1200x320: 25 of them, batch 5
   places/<scene>.webp         small pictures of the places on the village's map, 368x160: 17 of them, cut from the scenes, batch 8
@@ -44,6 +45,8 @@ assets/
   portraits/master/<id>.svg              each seeded training master, by masterid
   portraits/SHA256SUMS                   the SHA-256 of the 313 foe portraits (paths relative to assets/)
   icons/<name>.svg            solid drawings on a 24px grid: the 18 character panel icons and the two marks, batch 7
+  events/<name>.svg           Crazy Audrey's baskets, 72x72: calico, tiger, ginger, white, hedgehog and other, batch 9
+  events/SHA256SUMS           their SHA-256
   brand/resurrection-eye.svg  the game's icon, the dragon eye, 64x64; scripts/art/build_favicon.py builds favicon.ico,
                               favicon.png, favicon.svg and apple-touch-icon.png from it (Phase 6 task 17)
   fonts/<family>/             woff2 faces and OFL.txt (SIL OFL 1.1)
@@ -60,7 +63,8 @@ own scene with the `scene` hook), and the portrait by race (the race lowercased;
 `Art::ICONS` or, since maintenance task 46, a mark of `Art::MARKS`, `mail` or `new`; otherwise nothing), and since Phase 5 task 14 a foe's portrait on its battle card (a seeded creature's by creatureid,
 a seeded master's by masterid, the Green Dragon's, a PvP victim's race portrait; any other creature the fallback of
 the type a module names with the `creatureportrait` hook, or `unknown`). Since maintenance task 56 `Art::small()` gives the
-village's map a place's small picture, by the scene of the page its link leads to. `docs/UI-DESIGN-SPEC.md` has the image rules, the icon list and where each is used, the scene list with its mapping rules, and the art palette.
+village's map a place's small picture, by the scene of the page its link leads to, and since maintenance task 64
+`Art::event()` gives Crazy Audrey's page one of her baskets by its name, a name of `Art::EVENTS`. `docs/UI-DESIGN-SPEC.md` has the image rules, the icon list and where each is used, the scene list with its mapping rules, and the art palette.
 
 ## Batch 1 (Phase 5 task 5)
 
@@ -229,6 +233,22 @@ redrawn needs its small picture cut again. Each is under 20 KB. `sha256sum -c SH
 | File | SHA-256 |
 |---|---|
 | `places/SHA256SUMS` | `b3a172fc8728929f7034dd8b24b02c054ca91e5370e12607891c896e3ecca078` |
+
+## Batch 9 (maintenance task 64)
+
+Crazy Audrey's six baskets, approved by Jim on 2026-12-26: 72x72 SVGs, one for each of her four colors, one for the hedgehogs,
+and `other`, two eyes under a lid, which stands for all four colors in a game whose host keeps another animal than kittens. They
+use only colors already in the art palette. `sha256sum -c SHA256SUMS`, in `events/`, checks them.
+
+| File | SHA-256 |
+|---|---|
+| `events/calico.svg` | `93a9b92695444e71b63e73f6a0939ce0067ab0a3714bc9e896f74b5723f9632b` |
+| `events/ginger.svg` | `d888cd5b0fee33539c013b62aba623f1860a10391f0bbd8e66cd4ffe2eaec151` |
+| `events/hedgehog.svg` | `de04315bd6bd52e28d20a6a7cd157f26db27990c279f42fc9b91d632d60c6a24` |
+| `events/other.svg` | `70168bdab1eefd030472d3de019b811f0264226b8d9637d507eb717b102c4f7d` |
+| `events/tiger.svg` | `3f3a524af47958484a3c0fe8320ece74cbff592086b859ba107a69589d65b7ff` |
+| `events/white.svg` | `dfcb6d4f1450ad3d2a89744956e2db1da0ff500f6e2fe5a5a3509dfb09c2d867` |
+| `events/SHA256SUMS` | `7d312a3b0c3c6aba50a83fcb57343beab6fbb33429a7780e91453884d071971f` |
 
 ## Adding or changing art
 

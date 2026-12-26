@@ -155,8 +155,7 @@ function resurrection_inn_else(string $barkeep): string {
         $items = '';
         foreach ($entries as $made) {
             $key = $made['key'] === '' ? '' : '<span class="rz-key" aria-hidden="true">' . $made['key'] . '</span>';
-            $items .= '<li>' . $made['button'] . '<a href="' . $made['link'] . '"' . $made['accesskey'] . $made['popup'] . '>' . $key
-                . '<span>' . $made['html'] . '</span></a></li>';
+            $items .= '<li>' . $made['button'] . resurrection_nav_tag($made, $key . '<span>' . $made['html'] . '</span>') . '</li>';
         }
         return resurrection_shop_head((string)translate_inline('What Else He Has', 'inn')) . ($items === '' ? '' : '<ul class="rz-also rz-else">' . $items . '</ul>')
             . implode('', $lines->getArrayCopy());
@@ -371,7 +370,7 @@ function resurrection_inn_quiet(string $section): string {
         $items = '';
         foreach ($entries as $made) {
             $key = $made['key'] === '' ? '' : '<span class="rz-key" aria-hidden="true">' . $made['key'] . '</span>';
-            $items .= '<li>' . $made['button'] . '<a href="' . $made['link'] . '"' . $made['accesskey'] . '>' . $key . '<span>' . $made['html'] . '</span></a></li>';
+            $items .= '<li>' . $made['button'] . resurrection_nav_tag($made, $key . '<span>' . $made['html'] . '</span>') . '</li>';
         }
         return '<ul class="rz-also rz-else">' . $items . '</ul>';
     });

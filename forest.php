@@ -11,7 +11,11 @@ require_once("lib/http.php");
 require_once("lib/taunt.php");
 require_once("lib/events.php");
 require_once("lib/battle-skills.php");
+require_once("lib/event_view.php");
 
+$post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+// While an event waits, the form of the search that met it, sent again, gets the same answer (maintenance task 64).
+if ($post) resurrection_event_opened_again('forest.php');
 require_once __DIR__ . '/lib/specialty_combat.php';
 // A GET of the specialty round's page (a kept page: the return page, badnav.php, the new day's Continue) shows what
 // forest.php shows: the stored fight, as the search link does since Phase 6 task 24, or the forest when none is stored.
@@ -37,6 +41,8 @@ if (!array_key_exists('op', $_GET) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GE
     $session['user']['specialinc'] === '' && resurrection_forest_way() === ['Return to the fight', 'forest.php?op=fight']) {
     $_GET['op'] = '';
 }
+// Audrey's "Run Away" shares its address with a fight's Run: opened with neither there, it is the forest (maintenance task 64).
+if (!$post && httpget('op') === 'run' && $session['user']['specialinc'] === '' && $session['user']['badguy'] === '') $_GET['op'] = '';
 if ($session['user']['specialinc'] === '' && (in_array(httpget('op'), ['fight','run','newtarget','search','dragon'], true) ||
     (httpget('op') === '' && $session['user']['badguy'] !== ''))) {
     resurrection_forest_combat();
@@ -48,9 +54,22 @@ $fight = false;
 // The forest's page begins a new day that is due before it shows a search (maintenance task 53): an event's page, or a
 // developer's trigger of one, does not.
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && !httpget('op') && !httpget('eventhandler')) resurrection_forest_day();
-page_header("The Forest");
+// An event's address, or any other the forest does not know, when no event waits (maintenance task 64; until then a page with
+// no words and no way on). A choice sent again gets the page its first press gave.
+$late = httpget('op') && !httpget('eventhandler') && $session['user']['specialinc'] === '';
+if ($late && $post) resurrection_fight_form_again();
+resurrection_event_header("The Forest");
 $dontdisplayforestmessage=handle_event("forest");
 
+// A module that answered the address itself, in the page's header hooks, has given the page a way on.
+if ($late && !checknavs()) {
+	if ($post) {
+		resurrection_require_post();
+		resurrection_refuse_action(409, 'Expired or repeated action.', resurrection_forest_way());
+	}
+	resurrection_forest_day();
+	httpset('op', '');
+}
 $op = httpget("op");
 
 $battle = false;
@@ -58,7 +77,7 @@ $battle = false;
 if ($op==""){
 	// Need to pass the variable here so that we show the forest message
 	// sometimes, but not others.
-	forest($dontdisplayforestmessage);
+	forest($dontdisplayforestmessage, false, resurrection_event_tale());
 }
 page_footer();
 ?>

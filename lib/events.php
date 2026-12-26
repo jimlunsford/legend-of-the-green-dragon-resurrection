@@ -35,8 +35,8 @@ function handle_event($location, $baseLink=false, $needHeader=false)
         if ($array[0] == "module" && !is_module_active((string)($array[1] ?? ''))) {
             resurrection_refuse_page(403, 'Event unavailable.', 'Something Special!', 'Event unavailable.');
         }
-        // The trigger starts the event at its entrance (maintenance task 22c): a secured event's is its confirmation,
-        // as a GET of its place shows it (resurrection_run_event()).
+        // The trigger starts the event at its entrance (maintenance task 22c): a secured event's is its page, as a GET of
+        // its place draws it (resurrection_run_event()).
         resurrection_event_trigger(true);
 		if ($array[0] == "module") {
 			$session['user']['specialinc'] = "module:" . $array[1];
@@ -58,22 +58,35 @@ function handle_event($location, $baseLink=false, $needHeader=false)
                 resurrection_refuse_page(403, 'Event unavailable.', 'Something Special!', 'Event unavailable.');
             }
         }
+		require_once "lib/event_view.php";
+		$module = strchr($specialinc, ":") ? explode(":", $specialinc)[1] : "";
+		$secured = resurrection_secured_event($module);
+		// What the search that met the event printed before it, and that search's form, sent again (maintenance task 64).
+		$opened = resurrection_event_opened($specialinc);
 		$session['user']['specialinc'] = "";
 		if ($needHeader !== false) {
-			page_header($needHeader);
+			resurrection_event_header($needHeader, $specialinc);
 		}
 
-		output("`^`c`bSomething Special!`c`b`0");
+		$drawn = ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || resurrection_event_trigger();
+		if ($opened !== null) {
+			// On top of the event's first page only: a bundled event's every GET is that page.
+			$entrance = $drawn && !resurrection_event_trigger() && ($secured || in_array(httpget('op'), array(false, '', 'search'), true));
+			if ($entrance) rawoutput(resurrection_event_heard($opened['heard']));
+			else $_SESSION['event_opened']['heard'] = '';
+			rawoutput(resurrection_made_last(static function () use ($opened): void {
+				global $session;
+				if ($session['user']['specialinc'] !== '' && $opened['address'] !== '') addnav('', $opened['address']);
+			}, static fn (): string => ''));
+		}
+		// The bundled events that tell a story have titles of their own, and their ends say what they are (maintenance task
+		// 64); a host's event, the Dark Horse, and gold or a gem that waits keep this line.
+		if (!$secured || (resurrection_event_found($module) && $drawn)) output("`^`c`bSomething Special!`c`b`0");
 		if (strchr($specialinc, ":")) {
 			//$array = split(":", $specialinc);
 			$array = explode(":", $specialinc);
-            if (resurrection_secured_event($array[1])) {
-                $context=$_SESSION['event_action'] ?? [];
-                if (($context['module'] ?? '')!==$array[1] || ($context['type'] ?? '')!==$location) {
-                    // Persisted event recovery issues a fresh intent; POST must first obtain its form.
-                    resurrection_event_context($array[1],$location);
-                }
-            }
+            // Persisted event recovery issues a fresh intent; POST must first obtain its form.
+            if ($secured) resurrection_event_pending($module,$location);
             $starttime = getmicrotime();
 			// Only an active module's event runs, a trigger's as the game's own (maintenance task 22e; 1.1.2 passed
 			// $allowinactive, true for a trigger).

@@ -505,9 +505,10 @@ function cities_refusal(string $message): DomainException {
 
 /**
  * The road after the trip is paid, or on a free Continue: 1.0's roll, scaled by Dragon kills (cities_dangerscale()), on
- * the journey's own road. Waylaid: a travel event (deferred to the road's next page, as the forest's search defers its
- * events) or a fight, whose first round runs now as 1.0's did. Else the player arrives. Runs inside the trip's
- * transaction. Returns what happened: "arrived", "event", "fight", "won" or "lost".
+ * the journey's own road. Waylaid: a travel event or a fight, whose first round runs now as 1.0's did. Gold or a gem is paid
+ * here, with the trip; any other event waits for the road's page, which draws it (maintenance task 64), as for the forest's
+ * search. Else the player arrives. Runs inside the trip's transaction. Returns what happened: "arrived", "event", "found",
+ * "fight", "won" or "lost".
  */
 function cities_road(string $to): string {
 	global $session;
@@ -515,7 +516,7 @@ function cities_road(string $to): string {
 	if (e_rand(0,100) < $dlevel){
 		//they've been waylaid.
 		if (module_events("travel", get_module_setting("travelspecialchance", "cities"), RESURRECTION_CITIES_ROAD, true) != 0) {
-			return 'event';
+			return $session['user']['specialinc'] !== '' ? 'event' : 'found';
 		}
 		$args = array("soberval"=>0.9,
 				"sobermsg"=>"`&Facing your bloodthirsty opponent, the adrenaline rush helps to sober you up slightly.", "schema"=>"module-cities");
@@ -590,17 +591,19 @@ function cities_battle(array $get, string $to): string {
 
 /**
  * The page after a trip's or a fight's request, by what happened. A win's and a loss's are the forest's (maintenance task
- * 53): after a win the journey's own form stands where the searches would, over the round's lines.
+ * 53): after a win the journey's own form stands where the searches would, over the round's lines. An event answers with the
+ * road, whose GET draws it, and gold or a gem with what was found over that form (maintenance task 64). $heard is what the
+ * trip printed before it.
  */
-function cities_outcome(string $result, string $to): never {
+function cities_outcome(string $result, string $to, string $heard = ''): never {
 	global $session;
 	if ($result === 'arrived') redirect("village.php");
 	cities_road_scene(true);
-	if ($result === 'event') {
-		// The event begins on the road's next page (handle_event()), as a forest event found by a search does.
-		page_header("Something Special!");
-		addnav("Continue encounter", rtrim(RESURRECTION_CITIES_ROAD, '&'));
-		page_footer(); exit;
+	if ($result === 'event') resurrection_event_opens(rtrim(RESURRECTION_CITIES_ROAD, '&'), $heard);
+	if ($result === 'found') {
+		page_header("Travel");
+		resurrection_event_found_page($heard);
+		cities_event_over();
 	}
 	page_header("You've been waylaid!");
 	if ($result === 'fight') {
@@ -614,6 +617,38 @@ function cities_outcome(string $result, string $to): never {
 		module_display_events("travel", rtrim(RESURRECTION_CITIES_ROAD, '&'));
 	}
 	// A defeat's page is forestdefeat()'s, with its two ways on.
+	page_footer(); exit;
+}
+
+/**
+ * What follows an event that has ended on the road, and the page's end: the journey goes on, free, or with none the travel
+ * page. After a bundled event the journey's form is the gold button where the forest has its searches, made last, so that its
+ * first press works whatever else the page changed, and the long tale of what happened stands under it.
+ */
+function cities_event_over(): never {
+	global $session;
+	require_once 'lib/battle_view.php';
+	$journey = cities_journey();
+	$tale = resurrection_event_tale();
+	if ($journey !== '' && !empty($session['user']['alive']) && $session['user']['badguy'] === '') {
+		if ($tale === null) cities_continue_form($journey);
+		else {
+			$url = RESURRECTION_CITIES_ROAD . 'op=continue';
+			tlschema("module-cities");
+			$words = resurrection_next_words(translate_inline("Continue your journey"));
+			tlschema();
+			resurrection_battle_next(resurrection_template_part('next', array('ways'=>resurrection_made_last(static function () use ($url): void {
+				addnav('', $url);
+				resurrection_hold_key('C');
+			}, static function () use ($url, $words, $journey): string {
+				return resurrection_next_form($url, resurrection_action_fields('cities-continue',
+					resurrection_shop_as_saved(static fn (): string => cities_travel_context('continue', $journey, false))), $words, 'C', true);
+			}))));
+		}
+	} elseif (!empty($session['user']['alive'])) cities_travel_navs();
+	else villagenav();
+	if ($tale !== null) rawoutput($tale);
+	module_display_events("travel", rtrim(RESURRECTION_CITIES_ROAD, '&'));
 	page_footer(); exit;
 }
 
@@ -736,10 +771,8 @@ function cities_set_out(): never {
 	resurrection_consume_action('cities-travel', $context, true);
 	if (array_diff(array_keys($_GET), ['module','op','city','d','su','c']) !== [] ||
 		array_diff(array_keys($_POST), ['csrf_token','action_token']) !== []) cities_refuse(400, "You did not set out: the request was not one this page sends. Nothing was changed.");
-	// module_events() offers its own Continue to the script alone ("runmodule.php"), which runs no module; the road's
-	// page offers the road's (cities_outcome()).
-	blocknav("runmodule.php");
 	page_header("Travel");
+	$printed = (string)$GLOBALS['output'];
 	try {
 		$result = resurrection_player_mutation(function () use ($to, $su, $context): string {
 			global $session;
@@ -776,7 +809,7 @@ function cities_set_out(): never {
 		\Resurrection\Http\FailureLog::record($error);
 		cities_refuse(500, "You did not set out. Nothing was changed.");
 	}
-	cities_outcome($result, $to);
+	cities_outcome($result, $to, cities_event_heard($result, $printed));
 }
 
 /** Continue your journey: the road again to the journey's own destination, free. */
@@ -790,8 +823,8 @@ function cities_continue(): never {
 	resurrection_consume_action('cities-continue', $context, true);
 	if (array_diff(array_keys($_GET), ['module','op','c']) !== [] ||
 		array_diff(array_keys($_POST), ['csrf_token','action_token']) !== []) cities_refuse(400, "You did not go on: the request was not one this page sends. Nothing was changed.");
-	blocknav("runmodule.php");
 	page_header("Travel");
+	$printed = (string)$GLOBALS['output'];
 	try {
 		$result = resurrection_player_mutation(function () use ($to, $context): string {
 			global $session;
@@ -819,7 +852,12 @@ function cities_continue(): never {
 		cities_travel_navs();
 		page_footer(); exit;
 	}
-	cities_outcome($result, $to);
+	cities_outcome($result, $to, cities_event_heard($result, $printed));
+}
+
+/** What the trip printed before it met an event, taken out of the page: it stands on top of the event's. */
+function cities_event_heard(string $result, string $printed): string {
+	return $result === 'event' || $result === 'found' ? resurrection_event_since($printed) : '';
 }
 
 /** A round of the road's fight (op fight or run): the POST fights; a GET shows the fight. */
@@ -939,20 +977,15 @@ function cities_run(){
 	// events can define their own op=.... and we might need to handle them
 	// otherwise things break.
 	require_once("lib/events.php");
+	require_once("lib/event_view.php");
+	// While an event waits, the form of the trip that met it, sent again, gets the same answer (maintenance task 64).
+	resurrection_event_opened_again(rtrim(RESURRECTION_CITIES_ROAD, '&'));
 	if ($session['user']['specialinc'] != "" || httpget("eventhandler")){
 		// An event runs on the road: its pages are drawn by handle_event(), so the road is said first.
 		cities_road_scene(true);
 		$in_event = handle_event("travel", RESURRECTION_CITIES_ROAD, "Travel");
-		if (!$in_event) cities_road_scene(false);
-		if ($in_event) {
-			// The event is over: the journey goes on, free, or with none the travel page.
-			$journey = cities_journey();
-			if ($journey !== '' && !empty($session['user']['alive']) && $session['user']['badguy'] === '') cities_continue_form($journey);
-			elseif (!empty($session['user']['alive'])) cities_travel_navs();
-			else villagenav();
-			module_display_events("travel", rtrim(RESURRECTION_CITIES_ROAD, '&'));
-			page_footer(); exit;
-		}
+		if ($in_event) cities_event_over();
+		cities_road_scene(false);
 	}
 
 	if ($op == "travel") {
@@ -971,6 +1004,11 @@ function cities_run(){
 	if ($op == "continue") cities_continue();
 	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
 		resurrection_require_post();
+		if (resurrection_event_choice($op)) {
+			// An event's choice when none waits: sent again it gets the page its first press gave, else the way back to the road.
+			resurrection_fight_form_again();
+			resurrection_refuse_action(409, 'Expired or repeated action.', cities_way());
+		}
 		cities_refuse(400, "That is not a request the travel page sends. Nothing was changed.");
 	}
 	cities_road_page();

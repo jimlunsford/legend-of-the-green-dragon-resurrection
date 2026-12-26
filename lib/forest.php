@@ -28,8 +28,11 @@ function resurrection_forest_here(): bool {
  * @param bool $noshowmessage no story
  * @param bool $afterfight a fight has just ended here: a phone has the healer and the way back over its tabs, where Fight
  *        and Run stood
+ * @param string|null $tale a bundled event, or a visit to the outhouses, has just ended here (maintenance task 64): the menu's
+ *        links are quiet links under the searches, the way back stands beside the title, and this, HTML or '', the long tale
+ *        of what happened, stands under them
  */
-function forest($noshowmessage=false, $afterfight=false) {
+function forest($noshowmessage=false, $afterfight=false, $tale=null) {
 	global $session, $navbysection;
 	require_once __DIR__ . '/forest_combat.php';
 	tlschema("forest");
@@ -59,6 +62,11 @@ function forest($noshowmessage=false, $afterfight=false) {
 	if ($afterfight) resurrection_battle_places($places);
 	// Its own key is V, as on every page; R follows it here too, as it did from the page of a win.
 	if ($alive && $back !== null) resurrection_battle_next(resurrection_second_key($back[1], "R"));
+	if ($tale !== null) {
+		require_once __DIR__ . '/event_view.php';
+		rawoutput(resurrection_event_quiet());
+		rawoutput($tale);
+	}
 	if ($noshowmessage!=true){
 		output("The Forest, home to evil creatures and evildoers of all sorts.`n`n");
 		output("The thick foliage of the forest restricts your view to only a few yards in most places.");

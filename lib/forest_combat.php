@@ -350,7 +350,8 @@ function resurrection_forest_combat(): never {
             ($rounds==='full' && getsetting('autofightfull',0)!=1)) throw new InvalidArgumentException();
         if ($op==='search' && is_new_day()) throw new DomainException('Begin the new day first.');
         if ($op==='dragon') require_once __DIR__ . '/dragon_view.php';
-        $ended=resurrection_player_mutation(function () use ($context,$entry,$op,$type,$rounds): string {
+        $heard='';
+        $ended=resurrection_player_mutation(function () use ($context,$entry,$op,$type,$rounds,&$heard): string {
             global $session,$companions,$options,$newenemies;
             if (resurrection_forest_context($entry)!==$context) throw new DomainException();
             try {
@@ -366,7 +367,13 @@ function resurrection_forest_combat(): never {
             if ($op==='search') {
                 if ($session['user']['turns']<=0 || ($type==='slum' && $session['user']['level']<=1) ||
                     ($type==='suicide' && (!getsetting('suicide',0) || $session['user']['dragonkills']<getsetting('suicidedk',10)))) throw new DomainException();
-                if (!resurrection_forest_encounter()) return '';
+                $printed=(string)$GLOBALS['output'];
+                if (!resurrection_forest_encounter()) {
+                    // An event: what was printed before it stands on top of its page (maintenance task 64).
+                    require_once __DIR__ . '/event_view.php';
+                    $heard=resurrection_event_since($printed);
+                    return $session['user']['specialinc']!=='' ? 'event' : 'found';
+                }
                 resurrection_forest_state();
             }
             if ($op==='run' && e_rand()%3===0) {
@@ -390,12 +397,18 @@ function resurrection_forest_combat(): never {
         });
         // The cave's two ways are its only ones: 1.1.2 had no way back to the forest or the village there.
         if ($ended==='dragon') { rawoutput(resurrection_dragon_cave_ways()); $over=true; }
+        elseif ($ended==='event' || $ended==='found') $over=true;
         else $over=resurrection_forest_round_navs();
     } catch (InvalidArgumentException) { resurrection_forest_refuse(400,'Invalid Forest action.'); }
     catch (DomainException) { resurrection_forest_refuse(409,'Forest combat unavailable. Nothing was changed.'); }
     catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); resurrection_forest_refuse(500,'Forest action was not completed. Nothing was changed.'); }
-    // Outside the refusals: the fight's end is saved, whatever a hook of the forest does now.
-    if (!$over) resurrection_forest_after($ended);
+    // Outside the refusals: the fight's end is saved, whatever a hook of the forest does now, and so is what a search met.
+    if ($ended==='event') resurrection_event_opens('forest.php',$heard);
+    if ($ended==='found') {
+        require_once __DIR__ . '/forest.php';
+        resurrection_event_found_page($heard);
+        forest(true,false,(string)resurrection_event_tale());
+    } elseif (!$over) resurrection_forest_after($ended);
     page_footer(); exit;
 }
 

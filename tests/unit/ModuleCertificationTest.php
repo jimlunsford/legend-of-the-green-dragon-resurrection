@@ -259,7 +259,9 @@ final class ModuleCertificationTest extends TestCase
             self::assertEquals(15,$GLOBALS['session']['user']['gems']);
             self::assertEquals(110,$GLOBALS['session']['user']['experience']);
             self::assertSame('',$GLOBALS['session']['user']['specialinc']);
-            self::assertStringContainsString('crushed under a ton of rock',$GLOBALS['output']);
+            // What it says is its answer since maintenance task 64, shown once the event is saved.
+            self::assertSame('Crushed Under a Ton of Rock',$GLOBALS['resurrection_event']['end']['headline']);
+            self::assertStringContainsString('crushed under a ton of rock',implode("\n",$GLOBALS['resurrection_event']['end']['lines']));
         } finally {
             mt_srand(); $_GET=[];
             set_module_setting('percentgoldloss',$goldLoss,'goldmine');
@@ -1389,7 +1391,8 @@ final class ModuleCertificationTest extends TestCase
         self::assertSame('runmodule.php?module=cities&op=tavern', appendlink('runmodule.php?module=cities', 'op=tavern'));
         // A secured travel event runs on the road (resurrection_run_event()'s list of places).
         self::assertSame('runmodule.php?module=cities&', RESURRECTION_CITIES_ROAD);
-        self::assertStringContainsString('RESURRECTION_CITIES_ROAD],true)', (string)file_get_contents('lib/event_security.php'));
+        self::assertSame(['forest.php?', RESURRECTION_CITIES_ROAD], RESURRECTION_EVENT_PLACES);
+        self::assertStringContainsString('!in_array($baseLink,RESURRECTION_EVENT_PLACES,true)', (string)file_get_contents('lib/event_security.php'));
     }
 
     public function testCitiesFaqDropsOnlyTheLinesForSurfacesThisGameLacks(): void

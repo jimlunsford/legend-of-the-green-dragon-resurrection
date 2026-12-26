@@ -97,17 +97,33 @@ function goldmine_dohook($hookname,$args){
 function goldmine_runevent($type)
 {
 	global $session;
+	require_once("lib/event_view.php");
 	$authority = goldmine_authority();
 	$settings = $authority['settings'];
 	$prefs = $authority['prefs'];
-	// The only type of event we care about are the forest.
-	$from = "forest.php?";
+	$op = httpget('op');
+	if ($op == "" || $op == "search") {
+		$session['user']['specialinc']="module:goldmine";
+		$fights = $session['user']['turns'] > 0 ? "Takes 1 forest fight" : "No forest fights left";
+		resurrection_event_asks([
+			resurrection_dead_line("`2You found an old abandoned mine in the depths of the forest."),
+			resurrection_dead_line("There is some old mining equipment nearby.`n`n"),
+			resurrection_dead_line("`^As you look around you realize that this is going to be a lot of work."),
+			resurrection_dead_line("So much so in fact that you will lose a forest fight for the day if you attempt it.`n`n"),
+			resurrection_dead_line("`^Looking around a bit more, you do notice what looks like evidence of occasional cave-ins in the mine.`n`n"),
+		], [
+			['mine', "Mine for Gold", (string)translate_inline($fights), 'M'],
+			['no', "Back to the Forest", "", 'B'],
+		]);
+		return;
+	}
 
 	$hashorse = $session['user']['hashorse'];
 	$horsecanenter = 0;
 	$horsedead = 0;
 	$horsecandie = 0;
 	$horsecansave = 0;
+	$mountname = $lcmountname = "";
 	if ($hashorse) {
 		$horsecanenter = $prefs['entermine'];
 		// See if we automatically tether;
@@ -122,88 +138,89 @@ function goldmine_runevent($type)
 		list($mountname, $lcmountname) = getmountname();
 	}
 	$session['user']['specialinc']="module:goldmine";
-	$op = httpget('op');
-	if ($op == "" || $op == "search") {
-		output("`2You found an old abandoned mine in the depths of the forest.");
-		output("There is some old mining equipment nearby.`n`n");
-		output("`^As you look around you realize that this is going to be a lot of work.");
-		output("So much so in fact that you will lose a forest fight for the day if you attempt it.`n`n");
-		output("`^Looking around a bit more, you do notice what looks like evidence of occasional cave-ins in the mine.`n`n");
-		addnav("Mine for gold and gems", $from . "op=mine");
-		addnav("Return to the forest", $from . "op=no");
-	} elseif ($op == "no") {
-		output("`2You decide you don't have time for this slow way to gain gold and gems, and so leave the old mine behind and go on your way...`n");
+	if ($op == "no") {
 		$session['user']['specialinc']="";
+		resurrection_event_ends((string)translate_inline("You Leave the Old Mine Behind"), [
+			resurrection_dead_line("`2You decide you don't have time for this slow way to gain gold and gems, and so leave the old mine behind and go on your way...`n"),
+		]);
 	} elseif ($op=="mine") {
 		if ($session['user']['turns']<=0) {
-			output("`2You are too tired to mine anymore..`n");
 			$session['user']['specialinc']="";
+			resurrection_event_ends((string)translate_inline("Too Tired to Mine"), [resurrection_dead_line("`2You are too tired to mine anymore..`n")]);
 	 	} else {
+			$said = [];
 			// Horsecanenter is a percent, so, if rand(1-100) > enterpercent,
 			// tether it.  Set enter percent to 0 (the default), to always
 			// tether.
 			if (e_rand(1, 100) > $horsecanenter && $hashorse) {
 				$msg = $prefs['tethermsg'];
-				if ($msg) output ($msg);
+				if ($msg) $said[] = resurrection_dead_line($msg);
 				else {
-					output("`&Seeing that the mine entrance is too small for %s`&, you tether it off to the side of the entrance.`n", $lcmountname);
+					$said[] = resurrection_dead_line("`&Seeing that the mine entrance is too small for %s`&, you tether it off to the side of the entrance.`n", [$lcmountname]);
 				}
 				// The mount it tethered, so it cannot die nor save the player
 				$horsecanenter = 0;
 				$horsecandie = 0;
 				$horsecansave = 0;
 			}
-			output("`2You pick up the mining equipment and start mining for gold and gems...`n`n");
+			$said[] = resurrection_dead_line("`2You pick up the mining equipment and start mining for gold and gems...`n`n");
 			$rand = e_rand(1,20);
 			switch ($rand){
 			case 1:case 2:case 3:case 4: case 5:
-				output("`2After a few hours of hard work you have only found worthless stones and one skull...`n`n");
-				output("`^You lose one forest fight while digging.`n`n");
+				$said[] = resurrection_dead_line("`2After a few hours of hard work you have only found worthless stones and one skull...`n`n");
+				$said[] = resurrection_dead_line("`^You lose one forest fight while digging.`n`n");
 				if ($session['user']['turns']>0) $session['user']['turns']--;
 				$session['user']['specialinc']="";
+				resurrection_event_ends((string)translate_inline("Worthless Stones and One Skull"), $said, true);
 				break;
 			case 6: case 7: case 8:case 9: case 10:
 				$gold = e_rand($session['user']['level']*5, $session['user']['level']*20);
-				output("`^After a few hours of hard work, you find %s gold!`n`n", $gold);
+				$said[] = resurrection_dead_line("`^After a few hours of hard work, you find %s gold!`n`n", [$gold]);
 				$session['user']['gold'] += $gold;
 				debuglog("found $gold gold in the goldmine");
-				output("`^You lose one forest fight while digging.`n`n");
+				$said[] = resurrection_dead_line("`^You lose one forest fight while digging.`n`n");
 				if ($session['user']['turns']>0) $session['user']['turns']--;
 				$session['user']['specialinc']="";
+				resurrection_event_ends((string)translate_inline("You Find Gold!"), $said);
 				break;
 			case 11: case 12: case 13: case 14: case 15:
 				$gems = e_rand(1, round($session['user']['level']/7)+1);
-				output("`^After a few hours of hard work, you find `%%s %s`^!`n`n", $gems, translate_inline($gems == 1 ? "gem" : "gems"));
+				$said[] = resurrection_dead_line("`^After a few hours of hard work, you find `%%s %s`^!`n`n", [$gems, translate_inline($gems == 1 ? "gem" : "gems")]);
 				$session['user']['gems'] += $gems;
 				debuglog("found $gems gems in the goldmine");
-				output("`^You lose one forest fight while digging.`n`n");
+				$said[] = resurrection_dead_line("`^You lose one forest fight while digging.`n`n");
 				if ($session['user']['turns']>0) $session['user']['turns']--;
 				$session['user']['specialinc']="";
+				resurrection_event_ends((string)translate_inline($gems == 1 ? "You Find a Gem!" : "You Find Gems!"), $said);
 				break;
 			case 16: case 17: case 18:
 				$gold = e_rand($session['user']['level']*10, $session['user']['level']*40);
 				$gems = e_rand(1, round($session['user']['level']/3)+1);
-				output("`^You have found the mother lode!`n`n");
-				output("`^After a few hours of hard work, you find `%%s %s`^ and %s gold!`n`n", $gems, translate_inline($gems==1?"gem":"gems"), $gold);
+				$said[] = resurrection_dead_line("`^You have found the mother lode!`n`n");
+				$said[] = resurrection_dead_line("`^After a few hours of hard work, you find `%%s %s`^ and %s gold!`n`n", [$gems, translate_inline($gems==1?"gem":"gems"), $gold]);
 				$session['user']['gems'] += $gems;
 				$session['user']['gold'] += $gold;
 				debuglog("found $gold gold and $gems gems in the goldmine");
-				output("`^You lose one forest fight while digging.`n`n");
+				$said[] = resurrection_dead_line("`^You lose one forest fight while digging.`n`n");
 				if ($session['user']['turns']>0) $session['user']['turns']--;
 				$session['user']['specialinc']="";
+				resurrection_event_ends((string)translate_inline("The Mother Lode!"), $said);
 				break;
 			case 19: case 20:
-				output("`2After a lot of hard work you believe you have spotted a `&huge`2 `%gem`2 and some `6gold`2.`n");
-				output("`2Anxious to be rich, you rear back and slam the pick home, knowing that the harder you hit, the quicker you will be done....`n");
-				output("`7Unfortunately, you are quickly done in.`n");
-				output("Your over-exuberant hit caused a massive cave in.`n");
+				$tale = [...$said,
+					resurrection_dead_line("`2After a lot of hard work you believe you have spotted a `&huge`2 `%gem`2 and some `6gold`2.`n"),
+					resurrection_dead_line("`2Anxious to be rich, you rear back and slam the pick home, knowing that the harder you hit, the quicker you will be done....`n"),
+					resurrection_dead_line("`7Unfortunately, you are quickly done in.`n"),
+					resurrection_dead_line("Your over-exuberant hit caused a massive cave in.`n"),
+				];
+				$said = [];
 				// Find the chance of dying based on race
 				$vals = modulehook("raceminedeath");
 				$dead = 0;
 				$racesave = 1;
 				if (isset($vals['racesave']) && $vals['racesave']) {
 					if ($vals['schema']) tlschema($vals['schema']);
-					$racemsg = translate_inline($vals['racesave']);
+					$racemsg = resurrection_dead_line($vals['racesave']);
 					if ($vals['schema']) tlschema();
 				}
 
@@ -223,12 +240,12 @@ function goldmine_runevent($type)
 				$session['user']['specialinc']="";
 				if ($dead) {
 					if (e_rand(1,100) <= $horsecandie) $horsedead = 1;
-					output("You have been crushed under a ton of rock.`n`nPerhaps the next adventurer will recover your body and bury it properly.`n");
+					$said[] = resurrection_dead_line("You have been crushed under a ton of rock.`n`nPerhaps the next adventurer will recover your body and bury it properly.`n");
 					if ($horsedead) {
 						$msg = $prefs['deathmsg'];
-						if ($msg) output ($msg);
+						if ($msg) $said[] = resurrection_dead_line($msg);
 						else {
-							output("%s`7's bones were buried right alongside yours.", $mountname);
+							$said[] = resurrection_dead_line("%s`7's bones were buried right alongside yours.", [$mountname]);
 						}
 						global $playermount;
 						$debugmount = $playermount['mountname'];
@@ -238,43 +255,46 @@ function goldmine_runevent($type)
 							strip_buff("mount");
 					} elseif ($hashorse) {
 						if ($horsecanenter) {
-							output("%s`7 managed to escape being crushed.", $mountname);
-							output("You know that it is trained to return to the village.`n");
+							$said[] = resurrection_dead_line("%s`7 managed to escape being crushed.", [$mountname]);
+							$said[] = resurrection_dead_line("You know that it is trained to return to the village.`n");
 						} else {
-							output("Fortunately you left %s`7 tethered outside.", $lcmountname);
-							output("You know that it is trained to return to the village.`n");
+							$said[] = resurrection_dead_line("Fortunately you left %s`7 tethered outside.", [$lcmountname]);
+							$said[] = resurrection_dead_line("You know that it is trained to return to the village.`n");
 						}
 					}
 					$exp=round($session['user']['experience']*0.1, 0);
-					output("At least you learned something about mining from this experience and have gained %s experience.`n`n", $exp);
-					output("`3You may continue to play tomorrow`n");
+					$said[] = resurrection_dead_line("At least you learned something about mining from this experience and have gained %s experience.`n`n", [$exp]);
+					$said[] = resurrection_dead_line("`3You may continue to play tomorrow`n");
+					// A line of its own, as that one has no end of its own.
+					$said[] = '`n' . resurrection_event_tomorrow() . '`n`n';
 					$session['user']['experience']+=$exp;
 					$session['user']['alive']=false;
 					$session['user']['hitpoints']=0;
 					$gemlost = round($settings['percentgemloss']/100 * $session['user']['gems'], 0);
 					$goldlost = round($settings['percentgoldloss']/100 * $session['user']['gold'], 0);
 					debuglog("lost $goldlost gold and $gemlost gems by dying in the goldmine");
-					output("`^%s gold `&and `%%s %s`& were lost when you were buried!", $goldlost, $gemlost, translate_inline($gemlost == 1?"gem":"gems"));
+					$said[] = resurrection_dead_line("`^%s gold `&and `%%s %s`& were lost when you were buried!", [$goldlost, $gemlost, translate_inline($gemlost == 1?"gem":"gems")]);
 					$session['user']['gold'] -= $goldlost;
 					$session['user']['gems'] -= $gemlost;
-					addnav("Daily News","news.php");
 					addnews("%s was completely buried after becoming greedy digging in the mines.",$session['user']['name']);
+					resurrection_event_ends((string)translate_inline("Crushed Under a Ton of Rock"), $said, true, $tale);
 				} else {
 					if (isset($horsesave) && $horsesave) {
 						$msg = $prefs['savemsg'];
-						if ($msg) output ($msg);
+						if ($msg) $said[] = resurrection_dead_line($msg);
 						else {
-							output("%s`7 managed to drag you to safety in the nick of time!`n", $mountname);
+							$said[] = resurrection_dead_line("%s`7 managed to drag you to safety in the nick of time!`n", [$mountname]);
 						}
 					} elseif ($racesave) {
-						if (isset($racemsg) && $racemsg) output_notl($racemsg);
+						if (isset($racemsg) && $racemsg) $said[] = $racemsg;
 						else {
-							output("Through sheer luck, you manage to escape the cave-in intact!`n");
+							$said[] = resurrection_dead_line("Through sheer luck, you manage to escape the cave-in intact!`n");
 						}
 					}
-					output("`n`&Your close call scared you so badly that you cannot face any more opponents today.`n");
+					$said[] = resurrection_dead_line("`n`&Your close call scared you so badly that you cannot face any more opponents today.`n");
 					debuglog("`&has lost all turns for the day due to a close call in the mine.");
 					$session['user']['turns']=0;
+					resurrection_event_ends((string)translate_inline("A Close Call"), $said, true, $tale);
 				}
 				break;
 			}
