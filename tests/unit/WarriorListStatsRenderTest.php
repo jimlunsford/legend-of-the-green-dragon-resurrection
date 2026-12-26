@@ -8,8 +8,8 @@ use Resurrection\Configuration\LegacyConfig;
  * Phase 6 task 2 (B1, docs/history/phase-6/PHASE6-TASK2-FIXES-20261106.md): two pages that were a 500 on a working game.
  *
  * - list.php's Warriors Online view and its op=clan view read hitpoints for the Alive column without selecting it, so a
- *   dead player online made the page fail. Each player now shows Yes, Unconscious (dead, hitpoints left) or No, as
- *   1.1.2's full list (which selects hitpoints) always did.
+ *   dead player online made the page fail. Each player's line now says where they are, unconscious (dead, hitpoints left)
+ *   or in the Shades (maintenance task 57; Yes, Unconscious or No in a column of its own until then).
  * - stats.php's op=referers and op=graph used GROUP BY ... DESC, a syntax error on MySQL 8. On MySQL 8.4 both failed; on
  *   MariaDB they passed either way.
  *
@@ -92,15 +92,18 @@ final class WarriorListStatsRenderTest extends TestCase
     public function testOnlineListsShowEachPlayersState(): void
     {
         // By level, dragon kills, then login, as the lists order them.
-        $expected = ['RzListFaint' => 'Unconscious', 'RzListGhost' => 'No', 'RzListStaff' => 'Yes'];
+        $expected = ['RzListFaint' => 'unconscious', 'RzListGhost' => 'in the Shades', 'RzListStaff' => 'Degolburg'];
         foreach (['list.php', 'list.php?op=clan'] as $url) {
-            $states = $this->states($this->page('RzListStaff', $url));
+            $page = $this->page('RzListStaff', $url);
+            $states = $this->states($page);
+            // Only the dead are gray; the unconscious are not.
+            self::assertSame([(string)self::$ids['RzListGhost']], $this->gray($page), $url);
             self::assertSame($expected, array_intersect_key($states, self::$ids), $url);
             self::assertArrayNotHasKey('RzListAway', $states, $url . ': only players online');
         }
         // The full list, which 1.1.2 already read hitpoints on, agrees, and lists the player who is offline too.
         $states = $this->states($this->page('RzListStaff', 'list.php?page=1'));
-        self::assertSame(['RzListAway' => 'Yes'] + $expected, array_intersect_key($states, self::$ids));
+        self::assertSame(['RzListAway' => 'Degolburg'] + $expected, array_intersect_key($states, self::$ids));
         // The dead player's own view of the list.
         self::assertSame($expected, array_intersect_key($this->states($this->page('RzListGhost', 'list.php')), self::$ids));
     }
@@ -196,18 +199,24 @@ final class WarriorListStatsRenderTest extends TestCase
         return $out;
     }
 
-    /** @return array<string, string> each listed player's Alive column, by login (each row links to the player's bio) */
+    /** @return array<string, string> where each listed player is, the second part of their line, by login (each row links to the player's bio) */
     private function states(string $page): array
     {
         $logins = array_flip(self::$ids);
         $states = [];
-        foreach ($this->document($page)->querySelectorAll('.rz-content table tr') as $row) {
-            $bio = $row->querySelector('a[href^="bio.php?char="]');
-            if ($bio === null) { continue; }
-            $id = (int)substr((string)$bio->getAttribute('href'), strlen('bio.php?char='));
-            $states[$logins[$id] ?? (string)$id] = trim((string)$row->querySelector('td')?->textContent);
+        foreach ($this->document($page)->querySelectorAll('.rz-content .rz-people > .rz-who') as $row) {
+            $id = (int)substr((string)$row->querySelector('a[href^="bio.php?char="]')?->getAttribute('href'), strlen('bio.php?char='));
+            $states[$logins[$id] ?? (string)$id] = rtrim((string)$row->querySelector('small > span:nth-child(2)')?->textContent, " \u{B7}");
         }
         return $states;
+    }
+
+    /** @return list<string> the account of every gray row */
+    private function gray(string $page): array
+    {
+        $gray = [];
+        foreach ($this->document($page)->querySelectorAll('.rz-who-dead > a[href^="bio.php?char="]') as $link) { $gray[] = substr((string)$link->getAttribute('href'), strlen('bio.php?char=')); }
+        return $gray;
     }
 
     private function document(string $page): \Dom\HTMLDocument

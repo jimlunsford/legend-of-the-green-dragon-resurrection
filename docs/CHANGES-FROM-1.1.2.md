@@ -1641,8 +1641,8 @@ check on them get weaker. Every line of the story stays, but for the ones named 
 **A host with a translation of its own**: these texts are new, in the namespace the lines beside them have. At the healer's
 (`healer`): "Complete Healing, %s Gold", "Complete Healing, Free", "%s to %s HP", "+%s HP", "%s gold", "Free", "Heal Companions"
 with no color code, "+%s HP for %s gold", "You Are Healed", "%s Is Healed", "Not Enough Gold" and "hit points, %s of %s"; and his
-own lines without the color code they began with. In the yard, whose texts are kept under the page's own address, as those
-beside them are: "%s, Your Master", "Level %s, `i%s`i", "`b%s`b more
+own lines without the color code they began with. In the yard, whose texts are kept under `train`, 1.1.2's name for the page
+(maintenance task 84): "%s, Your Master", "Level %s, `i%s`i", "`b%s`b more
 experience before you're ready to challenge %s.", "You're ready to challenge %s.", "Challenge Now Anyway", "Challenge Master" as
 a button's words, "One challenge a day, unless you win.", "One challenge a day.", the truant's and level 15's sentences, "You
 Are Level %s!", "You Have Been Defeated by %s!", "You Are Disarmed", "most hit points", "attack", "defense", "Go to the Forest",
@@ -1696,3 +1696,360 @@ the fight.". Its link's words, "Return to the fight", are looked up there too.
 | A loss to several foes with "Give each foe's experience as it falls" on (`instantexp`, off by default) | The news named a foe that had fallen, or none: `battle.php` handed over only the ones that fell before the first one standing | The page and the news named a fallen foe, and the ones left out had no card | The page and the news name the foe that struck the last blow, every foe has its card, and each says its own last words | The one who won is named | `test_fight_page_http.py` |
 | A lost torment, with the same setting on | "You have been defeated by !!!", with no name | An error page, and nothing saved | The loss, saved, with the torment's name on the page and in the news | An error in the player's way | `test_fight_page_http.py` |
 | The page for lost links, "Your Navs Are Corrupted", while a fight is stored that can go on | No word of the fight | The same | Its one link leads back to the fight, and it says so: "Your navs are corrupted, please return to the fight." | As a refusal during a fight does, since maintenance task 52 | `test_fight_page_http.py` |
+
+### Maintenance task 84: eight small fixes
+
+The first task of "The Village and Its Players" (`docs/history/maintenance/MAINT84-20261224.md`). The version stays
+`1.2.0-dev`. No setting, schema, row or upgrade step changes, and no page gets a new look. The numbers of every limit, what a
+fight gives and takes, every roll and their order, and what a new day gives do not change. Of the words two change: the
+sign-up limit's line, and the help beside its setting.
+
+**A host with a translation of its own**: the texts of the training yard (`train.php`) and of the sign-in page (`login.php`,
+the Log Out page among them) are kept under `train` and `login` again, 1.1.2's names, so a text of theirs that is still
+1.1.2's is found as it was translated there; the news of a master's fight is kept under `train` too. What was translated for
+these two pages on `1.0.0` or `1.1.0` is kept under their addresses (`train.php`, `train.php?op=fight` and the others,
+`login.php?op=logout`), so it has to be saved again under the names. A refused sign-in's "`4Error, your login was incorrect`0"
+can be translated again.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The sign-up limit | None | At most `signup_hourly` (5) accounts an hour from one address | The same number, asked first, once the form is in order. From there every sign-up counts once, however it ends; a form with something to fix counts for nothing | A limit on sign-ups counts sign-ups | `test_sign_up_http.py`, `PostingLimitsTest` |
+| What it says | None | "Your account was not created: too many accounts were made from your address in the last hour. Try again in 42 minutes. Nothing was changed." | "Your account was not created: too many sign-ups came from your network in the last hour. Try again in 42 minutes. Nothing was changed." | As above; an address may be a whole network's | `test_sign_up_http.py`, `test_account_verification_http.py`, `PostingLimitsTest` |
+| Changing an email address in Preferences | No limit | Three a day for an account, one of account mail's limits | Three a day, with account mail on and off. The limit is asked once the password and the new address are in order, and from there every try counts once, however it ends. Removing the address, which only a game with account mail off allows, asks no limit | One rule for every change | `test_account_verification_http.py`, `MailEmailChangeTest` |
+| The experience a master's challenge needs | Asked for once, when the challenge began (its `train.php`, line 82) | Asked for when the challenge began, and at every page and round of the fight | Asked for once, when the challenge begins | 1.1.2's rule | `test_training_page_http.py` |
+| A new day for a player with fewer Dragon kills than Dragon Points spent, which the user editor can leave | It began: the points were asked about only while they were fewer than the kills (its `newday.php`, line 99) | "Dragon Point allocation is unavailable. Nothing was changed.", every day | It begins, and the points already spent stay. Once the kills are more than the points again, the question is back, for the difference | 1.1.2's rule | `test_new_day_http.py`, `DragonPointStateTest` |
+| "You are ready to challenge your master at the Warrior Training.", under the experience bar | None; the line came with `1.0.0` | It stayed once the day's challenge was spent, when the yard says to come back another day | Not while the day's challenge is spent; there again the next day, or after a win that gives the challenge back | The panel and the yard say one thing | `test_training_page_http.py`, `test_web_application.py` |
+| The names a host's translation of `train.php` and `login.php` is kept under | `train` and `login` (their lines 15 and 11) | The pages' addresses | `train` and `login` | A translation made for 1.1.2 is found | `test_training_page_http.py` |
+| A refused sign-in's "Error, your login was incorrect" | Could be translated | Could not | Can be translated, under `login` | As above | `test_training_page_http.py` |
+| The taunt in the news after a loss to several foes, in the forest and on the road | Of the last foe of the list, whichever struck the last blow | The same | Of the foe that struck the last blow, by name and by weapon: the one the page and the news name | The news names one foe | `test_fight_page_http.py`, `LostFightTauntTest` |
+| The debug log after a loss to a player who is on a lower level than when they were attacked, and so gets nothing | The gold and the experience they would have had, in both lines | The same | 0 in both; the letter still says what they would have received | The log says what was paid | `test_player_fight_http.py` |
+
+### Maintenance task 55: the talk
+
+The second task of "The Village and Its Players" (`docs/history/maintenance/MAINT55-20261224.md`), as drawn and approved by Jim on
+2026-12-22. The version stays `1.2.0-dev`. No setting, schema, row or upgrade step changes. What a comment may be, how long, how
+many and how it is stored, who may read, post and delete, the order of a talk and how many comments a page shows do not change,
+nor does the chat feed's grant, its limits or any status of it. No line of the game's story is gone.
+
+**A host with a translation of its own**: under `commentary`, "New since you were here" is new, and "New" is not asked for any
+more. Under `datetime`, "just now" stands beside the letters d, h and m, which are found as they were. Under `gardens`, "In the
+Gardens" and "For roleplaying and peaceful conversation." are new, and the story's first line, "You walk through a gate and on to
+...", has lost the two line breaks before it. Under `rock`, "The Veterans" and "Only dragon slayers see this door." are new, the
+club's first line, "Something in you compels you ...", has lost its line breaks and its color code, and the title is "Curious
+Looking Rock". Under `inn`, "The Common Room" and "At the Next Table" are new, and "You stroll over to a table, ..." ends in a period,
+with no line break. These lines have to be saved again. The boxes' labels are found as they were, with 1.1.2's marks.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A comment's words, wherever people talk | In aqua, in one line with the name | In aqua, under the name | In the page's text color, whatever color the page round them has; a color the player typed counts | Approved by Jim on 2026-12-22, as drawn | `BattleCommentaryRenderTest`, `test_ui_battle.py`, `tests/browser/talk.py` |
+| The name | In white | In white, and a gold bar at the left of your own comments | In the text color, your own in gold, unless a color code in it says otherwise; no bar | As above | The same |
+| The clan's tag | Before the name, dark green letters in brackets of the rank's color | After the name, the same in a box | After the name, green letters in a border of the rank's color, no brackets | As above | The same |
+| An emote's action | After the name, in one line | Beside the name, in italics, with no words under it | Where the words stand, in italics | As above | The same |
+| A row | A line of text | 85 to 88 pixels tall on a phone, with a portrait 32 pixels wide | 66 pixels at every width with one line of words, with a portrait 36 pixels wide; on a phone the name is still a target of 44 pixels | More of the talk on the first screen | `test_ui_tokens.py`, `tests/browser/talk.py` |
+| Which comments are new | A small picture (`images/new.gif`) before each | "New" on each | One line, "New since you were here", over the first one that is; never over your own words, and none where nothing is | One line says it for all of them | `test_talk_http.py`, `TalkTest` |
+| Since when they are | Since `recentcomments`, which every new day set to the moment the player's game day before it had begun, in UTC: what was read all through the last visit was new again, a server on another zone's time was hours off, and to a new character everything was new | The same | Since your last page before this sign-in, in the server's own time. A new day during the visit does not move it. A visitor, and a player who signed in before an upgrade, have no line | The time has to be a true one | `test_talk_http.py`, on three clocks |
+| Relative Time | "(1h35m)" before the comment, off until chosen | "1h35m" in the row, for a player who never chose | One number: "9m", "1h", "3d", rounded down; "just now" under a minute | As drawn. `reltime()` is as it was, for other pages and modules | `TalkTest`, `LiveChatFeedTest` |
+| The times on a page that stays open | As the page wrote them | The same: a comment that came in said "7s" for as long as the page was open | They move on, by the server's time, with every answer of the feed; Real Time and None stay | A time that stands still is wrong | `test_live_chat_script.py`, `tests/browser/talk.py` |
+| The words over the box | In green | The same | Muted | As drawn | `TalkTest`, `test_ui_battle.py` |
+| The preview under the box | The words in aqua, an emote's in white | The same | In the text color, as the row will have them; mail's preview is as it was | As above | `test_live_chat_script.py`, `tests/browser/talk.py` |
+| The links under the talk | First Unseen, Previous, Refresh, Next, Last Page, the ones that led nowhere as plain words | Older, Refresh and Newer, the ones that led nowhere greyed; with exactly one page of comments Older led to an empty page | Older and Newer only when there is a page to go to; Refresh always | As above | `BattleCommentaryRenderTest`, `test_talk_http.py` |
+| The gardens and the Veteran's Club | The story, what modules add, then the talk | The same | A heading, the talk, a short line under its box ("For roleplaying and peaceful conversation.", "Only dragon slayers see this door."), then the whole story and what modules add. The `gardens` and `rock` hooks run after the talk. An event's own text in the gardens is still first | Jim's decision of 2026-12-22: what a player comes for is on the first screen | `test_talk_http.py`, `tests/browser/talk.py` |
+| The club's story | In dark red | In the palette's coral | In the text color | As drawn | `test_talk_http.py` |
+| The rock, for a player who has not slain the Dragon | "Curious looking rock" | The same | "Curious Looking Rock" | Titles are in title case | `test_talk_http.py` |
+| The inn's tables | The inn's name for a title, "You stroll over to a table, ... listen in on the conversation:" over the talk, all in violet; the village and the inn in the menu | The same | "The Common Room", with one way out, the inn; a heading, the talk, then the line, in the text color, with a period: nothing follows it now | As drawn | `test_talk_http.py` |
+| "Delete checked and ban (3 days)", on the moderation pages, on a phone 320 pixels wide | The skins' | Wider than its card: the page scrolled sideways by 11 pixels | Its words wrap | Nothing scrolls sideways | `test_ui_battle.py`, `tests/browser/talk.py` |
+
+### Maintenance task 56: the village's map
+
+The third task of "The Village and Its Players" (`docs/history/maintenance/MAINT56-20261225.md`), as drawn and approved by Jim on
+2026-12-22. The version stays `1.2.0-dev`. No setting, schema, row or upgrade step changes. What a player may open from the
+village, every link's address and key, what stands behind it, and what the village decides before it shows anything do not
+change. No line of the game's story is gone but the capital's first, which was the page's title said twice.
+
+**A host with a translation of its own**: under `village` these are new: "The Forest", "New Player Help" and "Log Out and Sleep in
+the Fields", in place of "F?Forest", "??F.A.Q. (newbies start here)" and "Q?`%Quit`0 to the fields", whose translations still show
+until the new words have one; what each place is for ("Buy a weapon" and the others, "%s forest fights left today" and "%s free
+trips left today" with their words for one and none); "In the Square", "Around You" and "Villagers Talking Nearby". The village's
+own lines are looked up as they were, with 1.1.2's color codes, and lose their colors after that. The titles of four pages have to be
+saved again: "MightyE's Weaponry" (`weapon`), "Mercenary Camp" (`mercenarycamp`), "Ze Gypsy Tent" (`gypsy`) and "JCP's Hunter
+Lodge" (`lodge`).
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The village's menu | A column of links under City Gates, Blades Boulevard, Market Street, Tavern Street, Info and Other | The same, with a key's badge before each link | A map in the page's card, under the picture: the forest as one wide gold button, the places as tiles, the quiet links in a row, the staff's links. The streets' names are not shown; modules still add their links under them | Jim's decision of 2026-12-22, as drawn: what a player comes for is on the first screen | `test_village_page_http.py`, `tests/browser/village.py` |
+| A place | Its name | The same | A small picture with the key on it, the name, and what the place is for; on a phone the picture and the name | As above | The same, `ArtTest`, `test_art.py` |
+| "Forest" | The word | The same | "The Forest", and under it how many forest fights are left today | As drawn | `test_village_page_http.py` |
+| "F.A.Q. (newbies start here)" | Under Info | The same | "New Player Help", among the quiet links; it opens as it did | As above | The same |
+| "Quit to the fields" | Under City Gates | The same | "Log Out and Sleep in the Fields", the last of the quiet links | It says what it does | The same |
+| "Travel", with Multiple Cities on | Under the gates (the module's 1.0) | The same | The first place, with the free trips left today, as the character panel counts them | As drawn | The same |
+| The village's words | The text, the clock, what modules say, the newest player, each in colors of its own, over the talk | The same | In the page's text color, the time and the name in theirs: at the left of the talk, over it on a phone. The main village: "In the Square", the clock, what modules say, the newest player, the text. A village a module gave its own words: "Around You", in the old order | As drawn. The elves' clock speaks of the lights their text has just brought in | The same |
+| The capital's first line, "Degolburg, the Capital City" | Under the page's title, which says the same | The same | Not said again | Once is enough | The same |
+| "Nearby some villagers talk:", and the other villages' own | Over the talk, with a colon | The same | The last of the village's words, with a period | The talk has a heading of its own now | The same |
+| What a module prints in the `village` hook | After the newest player, over the line to the talk | The same | After the line to the talk | As above | The same |
+| The talk | Under the words | The same | "Villagers Talking Nearby", at the right of them | As drawn | The same |
+| The titles of four pages | "MightyE's Weapons", "A Mercenary Camp", "Gypsy Seer's tent", "Hunter's Lodge" | The same | "MightyE's Weaponry", "Mercenary Camp", "Ze Gypsy Tent", "JCP's Hunter Lodge" | A page's title is its name in the village | `test_village_page_http.py`, `test_web_application.py` |
+| The strip under the header, from 601 to about 640 pixels wide | None; it came with maintenance task 47 | A four-digit experience ran into the picture for the turns | The two bars stand one over the other where they do not fit side by side; six digits on each side fit at every width | Nothing runs into anything | `tests/browser/village.py`, `test_ui_tokens.py` |
+
+### Maintenance task 57: players and their lists
+
+The fourth task of "The Village and Its Players" (`docs/history/maintenance/MAINT57-20261225.md`), as drawn and approved by Jim on
+2026-12-22. The version stays `1.2.0-dev`. No setting, schema or upgrade step changes. Who may be attacked, by whom, how often and
+when, what a list holds and in which order, which numbers a ranking hides, and who may follow, block and write to whom do not
+change. No line of the game's story is gone.
+
+**A host with a translation of its own**: under `pvp`, 1.1.2's line "You head out to the fields, where you know some unwitting
+warriors are sleeping. ..." is looked up again with its color codes, "asleep in %s", "Return to the fields" and "Return to Listing" are asked for, and "PvP Combat!"
+is joined by "Slay Other Players"; "Attack", "(Attacked too recently)", "There are no available targets." and the lines about who sleeps
+elsewhere are found as they were. Under `list` these are new: "Online Now (%s)", "My Clan (%s)", "Everyone (%s)", "Previous %s",
+"Page %s of %s", "Next %s", "in the Shades", "unconscious", "online now", "last on: %s", "Which warriors" and the four lines for a
+view with nobody or a clan's; "Search by name: " is found as it was, and shows without its colon. Under `hof`: "Ranked by", "Show", "You're `b%s of %s`b.",
+"You're around `b%s of %s`b.", "%sth", "%sst", "%snd", "%srd", "%s dragon kills", "1 dragon kill", "gold", "Previous %s", "Next %s", "From the Top"
+and "From the Bottom"; the rankings' names, their lines, "Unknown", "Days" and "Best Days" are found as they were. Under `bio`: "%s in", "%s to",
+"Online now", "Offline", "Send Mail", "Dragon kills", "Resurrections", "Mount", "Gender", "Title", "None", "Nothing yet." and "Recent
+Accomplishments (and Defeats) of %s". Under `module-gallery`: "Fastest dragon kill", "1 day", "%s days", "%s of %s", "Creatures
+beaten", "Portraits owned", "Titles reached"; under `module-haberdasher`: "Hat size". On all of them "You" and "Write to %s"; and
+under `common`, "Level %s".
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A player in a list | A row of a table, the name and its numbers in columns | The same | The portrait they show, the name in the page's text color with its own codes, and one line about them, the two one link to their page; two rows side by side, one on a phone; the dead are gray, and the line says so | Jim's decision of 2026-12-22, as drawn: one row for every list | `test_player_pages_http.py`, `tests/browser/players.py` |
+| One's own row | As any other; in the Hall of Fame highlighted | The same | Says "You", and has nothing to do; in the Hall of Fame with a gold border too | As drawn. A letter to oneself is no longer offered | `test_player_pages_http.py` |
+| The warriors' views | "Currently Online", "Online Clan Members", "Clan Hall" and every page of the list, in the menu | The same | "Online Now (8)", "My Clan (2)", "Everyone (14)" over the list, with their true counts; "Previous 50", "Page 2 of 5" and "Next 50" under Everyone; the Clan Hall under My Clan. No menu | As drawn | The same |
+| Where a warrior is | A place, and in a column of its own Yes, No or Unconscious | The same | The place, "in the Shades" or "unconscious" | One line says it | The same, `WarriorListStatsRenderTest` |
+| Their sex, and when they were last on | In columns, on every view | The same | Their sex is on their own page; "online now" or "last on: 5 days" in Everyone and after a search | As drawn | `test_player_pages_http.py` |
+| The search | "Search by name:" beside the box, which it emptied; nobody found was an empty table | The same | Over the views; what was searched for stays, and nobody found says so | As drawn | The same |
+| A page of the list past the last one | An empty table | The same | The last page | Nothing leads nowhere | The same |
+| The warriors' picture | None | The fallback's | The village's | As drawn | `ArtTest` |
+| The Hall of Fame's menu | Seven rankings, "Best" and "Worst", and every page | The same | One list, "Ranked by", and "Show"; "Previous 50" and "Next 50", "From the Bottom" or "From the Top" under the list | As drawn | `test_player_pages_http.py` |
+| One's own place in a ranking | "You rank within around the top 50% in this listing." | The same | "You're 7th of 14.", the number the list gives, ties as the list has them; for gold "You're around 7th of 14."; nothing for one who is not in the list | As above | The same |
+| A ranking's row | The name and the numbers in columns | The same | The numbers in one line, with their names. Gems, which showed only the name, has the level and the race. No ranking shows a number it hid | As above | The same |
+| A name in the Hall of Fame | Not a link | The same | Leads to that player's page, which leads back to this page of this ranking | As above | The same, `RescanTask2Test` |
+| The title of the list of players to attack | "PvP Combat!" | The same | "Slay Other Players", as the village says; a fight keeps its own | As above | `test_player_pages_http.py` |
+| Its first line | "You head out to the fields, where you know some unwitting warriors are sleeping." and "You have 3 PvP fights left for today." | "You head out to the fields. You have 3 PvP fights left today." | 1.1.2's, whole, in the page's text color. The `pvpstart` hook gets it | Jim's decision of 2026-12-22 | The same |
+| Attack | A link that began the fight | A link to a page with one button | A button in the row that begins the fight: a POST with the form token and a one-use token of its own | 1.1.2's one press, with the check that came with `1.0.0`. The page with the button still answers at its address | The same |
+| With no player fight left | "Attack" beside everyone, and "Judging by how tired you are, ..." after it was pressed | "Attack", and "PvP action no longer available." at the end | No Attack, and 1.1.2's line over the list | Said before it is pressed | The same |
+| An attack that can't be made | 1.1.2 said why: out of your level range, engaged by someone else, now online, not alive, not found, too tired | "PvP action no longer available. Nothing was changed." or "That action has expired. Nothing was changed." | 1.1.2's reason, when one is true now, on one small page with the way back to the list, the bartender's or the fields'; the status is as it was. With none, the refusal is as it was | A reason that was written and never read | The same, `test_player_fight_http.py` |
+| The clan's tag in that list | Before the name, in brackets | The same | After the name, in the chat's border | One tag everywhere | The same |
+| A player's page | "Character Biography: " and the name, then lines in yellow and green, one under another | The same, under the fallback's picture | The name for a title and no picture; the portrait large, who they are, their own words; Send Mail, Follow and Block; the numbers as tiles; the news; the Crier's Board | As drawn | `test_player_pages_http.py`, `tests/browser/players.py` |
+| The clan on it | "Page Maren is a Officer to Order of the Ember" | The same | "Officer in Order of the Ember", or "Applicant to"; the name leads to the clan's page for the living, where the Clan Hall is offered | As drawn | The same |
+| The title on it | Always | The same | Only when the name does not begin with it | The name says it | The same |
+| Dragon kills on it | Only with one or more | The same | Always, 0 among them | A tile a number | The same |
+| "Specialty: Unspecified" | For a player without one | The same | Nothing | Nothing to say | The same |
+| The news on it | "Recent accomplishments (and defeats) of ...", each day over its lines, the date by its short name | The same | A heading, a row each with the day once, "Today" and "Yesterday" by name; with none, "Nothing yet." | As drawn | The same |
+| Thornquill's Gallery's and Deimos' numbers on it | Not in 1.1.2 (the haberdashery's own: "Hat Size: 9") | "Fewest days to a dragon kill: 14", "Dragon kill titles reached: 3", "Hat Size: 9", in lines | Tiles: "Fastest dragon kill" "14 days", "Titles reached" "3", "Hat size" "9" | As drawn | `ModuleCertificationTest` |
+| The player's portrait in the character panel, the phone's header and the strip | None; the race's came with `1.0.0` | Their race's | The one they show, bought or their race's | A bought portrait showed everywhere but there | `CharacterPanelTest`, `test_player_pages_http.py` |
+| Gold in the character panel | "1247" | The same | "1,247" | As the phone's header has it | `CharacterPanelTest` |
+| A new character's line in the phone's header and the strip | None; it came with `1.0.0` | "Level 1 Not chosen yet" | "Level 1" | It broke over two lines | `test_player_pages_http.py` |
+| The names of who is playing, on a signed-out page | In yellow | The same | In the page's text color, with their own codes | As every list | `CharacterPanelTest`, `TemplateRenderTest` |
+| The fields' picture | None | On a desktop its sky and the helm; the sleeping fighters were cut off | The fighters asleep | The page is about them | `tests/browser/players.py` |
+
+### Maintenance task 58: the shops
+
+The fifth task of "The Village and Its Players" (`docs/history/maintenance/MAINT58-20261225.md`), as drawn and approved by Jim on
+2026-12-22: the weapon shop, Pegasus Armor, Merick's Stables and the Mercenary Camp. The version stays `1.2.0-dev`. No setting,
+schema or upgrade step changes. What a thing costs, what yours is worth, what a purchase, a sale, a trade, a hire, a feeding or a
+healing changes, who may buy what, the mail, the news and the debug log do not change, but for one thing: a price changed after
+the page was drawn is no longer paid. No line of the game's story is gone.
+
+**A host with a translation of its own**: under `weapon` and `armor` these are new: "Buy", "%s gold", "1 gem", "%s gems", "%s back",
+"%s short", "Your %s", "Damage %s", "Damage %s." ("Defense %s", "Defense %s."), "Worth %s gold in trade.", "to spend, trade-in
+included", "to spend", "Better Than Yours", "Nothing here is better than yours.", "1 more that is no better than yours", "%s more
+that are no better than yours", "You have %s gold in the bank.", "Nothing Bought", "Your New %s", "damage, %s more", "damage, %s less",
+"damage, no change" (the same three of "defense") and "Return to the shop". Under `stables`: the same words for a price, and "Sell",
+"Feed", "Trade", "Trade Up", "Sell It", "Keep %s", "The Stables", what an animal does ("1 more forest fight a day.", "%s more forest
+fights a day.", "1 fewer forest fight a day.", "%s fewer forest fights a day.", "No extra forest fights.", "Fights beside you for 1
+round.", "Fights beside you for %s rounds.", "Fights beside you all day."), "Prices have %s's %s taken off.", the question ("Sell %s?",
+"Trade %s for the %s?", "You get %s.", "You pay %s.", "You get %s back.", "You pay %s and get %s back.", "You lose the forest fight %s
+adds each day." and its "%s forest fights", "You get back the forest fight %s takes each day." and its "%s forest fights", "Your forest
+fights a day stay the same.", "1 more forest fight a day than now." and the other three, "your mount"), the answers ("Not Enough for the
+%s", "Nothing Bought", "Your New %s", "You Sold %s", "%s Is Fed", "Not Hungry", "Not Enough Gold", "No Feed Here", "forest fights a
+day" and its "%s more", "%s less" and "no change", "rounds beside you", "gold", "gems") and "Return to the stables". Under
+`mercenarycamp`: "Hire a Mercenary" and "Heal a Companion" in place of "Hire a mercenary" and "Heal a companion", whose translations
+have to be saved again, "Hire", "Heal", "%s of %s hit points", "%s attack, %s defense, %s hit points.", "Already with you", "%s Joins
+You", "%s Is Healed", "hit points, %s of %s", "attack", "defense", "hit points", "Not Enough Gold", "No One Will Follow You" and "Return
+to the camp"; under `module-racedwarf`, "Buy". The game's own lines are looked up as they were, with 1.1.2's color codes; the story
+loses its colors after that. No longer asked for: "`bName`b", "`bDamage`b", "`bCost`b" and the Examine page's "Buy this creature",
+"Creature:", "Description:", "Cost:", "Examine %s", "New %s", "Confirm trade", "Confirm sale", "Yes", "No", "Sell %s", "Feed %s (%s
+gold)".
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The order of the four pages | The story, then what's for sale (the camp's and the stables' in the menu) | The same | What you have, what's for sale, then the story, whole, in the page's text color. The races' own words the same | Jim's decision of 2026-12-22, as drawn: what a player comes for is on the first screen | `test_shop_pages_http.py`, `tests/browser/shops.py` |
+| What you have | In the story ("I'll give you `^1800`# trade-in value"), the camp's and the stables' in the character panel | The same | A card: "Your Broadsword", "Damage 8. Worth 1,800 gold in trade.", and what you have to spend; your animal with what it does, "Sell" and "Feed" | As drawn | `test_shop_pages_http.py` |
+| Weapons and armor for sale | A table of Name, Damage or Defense and Cost, the name a link where you could pay | The same; the link a button since `1.0.0` | A row each: the name, "Damage 9 +1", and "Buy" over what you really pay, or what you get back; what you can't pay for gray, with how short you are; those no better than yours folded away | As drawn | The same, `FormsRenderTest` |
+| A price on a button | The item's value | The same | What you pay, yours taken off; "1,575 gold back" where yours is worth more | What it costs is what you pay | The same |
+| Numbers | Without commas | The same | With commas, on the rows, the card, the offer line and the answers | As every other list | The same |
+| A price the staff raised or lowered after your page was drawn | Paid at the new price | The same, without a word | Not paid: the refusal. Out of reach, the theft story (the stables: Merick's sideways look) | A press pays what its button said, or nothing | `test_shop_pages_http.py` |
+| Gold spent since your page was drawn | Paid if enough, else the theft story | "That action has expired" | Refused; out of reach, 1.1.2's story of the theft (MightyE's, Pegasus's), alone, and the way to the street | The story comes back | The same |
+| After a purchase, a sale, a feeding, a hire or a healing | The shop's words alone | The same | At the top: a headline that names the thing, the game's words whole, what you gained as numbers; under it the page as it is now | What just happened, and what you can do next | `test_shop_pages_http.py` |
+| "Try again?" | A link under MightyE's or Pegasus's line, back to the shop | The same | The last words of the line, with the shop under it | The shop is there | `test_shop_pages_http.py` |
+| The menu of the four pages | The animals, companions and ways out in the menu | The same | No menu, the village beside the title, unless a module adds a link | As drawn | `test_web_application.py`, `test_village_page_http.py` |
+| "Examine Pony" and the animals' other keys and links | A link each; a page of the animal | The same | Gone. Every animal is a row: its forest fights and rounds, its description, and its button | One page | `test_shop_pages_http.py`, `test_web_application.py` |
+| A first animal | The Examine page, then "Buy this creature" (1.1.2 bought on that link) | Then a page with one button | "Buy" on its row | One press, with the check that came with `1.0.0` | The same |
+| The five remarks ("Aye, tha' be a foyne beastie indeed!" and the others) | On the Examine page | The same | One ends the answer after a purchase | The page is gone; the words are not | `test_shop_pages_http.py` |
+| An animal you can't pay for | Examine it, "Buy this creature", then Merick's sideways look | The same | Its price and how short you are, a quiet link whose answer is Merick's sideways look | The line stays | The same |
+| Sell and a trade | "Yes" and "No" in the menu under Merick's question | The same | A page without a picture: "Sell Your Pony?", what you get or pay, how your forest fights change, his question, and "Sell It" and "Keep Your Pony" | As drawn: a sale cannot be undone | The same |
+| An animal that isn't offered | "Ach, thar dinnae be any such beestie here!" alone | The same | Over the stables | The address shows the stables | The same |
+| Feeding | "Feed your Pony (%s gold)" in the menu | A page with one button | "Feed" on the card, pressed even with too little gold | One press | The same |
+| The camp's hires and healing | Rows of the menu under "Hire a mercenary" and "Heal a companion" | Each to a page with one button, and "Return to the camp" | "Hire a Mercenary" and "Heal a Companion" in the page, a row each with its button; the wounded first; a companion you lead "Already with you" | One page | `test_shop_pages_http.py` |
+| A companion's row | The name and the price, the description in the story | The same | The category and the numbers a hire gives at your level, with what `alter-companion` does, and its description | What you buy, before you buy it | The same |
+| A heal when you can't pay | "Not enough gold" in the menu, then the surgeon's three lines | The same | The row says how short you are, and the three lines stand under the rows | As above | The same |
+
+### Maintenance task 59: the bank and Dag
+
+The sixth task of "The Village and Its Players" (`docs/history/maintenance/MAINT59-20261225.md`), as drawn and approved by Jim on
+2026-12-22 and 2026-12-23: Ye Olde Bank, sending gold, the loan and Dag Durnick's table. The version stays `1.2.0-dev`. No
+setting, schema or upgrade step changes. What a deposit, a withdrawal, a loan, a transfer and a bounty change, the limits, the
+fee, the mail to the one who gets gold and the debug log do not change. No line of the game's story is gone. A form is now bound
+to what its button says, and a refused press says why. It also fixes a fault of maintenance task 58: the stables after a sale
+took the sold animal's worth off every price, so the first press from that page was refused.
+
+**A host with a translation of its own**: under `bank` these are new: "Deposit It All", "Pay Off the Debt", "Pay What You Have",
+"Or an amount", "Pay", "In the bank", "You owe", "On you", "%s gold", "Send Gold to a Player", "Take Out a Loan", "Borrow More",
+the four lines of when the bank pays and "Your debt grows with interest each new day.", "Send Gold", "The Bank", "To", "How much",
+"Next", "From %s to %s gold today, and no more than %s for each of their levels.", "Nothing more can be sent today: the least is
+%s gold, and you have %s left.", "Who gets the %s?", "You typed "%s". Who gets the %s?", "%s at most", "can't take more today",
+"Send %s", "Send %s gold to %s", "It leaves your hand, then your account. You can't take it back.", "At level %s the bank lends you
+up to %s.", "You owe %s of it already.", "You owe interest on it every new day.", "What you have in the bank goes first: %s gold.
+Only the rest is a loan.", and the answers ("%s Gold Is in the Bank", "%s Gold Is on You", "%s Gold Borrowed", "%s Gold Paid on
+Your Debt", "Your Debt Is Paid Off", "%s Gold Sent to %s", "Gold Not Sent", "Not Lent", "Not Enough on You", "Not Enough in the
+Bank", "Nothing to Deposit", "Nothing to Withdraw"). Under `module-dag`: "Wanted", "By Bounty", "By Level", "Nobody is wanted.",
+"online now", "in the Shades", "last on: %s", "%s gold", "Who", "How much gold", "Set the Bounty", "%s to %s gold for each of
+their levels, level %s or higher.", "Dag takes %s%% on top.", "You can set %s more today.", "Set %s", "Set %s gold on %s, %s gold
+in all", "A Bounty on %s", "No Bounty Set", "gold paid", "The Inn", "Dag" and "Your account changed. Return to Dag Durnick and try
+again.". The game's own lines are looked up as they were, with 1.1.2's color codes; the story and the lines under the forms lose
+their colors after that. No longer asked for: "`bTransfer Money`b:", "`bConfirm Transfer`b:", "`bTransfer Completion`b",
+"Transfer how much: ", "To: ", "Preview Transfer", "Complete Transfer", "Transfer `^%s`6 to `&%s`6.", "Transfer `^%s`6 to ",
+"Deposit how much?", "Pay off how much?", the menu's "Withdraw", "Deposit", "Pay off Debt", "Take out a Loan", "Borrow More" and
+"Transfer Money" (with their codes and keys), "The Bounty List", the columns of Dag's list, "Check the Wanted List", "Sort List",
+"View by Bounty" and "View by Level" (the staff's "Target:", "Amount to Place:" and "Finalize Contract" are still asked for).
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The bank | The story and a menu of "Withdraw", "Deposit", "Take out a Loan" and "Transfer Money" | The same | One page: two tiles, "Deposit It All", a box with Deposit and Withdraw, the two ways on, when the bank pays, then the story; no menu, the village beside the title | Jim's decision of 2026-12-22, as drawn | `test_bank_pages_http.py`, `tests/browser/bank.py` |
+| A deposit and a withdrawal | A page each, with a box; the page's GET moved gold (all of it) | A page each; the POST moved gold | On the bank; the two pages' lines end the story, and their balance lines end a refused answer | One page; no line lost | The same |
+| Paying a debt | "Pay off Debt", a box | The same | "Pay Off the Debt" or "Pay What You Have" over the amount, or the box's "Pay" | As drawn | The same |
+| When the bank pays | Not said | Not said | In plain words, as the host's settings and this balance have it | Nobody could know before | The same |
+| After a press | Elessa's words alone | The same | A headline, her words whole with their numbers' commas, then the bank; too little is an answer with what was typed still there | What just happened, and what you can do next | The same |
+| A press after your account changed (gold sent to you) | Carried out on the new figures | "That action has expired", and the village | "Your account changed. Return to the bank and try again.", and the bank | The words were there | `test_bank_pages_http.py`, `test_player_fight_http.py` |
+| Sending gold | Two boxes and "Preview Transfer", then "Complete Transfer" for the one found, or a list of names; you among them | The same | "Send Gold": the limits as they are now under the boxes; then a row for each found, with "Send 100", or why they can't take that much; not you | As drawn | `test_bank_pages_http.py`, `test_web_application.py` |
+| Too little gold, over the day's limit, under your level | Said after "Complete Transfer" | The same | Said on Send Gold before a name is looked for, in Elessa's words | What can be known is said first | The same |
+| The loan | The balance, the question and a box in a row | The same | "Take Out a Loan": what the bank lends, what comes out of the account first, a box that must be filled in, Borrow, then 1.1.2's lines | As drawn | `test_bank_pages_http.py` |
+| Dag | His greeting and a menu; the wanted list and the form a page each, in violet | The same | One page: the price on your head, "Wanted", "Set a Bounty", then his talk; the inn beside the title | As drawn | `test_bank_pages_http.py` |
+| The wanted list | A table of seven columns, added up by name, by level first | The same | A row each, added up by player, the name a link to their page, the bounty a chip, the largest first ("By Level" beside it); the sex is on their page | As drawn and task 57's row | The same |
+| A part of a name | One match: the bounty set at once; several: a list | The same | A row each, even for one, with what it really costs; the whole name or the login still sets it at once | So that the gold goes where you meant | The same |
+| A bounty's form | Not bound to its cost | A one-use token | Bound to the fee its page said, the gold and the day's count; a row's button to its player, amount and cost | A press does what its button said, or nothing | The same |
+| Dag's refusals and no bounties left | His line alone, on a page of its own | The same | At the top of his page, with what was typed still in the boxes; with none left, his line in the form's place | No dead ends | The same |
+| The stables after a sale (task 58) | (the Examine pages) | The sold animal's worth came off every price under the answer, and the first press was refused | The prices of a player with no animal | A fault of task 58 | `test_shop_pages_http.py` |
+
+### Maintenance task 60: the inn, its drinks and its rooms
+
+The seventh task of "The Village and Its Players" (`docs/history/maintenance/MAINT60-20261225.md`), as drawn and approved by Jim on
+2026-12-22 and 2026-12-23: the inn, the barkeep, his drinks and elixirs, the dwarves' bar and a room. The version stays
+`1.2.0-dev`. No setting, schema or upgrade step changes. What a drink, an elixir and a room cost and do, the limits, the odds and
+the order of what they change do not change, but for one thing: a drink writes 1.1.2's debug log line again. No line of the
+game's story is gone. A form is now bound to the price its button says, and a refused press says why.
+
+**A host with a translation of its own**: under `inn` these are new: "Converse with Patrons", "Get a Room (Log Out)", "Things to
+Do" (modules still add their links under "Things to do", whose translation no longer shows), "%s the Barkeep", "A Room for the
+Night", "B?Bribe Him to Talk", "What Else He Has", "Magic Elixirs", "Sleep here and it's far harder for anyone to attack you than
+in the fields. Taking the room logs you out.", "Take the Room", "%s gold", "%s short", "Pay from the Bank, %s Gold", "%s more, for
+the transaction.", "%s gold more, for the transaction.", "Go to Your Room", "Not Enough Gold", "Return to the room", "Return to the
+bartender" and "Your situation changed. Return to the inn and ask again.". Under `module-drinks`: "Drinks", "Drink", "%s gold",
+"%s short", "%s%% more attack", "%s%% less attack" (the same two of "damage" and "defense"), "%s and %s", "all day", "for 1 round",
+"for %s rounds", "%s %s.", "%s %s, and foes who hit you are hurt back.", "Foes who hit you are hurt back %s.", "heal you", "hurt
+you", "heal or hurt you", "Heals you.", "Hurts you.", "add a forest fight", "add forest fights", "cost a forest fight", "cost
+forest fights", "add or cost a forest fight", "add or cost forest fights", "Adds a forest fight.", "Adds forest fights.", "Costs a
+forest fight.", "Costs forest fights.", "May %s.", "May %s or %s.", "May %s, or %s.", "May %s, and may %s.", "Nothing is on tap
+here today.", "%s of 100.", "Not Enough Gold", "Go Back to Talking to %s" and "Return to the bar". Under `module-cedrikspotions`:
+"G?Magic Elixirs", "G?Magic Elixirs, 1 Gem Each", "G?Magic Elixirs, %s Gems Each", "Return to %s`0", "Return to the potions", "You
+have 1 gem.", "You have %s gems.", "And What Do You Wish For?", "Drink", "Yes, Drink It", "1 gem", "%s gems", "%s short", "1 more
+charm.", "%s more charm.", "1 more max hitpoint, permanent.", "%s more max hitpoints, permanent.", "1 more max hitpoint, until you
+slay the Green Dragon.", "%s more max hitpoints, until you slay the Green Dragon.", "Heals you completely, then adds 1 hitpoint.",
+"Heals you completely, then adds %s hitpoints.", "You lose your specialty and choose another on your next new day.", "You lose your
+race and choose another on your next new day.", "%s%% less attack", "%s%% more attack", "%s%% less defense", "%s%% more defense",
+"%s and %s", "1 round", "%s rounds", "You're sick for %s.", "You're sick for %s, with %s.", "You'll have no specialty until your
+next new day, when you choose one.", "You'll have no race until your next new day, when you choose one.", "You'll be sick for 1
+round.", "You'll be sick for %s rounds.", "Give Him More at Once", "Not Enough Gems", "No Elixir", "A Charm Elixir", "A Vitality
+Elixir", "A Health Elixir", "A Forgetfulness Elixir", "A Transmutation Elixir", "charm", "max hitpoints" and "temporary
+hitpoints". The game's own lines are looked up as they were, with 1.1.2's color codes; the story loses its colors after that.
+No longer asked for: "Converse with patrons", "Get a room (log out)", "Bribe", "Gems", the drinks' " ?%s  (`^%s`0 gold)", "Buy %s
+for %s gold?", "Buy", "Give him %s gold", "Pay %s gold from bank", "Go to room" and "Go back to talking to %s`0".
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The inn's menu | "Things to do" and "Other", "Get a room (log out)" over the group | The same | One group, "Things to Do", labels in title case, "Get a Room (Log Out)" last; every key the same; on a phone two across | Jim's decision of 2026-12-22, as drawn | `test_inn_pages_http.py`, `tests/browser/inn.py` |
+| The inn's story | In the inn's violet | The same | Whole, in the page's text color; the lost charm point keeps its red; the hooks' words their own | As drawn, and as the village has it | `test_inn_pages_http.py` |
+| The barkeep's page | His talk, then a menu with "Bribe", "Gems" and the drinks | The same | "Cedrik the Barkeep": the drinks as rows, how drunk you are, "What Else He Has", then his talk; the inn beside the title, no village | What a player comes for first | `test_inn_pages_http.py`, `test_talk_http.py` |
+| A drink | A link "Ale  (80 gold)" that bought it | Since `1.0.0` the link led to "Buy Ale for 80 gold?" and a "Buy" button | One press on the row; the old address shows the bar | One press, with the check that came with `1.0.0` | `test_inn_pages_http.py`, `test_web_application.py` |
+| What a drink does | Not said | Not said | One line on its row, written from the drink's row in the database; "may" for a chance, no odds | So that nobody drinks blind, a host's drinks too | `DrinkLineTest.php`, `test_inn_pages_http.py` |
+| How drunk you are | "You now feel almost drunk." | The same | The same, with "33 of 100." once above 0 | The number was nowhere | `test_inn_pages_http.py` |
+| "Pounding your fist on the bar, you demand another drink" | Before what he poured, and before the line about no money | Nowhere | Back in both places, and with "but Cedrik continues to clean the glass ..." in the rows' place when you are too drunk | The port lost it | `test_inn_pages_http.py` |
+| "You don't have enough money. How can you buy %s ..." | The answer to a drink you could not pay for | "Drink unavailable, limit reached, or insufficient funds." | The answer to the quiet link of such a drink, and a refused press | The port lost it | `test_inn_pages_http.py` |
+| The line about the day's hard drinks | Meant once; it printed nothing (misnamed variables) | Twice, the second time with a raw "{barkeep}" | Once, with his name | A fault | `test_inn_pages_http.py` |
+| After a drink | What he poured, "Return to the Inn", "Go back to talking to Cedrik", the village | The same | The answer at the top (the drink's name, his words, "+10" "You feel healthy!"), the drinks as they are now, "Go Back to Talking to Cedrik"; the inn beside the title | What just happened, and what you can do next | `test_inn_pages_http.py` |
+| The debug log | "spent 80 on Ale" | Nothing | "spent 80 on Ale" again, in the purchase's transaction | The port lost it | `test_inn_pages_http.py` |
+| The dwarves' bar | The story, then drinks in the menu; after a drink its title with "Return to the Bar" | The same | The rows, then the story; "Nothing is on tap here today." with none; after a drink its rows and "Return to the Bar", the village as the way out | The same page for every bar | `test_inn_pages_http.py` |
+| "Gems" | A link under Cedrik's name | The same | "Magic Elixirs, 2 Gems Each" under "What Else He Has", with G; without the price where they differ | It says what it is | `test_inn_pages_http.py` |
+| The elixirs | "Give him how many gems?", five radio buttons, "Give" | The same | "Magic Elixirs": a row each with what one does and "Drink" over its price, one press for one; 1.1.2's box folded under them | As drawn | `test_inn_pages_http.py`, `tests/browser/inn.py` |
+| Forgetfulness and Transmutation | Drunk on the press | The same | Ask first, in the row, in a part that opens without a script | They cannot be undone | `test_inn_pages_http.py`, `tests/browser/inn.py` |
+| Bribe | "Bribe" | The same | "Bribe Him to Talk", with B | Title case, and what it does | `test_inn_pages_http.py` |
+| A room | The story, then "Give him %s gold" and "Pay %s gold from bank" in the menu, which paid | Since `1.0.0` each led to a page with one button | "A Room for the Night": the two buttons, one press, then the story; the two addresses show this page | One press, with the check that came with `1.0.0` | `test_inn_pages_http.py`, `test_web_application.py` |
+| A room you can't pay for | The bank's link only when the bank held enough; the purse's link led to "Aah, so that's how it is" | The same | "97 gold", "1 short", a quiet link to "Aah, so that's how it is"; the bank's button gold when only it can pay | As drawn | `test_inn_pages_http.py` |
+| A room paid for already | "You already paid ..." and "Go to room" | Then a page with one button | His line and "Go to Your Room", one press | One press | `test_inn_pages_http.py` |
+| A press after the price, your level or your gold changed | Carried out on the new figures | "That action has expired", and the village | Refused, with the game's reason where one is true ("too little money", "too drunk", "too many", "Your situation changed."), and the way back to the place | A press does what its button said, or nothing | `test_inn_pages_http.py` |
+| A name in Dag's list | Not a link | A link to the player's page (maintenance task 59), its way back to the inn | Its way back leads to Dag | It came from there | `test_inn_pages_http.py`, `test_bank_pages_http.py` |
+
+### Maintenance task 61: Cedrik's other business, Violet and Seth
+
+The eighth and last task of "The Village and Its Players" (`docs/history/maintenance/MAINT61-20261225.md`), as drawn and approved
+by Jim on 2026-12-22 and 2026-12-23: a bribe and what it buys, Violet, Seth and their chats, and two small things on the
+elixirs. The version stays `1.2.0-dev`. No setting, schema or upgrade step changes. What a bribe costs and its odds, what each of
+the seven tries asks, gives and takes, the news, the lover's buff, the wedding, the once a day, the debug log and the order of it
+all do not change, but for one thing: a married visit to a player with no charm left keeps charm at 0, where the port answered
+with an error page. No line of the game's story is gone.
+
+**A host with a translation of its own**: under `inn` these are new: "Loosen His Tongue", "%s Will Talk", "Who's Upstairs",
+"Colors", "Switch Specialty", "Return to %s`0", "Pay %s`0 and he may tell you `bwho's sleeping upstairs`b, let you `bswitch your
+specialty`b, or teach you `bcolors`b." and its three shorter forms ("... `bwho's sleeping upstairs`b or teach you ...", "... may
+let you `bswitch your specialty`b or teach you ...", "... may teach you `bcolors`b."), "More is better. He keeps it either way.",
+"Gems, You Have %s", "Gold, You Have %s", "1 Gem", "%s Gems", "%s Gold", "Offer %s", "%s short", "Not Enough Gems", "Your Gem Is
+Gone", "Your Gems Are Gone", "Your Gold Is Gone", "It Worked", "What Do You Want?", "Who's Upstairs?", "Tell Me About Colors",
+"Who sleeps here, and which key", "For what you say and your name", "Choose another, today", "He answers one question.",
+"Upstairs", "Refresh the List", "Put a mark before your words and they take its color. It works wherever you talk.", "Words",
+"On a phone it's among the symbols. On an iPhone, hold the apostrophe key.", "You can practice below:", "Show Me", "`% Got
+it?`0\"", "The dead fight beside you", "Healing, an earthen fist and lightning", "Tricks, poison and a backstab", "Switch to %s",
+"There's no other specialty for you to choose.", "Your New Specialty: %s", "Back" and "Go Back to Talking to %s`0". Under
+`module-lovers`: "A Chat With %s", "Gossip With %s", "She has a moment. You can try once a day.", "He has a moment. You can try
+once a day.", "Kiss Her Hand", "Peck Her on the Lips", "Sit Her on Your Lap", "Grab Her Backside", "Carry Her Upstairs", "Marry
+Her", "Ask Him to Buy You a Drink", "Kiss Him Soundly", "Completely Seduce Him", "Marry Him", "Nothing to lose", "Can cost you
+charm", "Costs %s fights, or charm", "A no ends your day's fights", "Each one asks for more charm than the one before. Win her
+smile and you gain some.", the same with "his", "Ask About Your Manliness", "He says what he thinks", "Ask If Your %s Makes You
+Look Fat", "She says what she thinks", "Chat" and "Return to %s". Under `module-cedrikspotions`: "max hitpoint" and "temporary
+hitpoint". The game's own lines are looked up as they were, with 1.1.2's color codes; the stories lose their colors after that,
+and the answers keep theirs. No longer asked for: the menu's "1 gem", "2 gems", "3 gems" and "%s gold", "What do you want?",
+"Who's upstairs?", "Tell me about colors", "Switch specialty", "Refresh the list", "Try", "`% Got it?`0\"  You can practice
+below:", "B?Talk to %s`0 again", "Flirt", "Kiss her hand", "Peck her on the lips", "Sit her on your lap", "Grab her backside",
+"Carry her upstairs", "Marry her", "Ask him to buy you a drink", "Kiss him soundly", "Completely seduce him", "Marry him", "Ask
+about your manliness" and "Ask if your %s makes you look fat".
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A bribe | His two lines and his question, then six rows of the menu; the row paid | The same rows; since `1.0.0` each led to a page with one button | "Loosen His Tongue": what a bribe gets, his question, six buttons three across with keys 1 to 6, one press; his lines under them | Jim's decision of 2026-12-22, as drawn | `test_cedrik_pages_http.py`, `tests/browser/cedrik.py` |
+| An offer you can't make | A row like the others; the press answered "You don't have 3 gems!" | The same | No button: "3 Gems", "1 short", a quiet link to the same address with the same answer | As the shops have it | `test_cedrik_pages_http.py`, `test_web_application.py` |
+| After a bribe he takes | His line, then rows of the menu under "What do you want?" | The same | "Cedrik Will Talk", "It Worked" with his words, then "What Do You Want?" over what he offers, each with a line; "He answers one question." | As drawn; the rule was not said | `test_cedrik_pages_http.py` |
+| After one he doesn't | His words and "Talk to Cedrik again" | The same | The answer ("Your Gem Is Gone"), and the six offers under it | What just happened, and what you can do next | `test_cedrik_pages_http.py` |
+| Who's upstairs | The inn's name, "Refresh the list" in the menu | Task 57's rows, the village and the inn | "Who's Upstairs", him beside the title, "Refresh the List" in the page | As drawn | `test_cedrik_pages_http.py`, `test_player_pages_http.py` |
+| Colors | The lesson in violet, the box in the middle of it; "You entered" and "It looks like" even when empty | The same | "Colors": how to, the fourteen as tiles, where the mark is on a phone, the box with what you typed still in it, the two lines only once something was typed, then the lesson | A phone has no tab key; as drawn | `test_cedrik_pages_http.py` |
+| A new specialty | His question and a link for each in the menu, your own among them; pressing your own wasted the bribe | Buttons, your own among them | "Switch Specialty": his question, a button for each but your own with what it does, then the story; with no other, a line | A bribe was wasted | `test_cedrik_pages_http.py`, `test_web_application.py` |
+| After the switch | His words | The same | "Your New Specialty: Dark Arts" with his words, and the way back to him | What just happened | `test_cedrik_pages_http.py` |
+| Violet and Seth | A heading with the inn's name, the story in violet, "Flirt" in the menu | A button each under the story | Her name (or his), "She has a moment. You can try once a day.", the seven tries as buttons with what each can cost, then the story; "Visit" when married | Jim's decision of 2026-12-22, as drawn | `test_cedrik_pages_http.py`, `tests/browser/cedrik.py` |
+| What either answers | The lines alone | The same | The answer at the top under the try's name, what it brought or cost as numbers with the game's line under each, then that today's visit is used | As drawn | `test_cedrik_pages_http.py` |
+| A second visit the same day | "You think you had better not push your luck with Violet today." | The inn's link led to "Lovers is unavailable. Nothing was changed." | Her page with 1.1.2's line and nothing to press; a press that comes too late gets the line, still a 409 | The port lost it | `test_cedrik_pages_http.py`, `test_web_application.py` |
+| A married visit with no charm left, one in four | "You LOSE a charm point!", charm stayed 0 (the column was unsigned) | An error page: the database refused charm below 0, and the visit did not count | Charm stays 0, the visit counts, the same words; the line about a lost point only where one was lost | A fault of the port | `test_cedrik_pages_http.py`, `LoversTriesTest.php` |
+| A chat | The story, the two questions in the menu | The same | "A Chat With Seth" or "Gossip With Violet": the two questions as buttons, then the story; after one, the answer and the two questions | As drawn | `test_cedrik_pages_http.py` |
+| "Return to the village" | On these pages | The same | Gone from them: the way out is the inn, or from a bribe's pages him | As drawn and as the barkeep has it (task 60) | `test_cedrik_pages_http.py`, `test_talk_http.py` |
+| A press after your gold, gems, level or charm changed | Carried out on the new figures | "That action has expired", and the village | Refused, saying why (a short purse in his words; else "Your situation changed."), and the way back to the page it was on | A press does what its button said, or nothing | `test_cedrik_pages_http.py`, `test_web_application.py` |
+| A bribe, a switch or a try sent twice | A bribe paid twice, a switch made again; a second try got the line about your luck | Once; the second "That action has expired" (a bribe), "The bartender has nothing to tell you." (a switch) or "Lovers is unavailable." (a try) | Once; the second gets the page the first one gave | As the other presses since task 58 | `test_cedrik_pages_http.py` |
+| The elixirs' two that ask | Drunk on the press | A question in the row; its "Drink" jumped to the left when open (task 60) | The button stays where it was pressed | A fault of task 60 | `tests/browser/cedrik.py` |
+| One vitality or temporary hitpoint | "max hitpoint" in his words | "+1 max hitpoints" in the answer's number (task 60) | "+1 max hitpoint", "+1 temporary hitpoint" | A fault of task 60 | `test_cedrik_pages_http.py`, `test_inn_pages_http.py` |

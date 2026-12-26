@@ -35,13 +35,17 @@ function resurrection_dragon_point_schema(bool $lock = false): array {
     ]));
 }
 
-/** Validate the persisted source, not forcednavigation's legacy empty-array fallback. */
+/**
+ * How many Dragon Points are left to spend: one a Dragon kill, less the ones spent. None with more spent than kills, which the
+ * user editor can leave: 1.1.2 asked only while the points were fewer than the kills (its newday.php, 99; maintenance task
+ * 84). Validate the persisted source, not forcednavigation's legacy empty-array fallback.
+ */
 function resurrection_dragon_point_state(): int {
     global $session, $baseaccount;
     if (empty($session['loggedin']) || empty($session['user']['acctid'])) throw new DomainException('Authentication required.');
-    $points = DragonPointState::read($baseaccount['dragonpoints'], $session['user']['dragonkills']);
+    $points = DragonPointState::stored($baseaccount['dragonpoints']);
     if ($points !== $session['user']['dragonpoints']) throw new DomainException('Allocation state changed.');
-    return DragonPointState::integer($session['user']['dragonkills']) - count($points);
+    return max(0, DragonPointState::integer($session['user']['dragonkills']) - count($points));
 }
 
 /** @param array{desc:array<string,string>,buy:array<string,bool>} $schema */

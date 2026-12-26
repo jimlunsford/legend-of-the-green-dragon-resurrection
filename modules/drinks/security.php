@@ -3,10 +3,13 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 require_once __DIR__ . '/../../lib/player_mutation.php';
 require_once __DIR__ . '/../../lib/e_rand.php';
 
-/** @return array{drink: array<string,mixed>, hp: int, turns: int} */
-function drinks_purchase(int $id): array {
+/**
+ * @param string|null $shown the price the pressed button said; a price that is no longer it is refused
+ * @return array{drink: array<string,mixed>, hp: int, turns: int}
+ */
+function drinks_purchase(int $id, ?string $shown = null): array {
     if ($id < 1 || !is_module_active('drinks')) { throw new DomainException('Drink unavailable.'); }
-    return resurrection_player_mutation(function () use ($id): array {
+    return resurrection_player_mutation(function () use ($id, $shown): array {
         global $session;
         $rows=db_query('SELECT * FROM ' . db_prefix('drinks') . ' WHERE drinkid=? AND active=1 FOR UPDATE',true,[$id]);
         if (count($rows)!==1) { throw new DomainException('Drink unavailable.'); }
@@ -26,7 +29,11 @@ function drinks_purchase(int $id): array {
         $cost=(int)$session['user']['level']*(int)$row['costperlevel'];
         if ($cost < 0 || $cost > 2147483647 || $cost > (int)$session['user']['gold']) { throw new DomainException('Insufficient funds.'); }
         if ($row['drunkeness'] < 0 || $row['drunkeness'] > 100 || $drunk < 0 || $hard < 0) { throw new DomainException('Invalid drink state.'); }
+        // The price the button said is the price paid (maintenance task 60).
+        if ($shown !== null && (string)$cost !== $shown) { throw new DomainException('Drink repriced.'); }
         $session['user']['gold']-=$cost;
+        // 1.1.2's line in the debug log, which the port lost until maintenance task 60.
+        debuglog("spent $cost on {$row['name']}");
         set_module_pref('drunkeness',min(100,$drunk+(int)$row['drunkeness']),'drinks');
         if ($row['harddrink']) set_module_pref('harddrinks',$hard+1,'drinks');
         $givehp=false; $giveturn=false;

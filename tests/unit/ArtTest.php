@@ -47,6 +47,21 @@ final class ArtTest extends TestCase
             Art::scene('/game/forest.php', Art::PLAYER, self::NAMES));
     }
 
+    /** Maintenance task 56: a link's small picture, by the scene of the page it leads to; none for any other link. */
+    public function testALinkGivesTheSmallPictureOfItsPlace(): void
+    {
+        $links = ['weapons.php' => 'weapons', 'healer.php?return=village.php' => 'healer', 'pvp.php' => 'fields', 'inn.php?op=x&module=gallery' => 'inn',
+            'runmodule.php?module=cities&op=travel' => 'travel', 'runmodule.php?module=gallery' => 'gallery', 'runmodule.php?module=haberdasher' => 'hats', 'runmodule.php?op=y&module=drinks' => 'inn'];
+        foreach ($links as $link => $scene) {
+            self::assertSame(['src' => self::v('assets/places/' . $scene . '.webp'), 'width' => 368, 'height' => 160], Art::small($link), $link);
+            self::assertFileExists(Art::ASSETS . '/places/' . $scene . '.webp');
+        }
+        foreach (['village.php', 'forest.php', 'news.php', 'nowhere.php', '', '?op=x', 'runmodule.php', 'runmodule.php?module=criersboard', 'runmodule.php?module=crazyaudrey&op=pet', 'runmodule.php?module[]=gallery',
+            'https://example.com/inn.php', '//example.com/inn.php', '/inn.php', '../inn.php', 'x/inn.php', 'http:///inn.php'] as $link) {
+            self::assertNull(Art::small($link), $link);
+        }
+    }
+
     public function testAnUnmappedPlayerPageShowsTheFallback(): void
     {
         // bank.php was the example until Phase 5 task 12 gave the bank its scene; news.php has none.
@@ -147,6 +162,8 @@ final class ArtTest extends TestCase
         'pvp.php' => ['fields', 'The Fields'],
         // Task 5's three, unchanged.
         'home.php' => ['village', 'Degolburg'], 'village.php' => ['village', 'Degolburg'], 'forest.php' => ['forest', 'The Forest'],
+        // The warriors are the village's (maintenance task 57; the fallback until then).
+        'list.php' => ['village', 'Degolburg'],
     ];
 
     /** Phase 5 task 12: the bundled modules whose pages happen in a place, and that place's scene. */
@@ -264,7 +281,7 @@ final class ArtTest extends TestCase
     public function testAnUnmappedPageOrModuleShowsTheFallbackNamedForThePage(): void
     {
         $fallback = ['src' => self::v('assets/scenes/fallback.svg'), 'alt' => 'Daily News', 'width' => 1200, 'height' => 320];
-        foreach (['news.php', 'list.php', 'hof.php', 'prefs.php', 'bio.php', 'newday.php'] as $script) {
+        foreach (['news.php', 'hof.php', 'prefs.php', 'bio.php', 'newday.php'] as $script) {
             self::assertSame($fallback, Art::scene($script, Art::PLAYER, self::names([], 'Daily News')), $script);
         }
         foreach (array_merge(self::FALLBACK_MODULES, ['', 'somethirdpartymodule', 'Lovers', 'Cities']) as $module) {

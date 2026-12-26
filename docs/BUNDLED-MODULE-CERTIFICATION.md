@@ -131,8 +131,9 @@ Built for the game in maintenance task 39 (`MAINT39-20261221.md`; its component 
 `LICENSING-AND-PROVENANCE.md`), Jim Lunsford's own work for Phoenix 2:33 LLC, built from Bonumark Stream 0.8.11, bundled
 and installed off by default, and certified in the supported bundled scope:
 
-- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its six hooks (`village`, `bioend`,
-  `delete_character`, `newday-runonce`, `scene` and, since maintenance task 41, `moderatepages`, priority 50), its three settings round trips, and all 28 active together:
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its seven hooks (`village`, `bioend`,
+  `delete_character`, `newday-runonce`, `scene`, since maintenance task 41 `moderatepages` and since maintenance task 57
+  `bioactions`, priority 50), its three settings round trips, and all 28 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install installs it inactive,
   with its six tables, `criersboard`, `criersboard_follows`, `criersboard_pins`, `criersboard_blocks`,
   `criersboard_reports` and `criersboard_audit` (`FreshInstallTest.php`); an upgraded game gets both from the step `0014-criersboard`,
@@ -158,7 +159,8 @@ and installed off by default, and certified in the supported bundled scope:
   nothing: `testDeletingSomeoneElsesOrOneNotThereIsRefusedAndChangesNothing`; a replayed POST is 409 on the game's
   pages (`test_criersboard_http.py`).
 - **Pages.** Recent and a player's notices newest first, 25 to a page, Older and Newer:
-  `testRecentAndAPlayersNoticesNewestFirstTwentyFiveToAPage`; the bio page's foot for a signed-in player only:
+  `testRecentAndAPlayersNoticesNewestFirstTwentyFiveToAPage`; the bio page's foot, and since maintenance task 57 Follow and Block among
+  its buttons (`test_player_pages_http.py`), for a signed-in player only:
   `testTheBioFootIsShownToASignedInPlayerOnly`; the village's Info link and the board's scene
   (maintenance task 44): `testTheVillageLinkAndTheScene` and the HTTP test, with no inline style or script.
 - **Follows** (maintenance task 40). One-way and at once, at most 500, nobody told; oneself, a player not there or
@@ -284,7 +286,8 @@ supported bundled scope:
   capital only, with the hotkey y: `testGalleryLinksFromMarketStreetWithItsOwnHotkey` and the HTTP test above; its
   pages show the gallery's scene (maintenance task 44; `src/Ui/Art.php`;
   `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`) and fit a phone (`rz-fit`), with no inline style or script.
-- **The profile page (1.1, maintenance task 32).** The bio's four honors, from the game's own records:
+- **The profile page (1.1, maintenance task 32).** The bio's four honors, from the game's own records, numbers
+  of the page's since maintenance task 57 (`resurrection_bio_number()`):
   `testGalleryHonorsShowWhatTheGameRecords`. The motto (at most 60 characters after `comment_sanitize()`, an empty one
   clears it) and the five links (https, at most 200 characters, a host with a dot, no user name or password, no space or
   control character, unchanged by the word filter), each rule refused with its reason, and the `linklevel` setting's

@@ -132,10 +132,12 @@ class LiveChatHttpTests(unittest.TestCase):
             self.assertEqual(page_headers[name], headers[name], name)
         self.assertIsNone(headers['Set-Cookie'], 'the feed starts and renews nothing')
         answer = json.loads(body)
-        self.assertEqual(['rows', 'more'], list(answer))
+        self.assertEqual(['rows', 'more', 'now'], list(answer))
+        self.assertIsInstance(answer['now'], int)
         self.assertEqual([self.comments[-1]], [row['id'] for row in answer['rows']])
         self.assertEqual('rz-comment rz-comment-own', answer['rows'][0]['class'])
         self.assertIn('Is this thing on?', answer['rows'][0]['html'])
+        self.assertNotRegex(body, r'rz-comment-(?:new|since)')
         self.assertFalse(answer['more'])
         # Markup in the answer is escaped for JSON as well: no raw <, >, &, ' or " inside a string.
         self.assertNotRegex(body, r"<|>|&|'")

@@ -32,7 +32,8 @@ final class Art
         'healer.php' => 'healer', 'gardens.php' => 'gardens', 'rock.php' => 'rock', 'train.php' => 'train',
         'stables.php' => 'stables', 'mercenarycamp.php' => 'mercenarycamp', 'gypsy.php' => 'gypsy', 'lodge.php' => 'lodge',
         'clan.php' => 'clan', 'graveyard.php' => 'graveyard', 'shades.php' => 'shades', 'dragon.php' => 'dragon',
-        'pvp.php' => 'fields',
+        // The warriors are the village's (maintenance task 57; the fallback until then).
+        'pvp.php' => 'fields', 'list.php' => 'village',
     ];
     public const string FALLBACK = 'fallback';
 
@@ -95,6 +96,8 @@ final class Art
     /** The intrinsic sizes, from the files' viewBox: the scenes are 1200x320, the portraits 200x240. */
     public const array SCENE_SIZE = [1200, 320];
     public const array PORTRAIT_SIZE = [200, 240];
+    /** The small pictures of the places (maintenance task 56): assets/places/<scene>.webp, each cut from its scene. */
+    public const array SMALL_SIZE = [368, 160];
 
     /**
      * The character panel's icons (Phase 5 task 13, docs/history/phase-5/PHASE5-TASK13-ICONS-20261105.md): assets/icons/<name>.svg.
@@ -106,8 +109,8 @@ final class Art
         'hitpoints', 'soulpoints', 'experience', 'weapon', 'armor', 'mount', 'buffs', 'companions',
     ];
     /**
-     * The marks a page draws by name (maintenance task 46): assets/icons/<name>.svg, the letter beside a player's name
-     * that writes to them and the "New" beside a bio. icon() gives them; iconName() does not, so a label never does.
+     * The marks a page draws by name (maintenance task 46): assets/icons/<name>.svg, the letter that stood beside a
+     * player's name until maintenance task 57 and the "New" beside a bio. icon() gives them; iconName() does not, so a label never does.
      */
     public const array MARKS = ['mail', 'new'];
     /** The size an icon is drawn at beside a label (the token --icon-size-label); the files are a 24px grid. */
@@ -169,6 +172,23 @@ final class Art
         $script = basename($script);
         if ($script === self::RUNMODULE) { return self::MODULES[$module] ?? self::FALLBACK; }
         return self::PLACES[$script] ?? self::FALLBACK;
+    }
+
+    /**
+     * The small picture of the page a link leads to (maintenance task 56, the village's map), by its scene as place()
+     * knows it: a page's by its script, a module's by the module the link names. Null for a scene that has none, for an
+     * address outside the game's own folder and for a name that is no picture's.
+     * @return array{src: string, width: int, height: int}|null
+     */
+    public static function small(string $link): ?array
+    {
+        $parts = parse_url($link);
+        if (!is_array($parts) || isset($parts['scheme']) || isset($parts['host'])) { return null; }
+        $script = (string)($parts['path'] ?? '');
+        if ($script === '' || $script !== basename($script)) { return null; }
+        parse_str((string)($parts['query'] ?? ''), $query);
+        $src = self::file('places', self::place($script, is_string($query['module'] ?? null) ? $query['module'] : ''), 'webp');
+        return $src === null ? null : ['src' => $src, 'width' => self::SMALL_SIZE[0], 'height' => self::SMALL_SIZE[1]];
     }
 
     /**
@@ -358,13 +378,13 @@ final class Art
     }
 
     /**
-     * assets/<folder>/<name>.svg as a URL with the file's version (AssetUrl), or null when the name is not a plain file
-     * name or the file is missing.
+     * assets/<folder>/<name>.svg, or another kind of picture, as a URL with the file's version (AssetUrl), or null when the
+     * name is not a plain file name or the file is missing.
      */
-    private static function file(string $folder, string $name): ?string
+    private static function file(string $folder, string $name, string $kind = 'svg'): ?string
     {
         if (preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/', $name) !== 1) { return null; }
-        $path = $folder . '/' . $name . '.svg';
+        $path = $folder . '/' . $name . '.' . $kind;
         return is_file(self::ASSETS . '/' . $path) ? AssetUrl::versioned('assets/' . $path) : null;
     }
 }

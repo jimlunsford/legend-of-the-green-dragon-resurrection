@@ -1,0 +1,158 @@
+<?php
+declare(strict_types=1);
+namespace Resurrection\Tests;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The talk's small rules (maintenance task 55; docs/UI-DESIGN-SPEC.md, "Commentary"): how old a comment is, in one number
+ * (resurrection_ago(), lib/datetime.php); in which place of a list "New since you were here" stands
+ * (resurrection_comment_since(), lib/commentary.php); and the words over the box (resurrection_talk_label()). The pages that
+ * show them are played in tests/tooling/test_talk_http.py.
+ *
+ * It reads and writes the translations of the installed test database FreshInstallTest leaves, so its name sorts after
+ * FreshInstallTest's; what it writes there is removed.
+ */
+final class TalkTest extends TestCase
+{
+    /** What the page's helpers keep in globals: empty for each test, and put back after it. */
+    private const array GLOBALS = ['output' => '', 'nestedtags' => [], 'block_new_output' => false, 'translation_namespace' => 'commentary', 'translation_namespace_stack' => [], 'translation_table' => [],
+        'translatorbuttons' => [], 'seentlbuttons' => [], 'modulehook_queries' => [], 'module_preload' => [], 'module_settings' => [], 'module_prefs' => [], 'injected_modules' => [0 => [], 1 => []],
+        'blocked_modules' => [], 'unblocked_modules' => [], 'block_all_modules' => false];
+    private const int NOW = 1798000000;
+
+    /** @var array<string, mixed> */
+    private array $kept = [];
+    /** @var array<string, mixed> */
+    private array $sessionKept = [];
+
+    public static function setUpBeforeClass(): void
+    {
+        require_once 'lib/names.php';
+        ob_start();
+        foreach (['constants', 'datacache', 'settings', 'datetime', 'modules', 'holiday_texts', 'output', 'sanitize', 'translator', 'commentary'] as $library) {
+            require_once 'lib/' . $library . '.php';
+        }
+        ob_end_clean();
+    }
+
+    protected function setUp(): void
+    {
+        foreach ([...array_keys(self::GLOBALS), 'session', 'settings'] as $name) {
+            if (array_key_exists($name, $GLOBALS)) $this->kept[$name] = $GLOBALS[$name];
+        }
+        $this->sessionKept = $_SESSION ?? [];
+        foreach (self::GLOBALS as $name => $value) $GLOBALS[$name] = $value;
+        $host = getenv('RESURRECTION_TEST_DB_HOST');
+        if ($host === false) { self::markTestSkipped('Requires disposable CI database.'); }
+        self::assertSame('resurrection_test', getenv('RESURRECTION_TEST_DB_NAME'));
+        $GLOBALS['DB_PREFIX'] = '';
+        $GLOBALS['DB_USEDATACACHE'] = 0;
+        $GLOBALS['DB_DATACACHEPATH'] = '';
+        $GLOBALS['settings'] = null;
+        self::assertTrue(db_connect($host, (string)getenv('RESURRECTION_TEST_DB_USER'), (string)getenv('RESURRECTION_TEST_DB_PASSWORD')));
+        self::assertTrue(db_select_db('resurrection_test'));
+        $GLOBALS['session'] = ['loggedin' => true, 'user' => ['acctid' => 7, 'superuser' => 0, 'prefs' => []]];
+        $_SESSION = [];
+        translator_setup();
+    }
+
+    protected function tearDown(): void
+    {
+        db_query("DELETE FROM translations WHERE author='TalkTest'");
+        foreach ([...array_keys(self::GLOBALS), 'session', 'settings'] as $name) {
+            if (array_key_exists($name, $this->kept)) $GLOBALS[$name] = $this->kept[$name];
+            else unset($GLOBALS[$name]);
+        }
+        $_SESSION = $this->sessionKept;
+    }
+
+    private static function translate(string $uri, string $in, string $out): void
+    {
+        db_query("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES (?,?,?,?,'TalkTest','1')", true, [LANGUAGE, $uri, $in, $out]);
+        $GLOBALS['translation_table'] = [];
+    }
+
+    /** Whole minutes, hours or days, rounded down, at each side of every edge; under a minute and ahead of the clock, no number. */
+    public function testAnAgeIsOneNumberRoundedDown(): void
+    {
+        $minute = 60; $hour = 3600; $day = 86400;
+        foreach ([[0, 'just now'], [1, 'just now'], [59, 'just now'], [60, '1m'], [119, '1m'], [120, '2m'], [9 * $minute + 59, '9m'], [59 * $minute, '59m'], [$hour - 1, '59m'],
+                     [$hour, '1h'], [$hour + 35 * $minute, '1h'], [2 * $hour - 1, '1h'], [23 * $hour, '23h'], [$day - 1, '23h'], [24 * $hour, '1d'], [2 * $day - 1, '1d'],
+                     [3 * $day, '3d'], [3 * $day + 23 * $hour, '3d'], [400 * $day, '400d'], [-1, 'just now'], [-59, 'just now'], [-60, 'just now'], [-3 * $day, 'just now']] as [$seconds, $says]) {
+            self::assertSame($says, resurrection_ago(self::NOW - $seconds, self::NOW), $seconds . ' seconds');
+        }
+        // With no time given it is the clock's.
+        self::assertSame('2h', resurrection_ago(time() - 2 * $hour - 1800));
+    }
+
+    /** The letters are the ones reltime() asks for, so that one translation serves both; the words come back for the script. */
+    public function testTheLettersAreReltimesAndATranslationIsFound(): void
+    {
+        self::assertSame('just now', resurrection_ago(self::NOW, self::NOW, $words));
+        self::assertSame(['now' => 'just now', 'm' => 'm', 'h' => 'h', 'd' => 'd'], $words);
+        foreach (['m' => ' Min.', 'h' => ' Std.', 'd' => ' T.', 'just now' => 'gerade eben'] as $in => $out) self::translate('datetime', $in, $out);
+        self::assertSame(['gerade eben', '9 Min.', '1 Std.', '3 T.'], array_map(static fn (int $seconds): string => resurrection_ago(self::NOW - $seconds, self::NOW), [5, 560, 3700, 270000]));
+        resurrection_ago(self::NOW, self::NOW, $words);
+        self::assertSame(['now' => 'gerade eben', 'm' => ' Min.', 'h' => ' Std.', 'd' => ' T.'], $words);
+        self::assertSame('3 T.3 Std.', reltime(time() - 270600), 'reltime() is as it was');
+        // The page's own namespace has no say in it.
+        self::translate('commentary', 'm', 'wrong');
+        self::assertSame('1 Min.', resurrection_ago(self::NOW - 60, self::NOW));
+    }
+
+    /**
+     * The line stands over the first comment after the player's last page, if that one is not theirs and stands after their
+     * own last one. Each list is who spoke (7 is the player, 0 the game) and how long after that page; the answer is a place.
+     */
+    public function testWhereTheLineStands(): void
+    {
+        $page = strtotime('2026-12-24 12:00:00');
+        $lists = [
+            'nobody' => [[], null],
+            'nothing new' => [[[3, -60], [4, -1]], null],
+            'one second after' => [[[3, 0], [4, 1]], 1],
+            'the same second is not after' => [[[3, 0]], null],
+            'everything new' => [[[3, 5], [4, 6]], 0],
+            'over the first new one, not the others' => [[[3, -60], [4, 60], [5, 61], [3, 62]], 1],
+            'under the player\'s own last one' => [[[3, -60], [4, 60], [7, 61], [5, 62], [4, 63]], 3],
+            'the player spoke last' => [[[3, -60], [4, 60], [7, 61]], null],
+            'only the player spoke' => [[[7, 60], [7, 61]], null],
+            'the player\'s own old one is over it too' => [[[4, -90], [7, -60], [3, -30], [5, 60]], 3],
+            'what is old stays old after the player\'s last' => [[[7, -60], [3, -30]], null],
+            'a game master\'s line is nobody\'s own' => [[[7, 60], [0, 61]], 1],
+        ];
+        foreach ($lists as $what => [$list, $place]) {
+            $_SESSION['last_visit'] = date('Y-m-d H:i:s', $page);
+            $rows = array_map(static fn (array $row): array => ['author' => (string)$row[0], 'postdate' => date('Y-m-d H:i:s', $page + $row[1]), 'comment' => 'x'], $list);
+            self::assertSame($place, resurrection_comment_since($rows), $what);
+        }
+        // Without the time of that page there is no line: a visitor, or a player whose sign-in kept none.
+        $rows = [['author' => '3', 'postdate' => '2026-12-24 13:00:00']];
+        self::assertSame(0, resurrection_comment_since($rows));
+        $GLOBALS['session']['loggedin'] = false;
+        self::assertNull(resurrection_comment_since($rows));
+        $GLOBALS['session']['loggedin'] = true;
+        unset($_SESSION['last_visit']);
+        self::assertNull(resurrection_comment_since($rows));
+    }
+
+    /**
+     * The words over the box are plain, found under the marks 1.1.2 kept them with; a color a page or a translation gives them
+     * stays; over the line that says there is no box they label nothing.
+     */
+    public function testTheWordsOverTheBox(): void
+    {
+        $shows = static function (string $words, bool $box): string {
+            $GLOBALS['output'] = '';
+            output_notl('`4An open color, ');
+            resurrection_talk_label($words, $box);
+            return (string)preg_replace('/\s+/', ' ', trim($GLOBALS['output']));
+        };
+        $before = "<span class='colDkRed'>An open color, </span> ";
+        self::assertSame($before . "<label for='inputinsertcommentary'> Whisper here </label>", $shows('Whisper here', true));
+        self::assertSame($before . "<p class='rz-talk-label'> Whisper here </p>", $shows('Whisper here', false));
+        self::assertSame($before . "<label for='inputinsertcommentary'> Say it <span class='colLtMagenta'>&lt;loud&gt;</span> 100% </label>", $shows('Say it `%<loud>`0 100%', true));
+        self::translate('commentary', '`n`@Whisper here`n', '`n`@Hier `&leise`0 sprechen`n');
+        self::assertSame($before . "<label for='inputinsertcommentary'> Hier <span class='colLtWhite'>leise</span> sprechen </label>", $shows('Whisper here', true));
+    }
+}

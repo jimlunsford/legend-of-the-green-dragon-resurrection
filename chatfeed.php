@@ -5,7 +5,8 @@ require_once __DIR__ . '/src/autoload.php';
 // addnews ready
 // mail ready
 // The chat feed (maintenance task 37, Jim's decision of 2026-12-19): GET chatfeed.php?section=<section>&after=<id>
-// answers a section's newer comments as JSON, for assets/ui/behaviors.js on the page that showed the section's list.
+// answers a section's newer comments as JSON, for assets/ui/behaviors.js on the page that showed the section's list, and
+// the server's time with them, for the times in that list (maintenance task 55).
 // It is not a page: outside forced navigation, no saveuser(), and not a hit (common.php leaves the last hit, the
 // counter and the restore page as they were). A signed-out or timed-out session gets the redirect every page gives.
 // The answer is resurrection_commentary_feed()'s (lib/commentary.php).

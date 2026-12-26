@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * The limits on sign-ups, commentary and player mail (Maintenance task 4, Jim's decision J3; lib/abuse_limits.php,
  * docs/history/maintenance/MAINT4-20261130.md). Each counts rows the game already stores, in a window that ends now, against a bounded
- * Game Settings value: the accounts made from one address in an hour (account_mail_log, REMOTE_ADDR only), the comments
+ * Game Settings value: the sign-ups from one address in an hour (account_mail_log, REMOTE_ADDR only), the comments
  * one account posted (commentary, every section; moderators and the game's own comments aside) and the messages one
  * account sent through the mail form (mail, by its sender, without the game's own mail).
  *
@@ -138,7 +138,7 @@ final class PostingLimitsTest extends TestCase
             resurrection_comment_limited_message(45));
         self::assertSame('Your message was not sent: you can send 10 messages in 10 minutes. Try again in 4 minutes. Nothing was changed.',
             resurrection_mail_limited_message(181));
-        self::assertSame('Your account was not created: too many accounts were made from your address in the last hour. Try again in 60 minutes. Nothing was changed.',
+        self::assertSame('Your account was not created: too many sign-ups came from your network in the last hour. Try again in 60 minutes. Nothing was changed.',
             resurrection_signup_limited_message(3600));
         self::settings(['comment_post_limit' => 1, 'mail_send_limit' => 1]);
         self::assertStringStartsWith('Your comment was not posted: you can post 1 comment in 60 seconds.', resurrection_comment_limited_message(1));
@@ -232,6 +232,31 @@ final class PostingLimitsTest extends TestCase
         self::assertSame('signup-requester', resurrection_account_mail_limited('signup', 0, '', self::NOW));
     }
 
+    public function testASignUpIsCountedOnceAndItsAccountTakesTheRowsPlace(): void
+    {
+        $this->connect();
+        self::settings(['signup_hourly' => 2]);
+        $rows = fn (): array => array_map(static fn (array $row): array => array_values($row),
+            db_query('SELECT purpose,acctid,addresskey,requesterkey,result FROM account_mail_log WHERE eventid>? ORDER BY eventid', true, [$this->first['account_mail_log']]));
+        // One the limit let through: a row with account 0, whatever becomes of it (maintenance task 84).
+        $first = resurrection_signup_count();
+        self::assertEquals([['signup', 0, '', '198.51.100.40', 'counted']], $rows());
+        self::assertSame(0, resurrection_signup_wait());
+        // One that makes an account: the account's own row stands in its place, and the first one's is left alone.
+        $second = resurrection_signup_count();
+        self::assertGreaterThan($first, $second);
+        self::assertGreaterThan(3000, resurrection_signup_wait());
+        resurrection_signup_uncount($second);
+        resurrection_account_mail_log('signup', 'counted', self::PLAYER);
+        self::assertEquals([['signup', 0, '', '198.51.100.40', 'counted'], ['signup', self::PLAYER, '', '198.51.100.40', 'counted']], $rows());
+        self::assertGreaterThan(3000, resurrection_signup_wait());
+        // Only such a row is ever taken back: not an account's, and not another purpose's.
+        resurrection_signup_uncount((int)db_insert_id());
+        resurrection_account_mail_log('open', 'counted');
+        resurrection_signup_uncount((int)db_insert_id());
+        self::assertCount(3, $rows());
+    }
+
     public function testCreatePhpCountsAndLimitsEverySignUpWhateverTheMode(): void
     {
         // Phase 6 task 13c limited and counted sign-ups only while requirevalidemail was on; since maintenance task 4
@@ -241,6 +266,15 @@ final class PostingLimitsTest extends TestCase
         self::assertNotFalse($check);
         self::assertLessThan(strpos($page, 'resurrection_create_account('), $check);
         self::assertStringNotContainsString("\$verify && resurrection_account_mail_limited('signup')", $page);
+        // The limit is asked first, once the form is in order, and the sign-up counted before anything else is done with it
+        // (maintenance task 84).
+        $order = array_map(static fn (string $part): int|false => strpos($page, $part), ['$problems = resurrection_signup_problems(', '$wait = resurrection_signup_wait();',
+            "resurrection_account_mail_log('signup', 'limited');", '$try = resurrection_signup_count();', "getsetting('blockdupeemail', 0)", "modulehook('check-create'",
+            '$id = resurrection_create_account(', "modulehook('process-create'", 'resurrection_signup_uncount($try);', "invalidatedatacache('newest');"]);
+        self::assertNotContains(false, $order);
+        $sorted = $order;
+        sort($sorted);
+        self::assertSame($sorted, $order);
         self::assertMatchesRegularExpression("/invalidatedatacache\\('newest'\\);\\s+resurrection_account_mail_log\\('signup', 'counted', \\\$id\\);\\s+if \\(\\\$verify\\)/", $page);
     }
 

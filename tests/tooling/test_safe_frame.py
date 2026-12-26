@@ -169,7 +169,7 @@ class SafeFrameTests(unittest.TestCase):
             if not name or name.startswith(('docs/', 'tests/', 'vendor/', 'images/', 'assets/fonts/')):
                 continue
             path = ROOT / name
-            if not path.is_file() or path.suffix.lower() in {'.png', '.gif', '.jpg', '.ico', '.woff2', '.woff', '.zip'}:
+            if not path.is_file() or path.suffix.lower() in {'.png', '.gif', '.jpg', '.webp', '.ico', '.woff2', '.woff', '.zip'}:
                 continue
             text = path.read_bytes().decode('latin-1').lower()
             found += [f'{name}: {image}' for image in names if image in text]

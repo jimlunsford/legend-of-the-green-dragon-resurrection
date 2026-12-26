@@ -294,7 +294,8 @@ class PlayerFightHttpTests(unittest.TestCase):
             self.assertEqual([location, one['name'], one['weapon'], str(attacked['playerstarthp']), one['hitpoints'], '5', str(lost), str(gold), '', location, location], rest[:11])
 
     def assertLost(self, before, after, body):
-        """A loss's page, and all it wrote. An opponent on a lower level than when they were attacked gets nothing, and is told so."""
+        """A loss's page, and all it wrote. An opponent on a lower level than when they were attacked gets nothing: the page and their
+        letter say so, the letter with what they would have received, and both of the debug log's lines say 0 (maintenance task 84)."""
         one, other = before['one'], before['other']
         attacked = self.read(one['badguy'])['enemies'][0]
         name, location = attacked['creaturename'], attacked['location']
@@ -309,9 +310,9 @@ class PlayerFightHttpTests(unittest.TestCase):
         self.assertEqual(('`%%s`5 has been slain while attacking `^%s`5 in the fields of `&%s`5.`n%s`0', [one['name'], name, location], one['acctid']),
                          (news['newstext'], list(self.read(news['arguments']))[:3], news['accountid']))
         log = [(line['actor'], line['message']) for line in self.new(before, after, 'log')]
-        got = (gold, experience) if other else (0, 0)
+        got = (gold, experience) if other and not down else (0, 0)
         mine = f"started the fight and has been defeated by {name} in {location} (lost {one['gold']} gold and {whole(int(one['experience']) * 0.15)} exp, victim tooks {got[0]} gold and {got[1]} exp)"
-        theirs = f"was the victim and won aginst {one['name']} in {location} (earned {gold} gold and {experience} exp)"
+        theirs = f"was the victim and won aginst {one['name']} in {location} (earned {got[0]} gold and {got[1]} exp)"
         self.assertEqual([(one['acctid'], mine)] + ([(other['acctid'], theirs)] if other else []), log)
         letters = self.new(before, after, 'mail')
         self.assertEqual([(other['acctid'], '0', one['acctid'])] if other else [], [(letter['msgto'], letter['msgfrom'], letter['originator']) for letter in letters])
@@ -418,10 +419,16 @@ class PlayerFightHttpTests(unittest.TestCase):
         deposit = self.fields(self.show(theirs, 'bank.php?op=deposit'), DEPOSIT)
         had = self.beats(client, theirs)
         self.assertEqual('500', had['gold'])
-        # The form counted gold they no longer have: it does nothing, and leads on. The bank's next one takes what is left.
-        self.assertSmall(theirs.request(DEPOSIT, {**deposit, 'amount': ''}), 'Return to Degolburg', 'village.php')
+        # The form counted gold they no longer have: it does nothing, says so and leads back to the bank (maintenance task 59;
+        # before: "That action has expired", and the village). The bank's next one takes what is left.
+        refused = theirs.request(DEPOSIT, {**deposit, 'amount': ''})
+        body = self.page(refused, 409, 'Ye Olde Bank')
+        self.assertIn('Your account changed. Return to the bank and try again.', said(body))
+        [(way, label)] = re.findall(r'<a [^>]*href="([^"]+)"[^>]*class="button rz-button-primary">([^<]*)</a>', body)
+        self.assertEqual('Return to the bank', html.unescape(label))
+        self.assertRegex(html.unescape(way), r'\Abank\.php\?c=[0-9-]+\Z')
         self.assertEqual(('500', '0'), tuple(self.row(theirs)[what] for what in ('gold', 'goldinbank')))
-        body = self.show(theirs, 'bank.php?op=deposit')
+        body = self.show(theirs, 'bank.php?op=deposit')  # the deposit's address shows the bank
         self.assertPlaysOn(theirs, had)
         self.page(theirs.request(DEPOSIT, {**self.fields(body, DEPOSIT), 'amount': ''}), 200)
         self.assertEqual(('0', '500'), tuple(self.row(theirs)[what] for what in ('gold', 'goldinbank')))
@@ -745,12 +752,15 @@ class PlayerFightHttpTests(unittest.TestCase):
         self.goes_on(client, self.show(client, 'pvp.php'))
 
     def test_the_form_that_attacks_is_for_the_opponent_as_they_stand(self):
-        """Before a fight is stored nothing holds the opponent, so a form drawn for who they were is refused, and nothing begins."""
+        """Before a fight is stored nothing holds the opponent, so a form drawn for who they were is refused, and nothing begins. Where one of
+        1.1.2's reasons is true of them now, the refusal says it, with the way back to the list (maintenance task 57;
+        test_player_pages_http.py has each reason)."""
         def earns_and_leaves(who):
             self.earns_more(who)
             self.put(who, loggedin=0)
-        cases = (('earns more and signs off', earns_and_leaves), ('signs in', self.signs_in), ('moves to the inn', self.moves_to_the_inn), ('is deleted', self.is_deleted))
-        for number, (what, happens) in enumerate(cases):
+        online = 'That user is now online, and cannot be attacked until they log off again.'
+        cases = (('earns more and signs off', earns_and_leaves, None), ('signs in', self.signs_in, online), ('moves to the inn', self.moves_to_the_inn, None), ('is deleted', self.is_deleted, 'That user was not found!'))
+        for number, (what, happens, why) in enumerate(cases):
             with self.subTest(meanwhile=what):
                 client = self.player(f'Attacks{number}')
                 who = self.victim(f'Attacks{number}Foe')
@@ -758,7 +768,12 @@ class PlayerFightHttpTests(unittest.TestCase):
                 request = self.form(self.show(client, address), address)
                 happens(who)
                 # They may still be attacked in the first case, so there the form alone is what refuses.
-                self.assertSmall(self.unchanged(client, who, lambda: client.request(*request)), 'Return to Degolburg', 'village.php')
+                answer = self.unchanged(client, who, lambda: client.request(*request))
+                if why is None:
+                    self.assertSmall(answer, 'Return to Degolburg', 'village.php')
+                else:
+                    self.assertIn(why, said(answer[2]))
+                    self.assertSmall((*answer[:2], answer[2].replace('PvP Combat!', 'Not Now')), 'Return to the fields', 'pvp.php')
                 self.assertEqual(('', '10'), (self.row(client)['badguy'], self.row(client)['playerfights']))
         # A form drawn now attacks them as they stand now.
         client = self.player('AttacksNow', hitpoints=10 ** 6, maxhitpoints=10 ** 6)
@@ -772,7 +787,7 @@ class PlayerFightHttpTests(unittest.TestCase):
 
     # The list of players to attack -----------------------------------------------------------------------------------------------------------
 
-    # Each rank, and the color of the brackets around its clan's short name: the chat's (lib/commentary.php). A rank the list does
+    # Each rank, and the color of the border around its clan's short name: the chat's (lib/commentary.php). A rank the list does
     # not know has none.
     RANKS = {'Applicant': (0, None), 'Member': (10, 'colLtCyan'), 'Officer': (20, 'colLtYellow'), 'Leader': (30, 'colLtWhite'), 'Founder': (31, 'colLtRed'), 'Unknown': (60, '')}
 
@@ -791,20 +806,19 @@ class PlayerFightHttpTests(unittest.TestCase):
                         bribe = 'inn.php?op=bartender&act=bribe&type=gem&amt=3'
                         self.until(lambda: self.show(client, bribe), lambda page: self.press(client, page, bribe), lambda page: 'What can I do for you, kid?' in said(page))
                     body = self.show(client, address)
-                    rows = {login: cell for cell, login in re.findall(r"<tr class='trl?(?:ight|dark)'><td>(.*?Farmboy Listed" + str(room) + r"(\w+).*?)</td>", re.sub(r'\n', '', body))}
+                    rows = {login: row for row, login in re.findall(r'<li class="rz-who">(.*?<b>Farmboy Listed' + str(room) + r'(\w+)</b>.*?)</li>', body, re.S)}
                     self.assertEqual(set(self.RANKS), set(rows), said(body)[:900])
                     for name, (rank, color) in self.RANKS.items():
-                        tag = rows[name][:rows[name].index('Farmboy')]
+                        # After the name, as in a comment (maintenance task 57; before it, between brackets, until then).
+                        tag = re.search(r'</b> <span class="rz-comment-clan(?: (\w+))?"><span class="rz-comment-tag">([^<]*)</span></span>', rows[name])
                         if color is None:
-                            self.assertNotIn('LST', tag)
+                            self.assertNotIn('LST', rows[name])
                             continue
-                        self.assertEqual('<LST>', re.sub(r'\s', '', html.unescape(re.sub(r'<[^>]+>', '', tag))), name)
-                        first = re.match(r"(?:<span class='(\w+)'>)?&lt;", tag)
-                        self.assertEqual(color or None, first.group(1), (name, tag))
+                        self.assertEqual((color or None, 'LST'), tag.groups(), name)
                     # Each can be attacked from here.
                     for name in self.RANKS:
                         who = self.query('SELECT acctid FROM accounts WHERE login=?', [f'Listed{room}{name}'])[0]['acctid']
-                        self.assertIn(f"pvp.php?act=attack{'&inn=1' if room else ''}&name={who}", body)
+                        self.form(body, f"pvp.php?act=attack{'&inn=1' if room else ''}&name={who}")
         finally:
             self.query('DELETE FROM clans WHERE clanid=?', [clan])
 

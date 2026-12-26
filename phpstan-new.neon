@@ -18,12 +18,18 @@ parameters:
         - lib/dragon_combat.php
         - lib/battle_view.php
         - lib/what_happened.php
+        - lib/village_map.php
+        - lib/player_row.php
+        - lib/shop_view.php
+        - lib/bank_page.php
+        - lib/inn_view.php
         - lib/mail_view.php
         - lib/typed_editor.php
         - lib/darkhorse_game.php
         - lib/darkhorse_entry.php
         - lib/event_security.php
         - modules/dag/security.php
+        - modules/dag/table.php
         - modules/drinks/security.php
         - lib/player_mail.php
         - lib/mail_security.php
@@ -89,6 +95,7 @@ parameters:
         - lib/battle-skills.php
         - lib/datetime.php
         - lib/sanitize.php
+        - lib/holiday_texts.php
         - lib/clan/func.php
         - lib/partner.php
         - lib/dragon_outcomes.php
@@ -98,8 +105,11 @@ parameters:
         - lib/systemmail.php
         - lib/substitute.php
         - lib/villagenav.php
+        - lib/mountname.php
         - lib/redirect.php
         - lib/taunt.php
+        - lib/commentary.php
+        - lib/pvpsupport.php
         - lib/debuglog.php
         - lib/addnews.php
         - lib/translator.php
@@ -112,6 +122,7 @@ parameters:
         - lib/gamelog.php
         - lib/buffs.php
         - lib/http.php
+        - modules/dag/run.php
         - lib/e_rand.php
         - lib/dbwrapper_pdo.php
         - lib/constants.php

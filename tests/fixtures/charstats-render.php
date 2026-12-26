@@ -42,6 +42,8 @@ function modulehook($name, $args = [], $allowinactive = false, $only = false) {
     if ($name === 'specialtynames') {
         foreach ($input['specialties'] ?? [] as $code => $specialty) { $args[$code] = translate_inline($specialty); }
     }
+    // The portrait a module gave the player (maintenance task 57): "portrait": {"kind": "creature", "id": "285"}.
+    if ($name === 'playerportrait' && isset($input['portrait'])) { $args = $input['portrait'] + $args; }
     if ($name === 'onlinecharlist' && isset($input['onlinelist'])) { $args = $input['onlinelist']; }
     return $args;
 }

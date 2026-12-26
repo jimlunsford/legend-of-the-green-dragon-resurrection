@@ -57,7 +57,8 @@ them in `mymodule_dohook($hookname, $args)`, which returns `$args`. `modulehook(
   module adds) gets the portrait of its type. The hook gets `['creature' => ..., 'fight' => ..., 'type' => 'unknown']`;
   set `type` to one of `Art::CREATURE_TYPES`: humanoid, beast, undead, spirit, monster, demon, construct, plant,
   dragon or unknown. Anything else is unknown.
-- **The `playerportrait` hook.** The character panel shows the player's portrait, their race's by default. Since
+- **The `playerportrait` hook.** The character panel, the phone's header, the strip and the player's card in a fight show the
+  player's portrait, their race's by default. Since
   maintenance task 31 (Thornquill's Gallery is the first module to answer it) the hook gets
   `['kind' => 'race', 'id' => ...]`, the player's own race, and a module may set it to another portrait the game's art
   already has: `kind` one of `race` (`id` human, elf, dwarf or troll), `creature` or `master` (`id` the seeded
@@ -65,9 +66,26 @@ them in `mymodule_dohook($hookname, $args)`, which returns `$args`. `modulehook(
   `''`, the Green Dragon). Answer with a kind and an id, never a path or markup: core finds the file through
   `\Resurrection\Ui\Art`, names it in the alt text, and shows the race portrait for anything it cannot resolve.
   Since maintenance task 36 the commentary asks it too, for each comment's author: then `$args` also holds `acctid`,
-  the author's account id, and the `id` is the author's race. Answer for that account. Without `acctid` (the
-  character panel's portrait) the hook means the signed-in player, as before. The commentary asks once per author on
+  the author's account id, and the `id` is the author's race. Answer for that account. Since maintenance task 57 every
+  list of players and a player's page ask the same way. Without `acctid` (the
+  character panel's portrait) the hook means the signed-in player, as before. The game asks once per player on
   a page and keeps the answer for the rest of it.
+- **A player's page** (`bio.php`; maintenance task 57). Its hooks run as often as they did, in the same order and with the same
+  arguments: `biotop`, `clanranks`, `specialtynames`, `bio-mount`, `biostat`, `bioinfo`, the new `bioactions`, `bioend`. Where what
+  yours does shows:
+  - A number: call `resurrection_bio_number($label, $value)` (`lib/pageparts.php`) in `biostat`, once for each. It is a tile among the
+    game's, after the dragon kills: `$label` is English, translated in your module's namespace, and `$value` plain text, already
+    translated ("0 of 288"). The game has the function since `1.2.0`.
+  - What you print in `biostat` stands under the tiles as it is, what you print in `bioinfo` under the player's own words, and
+    what you print in `biotop` and `bioend` at the top and at the foot of the page. An empty line at either end is left out of the
+    first two.
+  - `bioactions` stands where the buttons are, after Send Mail, and gets what `bioend` gets. Print a form with one button, or
+    a link with the class `button`. Whatever tells something of the player who is looking (the Crier's Board's Follow and
+    Block do) goes through `resurrection_secret_output()`, and the page should allow the same addresses for everybody.
+- **The player fight's list** (maintenance task 57). `pvpstart` gets 1.1.2's line whole again as `atkmsg`, with `%s` for the fights left;
+  the page shows it in the text color, a number in its own. A row of `pvpmodifytargets` has the player's `race` besides what it had: a row
+  you add should have it too, or it shows no portrait. `pvplist()` takes what it took; with an address of your own for `$link` its
+  Attack is a link, with the game's own a form that starts the fight.
 
 ```php
 <?php
@@ -131,7 +149,7 @@ it fires (`header-{script}` is `header-village` on `village.php`, `village-{loca
 A hook not in this list never fires, and a module that registers it is never called.
 
 `about`, `addpetition`, `adjuststats`, `ale`, `alter-companion`, `alter-gemchance`, `apply-specialties`, `armortext`,
-`battle`, `battle-defeat`, `battle-victory`, `bio-mount`, `bioend`, `bioinfo`, `biostat`, `biotop`,
+`battle`, `battle-defeat`, `battle-victory`, `bio-mount`, `bioactions`, `bioend`, `bioinfo`, `biostat`, `biotop`,
 `blockcommentarea`, `boughtmount`, `buffbadguy`, `buffdragon`, `camplocs`, `censor`, `changesetting`, `charstats`,
 `check-create`, `check-login`, `check_su_access`, `checkuserpref`, `choose-specialty`, `chooserace`,
 `cities-usetravel`, `clan-applymember`, `clan-delete`, `clan-enter`, `clan-setrank`, `clan-withdraw`, `clanhall`,
@@ -303,6 +321,144 @@ links in its menu.
   to go to. What they print comes last in the page, and the links they add are in the menu.
 - **The `master-autochallenge` hook** runs when a truant presses "Fight Your Master", as before, and never when the page is
   shown.
+
+### The shops
+
+Since maintenance task 58 the weapon shop, the armor shop, the stables and the camp show what the player has, then a row for
+each thing for sale with its button, then their story (`docs/UI-DESIGN-SPEC.md`, "The shops' card and row").
+
+- **The texts** still come through the `weaponstext`, `armortext`, `stabletext` and `mercenarycamptext` hooks, so a race's or a
+  city's words reach the page as before. `desc` and `tradein` are the story under the rows, in the page's text color: their
+  color codes are taken out. The words of an answer and a refusal keep theirs.
+  - `tryagain` is no longer a link: it is the last line of the answer when a weapon or a piece of armor is not there any more,
+    under `nosuchweapon`, with the shop under it.
+  - `finebeast`, the stables' five remarks, was the Examine page's: that page is gone, and one of them ends the answer after a
+    purchase.
+  - `toolittle` is also the answer a quiet link gives for an animal the player cannot pay for.
+  - `buynav` is the heading over the camp's rows (until this task a heading of the menu), and `healnav` the heading over the
+    wounded. Give them in title case. The camp's own words are now "Hire a Mercenary" and "Heal a Companion".
+  - `hire`, new with this task, is the button on each row of the camp: "Hire", and "Buy" in the dwarves' city. Set it and
+    `schemas['hire']` to give your camp a word of its own.
+- **The `alter-companion` hook** is asked with each companion as a hire would make it at the player's level: `attack`, `defense`,
+  `maxhitpoints` and `hitpoints` already have the per-level figures added, once for each row of the camp's page and once in a
+  hire, so what your hook changes shows on the row and is what is hired. Until this task the camp's list asked with the stored
+  figures and only the hire with the scaled ones. A price your hook changes is the price the button says.
+- **The `modify-weapon` and `modify-armor` hooks** run once for each row, as before: `skip` leaves the row out, `unavailable`
+  shows it with no button, and `alternatetext` stands in the price's place. The price a button says is bound into its form, so
+  a price your hook changes between the page and the press is refused, and nothing is paid.
+- **The `stables-desc` hook** prints in its place in the stables' story, and what your `stables-nav` hook adds is in the menu,
+  which the page has only when something does. A link you add to the camp is there too.
+- **To hide the healing** at the camp, block `mercenarycamp.php?op=heal` as before (`blocknav()` with `true`): the wounded, the
+  surgeon's lines and the buttons are then all left out.
+
+### The inn and the bar
+
+Since maintenance task 60 the barkeep's page shows the drinks as rows with a button each, then how drunk the player is,
+then "What Else He Has", then his talk; a room is one press; the elixirs are rows (`docs/UI-DESIGN-SPEC.md`, "The inn",
+"The barkeep", "The elixirs" and "A room for the night").
+
+- **The `ale` hook** is run where the drinks go: on the barkeep's page and on a bar of your own that calls
+  `modulehook("ale")`. The drinks module answers it with the rows (until this task, links of the menu), so what your hook
+  prints stands before or after them by its priority. A link your hook adds with `addnav()` stays in the menu under
+  "Drinks". It is not run on the page after a drink, which shows the rows alone.
+- **The `drinks-text` hook** still gives the bar its words: `title`, `barkeep`, `demand`, `toodrunk`, `toomany`, `return`,
+  `returnlink`, `drinksubs` and their `schemas`. `demand` now stands before what is poured and before the line about no
+  money, `toodrunk` stands where the rows would when the player is over the limit, and `toomany` is said once. With
+  `return` and `returnlink` set, the page after a drink is your bar's: your title, the rows, your way back as a link in the
+  page under them (its key from the text's `B?`), the village as the way out, and the picture a module's page has.
+- **The `drinks-check` hook** is asked as before, for each row drawn and again under the account's lock at a purchase:
+  `allowdrink` empty leaves the row out. A drink's line is written from its own row of the `drinks` table
+  (`drinks_line()`), so a drink you add describes itself; a modifier that is an expression is not put into words.
+- **The inn's links.** A link your `inn` hook adds under "Things to do" is in the inn's one group, now headed "Things to
+  Do", before "Get a Room (Log Out)", which stays last with the key it had.
+- **Under the barkeep's name.** A link added to the menu section named after him, as
+  `addnav_notl(sanitize(getsetting("barkeep","`tCedrik")))` and then `addnav()` by the time
+  his drinks are drawn (the bundled elixirs do it in their header hook for the inn), is shown on his page
+  under "What Else He Has", with its key; the menu no longer has it.
+- **The words.** `inn-desc` and `innchatter` keep their places in the story, which is now in the page's text color; what
+  `inn-desc`, `inn` and `innrooms` print keeps its own colors. `innrooms` stands under the room's buttons, before the story.
+
+### The talk
+
+Since maintenance task 55 a page may put its talk first, and a comment's row has a new look (`docs/UI-DESIGN-SPEC.md`,
+"Commentary").
+
+- **`commentdisplay()`, `viewcommentary()` and `talkform()`** take what they took in 1.1.2, and a page of yours that calls them
+  shows the talk where it did. `viewcommentary()` has two more arguments, the last ones, which a place to talk gives it: leave
+  them out.
+- **`resurrection_talk_place()`** (`lib/commentary.php`) is for a page whose talk is what a player comes for: a heading, the
+  talk, and a short line right under the box. Print it first, and your story under it in an `rz-daystory` block. The heading and
+  the short line are plain words, translated in your page's namespace; the arguments between them are `commentdisplay()`'s,
+  and so are the hooks that run. It answers false where a module closed the talk: then the heading and the line are not there
+  either, and your page leaves out what it says of the talk. The line shows only where the box does.
+- **The `viewcommentary` hook** gets each comment once, before it is printed, as `commentline`: the row's own markup, the
+  portrait, then the head line (`.rz-comment-head`: the name, the clan's tag, the area's verb, the time), then the words
+  (`.rz-comment-text`), where an emote's action stands too now, and a moderator's controls at the end. What you return is
+  printed. The words and the name hold no color code of the game's any more, only what the player typed: the stylesheet
+  gives them their color. No comment is marked as new. "New since you were here" is an item of the list and no comment, so the
+  hook never gets it; a comment that comes in while the page is open does pass through it, as before.
+- **The time in a row** is one number ("9m", "1h", "3d"), and on a page that stays open the game's script writes it anew. Read
+  the comment's date from the `<time>` element's `datetime`, never from its text.
+- **The `gardens` and `rock` hooks** run after the talk now: what they print stands under the page's story, the last thing on
+  the page. Until this task they ran before the talk.
+- **`recentcomments`** keeps its meaning, the time a new day gives it, for your module and for the staff's list of bios. The talk
+  no longer reads it.
+
+```php
+require_once "lib/commentary.php";
+addcommentary();
+page_header("The Old Mill");
+$open = resurrection_talk_place("At the Mill", "mymodule", "Speak up", 25, "shouts", "The wheel is loud.");
+rawoutput("<div class='rz-daystory'>");
+output("The mill's great wheel turns in the stream, and the flour hangs in the air like fog.");
+if ($open) output("Some farmers are leaning on their sacks.");
+rawoutput("</div>");
+page_footer();
+```
+
+### A link in the village
+
+Since maintenance task 56 the village's menu is a map in the page's card (`docs/UI-DESIGN-SPEC.md`, "The village's map"; until
+then a column of groups). You add your link as before, with `addnav()` in the `village` hook, under the heading the village
+gives in `$args` (`gatenav`, `fightnav`, `marketnav`, `tavernnav`, `infonav`, `othernav`, each in its own schema) or one of your
+own. It keeps its key, its address, its entry in the pages the player may open, its translation, its colors and its blocks.
+What decides where it shows is its heading:
+
+- **Under Info or Other** (`$args['infonav']`, `$args['othernav']`, whatever the village calls them) it is a quiet link under
+  the map, after the game's own and before the log out.
+- **Under "Superuser"** (in the `nav` schema) it is one of the staff's links, under those.
+- **Under any other heading** it is a tile on the map, after the game's own places, in the order the links were added. The names
+  of the headings are not shown there, nor what a `collapse-nav{` hook puts round a section; the hook still runs.
+- **Text with no address** (`addnav("text", "")`) and raw HTML (`"!!!addraw!!!"`) stand under the quiet links as they are.
+
+A tile shows your text whole, with its colors, and the small picture of the page it leads to. The game knows the picture by the
+page's scene in `src/Ui/Art.php`: a link to a page of the game's shows that page's (`inn.php?op=x` the inn's), and a bundled
+module's page the one `Art::MODULES` gives it. Your own module's page has none, so its tile is plain, with the name alone; the
+`scene` hook is not asked for a link. A text that begins with "Return to" or "Back to" is the way out beside the title here too.
+
+```php
+<?php
+function mymodule_dohook($hookname, $args){
+	if ($hookname === "village") {
+		// A tile on the map, plain: "The Lantern Shop", with the key L if it is free.
+		tlschema($args['schemas']['marketnav']);
+		addnav($args['marketnav']);
+		tlschema();
+		addnav("L?The Lantern Shop", "runmodule.php?module=mymodule");
+	}
+	return $args;
+}
+```
+
+What your `village-desc` hook prints stands among the village's own lines: after the clock in the main village, after the text
+and the clock in a village a module gave its own text. What your `village` hook prints stands last, under the line that leads to
+the talk. Both keep their colors; the empty lines round them go. After an event that has ended there are no village lines, and
+what the `village` hook prints stands over the talk.
+
+A module that gives a village its own words (`villagetext`) writes them as before. The page shows them in its own text color: in
+`text` every color code goes, and in `clock`, `newest` and `talk` the color the line begins with, wherever it comes back, while
+the time and the name keep the color you give them. A first line of `text` that is the page's title word for word is not said
+twice. `talk` leads to a talk that has a heading of its own, so its last colon shows as a period.
 
 ### What your new day hook prints
 
@@ -537,8 +693,8 @@ without it.
 **A behavior of your own** goes in a static script file, loaded with `<script src="..." defer></script>` and driven by
 data attributes on your markup. Put the file under `assets/` in its own folder (`assets/<module>/`), not under
 `modules/`: the sample server rules refuse every request for `modules/`, so a browser would never get it. Give the
-folder its own license file: `assets/LICENSE` covers only the game's art (`assets/scenes/`, `assets/portraits/`,
-`assets/icons/`).
+folder its own license file: `assets/LICENSE` covers only the game's art (`assets/scenes/`, `assets/places/`,
+`assets/portraits/`, `assets/icons/`).
 
 **`csp_mode` is the host's call.** The `csp_mode` setting (Settings, "Content Security Policy") is `enforce` by
 default. `report-only` sends the same policy as `Content-Security-Policy-Report-Only`: the browser blocks nothing and
@@ -586,7 +742,9 @@ form on such a page.
   No password is in `$_POST` then.
 - `check-create`, when every field of the form is right: `name`, `email` and `sex`. Set `blockaccount` to refuse the sign-up.
   Since this task your reason in `msg` is shown over the form, as in 1.1.2: text with its color codes, never HTML, so
-  translate it first. Without `msg`, or with an empty one, the player reads one sentence that names no reason.
+  translate it first. Without `msg`, or with an empty one, the player reads one sentence that names no reason. The game's
+  sign-up limit (`signup_hourly`) is asked before it (maintenance task 84): the hook isn't called once the limit is reached,
+  and a sign-up it refuses counts.
 - `process-create`, when the account is made: the same with `acctid`. The account is read again after it, so what you change
   in its row is what signs in.
 - `check-login`, then `player-login`: a good sign-up now signs the player in at once, as `login.php` does
@@ -642,8 +800,10 @@ would need a reason of its own. Their ways out show the order at work:
   to the tavern's Main Room instead, as do the tavern's own refusals (`resurrection_darkhorse_refuse()`), or the
   forest once the player has left it.
 - Cedrik's potions and Seth's song: their own page (the potions, the bard). The lovers: the inn, because their page's
-  GET checks the same state and would refuse again. A drink: the bartender, or the bar a race module's `drinks-text`
-  hook names. Each goes through `resurrection_inn_refuse()`, whose title is the inn's name.
+  GET checks the same state and would refuse again; but a try that comes after the day's visit, or after the player
+  changed, goes back to her page or his, whose GET shows it (maintenance task 61). A drink: the bartender, or the bar a
+  race module's `drinks-text` hook names. Each goes through `resurrection_inn_refuse()`, whose title is the inn's name. A drink, an elixir or a room
+  refused because something changed says why, in the game's words, and leads back to that place (maintenance task 60).
 - Dag's bounty office: Dag's table. Crazy Audrey: the village. The outhouse: the forest.
 - For the dead, each of those passes `null`: the Shades.
 - The staff editors a module adds (Dag's bounty lists, the drink editor): their own list, dead or alive, as the game's

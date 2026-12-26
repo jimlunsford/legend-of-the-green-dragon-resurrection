@@ -14,12 +14,16 @@ function resurrection_bank_amount(string $key = 'amount'): int {
     return \Resurrection\Http\Input::integer([$key => $value], $key);
 }
 
-/** A bank form is bound to its operation, the amount it carries and the actor's purse, balance and daily counters. */
+/**
+ * A bank form is bound to its operation, the amount it carries and the actor's purse, balance and daily counters. The
+ * amount stands before the hash, as a shop's price does (resurrection_shop_price_shown()), so that a refused form can be
+ * told apart from one whose account has changed (resurrection_bank_why()).
+ */
 function resurrection_bank_context(string $scope, int $amount = 0): string {
     global $session;
     $state = [$scope, $amount];
     foreach (['acctid','level','dragonkills','gold','goldinbank','amountouttoday','transferredtoday'] as $key) $state[] = (int)$session['user'][$key];
-    return hash('sha256', json_encode($state, JSON_THROW_ON_ERROR));
+    return $amount . '@' . hash('sha256', json_encode($state, JSON_THROW_ON_ERROR));
 }
 
 function resurrection_bank_fields(string $scope, int $amount = 0): string {

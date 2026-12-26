@@ -29,6 +29,11 @@ final class RescanTask2Test extends TestCase
             'user editor other query' => ['/user.php?op=edit&userid=5&returnpetition=3', 'user.php'],
             'petition record' => ['/viewpetition.php?op=view&id=7', 'viewpetition.php?op=view&id=7'],
             'query dropped' => ['/pvp.php?act=attack&name=5', 'pvp.php'],
+            // Maintenance task 57: a page of a ranking of the Hall of Fame, exactly; any other query of it is dropped.
+            'the Hall of Fame' => ['/hof.php', 'hof.php'], 'a ranking' => ['hof.php?op=charm&subop=least&page=12', 'hof.php?op=charm&subop=least&page=12'],
+            'a ranking with the nav counter' => ['/logd/hof.php?op=days&subop=most&page=1&c=12-34', 'hof.php?op=days&subop=most&page=1'],
+            'no such ranking' => ['/hof.php?op=email&subop=most&page=1', 'hof.php'], 'a ranking and more' => ['/hof.php?op=charm&subop=least&page=1&x=/forest.php', 'hof.php'],
+            'a ranking of page 0' => ['/hof.php?op=charm&subop=least&page=0', 'hof.php'], 'a ranking on two lines' => ["/hof.php?op=charm&subop=least&page=1\n", 'hof.php'],
             'nav bypass through a query' => ['/motd.php?x=/forest.php?op=fight', 'motd.php'],
             'unlisted page' => ['/forest.php?op=search', 'list.php'], 'module' => ['/runmodule.php?module=darkhorse', 'list.php'],
             // Maintenance task 41: any address of the Crier's Board is its front page, never the address it came from.

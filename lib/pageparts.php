@@ -1184,7 +1184,8 @@ function charstats(){
 				$ret.="<h2 class=\"rz-playing\">".$plain(sprintf(translate_inline("Playing Now (%s)"), db_num_rows($result)))."</h2>";
 				$names = "";
 				while ($row = db_fetch_assoc($result)) {
-					$names.="<li>".resurrection_appoencode_closed("`^{$row['name']}")."</li>";
+					// In the page's text color, with their own codes (Maintenance task 57; 1.1.2's yellow until then).
+					$names.="<li>".resurrection_appoencode_closed((string)$row['name'])."</li>";
 					$onlinecount++;
 				}
 				db_free_result($result);
@@ -1460,7 +1461,8 @@ function resurrection_portrait_html(){
 
 /**
  * The signed-in player's portrait: the one a module chose for them (the `playerportrait` hook: a bought one), else their
- * race's. The hook is asked once a page, for the header's portrait and the player's card in a fight (Maintenance task 52).
+ * race's. The hook is asked once a page, for the header's portrait, the player's card in a fight (Maintenance task 52), the
+ * character panel, the phone's header and the strip (Maintenance task 57).
  *
  * @return array{src: string, alt: string, width: int, height: int}|null
  */
@@ -1472,6 +1474,19 @@ function resurrection_player_portrait(){
 	$key = (int)($session['user']['acctid'] ?? 0)."\n".$race;
 	if (!array_key_exists($key, $asked)) $asked[$key] = modulehook("playerportrait", array("kind"=>"race", "id"=>$race));
 	return resurrection_portrait_chosen($asked[$key], $race, $racename);
+}
+
+/**
+ * A number of a player's own, on their page (Maintenance task 57): a module's `biostat` hook calls this for each of its
+ * numbers, and bio.php shows it as a tile among the game's, $label under $value. $label is English, translated in the
+ * module's namespace; $value is plain text, already translated ("0 of 288"). Where no page takes numbers it is a line of
+ * text, as those hooks printed until then.
+ */
+function resurrection_bio_number(string $label, string $value): void {
+	global $resurrection_bio_numbers;
+	$label = translate_inline($label);
+	if (is_array($resurrection_bio_numbers ?? null)) $resurrection_bio_numbers[] = array('label'=>$label, 'value'=>$value);
+	else output_notl("`^%s: `@%s`0`n", $label, $value);
 }
 
 /**
@@ -1697,7 +1712,11 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 	// 1.1.2's panel printed a name's markup as HTML; the header has always shown it as text).
 	$name = resurrection_appoencode_closed((string)$name);
 	$portrait = "";
-	$art = \Resurrection\Ui\Art::portrait($race, trim(full_sanitize($racename)));
+	// The one they show, bought or their race's (Maintenance task 57; the race's alone until then).
+	$art = resurrection_player_portrait();
+	$raceart = \Resurrection\Ui\Art::portrait($race, trim(full_sanitize($racename)));
+	// Their race's says the race as this panel does, a module's word for it too.
+	if ($art === null || ($raceart !== null && $raceart['src'] === $art['src'])) $art = $raceart;
 	if ($art !== null) {
 		$portrait = templatereplace("statportrait", array(
 			"src"=>htmlspecialchars($art['src'], ENT_QUOTES, "UTF-8"),
@@ -1764,7 +1783,8 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 		$tiles[] = array("Vital Info", "Attack", $value, $note.check_temp_stat("attack",1));
 		list($value, $note) = $modified($u['defense'], $modded['defense']);
 		$tiles[] = array("Vital Info", "Defense", $value, $note.check_temp_stat("defense",1));
-		$tiles[] = array("Personal Info", "Gold", $num($u['gold']), check_temp_stat("gold",1));
+		// With its comma, as the phone's header has it (Maintenance task 57).
+		$tiles[] = array("Personal Info", "Gold", number_format((float)round((float)$u['gold'])), check_temp_stat("gold",1));
 	} else {
 		$tiles[] = array("Vital Info", "Psyche", $num(10+round(($u['level']-1)*1.5)), "");
 		$tiles[] = array("Vital Info", "Spirit", $num(10+round(($u['level']-1)*1.5)), "");
@@ -1832,7 +1852,8 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
  * player's experience has reached what the next level needs: LoGD levels up only by beating your master at the
  * Warrior Training, and the full bar alone never said so. The same test as the training's own (lib/training_combat.php:
  * a challenge needs experience at least exp_for_next_level()), alive and below level 15 (the level cap, where the panel
- * already says to seek out the Green Dragon). It changes nothing in the game.
+ * already says to seek out the Green Dragon). Not once the day's challenge is spent (seenmaster), when the yard says to
+ * come back another day (maintenance task 84). It changes nothing in the game.
  *
  * "the Warrior Training" links to the training only where the page already lets the player go there (the village's
  * own nav, as the verify prompt links Preferences and the footer links Credits), so it never breaks forced
@@ -1844,7 +1865,7 @@ function resurrection_levelready_html(){
 	global $session;
 	require_once __DIR__ . '/experience.php';
 	$u = $session['user'] ?? array();
-	if (empty($session['loggedin']) || empty($u['alive']) || (int)($u['level'] ?? 0) < 1 || (int)$u['level'] >= 15) return "";
+	if (empty($session['loggedin']) || empty($u['alive']) || !empty($u['seenmaster']) || (int)($u['level'] ?? 0) < 1 || (int)$u['level'] >= 15) return "";
 	if ((float)($u['experience'] ?? 0) < (float)exp_for_next_level((int)$u['level'], (int)($u['dragonkills'] ?? 0))) return "";
 	$nav = null;
 	foreach (array_keys(is_array($session['allowednavs'] ?? null) ? $session['allowednavs'] : array()) as $allowed) {
@@ -1926,8 +1947,8 @@ function resurrection_charpanel_extras($standard, $section){
 }
 /**
  * The signed-in character in short, for the phone's header and the strip (Phase 5 task 8; one function for both since
- * Maintenance task 47), or null signed out: the race portrait, the name, "Level 7 Elf", two bars (hitpoints, soulpoints
- * when dead, and experience) as the character panel reads them from the account, and three counts (turns, gold and
+ * Maintenance task 47), or null signed out: the portrait they show (resurrection_player_portrait()), the name, "Level 7 Elf",
+ * two bars (hitpoints, soulpoints when dead, and experience) as the character panel reads them from the account, and three counts (turns, gold and
  * gems; torments, favor and gems when dead). "art" is the keys of a portrait part, escaped, or null; an "icon" is the
  * panel's own, as HTML; the other texts are plain, not yet escaped.
  *
@@ -1950,7 +1971,7 @@ function resurrection_character_summary(){
 			"percent"=>$max === null ? "100" : resurrection_charpanel_percent($current, $max));
 	};
 	list($race, $racename) = resurrection_charpanel_race((string)($u['race'] ?? ''));
-	$art = \Resurrection\Ui\Art::portrait($race, trim(full_sanitize($racename)));
+	$art = resurrection_player_portrait();
 	$next = (int)$u['level'] >= 15 ? null : exp_for_next_level((int)$u['level'], (int)$u['dragonkills']);
 	return array(
 		"art"=>$art === null ? null : array(
@@ -1960,7 +1981,8 @@ function resurrection_character_summary(){
 			"height"=>(string)$art['height'],
 		),
 		"name"=>(string)$u['name'],
-		"level"=>sprintf(translate_inline("Level %s %s"), (int)$u['level'], $racename),
+		// Before a race is chosen the level alone (Maintenance task 57; "Level 1 Not chosen yet" broke over two lines).
+		"level"=>$race === RACE_UNKNOWN ? sprintf(translate_inline("Level %s"), (int)$u['level']) : sprintf(translate_inline("Level %s %s"), (int)$u['level'], $racename),
 		"bars"=>array(
 			$alive ? $bar("health", resurrection_icon_html("Hitpoints"), "HP", $u['hitpoints'], $u['maxhitpoints'])
 				: $bar("soul", resurrection_icon_html("Soulpoints"), "Soul", $u['soulpoints'], $u['level'] * 5 + 50),
@@ -2084,16 +2106,18 @@ function resurrection_wayout_menu($navs, $leave, $ad){
  * the page shows the nav column), Talk to the page's commentary (only when commentary was rendered:
  * resurrection_talk_anchor()), Character to the character panel (signed in), More to the section with MoTD, Petition
  * for Help and, where allowed, Credits: the order of the page (Maintenance task 47; until then Character came before
- * Talk). Each has an icon over its word, drawn as the header controls' are.
+ * Talk). In the village Go jumps to the map its navs are (Maintenance task 56, lib/village_map.php). Each has an icon over
+ * its word, drawn as the header controls' are.
  *
  * @param bool $navs whether the page shows its nav column
  * @return string
  */
 function resurrection_tabbar_html($navs){
-	global $session, $template, $resurrection_talk;
+	global $session, $template, $resurrection_talk, $resurrection_nav_map;
 	if (resurrection_page_kind() === \Resurrection\Ui\Art::OPERATOR) return "";
 	$tabs = array();
-	if ($navs) $tabs["rz-nav"] = "Go";
+	if (!empty($resurrection_nav_map)) $tabs["rz-map"] = "Go";
+	elseif ($navs) $tabs["rz-nav"] = "Go";
 	if (!empty($resurrection_talk)) $tabs["rz-talk"] = "Talk";
 	if (!empty($session['loggedin']) && !empty($session['user']['loggedin'])) $tabs["rz-character"] = "Character";
 	$tabs["rz-more"] = "More";
@@ -2123,6 +2147,7 @@ function resurrection_tab_icon($target){
 		"rz-character" => "<circle cx='12' cy='8' r='4'/><path d='M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6'/>",
 		"rz-more" => "<path d='M5 7h14M5 12h14M5 17h14'/>",
 	);
+	$shapes["rz-map"] = $shapes["rz-nav"];
 	if (!isset($shapes[$target])) return "";
 	return "<svg class='rz-tab-icon' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8'"
 		." stroke-linecap='round' stroke-linejoin='round' aria-hidden='true' focusable='false'>{$shapes[$target]}</svg>";

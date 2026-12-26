@@ -27,7 +27,7 @@ addcommentary();
 
 if ($op=="pay" && !resurrection_service_posted()){
 	// 1.1.2 charged on this GET; the payment is now this form's protected POST.
-	page_header("Gypsy Seer's tent");
+	page_header("Ze Gypsy Tent");
 	resurrection_service_form("gypsy.php?op=pay", 'gypsy-pay', resurrection_service_context('gypsy-pay', (string)$cost),
 		array("Pay to talk to the dead (%s gold)", $cost));
 	addnav("Other");
@@ -42,7 +42,7 @@ if ($op=="pay" && !resurrection_service_posted()){
 		$session['resurrection_seance'] = (int)$session['user']['acctid'];
 		redirect("gypsy.php?op=talk");
 	}else{
-		page_header("Gypsy Seer's tent");
+		page_header("Ze Gypsy Tent");
 		villagenav();
 		output("`5You offer the old gypsy woman your `^%s`5 gold for your gen-u-wine say-ance, however she informs you that the dead may be dead, but they ain't cheap.", $session['user']['gold']);
 	}
@@ -53,7 +53,7 @@ if ($op=="pay" && !resurrection_service_posted()){
 }else{
 	unset($session['resurrection_seance']);
 	checkday();
-	page_header("Gypsy Seer's tent");
+	page_header("Ze Gypsy Tent");
 	output("`5You duck into a gypsy tent like many you have seen throughout the realm.");
 	output("All of them promise to let you talk with the deceased, and most of them surprisingly seem to work.");
 	output("There are also rumors that the gypsy have the power to speak over distances other than just those of the afterlife.");

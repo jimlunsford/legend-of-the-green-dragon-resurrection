@@ -39,7 +39,7 @@ ALLOWED = [
 # The pages task 9 fixes by hand: every input they print has a bound label (<label for> or a wrapping <label>). The
 # commentary's player form only (talkform(); its Add box is labelled in viewcommentary()): the moderation controls in
 # viewcommentary() are an operator's, listed for task 11.
-HAND_FIXED = [('create.php', None), ('bank.php', None), ('prefs.php', None), ('lib/commentary.php', 'talkform'),
+HAND_FIXED = [('create.php', None), ('bank.php', None), ('lib/bank_page.php', None), ('prefs.php', None), ('lib/commentary.php', 'talkform'),
               ('lib/mail/case_write.php', None), ('lib/mail/case_address.php', None), ('lib/petition/petition_default.php', None),
               ('lib/inn/inn_room.php', None), ('healer.php', None), ('lib/equipment_authority.php', None)]
 # Operator controls inside a hand-fixed page, left for task 11 (admin and editor forms) with the others it lists. Task 11
@@ -51,13 +51,14 @@ UNLABELLED_TYPES = {'hidden', 'submit', 'button', 'reset', 'image'}
 
 # Phase 6 task 8 (S5): the pages whose inputs the readiness review found unlabelled, and the pages whose radio buttons and
 # checkboxes were 20px targets. Maintenance task 26 added Deimos' Haberdashery's gold box, which 2.6 left unlabelled.
-S5_LABELLED = ['list.php', 'modules/cedrikspotions.php', 'modules/dag/run.php', 'modules/dag/misc_functions.php',
-               'modules/haberdasher.php']
+S5_LABELLED = ['list.php', 'modules/cedrikspotions.php', 'modules/dag/run.php', 'modules/dag/table.php',
+               'modules/dag/misc_functions.php', 'modules/haberdasher.php']
 # Since maintenance task 50 sign-up's Female and Male are in the template's signuppick part.
 S5_CHOICES = ['templates/resurrection.htm', 'src/Ui/SafeFrame.php', 'modules/cedrikspotions.php', 'modules/dag/misc_functions.php', 'companions.php', 'modules.php']
-# The small links that are 44px tap targets: the write-mail icon (class rz-tap), and the module list's links, each inside
-# an rz-tap-wrap span because the about pages keep 1.1.2's markup (test_license_text.py). File => (links, how).
-S5_TAP_LINKS = {'list.php': (1, 'class'), 'bio.php': (1, 'class'), 'lib/about/about_listmodules.php': (2, 'wrap')}
+# The small links that are 44px tap targets: the envelope that writes to a player (maintenance task 57: in the row of every list
+# of players, and a button on a player's page; until then an icon with the class rz-tap on both), and the module list's links,
+# each inside an rz-tap-wrap span because the about pages keep 1.1.2's markup (test_license_text.py). File => (links, how).
+S5_TAP_LINKS = {'lib/player_row.php': (1, 'envelope'), 'bio.php': (1, 'button'), 'lib/about/about_listmodules.php': (2, 'wrap')}
 # The lines of running text among them, whose links sit in a sentence (each file => the line's start).
 S5_RUNNING_TEXT = {'lib/about/about_listmodules.php': 'output("Each module is its author\'s work, credited in the Module'}
 
@@ -178,20 +179,25 @@ class LabelTest(unittest.TestCase):
                 self.assertEqual([], outside, rel)
 
     def test_the_s5_small_links_are_tap_targets(self):
-        # Phase 6 task 8 (S5, 6.6): the write-mail icon links carry rz-tap, and the module list's links sit inside an
-        # rz-tap-wrap span; the stylesheet makes both 44px each way (StylesheetTest.test_tap_targets).
+        # Phase 6 task 8 (S5, 6.6): the links that write to a player are the row's envelope and a button, and the module list's
+        # links sit inside an rz-tap-wrap span; the stylesheet makes each 44px each way (StylesheetTest.test_tap_targets).
+        envelope = re.search(r'(?m)^\.rz-content a\.rz-who-mail \{([^}]*)\}', CSS.read_text()).group(1)
+        self.assertIn('width: var(--touch-target); height: var(--touch-target);', envelope)
+        self.assertNotIn('mail.php?op=write', (ROOT / 'list.php').read_text())
         for rel, (count, how) in S5_TAP_LINKS.items():
             with self.subTest(rel):
                 lines = (ROOT / rel).read_text().splitlines()
                 # The module list's paragraph above the table (maintenance task 27) is running text, its two links in its
                 # sentences (tests/browser/tap_targets.py, EXEMPT); "Core Distribution" links $coredistribution since.
                 at = [n for n, line in enumerate(lines)
-                      if re.search(r"""<a href=(?:\\?["'])(?:mail\.php\?op=write|http|\{\$row\['download'\]\}|\$coredistribution)""", line)
+                      if re.search(r"""<a (?:class="[^"]*" )?href=(?:\\?["'])(?:mail\.php\?op=write|http|\{\$row\['download'\]\}|\$coredistribution)""", line)
                       and not line.strip().startswith(S5_RUNNING_TEXT.get(rel, '\0'))]
                 self.assertEqual(count, len(at), rel)
                 for n in at:
-                    if how == 'class':
-                        self.assertRegex(lines[n], r"""<a href=[^>]*class=\\?["']rz-tap\\?["']""", rel)
+                    if how == 'envelope':
+                        self.assertIn('<a class="rz-who-mail" href="mail.php?op=write', lines[n], rel)
+                    elif how == 'button':
+                        self.assertIn('class=\'".resurrection_button_class(true)."\'', lines[n], rel)
                     else:
                         self.assertEqual('rawoutput("<span class=\'rz-tap-wrap\'>");', lines[n - 1].strip(), rel)
                         self.assertEqual('rawoutput("</a>");', lines[n + 2].strip(), rel)
@@ -281,13 +287,13 @@ class StylesheetTest(unittest.TestCase):
         self.assertIn('min-height: 88px;', self.rule('textarea'))
 
     def test_tap_targets(self):
-        # Phase 6 task 8 (S5): 44px (--touch-target) for the shop item button's own box, the rz-tap links, and each
+        # Phase 6 task 8 (S5): 44px (--touch-target) for the rz-tap links, and each
         # radio button's and checkbox's label.
         tokens = (ROOT / 'assets' / 'ui' / 'tokens.css').read_text()
         self.assertRegex(tokens, r'--touch-target:\s*44px;')
-        shop = self.rule('.rz-content button.rz-shop-link')
-        for value in ('display: inline-flex;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
-            self.assertIn(value, shop, value)
+        # A shop's button is 48px tall and at least 104px wide at every width, and its quiet link 48px tall (maintenance task 58).
+        self.assertIn('min-height: 48px;', self.rule('.rz-content .rz-ware .button, .rz-content .rz-yours-does .button'))
+        self.assertIn('min-height: 48px;', self.rule('.rz-short'))
         tap = self.rule('.rz-content a.rz-tap, .rz-content .rz-tap-wrap > a')
         for value in ('display: inline-flex;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
             self.assertIn(value, tap, value)
@@ -357,9 +363,10 @@ class PhoneTablesTest(unittest.TestCase):
              'mounts.php': "rawoutput(\"</h3><table class='rz-stack'>\");"}
     # Maintenance task 26: Deimos' Customer List, whose 2.6 table set its own grid colour (bgcolor). Maintenance task 31:
     # Thornquill's Gallery's wall and rolls.
-    FIT = {'list.php': 'resurrection_presentation("grid-fit")', 'modules/dag/run.php': 'resurrection_presentation("grid-fit")',
-           'modules/haberdasher.php': 'resurrection_presentation("grid-fit")', 'modules/gallery.php': 'resurrection_presentation("grid-fit")',
-           'hof.php': "rawoutput(\"<table cellspacing='0' cellpadding='2' align='center' class='rz-fit'>\");"}
+    FIT = {'modules/haberdasher.php': 'resurrection_presentation("grid-fit")', 'modules/gallery.php': 'resurrection_presentation("grid-fit")'}
+    # Maintenance task 57: these lists of players are rows, not tables: one a line on a phone, and nothing of them scrolls.
+    # Maintenance task 59: Dag's wanted list is one of them.
+    ROWS = ['list.php', 'hof.php', 'lib/pvplist.php', 'modules/dag/table.php']
 
     @classmethod
     def setUpClass(cls):
@@ -438,6 +445,12 @@ class PhoneTablesTest(unittest.TestCase):
     def test_player_lists_fit_the_screen(self):
         for path, text in self.FIT.items():
             self.assertIn(text, (ROOT / path).read_text(), path)
+        for path in self.ROWS:
+            source = (ROOT / path).read_text()
+            self.assertIn('resurrection_player_rows($rows', source, path)
+            self.assertNotIn('<table', source, path)
+        self.assertIn('grid-template-columns: minmax(0, 1fr);', self.phone_rule('.rz-people'))
+        self.assertIn('.rz-people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));', self.outside)
         # The about page's module list: an rz-fit box around the table, whose own markup stays 1.1.2's.
         about = (ROOT / 'lib' / 'about' / 'about_listmodules.php').read_text()
         table = 'rawoutput("<table border=\'0\' cellpadding=\'2\' cellspacing=\'1\' bgcolor=\'#999999\'>",true);'

@@ -8,6 +8,8 @@ require_once __DIR__ . '/src/Compatibility/array_cursor.php';
 // mail ready
 require_once("common.php");
 require_once("lib/sanitize.php");
+require_once("lib/player_row.php");
+require_once("lib/village_map.php");
 
 tlschema("bio");
 
@@ -34,7 +36,12 @@ if ($target = db_fetch_assoc($result)) {
   $id = $target['acctid'];
   $target['return_link']=$return;
 
-  page_header("Character Biography: %s", full_sanitize($target['name']));
+  // The page is the player's (maintenance task 57, approved by Jim on 2026-12-22; docs/UI-DESIGN-SPEC.md, "A player's page"):
+  // their name is its title, and their portrait leads it, so it has no picture.
+  $name = full_sanitize($target['name']);
+  $mine = resurrection_player_is_me((int)$id);
+  page_header("%s", $name);
+  resurrection_page_without_picture();
 
   tlschema("nav");
   addnav("Return");
@@ -47,12 +54,7 @@ if ($target = db_fetch_assoc($result)) {
 
   modulehook("biotop", $target);
 
-  output("`^Biography for %s`^.",$target['name']);
-  $write = translate_inline("Write Mail");
-  if ($session['user']['loggedin'])
-	  rawoutput("<a href=\"mail.php?op=write&to={$target['login']}\" class=\"rz-tap\" target=\"_blank\"".resurrection_popup_attributes().">".resurrection_mark_html("mail", $write)."</a>");
-  output_notl("`n`n");
-
+  $clan = "";
   if ($target['clanname']>"" && getsetting("allowclans",false)){
 	  $ranks = array(CLAN_APPLICANT=>"`!Applicant`0",CLAN_MEMBER=>"`#Member`0",CLAN_OFFICER=>"`^Officer`0",CLAN_LEADER=>"`&Leader`0", CLAN_FOUNDER=>"`\$Founder");
 	  $ranks = modulehook("clanranks", array("ranks"=>$ranks, "clanid"=>$target['clanid']));
@@ -60,37 +62,35 @@ if ($target = db_fetch_assoc($result)) {
 	  array_push($ranks['ranks'],"`\$Founder");
 	  $ranks = translate_inline($ranks['ranks']);
 	  tlschema();
-	  output("`@%s`2 is a %s`2 to `%%s`2`n", $target['name'], $ranks[$target['clanrank']], $target['clanname']);
+	  $clan = resurrection_comment_markup((string)$target['clanname']);
+	  // The clan's page is for the living, as the warrior list's Clan Hall is; and with Multiple Cities on, where that list offers
+	  // it: the module blocks the halls away from the capital and home as villagenav() asks it, which this page does not call.
+	  $link = "clan.php?detail=".(int)$target['clanid'];
+	  modulehook("villagenav", array(), false, "cities");
+	  if ($session['user']['alive'] && !is_blocked("clan.php") && !is_blocked($link)) {
+		  addnav("", $link);
+		  $clan = "<a href='".htmlspecialchars($link, ENT_QUOTES, 'UTF-8')."'>$clan</a>";
+	  }
+	  // The words round the clan's name are text; the name is markup already.
+	  $rank = sprintf_translate($target['clanrank'] == CLAN_APPLICANT ? "%s to" : "%s in", $ranks[$target['clanrank']] ?? "");
+	  $clan = "<p class='rz-person-line'>".resurrection_plain_text($rank)." $clan</p>";
   }
 
-  output("`^Title: `@%s`n",$target['title']);
-  output("`^Level: `@%s`n",$target['level']);
   $loggedin = false;
   if ($target['loggedin'] &&
 		  (date("U") - strtotime($target['laston']) <
 			getsetting("LOGINTIMEOUT", 900))) {
 	  $loggedin = true;
   }
-  $status = translate_inline($loggedin?"`#Online`0":"`\$Offline`0");
-  output("`^Status: %s`n",$status);
-
-  output("`^Resurrections: `@%s`n",$target['resurrections']);
-
-  $race = $target['race'];
-  if (!$race) $race = RACE_UNKNOWN;
-  tlschema("race");
-  $race = translate_inline($race);
-  tlschema();
-  output("`^Race: `@%s`n",$race);
 
   $genders = array("Male","Female");
   $genders = translate_inline($genders);
-  output("`^Gender: `@%s`n",$genders[$target['sex']]);
 
   $specialties = modulehook("specialtynames",
 		  array(""=>translate_inline("Unspecified")));
-  if (isset($specialties[$target['specialty']])) {
-		output("`^Specialty: `@%s`n",$specialties[$target['specialty']]);
+  $who = resurrection_player_level($target['level'], $target['race']);
+  if ($target['specialty'] != "" && isset($specialties[$target['specialty']])) {
+		$who .= ", ".$specialties[$target['specialty']];
   }
   $sql = "SELECT * FROM " . db_prefix("mounts") . " WHERE mountid=?";
   $result = db_query_cached($sql, "mountdata-{$target['hashorse']}", 3600, [(int)$target['hashorse']]);
@@ -100,25 +100,50 @@ if ($target = db_fetch_assoc($result)) {
 
   $mount['acctid']=$target['acctid'];
   $mount = modulehook("bio-mount",$mount);
-  $none = translate_inline("`iNone`i");
   if (!isset($mount['mountname']) || $mount['mountname']=="")
-		  $mount['mountname'] = $none;
-  output("`^Creature: `@%s`0`n",$mount['mountname']);
+		  $mount['mountname'] = translate_inline("`iNone`i");
 
-  modulehook("biostat", $target);
+  // A module gives its numbers to the page (resurrection_bio_number()); what one prints stands under them as it is, and what
+  // bioinfo prints under the player's own words.
+  $GLOBALS['resurrection_bio_numbers'] = array();
+  $lines = resurrection_village_heard(static function () use ($target): void { modulehook("biostat", $target); });
+  $numbers = $GLOBALS['resurrection_bio_numbers'];
+  $GLOBALS['resurrection_bio_numbers'] = null;
+  $more = resurrection_village_heard(static function () use ($target): void { modulehook("bioinfo", $target); });
 
-  if ($target['dragonkills']>0)
-	  output("`^Dragon Kills: `@%s`n",$target['dragonkills']);
+  $art = resurrection_comment_portrait((int)$id, (string)$target['race']);
+  // Without a race the unknown portrait, as the character panel has it.
+  if ($art === null) $art = \Resurrection\Ui\Art::portrait('', $name);
+  rawoutput("<div class='rz-person'>".($art === null ? "" : "<img src='".htmlspecialchars($art['src'], ENT_QUOTES, 'UTF-8')."' alt='".htmlspecialchars($art['alt'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."' width='{$art['width']}' height='{$art['height']}'>")
+	  ."<div><p class='rz-person-line'>".resurrection_plain_text($who)."</p>$clan<p class='rz-person-status".($loggedin ? " rz-person-online" : "")."'>".resurrection_plain_text(translate_inline($loggedin ? "Online now" : "Offline"))."</p>"
+	  .($target['bio']>"" ? "<blockquote>".resurrection_nav_label(holidayize(soap($target['bio']),'output'))."</blockquote>" : "")
+	  .($more !== "" ? "<div class='rz-person-more'>$more</div>" : "")."</div></div>");
 
-  if ($target['bio']>"")
-	  output("`^Bio: `@`n%s`n",soap($target['bio']));
+  // What to do: a letter, then what a module offers (the Crier's Board's Follow and Block). Nothing of the game's own on one's own page.
+  $send = $mine ? "" : "<a href='mail.php?op=write&amp;to={$target['login']}' class='".resurrection_button_class(true)."' target='_blank'".resurrection_popup_attributes().">".resurrection_plain_text(translate_inline("Send Mail"))."</a>";
+  $acts = resurrection_village_heard(static function () use ($target): void { modulehook("bioactions", $target); });
+  if ($send.$acts !== "") rawoutput("<div class='rz-person-acts'>$send$acts</div>");
 
-  modulehook("bioinfo", $target);
+  // The numbers: the game's, a module's, then the rest of the game's. The title is one only when the name does not begin with it.
+  $facts = array(array(translate_inline("Dragon kills"), number_format((int)$target['dragonkills'])));
+  foreach ($numbers as $number) $facts[] = array($number['label'], $number['value']);
+  $facts[] = array(translate_inline("Resurrections"), number_format((int)$target['resurrections']));
+  $facts[] = array(translate_inline("Mount"), $mount['mountname']);
+  $facts[] = array(translate_inline("Gender"), $genders[$target['sex']]);
+  $title = trim(full_sanitize((string)$target['title']));
+  if ($title !== "" && !str_starts_with($name." ", $title." ")) $facts[] = array(translate_inline("Title"), $title);
+  $html = "";
+  foreach ($facts as list($label, $value)) $html .= "<div><dt>".resurrection_plain_text($label)."</dt><dd>".resurrection_plain_text($value)."</dd></div>";
+  rawoutput("<dl class='rz-facts'>$html</dl>");
+  if ($lines !== "") rawoutput("<div class='rz-person-lines'>$lines</div>");
 
-  output("`n`^Recent accomplishments (and defeats) of %s`^",$target['name']);
+  rawoutput("<h2>".resurrection_plain_text(sprintf_translate("Recent Accomplishments (and Defeats) of %s", $name))."</h2>");
   $result = db_query("SELECT * FROM " . db_prefix("news") . " WHERE accountid=? ORDER BY newsdate DESC,newsid ASC LIMIT 100", true, [(int)$target['acctid']]);
 
   $odate="";
+  $html = "";
+  // The two days with a name, in relativedate()'s words.
+  $days = array(date("Y-m-d")=>translate_inline("Today", "datetime"), date("Y-m-d", strtotime("-1 day"))=>translate_inline("Yesterday", "datetime"));
   tlschema("news");
   while ($row = db_fetch_assoc($result)) {
 	  // A stored line whose arguments fail the schema is skipped.
@@ -132,20 +157,20 @@ if ($target = db_fetch_assoc($result)) {
 			  array_push($arguments, $val);
 		  }
 		  $news = call_user_func_array("sprintf_translate", $arguments);
-		  rawoutput(tlbutton_clear());
 	  } else {
 		  $news = translate_inline($row['newstext']);
-		  rawoutput(tlbutton_clear());
 	  }
+	  $button = tlbutton_clear();
 	  tlschema();
+	  $day = "";
 	  if ($odate!=$row['newsdate']){
-		  output_notl("`n`b`@%s`0`b`n",
-				  date("D, M d", strtotime($row['newsdate'])));
+		  $day = $days[date("Y-m-d", strtotime($row['newsdate']))] ?? date("D, M d", strtotime($row['newsdate']));
 		  $odate=$row['newsdate'];
 	  }
-	  output_notl("`@$news`0`n");
+	  $html .= "<li><span class='rz-lately-day'>".resurrection_plain_text($day)."</span><span>$button".resurrection_nav_label(holidayize((string)$news,'output'))."</span></li>";
   }
   tlschema();
+  rawoutput($html === "" ? "<p class='rz-people-note'>".resurrection_plain_text(translate_inline("Nothing yet."))."</p>" : "<ol class='rz-lately'>$html</ol>");
 
   tlschema("nav");
   addnav("Return");

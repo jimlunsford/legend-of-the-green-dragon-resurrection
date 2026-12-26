@@ -49,6 +49,22 @@ function reltime($date,$short=true){
 	return $o;
 }
 
+/**
+ * How long ago something was, as one number (maintenance task 55): "9m", "1h" or "3d", in whole minutes, hours or days,
+ * rounded down; under a minute, and for a time ahead of the clock, "just now". The letters are reltime()'s, so that a
+ * host's translation of them is found. $words takes the words this page uses, for a script that says the same later on.
+ *
+ * @param array{now: string, m: string, h: string, d: string}|null $words
+ */
+function resurrection_ago(int $date, ?int $now = null, ?array &$words = null): string {
+	$words = translate_inline(array("now"=>"just now", "m"=>"m", "h"=>"h", "d"=>"d"), "datetime");
+	$seconds = ($now ?? time()) - $date;
+	foreach (array("d"=>86400, "h"=>3600, "m"=>60) as $letter=>$length) {
+		if ($seconds >= $length) return intdiv($seconds, $length).$words[$letter];
+	}
+	return $words["now"];
+}
+
 function relativedate($indate){
     if ($indate === null || $indate === "") { return translate_inline("Never", "datetime"); }
 	$laston = round((strtotime("now")-strtotime($indate)) / 86400,0) . " days";

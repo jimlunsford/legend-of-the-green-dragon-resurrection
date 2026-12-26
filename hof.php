@@ -11,6 +11,7 @@ require_once __DIR__ . '/src/autoload.php';
 require_once("common.php");
 require_once("lib/http.php");
 require_once("lib/villagenav.php");
+require_once("lib/player_row.php");
 
 tlschema("hof");
 
@@ -20,7 +21,6 @@ $standardwhere = "(locked=0 AND (superuser & $superusermask) = 0)";
 page_header("Hall of Fame");
 checkday();
 
-addnav("Other");
 villagenav();
 $playersperpage = 50;
 
@@ -46,208 +46,148 @@ if ($op == "kills") {
 }
 $result = db_query($sql.$extra);
 $row = db_fetch_assoc($result);
-$totalplayers = $row['c'];
+$totalplayers = (int)$row['c'];
 
-if ($page == 0) $page = 1;
-$pageoffset = $page;
-if ($pageoffset > 0) $pageoffset--;
-$pageoffset *= $playersperpage;
+// A page after the last one is the last one.
+$page = min(max(1, $page), max(1, (int)ceil($totalplayers / $playersperpage)));
+$pageoffset = ($page-1)*$playersperpage;
 $from = $pageoffset+1;
-$to = min($pageoffset+$playersperpage, $totalplayers);
 $limit = "?,?";
 $limitparams = array($pageoffset, $playersperpage);
 
-addnav("Warrior Rankings");
-addnav("Dragon Kills", "hof.php?op=kills&subop=$subop&page=1");
-addnav("Gold", "hof.php?op=money&subop=$subop&page=1");
-addnav("Gems", "hof.php?op=gems&subop=$subop&page=1");
-addnav("Charm", "hof.php?op=charm&subop=$subop&page=1");
-addnav("Toughness", "hof.php?op=tough&subop=$subop&page=1");
-addnav("Resurrections", "hof.php?op=resurrects&subop=$subop&page=1");
-addnav("Dragon Kill Speed", "hof.php?op=days&subop=$subop&page=1");
-addnav("Sorting");
-addnav("Best", "hof.php?op=$op&subop=most&page=$page");
-addnav("Worst", "hof.php?op=$op&subop=least&page=$page");
-if ($totalplayers > $playersperpage) {
-	addnav("Pages");
-	for($i = 0; $i < $totalplayers; $i+= $playersperpage) {
-		$pnum = ($i/$playersperpage+1);
-		$min = ($i+1);
-		$max = min($i+$playersperpage,$totalplayers);
-		if ($page == $pnum) {
-			addnav(array("`b`#Page %s`0 (%s-%s)`b", $pnum, $min, $max), "hof.php?op=$op&subop=$subop&page=$pnum");
-		} else {
-			addnav(array("Page %s (%s-%s)", $pnum, $min, $max), "hof.php?op=$op&subop=$subop&page=$pnum");
-		}
-	}
+/** The seven rankings by the names their links had (maintenance task 57: one list to pick from, in place of nine links). */
+$rankings = array("kills"=>"Dragon Kills", "money"=>"Gold", "gems"=>"Gems", "charm"=>"Charm", "tough"=>"Toughness", "resurrects"=>"Resurrections", "days"=>"Dragon Kill Speed");
+
+/** A number's place in words, "7th", its four endings translated. */
+function resurrection_hof_place(int $place): string {
+	$ways = translate_inline(array("%sth", "%sst", "%snd", "%srd"));
+	$end = in_array($place % 100, array(11, 12, 13), true) ? 0 : $place % 10;
+	return (string)\Resurrection\Compatibility\LegacySprintf::format($ways[$end] ?? $ways[0], array(number_format($place)));
 }
 
-function display_table($title, $sql, $none=false, $foot=false,
-		$data_header=false, $tag=false, $translate=false)
-{
-	global $session, $from, $to, $page, $playersperpage, $totalplayers, $limitparams;
+// The best first, or the worst; the fewest days are the best.
+$order = ($subop == "least") === ($op == "days") ? "DESC" : "ASC";
 
-	$title = translate_inline($title);
-	if ($foot !== false) $foot = translate_inline($foot);
-	if ($none !== false) $none = translate_inline($none);
-	else $none = translate_inline("No players found.");
-	if ($data_header !== false) {
-		$data_header = translate_inline($data_header);
-		reset ($data_header);
-	}
-	if ($tag !== false) $tag = translate_inline($tag);
-	$rank = translate_inline("Rank");
-	$name = translate_inline("Name");
-
-	if ($totalplayers > $playersperpage) {
-		output("`c`b`^%s`0`b `7(Page %s: %s-%s of %s)`0`c`n", $title, $page, $from, $to, $totalplayers);
-	} else {
-		output("`c`b`^%s`0`b`c`n", $title);
-	}
-	// The list fits a phone's width (Phase 6 task 9).
-	rawoutput("<table cellspacing='0' cellpadding='2' align='center' class='rz-fit'>");
-	rawoutput("<tr class='trhead'>");
-	output_notl("<td>`b$rank`b</td><td>`b$name`b</td>", true);
-	if ($data_header !== false) {
-		for ($i = 0; $i < count($data_header); $i++) {
-			output_notl("<td>`b{$data_header[$i]}`b</td>", true);
-		}
-	}
-	$result = db_query($sql, true, $limitparams);
-	if (db_num_rows($result)==0){
-		$size = ($data_header === false) ? 2 : 2+count($data_header);
-		output_notl("<tr class='trlight'><td colspan='$size' align='center'>`&$none`0</td></tr>",true);
-	} else {
-		$i=-1;
-		while ($row = db_fetch_assoc($result)) {
-			$i++;
-			if ($row['name']==$session['user']['name']){
-				rawoutput("<tr class='hilight'>");
-			} else {
-				rawoutput("<tr class='".($i%2?"trlight":"trdark")."'>");
-			}
-			// The name as text, its codes rendered and its HTML escaped (Phase 6 task 28; 1.1.2 printed it as HTML).
-			output_notl("<td>%s</td><td>`&%s`0</td>",($i+$from), resurrection_appoencode_closed((string)$row['name']), true);
-			if ($data_header !== false) {
-				for ($j = 0; $j < count($data_header); $j++) {
-					$id = "data" . ($j+1);
-					$val = $row[$id];
-					if (isset($translate[$id]) &&
-							$translate[$id] == 1 && !is_numeric($val)) {
-						$val = translate_inline($val);
-					}
-					if ($tag !== false) $val = $val . " " . $tag[$j];
-					output_notl("<td align='right'>%s</td>", $val, true);
-				}
-			}
-			rawoutput("</tr>");
-		}
-	}
-	rawoutput("</table>");
-	if ($foot !== false) output_notl("`n`c%s`c", $foot);
-}
-
-if ($op=="days") {
-	if ($subop == "least") {
-		$order = "DESC";
-		$meop = ">=";
-	}else{
-		$order = "ASC";
-		$meop = "<=";
-	}
-} else {
-	if ($subop == "least") {
-		$order = "ASC";
-		$meop = "<=";
-	}else{
-		$order = "DESC";
-		$meop = ">=";
-	}
-}
-
-
-$sexsel = "IF(sex,'`%Female`0','`!Male`0')";
-$racesel = "IF(race!='0' and race!='',race,'".RACE_UNKNOWN."')";
-
+// What each ranking orders by. Its list and the player's own place in it go by the same order, so that they agree.
+$by = array("kills"=>"dragonkills", "gems"=>"gems", "charm"=>"charm", "tough"=>"maxhitpoints", "resurrects"=>"resurrections", "days"=>"bestdragonage");
+$foot = false;
+$none = "No players found.";
+// Every row has the portrait and the page it leads to; the numbers are read only for a ranking that shows them.
+$columns = "acctid, name, race";
 if ($op=="money"){
-	$sql = "SELECT name,(CAST(gold as signed)+goldinbank+round((((rand()*10)-5)/100)*(CAST(gold as signed)+goldinbank))) AS data1 FROM " . db_prefix("accounts") . " WHERE $standardwhere ORDER BY data1 $order, level $order, experience $order, acctid $order LIMIT $limit";
-	$me = "SELECT count(acctid) AS count FROM ".db_prefix("accounts")." WHERE $standardwhere AND (goldinbank+CAST(gold as signed)+round((((rand()*10)-5)/100)*(goldinbank+CAST(gold as signed)))) $meop ".($session['user']['goldinbank'] + $session['user']['gold']);
+	$columns .= ", (CAST(gold as signed)+goldinbank+round((((rand()*10)-5)/100)*(CAST(gold as signed)+goldinbank))) AS worth";
 	$adverb = "richest";
 	if ($subop == "least") $adverb = "poorest";
 	$title = "The $adverb warriors in the land";
 	$foot = "(Gold Amount is accurate to +/- 5%)";
-	$headers = array("Estimated Gold");
-	$tags = array("gold");
-	$table = array($title, $sql, false, $foot, $headers, $tags);
 } elseif ($op == "gems") {
-	$sql = "SELECT name FROM ". db_prefix("accounts") . " WHERE $standardwhere ORDER BY gems $order, level $order, experience $order, acctid $order LIMIT $limit";
-	$me = "SELECT count(acctid) AS count FROM ".db_prefix("accounts")." WHERE $standardwhere AND gems $meop {$session['user']['gems']}";
+	$columns .= ", level";
 	if ($subop == "least") $adverb = "least";
 	else $adverb = "most";
 	$title = "The warriors with the $adverb gems in the land";
-	$table = array($title, $sql);
 } elseif ($op=="charm"){
-	$sql = "SELECT name,$sexsel AS data1, $racesel AS data2 FROM " . db_prefix("accounts") . " WHERE $standardwhere ORDER BY charm $order, level $order, experience $order, acctid $order LIMIT $limit";
-	$me = "SELECT count(acctid) AS count FROM ".db_prefix("accounts")." WHERE $standardwhere AND charm $meop {$session['user']['charm']}";
+	$columns .= ", sex";
 	$adverb = "most beautiful";
 	if ($subop == "least") $adverb = "ugliest";
 	$title = "The $adverb warriors in the land.";
-	$headers = array("Gender", "Race");
-	$translate = array("data1"=>1, "data2"=>1);
-	$table = array($title, $sql, false, false, $headers, false, $translate);
 } elseif ($op=="tough"){
-	$sql = "SELECT name,level AS data2 , $racesel as data1 FROM " . db_prefix("accounts") . " WHERE $standardwhere ORDER BY maxhitpoints $order, level $order, experience $order, acctid $order LIMIT $limit";
-	$me = "SELECT count(acctid) AS count FROM ".db_prefix("accounts")." WHERE $standardwhere AND maxhitpoints $meop {$session['user']['maxhitpoints']}";
+	$columns .= ", level";
 	$adverb = "toughest";
 	if ($subop == "least") $adverb = "wimpiest";
 	$title = "The $adverb warriors in the land";
-	$headers = array("Race", "Level");
-	$translate = array("data1"=>1);
-	$table = array($title, $sql, false, false, $headers, false, $translate);
 } elseif ($op=="resurrects"){
-	$sql = "SELECT name,level AS data1 FROM " . db_prefix("accounts") . " WHERE $standardwhere ORDER BY resurrections $order, level $order, experience $order, acctid $order LIMIT $limit";
-	$me = "SELECT count(acctid) AS count FROM ".db_prefix("accounts")." WHERE $standardwhere AND resurrections $meop {$session['user']['resurrections']}";
+	$columns .= ", level";
 	$adverb = "most suicidal";
 	if ($subop == "least") $adverb = "least suicidal";
 	$title = "The $adverb warriors in the land";
-	$headers = array("Level");
-	$table = array($title, $sql, false, false, $headers, false);
 } elseif ($op=="days") {
-	// Bound: the translated text is stored translator text, which 1.1.2 pasted in quoted. Cast, so that the server
-	// does not take the parameter for a number from the other branch.
-	$unk = translate_inline("Unknown");
-	$limitparams = array_merge(array($unk), $limitparams);
-	$sql = "SELECT name, IF(bestdragonage,bestdragonage,CAST(? AS CHAR)) AS data1 FROM " . db_prefix("accounts") . " WHERE $standardwhere $extra ORDER BY bestdragonage $order, level $order, experience $order, acctid $order LIMIT $limit";
-	$me = "SELECT count(acctid) AS count FROM ".db_prefix("accounts")." WHERE $standardwhere $extra AND bestdragonage $meop {$session['user']['bestdragonage']}";
+	$columns .= ", bestdragonage";
 	$adverb = "fastest";
 	if ($subop == "least") $adverb = "slowest";
 	$title = "Heroes with the $adverb dragon kills in the land";
-	$headers = array("Best Days");
 	$none = "There are no heroes in the land.";
-	$table = array($title, $sql, $none, false, $headers, false);
 } else {
-	$unk = translate_inline("Unknown");
-	$limitparams = array_merge(array($unk, $unk), $limitparams);
-	$sql = "SELECT name,dragonkills AS data1,level AS data2,'&nbsp;' AS data3, IF(dragonage,dragonage,CAST(? AS CHAR)) AS data4, '&nbsp;' AS data5, IF(bestdragonage,bestdragonage,CAST(? AS CHAR)) AS data6 FROM " . db_prefix("accounts") . " WHERE $standardwhere $extra ORDER BY dragonkills $order,level $order,experience $order, acctid $order LIMIT $limit";
-	if ($session['user']['dragonkills']>0) $me = "SELECT count(acctid) AS count FROM ".db_prefix("accounts")." WHERE $standardwhere $extra AND dragonkills $meop {$session['user']['dragonkills']}";
+	$columns .= ", dragonkills, level, dragonage, bestdragonage";
 	$adverb = "most";
 	if ($subop == "least") $adverb = "least";
 	$title = "Heroes with the $adverb dragon kills in the land";
-	$headers = array("Kills", "Level", "&nbsp;", "Days", "&nbsp;", "Best Days");
 	$none = "There are no heroes in the land.";
-	$table = array($title, $sql, $none, false, $headers, false);
 }
+$first = $by[$op] ?? "worth";
+$ranked = db_query("SELECT $columns FROM " . db_prefix("accounts") . " WHERE $standardwhere$extra ORDER BY $first $order, level $order, experience $order, acctid $order LIMIT $limit", true, $limitparams);
 
-if (isset($table) && is_array($table)){
-	call_user_func_array("display_table",$table);
-	if (isset($me) && $me>"" && $totalplayers){
-		$meresult = db_query($me);
-		$row = db_fetch_assoc($meresult);
-		$pct = round(100*$row['count']/$totalplayers, 0);
-		if ($pct < 1) $pct = 1;
-		output("`c`7You rank within around the top `&%s`7%% in this listing.`0`c",$pct);
+// The ranking to show: a form with GET, whose addresses are the ones its links had, each of them allowed.
+$options = "";
+foreach ($rankings as $which => $words) {
+	addnav("", "hof.php?op=$which&subop=$subop&page=1");
+	$options .= "<option value='$which'".($which === $op ? " selected" : "").">".resurrection_plain_text(translate_inline($words))."</option>";
+}
+rawoutput("<form action='hof.php' method='GET' class='rz-find'><div class='rz-field'><label for='rz-hof-by'>".resurrection_plain_text(translate_inline("Ranked by"))."</label><select name='op' id='rz-hof-by'>$options</select></div>"
+	."<input type='hidden' name='subop' value='$subop'><input type='hidden' name='page' value='1'><button type='submit' class='button'>".resurrection_plain_text(translate_inline("Show"))."</button></form>");
+rawoutput("<p class='rz-lead rz-fame-line'>".resurrection_plain_text(translate_inline($title))."</p>");
+
+$rows = array();
+$mine = 0;
+$i = $from;
+// A name leads to that player's page, whose way back is this page of this ranking (resurrection_bio_return()).
+$ret = urlencode("hof.php?op=$op&subop=$subop&page=$page");
+$unknown = translate_inline("Unknown");
+while ($row = db_fetch_assoc($ranked)) {
+	if (resurrection_player_is_me((int)$row['acctid'])) $mine = $i;
+	switch ($op) {
+	case "money":
+		$line = array(number_format((float)$row['worth'])." ".translate_inline("gold"));
+		break;
+	case "charm":
+		$line = array(translate_inline($row['sex'] ? "Female" : "Male"), resurrection_player_race($row['race']));
+		break;
+	case "resurrects":
+		$line = array(resurrection_player_level($row['level']));
+		break;
+	case "days":
+		$line = array(translate_inline("Best Days").": ".($row['bestdragonage'] ?: $unknown));
+		break;
+	case "gems":
+	case "tough":
+		$line = array(resurrection_player_level($row['level'], $row['race']));
+		break;
+	default:
+		$line = array($row['dragonkills'] == 1 ? translate_inline("1 dragon kill") : sprintf_translate("%s dragon kills", number_format((int)$row['dragonkills'])),
+			resurrection_player_level($row['level']), translate_inline("Days").": ".($row['dragonage'] ?: $unknown), translate_inline("Best Days").": ".($row['bestdragonage'] ?: $unknown));
 	}
+	$rows[] = resurrection_player_row(array('acctid'=>$row['acctid'], 'name'=>$row['name'], 'race'=>$row['race'], 'line'=>$line, 'rank'=>$i,
+		'link'=>"bio.php?char=".$row['acctid']."&ret=$ret"));
+	$i++;
 }
 
+// The player's own place: the number the list gives them, on this page or another. None for one who is not in it.
+$listed = db_query("SELECT gold, goldinbank FROM ".db_prefix("accounts")." WHERE acctid=? AND $standardwhere$extra", true, array((int)$session['user']['acctid']));
+if ($mine === 0 && $listed !== array()) {
+	$before = $order === "DESC" ? ">" : "<";
+	if ($op=="money") {
+		// The others' gold is as near here as in the list, so that nobody's can be worked out from a place.
+		$worth = "(goldinbank+CAST(gold as signed)+round((((rand()*10)-5)/100)*(goldinbank+CAST(gold as signed))))";
+		$ahead = db_query("SELECT count(acctid) AS c FROM ".db_prefix("accounts")." WHERE $standardwhere AND acctid<>? AND $worth $before ?", true,
+			array((int)$session['user']['acctid'], (int)$listed[0]['gold'] + (int)$listed[0]['goldinbank']));
+	} else {
+		$ahead = db_query("SELECT count(acctid) AS c FROM ".db_prefix("accounts")." WHERE $standardwhere$extra AND ($first, level, experience, acctid) $before (SELECT $first, level, experience, acctid FROM ".db_prefix("accounts")." WHERE acctid=?)", true,
+			array((int)$session['user']['acctid']));
+	}
+	$mine = (int)$ahead[0]['c'] + 1;
+}
+if ($listed !== array()) {
+	$said = sprintf_translate($op=="money" ? "You're around `b%s of %s`b." : "You're `b%s of %s`b.", resurrection_hof_place($mine), number_format($totalplayers));
+	rawoutput("<p class='rz-lead rz-fame-mine'>".resurrection_appoencode_closed($said)."</p>");
+}
+rawoutput(tlbutton_clear());
+rawoutput($rows === array() ? "<p class='rz-people-note'>".resurrection_plain_text(translate_inline($none))."</p>" : resurrection_player_rows($rows, $from));
+if ($foot !== false) rawoutput("<p class='rz-people-note'>".resurrection_plain_text(translate_inline($foot))."</p>");
+$links = array();
+if ($page > 1) $links[] = array("hof.php?op=$op&subop=$subop&page=".($page-1), sprintf_translate("Previous %s", $playersperpage));
+if ($page * $playersperpage < $totalplayers) $links[] = array("hof.php?op=$op&subop=$subop&page=".($page+1), sprintf_translate("Next %s", $playersperpage));
+// The same page of the other end's list, as "Best" and "Worst" led there.
+$links[] = $subop == "least" ? array("hof.php?op=$op&subop=most&page=$page", translate_inline("From the Top")) : array("hof.php?op=$op&subop=least&page=$page", translate_inline("From the Bottom"));
+rawoutput(tlbutton_clear());
+rawoutput(resurrection_player_links($links));
 page_footer();
 ?>

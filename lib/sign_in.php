@@ -49,6 +49,9 @@ function resurrection_sign_in(#[\SensitiveParameter] array $account): never {
     unset($_SESSION['actions']);
     $_SESSION['kept_page_reissue'] = true;
     $_SESSION['auth_version'] = $version;
+    // The player's last page before this sign-in (Maintenance task 55), in the clock of a comment's date, for as long as this
+    // session lasts: where the talk says "New since you were here" (resurrection_comment_since(), lib/commentary.php).
+    $_SESSION['last_visit'] = $account['laston'];
     unset($account['password']);
     $session['user'] = $account;
     $baseaccount = $account;

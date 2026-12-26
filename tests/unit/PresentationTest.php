@@ -22,7 +22,7 @@ final class PresentationTest extends TestCase
     private const string RESURRECTION = "<div class='rz-center'>A centered line</div><div class='rz-float-right'>Right</div>"
         . "<div class='rz-float-left'>Left</div> <span class='colDkGreen'>Green</span> <b>Bold</b>";
     /** Every entry of resurrection_presentation(). */
-    private const array KEYS = ['grid', 'grid-fit', 'inline-form', 'inline-form-dq', 'inline-form-flush', 'link-button', 'shop-button', 'larger',
+    private const array KEYS = ['grid', 'grid-fit', 'inline-form', 'inline-form-dq', 'inline-form-flush', 'link-button', 'larger',
         'larger-end', 'violet', 'grey', 'white', 'gold', 'warning', 'typed', 'pre-wrap', 'indent', 'clan-motd', 'clan-textarea',
         'plain-link', 'danger-cell'];
 
@@ -50,6 +50,8 @@ final class PresentationTest extends TestCase
         // The same before a template is loaded; an unknown key is nothing.
         self::assertSame($new, $this->table($this->run_(false, $code)));
         self::assertSame('', $this->run_(true, 'echo resurrection_presentation("no-such-entry");'));
+        // The shops' link button went with its style (maintenance task 58): nothing draws an item as a link now.
+        self::assertSame('', $this->run_(true, 'echo resurrection_presentation("shop-button");'));
     }
 
     /** @return array<string, string> */

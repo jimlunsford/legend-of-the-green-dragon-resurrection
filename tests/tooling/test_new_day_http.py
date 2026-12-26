@@ -506,6 +506,50 @@ class NewDayHttpTests(unittest.TestCase):
         self.press(client, self.get(client, 'Choose Your Specialty', ramius), 'setspecialty', 'MP', ramius)
         self.assertEqual((11, YESTERDAY), tuple(f(self.stored(client.acctid)['account'][k]) for f, k in ((int, 'age'), (str, 'lastnewday'))))
 
+    # Dragon Points, and fewer kills than points --------------------------------------------------------------------------
+
+    def test_more_dragon_points_spent_than_dragons_killed(self):
+        """Staff can set a player's Dragon kills under the points the player has spent. Nothing is left to spend then, so nothing is asked:
+        the day begins, from the village and by Ramius, and the points stay, as in 1.1.2 (maintenance task 84)."""
+        ramius, points = 'newday.php?resurrection=true', 'a:3:{i:0;s:2:"at";i:1;s:2:"hp";i:2;s:2:"ff";}'
+        kept = lambda client: tuple(str(self.stored(client.acctid)['account'][name]) for name in ('dragonkills', 'dragonpoints', 'attack', 'maxhitpoints', 'age', 'alive'))  # noqa: E731
+        for kills in (0, 2, 3):
+            with self.subTest(kills=kills):
+                client = self.later(f'NewdayFewer{kills}', dragonkills=kills, dragonpoints=points, attack=16)
+                self.allow(client.acctid, 'village.php')
+                status, headers, _ = client.request('village.php')
+                self.assertEqual((302, 'newday.php'), (status, headers['Location'].split('?')[0]))
+                body = self.begin(client)
+                self.assertEqual((str(kills), points, '16', '96', '12', '1'), kept(client))
+                # What a point gives every day it gives still.
+                self.assertIn('1 from dragon points', self.rows(body)['forest fights'][1])
+                self.assertEqual(200, client.request(self.way(body, 'Go On to Degolburg', 'village.php'))[0])
+                client = self.later(f'NewdayFewerDead{kills}', dragonkills=kills, dragonpoints=points, attack=16, alive=0, hitpoints=0, deathpower=150, soulpoints=90, lastnewday=self.day)
+                self.allow(client.acctid, ramius)
+                status, _, body = client.request(ramius)
+                self.assertEqual(200, status, text(body)[:600])
+                self.assertNotIn('dragon points', said(body).lower())
+                self.allow(client.acctid, ramius)
+                status, _, body = client.request(*self.form(body, 'resurrection', 'ramius'))
+                self.assertEqual(200, status, text(body)[:600])
+                self.assertIn('Resurrected!', said(body))
+                self.assertEqual((str(kills), points, '16', '96', '12', '1'), kept(client))
+        # One kill more than there are points: the question is back, for one, and the day waits for its answer.
+        client = self.later('NewdayFewerNoMore', dragonkills=4, dragonpoints=points, attack=16)
+        body = self.get(client, 'Dragon Points')
+        self.assertIn('You have 1 unspent dragon points.', said(body))
+        self.assertEqual(4, body.count('name="allocation" value="single"'))
+        status, _, body = client.request(*self.form(body, 'type', 'de'))
+        self.assertEqual(200, status, text(body)[:600])
+        spent = 'a:4:{i:0;s:2:"at";i:1;s:2:"hp";i:2;s:2:"ff";i:3;s:2:"de";}'
+        self.assertEqual(('4', spent, '16', '96', '11', '1'), kept(client))
+        self.allow(client.acctid, 'newday.php')
+        self.begin(client)
+        self.assertEqual(('4', spent, '16', '96', '12', '1'), kept(client))
+        # A character with no race yet is asked for one, not for points.
+        client = self.player('NewdayFewerNoRace', dragonkills=1, dragonpoints='a:2:{i:0;s:2:"hp";i:1;s:2:"at";}')
+        self.get(client, 'Choose Your Race')
+
     # Every new day ------------------------------------------------------------------------------------------------------
 
     def test_a_day_waiting_and_its_letters(self):

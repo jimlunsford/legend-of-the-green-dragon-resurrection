@@ -49,8 +49,10 @@ def page_navs(body):
     out has no menu: that link, beside the title, is then the page's one nav. With a menu the way out beside the title is
     one of the menu's rows, the same address, so it is no second nav, and that is checked here. Since maintenance task 48 a
     refusal's way out is the small page's wide button, once, and never also beside the title or in the menu; since
-    maintenance task 51 a day's page has its way on as its gold button, held the same way."""
+    maintenance task 51 a day's page has its way on as its gold button, held the same way. Since maintenance task 56 the
+    village's are its map's, in the map's order."""
     rows = [html.unescape(link) for link in re.findall(r'<a href="([^"#]+)"[^>]*class="rz-navitem nav"', body)]
+    rows += [html.unescape(link) for link in re.findall(r'<a (?:class="[^"]*" )?href="([^"#]+)"', ''.join(re.findall(r'<nav class="rz-map".*?</nav>', body, re.S)))]
     ways = [html.unescape(link) for link in re.findall(r'<a class="rz-wayout" href="([^"#]+)"', body)]
     wide = [html.unescape(link) for link in re.findall(r'<div class="rz-(?:next|daybar)"><a href="([^"#]+)"[^>]* class="button rz-button-primary(?: rz-button-big)?">', body)]
     if wide:
@@ -1093,7 +1095,8 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
             # Two separately rendered tabs each have a valid intent. Exactly one wins.
             f['prepare']();first,_=f['forms']();second,_=f['forms']();self.assertEqual(200,f['request'](data=first['hp'])[0]);after=f['state']()
             self.assertEqual(409,f['request'](data=second['at'])[0]);self.assertEqual(after,f['state']())
-            for encoded in ['broken','b:0;',f['encode'](['hp','at']),f['encode']([None]),f['encode']([1]),f['encode']([[]]),f['encode']({'bad':'hp'})]:
+            # More points than kills is no broken history (maintenance task 84): test_new_day_http.py has it.
+            for encoded in ['broken','b:0;',f['encode']([None]),f['encode']([1]),f['encode']([[]]),f['encode']({'bad':'hp'})]:
                 f['prepare'](dragonpoints=encoded);before=f['state']()
                 status,body=f['request']();self.assertEqual(409,status,body[:1000]);self.assertEqual(before,f['state']())
                 self.assertNotIn('name="setrace"',body)
@@ -1302,6 +1305,10 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             # Permit transport through the legacy nav filter only for negative tests, so
             # the new business boundary must itself reject a forged or replayed action.
             self._security_allow(player,path); return call(path,data)
+        def used():
+            # Maintenance task 61: a second visit is her page or his with 1.1.2's line and nothing to press, not a refusal.
+            status,body=adversarial(url);self.assertEqual(200,status,body[:1500])
+            self.assertIn('You think you had better not push your luck with',body);self.assertNotIn('name="action_token"',body)
         def forms():
             # Enter via the real Inn link and submit the real rendered form. Neither
             # Lovers entry nor its valid POST receives fixture navigation authorization.
@@ -1342,7 +1349,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                                 self.assertEqual(choice==7 and positive,'lover' in account['bufflist'])
                                 self.assertIn(adversarial(url,data)[0],[409]); self.assertEqual(saved,state())
                                 self.assertEqual(409,adversarial(url,available[0 if choice!=1 else 1])[0]); self.assertEqual(saved,state())
-                                self.assertEqual(409,adversarial(url)[0]); self.assertEqual(saved,state())
+                                used(); self.assertEqual(saved,state())
                     # Married visit historically has no choice, and both +/- charm outcomes.
                     for rng,delta in [(0,-1),(1,1)]:
                         setup(sex,10,4294967295); seed(rng)
@@ -1351,6 +1358,11 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                         saved=state(); self.assertEqual(10+delta,int(saved[0]['charm']))
                         self.assertEqual(delta==1,'lover' in saved[0]['bufflist']); self.assertEqual([{'value':'1'}],saved[1])
                         self.assertEqual(409,adversarial(url,available[0])[0]); self.assertEqual(saved,state())
+                    # With no charm to lose (maintenance task 61; until then an error page, the database refusing charm
+                    # below 0): the visit counts, charm stays 0, and no point is said lost.
+                    setup(sex,0,4294967295); seed(0); available,_=forms()
+                    status,body=call(url,available[0]); self.assertEqual(200,status,body[:1500])
+                    saved=state(); self.assertEqual((0,[{'value':'1'}]),(int(saved[0]['charm']),saved[1])); self.assertNotIn('LOSE',body)
                     # Capped positive charm and exhaustion floors preserve old formulas.
                     for charm,turns,choice,expected_charm,expected_turns in [(30,10,1,30,10),(18,1,6,19,0),(18,0,6,19,0)]:
                         setup(sex,charm,turns=turns); seed(1); available,_=forms()
@@ -1403,7 +1415,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     available,_=forms(); self.assertEqual(200,call(url,available[choice-1])[0])
                 # Normal New Day resets availability; the previous day's form stays stale.
                 setup(); seed(1); available,_=forms(); old=available[1]
-                self.assertEqual(200,call(url,available[0])[0]); self.assertEqual(409,adversarial(url)[0])
+                self.assertEqual(200,call(url,available[0])[0]); used()
                 self.query('UPDATE accounts SET lasthit=? WHERE acctid=?',['2000-01-01 00:00:00',player])
                 self.assertEqual(200,self._advance_normal_day(adversarial,player)[0]); self.assertEqual([{'value':'0'}],state()[1])
                 self.assertEqual(409,adversarial(url,old)[0])
@@ -1716,7 +1728,8 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                 self.query("UPDATE accounts SET superuser=0,gems=100,race='Human',bufflist='a:0:{}' WHERE acctid=?",[player]); call=self._security_client()
                 potion='runmodule.php?module=cedrikspotions&op=gems'; _,body=request(potion)
                 purchase=html.unescape(re.search(r'<form action=[\'\"]([^\'\"]+)',body).group(1))
-                self.assertEqual(200,request(purchase,dict(self._security_fields(body),wish='5',gemcount='10'))[0])
+                # The box for more than one dose; each elixir's row has a form of its own (maintenance task 60).
+                self.assertEqual(200,request(purchase,dict(self._security_fields(body,purchase),wish='5',gemcount='10'))[0])
                 actual=self.query('SELECT gems,bufflist FROM accounts WHERE acctid=?',[player])[0]
                 self.assertEqual('95',actual['gems']); self.assertIn('s:6:"rounds";i:5;',actual['bufflist'])
             finally:
@@ -1891,7 +1904,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         # Phase 6 task 8 (S5; PHASE6-RC-READINESS-20261106.md, 6.5 and 6.6), as each page renders: every control a player
         # fills in has a label; every radio button and checkbox sits inside its label (the stylesheet's 44px tap target);
         # the write-mail icon links carry rz-tap and the module list's links sit in an rz-tap-wrap span; each affordable
-        # shop item is a button.rz-shop-link. The sizes themselves are measured in a browser
+        # shop item has a button in its row. The sizes themselves are measured in a browser
         # (docs/history/phase-6/PHASE6-TASK8-20261112.md); test_ui_forms.StylesheetTest.test_tap_targets holds the rules.
         class Content(HTMLParser):
             def __init__(self):
@@ -1929,14 +1942,13 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         def request(url,fields=None): self._security_allow(player,url); return call(url,fields)
         try:
             pages={}
-            for url in ['list.php','bio.php?char=FixtureAdmin','weapons.php','armor.php','about.php?op=listmodules',
+            for url in ['list.php?page=1','bio.php?char=FixtureAdmin','weapons.php','armor.php','about.php?op=listmodules',
                         'runmodule.php?module=cedrikspotions&op=gems','runmodule.php?module=dag&op=addbounty']:
                 status,body=request(url); self.assertEqual(200,status,url+' '+body[:1500]); pages[url]=content(body)
-                # Maintenance task 46: the write-mail link holds the mail mark and nothing else, its address versioned.
+                # Maintenance task 57: a row's envelope names whom it writes to, and a player's page has a button (the mail mark until then).
                 if url.split('?')[0] in ('list.php','bio.php'):
-                    version=hashlib.sha256((ROOT/'assets/icons/mail.svg').read_bytes()).hexdigest()[:12]
-                    self.assertRegex(body,r'<a href="mail\.php\?op=write&to=[^"]+" class="rz-tap" target="_blank"[^>]*>\s*'
-                        +r"<img src='assets/icons/mail\.svg\?v="+version+r"' width='16' height='16' alt='Write Mail'></a>",url)
+                    self.assertRegex(body,{'list.php':r'<a class="rz-who-mail" href="mail\.php\?op=write&amp;to=[^"]+" target="_blank"[^>]* aria-label="Write to [^"]+"><svg [^>]*aria-hidden="true"',
+                        'bio.php':r"<a href='mail\.php\?op=write&amp;to=[^']+' class='button rz-button-primary' target='_blank'[^>]*>Send Mail</a>"}[url.split('?')[0]],url)
                     self.assertNotIn('newscroll',body,url)
             status,body=self._security_client(login=None)('create.php'); self.assertEqual(200,status,body[:1500]); pages['create.php']=content(body)
             self.query('UPDATE accounts SET superuser=? WHERE acctid=?',[64|2|65536,player])
@@ -1944,7 +1956,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             for url in ['runmodule.php?module=dag&manage=true&admin=true','companions.php?op=add','modules.php?cat='+urllib.parse.quote(category)]:
                 status,body=request(url); self.assertEqual(200,status,url+' '+body[:1500]); pages[url]=content(body)
             # Labels (6.5): the Warriors list's search, Cedrik's gem wish, Dag's player and admin bounty forms.
-            for url,names in [('list.php',{'name'}),('runmodule.php?module=cedrikspotions&op=gems',{'gemcount','wish'}),
+            for url,names in [('list.php?page=1',{'name'}),('runmodule.php?module=cedrikspotions&op=gems',{'gemcount','wish'}),
                               ('runmodule.php?module=dag&op=addbounty',{'contractname','amount'}),
                               ('runmodule.php?module=dag&manage=true&admin=true',{'setter','getter','target','s','d','contractname','amount'})]:
                 with self.subTest(url=url): self.assertTrue(names<={c['name'] for c in pages[url].controls},(url,pages[url].controls))
@@ -1955,22 +1967,23 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                              ('modules.php?cat='+urllib.parse.quote(category),'checkbox')]:
                 with self.subTest(url=url): self.assertTrue(any(c['type']==kind for c in pages[url].controls),url)
                 labelled(pages[url],url,choices_only=True)
-            # The small links (6.6): the write-mail icon, the module list's links. The module list's paragraph above the
+            # The small links (6.6): what writes to a player, the module list's links. The module list's paragraph above the
             # table (maintenance task 27) is running text: its two links sit in its sentences, as the about page's do
             # (tests/browser/tap_targets.py, EXEMPT), and are the only links it holds.
             running={'about.php?op=listmodules':['https://phoenix233.com','https://jimlunsford.com']}
-            for url,prefix in [('list.php','mail.php?op=write'),('bio.php?char=FixtureAdmin','mail.php?op=write'),('about.php?op=listmodules','http')]:
+            for url,prefix in [('list.php?page=1','mail.php?op=write'),('bio.php?char=FixtureAdmin','mail.php?op=write'),('about.php?op=listmodules','http')]:
                 links=[(href,cls) for href,cls in pages[url].links if href.startswith(prefix) and href not in running.get(url,[])]
                 with self.subTest(url=url,running=True):
                     self.assertEqual(running.get(url,[]),[href for href,cls in pages[url].links if href in running.get(url,[])],url)
                 with self.subTest(url=url):
                     self.assertTrue(links,url)
-                    self.assertEqual([],[link for link in links if 'rz-tap' not in link[1].split()],url)
+                    # Each is 44px each way by its class (test_ui_forms.py): the envelope, the button, the marked link.
+                    self.assertEqual([],[link for link in links if not {'rz-tap','rz-who-mail','rz-button-primary'}&set(link[1].split())],url)
             # The shops' item buttons (6.6).
             for url in ['weapons.php','armor.php']:
                 with self.subTest(url=url):
                     self.assertTrue(pages[url].buttons,url)
-                    self.assertEqual({'rz-shop-link'},set(pages[url].buttons),url)
+                    self.assertEqual({'button'},set(pages[url].buttons),url)
         finally:
             self.query('UPDATE accounts SET superuser=?,gold=?,gems=?,level=?,alive=?,hitpoints=?,specialinc=?,allowednavs=? WHERE acctid=?',
                        [original['superuser'],original['gold'],original['gems'],original['level'],original['alive'],original['hitpoints'],original['specialinc'],original['allowednavs'],player])
@@ -2054,7 +2067,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         def buy():
             status,body=request(base); self.assertEqual(200,status,body[:1500])
             url=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)',body).group(1))
-            form=dict(self._security_fields(body),wish='5',gemcount='10',rounds='999',atkmod='999',race='Elf')
+            form=dict(self._security_fields(body,url),wish='5',gemcount='10',rounds='999',atkmod='999',race='Elf')
             return url,form,request(url,form)
         try:
             for key,value in {'random':0,'transcost':2,'transmuteturns':2,'atkmod':'.5','defmod':'.75','survive':1}.items(): setting(key,value)
@@ -3352,7 +3365,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                         # the camp, and keeps that page for the player in place of the camp's, as every framed refusal keeps
                         # its page; nothing else of the account is written.
                         after=snap(); self.assertEqual(before[0],after[0])
-                        self.assertIn('A Mercenary Camp',html.unescape(re.search(r'<title>([^<]*)',body).group(1)))
+                        self.assertEqual('Mercenary Camp',html.unescape(re.search(r'<title>([^<]*)',body).group(1)))
                         navs=page_navs(body)
                         self.assertEqual(['mercenarycamp.php'],[re.sub(r'[?&]c=[0-9a-z-]+$','',link) for link in navs],body[-3000:])
                         self.assertEqual('mercenarycamp.php',q('SELECT restorepage FROM accounts WHERE acctid=?',[player])[0]['restorepage'])
@@ -5071,7 +5084,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
         def buy(wish):
             base='runmodule.php?module=cedrikspotions&op=gems'; _,body=request(base)
             url=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)',body).group(1))
-            status,body=request(url,dict(self._security_fields(body),wish=str(wish),gemcount='10')); self.assertEqual(200,status,body[:1500])
+            status,body=request(url,dict(self._security_fields(body,url),wish=str(wish),gemcount='10')); self.assertEqual(200,status,body[:1500])
         try:
             for carry in [1,0]:
                 self.query('UPDATE accounts SET '+','.join(k+'=?' for k in original if k!='acctid')+' WHERE acctid=?',[*[v for k,v in original.items() if k!='acctid'],player])
@@ -6307,7 +6320,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             # Level 5: expense round(5*(10+ln 5))=58; the 5% bank fee makes 61.
             status,body=request('inn.php?op=room');self.assertEqual(200,status);self.assertIn('58',body);self.assertNotIn('pay=2',html.unescape(body))
             # GET only displays; a forced bank payment with an empty bank is refused, never driven negative.
-            status,body=request('inn.php?op=room&pay=2');self.assertEqual(200,status);self.assertIn("so that's how it is",html.unescape(body));self.assertNotIn('action_token',body)
+            # The bank's address shows the room (maintenance task 60), with his word for it and no bank button.
+            status,body=request('inn.php?op=room&pay=2');self.assertEqual(200,status);self.assertIn("so that's how it is",html.unescape(body));self.assertNotIn('inn.php?op=room&pay=2',html.unescape(body))
             self.assertEqual(400,request('inn.php?op=room&pay=3')[0]);self.assertEqual(before,state())
             q('UPDATE accounts SET goldinbank=1000 WHERE acctid=?',[player]);bank=self._security_fields(request('inn.php?op=room&pay=2')[1],'inn.php?op=room&pay=2')
             q('UPDATE accounts SET goldinbank=0 WHERE acctid=?',[player])
@@ -6380,9 +6394,12 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(403,request(bribe+'&type=gem&amt=1',{**form,'csrf_token':'0'*64})[0]);self.assertEqual(before,state());self.assertEqual(logged,logs())
             # Without a successful bribe, the services it unlocks are closed.
             for url in [switch,upstairs]: self.assertEqual(403,request(url)[0]);self.assertEqual(403,request(url,{'specialty':'MP'})[0])
-            # A short purse costs nothing and keeps 1.1.2's words.
-            f['setup'](gems=0);form=self._security_fields(request(bribe+'&type=gem&amt=1')[1],bribe+'&type=gem&amt=1')
-            status,body=request(bribe+'&type=gem&amt=1',form);self.assertEqual(200,status);self.assertIn("You don't have 1 gems!",html.unescape(body))
+            # A short purse costs nothing and keeps 1.1.2's words: the offer has no button (maintenance task 61), and its
+            # address answers with them; a button from a fuller purse, pressed now, is refused with them.
+            f['setup'](gems=10);full=self._security_fields(request(bribe+'&type=gem&amt=1')[1],bribe+'&type=gem&amt=1')
+            f['setup'](gems=0);status,body=request(bribe+'&type=gem&amt=1');self.assertEqual(200,status);self.assertIn("You don't have 1 gems!",html.unescape(body))
+            self.assertIn('stands there staring at you blankly',body);self.assertNotIn(f'action="{html.escape(bribe)}&amp;type=gem&amp;amt=1"',body)
+            status,body=request(bribe+'&type=gem&amt=1',full);self.assertEqual(409,status);self.assertIn("You don't have 1 gems!",html.unescape(body))
             self.assertIn('stands there staring at you blankly',body);self.assertEqual('0',state()['gems']);self.assertEqual(logged,logs())
             # Seeded outcomes: chance 90 (3 gems) answers, chance 30 (1 gem) does not; both are paid exactly once.
             f['setup'](gems=10)
@@ -6402,13 +6419,17 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             q('INSERT INTO module_userprefs(modulename,setting,userid,value) VALUES (?,?,?,?),(?,?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',
                 ['specialtydarkarts','skill',player,'7','specialtydarkarts','uses',player,'3']);prefs=q('SELECT modulename,setting,value FROM module_userprefs WHERE userid=? ORDER BY modulename,setting',[player])
             status,body=request(switch+'&specialty=XX');self.assertEqual(200,status);self.assertEqual('DA',state()['specialty'])
-            form=self._security_fields(body,switch)
+            # A form for each specialty but the player's own (maintenance task 61): this is the mystical powers'.
+            def mystic(page):
+                found=[part for url,part in re.findall(r'<form\b[^>]*action="([^"]+)"[^>]*>(.*?)</form>',page,re.S) if html.unescape(url)==switch and 'name="specialty" value="MP"' in part]
+                self.assertEqual(1,len(found),page[:2000]);return self._security_fields(found[0])
+            self.assertNotIn('name="specialty" value="DA"',body);form=mystic(body)
             for bad in [{'specialty':'XX'},{'specialty':''},{},{'specialty[]':'MP'},{'specialty':'MP','skill':'99'}]: self.assertEqual(400,request(switch,{**form,**bad})[0],bad)
             q("UPDATE modules SET active=0 WHERE modulename='specialtymysticpower'");self.assertEqual(400,request(switch,{**form,'specialty':'MP'})[0])
             q("UPDATE modules SET active=1 WHERE modulename='specialtymysticpower'");q("UPDATE accounts SET specialty='TS' WHERE acctid=?",[player])
             self.assertEqual(409,request(switch,{**form,'specialty':'MP'})[0]);self.assertEqual('TS',state()['specialty'])
             q("UPDATE accounts SET specialty='DA' WHERE acctid=?",[player])
-            form=self._security_fields(request(switch)[1],switch)
+            form=mystic(request(switch)[1])
             status,body=request(switch,{**form,'specialty':'MP'});self.assertEqual(200,status);self.assertIn("You're all set",html.unescape(body))
             # Only the selection changes; every specialty keeps its stored skill and uses.
             self.assertEqual('MP',state()['specialty']);self.assertEqual(prefs,q('SELECT modulename,setting,value FROM module_userprefs WHERE userid=? ORDER BY modulename,setting',[player]))
@@ -6770,6 +6791,10 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             for url in [deposit,withdraw,'bank.php?op=transfer3']:
                 self.assertEqual(200,request(url)[0],url);self.assertEqual(before,state(),url)
             form=lambda op,action:self._security_fields(request('bank.php?op='+op)[1],action)
+            # Maintenance task 59: the bank is one page, and its box's one token is Deposit's and Withdraw's.
+            def box():
+                body=request('bank.php?op=withdraw')[1];self.assertIn('formaction="bank.php?op=withdrawfinish"',body)
+                return self._security_fields(body,deposit)
             fields=form('deposit',deposit)
             self.assertEqual(403,request(deposit,{'action_token':fields['action_token'],'amount':'10'})[0])
             self.assertEqual(403,request(deposit,{**fields,'csrf_token':'0'*64,'amount':'10'})[0])
@@ -6785,9 +6810,9 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(409,request(deposit,{**fields,'amount':'10'})[0]);self.assertEqual(('450','300','0','0'),state())
             # Deposit all (empty or 0), withdraw, the bank refusal, withdraw all.
             self.assertEqual(200,request(deposit,{**form('deposit',deposit),'amount':''})[0]);self.assertEqual(('0','750','0','0'),state())
-            self.assertEqual(200,request(withdraw,{**form('withdraw',withdraw),'amount':'50'})[0]);self.assertEqual(('50','700','0','0'),state())
-            status,body=request(withdraw,{**form('withdraw',withdraw),'amount':'701'});self.assertIn('Not enough gold in the bank to withdraw',body);self.assertEqual(('50','700','0','0'),state())
-            self.assertEqual(200,request(withdraw,{**form('withdraw',withdraw),'amount':'0'})[0]);self.assertEqual(('750','0','0','0'),state())
+            self.assertEqual(200,request(withdraw,{**box(),'amount':'50'})[0]);self.assertEqual(('50','700','0','0'),state())
+            status,body=request(withdraw,{**box(),'amount':'701'});self.assertIn('Not enough gold in the bank to withdraw',body);self.assertEqual(('50','700','0','0'),state())
+            self.assertEqual(200,request(withdraw,{**box(),'amount':'0'})[0]);self.assertEqual(('750','0','0','0'),state())
             # Borrowing: level 5 x 20 = 100 in total, existing debt included; the balance is withdrawn first.
             setup(gold=0,goldinbank=30);status,body=request(withdraw,{**form('borrow',withdraw),'amount':'130','borrow':'x'})
             self.assertEqual(200,status);self.assertIn('You withdraw your remaining',body);self.assertIn('Additionally, you borrow',body);self.assertEqual(('130','-100','0','0'),state())
@@ -6800,7 +6825,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             setup(gold=70,goldinbank=-100);status,body=request(deposit,{**form('deposit',deposit),'amount':'70'})
             self.assertIn('debt of',html.unescape(body));self.assertEqual(('0','-30','0','0'),state())
             # The withdraw form cannot borrow, and a borrow form's intent cannot withdraw.
-            setup(gold=0,goldinbank=10);fields=form('withdraw',withdraw)
+            setup(gold=0,goldinbank=10);fields=box()
             self.assertEqual(409,request(withdraw,{**fields,'amount':'50','borrow':'x'})[0]);self.assertEqual(('0','10','0','0'),state())
 
     def test_bank_transfer_authority_http(self):
@@ -6830,7 +6855,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             # Search binds a literal pattern: apostrophes, backslashes, UTF-8, % and _ match only themselves; locked accounts never appear.
             body=offer("O'Reilly \\ 雪 %_!",'50');self.assertNotIn('<img src=x',body)
             self.assertEqual(['BankRecipient'],[html.unescape(v) for v in re.findall(r'name=[\'"]to[\'"] value=[\'"]([^\'"]*)',body)])
-            body=offer("O'Reilly",'50');self.assertNotIn('<img src=x',body);options=[html.unescape(v) for v in re.findall(r'<option value=[\'"]([^\'"]*)',body)]
+            body=offer("O'Reilly",'50');self.assertNotIn('<img src=x',body);options=[html.unescape(v) for v in re.findall(r'name="to" value="([^"]*)"',body)]
             self.assertIn('BankRecipient',options);self.assertIn('BankDecoy',options);self.assertNotIn('BankLockedRecipient',options)
             for bad in ['-50','5.5','abc','99999999999999999999999']: self.assertEqual(400,request(search,{'to':'BankRecipient','amount':bad})[0],bad)
             # The completing POST needs CSRF and the intent issued for this amount; GET only displays.
@@ -6839,17 +6864,28 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(409,request(complete,{**form,'to':'BankRecipient','amount':'100'})[0]);self.assertEqual(before,state())
             for bad in [{'to':'BankRecipient','amount':'-50'},{'to[]':'BankRecipient','amount':'50'},{'to':'BankRecipient','amount':'50','goldinbank':'1'}]:
                 self.assertEqual(400,request(complete,{**fields(),**bad})[0],bad)
-            # Every historical limit, on the locked rows; nothing moves. The intent binds the amount; the recipient is checked at completion.
-            cases=[('NoSuchLogin','50',{},'run into an accounting error'),('BankLockedRecipient','50',{},'run into an accounting error'),
-                   ('WebPlayer','50',{},'You may not transfer money to yourself'),('BankRecipient','150',{},'How can you transfer'),
-                   ('BankRecipient','50',{'amountouttoday':100},'not allowed to transfer more than'),('BankRecipient','101',{'gold':500},'may only receive up to'),
-                   ('BankRecipient','4',{},'at least as much as your level')]
-            for to,amount,changes,message in cases:
-                setup(**{'gold':30,'goldinbank':100,**changes});mine=state();form=fields(amount)
-                status,body=request(complete,{**form,'to':to,'amount':amount});self.assertEqual(200,status,to);self.assertIn(message,html.unescape(body),to)
+            # Every historical limit, and nothing moves. What can be known before a name is looked for is said on Send Gold
+            # (maintenance task 59), and a player who cannot take that much has no button: her line stands under their row.
+            for amount,changes,message in [('150',{},'How can you transfer'),('50',{'amountouttoday':100},'not allowed to transfer more than'),
+                    ('101',{'gold':500},'may only receive up to'),('4',{},'at least as much as your level')]:
+                setup(**{'gold':30,'goldinbank':100,**changes});mine=state();body=offer("O'Reilly \\ 雪 %_!",amount)
+                self.assertIn(message,html.unescape(body),amount);self.assertNotIn('op=transfer3',body,amount)
+                self.assertEqual(mine,state(),amount);self.assertEqual(other,state(recipient),amount);self.assertEqual(0,mails())
+            # The intent binds the amount; the recipient is checked at completion, on the locked rows.
+            for to,message in [('NoSuchLogin','run into an accounting error'),('BankLockedRecipient','run into an accounting error'),
+                    ('WebPlayer','You may not transfer money to yourself')]:
+                setup(gold=30,goldinbank=100);mine=state();form=fields('50')
+                status,body=request(complete,{**form,'to':to,'amount':'50'});self.assertEqual(200,status,to);self.assertIn(message,html.unescape(body),to)
                 self.assertEqual(mine,state(),to);self.assertEqual(other,state(recipient),to);self.assertEqual(0,mails())
-            setup(gold=30,goldinbank=100);q('UPDATE accounts SET transferredtoday=3 WHERE acctid=?',[recipient])
-            status,body=request(complete,{**fields(),'to':'BankRecipient','amount':'50'});self.assertIn('has received too many transfers today',html.unescape(body))
+            # What changes between the row and the press: the day's limit and what they may receive.
+            for amount,key,low,message in [('50','maxtransferout','5','not allowed to transfer more than'),
+                    ('50','transferperlevel','10','may only receive up to')]:
+                setup(gold=30,goldinbank=100);mine=state();form=fields(amount);f['setting'](key,low)
+                status,body=request(complete,{**form,'to':'BankRecipient','amount':amount});self.assertEqual(200,status,key)
+                self.assertIn(message,html.unescape(body),key);self.assertEqual(mine,state(),key);self.assertEqual(other,state(recipient),key);self.assertEqual(0,mails())
+                f['setting'](key,'25')
+            setup(gold=30,goldinbank=100);form=fields();q('UPDATE accounts SET transferredtoday=3 WHERE acctid=?',[recipient])
+            status,body=request(complete,{**form,'to':'BankRecipient','amount':'50'});self.assertIn('has received too many transfers today',html.unescape(body))
             q('UPDATE accounts SET transferredtoday=0 WHERE acctid=?',[recipient])
             # A debtor is refused at search and at completion.
             setup(gold=500,goldinbank=-10)
@@ -6925,7 +6961,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
                 self.assertEqual(409,request(buy('tier'),fields)[0]);self.assertEqual('0',state()[0])
                 # Funds count the trade-in under lock (round(130 x .75) = 98): a price raised after the form shows the theft text and changes nothing.
                 q('UPDATE accounts SET gold=33 WHERE acctid=?',[player]);fields=form('costly');q(f'UPDATE {table} SET value=132 WHERE {idc}=?',[items['costly']]);mine=state()
-                status,body=request(buy('costly'),fields);self.assertEqual(200,status);self.assertIn('Secure in your theft',body);self.assertEqual(mine,state(),page)
+                # Since maintenance task 58 the button's price is in its token: the raised one is refused, with the story alone.
+                status,body=request(buy('costly'),fields);self.assertEqual(409,status);self.assertIn('Secure in your theft',body);self.assertNotIn('rz-ware',body);self.assertEqual(mine,state(),page)
                 q(f'UPDATE {table} SET value=131 WHERE {idc}=?',[items['costly']])
                 self.assertEqual(200,request(buy('costly'),form('costly'))[0]);self.assertEqual(('0','Tier Costly','8','131','15'),state(),page)
                 # The item must still be in the offered tier when the purchase runs.
@@ -6968,11 +7005,14 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
                 status,body=request(page);self.assertEqual(200,status,body[:1500]);return self._security_fields(body,action)
             # The listing offers only active mounts stabled here within the dragon-kill cost; examining others shows nothing.
             status,body=request('stables.php');self.assertEqual(200,status,body[:1500])
-            offered={int(i) for i in re.findall(r'op=examine&(?:amp;)?id=(\d+)',body)}&set(ids.values())
+            offered={int(i) for i in re.findall(r'op=(?:confirmbuy|buymount)&(?:amp;)?id=(\d+)',body)}&set(ids.values())
             self.assertEqual({ids['pony'],ids['horse'],ids['broken']},offered)
             for key in ['inactive','elsewhere','costly']:
-                status,body=request(f"stables.php?op=examine&id={ids[key]}");self.assertIn('dinnae be any such beestie',body,key);self.assertNotIn('op=buymount',body)
-            status,body=request(f"stables.php?op=examine&id={ids['pony']}");self.assertIn(f"op=buymount&amp;id={ids['pony']}",body);self.assertNotIn('<b>',body.split('Creature:')[1][:200])
+                status,body=request(f"stables.php?op=examine&id={ids[key]}");self.assertIn('dinnae be any such beestie',body,key)
+                self.assertNotRegex(body,rf"op=(?:confirmbuy|buymount)&(?:amp;)?id={ids[key]}\b",key)
+            status,body=request(f"stables.php?op=examine&id={ids['pony']}");self.assertIn(f"op=confirmbuy&amp;id={ids['pony']}",body);self.assertNotIn('dinnae be',body)
+            # The name is escaped in its row (the character panel is the frame's).
+            self.assertNotIn("\\ 雪 <b>",body[body.index('<h1'):body.index('</main>')])
             # GET only asks: 1.1.2 bought on GET buymount (no mount) and confirmbuy, fed on GET feed and sold on GET confirmsell.
             before=state()
             for url in [f"stables.php?op=buymount&id={ids['pony']}",buy('pony'),'stables.php?op=feed','stables.php?op=confirmsell']:
@@ -6984,7 +7024,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(400,request(buy('pony'),{**fields,'hashorse':'1'})[0])
             # Unknown, inactive, elsewhere and too-costly mounts: no form, and a forged POST changes nothing.
             for key in ['inactive','elsewhere','costly']:
-                status,body=request(f"stables.php?op=buymount&id={ids[key]}");self.assertNotIn('op=confirmbuy',body,key)
+                status,body=request(f"stables.php?op=buymount&id={ids[key]}");self.assertNotRegex(body,rf"op=confirmbuy&(?:amp;)?id={ids[key]}\b",key)
                 self.assertEqual(409,request(buy(key),fields)[0],key)
             self.assertEqual(409,request('stables.php?op=confirmbuy&id=99999999',fields)[0]);self.assertEqual(before,state())
             # The offer is rechecked under lock: a mount withdrawn after its form was issued is not sold.
@@ -7016,10 +7056,13 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                     if process.poll() is None:process.terminate();process.wait(timeout=5)
                     if thread:thread.join(timeout=60)
             q('UPDATE mounts SET mountactive=1 WHERE mountid=?',[ids['pony']])
-            # Too little gold: the 1.1.2 refusal, nothing charged. A stale form (purse changed) is refused.
-            q('UPDATE accounts SET gold=99 WHERE acctid=?',[player]);fields=form(f"stables.php?op=buymount&id={ids['pony']}",buy('pony'))
-            status,body=request(buy('pony'),fields);self.assertIn('Cannae ye see that',body);self.assertEqual(('99','10','0','0'),state())
-            fields=form(f"stables.php?op=buymount&id={ids['pony']}",buy('pony'));q('UPDATE accounts SET gold=1000 WHERE acctid=?',[player])
+            # Too little gold: 1.1.2's words, nothing charged. Since maintenance task 58 a price out of reach has no button, only a
+            # quiet link to the answer; a form from before the gold was spent is refused with the same words.
+            fields=form(f"stables.php?op=buymount&id={ids['pony']}",buy('pony'));q('UPDATE accounts SET gold=99 WHERE acctid=?',[player])
+            status,body=request(buy('pony'),fields);self.assertEqual(409,status);self.assertIn('Cannae ye see that',body);self.assertEqual(('99','10','0','0'),state())
+            status,body=request(f"stables.php?op=buymount&id={ids['pony']}");self.assertEqual(200,status);self.assertIn('Cannae ye see that',body)
+            self.assertNotRegex(body,rf"<form[^>]*op=confirmbuy&(?:amp;)?id={ids['pony']}\b");self.assertEqual(('99','10','0','0'),state())
+            q('UPDATE accounts SET gold=999 WHERE acctid=?',[player]);fields=form(f"stables.php?op=buymount&id={ids['pony']}",buy('pony'));q('UPDATE accounts SET gold=1000 WHERE acctid=?',[player])
             self.assertEqual(409,request(buy('pony'),fields)[0]);self.assertEqual(before,state())
             # A malformed stored buff stops the purchase before anything is charged or logged.
             n=logs();fields=form(f"stables.php?op=buymount&id={ids['broken']}",buy('broken'))
@@ -7035,8 +7078,8 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             self.assertEqual(200,status);self.assertIn('leads out a fine',body);self.assertEqual(('900','8',str(ids['pony']),'0'),state());self.assertEqual('20',rounds());self.assertEqual(n+1,logs())
             self.assertEqual(409,request(buy('pony'),fields)[0]);self.assertEqual(('900','8',str(ids['pony']),'0'),state())
             # Trading in: 2/3 of the old mount counts toward gold and gems (round(100x2/3)=67, round(2x2/3)=1).
-            q('UPDATE accounts SET gems=0 WHERE acctid=?',[player]);fields=form(f"stables.php?op=buymount&id={ids['horse']}",buy('horse'))
-            status,body=request(buy('horse'),fields);self.assertIn('Cannae ye see that',body);self.assertEqual(('900','0',str(ids['pony']),'0'),state())
+            q('UPDATE accounts SET gems=0 WHERE acctid=?',[player]);status,body=request(f"stables.php?op=buymount&id={ids['horse']}")
+            self.assertIn('Cannae ye see that',body);self.assertNotIn('Trade Your',body);self.assertEqual(('900','0',str(ids['pony']),'0'),state())
             q('UPDATE accounts SET gems=8 WHERE acctid=?',[player]);fields=form(f"stables.php?op=buymount&id={ids['horse']}",buy('horse'))
             status,body=request(buy('horse'),fields);self.assertIn('You hand over the reins',body);self.assertEqual(('667','7',str(ids['horse']),'0'),state())
             # Feeding: disabled, not hungry, half price, once a day, full price and too little gold. Grub is round(5 x 5) = 25.
@@ -7057,7 +7100,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             status,body=request('stables.php?op=confirmsell',fields);self.assertEqual(200,status);self.assertIn('lone tear',body);self.assertEqual(('829','8','0','0'),state());self.assertIsNone(rounds())
             self.assertEqual(409,request('stables.php?op=confirmsell',fields)[0]);self.assertEqual(('829','8','0','0'),state())
             status,body=request('stables.php?op=sellmount');self.assertNotIn('op=confirmsell',body)
-            status,body=request('stables.php?op=feed');self.assertNotIn('action_token',body);self.assertEqual(409,request('stables.php?op=feed',fields)[0])
+            status,body=request('stables.php?op=feed');self.assertNotRegex(body,r'<form[^>]*op=feed');self.assertEqual(409,request('stables.php?op=feed',fields)[0])
             self.assertEqual(('829','8','0','0'),state())
         finally:
             for mount in ids.values(): q('DELETE FROM mounts WHERE mountid=?',[mount])
@@ -7166,7 +7209,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 heal='mercenarycamp.php?op=heal&name='+urllib.parse.quote(name,safe='')
                 status,body=request('mercenarycamp.php');self.assertEqual(200,status);self.assertIn(heal,html.unescape(body));self.assertNotIn('cost=',html.unescape(body))
                 for url in [heal,heal+'&cost=1',heal+'&cost=notenough']:
-                    status,body=request(url);self.assertEqual(200,status,body[:2000]);self.assertIn(f'({cost} Gold)',f['form_text'](body,heal));self.assertEqual(before,state())
+                    status,body=request(url);self.assertEqual(200,status,body[:2000]);self.assertIn(f'Heal {cost} gold',f['form_text'](body,heal));self.assertEqual(before,state())
                 hform=lambda:fields(request(heal)[1],heal)
                 data=hform()
                 self.assertEqual(403,request(heal,{**data,'csrf_token':'0'*64})[0]);self.assertEqual(400,request(heal,{**data,'cost':'1'})[0])
@@ -7184,7 +7227,8 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 gold,_,_,_,stored=state();self.assertEqual(str(1000-cost),gold);self.assertEqual(60,f['decode'](stored)[name]['hitpoints'])
                 self.assertEqual({'message':f'spent {cost} gold on healing a companion ({cost})','value':str(cost)},f['logs']()[-1])
                 self.assertEqual(409,request(heal,data)[0]);self.assertEqual(str(1000-cost),state()[0])
-                self.assertEqual(409,request(heal)[0])
+                # Since maintenance task 58 the address shows the camp, with nothing to heal.
+                status,body=request(heal);self.assertEqual(200,status);self.assertNotIn(heal,forms(body));self.assertEqual(str(1000-cost),state()[0])
             finally:
                 q('DELETE FROM companions WHERE companionid=?',[cid])
 
@@ -8001,7 +8045,7 @@ function MODULE_dohook($hook,$args) {
                 # The Hall of Fame's "Unknown", translated with a quote and a backslash.
                 q("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('en','hof','Unknown',?,'fixture','v')",["Unknown O'Reilly \\"])
                 q('UPDATE accounts SET dragonkills=1,dragonpoints=?,dragonage=0,bestdragonage=0 WHERE acctid=?',['a:1:{i:0;s:2:"hp";}',f['player']])
-                status,body=request('hof.php');self.assertEqual(200,status,body[:2000]);self.assertIn("<td align='right'>Unknown O'Reilly \\</td>",body)
+                status,body=request('hof.php');self.assertEqual(200,status,body[:2000]);self.assertIn("Days: Unknown O&#039;Reilly \\ &middot;",body);self.assertIn("Best Days: Unknown O&#039;Reilly \\</span>",body)
                 # The speed listing shows only known ages, but its SQL carries the text too.
                 status,body=request('hof.php?op=days');self.assertEqual(200,status,body[:2000])
             finally: q("DELETE FROM translations WHERE author='fixture' AND intext='Unknown'")
@@ -8563,7 +8607,9 @@ function MODULE_dohook($hook,$args) {
                     # The accepted shop offers the saved item at its tier and price, and the purchase copies it whole.
                     q(f"UPDATE accounts SET dragonkills=?,dragonpoints=?,race='Human',specialty='DA',alive=1,gold=20000,{item}='Old Stick',{itemstat}=3,{itemvalue}=40,{total}=10,lasthit=NOW() WHERE acctid=?",
                       [level,'a:%d:{%s}'%(level,''.join('i:%d;s:2:"ff";'%i for i in range(level))),player])
-                    buy=f'{shop}?op=buy&id={ident}';status,body=request(shop);self.assertEqual(200,status,body[:2000]);self.assertIn('10350',body)
+                    buy=f'{shop}?op=buy&id={ident}';status,body=request(shop);self.assertEqual(200,status,body[:2000])
+                    # The row says what you pay, the old item's 30 taken off 10350 (maintenance task 58).
+                    self.assertIn('<span>Buy</span> <small>10,320 gold</small>',body);self.assertIn('Worth 30 gold in trade.',body)
                     status,body=request(buy,self._security_fields(body,buy));self.assertEqual(200,status,body[:2000])
                     self.assertEqual(('9680','雪'*50,'15','10350','22'),tuple(q(f'SELECT gold,{item},{itemstat},{itemvalue},{total} FROM accounts WHERE acctid=?',[player])[0].values()))
                     # Delete: the list's protected form, bound to the row it showed.
@@ -8991,7 +9037,7 @@ function MODULE_dohook($hook,$args) {
                         entry=cache/f'datacache_mountdata-{mount}'
                         status,body=visit(f'bio.php?char={offline}');self.assertIn("Probe O'Reilly 雪 <b>x</b>",text(body));self.assertTrue(entry.exists())
                         fields=form(f'mounts.php?op=edit&id={mount}',f'mounts.php?op=save&id={mount}');self.assertEqual(200,post(f'mounts.php?op=save&id={mount}',fields,**{**good,'mount[mountname]':'Renamed Probe','mount[mountcostgold]':'260','mount[mountactive]':'1'})[0])
-                        self.assertIn('Creature: Renamed Probe',text(visit(f'bio.php?char={offline}')[1]))
+                        self.assertIn('<dt>Mount</dt><dd>Renamed Probe</dd>',visit(f'bio.php?char={offline}')[1])
                         fields=listed('deactivate',mount);self.assertTrue(entry.exists());self.assertEqual(200,request(f'mounts.php?op=deactivate&id={mount}',fields)[0]);self.assertFalse(entry.exists())
                     finally: state['call'],peer=calls
                 self.assertEqual('0',row()['mountactive'])
@@ -9102,10 +9148,10 @@ function MODULE_dohook($hook,$args) {
             # bio.php: anonymous visitors are sent to log in, as in 1.1.2; a player sees any character.
             self.assertIn(self._security_client(login=None)(f'bio.php?char={plain}')[0],[302,303])
             # A character without a mount shows 1.1.2's "None" (PHP 8 failed on the missing mount row).
-            status,body=call(f'bio.php?char={plain}');self.assertEqual(200,status,body[:2000]);self.assertIn('Biography for BioPlainName',text(body));self.assertIn('Creature: None',text(body))
-            status,body=call('bio.php?char=BioRider');self.assertEqual(200,status,body[:2000]);self.assertIn('Biography for BioRiderName',text(body));self.assertIn(f'Creature: {name}',text(body))
+            status,body=call(f'bio.php?char={plain}');self.assertEqual(200,status,body[:2000]);self.assertIn('<h1 class="rz-title">BioPlainName</h1>',body);self.assertIn('<dt>Mount</dt><dd>None</dd>',body)
+            status,body=call('bio.php?char=BioRider');self.assertEqual(200,status,body[:2000]);self.assertIn('<h1 class="rz-title">BioRiderName</h1>',body);self.assertIn(f'<dt>Mount</dt><dd>{html.escape(re.sub("`.","",name))}</dd>',body)
             # The login is plain text: a quote is part of it, not SQL.
-            status,body=call('bio.php?char='+urllib.parse.quote("Bio O'Brien"));self.assertEqual(200,status,body[:2000]);self.assertIn('Biography for BioQuotedName',text(body))
+            status,body=call('bio.php?char='+urllib.parse.quote("Bio O'Brien"));self.assertEqual(200,status,body[:2000]);self.assertIn('<h1 class="rz-title">BioQuotedName</h1>',body)
             for probe in ["x' OR '1'='1","x' OR acctid='"+str(rider),'BioRider%']:
                 status,body=call('bio.php?char='+urllib.parse.quote(probe));self.assertEqual(200,status,body[:2000]);self.assertIn('This character is already deleted.',text(body),probe)
             status,body=call('bio.php?char[]=BioRider');self.assertEqual(200,status,body[:2000]);self.assertIn('This character is already deleted.',text(body))
@@ -11092,7 +11138,7 @@ function MODULE_run() {
                 self.query('UPDATE accounts SET lastnewday=? WHERE acctid IN (?,?)', [day, player, admin])
                 self._security_allow(player, 'village.php')
                 self._security_allow(admin, 'configuration.php')
-                pages = [('home.php', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-navitem'),
+                pages = [('home.php', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-place'),
                          ('mail.php', cookies(players), 200, 'rz-popup'), ('configuration.php', cookies(admins), 200, 'csp_mode')]
                 for path, client, status, needle in pages:
                     code, headers, body = self._headers(self.port, path, client)
@@ -11138,7 +11184,7 @@ function MODULE_run() {
                 self._security_allow(player, 'village.php')
                 status, body = call('village.php')
                 self.assertEqual(200, status, body[:1500])
-                self.assertIn('rz-navitem', body)
+                self.assertIn('rz-place', body)
                 status, body = call('mail.php')
                 self.assertEqual(200, status, body[:1500])
                 self._security_allow(player, 'list.php')
@@ -11668,9 +11714,9 @@ function MODULE_run() {
             self.query('INSERT INTO module_settings(modulename,setting,value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['cedrikspotions',key,str(value)])
         def buy(wish,quantity):
             self._security_allow(player,url); status,body=request(url); self.assertEqual(200,status,body[:1000])
-            form=self._security_fields(body)
             match=re.search(r'<form action=[\'"]([^\'"]+)[\'"] method=[\'"]POST',body)
             actual=html.unescape(match.group(1))
+            form=self._security_fields(body,actual)
             self._security_allow(player,actual)
             post={**form,'wish':str(wish),'gemcount':str(quantity),'cost':'0','randcost':'0'}
             status,body=request(actual,post)
@@ -12830,8 +12876,8 @@ function MODULE_run() {
                 return body if 'Degolburg Square' in body else f['follow'](body,'village.php')[1]
             _,body,_=f['sign_in']()
             # The bank: an amount typed as a word.
-            _,bank,_=f['follow'](body,'bank.php'); _,deposit,_=f['follow'](bank,'bank.php?op=deposit')
-            status,body=f['post']('bank.php?op=depositfinish',self._security_fields(deposit,'bank.php?op=depositfinish')|{'amount':'ten'})
+            _,bank,_=f['follow'](body,'bank.php')
+            status,body=f['post']('bank.php?op=depositfinish',self._security_fields(bank,'bank.php?op=depositfinish')|{'amount':'ten'})
             body=self._one_way_out(f,status,body,400,'Ye Olde Bank','Invalid bank request.','bank.php','Ye Olde Bank')
             # The list: a name longer than the search takes.
             _,listed,_=f['follow'](village(body),'list.php')
@@ -12854,21 +12900,24 @@ function MODULE_run() {
             body=self._one_way_out(f,status,body,400,'Commentary','Invalid comment.','village.php','Degolburg Square')
             # Every gold payment below: the database refuses the write, the page answers 500.
             with self._refused_write('VillageRefusals','gold',5000):
-                _,inn,_=f['follow'](body,'inn.php'); _,room,_=f['follow'](inn,'inn.php?op=room'); _,pay,_=f['follow'](room,'inn.php?op=room&pay=1')
-                status,body=f['post']('inn.php?op=room&pay=1',self._security_fields(pay,'inn.php?op=room&pay=1'))
+                _,inn,_=f['follow'](body,'inn.php'); _,room,_=f['follow'](inn,'inn.php?op=room')
+                status,body=f['post']('inn.php?op=room&pay=1',self._security_fields(room,'inn.php?op=room&pay=1'))
                 body=self._one_way_out(f,status,body,500,"The Boar's Head Inn",'The room was not rented. Return to the inn and ask again.','inn.php',"The Boar's Head Inn")
                 _,bar,_=f['follow'](body,'inn.php?op=bartender'); _,bribe,_=f['follow'](bar,'inn.php?op=bartender&act=bribe')
-                _,offer,_=f['follow'](bribe,'inn.php?op=bartender&act=bribe&type=gold')
-                action=html.unescape(re.search(r'<form[^>]*action="(inn\.php\?op=bartender&amp;act=bribe&amp;type=gold&amp;amt=\d+)"',offer).group(1))
-                status,body=f['post'](action,self._security_fields(offer,action))
-                body=self._one_way_out(f,status,body,500,"The Boar's Head Inn",'Nothing was paid. Return to the bartender and try again.','inn.php?op=bartender',"The Boar's Head Inn")
-                for shop,title in [('weapons.php',"MightyE's Weapons"),('armor.php','Pegasus Armor')]:
+                # The offers are on the page (maintenance task 61); a refusal leads back to them.
+                action=html.unescape(re.search(r'<form[^>]*action="(inn\.php\?op=bartender&amp;act=bribe&amp;type=gold&amp;amt=\d+)"',bribe).group(1))
+                status,body=f['post'](action,self._security_fields(bribe,action))
+                body=self._one_way_out(f,status,body,500,"The Boar's Head Inn",'Nothing was paid. Return to the bartender and try again.','inn.php?op=bartender&act=bribe','Loosen His Tongue')
+                # His pages' way out is not the village (maintenance tasks 60 and 61).
+                self.assertFalse([link for link in f['navs'](body) if link.startswith('village.php')])
+                _,body,_=f['follow'](f['follow'](body,'inn.php?op=bartender')[1],'inn.php')
+                for shop,title in [('weapons.php',"MightyE's Weaponry"),('armor.php','Pegasus Armor')]:
                     _,page,_=f['follow'](village(body),shop)
                     status,body=f['post'](shop+'?op=buy&id=1',self._security_fields(page,shop+'?op=buy&id=1'))
                     body=self._one_way_out(f,status,body,500,title,'Nothing was changed. Return to the shop and try again.',shop,title)
                 _,gypsy,_=f['follow'](village(body),'gypsy.php'); _,pay,_=f['follow'](gypsy,'gypsy.php?op=pay')
                 status,body=f['post']('gypsy.php?op=pay',self._security_fields(pay,'gypsy.php?op=pay'))
-                body=self._one_way_out(f,status,body,500,"Gypsy Seer's tent",'Nothing was changed. Return to the gypsy and try again.','gypsy.php',"Gypsy Seer's tent")
+                body=self._one_way_out(f,status,body,500,'Ze Gypsy Tent','Nothing was changed. Return to the gypsy and try again.','gypsy.php','Ze Gypsy Tent')
                 _,forest,_=f['follow'](village(body),'forest.php'); _,healer,_=f['follow'](forest,'healer.php')
                 # The potions are buttons on the healer's page since maintenance task 54.
                 action=html.unescape(re.search(r'<form[^>]*action=[\'"](healer\.php\?op=buy&(?:amp;)?pct=100[^\'"]*)[\'"]',healer).group(1))
@@ -12876,9 +12925,8 @@ function MODULE_run() {
                 body=self._one_way_out(f,status,body,500,"Healer's Hut",'Nothing was changed. Return to the healer and try again.','healer.php',"Healer's Hut")
             # The stables: the database refuses the mount.
             with self._refused_write('VillageRefusals','hashorse',0):
-                _,stables,_=f['follow'](village(body),'stables.php'); _,mount,_=f['follow'](stables,'stables.php?op=examine&id=1')
-                _,buy,_=f['follow'](mount,'stables.php?op=buymount&id=1')
-                action=html.unescape(re.search(r'<form[^>]*action=[\'"](stables\.php\?op=confirmbuy[^\'"]*)[\'"]',buy).group(1))
+                _,buy,_=f['follow'](village(body),'stables.php')
+                action=html.unescape(re.search(r'<form[^>]*action=[\'"](stables\.php\?op=confirmbuy[^\'"]*id=1)[\'"]',buy).group(1))
                 status,body=f['post'](action,self._security_fields(buy,action))
                 body=self._one_way_out(f,status,body,500,"Merick's Stables",'Nothing was changed. Return to the stables and try again.','stables.php',"Merick's Stables")
             self.assertEqual(before,f['account'](*columns))
@@ -12959,12 +13007,11 @@ function MODULE_run() {
                 body=self._one_way_out(f,status,body,409,'Clan Halls','That clan is not accepting your application.','clan.php?op=list','Clan Listing')
                 # The fields: the database refuses the attack.
                 _,fields,_=f['follow'](body,'village.php'); _,fields,_=f['follow'](fields,'pvp.php')
-                attack=next(link for link in f['links'](fields) if link.startswith(f'pvp.php?act=attack&name={others[0]}'))
-                _,form,_=f['get'](attack)
-                action=re.sub(r'[?&]c=[0-9a-z-]+$','',attack)
+                # Attack stands on the list itself since maintenance task 57 (on a page of its own until then).
+                action=f'pvp.php?act=attack&name={others[0]}'
                 with self._refused_write('ClanPvpRefusals','playerfights',10):
-                    status,body=f['post'](action,self._security_fields(form,action))
-                    self._one_way_out(f,status,body,500,'PvP Combat!','PvP action failed. Nothing was changed.','pvp.php','PvP Combat!')
+                    status,body=f['post'](action,self._security_fields(fields,action))
+                    self._one_way_out(f,status,body,500,'PvP Combat!','PvP action failed. Nothing was changed.','pvp.php','Slay Other Players')
                 self.assertEqual(before,f['account'](*columns))
             finally:
                 self.query("DELETE FROM clans WHERE clanshort IN ('RFA','RFB')")
@@ -13220,12 +13267,20 @@ function MODULE_run() {
                 status,body=f['post']('runmodule.php?module=crazyaudrey&op=pet',fields)
                 village=refused(status,body,409,'Crazy Audrey','This visit is unavailable.','village.php','Degolburg Square')
                 self.query('UPDATE accounts SET gold=5000 WHERE acctid=?',[player])
-                # The lovers: the inn's flirt link, after the day's visit was used.
+                # The lovers: a try's form on her page, after the day's visit was used. Maintenance task 61: the inn's link then
+                # shows her page with 1.1.2's line, and the press that comes too late is refused with it, back to her.
                 _,body,_=f['follow'](village,'inn.php')
+                _,her,_=f['follow'](body,'runmodule.php?module=lovers&op=flirt')
+                tried=next(part for url,part in re.findall(r'<form\b[^>]*action="([^"]+)"[^>]*>(.*?)</form>',her,re.S)
+                           if html.unescape(url)=='runmodule.php?module=lovers&op=flirt' and 'name="flirt" value="1"' in part)
+                fields={**self._security_fields(tried),'action':'flirt','flirt':'1'}
                 pref('lovers','seenlover',1)
-                flirt=[link for link in f['links'](body) if link.startswith('runmodule.php?module=lovers&op=flirt')][0]
-                status,location,body=f['request'](flirt)
-                body=refused(status,body,409,inn,'Lovers is unavailable.','inn.php',inn)
+                stored=wealth()
+                status,body=f['post']('runmodule.php?module=lovers&op=flirt',fields)
+                line='You think you had better not push your luck with Violet today.'
+                body=self._one_way_out(f,status,body,409,'Violet',line,'runmodule.php?module=lovers&op=flirt','Violet')
+                self.assertEqual(stored,wealth()); self.assertIn(line,html.unescape(re.sub(r'<[^>]+>','',body)))
+                body=f['follow'](body,'inn.php')[1]
                 pref('lovers','seenlover',0)
                 # Seth's song: the bard's form, the database refusing the song's count (a fixture).
                 _,bard,_=f['follow'](body,'runmodule.php?module=sethsong')
@@ -13239,22 +13294,23 @@ function MODULE_run() {
                 self.assertIn('Listen to',html.unescape(body))
                 # A drink: the bartender's drink form, after the gold went elsewhere.
                 _,bar,_=f['follow'](f['follow'](body,'inn.php')[1],'inn.php?op=bartender')
-                drink,confirm,_=f['follow'](bar,'runmodule.php?module=drinks&act=buy&id=')
-                drink=re.sub(r'&c=[0-9a-z-]+$','',drink); fields=self._security_fields(confirm,drink)
+                drink=html.unescape(re.search(r'<form method="POST" action="(runmodule\.php\?module=drinks[^"]+)"',bar).group(1)); fields=self._security_fields(bar,drink)
                 self.query('UPDATE accounts SET gold=0 WHERE acctid=?',[player])
                 status,body=f['post'](drink,fields)
-                body=refused(status,body,400,inn,'Drink unavailable, limit reached, or insufficient funds.','inn.php?op=bartender',inn)
+                # Refused with the game's own words for it (maintenance task 60), nothing changed, back to the bar.
+                stored=wealth()
+                body=self._one_way_out(f,status,body,409,inn,"You don't have enough money.",'inn.php?op=bartender','Cedrik the Barkeep')
+                self.assertEqual(stored,wealth())
                 self.query('UPDATE accounts SET gold=5000 WHERE acctid=?',[player])
                 # Cedrik's potions: a gem count of 0 typed into the form.
                 _,gems,_=f['follow'](body,'runmodule.php?module=cedrikspotions&op=gems')
                 action=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)[\'"] method=[\'"]POST',gems).group(1))
                 status,body=f['post'](action,self._security_fields(gems,action)|{'wish':'1','gemcount':'0'})
-                body=refused(status,body,400,inn,'Invalid potion request.','runmodule.php?module=cedrikspotions&op=gems',inn)
-                # Dag's bounty: an amount typed as a word.
-                _,body,_=f['follow'](body,'inn.php')
+                body=refused(status,body,400,inn,'Invalid potion request.','runmodule.php?module=cedrikspotions&op=gems','Magic Elixirs')
+                # Dag's bounty: an amount typed as a word. From the elixirs the way out is the bar, then the inn.
+                _,body,_=f['follow'](f['follow'](body,'inn.php?op=bartender')[1],'inn.php')
                 _,dag,_=f['follow'](body,'runmodule.php?module=dag')
-                _,place,_=f['follow'](dag,'runmodule.php?module=dag&op=addbounty')
-                fields=self._security_fields(place,'runmodule.php?module=dag&op=finalize')|{'contractname':'Nobody','amount':'ten'}
+                fields=self._security_fields(dag,'runmodule.php?module=dag&op=finalize')|{'contractname':'Nobody','amount':'ten'}
                 status,body=f['post']('runmodule.php?module=dag&op=finalize',fields)
                 body=refused(status,body,400,"Dag Durnick's Table",'Invalid bounty input.','runmodule.php?module=dag',"Dag Durnick's Table")
                 # The outhouse: the private toilet's Continue, after the gold went elsewhere.
@@ -13414,8 +13470,10 @@ function MODULE_run() {
                 said=re.search(r'<li class=["\']rz-comment[^>]*>(?:(?!</li>).)*Hello there',village,re.S)
                 as_text('the talk',said.group(0))
                 # The Hall of Fame's gold ranking, where the player leads.
-                _,hof,_=f['follow'](village,'hof.php'); _,richest,_=f['follow'](hof,'hof.php?op=money')
-                as_text('the Hall of Fame',re.search(r"<table[^>]*class='rz-fit'.*?</table>",richest,re.S).group(0))
+                # Picked from the ranking's list and shown, as the browser asks for it (maintenance task 57; a menu's link until then).
+                _,hof,_=f['follow'](village,'hof.php'); self.assertIn("<option value='money'>Gold</option>",hof)
+                _,richest,_=f['get']('hof.php?op=money&subop=most&page=1')
+                as_text('the Hall of Fame',re.search(r'<ol class="rz-people".*?</ol>',richest,re.S).group(0))
                 # The warriors list and the player's bio from it.
                 _,village,_=f['follow'](richest,'village.php'); _,listed,_=f['follow'](village,'list.php')
                 as_text('the warriors list',listed[listed.index('rz-content'):])
@@ -13836,13 +13894,15 @@ function MODULE_run() {
             # Another player's bio: the honors, the motto and the link, escaped; no nav to edit it.
             kills=q('SELECT COUNT(DISTINCT dk) AS n FROM titles WHERE dk<=3')[0]['n']; self.assertGreater(int(kills),1)
             body=page('bio.php?char=GalleryProfile'); shown=text(body)
-            for line in ['Fewest days to a dragon kill: 41','Creatures beaten: 2 of 288','Portraits owned: 2 of 307','Dragon kill titles reached: '+str(kills),'Motto: Hail <b>the</b> road']: self.assertIn(line,shown)
-            self.assertLess(shown.index('Fewest days'),shown.index('Dragon Kills:')); self.assertNotIn('<b>the</b>',body)
+            # The honors are tiles since maintenance task 57, after the game's own dragon kills (lines of text before them until then).
+            tiles=lambda page: re.findall(r'<div><dt>([^<]*)</dt><dd>([^<]*)</dd></div>',page)
+            self.assertEqual([('Dragon kills','3'),('Fastest dragon kill','41 days'),('Creatures beaten','2 of 288'),('Portraits owned','2 of 307'),('Titles reached',str(kills)),('Resurrections','0')],tiles(body)[:6])
+            self.assertIn('Motto: Hail <b>the</b> road',shown); self.assertNotIn('<b>the</b>',body)
             self.assertIn("<a href='https://example.com/?a=1&amp;b=2' rel='nofollow ugc noopener noreferrer'>example.com/?a=1&amp;b=2</a>",body)
             self.assertNotIn('op=profile',body)
-            # The player's own bio offers the editing page; a new player has no "fewest days" and owns their own race.
+            # The player's own bio offers the editing page; a new player has no fastest kill and owns their own race.
             body=page(f'bio.php?char={player}'); self.assertRegex(body,r'runmodule\.php\?module=gallery&amp;op=profile'); self.assertIn('Edit your motto and links',text(body))
-            shown=text(body); self.assertNotIn('Fewest days',shown); self.assertIn('Portraits owned: 1 of 307',shown); self.assertNotIn('Motto:',shown)
+            shown=text(body); self.assertNotIn('Fastest dragon kill',shown); self.assertIn(('Portraits owned','1 of 307'),tiles(body)); self.assertNotIn('Motto:',shown)
             # The editing page below the link level: a motto field, no link fields.
             before=prefs(); body=page(edit); shown=text(body); self.assertEqual(before,prefs(),'the page changes nothing')
             self.assertIn('Your Motto and Links',shown); self.assertIn('Motto (60 characters)',shown); self.assertIn('Links open at level 5.',shown)
@@ -13874,7 +13934,7 @@ function MODULE_run() {
             # The level gate on show: below the link level no link shows; a dragon kill opens links at any level.
             q('UPDATE accounts SET level=4 WHERE acctid=?',[player]); body=page(f'bio.php?char={player}'); self.assertNotIn('ugc noopener',body); self.assertIn('Motto: Hail',text(body))
             q('UPDATE accounts SET level=2 WHERE acctid=?',[target]); body=page('bio.php?char=GalleryProfile'); self.assertEqual(1,body.count('ugc noopener'),'a dragon kill opens links at any level')
-            q('UPDATE accounts SET dragonkills=0,bestdragonage=0 WHERE acctid=?',[target]); body=page('bio.php?char=GalleryProfile'); self.assertNotIn('ugc noopener',body); self.assertNotIn('Fewest days',text(body)); self.assertIn('Motto: Hail',text(body))
+            q('UPDATE accounts SET dragonkills=0,bestdragonage=0 WHERE acctid=?',[target]); body=page('bio.php?char=GalleryProfile'); self.assertNotIn('ugc noopener',body); self.assertNotIn('Fastest dragon kill',text(body)); self.assertIn('Motto: Hail',text(body))
             q('UPDATE accounts SET dragonkills=3,bestdragonage=41 WHERE acctid=?',[target])
             # An empty motto and no links clears the profile, and its stamp.
             q('UPDATE accounts SET level=5 WHERE acctid=?',[player]); send({'motto':'','link1':''},200); self.assertEqual({},prefs())
@@ -14113,7 +14173,11 @@ function MODULE_run() {
                     clan=self.query('SELECT clanid FROM clans WHERE clanshort=?',['CITY'])[0]['clanid']
                     for place,offered in [(capital,True),('Qexelcrag',True),('Romar',False)]:
                         ready(place,clanid=clan,clanrank=10)
-                        status,body=request('list.php'); self.assertEqual(200,status,body[-1500:]); shown=links(body)
+                        # A link under My Clan since maintenance task 57 (in the menu of every view until then), and on the player's page the clan's name.
+                        for address in ['list.php?op=clan',f'bio.php?char={player}']:
+                            status,body=request(address); self.assertEqual(200,status,body[-1500:]); self.assertEqual(offered,'clan.php' in links(body),(place,address))
+                        self.assertIn('Member in Cities Hall',re.sub(r'<[^>]+>','',body))
+                        status,body=request('list.php?op=clan'); shown=links(body)
                         self.assertIn('village.php',shown,place)
                         (self.assertIn if offered else self.assertNotIn)('clan.php',shown,place)
                 finally:
@@ -14245,8 +14309,8 @@ function MODULE_run() {
                 allow(url); before=snapshot()
                 status,body=request(url)
                 self.assertEqual(200,status)
-                post=fields(body)
                 action=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)[\'"] method=[\'"]POST',body).group(1))
+                post=self._security_fields(body,action)
                 self.assertEqual(before,snapshot())
                 status,_=request(action,{'wish':str(wish),'gemcount':'2'})
                 self.assertEqual(403,status)
@@ -14267,8 +14331,9 @@ function MODULE_run() {
                 self.assertEqual(409,status)
                 self.assertEqual(after,snapshot())
             for invalid in ['-2','0','2e1','99999999999999999999999']:
-                allow(url); status,body=request(url); post=fields(body)
+                allow(url); status,body=request(url)
                 action=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)[\'"] method=[\'"]POST',body).group(1))
+                post=self._security_fields(body,action)
                 before=snapshot(); status,_=request(action,{**post,'wish':'1','gemcount':invalid})
                 self.assertEqual(400,status); self.assertEqual(before,snapshot())
             # Shared real Forest dispatcher: pending event, POST, consumed reward, replay.
@@ -14327,15 +14392,17 @@ function MODULE_run() {
             self.query('UPDATE accounts SET alive=1,hitpoints=100,turns=30,specialinc=? WHERE acctid=?',['',player])
             # Server availability applies even when a forged form selects a hidden potion.
             self.query('UPDATE module_settings SET value=? WHERE modulename=? AND setting=?',['0','cedrikspotions','ischarm'])
-            allow(url); status,body=request(url); post=fields(body)
+            allow(url); status,body=request(url)
             action=html.unescape(re.search(r'<form action=[\'"]([^\'"]+)[\'"] method=[\'"]POST',body).group(1))
+            post=self._security_fields(body,action)
             before=snapshot(); status,_=request(action,{**post,'wish':'1','gemcount':'2'})
             self.assertEqual(400,status); self.assertEqual(before,snapshot())
             self.query('UPDATE module_settings SET value=? WHERE modulename=? AND setting=?',['1','cedrikspotions','ischarm'])
             drink=self.query('SELECT drinkid,costperlevel FROM drinks WHERE harddrink=1 ORDER BY drinkid LIMIT 1')[0]
             url='runmodule.php?module=drinks&act=buy&id='+drink['drinkid']
+            # The drink's address shows the bar (maintenance task 60); the press is that drink's row's form.
             allow(url); before=snapshot(); status,body=request(url)
-            self.assertEqual(200,status); self.assertEqual(before,snapshot()); post=fields(body)
+            self.assertEqual(200,status); self.assertEqual(before,snapshot()); post=self._security_fields(body,url)
             status,_=request(url,{})
             self.assertEqual(403,status)
             status,body=request(url,post)
@@ -14344,10 +14411,13 @@ function MODULE_run() {
             self.assertEqual(int(before['gold'])-level*int(drink['costperlevel']),int(after['gold']))
             allow(url); status,_=request(url,post)
             self.assertEqual(409,status); self.assertEqual(after,snapshot())
+            # The day's hard drinks had since the page was drawn: refused, with the barkeep's words, and nothing changed.
+            allow(url); status,body=request(url); post=self._security_fields(body,url)
             self.query('UPDATE module_userprefs SET value=? WHERE modulename=? AND setting=? AND userid=?',['3','drinks','harddrinks',player])
-            allow(url); status,body=request(url); post=fields(body)
-            status,_=request(url,post)
-            self.assertEqual(400,status); self.assertEqual(after,snapshot())
+            status,body=request(url,post)
+            self.assertEqual(409,status); self.assertIn('had enough of the hard stuff',body); self.assertEqual(after,snapshot())
+            allow(url); status,body=request(url)
+            self.assertEqual(200,status); self.assertNotIn('action="'+html.escape(url)+'"',body)
             url='runmodule.php?module=sethsong'
             allow(url); before=snapshot(); status,body=request(url)
             self.assertEqual(200,status); self.assertEqual(before,snapshot()); post=fields(body)
@@ -14884,7 +14954,9 @@ function MODULE_run() {
                     self.query('UPDATE accounts SET gold=1000 WHERE acctid=?', [player_id])
                     self.query('UPDATE accounts SET level=5,age=10 WHERE acctid=?', [target['acctid']])
                     try:
-                        status, _, body = request(issued_link(body, 'runmodule.php?module=dag&op=addbounty'))
+                        # His page again, drawn with that gold: the form is bound to it (maintenance task 59).
+                        self._security_allow(player_id, 'runmodule.php?module=dag')
+                        status, _, body = request('runmodule.php?module=dag')
                         self.assertEqual(200, status)
                         nonce = re.search(r'name="action_token" value="([a-f0-9]{64})"', body).group(1)
                         fields = {'csrf_token':token(body),'action_token':nonce,'contractname':'FixtureAdmin','amount':'250'}

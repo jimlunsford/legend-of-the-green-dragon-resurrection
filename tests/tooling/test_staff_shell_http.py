@@ -222,6 +222,14 @@ def items(markup, ids=None):
             for m in re.finditer(ITEM, markup, re.S)]
 
 
+def map_items(body, ids=None):
+    """The village's links, as items() gives them: since maintenance task 56 they are its map's, in the map's order."""
+    nav = ''.join(re.findall(r'<nav class="rz-map".*?</nav>', body, re.S))
+    return [{'address': normal(href, ids), 'href': html.unescape(href), 'key': ''.join(re.findall(r'<span class="rz-key" aria-hidden="true">([^<]*)</span>', inside)),
+             'label': text(re.sub(r'(?s)<span class="rz-key".*?</span>|<small>.*?</small>', '', inside)).strip(), 'current': False, 'popup': 'data-rz-popup' in rest}
+            for href, rest, inside in re.findall(r'<a (?:class="[^"]*" )?href="([^"]*)"([^>]*)>(.*?)</a>', nav, re.S)]
+
+
 def staff_nav(body, ids=None):
     """The shell's navigation: [(group, sub, label, address, key, current)] in order."""
     markup = section(body, '<nav class="rz-staffnav"')
@@ -247,7 +255,7 @@ def page_links(body, ids=None):
 
 def all_links(body, ids=None):
     """Every navigation link on the page (the shell's, the page's, the game's), in order."""
-    return items(body, ids)
+    return items(body, ids) + map_items(body, ids)
 
 
 def title(body):
@@ -616,10 +624,10 @@ class StaffShellHttpTests(unittest.TestCase):
         for login, body in ((PLAYER, village), (MODERATOR, staff_village)):
             with self.subTest(login=login):
                 self.assertEqual(['rz-page'], re.findall(r'<body class="([^"]*)">', body))
-                for present in ('<nav class="rz-nav" id="rz-nav" aria-label="Navigation">', 'rz-statcard', 'rz-tabbar', 'rz-strip rz-strip-menu', 'rz-main rz-main-player rz-main-menu',
+                for present in ('<nav class="rz-map" id="rz-map" aria-label="Navigation">', 'rz-statcard', 'rz-tabbar', '<div class="rz-strip">', '<main class="rz-main rz-main-player">',
                                 'rz-control-motd', 'rz-control-petition', 'rz-control-mail'):
                     self.assertIn(present, body, present)
-                for absent in ('rz-staffmark', 'rz-staffmenu', 'rz-staffnav', 'rz-pagenav'):
+                for absent in ('id="rz-nav"', 'rz-staffmark', 'rz-staffmenu', 'rz-staffnav', 'rz-pagenav'):
                     self.assertNotIn(absent, body, absent)
                 self.assertIsNotNone(footer(body, staff=login != PLAYER))
         # The player's links lead to no staff page; the staff member's village names the way in as the page is named.

@@ -20,7 +20,12 @@ and 2026-12-23 (maintenance task 50b), marked the same way. The first day, every
 are approved by Jim on 2026-12-22 (maintenance task 51), marked the same way. The fight page (maintenance task 52) and the
 forest's page, a win, a loss and a flight (maintenance task 53) are approved by Jim on 2026-12-22, marked the same way. The
 healer's page, the training yard, a master beaten and a loss to one are approved by Jim on 2026-12-22, and the healed page on
-2026-12-23 (maintenance task 54), marked the same way.
+2026-12-23 (maintenance task 54), marked the same way. The village's map, its square and the small pictures of the places are
+approved by Jim on 2026-12-22 (maintenance task 56), marked the same way. The shops' card and row, the page after a purchase,
+the question before a sale or a trade and the four shop pages are approved by Jim on 2026-12-22 (maintenance task 58), marked
+the same way. The bank, Send Gold, the loan and Dag are approved by Jim on 2026-12-22, and the bank after a press and who gets
+the gold on 2026-12-23 (maintenance task 59), marked the same way. The inn, the barkeep, the elixirs and a room are approved
+by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 60), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -248,15 +253,20 @@ has between `{navstart}` and `{navend}` to `{pagemenu}`, inside `<main>`, and gi
   phone's.
 - **From 601 to 900px.** The picture, the menu and the story are three cards, 16px apart. The menu keeps its rows, in
   two columns (before: one).
-- **At 600px and below.** The menu keeps its tiles; the cards are 12px apart. A list too wide for the screen (the warrior
-  list, the Hall of Fame at 320) scrolls inside the story's card (before: the whole page scrolled sideways).
+- **At 600px and below.** The menu keeps its tiles; the cards are 12px apart. A list too wide for the screen scrolls inside
+  the story's card (before: the whole page scrolled sideways); the warrior list and the Hall of Fame, which did, are rows that fit
+  since maintenance task 57.
 - **At 900px and below, a page that opens with an answer the player goes on from** shows its menu under the story, in place
   of over it, and keeps the source's order; the picture and the story are one card (approved by Jim on 2026-12-22 and
   2026-12-23, maintenance task 54; `rz-main-answer`, `resurrection_answer_opens()` in `lib/what_happened.php`). It is a page
   that opens with a win, and one that opens with what the healer just did (before: a win in the forest alone, at 600px and
   below, since maintenance task 53, so from 601 to 900px its menu pushed the fighters down 213 pixels when the fight ended,
   and after a heal the searches began at 851 pixels on a phone, under the tab bar). Above 900px nothing moves.
-- **A page with no menu** (a fight, or a page whose only link is its way out) has no menu column, as before.
+- **A page with no menu** (a fight, or a page whose only link is its way out) has no menu column, as before. The village is
+  one since maintenance task 56 (approved by Jim on 2026-12-22; before: a menu column of five groups): its menu is a map in
+  the story's card (Components, "The village's map"), so the character panel is beside it from 901px and the strip shows from
+  601 to 900px. So are the stables and the Mercenary Camp since maintenance task 58 (approved by Jim on 2026-12-22; before: a
+  menu column of their rows), unless a module adds a link.
 
 **Phone** (set here: below 900px the columns stack; below 600px the phone chrome takes over; Phase 5 task 8). Signed out,
 the columns stack content first: the page title, scene, story and forms, then the page's navs, then the character panel,
@@ -484,14 +494,18 @@ query, so the template writes the two breakpoints as literals equal to these tok
 | `--scene-height-phone` | `150px` | Scene banner height on a phone, signed out (Jim, task 5; signed in too until maintenance task 47) |
 | `--scene-height-player` | `160px` | Scene banner height on a signed-in player's page (approved by Jim on 2026-12-22, maintenance task 47; was 240px) |
 | `--scene-height-player-phone` | `96px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 47; was 150px) |
+| `--scene-height-village-phone` | `72px` | The village's on a phone, close over its map (approved by Jim on 2026-12-22, maintenance task 56; was 96px) |
 | `--scene-height-fight` | `104px` | The strip on a page with a fight (approved by Jim on 2026-12-22, maintenance task 52; was 160px; the Green Dragon's keeps that) |
 | `--scene-height-fight-phone` | `64px` | The same on a phone (approved by Jim on 2026-12-22, maintenance task 52; was 96px); since maintenance task 53 also on a win's and a loss's page on any screen up to 700px high (was 104px) |
-| `--portrait-width` | `64px` | Race portrait in the character panel (Jim, task 5) |
-| `--portrait-width-phone` | `44px` | Race portrait in the phone header (Jim, task 5) |
-| `--portrait-width-strip` | `36px` | Race portrait in the strip (approved by Jim on 2026-12-22, maintenance task 47; there was no strip) |
+| `--portrait-width` | `64px` | The player's portrait in the character panel (Jim, task 5; the race's alone until maintenance task 57) |
+| `--portrait-width-phone` | `44px` | The same in the phone header (Jim, task 5) |
+| `--portrait-width-strip` | `36px` | The same in the strip (approved by Jim on 2026-12-22, maintenance task 47; there was no strip) |
 | `--portrait-width-foe` | `72px` | A fighter's portrait on its card (approved by Jim on 2026-12-22, maintenance task 52; was 80px at every width, a foe's only, task 14) |
 | `--portrait-width-foe-phone` | `56px` | The same to 720px wide (approved by Jim on 2026-12-22, maintenance task 52; was 80px) |
-| `--portrait-width-chat` | `32px` | A comment author's portrait in the commentary row (Jim, 2026-12-19, maintenance task 36) |
+| `--portrait-width-chat` | `36px` | A comment author's portrait in the commentary row (approved by Jim on 2026-12-22, maintenance task 55; `32px` until then, Jim, 2026-12-19, maintenance task 36) |
+| `--portrait-width-row` | `44px` | A player's portrait in a list (approved by Jim on 2026-12-22, maintenance task 57; there was none) |
+| `--portrait-width-person` | `132px` | The portrait on a player's page (approved by Jim on 2026-12-22, maintenance task 57; there was none) |
+| `--portrait-width-person-phone` | `100px` | The same on a phone |
 | `--icon-stroke` | `1.8` | Icon stroke width |
 | `--focus-ring-width` | `2px` | Focus ring |
 | `--focus-ring-offset` | `2px` | Its offset |
@@ -564,15 +578,126 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **In the menu** every way out comes last, under the heading "Leave"; a heading left empty goes. The keys are the
     ones each link had: they are assigned in the page's own order, then the rows move. It is one nav: the same address
     and one entry in the allowed navs.
+- **The village's map** (approved by Jim on 2026-12-22, maintenance task 56; before: a menu column with the groups City Gates,
+  Blades Boulevard, Market Street, Tavern Street, Info and Other). `lib/village_map.php`. The menu of `village.php` is a
+  `<nav class="rz-map" id="rz-map">`, labelled as the menu is, the first thing in the card, under the picture. It is made of
+  the page's own navs: the page asks for a map (`resurrection_village_map()`), `buildnavs()` builds each nav once and in its
+  place and hands it over with the heading it stands under, and a part made last prints it. So each link keeps its key, its
+  address, its entry in the pages a player may open, its translation, its colors and its blocks. The markup is code's, not the
+  template's: a host's older template and the safe frame have the map too. In its order:
+  - **The Forest**, the gold button across the whole width (`.rz-next-ways`): "The Forest" over "60 forest fights left today"
+    ("1 forest fight left today", "No forest fights left today"). Where the forest is blocked there is no button.
+  - **The places** (`ul.rz-places`), each one a tile that is one link (`a.rz-place`): its small picture ("Small pictures of the
+    places" under Art) with the key's badge on its lower left corner (`--header` behind it), the link's own name whole (15px,
+    500), and what the place is for (`--size-small`, `--muted`); `--header` in a 1px `--border`, `--radius-control`,
+    `--accent` on hover and focus. Travel, the healer, weapons, armor, the bank, the training, the inn, the stables, Slay Other
+    Players, the camp, the clan halls, the gypsy, the gallery, the haberdashery, the lodge, the gardens, the rock, each when its
+    link is there; then every other link of a module's in the order it was added. A link whose page has no small picture is a
+    plain tile, its name alone (`.rz-place-plain`). Five a row from 1152px, four from 601 to 1151px, three at 600px and below, 12px
+    apart, 8px on a phone. On a phone neither the badges nor the lines show, and the names (14px, 13px to 360px) stand in the
+    middle. From 601 to 690px and from 901 to 975px, where four tiles are narrowest, the names are 14px, 5px from the left edge, so
+    that no word is broken.
+  - **What a place is for**: "Get your wounds seen to", "Buy a weapon", "Buy armor", "Keep your gold safe", "Challenge your
+    master" (at level 15, where no master is left: "Nothing left but memories"), "Drinks, gossip, a room" (without the drinks
+    module: "Gossip and a room"), "Buy a mount", "Find them asleep", "Hire a companion", "Join or start a clan" (a member: "Meet
+    your clan"), "Talk to the dead", "Buy a portrait", "Buy a hat", "Spend your points", "Stroll and talk", "Just a rock.
+    Probably."; on Travel the free trips left as the character panel counts them. In the `village` namespace.
+  - **The quiet links** (`ul.rz-also`, their border `--border`): Daily News, The Crier's Board, List Warriors, Hall o' Fame, New
+    Player Help (before: "F.A.Q. (newbies start here)"), Preferences, then a module's others under the Info and Other headings,
+    whatever a village calls them; last, across a phone's width, "Log Out and Sleep in the Fields" (before: "Quit to the
+    fields"). Where a host has translated a link's old words and not the new ones, the old ones' translation shows.
+  - **The staff's links**, a group of their own under those with their heading ("Superuser", as the card's other headings).
+  - **A module's lines** of text and raw HTML, as they are. What a module puts in `{navad}` still has the menu column, and a
+    module's link back to somewhere stands beside the title, as on every page.
+  - The names of the streets are not shown; the code keeps them, for the modules that add their links under them.
+  - **The first screen.** At 390 by 844 the gold button and the first twelve places are whole above the tabs, which begin at 791
+    pixels (the twelfth ends at 744); at 1280 by 650 the gold button and the first row (it ends at 563).
+- **In the square** (approved by Jim on 2026-12-22, maintenance task 56; before: the village's words, then the talk, over the
+  whole width, each line in a color of its own). Under the map, after a 1px `--border` (`.rz-square`): from 601px the village's
+  words at the left (`.rz-sight`, two parts of five, 17px) and the talk at the right, 32px apart; on a phone (16px) the words over
+  the talk.
+  - **The village's own page**, with `village.php`'s words, is "In the Square": the clock, what the `village-desc` hooks print, the
+    newest player, the text. A village a module gave a text of its own (the capital's, the races') is "Around You", in the order
+    it always had: the text, the clock, the `village-desc` hooks, the newest player.
+  - Last in both the line that leads to the talk, with a period (before: a colon), not where the talk is closed; then what the
+    `village` hooks print.
+  - **Colors.** The words are in `--text`. In the text every color code goes; in the other lines the color the line begins with,
+    wherever it comes back; the time and the name keep theirs, and what a module prints its own. A translation is looked up
+    before the colors go.
+  - A first line of the text that is the page's title word for word (the capital's) is not said again.
+  - The talk is a place to talk (below): "Villagers Talking Nearby", with no short line.
+  - **After an event** its text stands over the map, and there is no square: the line to the talk and the hooks' words stand over
+    the talk, over the whole width. An event that is still going has its own links in a menu and no map.
+- **A player in a list** (approved by Jim on 2026-12-22, maintenance task 57; before: a row of a table, a name with its numbers in
+  columns, no portrait). `resurrection_player_row()` in `lib/player_row.php` makes every row, for these pages and later ones; the
+  markup is code's, so a host's older template and the safe frame have it. `ul.rz-people` (`ol` in a ranking): two rows side by
+  side from 601px, one at 600px and below, 8px apart. A row (`.rz-who`): `--header` in a 1px `--border`, `--radius-control`,
+  10px 12px of padding (8px 10px on a phone), and in it, 14px apart (12px; to 8px where a row is narrow):
+  - **The portrait** (`--portrait-width-row`, 44px, `alt` empty, loaded lazily): the one that player shows, asked as a comment asks
+    it (`playerportrait` with their `acctid`), else their race's; the empty frame where there is none.
+  - **The name** (Manrope 700, 17px) in `--text` with its own codes, its HTML escaped, and after it the clan's tag as a comment has
+    it, over **one line** about them (`--muted`, 14px), its parts with a middle dot between, each kept in one piece where the
+    line breaks. The two are one link to their page, at least 48px tall.
+  - **What you can do**: an envelope (44px, a 1px `--border`, "Write to Page Maren" its label), a button, or a word in its place; under the words
+    where the row is too narrow for both (92px for the words), as Attack is at 320 and just over 600 and 900 pixels wide.
+    The row of the player who is looking says "You" and has none.
+  - **The dead**: the portrait gray at .45, and the line says so in words. The unconscious are not gray.
+  - **A figure after the name** (maintenance task 59, `.rz-chip`; there was none): Dag's bounty, 13px `--accent` in a 1px
+    `--border` at `--radius-badge`.
+  - **In a ranking** the number stands first (18px bold, `--muted`), and the player's own row has an `--accent` border besides "You".
+  - Lines of words between lists (`.rz-people-note`) are in `--text`.
+- **The warriors** (`list.php`, "List Warriors"; approved by Jim on 2026-12-22, maintenance task 57). The village's picture. The
+  search (`.rz-find`: its label over the box, "Search" beside it, to 440px wide), what was searched for kept in the box; then the
+  views (`.rz-views`, 44px each, the one that shows in `--accent`): "Online Now (8)", "My Clan (2)" for a clan's player,
+  "Everyone (14)", each with its true count (before: "Currently Online" and "Online Clan Members" in the menu, a count over
+  the first alone). A row's line: "Level 15 Dwarf" and the place; "in the Shades" or "unconscious" in the place's stead (before: a
+  column with Yes, No or Unconscious); in Everyone and after a search also "online now" or "last on: 5 days". The sex is on their
+  page. My Clan says over its rows whom it holds, and has the quiet link "Clan Hall" under them for the living. Under Everyone
+  "Previous 50", "Page 2 of 5" and "Next 50", each only where it leads somewhere (before: every page in the menu). A search or a view
+  with nobody says so. No menu. Signed out: the views and the rows with no link, no envelope and no search, and "Login Screen"
+  beside the title.
+- **The Hall of Fame** (`hof.php`; approved by Jim on 2026-12-22, maintenance task 57). "Ranked by" and one list of the seven rankings,
+  "Show" beside it: a form with GET whose addresses are the ones the menu's links had (before: nine links in the menu). The
+  ranking's own line, then "You're **7th of 14**.", the number the list itself gives, or for gold, whose numbers are only near,
+  "You're around **7th of 14**." (before: "You rank within around the top 50% in this listing."); nothing for a player who is not in it.
+  A row's line: "12 dragon kills · Level 15 · Days: 30 · Best Days: 14"; "1,496 gold"; "Female · Elf"; "Level 8 Human"; "Level 8";
+  "Best Days: 14"; a ranking that hid its number still does. Under the list "Previous 50" and "Next 50" where they lead somewhere, and
+  "From the Bottom" or "From the Top" (before: "Best" and "Worst"). A name leads to that player's page, which leads back to this
+  page of this ranking (before: no link).
+- **The player fight's list** (`pvp.php`, "Slay Other Players", before: "PvP Combat!", which a fight keeps; and the bartender's list
+  upstairs; approved by Jim on 2026-12-22, maintenance task 57). 1.1.2's line whole, in `--text`, the number in its own color.
+  A row's line: "Level 10 Human · asleep in Degolburg". Attack is a button in the row that starts the fight, a form with a one-use
+  token of its own (before: a link to a page with one button); "(Attacked too recently)" stands in its place, and with no fight left
+  there is none and 1.1.2's line says why. A refused attack is the small page with 1.1.2's reason, when one is true, and the way back
+  to the list.
+- **A player's page** (`bio.php`; approved by Jim on 2026-12-22, maintenance task 57; before: "Character Biography: " and the name, the
+  fallback picture, and lines of text in yellow and green). The name is the title, and there is no picture:
+  - **Who they are** (`.rz-person`): the portrait at 132px (`--portrait-width-person`; 100px on a phone), beside it, 18px (16px), "Level 12
+    Elf, Dark Arts", "Officer in Order of the Ember" ("Applicant to"), the clan's name a link for the living where clans are on;
+    "Online now" with a 10px `--health` dot, or "Offline", 15px `--muted`; their own words in italics and quotation marks; what the
+    `bioinfo` hook prints.
+  - **What to do** (`.rz-person-acts`): "Send Mail" in gold, then what the `bioactions` hook offers, the board's Follow and Block;
+    on a phone as wide as each other. On one's own page none.
+  - **The numbers** (`dl.rz-facts`): tiles on `--raised`, four a row, three where four would be under 122px wide, two on a phone, the value (20px bold, 18px) over its label
+    (14px `--muted`): dragon kills, the modules' (`resurrection_bio_number()`), resurrections, mount, gender; the title only when the name does
+    not begin with it. What a module prints in `biostat` stands under them.
+  - **"Recent Accomplishments (and Defeats) of Page Maren"**, a heading, then a row each (`ol.rz-lately`), the day once, at the left
+    (over it on a phone), "Today" and "Yesterday" by their names; with none, "Nothing yet."
+  - **The Crier's Board**: its heading, the counts, the notices, as before.
+  - The menu has only "Edit User" for staff and the gallery's "Edit your motto and links"; without either there is no menu.
+- **Playing Now** (maintenance task 47), on every signed-out page: the names are in `--text` with their own codes (approved by Jim on
+  2026-12-22, maintenance task 57; before: in yellow).
 - **Strip** (approved by Jim on 2026-12-22, maintenance task 47; there was none). Under the header, a `--header` bar
   with a 1px `--border` under it, where the character panel is not beside the page: from 601 to 900px on every signed-in
   player's page, and from 901 to 1151px on a page with a menu; from 1152px, and from 901px on a page with no menu, the
-  panel is beside the page by the same media queries (maintenance task 48; see Layout). It holds the race portrait (`--portrait-width-strip`,
+  panel is beside the page by the same media queries (maintenance task 48; see Layout). It holds the player's own portrait, bought or their race's (approved by Jim on 2026-12-22, maintenance task 57; before: the race's) (`--portrait-width-strip`,
   36px), the name (Manrope 700, one line, cut with an ellipsis) over "Level 8 Human" (`--muted`, `--size-small`), the
   phone header's two bars, and turns, gold and gems, each its icon, its number in bold and its word. Dead: the Soul bar,
   and torments, favor and gems. To 900px a count shows its icon and number; the word stays for a screen reader. The
   values are the phone header's, from one function (`resurrection_character_summary()`). Never on a phone, a staff page,
-  a popup, an operator page or signed out. New translated text: "%s gems".
+  a popup, an operator page or signed out. New translated text: "%s gems". A bar is never narrower than its label and its
+  numbers: where the two do not fit beside each other they stand one over the other, and then the name gives way to its ellipsis
+  (maintenance task 56; before: from 601 to about 640px a four-digit experience ran into the picture for the turns).
 - **The small page** (approved by Jim on 2026-12-22, maintenance task 48; before: a refusal was red text over the page's
   picture, its way out a row of the menu or beside the title). A page with one thing to say and one way on: a title, a
   message, one wide button. No picture, no menu, and no way out beside the title: the button is it.
@@ -608,11 +733,13 @@ query, so the template writes the two breakpoints as literals equal to these tok
     colors; then what was gained or lost, side by side (`.rz-gains`): a 28px icon, the number at 20px in bold tabular
     figures, its words under it in `--muted`. The first pages that use it are a fight's win and loss (maintenance task 53;
     "A win, a loss and a flight" below), which may have several headlines, each over its own lines; then the healer's and a
-    master's fight (maintenance task 54; "Healed" and "A master beaten and a loss to one" below); the shops and the bank
-    come later (before: no page). Its lines stand 4px apart, and 12px over the numbers, 8px on a phone (before: 12px and
-    8px apart too).
+    master's fight (maintenance task 54; "Healed" and "A master beaten and a loss to one" below), then the shops' (maintenance
+    task 58; "The page after a purchase" below), and the bank's and Dag's (maintenance task 59; "The bank" and "Dag" below;
+    before: the bank came later, with no page). Its lines stand 4px apart, and 12px
+    over the numbers, 8px on a phone (before: 12px and 8px apart too).
 - **Phone header** (Phase 5 task 8). Below `--breakpoint-phone`, signed in, the header bar holds the `phonehead` part
-  in place of the wordmark row (the stylesheet hides that row when the part is there): the race portrait
+  in place of the wordmark row (the stylesheet hides that row when the part is there): the player's own portrait, bought or
+  their race's (approved by Jim on 2026-12-22, maintenance task 57; before: the race's)
   (`phoneportrait` part, `--portrait-width-phone`, 44px), then the character's name (Manrope 700, `--size-phone-name`
   17px, `--text`, one line, cut with an ellipsis) over the subtitle "Level 7 Elf · 14 turns · 1,247 gold" (`--muted`,
   `--size-small` 13px; the race as the panel names it), then the mail control with its badge (44px, the header's own
@@ -641,7 +768,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   marked by the static `assets/ui/tabs.js`; every tab works without it). The tabs are anchors on the page, so forced
   navigation is never broken:
   - **Go**: the page's navs (`#rz-nav`), only when the page shows the nav column (not in a forest fight, nor on a page
-    whose only link is its way out).
+    whose only link is its way out). In the village it leads to the map (`#rz-map`; maintenance task 56).
   - **Talk**: the page's first commentary (`#rz-talk`, an empty anchor `viewcommentary()` prints before it), only when
     the page rendered commentary. Before Character since maintenance task 47 (approved by Jim on 2026-12-22; after it
     until then): the tabs are in the page's order.
@@ -660,8 +787,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
 
   Buttons side by side line up in a row 8px apart and wrap. No full-width buttons. A button drawn as a link (the
   editors' delete, `rz-link-button`) keeps the link's look. (Until task 15 a 1.1.2 skin kept 1.1.2's button markup.)
-- **Primary actions** (task 9). The form's primary button is: log in; create a character; the bank's deposit, borrow
-  and withdraw; the inn's room; commentary Send (Add until maintenance task 36); preferences Save; mail Send;
+- **Primary actions** (task 9). The form's primary button is: log in; create a character; the bank's "Deposit It All",
+  Send Gold's "Next" and the loan's "Borrow" (maintenance task 59; before: the bank's deposit, borrow and withdraw); the inn's room; commentary Send (Add until maintenance task 36); preferences Save; mail Send;
   in a fight, Fight (task 10); of the forest's searches, Look for Something to Kill (maintenance task 53); of the healer's
   potions, Complete Healing (before: each potion's form); the yard's challenge once the player is ready, a truant's fight,
   and the way on after a master's fight (maintenance task 54). Every other button is secondary. Task 9 also made each weapon
@@ -699,13 +826,16 @@ query, so the template writes the two breakpoints as literals equal to these tok
   through `resurrection_charpanel()`. (Until task 15 a 1.1.2 skin got `getcharstats()`'s rows, unchanged;
   `getcharstats()` stays for modules.) From the top, one
   `--panel` card (`--space-panel` padding, 16px between its parts):
-  1. **Header.** The race portrait (`--portrait-width`, 64px; `alt` the race as the subtitle names it), beside the
+  1. **Header.** The portrait the player shows, a bought one or their race's (approved by Jim on 2026-12-22, maintenance task 57;
+     before: the race's; `resurrection_player_portrait()`; `--portrait-width`, 64px; `alt` what it shows, the race as the subtitle names it), beside the
      character's name (Manrope 700, `--size-panel-name` 20px, `--text`, its color codes kept) and the subtitle
      "Level 7 Elf · Mystical Powers": level, race, then " · " and the specialty's name from the `specialtynames` hook
      when the player has one (`--muted`, `--size-panel-sub` 14px). A race not chosen yet (`''`, `0` or `RACE_UNKNOWN`)
-     reads "Not chosen yet", with the unknown portrait.
+     reads "Not chosen yet", with the unknown portrait. In the phone header and the strip it is "Level 1" alone (approved by Jim on
+     2026-12-22, maintenance task 57; before: "Level 1 Not chosen yet", which broke over two lines).
   2. **Bars**, below.
-  3. **Stat tiles**, below: two columns, 8px apart. Alive: Turns, Spirits, Attack, Defense, Gold, Gems.
+  3. **Stat tiles**, below: two columns, 8px apart. Alive: Turns, Spirits, Attack, Defense, Gold, Gems. Gold has its comma,
+     "1,247" (approved by Jim on 2026-12-22, maintenance task 57; before: "1247"); a value a module gave stays as it gave it.
   4. **Equipment rows**, below: Weapon, Armor, and Mount when the player has one, then any row a module added to
      "Equipment Info".
 
@@ -754,8 +884,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **Home City and Free Travel** (Multiple Cities on) stand in one card (approved by Jim on 2026-12-22, maintenance task
     47; before: Free Travel in a card of its own).
   - **The two marks** (maintenance task 46; `Art::MARKS`, `resurrection_mark_html()`), 16px (`Art::MARK_SIZE`), each with its alt text.
-    No label gets one (`Art::iconName()` keeps to the 18). `mail` ("Write Mail") is the link that writes to a player,
-    beside their name on the warrior list and on their bio page. `new` ("New") stands beside a bio newer than the
+    No label gets one (`Art::iconName()` keeps to the 18). `mail` ("Write Mail") was the link that writes to a player,
+    beside their name on the warrior list and on their bio page, until maintenance task 57 (approved by Jim on 2026-12-22): a row
+    has an envelope in the header controls' line style, and a player's page a button. `new` ("New") stands beside a bio newer than the
     viewer's last look on the staff's bios page.
 - **HP and XP bars.** Fully rounded (`--radius-bar`), `--bar-height` in the character panel and `--bar-height-fight` in
   a fight. `--track` behind, the fill in `--health` for the player and `--foe` for enemies; the two fills
@@ -1008,40 +1139,65 @@ query, so the template writes the two breakpoints as literals equal to these tok
   experience and gems, the flawless bonus, or the death text and what it cost. Lines printed after the rounds of a
   fight that goes on sit in the same box without a heading. What a route prints after the fight (the graveyard's page,
   the Dragon's epilogue) follows the battle screen as ordinary content.
-- **Commentary** (task 10, `lib/commentary.php`; the row since Jim, 2026-12-19, maintenance task 36). The comments
-  are a list (`rz-comments`), one row per comment (`li.rz-comment`) with a 1px `--border` line between, built in one
-  place, `resurrection_comment_row()` (since maintenance task 37; until then inside `viewcommentary()`), for the page
-  and for the chat feed:
-  1. The author's portrait, `--portrait-width-chat` (32px) wide at the character panel's 200x240 aspect, its `alt`
-     what it shows: the portrait the `playerportrait` hook chooses for the author (the hook's `acctid`), else the
+- **Commentary** (task 10, `lib/commentary.php`; the row since Jim, 2026-12-19, maintenance task 36; as maintenance task 55
+  drew it, approved by Jim on 2026-12-22, with what each rule was until then beside it). The comments are a list
+  (`rz-comments`), one row per comment (`li.rz-comment`) with a 1px `--border` line under each (before: between them), built
+  in one place, `resurrection_comment_row()` (since maintenance task 37; until then inside `viewcommentary()`), for the page,
+  for the chat feed and for the Crier's Board. A row with one line of words is 66px tall at every width, its line in it
+  (before: 85 to 88px on a phone):
+  1. The author's portrait, `--portrait-width-chat` (36px; before: 32px) wide at the character panel's 200x240 aspect, its
+     `alt` what it shows: the portrait the `playerportrait` hook chooses for the author (the hook's `acctid`), else the
      race's (`resurrection_portrait_chosen()`). An author whose race has no portrait of its own and whom no module gave
      one gets an empty round frame drawn in CSS (`rz-comment-portrait-none`, 1px `--input-border`, `--radius-bar`): no
      new art. The hook is asked once per author on a page.
-  2. The head line (`rz-comment-head`, Inter): the name in Manrope 700 in its colors (1.1.2's `` `& `` and its own),
-     linked to the bio as before; the clan tag after it as a small tag in its rank's color, 1.1.2's brackets; the
+  2. The head line (`rz-comment-head`, Inter 15px): the name in Manrope 700 in `--text` (before: 1.1.2's `` `& `` white),
+     a color code of its own as it is, linked to the bio as before; the signed-in player's own name in `--accent`, unless a
+     code in it says otherwise (before: the name like any other, and a 3px `--accent` bar at the left edge of the row); the
+     clan tag after it (`rz-comment-clan`), its letters in `--health` or in their own codes, in a 1px border of the rank's
+     color (before: 1.1.2's brackets, which had that color, round letters in dark green, in a `--border` box); the
      area's verb, when there is one, in `--muted` at `--size-small`; the time stamp, when the player shows them, in a
      `<time>` with the comment's postdate in ISO 8601, `--muted` at `--size-small`: Real Time in the player's own
-     format, Relative Time as `reltime()` gives it ("1h35m"), Relative Time when the player never chose; then "New" as
-     a small `--accent` tag (`--ground` text) for a comment since the player's last look (1.1.2's `images/new.gif`).
-  3. The text (`rz-comment-text`) under the head line, in Inter, in its colors (1.1.2's `` `# `` and its own).
+     format, Relative Time as one number (`resurrection_ago()`, `lib/datetime.php`), in whole minutes, hours or days,
+     rounded down: "9m", "1h", "3d", and "just now" under a minute and for a time ahead of the clock (before: as
+     `reltime()` gives it, "1h35m"), Relative Time when the player never chose. No comment has a mark for being new (before:
+     a small `--accent` "New" tag; the line below).
+  3. The words (`rz-comment-text`) under the head line, in Inter at `--size-ui`, in `--text` whatever color the page round
+     the talk has (before: 1.1.2's `` `# `` aqua); a color code the player typed counts as before.
 
-  The kinds: a plain comment is the head line, then the text, with no "says," and no quotes. An emote (`:`, `::`,
-  `/me`) is the name, then the action on the same line in italics (`rz-comment-action`), in its colors, with no text
-  line; as in 1.1.2 each of the three joins the action to the name with one space. A comment in an area with its own
+  The kinds: a plain comment is the head line, then the words, with no "says," and no quotes. An emote (`:`, `::`,
+  `/me`) has its action where the words stand, in italics (`rz-comment-action`), in its colors (before: beside the name, with
+  no line of words; as in 1.1.2 one space joined it to the name). A comment in an area with its own
   talk line, stored by `injectcommentary()` as `` :`3<verb>, "`#<text>`3" ``, shows as a plain comment with the verb
   beside the name; nothing in how comments are stored changed. A game master's `/game` line (author 0) has no
-  portrait and no name; its text is `--muted` italics (`rz-comment-game`). The signed-in player's own comments carry
-  a 3px `--accent` bar on the left edge (`rz-comment-own`), and nothing else marks them. Each part of the row is
+  portrait and no name; its text is `--muted` italics (`rz-comment-game`). Each part of the row is
   escaped on its own (HTMLEntities, then `appoencode()` for the color codes, its colors closed inside the part); no
   attribute holds a player's value, and a portrait's address comes only from `\Resurrection\Ui\Art`. The moderator's
   Del button (`SU_EDIT_COMMENTS`) is the same POST form, at the row's end. The `viewcommentary` module hook still runs
   once per comment with the row as `commentline`, before it is printed, and what it returns is printed. The moderation
   screen (`moderate.php`, all sections) uses the same rows: each keeps its checkbox, its label and its Ban link at its
-  end, the section's name in the head line, and each section its heading link. The talk form (the composer): its label
-  (the page's message, for example "Speak" in the village) on its own line, then the 44px input and Send (primary) in
+  end, the section's name in the head line, and each section its heading link. On a phone the name is a target of 44px that
+  reaches from the top of its row to 13px under its line, on top of the words there, so the row is no taller (before: a line
+  44px tall); a moderator's checkbox and Ban lie on top of it, where a narrow row has both. On a phone
+  320px wide the words of "Delete checked and ban (3 days)" wrap (before: the button was wider than its card, and the
+  moderation page scrolled sideways).
+
+  The talk form (the composer): its label (the page's message, for example "Speak" in the village) on its own line, in
+  `--muted` 500 at `--size-ui` (before: 1.1.2's green, 16px over it and 8px under), then the 44px input and Send (primary) in
   a row that wraps, then the preview's characters left (`previewfield()`, `assets/ui/behaviors.js`, its words
-  unchanged) under them in `--muted` at `--size-small`. 1.1.2's draft-saving script is gone (`CHANGES-FROM-1.1.2.md`).
-  New messages appear without a reload since maintenance task 37 (below).
+  unchanged) under them in `--muted` at `--size-small`. The preview has the words in `--text`, as the row will
+  (`rz-preview-words`; before: white for an emote's, aqua for the others); its name, its verb and a game master's line are
+  1.1.2's. A player out of posts has the label, muted too, over 1.1.2's sentence. 1.1.2's draft-saving script is gone
+  (`CHANGES-FROM-1.1.2.md`). New messages appear without a reload since maintenance task 37 (below).
+
+  New since you were here (approved by Jim on 2026-12-22, maintenance task 55; before: the "New" tag on every comment since
+  `recentcomments`, which a new day sets to the moment the player's game day before it began, in UTC). One line in the list, an item of
+  its own (`li.rz-comment-since`): its words in `--accent`, bold, at `--size-small`, between two 1px `--accent` lines. It
+  stands over the first comment on the page that came after the player's last page before this sign-in
+  (`resurrection_comment_since()`; the sign-in keeps that time in the session, `lib/sign_in.php`) and stands after the
+  player's own last comment on that page, so nobody's own words have it over them. There is none where nothing is new, for a
+  visitor and for a session from before an upgrade; a moderation page has one in each place's list; the Crier's Board has
+  none. A new day during the visit does not move it, the next sign-in does. It is no comment: the `viewcommentary` hook does
+  not get it.
 
   Live updates (Jim, 2026-12-19, maintenance task 37). Where scripts run, new comments appear without a reload, from
   the game's own script file (`assets/ui/behaviors.js`) within the content security policy; without scripts the page
@@ -1050,29 +1206,299 @@ query, so the template writes the two breakpoints as literals equal to these tok
   (`chatfeed.php?section=...`), `data-rz-feed-after` (its newest comment) and `data-rz-feed-limit` (the page's size).
   While the tab is visible the script asks the feed every 15 seconds for the comments after the newest and adds each
   as a row where a reload would put it: at the list's newest end, the bottom, as the page orders its rows oldest
-  first, the oldest taken off the top to keep the page's size. A row from the feed is the page's own row, byte for
-  byte, with two differences: the name is the unlinked `span.rz-comment-name` the page uses where it does not link
-  bios (a link would need a navigation grant the feed does not write), and there are no moderator controls (no Del,
-  no checkbox, no Ban). The `viewcommentary` hook runs on it as on the page; "New" and `rz-comment-own` are the
-  page's. When more than 25 are waiting the script adds none and shows one line after the list, "New messages are
-  waiting." with the pager's Refresh link (the page's own address) as a button (`p.rz-comment-waiting`), and stops.
+  first, the oldest taken off the top to keep the page's size, which counts the comments, not the line "New since you were
+  here" (before maintenance task 55, which brought the line: everything in the list). A row from the feed is the page's own
+  row, byte for byte, with two differences: the name is the unlinked `span.rz-comment-name` the page uses where it does not
+  link bios (a link would need a navigation grant the feed does not write), and there are no moderator controls (no Del,
+  no checkbox, no Ban). The `viewcommentary` hook runs on it as on the page; `rz-comment-own` is the page's; what comes in
+  has no mark and brings no line (before: the page's "New"). When more than 25 are waiting the script adds none and shows one
+  line after the list, "New messages are waiting." with the pager's Refresh link (the page's own address, found by its
+  `data-rz-refresh`; before: the pager's second item) as a button (`p.rz-comment-waiting`), and stops.
   It stops on any answer but a 200 or a 429 (whose Retry-After it waits), on a network error and after 15 minutes
   without a key press, click or touch; a hidden tab does not ask, and shown again it asks once. The list gets
   `aria-live="polite"` and `aria-relevant="additions"` when the feed starts, so a screen reader reads each new row
   without moving the focus. No inline script or style, no `eval`; the row's markup from the feed's JSON is the one
   `innerHTML` the feed writes.
+
+  The times move on (approved by Jim on 2026-12-22, maintenance task 55; before: each stayed as it came, "7s" for as long as
+  the page was open). The feed's answer has the server's time (`now`), and after each answer the script writes every relative
+  time in that list anew by it, never by the browser's clock, into the text that is there, so a screen reader says nothing.
+  The list brings the words, translated: `data-rz-ago-now`, `-m`, `-h` and `-d`, for a player who reads Relative Time alone;
+  Real Time and None stay as the page wrote them.
 - **Commentary pager** (task 10). Three buttons since Jim's decision of 2026-12-19 (maintenance task 36): "Older"
   (1.1.2's Previous link, the next page back), "Refresh" (1.1.2's Refresh link, its count kept) and "Newer" (1.1.2's
   Next link) as a row of 44px secondary buttons, 8px apart, wrapping; each an `<a class="button">` with 1.1.2's link, key and target.
-  First Unseen and Last Page went. A page that does not exist is the same label as a `<span>` with
-  `aria-disabled="true"`, `--muted` with a `--border` outline. The row is a `<nav>` named "Comment pages". None is
-  primary (Send is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged.
-- **Buy lists** (task 10, Jim's review of task 9). In the weapon and armor shops an item the player can afford is its
-  buy form's button drawn as a link: `--accent` text, weight 700, no fill or outline (`rz-shop-link`); its tap area is
-  the whole table row, at least `--touch-target` (44px) tall, and the row darkens to `--ground` on hover. The form,
-  its action token and target are unchanged. An item the player cannot afford is plain text, as before. No primary on
-  the page. The stables' and mercenary camp's lists are navs or one form each, not buy tables, and are unchanged; the healer's
-  potions were too until maintenance task 54 ("The healer's page" above).
+  First Unseen and Last Page went. Older and Newer show only when there is a page to go to, and Refresh always does
+  (approved by Jim on 2026-12-22, maintenance task 55; before: a page that does not exist was the same label as a `<span>`
+  with `aria-disabled="true"`, `--muted` with a `--border` outline, and Older led to an empty page when a talk had exactly
+  one page of comments). The row is a `<nav>` named "Comment pages", 8px under the box (before: 12px). None is
+  primary (Send is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged, and so is the
+  Crier's Board's.
+- **A place to talk** (approved by Jim on 2026-12-22, maintenance task 55; before: the place's story, then the talk under it).
+  `resurrection_talk_place()` in `lib/commentary.php`, for a page whose talk is what a player comes for: a heading
+  (`h2.rz-talkplace-head`), the talk, and a short line right under the box, over the pager (`.rz-hint`, `--muted`). The page's
+  story follows it (`.rz-daystory`, in `--text`), then what its hook prints. The phone's Talk tab leads to the heading. The
+  short line is there only where the box is: not for a muted player, nor for one out of posts. Where a module closes the talk
+  (`blockcommentarea`) none of it shows. The three:
+  - The gardens (`gardens.php`): "In the Gardens"; "For roleplaying and peaceful conversation."; then both paragraphs of the
+    story, without the two empty lines over the first, and what the `gardens` hook prints. An event's own text stands over
+    the talk, and then there is no story, as before.
+  - The Veteran's Club (`rock.php`): "The Veterans"; "Only dragon slayers see this door."; then the club's whole text, in
+    `--text` (before: `` `4 ``), and what the `rock` hook prints. For a player who has not slain the Dragon the page is
+    "Curious Looking Rock" (before: "Curious looking rock"), with its three sentences and no talk.
+  - The inn's tables (`inn.php?op=converse`): the title "The Common Room" (before: the inn's name), one way out, the inn (before:
+    the village too), "At the Next Table", no short line; then "You stroll over to a table, place your foot up on the bench
+    and listen in on the conversation.", in `--text` with a period (before: over the talk, in the inn's violet, with a
+    colon). With the talk closed that line is not there, as before.
+  - **The first screen.** At 390 by 844, with three comments of one line each and "New since you were here", Send ends at 642
+    pixels, above the tabs, which begin at 791 (before: at 1,185 in the gardens and the club, and at 887 at the inn's tables).
+  The village's talk is one too since maintenance task 56, beside the village's words ("In the square" above).
+- **Buy lists** (task 10, Jim's review of task 9; changed by maintenance task 58, approved by Jim on 2026-12-22). Buying is on a
+  row's button ("The shops' card and row" below). Before: in the weapon and armor shops an item the player could afford was
+  its buy form's button drawn as a link, `--accent` text in bold with no fill or outline (`rz-shop-link`), its tap area the
+  whole table row, an item they could not afford was plain text, and there was no primary on the page; the stables' and the
+  camp's lists were rows of the menu.
+- **The shops' card and row** (approved by Jim on 2026-12-22, maintenance task 58; `lib/shop_view.php`; there was none). The
+  weapon shop, Pegasus Armor, the stables and the Mercenary Camp. In this order: what you have, what's for sale, then the story, whole, in `--text` with its color codes
+  gone, as the village has it (before: the story first, in its own colors). A shop's texts still come through `weaponstext`,
+  `armortext`, `stabletext` and `mercenarycamptext`, so another race's own words get the same. One function makes the row
+  and one the card; the markup is code's, so a host's older template and the safe frame have it. The way out is the village
+  beside the title; a page has a menu column only when a module adds a link to it (before: a menu column of rows).
+  - **The card** (`.rz-yours`, `--raised`, `--radius-control`, 14px 16px): a 40px icon, the name (18px bold), one line under it
+    (15px, `--muted`), and at the right what you can spend or do.
+  - **A row** (`li.rz-ware`, `ul.rz-wares`, 52px at least, a 1px `--border` under it): the name (17px, weight 500), one line about
+    what it does for you, its description where it has one (italic, `--muted`; then the line is in `--text`), and at the right a
+    button, 116px wide at least and 48px tall (104px on a phone), with what it does over what it costs ("Buy" over "2,430 gold",
+    bold over 14px). The price is what you really pay, the worth of yours taken off; where yours is worth more, what comes back
+    ("1,575 gold back"). Every number has its comma; a price of nothing is not shown (before: the item's value, `2430`, and the
+    trade-in in the story alone). A button's name for a screen reader says what it buys ("Buy Hatchet, 3,240 gold"). Buying is
+    on the row: each form is the POST it was, with a one-use token and a scope of its own, sent once from a page, made last so
+    that it fits the player as the page saves them, and bound to the price its button says (before: in the weapon and armor
+    shops and the stables not bound to it, so that a price the staff raised after the page was drawn was paid without a word).
+  - **What you can't pay for** (`.rz-short`) has no button: it is gray, says what it costs and how short you are ("5,040 gold",
+    "840 short"; "6 short" of gems; in two monies each by name), and the name is `--muted` (before: plain text in the table, or
+    a row of the menu with no link).
+  - Where gold is what's short somewhere on the page and there's gold in the bank: "You have 3,741 gold in the bank."
+    (`.rz-banknote`, 15px, `--muted`; there was none). Nothing scrolls sideways at 320px or wider; there is no table.
+- **The page after a purchase** (approved by Jim on 2026-12-22, maintenance task 58; before: the shop's words alone, and no
+  shop). What just happened stands at the top (the answer, above): a headline that names the thing ("Your New Hatchet",
+  "You Sold Your Pony", "Mortimer teh javelin man Joins You"), the game's own words whole with their colors, and what you
+  gained as numbers (the weapon's damage and how much more; the armor's defense; a mount's forest fights a day and its rounds;
+  what a sale brought; a hired companion's attack, defense and hit points; what a healing gave). Under it is the page as it is
+  now: the card, what's for sale, what you have left. The story is not told again. At 900px and below the menu, where a module
+  adds one, stands under it, as after a fight.
+  - **A weapon, a piece of armor or an animal withdrawn since the page was drawn** is answered on the shop: "Nothing Bought",
+    the shop's own line (for a weapon or armor with "Try again?" as its last line; before: a link of that name) and the shop as it
+    is now under it. Nothing changes.
+  - **A press refused because something changed** says why, when the game has a reason that is true now: the status is 409,
+    nothing changes and the way back is the shop (the small page). Out of reach now: the shop's own words for that (MightyE's
+    and Pegasus's story of the theft, on a page of its own with no shop under it and the village as the way out, since it ends
+    in the street; Merick's sideways look; the surgeon's three lines); for a companion you would now lead too many, "It seems no
+    one is willing to follow you."; with no mercenary offered at all, the camp's line for that; no longer offered, when something
+    of yours changed too, the shop's own line. With no reason true, the refusal is as before.
+- **The question before a sale or a trade** (approved by Jim on 2026-12-22, maintenance task 58; `stables.php`; before: the
+  page's picture, Merick's question, and "Yes" and "No" in the menu). A page without a picture, the card that asks
+  (`.rz-ask`): "Sell Your Pony?" or "Trade Your Pony for the Gelding?", what you get or pay ("You get 4 gems.", "You pay 6
+  gems."), how your forest fights a day change, then Merick's own question whole in `--text`; "Sell It" outlined in
+  `--damage`, or "Trade", and "Keep Your Pony" back to the stables. The way out beside the title is "The Stables"; the village
+  is not offered there. On a phone the two buttons are each across the card.
+- **The weapon shop and Pegasus Armor** (approved by Jim on 2026-12-22, maintenance task 58; before: the story, then a table of
+  Name, Damage or Defense, and Cost). The card: "Your Broadsword", "Damage 8. Worth 1,800 gold in trade.", and "6,000 gold"
+  over "to spend, trade-in included"; an item worth nothing in trade says only its damage, and "4,200 gold" over "to spend".
+  "Better Than Yours": each with more damage (defense) than yours, in the table's order, "Damage 9 +1" (`--health`); with none,
+  "Nothing here is better than yours." Then "8 more that are no better than yours", folded closed with no script
+  (`details.rz-weaker`): each says what you'd lose ("−1", `--damage`) and gives gold back where it does; every item that could
+  be bought can be. `modify-weapon` and `modify-armor` hold as before: `skip` leaves the row out, `unavailable` shows it
+  with no button, `alternatetext` stands in the price's place.
+- **The stables** (approved by Jim on 2026-12-22, maintenance task 58; before: the story, the offer line, and the menu's
+  "Examine" rows, a page of each animal, "Buy this creature" and a page with one button). The card, when you have an animal:
+  "Your Pony" (or its own name), "1 more forest fight a day. Fights beside you for 20 rounds." (fewer fights, no extra fights,
+  "Fights beside you all day." for rounds of -1; a stored buff that cannot be read says nothing), "Sell" over what you get,
+  which asks first, and where feeding is on and the animal has not been fed today, "Feed" over its price, which can be pressed
+  with too little gold, since Merick answers. The rows under their category ("Horses"), in the menu's order, with the
+  description; "Prices have your Pony's 4 gems taken off." under them; then "Merick offers you ..." as before, then the story
+  with what `stables-desc` prints in its place. The first animal is bought from its row; with one of your own the button is a
+  link that asks, "Trade Up" when it costs more than yours did (gems, then gold), "Trade" when it doesn't. One you can't pay
+  for is a quiet underlined link in the price's place to the same address, and the answer is Merick's sideways look, with
+  nothing asked and nothing taken. The Examine page and the page with one button are gone: their addresses show the stables,
+  for an animal not offered with "Ach, thar dinnae be any such beestie here!" over them. One of the Examine page's five
+  remarks ends the answer after a purchase.
+- **The Mercenary Camp** (approved by Jim on 2026-12-22, maintenance task 58; before: the hires and the healing as rows of the
+  menu, each to a page with one button, and "Return to the camp"). The wounded stand first, only while someone is hurt: the
+  heading "Heal a Companion", the surgeon's lines, then a row each, the name, "42 of 180 hit points" and "Heal" over its price;
+  when one can't be paid, how short you are, and the surgeon's three lines for an empty purse under the rows. Where a module
+  blocks the healing, as the dwarves' city does, none of that shows. Then the heading the menu had, "Hire a Mercenary" ("Buy a
+  Beast" in the dwarves' city), the camp's own line, and a row each: "Knight. 21 attack, 17 defense, 180 hit points.", as a hire
+  makes them at your level and as `alter-companion` changes them, the description, and "Hire" ("Buy" for the dwarves) over the
+  price, or "Already with you" in its place. The page with one button and "Return to the camp" are gone.
+- **The bank** (approved by Jim on 2026-12-22, maintenance task 59; `bank.php`, `lib/bank_page.php`; before: the story, a menu
+  of "Withdraw", "Deposit", "Take out a Loan" and "Transfer Money", and a page each for a deposit and a withdrawal). One page,
+  in this order: two tiles (`.rz-facts-two`), "3,741 gold" over "In the bank" and "1,457 gold" over "On you", in debt "You owe"
+  in place of the first; the gold button "Deposit It All" over what's on you, not there with nothing on you, in debt "Pay Off
+  the Debt" over the debt, or "Pay What You Have" over what's on you when that's less; "Or an amount", one box with "Deposit"
+  and "Withdraw" beside it (`.rz-bankform`), in debt "Pay" alone; under it 1.1.2's "Enter 0 or nothing to deposit it all" and,
+  out of debt, "Enter 0 or nothing to withdraw it all" (`.rz-bankhint`, one line where there is room); "Send Gold to a Player"
+  and "Take Out a Loan" (in debt "Borrow More") side by side (`.rz-also-two`), each only where the menu had it; when the bank
+  pays, in plain words, only what is true under the host's settings and this balance ("Gold in the bank is safe when you die.
+  It earns interest each new day, if you had 4 forest fights or fewer left."; at or over the limit for interest, that the bank
+  pays nothing on that much; in debt, "Your debt grows with interest each new day."); then the story, whole, in `--text`, ending
+  with the deposit's line about your pockets and, out of debt, the withdrawal's question. The keys D, L and M stay with their
+  buttons (W went with its page). Enter in the box deposits; either button spends the box's one token, which cannot borrow.
+  The way out is the village, and there is no menu column unless a module adds a link.
+- **The bank after a press** (approved by Jim on 2026-12-23, maintenance task 59; before: Elessa's words alone). The answer at
+  the top: a headline ("500 Gold Is in the Bank", "700 Gold Is on You", "Your Debt Is Paid Off", "30 Gold Paid on Your Debt",
+  "100 Gold Borrowed", "100 Gold Sent to Yeoman Corwin"), Elessa's words whole with their colors and every number with its
+  comma, then the bank as it is now; the story is not told again. Too much on you or in the bank is an answer there too ("Not
+  Enough on You", "Not Enough in the Bank"), ending with Elessa's balance line from that page, with what was typed still in
+  the box. A press refused because the account changed since the page was drawn says "Your account changed. Return to the bank
+  and try again." and leads back to the bank (409; before: "That action has expired" and the village).
+- **Send Gold** (approved by Jim on 2026-12-22, maintenance task 59; `bank.php?op=transfer`; before: "Transfer Money:", the
+  policy, two bare boxes and "Preview Transfer", and a menu). The title "Send Gold" and "The Bank" beside it; the two tiles,
+  "On you" first; "To", with 1.1.2's words about partial names under it; "How much", with the limits as they are now under it
+  ("From 8 to 200 gold today, and no more than 25 for each of their levels."); "Next"; then Elessa's policy lines, whole. What
+  can be known before a name is looked for (debt, too little gold, over the day's limit, under your level), and nobody or
+  more than a hundred found, is said on this page in Elessa's words, over it, with what was typed still in the boxes. In debt,
+  opening it shows her refusal and no boxes, as before.
+- **Who gets the gold** (approved by Jim on 2026-12-23, maintenance task 59; before: one name and "Complete Transfer", or a list
+  to choose from). "You typed "co". Who gets the 100 gold?", then a player's row for each, without a link: the portrait, the
+  name, "Level 9 Elf", and "Send 100". One who can't take that much has no button, and the row says why: "75 at most", or that
+  they can't take more today. You are not in the list; when only you are found, Elessa's line says so on Send Gold. When one
+  is found, it is this page with one row, and where they can't take it, her line stands under the row. Under the rows: "It
+  leaves your hand, then your account. You can't take it back."
+- **The loan** (approved by Jim on 2026-12-22, maintenance task 59; `bank.php?op=borrow`; before: the balance, the question and
+  a box in a row, with a menu). "Take Out a Loan" ("Borrow More" in debt) and "The Bank": "At level 8 the bank lends you up to
+  160 gold." (and, in debt, what you owe of it already) "You owe interest on it every new day."; "How much", a box that must be
+  filled in, with what comes out of the account first under it where the balance is above 0; "Borrow"; then 1.1.2's three lines,
+  whole.
+- **Dag** (approved by Jim on 2026-12-22, maintenance task 59; `runmodule.php?module=dag`, `modules/dag/table.php`; before:
+  his greeting with a menu, a page with a table of seven columns, and a page with the form, in violet). One page, under its
+  title, with the inn beside it: his answer about the price on your head, whole; "Wanted", with "By Bounty" (the order it opens
+  in) and "By Level" beside it when more than one is wanted: a player's row each, added up by player, the name a link to their
+  page, the bounty a chip after it ("1,350 gold"), and one line, level, where they are or "online now", when they were last
+  on, and "in the Shades" for the dead, gray; "Nobody is wanted."; "Set a Bounty": "Who", "How much gold", "Set the Bounty",
+  and "50 to 200 gold for each of their levels, level 3 or higher. Dag takes 10% on top. You can set 5 more today." with the
+  host's numbers (his line about today's bounties in the form's place once there are none left); then his talk, whole, from
+  the three pages it came from. The whole name or the login, in any case, sets it at once. Part of a name shows who it is
+  first, on a page whose way out is "Dag": his line, and a row for each with "Set 500" over "550 gold", what it really costs.
+  After one is set: "A Bounty on Yeoman Corwin", his words whole, what you paid as a number, and the page without his talk.
+  Each of his refusals is an answer at the top, with what was typed still in the boxes. A press after the gold or the day's
+  count changed says "Your account changed. Return to Dag Durnick and try again." What a module adds in `dagnav` is in the
+  menu.
+- **The inn** (approved by Jim on 2026-12-22, maintenance task 60; `inn.php`, `lib/inn_view.php`; before: the groups "Other"
+  with "Get a room (log out)" and "Things to do", sentence case, and the story in the inn's violet). One group, "Things to Do"
+  (before: "Things to do" and "Other"), in today's order: "Converse with Patrons" (before: "Converse with patrons"), "Talk to
+  Cedrik the Barkeep", what the modules add, then "Get a Room (Log Out)" last (before: "Get a room (log out)", in "Other", over
+  the group). Every key is what it was: the room's link takes its key first, as it did, and only its row moves. The way out is
+  the village. The story is whole in `--text` (before: `` `V `` violet), the time in bold; "You lose a charm point." keeps its
+  red. What the `inn-desc` hooks print stands in the story, after its words; what `inn` hooks and the events print stays in its
+  place. On a phone (`--breakpoint-phone`) the picture, then the links two across, each a 1px `--border` button on `--panel`
+  without the card, the keys or, with one group, the heading (before: rows in the menu's card), then the story; on a desktop
+  the menu stays at the left.
+- **The barkeep** (approved by Jim on 2026-12-22, maintenance task 60; `inn.php?op=bartender`; before: his talk in violet and a
+  menu with "Bribe", "Gems" and the drinks, each "Ale  (80 gold)" to a page that asked "Buy Ale for 80 gold?"). The title "Cedrik
+  the Barkeep" (before: the inn's name), the way out "The Inn" (before: the village too). In this order: "Drinks", a row each
+  (the shops' row) with its name, one line about what it does, and "Drink" over "80 gold"; one press buys it. One you can't pay
+  for has no button: "80 gold", "75 short", a quiet link to the same address, whose answer is "Not Enough Gold" with the game's
+  line. Over the host's limit, the words stand in the rows' place ("Pounding your fist on the bar, you demand another drink, but
+  Cedrik continues to clean the glass he was working on. ..."); with nothing to serve, "Nothing is on tap here today."; after
+  the day's hard drinks, his line once, under the rows. Then how drunk you are (`.rz-banknote`), "You now feel almost drunk. 33
+  of 100.", the number only above 0. Then "What Else He Has": the links under his name in the menu, whichever module added them,
+  as quiet buttons with their keys, the keys not shown on a phone (`.rz-also.rz-else`): "Magic Elixirs, 2 Gems Each" (before: "Gems"; without the price when
+  they differ) with G, "Bribe Him to Talk" (before: "Bribe") with B. Then his talk, whole, in `--text`. A menu column only when a
+  module adds a link elsewhere.
+- **A drink's line** (maintenance task 60, `drinks_line()`): written from the drink's own row, so a host's drink describes
+  itself. Attack, damage and defense more or less in percent, for how many rounds; "foes who hit you are hurt back"; whether it
+  heals, hurts or may do either, and adds, costs or may do either to forest fights; "may" for a chance, and never the chances.
+  A modifier that is not a plain number says nothing. The bundled three: "25% more attack for 10 rounds. May heal you or add a
+  forest fight."; "10% more attack, 50% more damage and 10% less defense for 12 rounds. May heal or hurt you, and may add or
+  cost a forest fight."; "30% more damage for 15 rounds, and foes who hit you are hurt back. May hurt you or add forest fights."
+- **The bar after a drink** (approved by Jim on 2026-12-23, maintenance task 60; before: the pour alone, on a page with "Return
+  to the Inn" and "Go back to talking to Cedrik"). The answer at the top: the drink's name; "Pounding your fist on the bar, you
+  demand another drink." and his words whole; what it brought or cost as numbers with the game's line under each ("+10", "You
+  feel healthy!"; "-1", "You feel lethargic!"), the box in `--damage` when it only cost. Under it the drinks as they are now,
+  how drunk, then "Go Back to Talking to Cedrik" (before: "Go back to talking to Cedrik") in place of his other links, the way
+  out "The Inn". His talk is not told again. At a module's bar (the dwarves' "Great Kegs of Ale"): its title, its rows, "Return
+  to the Bar", the village as the way out. The dwarves' bar itself shows the rows, then its two lines of story (before: the
+  story, then a menu), and its words for everything its `drinks-text` gives.
+- **The elixirs** (approved by Jim on 2026-12-22, maintenance task 60; `modules/cedrikspotions.php`; before: one box "Give him
+  how many gems?", five radio buttons and "Give", under violet). The title "Magic Elixirs" (before: the inn's name), the way out
+  his bar, "Cedrik" (before: "Return to the Inn" and the village). His line about gems and the price, "You have 6 gems.", "And
+  What Do You Wish For?", then a row each in today's order, only those the host has on: the name, what one does from the
+  settings, "Drink" over "2 gems"; one press gives one. "1 more charm."; "1 more max hitpoint, permanent." (or "until you slay
+  the Green Dragon."); "Heals you completely, then adds 20 hitpoints."; "You lose your specialty and choose another on your next
+  new day."; "You lose your race and choose another on your next new day. You're sick for 10 rounds, with 25% less attack and
+  25% less defense.". Forgetfulness and Transmutation ask first, in the row, in a `<details>` part that opens with no script:
+  what you lose and until when, then "Yes, Drink It" over the price. One you can't pay for has no button: "2 gems", "1 short".
+  Under the rows, closed, "Give Him More at Once": 1.1.2's box, "Give him how many gems?", the wishes and "Give". After a press
+  the answer stands at the top ("A Vitality Elixir", his words whole, "+1" with "max hitpoint"; before maintenance task 61
+  "max hitpoints" for one, and "temporary hitpoints" the same), then the rows as they are. A question opened in a row leaves its
+  "Drink" button where it was pressed, at the row's end (before task 61 it jumped to the left, the row's button rule taking the
+  margin that held it).
+- **A room for the night** (approved by Jim on 2026-12-22, maintenance task 60; before: the story and two menu rows, each to a
+  page with one button). The title "A Room for the Night" (before: the inn's name), the way out "The Inn" (before: the village
+  too). "Sleep here and it's far harder for anyone to attack you than in the fields. Taking the room logs you out."; the gold
+  button "Take the Room" over "97 gold" (G); "Pay from the Bank, 102 Gold" (P) where the bank holds enough, with "5% more, for
+  the transaction." (a flat fee "10 gold more, for the transaction."; no fee, nothing), gold when only the bank does; then
+  1.1.2's story, whole, in `--text` with its own numbers. Where the purse is short: "97 gold", "1 short", a quiet link whose
+  answer is "Aah, so that's how it is". Already paid today: his line and one gold button, "Go to Your Room". What `innrooms`
+  prints stands under the buttons, before the story. The page with one button is gone; its two addresses show this page.
+- **The inn's presses** (maintenance task 60). Each form has a one-use token and a scope of its own, bound to the price its
+  button says, is sent once, made last, and gets the page its first press gave when sent again. A press refused because
+  something changed says why in the game's words (too little money, too drunk, too many hard drinks, "Your situation changed.
+  Return to the inn and ask again."), 409, nothing changed, the way back to the place; where no reason is true, the refusal is
+  the one of before.
+- **A bribe** (approved by Jim on 2026-12-22, maintenance task 61; `inn.php?op=bartender&act=bribe`, `lib/inn_view.php`; before:
+  1.1.2's lines in violet, six rows of the menu, "1 gem" to "800 gold", and a page with one button for each). The title "Loosen
+  His Tongue" (before: the inn's name), the way out "Cedrik" (before: "Return to the Inn" and the village). "Pay Cedrik and he may
+  tell you **who's sleeping upstairs**, let you **switch your specialty**, or teach you **colors**." with only what the host has
+  on, then "More is better. He keeps it either way."; "How much would you like to offer him?"; "Gems, You Have 6" over "1 Gem",
+  "2 Gems", "3 Gems" and "Gold, You Have 1,457" over the three amounts for the level, three across (`nextthree`), keys 1 to 6
+  (before: the keys 1, 2, 3, 8, 4, 0). One press pays. An offer you can't make has no button: "3 Gems" over "1 short", a quiet
+  underlined link to the same address (`.rz-inn-cant`), whose answer is "Not Enough Gems" (or "Gold"), "You don't have 3 gems!"
+  and "Cedrik stands there staring at you blankly.". Under the offers his two lines, whole, in `--text`. The page with one button
+  is gone; its six addresses show this page. The chances are shown nowhere.
+- **What a bribe brings** (approved by Jim on 2026-12-23, maintenance task 61; before: the line alone, in violet, and what he
+  offers as rows of the menu under "What do you want?"; a loss, his words and "Talk to Cedrik again"). Where he takes it: the
+  title "Cedrik Will Talk", the answer "It Worked" with his words whole, then "What Do You Want?" over "Who's Upstairs?" ("Who
+  sleeps here, and which key"), "Tell Me About Colors" ("For what you say and your name") and "Switch Specialty" ("Choose
+  another, today"), two across (`.rz-inn-choices`), each only where the host has it on, with today's keys W, T and S; then "He
+  answers one question.". Where he doesn't: the title stays, the answer in `--damage`, "Your Gem Is Gone", "Your Gems Are Gone"
+  or "Your Gold Is Gone", his words whole, and the six offers under it.
+- **Who's upstairs** (approved by Jim on 2026-12-23, maintenance task 61; `act=listupstairs`; before: the inn's name, a menu of
+  "Refresh the list", the village and the inn). The title "Who's Upstairs", the way out "Cedrik", his line about the keys, the
+  player fight's list as "The player fight's list" has it, then "Refresh the List", a quiet link in the page with R.
+- **Colors** (approved by Jim on 2026-12-22, maintenance task 61; `act=colors`; before: 1.1.2's lesson in violet, a box and
+  "Try" in the middle of it, under it "You entered" and "It looks like" even when empty). The title "Colors", the way out
+  "Cedrik". "Put a mark before your words and they take its color. It works wherever you talk."; the fourteen as tiles
+  (`ul.rz-colors`, `--raised`), the mark in `--text` and "Words" in its color, three across on a phone; "On a phone it's among
+  the symbols. On an iPhone, hold the apostrophe key." (`.rz-hint`); 1.1.2's "You can practice below:" as the box's label,
+  what was typed still in the box, "Show Me"; once something was typed, "You entered ..." and "It looks like ..." on
+  `--raised`; then his lesson whole, in `--text`, with its two lines of samples in their colors. His line that the mark is found
+  above the tab key stays.
+- **A new specialty** (approved by Jim on 2026-12-23, maintenance task 61; `act=specialty`; before: the story in violet, then
+  his question and a row of buttons, the player's own among them). The title "Switch Specialty", the way out "Cedrik". "What new
+  specialty did you have in mind?"; a button for each but the player's own, two across, with D, M or T and one line: "The dead
+  fight beside you", "Healing, an earthen fist and lightning", "Tricks, poison and a backstab"; with none, "There's no other
+  specialty for you to choose."; then the story, whole. After the press: the answer "Your New Specialty: Dark Arts" with his
+  words whole, and under it "Go Back to Talking to Cedrik". Each button is a form with a one-use token of its own.
+- **Violet and Seth** (approved by Jim on 2026-12-22, maintenance task 61; `modules/lovers.php`; before: the inn's name, the
+  story in violet, "Flirt" in the menu and a button each, sentence case, and the village). The title is her name, or his, the way
+  out "The Inn". "She has a moment. You can try once a day." ("He"); the seven tries as buttons, two across on a phone and three
+  wider (`.rz-inn-tries`), each over what it can cost: "Nothing to lose" (the first three), "Can cost you charm", "Costs 2
+  fights, or charm", "A no ends your day's fights"; "Each one asks for more charm than the one before. Win her smile and you
+  gain some."; then the story, whole (his page has none). Married: "Spend some time with Violet?", the gold button "Visit" over
+  "Can cost you charm". The line about cost is the same for everyone: it never says how much charm the player has.
+- **What either answers** (approved by Jim on 2026-12-23, maintenance task 61; before: the lines alone, under violet). The
+  answer at the top, its headline the try's own name ("Kiss Her Hand", "Visit"), the words whole with their colors, then what it
+  brought or cost as numbers with 1.1.2's line under each ("+1", "You gain a charm point!"; "-2", "You feel exhausted!"), gold
+  where it went well, `--damage` where it didn't; under it "You think you had better not push your luck with Violet today.". A
+  second visit that day is her page with that line and nothing to press (before: "Lovers is unavailable. Nothing was
+  changed."); a press that comes too late gets the line with 409, and the way back to her.
+- **A chat** (approved by Jim on 2026-12-23, maintenance task 61; `op=chat`; before: the story in violet, the questions as rows
+  of the menu, and after one no more). The title "A Chat With Seth", or "Gossip With Violet" for a woman, the way out "The Inn".
+  The two questions as links drawn as buttons, two across, with today's keys, "Ask About Your Manliness" over "He says what he
+  thinks" ("Ask If Your Chain Mail Makes You Look Fat" over "She says what she thinks"), then the story. After one, what was said
+  at the top, headed by the question, and the two questions under it. A chat changes nothing and stays a GET.
 
 ### One template (Phase 5 task 15)
 
@@ -1561,7 +1987,8 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   missing icon nothing (the text label stays). A lookup never gives a
   broken URL: a missing file means no image.
 - All art is original SVG drawn by Claude for Jim / Phoenix 2:33 LLC, in `assets/` under CC BY-SA 4.0
-  (`assets/LICENSE`, scope `assets/scenes/`, `assets/portraits/` and `assets/icons/`; Phase 5 task 5). Credit: "Art: Copyright (c)
+  (`assets/LICENSE`, scope `assets/scenes/`, `assets/places/`, `assets/portraits/` and `assets/icons/`; Phase 5 task 5). The
+  pictures of `assets/places/` are cut from the scenes as WebP. Credit: "Art: Copyright (c)
   2026 Jim Lunsford, CC BY-SA 4.0".
 
 ### Image rules (Phase 5 task 5)
@@ -1572,7 +1999,8 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   (`object-fit: cover`), never letterboxed. On a signed-in player's page (approved by Jim on 2026-12-22, maintenance
   task 47; before: as signed out) it stands between the title and the menu, before the story's card, is
   `--scene-height-player` (160px) tall and `--scene-height-player-phone` (96px) on a phone, and is cropped 12% from the
-  top, the village's 70%, so the shorter picture keeps the faces and the houses. On a page with a fight it is a strip
+  top, the village's 70%, so the shorter picture keeps the faces and the houses, and the fields' 92%, so that the sleeping
+  fighters show (approved by Jim on 2026-12-22, maintenance task 57; before: 12%; a fight's strip keeps its own crop). On a page with a fight it is a strip
   (maintenance task 52, "The fight page"). The `width` and `height` attributes are the file's own size, 1200x320.
 - **Which scene.** `src/Ui/Art.php`, by page script: `home.php` and `village.php` the village, `forest.php` the forest
   (its fights included), each place's own page its place and a bundled module's page the place it happens in or its own
@@ -1586,7 +2014,7 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   `--size-small`). Since task 7 the panel's portrait is in its header card (the `statportrait` part; "Character
   panel" above), and the `portrait` part is the header's. Below `--breakpoint-phone` (task 5) it moved into the header
   beside the controls, `--portrait-width-phone` (44px) wide, the image only; since task 8 the signed-in phone header
-  shows it through its own `phoneportrait` part, the same size, and the header's slot stays hidden on a phone. `width` and `height` attributes: the file's 200x240. Signed out: none. The portrait is
+  shows it through its own `phoneportrait` part, the same size, and the header's slot stays hidden on a phone. `width` and `height` attributes: the file's 200x240. Signed out: none. The race's portrait is
   the player's race lowercased (`human`, `elf`, `dwarf`, `troll`); any other race, or none, gets `unknown`.
 - **Alt text** comes from the same data: a scene's is the place's name (the village's and the inn's names from their
   settings, the other places' names translated, and for the fallback the page's own title; a module's hook may give its
@@ -1595,7 +2023,7 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
 - **Files.** Plain SVG drawings: no script, no event attribute, no `foreignObject`, no `href` or other external
   reference, every color from the art palette. A scene is under 128 KB (128 * 1024 bytes), a portrait under 40 KB
   (40 * 1024 bytes), every other drawing under 16 KB. `tests/tooling/test_art.py` checks them.
-- **Addresses.** Every scene, portrait and icon the game prints carries `?v=` and the first 12 hex characters of its
+- **Addresses.** Every scene, small picture, portrait and icon the game prints carries `?v=` and the first 12 hex characters of its
   file's SHA-256 (`Art`, through `AssetUrl`; maintenance task 44), so a redrawn picture is fetched again under its old
   name.
 
@@ -1642,7 +2070,7 @@ and added five: there are 25 scenes (`assets/scenes/<scene>.svg`):
 
 | Scene | Page | Alt text (the place's name) |
 |---|---|---|
-| `village` | `home.php`, `village.php` | the `villagename` setting (default "Degolburg") |
+| `village` | `home.php`, `village.php`, `list.php` (approved by Jim on 2026-12-22, maintenance task 57; before: the fallback) | the `villagename` setting (default "Degolburg") |
 | `forest` | `forest.php`, its fights and forest specials | "The Forest" |
 | `inn` | `inn.php` | the `innname` setting (default "The Boar's Head Inn") |
 | `bank` | `bank.php` | "Ye Olde Bank" |
@@ -1687,6 +2115,18 @@ The rules:
 - **Forest specials** (the fairy, the gem and gold finds, the foil wench, the glowing stream, the gold mine, Crazy
   Audrey's forest visit, the Dark Horse's encounter) run inside `forest.php` and show the forest.
 - **No scene** on popups, superuser, editor and operator pages, whatever the script.
+
+### Small pictures of the places (Maintenance task 56)
+
+Batch 8, approved by Jim on 2026-12-22: seventeen pictures, one for each place on the village's map ("The village's map" under
+Components), `assets/places/<scene>.webp`, 368x160, each cut from the scene of the same name (`assets/README.md` says where):
+`armor`, `bank`, `clan`, `fields`, `gallery`, `gardens`, `gypsy`, `hats`, `healer`, `inn`, `lodge`, `mercenarycamp`, `rock`,
+`stables`, `train`, `travel` and `weapons`. Each is under 20 KB.
+
+- **Which picture.** `Art::small()`, by the scene of the page a link leads to (`Art::place()`): a page of the game's by its
+  script, a bundled module's by its name. A page whose scene has no small picture (the village's own, the forest's, the board's,
+  the fallback), and an address outside the game's folder, has none, and its tile is plain.
+- **Alt text** is empty: the name stands beside the picture. `width` and `height` are the file's, and the pictures load lazily.
 
 ### Art palette (Phase 5 task 5)
 

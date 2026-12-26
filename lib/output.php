@@ -373,9 +373,6 @@ function resurrection_presentation($key){
 		"inline-form-flush" => " class='rz-inline'",
 		// A button drawn as a link: the editors' delete buttons.
 		"link-button" => " class='rz-link-button'",
-		// The weapon and armor shops' item buttons: a link in --accent whose tap area is its row (Phase 5 task 10, Jim's
-		// review of task 9; task 9 drew them as filled primary buttons).
-		"shop-button" => " class='rz-shop-link'",
 		// Larger text: a heading-like line.
 		"larger" => "<span class='rz-larger'>",
 		"larger-end" => "</span>",
@@ -980,11 +977,16 @@ function resurrection_nav_ways(){
  * lib/pageparts.php). Every nav is still built once and in its own place, so each keeps the key and the one entry in
  * allowednavs it has always had; only its row moves. A heading with nothing left under it is left out.
  *
+ * On a page that asked for a map ($resurrection_nav_map an array, Maintenance task 56: the village, lib/village_map.php) the
+ * navs are built the same and nothing is returned: each is put there with the heading it stands under, for the page to show
+ * in its own place. Of its ways out only the one beside the title goes to $leave.
+ *
  * @param array|null $leave
  * @return string Output formatted navs
  */
 function buildnavs(&$leave = null){
-	global $navbysection, $navschema, $session, $navnocollapse, $resurrection_nav_disclosures, $resurrection_nav_made;
+	global $navbysection, $navschema, $session, $navnocollapse, $resurrection_nav_disclosures, $resurrection_nav_made, $resurrection_nav_map;
+	$map = is_array($resurrection_nav_map ?? null);
 	$ways = is_array($leave) ? resurrection_nav_ways() : array();
 	reset($navbysection);
 	$builtnavs="";
@@ -998,6 +1000,7 @@ function buildnavs(&$leave = null){
 			. htmlspecialchars($disclosure['summary'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</summary><div class="rz-navmore-links">';
 		$closes[(string)$shown[count($shown) - 1]] = "</div></details>\n";
 	}
+	if ($map) $opens = $closes = array();
 	while (list($key,$val)=resurrection_array_next($navbysection)){
 		$tkey = $key;
 		$navbanner="";
@@ -1036,15 +1039,22 @@ function buildnavs(&$leave = null){
 			reset($val);
 			$sublinks = "";
 			$moved = false;
+			$handed = array();
 			while (list($k,$v)=resurrection_array_next($val)){
 				if (is_array($v) && count($v)>0){
 					// Navigation metadata is not a PHP named argument.
                     unset($v['translate']);
+					$resurrection_nav_made = null;
 					$row = call_user_func_array('private_addnav', array_values($v));
-					if (isset($ways["$tkey\n$k"])) {
+					if (isset($ways["$tkey\n$k"]) && (!$map || $ways["$tkey\n$k"]['chosen'])) {
 						// A way out: its row goes last, under Leave.
 						$leave[] = array('row'=>$row, 'nav'=>$resurrection_nav_made) + $ways["$tkey\n$k"];
 						$moved = true;
+						continue;
+					}
+					if ($map) {
+						// A blocked nav made nothing.
+						if ($row !== false) $handed[] = array('nav'=>array_values($v), 'row'=>$row, 'made'=>$resurrection_nav_made);
 						continue;
 					}
                     $sublinks .= $row;
@@ -1056,6 +1066,10 @@ function buildnavs(&$leave = null){
 				$args = modulehook("}collapse-nav");
 				if (isset($args['content']))
 					$collapsefooter = $args['content'];
+			}
+			if ($map) {
+				if ($handed !== array()) $resurrection_nav_map[] = array('section'=>(string)$tkey, 'heading'=>$navbanner, 'navs'=>$handed);
+				continue;
 			}
 			// Every row of this section was a way out: its heading, and what a module put around its rows, go too.
 			if ($moved && trim($sublinks) == "") {
@@ -1281,10 +1295,13 @@ function private_addnav($text,$link=false,$priv=false,$pop=false,$popsize="500x3
 			$shown = ($key=="" || $key==" ") ? "" : htmlspecialchars($key, ENT_QUOTES, getsetting("charset", "ISO-8859-1"));
 			$parts["key"] = $shown;
 			$parts["accesskey"] = $shown=="" ? "" : " accesskey=\"$shown\" aria-keyshortcuts=\"$shown\" ";
-			// What this nav became, for the way out beside the title (Maintenance task 47): the same address and key.
-			$resurrection_nav_made = array("link"=>$parts["link"], "accesskey"=>$parts["accesskey"], "text"=>$label);
+			// What this nav became, for the way out beside the title (Maintenance task 47): the same address and key. For the
+			// village's map (Maintenance task 56) all of it: its label as HTML, its key, its popup, and the translator's T link.
+			$button = tlbutton_pop();
+			$resurrection_nav_made = array("link"=>$parts["link"], "accesskey"=>$parts["accesskey"], "text"=>$label,
+				"html"=>$parts["text"], "key"=>$shown, "popup"=>$parts["popup"], "button"=>(string)$button);
 			$n= templatereplace("navitem",$parts);
-			$n = str_replace("<a ",tlbutton_pop()."<a ",$n);
+			$n = str_replace("<a ",$button."<a ",$n);
 			$thisnav.=$n;
 		}
 		$session['allowednavs'][$link.$extra]=true;

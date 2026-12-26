@@ -11,51 +11,83 @@ function drinks_run_private(){
 		drinks_editor();
 	}elseif ($act=="buy"){
         require_once 'modules/drinks/security.php';
+        require_once 'lib/shop_view.php';
         try { $id = \Resurrection\Http\Input::integer($_GET,'id',0,1); }
         catch (InvalidArgumentException $error) { drinks_refuse(400, 'Invalid drink ID. Nothing was changed.'); }
+        $post = $_SERVER['REQUEST_METHOD']==='POST';
+        // A form sent again gets the page its first press gave (maintenance task 60).
+        if ($post) resurrection_fight_form_again();
         $rows=db_query('SELECT * FROM ' . db_prefix('drinks') . ' WHERE drinkid=? AND active=1',true,[$id]);
         if (count($rows)!==1) drinks_refuse(404, 'Drink unavailable. Nothing was changed.');
         $row=$rows[0];
+        $drinktext=modulehook('drinks-text',drinks_gettexts());
         $result=null;
-        if ($_SERVER['REQUEST_METHOD']==='POST') {
-            resurrection_consume_action('drinks-buy',(string)$id);
-            try { $result=drinks_purchase($id); }
-            catch (DomainException $error) { drinks_refuse(400, 'Drink unavailable, limit reached, or insufficient funds. Nothing was changed.'); }
+        if ($post) {
+            // A scope of its own for each drink, bound to the price its button says, which the purchase checks again.
+            $price = (string)((int)$session['user']['level']*(int)$row['costperlevel']);
+            resurrection_shop_consume('drinks-buy-'.$id, drinks_bar_context($id, $price), static function () use ($id, $drinktext): void { drinks_reason($id, $drinktext); });
+            try { $result=drinks_purchase($id, $price); }
+            catch (DomainException $error) {
+                drinks_reason($id, $drinktext, true);
+                drinks_refuse(400, 'Drink unavailable, limit reached, or insufficient funds. Nothing was changed.');
+            }
             $row=$result['drink'];
         }
-        $texts=drinks_gettexts();
-        $drinktext=modulehook('drinks-text',$texts);
-        tlschema($drinktext['schemas']['title']);
-        page_header($drinktext['title']);
-        rawoutput(resurrection_presentation("violet"));
-        tlschema();
-        if ($result===null) {
-            output('Buy %s for %s gold?', $row['name'], (int)$session['user']['level']*(int)$row['costperlevel']);
-            $url='runmodule.php?module=drinks&act=buy&id='.$id;
-            addnav('',$url);
-            rawoutput('<form method="POST" action="'.htmlspecialchars($url,ENT_QUOTES,'UTF-8').'">'.resurrection_action_fields('drinks-buy',(string)$id).'<button class="button">Buy</button></form>');
+        // The bar's page (maintenance task 60): the answer, the drinks as they are now, and the way back. The inn's bar
+        // is the barkeep's; a module's (a return link among its texts) has its own title, words and picture.
+        $own = ($drinktext['return'] ?? '') > '' && is_string($drinktext['returnlink'] ?? null);
+        if ($own || $drinktext['title'] !== getsetting('innname', LOCATION_INN)) {
+            tlschema($drinktext['schemas']['title']);
+            page_header($drinktext['title']);
+            tlschema();
         } else {
+            tlschema('inn');
+            page_header(array("%s the Barkeep", sanitize($drinktext['barkeep'])));
+            tlschema();
+        }
+        if ($own) {
+            require_once 'src/Ui/Art.php';
+            resurrection_page_scene(\Resurrection\Ui\Art::FALLBACK, trim(full_sanitize((string)$drinktext['title'])));
+        }
+        if ($result!==null) {
+            // 1.1.2's words: what you demand, then what he pours, and who hears of it.
             $remark=str_replace(['{lover}','{barkeep}'],[$partner.'`0',$drinktext['barkeep'].'`0'],$row['remarks']);
             if (count($drinktext['drinksubs'])>0) $remark=preg_replace(array_keys($drinktext['drinksubs']),array_values($drinktext['drinksubs']),$remark);
-            output($remark); output_notl('`n`n');
-            if ($result['turns']>0) output('`&You feel vigorous!`n');
-            elseif ($result['turns']<0) output('`&You feel lethargic!`n');
-            if ($result['hp']>0) output('`&You feel healthy!`n');
-            elseif ($result['hp']<0) output('`&You feel sick!`n');
+            $lines = [drinks_words($drinktext, 'demand').'.', resurrection_shop_words($remark)];
+            $gains = [];
+            foreach (['turns' => ['`&You feel vigorous!`n', '`&You feel lethargic!`n'], 'hp' => ['`&You feel healthy!`n', '`&You feel sick!`n']] as $what => [$up, $down]) {
+                $change = (int)$result[$what];
+                if ($change === 0) continue;
+                $gains[] = [$what === 'hp' ? 'hitpoints' : 'turns', ($change > 0 ? '+' : '-').number_format(abs($change)),
+                    trim(full_sanitize((string)translate_inline($change > 0 ? $up : $down)))];
+            }
+            $lost = $gains !== [] && max((int)$result['turns'], (int)$result['hp']) <= 0;
+            resurrection_shop_answer(trim(full_sanitize((string)$row['name'])), $lines, $gains, $lost);
+        } elseif ((int)$session['user']['level']*(int)$row['costperlevel'] > (int)$session['user']['gold']
+                && !drinks_too_drunk() && !($row['harddrink'] && drinks_hard_done())) {
+            // The answer to the quiet link: 1.1.2's line, which the port had lost.
+            $row['allowdrink'] = 1;
+            if (!empty(modulehook('drinks-check', $row)['allowdrink'])) {
+                resurrection_shop_answer((string)translate_inline('Not Enough Gold'), drinks_nomoney_words($drinktext, (string)$row['name']), [], true);
+            }
         }
-		rawoutput("</span>");
-		if ($drinktext['return']>""){
+        drinks_bar($drinktext);
+		if ($own){
 			tlschema($drinktext['schemas']['return']);
-			addnav($drinktext['return'],$drinktext['returnlink']);
+			$words = (string)translate_inline($drinktext['return']);
 			tlschema();
+			$key = '';
+			if (substr($words, 1, 1) === '?') { $key = strtoupper($words[0]); $words = substr($words, 2); }
+			rawoutput(drinks_back_link($drinktext['returnlink'], $key, $words));
+			require_once("lib/villagenav.php");
+			villagenav();
 		}else{
 			tlschema($drinktext['schemas']['return']);
+			$words = resurrection_shop_format('Go Back to Talking to %s', [trim(full_sanitize((string)getsetting("barkeep", "`tCedrik")))]);
+			rawoutput(drinks_back_link('inn.php?op=bartender', 'G', $words));
 			addnav("I?Return to the Inn","inn.php");
-			addnav(array("Go back to talking to %s`0", getsetting("barkeep", "`tCedrik")),"inn.php?op=bartender");
 			tlschema();
 		}
-		require_once("lib/villagenav.php");
-		villagenav();
 		page_footer();
 	}
 }

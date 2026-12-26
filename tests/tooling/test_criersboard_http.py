@@ -51,7 +51,6 @@ ENTERING = ("A tall oak board stands at the edge of the square, shingled against
             "and in one case stabbed there with a fork. Beside it, Barnaby Wick, the town crier, clears a throat that has been "
             "cleared ten thousand times. \"Hear ye,\" he says, mostly out of habit. \"Pin it short, pin it true, and I'll cry it "
             "to anyone who cares to listen.\"")
-NAV_HEADINGS = re.compile(r'<h2 class="rz-navhead">([^<]+)</h2>')
 CREDIT = "This board is built from Bonumark Stream, software for running your own microblog."
 
 
@@ -203,10 +202,14 @@ class CriersBoardHttpTests(unittest.TestCase):
     def test_the_board_its_posts_its_refusals_and_the_bio(self):
         self.query("UPDATE modules SET active=1 WHERE modulename='criersboard'")
         client, village = self.signed_in()
-        # The village: the board's link in the Info section.
+        # The village: the board's link among the quiet links, right after the news (maintenance task 56; the Info section
+        # until then).
         _, body = self.page(client, 'village.php')
         board = self.link(body, r'runmodule\.php\?module=criersboard&amp;c=')
-        self.assertIn('Info', NAV_HEADINGS.findall(body[:body.index('module=criersboard&amp;c=')])[-1:])
+        quiet = re.search(r'<ul class="rz-also">(.*?)</ul>', body, re.S).group(1)
+        self.assertEqual(['news.php', 'runmodule.php'], re.findall(r'<a href="([a-z]+\.php)', quiet)[:2])
+        self.assertEqual(1, body.count('module=criersboard&amp;c='))
+        self.assertIn('module=criersboard&amp;c=', quiet)
         # Its key is V, which no other link on the village page has (the Inn has I; the key map holds each key
         # upper-cased, as keys.js reads it).
         keys = json.loads(html.unescape(re.search(r"data-rz-keys='([^']*)'", body).group(1)))
@@ -685,12 +688,15 @@ class CriersBoardHttpTests(unittest.TestCase):
             status, _, _ = self.opened(client, me, BOARD + '&op=' + op, {'id': str(third)})
             self.assertEqual(403, status, 'without the form token')
         self.assertEqual(everything, self.everything())
-        # The blocker's own pages: nothing of theirs on the board; their bio's foot has the counts and Unblock alone.
+        # The blocker's own pages: nothing of theirs on the board; their bio has Unblock alone of the board's buttons, among the
+        # page's own since maintenance task 57 (at its foot until then), and its foot the counts.
         status, _, body = self.opened(client, me, BOARD)
         self.assertNotIn('Loud words', body)
         status, _, body = self.opened(client, me, f'bio.php?char={them}')
         foot = body[body.index('Notices on the Crier'):]
-        self.assertEqual(['Unblock'], re.findall(r'<button type=\'submit\'[^>]*>([^<]*)</button>', foot))
+        self.assertEqual([], re.findall(r'<button', foot))
+        self.assertIn('Following 0, Followers 0', text(foot))
+        self.assertEqual(['Unblock'], re.findall(r'<button type=\'submit\'[^>]*>([^<]*)</button>', body[body.index("<div class='rz-person-acts'>"):body.index("<dl class='rz-facts'>")]))
         self.assertNotIn('Loud words', foot)
         status, _, body = self.opened(client, me, BOARD + f'&op=notices&id={them}')
         self.assertEqual((404, True), (status, 'There is no such player on the board.' in text(body)))

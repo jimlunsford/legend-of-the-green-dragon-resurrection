@@ -780,7 +780,7 @@ final class ModuleCertificationTest extends TestCase
                     catch (\InvalidArgumentException) { self::addToAssertionCount(1); }
                 }
                 // The bio line: a size the game can read, and only a hat.
-                foreach ([$accounts['HatFixtureB'] => 'Hat Size: 9', $id => null] as $who => $line) {
+                foreach ([$accounts['HatFixtureB'] => 'Hat size: 9', $id => null] as $who => $line) {
                     $GLOBALS['output'] = '';
                     modulehook('biostat', ['acctid' => $who], false, 'haberdasher');
                     $shown = trim(html_entity_decode(strip_tags((string)$GLOBALS['output']), ENT_QUOTES));
@@ -1861,7 +1861,16 @@ final class ModuleCertificationTest extends TestCase
             // A new player: no kill, so no "fewest days"; their own race is theirs; the first title is reached.
             self::galleryPatron($id, 0, 0, 1, 'Human');
             db_query('UPDATE accounts SET bestdragonage=25 WHERE acctid=?', true, [$id]);
-            self::assertSame("Creatures beaten: 0 of 288\nPortraits owned: 1 of 307\nDragon kill titles reached: " . $count(0), $show());
+            self::assertSame("Creatures beaten: 0 of 288\nPortraits owned: 1 of 307\nTitles reached: " . $count(0), $show());
+            // On a player's page they are the page's numbers, in their order, and nothing is printed (maintenance task 57).
+            $given = function () use ($show): array {
+                $GLOBALS['resurrection_bio_numbers'] = [];
+                try {
+                    self::assertSame('', $show());
+                    return array_column($GLOBALS['resurrection_bio_numbers'], 'value', 'label');
+                } finally { $GLOBALS['resurrection_bio_numbers'] = null; }
+            };
+            self::assertSame(['Creatures beaten' => '0 of 288', 'Portraits owned' => '1 of 307', 'Titles reached' => (string)$count(0)], $given());
             // Beaten creatures are the u:c: records only (a master's, u:m:, is not a creature).
             foreach (['7', '8', '9'] as $creature) modulehook('battle-victory', ['creatureid' => $creature, 'type' => 'forest'], false, 'gallery');
             set_module_pref('u:m:3', '1', 'gallery', $id);
@@ -1882,12 +1891,15 @@ final class ModuleCertificationTest extends TestCase
             // With a kill: the best is shown first, and the titles reached rise with the kills.
             db_query('UPDATE accounts SET dragonkills=3 WHERE acctid=?', true, [$id]);
             $text = $show();
-            self::assertStringStartsWith("Fewest days to a dragon kill: 25\nCreatures beaten: 3 of 288", $text);
-            self::assertStringEndsWith('Dragon kill titles reached: ' . $count(3), $text);
+            self::assertStringStartsWith("Fastest dragon kill: 25 days\nCreatures beaten: 3 of 288", $text);
+            self::assertStringEndsWith('Titles reached: ' . $count(3), $text);
+            self::assertSame(['Fastest dragon kill', '25 days'], [array_key_first($given()), $given()['Fastest dragon kill']]);
+            db_query('UPDATE accounts SET bestdragonage=1 WHERE acctid=?', true, [$id]);
+            self::assertSame('1 day', $given()['Fastest dragon kill']);
             self::assertGreaterThan($count(0), $count(3));
             // A kill with no best recorded (0) shows no days.
             db_query('UPDATE accounts SET bestdragonage=0 WHERE acctid=?', true, [$id]);
-            self::assertStringNotContainsString('Fewest days', $show());
+            self::assertStringNotContainsString('Fastest dragon kill', $show());
             // The module off: no line at all.
             self::assertTrue(deactivate_module('gallery'));
             $GLOBALS['output'] = '';

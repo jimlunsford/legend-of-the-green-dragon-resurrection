@@ -82,7 +82,8 @@ final class CharacterPanelTest extends TestCase
         self::assertSame(['src' => self::v('assets/portraits/race/elf.svg'), 'alt' => 'Elf'], $this->portrait($html));
         self::assertSame('Farmboy Aric', $this->text($html, 'rz-statname'));
         self::assertSame('Level 7 Elf · Mystical Powers', $this->text($html, 'rz-statsub'));
-        self::assertSame(['charstats', 'specialtynames'], $page['hooks']);
+        // The portrait's hook since maintenance task 57: the panel shows the one the player shows.
+        self::assertSame(['charstats', 'specialtynames', 'playerportrait'], $page['hooks']);
         // The bars: the stored numbers, the fill their ratio.
         self::assertSame([
             ['kind' => 'health', 'label' => 'Hitpoints', 'value' => '63 / 70', 'percent' => '90', 'caption' => null],
@@ -213,12 +214,32 @@ final class CharacterPanelTest extends TestCase
         self::assertStringNotContainsString('None', $html);
     }
 
+    /** Maintenance task 57: the portrait a module gave the player, alive and dead, and the comma of the gold; a module's own row stays. */
+    public function testThePanelShowsTheBoughtPortraitAndTheGoldWithItsComma(): void
+    {
+        foreach (['alive', 'dead'] as $player) {
+            $given = self::players()[$player] + ['portrait' => ['kind' => 'creature', 'id' => '285']];
+            $portrait = $this->portrait($this->render($given)['html']);
+            self::assertSame(self::v('assets/portraits/creature/285.svg'), $portrait['src'], $player);
+            self::assertNotSame('Elf', $portrait['alt'], $player);
+            // One that is not there: the race's.
+            $given['portrait'] = ['kind' => 'creature', 'id' => '99999'];
+            self::assertSame(['src' => self::v('assets/portraits/race/elf.svg'), 'alt' => 'Elf'], $this->portrait($this->render($given)['html']), $player);
+        }
+        $rich = self::players()['bare'];
+        $rich['user']['gold'] = 1234567;
+        self::assertSame('1,234,567', $this->tiles($this->render($rich)['html'])['Gold']);
+        $rich['module'] = [['setcharstat', 'Personal Info', 'Gold', 'a purse of 12345']];
+        self::assertSame('a purse of 12345', $this->tiles($this->render($rich)['html'])['Gold']);
+    }
+
     public function testSignedOutTheListIsAHeadingAndANameALine(): void
     {
-        // Maintenance task 47: "Playing Now (2)", then the names, each its own list item in its own colors, closed.
+        // Maintenance task 47: "Playing Now (2)", then the names, each its own list item in its own colors, closed; what has no
+        // code is in the page's text color since maintenance task 57 (1.1.2's yellow until then).
         $page = $this->render(['online' => ['`4Farmboy `$Aric', 'Tom & Jerry']]);
-        self::assertSame('<h2 class="rz-playing">Playing Now (2)</h2><ul class="rz-playing-names"><li><span class=\'colLtYellow\'></span><span class=\'colDkRed\'>Farmboy </span><span class=\'colLtRed\'>Aric</span></li>'
-            . '<li><span class=\'colLtYellow\'>Tom &amp; Jerry</span></li></ul>', str_replace("\n", '', $page['html']));
+        self::assertSame('<h2 class="rz-playing">Playing Now (2)</h2><ul class="rz-playing-names"><li><span class=\'colDkRed\'>Farmboy </span><span class=\'colLtRed\'>Aric</span></li>'
+            . '<li>Tom &amp; Jerry</li></ul>', str_replace("\n", '', $page['html']));
         self::assertSame(2, $page['saved']['OnlineCount']);
         // No one playing.
         $none = $this->render(['online' => []]);
@@ -254,7 +275,7 @@ final class CharacterPanelTest extends TestCase
             self::assertSame(['src' => self::v('assets/portraits/race/unknown.svg'), 'alt' => 'Not chosen yet'], $this->portrait($page['html']), $player);
             self::assertStringNotContainsString('Gelatinous', $page['html'], $player);
             // No specialty: no separator and no specialty hook.
-            self::assertSame(['charstats'], $page['hooks'], $player);
+            self::assertSame(['charstats', 'playerportrait'], $page['hooks'], $player);
         }
         // Translated.
         $translated = self::players()['unchosen'];

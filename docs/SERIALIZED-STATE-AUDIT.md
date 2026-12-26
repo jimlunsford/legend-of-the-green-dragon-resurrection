@@ -307,6 +307,8 @@ It requires a scalar-safe, zero-indexed identifier list bounded by persisted kil
 TEXT capacity and the unchanged ScalarState ceiling. Removed-module identifiers
 remain displayable/countable without implicit buyability. Malformed roots,
 entries and over-allocation preserve state for explicit administrator repair.
+Since maintenance task 84 the bound by kills is asked where points are spent, not
+where a new day begins: with more points spent than kills none is left to spend.
 The existing `ff` vocabulary and downstream count are retained. See
 [the narrow trust contract and proofs](history/phase-3/DRAGON-POINT-AUTHORITY-20261003.md).
 Exact supported CI remains the acceptance gate; broader state closure is not claimed.

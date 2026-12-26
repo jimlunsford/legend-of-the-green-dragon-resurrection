@@ -55,6 +55,22 @@ final class DragonPointStateTest extends TestCase
         }
     }
 
+    public function testTheStoredHistoryOfANewDay(): void {
+        // Maintenance task 84: a new day reads it whatever the kills; a value that is no history is refused as for spending.
+        self::assertSame(['hp','at'], DP::stored(serialize(['hp','at'])));
+        self::assertSame([], DP::stored('a:0:{}'));
+        foreach ([null,'',[],false,5,'broken','b:0;',serialize(['hp',null]),serialize([1=>'hp']),serialize(['HP'])] as $encoded) {
+            try { DP::stored($encoded); self::fail('No history, and accepted: '.var_export($encoded,true)); } catch (\DomainException) { self::assertTrue(true); }
+        }
+        // Spending has its check still: with more points than kills, or as many, there is none to spend.
+        foreach ([0,1,2] as $kills) {
+            $p=$this->player(); $p['dragonpoints']=['hp','at']; $p['dragonkills']=$kills;
+            try { DP::allocate($p,['ff'=>1]); self::fail('Spent a point there is not'); } catch (\DomainException) { self::assertTrue(true); }
+        }
+        $p=$this->player(); $p['dragonpoints']=['hp','at']; $p['dragonkills']=3;
+        self::assertSame(['hp','at','ff'],DP::allocate($p,['ff'=>1])['dragonpoints']);
+    }
+
     public function testExactTotalsAndInputVocabulary(): void {
         $buy=DP::schema($this->schema())['buy']; $base=['hp'=>'2','at'=>'1','de'=>'1','ff'=>'1'];
         foreach ([-1,'-1',1.5,[],true,null,'','+2','02','2.0','2e0','2junk','4294967296','999999999999999999999','0','3'] as $value) {

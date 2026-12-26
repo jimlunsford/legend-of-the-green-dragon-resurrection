@@ -20,14 +20,27 @@ final class DragonPointState
         return (int)$value;
     }
 
-    /** @return list<string> */
+    /**
+     * The history points are spent from: never more of them than Dragon kills.
+     * @return list<string>
+     */
     public static function read(mixed $encoded, mixed $kills): array
     {
         $limit = self::integer($kills);
-        if (!is_string($encoded) || $encoded === '') throw new \DomainException('Invalid Dragon Point history.');
-        $points = self::history($encoded);
+        $points = self::stored($encoded);
         if (count($points) > $limit) throw new \DomainException('Invalid Dragon Point history.');
         return $points;
+    }
+
+    /**
+     * The history as an account's row must hold it, whatever its Dragon kills: a new day begins with more points spent than
+     * kills (maintenance task 84), and only spending asks read() above.
+     * @return list<string>
+     */
+    public static function stored(mixed $encoded): array
+    {
+        if (!is_string($encoded) || $encoded === '') throw new \DomainException('Invalid Dragon Point history.');
+        return self::history($encoded);
     }
 
     /**

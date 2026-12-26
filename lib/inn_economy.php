@@ -18,6 +18,10 @@ function resurrection_inn_refuse(int $status, string $message, ?array $way = nul
 /** The bartender's page, the way out of a refused bribe or specialty switch (Phase 6 task 27). */
 const RESURRECTION_INN_BARTENDER_WAY = ['Return to the bartender', 'inn.php?op=bartender'];
 
+/** The way out of a refused bribe or switch that leaves the answer as it was: the page it was pressed on (task 61). */
+const RESURRECTION_INN_BRIBE_WAY = ['Return to the bartender', 'inn.php?op=bartender&act=bribe'];
+const RESURRECTION_INN_SPECIALTY_WAY = ['Return to the bartender', 'inn.php?op=bartender&act=specialty'];
+
 /**
  * The flight from the Dragon while it is still offered, else the inn (Phase 6 task 27).
  * @return array{0: string, 1: string}

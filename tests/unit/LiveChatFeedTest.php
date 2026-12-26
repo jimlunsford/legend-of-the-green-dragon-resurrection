@@ -18,7 +18,8 @@ use Resurrection\Configuration\LegacyConfig;
  * - Access: only a section the page granted (its newest page, for a signed-in player) in the last LOGINTIMEOUT seconds,
  *   for the clan, clan rank and staff flags it was granted to, and not blocked; 400, 403, 405 and 429 as the brief says.
  * - The answer: oldest first, at most 25 and "more", no locked account's comment, each row the page's row for the same
- *   comment with the name unlinked and no moderator controls; task 36's escaping checks against the feed's rows.
+ *   comment with the name unlinked and no moderator controls; task 36's escaping checks against the feed's rows. Since
+ *   maintenance task 55 the server's time stands beside them, and the list has the words the script says an age in.
  *
  * The tree's modules/ is a folder of links to the bundled modules and one test-only module, rzfeedblock, that blocks
  * a section when the test turns it on; its rows are removed afterwards.
@@ -269,9 +270,11 @@ final class LiveChatFeedTest extends TestCase
     }
 
     /**
-     * The answer: {"rows": [{"id", "class", "html"}], "more"}, oldest first, at most 25, "more" when there are others,
-     * no comment of a locked account; each row the page's own row for the same comment, byte for byte, with the name
-     * the unlinked span and, for a moderator, no Del form; the "New" tag and the own class as on the page.
+     * The answer: {"rows": [{"id", "class", "html"}], "more", "now"}, oldest first, at most 25, "more" when there are
+     * others, the server's time in "now", no comment of a locked account; each row the page's own row for the same comment,
+     * byte for byte, with the name the unlinked span and, for a moderator, no Del form; the own class as on the page. The
+     * page's line "New since you were here" is no row, and no row has a mark (maintenance task 55; until then each new one
+     * said "New", on the page and here).
      */
     public function testTheAnswerIsThePagesRowsOldestFirst(): void
     {
@@ -283,12 +286,19 @@ final class LiveChatFeedTest extends TestCase
                             [$elf['acctid'], '/me bows.'], [$elf['acctid'], ':`3sings, "`#A merry tune.`3"'], [0, '/gameThe wind howls.'],
                             [$s['acctid'], 'My own `@green`0 words.'], [$elf['acctid'], '`4Red & <b>bold</b> ``tick']];
                         $this->withSection('village', $comments, function (array $ids) use ($s): void {
+                            $this->request($s, 'village.php', 'GET', null, true);
+                            // A sign-in after a visit that ended before the first of them (lib/sign_in.php).
+                            $this->editSession($s, '$_SESSION["last_visit"] = "2026-10-30 07:00:00";');
                             [, $page] = $this->request($s, 'village.php', 'GET', null, true);
+                            $before = time();
                             [$status, $body] = $this->request($s, 'chatfeed.php?section=village&after=0');
                             self::assertSame(200, $status, $body);
                             $answer = $this->json($body);
-                            self::assertSame(['rows', 'more'], array_keys($answer));
+                            self::assertSame(['rows', 'more', 'now'], array_keys($answer));
                             self::assertFalse($answer['more']);
+                            self::assertIsInt($answer['now']);
+                            self::assertGreaterThanOrEqual($before, $answer['now']);
+                            self::assertLessThanOrEqual(time(), $answer['now']);
                             $shown = array_values(array_filter($ids, static fn (int $n): bool => $n !== 2, ARRAY_FILTER_USE_KEY));
                             self::assertSame($shown, array_column($answer['rows'], 'id'), 'oldest first, the locked account\'s comment left out');
                             $items = $this->pageItems($page);
@@ -307,10 +317,15 @@ final class LiveChatFeedTest extends TestCase
                             }
                             self::assertSame(['rz-comment', 'rz-comment', 'rz-comment', 'rz-comment', 'rz-comment', 'rz-comment rz-comment-game', 'rz-comment rz-comment-own', 'rz-comment'],
                                 array_column($answer['rows'], 'class'));
-                            self::assertSame(8, substr_count($body, 'rz-comment-new'), 'New, as on the page');
-                            // After the newest, nothing.
+                            // The page's line stands under the player's own words, over the one comment after them; the feed has none.
+                            self::assertMatchesRegularExpression("#words\\.</div>.*?</li>\n<li class='rz-comment-since'><span>New since you were here</span></li>\n<li class='rz-comment'>#s", $page);
+                            self::assertSame(1, substr_count($page, 'rz-comment-since'));
+                            self::assertDoesNotMatchRegularExpression('/rz-comment-(?:new|since)|\\bNew\\b/', $body);
+                            // After the newest, nothing but the time.
                             $this->editSession($s, 'unset($_SESSION["commentary_feed_answered"]);');
-                            self::assertSame(['rows' => [], 'more' => false], $this->json($this->request($s, 'chatfeed.php?section=village&after=' . end($ids))[1]));
+                            $answer = $this->json($this->request($s, 'chatfeed.php?section=village&after=' . end($ids))[1]);
+                            self::assertSame(['rows' => [], 'more' => false], array_diff_key($answer, ['now' => 0]));
+                            self::assertGreaterThanOrEqual($before, $answer['now']);
                         });
                     });
                 });
@@ -358,7 +373,7 @@ final class LiveChatFeedTest extends TestCase
                             $name = $item->querySelector('.rz-comment-head > span.rz-comment-name');
                             self::assertSame('Rz<script>alert(1)</script>"q"&amp;Red`', $name?->textContent);
                             self::assertSame('Red`', $name?->querySelector('.colDkRed')?->textContent);
-                            self::assertSame('<<"&>', $item->querySelector('.rz-comment-clan')?->textContent);
+                            self::assertSame('<"&', $item->querySelector('.rz-comment-clan > .rz-comment-tag')?->textContent);
                         }
                         self::assertSame('<script>alert(2)</script> "q" & red tick`z end`', $items[0]->querySelector('.rz-comment-text')?->textContent);
                         self::assertSame('red', $items[0]->querySelector('.rz-comment-text .colDkRed')?->textContent);
@@ -426,6 +441,38 @@ final class LiveChatFeedTest extends TestCase
             } finally {
                 foreach (glob(self::$tree . '/.sessions/sess_' . $visitor['id']) ?: [] as $file) { unlink($file); }
             }
+        });
+    }
+
+    /**
+     * What the script needs to go on saying how old a comment is (maintenance task 55): for a player who reads Relative
+     * Time the list has the words of it, a host's translation with its own marks escaped, and a row from the feed says its
+     * age as the page does; for one who reads Real Time or no time the list has none of them.
+     */
+    public function testTheListHasTheWordsOfAnAgeForRelativeTimeAlone(): void
+    {
+        $this->withPlayer('RzFeedAges', [], function (array $s): void {
+            $this->withSection('village', [[$s['acctid'], 'How long ago?']], function (array $ids) use ($s): void {
+                $list = "<ul class='rz-comments' data-rz-feed='chatfeed.php?section=village' data-rz-feed-after='" . $ids[0] . "' data-rz-feed-limit='25'";
+                $prefs = fn (string $code) => self::php('$p = unserialize(db_query("SELECT prefs FROM accounts WHERE acctid=?", true, [' . $s['acctid'] . '])[0]["prefs"], ["allowed_classes" => false]); ' . $code
+                    . ' db_query("UPDATE accounts SET prefs=? WHERE acctid=?", true, [serialize($p), ' . $s['acctid'] . ']);');
+                $ages = " data-rz-ago-now='just now' data-rz-ago-m='m' data-rz-ago-h='h' data-rz-ago-d='d'";
+                foreach (['$p["timestamp"] = 0;' => '', '$p["timestamp"] = 1;' => '', '$p["timestamp"] = 2;' => $ages, 'unset($p["timestamp"]);' => $ages] as $code => $words) {
+                    $prefs($code);
+                    [, $page] = $this->request($s, 'village.php', 'GET', null, true);
+                    self::assertSame([$list . $words . '>'], $this->lists($page), $code);
+                }
+                self::assertSame(1, preg_match("#<time class='rz-comment-time' datetime='[^']+'>[1-9][0-9]*d</time>#", $page, $time));
+                self::assertStringContainsString($time[0], $this->json($this->request($s, 'chatfeed.php?section=village&after=0')[1])['rows'][0]['html']);
+                self::php('foreach ([["just now", "g\'rade `4e\"ben"], ["d", " Tage"]] as [$in, $out]) db_query("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES (\'en\',\'datetime\',?,?,\'RzFeedAges\',\'1\')", true, [$in, $out]);');
+                try {
+                    [, $page] = $this->request($s, 'village.php', 'GET', null, true);
+                    self::assertSame([$list . " data-rz-ago-now='g&#039;rade &#96;4e&quot;ben' data-rz-ago-m='m' data-rz-ago-h='h' data-rz-ago-d=' Tage'>"], $this->lists($page));
+                    self::assertMatchesRegularExpression("#<time [^>]*>[1-9][0-9]* Tage</time>#", $page);
+                } finally {
+                    self::php('db_query("DELETE FROM translations WHERE author=\'RzFeedAges\'");');
+                }
+            });
         });
     }
 

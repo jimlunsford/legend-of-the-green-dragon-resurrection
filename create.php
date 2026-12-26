@@ -68,6 +68,17 @@ if ($op === '') {
 resurrection_require_post('sign-up');
 $problems = resurrection_signup_problems($_POST, $needed, $verify);
 if ($problems !== []) $refuse(400, $problems);
+// The sign-ups per requester (section 5), in every mode since Maintenance task 4 (Jim's decision J3; before it, only while
+// requirevalidemail was on): at most signup_hourly an hour from one address (lib/abuse_limits.php). It is asked first, right
+// after the form's own checks (maintenance task 84). From here every sign-up counts once, however it ends: its row is
+// written now, with account 0, and an account it makes takes that row's place below.
+$wait = resurrection_signup_wait();
+if ($wait > 0) {
+    resurrection_account_mail_log('signup', 'limited');
+    resurrection_limit_retry_after($wait);
+    $refuse(429, [], resurrection_getting_in_text(resurrection_signup_limited_message($wait)));
+}
+$try = resurrection_signup_count();
 $name = Input::string($_POST, 'name');
 $email = Input::string($_POST, 'email');
 if (getsetting('blockdupeemail', 0) && $email !== '') {
@@ -82,15 +93,6 @@ if ($checked['blockaccount'] ?? false) {
     $msg = is_string($checked['msg'] ?? null) ? (string)preg_replace('/\A(?:`n|\s)+|(?:`n|\s)+\z/', '', $checked['msg']) : '';
     $refuse(400, [], trim(full_sanitize($msg)) === '' ? $unsaid() : resurrection_appoencode_closed($msg));
 }
-// The sign-ups per requester (section 5), in every mode since Maintenance task 4 (Jim's decision J3; before it,
-// only while requirevalidemail was on): at most signup_hourly accounts an hour from one address, or the
-// account is not made (lib/abuse_limits.php).
-$wait = resurrection_signup_wait();
-if ($wait > 0) {
-    resurrection_account_mail_log('signup', 'limited');
-    resurrection_limit_retry_after($wait);
-    $refuse(429, [], resurrection_getting_in_text(resurrection_signup_limited_message($wait)));
-}
 try { $id = resurrection_create_account($name, Input::string($_POST, 'pass1'), $email, $sex, $verify, resurrection_invitation_account($invited)); }
 catch (RuntimeException $error) {
     // Someone else took the name since it was looked up, or the reason is not known here: the host's log has where it was.
@@ -102,6 +104,7 @@ unset($_POST['pass1'], $_POST['pass2'], $_REQUEST['pass1'], $_REQUEST['pass2']);
 $args['acctid'] = $id;
 modulehook('process-create', $args);
 savesetting('newestplayer', $id);
+resurrection_signup_uncount($try);
 invalidatedatacache('newest');
 resurrection_account_mail_log('signup', 'counted', $id);
 if ($verify) {
