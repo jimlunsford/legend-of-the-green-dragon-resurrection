@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace Resurrection\Tests;
 use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
+require_once __DIR__ . '/../../src/Ui/SafeFrame.php';
 
 /**
  * The navigation (Phase 5 task 6, docs/history/phase-5/PHASE5-TASK6-NAVIGATION-20261030.md): navs rendered by the game's own nav code
@@ -229,6 +230,83 @@ final class NavigationTest extends TestCase
                 self::assertSame($this->timeless($menu['html']), $this->timeless($rows));
             }
             if ($more === $blocked) { self::assertDoesNotMatchRegularExpression('/bank\.php|armor\.php|Read the help/', $rows); }
+        }
+    }
+
+    /**
+     * A nav that is a press (maintenance task 64): the template's own row with a button in its form in place of the link, in the
+     * same place, with the same words, key and entry in the allowed navs; every other row is byte for byte what it was.
+     */
+    public function testANavThatIsAPressIsTheSameRowAsAForm(): void
+    {
+        $press = ['train.php?op=challenge', 'fixture-scope', '7:2026-12-26 00:00:00'];
+        $bare = static fn (string $html): array => preg_split('/(?=<h2 |<a |<form method|<div class="rz-navhelp)/', $html) ?: [];
+        $older = '<a {accesskey} href="{link}" class="nav" {popup}><b>{key}</b> {text}</a><br>';
+        foreach ([[], ['translator' => true], ['navitem' => $older], ['navitem' => \Resurrection\Ui\SafeFrame::parts()['navitem']]] as $n => $more) {
+            $was = $this->render(more: $more);
+            $page = $this->render(more: $more + ['presses' => [$press]]);
+            foreach (['accesskeys', 'allowednavs'] as $same) { self::assertSame($this->timeless($was[$same]), $this->timeless($page[$same]), "$n $same"); }
+            $token = $page['actions']['fixture-scope']['token'];
+            self::assertMatchesRegularExpression('/\A[a-f0-9]{64}\z/', $token);
+            self::assertSame($press[2], $page['actions']['fixture-scope']['context']);
+            [$before, $after] = [array_map($this->timeless(...), $bare($was['html'])), array_map($this->timeless(...), $bare($page['html']))];
+            self::assertCount(count($before), $after);
+            $differ = array_keys(array_diff_assoc($after, $before));
+            self::assertCount(1, $differ, "$n");
+            [$link, $form] = [$before[$differ[0]], $after[$differ[0]]];
+            // The key the link had, i, is the button's: its page presses it, and Alt with it still works without a script.
+            self::assertMatchesRegularExpression('~\A<form method="POST" action="train\.php\?op=challenge&amp;c=7" class="rz-navpress"><input type="hidden" name="csrf_token" value="[a-f0-9]{64}">'
+                . '<input type="hidden" name="action_token" value="' . $token . '"><button type="submit"[^>]* accesskey="i" aria-keyshortcuts="i" data-rz-key="I" data-rz-nav data-rz-once>(.*?)</button></form>~s', $form, "$n");
+            self::assertStringNotContainsString('href', $form);
+            // The same words in the same row: only the tags around them changed.
+            $words = static fn (string $row): string => (string)preg_replace('~<a [^>]*>|</a>|<form.*?<button[^>]*>|</button></form>~s', '|', $row);
+            self::assertSame($words($link), $words($form), "$n");
+            self::assertSame(1, preg_match('/class="([^"]*)"/', $link, $classes));
+            self::assertStringContainsString('<button type="submit" class="' . $classes[1] . '"', $form);
+            // Its key presses, every other goes where it went.
+            $keys = $this->timeless($was['keys']);
+            foreach ($keys as $at => $key) { if ($key[0] === 'I') { $keys[$at] = ['I', 'press']; } }
+            self::assertSame($keys, $this->timeless($page['keys']), "$n");
+            if (isset($more['translator'])) { self::assertStringContainsString("class='t-button'>T</a><form method=\"POST\" action=\"train.php?op=challenge", $page['html']); }
+        }
+        // On a map it is handed over with its fields, and a page can put it where it likes, as a link or as a press.
+        $page = $this->render(more: ['presses' => [$press], 'map' => true]);
+        $made = array_column(array_merge(...array_column($page['map'], 'navs')), 'made');
+        $pressed = array_values(array_filter($made, static fn (?array $nav): bool => ($nav['press'] ?? '') !== ''));
+        self::assertCount(1, $pressed);
+        self::assertStringContainsString($page['actions']['fixture-scope']['token'], $pressed[0]['press']);
+        // A blocked one is not there, and gives no token; one that opens a popup stays a link.
+        $page = $this->render(more: ['presses' => [$press, ['mail.php', 'fixture-popup', 'x']], 'block' => [$press[0]]]);
+        self::assertSame([], $page['actions']);
+        self::assertStringNotContainsString('<form', $page['html']);
+    }
+
+    /**
+     * The way out beside the title that is a press (maintenance task 65): the template's own part with a button in its form in
+     * place of the link, with the same class, name, picture and words, in the game's template and in the safe frame. With no
+     * other link it has the key; with one, the menu's row keeps it.
+     */
+    public function testAWayOutThatIsAPressIsTheSameControlAsAForm(): void
+    {
+        $press = ['forest.php?op=leave', 'fixture-scope', 'bound'];
+        $wayout = ['leave' => true, 'wayout' => ['forest.php?op=leave', 'The Forest']];
+        foreach ([[], ['waypart' => \Resurrection\Ui\SafeFrame::parts()['wayout']]] as $n => $part) {
+            foreach ([[['Go'], ['The Forest', 'forest.php?op=leave']], [['Go'], ['Stay', 'stay.php'], ['The Forest', 'forest.php?op=leave']]] as $navs) {
+                $alone = count($navs) === 2;
+                $was = $this->render($navs, more: $part + $wayout);
+                $page = $this->render($navs, more: $part + $wayout + ['presses' => [$press]]);
+                $token = $page['actions']['fixture-scope']['token'];
+                self::assertSame($this->timeless($was['allowednavs']), $this->timeless($page['allowednavs']), "$n");
+                self::assertMatchesRegularExpression('~\A<form method="POST" action="forest\.php\?op=leave&amp;c=7" class="rz-navpress rz-wayout-press"><input type="hidden" name="csrf_token" value="[a-f0-9]{64}">'
+                    . '<input type="hidden" name="action_token" value="' . $token . '"><button type="submit" class="rz-wayout"[^>]*>(.*?)</button></form>\s*\z~s', $this->timeless($page['wayout']), "$n");
+                self::assertStringNotContainsString('href', $page['wayout']);
+                self::assertStringContainsString('aria-label="The Forest"', $page['wayout']);
+                // The same picture and words as the link's.
+                $inside = static fn (string $html): string => (string)preg_replace('~\A.*?<svg~s', '<svg', (string)preg_replace('~</(?:a|button)>(?:</form>)?\s*\z~', '', $html));
+                self::assertSame($inside($was['wayout']), $inside($page['wayout']), "$n");
+                self::assertSame($alone, str_contains($page['wayout'], 'data-rz-key="'), "$n key");
+                self::assertStringContainsString('data-rz-once', $page['wayout']);
+            }
         }
     }
 

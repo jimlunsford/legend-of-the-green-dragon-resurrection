@@ -3,6 +3,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 require_once __DIR__.'/forest_combat.php';
 require_once __DIR__.'/extended-battle.php';
 require_once __DIR__.'/taunt.php';
+require_once __DIR__.'/graveyard_view.php';
+require_once __DIR__.'/event_view.php';
 require_once __DIR__.'/../src/Game/GraveyardCombatState.php';
 
 /** @return array<string,mixed> */
@@ -71,17 +73,11 @@ function resurrection_graveyard_context(): string {
         return hash('sha256',json_encode(resurrection_forest_canonical([$state,$player,$buffs,$ordered,$settings,$prefs]),JSON_THROW_ON_ERROR));
     } finally { calculate_buff_fields(); }
 }
-/** A Graveyard form; a torment's action joins the battle screen's $group (Phase 5 task 10), the same form either way. */
-function resurrection_graveyard_form(string $op,string $label,string $context,string $rounds='',string $group='',bool $primary=false): void {
-    $url='graveyard.php?op='.$op; addnav('',$url);
-    $html='<form method="POST" action="'.$url.'">'.resurrection_action_fields('graveyard-'.$op,$context).
-        ($rounds!==''?'<input type="hidden" name="rounds" value="'.$rounds.'">':'').
-        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>';
-    if ($group==='') rawoutput($html); else resurrection_battle_action($group,$html);
-}
 /** Combat GETs render only. Noncombat mausoleum and event routes retain their ownership. */
 function resurrection_graveyard_combat(): never {
     global $session,$companions;
+    // While an event waits, the form of the search that met it, sent again, gets the same answer (maintenance task 64).
+    resurrection_event_opened_again('graveyard.php');
     resurrection_fight_form_again();
     try {
         $op=\Resurrection\Http\Input::choice($_GET,'op',['','search','fight','run'],'');
@@ -91,12 +87,17 @@ function resurrection_graveyard_combat(): never {
         page_header('The Graveyard');
         $context=resurrection_graveyard_context();
         restore_buff_fields(); $state=resurrection_graveyard_state(); calculate_buff_fields();
+        $ended=$heard='';
         if (($_SERVER['REQUEST_METHOD'] ?? '')!=='GET') {
             if ($op==='') throw new InvalidArgumentException();
-            resurrection_consume_action('graveyard-'.$op,$context,true);
+            resurrection_dead_consume('graveyard-'.$op,$context,['Return to the graveyard','graveyard.php'],'The Graveyard',static function () use ($op): ?string {
+                global $session;
+                // Why, where the game has a line for it: no torments left for a search.
+                return $op==='search' && (int)$session['user']['gravefights']<=0 ? translate_inline('Your soul can bear no more torment in this afterlife.') : null;
+            });
             $rounds=\Resurrection\Http\Input::choice($_POST,'rounds',['','five','ten','full'],'');
             if ($rounds!=='' && ($op!=='fight' || !getsetting('autofight',0) || ($rounds==='full' && !getsetting('autofightfull',0)))) throw new InvalidArgumentException();
-            resurrection_player_mutation(function () use ($op,$context,$rounds) {
+            $ended=resurrection_player_mutation(function () use ($op,$context,$rounds,&$heard): string {
                 global $session,$companions,$newenemies;
                 if (resurrection_graveyard_context()!==$context) throw new DomainException('Stale torment.');
                 restore_buff_fields(); $state=resurrection_graveyard_state();
@@ -104,6 +105,7 @@ function resurrection_graveyard_combat(): never {
                 if ($op==='search') {
                     if ($state!==[] || $session['user']['gravefights']<=0 || is_new_day()) throw new DomainException('Search unavailable.');
                 } elseif ($state===[]) throw new DomainException('No torment.');
+                $printed=(string)$GLOBALS['output'];
                 // The shipped drinks header hook sobers the dead player, also transaction-owned.
                 modulehook('header-graveyard');
                 // Historical stripping belongs to the committed combat transition, never rendering.
@@ -111,7 +113,11 @@ function resurrection_graveyard_combat(): never {
                 $_GET=['op'=>$op,'auto'=>$rounds];
                 if ($op==='search') {
                     suspend_companions('allowinshades',true);
-                    if (module_events('graveyard',getsetting('gravechance',0),'graveyard.php?',true)!==0) return;
+                    if (module_events('graveyard',getsetting('gravechance',0),'graveyard.php?',true)!==0) {
+                        // An event waits: what was printed before it stands on top of its page (maintenance task 64).
+                        $heard=resurrection_event_since($printed);
+                        return 'event';
+                    }
                     $session['user']['gravefights']--;
                     $rows=db_query('SELECT creatureid,creaturename,creatureweapon,creaturelose,creaturewin,creatureaiscript FROM '.db_prefix('creatures').' WHERE graveyard=1 ORDER BY rand('.e_rand().') LIMIT 1');
                     if (count($rows)!==1 || (string)$rows[0]['creatureaiscript']!=='') throw new DomainException('Unsupported torment enemy.');
@@ -129,10 +135,16 @@ function resurrection_graveyard_combat(): never {
                 } elseif ($op==='run' && e_rand(0,2)==1) {
                     $favor=min(5+e_rand(0,$session['user']['level']),$session['user']['deathpower']);
                     $session['user']['deathpower']-=$favor;
-                    output('`$%s`) curses you for your cowardice. You have LOST %s favor.',$deathoverlord,$favor);
+                    // 1.1.2's two lines, in the text color, the lord of the dead's name in its own (maintenance task 63); the
+                    // second only when some was lost, with the number large under them.
+                    output_notl('%s',resurrection_dead_line('`$%s`) curses you for your cowardice.`n`n',[$deathoverlord]));
+                    if ($favor>0) {
+                        output_notl('%s',resurrection_dead_line('`)You have `$LOST `^%s`) favor with `$%s`).',[$favor,$deathoverlord]));
+                        rawoutput(resurrection_gains_html([['favor',"\u{2212}".number_format($favor),translate_inline('favor')]]));
+                    }
                     // Historical return navigation ended the encounter; discard the orphaned live blob.
                     $session['user']['badguy']='';
-                    return;
+                    return 'fled';
                 } elseif ($op==='run') output('As you try to flee, you are summoned back to the fight!');
                 // The round continues the torment as read: a 1.1.2 torment is upgraded once here (the same bytes otherwise).
                 if ($op!=='search') $session['user']['badguy']=serialize($state);
@@ -146,32 +158,47 @@ function resurrection_graveyard_combat(): never {
                     /** @var bool $defeat */
                     $session['user']['soulpoints']=$session['user']['hitpoints'];
                 } finally { foreach ($original as $key=>$value) $session['user'][$key]=$value; }
+                $over='';
                 if ($victory) {
                     $enemy=$newenemies[0];
                     \Resurrection\Game\GraveyardCombatState::integer($session['user']['deathpower']+$enemy['creatureexp'],0,4294967295);
                     $session['user']['deathpower']+=$enemy['creatureexp'];
+                    resurrection_outcome_begin();
+                    resurrection_outcome_heading(sprintf_translate('You Have Tormented %s!',$enemy['creaturename']));
                     output_notl('`b`&%s`0`b`n',translate_inline($enemy['creaturelose']));
-                    output('You have tormented %s! You receive %s favor with %s.',$enemy['creaturename'],$enemy['creatureexp'],$deathoverlord);
+                    output('`#You receive `^%s`# favor with `$%s`#!`n`0',$enemy['creatureexp'],$deathoverlord);
+                    resurrection_outcome_end([['favor','+'.number_format($enemy['creatureexp']),translate_inline('favor')]],false);
                     $session['user']['badguy']='';
+                    $over='won';
                 } elseif ($defeat) {
                     addnews('`)%s`) has been defeated in the graveyard by %s.`n%s',$session['user']['name'],$newenemies[0]['creaturename'],select_taunt_array());
-                    output('You have been defeated by %s. You may not torment any more souls today.',$newenemies[0]['creaturename']);
+                    resurrection_outcome_begin();
+                    resurrection_outcome_heading(sprintf_translate('You Have Been Defeated by %s',$newenemies[0]['creaturename']));
+                    // 1.1.2's line; the bold it opened and never closed ends with it.
+                    output('`b`&You have been defeated by `%%s`&!!!`n',$newenemies[0]['creaturename']);
+                    output_notl('`b`0');
+                    output('You may not torment any more souls today.');
+                    output('Your next day begins in %s.',resurrection_dead_left());
+                    resurrection_outcome_end([],true);
                     $session['user']['gravefights']=0; $session['user']['badguy']='';
+                    $over='lost';
                 }
                 \Resurrection\Game\GraveyardCombatState::player($session['user']);
                 if ($session['user']['badguy']!=='') \Resurrection\Game\GraveyardCombatState::read($session['user']['badguy'],$session['user']);
                 \Resurrection\Game\CompanionState::collection($companions);
+                return $over;
             });
+            if ($ended==='event') resurrection_event_opens('graveyard.php',$heard);
             if ($session['user']['specialinc']!=='') { page_footer(); exit; }
-            $context=resurrection_graveyard_context();
             restore_buff_fields(); $state=resurrection_graveyard_state(); calculate_buff_fields();
         }
         if ($state!==[]) {
             $GLOBALS['enemycounter']=1; $GLOBALS['options']=$state['options']; show_enemies($state['enemies']);
-            resurrection_graveyard_form('fight','Fight',$context,'','main',true); resurrection_graveyard_form('run','Run',$context,'','main');
+            // 1.1.2 said "Torment" and "Flee" to the dead (lib/fightnav.php), with these keys.
+            resurrection_graveyard_form('fight','Torment','','main',true); resurrection_graveyard_form('run','Flee','','main');
             if (getsetting('autofight',0)) {
-                foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $rounds=>$label) resurrection_graveyard_form('fight',$label,$context,$rounds,'auto');
-                if (getsetting('autofightfull',0)) resurrection_graveyard_form('fight','Until End',$context,'full','auto');
+                foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $rounds=>$label) resurrection_graveyard_form('fight',$label,$rounds,'auto');
+                if (getsetting('autofightfull',0)) resurrection_graveyard_form('fight','Until End','full','auto');
             }
         } else {
             // After a torment's last round, the graveyard's own page follows the battle screen.
@@ -179,10 +206,25 @@ function resurrection_graveyard_combat(): never {
             // Its search form is one the rollover refuses: checkday()'s mark lets a replay after the rollover begin the new
             // day first (badnav.php; Phase 6 task 26, the sweep after R12).
             output_notl('<!--CheckNewDay()-->',true);
-            $skipgraveyardtext=false; $deathoverlord=getsetting('deathoverlord','`$Ramius');
-            $graveyardCombatContext=$context;
-            require __DIR__.'/graveyard/case_default.php';
-            if ($session['user']['gravefights']<=0) output('Your soul can bear no more torment in this afterlife.');
+            if ($ended==='won') {
+                // The result, the favor, then what to do next: the graveyard's story does not follow a win or a loss.
+                resurrection_battle_next(resurrection_dead_favor());
+                resurrection_battle_next(resurrection_graveyard_ways());
+                resurrection_graveyard_places();
+                resurrection_graveyard_hooks(true,false);
+                addnav('Places');
+                addnav('S?Return to the Shades','shades.php');
+            } elseif ($ended==='lost') {
+                resurrection_battle_next(resurrection_next_links([
+                    ['graveyard.php?op=enter','M',resurrection_dead_words('M?Enter the Mausoleum'),translate_inline('Spend your favor.')],
+                    ['shades.php','S',resurrection_dead_words('S?Return to the Shades'),''],
+                ]));
+                resurrection_graveyard_hooks(true,false);
+            } else {
+                resurrection_graveyard_page(true);
+                if ($ended==='fled') resurrection_graveyard_places();
+            }
+            module_display_events('graveyard','graveyard.php');
         }
         page_footer(); exit;
     } catch (InvalidArgumentException) { resurrection_graveyard_refuse(400, 'Invalid Graveyard action.'); }

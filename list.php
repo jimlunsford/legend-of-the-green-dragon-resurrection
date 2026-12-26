@@ -19,7 +19,8 @@ if ($loggedin) {
 	if ($session['user']['alive']) {
 		villagenav();
 	} else {
-		addnav("Return to the Graveyard", "graveyard.php");
+		// The dead come here from the Shades (maintenance task 62).
+		addnav("S?Return to the Shades", "shades.php");
 	}
 }else{
 	// A visitor's one way out (maintenance task 57): beside the title, or in the menu of an older template.

@@ -228,7 +228,8 @@ final class BattleCommentaryRenderTest extends TestCase
             $state = $this->state($s);
             self::assertNotSame('', $state['badguy'], 'the torment goes on');
             $this->assertCards($document, $state, 'torment', 'graveyard');
-            $this->assertActionBar($document, true, 'torment');
+            // The dead are told "Torment" and "Flee", as 1.1.2 told them (maintenance task 62).
+            $this->assertActionBar($document, true, 'torment', ['Torment', 'Flee']);
             self::assertCount(1, $this->rounds($document));
             $foe = $state['enemies'][0];
             self::assertSame($foe['creatureweapon'], trim((string)$document->querySelector('.rz-fighter-foe .rz-fighter-sub i')?->textContent));
@@ -833,7 +834,7 @@ final class BattleCommentaryRenderTest extends TestCase
     }
 
     /** Fight, the one primary, with Run beside it (when the fight has Run), each with its key; the automatic fighting group. */
-    private function assertActionBar(\Dom\HTMLDocument $document, bool $run, string $label): void
+    private function assertActionBar(\Dom\HTMLDocument $document, bool $run, string $label, array $words = ['Fight', 'Run']): void
     {
         $primaries = $document->querySelectorAll('.rz-button-primary');
         self::assertSame(1, $primaries->length, $label . ': one primary');
@@ -843,7 +844,7 @@ final class BattleCommentaryRenderTest extends TestCase
         foreach ($main->querySelectorAll('form button') as $button) {
             $buttons[] = [$button->querySelector('.rz-key')?->textContent, trim((string)$button->lastChild?->textContent), str_contains((string)$button->getAttribute('class'), 'rz-button-primary')];
         }
-        self::assertSame($run ? [['F', 'Fight', true], ['R', 'Run', false]] : [['F', 'Fight', true]], $buttons, $label);
+        self::assertSame($run ? [['F', $words[0], true], ['R', $words[1], false]] : [['F', $words[0], true]], $buttons, $label);
         $auto = $document->querySelector('.rz-battle > .rz-battle-group[aria-labelledby="rz-battle-auto"]');
         self::assertNotNull($auto, $label);
         self::assertSame('Automatic Fighting', trim((string)$auto->querySelector('h2')?->textContent), $label);

@@ -16,11 +16,12 @@ require_once("lib/http.php");
 require_once("lib/buffs.php");
 require_once("lib/events.php");
 
-// Favor and ritual GETs must precede event/checkday/header gameplay effects.
+// The addresses of his question and of the ritual show the mausoleum (maintenance task 62; until then pages of their own,
+// opened past events and the new day). Their query is still refused unless it is exact, and nothing is posted to them.
 if (in_array($_GET['op'] ?? null, ['question','resurrection'], true)) {
     require_once 'lib/ramius_resurrection.php';
     resurrection_ramius_query('graveyard');
-    resurrection_ramius($_GET['op']);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') resurrection_ramius($_GET['op']);
 }
 // Combat is routed before event handling, checkday and legacy presentation mutations.
 $op=$_GET['op'] ?? '';
@@ -36,8 +37,21 @@ if (in_array($op,['search','fight','run'],true) || ($op==='' && $session['user']
     require_once 'lib/graveyard_combat.php';
     resurrection_graveyard_combat();
 }
+require_once 'lib/graveyard_view.php';
 tlschema("graveyard");
-page_header("The Graveyard");
+// The mausoleum's pages and the haunting's have titles of their own, but while an event holds the place.
+$title = "The Graveyard";
+if ($session['user']['specialinc'] === '' && !array_key_exists('eventhandler', $_GET)) {
+    $asked = $_GET['op'] ?? '';
+    $mausoleum = in_array($asked, ['enter','question','restore','resurrection'], true);
+    $haunting = in_array($asked, ['haunt','haunt2','haunt3'], true);
+    if ($haunting && ((($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $asked === 'haunt3') || (int)$session['user']['deathpower'] < RESURRECTION_HAUNT_COST)) $mausoleum = true;
+    if ($mausoleum) $title = "The Mausoleum";
+    elseif ($haunting) $title = "Haunt a Foe";
+}
+// A restoration or a haunting sent again gets the page its first press gave, before anything else happens.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && in_array($_GET['op'] ?? '', ['restore','haunt3'], true)) resurrection_fight_form_again();
+page_header($title);
 $skipgraveyardtext=handle_event("graveyard");
 $deathoverlord=getsetting('deathoverlord','`$Ramius');
 if (!$skipgraveyardtext) {
@@ -54,11 +68,8 @@ switch ($op) {
 	case "restore":
 		require_once("lib/graveyard/case_restore.php");
 		break;
-	case "resurrection":
-		require_once("lib/graveyard/case_resurrection.php");
-		break;
-	case "question":
-		require_once("lib/graveyard/case_question.php");
+	case "resurrection": case "question":
+		require_once("lib/graveyard/case_enter.php");
 		break;
 	case "haunt":
 		require_once("lib/graveyard/case_haunt.php");

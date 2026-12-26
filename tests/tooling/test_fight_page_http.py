@@ -45,10 +45,11 @@ FIGHT = {'forest': 'forest.php?op=fight', 'road': ROAD + 'fight', 'master': 'tra
          'player': 'pvp.php?op=fight', 'dragon': 'dragon.php?op=fight'}
 RUN = {'forest': 'forest.php?op=run', 'road': ROAD + 'run', 'torment': 'graveyard.php?op=run'}
 SPECIAL = {'forest': 'forest.php?op=specialty', 'road': ROAD + 'specialty', 'dragon': 'dragon.php?op=specialty'}
-# How each says it is won or lost: the forest and the road with the answer, over the round's lines, and what to do next under
-# it (maintenance task 53; test_forest_page_http.py has what they say), the others with the block under the lines.
-WON = {kind: '<section class="rz-answer" role="status">' if kind in ('forest', 'road', 'master') else 'rz-battle-result-victory' for kind in KINDS}
-LOST = {kind: '<section class="rz-answer rz-answer-lost" role="status">' if kind in ('forest', 'road', 'master') else 'rz-battle-result-defeat' for kind in KINDS}
+# How each says it is won or lost: the forest, the road and a torment with the answer, over the round's lines, and what to do
+# next under it (maintenance tasks 53 and 62; test_forest_page_http.py and test_dead_pages_http.py have what they say), the
+# others with the block under the lines.
+WON = {kind: '<section class="rz-answer" role="status">' if kind in ('forest', 'road', 'master', 'torment', 'dragon') else 'rz-battle-result-victory' for kind in KINDS}
+LOST = {kind: '<section class="rz-answer rz-answer-lost" role="status">' if kind in ('forest', 'road', 'master', 'torment', 'dragon') else 'rz-battle-result-defeat' for kind in KINDS}
 
 
 def said(body):
@@ -584,13 +585,13 @@ class FightPageHttpTests(unittest.TestCase):
                 self.assertEqual(('Soul' if kind == 'torment' else 'HP',) * 2, (yours['label'], theirs['label']))
                 self.assertEqual((f'0 / {most}', 'lost', MINUS + '1'), (yours['hp'], yours['change'], yours['number']))
                 self.assertNotIn('DEFEATED', theirs['hp'])
-                self.assertEqual(['cards', 'result', 'next', 'lines'] if kind in ('forest', 'road', 'master') else ['cards', 'lines', 'result'], self.order(body))
+                self.assertEqual(['cards', 'result', 'next', 'lines'] if kind in ('forest', 'road', 'master', 'torment', 'dragon') else ['cards', 'lines', 'result'], self.order(body))
                 self.assertEqual({'torment': 0, 'master': 1}.get(kind, 0), int(self.row(client)['alive']))
                 # The graveyard's page, where nothing is hit with it, says no weapon.
                 self.assertEqual('Level 8' if kind == 'torment' else 'Level 15 · Broadsword' if kind == 'dragon' else 'Level 8 · Broadsword', yours['sub'])
 
     # How each says who won, on its page and in the news; the fight's page has a card for each foe.
-    SLAIN = {'forest': 'You Have Been Slain by {}', 'road': 'You Have Been Slain by {}', 'master': 'You Have Been Defeated by {}!', 'torment': 'You have been defeated by {}.',
+    SLAIN = {'forest': 'You Have Been Slain by {}', 'road': 'You Have Been Slain by {}', 'master': 'You Have Been Defeated by {}!', 'torment': 'You Have Been Defeated by {}',
              'player': 'You have been slain by {}!!!', 'dragon': 'You have been slain by {}!!!'}
 
     def assertSlain(self, client, kind, body, before, foes, slayer):
@@ -689,7 +690,8 @@ class FightPageHttpTests(unittest.TestCase):
                 # The level the player fought at: a master's lesson comes after.
                 self.assertTrue(yours['sub'].startswith('Level 15' if kind == 'dragon' else 'Level 8'), yours)
                 self.assertEqual(9 if kind == 'master' else 15 if kind == 'dragon' else 8, int(self.row(client)['level']))
-                self.assertEqual({'forest': ['cards', 'result', 'next', 'places', 'lines'], 'road': ['cards', 'result', 'next', 'lines'], 'master': ['cards', 'result', 'next', 'master', 'lines']}
+                self.assertEqual({'forest': ['cards', 'result', 'next', 'places', 'lines'], 'torment': ['cards', 'result', 'next', 'places', 'lines'],
+                                  'road': ['cards', 'result', 'next', 'lines'], 'master': ['cards', 'result', 'next', 'master', 'lines'], 'dragon': ['cards', 'result', 'next', 'lines']}
                                  .get(kind, ['cards', 'lines', 'result']), self.order(body))
 
     # This round's lines ------------------------------------------------------------------------------------------------

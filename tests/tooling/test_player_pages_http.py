@@ -304,11 +304,11 @@ class PlayerPagesHttpTests(unittest.TestCase):
                          {row['name'].split()[-1]: row['line'].split(' · ')[-1] for row in rows(body)})
         self.assertEqual([], quiet(body))
 
-        # The dead: the graveyard is their way out, and the Clan Hall is not theirs.
+        # The dead: the Shades are their way out (maintenance task 62; until then the graveyard), and the Clan Hall is not theirs.
         self.put(member.acctid, alive=0, hitpoints=0)
         body = self.show(member, 'list.php?op=clan')
         self.assertEqual([], quiet(body))
-        self.assertRegex(body, r'<a class="rz-wayout" href="graveyard\.php\?c=[0-9-]+"')
+        self.assertRegex(body, r'<a class="rz-wayout" href="shades\.php\?c=[0-9-]+"')
         self.assertNotIn('clan.php', self.allowed(member))
 
         # Without a clan there is no My Clan, and its address is the first view.
@@ -938,6 +938,10 @@ class PlayerPagesHttpTests(unittest.TestCase):
                 self.assertEqual(rowsthen, [[{key: value for key, value in row.items() if key != 'race'} for row in found_rows] for found_rows in rowsnow])
                 # What the page allows: the clan's page from a member's, the Hall of Fame's players, and of a list's pages the first and those a step away.
                 more, less = set(found['allowed']) - set(was['allowed']), set(was['allowed']) - set(found['allowed'])
+                if name == 'list, dead':
+                    # The warriors lead the dead back to the Shades they came from (maintenance task 62; until then the graveyard).
+                    self.assertEqual(({'shades.php'}, {'graveyard.php'}), (more, less))
+                    continue
                 if name == 'inn':
                     # The bartender's list leads back to him, its one way out (maintenance task 61; until then to the inn and the village).
                     self.assertEqual(({'inn.php?op=bartender'}, {'inn.php', 'village.php'}), (more, less))
@@ -1011,7 +1015,8 @@ class PlayerPagesHttpTests(unittest.TestCase):
         self.owns(me.acctid, 'c:285')
         body = self.show(me, 'news.php')
         self.assertEqual(['creature/285'] * 3, self.frame(body)[0])
-        self.assertRegex(body, r'<span class="rz-stattile-value">1,234,567</span>')
+        # A figure too long for its tile is made to fit it (maintenance task 63).
+        self.assertRegex(body, r'<span class="rz-stattile-value"><span class="rz-tileword rz-tileword-9">1,234,567</span></span>')
         self.does('gilds')
         self.assertRegex(self.show(me, 'news.php'), r'<span class="rz-stattile-value">a purse of 12345</span>')
         self.does()

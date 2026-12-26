@@ -184,18 +184,19 @@ function resurrection_shop_short(string $price, string $short, ?string $link = n
  * One row for something for sale, or to heal: its name, one line about what it does, its description where it has one, and at
  * its right the button, or the words that stand in its place.
  *
+ * - art: HTML, a picture before its words (a dragon point's icon), or ''.
  * - name: HTML, resurrection_shop_name()'s.
  * - line: HTML, the one line about it, or ''.
  * - more: HTML, its description, or ''.
  * - side: HTML, what stands at the row's end.
  * - far: it cannot be bought: its name is gray.
  *
- * @param array{name: string, line?: string, more?: string, side: string, far?: bool} $what
+ * @param array{art?: string, name: string, line?: string, more?: string, side: string, far?: bool} $what
  */
 function resurrection_shop_row(array $what): string {
     $more = $what['more'] ?? '';
     $line = $what['line'] ?? '';
-    return '<li class="rz-ware' . ($more === '' ? '' : ' rz-ware-tall') . (empty($what['far']) ? '' : ' rz-ware-far') . '"><div class="rz-ware-text"><b>' . $what['name'] . '</b>'
+    return '<li class="rz-ware' . ($more === '' ? '' : ' rz-ware-tall') . (empty($what['far']) ? '' : ' rz-ware-far') . '">' . ($what['art'] ?? '') . '<div class="rz-ware-text"><b>' . $what['name'] . '</b>'
         . ($line === '' ? '' : '<p>' . $line . '</p>') . ($more === '' ? '' : '<p class="rz-ware-more">' . $more . '</p>') . '</div>' . $what['side'] . '</li>';
 }
 

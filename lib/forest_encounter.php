@@ -1,6 +1,9 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
-/** Historical Forest encounter producer, called only inside the ordinary POST transaction. */
+/**
+ * Historical Forest encounter producer, called only inside the ordinary POST transaction: true with a fight stored, false when
+ * the search met an event.
+ */
 function resurrection_forest_encounter(): bool {
     global $session, $playermount;
     $op="search"; $battle=false;
@@ -18,17 +21,8 @@ if ($op=="search"){
 			'schema'=>'forest');
 		modulehook("soberup", $args);
 		if (module_events("forest", getsetting("forestchance", 15), false, true) != 0) {
-			if (!checknavs()) {
-				// If we're showing the forest, make sure to reset the special
-				// and the specialmisc
-				$session['user']['specialinc'] = "";
-				$session['user']['specialmisc'] = "";
-				$dontdisplayforestmessage=true;
-				$op = "";
-				httpset("op", "");
-			} else {
-				return false;
-			}
+			// Gold or a gem, paid here, or an event that waits now: the route answers with it (maintenance task 64).
+			return false;
 		}else{
 			$session['user']['turns']--;
 			$battle=true;

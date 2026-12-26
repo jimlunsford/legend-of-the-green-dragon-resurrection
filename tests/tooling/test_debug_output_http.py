@@ -423,8 +423,8 @@ class DebugOutputHttpTests(unittest.TestCase):
 
     def test_a_staff_member_with_the_flag_kills_the_dragon_and_no_debug_line_shows_a_code(self):
         """TESTS 2 (maintenance task 22d): a staff member with the flag, at level 15 and strong enough to win, presses
-        Forest, Seek Out the Green Dragon, Enter the cave, Confront the Green Dragon, Fight until the dragon
-        falls, and Continue. Every page answers 200 with nothing in the PHP error log; the first page of the fight shows the
+        Forest, Seek Out the Green Dragon, Enter the Cave, Fight until the dragon
+        falls, and Go Closer. Every page answers 200 with nothing in the PHP error log; the first page of the fight shows the
         dragon's four debug lines (lib/dragon_outcomes.php), each ending in a line break, and no debug line on any page
         holds a backtick. The dragon is slain: the account's dragon kills count 1. At a7f5775 the four lines ended in
         "`0`n" and "`n"."""
@@ -437,9 +437,7 @@ class DebugOutputHttpTests(unittest.TestCase):
         self.assertEqual((200, []), (status, errors))
         path, status, body, errors = self.press_form(browser, 'forest.php?op=dragon', self.form(body, 'forest.php?op=dragon'))
         self.assertEqual((200, []), (status, errors), text(body)[:300])
-        cave = next(h for h, _ in offered(body) if kind(h) == 'dragon.php?')
-        path, status, body, errors = self.press(browser, cave)
-        self.assertEqual((200, []), (status, errors), text(body)[:300])
+        # "Enter the Cave" is one press from the cave since maintenance task 63: no link to the cave's inside.
         pages = [body]
         path, status, body, errors = self.press_form(browser, 'dragon.php?op=begin', self.form(body, 'dragon.php?op=begin'))
         self.assertEqual((200, []), (status, errors), text(body)[:300])

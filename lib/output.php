@@ -801,6 +801,53 @@ function addnav($text,$link=false,$priv=false,$pop=false,$popsize="500x300"){
 	}
 }
 /**
+ * Says that a link this page adds with addnav() is a press (maintenance task 64): in the menu, in the inn's one group and on the
+ * village's map its row or its tile is a form with a button, which posts to $link with this session's form token and a
+ * one-use token for $scope, bound to $context. The row keeps its look, its words, its place, its key, the translator's link
+ * beside it and its entry among the pages the player may open; its key presses it. Call it beside addnav(), before or after.
+ * The page it posts to spends the token (resurrection_consume_action($scope, $context)) and checks everything else itself.
+ *
+ * Bind $context to what does not change while the player stands on the page, the account and its day for example
+ * (`acctid` and `lasthit`): the page may be open for a while, and its live talk goes on. A link that opens a popup, and a link
+ * a page shows as its way out, cannot be a press.
+ *
+ * @param string $link the link, exactly as addnav() takes it
+ */
+function resurrection_nav_press(string $link, string $scope, string $context): void {
+	global $resurrection_nav_presses;
+	$resurrection_nav_presses[$link] = array($scope, $context);
+}
+
+/**
+ * A nav in a place of its own on a page, not in a row of the menu: a link, or for a press (resurrection_nav_press()) its form
+ * with a button, around $inner.
+ *
+ * @param array<string, string> $made what private_addnav() left of the nav, $resurrection_nav_made
+ * @param string $inner HTML
+ * @param string $class the link's or the button's class
+ */
+function resurrection_nav_tag(array $made, string $inner, string $class = ''): string {
+	$class = $class === '' ? '' : ' class="' . $class . '"';
+	if (($made['press'] ?? '') === '') return '<a' . $class . ' href="' . $made['link'] . '"' . $made['accesskey'] . $made['popup'] . '>' . $inner . '</a>';
+	return '<form method="POST" action="' . $made['link'] . '" class="rz-navpress">' . $made['press'] . '<button type="submit"' . $class . $made['accesskey'] . '>' . $inner . '</button></form>';
+}
+
+/**
+ * A press's row: the template's own for a nav, whichever template it is, with its link made a form with a button. Everything
+ * else in the row stays. A row with no link in it, which no template of the game's has, becomes the button alone.
+ *
+ * @param array<string, string> $made $resurrection_nav_made's
+ */
+function resurrection_nav_press_row(string $row, array $made): string {
+	$row = (string)preg_replace_callback('/<a\b([^>]*)>(.*?)<\/a>/s', static function (array $link) use ($made): string {
+		$kept = trim((string)preg_replace('/\s*\b(?:href|target|accesskey|aria-keyshortcuts|data-rz-popup(?:-media)?)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $link[1]));
+		return '<form method="POST" action="' . $made['link'] . '" class="rz-navpress">' . $made['press'] . '<button type="submit"' . ($kept === '' ? '' : ' ' . $kept) . $made['accesskey'] . '>'
+			. $link[2] . '</button></form>';
+	}, $row, 1, $found);
+	return $found === 1 ? $row : resurrection_nav_tag($made, $made['html'], 'rz-navitem nav');
+}
+
+/**
  * Determine if a nav/URL is blocked
  *
  * @param string $link The nav to check
@@ -1139,9 +1186,10 @@ function resurrection_nav_label($text, $priv=false){
  */
 function private_addnav($text,$link=false,$priv=false,$pop=false,$popsize="500x300"){
 	//don't call this directly please.  I'll break your thumbs if you do.
-	global $nav,$session,$accesskeys,$REQUEST_URI,$quickkeys,$navschema,$notranslate,$resurrection_nav_made;
+	global $nav,$session,$accesskeys,$REQUEST_URI,$quickkeys,$navschema,$notranslate,$resurrection_nav_made,$resurrection_nav_presses;
 
 	if (is_blocked($link)) return false;
+	$press = is_string($link) && $pop != true ? ($resurrection_nav_presses[$link] ?? null) : null;
 
 	$thisnav = "";
 	$unschema = 0;
@@ -1283,6 +1331,9 @@ function private_addnav($text,$link=false,$priv=false,$pop=false,$popsize="500x3
 					}else{
 						$quickkeys[$key]=array_merge(array("popup", $link), popup_window($link,$popsize));
 					}
+				}elseif ($press !== null) {
+					// Its key presses its button (assets/ui/keys.js finds it by the key, which a selector must be able to hold).
+					if (preg_match('/\A[^"\\\\]\z/', $key) === 1) $quickkeys[$key]=array("press");
 				}else{
 					$quickkeys[$key]=array("go", $link.$extra);
 				}
@@ -1303,9 +1354,17 @@ function private_addnav($text,$link=false,$priv=false,$pop=false,$popsize="500x3
 			// village's map (Maintenance task 56) all of it: its label as HTML, its key, its popup, and the translator's T link.
 			$button = tlbutton_pop();
 			$resurrection_nav_made = array("link"=>$parts["link"], "accesskey"=>$parts["accesskey"], "text"=>$label,
-				"html"=>$parts["text"], "key"=>$shown, "popup"=>$parts["popup"], "button"=>(string)$button);
+				"html"=>$parts["text"], "key"=>$shown, "popup"=>$parts["popup"], "button"=>(string)$button, "press"=>"");
 			$n= templatereplace("navitem",$parts);
-			$n = str_replace("<a ",$button."<a ",$n);
+			if ($press === null) $n = str_replace("<a ",$button."<a ",$n);
+			else {
+				// A press (maintenance task 64): the same row with a button in its form, sent once from the page. data-rz-nav
+				// tells resurrection_button_keys() that this button's key was given out here.
+				require_once __DIR__ . '/player_mutation.php';
+				$resurrection_nav_made["press"] = resurrection_action_fields($press[0], $press[1]);
+				$resurrection_nav_made["accesskey"] = ($shown=="" ? "" : rtrim($parts["accesskey"]).' data-rz-key="'.strtoupper($shown).'"').' data-rz-nav'.resurrection_button_once();
+				$n = $button.resurrection_nav_press_row($n, $resurrection_nav_made);
+			}
 			$thisnav.=$n;
 		}
 		$session['allowednavs'][$link.$extra]=true;

@@ -1,5 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
+require_once __DIR__ . '/graveyard_view.php';
+require_once __DIR__ . '/newday_daily.php';
 // Historical Dragon scaling and reset calculations, called only inside the
 // Dragon controller's locked player transaction. No independent HTTP endpoint.
 if (basename($_SERVER['SCRIPT_NAME'] ?? '') === 'dragon_outcomes.php') {
@@ -54,36 +56,44 @@ function resurrection_dragon_create(): void {
 	$session['user']['badguy']=createstring($badguy);
 
 }
-function resurrection_dragon_complete(bool $flawless): void {
+/**
+ * The kill: what it keeps, takes and gives, the titles, the news and the debug log, as 1.1.2 had them, inside the caller's
+ * locked transaction. Its words are gathered for the speech page (resurrection_dragon_speech_page(), lib/dragon_view.php;
+ * maintenance task 63): the tale in two halves with what the reset's hooks print between them, what dragonkilltext prints,
+ * the extras' and charm's lines, what dragonkill prints, and what the kill gave and you keep, read from the account.
+ *
+ * @return array<string, mixed>
+ */
+function resurrection_dragon_complete(bool $flawless): array {
     global $session, $companions;
-	output("`@Victory!`n`n");
-
-  	if ($flawless) {
-		output("`b`c`&~~ Flawless Fight ~~`0`c`b`n`n");
-	}
-	output("`2Before you, the great dragon lies immobile, its heavy breathing like acid to your lungs.");
-	output("You are covered, head to toe, with the foul creature's thick black blood.");
-	output("The great beast begins to move its mouth.  You spring back, angry at yourself for having been fooled by its ploy of death, and watch for its huge tail to come sweeping your way.");
-	output("But it does not.");
-	output("Instead the dragon begins to speak.`n`n");
-	output("\"`^Why have you come here mortal?  What have I done to you?`2\" it says with obvious effort.");
-	output("\"`^Always my kind are sought out to be destroyed.  Why?  Because of stories from distant lands that tell of dragons preying on the weak?  I tell you that these stories come only from misunderstanding of us, and not because we devour your children.`2\"");
-	output("The beast pauses, breathing heavily before continuing, \"`^I will tell you a secret.  Behind me now are my eggs.  They will hatch, and the young will battle each other.  Only one will survive, but she will be the strongest.  She will quickly grow, and be as powerful as me.`2\"");
-	output("Breath comes shorter and shallower for the great beast.`n`n");
-	output("\"`#Why do you tell me this?  Don't you know that I will destroy your eggs?`2\" you ask.`n`n");
-	output("\"`^No, you will not, for I know of one more secret that you do not.`2\"`n`n");
-	output("\"`#Pray tell oh mighty beast!`2\"`n`n");
-	output("The great beast pauses, gathering the last of its energy.  \"`^Your kind cannot tolerate the blood of my kind.  Even if you survive, you will be a feeble creature, barely able to hold a weapon, your mind blank of all that you have learned.  No, you are no threat to my children, for you are already dead!`2\"`n`n");
-	output("Realizing that already the edges of your vision are a little dim, you flee from the cave, bound to reach the healer's hut before it is too late.");
-	output("Somewhere along the way you lose your weapon, and finally you trip on a stone in a shallow stream, sight now limited to only a small circle that seems to float around your head.");
-	output("As you lay, staring up through the trees, you think that nearby you can hear the sounds of the village.");
-	output("Your final thought is that although you defeated the dragon, you reflect on the irony that it defeated you.`n`n");
-	output("As your vision winks out, far away in the dragon's lair, an egg shuffles to its side, and a small crack appears in its thick leathery skin.");
+    // What the page printed already stays first.
+    $page = resurrection_day_take();
+    $before = ['dragonkills'=>(int)$session['user']['dragonkills'], 'charm'=>(int)$session['user']['charm'],
+        'gems'=>(int)$session['user']['gems'], 'hashorse'=>(int)$session['user']['hashorse'], 'clanid'=>(int)$session['user']['clanid']];
+	$tale = [
+		resurrection_dead_line("`2Before you, the great dragon lies immobile, its heavy breathing like acid to your lungs."),
+		resurrection_dead_line("You are covered, head to toe, with the foul creature's thick black blood."),
+		resurrection_dead_line("The great beast begins to move its mouth.  You spring back, angry at yourself for having been fooled by its ploy of death, and watch for its huge tail to come sweeping your way."),
+		resurrection_dead_line("But it does not."),
+		resurrection_dead_line("Instead the dragon begins to speak.`n`n"),
+		resurrection_dead_line("\"`^Why have you come here mortal?  What have I done to you?`2\" it says with obvious effort."),
+		resurrection_dead_line("\"`^Always my kind are sought out to be destroyed.  Why?  Because of stories from distant lands that tell of dragons preying on the weak?  I tell you that these stories come only from misunderstanding of us, and not because we devour your children.`2\""),
+		resurrection_dead_line("The beast pauses, breathing heavily before continuing, \"`^I will tell you a secret.  Behind me now are my eggs.  They will hatch, and the young will battle each other.  Only one will survive, but she will be the strongest.  She will quickly grow, and be as powerful as me.`2\""),
+		resurrection_dead_line("Breath comes shorter and shallower for the great beast.`n`n"),
+		resurrection_dead_line("\"`#Why do you tell me this?  Don't you know that I will destroy your eggs?`2\" you ask.`n`n"),
+		resurrection_dead_line("\"`^No, you will not, for I know of one more secret that you do not.`2\"`n`n"),
+		resurrection_dead_line("\"`#Pray tell oh mighty beast!`2\"`n`n"),
+		resurrection_dead_line("The great beast pauses, gathering the last of its energy.  \"`^Your kind cannot tolerate the blood of my kind.  Even if you survive, you will be a feeble creature, barely able to hold a weapon, your mind blank of all that you have learned.  No, you are no threat to my children, for you are already dead!`2\"`n`n"),
+		resurrection_dead_line("Realizing that already the edges of your vision are a little dim, you flee from the cave, bound to reach the healer's hut before it is too late."),
+		resurrection_dead_line("Somewhere along the way you lose your weapon, and finally you trip on a stone in a shallow stream, sight now limited to only a small circle that seems to float around your head."),
+		resurrection_dead_line("As you lay, staring up through the trees, you think that nearby you can hear the sounds of the village."),
+		resurrection_dead_line("Your final thought is that although you defeated the dragon, you reflect on the irony that it defeated you.`n`n"),
+		resurrection_dead_line("As your vision winks out, far away in the dragon's lair, an egg shuffles to its side, and a small crack appears in its thick leathery skin."),
+	];
 
 	if ($flawless) {
-		output("`n`nYou fall forward, and remember at the last moment that you at least managed to grab some of the dragon's treasure, so maybe it wasn't all a total loss.");
+		$tale[] = resurrection_dead_line("`n`nYou fall forward, and remember at the last moment that you at least managed to grab some of the dragon's treasure, so maybe it wasn't all a total loss.");
 	}
-	addnav("It is a new day","news.php");
 	strip_all_buffs();
 	$sql = "DESCRIBE " . db_prefix("accounts");
 	$result = db_query($sql);
@@ -224,27 +234,43 @@ function resurrection_dragon_complete(bool $flawless): void {
 	$companions = array();
 	$session['user']['companions'] = array();
 
-	output("`n`nYou wake up in the midst of some trees.  Nearby you hear the sounds of a village.");
-	output("Dimly you remember that you are a new warrior, and something of a dangerous Green Dragon that is plaguing the area.  You decide you would like to earn a name for yourself by perhaps some day confronting this vile creature.");
+	// What a hook of the reset printed stands where it stood, between the two halves of the tale.
+	$between = resurrection_day_take();
+	$woke = [
+		resurrection_dead_line("`n`nYou wake up in the midst of some trees.  Nearby you hear the sounds of a village."),
+		resurrection_dead_line("Dimly you remember that you are a new warrior, and something of a dangerous Green Dragon that is plaguing the area.  You decide you would like to earn a name for yourself by perhaps some day confronting this vile creature."),
+	];
 
 	// allow explanative text as well.
 	modulehook("dragonkilltext");
+	$heard = resurrection_day_take();
 
 	$regname = get_player_basename();
-	output("`n`n`^You are now known as `&%s`^!!",$session['user']['name']);
 	if ($session['user']['dragonkills'] == 1) {
 		addnews("`#%s`# has earned the title `&%s`# for having slain the `@Green Dragon`& `^%s`# time!",$regname,$session['user']['title'],$session['user']['dragonkills']);
-		output("`n`n`&Because you have slain the dragon %s time, you start with some extras.  You also keep additional permanent hitpoints you've earned.`n",$session['user']['dragonkills']);
+		$extras = resurrection_dead_line("`n`n`&Because you have slain the dragon %s time, you start with some extras.  You also keep additional permanent hitpoints you've earned.`n",[$session['user']['dragonkills']]);
 	} else {
 		addnews("`#%s`# has earned the title `&%s`# for having slain the `@Green Dragon`& `^%s`# times!",$regname,$session['user']['title'],$session['user']['dragonkills']);
-		output("`n`n`&Because you have slain the dragon %s times, you start with some extras.  You also keep additional permanent hitpoints you've earned.`n",$session['user']['dragonkills']);
+		$extras = resurrection_dead_line("`n`n`&Because you have slain the dragon %s times, you start with some extras.  You also keep additional permanent hitpoints you've earned.`n",[$session['user']['dragonkills']]);
 	}
 	$session['user']['charm']+=5;
-	output("`^You gain FIVE charm points for having defeated the dragon!`n");
+	$charm = resurrection_dead_line("`^You gain FIVE charm points for having defeated the dragon!`n");
 	debuglog("slew the dragon and starts with {$session['user']['gold']} gold and {$session['user']['gems']} gems");
 
 	// Moved this hear to make some things easier.
 	modulehook("dragonkill", array());
+	$granted = resurrection_day_take();
 	invalidatedatacache("list.php-warsonline");
     $session['user']['badguy'] = '';
+
+    // What the kill gave and what you keep, read from the account after it and its hooks.
+    $gems = (int)$session['user']['gems'];
+    $kept = ['gems'=>min($before['gems'], $gems),
+        'mount'=>(int)$session['user']['hashorse'] > 0 && (int)$session['user']['hashorse'] === $before['hashorse'],
+        'clan'=>(int)$session['user']['clanid'] > 0 && (int)$session['user']['clanid'] === $before['clanid'] && (int)$session['user']['clanrank'] > CLAN_APPLICANT];
+    $gained = ['points'=>(int)$session['user']['dragonkills'] - $before['dragonkills'], 'hitpoints'=>(int)$session['user']['maxhitpoints'],
+        'gold'=>(int)$session['user']['gold'], 'charm'=>(int)$session['user']['charm'] - $before['charm'], 'gems'=>$gems - $before['gems']];
+    $GLOBALS['output'] = $page;
+    return ['flawless'=>$flawless, 'tale'=>$tale, 'between'=>resurrection_day_trim($between), 'woke'=>$woke, 'heard'=>resurrection_day_trim($heard),
+        'lines'=>[resurrection_shop_trim($extras), resurrection_shop_trim($charm)], 'granted'=>resurrection_day_trim($granted), 'gained'=>$gained, 'kept'=>$kept];
 }

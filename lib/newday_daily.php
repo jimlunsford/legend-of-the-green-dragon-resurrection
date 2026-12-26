@@ -23,8 +23,9 @@ function resurrection_newday_way(): ?array {
     global $session;
     if (empty($session['loggedin'])) return null;
     try {
-        if (function_exists('resurrection_dragon_point_state')) resurrection_dragon_point_state();
-        if ($session['user']['race'] && $session['user']['race'] !== RACE_UNKNOWN && $session['user']['specialty'] !== '' &&
+        $unspent = function_exists('resurrection_dragon_point_state') ? resurrection_dragon_point_state() : 0;
+        // With points still to spend, the new day's page is theirs, whatever else is chosen (maintenance task 63).
+        if ($unspent === 0 && $session['user']['race'] && $session['user']['race'] !== RACE_UNKNOWN && $session['user']['specialty'] !== '' &&
             function_exists('resurrection_dragon_point_state')) resurrection_newday_validate();
     } catch (Throwable) { return null; }
     return ['Return to the new day', 'newday.php' . (httpget('resurrection') === 'true' ? '?resurrection=true' : '')];

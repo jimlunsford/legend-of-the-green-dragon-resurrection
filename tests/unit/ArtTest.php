@@ -175,6 +175,9 @@ final class ArtTest extends TestCase
         'gallery' => 'gallery',
         // Multiple Cities (maintenance task 44): its travel page's scene; a road page asks for the road's through the hook.
         'cities' => 'travel',
+        // The Dark Horse Tavern's ride in and its games (maintenance task 65): in the forest; on the road each page names the
+        // road's scene itself.
+        'darkhorse' => 'forest', 'game_dice' => 'forest', 'game_fivesix' => 'forest', 'game_stones' => 'forest',
     ];
 
     /**
@@ -183,7 +186,7 @@ final class ArtTest extends TestCase
      * on (ModuleCriersBoardTest).
      */
     private const array FALLBACK_MODULES = [
-        'criersboard', 'darkhorse', 'game_dice', 'game_fivesix', 'game_stones', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
+        'criersboard', 'fairy', 'findgem', 'findgold', 'foilwench', 'glowingstream',
         'goldmine', 'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'specialtydarkarts', 'specialtymysticpower',
         'specialtythiefskills',
     ];
@@ -268,6 +271,7 @@ final class ArtTest extends TestCase
             'assets/portraits/creature/green-dragon.svg' => Art::dragon('x')['src'] ?? null,
             'assets/portraits/master/3.svg' => Art::master(3, 'x')['src'] ?? null,
             'assets/icons/gold.svg' => Art::icon('gold')['src'] ?? null,
+            'assets/events/calico.svg' => Art::event('calico')['src'] ?? null,
         ];
         foreach ($addresses as $path => $address) {
             self::assertMatchesRegularExpression('#\?v=[0-9a-f]{12}\z#', (string)$address, $path);
@@ -331,6 +335,18 @@ final class ArtTest extends TestCase
         $names = array_merge(self::ICONS, self::MARKS);
         sort($names);
         self::assertSame($names, $files);
+    }
+
+    /** Maintenance task 64: Crazy Audrey's six baskets by name, and nothing for any other name. */
+    public function testEachBasketGivesItsFileAt72Pixels(): void
+    {
+        self::assertSame(['calico', 'tiger', 'ginger', 'white', 'hedgehog', 'other'], Art::EVENTS);
+        foreach (Art::EVENTS as $name) {
+            self::assertSame(['src' => self::v("assets/events/$name.svg"), 'width' => 72, 'height' => 72], Art::event($name), $name);
+        }
+        $files = array_map(static fn (string $f): string => basename($f, '.svg'), glob(Art::ASSETS . '/events/*.svg') ?: []);
+        self::assertEqualsCanonicalizing(Art::EVENTS, $files);
+        foreach (['', 'Calico', 'kitten', 'gold', '../icons/gold', 'calico.svg'] as $name) { self::assertNull(Art::event($name), $name); }
     }
 
     public function testEachMarkGivesItsFileAt16Pixels(): void

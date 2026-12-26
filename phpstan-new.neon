@@ -16,18 +16,23 @@ parameters:
         - lib/training_combat.php
         - lib/pvp_combat.php
         - lib/dragon_combat.php
+        - lib/dragon_view.php
+        - lib/newday/dragonpointspend.php
         - lib/battle_view.php
         - lib/what_happened.php
         - lib/village_map.php
         - lib/player_row.php
         - lib/shop_view.php
+        - lib/graveyard_view.php
         - lib/bank_page.php
         - lib/inn_view.php
         - lib/mail_view.php
         - lib/typed_editor.php
         - lib/darkhorse_game.php
         - lib/darkhorse_entry.php
+        - lib/darkhorse_view.php
         - lib/event_security.php
+        - lib/event_view.php
         - modules/dag/security.php
         - modules/dag/table.php
         - modules/drinks/security.php
@@ -107,6 +112,7 @@ parameters:
         - lib/villagenav.php
         - lib/mountname.php
         - lib/redirect.php
+        - lib/saveuser.php
         - lib/taunt.php
         - lib/commentary.php
         - lib/pvpsupport.php

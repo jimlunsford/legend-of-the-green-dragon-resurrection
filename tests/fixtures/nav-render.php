@@ -19,6 +19,11 @@
  *
  * With "map": true (maintenance task 56, tests/unit/NavigationTest.php) the page asked for its navs as a map, as the village
  * does: "map" then prints what buildnavs() handed over.
+ *
+ * With "presses": [[link, scope, context], ...] (maintenance task 64) those links are presses (resurrection_nav_press()): the
+ * session is a visitor's with nothing in it, and "actions" prints the tokens it then holds. With "navitem" the template's part
+ * for a nav is that one, as a host's older template or the safe frame has it, and with "waypart" the part for the way out
+ * beside the title (maintenance task 65).
  */
 $input = json_decode((string)stream_get_contents(STDIN), true);
 
@@ -50,6 +55,10 @@ foreach ($input['navs'] as $args) {
     call_user_func_array('addnav', $args);
 }
 foreach ($input['block'] ?? [] as $link) { blocknav($link); }
+$_SESSION = [];
+foreach ($input['presses'] ?? [] as $press) { resurrection_nav_press(...$press); }
+if (isset($input['navitem'])) { $template['navitem'] = $input['navitem']; }
+if (isset($input['waypart'])) { $template['wayout'] = $input['waypart']; }
 foreach ($input['blockcat'] ?? [] as $heading) { blocknavcat($heading); }
 if ($input['map'] ?? false) { $GLOBALS['resurrection_nav_map'] = []; }
 $wayout = null;
@@ -76,5 +85,6 @@ echo json_encode([
     'script' => function_exists('resurrection_nav_script') ? resurrection_nav_script() : null,
     'column' => function_exists('resurrection_nav_column') ? resurrection_nav_column($html, (string)($input['navad'] ?? '')) : null,
     'allowednavs' => array_keys($session['allowednavs']),
+    'actions' => $_SESSION['actions'] ?? [],
     'output' => $output ?? '',
 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);

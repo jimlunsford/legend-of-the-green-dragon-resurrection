@@ -1032,32 +1032,34 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
                     f['prepare'](); forms,body=f['forms'](); self.assertEqual({'hp','at','de','ff'},set(forms)); self.assertNotIn('newday.php?dk=',body)
                     before=f['state']()
                     self.assertIn(self._security_client(None)(f['url'],forms[kind])[0],[302,303,403]);self.assertEqual(before,f['state']())
-                    self.assertEqual(200,f['request'](data=forms[kind])[0]); after=f['state']()
+                    self.assertEqual((303,''),f['request'](data=forms[kind]));self.assertEqual('newday.php',f['call'].headers['Location']); after=f['state']()
                     expected=before|{'dragonpoints':f['encode']([kind])}
                     if stat: expected[stat]=str(int(expected[stat])+delta)
                     self.assertEqual(expected,after)
-                    self.assertEqual(409,f['request'](data=forms[kind])[0]);self.assertEqual(after,f['state']())
+                    # The same form again gets the way on its first press gave, and spends nothing (maintenance task 63).
+                    self.assertEqual((303,''),f['request'](data=forms[kind]));self.assertEqual(after,f['state']())
                     other=next(v for k,v in forms.items() if k!=kind)
                     self.assertEqual(409,f['request'](data=other)[0]);self.assertEqual(after,f['state']())
                     status,body=f['request'](); self.assertEqual(200,status); self.assertIn('name="setrace"',body);self.assertEqual(after,f['state']())
             f['prepare'](5); forms,_=f['forms'](); data=forms['bulk']|dict(hp='2',at='1',de='1',ff='1'); before=f['state']()
-            self.assertEqual(200,f['request'](data=data)[0]); after=f['state']()
+            self.assertEqual((303,''),f['request'](data=data)); after=f['state']()
             self.assertEqual(before|dict(maxhitpoints='110',attack='11',defense='21',dragonpoints=f['encode'](['at','de','ff','hp','hp'])),after)
-            self.assertEqual(409,f['request'](data=data)[0]);self.assertEqual(after,f['state']())
+            self.assertEqual((303,''),f['request'](data=data));self.assertEqual(after,f['state']())
+            self.assertEqual(409,f['request'](data=data|dict(hp='1',at='2'))[0]);self.assertEqual(after,f['state']())
             # Already chosen race hands off to protected specialty forms.
-            f['prepare'](race='Human'); forms,_=f['forms']();self.assertEqual(200,f['request'](data=forms['ff'])[0])
+            f['prepare'](race='Human'); forms,_=f['forms']();self.assertEqual(303,f['request'](data=forms['ff'])[0])
             status,body=f['request']();self.assertEqual(200,status,body[:1000]);self.assertIn('name="setspecialty"',body)
             # Fully onboarded handoff exercises only the existing ff downstream consumer.
-            f['prepare'](race='Human',specialty='DA',lastnewday='',lasthit='2000-01-01 00:00:00');forms,_=f['forms']();self.assertEqual(200,f['request'](data=forms['ff'])[0])
-            status,body=f['request']();self.assertEqual(200,status,body[:1000]);self.assertIn('Begin Your Day',body)
-            self.assertEqual('1',f['state']()['age'])
-            status,body=f['begin'](self._security_fields(body)|{'newday':'normal'});self.assertEqual(200,status,body[:1500])
+            # With race and specialty chosen and the day due, the press that spends the point begins it (maintenance task 63).
+            f['prepare'](race='Human',specialty='DA',lastnewday='',lasthit='2000-01-01 00:00:00');forms,_=f['forms']();self.assertEqual((303,''),f['request'](data=forms['ff']))
+            status,body=f['call']('newday.php');self.assertEqual(200,status,body[:1500])
+            self.assertIn('Your Dragon Points have been allocated permanently.',body)
             self.assertRegex(body,r'You gain.*?1.*?forest.*?fight.*?from spent dragon points')
             self.assertEqual('2',f['state']()['age']); self.assertEqual(f['encode'](['ff']),f['state']()['dragonpoints'])
             # Resurrection is routing context, never allocation authority or immediate revival.
             f['prepare'](alive=0,hitpoints=0);resurl=f['url']+'&resurrection=true';forms,_=f['forms'](resurl);before=f['state']()
             self.assertEqual(409,f['request'](data=forms['hp'])[0]);self.assertEqual(before,f['state']())
-            forms,_=f['forms'](resurl);self.assertEqual(200,f['request'](resurl,forms['hp'])[0]);self.assertEqual('0',f['state']()['alive'])
+            forms,_=f['forms'](resurl);self.assertEqual(303,f['request'](resurl,forms['hp'])[0]);self.assertEqual('newday.php?resurrection=true',f['call'].headers['Location']);self.assertEqual('0',f['state']()['alive'])
             status,body=f['request'](resurl);self.assertEqual(200,status);self.assertIn('resurrection=true',body);self.assertIn('name="setrace"',body)
 
     def test_dragon_points_invalid_requests_stale_and_corruption(self):
@@ -1093,7 +1095,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
                 f['prepare']();forms,_=f['forms']();self.query('UPDATE accounts SET '+key+'=?'+(',hitpoints=0' if key=='alive' else '')+' WHERE acctid=?',[value,f['player']]);before=f['state']()
                 self.assertEqual(409,f['request'](data=forms['hp'])[0],key);self.assertEqual(before,f['state']())
             # Two separately rendered tabs each have a valid intent. Exactly one wins.
-            f['prepare']();first,_=f['forms']();second,_=f['forms']();self.assertEqual(200,f['request'](data=first['hp'])[0]);after=f['state']()
+            f['prepare']();first,_=f['forms']();second,_=f['forms']();self.assertEqual(303,f['request'](data=first['hp'])[0]);after=f['state']()
             self.assertEqual(409,f['request'](data=second['at'])[0]);self.assertEqual(after,f['state']())
             # More points than kills is no broken history (maintenance task 84): test_new_day_http.py has it.
             for encoded in ['broken','b:0;',f['encode']([None]),f['encode']([1]),f['encode']([[]]),f['encode']({'bad':'hp'})]:
@@ -1110,7 +1112,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
                 status,body=f['request'](data=data);self.assertEqual(500,status);self.assertNotIn('SQLSTATE',body)
             finally: self.query('ALTER TABLE accounts DROP CONSTRAINT fixture_dp_failure')
             self.assertEqual(before,f['state']());self.assertEqual(409,f['request'](data=data)[0]);self.assertEqual(before,f['state']())
-            forms,_=f['forms']();self.assertEqual(200,f['request'](data=forms['bulk']|dict(hp='2',at='1',de='1',ff='1'))[0])
+            forms,_=f['forms']();self.assertEqual(303,f['request'](data=forms['bulk']|dict(hp='2',at='1',de='1',ff='1'))[0])
             self.assertEqual('110',f['state']()['maxhitpoints'])
             for stat,kind in [('maxhitpoints','hp'),('attack','at'),('defense','de')]:
                 f['prepare'](**{stat:4294967295});forms,_=f['forms']();before=f['state']()
@@ -1150,7 +1152,7 @@ function resurrectiondpointfixture_dohook($hook,$args) {
                     self.query('INSERT INTO module_hooks(modulename,location,`function`,whenactive,priority) VALUES (?,?,?,?,?)',[module,hook,module+'_dohook','',100])
                 setting('fixture_dp_called',0)
                 f['prepare']();mode('normal');forms,_=f['forms']();mode('reverse')
-                self.assertEqual(200,f['request'](data=forms['hp'])[0]);self.assertEqual('0',called())
+                self.assertEqual(303,f['request'](data=forms['hp'])[0]);self.assertEqual('0',called())
                 f['prepare']();mode('normal');forms,_=f['forms']();mode('disabled');before=f['state']()
                 self.assertEqual(409,f['request'](data=forms['hp'])[0]);self.assertEqual(before,f['state']())
                 forms,_=f['forms']();self.assertNotIn('hp',forms)
@@ -1158,9 +1160,9 @@ function resurrectiondpointfixture_dohook($hook,$args) {
                 self._dragon_point_locked_writer(f,forms['hp'],"UPDATE settings SET value='disabled' WHERE setting='fixture_dp_mode'",[])
                 self.assertEqual(before,f['state']())
                 f['prepare']();mode('extension');forms,body=f['forms']();self.assertIn('extra',forms);self.assertIn('&lt;safe&gt;',body)
-                self.assertEqual(200,f['request'](data=forms['extra'])[0]);self.assertEqual(f['encode'](['extra']),f['state']()['dragonpoints'])
+                self.assertEqual(303,f['request'](data=forms['extra'])[0]);self.assertEqual(f['encode'](['extra']),f['state']()['dragonpoints'])
                 f['prepare'](5);mode('recalc');forms,_=f['forms']();data=forms['bulk']|dict(hp='5',at='0',de='0',ff='0')
-                self.assertEqual(200,f['request'](data=data)[0]);self.assertEqual('1',called());self.assertEqual('100',f['state']()['maxhitpoints']);self.assertEqual(f['encode'](['ff']*5),f['state']()['dragonpoints'])
+                self.assertEqual(303,f['request'](data=data)[0]);self.assertEqual('1',called());self.assertEqual('100',f['state']()['maxhitpoints']);self.assertEqual(f['encode'](['ff']*5),f['state']()['dragonpoints'])
                 for value,status in [('forged',400),('overspend',400),('negative',400),('authority',409),('late',500)]:
                     f['prepare'](5);mode(value);forms,_=f['forms']();before=f['state']();prior=called()
                     result,body=f['request'](data=forms['bulk']|dict(hp='5',at='0',de='0',ff='0'))
@@ -2570,9 +2572,12 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                 f['gprepare']();data=f['gform']('search');self.query("ALTER TABLE accounts ADD CONSTRAINT fixture_grave_event CHECK (login <> 'WebPlayer' OR specialinc='')")
                 try: f['greject'](data,'search',500)
                 finally: self.query('ALTER TABLE accounts DROP CONSTRAINT fixture_grave_event')
-                f['greject'](data,'search');data,body=f['enter']();row=f['gsnapshot']()
+                # The search leads to the event with a 303 (maintenance task 64; until then a page with "Continue encounter").
+                f['greject'](data,'search');data=f['gform']('search');code,body=f['request']('graveyard.php?op=search',data);self.assertEqual(303,code,body[:3000]);row=f['gsnapshot']()
                 self.assertEqual('module:'+module,row['specialinc']);self.assertEqual('5',row['gravefights']);self.assertEqual('',row['badguy']);self.assertEqual('100',row['soulpoints']);self.assertEqual('100',row['deathpower'])
-                self.assertIn('graveyard.php',body);self.assertNotIn('forest.php',body);f['greject'](data,'search')
+                navs=self.query('SELECT allowednavs FROM accounts WHERE acctid=?',[f['player']])[0]['allowednavs'];self.assertIn('"graveyard.php"',navs);self.assertNotIn('forest.php',navs)
+                # The same form again gets the same answer while the event waits, and one that was never drawn is refused.
+                f['greject'](data,'search',303);f['greject']({**data,'action_token':'0'*64},'search')
             finally:
                 self.query('DELETE FROM module_event_hooks WHERE modulename=?',[module]);self.query('DELETE FROM modules WHERE modulename=?',[module]);path.unlink()
 
@@ -5060,8 +5065,8 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                     seed(0)
                     status,body=request('dragon.php?op=fight'); self.assertEqual(200,status,body[:1500])
                     status,body=request('dragon.php?op=fight',self._security_fields(body,'dragon.php?op=fight')); self.assertEqual(200,status,body[:1500])
-                link=re.search(r'href=[\'"](dragon.php\?op=prologue1[^\'"]*)',body); self.assertIsNotNone(link,body[:1500])
-                status,body=request(html.unescape(link.group(1)),self._security_fields(body,'dragon.php?op=prologue1')); self.assertEqual(200,status,body[:1500])
+                self.assertIn('<form method="POST" action="dragon.php?op=prologue1">',body); self.assertNotIn('href="dragon.php?op=prologue1',body)
+                status,body=request('dragon.php?op=prologue1',self._security_fields(body,'dragon.php?op=prologue1')); self.assertEqual(200,status,body[:1500])
                 state=self.query('SELECT dragonkills,maxhitpoints,bufflist FROM accounts WHERE acctid=?',[player])[0]
                 self.assertEqual('1',state['dragonkills']); self.assertEqual(str(25 if carry else 10),state['maxhitpoints']); self.assertNotIn('transmute',state['bufflist'])
                 self.assertEqual(str(15 if carry else 0),self.query('SELECT value FROM module_userprefs WHERE userid=? AND modulename=? AND setting=?',[player,'fairy','extrahps'])[0]['value'])
@@ -5103,8 +5108,8 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                     seed(0)
                     status,body=request('dragon.php?op=fight'); self.assertEqual(200,status,body[:1500])
                     status,body=request('dragon.php?op=fight',self._security_fields(body,'dragon.php?op=fight')); self.assertEqual(200,status,body[:1500])
-                link=re.search(r'href=[\'"](dragon.php\?op=prologue1[^\'"]*)',body); self.assertIsNotNone(link,body[:1500])
-                status,body=request(html.unescape(link.group(1)),self._security_fields(body,'dragon.php?op=prologue1')); self.assertEqual(200,status,body[:1500])
+                self.assertIn('<form method="POST" action="dragon.php?op=prologue1">',body); self.assertNotIn('href="dragon.php?op=prologue1',body)
+                status,body=request('dragon.php?op=prologue1',self._security_fields(body,'dragon.php?op=prologue1')); self.assertEqual(200,status,body[:1500])
                 state=self.query('SELECT dragonkills,maxhitpoints,bufflist FROM accounts WHERE acctid=?',[player])[0]
                 self.assertEqual('1',state['dragonkills']); self.assertEqual(str(25 if carry else 10),state['maxhitpoints']); self.assertNotIn('transmute',state['bufflist'])
                 self.assertEqual(str(15 if carry else 0),self.query('SELECT value FROM module_userprefs WHERE userid=? AND modulename=? AND setting=?',[player,'cedrikspotions','extrahps'])[0]['value'])
@@ -5136,6 +5141,8 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
             for value in ['0','2','true','1e0']:
                 preference(value); before=state(); self.assertEqual(403,request(url)[0]); self.assertEqual(before,state())
             preference(1); before=state(); status,body=request(url); self.assertEqual(200,status); self.assertEqual(before,state())
+            # The question keeps its button, with the way back to the forest.
+            self.assertRegex(body,r'<a class="rz-wayout" href="forest\.php[^"]*"')
             form=self._security_fields(body,url)
             for bad in [{},dict(form,csrf_token='bad')]: self.assertEqual(403,request(url,bad)[0]); self.assertEqual(before,state())
             # Authoritative object changes invalidate an already rendered entrance.
@@ -5151,18 +5158,19 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
             _,body=request(url); form=dict(self._security_fields(body,url),mountid='999',findtavern='0',gold='0')
             status,body=request(url,form); self.assertEqual(200,status,body[:2000]); self.assertIn('Configured Tavern',body); self.assertNotIn('<script>safe</script>',body)
             self.assertEqual('module:darkhorse',state()[0]['specialinc']); self.assertEqual('1000',state()[0]['gold']); self.assertEqual(409,request(url,form)[0])
-            leave='forest.php?op=leave'; before=state(); _,body=request(leave); self.assertEqual(before,state()); form=self._security_fields(body,leave)
+            # A GET of the way out shows the room, whose way out is the press (maintenance task 65).
+            leave='forest.php?op=leave'; before=state(); _,body=request(leave); self.assertEqual(before,state()); pressed,form=self._menu_press(body,leave)
             self.assertEqual(403,request(leave,{})[0]); self.assertEqual(before,state())
-            self.assertEqual(200,request(leave,form)[0]); self.assertEqual('',state()[0]['specialinc']); after=state()
+            self.assertEqual(200,request(pressed,form)[0]); self.assertEqual('',state()[0]['specialinc']); after=state()
             # After the event has ended, the same POST cannot re-enter/charge/reward.
-            request(leave,form); self.assertEqual(after,state())
+            self.assertEqual(409,request(pressed,form)[0]); self.assertEqual(after,state())
             # The real Forest selector discovers the encounter without a tavern mount.
             self.query('UPDATE modules SET active=0'); self.query('UPDATE modules SET active=1 WHERE modulename=?',['darkhorse'])
             self.query('INSERT INTO settings(setting,value) VALUES (?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['forestchance','100'])
             self.query("UPDATE accounts SET hashorse=0,specialinc='',turns=10 WHERE acctid=?",[player])
             _,body=request('forest.php?eventhandler=module:darkhorse&op=tavern'); self.assertEqual('',state()[0]['specialinc'])
             status,body=request('forest.php?op=search'); self.assertEqual(200,status,body[:1000])
-            status,body=request('forest.php?op=search',self._security_fields(body,'forest.php?op=search','')); self.assertEqual(200,status,body[:1000])
+            status,body=request('forest.php?op=search',self._security_fields(body,'forest.php?op=search','')); self.assertEqual(303,status,body[:1000])
             status,body=request('forest.php'); self.assertEqual(200,status,body[:1000]); self.assertIn('cluster of trees',body)
             self.assertEqual('module:darkhorse',state()[0]['specialinc']); self.assertEqual('1000',state()[0]['gold'])
             _,body=request('forest.php?op=tavern'); self.assertIn('Configured Tavern',body)
@@ -5540,11 +5548,17 @@ echo json_encode(['day'=>gmdate('Y-m-d',$now),'headroom'=>intdiv(86400-$now%8640
         with self._ramius_fixture() as f:
             for favor in [0,24,99,100,101,113,10000,4294967295]:
                 f['prepare'](deathpower=favor);before=f['state']()
-                status,body=f['request']('graveyard.php?op=question');self.assertEqual(200,status,body[:1500]);self.assertEqual(before,f['state']())
-                self.assertEqual(favor>=100,'(100 favor)' in body)
+                status,body=f['request']('graveyard.php?op=question');self.assertEqual(200,status,body[:1500])
+                # Maintenance task 62: his question shows the mausoleum, whose header hook sobers the dead as entering it did;
+                # nothing else changes.
+                after_page=f['state']()
+                self.assertEqual((before[0],before[2]),(after_page[0],after_page[2]))
+                self.assertEqual([p for p in before[1] if (p['modulename'],p['setting'])!=('drinks','drunkeness')],[p for p in after_page[1] if (p['modulename'],p['setting'])!=('drinks','drunkeness')])
+                before=after_page
+                self.assertEqual(favor>=100,'aria-label="Resurrection, 100 favor"' in body)
                 if favor<100:
-                    for url in ['graveyard.php?op=resurrection',f['url']]:
-                        self.assertEqual(409,f['request'](url)[0]);self.assertEqual(before,f['state']())
+                    status,body=f['request']('graveyard.php?op=resurrection');self.assertEqual(200,status,body[:1500]);self.assertNotIn('value="ramius"',body);self.assertEqual(before,f['state']())
+                    self.assertEqual(409,f['request'](f['url'])[0]);self.assertEqual(before,f['state']())
                     continue
                 ritual=f['form']('graveyard.php?op=resurrection');self.assertEqual(before,f['state']())
                 f['form']();self.assertEqual(before,f['state']())
@@ -5597,7 +5611,8 @@ echo json_encode(['day'=>gmdate('Y-m-d',$now),'headroom'=>intdiv(86400-$now%8640
                     skeleton={'name':'`4Skeleton Warrior','hitpoints':20,'maxhitpoints':30,'attack':17.5,'defense':8.5,'dyingtext':'`$Your skeleton warrior crumbles to dust.`n','abilities':{'fight':True},'ignorelimit':True,'suspended':True}
                     buffs={'ordinary':{'name':'ordinary','rounds':3,'atkmod':1.2,'schema':'test'},'carry':{'name':'carry','rounds':2,'defmod':1.3,'survivenewday':1,'newdaymessage':'Ramius carry once','schema':'test'}}
                     self.query('UPDATE accounts SET bufflist=?,companions=? WHERE acctid=?',[f['encode'](buffs),f['encode']({'allowed':comp|{'allowinshades':1},'excluded':comp|{'allowinshades':0},'skeleton_warrior':skeleton}),f['player']])
-                    before=f['state']();form=f['form']('graveyard.php?op=resurrection');self.assertEqual(before,f['state']())
+                    # The mausoleum saves the player as any page does (maintenance task 62), so the row is copied after it.
+                    form=f['form']('graveyard.php?op=resurrection');before=f['state']();form=f['form']('graveyard.php?op=resurrection');self.assertEqual(before,f['state']())
                     status,body=f['request'](data=form);self.assertEqual(200,status,body[:2500]);after=f['state']()[0]
                     self.assertEqual(6+mff,int(after['turns']));self.assertEqual(1,body.count('Ramius mount awakens'));self.assertEqual(1,body.count('Ramius carry once'))
                     effects=self._normal_day_decode(after['bufflist']);self.assertNotIn('ordinary',effects);self.assertEqual(2,effects['carry']['rounds']);self.assertEqual(5,effects['mount']['rounds'])
@@ -5681,7 +5696,7 @@ function resurrectionramiusfixture_dohook($hook,$args){
                 for hook in ['newday-intercept','pre-newday','newday']:
                     self.query('INSERT INTO module_hooks(modulename,location,`function`,whenactive,priority) VALUES (?,?,?,?,?)',[name,hook,name+'_dohook','',0]);f['setting']('fr_'+hook,0)
                 def counts():return [r['value'] for r in self.query("SELECT value FROM settings WHERE setting LIKE 'fr_%' ORDER BY setting")]
-                before=f['state']();form=f['form']('graveyard.php?op=resurrection');f['form']();self.assertEqual(before,f['state']());self.assertEqual(['0','0','0'],counts())
+                form=f['form']('graveyard.php?op=resurrection');before=f['state']();form=f['form']('graveyard.php?op=resurrection');f['form']();self.assertEqual(before,f['state']());self.assertEqual(['0','0','0'],counts())
                 self.assertEqual(200,f['request'](data=form)[0]);self.assertEqual(['1','1','1'],counts())
                 f['prepare']();form=f['form']();self.query('UPDATE module_hooks SET priority=1 WHERE modulename=?',[name]);before=f['state']()
                 self.assertEqual(409,f['request'](data=form)[0]);self.assertEqual(before,f['state']());self.assertEqual(['1','1','1'],counts())
@@ -5725,8 +5740,13 @@ db_query('UPDATE accounts SET deathpower=114 WHERE acctid=?',true,[(int)$argv[1]
             f['gprepare']();f['patch'](deathpower=113,lastnewday=self._current_game_day())
             url='newday.php?resurrection=true';status,body=f['request'](url);self.assertEqual(200,status,body[:2000])
             form=self._security_fields(body,url)|{'resurrection':'ramius'}
-            f['enter']();before=f['gsnapshot']();self.assertTrue(before['badguy'])
-            for path,data in [('graveyard.php?op=question',None),('graveyard.php?op=resurrection',None),(url,None),(url,form)]:
+            f['enter']();stored=f['gsnapshot']()['badguy'];self.assertTrue(stored)
+            # Maintenance task 62: his question and the ritual's address show the mausoleum, which has no button to come back
+            # while a torment is stored; the torment is kept.
+            for path in ['graveyard.php?op=question','graveyard.php?op=resurrection']:
+                status,body=f['request'](path);self.assertEqual(200,status,body[:2000]);self.assertNotIn('value="ramius"',body);self.assertEqual(stored,f['gsnapshot']()['badguy'])
+            before=f['gsnapshot']()
+            for path,data in [(url,None),(url,form)]:
                 self.assertEqual(409,f['request'](path,data)[0]);self.assertEqual(before,f['gsnapshot']())
 
     def test_ramius_two_concurrent_sessions_settle_exactly_once(self):
@@ -7377,7 +7397,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 status,body=request(haunt(login));self.assertEqual(200,status,body[:1500]);return self._security_fields(body,haunt(login))
             def search(name):
                 status,body=request('graveyard.php?op=haunt2',{'name':name});self.assertEqual(200,status,body[:1500])
-                return set(re.findall(r"op=haunt3&name=([A-Za-z]+)'",body)),body
+                return set(re.findall(r'action="graveyard\.php\?op=haunt3&amp;name=([A-Za-z]+)"',body)),body
             # The search binds the typed name, matches UTF-8 characters, treats % and _ literally, lists only other unlocked accounts and escapes names.
             found,body=search("O'Reilly");self.assertEqual({'HauntVictim'},found);self.assertNotIn('<img src=x>',body)
             self.assertEqual({'HauntVictim'},search('雪')[0]);self.assertEqual({'HauntVictim'},search('%_')[0]);self.assertEqual(set(),search('_x_')[0])
@@ -7447,7 +7467,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             def form():
                 status,body=request();self.assertEqual(200,status,body[:1500]);return self._security_fields(body,url)
             # GET only asks. Level 10: max 100; 40 soulpoints cost round(10 x 60 / 100) = 6 favor.
-            before=state();status,body=request();self.assertEqual(200,status,body[:1500]);self.assertIn('Restore Your Soul (6 favor)',body)
+            before=state();status,body=request();self.assertEqual(200,status,body[:1500]);self.assertIn('aria-label="Restore Your Soul, 6 favor"',body)
             self.assertNotIn('calls you weak',body);self.assertEqual(('10','40'),before);fields=form();self.assertEqual(before,state())
             self.assertEqual(403,request({'action_token':fields['action_token']})[0]);self.assertEqual(403,request({**fields,'csrf_token':'0'*64})[0])
             self.assertEqual(400,request({**fields,'soulpoints':'100'})[0]);self.assertEqual(before,state())
@@ -7477,7 +7497,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             status,body=request();self.assertIn('curses you and throws you from the Mausoleum',body);self.assertNotIn('action_token',body)
             self.assertEqual(409,request(fields)[0]);self.assertEqual(('5','40'),state())
             # 1.1.2's formula rounds a small deficit to no cost: level 1 (max 55) at 53 restores for 0 favor.
-            prepare(0,53,level=1);status,body=request();self.assertIn('Restore Your Soul (0 favor)',body)
+            prepare(0,53,level=1);status,body=request();self.assertIn('aria-label="Restore Your Soul, Free"',body)
             fields=form();status,body=request(fields);self.assertEqual(200,status);self.assertIn('calls you weak',body);self.assertEqual(('0','55'),state())
         finally:
             q('UPDATE accounts SET '+','.join(k+'=?' for k in original if k!='acctid')+' WHERE acctid=?',[*[v for k,v in original.items() if k!='acctid'],player])
@@ -11257,6 +11277,13 @@ function MODULE_run() {
             self.assertIsNotNone(match,body[:2000]); result[key]=match.group(1)
         return result
 
+    def _menu_press(self, body, action):
+        """A menu's row, or a map's tile, that is a press (maintenance task 64): its address, which has its link's counter, and its tokens."""
+        found=[html.unescape(url) for url in re.findall(r'<form method="POST" action="([^"]+)"',body)]
+        found=[url for url in found if re.sub(r'[?&]c=[0-9-]+$','',url)==action]
+        self.assertEqual(1,len(found),action+' '+body[:2000])
+        return found[0],self._security_fields(body,found[0])
+
     def _security_target(self, login):
         source=self.query('SELECT * FROM accounts WHERE login=?',['FixtureAdmin'])[0]
         source.pop('acctid'); source.update(login=login,name="`2O'Reilly \\ 雪 %_! <img src=x>",superuser='0',loggedin='0')
@@ -11776,7 +11803,7 @@ function MODULE_run() {
         def token(body,key):
             match=re.search(r'name=[\'"]'+key+r'[\'"] value=[\'"]([a-f0-9]{64})',body)
             self.assertIsNotNone(match,body[:1000]); return match.group(1)
-        players=self.query('SELECT acctid,gold,specialinc,specialmisc,lasthit,lastnewday FROM accounts WHERE login IN (?,?) ORDER BY login',['FixtureAdmin','WebPlayer'])
+        players=self.query('SELECT acctid,gold,specialinc,specialmisc,lasthit,lastnewday,race,specialty FROM accounts WHERE login IN (?,?) ORDER BY login',['FixtureAdmin','WebPlayer'])
         settings=self.query('SELECT setting,value FROM module_settings WHERE modulename=?',['game_fivesix'])
         prefs=self.query('SELECT userid,value FROM module_userprefs WHERE modulename=? AND setting=?',['game_fivesix','playstoday'])
         url='runmodule.php?module=game_fivesix'
@@ -11796,7 +11823,9 @@ function MODULE_run() {
                 # The account's game day is set here, as the other fixtures do: the installed administrator keeps the day the
                 # install ran in, which differs from the pinned clock's day at some times of the UTC day, and a stale day
                 # sends forest.php to newday.php (a 302). The shard's earlier tests are not relied on to refresh it.
-                self.query('UPDATE accounts SET gold=2000,lasthit=UTC_TIMESTAMP(),lastnewday=?,specialinc=?,specialmisc=?,allowednavs=? WHERE acctid=?',[self._current_game_day(),'module:darkhorse','',allowed,row['acctid']])
+                # With every module on, a player with no race or specialty is sent to the new day to choose one, so both
+                # have theirs here, whichever tests ran before (maintenance task 65).
+                self.query('UPDATE accounts SET gold=2000,lasthit=UTC_TIMESTAMP(),lastnewday=?,specialinc=?,specialmisc=?,allowednavs=?,race=?,specialty=? WHERE acctid=?',[self._current_game_day(),'module:darkhorse','',allowed,'Human','DA',row['acctid']])
                 status,body=request(event); self.assertEqual(200,status)
                 links=[html.unescape(x) for x in re.findall(r'href=[\'"]([^\'"]+)',body)]
                 link=next(x for x in links if x.startswith(url))
@@ -11833,7 +11862,7 @@ function MODULE_run() {
         finally:
             server.terminate(); server.wait(timeout=5)
             for row in players:
-                self.query('UPDATE accounts SET gold=?,specialinc=?,specialmisc=?,lasthit=?,lastnewday=? WHERE acctid=?',[row['gold'],row['specialinc'],row['specialmisc'],row['lasthit'],row['lastnewday'],row['acctid']])
+                self.query('UPDATE accounts SET gold=?,specialinc=?,specialmisc=?,lasthit=?,lastnewday=?,race=?,specialty=? WHERE acctid=?',[row['gold'],row['specialinc'],row['specialmisc'],row['lasthit'],row['lastnewday'],row['race'],row['specialty'],row['acctid']])
             self.query('DELETE FROM module_settings WHERE modulename=?',['game_fivesix'])
             for row in settings: self.query('INSERT INTO module_settings (modulename,setting,value) VALUES (?,?,?)',['game_fivesix',row['setting'],row['value']])
             self.query('DELETE FROM module_userprefs WHERE modulename=? AND setting=?',['game_fivesix','playstoday'])
@@ -11887,19 +11916,24 @@ function MODULE_run() {
             for module in ['game_stones','game_dice']:
                 url='runmodule.php?module='+module
                 body=page(url)
-                if module=='game_stones':
-                    status,body=request(url,fields(body,action='choose',side='likepair')); self.assertEqual(200,status)
+                # One press bets, and for the stones picks a side and draws (maintenance task 65).
+                values={'action':'choose','side':'likepair','bet':'10'} if module=='game_stones' else {'action':'bet','bet':'10'}
                 before=int(snapshot()['gold'])
-                post=fields(body,action='bet',bet='10')
-                status,_=request(url,{'action':'bet','bet':'10'}); self.assertEqual(403,status)
+                post=fields(body,**values)
+                status,_=request(url,values); self.assertEqual(403,status)
                 status,body=request(url,post); self.assertEqual(200,status)
                 self.assertEqual(before-10,int(snapshot()['gold']))
                 saved=snapshot()
                 body=page(oldman)
                 self.assertEqual(saved,snapshot())  # GET oldman cannot erase risk
-                self.assertIn('Resume game',re.sub('<[^>]+>','',body))
+                self.assertIn('You have 10 gold on the table. Walk away now, and the old man keeps it.',re.sub('<[^>]+>','',body))
+                self.assertIn('href="runmodule.php?module='+module+'"',body)
+                # Another game is asked about too, changes nothing, and its form is refused.
                 other='runmodule.php?module='+('game_dice' if module=='game_stones' else 'game_stones')
-                allow(other); status,_=request(other); self.assertEqual(409,status); self.assertEqual(saved,snapshot())
+                allow(other); status,asked=request(other); self.assertEqual(200,status); self.assertEqual(saved,snapshot())
+                self.assertIn('You have 10 gold on the table.',asked)
+                allow(other); status,_=request(other,fields(asked,**({'action':'bet','bet':'10'} if module=='game_stones' else {'action':'choose','side':'likepair','bet':'10'})))
+                self.assertEqual(409,status); self.assertEqual(saved,snapshot())
                 body=page(oldman)
                 wrong=fields(body,game='game_fivesix')
                 status,_=request(oldman,wrong); self.assertEqual(409,status); self.assertEqual(saved,snapshot())
@@ -11912,8 +11946,9 @@ function MODULE_run() {
                 body=page(oldman); self.assertEqual(saved,snapshot())
             # Dice finite progression, request-carried state rejected, payout once.
             url='runmodule.php?module=game_dice'; body=page(url); before=int(snapshot()['gold'])
-            for bet in ['-1','0','100000000000000000000','100000']:
-                status,_=request(url,fields(body,action='bet',bet=bet)); self.assertEqual(400,status)
+            for bet,said in [('-1','How much do you bet?'),('0','How much do you bet?'),('100000000000000000000',"I don't believe you have"),('100000',"I don't believe you have")]:
+                status,refused=request(url,fields(body,action='bet',bet=bet)); self.assertEqual(400,status)
+                self.assertIn(said,re.sub('<[^>]+>','',refused).replace('&quot;','"').replace('&#039;',"'"))
                 self.assertEqual(before,int(snapshot()['gold'])); body=page(url)
             status,body=request(url,fields(body,action='bet',bet='10')); self.assertEqual(200,status)
             for attempt in [2,3]:
@@ -11950,7 +11985,12 @@ function MODULE_run() {
             self.assertEqual(int(before['gold'])-5+payout,int(snapshot()['gold']))
             self.assertEqual(str(100 if sixes==5 else 105-payout),self.query('SELECT value FROM module_settings WHERE modulename=? AND setting=?',['game_fivesix','jackpot'])[0]['value'])
             saved=snapshot(); status,_=request(url,post); self.assertEqual(409,status); self.assertEqual(saved,snapshot())
-            body=page(url); status,_=request(url,fields(body,action='roll')); self.assertEqual(400,status); self.assertEqual(saved,snapshot())
+            # The day's one roll used: the page says so in the button's place (maintenance task 65), and a press that comes
+            # to it, its form made while a roll was left, gets that page with the same status.
+            def plays(value): self.query('UPDATE module_userprefs SET value=? WHERE modulename=? AND setting=? AND userid=?',[value,'game_fivesix','playstoday',player])
+            body=page(url); self.assertNotIn('name="action" value="roll"',body); self.assertIn("had enough for today",body)
+            plays('0'); form=fields(page(url),action='roll'); plays('1')
+            allow(url); status,refused=request(url,form); self.assertEqual(400,status,refused[:300]); self.assertIn("had enough for today",refused); self.assertEqual(saved,snapshot())
             # Every game rejects GET value operations even with issued navigation.
             for suffix in ['game_dice&bet=10','game_dice&what=keep','game_fivesix&what=roll','game_stones&action=draw']:
                 attack='runmodule.php?module='+suffix; allow(attack)
@@ -11958,7 +11998,10 @@ function MODULE_run() {
             # Bartender search binds quote/backslash/UTF-8; paid GET only confirms.
             url='forest.php?op=bartender&what=enemies'; page(url); url+='&subop=search'
             status,body=request(url,{'name':"O'Reilly \\ 雪"}); self.assertEqual(200,status); self.assertEqual(saved,snapshot())
-            url='forest.php?op=bartender&what=enemies&who=WebPlayer'; body=page(url)
+            # A GET of a name shows the player and the press that asks (maintenance task 65); the player's own row says "You".
+            body=page('forest.php?op=bartender&what=enemies&who=WebPlayer'); self.assertNotIn('name="action_token"',body)
+            self.assertIn('<span class="rz-you">You</span>',body); self.assertEqual(saved,snapshot())
+            url='forest.php?op=bartender&what=enemies&who=FixtureAdmin'; body=page(url)
             self.assertEqual(saved,snapshot()); post=fields(body)
             status,_=request(url,{}); self.assertEqual(403,status); self.assertEqual(saved,snapshot())
             status,body=request(url,post); self.assertEqual(200,status)
@@ -11966,11 +12009,19 @@ function MODULE_run() {
             after=snapshot(); allow(url); status,_=request(url,post); self.assertEqual(409,status); self.assertEqual(after,snapshot())
             for who in ['Nonexistent',"O'Reilly\\"]:
                 url='forest.php?op=bartender&what=enemies&who='+urllib.parse.quote(who)
-                body=page(url); status,_=request(url,fields(body)); self.assertEqual(200,status); self.assertEqual(after,snapshot())
-            url='forest.php?op=bartender&what=enemies&who=WebPlayer'
+                body=page(url); self.assertIn("I don't know anyone named that",body); self.assertNotIn('name="action_token"',body)
+                self.assertEqual(after,snapshot())
+            # Nobody by the name when it is pressed (locked meanwhile): nothing paid.
+            url='forest.php?op=bartender&what=enemies&who=FixtureAdmin'; body=page(url)
+            try:
+                self.query('UPDATE accounts SET locked=1 WHERE login=?',['FixtureAdmin'])
+                status,refused=request(url,fields(body)); self.assertEqual(200,status)
+                self.assertIn("I don't know anyone named that",refused); self.assertEqual(after,snapshot())
+            finally: self.query('UPDATE accounts SET locked=0 WHERE login=?',['FixtureAdmin'])
             body=page(url); status,_=request(url,{**fields(body),'cost':'0'}); self.assertEqual(400,status); self.assertEqual(after,snapshot())
             self.query('UPDATE accounts SET gold=99 WHERE acctid=?',[player]); body=page(url)
-            status,_=request(url,fields(body)); self.assertEqual(200,status); self.assertEqual('99',snapshot()['gold'])
+            status,joke=request(url,fields(body)); self.assertEqual(200,status); self.assertEqual('99',snapshot()['gold'])
+            self.assertIn('Get some money',joke); self.assertIn('Super Duper',joke)
             # Persisted malformed/foreign-owner state never silently becomes a new wager.
             for value in ['O:8:"stdClass":0:{}','{}',json.dumps({**state(),'owner':int(player)+999})]:
                 self.query('UPDATE accounts SET specialmisc=? WHERE acctid=?',[value,player]); allow(oldman)
@@ -12010,8 +12061,9 @@ function MODULE_run() {
                 self.query('INSERT INTO module_settings (modulename,setting,value) VALUES (?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['game_fivesix',key,value])
             for played in [['game_dice','game_stones'],['game_fivesix'],['game_dice']]:
                 self.query("UPDATE accounts SET hashorse=0,specialinc='',specialmisc='',gold=1000,turns=10 WHERE acctid=?",[player])
-                # Into the hut from the forest, as a player finds it.
-                body=request('forest.php?op=search'); request('forest.php?op=search',self._security_fields(body,'forest.php?op=search',''))
+                # Into the hut from the forest, as a player finds it: the search leads to it (maintenance task 64).
+                body=request('forest.php?op=search'); self._security_allow(player,'forest.php?op=search')
+                self.assertEqual(303,call('forest.php?op=search',self._security_fields(body,'forest.php?op=search',''))[0])
                 self.assertIn('cluster of trees',request('forest.php')); self.assertEqual('module:darkhorse',account()['specialinc'])
                 request('forest.php?op=tavern')
                 for game in played:
@@ -12020,17 +12072,17 @@ function MODULE_run() {
                     if game=='game_dice':
                         body=request(url,form(body,url,action='bet',bet='10')); body=request(url,form(body,url,action='keep'))
                     elif game=='game_stones':
-                        body=request(url,form(body,url,action='choose',side='likepair')); body=request(url,form(body,url,action='bet',bet='10'))
+                        body=request(url,form(body,url,action='choose',side='likepair',bet='10'))
                         for _ in range(60):
                             if wager()['stage']=='complete': break
-                            step=re.search(r'name="action" value="(draw|settle)"',body); self.assertIsNotNone(step,body[-2000:])
+                            step=re.search(r'name="action" value="(draw)"',body); self.assertIsNotNone(step,body[-2000:])
                             body=request(url,form(body,url,action=step.group(1)))
                     else:
                         body=request(url,form(body,url,action='roll'))
                     self.assertEqual((game,'complete'),(wager()['game'],wager()['stage']))
                 # Out of the hut: the exit reads the finished wager, then the forest.
-                leave='forest.php?op=leave'; body=request(leave)
-                body=request(leave,form(body,leave)); self.assertIn('You duck out of the tavern',body)
+                leave,fields=self._menu_press(request('forest.php?op=tavern'),'forest.php?op=leave'); body=request(leave,fields)
+                self.assertIn('You duck out of the tavern',body); self.assertIn('The Mist Clears',body)
                 self.assertEqual('',account()['specialinc'])
                 self.assertIn('The Forest',request('forest.php'))
         finally:
@@ -12596,7 +12648,9 @@ function MODULE_run() {
             _,village,_=f['sign_in']()
             _,forest,_=f['follow'](village,'forest.php')
             status,cave=f['post']('forest.php?op=dragon',f['form'](forest,'forest.php?op=dragon')); self.assertEqual(200,status,cave[:1500])
-            flee=[link for link in f['links'](cave) if link.startswith('inn.php?op=fleedragon')]; self.assertTrue(flee,cave[-3000:])
+            # The cave's flight is one press since maintenance task 63; its address still shows the choice.
+            self.assertIn('<form method="POST" action="inn.php?op=fleedragon">',cave)
+            flee=['inn.php?op=fleedragon']
             path,page,_=f['get'](flee[0]); self.assertIn('<form method="POST" action="inn.php?op=fleedragon"',page)
             f['roll_over']()
             before=f['account']('charm','gold','turns','seendragon','badguy','location')
@@ -12955,19 +13009,20 @@ function MODULE_run() {
                 with self._refused_write('DeadRefusals','gravefights',10):
                     status,body=f['post']('graveyard.php?op=search',self._security_fields(yard,'graveyard.php?op=search'))
                     body=self._one_way_out(f,status,body,500,'The Graveyard','Graveyard action was not completed. Nothing was changed.','graveyard.php','The Graveyard')
-                _,mausoleum,_=f['follow'](body,'graveyard.php?op=enter'); _,question,_=f['follow'](mausoleum,'graveyard.php?op=question')
-                _,haunt,_=f['follow'](question,'graveyard.php?op=haunt')
+                _,mausoleum,_=f['follow'](body,'graveyard.php?op=enter')
+                _,haunt,_=f['follow'](mausoleum,'graveyard.php?op=haunt')
+                # Who is found has a button each, since maintenance task 62.
                 status,found=f['post']('graveyard.php?op=haunt2',{'name':'Haunted Fixture'}); self.assertEqual(200,status,found[:1500])
-                _,confirm,_=f['follow'](found,'graveyard.php?op=haunt3&name=DeadRefusalsTarget')
                 with self._refused_write('DeadRefusals','deathpower',150):
-                    status,body=f['post']('graveyard.php?op=haunt3&name=DeadRefusalsTarget',self._security_fields(confirm,'graveyard.php?op=haunt3&name=DeadRefusalsTarget'))
-                    body=self._one_way_out(f,status,body,500,'The Graveyard','Nothing was changed. Return to the Mausoleum and try again.','graveyard.php?op=enter','The Graveyard')
+                    status,body=f['post']('graveyard.php?op=haunt3&name=DeadRefusalsTarget',self._security_fields(found,'graveyard.php?op=haunt3&name=DeadRefusalsTarget'))
+                    body=self._one_way_out(f,status,body,500,'The Graveyard','Nothing was changed. Return to the Mausoleum and try again.','graveyard.php?op=enter','The Mausoleum')
                 self.assertEqual('',self.query('SELECT hauntedby FROM accounts WHERE acctid=?',[target])[0]['hauntedby'])
                 self.assertEqual(before,f['account'](*columns))
-                _,question,_=f['follow'](body,'graveyard.php?op=question')
+                # A resurrection pressed after the favor dropped elsewhere: his own words say why, and lead back.
+                form=self._security_fields(body,'newday.php?resurrection=true')|{'resurrection':'ramius'}
                 self.query('UPDATE accounts SET deathpower=99 WHERE acctid=?',[f['player']])
-                status,_,body=f['request'](next(link for link in f['navs'](question) if link.startswith('graveyard.php?op=resurrection')))
-                self._one_way_out(f,status,body,409,'The Graveyard','Ramius resurrection is unavailable. Complete any due New Day or encounter first. Nothing was changed.','graveyard.php','The Graveyard')
+                status,body=f['post']('newday.php?resurrection=true',form)
+                self._one_way_out(f,status,body,409,'The Graveyard','I am moderately impressed with your efforts.','graveyard.php?op=enter','The Mausoleum')
                 self.assertEqual(('0','99'),(str(f['account']('alive')['alive']),str(f['account']('deathpower')['deathpower'])))
             finally:
                 for table, column in [('accounts_output','acctid'),('accounts','acctid')]:
@@ -13032,7 +13087,9 @@ function MODULE_run() {
             _,village,_=f['sign_in']()
             _,forest,_=f['follow'](village,'forest.php')
             status,cave=f['post']('forest.php?op=dragon',f['form'](forest,'forest.php?op=dragon')); self.assertEqual(200,status,cave[:1500])
-            _,begin,_=f['follow'](cave,'dragon.php')
+            # The cave's "Enter the Cave" is one press since maintenance task 63; its inside keeps its address.
+            self.assertIn('<form method="POST" action="dragon.php?op=begin">',cave)
+            _,begin,_=f['get']('dragon.php')
             with self._refused_write('DayRefusals','badguy',''):
                 status,body=f['post']('dragon.php?op=begin',self._security_fields(begin,'dragon.php?op=begin'))
                 body=self._one_way_out(f,status,body,500,'The Green Dragon!','Dragon action was not completed. Nothing was changed.','dragon.php','The Green Dragon!')
@@ -13049,12 +13106,18 @@ function MODULE_run() {
             path,body,chain=f['sign_in'](); self.assertEqual('newday.php',path,' -> '.join(chain))
             action=html.unescape(re.search(r'<form id="dkForm" method="POST" action="([^"]+)"',body).group(1))
             spend=self._security_fields(body,action)|{'allocation':'bulk','hp':'1','ff':'0','at':'0','de':'0'}
-            status,body=f['post'](action,spend)
+            # Any other bad form is refused as before, with the way back; a total that is wrong brings the form back with what
+            # is wrong on top, status 400 (maintenance task 63).
+            status,body=f['post'](action,spend|{'extra':'1'})
             body=self._one_way_out(f,status,body,400,'Not Now','Invalid Dragon Point allocation. Nothing was changed.','newday.php','Dragon Points')
             self.assertEqual(before,f['account'](*columns))
             action=html.unescape(re.search(r'<form id="dkForm" method="POST" action="([^"]+)"',body).group(1))
+            status,body=f['post'](action,self._security_fields(body,action)|{'allocation':'bulk','hp':'1','ff':'0','at':'0','de':'0'})
+            self.assertEqual(400,status,body[:1500]); self.assertIn('You placed 1 of your 2 points. Nothing was changed.',body)
+            self.assertIn('<title>Dragon Points</title>',body); self.assertEqual(before,f['account'](*columns))
+            action=html.unescape(re.search(r'<form id="dkForm" method="POST" action="([^"]+)"',body).group(1))
             status,body=f['post'](action,self._security_fields(body,action)|{'allocation':'bulk','hp':'2','ff':'0','at':'0','de':'0'})
-            self.assertEqual(200,status,body[:1500]); _,body,_=f['follow'](body,'newday.php?continue=1')
+            self.assertEqual(200,status,body[:1500]); self.assertIn('Your Dragon Points have been allocated permanently.',body)
             for question,column,value in [('race','race','Human'),('specialty','specialty','MP')]:
                 self.assertIn('set'+question,body)
                 with self._refused_write('DayRefusals',column,''):
@@ -13098,15 +13161,25 @@ function MODULE_run() {
 
     def test_a_forest_event_refusal_answers_in_the_game_frame_with_the_way_back_http(self):
         """Phase 6 task 27, no dead ends: a forest event's refusal (here the database refusing the gold the event gives,
-        a fixture) answered a bare status and text with no link. It now answers in the game's frame with the way back to
-        the forest, which shows the event still pending; the event then completes."""
+        a fixture) answered a bare status and text with no link. It answers in the game's frame with the way back to the
+        forest. Since maintenance task 64 the search itself pays the gold: refused, the whole search is undone, and the
+        forest searches again. Gold that already waits (stored by an earlier version) stays pending and then completes."""
         with self._forest_fixture('EventRefusals') as f:
             self.query("UPDATE settings SET value='100' WHERE setting='forestchance'")
             _,village,_=f['sign_in']()
             _,forest,_=f['follow'](village,'forest.php')
+            stored=lambda: tuple(str(value) for value in f['account']('gold','specialinc','specialmisc','turns','badguy').values())
+            before=stored()
+            with self._refused_write('EventRefusals','gold',5000):
+                status,body=f['post']('forest.php?op=search',f['form'](forest,'forest.php?op=search')|{'type':''})
+                forest=self._one_way_out(f,status,body,500,'The Forest','Nothing was changed.','forest.php','The Forest')
+            self.assertEqual(before,stored())
             status,event=f['post']('forest.php?op=search',f['form'](forest,'forest.php?op=search')|{'type':''})
-            self.assertEqual(200,status,event[:1500]); self.assertEqual('module:findgold',f['account']('specialinc')['specialinc'])
-            _,event,_=f['follow'](event,'forest.php')
+            self.assertEqual(200,status,event[:1500]); self.assertIn('Fortune smiles on you',event)
+            self.assertGreater(int(stored()[0]),5000); self.assertEqual(('','',before[3],''),stored()[1:])
+            # Gold that waits: one button, refused and pressed again.
+            self.query("UPDATE accounts SET gold=5000,specialinc='module:findgold' WHERE acctid=?",[f['player']])
+            self._security_allow(f['player'],'forest.php'); _,event,_=f['get']('forest.php')
             with self._refused_write('EventRefusals','gold',5000):
                 status,body=f['post']('forest.php?op=',f['form'](event,'forest.php?op='))
                 body=self._one_way_out(f,status,body,500,'The Forest','Event could not be completed. Nothing was changed.','forest.php','')
@@ -13221,9 +13294,9 @@ function MODULE_run() {
         try:
             self.query('UPDATE modules SET active=1 WHERE modulename=?',['darkhorse'])
             self.query("UPDATE accounts SET specialinc='module:darkhorse',specialmisc='' WHERE acctid=?",[player])
-            status,body=request(leave); self.assertEqual(200,status,body[-2000:]); form=self._security_fields(body,leave)
+            status,body=request(leave); self.assertEqual(200,status,body[-2000:]); pressed,form=self._menu_press(body,leave)
             self.query("ALTER TABLE accounts ADD CONSTRAINT fixture_exit_failure CHECK (login <> 'WebPlayer' OR specialinc <> '')")
-            before=log(); status,body=request(leave,form)
+            before=log(); status,body=request(pressed,form)
             self.assertEqual(500,status); self.assertIn('Tavern exit was not completed.',body)
             self.assertEqual('module:darkhorse',self.query('SELECT specialinc FROM accounts WHERE acctid=?',[player])[0]['specialinc'])
             new=[line for line in log()[len(before):] if 'Resurrection:' in line]
@@ -13237,11 +13310,12 @@ function MODULE_run() {
 
     def test_the_bundled_modules_refuse_in_the_game_frame_with_one_way_out_http(self):
         """Phase 6 task 28, no dead ends, part 2: the bundled modules answered a refusal as a bare status and text with no
-        link. Each now answers in the game's frame with one way out, status kept, nothing changed: Crazy Audrey's pet (the
-        gold gone meanwhile), the lovers (the day's visit used meanwhile), Seth's song (the day's song heard meanwhile), a
+        link. Each now answers in the game's frame with one way out, status kept, nothing changed: Crazy Audrey's game
+        (played meanwhile), the lovers (the day's visit used meanwhile), Seth's song (the day's song heard meanwhile), a
         drink (the gold gone meanwhile), Cedrik's potions (a gem count of 0 typed), Dag's bounty (an amount typed as a word)
-        and the outhouse (the gold gone meanwhile). Every page is reached by its own links and forms; the fixtures set
-        only state."""
+        and the outhouse (used meanwhile). Every page is reached by its own links and forms; the fixtures set only state. Since
+        maintenance task 64 the gold gone meanwhile has the game's own words again, at Audrey's and at the outhouse, and a
+        refused press leads back to Audrey, to the bard and to the outhouses."""
         modules=['crazyaudrey','lovers','sethsong','drinks','cedrikspotions','dag','outhouse']
         registry=self.query('SELECT modulename,active FROM modules')
         audrey=self.query("SELECT value FROM module_settings WHERE modulename='crazyaudrey' AND setting='villagepercent'")
@@ -13260,13 +13334,22 @@ function MODULE_run() {
                     self.assertEqual(stored,wealth()); return page
                 self.query('UPDATE accounts SET gold=5000,gems=20,sex=0,marriedto=0,charm=10 WHERE acctid=?',[player])
                 _,village,_=f['sign_in']()
-                # Crazy Audrey: her pet's Continue, after the gold went elsewhere.
-                _,pet,_=f['follow'](village,'runmodule.php?module=crazyaudrey&op=pet')
-                fields=self._security_fields(pet,'runmodule.php?module=crazyaudrey&op=pet')
+                # Crazy Audrey: the press on the village's map, after the gold went elsewhere: 1.1.2's words, and nothing changed.
+                pet='runmodule.php?module=crazyaudrey&op=pet'; baskets='runmodule.php?module=crazyaudrey&op=baskets'
                 self.query('UPDATE accounts SET gold=0 WHERE acctid=?',[player])
-                status,body=f['post']('runmodule.php?module=crazyaudrey&op=pet',fields)
-                village=refused(status,body,409,'Crazy Audrey','This visit is unavailable.','village.php','Degolburg Square')
+                stored=wealth(); status,body=f['post'](*self._menu_press(village,pet))
+                self.assertEqual(200,status); self.assertEqual(stored,wealth())
+                self.assertIn('Not having 5 gold, you wander sadly away.',re.sub(r'<[^>]+>','',body))
                 self.query('UPDATE accounts SET gold=5000 WHERE acctid=?',[player])
+                # Her game, played meanwhile: refused, back to her, who has her words for it, and the village.
+                _,village,_=f['follow'](body,'village.php')
+                status,body=f['post'](*self._menu_press(village,pet)); self.assertEqual(200,status)
+                _,body,_=f['follow'](body,baskets)
+                pref('crazyaudrey','played',1)
+                play='runmodule.php?module=crazyaudrey&op=play'
+                status,body=f['post'](play,self._security_fields(body,play))
+                body=refused(status,body,409,'Crazy Audrey','This visit is unavailable.',baskets,'Crazy Audrey')
+                _,village,_=f['follow'](body,'village.php')
                 # The lovers: a try's form on her page, after the day's visit was used. Maintenance task 61: the inn's link then
                 # shows her page with 1.1.2's line, and the press that comes too late is refused with it, back to her.
                 _,body,_=f['follow'](village,'inn.php')
@@ -13283,13 +13366,12 @@ function MODULE_run() {
                 body=f['follow'](body,'inn.php')[1]
                 pref('lovers','seenlover',0)
                 # Seth's song: the bard's form, the database refusing the song's count (a fixture).
-                _,bard,_=f['follow'](body,'runmodule.php?module=sethsong')
-                fields=self._security_fields(bard,'runmodule.php?module=sethsong')
+                song,fields=self._menu_press(body,'runmodule.php?module=sethsong')
                 pref('sethsong','been',0)
                 self.query(f"ALTER TABLE module_userprefs ADD CONSTRAINT fixture_refused_song CHECK (userid <> {int(player)} OR modulename <> 'sethsong' OR setting <> 'been' OR value = '0')")
                 try:
-                    status,body=f['post']('runmodule.php?module=sethsong',fields)
-                    body=refused(status,body,500,inn,'The song was not completed.','runmodule.php?module=sethsong',inn)
+                    status,body=f['post'](song,fields)
+                    body=refused(status,body,500,inn,'The song was not completed.','runmodule.php?module=sethsong','Seth the Bard')
                 finally: self.query('ALTER TABLE module_userprefs DROP CONSTRAINT fixture_refused_song')
                 self.assertIn('Listen to',html.unescape(body))
                 # A drink: the bartender's drink form, after the gold went elsewhere.
@@ -13313,15 +13395,22 @@ function MODULE_run() {
                 fields=self._security_fields(dag,'runmodule.php?module=dag&op=finalize')|{'contractname':'Nobody','amount':'ten'}
                 status,body=f['post']('runmodule.php?module=dag&op=finalize',fields)
                 body=refused(status,body,400,"Dag Durnick's Table",'Invalid bounty input.','runmodule.php?module=dag',"Dag Durnick's Table")
-                # The outhouse: the private toilet's Continue, after the gold went elsewhere.
+                # The outhouse: the private toilet's button, after the visit was used, and after the gold went elsewhere.
                 _,body,_=f['follow'](body,'inn.php'); _,body,_=f['follow'](body,'village.php')
                 _,forest,_=f['follow'](body,'forest.php')
                 _,outhouse,_=f['follow'](forest,'runmodule.php?module=outhouse')
-                _,pay,_=f['follow'](outhouse,'runmodule.php?module=outhouse&op=pay')
-                fields=self._security_fields(pay,'runmodule.php?module=outhouse&op=pay')
+                pay='runmodule.php?module=outhouse&op=pay'
+                fields=self._security_fields(outhouse,pay); pref('outhouse','usedouthouse',1)
+                status,body=f['post'](pay,fields)
+                refused(status,body,409,'The Outhouses','Outhouse action rejected.','runmodule.php?module=outhouse','The Outhouses')
+                pref('outhouse','usedouthouse',0)
+                self._security_allow(player,'runmodule.php?module=outhouse'); _,outhouse,_=f['get']('runmodule.php?module=outhouse')
                 self.query('UPDATE accounts SET gold=0 WHERE acctid=?',[player])
-                status,body=f['post']('runmodule.php?module=outhouse&op=pay',fields)
-                refused(status,body,409,'The Outhouses','Outhouse action rejected.','forest.php','The Forest')
+                stored=wealth(); status,body=f['post'](pay,self._security_fields(outhouse,pay))
+                self.assertEqual(200,status); self.assertEqual(stored,wealth())
+                self.assertIn('You reach into your pocket and find that your gold has vanished! Dejected, you return to the forest.',
+                              re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',body)))
+                self.assertEqual('0',self.query("SELECT value FROM module_userprefs WHERE modulename='outhouse' AND setting='usedouthouse' AND userid=?",[player])[0]['value'])
         finally:
             self.query("DELETE FROM module_settings WHERE modulename='crazyaudrey' AND setting='villagepercent'")
             for row in audrey: self.query("INSERT INTO module_settings(modulename,setting,value) VALUES ('crazyaudrey','villagepercent',?)",[row['value']])
@@ -13349,12 +13438,12 @@ function MODULE_run() {
                     _,forest,_=f['follow'](village,'forest.php')
                     status,event=f['post']('forest.php?op=search',f['form'](forest,'forest.php?op=search')|{'type':''})
                     self.assertEqual('module:darkhorse',f['account']('specialinc')['specialinc'])
-                    _,event,_=f['follow'](event,'forest.php'); self.assertIn('cluster of trees',event)
+                    self.assertEqual(200,status); self.assertIn('cluster of trees',event)
                     return f['follow'](event,'forest.php?op=tavern')[1]
                 def press(url,body,**extra):
                     status,page=f['post'](url,self._security_fields(body,url)|extra); self.assertEqual(200,status,page[:1500]); return page
                 def wager(): return json.loads(f['account']('specialmisc')['specialmisc'])
-                def buttons(body): return re.findall(r'<button name="([a-z]+)" value="([a-z]+)"',body)+[('action',v) for v in re.findall(r'name="action" value="([a-z]+)"',body)]
+                def buttons(body): return re.findall(r'<button [^>]*?name="([a-z]+)" value="([a-z]+)"',body)+[('action',v) for v in re.findall(r'name="action" value="([a-z]+)"',body)]
                 yield f|dict(tavern=tavern,press=press,wager=wager,buttons=buttons)
         finally:
             self.query("DELETE FROM module_settings WHERE modulename='game_fivesix'")
@@ -13364,11 +13453,11 @@ function MODULE_run() {
 
     def test_the_dark_horse_games_take_no_more_presses_a_round_than_1_1_2_http(self):
         """Phase 6 task 28: the Dark Horse Tavern's games, played as a player finds them in the forest, take no more
-        presses a round than 1.1.2's. Dice: the Bet, a Pass for each roll passed and the Keep, whose page shows the result
-        and the next round's Bet (1.1.2's added a Play again). Stones: the choice, one press for each pair drawn, the Bet
-        drawing the first as 1.1.2's did (it drew none, one more press), and the settling press, whose page shows the next
-        game's choice. Five-six: one Roll a round, whose page shows the result and the next Roll (1.1.2's added a Play
-        again). The exit is its link and the confirming press."""
+        presses a round than 1.1.2's. Since maintenance task 65: dice: the Roll, a Roll Again for each roll passed and the
+        Keep, whose page shows the result and the next bet; stones: one press for the side, the bet and the first pair,
+        one for each further pair, the last settling itself, with the next bet on its page (before: the side, the bet, a
+        draw for each pair and a settling press); five sixes: one Roll a round, its page with the next. The way out is one
+        press beside the title (before: a link and a button)."""
         with self._dark_horse_fixture('DarkHorsePresses') as f:
             press,wager,buttons=f['press'],f['wager'],f['buttons']
             tavern=f['tavern']()
@@ -13376,25 +13465,24 @@ function MODULE_run() {
             _,oldman,_=f['follow'](tavern,'forest.php?op=oldman')
             _,dice,_=f['follow'](oldman,'runmodule.php?module=game_dice'); url='runmodule.php?module=game_dice'
             body=press(url,dice,action='bet',bet='10'); presses=1
-            self.assertIn('Your roll:',body); self.assertIn(('action','pass'),buttons(body)); self.assertIn(('action','keep'),buttons(body))
+            self.assertIn('You rolled ',body); self.assertIn(('action','pass'),buttons(body)); self.assertIn(('action','keep'),buttons(body))
             body=press(url,body,action='pass'); presses+=1
             body=press(url,body,action='keep'); presses+=1
             self.assertEqual(('complete',3),(wager()['stage'],presses))
-            self.assertIn('Result:',body); self.assertIn(('action','bet'),buttons(body))
-            # Stones: the choice, one press for each pair drawn, the last settling.
+            self.assertIn('He rolled ',body); self.assertIn(('action','bet'),buttons(body))
+            # Stones: the side, the bet and the first pair are one press, then one a pair, the last ending the game.
             _,oldman,_=f['follow'](body,'forest.php?op=oldman')
             _,stones,_=f['follow'](oldman,'runmodule.php?module=game_stones'); url='runmodule.php?module=game_stones'
-            body=press(url,stones,action='choose',side='likepair'); presses=1
-            body=press(url,body,action='bet',bet='10'); presses+=1
+            body=press(url,stones,action='choose',side='likepair',bet='10'); presses=1
             self.assertEqual(1,body.count('withdraws two stones'),"the bet draws the first pair, as 1.1.2's did: "+body[-2000:])
             pairs=1
             for _ in range(20):
                 if wager()['stage']=='complete': break
-                step=re.search(r'name="action" value="(draw|settle)"',body).group(1)
+                step=re.search(r'name="action" value="(draw)"',body).group(1)
                 body=press(url,body,action=step); presses+=1
-                self.assertEqual(1 if step=='draw' else 0,body.count('withdraws two stones'),body[-2000:]); pairs+=step=='draw'
+                self.assertEqual(1,body.count('withdraws two stones'),body[-2000:]); pairs+=1
             self.assertEqual('complete',wager()['stage'])
-            self.assertEqual(pairs+2,presses)
+            self.assertEqual(pairs,presses)
             self.assertIn(('side','likepair'),buttons(body))
             # Five-six: one Roll a round, twice.
             _,oldman,_=f['follow'](body,'forest.php?op=oldman')
@@ -13402,29 +13490,39 @@ function MODULE_run() {
             for _ in range(2):
                 page=press(url,page,action='roll')
                 self.assertEqual(('game_fivesix','complete'),(wager()['game'],wager()['stage'])); self.assertIn(('action','roll'),buttons(page))
-            # Out of the tavern: its exit and the confirming press, then the forest.
-            _,body,_=f['follow'](page,'forest.php?op=tavern'); _,leave,_=f['follow'](body,'forest.php?op=leave')
-            body=press('forest.php?op=leave',leave); self.assertIn('You duck out of the tavern',body)
+            # Out of the tavern: from the room, one press.
+            _,body,_=f['follow'](page,'forest.php?op=tavern')
+            leave,fields=self._menu_press(body,'forest.php?op=leave')
+            status,body=f['post'](leave,fields); self.assertEqual(200,status,body[:1500]); self.assertIn('You duck out of the tavern',body)
             self.assertEqual('',f['account']('specialinc')['specialinc'])
 
     def test_the_dark_horse_tavern_and_games_refuse_in_the_frame_with_one_way_out_http(self):
         """Phase 6 task 28, no dead ends, part 2: the Dark Horse Tavern and its games answered a refusal as a bare status
-        and text with no link. Each now answers in the game's frame with one way out, status kept, nothing changed: the
-        bartender's search with a name too long (to the Main Room), a dice or stones bet over the gold, typed, and a
-        five-six roll after the gold went elsewhere (each to its game)."""
+        and text with no link. Each answers in the game's frame with one way out, status kept, nothing changed: the
+        bartender's search with a name too long (to the Main Room), and a form no game takes (to its game). Since
+        maintenance task 65 a bet over the gold and a roll the purse is short of are answered on the game's own page, with
+        the same status."""
         with self._dark_horse_fixture('DarkHorseRefusals') as f:
             player=f['player']
             def refused(status,body,expected,title,message,way,landing):
                 stored=f['account']('gold','specialmisc','specialinc')
                 page=self._one_way_out(f,status,body,expected,title,message+' Nothing was changed.',way,landing)
                 self.assertEqual(stored,f['account']('gold','specialmisc','specialinc')); return page
+            def answered(status,body,*said):
+                stored=f['account']('gold','specialmisc','specialinc')
+                self.assertEqual(400,status,body[:1500]); plain=re.sub(r'<[^>]+>','',html.unescape(body))
+                for words in said: self.assertIn(words,plain)
+                self.assertEqual(stored,f['account']('gold','specialmisc','specialinc'))
             tavern=f['tavern'](); main=html.unescape(re.search(r'<title>([^<]*)',tavern).group(1))
-            _,bartender,_=f['follow'](tavern,'forest.php?op=bartender'); _,enemies,_=f['follow'](bartender,'forest.php?op=bartender&what=enemies')
+            _,bartender,_=f['follow'](tavern,'forest.php?op=bartender')
             status,body=f['post']('forest.php?op=bartender&what=enemies&subop=search',{'name':'a'*60})
             tavern=refused(status,body,400,'The Forest','Invalid search.','forest.php?op=tavern',main)
             _,oldman,_=f['follow'](tavern,'forest.php?op=oldman')
             _,dice,_=f['follow'](oldman,'runmodule.php?module=game_dice'); url='runmodule.php?module=game_dice'
             status,body=f['post'](url,self._security_fields(dice,url)|{'action':'bet','bet':'999999'})
+            answered(status,body,"I don't believe you have 999999 gold!",'you open up your purse and spill out its contents: 1000 gold.')
+            self.assertIn(('action','bet'),f['buttons'](body)); self.assertIn('value="999999"',body)
+            status,body=f['post'](url,self._security_fields(body,url)|{'action':'pass'})
             body=refused(status,body,400,'A Game of Dice','Invalid dice action.',url,'A Game of Dice')
             self.assertIn(('action','bet'),f['buttons'](body))
             _,oldman,_=f['follow'](body,'forest.php?op=oldman')
@@ -13432,15 +13530,18 @@ function MODULE_run() {
             fields=self._security_fields(page,url)|{'action':'roll'}
             self.query('UPDATE accounts SET gold=0 WHERE acctid=?',[player])
             status,body=f['post'](url,fields)
-            body=refused(status,body,400,'A Game of Dice','Invalid or unavailable roll.',url,'A Game of Dice')
+            answered(status,body,'5 gold 5 short','moths and dust emerge from your coin purse')
+            self.assertNotIn(('action','roll'),f['buttons'](body))
             self.query('UPDATE accounts SET gold=1000 WHERE acctid=?',[player])
-            self.assertIn(('action','roll'),f['buttons'](body))
+            _,page,_=f['get'](url)
+            status,body=f['post'](url,self._security_fields(page,url)|{'action':'roll','extra':'1'})
+            body=refused(status,body,400,'Five Sixes','Invalid or unavailable roll.',url,'Five Sixes')
             _,oldman,_=f['follow'](body,'forest.php?op=oldman')
             _,stones,_=f['follow'](oldman,'runmodule.php?module=game_stones'); url='runmodule.php?module=game_stones'
-            body=f['press'](url,stones,action='choose',side='likepair')
-            status,body=f['post'](url,self._security_fields(body,url)|{'action':'bet','bet':'999999'})
-            body=refused(status,body,400,'A Game of Stones','Invalid Stones action.',url,'A Game of Stones')
-            self.assertIn('How much do you bet?',html.unescape(body))
+            status,body=f['post'](url,self._security_fields(stones,url)|{'action':'choose','side':'likepair','bet':'999999'})
+            answered(status,body,"I don't believe you have 999999 gold!",'How much do you bet?')
+            status,body=f['post'](url,self._security_fields(body,url)|{'action':'draw'})
+            refused(status,body,400,'A Game of Stones','Invalid Stones action.',url,'A Game of Stones')
 
     def test_the_players_name_shows_as_text_with_its_colors_everywhere_http(self):
         """Phase 6 task 28: the character panel, the Hall of Fame and the talk on every page printed a player's name as
@@ -13559,11 +13660,21 @@ function MODULE_run() {
             url='runmodule.php?module=crazyaudrey&op='+op
             allow(url); before=state(); status,body=request(url)
             self.assertEqual(200,status,body[-1000:]); self.assertEqual(before,state())
-            return url,fields(body)
+            if op=='pet':
+                # Petting them is the village map's own press (maintenance task 64).
+                allow('village.php'); status,body=request('village.php')
+                self.assertEqual(200,status,body[-1000:]); self.assertEqual(before,state())
+                url,found=self._menu_press(body,url); last.update(found)
+            # Her page after the game has no press left: the last form of all is tried again.
+            elif 'action_token' in body: last.update(fields(body))
+            else: self.assertEqual('1',dict((r['setting'],r['value']) for r in before[1])['played'])
+            if op!='pet': allow(url)
+            return url,dict(last)
+        last={}
         try:
             self.query('UPDATE accounts SET gold=100,turns=30,alive=1,specialinc=? WHERE acctid=?',['',player])
             pref('played',0); pref('paidvisit',0)
-            setting('cost',7); setting('profit',11)
+            setting('cost',7); setting('profit',11); setting('villagepercent',100)
             for key in ['animal','animals','lanimal','lanimals','sound','buffname']:
                 setting(key,"O'Reilly \\ chat é <img src=x onerror=alert(1)>")
             # Bypassing allowed navigation cannot authorize a free Village basket reward.
@@ -13584,8 +13695,10 @@ function MODULE_run() {
             # Historical repeated petting is allowed, but never a second daily basket game.
             url,post=get('pet'); self.assertEqual(200,request(url,post)[0]); after=state()
             url,post=get('play'); self.assertEqual(409,request(url,post)[0]); self.assertEqual(after,state())
+            # With too little gold 1.1.2's words are back (maintenance task 64; a refusal since the security work).
             self.query('UPDATE accounts SET gold=6 WHERE acctid=?',[player])
-            url,post=get('pet'); before=state(); self.assertEqual(409,request(url,post)[0]); self.assertEqual(before,state())
+            url,post=get('pet'); before=state(); status,body=request(url,post)
+            self.assertEqual(200,status); self.assertIn('Not having 7 gold, you wander sadly away.',re.sub(r'<[^>]+>','',body)); self.assertEqual(before,state())
             self.query('UPDATE accounts SET gold=100 WHERE acctid=?',[player])
             for bad in ['-1','no','2147483648']:
                 setting('cost',bad); url,post=get('pet'); before=state()
@@ -14235,18 +14348,21 @@ function MODULE_run() {
                     self.assertEqual(('Qexelcrag','10','0','1',False,'',cost,'0',''),state(),coward)
                     self.assertIn('village.php',links(body))
                 setting('coward',1)
-                # A travel event on the road (Find Gold, the one travel event on): deferred to the road's next page, run
-                # there as in the forest, and the journey goes on, free. Seed 4's rolls: 39, waylaid (under 50); then the
-                # event's chance (100); the event list's order; and 6.281, under Find Gold's 20 (module_events()).
+                # A travel event on the road (Find Gold, the one travel event on): paid by the trip itself (maintenance task
+                # 64; until then deferred to the road's next page), and the journey goes on, free. Seed 4's rolls: 39, waylaid
+                # (under 50); then the event's chance (100); the event list's order; and 6.281, under Find Gold's 20
+                # (module_events()).
                 self.query("UPDATE modules SET active=1 WHERE modulename='findgold'")
                 setting('travelspecialchance',100); ready('Qexelcrag'); seed(4)
                 status,body=go('Romar',200,True); self.assertIn('Something Special!',text(body)); scene(body,'road')
-                self.assertEqual(('Qexelcrag','10','0','1',False,'module:findgold','1','1','Romar'),state())
+                found=state(); self.assertGreater(int(found[2]),0); self.assertEqual(('Qexelcrag','10',found[2],'1',False,'','1','1','Romar'),found)
                 setting('travelspecialchance',0); setting('dangerchance',1)
+                # Gold that already waits on the road: one button there, and the same journey.
+                self.query("UPDATE accounts SET specialinc='module:findgold' WHERE acctid=?",[player])
                 status,body=request('runmodule.php?module=cities'); self.assertEqual(200,status,body[-1500:])
-                self.assertIn('Continue this encounter?',text(body)); scene(body,'road')
+                self.assertIn('Look Closer',text(body)); scene(body,'road')
                 fields=self._security_fields(body,road+'op='); status,body=call(road+'op=',fields); self.assertEqual(200,status,body[-1500:]); scene(body,'road')
-                found=state(); self.assertGreater(int(found[2]),0); self.assertEqual(('','1','1','Romar'),(found[5],found[6],found[7],found[8]))
+                self.assertGreater(int(state()[2]),int(found[2])); found=state(); self.assertEqual(('','1','1','Romar'),(found[5],found[6],found[7],found[8]))
                 fields=form(body,road+'op=continue'); seed(145); status,body=call(road+'op=continue',fields); self.assertEqual(302,status,body[-1500:])
                 self.assertEqual(('Romar','1','0',''),(state()[0],state()[6],state()[7],state()[8]))
                 self.query("UPDATE modules SET active=0 WHERE modulename='findgold'")
@@ -14336,28 +14452,21 @@ function MODULE_run() {
                 post=self._security_fields(body,action)
                 before=snapshot(); status,_=request(action,{**post,'wish':'1','gemcount':invalid})
                 self.assertEqual(400,status); self.assertEqual(before,snapshot())
-            # Shared real Forest dispatcher: pending event, POST, consumed reward, replay.
+            # Shared real Forest dispatcher: pending event, its choice's POST, consumed reward, replay. The event's page has its
+            # choices since maintenance task 64; gold or a gem that waits has one button.
             for module,choice in [('findgem',''),('findgold',''),('foilwench','give'),('fairy','give'),
                                   ('glowingstream','drink'),('goldmine','mine'),('crazyaudrey','play')]:
                 self.query('UPDATE accounts SET specialinc=?,specialmisc=?,gems=20,gold=1000,hitpoints=100,maxhitpoints=100,turns=30,alive=1,race=?,specialty=? WHERE acctid=?',
                            ['module:'+module,'','Human','DA',player])
                 skill_before=self.query('SELECT setting,value FROM module_userprefs WHERE modulename=? AND userid=? ORDER BY setting',['specialtydarkarts',player])
-                event_url='forest.php?op='
+                event_url='forest.php?op='+choice
                 allow(event_url); before=snapshot(); status,body=request(event_url)
                 self.assertEqual(200,status); self.assertEqual(before,snapshot())
-                event_post=fields(body)
+                event_post=self._security_fields(body,event_url)
                 status,_=request(event_url,{})
                 self.assertEqual(403,status); self.assertEqual(before,snapshot())
                 status,body=request(event_url,event_post)
                 self.assertEqual(200,status)
-                if choice:
-                    event_url='forest.php?op='+choice
-                    allow(event_url); status,body=request(event_url)
-                    self.assertEqual(200,status)
-                    event_post=fields(body)
-                    before=snapshot()
-                    status,body=request(event_url,event_post)
-                    self.assertEqual(200,status)
                 after=snapshot()
                 if module=='findgem': self.assertEqual(int(before['gems'])+1,int(after['gems']))
                 if module=='findgold':
@@ -14454,7 +14563,7 @@ function MODULE_run() {
                 self.assertEqual(409,status); self.assertEqual(washed,snapshot())
                 # Even a freshly obtained CSRF/intent cannot repeat a completed visit.
                 allow(url); status,body=request(url); post=fields(body)
-                status,_=request(url,post)
+                allow(url); status,_=request(url,post)
                 self.assertEqual(409,status); self.assertEqual(washed,snapshot())
             # A player cannot smuggle an internal module preference through a suffix.
             pref_before=self.query('SELECT modulename,setting,value FROM module_userprefs WHERE userid=? ORDER BY modulename,setting',[player])
@@ -14944,7 +15053,11 @@ function MODULE_run() {
             status, _, body = request(issued_link(body, 'inn.php'))
             self.assertEqual(200, status)
             for module in ['dag', 'lovers', 'sethsong']:
-                status, _, body = request(issued_link(body, 'runmodule.php?module=' + module))
+                # Seth's row is a press (maintenance task 64): one press and he sings.
+                if module == 'sethsong':
+                    status, _, body = request(*self._menu_press(body, 'runmodule.php?module=sethsong'))
+                else:
+                    status, _, body = request(issued_link(body, 'runmodule.php?module=' + module))
                 self.assertEqual(200, status)
                 self.assertIn('WebPlayer', body)
                 if module == 'dag':
@@ -15013,44 +15126,52 @@ function MODULE_run() {
                 nonce = re.search(r'name="action_token" value="([a-f0-9]{64})"', body)
                 self.assertIsNotNone(nonce, body[:1000])
                 return {'csrf_token': token(body), 'action_token': nonce.group(1), **extra}
-            fields = game_fields(body, action='choose', side='likepair')
-            status, _, _ = request(game_url, {'action':'choose', 'side':'likepair'})
+            # One press picks a side, bets and draws (maintenance task 65).
+            fields = game_fields(body, action='choose', side='likepair', bet='-10')
+            status, _, _ = request(game_url, {'action':'choose', 'side':'likepair', 'bet':'10'})
             self.assertEqual(403, status)
             self.assertEqual('', self.query('SELECT specialmisc FROM accounts WHERE acctid=?', [player_id])[0]['specialmisc'])
-            status, _, body = request(game_url, fields)
-            self.assertEqual(200, status)
-            status, _, _ = request(game_url, fields)
-            self.assertEqual(409, status)
-            status, _, body = request(game_url)
-            fields = game_fields(body, action='bet', bet='-10')
+            # A bet he cannot take is answered on the game's own page, with the box again and what was typed.
             status, _, body = request(game_url, fields)
             self.assertEqual(400, status)
-            self.assertIn('Invalid Stones action. Nothing was changed.', body)
+            self.assertIn('How much do you bet?', body)
+            self.assertIn('value="-10"', body)
             self.assertEqual('100', self.query('SELECT gold FROM accounts WHERE acctid=?', [player_id])[0]['gold'])
-            # The refusal is framed (Phase 6 task 28): its one way out is the game's own page, with the bet form again.
-            status, _, body = request(issued_link(body, 'runmodule.php?module=game_stones'))
-            self.assertEqual(200, status)
-            fields = game_fields(body, action='bet', bet='10')
+            self.assertEqual('', self.query('SELECT specialmisc FROM accounts WHERE acctid=?', [player_id])[0]['specialmisc'])
+            fields = game_fields(body, action='choose', side='likepair', bet='10')
+            # The last pair is drawn and settled together: the save of the settlement refused changes nothing.
             status, _, body = request(game_url, fields)
             self.assertEqual(200, status)
             self.assertEqual('90', self.query('SELECT gold FROM accounts WHERE acctid=?', [player_id])[0]['gold'])
+            saved = self.query('SELECT gold,specialmisc FROM accounts WHERE acctid=?', [player_id])[0]
+            status, _, _ = request(game_url, fields)
+            self.assertEqual(409, status)
+            self.assertEqual(saved, self.query('SELECT gold,specialmisc FROM accounts WHERE acctid=?', [player_id])[0])
+            status, _, body = request(game_url)
+            self.assertEqual(200, status)
+            failed = False
             for _ in range(9):
                 wager = json.loads(self.query('SELECT specialmisc FROM accounts WHERE acctid=?', [player_id])[0]['specialmisc'])
+                if wager['stage'] == 'complete': break
                 state = json.loads(wager['data'])
-                action = 'settle' if state['red']+state['blue']==0 or state['player']>8 or state['oldman']>8 else 'draw'
-                fields = game_fields(body, action=action)
-                if action == 'settle':
+                self.assertFalse(state['red']+state['blue']==0 or state['player']>8 or state['oldman']>8, 'A game with nothing left to draw was not settled.')
+                fields = game_fields(body, action='draw')
+                # A save that fails is armed before each draw until one is refused: it can only be the pair that ends the game
+                # (the constraint holds back a finished wager alone), and a refused save ends nothing.
+                if not failed:
                     before_failure=self.query('SELECT gold,specialmisc FROM accounts WHERE acctid=?',[player_id])[0]
                     self.wager_failure('game_stones',player_id)
-                    try:
-                        status,_,body=request(game_url,fields); self.assertEqual(503,status)
+                    try: status,_,body=request(game_url,fields)
+                    finally: self.remove_wager_failure()
+                    if status==503:
                         self.assertIn('Game temporarily unavailable. Nothing was changed.',body)
                         self.assertEqual(before_failure,self.query('SELECT gold,specialmisc FROM accounts WHERE acctid=?',[player_id])[0])
-                    finally: self.remove_wager_failure()
-                    # The framed refusal's one way out is the game's own page (Phase 6 task 28).
-                    status,_,body=request(issued_link(body,'runmodule.php?module=game_stones')); self.assertEqual(200,status)
-                    fields=game_fields(body,action=action)
-                status, _, body = request(game_url, fields)
+                        failed = True
+                        # The framed refusal's one way out is the game's own page (Phase 6 task 28).
+                        status,_,body=request(issued_link(body,'runmodule.php?module=game_stones')); self.assertEqual(200,status)
+                        continue
+                else:
+                    status,_,body=request(game_url,fields)
                 self.assertEqual(200, status)
                 saved = self.query('SELECT gold,specialmisc FROM accounts WHERE acctid=?', [player_id])[0]
                 status, _, _ = request(game_url, fields)
@@ -15058,25 +15179,27 @@ function MODULE_run() {
                 self.assertEqual(saved, self.query('SELECT gold,specialmisc FROM accounts WHERE acctid=?', [player_id])[0])
                 status, _, body = request(game_url)
                 self.assertEqual(200, status)
-                if action == 'settle':
-                    self.assertTrue(json.loads(saved['specialmisc'])['settled'])
-                    self.assertFalse(json.loads(saved['specialmisc'])['active'])
-                    self.assertIn(saved['gold'], ['90','100','110'])
-                    break
             else:
                 self.fail('Stones did not complete within its finite draw limit')
+            saved = self.query('SELECT gold,specialmisc FROM accounts WHERE acctid=?', [player_id])[0]
+            self.assertTrue(failed, 'No pair ended the game.')
+            self.assertTrue(json.loads(saved['specialmisc'])['settled'])
+            self.assertFalse(json.loads(saved['specialmisc'])['active'])
+            self.assertIn(saved['gold'], ['90','100','110'])
             self.query('UPDATE accounts SET specialmisc=? WHERE acctid=?', ['O:8:"stdClass":0:{}', player_id])
             status, _, body = request(game_url)
             self.assertEqual(409, status)
             self.assertIn('Invalid Stones state. Nothing was changed.', body)
             self.query('UPDATE accounts SET specialmisc=?,gold=? WHERE acctid=?', ['[]', prior_gold, player_id])
-            # The framed refusal's one way out is the Main Room (Phase 6 task 28).
+            # The framed refusal's one way out is the Main Room (Phase 6 task 28), whose way out is the press that leaves
+            # (maintenance task 65).
             status, _, body = request(issued_link(body, 'forest.php?op=tavern'))
             self.assertEqual(200, status)
-            status, _, body = request(issued_link(body, 'forest.php?op=leave'))
+            leave = re.search(r'<form method="POST" action="(forest\.php\?op=leave(?:&amp;c=[0-9-]+)?)"', body)
+            self.assertIsNotNone(leave, body[:2000])
+            status, _, body = request(html.unescape(leave.group(1)), self._security_fields(body, html.unescape(leave.group(1))))
             self.assertEqual(200, status)
-            status, _, body = request('forest.php?op=leave', self._security_fields(body,'forest.php?op=leave'))
-            self.assertEqual(200, status)
+            self.assertIn('The Mist Clears', body)
             status, _, body = request(issued_link(body, 'village.php'))
             self.assertEqual(200, status)
         finally:

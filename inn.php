@@ -28,8 +28,9 @@ try {
 	$act = $op == "bartender" ? \Resurrection\Http\Input::choice($_GET, 'act', ['', 'bribe', 'listupstairs', 'colors', 'specialty'], '') : '';
 } catch (InvalidArgumentException $error) { resurrection_inn_refuse(400, 'Invalid inn request.'); }
 // A bribe's or a specialty's form sent again gets the page its first press gave (maintenance task 61), before anything of
-// this request is read or forgotten: the answer the first press unlocked stays with the session as it left it.
-if (($act === 'bribe' || $act === 'specialty') && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') resurrection_fight_form_again();
+// this request is read or forgotten: the answer the first press unlocked stays with the session as it left it. So does the
+// flight from the Dragon (maintenance task 63), one press from her cave.
+if (($act === 'bribe' || $act === 'specialty' || $op === 'fleedragon') && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') resurrection_fight_form_again();
 // A bribe answers only the services offered on that answer; leaving them forfeits it.
 if (!in_array($act, ['listupstairs', 'specialty'], true)) unset($_SESSION['inn_bribe']);
 $fled = false;
@@ -44,7 +45,7 @@ if ($op == "fleedragon") {
 	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 		try {
 			resurrection_inn_fields();
-			resurrection_consume_action('inn-fleedragon', resurrection_inn_flee_context());
+			resurrection_inn_flee_consume();
 			resurrection_player_mutation(function () use ($vname) {
 				global $session;
 				if (!resurrection_inn_flee_offered()) throw new DomainException('No dragon encounter.');

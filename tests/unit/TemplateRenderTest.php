@@ -463,7 +463,11 @@ final class TemplateRenderTest extends TestCase
                 . ' ["", serialize(["graveyard.php" => true]), date("Y-m-d H:i:s"), date("Y-m-d H:i:s", time() + 60), ' . $player . ']);');
             $graveyard = $this->render($tree, $work, 'graveyard.php', $session);
             $this->assertCleanPage($graveyard, 'graveyard.php');
-            $this->assertPhone($graveyard, ['rz-nav' => 'Go', 'rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
+            // The graveyard's links are in the page since maintenance task 62: no menu column, so no Go tab; the way back
+            // to the Shades stands beside the title.
+            self::assertStringNotContainsString('<nav class="rz-nav"', $graveyard);
+            self::assertStringContainsString('<a class="rz-wayout" href="shades.php', $graveyard);
+            $this->assertPhone($graveyard, ['rz-character' => 'Character', 'rz-more' => 'More'], 'dwarf',
                 [$name, 'Level 7 Dwarf &middot; 6 torments &middot; 40 favor', [['soul', 'soulpoints', 'Soul', '62 / 85', '73'], ['experience', 'experience', 'XP', '5025 / 6641', '76']]]);
             $this->php($tree, 'db_query("UPDATE accounts SET alive=1, hitpoints=63 WHERE acctid=?", true, [' . $player . ']);');
 

@@ -20,7 +20,7 @@ function resurrection_haunt_login(): string {
  */
 function resurrection_haunt_target(string $login): ?array {
     global $session;
-    $rows = db_query('SELECT acctid,login,name,level,hauntedby FROM ' . db_prefix('accounts') . ' WHERE login=? AND locked=0 AND acctid<>?', true,
+    $rows = db_query('SELECT acctid,login,name,level,race,hauntedby FROM ' . db_prefix('accounts') . ' WHERE login=? AND locked=0 AND acctid<>?', true,
         [$login, (int)$session['user']['acctid']]);
     return count($rows) === 1 ? $rows[0] : null;
 }
@@ -34,19 +34,6 @@ function resurrection_haunt_context(array $target): string {
     $state = ['haunt3', (string)$target['acctid'], (string)$target['login'], (string)$target['hauntedby']];
     foreach (['acctid','deathpower','level','alive','name'] as $key) $state[] = (string)$session['user'][$key];
     return hash('sha256', json_encode($state, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
-}
-
-/**
- * The protected POST form that haunts; its button reads like the 1.1.2 target link.
- * @param array<string, mixed> $target
- */
-function resurrection_haunt_form(array $target): void {
-    $url = 'graveyard.php?op=haunt3&name=' . rawurlencode((string)$target['login']);
-    addnav('', $url);
-    rawoutput("<form method='POST' action='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "'>" .
-        resurrection_action_fields('graveyard-haunt', resurrection_haunt_context($target)) . "<button type='submit' class='button'>");
-    output_notl('%s', sprintf_translate('Haunt %s`0 (%s favor)', $target['name'], RESURRECTION_HAUNT_COST));
-    rawoutput('</button></form>');
 }
 
 /** A haunt POST carries only the protected fields (graveyard.php's handle_event() always sets `i_am_a_hack`). */

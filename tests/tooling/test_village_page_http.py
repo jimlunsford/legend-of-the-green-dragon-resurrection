@@ -141,10 +141,13 @@ def bare(link):
 
 
 def anchors(markup):
-    """Every link: (address, key, whether it opens a popup, its words without the key's badge, its whole markup)."""
+    """Every link: (address, key, whether it opens a popup, its words without the key's badge, its whole markup). A press (Crazy
+    Audrey's tile, since maintenance task 64) is a form with a button in the link's place."""
     found = []
-    for whole, link, rest, words in re.findall(r'(<a\s([^>]*?href="[^"]*")([^>]*)>(.*?)</a>)', markup, re.S):
-        attributes = link + rest
+    for whole, _, link, rest, words, action, button, face in re.findall(
+            r'((<a\s([^>]*?href="[^"]*")([^>]*)>(.*?)</a>)|<form method="POST" action="([^"]*)" class="rz-navpress">.*?<button type="submit"([^>]*)>(.*?)</button></form>)', markup, re.S):
+        attributes = link + rest if link else f'href="{action}"{button}'
+        words = words or face
         key = re.search(r' accesskey="([^"]*)"', attributes)
         found.append((bare(re.search(r'href="([^"]*)"', attributes).group(1)), html.unescape(key.group(1)) if key else '', "target='_blank'" in attributes,
                       plain(re.sub(r'<span class="rz-key"[^>]*>.*?</span>|<small>.*?</small>', ' ', words)), whole))

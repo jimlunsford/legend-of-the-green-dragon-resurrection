@@ -4,6 +4,15 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 // addnews ready
 // mail ready
 
+/**
+ * increment_specialty(), its words kept out of the page and given back as HTML, closed (maintenance task 64: an event's answer
+ * has them among its own). The words are the specialty module's, in $colorcode with its names in their colors.
+ */
+function increment_specialty_words($colorcode): string {
+	require_once __DIR__ . '/village_map.php';
+	return resurrection_village_heard(static function () use ($colorcode): void { increment_specialty($colorcode); });
+}
+
 function increment_specialty($colorcode, $spec=false){
 	global $session;
 	if ($spec !== false) {

@@ -1054,6 +1054,13 @@ function module_collect_events($type, $allowinactive=false)
 	return modulehook("collect-events", $events);
 }
 
+/**
+ * Draw whether an event of a place is met, and which: 1 when one is, else 0. In the village, the gardens and the inn it runs
+ * here, on their page. With $defer, which a search in the forest or the graveyard and a trip on the road give inside their own
+ * transaction, only gold and a gem do, paid with the search (resurrection_event_find(), maintenance task 64); any other
+ * event is saved as the one that waits, and the search answers with a 303 to its place, whose GET runs it
+ * (resurrection_event_opens(); until then a page with "Continue encounter").
+ */
 function module_events($eventtype, $basechance, $baseLink = false, $defer = false) {
 	if ($baseLink === false){
 		global $PHP_SELF;
@@ -1074,17 +1081,23 @@ function module_events($eventtype, $basechance, $baseLink = false, $defer = fals
 			}
 			if ($chance > $sum && $chance <= $sum + $event['normchance']) {
 				$_POST['i_am_a_hack'] = 'true';
-				tlschema("events");
-				output("`^`c`bSomething Special!`c`b`0");
-				tlschema();
+				if (!$defer) {
+					tlschema("events");
+					output("`^`c`bSomething Special!`c`b`0");
+					tlschema();
+				}
 				$op = httpget('op');
 				httpset('op', "");
                 require_once 'lib/event_security.php';
+                if ($defer && resurrection_event_found($event['modulename']) && in_array($baseLink, RESURRECTION_EVENT_PLACES, true)) {
+                    resurrection_event_find($event['modulename'], $eventtype, $baseLink);
+                    httpset('op',$op);
+                    return 1;
+                }
                 if (resurrection_secured_event($event['modulename'])) resurrection_event_context($event['modulename'],$eventtype);
                 if ($defer) {
                     global $session;
                     $session['user']['specialinc']='module:'.$event['modulename'];
-                    addnav('Continue encounter',strtok($baseLink,'?'));
                     httpset('op',$op);
                     return 1;
                 }

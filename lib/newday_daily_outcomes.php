@@ -36,10 +36,12 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		output("Today's interest rate: `^0%% (The bank will not pay interest on accounts equal or greater than %s to retain solvency)`0.`n", getsetting("maxgoldforinterest", 100000));
 	}else{
 		output("Today's interest rate: `^%s%%`0 `n",($interestrate-1)*100);
+		// What the bank pays, rounded as it pays it (maintenance task 62; 1.1.2 cut the fraction off the line).
+		$paid = \Resurrection\Game\NewDayState::interest($session['user']['goldinbank'], $interestrate) - (int)$session['user']['goldinbank'];
 		if ($session['user']['goldinbank']>=0){
-			output("Gold earned from interest: `^%s`0.`n",(int)($session['user']['goldinbank']*($interestrate-1)));
+			output("Gold earned from interest: `^%s`0.`n",$paid);
 		}else{
-			output("Interest Accrued on Debt: `^%s`0 gold.`n",-(int)($session['user']['goldinbank']*($interestrate-1)));
+			output("Interest Accrued on Debt: `^%s`0 gold.`n",-$paid);
 		}
 	}
 

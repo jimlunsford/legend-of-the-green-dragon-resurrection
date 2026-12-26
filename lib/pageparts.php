@@ -606,7 +606,10 @@ function resurrection_made_last(callable $ready, callable $html): string {
 function resurrection_last_parts(): array {
 	global $output, $resurrection_battle, $resurrection_made_last;
 	if (empty($resurrection_made_last)) return array();
-	$page = (string)$output.implode("", array_filter(is_array($resurrection_battle) ? $resurrection_battle : array(), 'is_string'));
+	// The battle screen's words, and its buttons, each in its group (Maintenance task 62: the graveyard's forms).
+	$held = is_array($resurrection_battle) ? $resurrection_battle : array();
+	$page = (string)$output.implode("", array_filter($held, 'is_string'));
+	foreach (is_array($held['actions'] ?? null) ? $held['actions'] : array() as $buttons) $page .= implode("", $buttons);
 	$parts = array();
 	foreach ($resurrection_made_last as $number=>$part) {
 		if (strpos($page, "<!--rz-made-last-$number-->") !== false) $parts["<!--rz-made-last-$number-->"] = $part;
@@ -1543,7 +1546,8 @@ function resurrection_hold_key(string $key): void {
 /**
  * The page with its buttons' keys given out: each button that asks for one (resurrection_button_key()) and gets it says so
  * to a screen reader and has the key's badge, and the key is in the page's data (resurrection_nav_keys()). A key a link
- * has, or a button before it, is taken; one held for a button (resurrection_hold_key()) is not.
+ * has, or a button before it, is taken; one held for a button (resurrection_hold_key()) is not. A nav that is a press
+ * (resurrection_nav_press(), maintenance task 64) has its key, and its badge, already.
  */
 function resurrection_button_keys(string $html): string {
 	global $accesskeys, $quickkeys, $resurrection_pressed_keys, $resurrection_held_keys;
@@ -1557,6 +1561,7 @@ function resurrection_button_keys(string $html): string {
 	return (string)preg_replace_callback('/(<button\b[^>]*?) data-rz-key="([A-Z0-9*])"([^>]*>)/', static function (array $button) use (&$taken): string {
 		global $resurrection_pressed_keys;
 		list(, $before, $key, $after) = $button;
+		if (strpos($after, ' data-rz-nav') !== false) return $button[0];
 		if (isset($taken[$key])) return $before.$after;
 		$taken[$key] = true;
 		$resurrection_pressed_keys[] = $key;
@@ -1582,7 +1587,8 @@ function resurrection_template_part(string $name, array $values): string {
 /**
  * The page's hotkeys as data, in the order the navs were added: [key, "go", url] follows the link,
  * [key, "open", url] opens it in a new window, [key, "popup", url, name, features] opens it as popup() does; then
- * [key, "press"] presses the page's button that has it (Maintenance task 52). The key is
+ * [key, "press"] presses the page's button that has it (Maintenance task 52), a nav's among them when it is a press
+ * (Maintenance task 64). The key is
  * uppercase, as 1.1.2's script compared it; the URL is the link's own, without HTML escaping (Phase 5 task 6).
  *
  * @return list<list<string>>
@@ -1649,6 +1655,16 @@ function resurrection_charpanel_race($race){
 function resurrection_charpanel_percent($current, $max){
 	if ($max <= 0) return "0";
 	return resurrection_fill_percent($current / $max * 100);
+}
+
+/**
+ * A tile's words, so that none breaks and no tile grows (Maintenance task 63): where the longest is $from characters or
+ * more, a span whose class says how long, which the stylesheet makes small enough for the tile's width.
+ */
+function resurrection_charpanel_fit(string $words, int $from, string $class): string {
+	$longest = 0;
+	foreach (preg_split('/\s+/u', trim(strip_tags((string)full_sanitize($words)))) ?: array() as $word) $longest = max($longest, mb_strlen($word, 'UTF-8'));
+	return $longest < $from ? $words : '<span class="'.$class.' '.$class.'-'.min(16, $longest).'">'.$words.'`0</span>';
 }
 
 /** A percentage as the whole number of its fill class (resurrection_charpanel_percent()), 0 to 100. */
@@ -1797,7 +1813,9 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 	foreach ($tiles as $tile) {
 		list($section, $label, $value, $note) = $tile;
 		if (($v = $changed($section, $label)) !== null) { $value = $v; $note = ""; }
-		$tilestr .= templatereplace("stattile", array("icon"=>resurrection_icon_html($label), "label"=>translate_inline($label), "value"=>$value."`0", "note"=>$note."`0"));
+		// A long word, "Resurrected" or a figure in the millions, is made to fit its tile (Maintenance task 63).
+		$tilestr .= templatereplace("stattile", array("icon"=>resurrection_icon_html($label), "label"=>resurrection_charpanel_fit((string)translate_inline($label), 9, 'rz-tilename'),
+			"value"=>resurrection_charpanel_fit((string)$value, 8, 'rz-tileword')."`0", "note"=>$note."`0"));
 	}
 	$str .= templatereplace("stattiles", array("tiles"=>$tilestr));
 
@@ -2095,10 +2113,23 @@ function resurrection_wayout_menu($navs, $leave, $ad){
 		$title = templatereplace("wayout", array("link"=>$way['nav']['link'], "accesskey"=>$alone ? $way['nav']['accesskey'] : "",
 			"name"=>htmlspecialchars($name, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"),
 			"label"=>htmlspecialchars($label, ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8")));
+		if (($way['nav']['press'] ?? '') !== '') $title = resurrection_wayout_press($title, $way['nav'], $alone);
 		$rows .= "<div class=\"rz-navout\">".(count($leave) == 1 ? $head : "").$way['row']."</div>\n";
 	}
 	if ($alone) return array("", $title);
 	return array($navs.(count($leave) == 1 ? "" : $head).$rows, $title);
+}
+
+/**
+ * A way out that is a press (resurrection_nav_press(), maintenance task 65), beside the title: the template's own part with
+ * its link made a form with a button, as a row of the menu is (resurrection_nav_press_row()). The class on the form is what
+ * the stylesheet places it by, as it places a link. Its key stays with the menu's row where there is one.
+ *
+ * @param array<string, string> $made what private_addnav() left of the nav
+ */
+function resurrection_wayout_press(string $title, array $made, bool $alone): string {
+	if (!$alone) $made['accesskey'] = ' data-rz-nav'.resurrection_button_once();
+	return str_replace('class="rz-navpress"', 'class="rz-navpress rz-wayout-press"', resurrection_nav_press_row($title, $made));
 }
 
 /**

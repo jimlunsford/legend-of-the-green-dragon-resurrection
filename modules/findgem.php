@@ -31,8 +31,11 @@ function findgem_dohook($hookname,$args){
 function findgem_runevent($type,$link)
 {
 	global $session;
-	output("`^Fortune smiles on you and you find a `%gem`^!`0");
 	$session['user']['gems']++;
+	require_once("lib/event_view.php");
+	resurrection_event_ends((string)translate_inline("Something Special!", "events"), [
+		resurrection_dead_line("`^Fortune smiles on you and you find a `%gem`^!`0"),
+	]);
 	debuglog("found a gem in the dirt");
 }
 

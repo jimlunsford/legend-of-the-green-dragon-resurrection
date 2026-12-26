@@ -53,10 +53,22 @@ function resurrection_combat_context(array $specialty): string {
 }
 
 /**
+ * The player as the page saves them and the next request reads them (resurrection_forest_as_saved()), with the companions
+ * stored as the save stores them: a fight's context reads that column.
+ */
+function resurrection_combat_as_saved(): void {
+    global $session, $companions;
+    require_once __DIR__ . '/forest_combat.php';
+    resurrection_forest_as_saved();
+    $session['user']['companions'] = \Resurrection\Game\CompanionState::encode($companions);
+}
+
+/**
  * The special abilities' forms for a fight of $type (maintenance task 52: the name over what it costs, and the keys 1 to 4
  * in the order they stand): each posts to $url, by default the route's own page
  * (`$type.php?op=specialty`); a module's route names its own (the Cities road's, maintenance task 28), and its POST
- * uses the scope `$type-specialty`.
+ * uses the scope `$type-specialty`. They are made last, bound to the player as the page saves them (maintenance task 63),
+ * so that the first press works when a module changed the player as the page ended.
  */
 function resurrection_combat_forms(string $type = 'forest', ?string $url = null): void {
     global $session;
@@ -67,21 +79,37 @@ function resurrection_combat_forms(string $type = 'forest', ?string $url = null)
         'MP'=>[1=>'Regeneration',2=>'Earth Fist',3=>'Siphon Life',5=>'Lightning Aura'],
         'TS'=>[1=>'Insult',2=>'Poison Blade',3=>'Hidden Attack',5=>'Backstab'],
     ];
-    // Bind the committed-form state, after battle has serialized buffs/companions.
-    $context = $type === 'dragon' ? resurrection_dragon_context($specialty) : resurrection_combat_context($specialty);
     $url ??= $type . '.php?op=specialty'; addnav('',$url);
     // The battle screen's Special Abilities group says how many uses are left (Phase 5 task 10): "1 use left", else
     // "N uses left", each its own string to translate (Phase 6 task 32, F3).
     tlschema('battle');
     resurrection_battle_note('special', (int)$specialty['uses'] === 1 ? translate_inline('1 use left') : sprintf_translate('%s uses left', $specialty['uses']));
     tlschema();
+    $buttons = [];
     $key = 0;
     foreach ($labels[$session['user']['specialty']] as $level=>$label) {
         if ($specialty['skill'] < $level || $specialty['uses'] < $level) continue;
-        resurrection_battle_action('special', '<form method="POST" action="'.htmlspecialchars($url,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'">'.resurrection_action_fields($type.'-specialty',$context).
-            '<input type="hidden" name="level" value="'.$level.'"><button class="'.resurrection_button_class().'"'.resurrection_button_key((string)++$key).'>'.
-            resurrection_battle_ability((string)translate_inline($label), $level).'</button></form>');
+        $buttons[$level] = '<input type="hidden" name="level" value="'.$level.'"><button class="'.resurrection_button_class().'"'.resurrection_button_key((string)++$key).'>'.
+            resurrection_battle_ability((string)translate_inline($label), $level).'</button></form>';
     }
+    if ($buttons === []) return;
+    resurrection_battle_action('special', resurrection_made_last(static function (): void {}, static function () use ($type, $url, $buttons): string {
+        try {
+            // The committed-form state, after battle has serialized buffs and companions and the page's hooks have run.
+            resurrection_combat_as_saved();
+            $locked = resurrection_combat_specialty(false, $type);
+            $context = $type === 'dragon' ? resurrection_dragon_context($locked) : resurrection_combat_context($locked);
+        } catch (Throwable $error) {
+            // The rest of the page stands without them.
+            \Resurrection\Http\FailureLog::record($error);
+            return '';
+        }
+        $forms = '';
+        foreach ($buttons as $button) {
+            $forms .= '<form method="POST" action="'.htmlspecialchars($url,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'">'.resurrection_action_fields($type.'-specialty',$context).$button;
+        }
+        return $forms;
+    }));
 }
 
 /**

@@ -26,8 +26,9 @@
   - data-rz-close-window (a hidden marker): the popup closes itself (the translator tool after a save).
   - data-rz-mail-warnings='["login", ...]' on the mail form's warning: shown while the recipient (data-rz-mail-to)
     is one of those players.
-  - data-rz-points-left="N" on the dragon point form: the "points left to spend" counter (data-rz-points-target,
-    data-rz-points-text).
+  - data-rz-points-left="N" on the dragon point form: how many are left to place, said in the element of
+    data-rz-points-target (data-rz-points-text while some are left, -done when all N are placed, -over past N; %s is the
+    number).
   - data-rz-preview="name" on a text field: previewfield()'s live preview of the color codes and the characters left.
   - data-rz-copy="id" on a button (hidden in the markup): shown when the page loads; a click copies the value of the
     field with that id to the clipboard, and the button says data-rz-copied for a moment (Game Settings' web
@@ -464,13 +465,15 @@
 
     each('form[data-rz-points-left]', function (form) {
       var counter = byId(form.getAttribute('data-rz-points-target'));
-      var text = form.getAttribute('data-rz-points-text') || '';
+      var said = function (name, number) {
+        return String(form.getAttribute('data-rz-points-' + name) || '').replace('%s', String(number));
+      };
       var update = function () {
         var left = Number(form.getAttribute('data-rz-points-left')) || 0;
         Array.prototype.forEach.call(form.querySelectorAll('input[type=number]'), function (input) {
           left -= Number(input.value) || 0;
         });
-        if (counter) { counter.textContent = left + text; }
+        if (counter) { counter.textContent = left > 0 ? said('text', left) : (left === 0 ? said('done', 0) : said('over', -left)); }
       };
       form.addEventListener('input', update);
       form.addEventListener('reset', function () { setTimeout(update, 0); });

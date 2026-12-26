@@ -259,7 +259,9 @@ final class ModuleCertificationTest extends TestCase
             self::assertEquals(15,$GLOBALS['session']['user']['gems']);
             self::assertEquals(110,$GLOBALS['session']['user']['experience']);
             self::assertSame('',$GLOBALS['session']['user']['specialinc']);
-            self::assertStringContainsString('crushed under a ton of rock',$GLOBALS['output']);
+            // What it says is its answer since maintenance task 64, shown once the event is saved.
+            self::assertSame('Crushed Under a Ton of Rock',$GLOBALS['resurrection_event']['end']['headline']);
+            self::assertStringContainsString('crushed under a ton of rock',implode("\n",$GLOBALS['resurrection_event']['end']['lines']));
         } finally {
             mt_srand(); $_GET=[];
             set_module_setting('percentgoldloss',$goldLoss,'goldmine');
@@ -925,7 +927,7 @@ final class ModuleCertificationTest extends TestCase
     /**
      * A real Dragon kill for the fixture account, as dragon.php runs it: resurrection_dragon_complete() inside
      * resurrection_player_mutation(), with the session hydrated as lib/forcednavigation.php hydrates it. Returns the
-     * page's text. The news and debug log lines the kill writes are removed; haberdasher() puts the account back.
+     * words the kill gives the speech page. The news and debug log lines the kill writes are removed; haberdasher() puts the account back.
      */
     private static function dragonKill(int $id): string
     {
@@ -944,8 +946,12 @@ final class ModuleCertificationTest extends TestCase
         $debug = (int)(db_query('SELECT MAX(id) AS id FROM debuglog')[0]['id'] ?? 0);
         $GLOBALS['output'] = '';
         try {
-            resurrection_player_mutation(static function (): void { resurrection_dragon_complete(false); });
-            return trim(html_entity_decode(strip_tags((string)$GLOBALS['output']), ENT_QUOTES));
+            $kill = [];
+            resurrection_player_mutation(static function () use (&$kill): void { $kill = resurrection_dragon_complete(false); });
+            // The kill hands its words to the speech page (maintenance task 63): the tale, what the hooks printed and the rest.
+            $said = implode("\n", [...$kill['tale'], $kill['between'], ...$kill['woke'], $kill['heard'], ...$kill['lines'], $kill['granted']]);
+            self::assertStringContainsString('You wake up in the midst of some trees.', $said);
+            return trim(html_entity_decode(strip_tags($said), ENT_QUOTES));
         } finally {
             db_query('DELETE FROM news WHERE newsid>? AND accountid=?', true, [$news, $id]);
             db_query("DELETE FROM debuglog WHERE id>? AND actor=? AND message LIKE 'slew the dragon%'", true, [$debug, $id]);
@@ -1385,7 +1391,8 @@ final class ModuleCertificationTest extends TestCase
         self::assertSame('runmodule.php?module=cities&op=tavern', appendlink('runmodule.php?module=cities', 'op=tavern'));
         // A secured travel event runs on the road (resurrection_run_event()'s list of places).
         self::assertSame('runmodule.php?module=cities&', RESURRECTION_CITIES_ROAD);
-        self::assertStringContainsString('RESURRECTION_CITIES_ROAD],true)', (string)file_get_contents('lib/event_security.php'));
+        self::assertSame(['forest.php?', RESURRECTION_CITIES_ROAD], RESURRECTION_EVENT_PLACES);
+        self::assertStringContainsString('!in_array($baseLink,RESURRECTION_EVENT_PLACES,true)', (string)file_get_contents('lib/event_security.php'));
     }
 
     public function testCitiesFaqDropsOnlyTheLinesForSurfacesThisGameLacks(): void

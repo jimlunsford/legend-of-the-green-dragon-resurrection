@@ -456,6 +456,8 @@ function resurrection_day_reasons(string $turnstoday, int $turns, string $mount,
         if ($number === 0 && $label !== 'Base') continue;
         $words = RESURRECTION_DAY_REASONS[$label] ?? null;
         if ($label === 'Spirits' && abs($number) === 2 && $number === $spirits) $words = ['%s for very high spirits', '%s lost to very low spirits'];
+        // A resurrection's spirits are its own, -6, and its part is what coming back costs or gives (maintenance task 62).
+        if ($label === 'Spirits' && $spirits === -6) $words = ['%s for coming back', '%s lost to coming back'];
         $values = [number_format(abs($number))];
         if ($label === 'Mount') $values[] = $mount;
         if ($words === null) [$words, $values] = [['%s from %s', '%s lost to %s'], [...$values, $label]];

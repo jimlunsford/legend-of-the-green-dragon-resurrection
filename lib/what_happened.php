@@ -76,8 +76,9 @@ function resurrection_answer_opens(): void {
  *
  * @param list<array{0: string, 1: list<string>}> $parts
  * @param list<array{0: string, 1: string, 2: string}> $gains
+ * @param string $after HTML under the numbers (what you keep after the dragon, maintenance task 63)
  */
-function resurrection_answer_html(array $parts, array $gains = [], bool $lost = false): string {
+function resurrection_answer_html(array $parts, array $gains = [], bool $lost = false, string $after = ''): string {
     require_once __DIR__ . '/../src/Ui/Art.php';
     $html = '<section class="rz-answer' . ($lost ? ' rz-answer-lost' : '') . '" role="status">';
     foreach ($parts as [$headline, $lines]) {
@@ -87,14 +88,23 @@ function resurrection_answer_html(array $parts, array $gains = [], bool $lost = 
             $html .= $block ? '<div class="rz-answer-line">' . $line . '</div>' : '<p>' . $line . '</p>';
         }
     }
-    if ($gains !== []) {
-        $html .= '<ul class="rz-gains">';
-        foreach ($gains as [$name, $number, $words]) {
-            $icon = \Resurrection\Ui\Art::icon($name);
-            $html .= '<li>' . ($icon === null ? '' : '<img class="rz-gain-icon" src="' . htmlspecialchars($icon['src'], ENT_QUOTES, 'UTF-8') . '" alt="" width="28" height="28">')
-                . '<span class="rz-gain-text"><b class="rz-gain-number">' . resurrection_plain_text($number) . '</b> <span class="rz-gain-words">' . resurrection_plain_text($words) . '</span></span></li>';
-        }
-        $html .= '</ul>';
+    return $html . resurrection_gains_html($gains) . $after . '</section>';
+}
+
+/**
+ * What was gained or lost, side by side, each [icon, number, words], or nothing: the answer's numbers, and those a torment
+ * that was fled cost (Maintenance task 62).
+ *
+ * @param list<array{0: string, 1: string, 2: string}> $gains
+ */
+function resurrection_gains_html(array $gains): string {
+    require_once __DIR__ . '/../src/Ui/Art.php';
+    if ($gains === []) return '';
+    $html = '<ul class="rz-gains">';
+    foreach ($gains as [$name, $number, $words]) {
+        $icon = \Resurrection\Ui\Art::icon($name);
+        $html .= '<li>' . ($icon === null ? '' : '<img class="rz-gain-icon" src="' . htmlspecialchars($icon['src'], ENT_QUOTES, 'UTF-8') . '" alt="" width="28" height="28">')
+            . '<span class="rz-gain-text"><b class="rz-gain-number">' . resurrection_plain_text($number) . '</b> <span class="rz-gain-words">' . resurrection_plain_text($words) . '</span></span></li>';
     }
-    return $html . '</section>';
+    return $html . '</ul>';
 }
