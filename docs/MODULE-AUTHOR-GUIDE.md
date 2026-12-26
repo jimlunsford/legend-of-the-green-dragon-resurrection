@@ -114,6 +114,17 @@ answer them only while the Cities module is active, as they answer `validlocatio
 villages places; a module that adds a place should do the same. A mount or companion stored with a place no hook gives
 shows in the editors as available nowhere, with the place named, and a save keeps it until staff choose another.
 
+### Names in the character panel
+
+Since maintenance task 86:
+
+- `getcharstat()` gives a weapon's, an armor's, an animal's and the race's row (`"Equipment Info"`: `"Weapon"`, `"Armor"`,
+  `"Creature"`; `"Vital Info"`: `"Race"`) as the panel shows it, ready to print, and `getcharstats()` prints them so. Add to
+  such a row and write it back with `setcharstat()`, and the panel shows the result. So it does Multiple Cities' `"Home City"`.
+- A buff's name and a companion's name are text with color codes. The panel shows every character of them as typed, and
+  what they open ends with them. A companion's row in `"Companions"` is labelled with the name as shown, not as stored.
+- A row your module adds or changes is your own, printed as you write it.
+
 ### What a module no longer gets
 
 - **No install or upgrade on load.** 1.1.2's `injectmodule()` reinstalled a module whenever its file's date changed.

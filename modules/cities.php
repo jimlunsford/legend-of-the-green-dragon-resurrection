@@ -281,7 +281,7 @@ function cities_dohook($hookname,$args){
 	case "charstats":
 		if ($session['user']['alive']){
 			addcharstat("Personal Info");
-			addcharstat("Home City", get_module_pref("homecity"));
+			addcharstat("Home City", resurrection_charpanel_name(get_module_pref("homecity")));
 			$args = modulehook("count-travels", array('available'=>0,'used'=>0));
 			$free = max(0, $args['available'] - $args['used']);
 			// Under Home City, in the one card (Maintenance task 47; until then in a card of its own, Extra Info).

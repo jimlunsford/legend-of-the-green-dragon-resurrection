@@ -2185,3 +2185,14 @@ hints, in each module's namespace); the game's lines of story, talk and joke kee
 | The line about how you look | "%s7 ish alsho": a stray 7 after the name | The same | The 7 is gone | A fault of 1.1.2 | `test_tavern_pages_http.py` |
 | The same form sent twice | Not checked | The second was refused | The second gets the page the first one gave, with status 409 | As the other presses since task 58 | `test_tavern_pages_http.py` |
 | The leaving addresses by GET | The page that left | A page with one button, "Leave the tavern" | The tavern's own page, outside or in, with the way out on it; with a bet on the table, the question | A GET changes nothing | `test_tavern_pages_http.py` |
+
+### Maintenance task 86: names in the character panel
+
+The character panel's names (`docs/history/maintenance/MAINT86-20261226.md`). The version stays `1.2.0-dev`. No setting, hook,
+schema, row or upgrade step changes. With the names the game ships, the panel looks as it did: only the place where a color
+ends can differ.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| Bold or italics opened in a weapon's, an armor's or an animal's name and never closed | Ran on into the rows after it | The same | Ends with the name | A fault of 1.1.2 | `CharacterPanelTest.php` |
+| Each name in the panel: a weapon's, an armor's, an animal's, a buff's, a companion's, the race and the home city | Shown with its colors | The same | Shown the way the talk shows a name: its colors, bold and italics end with it, and every character shows as it was typed | One rule for every name | `CharacterPanelTest.php` |

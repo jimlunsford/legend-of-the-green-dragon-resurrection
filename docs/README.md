@@ -630,6 +630,8 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   old man's three games and the barman: the pages, what guards a wager and a payment, the comparison with the code before, the
   addresses, every line of 1.1.2's four modules and where it is read now, the numbers of the first screen, and the tests
   (2026-12-26).
+- [MAINT86-20261226.md](history/maintenance/MAINT86-20261226.md): maintenance task 86, names in the character panel: where
+  each of the seven names is shown, what a module reads, the comparison with the code before and the tests (2026-12-26).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

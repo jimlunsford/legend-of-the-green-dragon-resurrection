@@ -850,7 +850,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   each, as 1.1.2 wrote them; a companion's "172/180" stays on one line, and a long name wraps instead, task 47), then every row a module added to another section, or a new section, as label/value rows
   under that section's title, translated as `getcharstats()` translates them. A standard row a module changed in the
   `charstats` hook shows the module's value in its component (the bar keeps its fill); the components otherwise read
-  the account. Below `--breakpoint-stack` the panel stacks after the content and the navs; below `--breakpoint-phone`
+  the account, save the equipment rows, which show the rows `charstats()` filled, where each name ends with itself
+  (maintenance task 86). Below `--breakpoint-stack` the panel stacks after the content and the navs; below `--breakpoint-phone`
   its portrait is hidden (the phone header shows it) and its padding is `--space-panel-phone`.
   - **The dead.** Soulpoints replace hitpoints in the first bar (maximum level × 5 + 50, as 1.1.2), and the tiles are
     Torments, Spirits ("DEAD"), Psyche, Spirit, Favor and Gems: 1.1.2's meanings in the same components.
