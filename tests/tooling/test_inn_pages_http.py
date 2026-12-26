@@ -115,6 +115,9 @@ def menu(body):
         return []
     listed = re.sub(r'<div class="rz-navout">.*?</div>', '', found[0], flags=re.S)
     entries = []
+    # A press (Seth's song, since maintenance task 64) is a form with a button in the link's place: read as the link it was.
+    listed = re.sub(r'<form method="POST" action="([^"]+)" class="rz-navpress">.*?<button type="submit" class="rz-navitem nav"( accesskey="." aria-keyshortcuts=".")[^>]*>(.*?)</button></form>',
+                    r'<a href="\1"\2 class="rz-navitem nav" >\3</a>', listed, flags=re.S)
     for head, href, key, label in re.findall(r'<h2 class="rz-navhead">(.*?)</h2>|<a href="([^"]+)"\s*(?:accesskey="(.)" aria-keyshortcuts=".")?\s*class="rz-navitem nav"\s*[^>]*>.*?<span class="rz-navlabel">(.*?)</span></a>', listed, re.S):
         entries.append((plain(head), None, '') if head else (plain(label), re.sub(r'[?&]c=[0-9-]+\Z', '', html.unescape(href)), key))
     return entries

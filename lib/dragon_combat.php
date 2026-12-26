@@ -2,6 +2,7 @@
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 require_once __DIR__ . '/specialty_combat.php';
 require_once __DIR__ . '/dragon_outcomes.php';
+require_once __DIR__ . '/dragon_view.php';
 
 /** @param array{module:string,skill:int,uses:int}|null $specialty */
 function resurrection_dragon_context(?array $specialty = null): string {
@@ -9,8 +10,11 @@ function resurrection_dragon_context(?array $specialty = null): string {
     $combat = resurrection_combat_context($specialty ?? ['module'=>'','skill'=>0,'uses'=>0]);
     $state = [];
     // No authversion: it changes on every sign-in, and badnav.php replays a page kept before one after it (Phase 6 task 9).
+    // Read as text, as resurrection_combat_context() reads its own (maintenance task 63): a page that has just written a
+    // number (the forest's, with the cave; a fight's round) binds the same form as the next request, which reads it stored.
     foreach (['dragonkills','dragonpoints','slaydragon','gold','gems','experience','charm','age','race','specialmisc','superuser'] as $key) {
-        $state[$key] = $session['user'][$key];
+        $value = $session['user'][$key];
+        $state[$key] = is_array($value) ? $value : (string)$value;
     }
     return hash('sha256', json_encode([$combat,$state], JSON_THROW_ON_ERROR));
 }
@@ -32,26 +36,39 @@ function resurrection_dragon_authority(string $op): void {
     }
 }
 
-/** A Dragon form; a fight's action joins the battle screen's $group (Phase 5 task 10), the same form either way. */
+/**
+ * A Dragon form, made last and bound to the player as this page saves them (lib/dragon_view.php); a fight's action joins the
+ * battle screen's $group (Phase 5 task 10), the same form either way.
+ */
 function resurrection_dragon_form(string $op, string $label, string $extra = '', string $group = '', bool $primary = false): void {
     $url = 'dragon.php?op='.$op;
     addnav('', $url);
-    $html = '<form method="POST" action="'.$url.'">'.resurrection_action_fields('dragon-'.$op,resurrection_dragon_context()).
-        $extra.'<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label), ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8').'</button></form>';
-    if ($group === '') rawoutput($html); else resurrection_battle_action($group, $html);
+    $form = resurrection_dragon_made($url, 'dragon-'.$op, 'resurrection_dragon_saved_context', $extra,
+        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label), ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8').'</button>');
+    if ($group === '') rawoutput($form); else resurrection_battle_action($group, $form);
 }
 
-function resurrection_dragon_forms(): void {
+/**
+ * What follows a round or a page that shows the stored fight: her fall and its one way on, your loss and its two, or the
+ * fight's forms. Whether the fight goes on.
+ */
+function resurrection_dragon_forms(): bool {
     global $session;
     try {
         resurrection_dragon_authority('prologue1');
-        // The Dragon is slain: its epilogue form follows the battle screen.
+        // The Dragon is slain: the way on stands under the answer, and what a hook prints after it follows the screen.
+        resurrection_battle_next(resurrection_dragon_closer());
         resurrection_battle_close();
-        addnav('Continue','dragon.php?op=prologue1');
-        resurrection_dragon_form('prologue1','Continue');
-        return;
+        return false;
     } catch (DomainException) { /* Live combat is a different validated state. */ }
-    if (empty($session['user']['alive'])) { addnav('Daily news','news.php'); return; }
+    if (empty($session['user']['alive'])) {
+        resurrection_battle_next(resurrection_next_links([
+            ['shades.php', 'L', translate_inline('Go to the Land of the Shades'), translate_inline('Earn favor while you wait')],
+            ['news.php', 'D', translate_inline('Daily News'), ''],
+        ]));
+        resurrection_battle_close();
+        return false;
+    }
     resurrection_dragon_authority('fight');
     resurrection_dragon_form('fight','Fight','','main',true);
     if (getsetting('autofight',0)) {
@@ -65,6 +82,7 @@ function resurrection_dragon_forms(): void {
         resurrection_dragon_form('godmode','GOD MODE','','other');
         resurrection_dragon_form('restart','Restart encounter','','other');
     }
+    return true;
 }
 
 /** Round, terminal message/news and durable outcome are one player transaction. */
@@ -79,7 +97,6 @@ function resurrection_dragon_round(string $op, string $level, string $auto): voi
     if ($op === 'specialty') $_GET += ['skill'=>$session['user']['specialty'],'l'=>$level];
     if ($op === 'godmode') $_GET['skill'] = 'godmode';
     if ($auto !== '') $_GET['auto'] = $auto;
-    if ($op === 'run') output("The creature's tail blocks the only exit to its lair!");
     $GLOBALS['module_prefs'] = [];
     $victory = false; $defeat = false;
     require __DIR__ . '/../battle.php';
@@ -90,10 +107,15 @@ function resurrection_dragon_round(string $op, string $level, string $auto): voi
         // unlike Forest's mushroom recovery, restores health at completion.
         $session['user']['alive'] = $session['user']['hitpoints'] > 0;
         $flawless = $newenemies[0]['diddamage'] != 1;
-        output('`&With a mighty final blow, `@The Green Dragon`& lets out a tremendous bellow and falls at your feet, dead at last.');
+        // Her fall is the answer, as a win in the forest is (maintenance task 63).
+        resurrection_outcome_begin();
+        resurrection_outcome_heading(resurrection_dragon_fall_headline());
+        foreach (resurrection_dragon_fall_lines() as $line) output_notl('%s`n', $line);
+        resurrection_outcome_end([], false);
         addnews('`&%s has slain the hideous creature known as `@The Green Dragon`&.  All across the land, people rejoice!', $session['user']['name']);
         $session['user']['badguy'] = serialize(['dragonVictory'=>$flawless,'dragonkills'=>(int)$session['user']['dragonkills'],'dragonEncounter'=>$encounter]);
     } elseif ($defeat) {
+        $foe = (string)($newenemies[0]['creaturename'] ?? translate_inline("`@The Green Dragon`0"));
         $taunt = select_taunt_array();
         if ($session['user']['sex']) {
             addnews('`%%s`5 has been slain when she encountered `@The Green Dragon`5!!!  Her bones now litter the cave entrance, just like the bones of those who came before.`n%s',$session['user']['name'],$taunt);
@@ -101,13 +123,22 @@ function resurrection_dragon_round(string $op, string $level, string $auto): voi
             addnews('`%%s`5 has been slain when he encountered `@The Green Dragon`5!!!  His bones now litter the cave entrance, just like the bones of those who came before.`n%s',$session['user']['name'],$taunt);
         }
         debuglog("lost {$session['user']['gold']} gold when they were slain");
+        $gold = (int)$session['user']['gold'];
         $session['user']['alive'] = false;
         $session['user']['gold'] = 0;
         $session['user']['hitpoints'] = 0;
         $session['user']['badguy'] = '';
+        // Your loss is the answer, as a loss in the forest is (maintenance task 63): the gold lost as a number.
+        resurrection_outcome_begin();
+        resurrection_outcome_heading(sprintf_translate('You Have Been Slain by %s', $foe));
         output('`b`&You have been slain by `@The Green Dragon`&!!!`n');
+        // The bold 1.1.2 opened and never closed ends with its line.
+        output_notl('`b`0');
         output('`4All gold on hand has been lost!`n');
         output('You may begin fighting again tomorrow.');
+        // The time the page's footer shows (resurrection_newday_text()).
+        output("That's in %sh %sm.", ...resurrection_newday_left());
+        resurrection_outcome_end($gold > 0 ? [['gold', "\u{2212}".number_format($gold), translate_inline('gold')]] : [], true);
     } else {
         // As the Forest, Training, Graveyard and PvP rounds: the state battle.php wrote must pass before it is committed.
         resurrection_dragon_authority('fight');
@@ -133,6 +164,22 @@ function resurrection_dragon_way(): ?array {
     return null;
 }
 
+/**
+ * Spend a Dragon form's one-use token, as resurrection_consume_action() does for a fight's form: the same checks in the same
+ * order, the same page for a form sent twice, and the same 409, with the way back to where the form stood (maintenance task
+ * 63: a press refused at the cave's inside led to the village).
+ */
+function resurrection_dragon_consume(string $op, string $context): void {
+    resurrection_require_post();
+    resurrection_fight_form_again();
+    try {
+        \Resurrection\Security\ActionToken::consume($_SESSION, 'dragon-'.$op, $context, $_POST['action_token'] ?? null);
+    } catch (DomainException) {
+        resurrection_refuse_action(409, 'Expired or repeated action.', resurrection_dragon_way());
+    }
+    resurrection_fight_form_used((string)$_POST['action_token']);
+}
+
 /** A Dragon refusal in the game's frame (Phase 6 task 27): the same status and message, with the way out. */
 function resurrection_dragon_refuse(int $status, string $message): never {
     resurrection_refuse_page($status, $message, 'The Green Dragon!', $message, resurrection_dragon_way());
@@ -149,27 +196,24 @@ function resurrection_dragon_controller(): void {
         resurrection_dragon_authority($op);
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
             if ($op === 'begin') {
-                if (empty($_GET['nointro'])) {
-                    output('`$Fighting down every urge to flee, you cautiously enter the cave entrance, intent on catching the great green dragon sleeping, so that you might slay it with a minimum of pain.');
-                    output('Sadly, this is not to be the case, for as you round a corner within the cave you discover the great beast sitting on its haunches on a huge pile of gold, picking its teeth with a rib.');
-                }
+                if (empty($_GET['nointro'])) rawoutput(resurrection_dragon_inside());
                 resurrection_dragon_form('begin','Confront the Green Dragon');
+            } elseif ($op === 'prologue1') {
+                resurrection_dragon_fall_page();
             } else {
                 if ($op === 'specialty') resurrection_combat_specialty(false,'dragon');
                 // The stored fight's fighters (maintenance task 52: until then its page showed the player's card alone).
-                if ($op !== 'prologue1') {
-                    require_once __DIR__ . '/extended-battle.php';
-                    $state = \Resurrection\Game\DragonCombatState::read($session['user']['badguy']);
-                    $GLOBALS['options'] = $state['options'];
-                    show_enemies($state['enemies']);
-                }
-                resurrection_dragon_forms();
+                require_once __DIR__ . '/extended-battle.php';
+                $state = \Resurrection\Game\DragonCombatState::read($session['user']['badguy']);
+                $GLOBALS['options'] = $state['options'];
+                show_enemies($state['enemies']);
+                if (resurrection_dragon_forms()) resurrection_dragon_after(false);
             }
             return;
         }
         $specialty = $op === 'specialty' ? resurrection_combat_specialty(false,'dragon') : null;
         $context = resurrection_dragon_context($specialty);
-        resurrection_consume_action('dragon-'.$op,$context,true);
+        resurrection_dragon_consume($op,$context);
         $allowed = ['csrf_token','action_token'];
         if ($op === 'specialty') $allowed[] = 'level';
         if ($op === 'fight') $allowed[] = 'auto';
@@ -178,7 +222,8 @@ function resurrection_dragon_controller(): void {
         if ($op === 'specialty' && $level === '') throw new InvalidArgumentException();
         $auto = $op === 'fight' ? \Resurrection\Http\Input::choice($_POST,'auto',['','five','ten','full'],'') : '';
         if ($auto !== '' && (!getsetting('autofight',0) || ($auto === 'full' && !getsetting('autofightfull',0)))) throw new DomainException();
-        resurrection_player_mutation(function () use ($op,$level,$auto,$context) {
+        $kill = [];
+        resurrection_player_mutation(function () use ($op,$level,$auto,$context,&$kill) {
             global $session;
             resurrection_dragon_authority($op);
             $locked = $op === 'specialty' ? resurrection_combat_specialty(true,'dragon') : null;
@@ -186,11 +231,17 @@ function resurrection_dragon_controller(): void {
                 ($locked['skill'] < (int)$level || $locked['uses'] < (int)$level))) throw new DomainException();
             if ($op === 'prologue1') {
                 $outcome = \Resurrection\Game\DragonCombatState::victory($session['user']['badguy'],(int)$session['user']['dragonkills']);
-                resurrection_dragon_complete($outcome['dragonVictory']);
+                $kill = resurrection_dragon_complete($outcome['dragonVictory']);
                 restore_buff_fields();
             } else resurrection_dragon_round($op,$level,$auto);
         });
-        if ($op !== 'prologue1') resurrection_dragon_forms();
+        if ($op === 'prologue1') resurrection_dragon_speech_page($kill);
+        else {
+            // The first page of a fight begun tells the cave's inside, under the round.
+            $begun = in_array($op,['begin','restart'],true);
+            if (resurrection_dragon_forms()) resurrection_dragon_after($begun);
+            elseif ($begun) { resurrection_battle_close(); rawoutput(resurrection_dragon_inside()); }
+        }
     } catch (InvalidArgumentException) { resurrection_dragon_refuse(400, 'Invalid Dragon action.'); }
     catch (DomainException) { resurrection_dragon_refuse(409, 'Dragon state changed or is unavailable. Nothing was changed.'); }
     catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); resurrection_dragon_refuse(500, 'Dragon action was not completed. Nothing was changed.'); }

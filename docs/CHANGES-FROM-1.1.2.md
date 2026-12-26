@@ -2065,3 +2065,123 @@ changes. Every code, its class and its color are what they were.
 | A mark in front of a letter that is no code | Both shown; a letter was one byte, in ISO-8859-1 | Both shown, whole, however many bytes the letter has in UTF-8 | The game's texts are UTF-8 | `TextLettersTest`, `test_text_letters_http.py` |
 | A mark at the end of a text | Shown as a mark | The same | As in 1.1.2 | `TextLettersTest`, `test_text_letters_http.py` |
 | A text shown without its codes | A mark and the character after it taken out | The same, a letter whole | As above | `TextLettersTest` |
+
+### Maintenance task 62: the dead
+
+The Shades, the graveyard, torments, the mausoleum, haunting and early resurrection
+(`docs/history/maintenance/MAINT62-20261225.md`). The version stays `1.2.0-dev`. No setting, schema, row or upgrade step
+changes. What a torment pays, costs and rolls, the soul's price, haunting's odds, news and letter, what resurrection gives
+and takes, and the debug log are as before: 868 presses with the same dice leave the same account, news, mail and log as
+the code before this task. A host with a translation of its own has new texts to translate; the game's lines keep their
+strings, but for the new day's lines that a resurrection now shares with an ordinary new day.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The Shades | The story and the talk; "Log out", "The Graveyard", "Return to the news" and the F.A.Q. in the menu | The same in the new frame | When you wake, your favor and how far to 100, "Go to the Graveyard" with your torments, "Daily News", "List Warriors", the story, the talk, then "New Player Help" and "Log Out"; a player has no menu | Jim's decision of 2026-12-22, as drawn | `test_dead_pages_http.py`, `tests/browser/dead.py` |
+| The graveyard | The story; "Look for Something to Torment", "List Warriors", "Return to the Shades" and "Enter the Mausoleum" in the menu | The same, the search also a small button over the story | The search in gold with your torments, the favor bar, "Enter the Mausoleum", then the story; with no torments the game's line in the search's place, with when the next day begins; no "List Warriors" | As drawn; the list is in the Shades | `test_dead_pages_http.py`, `test_web_application.py` |
+| A torment's buttons | "Torment" and "Flee" were its names for the fight's two moves to the dead | "Fight" and "Run" | "Torment" and "Flee", keys F and R | As drawn | `test_dead_pages_http.py`, `BattleCommentaryRenderTest.php` |
+| A won, lost or fled torment | The result under the fight; after a win or a loss the graveyard's menu | The same, under "Victory" or "Defeat" | As the forest's: who fell in the headline, the words whole, favor as a number, then where to go on; the graveyard's story does not follow a win or a loss | As the forest has it (task 53) | `test_dead_pages_http.py`, `test_fight_page_http.py` |
+| The mausoleum | The marble chamber; questioning Ramius, then restoring or haunting on their own pages, resurrection from a question | The same | One page: his answer to your worth, your favor, "Restore Your Soul", "Haunt a Foe" and "Resurrection" with what each costs, what you lack in gray; then his greeting and the chamber | Jim's decision of 2026-12-22, as drawn | `test_dead_pages_http.py`, `test_web_application.py` |
+| Question, restore and resurrection by address | A page each | The same, the question without the graveyard's header hook | All show the mausoleum, which sobers the dead as entering it does | One page | `test_dead_pages_http.py`, `test_web_application.py` |
+| Haunting | A box, a table of names, a link that haunted | A box, a table, a page with one button | "Haunt a Foe": your typed name kept, who was found as rows each with "Haunt", one press; a haunted one has no button | Jim's decision of 2026-12-22, as drawn | `test_dead_pages_http.py` |
+| After a haunting | The game's line under "The Mausoleum" | The same | "You Haunted Yeoman Corwin" or "The Haunting Failed", the game's words, the favor as a number, "Haunt Someone Else" and "The Mausoleum" | Jim's decision of 2026-12-23 | `test_dead_pages_http.py` |
+| Resurrection | "Continue", then a new day | A page of the ritual with "Continue (100 favor)", then the new day | One press on the mausoleum; "Resurrected!" shows the new day, then the ritual's words and the day's other lines | As drawn | `test_dead_pages_http.py`, `test_web_application.py` |
+| Why the new day's forest fights are fewer | No list | No list | "6 lost to coming back" (not "to low spirits") | The loss is the resurrection's | `test_dead_pages_http.py` |
+| The bank's line with a fraction of interest | The interest cut down to whole gold, shown after | Sometimes one gold less than what was paid | What was paid | A fault of the port; payment does not change | `test_dead_pages_http.py` |
+| A press the game refuses on these pages | None checked | "Expired or repeated action." and the Shades | The same status and nothing changes; the way back is the graveyard or the mausoleum, with the game's line where it says why | As the other presses since task 58 | `test_dead_pages_http.py`, `test_web_application.py` |
+| A module that changes the player as a page ends | No check | The first press of each form on the page was refused | The press is taken: every form is made last and bound to the player as the page saves them | A fault of the port | `test_dead_pages_http.py` |
+| A form sent twice | A haunting or a restoration could run twice | The second was refused | The second gets the page the first one gave | As the other presses since task 58 | `test_dead_pages_http.py` |
+| News and the warriors' list, dead | "Land of Shades" in the news' menu; "Return to the Graveyard" on the list | The same | "The Shades" also beside the news' title; the list leads back to the Shades | The way back to where you came from | `test_dead_pages_http.py`, `test_player_pages_http.py` |
+
+### Maintenance task 63: the Green Dragon and dragon points
+
+The cave, the fight's forms, her fall, yours, what she says and the dragon points
+(`docs/history/maintenance/MAINT63-20261226.md`). The version stays `1.2.0-dev`. No setting, schema, row or upgrade step
+changes. Her strength and rolls, what a kill keeps, takes and gives, the titles, the news, the debug log and what each
+point does are as before: in a comparison with the code before this task, 300 days with the same dice left the same
+account, news and debug log, but that a day which was due when the points were spent now begins with that press, as it
+does after a race since task 51. A host with a translation of its own has new texts to translate; the game's lines of
+story keep their strings.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The cave | The story; "Enter the cave" and "Run away like a baby" in the menu | The same, with "The Forest" and "Return to the village" too | The story, then "Enter the Cave" and "Run Away Like a Baby" with "1 charm", one press each, keys E and R; no other way out | Jim's decision of 2026-12-22, as drawn; 1.1.2 had no other way out | `test_dragon_pages_http.py`, `tests/browser/dragon.py` |
+| The cave's two addresses by GET | The fight began; the flight was made | A page with one button each | The same pages | A refused press, a new sign-in and an old link lead there | `test_dragon_pages_http.py`, `test_web_application.py` |
+| The fight's first page | The story of the cave's inside over the fight | On the page that asked before the fight | Under the round of a fight begun, whole | As drawn | `test_dragon_pages_http.py` |
+| "The creature's tail blocks the only exit to its lair!" | Shown by an address typed by hand | The same | Last on every page of the fight | As drawn; a fight still has no way out | `test_dragon_pages_http.py` |
+| Her fall | Her final blow under the fight, "Continue" in the menu | The same under "Victory", with a "Continue" button too | "You Have Slain the Green Dragon!", her final blow, "All across the land, people rejoice!", one button "Go Closer", key C; the same by GET | As the forest has it since task 53 | `test_dragon_pages_http.py`, `test_fight_page_http.py` |
+| Your fall | "You have been slain by The Green Dragon!!!", two lines, "Daily news" in the menu | The same under "Defeat" | "You Have Been Slain by The Green Dragon", the same two lines, the gold lost as a number, when the next day begins, "Go to the Land of the Shades" and "Daily News" | As the forest has it since task 53 | `test_dragon_pages_http.py` |
+| What she says | "Victory!", the tale in one run, "It is a new day" in the menu | The same | "Victory!" as the title, the tale in paragraphs in the text color, "You Are Now Known as" your new name, the kill's gifts as numbers, what you keep, and "It Is a New Day", key I; no menu | Jim's decision of 2026-12-22, as drawn | `test_dragon_pages_http.py` |
+| One dragon point | The old sentences; each kind a link in the menu; a table of points spent | Each kind a button, and the table | A row for each kind with what it changes and how often you chose it, "Choose" on each, one press | Jim's decision of 2026-12-22, as drawn | `test_dragon_pages_http.py`, `test_new_day_http.py` |
+| Several dragon points | A number for each kind, "Spend", a script's counter, "Reset" in the menu | The same, with "Reset" as a button | The same rows with a number each, "Spend N Points" and how many are left to place; no "Reset" | As drawn | `test_dragon_pages_http.py`, `tests/browser/dragon.py` |
+| A total that does not add up | The form again | The new day's refused page | The same form, filled in as it was sent, with what is wrong on top; status 400, nothing changed | As drawn | `test_dragon_pages_http.py`, `test_web_application.py` |
+| After the points are spent | The next question of the new day | A page with "Your Dragon Points have been allocated permanently." and "Continue" | The next question, the day or the ritual at once, with that line on top | As after a race or a specialty since task 51 | `test_new_day_http.py`, `test_web_application.py` |
+| The same points form sent twice | Not checked | The second was refused | The second gets the page the first one gave | As the other presses since task 58 | `test_dragon_pages_http.py` |
+| A module that changes the player as a page ends | No check | The first press on an ability was refused, in the forest, on the road and on the Green Dragon; so was the first press on her forms and the points | The press is taken: these forms are made last and bound to the player as the page saves them | A fault of the port | `test_dragon_pages_http.py` |
+| The game's words after a haunting, a restoration and a flight from a torment | In the text color | Gray partway, or gray whole | In the text color | A fault of the port | `test_dragon_pages_http.py` |
+| "Resurrected" in the character panel | Not broken | Broken inside the word at some widths | No word in a tile breaks | A fault of the port | `test_dragon_pages_http.py`, `tests/browser/dragon.py` |
+| The ritual's page by address | A link to go on | The same, with no way back | "The Graveyard" also beside its title | A way back | `test_dragon_pages_http.py` |
+
+### Maintenance task 64: events in the forest, the outhouses and Seth's song
+
+How a search opens an event, each event's page and how it ends, the outhouses, Crazy Audrey in the village and Seth's song
+(`docs/history/maintenance/MAINT64-20261226.md`). The version stays `1.2.0-dev`. No setting, schema, row or upgrade step
+changes. The chances, the rolls and their order, what each brings and costs, the news, the debug log, the buff and the
+modules' preferences are as before: in a comparison with the code before this task, 1,977 searches, trips, visits and songs with the
+same dice left the same account, preferences, news and debug log, but for the two that no longer go under zero, below. A host with a
+translation of its own has new texts to translate (the titles, the headlines, the buttons and the hints, in each module's namespace,
+and `events` for the numbers' words); the game's lines of story, talk and song keep their strings.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A search that meets an event | The event's story on the search's page, under "Something Special!" | "Something Special!" and a link, "Continue encounter"; then "Continue this encounter?" with one button | The event opens by itself, on a page with its own title and without that line; a host's own event and the Dark Horse open by themselves too, with it | Jim's decision of 2026-12-22, as drawn; the two pages had come with the event's token | `test_event_pages_http.py`, `test_forest_page_http.py` |
+| Gold and a gem | Found on the search's page | Three presses | Found and paid by the search itself, as the answer over the next search | As 1.1.2 had it | `test_event_pages_http.py` |
+| An event's choices | Links in the menu | Links in the menu, each to "Continue this encounter?" with one button | Two buttons under the story, one press each, with keys; on a phone where Fight and Run stand | Jim's decision of 2026-12-22, as drawn | `test_event_pages_http.py`, `tests/browser/events.py` |
+| The choices' words | "Give her a gem", "Don't give her a gem", "Mine for gold and gems", "Return to the forest", "Play", "Run away from Crazy Audrey" | The same | "Give Her a Gem" over "You have 5", "Don't Give Her a Gem", "Mine for Gold" over "Takes 1 forest fight", "Back to the Forest", "Play Her Game", "Run Away" | As drawn | `test_event_pages_http.py` |
+| How an event ends | Its lines in their colors, over the forest's menu | The same, over the searches, with a menu | An answer: a headline, the event's lines in the text color, what changed as large numbers, red where something was lost; the searches; the healer and the outhouse as quiet links | Jim's decision of 2026-12-22, and the headlines of 2026-12-26 | `test_event_pages_http.py` |
+| The stream's two bad ends, the cave-in and Audrey's three thumps | One run of lines | The same | The ending's own lines in the answer, the long tale whole under the searches | As drawn; the next search is on the first screen | `test_event_pages_http.py` |
+| Audrey's three baskets | Named in the text | The same | Three pictures with the colors' names over the answer too | Jim's decision of 2026-12-26 | `test_event_pages_http.py`, `test_art.py` |
+| A death by the stream or in the mine | "Daily News" in the menu | The same | "Go to the Land of the Shades" and "Daily News", and when the next day begins | As a lost fight has since task 53 | `test_event_pages_http.py` |
+| The fairy with no gem, and no forest fights left | A forest fight under zero | An error page, "Event could not be completed.", and she waited still | The red dust with no forest fight lost | A count under zero cannot be saved | `test_event_pages_http.py` |
+| An event's address with no event waiting | A page with no words | The same, and "Your Navs Are Corrupted" after it | The forest, or the road | No dead ends | `test_event_pages_http.py` |
+| The outhouses | A menu: "Private Toilet: (5 gold)", "Public Toilet: (free)", "Hold it" | The same, each to a page with one button | Two rows with their price and one press each, how short a purse is, "Wash your hands after. It pays."; "The Forest" beside the title in place of "Hold it" | Jim's decision of 2026-12-22, as drawn | `test_event_pages_http.py` |
+| Inside and after | "Wash your hands" and "Leave" in the menu | The same, each to a page with one button | "Wash Your Hands" and "Leave", one press each; the answer and the searches | As drawn | `test_event_pages_http.py`, `test_web_application.py` |
+| The gold gone before the private toilet's button | "You reach into your pocket and find that your gold has vanished! Dejected, you return to the forest." | "Outhouse action rejected." | 1.1.2's words again, and nothing is used | They are the game's | `test_event_pages_http.py`, `test_web_application.py` |
+| Petting Audrey's kittens | The press was the village's link | The link, then "Confirm your visit" with a button | The tile on the map is the press again; the answer says what it cost and what the buff gives; "Look at Her Baskets" | Jim's decision of 2026-12-22, as drawn | `test_event_pages_http.py`, `test_village_page_http.py` |
+| Her page's title | "Crazy Audrey's Zoo" for the petting, "Crazy Audrey" for the rest | "Crazy Audrey" | As 1.1.2 had it | It is the game's | `test_event_pages_http.py` |
+| Too little gold for her | "Not having 5 gold, you wander sadly away." | "This visit is unavailable." | 1.1.2's words again | They are the game's | `test_event_pages_http.py`, `test_web_application.py` |
+| Seth's song | The press was the inn's link; the page violet, his song yellow | The link, then a page with one button; the same colors | The row in the menu is the press again; the page is titled "Seth the Bard"; the song in italics, the rest in the text color; what it did as numbers; how often he sings | Jim's decision of 2026-12-22, as drawn; the violet was hard to read | `test_event_pages_http.py`, `test_inn_pages_http.py` |
+| The song about how ugly you are, with no charm | "If you had any charm, you'd have been offended, instead, Seth breaks a lute string.", and the charm under zero | An error page | 1.1.2's words, and the charm stays at zero | A count under zero cannot be saved | `test_event_pages_http.py` |
+| The fish with no eyes, where the host's setting gives no gem | "you turn to go back to the inn", then "you notice 0 gems" | The same | The first alone | Only the first is true | `test_event_pages_http.py` |
+| A press sent twice | Not checked | The second was refused | The second gets the page the first one gave | As the other presses since task 58 | `test_event_pages_http.py` |
+| A menu row that is a press | None: a link did it | None | `resurrection_nav_press()`, for the game and for modules | Seth's row and Audrey's tile need it | `NavigationTest.php`, `test_event_pages_http.py`, `docs/MODULE-AUTHOR-GUIDE.md` |
+
+### Maintenance task 65: the Dark Horse and its games
+
+The Dark Horse Tavern, the old man, dice, stones and five sixes, and the barman
+(`docs/history/maintenance/MAINT65-20261226.md`). The version stays `1.2.0-dev`. No setting, schema, row or upgrade step
+changes. The chances, the rolls and their order, the stakes, the payouts, the price of a name, the day's count, the pot, the
+news and the debug log are as before: in a comparison with the code before this task, 590 games, questions, visits
+and continued games with the same dice left the same account, wager, settings, preferences, news and debug log. A host with a
+translation of its own has new texts to translate (the titles, the doors, the rows, the buttons, the headlines and the
+hints, in each module's namespace); the game's lines of story, talk and joke keep their strings.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The tavern's pages | Story in color in a gray block under the tavern's name | The same, under "Something Special!", with the choices in the menu | The tavern's name as the title, the story in the text color, no gray block and no second name; each page inside has its own title | Jim's decision of 2026-12-22, as drawn | `test_tavern_pages_http.py` |
+| Outside | "Enter the tavern", "Leave this place" | The same, each to a page with one button for leaving | "Enter the Tavern", a link, and "Leave This Place", one press | As drawn | `test_tavern_pages_http.py` |
+| The room | A menu: "Talk to the old man", "Talk to the bartender", "Examine the tables", "Exit the tavern" | The same | Four doors in the page, a line each; "The Forest" (on the road, "The Road") beside the title, one press | As drawn | `test_tavern_pages_http.py`, `tests/browser/tavern.py` |
+| Riding in | A link | A link to a page with one button | The link in the menu is the press; its address by GET keeps the question | As 1.1.2 had it, one press | `test_tavern_pages_http.py`, `test_web_application.py` |
+| The old man's games | "Play Dice Game", "Play Stones Game", "Play Sixes Dice Game" in the menu | The same | A row each with what it is and what it costs, then the story; a host's game gets a row too | As drawn | `test_tavern_pages_http.py` |
+| A bet on the table | Another game took over the stored state, or the gold | A page that asked before leaving; another game refused | One question, "Back to the Game" or "Walk Away" over what is lost, for leaving and for another game | No dead ends | `test_tavern_pages_http.py`, `test_web_application.py` |
+| The bet | A box and "Bet" | A box and "Bet" | "Your Bet" with what you have, number keys; a bet he cannot take is answered on the game's page with the box and what was typed (status 400); no gold, his words in the box's place | As drawn | `test_tavern_pages_http.py` |
+| Dice | Links "Keep" and "Pass"; the old man's rolls on a page of their own | A form with the same words | Two dice, the stake, "Keep the 4" and "Roll Again"; at the end both dice, the answer with the number, the next bet, then 1.1.2's lines of his rolls | As drawn | `test_tavern_pages_http.py` |
+| Stones | "Like Pair" or "Unlike Pair", then "Bet", then "Continue" for each pair, then the result | "Like Pair" or "Unlike Pair", then "Bet" with the first pair, "Draw" for each, "Settle" | One press picks the side, bets and draws the first pair; "Draw the Next Pair"; the last pair ends the game | Jim's decision of 2026-12-22 | `test_tavern_pages_http.py`, `test_web_application.py` |
+| A side chosen with no bet | Stored | Stored as a wager with no gold | Not stored; one stored before counts as no game | It holds no gold | `test_tavern_pages_http.py` |
+| Five sixes | A menu to "Roll the Dice", then the roll | The same | The pot large and one button over the price; after a roll five dice and the answer; the title "Five Sixes" | As drawn | `test_tavern_pages_http.py` |
+| A purse short of five sixes, or the day's rolls used up | His two lines | "Invalid or unavailable roll." on a refusal page | His two lines again, on the game's page, with how short you are (status 400) | They are the game's | `test_tavern_pages_http.py`, `test_web_application.py` |
+| The barman | "Learn about my enemies", "Learn about colors", "Search" and a table of names that are links | The same, with a page of one button before the answer | His greeting over a box and "Find"; each found player a row with "Ask" over "100 gold", one press; the answer as a portrait and six tiles; "Learn About Colors" as its own page | Jim's decision of 2026-12-22, as drawn | `test_tavern_pages_http.py` |
+| Accented names in the barman's search | Matched by bytes, so an accented letter was not found | The same | Split by letters, as the bank's search; `%` and `_` are letters | A fault of 1.1.2 | `test_tavern_pages_http.py` |
+| The line about how you look | "%s7 ish alsho": a stray 7 after the name | The same | The 7 is gone | A fault of 1.1.2 | `test_tavern_pages_http.py` |
+| The same form sent twice | Not checked | The second was refused | The second gets the page the first one gave, with status 409 | As the other presses since task 58 | `test_tavern_pages_http.py` |
+| The leaving addresses by GET | The page that left | A page with one button, "Leave the tavern" | The tavern's own page, outside or in, with the way out on it; with a bet on the table, the question | A GET changes nothing | `test_tavern_pages_http.py` |

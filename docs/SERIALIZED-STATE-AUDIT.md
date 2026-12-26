@@ -106,7 +106,7 @@ Each remaining site is listed below. A writer never instantiates an object by it
 
 - `ScalarStateTest`: scalar/nested-array compatibility; malformed, trailing, oversized, deep, cyclic and malicious object payloads; wakeup probes do not execute.
 - `StonesGameTest`: deterministic completed win, loss/tie, finite draw progression, invalid actions/bets, settlement replay and scope/context/CSRF intent validation.
-- `test_create_login_rotate_render_logout`: real Stones choose/bet/draw/settle forms, duplicate submissions, malformed serialized state and normal return navigation.
+- `test_create_login_rotate_render_logout`: real Stones bet, draw and settle forms (since maintenance task 65 the side goes with the bet), duplicate submissions, malformed serialized state and normal return navigation.
 - `PlayerMutationTest`: account and related DML rollback together, successful retry and rejection of stale account hydration. This is not a guarantee for DDL or external effects.
 - Compatibility reads returning `false` do not confer exact field-level validation. Buff/companion, combat, mount, translated mail/MOTD, preferences and administrative schemas remain merge work. User/editor-controlled values still require typed inputs, bound SQL and context-specific output.
 - `lib/http.php::postparse()` still serializes array fields while building escaped SQL. It must not be treated as the approved boundary for an unreviewed editor.
@@ -590,7 +590,7 @@ second gives where it is now.
 | `lib/newday_daily.php:60` | `:60` | mounts | CLOSED | `BuffState::mount()`, New Day's 409 |
 | `lib/newday_daily.php:64` | `:63` | mounts | CLOSED | Hash input, same bytes as `:60` |
 | `lib/newday_daily_outcomes.php:76` | `:76` | mounts | CLOSED | Checked at `newday_daily.php:60` in the same transaction; applied through `apply_buff()`, which runs the buff schema |
-| `lib/ramius_outcomes.php:76` | `:76` | mounts | CLOSED | Checked under lock as before; applied through `apply_buff()` |
+| `lib/ramius_outcomes.php:76` | `:86` | mounts | CLOSED | Checked under lock as before; applied through `apply_buff()` |
 | `lib/stables_authority.php:34` | `:38` | mounts | CLOSED | `BuffState::mount()`; a refused buff stops the purchase or feed with 500 before anything is charged (HTTP test) |
 | `mounts.php:234` | `:237` | mounts | CLOSED | Editor display: a buff `BuffState::mount()` refuses is shown empty for repair; display only |
 

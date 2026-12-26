@@ -25,7 +25,9 @@ approved by Jim on 2026-12-22 (maintenance task 56), marked the same way. The sh
 the question before a sale or a trade and the four shop pages are approved by Jim on 2026-12-22 (maintenance task 58), marked
 the same way. The bank, Send Gold, the loan and Dag are approved by Jim on 2026-12-22, and the bank after a press and who gets
 the gold on 2026-12-23 (maintenance task 59), marked the same way. The inn, the barkeep, the elixirs and a room are approved
-by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 60), marked the same way.
+by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 60), marked the same way. The Dark Horse
+Tavern, the old man and his three games, the barman and a way out that is a press are approved by Jim on 2026-12-22
+(maintenance task 65), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -570,6 +572,10 @@ query, so the template writes the two breakpoints as literals equal to these tok
     came". Of several, the nearest place wins: anything before the village (`village.php`, or the player's own location
     by name) and the Shades; of two equally near, the one added last. A page or a module can name another with
     `resurrection_way_out()`. The village, a fight and a new day have none.
+  - **A way out that is a press** (approved by Jim on 2026-12-22, maintenance task 65; before: a way out was always a link).
+    A nav named to `resurrection_nav_press()` that is also the way out is a form with a button beside the title, sent once,
+    and stands and looks as the link does, in a host's older template and the safe frame too, with no script. Where the
+    way out is also the menu's only row, the menu is not drawn for it.
   - **What it says.** The text without "Return to" or "Back to", its first letter capital ("The Forest"); "Return whence
     you came" is "Back". A translated text shows whole. Its accessible name is always the nav's full text.
   - **Where.** To `--breakpoint-stack` it is beside the title, and that one row is not in the menu, nor its heading when
@@ -907,6 +913,10 @@ query, so the template writes the two breakpoints as literals equal to these tok
     player is alive and has not sought the dragon today, otherwise "None in the land are mightier than you!" (what
     `train.php` says on reaching level 15). 1.1.2 showed only the experience number, at every level.
 - **Stat tiles.** A `--raised` tile with an uppercase Manrope label (`--muted`) over the value (Inter 700).
+  No word in a tile breaks and no tile grows (maintenance task 63; before: "Resurrected" broke in two at 1280 wide): a
+  value of 8 characters or more, or a label of 9 or more, is wrapped with its length (`.rz-tileword-11`, a label's
+  `.rz-tilename-9`), and the stylesheet
+  makes it as small as the tile's width asks.
   In the character panel (task 7): `--radius-control` (8px), 10px by 12px padding; the label Manrope 600,
   `--size-label` (13px, the floor: the mockup's 12px would break it), `--tracking-label`, uppercase; the value
   `--size-tile-value` (18px), `--text`, tabular figures. Attack and defense show the stored value with the buffs'
@@ -936,7 +946,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     healer, every search and what modules add); a player with a fight stored, an event open, or buffs the search would
     refuse.
   - **The searches with no story** (`forest(true)`): under the outhouse's own words and an event's that ended in the forest,
-    16px under them (before: rows of the menu). At the healer's they stand over his words since maintenance task 54 (task 53:
+    16px under them (before: rows of the menu); since maintenance task 64 the healer, the outhouse and what a module adds are quiet
+    links under them there ("How an event ends"; before: the menu). At the healer's they stand over his words since maintenance task 54 (task 53:
     under them).
 - **The healer's page** (approved by Jim on 2026-12-22, maintenance task 54). `healer.php`, in the order of every player's
   page: the picture, the menu, what the healer sells, then the story, whole (before: the potions were ten rows of the menu,
@@ -1131,14 +1142,16 @@ query, so the template writes the two breakpoints as literals equal to these tok
     the same way on (before: the sentences alone, and the menu).
   - **The first screen.** At 390 by 844 the gold button stands above the tabs after each of the 14 masters is beaten and after a
     loss to each, and at 1280 by 650 it is whole.
-- **Battle result** (task 10). Since maintenance task 54 it is a torment's, a player's fight's and the Green Dragon's (since
-  task 53 a master's too; before: every fight's); the forest's, the road's, a module's and a master's have the answer, above.
+- **Battle result** (task 10). Since maintenance task 63 it is a player's fight's alone (from maintenance task 62 the Green
+  Dragon's too; from task 54 a torment's; since task 53 a master's too; before: every fight's); the forest's, the road's, a
+  torment's, a module's, a master's and the Green Dragon's have the answer, above.
   What the fight printed after its last round, when it ended: a `--header` box with a 1px
   `--border` edge and `--radius-control`, headed "Victory" (`--accent`, with a 3px `--accent` marker) or "Defeat"
   (`--damage`, with a `--damage` marker), each line a row: the creature's last words, "You have slain …", the gold,
   experience and gems, the flawless bonus, or the death text and what it cost. Lines printed after the rounds of a
   fight that goes on sit in the same box without a heading. What a route prints after the fight (the graveyard's page,
-  the Dragon's epilogue) follows the battle screen as ordinary content.
+  the Green Dragon's story of the cave's inside and its last line) follows the battle screen as ordinary content (until
+  maintenance task 63 the Dragon's epilogue did too).
 - **Commentary** (task 10, `lib/commentary.php`; the row since Jim, 2026-12-19, maintenance task 36; as maintenance task 55
   drew it, approved by Jim on 2026-12-22, with what each rule was until then beside it). The comments are a list
   (`rz-comments`), one row per comment (`li.rz-comment`) with a 1px `--border` line under each (before: between them), built
@@ -1499,6 +1512,265 @@ query, so the template writes the two breakpoints as literals equal to these tok
   The two questions as links drawn as buttons, two across, with today's keys, "Ask About Your Manliness" over "He says what he
   thinks" ("Ask If Your Chain Mail Makes You Look Fat" over "She says what she thinks"), then the story. After one, what was said
   at the top, headed by the question, and the two questions under it. A chat changes nothing and stays a GET.
+
+- **The pages of the dead** (approved by Jim on 2026-12-22, maintenance task 62; `lib/graveyard_view.php`; there was
+  none). The Shades, the graveyard, a torment, the mausoleum and who to haunt. The markup is code's, not the template's, so a
+  host's older template and the safe frame have it. The game's lines are all there; the stories are in `--text` with their
+  color codes gone (before: red, violet and white as 1.1.2 coded them), and the lord of the dead's name keeps its own. Every
+  form is made last and bound to the player as the page saves them. A refused press leads back to where it was pressed, the
+  graveyard or the mausoleum (before: an expired form led to the Shades), and says why with one of the game's lines when one
+  is true; the status is 409 and nothing changes. A form sent twice gets the page its first press gave.
+  - **The favor bar** (`.rz-favor`, `--raised`, `--radius-control`, 14px 16px, a 36px favor icon): "40 favor with Ramius. 60
+    more and he'll bring you back to life.", at 100 or more "140 favor with Ramius. He can bring you back to life now.", the
+    first part bold, the name the host's, and under it a bar full at 100 that only pictures the words (`aria-hidden`).
+  - **The Shades** (`shades.php`; before: the story, the talk, and every way as a menu row with "Return to the news" first
+    under "Places"). No way out. "You're dead. Your next day begins in 1h 5m, and you wake up alive." ("5m" in the last hour);
+    the favor bar; "Go to the Graveyard" in gold over "6 torments left. Each one you win earns favor" ("1 torment left",
+    "No torments left today" alone), and beside each other "Daily News" and "List Warriors", keys G, N and L; the story,
+    with what the `shades` hook prints; "Nearby, some lost souls lament." and the talk headed "Lost Souls Lamenting Nearby"
+    (before: that line with a colon, over the talk); then "New Player Help" and "Log Out" as quiet links (before: menu rows;
+    "Log out" had a key, now none). Staff links have a menu column, under "Superuser"; a player has none.
+  - **The graveyard** (`graveyard.php`; before: the story, then "List Warriors", "Return to the Shades" and "Enter the
+    Mausoleum" as menu rows, the search a small button over them). Way out: "The Shades". First the search, gold, "Look for
+    Something to Torment" over "6 torments left", key L, one press; with none left, "Your soul can bear no more torment in this
+    afterlife. Your next day begins in 1h 5m." (before: the first sentence under the story). Then the favor bar, "Enter the
+    Mausoleum" (key M) with "Spend your favor." beside it (below it on a phone), the gold button where there are no torments,
+    then the story and what the graveyard's hooks print. "List Warriors" is in the Shades now.
+  - **A torment.** The buttons say "Torment" and "Flee", keys F and R, as 1.1.2 said to the dead (before: "Fight" and
+    "Run"). A win, a loss and a flight look as the forest's ("A win, a loss and a flight" above), with the same parts; the
+    graveyard's story does not follow a win or a loss, though its hooks run as before.
+    - **A win**: the answer headed "You Have Tormented Decaying Skeleton!", the foe's last words, "You receive 14 favor with
+      Ramius!", "+14 favor" large (before: the line "You have tormented ...! You receive 14 favor with Ramius." under the
+      block headed Victory); the favor bar; the next search, gold, and the mausoleum, or at 100 favor the mausoleum first and
+      gold with the search under it; on a phone, the mausoleum and the Shades over the tab bar, where Torment and Flee
+      stood.
+    - **A loss**: the answer in `--damage`, headed "You Have Been Defeated by Decaying Skeleton", 1.1.2's line with its
+      "!!!", "You may not torment any more souls today.", "Your next day begins in 1h 5m."; then "Enter the Mausoleum" over
+      "Spend your favor." in gold and "Return to the Shades" (before: a line under "Defeat" and the graveyard's menu).
+    - **A flight**: "Ramius curses you for your cowardice.", then only when favor was lost "You have LOST 5 favor with
+      Ramius." and "-5 favor" large (before: one line, "... You have LOST 0 favor." with none to lose); the graveyard follows,
+      with the two places over the tabs.
+  - **The mausoleum** (`graveyard.php?op=enter`, and `op=question`, `op=restore` and `op=resurrection` by GET; before: three
+    pages, "Question Ramius", "Restore Your Soul (3 favor)" and the rest as menu rows). Title "The Mausoleum", way out "The
+    Graveyard". After a restoration his words and what it brought, as numbers, stand on top ("Your Soul Is Restored"), or
+    his curse or sigh where the address says why nothing can be restored. Then his answer to your worth, the heading "You
+    Have 40 Favor With Ramius", and three rows (`.rz-wares`, as the shops'): "Restore Your Soul" ("Back to 70 soul points,
+    your health down here.", "Restore" over "3 favor", or "Free"; with no torments left a note that it won't help until the
+    next day, which fills it for nothing; a soul that's whole is a quiet link "Whole"), "Haunt a Foe" ("Try to haunt another
+    player. If it works, they lose a forest fight.", "Haunt" over "25 favor"), "Resurrection" ("Back to life now, with 6
+    fewer forest fights today.", from the host's setting, "Resurrection" over "100 favor"). What you can't afford has no
+    button, "100 favor" and "60 short" in gray; for the soul that is a quiet link to the same address. Then his greeting and
+    the chamber, and what the mausoleum hook prints; a module's link has a menu column.
+  - **Haunt a Foe** (approved by Jim on 2026-12-22; `graveyard.php?op=haunt`, `haunt2` and `haunt3`; before: a page with a
+    box, a table of names, a page with one button). One page, way out "The Mausoleum": his line about the power, "Who would
+    you like to haunt?" over a box and "Find" (before: "Search"), the typed name kept in the box; then who was found as
+    player rows ("A player in a list"), "Haunt" over "25 favor", one press; a haunted one has no button and the game's line
+    says so. Under the rows: "If it works they lose a forest fight on their next day. If it fails, the favor's gone. Either
+    way, it's in the news." With less than 25 favor the address shows the mausoleum.
+  - **What a haunting brings** (approved by Jim on 2026-12-23; before: the game's line alone, under "The Mausoleum"). Title
+    "The Mausoleum", the answer "You Haunted Yeoman Corwin" or "The Haunting Failed" (in `--damage`), the game's words
+    whole, "-25 favor" large, then "Haunt Someone Else" while you can pay for it, and "The Mausoleum".
+  - **Resurrected!** (`newday.php?resurrection=true`; before: a page of the ritual with a "Continue (100 favor)" button, then
+    the day's lines in their colors). One press on the mausoleum's row. The page has the new day's look: "You are
+    resurrected! This is resurrection number 1.", the day's first lines, the list ("A New Day" above; its reason says "6 lost
+    to coming back", not "lost to low spirits"), "Go On to Degolburg" in gold; under it the ritual's words, then every other
+    line of the day, a haunting's among them. The picture is the strip's height where the window is up to 700px high (64px on
+    a phone), and the lines stand closer, so that the gold button is on the first screen.
+  - **News and the warriors.** A dead player's news has "The Shades" beside its title, and the warriors' list leads the dead
+    back to the Shades (before: to the graveyard).
+  - **The first screen.** At 390 by 844, above the tabs: the Shades' gold button and the two under it, the graveyard's search,
+    bar and mausoleum, a round's two buttons, after a win or a loss the answer and the gold button, the mausoleum's three
+    rows, three players found, a haunting's answer and both ways on, and "Go On". At 1280 by 650 the same, two rows of the
+    mausoleum. Where "The Mausoleum" and its way out share 320px, the title is 21px.
+  - **In the text color** (maintenance task 63): the haunting's and restoration's lines and the flight's two were meant to
+    stand in `--text`, and turned gray partway or stood gray whole; the number under a flight with them.
+  - **The ritual's address** (`newday.php?resurrection=true`, maintenance task 63; before: no way back): the mausoleum's row
+    with "The Graveyard" beside its title.
+
+- **The pages of the Green Dragon** (approved by Jim on 2026-12-22, maintenance task 63; `lib/dragon_view.php`; before:
+  `dragon.php` and the forest's answer to "Seek Out the Green Dragon"). Her cave, her fight, her fall, your loss, what she
+  says and Dragon Points. The markup is code's, not the template's, so a host's older template and the safe frame have it.
+  The game's lines are all there; the stories are in `--text` with their color codes gone (before: red, green, yellow and
+  white as 1.1.2 coded them), and a name keeps its own. Every form is made last and bound to the player as the page saves
+  them. A refused press leads back to where it was pressed: the cave's inside, the fight, her fall or the points (before:
+  a press refused at the cave led to the village). A form sent twice gets the page its first press gave.
+  - **The cave** (`forest.php?op=dragon`; before: titled "The Forest", with "Enter the cave" and "Run away like a baby" as
+    menu rows over "The Forest" and "Return to the village"). Title "The Dragon's Cave", her approach whole in paragraphs,
+    then "Enter the Cave" in gold (key E) and "Run Away Like a Baby" over "1 charm" (key R), with no charm no price. Side by
+    side under the story; at 600 and below, on a screen 480px high or more, where Fight and Run stand, over the tab bar
+    (`.rz-fightbar.rz-cavebar`, two of one width). Each is one press: the first starts the fight, the second lands in the
+    inn. No menu, no way back to the forest or the village. `dragon.php` and `inn.php?op=fleedragon` by address are as
+    before, each with its button.
+  - **The fight** is the fight page ("The fight page" above), with the Dragon's taller picture and no Flee or Run. The first
+    page of a fight begun has the story of the cave's inside under the round, after the abilities. "The creature's tail
+    blocks the only exit to its lair!" stands last on every page of the fight (before: only for an address typed by hand).
+    The special abilities are made last, as Fight is (in the forest and on the road too).
+  - **Her fall** looks as a win in the forest ("A win, a loss and a flight" above): the answer headed "You Have Slain the
+    Green Dragon!", her final blow and "All across the land, people rejoice!", then one gold button, "Go Closer" (key C),
+    then the round (before: the blow under "Victory", and "Continue" both in the menu and as a button). Her address by GET
+    shows the same answer and button (before: a page with "Continue" alone).
+  - **Your loss** looks as a loss in the forest: "You Have Been Slain by The Green Dragon", 1.1.2's three lines, when the
+    next day begins, the gold lost as a number when there was some, then "Go to the Land of the Shades" and "Daily News"
+    (before: the three lines under "Defeat", with "Daily news" in the menu). No experience is lost, as before. Where the
+    window is up to 700px high, and on a phone after a loss, her picture is shorter.
+  - **What she says** (`dragon.php?op=prologue1`, pressed; before: titled "The Green Dragon!", the tale in colors, the extras
+    under it, "It is a new day" in the menu). Title "Victory!", "~~ Flawless Fight ~~" under it when it was one, then the
+    tale in `--text`, 18px (17px on a phone) with a line's height between its paragraphs and at most 68 characters a line
+    (`.rz-tale`). Then what the `dragonkilltext` hook prints, then the answer: "You Are Now Known as Centurion Brannock!",
+    the two sentences about the extras, the charm line, and as numbers what the kill gave, read from the account: the
+    dragon point, the hit points and the gold you start with, the charm, and the gems when it gave some; then "You keep
+    your 18 gems, your mount and your clan.", only what is true. Then "It Is a New Day" in gold (key I). No menu.
+  - **Dragon Points** (`newday.php`; before: two lines, a button for each kind or a box of numbers with "Spend" and "Reset",
+    and a table of what was spent). "You have 1 dragon point to spend. You earn one each time you slay the dragon, and what
+    you choose is permanent." Then a row for each kind (`.rz-wares.rz-points`), its 32px icon, what it does ("+5 Hit
+    Points", "+1 Forest Fight", "+1 Attack", "+1 Defense"), what it makes of your number ("32 becomes 37"; a forest fight
+    "Every day, from today"), and how often it was chosen ("Chosen 2 times before", "Chosen once before", "Not chosen
+    yet"). A module's kinds follow with their own labels and counts; a label a module or a translation changed shows as
+    changed; a spend the game does not know stays listed. With one point each row has "Choose", one press. With several
+    each row has a number, 0 to begin with, then "Spend 4 Points" in gold and beside it, with scripts, "4 left to place.",
+    "All 4 placed. They are spent together." or "1 too many.", and without them "They are spent together.". A total too low
+    or too high brings the form back as it was sent, "You placed 2 of your 4 points. Nothing was changed." on top, status
+    400. After spending, the next page is the next question, the day or the ritual, with "Your Dragon Points have been
+    allocated permanently." on top (before: a page with that line and "Continue").
+  - **The first screen.** At 390 by 844, above the tabs: the cave's two buttons; a round's Fight and, under two lines, the
+    first two abilities; after her fall and after a loss the answer and the gold button; four rows for one point. At 1280
+    by 650: Fight, the answer and the gold button after her fall and after a loss, and three rows of the points. The cave's
+    story comes first there, so its buttons stand below.
+
+- **An event's page** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; `lib/event_view.php`,
+  `lib/event_security.php`; before: the search answered with "Something Special!" and a link, "Continue encounter", which led to
+  "Continue this encounter?" with one button; the story came next with its choices as menu rows, and each choice led to that
+  question again). The fairy, Foilwench, the glowing stream, the mine and Crazy Audrey, in the forest and on the road. The markup is
+  code's, not the template's, so a host's older template and the safe frame have it.
+  - **It opens by itself**: the search that meets an event leads to its page (before: the two pages between). What the search
+    printed before it, the line of a drunk player who sobers up or a `forestsearch` hook's words, stands on top of that page in its
+    own colors (`.rz-event-heard`; before: on the page that went). Gold and a gem have no page: the search's own answer is their end.
+  - **Its title** is its own: "A Fairy", "Foilwench's Hut", "A Glowing Stream", "An Old Mine", "Crazy Audrey" (before: "The Forest",
+    or the road's), and "Something Special!" is gone from it. A host's own event keeps the old title and that line; so did the
+    Dark Horse until maintenance task 65 (below).
+  - **The story**, whole, in paragraphs of `--text` (`.rz-tale.rz-cavetale`; before: magenta, green, aqua or yellow as 1.1.2 coded
+    it); a name keeps its own color, and Audrey's verses keep their lines.
+  - **Two presses** under it, side by side, the first gold; at 600 and below, on a screen 480px high or more, over the tab bar where
+    Fight and Run stand (`.rz-fightbar.rz-cavebar`, as in the Green Dragon's cave). "Give Her a Gem" over "You have 5" or "You have
+    none" (key G) and "Don't Give Her a Gem" (D), the fairy's and Foilwench's (before: "Give her a gem" and "Don't give her a gem";
+    with no gem the button still works, since both have their words for it); "Drink" (D) and "Don't Drink" (O); "Mine for Gold" over
+    "Takes 1 forest fight" or "No forest fights left" (M; before: "Mine for gold and gems") and "Back to the Forest" (B; before:
+    "Return to the forest"); "Play Her Game" (P; before: "Play") and "Run Away" (R; before: "Run away from Crazy Audrey"). No menu
+    and nothing beside the title.
+  - **Gold or a gem that already waits** (stored before this task, or started by a developer's trigger): "Something Special!" and
+    one gold button, "Look Closer" (L; before: "Continue").
+- **How an event ends** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; before: the event's lines in their colors
+  over the searches, with the healer and the outhouse in the menu, and nothing of what it brought but in words). In the forest: the
+  answer (`.rz-answer`), then the searches, then "Healer's Hut" and "The Outhouse" with what a module adds as quiet links, two across
+  (`ul.rz-also.rz-also-two`; before: menu rows), and the village beside the title. The picture is the fight's strip
+  (`.rz-event-over` marks the page). On the road "Continue your journey" stands in gold where the searches would.
+  - **The answer** is a headline, the event's own words, and what changed as large numbers with their icons: gold, gems, forest
+    fights, hit points, most hit points, charm and experience, each the difference in the account, and only what changed. The
+    headlines: "Something Special!" (gold and a gem, titled "The Forest"); "A Gift from the Fairy", "Angry Red Fairy Dust", "You Walk
+    Away"; "A Slip of Parchment", "She Throws You Out", "You Stomp Away"; "You Have Died", "You Narrowly Avoid Death", "You Feel
+    Invigorated!", "You Feel Perceptive!", "You Feel Energetic!", "You Feel Healthy!", "You Let It Be"; "Worthless Stones and One
+    Skull", "You Find Gold!", "You Find Gems!", "You Find a Gem!", "The Mother Lode!", "A Close Call", "Crushed Under a Ton of Rock",
+    "Too Tired to Mine", "You Leave the Old Mine Behind"; "Two Alike!", "Three Alike!", "Hedgehogs!", "No Two Alike", "You Run, Very
+    Quickly".
+  - **What was lost** has the red answer, as a lost fight has: the red dust, a death and a near one, the skull, the cave-in either
+    way, and no two alike.
+  - **A long tale** stands whole under the searches as the page's story, and the answer has the ending's own lines: the stream's when
+    it goes badly, the mine's cave-in, and Audrey's three thumps. Every other ending stands whole in its answer.
+  - **Audrey's three baskets** (`ol.rz-baskets`) stand over the answer in the order she thumps them, each a picture
+    ("Audrey's baskets" under Art) over its color's name in `--text` (before: the names in their colors, in the text alone).
+  - **A death** has a lost fight's two ways on, "Go to the Land of the Shades" and "Daily News", and when the next day begins after
+    the event's line about tomorrow, "That's in 1h 5m." (before: "Daily News" in the menu alone, and no time).
+  - **The first screen.** At 390 by 844, above the tabs: both choices of every event, and the answer with Look for Something to Kill
+    after gold, a gem, the fairy, the stream's good ends, the mine and Audrey. At 1280 by 650: the answer and that button after gold, a
+    gem and the stream's good ends. A story comes first, so an event's choices may stand below at 1280.
+- **The outhouses** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; `modules/outhouse.php`; before: the story in
+  green over a menu, "Toilets" with "Private Toilet: (5 gold)" and "Public Toilet: (free)", and "Hold it" under "Other", each to a page
+  with one button, "Continue").
+  - **The doors**: two rows (`.rz-doors .rz-wares`, the shops' row): "The Private Toilet", "The cleanest outhouse in the land.", "Go
+    In" over its price, and "The Public Toilet", "Hold your breath.", "Go In" over "Free". One press goes in. A purse that is short has
+    "5 gold" and "3 short" in place of the button, and the game's two lines about it after the story. Then "Wash your hands after. It
+    pays.", while the host's settings make it true, then the story, whole. The way out is "The Forest"; "Hold it", which led there, is
+    gone.
+  - **Inside**: the titles as they were, the story, then "Wash Your Hands" (W, gold) and "Leave" (L), each one press, where an event's
+    two stand (before: menu rows to a page with one button). The outhouses' address shows a visit that has begun (before: the lines of
+    one that is over).
+  - **After**: the titles as they were, the answer and the searches. "The Wash Room Fairy Blesses You!", "Clean Hands", "A Small Bag of
+    Gold", "Soiled and Real Stinky", and "Thrown to the Floor" in red. The line about sobering up stands after it, where the hook prints
+    it. A second visit the same day says one of its three lines over the searches.
+  - **Gold that is gone** when the button is pressed: 1.1.2's words, "You reach into your pocket and find that your gold has vanished!
+    Dejected, you return to the forest." (before: "Outhouse action rejected.").
+- **Audrey in the village** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; `modules/crazyaudrey.php`). Her tile
+  on the map, with its price, is the press (before: a link to "Confirm your visit" and a button). The page is "Crazy Audrey's Zoo"
+  (1.1.2's title; before: "Crazy Audrey"): the answer, headed with the buff's own name, says what it cost and what it gives, "-5 gold"
+  and "+5% defense for 5 rounds", read from the module's buff; then "Look at Her Baskets" in gold (L; before: "Look at Crazy Audrey's
+  baskets"), or, to a player who has played with her today, her words about it and the village in gold. With too little gold: 1.1.2's
+  "Not having 5 gold, you wander sadly away." (before: "This visit is unavailable."). Her baskets are the event's page with "Play Her
+  Game" and "Run Away", and her game ends as in the forest, with the village as the gold way on.
+- **Seth's song** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; `modules/sethsong.php`). "Listen to Seth the
+  Bard" in the inn's menu is the press (before: a link to a page with one button). The title is his name, "Seth the Bard" (before: the
+  inn's), the way out "The Inn", and no menu.
+  - **The song** as the game prints it, whole, 18px: what 1.1.2 printed in its song's yellow is in italics, the rest in `--text`
+    (before: all on a page turned violet, `#9900FF`, 3.2:1). A name keeps its color.
+  - **What it did**: the answer under it, "It Lifts Your Spirits" or, in red, "That Did You No Good", with the numbers, and none when
+    nothing changed (before: in words only). Then "He sings for you once a day.", or "He sings for you 3 times a day.", from the `visits`
+    setting (`.rz-hint`). When he sings no more today: his two lines and that hint.
+  - **His address** by GET keeps its question, "Listen to Seth the Bard?", and one gold button, "Listen" (L), under the new title.
+- **A menu row that is a press** (approved by Jim on 2026-12-22 and 2026-12-26, maintenance task 64; `resurrection_nav_press()` in
+  `lib/output.php`; there was none). A module, or the game, says that a link it added is a press. The row, or the map's tile, keeps its
+  look, its words, its place and its key, and is a form with a button (`form.rz-navpress`), sent once, with a one-use token; its key is
+  a `press` in the page's key map. It has its place in the inn's one group, on the map, on a phone's Go tab, in a host's older template
+  and in the safe frame, with the translator's link right before it, and it works with no script.
+- **The Dark Horse** (approved by Jim on 2026-12-22, maintenance task 65; `modules/darkhorse.php`, `lib/darkhorse_view.php`;
+  before: the pages under "Something Special!" with the tavern's name under it, the story in color in a gray block, and every
+  choice a row of the menu). The markup is code's, not the template's. The game's lines of story, talk and joke are all
+  there, in `--text`; a name keeps its own color. No number, chance, roll, stake or payout changed.
+  - **Title**: the tavern's name, as the host has it, outside and in the room; "The Old Man", "The Tables", "Ask About an
+    Enemy", "Learn About Colors" on the pages inside. No "Something Special!" (before: it, and the forest's title).
+  - **Outside**: the story, then "Enter the Tavern" (gold, E), a link, and "Leave This Place" (L), one press.
+  - **The room**: the doors as rows (`.rz-tavern-doors`, each a name over a line, with its key), then the story. "Play the
+    Old Man" over the games that are on ("Dice, stones, or five sixes, for your gold") or "Your 200 gold is on the table"
+    (P); "Ask About an Enemy" over "The barman knows. 100 gold a name" (A); "Learn About Colors" over "For your name and what
+    you say" (C); "Read the Tables" over "What others carved, and room for yours" (R), gone where the `blockcommentarea` hook
+    blocks the talk. No menu. "The Forest" beside the title leaves in one press (on the road, "The Road"), and the page after
+    says "The Mist Clears" with the game's words over the searches, or over "Continue your journey" on the road.
+  - **"Take your Pony to Dark Horse Tavern"** is itself the press and the answer is the room. Its address by GET keeps the
+    question and its button, with a way back to the forest.
+  - **The tables**: the talk as task 55 draws it, both lines, "The Tavern" beside the title. Every page inside has it.
+  - **The old man**: a row for each game, then the story (the shops' row, `.rz-wares.rz-tavern-games`): "Dice" and "Stones"
+    with "Play" over "You set the bet", "Five Sixes" with the pot in its line and "Play" over its price. A game a host's
+    module adds under "Old Man" has a row too, with its link's words and "Play". The `darkhorsegame` hook is asked as
+    before; its links are drawn in the page (`resurrection_inn_pulled()`).
+  - **A bet on the table** (another game opened, or leaving): "You have 200 gold on the table. Walk away now, and the old
+    man keeps it.", then "Back to the Game" (gold, B) and "Walk Away" over "Lose your 200 gold" (W).
+  - **The games** have their own pages: the fight's strip for a picture (the road's scene there), "The Tavern" beside the
+    title, the game first, then what to press, then the words, and "Other Games" (O) as a quiet link. On a phone two
+    choices stand where Fight and Run do (`.rz-fightbar.rz-cavebar`, 600 and below on a screen 480px high or more).
+  - **The bet** (`.rz-bet`): "Your Bet" with "You have 1,000 gold" beside it, a box with number keys. A bet he cannot take
+    is answered on the game's own page, with the box, what was typed and why, with status 400: "How much do you bet?" for
+    nothing, zero or a word; his words about the coin purse for more than the player has; "Empty?!?!" in place of the box
+    for no gold.
+  - **Dice**: two dice (`.rz-dicetable`), each read as its number: yours "You rolled 4" over "First roll of three", his
+    "Waits for you". Under them "For 200 gold", "Keep the 4" (gold, K) and "Roll Again" (R; not after the third roll), then
+    1.1.2's lines. At the end both dice and how many rolls he took, the answer "You Beat the Old Man!", "The Old Man Wins"
+    or "A Tie" with "+200 gold", "-200 gold" or "Your bet comes back", the next bet with the last in the box, then every roll
+    of his as 1.1.2 told it.
+  - **Stones**: his rules, the box, and "Like Pairs" over "Same colors are yours" (L) and "Unlike Pairs" over "Different
+    colors are yours" (U): one press picks the side, bets and draws the first pair. Then the pair, its colors in words and
+    "A like pair. Yours." (`.rz-stones`), three tiles (your stones, his, "In the bag: 4 red, 8 blue"), the stake, "Draw the
+    Next Pair" (D) and 1.1.2's four lines. The last pair ends the game at once. A game stored before with nothing left to
+    draw has "See Who Won" (W). The end has the dice's three headlines with 1.1.2's words.
+  - **Five sixes**: the pot large (`.rz-pot`), "Roll the Dice" over its price (R), then 1.1.2's talk. After a roll: five dice
+    (`.rz-fivedice`, a six marked by its ring as well as its color), "Five Sixes!", "Four Sixes!" or "Three Sixes!" with
+    what he hands you, or "Not Enough!" in red with the price lost, his words, the pot now and the button again. A purse
+    that is short says how short in the button's place; the day's rolls used up says come back tomorrow there.
+  - **The barman**: his greeting over a box, "Name" and "Find". Who he found, a row each (`lib/player_row.php`'s), "Level 15
+    Dwarf", with "Ask" over "100 gold": one press. What he tells: portrait, name, "Level 9 Elf" and six tiles (hit points,
+    gold on hand, attack, defense, weapon, armor), then the box again under "Ask About Someone Else". Under 100 gold the
+    button works, and the joke is whole and free.
+  - **Colors**: Cedrik's page's shape (tiles of the codes, a box, "Try"), with the barman's words.
+  - **The first screen.** At 390 by 844, above the tabs: the room's four doors, the old man's first two games, both dice
+    with the stake and both buttons, both dice with the whole answer at the end, the pair with its tiles and button, the
+    five dice with the headline, and the enemy's name and six tiles. At 1280 by 650 the same, but three of the doors.
 
 ### One template (Phase 5 task 15)
 
@@ -1987,7 +2259,8 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   missing icon nothing (the text label stays). A lookup never gives a
   broken URL: a missing file means no image.
 - All art is original SVG drawn by Claude for Jim / Phoenix 2:33 LLC, in `assets/` under CC BY-SA 4.0
-  (`assets/LICENSE`, scope `assets/scenes/`, `assets/places/`, `assets/portraits/` and `assets/icons/`; Phase 5 task 5). The
+  (`assets/LICENSE`, scope `assets/scenes/`, `assets/places/`, `assets/portraits/`, `assets/icons/` and, since maintenance task
+  64, `assets/events/`; Phase 5 task 5). The
   pictures of `assets/places/` are cut from the scenes as WebP. Credit: "Art: Copyright (c)
   2026 Jim Lunsford, CC BY-SA 4.0".
 
@@ -2127,6 +2400,15 @@ Components), `assets/places/<scene>.webp`, 368x160, each cut from the scene of t
   script, a bundled module's by its name. A page whose scene has no small picture (the village's own, the forest's, the board's,
   the fallback), and an address outside the game's folder, has none, and its tile is plain.
 - **Alt text** is empty: the name stands beside the picture. `width` and `height` are the file's, and the pictures load lazily.
+
+### Audrey's baskets (Maintenance task 64)
+
+Batch 9, approved by Jim on 2026-12-26: six pictures, what looks out of each of Crazy Audrey's baskets
+(`assets/events/<name>.svg`, 72x72): `calico`, `tiger`, `ginger` and `white`, the four colors of kitten; `hedgehog`; and `other`,
+which stands for all four colors where the host's animal is not "Kitten".
+
+- **Which picture.** `Art::event()`, by the basket's draw (`crazyaudrey_row()` in `modules/crazyaudrey.php`).
+- **Alt text** is empty: the color's name stands under the picture. `width` and `height` are the file's.
 
 ### Art palette (Phase 5 task 5)
 

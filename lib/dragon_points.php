@@ -66,6 +66,33 @@ function resurrection_dragon_point_context(array $schema): string {
     return hash('sha256', json_encode([$state, DragonPointState::schema($schema)], JSON_THROW_ON_ERROR));
 }
 
+/**
+ * What a bulk form placed, when its fields are the kinds that can be bought, each a whole number: the form comes back with
+ * what is wrong when this is not the points there are (maintenance task 63). Null for any other form, which the checks
+ * below refuse.
+ *
+ * @param array<string,mixed> $counts
+ * @param array<string,bool> $buy
+ */
+function resurrection_dragon_point_placed(array $counts, array $buy): ?int {
+    $allowed = array_keys(array_filter($buy));
+    if (array_diff(array_keys($counts), $allowed) !== [] || array_diff($allowed, array_keys($counts)) !== []) return null;
+    $placed = 0;
+    foreach ($counts as $value) {
+        try { $placed += DragonPointState::integer($value); }
+        catch (DomainException) { return null; }
+    }
+    return $placed;
+}
+
+/** What a spend's form sent, told apart from any other: its token and every choice in it, never kept themselves. */
+function resurrection_dragon_point_sent(): string {
+    $sent = $_POST;
+    unset($sent['csrf_token']);
+    ksort($sent);
+    return hash('sha256', json_encode([(int)$GLOBALS['session']['user']['acctid'], $sent], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+}
+
 /** Runs before race/specialty dispatch and before any New Day reset or intercept hook. */
 function resurrection_dragon_point_boundary(): void {
     global $session, $resline, $pdks;
@@ -77,9 +104,23 @@ function resurrection_dragon_point_boundary(): void {
         $resline = httpget('resurrection') === 'true' ? '&resurrection=true' : '';
         $posting = array_intersect(array_keys($_POST), ['allocation','type','hp','ff','at','de']) !== [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($posting || $unspent > 0)) {
+            // The form that spent them, sent again, gets the page its first press gave: the same way on, nothing spent.
+            if ($posting && isset($_SESSION['dragon_points_sent'])) {
+                resurrection_require_post();
+                if (hash_equals((string)$_SESSION['dragon_points_sent'], resurrection_dragon_point_sent())) {
+                    resurrection_done_note_keep(translate_inline('Your Dragon Points have been allocated permanently.`n'));
+                    resurrection_day_next();
+                }
+            }
             $schema = resurrection_dragon_point_schema();
             $context = resurrection_dragon_point_context($schema);
-            resurrection_consume_action('dragon-points', $context);
+            resurrection_require_post();
+            try {
+                \Resurrection\Security\ActionToken::consume($_SESSION, 'dragon-points', $context, $_POST['action_token'] ?? null);
+            } catch (DomainException) {
+                // The same refusal, with the way back to where it was pressed (maintenance task 63).
+                resurrection_refuse_action(409, 'Expired or repeated action.', resurrection_newday_way());
+            }
             if ($unspent < 1) throw new DomainException('No unspent points.');
             if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/x-www-form-urlencoded') {
                 throw new InvalidArgumentException('Unsupported form encoding.');
@@ -97,8 +138,14 @@ function resurrection_dragon_point_boundary(): void {
                 $counts[$_POST['type']] = 1;
             } else {
                 $counts = array_diff_key($_POST, array_flip(['csrf_token','action_token','allocation']));
+                $placed = resurrection_dragon_point_placed($counts, $schema['buy']);
+                if ($placed !== null && $placed !== $unspent) {
+                    require_once __DIR__ . '/newday/dragonpointspend.php';
+                    resurrection_dragon_points_page($schema, $unspent, 'newday.php?continue=1'.$resline, $counts, $placed);
+                }
             }
             $counts = DragonPointState::counts($counts, $schema['buy'], $unspent);
+            $sent = resurrection_dragon_point_sent();
             resurrection_player_mutation(function () use ($context, $counts, $mode): void {
                 global $session, $pdks;
                 $locked = resurrection_dragon_point_schema(true);
@@ -116,17 +163,16 @@ function resurrection_dragon_point_boundary(): void {
                 $changes = DragonPointState::allocate($session['user'], $pdks);
                 foreach ($changes as $key => $value) $session['user'][$key] = $value;
             });
-            page_header('Dragon Points');
-            output('Your Dragon Points have been allocated permanently.`n');
-            addnav('Continue', 'newday.php?continue=1'.$resline);
-            page_footer();
+            // The game goes on as it does after a race or a specialty (maintenance task 63), the words on top of the next page.
+            $_SESSION['dragon_points_sent'] = $sent;
+            resurrection_done_note_keep(translate_inline('Your Dragon Points have been allocated permanently.`n'));
+            resurrection_newday_after_choice('points', '', '');
         }
         if ($unspent > 0) {
             if ($_SERVER['REQUEST_METHOD'] !== 'GET') resurrection_require_post();
             $schema = resurrection_dragon_point_schema();
-            $context = resurrection_dragon_point_context($schema);
-            require __DIR__ . '/newday/dragonpointspend.php';
-            page_footer();
+            require_once __DIR__ . '/newday/dragonpointspend.php';
+            resurrection_dragon_points_page($schema, $unspent, 'newday.php?continue=1'.$resline);
         }
     } catch (InvalidArgumentException $error) {
         resurrection_newday_refuse(400, 'Invalid Dragon Point allocation. Nothing was changed.');

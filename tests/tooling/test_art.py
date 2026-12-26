@@ -1,14 +1,14 @@
 """The game's original art in assets/ (Phase 5 task 5, docs/history/phase-5/PHASE5-TASK5-IMAGES-20261030.md).
 
 The art comes from the command chat with its SHA-256 checksums and is committed byte for byte: every file under
-assets/scenes/, assets/places/, assets/portraits/ and assets/icons/ must be one of the files below, unchanged (the creatures',
+assets/scenes/, assets/places/, assets/portraits/, assets/icons/ and assets/events/ must be one of the files below, unchanged (the creatures',
 masters', Green Dragon's and fallbacks' portraits: the ones assets/portraits/SHA256SUMS lists, batch 6). Every SVG under assets/ must stay a
 plain drawing (no script, no event attribute, no foreignObject, no href or other external reference), use only the art
 palette in docs/UI-DESIGN-SPEC.md, and stay under its folder's size limit (a scene 128 KB, a portrait 40 KB,
 everything else 16 KB). The small pictures in assets/places/ are WebP, cut from the scenes (maintenance task 56), each of its
-size and under its limit. assets/LICENSE licenses exactly five folders and the game's
+size and under its limit. assets/LICENSE licenses exactly six folders and the game's
 four icon files under CC BY-SA 4.0 (assets/brand/ and the icon files since Phase 6 task 17, assets/places/ since maintenance
-task 56).
+task 56, assets/events/ since maintenance task 64).
 
 Static: runs wherever the suite runs, with or without a supported PHP (Baseline integrity too).
 """
@@ -114,6 +114,16 @@ PLACES = {
 }
 PLACE_SUMS = 'b3a172fc8728929f7034dd8b24b02c054ca91e5370e12607891c896e3ecca078'
 PLACE_SIZE_LIMIT = 20 * 1024
+# Batch 9, Crazy Audrey's baskets (Jim, approved 2026-12-26; maintenance task 64).
+EVENTS = {
+    'events/calico.svg': '93a9b92695444e71b63e73f6a0939ce0067ab0a3714bc9e896f74b5723f9632b',
+    'events/ginger.svg': 'd888cd5b0fee33539c013b62aba623f1860a10391f0bbd8e66cd4ffe2eaec151',
+    'events/hedgehog.svg': 'de04315bd6bd52e28d20a6a7cd157f26db27990c279f42fc9b91d632d60c6a24',
+    'events/other.svg': '70168bdab1eefd030472d3de019b811f0264226b8d9637d507eb717b102c4f7d',
+    'events/tiger.svg': '3f3a524af47958484a3c0fe8320ece74cbff592086b859ba107a69589d65b7ff',
+    'events/white.svg': 'dfcb6d4f1450ad3d2a89744956e2db1da0ff500f6e2fe5a5a3509dfb09c2d867',
+}
+EVENT_SUMS = '7d312a3b0c3c6aba50a83fcb57343beab6fbb33429a7780e91453884d071971f'
 SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 
 
@@ -203,7 +213,7 @@ class ArtTests(unittest.TestCase):
             self.assertEqual(expected, hashlib.sha256((ASSETS / name).read_bytes()).hexdigest(), name)
         # The README's table is the same list, with the kit and its checksums beside it.
         readme = (ASSETS / 'README.md').read_text()
-        self.assertEqual(CHECKSUMS, dict(re.findall(r'^\| `([a-z/]+\.svg)` \| `([0-9a-f]{64})` \|', readme, re.M)))
+        self.assertEqual({**CHECKSUMS, **EVENTS}, dict(re.findall(r'^\| `([a-z/]+\.svg)` \| `([0-9a-f]{64})` \|', readme, re.M)))
         self.assertEqual(PORTRAIT_KIT, dict(re.findall(r'^\| `(portraits/(?:SHA256SUMS|creature/kit\.json))` \| `([0-9a-f]{64})` \|', readme, re.M)))
 
     def test_the_small_pictures_of_the_places(self):
@@ -235,6 +245,23 @@ class ArtTests(unittest.TestCase):
         pages = dict(re.findall(r"'([a-z]+\.php)' => '([a-z]+)'", art)) | {'runmodule.php?module=' + module: scene for module, scene in re.findall(r"'([a-z]+)' => '([a-z]+)'", art)}
         leads = [re.sub(r'&op=.*|\?return=.*', '', link) for link in re.findall(r"^\t'([^']+)' =>", block, re.M)]
         self.assertEqual(sorted(Path(name).stem for name in PLACES), sorted(pages[link] for link in leads))
+
+    def test_audreys_baskets(self):
+        """Maintenance task 64: six, the ones supplied, 72 by 72, with their sums, each a name of Art::EVENTS."""
+        folder = ASSETS / 'events'
+        self.assertEqual(sorted([*EVENTS, 'events/SHA256SUMS']), sorted(str(p.relative_to(ASSETS)) for p in folder.rglob('*') if p.is_file()))
+        self.assertEqual(EVENT_SUMS, hashlib.sha256((folder / 'SHA256SUMS').read_bytes()).hexdigest())
+        self.assertEqual({name.removeprefix('events/'): found for name, found in EVENTS.items()},
+                         dict(reversed(line.split('  ')) for line in (folder / 'SHA256SUMS').read_text().splitlines()))
+        for name, expected in EVENTS.items():
+            data = (ASSETS / name).read_bytes()
+            self.assertEqual(expected, hashlib.sha256(data).hexdigest(), name)
+            self.assertTrue(data.startswith(b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72">'), name)
+        self.assertIn(f'| `events/SHA256SUMS` | `{EVENT_SUMS}` |', (ASSETS / 'README.md').read_text())
+        art = (ROOT / 'src' / 'Ui' / 'Art.php').read_text()
+        names = re.findall(r"'([a-z]+)'", re.search(r'public const array EVENTS = \[(.*?)\];', art).group(1))
+        self.assertEqual(sorted(Path(name).stem for name in EVENTS), sorted(names))
+        self.assertIn('public const int EVENT_SIZE = 72;', art)
 
     def test_every_icon_the_code_names_exists(self):
         # Phase 5 task 13: the names in Art::ICONS, and every label the panel and the phone header pass to
@@ -332,11 +359,11 @@ class ArtTests(unittest.TestCase):
         self.assertIn('Copyright (c) 2026 Jim Lunsford', license_text)
         self.assertIn('Creative Commons Attribution-ShareAlike 4.0 International', license_text)
         self.assertIn('Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0', license_text)
-        # The scope: the folders listed as covered, before "nothing else", are exactly these five (assets/brand/ since
-        # Phase 6 task 17, the icon's source; assets/places/ since maintenance task 56), and the files exactly the game's four
-        # icon files.
+        # The scope: the folders listed as covered, before "nothing else", are exactly these six (assets/brand/ since
+        # Phase 6 task 17, the icon's source; assets/places/ since maintenance task 56; assets/events/ since maintenance
+        # task 64), and the files exactly the game's four icon files.
         scope, _, excluded = license_text.partition('nothing else')
-        self.assertEqual(['assets/brand/', 'assets/icons/', 'assets/places/', 'assets/portraits/', 'assets/scenes/'],
+        self.assertEqual(['assets/brand/', 'assets/events/', 'assets/icons/', 'assets/places/', 'assets/portraits/', 'assets/scenes/'],
                          sorted(set(re.findall(r'assets/[a-z]+/', scope))))
         self.assertEqual(sorted(ICON_FILES), sorted(set(re.findall(r'(?<![/\w.-])((?:favicon|apple-touch-icon)\.[a-z]+)\b', scope))))
         for name in ICON_FILES:
@@ -348,7 +375,7 @@ class ArtTests(unittest.TestCase):
         for name in ('NOTICE', 'assets/README.md'):
             text = re.sub(r'\s+', ' ', (ROOT / name).read_text())
             self.assertIn('Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0', text, name)
-            for folder in ('scenes/', 'places/', 'portraits/', 'icons/', 'brand/', *ICON_FILES):
+            for folder in ('scenes/', 'places/', 'portraits/', 'icons/', 'events/', 'brand/', *ICON_FILES):
                 self.assertIn(folder, text, name)
 
 

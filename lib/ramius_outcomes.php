@@ -1,14 +1,17 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 // Historical early-resurrection effects. Only included inside the Ramius mutation.
+// Its page (lib/ramius_resurrection.php) takes what is printed in pieces and the numbers in $day, as the new day's does
+// (maintenance task 62); the lines are the new day's, in the page's text color.
 	rawoutput(resurrection_presentation("larger"));
 	output("`c`b`#It is a New Day!`0`b`c");
 	rawoutput(resurrection_presentation("larger-end"));
+	$day['heading'] = resurrection_day_take();
 	$resurrection = 'true';
 
 	if ($session['user']['alive']!=true){
 		$session['user']['resurrections']++;
-		output("`@You are resurrected!  This is resurrection number %s.`0`n",$session['user']['resurrections']);
+		output("You are resurrected!  This is resurrection number %s.`n",$session['user']['resurrections']);
 		$session['user']['alive']=true;
 		invalidatedatacache("list.php-warsonline");
 	}
@@ -16,26 +19,32 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 	$session['user']['seenmaster']=0;
 	output("You open your eyes to discover that a new day has been bestowed upon you. It is day number `^%s.`0",$session['user']['age']);
 	output("You feel refreshed enough to take on the world!`n");
-	output("`2Turns for today set to `^%s`2.`n",$turnsperday);
+	$day['opening'] = resurrection_day_take();
+	output("Turns for today set to `^%s`0.`n",$turnsperday);
 
 	$turnstoday = "Base: $turnsperday";
 	$args = modulehook("pre-newday",
 			array("resurrection"=>$resurrection, "turnstoday"=>$turnstoday));
 	$turnstoday = $args['turnstoday'];
 
+	$nointerest = '';
 	$interestrate = e_rand($mininterest*100,$maxinterest*100)/(float)100;
 	if ($session['user']['turns']>getsetting("fightsforinterest",4) && $session['user']['goldinbank']>=0) {
 		$interestrate=1;
-		output("`2Today's interest rate: `^0% (Bankers in this village only give interest to those who work for it)`2.`n");
+		$nointerest = 'work';
+		output("Today's interest rate: `^0% (Bankers in this village only give interest to those who work for it)`0.`n");
 	} elseif (getsetting("maxgoldforinterest", 100000) && $session['user']['goldinbank']>=getsetting("maxgoldforinterest", 100000)) {
 		$interestrate=1;
-		output("`2Today's interest rate: `^0%% (The bank will not pay interest on accounts equal or greater than %s to retain solvency)`2.`n", getsetting("maxgoldforinterest", 100000));
+		$nointerest = 'limit';
+		output("Today's interest rate: `^0%% (The bank will not pay interest on accounts equal or greater than %s to retain solvency)`0.`n", getsetting("maxgoldforinterest", 100000));
 	}else{
-		output("`2Today's interest rate: `^%s%% `n",($interestrate-1)*100);
+		output("Today's interest rate: `^%s%%`0 `n",($interestrate-1)*100);
+		// What the bank pays, rounded as it pays it (maintenance task 62; 1.1.2 cut the fraction off the line).
+		$paid = \Resurrection\Game\NewDayState::interest($session['user']['goldinbank'], $interestrate) - (int)$session['user']['goldinbank'];
 		if ($session['user']['goldinbank']>=0){
-			output("`2Gold earned from interest: `^%s`2.`n",(int)($session['user']['goldinbank']*($interestrate-1)));
+			output("Gold earned from interest: `^%s`0.`n",$paid);
 		}else{
-			output("`2Interest Accrued on Debt: `^%s`2 gold.`n",-(int)($session['user']['goldinbank']*($interestrate-1)));
+			output("Interest Accrued on Debt: `^%s`0 gold.`n",-$paid);
 		}
 	}
 
@@ -64,7 +73,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 	}
 	tlschema();
 
-	output("`2Hitpoints have been restored to `^%s`2.`n",$session['user']['maxhitpoints']);
+	output("Hitpoints have been restored to `^%s`0.`n",$session['user']['maxhitpoints']);
 
 	reset($session['user']['dragonpoints']);
 	$dkff=0;
@@ -80,7 +89,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		apply_buff('mount',$buff);
 	}
 	if ($dkff>0) {
-		output("`n`2You gain `^%s`2 forest %s from spent dragon points!",
+		output("`nYou gain `^%s`0 forest %s from spent dragon points!",
 				$dkff, translate_inline($dkff == 1?"fight":"fights"));
 	}
 	$r1 = e_rand(-1,1);
@@ -95,7 +104,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 	$sp = array((-6)=>"Resurrected", (-2)=>"Very Low", (-1)=>"Low",
 			(0)=>"Normal", 1=>"High", 2=>"Very High");
 	$sp = translate_inline($sp);
-	output("`n`2You are in `^%s`2 spirits today!`n",$sp[$spirits]);
+	output("`nYou are in `^%s`0 spirits today!`n",$sp[$spirits]);
 	if (abs($spirits)>0){
 		if($resurrectionturns>0){
 			$gain=translate_inline("gain");
@@ -103,7 +112,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 			$gain=translate_inline("lose");
 		}
 		$sff = abs($resurrectionturns);
-		output("`2As a result, you `^%s %s forest %s`2 for today!`n",
+		output("As a result, you `^%s %s forest %s`0 for today!`n",
 				$gain, $sff, translate_inline($sff==1?"fight":"fights"));
 	}
 
@@ -111,6 +120,9 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 	$bgold = $session['user']['goldinbank'];
 	$session['user']['goldinbank'] = \Resurrection\Game\NewDayState::interest($bgold, $interestrate);
 	$nbgold = $session['user']['goldinbank'] - $bgold;
+	$day['bank'] = (int)$bgold === 0 ? null : ['before' => (int)$bgold, 'change' => (int)$nbgold, 'rate' => round(($interestrate-1)*100, 2),
+		'none' => $nointerest, 'limit' => (int)getsetting("maxgoldforinterest", 100000)];
+	$day['mount'] = '';
 
 	if ($nbgold != 0) {
 		debuglog(($nbgold >= 0 ? "earned " : "paid ") . abs($nbgold) . " gold in interest");
@@ -139,11 +151,12 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		// New Day has no combat target, but the legacy substitution helper reads it.
         $priorTarget = $GLOBALS['badguy'] ?? null;
         $GLOBALS['badguy'] = (is_array($priorTarget) ? $priorTarget : []) + ['creatureweapon'=>'','creaturename'=>''];
-        try { $msg = substitute_array("`n`&".$msg."`0`n"); }
+        try { $msg = substitute_array("`n".$msg."`0`n"); }
         finally { $GLOBALS['badguy'] = $priorTarget; }
 		output($msg);
 		require_once("lib/mountname.php");
 		list($name, $lcname) = getmountname();
+		$day['mount'] = $lcname;
 
 		$mff = (int)$playermount['mountforestfights'];
 		$session['user']['turns'] += $mff;
@@ -157,13 +170,13 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		}
 		$mff = abs($mff);
 		if ($mff != 0) {
-			output("`n`&Because of %s`&, you %s%s %s`& forest %s for today!`n`0", $lcname, $color, $state, $mff, translate_inline($mff==1?'fight':'fights'));
+			output("`nBecause of %s`0, you %s%s %s`0 forest %s for today!`n", $lcname, $color, $state, $mff, translate_inline($mff==1?'fight':'fights'));
 		}
 	}else{
-		output("`n`&You strap your `%%s`& to your back and head out for some adventure.`0",$session['user']['weapon']);
+		output("`nYou strap your `%%s`0 to your back and head out for some adventure.",$session['user']['weapon']);
 	}
 	if ($session['user']['hauntedby']>""){
-		output("`n`n`)You have been haunted by %s`); as a result, you lose a forest fight!",$session['user']['hauntedby']);
+		output("`n`nYou have been haunted by %s`0; as a result, you lose a forest fight!",$session['user']['hauntedby']);
 		$session['user']['turns']--;
 		$session['user']['hauntedby']="";
 		$turnstoday.=", Haunted: -1";
@@ -178,4 +191,5 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 	$args = modulehook("newday",
 			array("resurrection"=>$resurrection, "turnstoday"=>$turnstoday));
 	$turnstoday = $args['turnstoday'];
+	$day['turnstoday'] = (string)$turnstoday;
 	debuglog("New Day Turns: $turnstoday");

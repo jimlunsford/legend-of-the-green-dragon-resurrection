@@ -43,11 +43,15 @@ final class Art
     /**
      * Bundled module => scene, for the module's own pages (runmodule.php): the modules whose pages happen in a place
      * with a scene. Every other module's page shows the fallback; a third-party module names its own scene through the
-     * `scene` hook. The forest specials need no entry: they run inside forest.php.
+     * `scene` hook. The forest specials need no entry: they run inside forest.php. The Dark Horse's ride and games have
+     * pages of their own.
      */
     public const array MODULES = [
         'cedrikspotions' => 'inn', 'dag' => 'inn', 'drinks' => 'inn', 'lovers' => 'inn', 'sethsong' => 'inn',
         'crazyaudrey' => 'village', 'gallery' => 'gallery', 'haberdasher' => 'hats', 'outhouse' => 'forest',
+        // The Dark Horse Tavern's ride in and its games' pages are in the forest; on the road a page names the road's scene
+        // itself (maintenance task 65).
+        'darkhorse' => 'forest', 'game_dice' => 'forest', 'game_stones' => 'forest', 'game_fivesix' => 'forest',
         // Multiple Cities' travel page; its road pages ask for the road's scene through the module's `scene` hook.
         'cities' => 'travel',
     ];
@@ -113,6 +117,13 @@ final class Art
      * player's name until maintenance task 57 and the "New" beside a bio. icon() gives them; iconName() does not, so a label never does.
      */
     public const array MARKS = ['mail', 'new'];
+    /**
+     * What looks out of Crazy Audrey's baskets (maintenance task 64): assets/events/<name>.svg, one for each of her four
+     * colors and the hedgehog, and `other` for the animals a host keeps in place of her kittens.
+     */
+    public const array EVENTS = ['calico', 'tiger', 'ginger', 'white', 'hedgehog', 'other'];
+    /** The size they are drawn at, their own. */
+    public const int EVENT_SIZE = 72;
     /** The size an icon is drawn at beside a label (the token --icon-size-label); the files are a 24px grid. */
     public const int ICON_SIZE = 20;
     /** The size a mark is drawn at in a page's own text; until Maintenance task 47 both sizes were 16. */
@@ -364,6 +375,18 @@ final class Art
         $src = self::file('icons', $name);
         $size = in_array($name, self::MARKS, true) ? self::MARK_SIZE : self::ICON_SIZE;
         return $src === null ? null : ['src' => $src, 'width' => $size, 'height' => $size];
+    }
+
+    /**
+     * One of Crazy Audrey's baskets by its name (EVENTS), or null for any other name or a missing file. It is decorative: the
+     * color's name stands under it.
+     * @return array{src: string, width: int, height: int}|null
+     */
+    public static function event(string $name): ?array
+    {
+        if (!in_array($name, self::EVENTS, true)) { return null; }
+        $src = self::file('events', $name);
+        return $src === null ? null : ['src' => $src, 'width' => self::EVENT_SIZE, 'height' => self::EVENT_SIZE];
     }
 
     /**

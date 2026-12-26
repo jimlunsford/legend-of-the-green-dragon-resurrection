@@ -13,22 +13,23 @@ function resurrection_restore_price(int $level, int $soulpoints): array {
     return ['max' => $max, 'cost' => (int)round(10 * ($max - $soulpoints) / $max)];
 }
 
+/** 1.1.2's curse, for too little favor, in the page's text color (lib/graveyard_view.php). */
+function resurrection_restore_cursed(string $deathoverlord): string {
+    return resurrection_dead_line("`$%s`) curses you and throws you from the Mausoleum, you must gain more favor with him before he will grant restoration.", [$deathoverlord]);
+}
+
+/** 1.1.2's sigh, for a soul that is whole, in the page's text color. */
+function resurrection_restore_full(string $deathoverlord): string {
+    return resurrection_dead_line("`$%s`) sighs and mumbles something about, \"`7just 'cause they're dead, does that mean they don't have to think?`)\"`n`n", [$deathoverlord])
+        . resurrection_dead_line("Perhaps you'd like to actually `ineed`i restoration before you ask for it.");
+}
+
 /** A restore form is bound to the player's favor, soul, level and life. */
 function resurrection_restore_context(): string {
     global $session;
     $state = ['restore'];
     foreach (['acctid','deathpower','soulpoints','level','alive'] as $key) $state[] = (string)$session['user'][$key];
     return hash('sha256', json_encode($state, JSON_THROW_ON_ERROR));
-}
-
-/** The protected POST form that restores; its button reads like the 1.1.2 "Restore Your Soul" link. */
-function resurrection_restore_form(int $cost): void {
-    $url = 'graveyard.php?op=restore';
-    addnav('', $url);
-    rawoutput("<form method='POST' action='$url'>" . resurrection_action_fields('graveyard-restore', resurrection_restore_context()) .
-        "<button type='submit' class='button'>");
-    output_notl('%s', sprintf_translate('Restore Your Soul (%s favor)', $cost));
-    rawoutput('</button></form>');
 }
 
 /**

@@ -22,6 +22,7 @@ final class TravelPageRefusalTest extends TestCase
         function appendlink($link, $query) { return $link . (str_contains($link, '?') ? '&' : '?') . $query; }
         function is_module_active($module) { return true; }
         function translate_inline($text) { return $text; }
+        function tlschema($schema = false) {}
         require 'lib/web_security.php';
         $session = ['loggedin' => true, 'user' => ['acctid' => 7, 'alive' => 1, 'specialinc' => 'module:darkhorse', 'specialmisc' => '']];
         $_GET = [];
@@ -50,10 +51,12 @@ final class TravelPageRefusalTest extends TestCase
             require 'lib/event_security.php';
             $_SESSION = ['event_action' => ['module' => 'findgold', 'type' => 'forest', 'generation' => 'g']];
             resurrection_run_event('findgold', 'forest', %s, static function () {});
-            echo "RETURNED\n";
+            echo 'DRAWN:', $GLOBALS['resurrection_event']['link'], ' ', count($GLOBALS['resurrection_made_last'] ?? []), "\nRETURNED\n";
             PHP;
+        // Allowed, a GET draws the event: gold that waits has its one button, made last (maintenance task 64; until then
+        // "Continue this encounter?").
         foreach (['forest.php?', 'runmodule.php?module=cities&'] as $link) {
-            self::assertSame("OUT:Continue this encounter?\nRETURNED\n", $this->php(sprintf($event, var_export($link, true))), $link);
+            self::assertSame("DRAWN:$link 1\nRETURNED\n", $this->php(sprintf($event, var_export($link, true))), $link);
         }
         foreach (['travel.php?', 'travel.php', 'Travel.php?'] as $link) {
             self::assertSame('Event unavailable.', $this->php(sprintf($event, var_export($link, true))), $link);

@@ -235,6 +235,10 @@ is never shown.
 
 A staff page has no way out beside its title: its navigation is the staff shell's, below.
 
+A way out can be a press (maintenance task 65): name its address to `resurrection_nav_press()` as well ("A menu row that
+is a press", below). Where the page may be shown in a host's older template, which has no control beside the title, add
+the link with `addnav()` before you call `resurrection_way_out()`, so that it is a row of the menu there.
+
 A signed-out page (one that allows anonymous visitors) shows a way out only when it names one with
 `resurrection_way_out()` and has no other link (maintenance task 49): the control then stands beside the title at every
 width and the page has no menu. With any other link, or without the call, a signed-out page is as it was. The words are
@@ -297,8 +301,38 @@ Since maintenance task 53 the forest's searches are buttons in the page, one pre
   player who may seek the Green Dragon. Add your links as before. L, S, T, * and G are the searches' keys while they show, so
   a link of yours that asks for one of them gets another. What your hook prints on a win's page stands under the fight's
   lines. For a dead player the hook runs, and the links it adds are left out: the dead have one way on, the Shades.
+  Since maintenance task 64, where a bundled event or a visit to the outhouses has just ended, those links stand under the
+  searches as quiet links, with their keys, and the page has no menu.
 - **The `forest-desc` hook** runs with the story: on the forest's page and a flight's, not on a win's.
 - Neither of the two runs during a fight, after a loss, or on the road.
+
+### An event of your module's
+
+An event is what your `_runevent($type, $link)` function does in the forest, on the road, in the graveyard, the village, the
+gardens or the inn, registered with `module_addeventhook()` as before. The draw and its chances are as they were. Since
+maintenance task 64 it opens by itself (`docs/UI-DESIGN-SPEC.md`, "An event's page").
+
+- **How it opens.** The forest's search, a trip and the graveyard's search save that your event waits
+  (`$session['user']['specialinc']`) and lead the player to the page, whose GET runs your function (until this task the search
+  showed "Something Special!" and a link the player had to press). So your function first runs on a GET, outside any
+  transaction, with no form of the search's in front of it, and `httpget('op')` is `''`. In the village, the gardens and the inn it
+  runs on the page itself, as before.
+- **A reload runs it again.** Pay nothing on the way in unless your event ends there. While it goes on, set
+  `$session['user']['specialinc'] = 'module:mymodule'` and give the page a way on: `addnav("Take the step", $link . "op=step")`, or a
+  form of your own that posts to `$link . "op=step"` with `resurrection_csrf_field()` or `resurrection_action_fields()`, and
+  `addnav("", $link . "op=step")` to allow it. What changes the player belongs in a POST (section 5).
+- **How it ends.** Return with no link on the page. The game clears `specialinc` and `specialmisc` and shows the forest, the road or
+  the graveyard under your words. Say what it brought with `resurrection_answer()` ("What just happened" above). A page you end
+  yourself with `page_footer()` stays yours, as before.
+- **What it looks like.** Your event keeps the page's title and the line "Something Special!". What the search printed before it, a
+  `forestsearch` hook's words for example, stands on top of its first page.
+- **The `forestsearch` hook** runs in the search's transaction, once a search. What it prints stands there, and links it adds are
+  not kept when the search meets an event: that answer leads on and is no page.
+- **To listen to an event**, hook the name made of `runevent` and the event's module, `runevent_fairy` for the fairy's. It runs once
+  for each page of the event, after its transaction and never inside it, with `type`, `baselink`, `get` and `post` as before. A bundled event has two pages now, its story and its end (until
+  this task four, with the two that asked), and gold and a gem one.
+- **The bundled events** (the fairy, Foilwench, the stream, the mine, Audrey, gold and a gem) are the game's own: `lib/event_view.php`
+  and `lib/event_security.php` draw them and pay them, for those modules alone.
 
 ### The healer and the masters
 
@@ -459,6 +493,45 @@ A module that gives a village its own words (`villagetext`) writes them as befor
 `text` every color code goes, and in `clock`, `newest` and `talk` the color the line begins with, wherever it comes back, while
 the time and the name keep the color you give them. A first line of `text` that is the page's title word for word is not said
 twice. `talk` leads to a talk that has a heading of its own, so its last colon shows as a period.
+
+### A game at the Dark Horse
+
+A game your module adds under the old man's "Old Man" heading (the `darkhorsegame` hook, unchanged) is a row on his page
+since maintenance task 65, beside the bundled games: your link's words, and "Play". Its page is your own, as before.
+While a bundled game holds a bet, the old man asks about it before anything else, so a player with gold on the table does
+not reach your row's page from his.
+
+### A menu row that is a press
+
+Since maintenance task 64 a link your module adds can be a press: one tap does it, with no page between that asks. Add the link
+with `addnav()` as before, then name it to `resurrection_nav_press($link, $scope, $context)`, with the address exactly as
+`addnav()` had it. The row, or the tile on the village's map, keeps its look, its words, its place, its key, its translation, its
+colors and its blocks, and is a form with a button that posts to that address with this session's form token and a one-use token.
+It works in the menu, in the inn's one group, on the map, on a phone, in a host's own template, and with no script.
+
+- **`$scope`** is a name of your own for the token, your module's for example. **`$context`** is what it is bound to: use what does
+  not change while the player stands on the page, the account and its day (`acctid` and `lasthit`). The page may be open for a
+  while and its talk goes on, so never bind it to gold or to the time.
+- **Your page** spends the token with `resurrection_consume_action($scope, $context)` and checks everything else itself, under the
+  lock in `resurrection_player_mutation()`: the price, the limit, whether it may happen at all (section 5).
+- **By a GET** the same address must change nothing: show what the press would do, with a button. An old link and a refused press
+  lead there.
+- A link that opens a popup cannot be a press. One the page shows as its way out ("Return to ...") can, since maintenance
+  task 65: the control beside the title is then the same form with a button.
+
+```php
+<?php
+function mymodule_dohook($hookname, $args){
+	global $session;
+	if ($hookname === "inn") {
+		addnav("Things to do");
+		addnav("P?Pet the Cat", "runmodule.php?module=mymodule&op=pet");
+		resurrection_nav_press("runmodule.php?module=mymodule&op=pet", "mymodule",
+			$session['user']['acctid'] . ":" . $session['user']['lasthit']);
+	}
+	return $args;
+}
+```
 
 ### What your new day hook prints
 
@@ -694,7 +767,7 @@ without it.
 data attributes on your markup. Put the file under `assets/` in its own folder (`assets/<module>/`), not under
 `modules/`: the sample server rules refuse every request for `modules/`, so a browser would never get it. Give the
 folder its own license file: `assets/LICENSE` covers only the game's art (`assets/scenes/`, `assets/places/`,
-`assets/portraits/`, `assets/icons/`).
+`assets/portraits/`, `assets/icons/`, `assets/events/`).
 
 **`csp_mode` is the host's call.** The `csp_mode` setting (Settings, "Content Security Policy") is `enforce` by
 default. `report-only` sends the same policy as `Content-Security-Policy-Report-Only`: the browser blocks nothing and
@@ -804,7 +877,8 @@ would need a reason of its own. Their ways out show the order at work:
   changed, goes back to her page or his, whose GET shows it (maintenance task 61). A drink: the bartender, or the bar a
   race module's `drinks-text` hook names. Each goes through `resurrection_inn_refuse()`, whose title is the inn's name. A drink, an elixir or a room
   refused because something changed says why, in the game's words, and leads back to that place (maintenance task 60).
-- Dag's bounty office: Dag's table. Crazy Audrey: the village. The outhouse: the forest.
+- Dag's bounty office: Dag's table. Crazy Audrey: the village from the press on its map, her baskets from her game. The outhouses:
+  their own page, whose GET shows the visit as it stands (until maintenance task 64 the forest).
 - For the dead, each of those passes `null`: the Shades.
 - The staff editors a module adds (Dag's bounty lists, the drink editor): their own list, dead or alive, as the game's
   own staff pages are.

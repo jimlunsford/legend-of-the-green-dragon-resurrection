@@ -83,6 +83,9 @@ class ReleasePackageTests(unittest.TestCase):
         # The small pictures of the village's map, with their sums (maintenance task 56).
         self.assertEqual(['SHA256SUMS'] + sorted(p.name for p in (ROOT / 'assets' / 'places').glob('*.webp')), sorted(n.removeprefix('assets/places/') for n in self.names() if n.startswith('assets/places/')))
         self.assertEqual(18, sum(n.startswith('assets/places/') for n in self.names()))
+        # Crazy Audrey's baskets, with theirs (maintenance task 64).
+        self.assertEqual(sorted(p.name for p in (ROOT / 'assets' / 'events').iterdir()), sorted(n.removeprefix('assets/events/') for n in self.names() if n.startswith('assets/events/')))
+        self.assertEqual(7, sum(n.startswith('assets/events/') for n in self.names()))
         # No document in upload/ but the two notes that travel with their folders.
         self.assertEqual(['assets/README.md', 'upgrades/README.md'], [n for n in self.names() if n.lower().endswith('.md')])
 

@@ -295,7 +295,10 @@ class ForestPageHttpTests(unittest.TestCase):
         request, body = self.press(client, self.forest(client), 'forest.php?op=dragon')
         self.assertIn('You approach the blackened entrance of a cave deep in the forest', said(body))
         self.assertEqual((1, 10), (int(self.row(client)['seendragon']), int(self.row(client)['turns'])))
-        self.assertIn('dragon.php', self.menu(body).values())
+        # The cave's two ways are its forms, in the page; it has no menu (maintenance task 63).
+        self.assertEqual({}, self.menu(body))
+        self.assertEqual(['dragon.php?op=begin', 'inn.php?op=fleedragon'], re.findall(r'<form method="POST" action="([^"]+)"', body))
+        self.assertLessEqual({'dragon.php', 'dragon.php?op=begin', 'inn.php?op=fleedragon'}, {address.split('&c=')[0].split('?c=')[0] for address in self.read(self.row(client)['allowednavs'])})
         self.assertSameAnswer(client, request, body)
 
     def test_with_no_forest_fights_left(self):
@@ -346,7 +349,10 @@ class ForestPageHttpTests(unittest.TestCase):
         # An event that is open: its own page in the forest, and the healer's page without them.
         self.query("UPDATE modules SET active=1 WHERE modulename='darkhorse'")
         self.put(client.acctid, badguy='', specialinc='module:darkhorse')
-        self.assertIn('Something Special!', said(none(self.show(client, 'forest.php'))))
+        # The tavern's own title, its name, in place of "Something Special!" (maintenance task 65).
+        tavern = said(none(self.show(client, 'forest.php'), 'Dark Horse Tavern'))
+        self.assertIn('A cluster of trees nearby looks familiar', tavern)
+        self.assertNotIn('Something Special!', tavern)
         self.put(client.acctid, specialinc='module:darkhorse')
         self.assertIn('You think you had best leave.', said(none(self.show(client, 'healer.php'), "Healer's Hut")))
         # A buff list the search refuses: each effect is one the game knows, and the two together leave less than no attack.
@@ -409,7 +415,7 @@ class ForestPageHttpTests(unittest.TestCase):
         self.assertIn(STORY, said(self.forest(client)))
         self.query("UPDATE modules SET active=1 WHERE modulename='findgold'")
         self.put(client.acctid, badguy='', specialinc='module:findgold')
-        self.assertIn('Something Special! Continue this encounter?', said(self.show(client, 'forest.php')))
+        self.assertIn('Something Special! L Look Closer', said(self.show(client, 'forest.php')))
 
     def test_a_button_from_the_day_before(self):
         for number, (address, values) in enumerate(((SEARCH, {'type': ''}), (SEARCH, {'type': 'thrill'}), ('forest.php?op=dragon', {}))):
@@ -713,31 +719,40 @@ class ForestPageHttpTests(unittest.TestCase):
                 self.page(client.request(address), 200, title)
 
     def test_an_event_that_ends_in_the_forest(self):
-        """From the search's own POST, where nothing leads on from what a module did, and from the event's own page."""
+        """The search that finds gold is paid and answers itself (maintenance task 64; until then a page with "Continue encounter",
+        and two more presses), whatever a module printed or blocked on the way; an event with a page of its own opens by itself,
+        and ends over the searches."""
         self.setting('forestchance', 100)
         self.query("UPDATE modules SET active=1 WHERE modulename='findgold'")
         self.query("DELETE FROM module_settings WHERE modulename='findgold'")
         client = self.player('MeetsEvent')
+        for what, first in (('circle', 'The fixture leads you round in a circle. '), ('', '')):
+            with self.subTest(what=what):
+                self.does(*filter(None, [what]))
+                gold = int(self.row(client)['gold'])
+                _, body = self.press(client, self.forest(client), SEARCH, type='')
+                page = said(body)
+                found = re.search(r'The Forest Degolburg ' + re.escape(first) + r'Something Special! Fortune smiles on you and you find (\d+) gold! \+(\d+) gold L Look for Something to Kill', page)
+                self.assertIsNotNone(found, page[:600])
+                self.assertEqual((gold + int(found[1]), found[1]), (int(self.row(client)['gold']), found[2]))
+                self.assertEqual(['result', 'next'], self.order(body))
+                self.assertEqual([PLAIN, SLUM, THRILL], self.searches(body))
+                self.assertNotIn(STORY[:40], page)
+                self.assertEqual(('', '', '10'), tuple(self.row(client)[name] for name in ('specialinc', 'badguy', 'turns')))
+        # One with a page of its own: the search leads to it, whatever a module blocks, and its end has the searches.
+        self.query("UPDATE modules SET active=(modulename='glowingstream') WHERE modulename IN ('findgold','glowingstream')")
         self.does('circle')
-        _, body = self.press(client, self.forest(client), SEARCH, type='')
+        status, headers, _ = client.request(*self.form(body, SEARCH, type=''))
+        self.assertEqual((303, 'forest.php'), (status, headers['Location']))
+        self.assertEqual('module:glowingstream', self.row(client)['specialinc'])
+        body = self.page(client.request('forest.php'), 200, 'A Glowing Stream')
         self.assertIn('The fixture leads you round in a circle.', said(body))
-        self.assertEqual(['next'], self.order(body))
+        self.assertEqual([], self.searches(body))
+        self.does()
+        _, body = self.press(client, body, 'forest.php?op=nodrink')
+        self.assertIn('You Let It Be Fearing the dreadful power in the water, you decide to let it be, and return to the forest. L Look for Something to Kill', said(body))
         self.assertEqual([PLAIN, SLUM, THRILL], self.searches(body))
         self.assertNotIn(STORY[:40], said(body))
-        self.assertEqual(('', '', '10'), tuple(self.row(client)[name] for name in ('specialinc', 'badguy', 'turns')))
-        self.does()
-        # The next press begins the event; its page is the forest's next one, with its words and then the searches.
-        _, body = self.press(client, body, SEARCH, type='')
-        self.assertIn('Continue encounter', self.menu(body))
-        self.assertEqual([], self.searches(body))
-        self.assertEqual('module:findgold', self.row(client)['specialinc'])
-        body = self.page(client.request(html.unescape(re.search(r'<a [^>]*href="(forest\.php[^"]*)"', body).group(1))), 200, 'The Forest')
-        self.assertEqual([], self.searches(body))
-        _, body = self.press(client, body, 'forest.php')
-        page = said(body)
-        self.assertRegex(page, r'Something Special! Fortune smiles on you and you find \d+ gold! L Look for Something to Kill')
-        self.assertEqual([PLAIN, SLUM, THRILL], self.searches(body))
-        self.assertNotIn(STORY[:40], page)
         self.setting('forestchance', 0)
         self.press(client, body, SEARCH, type='thrill')
 
@@ -751,7 +766,7 @@ class ForestPageHttpTests(unittest.TestCase):
         self.assertEqual([], self.places(body))
         self.press(client, body, SEARCH, type='slum')
         self.put(client.acctid, badguy='', turns=10)
-        # The outhouse ends in the forest from inside its own transaction.
+        # The outhouse ends in the forest; the address of its choice, opened as a page, shows the visit (maintenance task 64).
         self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('outhouse','usedouthouse',?,'1'),('outhouse','stage',?,'2')", [client.acctid] * 2)
         address = 'runmodule.php?module=outhouse&op=nowash'
         _, body = self.press(client, self.show(client, address), address)

@@ -129,7 +129,7 @@ function resurrection_village_map_html(array $quiet): string {
 
 /**
  * One place: its small picture with the key on it, its name, and what it is for. A link whose page has no small picture is
- * a plain tile with its name.
+ * a plain tile with its name. One that is a press (resurrection_nav_press(), maintenance task 64) is the same tile as a button.
  *
  * @param array<string, mixed> $entry
  */
@@ -139,8 +139,8 @@ function resurrection_map_tile(array $entry, string $line = ''): string {
 	$key = $made['key'] === '' ? '' : '<span class="rz-key" aria-hidden="true">' . $made['key'] . '</span>';
 	$art = $picture === null ? $key : '<span class="rz-place-art"><img src="' . htmlspecialchars($picture['src'], ENT_QUOTES, 'UTF-8') . '" alt="" width="'
 		. $picture['width'] . '" height="' . $picture['height'] . '" loading="lazy">' . $key . '</span>';
-	return '<li>' . $made['button'] . '<a class="rz-place' . ($picture === null ? ' rz-place-plain' : '') . '" href="' . $made['link'] . '"' . $made['accesskey'] . $made['popup'] . '>'
-		. $art . '<b>' . $made['html'] . '</b>' . ($line === '' ? '' : ' <small>' . resurrection_plain_text($line) . '</small>') . '</a></li>';
+	return '<li>' . $made['button'] . resurrection_nav_tag($made, $art . '<b>' . $made['html'] . '</b>' . ($line === '' ? '' : ' <small>' . resurrection_plain_text($line) . '</small>'),
+		'rz-place' . ($picture === null ? ' rz-place-plain' : '')) . '</li>';
 }
 
 /** @param list<array<string, mixed>> $entries */
@@ -148,8 +148,8 @@ function resurrection_map_links(array $entries): string {
 	$html = '';
 	foreach ($entries as $entry) {
 		$made = $entry['made'];
-		$html .= '<li' . ($entry['nav'][1] === RESURRECTION_MAP_LOGOUT ? ' class="rz-map-leave"' : '') . '>' . $made['button'] . '<a href="' . $made['link'] . '"' . $made['accesskey'] . $made['popup'] . '>'
-			. ($made['key'] === '' ? '' : '<span class="rz-key" aria-hidden="true">' . $made['key'] . '</span>') . '<span>' . resurrection_map_name($entry) . '</span></a></li>';
+		$html .= '<li' . ($entry['nav'][1] === RESURRECTION_MAP_LOGOUT ? ' class="rz-map-leave"' : '') . '>' . $made['button'] . resurrection_nav_tag($made,
+			($made['key'] === '' ? '' : '<span class="rz-key" aria-hidden="true">' . $made['key'] . '</span>') . '<span>' . resurrection_map_name($entry) . '</span>') . '</li>';
 	}
 	return '<ul class="rz-also">' . $html . '</ul>';
 }

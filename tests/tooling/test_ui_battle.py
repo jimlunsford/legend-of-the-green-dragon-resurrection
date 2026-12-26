@@ -312,7 +312,8 @@ class BattleActionTests(unittest.TestCase):
     def test_fight_is_the_one_primary_in_each_route(self):
         routes = {
             'lib/forest_combat.php': "resurrection_forest_form('fight','Fight',$context,'','main',true);",
-            'lib/graveyard_combat.php': "resurrection_graveyard_form('fight','Fight',$context,'','main',true);",
+            # "Torment" to the dead, as 1.1.2 said it; its context is made when the page is (maintenance task 62).
+            'lib/graveyard_combat.php': "resurrection_graveyard_form('fight','Torment','','main',true);",
             'lib/training_combat.php': "resurrection_training_form('fight','Fight',$context,'','main',true);",
         }
         for name, call in routes.items():
@@ -369,7 +370,10 @@ class SpecTests(unittest.TestCase):
         # Maintenance task 54: the same.
         for name in ("**The healer's page** (approved by Jim on 2026-12-22, maintenance task 54)", '**Healed** (approved by Jim on 2026-12-23, maintenance task 54)',
                      '**The training yard** (approved by Jim on 2026-12-22, maintenance task 54)', '**A master beaten and a loss to one** (approved by Jim on 2026-12-22, maintenance task 54)',
-                     "Since maintenance task 54 it is a torment's, a player's fight's and the Green Dragon's (since\n  task 53 a master's too;",
+                     # Maintenance task 62: a torment's win and loss are the answer now. Maintenance task 63: the Green Dragon's too.
+                     "Since maintenance task 63 it is a player's fight's alone (from maintenance task 62 the Green\n  Dragon's too; from task 54 a torment's; since task 53 a master's too;",
+                     '- **The pages of the Green Dragon** (approved by Jim on 2026-12-22, maintenance task 63;',
+                     '- **The pages of the dead** (approved by Jim on 2026-12-22, maintenance task 62;',
                      '**At 900px and below, a page that opens with an answer the player goes on from** shows its menu under the story'):
             self.assertIn(name, spec, name)
         self.assertNotIn('No page uses it yet', spec)

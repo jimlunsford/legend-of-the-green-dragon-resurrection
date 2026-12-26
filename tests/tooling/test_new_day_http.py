@@ -537,15 +537,17 @@ class NewDayHttpTests(unittest.TestCase):
         # One kill more than there are points: the question is back, for one, and the day waits for its answer.
         client = self.later('NewdayFewerNoMore', dragonkills=4, dragonpoints=points, attack=16)
         body = self.get(client, 'Dragon Points')
-        self.assertIn('You have 1 unspent dragon points.', said(body))
+        self.assertIn('You have 1 dragon point to spend.', said(body))
         self.assertEqual(4, body.count('name="allocation" value="single"'))
-        status, _, body = client.request(*self.form(body, 'type', 'de'))
-        self.assertEqual(200, status, text(body)[:600])
+        # The press spends it and, the day being due, begins it, as a race's or a specialty's does (maintenance task 63).
+        status, headers, answer = client.request(*self.form(body, 'type', 'de'))
+        self.assertEqual((303, 'newday.php', ''), (status, headers['Location'], answer))
         spent = 'a:4:{i:0;s:2:"at";i:1;s:2:"hp";i:2;s:2:"ff";i:3;s:2:"de";}'
-        self.assertEqual(('4', spent, '16', '96', '11', '1'), kept(client))
-        self.allow(client.acctid, 'newday.php')
-        self.begin(client)
         self.assertEqual(('4', spent, '16', '96', '12', '1'), kept(client))
+        status, _, body = client.request(headers['Location'])
+        self.assertEqual(200, status, text(body)[:600])
+        self.assertIn('Your Dragon Points have been allocated permanently.', said(body))
+        self.assertIn('1 from dragon points', self.rows(body)['forest fights'][1])
         # A character with no race yet is asked for one, not for points.
         client = self.player('NewdayFewerNoRace', dragonkills=1, dragonpoints='a:2:{i:0;s:2:"hp";i:1;s:2:"at";}')
         self.get(client, 'Choose Your Race')
