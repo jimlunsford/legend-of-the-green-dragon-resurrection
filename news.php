@@ -112,6 +112,8 @@ if (!$session['user']['loggedin']) {
 	}
 	addnav("S?Land of Shades","shades.php");
 	addnav("G?The Graveyard","graveyard.php");
+	// Beside the title, the way back (maintenance task 62); it names the nav above, so the page allows nothing more.
+	resurrection_way_out("shades.php","The Shades");
 	require_once("lib/extended-battle.php");
 	suspend_companions("allowinshades", true);
 	addnav("Log out","login.php?op=logout");

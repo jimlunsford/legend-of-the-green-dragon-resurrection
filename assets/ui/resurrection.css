@@ -788,6 +788,35 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; accent-
 .rz-newmaster p { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 
 /*
+  The pages of the dead (Maintenance task 62, lib/graveyard_view.php): the favor bar, its words over a picture of them; the
+  way to the mausoleum with what it is for beside it (.rz-daybar); the line that leads to the Shades' talk and the two
+  quiet links at its foot; what a torment fled cost, large; the haunting's rule under who was found.
+*/
+.rz-favor { display: flex; align-items: center; gap: 14px; margin: 0 0 20px; padding: 14px 16px; background: var(--raised); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.4; }
+.rz-favor > img { flex: none; }
+.rz-favor > div { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rz-favor p { margin: 0 0 8px; }
+.rz-favor .rz-need { background: var(--ground); }
+.rz-content > .rz-next + .rz-favor { margin-top: -4px; }
+.rz-shades-leads { margin: 0 0 12px; }
+.rz-content > .rz-also.rz-shades-quiet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 20px; }
+.rz-content > .rz-also.rz-shades-quiet:last-child { margin-bottom: 0; }
+.rz-shades-quiet li { display: grid; }
+.rz-content > .rz-also.rz-shades-quiet a { justify-content: center; max-width: none; }
+.rz-content > .rz-gains { margin: 8px 0 20px; }
+.rz-haunt-hint { margin-top: 16px; }
+/* The mausoleum's button keeps its key's badge apart from the words. */
+.rz-content .rz-tomb .rz-button-big { gap: 8px; }
+/* A page with much above what there is to press (.rz-tight): a shorter picture, closer lines, where the window is low. */
+@media (max-height: 700px) {
+  .rz-main-player:has(.rz-tight) > .rz-scene { height: var(--scene-height-fight); }
+  .rz-content:has(> .rz-tight) > .rz-lead { margin-bottom: 12px; }
+  .rz-content:has(> .rz-tight) > .rz-find, .rz-content:has(> .rz-tight) > .rz-people-note { margin-bottom: 8px; }
+  .rz-content:has(> .rz-tight) > .rz-today { margin-bottom: 12px; }
+  .rz-content:has(> .rz-tight) > .rz-today li { padding: 6px 0; }
+}
+
+/*
   The card that asks first (Maintenance task 48; resurrection_staff_question()): raised, a border, the question its
   heading, the button that acts outlined in the damage color with Cancel beside it. The buttons stand on the page's
   darker panel, so that their outlines keep 3:1 on the raised card.
@@ -2253,6 +2282,8 @@ a.hotmotd { color: var(--accent); }
   .rz-facts dd { font-size: 18px; }
   .rz-lately > li { grid-template-columns: minmax(0, 1fr); }
   .rz-lately-day:empty { display: none; }
+  /* A page with much above what there is to press (Maintenance task 62). */
+  .rz-main-player:has(.rz-tight) > .rz-scene { height: var(--scene-height-fight-phone); }
   /* Several ways on (Maintenance task 53): no key badges, the words in the middle. */
   .rz-next-ways .rz-key { display: none; }
   .rz-content .rz-next-ways .button { padding: 6px 8px; }
@@ -2723,6 +2754,8 @@ a.hotmotd { color: var(--accent); }
 /* The narrowest phones: a tile is 80px wide inside, and every word of the game's names fits but Haberdashery, which is hyphenated
    where the browser can. */
 @media (max-width: 360px) { .rz-place > b { padding-left: 0; padding-right: 0; font-size: 13px; hyphens: auto; } }
+/* "The Mausoleum" beside its way out stays whole at 320px (Maintenance task 62). */
+@media (max-width: 360px) { .rz-main-player > .rz-title:has(+ .rz-wayout[href^="graveyard.php"]) { font-size: 21px; } }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

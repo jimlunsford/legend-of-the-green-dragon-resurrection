@@ -5540,11 +5540,17 @@ echo json_encode(['day'=>gmdate('Y-m-d',$now),'headroom'=>intdiv(86400-$now%8640
         with self._ramius_fixture() as f:
             for favor in [0,24,99,100,101,113,10000,4294967295]:
                 f['prepare'](deathpower=favor);before=f['state']()
-                status,body=f['request']('graveyard.php?op=question');self.assertEqual(200,status,body[:1500]);self.assertEqual(before,f['state']())
-                self.assertEqual(favor>=100,'(100 favor)' in body)
+                status,body=f['request']('graveyard.php?op=question');self.assertEqual(200,status,body[:1500])
+                # Maintenance task 62: his question shows the mausoleum, whose header hook sobers the dead as entering it did;
+                # nothing else changes.
+                after_page=f['state']()
+                self.assertEqual((before[0],before[2]),(after_page[0],after_page[2]))
+                self.assertEqual([p for p in before[1] if (p['modulename'],p['setting'])!=('drinks','drunkeness')],[p for p in after_page[1] if (p['modulename'],p['setting'])!=('drinks','drunkeness')])
+                before=after_page
+                self.assertEqual(favor>=100,'aria-label="Resurrection, 100 favor"' in body)
                 if favor<100:
-                    for url in ['graveyard.php?op=resurrection',f['url']]:
-                        self.assertEqual(409,f['request'](url)[0]);self.assertEqual(before,f['state']())
+                    status,body=f['request']('graveyard.php?op=resurrection');self.assertEqual(200,status,body[:1500]);self.assertNotIn('value="ramius"',body);self.assertEqual(before,f['state']())
+                    self.assertEqual(409,f['request'](f['url'])[0]);self.assertEqual(before,f['state']())
                     continue
                 ritual=f['form']('graveyard.php?op=resurrection');self.assertEqual(before,f['state']())
                 f['form']();self.assertEqual(before,f['state']())
@@ -5597,7 +5603,8 @@ echo json_encode(['day'=>gmdate('Y-m-d',$now),'headroom'=>intdiv(86400-$now%8640
                     skeleton={'name':'`4Skeleton Warrior','hitpoints':20,'maxhitpoints':30,'attack':17.5,'defense':8.5,'dyingtext':'`$Your skeleton warrior crumbles to dust.`n','abilities':{'fight':True},'ignorelimit':True,'suspended':True}
                     buffs={'ordinary':{'name':'ordinary','rounds':3,'atkmod':1.2,'schema':'test'},'carry':{'name':'carry','rounds':2,'defmod':1.3,'survivenewday':1,'newdaymessage':'Ramius carry once','schema':'test'}}
                     self.query('UPDATE accounts SET bufflist=?,companions=? WHERE acctid=?',[f['encode'](buffs),f['encode']({'allowed':comp|{'allowinshades':1},'excluded':comp|{'allowinshades':0},'skeleton_warrior':skeleton}),f['player']])
-                    before=f['state']();form=f['form']('graveyard.php?op=resurrection');self.assertEqual(before,f['state']())
+                    # The mausoleum saves the player as any page does (maintenance task 62), so the row is copied after it.
+                    form=f['form']('graveyard.php?op=resurrection');before=f['state']();form=f['form']('graveyard.php?op=resurrection');self.assertEqual(before,f['state']())
                     status,body=f['request'](data=form);self.assertEqual(200,status,body[:2500]);after=f['state']()[0]
                     self.assertEqual(6+mff,int(after['turns']));self.assertEqual(1,body.count('Ramius mount awakens'));self.assertEqual(1,body.count('Ramius carry once'))
                     effects=self._normal_day_decode(after['bufflist']);self.assertNotIn('ordinary',effects);self.assertEqual(2,effects['carry']['rounds']);self.assertEqual(5,effects['mount']['rounds'])
@@ -5681,7 +5688,7 @@ function resurrectionramiusfixture_dohook($hook,$args){
                 for hook in ['newday-intercept','pre-newday','newday']:
                     self.query('INSERT INTO module_hooks(modulename,location,`function`,whenactive,priority) VALUES (?,?,?,?,?)',[name,hook,name+'_dohook','',0]);f['setting']('fr_'+hook,0)
                 def counts():return [r['value'] for r in self.query("SELECT value FROM settings WHERE setting LIKE 'fr_%' ORDER BY setting")]
-                before=f['state']();form=f['form']('graveyard.php?op=resurrection');f['form']();self.assertEqual(before,f['state']());self.assertEqual(['0','0','0'],counts())
+                form=f['form']('graveyard.php?op=resurrection');before=f['state']();form=f['form']('graveyard.php?op=resurrection');f['form']();self.assertEqual(before,f['state']());self.assertEqual(['0','0','0'],counts())
                 self.assertEqual(200,f['request'](data=form)[0]);self.assertEqual(['1','1','1'],counts())
                 f['prepare']();form=f['form']();self.query('UPDATE module_hooks SET priority=1 WHERE modulename=?',[name]);before=f['state']()
                 self.assertEqual(409,f['request'](data=form)[0]);self.assertEqual(before,f['state']());self.assertEqual(['1','1','1'],counts())
@@ -5725,8 +5732,13 @@ db_query('UPDATE accounts SET deathpower=114 WHERE acctid=?',true,[(int)$argv[1]
             f['gprepare']();f['patch'](deathpower=113,lastnewday=self._current_game_day())
             url='newday.php?resurrection=true';status,body=f['request'](url);self.assertEqual(200,status,body[:2000])
             form=self._security_fields(body,url)|{'resurrection':'ramius'}
-            f['enter']();before=f['gsnapshot']();self.assertTrue(before['badguy'])
-            for path,data in [('graveyard.php?op=question',None),('graveyard.php?op=resurrection',None),(url,None),(url,form)]:
+            f['enter']();stored=f['gsnapshot']()['badguy'];self.assertTrue(stored)
+            # Maintenance task 62: his question and the ritual's address show the mausoleum, which has no button to come back
+            # while a torment is stored; the torment is kept.
+            for path in ['graveyard.php?op=question','graveyard.php?op=resurrection']:
+                status,body=f['request'](path);self.assertEqual(200,status,body[:2000]);self.assertNotIn('value="ramius"',body);self.assertEqual(stored,f['gsnapshot']()['badguy'])
+            before=f['gsnapshot']()
+            for path,data in [(url,None),(url,form)]:
                 self.assertEqual(409,f['request'](path,data)[0]);self.assertEqual(before,f['gsnapshot']())
 
     def test_ramius_two_concurrent_sessions_settle_exactly_once(self):
@@ -7377,7 +7389,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 status,body=request(haunt(login));self.assertEqual(200,status,body[:1500]);return self._security_fields(body,haunt(login))
             def search(name):
                 status,body=request('graveyard.php?op=haunt2',{'name':name});self.assertEqual(200,status,body[:1500])
-                return set(re.findall(r"op=haunt3&name=([A-Za-z]+)'",body)),body
+                return set(re.findall(r'action="graveyard\.php\?op=haunt3&amp;name=([A-Za-z]+)"',body)),body
             # The search binds the typed name, matches UTF-8 characters, treats % and _ literally, lists only other unlocked accounts and escapes names.
             found,body=search("O'Reilly");self.assertEqual({'HauntVictim'},found);self.assertNotIn('<img src=x>',body)
             self.assertEqual({'HauntVictim'},search('雪')[0]);self.assertEqual({'HauntVictim'},search('%_')[0]);self.assertEqual(set(),search('_x_')[0])
@@ -7447,7 +7459,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             def form():
                 status,body=request();self.assertEqual(200,status,body[:1500]);return self._security_fields(body,url)
             # GET only asks. Level 10: max 100; 40 soulpoints cost round(10 x 60 / 100) = 6 favor.
-            before=state();status,body=request();self.assertEqual(200,status,body[:1500]);self.assertIn('Restore Your Soul (6 favor)',body)
+            before=state();status,body=request();self.assertEqual(200,status,body[:1500]);self.assertIn('aria-label="Restore Your Soul, 6 favor"',body)
             self.assertNotIn('calls you weak',body);self.assertEqual(('10','40'),before);fields=form();self.assertEqual(before,state())
             self.assertEqual(403,request({'action_token':fields['action_token']})[0]);self.assertEqual(403,request({**fields,'csrf_token':'0'*64})[0])
             self.assertEqual(400,request({**fields,'soulpoints':'100'})[0]);self.assertEqual(before,state())
@@ -7477,7 +7489,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             status,body=request();self.assertIn('curses you and throws you from the Mausoleum',body);self.assertNotIn('action_token',body)
             self.assertEqual(409,request(fields)[0]);self.assertEqual(('5','40'),state())
             # 1.1.2's formula rounds a small deficit to no cost: level 1 (max 55) at 53 restores for 0 favor.
-            prepare(0,53,level=1);status,body=request();self.assertIn('Restore Your Soul (0 favor)',body)
+            prepare(0,53,level=1);status,body=request();self.assertIn('aria-label="Restore Your Soul, Free"',body)
             fields=form();status,body=request(fields);self.assertEqual(200,status);self.assertIn('calls you weak',body);self.assertEqual(('0','55'),state())
         finally:
             q('UPDATE accounts SET '+','.join(k+'=?' for k in original if k!='acctid')+' WHERE acctid=?',[*[v for k,v in original.items() if k!='acctid'],player])
@@ -12955,19 +12967,20 @@ function MODULE_run() {
                 with self._refused_write('DeadRefusals','gravefights',10):
                     status,body=f['post']('graveyard.php?op=search',self._security_fields(yard,'graveyard.php?op=search'))
                     body=self._one_way_out(f,status,body,500,'The Graveyard','Graveyard action was not completed. Nothing was changed.','graveyard.php','The Graveyard')
-                _,mausoleum,_=f['follow'](body,'graveyard.php?op=enter'); _,question,_=f['follow'](mausoleum,'graveyard.php?op=question')
-                _,haunt,_=f['follow'](question,'graveyard.php?op=haunt')
+                _,mausoleum,_=f['follow'](body,'graveyard.php?op=enter')
+                _,haunt,_=f['follow'](mausoleum,'graveyard.php?op=haunt')
+                # Who is found has a button each, since maintenance task 62.
                 status,found=f['post']('graveyard.php?op=haunt2',{'name':'Haunted Fixture'}); self.assertEqual(200,status,found[:1500])
-                _,confirm,_=f['follow'](found,'graveyard.php?op=haunt3&name=DeadRefusalsTarget')
                 with self._refused_write('DeadRefusals','deathpower',150):
-                    status,body=f['post']('graveyard.php?op=haunt3&name=DeadRefusalsTarget',self._security_fields(confirm,'graveyard.php?op=haunt3&name=DeadRefusalsTarget'))
-                    body=self._one_way_out(f,status,body,500,'The Graveyard','Nothing was changed. Return to the Mausoleum and try again.','graveyard.php?op=enter','The Graveyard')
+                    status,body=f['post']('graveyard.php?op=haunt3&name=DeadRefusalsTarget',self._security_fields(found,'graveyard.php?op=haunt3&name=DeadRefusalsTarget'))
+                    body=self._one_way_out(f,status,body,500,'The Graveyard','Nothing was changed. Return to the Mausoleum and try again.','graveyard.php?op=enter','The Mausoleum')
                 self.assertEqual('',self.query('SELECT hauntedby FROM accounts WHERE acctid=?',[target])[0]['hauntedby'])
                 self.assertEqual(before,f['account'](*columns))
-                _,question,_=f['follow'](body,'graveyard.php?op=question')
+                # A resurrection pressed after the favor dropped elsewhere: his own words say why, and lead back.
+                form=self._security_fields(body,'newday.php?resurrection=true')|{'resurrection':'ramius'}
                 self.query('UPDATE accounts SET deathpower=99 WHERE acctid=?',[f['player']])
-                status,_,body=f['request'](next(link for link in f['navs'](question) if link.startswith('graveyard.php?op=resurrection')))
-                self._one_way_out(f,status,body,409,'The Graveyard','Ramius resurrection is unavailable. Complete any due New Day or encounter first. Nothing was changed.','graveyard.php','The Graveyard')
+                status,body=f['post']('newday.php?resurrection=true',form)
+                self._one_way_out(f,status,body,409,'The Graveyard','I am moderately impressed with your efforts.','graveyard.php?op=enter','The Mausoleum')
                 self.assertEqual(('0','99'),(str(f['account']('alive')['alive']),str(f['account']('deathpower')['deathpower'])))
             finally:
                 for table, column in [('accounts_output','acctid'),('accounts','acctid')]:

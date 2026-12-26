@@ -21,6 +21,7 @@ parameters:
         - lib/village_map.php
         - lib/player_row.php
         - lib/shop_view.php
+        - lib/graveyard_view.php
         - lib/bank_page.php
         - lib/inn_view.php
         - lib/mail_view.php
@@ -107,6 +108,7 @@ parameters:
         - lib/villagenav.php
         - lib/mountname.php
         - lib/redirect.php
+        - lib/saveuser.php
         - lib/taunt.php
         - lib/commentary.php
         - lib/pvpsupport.php

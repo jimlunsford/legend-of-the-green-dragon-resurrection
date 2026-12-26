@@ -1,8 +1,8 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 require_once("lib/haunt_authority.php");
-output("`)`c`bThe Mausoleum`b`c");
-// Only the protected POST haunts. GET (a target link, a restored page, New Day's "Continue") asks.
+// Only the protected POST haunts. GET (an old target link, a restored page, New Day's "Continue") shows the haunting with
+// that player.
 $posted = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 try {
 	$name = resurrection_haunt_login();
@@ -10,7 +10,14 @@ try {
 } catch (InvalidArgumentException $error) { resurrection_haunt_failure($error); }
 $row = resurrection_haunt_target($name);
 if ($posted){
-	resurrection_consume_action('graveyard-haunt', $row === null ? '' : resurrection_haunt_context($row));
+	resurrection_dead_consume('graveyard-haunt-' . (int)($row['acctid'] ?? 0), $row === null ? '' : resurrection_haunt_context($row),
+		array('Return to the Mausoleum', 'graveyard.php?op=enter'), 'The Graveyard', static function () use ($row): ?string {
+			global $session;
+			if ($row === null) return resurrection_haunt_lost();
+			if ($row['hauntedby'] != "") return resurrection_haunt_done();
+			if ((int)$session['user']['deathpower'] < RESURRECTION_HAUNT_COST) return resurrection_haunt_unmoved();
+			return null;
+		});
 	try {
 		// The favor, target, roll, news and notice change together, under the player's and the target's locks.
 		$haunt = resurrection_haunt_mutation(function () use ($row) {
@@ -41,11 +48,12 @@ if ($posted){
 		}, (int)($row['acctid'] ?? 0));
 	} catch (Throwable $error) { resurrection_haunt_failure($error); }
 	if ($haunt['outcome']=='missing'){
-		output("`\$%s`) has lost their concentration on this person, you cannot haunt them now.",$deathoverlord);
+		resurrection_haunt_result('', resurrection_haunt_lost(), false);
 	}elseif ($haunt['outcome']=='haunted'){
-		output("That person has already been haunted, please select another target");
+		resurrection_haunt_result('', resurrection_haunt_done(), false);
 	}elseif ($haunt['outcome']=='success'){
-		output("You have successfully haunted `7%s`)!", $haunt['row']['name']);
+		resurrection_haunt_result(sprintf_translate("You Haunted %s", $haunt['row']['name']),
+			resurrection_shop_words("You have successfully haunted `7%s`)!", array($haunt['row']['name'])), false);
 	}else{
 		switch ($haunt['message']){
 		case 0:
@@ -67,26 +75,14 @@ if ($posted){
 			$msg = "You go to scare `7%s`), but catch a glimpse of yourself in the mirror and panic at the sight of a ghost!";
 			break;
 		}
-		output($msg, $haunt['row']['name']);
+		resurrection_haunt_result(translate_inline("The Haunting Failed"), resurrection_shop_words($msg, array($haunt['row']['name'])), true);
 	}
+}elseif ((int)$session['user']['deathpower'] < RESURRECTION_HAUNT_COST){
+	resurrection_mausoleum_page();
 }elseif ($row !== null){
-	if ($row['hauntedby']!=""){
-		output("That person has already been haunted, please select another target");
-	}elseif ($session['user']['deathpower'] < RESURRECTION_HAUNT_COST){
-		output("`\$%s`) speaks, \"`7I am not yet impressed with your efforts.  Continue my work, and we may speak further.`)\"",$deathoverlord);
-	}else{
-		// 1.1.2 haunted on this GET; the haunt is now this form's protected POST.
-		resurrection_haunt_form($row);
-	}
+	// 1.1.2 haunted on this GET; the haunt is the row's protected POST.
+	resurrection_haunt_page(array($row), '');
 }else{
-	output("`\$%s`) has lost their concentration on this person, you cannot haunt them now.",$deathoverlord);
+	resurrection_haunt_page(array(), '', resurrection_haunt_said(resurrection_haunt_lost()));
 }
-addnav(array("Question `\$%s`0 about the worth of your soul",$deathoverlord),"graveyard.php?op=question");
-$max = $session['user']['level'] * 5 + 50;
-$favortoheal = round(10 * ($max-$session['user']['soulpoints'])/$max);
-addnav(array("Restore Your Soul (%s favor)", $favortoheal),"graveyard.php?op=restore");
-addnav("Places");
-addnav("S?Land of the Shades","shades.php");
-addnav("G?The Graveyard","graveyard.php");
-addnav("M?Return to the Mausoleum","graveyard.php?op=enter");
 ?>

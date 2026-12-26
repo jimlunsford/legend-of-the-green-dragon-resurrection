@@ -102,10 +102,10 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 | `graveyard.php` | player (dead) | no | READ-ONLY | `GRAVEYARD-COMBAT-AUTHORITY-20260927.md`. With a pending event (no bundled module has a Graveyard event) or a developer's `eventhandler`, the page renders the header and the Drinks reset below. |
 | `graveyard.php?op=search\|fight\|run` | player (dead) | torment combat | CLOSED | `GRAVEYARD-COMBAT-AUTHORITY-20260927.md`; `test_graveyard_search_round_authority_and_replay`, `test_graveyard_victory_defeat_and_late_rollback`. |
 | `graveyard.php?op=enter` | player (dead) | drunkenness reset on view (1.1.2, kept) | READ-ONLY | The mausoleum; no query takes request input. The page header runs the bundled Drinks `header-graveyard` hook, which sets `drunkeness` to 0 as 1.1.2 did on every Graveyard page: one bound write of a fixed value, kept as 1.1.2 behavior (`PHASE3-MERGE-GATE-20261023.md`, merge gate findings). Reached only through an issued link; a living player is sent to `badnav.php` first. |
-| `graveyard.php?op=question` | player (dead) | no | READ-ONLY | Ramius's question; no query takes request input. The header hook runs only inside the ritual's settlement (`RAMIUS-EARLY-RESURRECTION-AUTHORITY-20261004.md`). |
-| `graveyard.php?op=haunt\|haunt2\|haunt3` | player (dead) | favor, haunt; drunkenness reset on view (1.1.2, kept) | CLOSED | `HAUNT-AUTHORITY-20261016.md`; `test_graveyard_haunt_authority_http`. The view's Drinks reset is kept 1.1.2 behavior, as on `op=enter`. |
+| `graveyard.php?op=question` | player (dead) | drunkenness reset on view | READ-ONLY | Since maintenance task 62 the same page as `op=enter`, with its header hook (until then Ramius's question, without it). No query takes request input. |
+| `graveyard.php?op=haunt\|haunt2\|haunt3` | player (dead) | favor, haunt; drunkenness reset on view (1.1.2, kept) | CLOSED | `HAUNT-AUTHORITY-20261016.md`; `test_graveyard_haunt_authority_http`. The view's Drinks reset is kept 1.1.2 behavior, as on `op=enter`. Every haunt is one POST from a form bound to its target; with less than 25 favor the addresses show the mausoleum (maintenance task 62). |
 | `graveyard.php?op=restore` | player (dead) | favor, soul; drunkenness reset on view (1.1.2, kept) | CLOSED | `RESTORE-PREFS-AUTHORITY-20261016.md`; `test_graveyard_restore_authority_http`. The view's Drinks reset is kept 1.1.2 behavior, as on `op=enter`. |
-| `graveyard.php?op=resurrection` | player (dead) | resurrection | CLOSED | `RAMIUS-EARLY-RESURRECTION-AUTHORITY-20261004.md`; `test_ramius_strict_transport_replay_and_multiple_forms`. |
+| `graveyard.php?op=resurrection` | player (dead) | drunkenness reset on view | CLOSED | A GET shows the mausoleum, whose form POSTs to `newday.php?resurrection=true` (maintenance task 62). `RAMIUS-EARLY-RESURRECTION-AUTHORITY-20261004.md`; `test_ramius_strict_transport_replay_and_multiple_forms`. |
 | `gypsy.php` | player | no | READ-ONLY | The price; closes a paid seance (this task). |
 | `gypsy.php?op=pay` | player | gold | CLOSED | This task: GET asks; POST + CSRF + intent bound to the price and purse; server price; locked transaction (`CRS`, 2026-10-22 paid services); `test_gypsy_seance_authority_http`. |
 | `gypsy.php?op=talk` | player who paid, or SU_EDIT_COMMENTS | commentary | CLOSED | This task: open only after a paid seance in this session, until the player snaps out of it, or to comment moderators; `test_gypsy_seance_authority_http`. |
@@ -281,7 +281,7 @@ is a line on the `ROADMAP.md` Final rescan list.
   caches the online count in a setting. All use server values only.
 - The gypsy's seance commentary section, once shown, stays usable for the rest of the session through the shared
   commentary helper, as any shown section does.
-- The Graveyard's view pages (`op=enter`, `haunt`, `haunt2`, `haunt3`, `restore`) reset the player's `drunkeness` to 0
+- The Graveyard's view pages (`op=enter`, `question`, `resurrection`, `haunt`, `haunt2`, `haunt3`, `restore`) reset the player's `drunkeness` to 0
   through the bundled Drinks `header-graveyard` hook, as 1.1.2 did (merge gate findings, 2026-10-23).
 
 ## Tests

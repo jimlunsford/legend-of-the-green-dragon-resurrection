@@ -606,7 +606,10 @@ function resurrection_made_last(callable $ready, callable $html): string {
 function resurrection_last_parts(): array {
 	global $output, $resurrection_battle, $resurrection_made_last;
 	if (empty($resurrection_made_last)) return array();
-	$page = (string)$output.implode("", array_filter(is_array($resurrection_battle) ? $resurrection_battle : array(), 'is_string'));
+	// The battle screen's words, and its buttons, each in its group (Maintenance task 62: the graveyard's forms).
+	$held = is_array($resurrection_battle) ? $resurrection_battle : array();
+	$page = (string)$output.implode("", array_filter($held, 'is_string'));
+	foreach (is_array($held['actions'] ?? null) ? $held['actions'] : array() as $buttons) $page .= implode("", $buttons);
 	$parts = array();
 	foreach ($resurrection_made_last as $number=>$part) {
 		if (strpos($page, "<!--rz-made-last-$number-->") !== false) $parts["<!--rz-made-last-$number-->"] = $part;

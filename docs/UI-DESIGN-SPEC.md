@@ -1131,8 +1131,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
     the same way on (before: the sentences alone, and the menu).
   - **The first screen.** At 390 by 844 the gold button stands above the tabs after each of the 14 masters is beaten and after a
     loss to each, and at 1280 by 650 it is whole.
-- **Battle result** (task 10). Since maintenance task 54 it is a torment's, a player's fight's and the Green Dragon's (since
-  task 53 a master's too; before: every fight's); the forest's, the road's, a module's and a master's have the answer, above.
+- **Battle result** (task 10). Since maintenance task 62 it is a player's fight's and the Green Dragon's (from maintenance
+  task 54 a torment's too; since task 53 a master's too; before: every fight's); the forest's, the road's, a torment's, a
+  module's and a master's have the answer, above.
   What the fight printed after its last round, when it ended: a `--header` box with a 1px
   `--border` edge and `--radius-control`, headed "Victory" (`--accent`, with a 3px `--accent` marker) or "Defeat"
   (`--damage`, with a `--damage` marker), each line a row: the creature's last words, "You have slain …", the gold,
@@ -1499,6 +1500,76 @@ query, so the template writes the two breakpoints as literals equal to these tok
   The two questions as links drawn as buttons, two across, with today's keys, "Ask About Your Manliness" over "He says what he
   thinks" ("Ask If Your Chain Mail Makes You Look Fat" over "She says what she thinks"), then the story. After one, what was said
   at the top, headed by the question, and the two questions under it. A chat changes nothing and stays a GET.
+
+- **The pages of the dead** (approved by Jim on 2026-12-22, maintenance task 62; `lib/graveyard_view.php`; there was
+  none). The Shades, the graveyard, a torment, the mausoleum and who to haunt. The markup is code's, not the template's, so a
+  host's older template and the safe frame have it. The game's lines are all there; the stories are in `--text` with their
+  color codes gone (before: red, violet and white as 1.1.2 coded them), and the lord of the dead's name keeps its own. Every
+  form is made last and bound to the player as the page saves them. A refused press leads back to where it was pressed, the
+  graveyard or the mausoleum (before: an expired form led to the Shades), and says why with one of the game's lines when one
+  is true; the status is 409 and nothing changes. A form sent twice gets the page its first press gave.
+  - **The favor bar** (`.rz-favor`, `--raised`, `--radius-control`, 14px 16px, a 36px favor icon): "40 favor with Ramius. 60
+    more and he'll bring you back to life.", at 100 or more "140 favor with Ramius. He can bring you back to life now.", the
+    first part bold, the name the host's, and under it a bar full at 100 that only pictures the words (`aria-hidden`).
+  - **The Shades** (`shades.php`; before: the story, the talk, and every way as a menu row with "Return to the news" first
+    under "Places"). No way out. "You're dead. Your next day begins in 1h 5m, and you wake up alive." ("5m" in the last hour);
+    the favor bar; "Go to the Graveyard" in gold over "6 torments left. Each one you win earns favor" ("1 torment left",
+    "No torments left today" alone), and beside each other "Daily News" and "List Warriors", keys G, N and L; the story,
+    with what the `shades` hook prints; "Nearby, some lost souls lament." and the talk headed "Lost Souls Lamenting Nearby"
+    (before: that line with a colon, over the talk); then "New Player Help" and "Log Out" as quiet links (before: menu rows;
+    "Log out" had a key, now none). Staff links have a menu column, under "Superuser"; a player has none.
+  - **The graveyard** (`graveyard.php`; before: the story, then "List Warriors", "Return to the Shades" and "Enter the
+    Mausoleum" as menu rows, the search a small button over them). Way out: "The Shades". First the search, gold, "Look for
+    Something to Torment" over "6 torments left", key L, one press; with none left, "Your soul can bear no more torment in this
+    afterlife. Your next day begins in 1h 5m." (before: the first sentence under the story). Then the favor bar, "Enter the
+    Mausoleum" (key M) with "Spend your favor." beside it (below it on a phone), the gold button where there are no torments,
+    then the story and what the graveyard's hooks print. "List Warriors" is in the Shades now.
+  - **A torment.** The buttons say "Torment" and "Flee", keys F and R, as 1.1.2 said to the dead (before: "Fight" and
+    "Run"). A win, a loss and a flight look as the forest's ("A win, a loss and a flight" above), with the same parts; the
+    graveyard's story does not follow a win or a loss, though its hooks run as before.
+    - **A win**: the answer headed "You Have Tormented Decaying Skeleton!", the foe's last words, "You receive 14 favor with
+      Ramius!", "+14 favor" large (before: the line "You have tormented ...! You receive 14 favor with Ramius." under the
+      block headed Victory); the favor bar; the next search, gold, and the mausoleum, or at 100 favor the mausoleum first and
+      gold with the search under it; on a phone, the mausoleum and the Shades over the tab bar, where Torment and Flee
+      stood.
+    - **A loss**: the answer in `--damage`, headed "You Have Been Defeated by Decaying Skeleton", 1.1.2's line with its
+      "!!!", "You may not torment any more souls today.", "Your next day begins in 1h 5m."; then "Enter the Mausoleum" over
+      "Spend your favor." in gold and "Return to the Shades" (before: a line under "Defeat" and the graveyard's menu).
+    - **A flight**: "Ramius curses you for your cowardice.", then only when favor was lost "You have LOST 5 favor with
+      Ramius." and "-5 favor" large (before: one line, "... You have LOST 0 favor." with none to lose); the graveyard follows,
+      with the two places over the tabs.
+  - **The mausoleum** (`graveyard.php?op=enter`, and `op=question`, `op=restore` and `op=resurrection` by GET; before: three
+    pages, "Question Ramius", "Restore Your Soul (3 favor)" and the rest as menu rows). Title "The Mausoleum", way out "The
+    Graveyard". After a restoration his words and what it brought, as numbers, stand on top ("Your Soul Is Restored"), or
+    his curse or sigh where the address says why nothing can be restored. Then his answer to your worth, the heading "You
+    Have 40 Favor With Ramius", and three rows (`.rz-wares`, as the shops'): "Restore Your Soul" ("Back to 70 soul points,
+    your health down here.", "Restore" over "3 favor", or "Free"; with no torments left a note that it won't help until the
+    next day, which fills it for nothing; a soul that's whole is a quiet link "Whole"), "Haunt a Foe" ("Try to haunt another
+    player. If it works, they lose a forest fight.", "Haunt" over "25 favor"), "Resurrection" ("Back to life now, with 6
+    fewer forest fights today.", from the host's setting, "Resurrection" over "100 favor"). What you can't afford has no
+    button, "100 favor" and "60 short" in gray; for the soul that is a quiet link to the same address. Then his greeting and
+    the chamber, and what the mausoleum hook prints; a module's link has a menu column.
+  - **Haunt a Foe** (approved by Jim on 2026-12-22; `graveyard.php?op=haunt`, `haunt2` and `haunt3`; before: a page with a
+    box, a table of names, a page with one button). One page, way out "The Mausoleum": his line about the power, "Who would
+    you like to haunt?" over a box and "Find" (before: "Search"), the typed name kept in the box; then who was found as
+    player rows ("A player in a list"), "Haunt" over "25 favor", one press; a haunted one has no button and the game's line
+    says so. Under the rows: "If it works they lose a forest fight on their next day. If it fails, the favor's gone. Either
+    way, it's in the news." With less than 25 favor the address shows the mausoleum.
+  - **What a haunting brings** (approved by Jim on 2026-12-23; before: the game's line alone, under "The Mausoleum"). Title
+    "The Mausoleum", the answer "You Haunted Yeoman Corwin" or "The Haunting Failed" (in `--damage`), the game's words
+    whole, "-25 favor" large, then "Haunt Someone Else" while you can pay for it, and "The Mausoleum".
+  - **Resurrected!** (`newday.php?resurrection=true`; before: a page of the ritual with a "Continue (100 favor)" button, then
+    the day's lines in their colors). One press on the mausoleum's row. The page has the new day's look: "You are
+    resurrected! This is resurrection number 1.", the day's first lines, the list ("A New Day" above; its reason says "6 lost
+    to coming back", not "lost to low spirits"), "Go On to Degolburg" in gold; under it the ritual's words, then every other
+    line of the day, a haunting's among them. The picture is the strip's height where the window is up to 700px high (64px on
+    a phone), and the lines stand closer, so that the gold button is on the first screen.
+  - **News and the warriors.** A dead player's news has "The Shades" beside its title, and the warriors' list leads the dead
+    back to the Shades (before: to the graveyard).
+  - **The first screen.** At 390 by 844, above the tabs: the Shades' gold button and the two under it, the graveyard's search,
+    bar and mausoleum, a round's two buttons, after a win or a loss the answer and the gold button, the mausoleum's three
+    rows, three players found, a haunting's answer and both ways on, and "Go On". At 1280 by 650 the same, two rows of the
+    mausoleum. Where "The Mausoleum" and its way out share 320px, the title is 21px.
 
 ### One template (Phase 5 task 15)
 

@@ -2065,3 +2065,30 @@ changes. Every code, its class and its color are what they were.
 | A mark in front of a letter that is no code | Both shown; a letter was one byte, in ISO-8859-1 | Both shown, whole, however many bytes the letter has in UTF-8 | The game's texts are UTF-8 | `TextLettersTest`, `test_text_letters_http.py` |
 | A mark at the end of a text | Shown as a mark | The same | As in 1.1.2 | `TextLettersTest`, `test_text_letters_http.py` |
 | A text shown without its codes | A mark and the character after it taken out | The same, a letter whole | As above | `TextLettersTest` |
+
+### Maintenance task 62: the dead
+
+The Shades, the graveyard, torments, the mausoleum, haunting and early resurrection
+(`docs/history/maintenance/MAINT62-20261225.md`). The version stays `1.2.0-dev`. No setting, schema, row or upgrade step
+changes. What a torment pays, costs and rolls, the soul's price, haunting's odds, news and letter, what resurrection gives
+and takes, and the debug log are as before: 868 presses with the same dice leave the same account, news, mail and log as
+the code before this task. A host with a translation of its own has new texts to translate; the game's lines keep their
+strings, but for the new day's lines that a resurrection now shares with an ordinary new day.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The Shades | The story and the talk; "Log out", "The Graveyard", "Return to the news" and the F.A.Q. in the menu | The same in the new frame | When you wake, your favor and how far to 100, "Go to the Graveyard" with your torments, "Daily News", "List Warriors", the story, the talk, then "New Player Help" and "Log Out"; a player has no menu | Jim's decision of 2026-12-22, as drawn | `test_dead_pages_http.py`, `tests/browser/dead.py` |
+| The graveyard | The story; "Look for Something to Torment", "List Warriors", "Return to the Shades" and "Enter the Mausoleum" in the menu | The same, the search also a small button over the story | The search in gold with your torments, the favor bar, "Enter the Mausoleum", then the story; with no torments the game's line in the search's place, with when the next day begins; no "List Warriors" | As drawn; the list is in the Shades | `test_dead_pages_http.py`, `test_web_application.py` |
+| A torment's buttons | "Torment" and "Flee" were its names for the fight's two moves to the dead | "Fight" and "Run" | "Torment" and "Flee", keys F and R | As drawn | `test_dead_pages_http.py`, `BattleCommentaryRenderTest.php` |
+| A won, lost or fled torment | The result under the fight; after a win or a loss the graveyard's menu | The same, under "Victory" or "Defeat" | As the forest's: who fell in the headline, the words whole, favor as a number, then where to go on; the graveyard's story does not follow a win or a loss | As the forest has it (task 53) | `test_dead_pages_http.py`, `test_fight_page_http.py` |
+| The mausoleum | The marble chamber; questioning Ramius, then restoring or haunting on their own pages, resurrection from a question | The same | One page: his answer to your worth, your favor, "Restore Your Soul", "Haunt a Foe" and "Resurrection" with what each costs, what you lack in gray; then his greeting and the chamber | Jim's decision of 2026-12-22, as drawn | `test_dead_pages_http.py`, `test_web_application.py` |
+| Question, restore and resurrection by address | A page each | The same, the question without the graveyard's header hook | All show the mausoleum, which sobers the dead as entering it does | One page | `test_dead_pages_http.py`, `test_web_application.py` |
+| Haunting | A box, a table of names, a link that haunted | A box, a table, a page with one button | "Haunt a Foe": your typed name kept, who was found as rows each with "Haunt", one press; a haunted one has no button | Jim's decision of 2026-12-22, as drawn | `test_dead_pages_http.py` |
+| After a haunting | The game's line under "The Mausoleum" | The same | "You Haunted Yeoman Corwin" or "The Haunting Failed", the game's words, the favor as a number, "Haunt Someone Else" and "The Mausoleum" | Jim's decision of 2026-12-23 | `test_dead_pages_http.py` |
+| Resurrection | "Continue", then a new day | A page of the ritual with "Continue (100 favor)", then the new day | One press on the mausoleum; "Resurrected!" shows the new day, then the ritual's words and the day's other lines | As drawn | `test_dead_pages_http.py`, `test_web_application.py` |
+| Why the new day's forest fights are fewer | No list | No list | "6 lost to coming back" (not "to low spirits") | The loss is the resurrection's | `test_dead_pages_http.py` |
+| The bank's line with a fraction of interest | The interest cut down to whole gold, shown after | Sometimes one gold less than what was paid | What was paid | A fault of the port; payment does not change | `test_dead_pages_http.py` |
+| A press the game refuses on these pages | None checked | "Expired or repeated action." and the Shades | The same status and nothing changes; the way back is the graveyard or the mausoleum, with the game's line where it says why | As the other presses since task 58 | `test_dead_pages_http.py`, `test_web_application.py` |
+| A module that changes the player as a page ends | No check | The first press of each form on the page was refused | The press is taken: every form is made last and bound to the player as the page saves them | A fault of the port | `test_dead_pages_http.py` |
+| A form sent twice | A haunting or a restoration could run twice | The second was refused | The second gets the page the first one gave | As the other presses since task 58 | `test_dead_pages_http.py` |
+| News and the warriors' list, dead | "Land of Shades" in the news' menu; "Return to the Graveyard" on the list | The same | "The Shades" also beside the news' title; the list leads back to the Shades | The way back to where you came from | `test_dead_pages_http.py`, `test_player_pages_http.py` |
