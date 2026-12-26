@@ -2053,3 +2053,15 @@ about your manliness" and "Ask if your %s makes you look fat".
 | A bribe, a switch or a try sent twice | A bribe paid twice, a switch made again; a second try got the line about your luck | Once; the second "That action has expired" (a bribe), "The bartender has nothing to tell you." (a switch) or "Lovers is unavailable." (a try) | Once; the second gets the page the first one gave | As the other presses since task 58 | `test_cedrik_pages_http.py` |
 | The elixirs' two that ask | Drunk on the press | A question in the row; its "Drink" jumped to the left when open (task 60) | The button stays where it was pressed | A fault of task 60 | `tests/browser/cedrik.py` |
 | One vitality or temporary hitpoint | "max hitpoint" in his words | "+1 max hitpoints" in the answer's number (task 60) | "+1 max hitpoint", "+1 temporary hitpoint" | A fault of task 60 | `test_cedrik_pages_http.py`, `test_inn_pages_http.py` |
+
+### Maintenance task 85: color codes read letters
+
+Color codes are read a letter at a time (`docs/history/maintenance/MAINT85-20261225.md`). The word filter masks whole letters. The
+copy the game keeps of a page is always valid text. The version stays `1.2.0-dev`. No setting, schema, row or upgrade step
+changes. Every code, its class and its color are what they were.
+
+| What | 1.1.2 | Now | Why | Record |
+|---|---|---|---|---|
+| A mark in front of a letter that is no code | Both shown; a letter was one byte, in ISO-8859-1 | Both shown, whole, however many bytes the letter has in UTF-8 | The game's texts are UTF-8 | `TextLettersTest`, `test_text_letters_http.py` |
+| A mark at the end of a text | Shown as a mark | The same | As in 1.1.2 | `TextLettersTest`, `test_text_letters_http.py` |
+| A text shown without its codes | A mark and the character after it taken out | The same, a letter whole | As above | `TextLettersTest` |

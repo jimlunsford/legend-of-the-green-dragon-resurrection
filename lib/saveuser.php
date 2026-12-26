@@ -18,6 +18,9 @@ function saveuser(){
 	if (defined("NO_SAVE_USER")) return false;
 
 	if ($session['loggedin'] && $session['user']['acctid']!=""){
+		// The copy of the page, always valid text (maintenance task 85), taken out of the session: nothing reads it there after this.
+		$kept = mb_scrub((string)($session['output'] ?? ''), 'UTF-8');
+		unset($session['output']);
 		// Any time we go to save a user, make SURE that any tempstat changes
 		// are undone.
 		restore_buff_fields();
@@ -51,9 +54,9 @@ function saveuser(){
         $parameters[] = date('Y-m-d H:i:s');
         $parameters[] = (int)$session['user']['acctid'];
         db_query('UPDATE ' . db_prefix('accounts') . ' SET ' . implode(',', $assignments) . ' WHERE acctid=?', true, $parameters);
-        if (!empty($session['output'])) {
+        if (!empty($kept)) {
             db_query('INSERT INTO ' . db_prefix('accounts_output') . ' (acctid,output) VALUES (?,?) ON DUPLICATE KEY UPDATE output=?', true,
-                [(int)$session['user']['acctid'], $session['output'], $session['output']]);
+                [(int)$session['user']['acctid'], $kept, $kept]);
         }
 		unset($session['bufflist']);
 		$session['user'] = array(

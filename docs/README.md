@@ -613,6 +613,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT61-20261225.md](history/maintenance/MAINT61-20261225.md): maintenance task 61, Cedrik's other business, Violet and
   Seth: the bribe's offers and what they buy, the seven tries and the chats, the proof about their numbers, the addresses,
   every line that moved or lost its color, the numbers of the first screen, and the tests (2026-12-25).
+- [MAINT85-20261225.md](history/maintenance/MAINT85-20261225.md): maintenance task 85, color codes read letters: a mark and the
+  letter after it, a mark at the end of a text, the word filter, the copy the game keeps of a page, the comparison and the
+  tests (2026-12-25).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

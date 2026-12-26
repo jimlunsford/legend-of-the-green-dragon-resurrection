@@ -472,12 +472,12 @@ function appoencode($data,$priv=false){
 				$out .= substr($data, $start, $pos - $start - 1);
 			}
 			$start = $pos + 1;
-			if(isset($colors[$data[$pos]])) {
+			if(isset($data[$pos], $colors[$data[$pos]])) {
 				if ($nestedtags['font']) $out.="</span>";
 				else $nestedtags['font']=true;
 				$out.="<span class='".$colors[$data[$pos]]."'>";
 			} else {
-				switch($data[$pos]){
+				switch($data[$pos] ?? ""){
 				case "n":
 					$out.="<br>\n";
 					break;
@@ -559,7 +559,11 @@ function appoencode($data,$priv=false){
 					++$pos;
 					break;
 				default:
-					$out.="`".$data[$pos];
+					// No code: the mark and the character after it, a letter of two to four bytes (well formed UTF-8) whole.
+					// A mark at the end of the text shows as a mark, as in 1.1.2.
+					$letter = preg_match('/\G(?:[\xC2-\xDF][\x80-\xBF]|\xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]|\xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2})/', $data, $whole, 0, $pos) ? $whole[0] : ($data[$pos] ?? "");
+					$out.="`".$letter;
+					$start = $pos + strlen($letter);
 				}
 			}
 		} while( ($pos = strpos($data, "`", $pos)) !== false);
