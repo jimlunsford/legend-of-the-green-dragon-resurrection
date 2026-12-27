@@ -637,7 +637,7 @@ Game address in section 6, then open `/robots.txt` and follow its sitemap addres
 setting is valid.
 
 An upgrade to 1.2.0 from an earlier release installs the bundled modules new in it, as a fresh install has them:
-Deimos' Haberdashery and Thornquill's Gallery turned on, Multiple Cities and The Crier's Board turned off, with the
+Deimos' Haberdashery, Thornquill's Gallery and The Lodge's Book turned on, Multiple Cities and The Crier's Board turned off, with the
 board's own tables. Turn a module on or off afterwards on the Modules page. With The Crier's Board on, players can
 report what others post there, and someone has to read the reports: section 16, "The Crier's Board's reports", says where.
 
@@ -1087,7 +1087,7 @@ days), shows no privacy notice and has no export of a player's data.
 | Bans: a network address prefix or a browser ID, the reason, the end date and who entered it | `bans` | until the ban ends; a permanent ban until staff lift it | daily maintenance (ended bans); Lift ban |
 | Poll votes | `pollresults` | until the poll or the character is deleted | deleting the character; deleting the poll |
 | The modules' data about a player (a module's own preferences) | `module_userprefs` | as the account | deleting the character; daily maintenance deletes the preferences of modules no longer installed |
-| The Crier's Board (off after the install): notices and replies; who follows and who blocks whom; what a player reported, with the reason typed | the module's own tables, with the times its limit counts | until the player deletes the line, unfollows or unblocks, or the character is deleted; a pin's time at most a day | deleting the character; the player's own Delete, Unfollow and Unblock; uninstalling the module |
+| The Crier's Board (off after the install): notices and replies; who follows and who blocks whom; what a player reported, with the reason typed | the module's own tables, with the times its limit counts | until the player takes the line down, unfollows or unblocks, or the character is deleted; a pin's time at most a day | deleting the character; the player's own Take Down, Unfollow and Unblock; uninstalling the module |
 | The Crier's Board's audit: the text of what staff removed, or of what its author deleted while it was reported, with the reason, the staff member and the date | the module's own table for it | until the module is uninstalled | uninstalling the module; deleting the character leaves the row, its author shown as "a deleted character" |
 | The browser ID cookie (`lgi`), set for every visitor, signed in or not | the visitor's browser, and `accounts` and `bans` | 365 days in the browser | the visitor |
 | The session cookie and the form cookie (`rzform`, 2 hours, for a visitor's forms before signing in); `setup.php`'s own session (`rzsetup`) while you install | the visitor's browser; a session file on your server for a signed-in player (section 1) | the session: until sign-out or time-out, and the file until the session folder's cleanup | sign-out; the session folder's cleanup |
@@ -1164,9 +1164,10 @@ a petition's comments are on the petition.
 
 A player's own actions that cannot be undone ask the same way: deleting their character in Preferences (while
 **Players may delete their own character** is on; the question says what is deleted and kept, as section 7 does) and a
-clan leader's or officer's Remove From Clan (the question names the member), and a founder's Step down (the question
-gives the new rank and says whether another founder of the clan could make them founder again). No page of the game
-asks in the browser.
+clan leader's or officer's Remove From Clan (the question names the member) and Turn Down of an application, a
+founder's Step down (the question gives the new rank and says whether another founder of the clan could make them founder
+again), and leaving a clan (the question says the rank that is lost, who becomes leader, or that the clan is deleted and
+what another would cost). No page of the game asks in the browser.
 
 An account's page in Accounts has ten tabs: Account, Character, Stats, While dead, Gold and gear, Daily and personal,
 Clan, Staff flags, Records and stored values, and Companions and fight. Each field is named in plain words, with a line

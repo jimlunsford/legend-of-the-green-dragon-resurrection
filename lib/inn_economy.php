@@ -45,6 +45,21 @@ function resurrection_inn_room_prices(int $level): array {
     return ['expense'=>$expense, 'bank'=>$bank, 'fee'=>$fee, 'percent'=>$percent];
 }
 
+/**
+ * The nights the player has paid for ahead at the Hunter's Lodge (The Lodge's Book, modules/lodgebook.php, maintenance task
+ * 87), or null while that module is off: the room then has the two ways to pay it always had. $use takes one off, inside the
+ * room's own transaction, and refuses (DomainException) where none is left or the module was turned off meanwhile.
+ */
+function resurrection_inn_room_nights(bool $use = false): ?int {
+    global $session, $mostrecentmodule;
+    $module = $mostrecentmodule;
+    try {
+        if (!injectmodule('lodgebook', false)) return null;
+        $id = (int)$session['user']['acctid'];
+        return $use ? lodgebook_use_night($id) : lodgebook_nights(lodgebook_prefs($id));
+    } finally { $mostrecentmodule = $module; }
+}
+
 function resurrection_inn_room_context(string $pay): string {
     global $session;
     $state = ['pay'=>$pay, 'fee'=>(string)getsetting('innfee', '5%')];

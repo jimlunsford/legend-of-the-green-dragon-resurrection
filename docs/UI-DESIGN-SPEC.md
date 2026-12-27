@@ -606,7 +606,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **What a place is for**: "Get your wounds seen to", "Buy a weapon", "Buy armor", "Keep your gold safe", "Challenge your
     master" (at level 15, where no master is left: "Nothing left but memories"), "Drinks, gossip, a room" (without the drinks
     module: "Gossip and a room"), "Buy a mount", "Find them asleep", "Hire a companion", "Join or start a clan" (a member: "Meet
-    your clan"), "Talk to the dead", "Buy a portrait", "Buy a hat", "Spend your points", "Stroll and talk", "Just a rock.
+    your clan"), "Talk to the dead", "Buy a portrait", "Buy a hat", "Spend your points" (to a player with no point, "See how to get
+    in": maintenance task 66; before: "Spend your points" for both; to one who gets in with no point left to spend, "See what
+    points buy": approved by Jim on 2026-12-25, maintenance task 87b; before: "Spend your points"), "Stroll and talk", "Just a rock.
     Probably."; on Travel the free trips left as the character panel counts them. In the `village` namespace.
   - **The quiet links** (`ul.rz-also`, their border `--border`): Daily News, The Crier's Board, List Warriors, Hall o' Fame, New
     Player Help (before: "F.A.Q. (newbies start here)"), Preferences, then a module's others under the Info and Other headings,
@@ -683,14 +685,18 @@ query, so the template writes the two breakpoints as literals equal to these tok
     "Online now" with a 10px `--health` dot, or "Offline", 15px `--muted`; their own words in italics and quotation marks; what the
     `bioinfo` hook prints.
   - **What to do** (`.rz-person-acts`): "Send Mail" in gold, then what the `bioactions` hook offers, the board's Follow and Block;
-    on a phone as wide as each other. On one's own page none.
+    on a phone as wide as each other. On one's own page only the gallery's "Edit Your Motto and Links", while it is on
+    (approved by Jim on 2026-12-22, maintenance task 67; before: none, the gallery's link in the menu).
   - **The numbers** (`dl.rz-facts`): tiles on `--raised`, four a row, three where four would be under 122px wide, two on a phone, the value (20px bold, 18px) over its label
     (14px `--muted`): dragon kills, the modules' (`resurrection_bio_number()`), resurrections, mount, gender; the title only when the name does
     not begin with it. What a module prints in `biostat` stands under them.
   - **"Recent Accomplishments (and Defeats) of Page Maren"**, a heading, then a row each (`ol.rz-lately`), the day once, at the left
     (over it on a phone), "Today" and "Yesterday" by their names; with none, "Nothing yet."
-  - **The Crier's Board**: its heading, the counts, the notices, as before.
-  - The menu has only "Edit User" for staff and the gallery's "Edit your motto and links"; without either there is no menu.
+  - **The Crier's Board**: its heading, the counts and its ten notices as the board's rows, without Reply and Follow, then
+    the way to all of them (approved by Jim on 2026-12-22, maintenance task 69; before: the chat's rows with Report, and
+    Delete only on a line staff had removed).
+  - The menu has only "Edit User" for staff; without it there is no menu (approved by Jim on 2026-12-22, maintenance task 67;
+    before: the gallery's "Edit your motto and links" too).
 - **Playing Now** (maintenance task 47), on every signed-out page: the names are in `--text` with their own codes (approved by Jim on
   2026-12-22, maintenance task 57; before: in yellow).
 - **Strip** (approved by Jim on 2026-12-22, maintenance task 47; there was none). Under the header, a `--header` bar
@@ -850,7 +856,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   each, as 1.1.2 wrote them; a companion's "172/180" stays on one line, and a long name wraps instead, task 47), then every row a module added to another section, or a new section, as label/value rows
   under that section's title, translated as `getcharstats()` translates them. A standard row a module changed in the
   `charstats` hook shows the module's value in its component (the bar keeps its fill); the components otherwise read
-  the account. Below `--breakpoint-stack` the panel stacks after the content and the navs; below `--breakpoint-phone`
+  the account, save the equipment rows, which show the rows `charstats()` filled, where each name ends with itself
+  (maintenance task 86). Below `--breakpoint-stack` the panel stacks after the content and the navs; below `--breakpoint-phone`
   its portrait is hidden (the phone header shows it) and its padding is `--space-panel-phone`.
   - **The dead.** Soulpoints replace hitpoints in the first bar (maximum level × 5 + 50, as 1.1.2), and the tiles are
     Torments, Spirits ("DEAD"), Psyche, Spirit, Favor and Gems: 1.1.2's meanings in the same components.
@@ -1245,8 +1252,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   (approved by Jim on 2026-12-22, maintenance task 55; before: a page that does not exist was the same label as a `<span>`
   with `aria-disabled="true"`, `--muted` with a `--border` outline, and Older led to an empty page when a talk had exactly
   one page of comments). The row is a `<nav>` named "Comment pages", 8px under the box (before: 12px). None is
-  primary (Send is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged, and so is the
-  Crier's Board's.
+  primary (Send is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged. The Crier's Board's,
+  since maintenance task 69, shows Older and Newer only where they lead somewhere (before: the other one greyed).
 - **A place to talk** (approved by Jim on 2026-12-22, maintenance task 55; before: the place's story, then the talk under it).
   `resurrection_talk_place()` in `lib/commentary.php`, for a page whose talk is what a player comes for: a heading
   (`h2.rz-talkplace-head`), the talk, and a short line right under the box, over the pager (`.rz-hint`, `--muted`). The page's
@@ -1455,6 +1462,10 @@ query, so the template writes the two breakpoints as literals equal to these tok
   1.1.2's story, whole, in `--text` with its own numbers. Where the purse is short: "97 gold", "1 short", a quiet link whose
   answer is "Aah, so that's how it is". Already paid today: his line and one gold button, "Go to Your Room". What `innrooms`
   prints stands under the buttons, before the story. The page with one button is gone; its two addresses show this page.
+  - **With nights paid for at the lodge** (approved by Jim on 2026-12-25, maintenance task 87; before: two ways to pay). "Use a
+    Paid Night" over "10 left from the lodge" is the gold button (G); "Take the Room" over "97 gold" (T) and "Pay from the Bank"
+    over "102 gold" (P) stand quiet beside each other under it, 56px high, each only where it can pay, across the page and one
+    over the other at 600 wide and below. With none left the page is the one above.
 - **The inn's presses** (maintenance task 60). Each form has a one-use token and a scope of its own, bound to the price its
   button says, is sent once, made last, and gets the page its first press gave when sent again. A press refused because
   something changed says why in the game's words (too little money, too drunk, too many hard drinks, "Your situation changed.
@@ -1720,6 +1731,140 @@ query, so the template writes the two breakpoints as literals equal to these tok
   look, its words, its place and its key, and is a form with a button (`form.rz-navpress`), sent once, with a one-use token; its key is
   a `press` in the page's key map. It has its place in the inn's one group, on the map, on a phone's Go tab, in a host's older template
   and in the safe frame, with the translator's link right before it, and it works with no script.
+- **The gypsy** (approved by Jim on 2026-12-22, maintenance task 66; `gypsy.php`; before: a story, a menu's "Pay to talk to
+  the dead (160 gold)" leading to a page with one button, and "Forget it").
+  - **The tent**: one gold button first, "Talk to the Dead" over "160 gold" (P), which pays in one press and opens the trance;
+    then her story, whole, in two paragraphs, and what a module's `gypsy` hook prints. The village beside the title (before:
+    "Forget it" in the menu). With too little gold the price over "60 short" stands in the button's place (`.rz-stead`), and
+    1.1.2's "You offer the old gypsy woman your 100 gold for your gen-u-wine say-ance..." stands after the price she names.
+    A GET of `gypsy.php?op=pay` shows the tent. A press whose purse has grown short gets the same tent, with status 409.
+  - **The trance**: "In a Deep Trance" (before: "In a deep trance, you talk with the shades"), "Wake Up" beside the title
+    (before: "Snap out of your trance" in the menu); the talk first, under "The Dead" (a place to talk), then 1.1.2's line
+    with a period for its colon.
+  - Whoever moderates the talk has "Superuser Entry" in the menu, as before.
+- **The lodge's door and points** (approved by Jim on 2026-12-22, the door on 2026-12-25, maintenance task 66; `lodge.php`,
+  `lib/lodge_view.php`; before: a heading under the title, the guard's story alone, and the Points page's text).
+  - **The door**, for a player with no point, at `lodge.php` and its Points page: "A guard stops you at the door. The lodge is
+    for members, and **one point** makes you a member. You have none yet."; "How to Get Points", a row each: "Invite a Friend"
+    over "25 points when someone you invited reaches level 4." with "Invite" in gold (gone while `refereraward` is 0), and
+    "From the Staff" over "They give points when they see fit."; "What Points Buy", what a module's `pointsdesc` hook lists,
+    else "There's nothing to buy with points here yet." (before: "None -- Please talk to your admin about creating some.");
+    then the guard's story and 1.1.2's words about points, whole. No heading under the title (before: "The Hunter's Lodge").
+    No menu, and the village beside the title at every width (maintenance task 66b; before: "Invite Friends", "Points" and the
+    way back); with `refereraward` at 0 there is no "Invite", and "Invite Friends" stays in the menu. A member's pages keep
+    their menu.
+  - **A member's Points page**: "You have 25 points to spend." ("1 point", "no points"), with "You have earned 100 points in
+    all." when that is more; "The Lodge" beside the title; the two lists, then 1.1.2's words.
+  - The menu's "Referrals" and "Describe Points" are "Invite Friends" and "Points". The room inside is as before (redrawn by
+    maintenance task 87, below).
+  - "Slay the Green Dragon" over "25 points for each one." is the first row of "How to Get Points" on both pages while The Lodge's
+    Book is on and pays for a kill (approved by Jim on 2026-12-25, maintenance task 87; before: "Invite a Friend" was first).
+  - "Colors in your name, 100." is the first line under "What Points Buy" on the door and the Points page while the lodge sells
+    colors (approved by Jim on 2026-12-25, maintenance task 87b; before: "A name for your weapon, 50." was first).
+- **The lodge inside** (approved by Jim on 2026-12-25, maintenance task 87; `lodge.php`, `lib/lodge_view.php`,
+  `modules/lodgebook.php`; before: the heading "The Hunter's Lodge" under the title, the story, the talk under it, and "Invite
+  Friends" and "Points" in the menu; with The Lodge's Book off the page is still that).
+  - "Colors in Your Name" is the first row (approved by Jim on 2026-12-25, maintenance task 87b; before: "A Name for Your
+    Weapon" was first): "Everyone sees them, in the talk, the lists and the news." and "Pick Them" over "100 points", or the
+    price and what is missing. Once bought, the row's title is the player's name without the title, in its colors, over "Your
+    name, in color.", with "Change Them" over "25 points"; bought and plain now, "Colors in Your Name" over "Your name is plain
+    now." with "Change Them". A name with no room for a color: "Your name has no room for a color.", gray, and no button. Off
+    the shelf at a price of 0.
+  - "You have **75 points** to spend."; "What Points Buy", a row each (the shops' row), its line in `--text`: "A Name for Your
+    Weapon", "A Name for Your Armor", "A Name for Your Mount" and "Ten Nights at the Inn", with "Name It" or "Buy" over "50
+    points" at the end; once named, the row's title is the name, its line says what the shop calls the thing, and the button is
+    "Rename It" over "25 points". With too few points the price and "25 short" stand in the button's place, no link. With
+    nothing for sale, "There's nothing to buy with points here yet."
+  - One line under them, `--muted`: "You get 25 points for each dragon you slay, and for each friend you invite who reaches level
+    4.", only what is paid, a number each where they differ; then two links, "Invite Friends" and "Points", 44px high at 600
+    wide and below.
+  - "Rugged Hunters", the talk as a place to talk, 1.1.2's line under its box; then 1.1.2's story whole, in `--text`, the guard's
+    greeting with the points earned and left among it.
+  - No menu; a host's module that adds a link on the `lodge` hook brings one back with its link, and what it prints stands under
+    the shelf.
+- **After a purchase at the lodge** (approved by Jim on 2026-12-25, maintenance task 87; there was none). The shops' answer over
+  the lodge's page as it is now: "Your Weapon Is Now Widowmaker" or "Ten Nights, Paid", what J. C. Petersen says, and "−50
+  points" on one line, with no icon. A name for a thing the player does not have: "Your Next Weapon Will Be Widowmaker",
+  "Your Next Armor Will Be Second Skin", "Your Next Mount Will Be Biscuit" (approved by Jim on 2026-12-25, maintenance task
+  87b; before: "Your Weapon Is Now Widowmaker" whatever the player had). Colors: "Your Name Is in Color Now" or "Your Name Is
+  Plain Again", what J. C. Petersen says, the name in it in its colors.
+- **Colors in your name** (approved by Jim on 2026-12-25, maintenance task 87b; there was none). "Colors in Your Name", "The
+  Lodge" beside the title and the lodge's scene.
+  - "It costs **100 points**. You have 150." With too few points no link leads here, and the page's address says what is
+    missing. A name with no room sells nothing.
+  - "How It Looks" (`.rz-looks`), the title and the name as everyone sees them (`.rz-looksname`, `--font-display`, 26px). Right
+    under it, only while what is shown is not what the player has, the gold button "Color My Name" over the price, or "Make My
+    Name Plain" for no color, 56px high; it buys what is shown.
+  - "One color for all of it": the barman's fourteen marks in their order, each a button with the name in that color
+    (`.rz-swatch`, `--raised`, 48px high at least), the one shown with the gold edge; it says its color in words to a screen
+    reader ("Rowan in light yellow") and whether it is the one shown. A name with color in it has "No Color" as one more. As
+    many stand in a line as fit: three at 390 wide for a name of seven letters or fewer, and fewer the longer the name.
+  - "Or a color for each letter", closed until used (`.rz-eachletter`, a line above and under it): the box "Your name", with
+    the name and its marks; "Put a mark before a letter, and the letters after it take its color. There's room for one on
+    every letter of your name." (or "There's room for 3 marks."); "Show Me"; then the fourteen marks, each beside the name in
+    its color. What it cannot take stays in the box, edged in `--damage`, with why under it, and the part open.
+  - "Only the colors change, never the letters. Your title keeps its own. Changing the colors later costs 25 points." (`.rz-hint`).
+  - In a window 700px high or lower the scene is a fight's height and How It Looks is tighter, so that the gold button and
+    every color are on the first screen at 1280 by 650; at 390 by 844 it shows the gold button and two lines of colors.
+  - **A refused page opens at its reason** (approved with maintenance task 67; before: at its top, the reason 932px down on a
+    phone). The box's form ends its address in the reason's id, which only a refused page has, with `scroll-margin-top` so
+    that the label and the box stay in view above it; a name shown opens at the top. No script is needed.
+- **A name to write** (approved by Jim on 2026-12-25, maintenance task 87; there was none). "Name Your Weapon", "Name Your Armor"
+  or "Name Your Mount", "The Lodge" beside the title and the lodge's scene.
+  - "It costs **50 points**. You have 75."; the box "Its name", across the page to its form's width, "Up to 30 letters. No
+    colors." under it (`.rz-help`); "Show Me", gold. A name it can't take: the box keeps what was typed, edged in `--damage`, and
+    what is wrong stands right under it (`.rz-bet-why`).
+  - After "Show Me", "How It Looks" (`.rz-looks`: `--raised`, `--radius-control`, 14px 16px), a label in `--muted` and the words
+    beside it, over each other at 600 wide and below; then the gold button "Name It Widowmaker" over the price, 56px high, and
+    "Show Me Again", quiet, beside it, each across the page at 600 wide and below. The gold button buys the name it says.
+  - What the name does for good stands under the buttons (`.rz-hint`). In a window 700px high or lower the scene is a fight's
+    height once a name is shown, so that the gold button is on the first screen.
+- **Lodge Names** (approved by Jim on 2026-12-25, maintenance task 87; there was none), the staff's, built as the gallery's
+  Profiles is: each player's names, the latest first, "Clear" at each, asked on a page from the server. A player with colors
+  from the lodge has one more line, "Name colors:" and the name in them, with "Clear" (approved by Jim on 2026-12-25,
+  maintenance task 87b; before: the three things' names only).
+- **Inviting friends** (approved by Jim on 2026-12-22, maintenance task 66; `referral.php` signed in; before: "Referral Page",
+  a paragraph, the link in the text and a table of Name, Level and "Awarded?").
+  - "Invite Friends", "The Lodge" beside it, the lodge's picture; "You get **25 points** for each friend who starts from your
+    link and reaches level 4." (gone while `refereraward` is 0); "Your link" over a box that can be selected and not changed
+    (`.rz-copy`), "Copy it and send it to a friend." under it (`.rz-copy-hint`).
+  - "Who Came", a row each (`lib/player_row.php`'s): "Level 1. 3 levels to go", "Level 4. Your points come with the next
+    level", "Level 9. Your points came"; with none, "Nobody yet." Then 1.1.2's words about the link, whole.
+- **The hats** (approved by Jim on 2026-12-22, maintenance task 66; `modules/haberdasher.php`; before: a page for each of the
+  greeting, buying, upgrading and every answer, and the list as a table with columns for the sex and the race).
+  - **One page**, at the shop's address and at `op=buy` and `op=upgrade`: "You don't have a hat. They start at **1,000 gold**,
+    and more gold makes a grander one.", or "Your size 2 hat is worth **1,200** gold. Deimos wants at least **120** gold to
+    improve it."; the box for gold (`.rz-bet`, as the tavern's) under 2.6's question, with "You have 1,457 gold" beside it,
+    the least in it, and "Buy a Hat" (B) or "Improve Your Hat" (U) in gold (before: "Buy Hat", "Upgrade Hat"). Where "spend
+    all" is on, 2.6's "Enter 0 or nothing..." under it. With less than the least, the least over how short, in the box's place.
+  - **A hat worth less than the starting price** (raised since it was made; maintenance task 66b): the least is the larger of
+    the improve percent and what is missing to the starting price (before: the percent alone, which was refused). The size
+    shown, first line and story, is the stored one (before: the size the worth gives, "size 0" here), and a purchase never
+    makes a hat smaller.
+  - **The grandest hats in town**: the first three, a row each with its place, portrait, name and "Size 14", the player's own
+    marked; "The Whole List" (L) under them, its key badge 8px before its words and, at 600 wide and below, not shown (before,
+    maintenance task 66b: against the words, at every width). Then 2.6's story whole, the first page's and the buying or upgrading page's, in the
+    text color, Deimos' name in its own; the title is not said again.
+  - **A purchase**: the answer over the page, "A Size 2 Hat", Deimos' words whole and the gold spent. **A wrong amount** is
+    answered on the page: his words over the box, what is wrong under it in `--damage`, what was typed still in it, with status
+    200 for too little, too much or no gold and 400 for what is not a whole number. A form sent twice gets its first page, 409.
+  - **The whole list**: 2.6's two lines, "Deimos' Customer Listing", the rows, and "Previous 50", "Page 2 of 5", "Next 50"
+    under them as the warriors' list has its pages (before: a link for each page in the menu). "The Shop" beside the title.
+- **Travel** (approved by Jim on 2026-12-22, maintenance task 66; `modules/cities.php`; before: "Travel", 1.0's story over
+  "Safer Travel" and "More Dangerous Travel" in the menu, each link to a page with one button).
+  - "The Road from Romar", the village beside the title; "You have **3 free trips** left today. Something may stop you on any
+    road.", with none "No free trips left today. Setting out takes 1 turn, and you have 20.", with neither 1.0's sentence about
+    the prospect of walking and no rows.
+  - **A row for each village** the travel hook links (`.rz-people.rz-roads`, two side by side from 601 wide): the portrait of
+    who lives there, the name, "The elves" (the capital: a human's, "The capital"; a host's race: its word and the unknown
+    portrait; a place with no race: no line), "A safer road" in `--health` or "A dangerous road" in `--damage`, told apart by
+    their words too, and "Set Out" (its key above 600 wide), a press of its own that pays. A screen reader hears "Set Out to
+    Glorfindal, a free trip". Then 1.0's story, whole.
+  - The staff's free trip stays in the menu, a press too; no link leads to where the player stands. A module's other links stay
+    in the menu.
+  - **On a journey**: "The Road to Romar", "You are on the road to Romar.", "Continue your journey" across the page in gold,
+    and nothing else to press.
+
 - **The Dark Horse** (approved by Jim on 2026-12-22, maintenance task 65; `modules/darkhorse.php`, `lib/darkhorse_view.php`;
   before: the pages under "Something Special!" with the tavern's name under it, the story in color in a gray block, and every
   choice a row of the menu). The markup is code's, not the template's. The game's lines of story, talk and joke are all
@@ -1771,6 +1916,178 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **The first screen.** At 390 by 844, above the tabs: the room's four doors, the old man's first two games, both dice
     with the stake and both buttons, both dice with the whole answer at the end, the pair with its tiles and button, the
     five dice with the headline, and the enemy's name and six tiles. At 1280 by 650 the same, but three of the doors.
+
+- **The gallery** (approved by Jim on 2026-12-22, maintenance task 67; `modules/gallery.php`; before: the title twice, the
+  story and a menu of "The Rolls", "The Wall" and the way back). The markup is the module's, not the template's. The game's
+  lines are all there, in `--text`; Odile Thornquill's name keeps its color. No page of the gallery has a menu.
+  - "Thornquill's Gallery", the village beside the title (a redirect to it), the gallery's picture; "The Face You Show"
+    beside the portrait the player shows, large (`.rz-master.rz-face`): "Your own." or a bought one's name, "It stands
+    beside your name wherever you talk, fight or make a list.", then "You own 1 of 307 portraits.", counted as the player's
+    page counts them. A race without a portrait shows the unknown one.
+  - Two ways side by side, one over the other at 600 wide and below (`.rz-face-ways`): "Choose a Portrait" over "Anyone you
+    have beaten" (gold, W) and "Choose a Title" over "5,000 gold" (R), or "None to take back yet". Then the story, whole.
+  - **Leaving**: straight to the village, where "As you leave, Odile is already sketching your jaw from memory, and getting
+    it slightly wrong." stands over the map once (`.rz-parting`). The next page of the village does not have it, and a page
+    that shows something else first (an event, a new day, death, another page) drops it (`resurrection_village_leave()`,
+    `lib/village_map.php`, for any place; before: a page of its own with that line and the menu's way on).
+- **The wall** (approved by Jim on 2026-12-22, maintenance task 67; before: a table of one group at a time, "An empty frame"
+  with "Ask about it" for each locked one, and the groups as rows of the menu).
+  - "The Wall", "Gallery" beside it, the picture as low as a fight's. "Show" and its button, a form that changes nothing:
+    "Races and Level 8" (the player's level; first, and when nothing was chosen), "Yours" once a second portrait is owned,
+    "Masters, 3 of 14", each level as "Level 8 Creatures, 2 of 24" (the first number what the player has beaten) and "The
+    Green Dragon". An address with `group=` still shows its group.
+  - Each group under its heading, its frames four across, two at 600 and below (`.rz-frames`, `.rz-frame-card`): the picture
+    (loaded as it comes into view), the name, and "Buy" over the price; "Show This" for one that is owned, the player's own
+    race too; "On your wall" and the gold edge for the one that is shown. A price the purse does not have stands in the
+    button's place with what is missing, as in the shops.
+  - What the player has beaten first, in the wall's order. The rest under "22 More to Beat" as small empty outlines
+    (`.rz-outlines`), without a picture, a name or a button: nothing on the page says which creature each is. Odile's line
+    about them stands once under them.
+  - **The Green Dragon**: before a kill, her line about the curtain and no button; after one, its frame alone, large
+    (`.rz-frames-one`), with her line and its price.
+  - Under the frames Odile's line about the walls and, where something shown costs more than the purse holds, her line about
+    the purse.
+  - **After a press** the shops' answer over the wall, which shows the same group as things are now: "Elf, Yours for Good" with
+    her words and "−1,000 gold", "Now Showing: Elf", "Your Own Face Again"; a short purse or a portrait that is not unlocked
+    gets her line ("Not Enough Gold", "Not Beaten Yet", "Not Yet"). A price changed since the page: 409, "The price is
+    1,100 gold now. Nothing was changed."
+- **The rolls** (approved by Jim on 2026-12-22, maintenance task 67; before: her words, then a table of Title and Dragon kills
+  with a "Read it out" button).
+  - "The Rolls", "Gallery" beside it, the gallery's picture; "Take back a title you've earned. It's yours until your next
+    dragon kill.", a row for each title (the shops' row): "What you were called at the start", "After 1 dragon kill" or
+    "After 5 dragon kills", with "Read It Out" over the price, or the price and what is missing; then her words, whole.
+    With none, and for a title the staff wrote, her line and no list.
+  - **Read out**: "You Are Farmboy Rowan" (no colors in the headline) with her words and "−5,000 gold", over the rolls as
+    they are now. The press, the second press and the refusals are the wall's.
+- **Motto and links** (approved by Jim on 2026-12-22, maintenance task 67; before: "Your Motto and Links", the fields under
+  "Motto (60 characters)" and five "Link", a menu and a refusal on a small page).
+  - "Motto and Links", "Your Page" beside it, no picture. "Your motto" with "Stands on your page, under your own words. Up to
+    60 letters, color marks counted." under it; "Your links" with "Up to five, each starting with https. Empty means none."
+    and a numbered box each (`.rz-links`); "Save", gold. Below the level for links, "Links open at level 5." in their place;
+    a blocked motto, its line in its place.
+  - Saved: the same page under the done note "Your motto and links are saved." Refused: the same page, with the status it
+    had before, everything typed still in it and what is wrong under its own box (`.rz-bet-why`); a phone opens it at the
+    first box that is wrong (approved with this task, as "Colors in your name").
+
+- **The clan halls** (approved by Jim on 2026-12-22, maintenance task 68; `clan.php`, `lib/clan/`, `lib/clan_view.php`;
+  before: a menu of the clan's options and a table in each page). No page of the clans has a menu of the game's: the way
+  out stands beside the title, everything else is in the page as quiet links (`.rz-also.rz-clanlinks`, two a row on a
+  phone) or buttons, and a link a module adds keeps its place in a menu. The dead keep their links (the Shades, the clans
+  and the page's way back) in a menu, and where a module blocks a clan's address the way out is the village. A clan is a
+  row (`.rz-clanrow`): its short name in a frame (`.rz-banner`), its name leading to its page, "4 members, 7 dragon
+  kills" (without those who only asked), and at the end what can be done. What an officer wrote shows its colors, bold,
+  italics and center, all of them closed with it (before: an open one ran on over the talk and the list). The clans'
+  picture is low, as a fight's.
+- **No clan yet** (approved by Jim on 2026-12-22, maintenance task 68; before: the lobby's story over a menu of "Apply for
+  Membership to a Clan" and "Apply for a New Clan"). "Clan Halls", the village beside it. "You're not in a clan. Ask to
+  join one, or start your own.", the clans, most members first, each with "Ask to Join" (without it where a module hides
+  the clan from the applications), "Start a Clan" and "The Waiting Area", then the lobby's story, whole, what the
+  clan-enter hook prints, and "You are not a member of any clan." With no clan at all the registrar's line about gumption
+  stands in the rows' place and "Start a Clan" is gold. `op=apply` opened by its address shows this page.
+- **Asking to join** (approved by Jim on 2026-12-22, maintenance task 68; before: a list to pick from, then a page with one
+  button). "Ask to Join" is the press, one one-use token for the page, bound to the player and to the clans the page
+  offered. "You Asked to Join" with her words of accepting it, "The Waiting Area", "The Clans" and "Take It Back", "An
+  officer of Order of the Ember says yes or no. You get a letter.", then the story of the form, whole. Until they answer
+  the lobby says so first, in her words, with "Take It Back", and no clan has a button. "Take It Back" is one press; "You
+  Took It Back" and her words stand over the lobby. A GET of its address shows the lobby.
+- **Starting a clan** (approved by Jim on 2026-12-22, maintenance task 68; before: her story, then "New Clan Application
+  Form" with two boxes side by side of the words). "Start a Clan", "Clan Halls" beside it. The gold and the gems it costs,
+  each with what the player has, a green edge where that is enough and a red one with what is short where it is not
+  (`.rz-needs`); a fee of 0 is not shown. "The clan's name", "Its short name", each with what it may hold, "No colors in
+  either.", "Start the Clan" gold, then her story, whole. With too little there is no form: her line for what is missing,
+  or both lines. A refused name is the page at 400 with both boxes as typed and her words under the box they are about;
+  the form's address ends in the reason's id (`rz-clan-why`), which only a refused page has, so it opens there. Started:
+  "The Long Watch Is Yours", her words whole and "−10,000 gold" and "−15 gems" over the new clan's hall.
+- **The hall** (approved by Jim on 2026-12-22, maintenance task 68; before: the story, the MoTD, the talk, the description,
+  the counts by rank and a menu). The clan's name for a title. "Today's Word" with its author in a framed box
+  (`.rz-clanword`), left out where there is none; the talk, "Clan Mates", with the clan's own word for speaking, and what
+  the clanhall hook prints; the links "Members, 4", "Online Now, 2", "Waiting to Join, 1" (left out at none; it opens the
+  members' page at those waiting), "The Waiting Area", "Change the Clan's Words" (officers and up), "Other Clans" and
+  "Leave the Clan", each count as the page it leads to has it; "About the Clan" with its author; the story of the levers.
+  When the hall finds no leader and makes one, its line stands over the page. In a low window wider than 600 there is no
+  picture and today's word is closed up, so that the talk's box is on the first screen.
+- **The members** (approved by Jim on 2026-12-22, maintenance task 68; before: a table with "Operations" cells reading
+  "[ Promote | Demote | Remove From Clan ]"). The clan's name, "Clan Hall" beside it. "4 members, 7 dragon kills between
+  them." "Waiting to Join" with those who asked, first come first, and for who may "Accept" and "Turn Down"; "Members" when
+  someone waits, then the members, one across (`.rz-people-one`): the portrait, the name with the rank's chip in the rank's
+  colors, "Level 12 · 2 dragon kills · online now" (or "last on: ...", the warriors' words) "· joined 2026-11-01", and "You"
+  on one's own. "Manage" (`details.rz-manage`, no script) opens only the buttons allowed: "Promote to Leader", "Demote to
+  Member" (the rank it gives, in its colors), "Remove from Clan". A founder's "Step Down as Founder" stands under the list.
+  A press answers with a done note: "Page Maren is an Officer now.", "Farmboy Oswin is in the clan.", "Knight Brannock is
+  out of the clan.", "Farmboy Oswin was turned down."
+- **The clan's words** (approved by Jim on 2026-12-22, maintenance task 68; before: "Update Clan Description / MoTD", both
+  texts shown over the boxes, "Updating MoTD" after a save and a text over 4,096 characters cut off without a word). "The
+  Clan's Words", "Clan Hall" beside it, no picture. "Today's Word" ("Members see it first in the hall."), "About the Clan"
+  ("Anyone who looks at the clan sees it.") and for a leader "How Members Speak", each with "Last written by ..." where it
+  is kept, then "Save", gold. Saved: "The clan's words are saved." A text too long: 400, everything typed still in it and
+  "That's 4,210 letters, and 4,096 fit." under its box. Saved over by another officer meanwhile: 409, what was typed still
+  in the boxes, "Somebody changed the clan's words while you wrote. Theirs are in the hall now. Save puts yours in their
+  place." and a form that does. A blocked description shows today's line in its box's place.
+- **The clans and one of them** (approved by Jim on 2026-12-22, maintenance task 68; before: "Clan Listing", a list of
+  "• <EMBER> Order of the Ember (4 members)", and "Clan Membership for Name <SHORT>" with a table). "The Clans", "Clan Hall"
+  or "Clan Halls" beside it: the rows, "Your clan." on one's own, then the registrar's words; a player in no clan has "Ask
+  to Join". One clan: its name for a title, "The Clans" beside it, "WATCH. 1 member, 12 dragon kills in all.", its own words
+  or "They have written nothing about themselves yet.", "Ask to Join" for a player in no clan, then its members as rows
+  with rank, dragon kills and when they joined, then who asked, as "Applicant" (before: counted among the members, their
+  kills in the total). The moderator's form stays as it was, under the page.
+- **Leaving a clan** (approved by Jim on 2026-12-22, maintenance task 68; before: "Are you sure you want to withdraw from
+  your clan?" with No in the menu and Yes, then "You have withdrawn from your clan." on a page titled with the old clan).
+  The question that asks before anything that cannot be undone, with what will happen, read from the clan as it is: the
+  rank that is lost; who becomes leader, for the only leader; that the clan is deleted for good and what starting another
+  costs, for its last member. "Leave the Clan" and Cancel. Left: the lobby, "You Left Order of the Ember" over it with the
+  promotion's or deletion's line and "You have withdrawn from your clan." Those who had asked to join a clan that goes with
+  its last member get a letter, "The Clan Is Gone" (maintenance task 69; before: nothing).
+- **The Crier's Board** (approved by Jim on 2026-12-22, maintenance task 69; `modules/criersboard.php`; before: the title
+  again under the title, Barnaby's story over a one-line box, "Recent" and "Your notices" one under the other, and Read the
+  board again, Following, Replies to your notices, Blocked players and the village in a menu).
+  - **The board**: "The Crier's Board", the village beside it (the Shades for the dead) and no menu. The box first, "Pin a
+    Notice", two lines, "280 letters at most" and "Post" in gold (before: one line, "Pin a notice (280 characters)"); below
+    the level, today's line in its place. Then four tabs (`nav.rz-boardtabs`), "Everyone", "Following", "Replies" and
+    "Yours", the open one in `--accent` and marked `aria-current` (before: links in the menu; Your notices under Recent on
+    the front page, now at its own address, `op=yours`). "Replies" carries how many replies by others are new, in the
+    circle Mail has (`.rz-badge`), none at none (before: a button, "New replies to your notices"). Then the notices,
+    newest first, 25 to a page, and Older and Newer only where they lead; on Everyone, Barnaby's story whole after them
+    (before: over the box), in `--text`, his name in its color. At the foot of each tab "Players You Blocked", a quiet link,
+    then the line about Bonumark Stream. With none, today's line for each tab. The picture is the board's scene, the
+    player's height, and none in a window wider than 600 and no taller than 700, so that the box, the tabs and the first
+    notice are on the first screen at 390 by 844 and 1280 by 650.
+  - **A notice** (`li.rz-notice`): the chat's row (portrait, name, clan, time, words), its replies set in behind a line
+    (`ul.rz-replies`), each with its author's name, the time and the words, and then its buttons, none of them gold: "Reply",
+    "Follow", "Report"; on one's own, "Reply", "Take Down" (before: a link to a box always shown, "Report" and "Delete"; no
+    Follow on the board). A reply's "Report" or "Take Down" is a quiet button at the end of its first line, 44px at 600 wide
+    and below. One reported shows "Reported" in the button's place; one staff removed, today's line with "Take Down".
+  - **Reply** is closed until used (a `<details>` part, no script needed): its box under the notice's buttons, with "Send".
+    Below the level there is none; a notice with 50 replies has none, and "This notice has 50 replies, the most it can
+    hold."
+  - **Follow** is the press itself, and always says "Follow", its fields and address the same, whether or not the player
+    follows the author. The page comes back with a line over it that only the player sees: "You now follow Page Maren.", or
+    "You already follow Page Maren." with "Unfollow" beside it. On Following there is no Follow: the list under it has
+    "Unfollow". Replies lists only the player's own notices, so none there has Follow.
+  - **Pinned**: Everyone, Barnaby's line with a green edge (the done note). A reply comes back to its tab, at the page its
+    notice stands on, opened at the new reply with Barnaby's line there (before: the tab's first page); where the notice no
+    longer stands on that tab, Everyone's.
+  - **Refused** for what was typed, or by the limit (429, `Retry-After`, "Breathe, friend"): the same page at the same
+    status, what was typed still in its box and why under it, opened there (the form's address ends in an id that only an
+    answered page has, `rz-board-answer`, the same for every notice). Where the box cannot stand any more (the notice gone
+    or full, or below the level), the small page with what was typed to copy, as before. A line break typed becomes a space
+    before anything is counted (before: refused); every other control character is refused as before.
+  - **Take Down** asks first: "Take down your notice?" or "Take down your reply?", its words, how many replies by others
+    and by the player go with it (nothing at none), "Take It Down" and "Cancel". Then Barnaby's line where the press was, on
+    Everyone, Replies or Yours; from Following and a player's page, on Everyone, and nothing says where the player was
+    (before: "Delete", with no question).
+  - **Report** (before: "Report this notice?", "Send the report" and "Cancel" under the board's title): "Report a Notice" or
+    "Report a Reply", "The Board" beside it and no picture; the words and who wrote them (`.rz-reported`), "What is wrong
+    with it?" with "You can leave this empty. 100 letters at most." under its box, "Staff read every report, and see who
+    sent it. The player is not told, and the line stays on the board until staff decide.", "Report It" in gold and "Never
+    mind". A refused reason comes back in its box with why. Sent: "Reported. Staff will look at it." on Everyone.
+  - **Following**: the notices, then "Players You Follow", a row each (`lib/player_row.php`'s): portrait, name,
+    "Unfollow"; with nobody followed, Barnaby's words. **Players You Blocked** ("The Board" beside it, no picture): the same
+    rows with "Unblock". Both private, and a name on a private row leads to the player's page by a word only the session
+    reads; one blocked has no link (before: "Players you follow" and "Blocked players", plain lists).
+  - **All of one player's notices**: "Notices Pinned by Page Maren", "Their Page" beside it (before: "Return to the bio"
+    and the village in a menu); Follow or Unfollow and Block as before; the notices to read, with "Report".
+  - **Leaving** goes straight to the village, with "Behind you, Barnaby starts reading the board aloud to a pigeon." over the
+    map once (before: a page saying it, then the village).
 
 ### One template (Phase 5 task 15)
 
@@ -2103,7 +2420,10 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   Game Settings' dangerous settings (its confirmation page, each change old to new). The player's own (maintenance task
   21): deleting one's character in Preferences (while `selfdelete` is on; the question says what is deleted and kept,
   as `HOST-GUIDE.md`, section 7 has it), and a clan leader's Remove From Clan (naming the member); since maintenance
-  task 22, a founder's Step down (the new rank, and whether another founder can make them founder again). A question
+  task 22, a founder's Step down (the new rank, and whether another founder can make them founder again); since
+  maintenance task 68, turning down an application and leaving a clan (before: leaving asked "Are you sure you want to
+  withdraw from your clan?" with No and Yes and nothing about what would happen); since maintenance task 69 (approved by
+  Jim on 2026-12-22), Take Down on the Crier's Board (before: Delete asked nothing). A question
   names every thing it acts on: the bulk question lists each module chosen (`ul.rz-module-mass-names` for Deactivate;
   one `section.rz-module-mass-item` a module, its name an `h3`, for Uninstall, each with its own losses). An action
   that can be set back asks nothing: a petition's Close (Set status opens it again), Moderation's Delete checked comments
@@ -2356,13 +2676,13 @@ and added five: there are 25 scenes (`assets/scenes/<scene>.svg`):
 | `stables` | `stables.php` | "Merick's Stables" |
 | `mercenarycamp` | `mercenarycamp.php` | "Mercenary Camp" |
 | `gypsy` | `gypsy.php` (the seance too) | "Ze Gypsy Tent" |
-| `lodge` | `lodge.php` | "JCP's Hunter Lodge" |
+| `lodge` | `lodge.php`, and Invite Friends, `referral.php` signed in (maintenance task 66; before: the fallback) | "JCP's Hunter Lodge" |
 | `clan` | `clan.php` | "Clan Halls" |
 | `graveyard` | `graveyard.php` | "The Graveyard" |
 | `shades` | `shades.php` | "Land of the Shades" |
 | `dragon` | `dragon.php` (the fight in the lair; the approach is `forest.php`, so the forest) | "The Green Dragon's Lair" |
 | `fields` | `pvp.php` | "The Fields" |
-| `travel` | Multiple Cities' travel page, its form to set out and a refusal to set out (maintenance task 44) | "The City Gates" |
+| `travel` | Multiple Cities' travel page and a refusal to set out (maintenance task 44; until maintenance task 66 also the page with one button to set out) | "The City Gates" |
 | `road` | Multiple Cities' road: the waylaying and its fight, a special ability, a win, a defeat, the escape, an event met on the road, "You are on the road to ...", "You turn back.", and a refusal of any of those requests | "The Road" |
 | `gallery` | Thornquill's Gallery's pages | "Thornquill's Gallery" |
 | `board` | The Crier's Board's pages (the module's `scene` hook) | "The Crier's Board" |

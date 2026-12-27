@@ -19,13 +19,13 @@ As of maintenance task 39 (2026-12-21):
 - **Fonts.** Inter and Manrope, under the SIL Open Font License 1.1 (`THIRD-PARTY-LICENSES.md`).
 - **Development packages.** PHPUnit, PHPStan and their dependencies keep their own licenses (MIT or BSD-3-Clause).
   Composer installs them; they are not in the repository or the release package.
-- **Jim Lunsford's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31) and The Crier's
-  Board (`modules/criersboard.php`, maintenance task 39, built from Jim's own Bonumark Stream), Jim Lunsford's own
-  work, are each Copyright (c) 2026 Jim Lunsford and offered under either license, as its user chooses:
+- **Jim Lunsford's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31), The Crier's
+  Board (`modules/criersboard.php`, maintenance task 39, built from Jim's own Bonumark Stream) and The Lodge's Book
+  (`modules/lodgebook.php`, maintenance task 87), Jim Lunsford's own work, are each Copyright (c) 2026 Jim Lunsford and offered under either license, as its user chooses:
   the GNU Affero General Public License, version 3 or any later version, with an additional permission under its
   section 7 to convey and run it combined with LoGD 1.1.2 or a work based on it; or CC BY-NC-SA 2.0, the core's.
   Each header gives the terms; `LICENSE-AGPL-3.0.txt` holds the AGPL's text (Jim's decision for maintenance task 31;
-  2026-12-20 and 2026-12-21, below).
+  2026-12-20, 2026-12-21 and 2026-12-26, below).
 - **No other file is labeled AGPL.** For AGPL code other than Jim's own modules, bundled in this repository and run
   inside the noncommercial core, the open question stands: hosts may be unable to satisfy both licenses. A clean-room
   rewrite under AGPL-3.0-or-later is a possible future, not started.
@@ -256,9 +256,9 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 | License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Jim Lunsford |
 | License, contextual | Not needed: the file states its terms |
 | Evidence the other way | None: the code and text are Jim's own, written for this task |
-| Dependencies | Core only: `lib/player_mutation.php`, `lib/names.php` (`change_player_title()`, `resurrection_name_fits()`), `src/Ui/Art.php` and the portrait kit `assets/portraits/creature/kit.json` (Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0, read for names and levels; no new art); the `titles` table. No other module, no `requires` in its info |
+| Dependencies | Core only: `lib/player_mutation.php`, `lib/names.php` (`change_player_title()`, `resurrection_name_fits()`), since maintenance task 67 `lib/shop_view.php` (the shops' rows, buttons and answers) and `lib/village_map.php` (the parting line), `src/Ui/Art.php` and the portrait kit `assets/portraits/creature/kit.json` (Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0, read for names and levels; no new art); the `titles` table. No other module, no `requires` in its info |
 | Assets and content | Odile Thornquill's lines, Jim's own, as his brief gave them; the portraits it shows are the game's existing art (`assets/LICENSE`) |
-| Modifications | 1.1 (maintenance task 32): the profile page, written in the same file by Jim's brief, with the same header and terms; no other file of its own |
+| Modifications | 1.1 (maintenance task 32): the profile page, written in the same file by Jim's brief, with the same header and terms; no other file of its own. Maintenance task 67 (2026-12-27): its pages redrawn in the same file, with the same header and terms and no line of Odile Thornquill's gone |
 | Open question | None for this file |
 
 ## 2026-12-21: Jim Lunsford as the copyright holder (maintenance task 34)
@@ -315,16 +315,16 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 
 | Field | Record |
 |---|---|
-| Status | APPROVED FOR RESURRECTION, version 1.0 (maintenance task 39, 2026-12-21), in three parts: tasks 39, 40 and 41, all in the same version |
-| Source | Written for Resurrection in maintenance tasks 39 to 41: `modules/criersboard.php`, the one file, built from Bonumark Stream 0.8.11 (`3e97e35`, above); no archive copy |
+| Status | APPROVED FOR RESURRECTION, version 1.0 (maintenance task 39, 2026-12-21), in three parts: tasks 39, 40 and 41, all in the same version; its players' pages redrawn in maintenance task 69, the same version |
+| Source | Written for Resurrection in maintenance tasks 39 to 41 and 69: `modules/criersboard.php`, the one file, built from Bonumark Stream 0.8.11 (`3e97e35`, above); no archive copy |
 | Files | That one file, and its upgrade step `upgrades/0014-criersboard.php`. Its own six tables: `criersboard`, `criersboard_follows` and `criersboard_pins` (task 40), `criersboard_blocks`, `criersboard_reports` and `criersboard_audit` (task 41); no support folder, no image, no data file |
 | Credited author | Jim Lunsford, in `"author"=>"Jim Lunsford"` and the file's header |
 | Version and date | 1.0, `"version"=>"1.0"`, 2026-12-21 |
 | License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Jim Lunsford |
 | License, contextual | Not needed: the file states its terms. Its Bonumark Stream pieces are Jim's own work, offered by him under the same header |
 | Evidence the other way | None: the code and text are Jim's own |
-| Dependencies | Core only: `lib/commentary.php` (`resurrection_comment_row()`, its board form, and the pager), `lib/abuse_limits.php`, `lib/sanitize.php`, `lib/censor.php`, `lib/tabledescriptor.php`, `lib/player_mutation.php`, `lib/villagenav.php`; the board's own scene, `assets/scenes/board.svg` (maintenance task 44). No other module, no `requires` in its info |
-| Assets and content | Barnaby Wick's lines, Jim's own, as his brief gave them; no new art |
+| Dependencies | Core only: `lib/commentary.php` (`resurrection_comment_row()`, its board form), `lib/abuse_limits.php`, `lib/sanitize.php`, `lib/censor.php`, `lib/tabledescriptor.php`, `lib/player_mutation.php`, `lib/villagenav.php`, and since maintenance task 69 `lib/what_happened.php`, `lib/player_row.php`, `lib/village_map.php` and `lib/admin_table.php` (the question before Take Down); the board's own scene, `assets/scenes/board.svg` (maintenance task 44). No other module, no `requires` in its info |
+| Assets and content | Barnaby Wick's lines, Jim's own, as his brief gave them, and the pages' words of maintenance task 69, from its brief; no new art |
 | Modifications | None: the first version |
 | Open question | None for this file |
 
@@ -369,3 +369,31 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
   `scripts/art/build_favicon.py`.
 - **Removed.** `images/new.gif` and `images/newscroll.GIF`, which closes the question of their authorship here. They
   remain at `historical-source-1.1.2`.
+
+## 2026-12-26: The Lodge's Book (maintenance task 87)
+
+`MAINT87-20261226.md`. An engineering record, not a legal ruling.
+
+- **What.** The Lodge's Book is Jim Lunsford's own work, the third module built for the game, bundled and on by default
+  (his decision of 2026-12-25): what points buy at the Hunter's Lodge, and points for a slain dragon.
+- **License.** Thornquill's Gallery's header, word for word but for the module's name: the GNU AGPL, version 3 or any later
+  version, with the additional permission under its section 7, or CC BY-NC-SA 2.0, as its user chooses.
+- **What it takes from elsewhere.** Nothing: written for this game against its own helpers. J. C. Petersen, his tome, the
+  lodge's hunting dog and the inn are 1.1.2's, named here by its settings and its pages.
+
+### Component record: The Lodge's Book (`lodgebook`) 1.0
+
+| Field | Record |
+|---|---|
+| Status | APPROVED FOR RESURRECTION, version 1.0 (maintenance task 87, 2026-12-26) |
+| Source | Written for Resurrection in maintenance task 87: `modules/lodgebook.php`, the one file; no archive copy |
+| Files | That one file, and its upgrade step `upgrades/0015-lodgebook.php`. No table of its own, no support folder, no image, no data file |
+| Credited author | Jim Lunsford, in `"author"=>"Jim Lunsford"` and the file's header |
+| Version and date | 1.0, `"version"=>"1.0"`, 2026-12-26; maintenance task 87b (2026-12-27, `MAINT87B-20261227.md`) added colors in a name before any release, so the version stays 1.0 |
+| License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Jim Lunsford |
+| License, contextual | Not needed: the file states its terms |
+| Evidence the other way | None: the code and text are Jim's own |
+| Dependencies | Core only: `lib/lodge_view.php`, `lib/shop_view.php`, `lib/inn_view.php`, `lib/battle_view.php`, `lib/mountname.php`, `lib/player_mutation.php`, `lib/censor.php`, `lib/typed_editor.php`, `lib/admin_authority.php`, `lib/admin_table.php`, `lib/villagenav.php`, and since maintenance task 87b `lib/names.php`. No other module, no `requires` in its info |
+| Assets and content | The lodge's scene, `assets/scenes/lodge.svg`, and what J. C. Petersen says of a purchase, Jim's own, as his brief gave it; no new art. The fourteen color marks it offers are the barman's (1.1.2's, `RESURRECTION_INN_COLORS`) |
+| Modifications | None: the first version |
+| Open question | None for this file |

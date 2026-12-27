@@ -124,14 +124,16 @@ function resurrection_shop_label(string $verb, string $name, string $price): str
 /**
  * A row's or the card's button that buys: the POST it was, with its one-use token and a scope of its own, sent once from a
  * page. It is made last (resurrection_made_last()), of the player as the page saves them, so that the first press works
- * whatever else the page changed; $context gives what the token is bound to. A blocked address has no button.
+ * whatever else the page changed; $context gives what the token is bound to. A blocked address has no button. $hidden is what
+ * the button carries besides, a field each (the name it buys at the lodge, maintenance task 87).
  *
  * @param callable(): string $context
+ * @param array<string, string> $hidden
  */
-function resurrection_shop_form(string $url, string $scope, callable $context, string $face, string $label, string $class = ''): string {
+function resurrection_shop_form(string $url, string $scope, callable $context, string $face, string $label, string $class = '', array $hidden = []): string {
     return resurrection_made_last(static function () use ($url): void {
         if (!is_blocked($url)) addnav('', $url);
-    }, static function () use ($url, $scope, $context, $face, $label, $class): string {
+    }, static function () use ($url, $scope, $context, $face, $label, $class, $hidden): string {
         global $session;
         if (is_blocked($url) || empty($session['allowednavs'][$url])) return '';
         try {
@@ -141,7 +143,9 @@ function resurrection_shop_form(string $url, string $scope, callable $context, s
             \Resurrection\Http\FailureLog::record($error);
             return '';
         }
-        return '<form method="POST" action="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '" class="rz-buy">' . resurrection_action_fields($scope, $bound)
+        $fields = '';
+        foreach ($hidden as $name => $value) $fields .= '<input type="hidden" name="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '" value="' . htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '">';
+        return '<form method="POST" action="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '" class="rz-buy">' . resurrection_action_fields($scope, $bound) . $fields
             . '<button type="submit" class="' . trim(resurrection_button_class() . ' ' . $class) . '"' . resurrection_button_once()
             . ' aria-label="' . htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">' . $face . '</button></form>';
     });
@@ -234,16 +238,18 @@ function resurrection_shop_card(string $icon, string $name, string $line, string
 }
 
 /**
- * A press's answer at the top of the page (resurrection_answer_html()), after what the translator adds.
+ * A press's answer at the top of the page (resurrection_answer_html()), after what the translator adds. $heard, what a hook
+ * printed, stands before the lines; $after, what one printed that follows them (maintenance task 87), after them.
  * @param list<string> $lines
  * @param list<array{0: string, 1: string, 2: string}> $gains
  */
-function resurrection_shop_answer(string $headline, array $lines, array $gains = [], bool $lost = false, string $heard = ''): void {
+function resurrection_shop_answer(string $headline, array $lines, array $gains = [], bool $lost = false, string $heard = '', string $after = ''): void {
     rawoutput((string)tlbutton_pop());
     $said = array_filter(array_map('resurrection_shop_trim', $lines), static fn (string $line): bool => $line !== '');
     $html = array_values(array_map('resurrection_appoencode_closed', $said));
     // What a hook printed while the press was carried out stands first in the box, as it stood over the words.
     if ($heard !== '') array_unshift($html, $heard);
+    if ($after !== '') $html[] = $after;
     rawoutput(resurrection_answer_html([[$headline, $html]], $gains, $lost));
     resurrection_answer_opens();
 }
@@ -299,4 +305,25 @@ function resurrection_shop_refuse(string $title, array $lines, ?array $way): nev
     // Everything here is translated by now, and is not looked up again.
     tlschema('notranslate');
     resurrection_refuse_page(409, full_sanitize($words), $title, $words, $way);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// An amount of gold typed (maintenance task 65's box for a bet, shared since task 66).
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * A box for an amount of gold, with what the player has beside its label, what was typed still in it, and under it what is
+ * wrong with that ($why) and then $under. $inline is what stands beside the box, its button. $label is already translated;
+ * "You have %s gold" is translated here, in the page's namespace.
+ */
+function resurrection_amount_box(string $url, string $fields, string $typed, string $why, int $gold, string $inline, string $under, string $label, string $name, string $id): void {
+    $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    addnav('', $url);
+    rawoutput('<form method="POST" action="' . $escape($url) . '" class="rz-bet">' . $fields
+        . '<div class="rz-bet-head"><label for="' . $id . '">' . resurrection_plain_text($label) . '</label> <span id="' . $id . '-have">'
+        . resurrection_plain_text(resurrection_shop_format('You have %s gold', [number_format($gold)])) . '</span></div>'
+        . '<div class="rz-bet-row"><input id="' . $id . '" name="' . $name . '" type="text" inputmode="numeric" autocomplete="off" maxlength="20" value="' . $escape(mb_substr($typed, 0, 20, 'UTF-8')) . '"'
+        . ($why === '' ? '' : ' aria-invalid="true" aria-describedby="' . $id . '-why"') . '>' . $inline . '</div>'
+        . ($why === '' ? '' : '<p class="rz-bet-why" id="' . $id . '-why">' . resurrection_plain_text($why) . '</p>')
+        . $under . '</form>');
 }

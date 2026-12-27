@@ -225,10 +225,16 @@ final class ModuleCriersBoardTest extends TestCase
         return $GLOBALS['output'];
     }
 
-    /** The Following page as the signed-in player sees it. */
+    /** A tab of the board as the signed-in player sees it (maintenance task 69). */
+    private static function tab(string $tab, int $page = 1, array $state = [], int $players = 1): string
+    {
+        return self::shown(static fn () => criersboard_board($tab, $page, criersboard_settings(), $state, $players));
+    }
+
+    /** The Following tab as the signed-in player sees it. */
     private static function followingPage(int $page = 1, int $players = 1): string
     {
-        return self::shown(static fn () => criersboard_following(null, '', $page, $players, criersboard_settings()));
+        return self::tab('following', $page, [], $players);
     }
 
     /** The page as the game would keep it: each private part replaced by the note. */
@@ -346,9 +352,9 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertSame([403, 'Your reply was not pinned: you can pin a notice or a reply from level 5, or with a dragon kill. Nothing was changed.'],
             self::refused(static fn () => criersboard_pin($notice, 'Hello')));
         self::assertSame($before, self::board());
-        // The board reads all the same, and says from which level.
-        $GLOBALS['output'] = '';
-        criersboard_board(null, '', 1, 1, criersboard_settings());
+        // The board reads all the same, and says from which level; no box, and no Reply.
+        $GLOBALS['output'] = self::tab('everyone');
+        self::assertStringNotContainsString('rz-reply-box', $GLOBALS['output']);
         self::assertStringContainsString('You can pin a notice from level 5, or with a dragon kill.', $GLOBALS['output']);
         self::assertStringContainsString('Lost: one goat.', $GLOBALS['output']);
         self::assertStringNotContainsString("name='text'", $GLOBALS['output'], 'no box below the level');
@@ -480,9 +486,7 @@ final class ModuleCriersBoardTest extends TestCase
         $notice = self::row($a, 0, $hostile);
         self::row($b, $notice, $hostile . ' reply');
         self::signIn($b);
-        $GLOBALS['output'] = '';
-        criersboard_board(null, '', 1, 1, criersboard_settings());
-        $page = $GLOBALS['output'];
+        $page = self::tab('everyone');
         self::assertStringNotContainsString('<script', $page);
         self::assertStringNotContainsString('<img src=x', $page);
         self::assertStringNotContainsString('<s>', $page);
@@ -502,7 +506,7 @@ final class ModuleCriersBoardTest extends TestCase
         foreach ([':waves', '::waves', '/me waves', '/game says'] as $text) {
             $GLOBALS['output'] = '';
             $id = self::row($a, 0, $text);
-            criersboard_list(criersboard_notices($a, 1, 1)['rows'], false, false, 'x');
+            criersboard_list(criersboard_notices($a, 1, 1)['rows'], 'notices');
             self::assertStringContainsString("<div class='rz-comment-text'>", $GLOBALS['output'], $text);
             self::assertStringNotContainsString('rz-comment-action', $GLOBALS['output'], $text);
             self::assertStringNotContainsString('rz-comment-game', $GLOBALS['output'], $text);
@@ -558,12 +562,12 @@ final class ModuleCriersBoardTest extends TestCase
         self::signIn($a);
         self::assertSame('reply', criersboard_delete($reply));
         self::assertSame([404, 'That was not deleted: it is not on the board. Nothing was changed.'], self::refused(static fn () => criersboard_delete($reply)));
-        // The board's own Delete is only on the player's own rows.
+        // The board's own Take Down is only on the player's own rows.
         self::row($b, $notice, 'Theirs');
         $GLOBALS['output'] = '';
-        criersboard_list(criersboard_notices(null, 1, 25)['rows'], true, true, 'r');
-        self::assertSame(1, substr_count($GLOBALS['output'], "aria-label='Delete your notice'"));
-        self::assertSame(0, substr_count($GLOBALS['output'], "aria-label='Delete your reply'"));
+        criersboard_list(criersboard_notices(null, 1, 25)['rows'], 'everyone', 1, true);
+        self::assertSame(1, substr_count($GLOBALS['output'], "aria-label='Take down your notice'"));
+        self::assertSame(0, substr_count($GLOBALS['output'], "aria-label='Take down your reply'"));
         self::assertStringContainsString('name="action_token"', $GLOBALS['output']);
         self::assertStringContainsString("method='POST'", $GLOBALS['output']);
     }
@@ -590,17 +594,22 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertSame(14, $mine['total']);
         self::assertSame(array_map(static fn (int $n): string => "Notice $n", range(27, 1, 2)), $texts($mine));
         self::assertSame(0, criersboard_notices($locked, 1, 25)['total'], 'a locked account\'s notices are not shown');
-        // The board's pages: Older and Newer, each a link while there is a page that way.
+        // The board's pages: Older and Newer, each only where it leads somewhere; nothing greyed (maintenance task 69).
         self::signIn($a);
-        $GLOBALS['output'] = '';
-        criersboard_board(null, '', 1, 1, criersboard_settings());
-        $out = $GLOBALS['output'];
-        self::assertStringContainsString("<a class='button' href='runmodule.php?module=criersboard&amp;page=2'>Older</a><span class='button rz-pager-off' aria-disabled='true'>Newer</span>", $out);
-        self::assertLessThan(strpos($out, 'Your notices'), strpos($out, 'Notice 27'));
-        self::assertSame(2, substr_count($out, "<h3 class='rz-bios-heading'>"));
-        $GLOBALS['output'] = '';
-        criersboard_board(null, '', 2, 1, criersboard_settings());
-        self::assertStringContainsString("<span class='button rz-pager-off' aria-disabled='true'>Older</span><a class='button' href='runmodule.php?module=criersboard'>Newer</a>", $GLOBALS['output']);
+        $out = self::tab('everyone');
+        self::assertStringContainsString("<nav class='rz-pager' aria-label='Recent notices, pages'><a class='button' href='runmodule.php?module=criersboard&amp;page=2'>Older</a></nav>", $out);
+        self::assertStringNotContainsString('>Newer<', $out);
+        self::assertStringNotContainsString('rz-pager-off', $out);
+        // No heading says the title again, and none stands over the list.
+        self::assertStringNotContainsString('<h3', $out);
+        $out = self::tab('everyone', 2);
+        self::assertStringContainsString("<nav class='rz-pager' aria-label='Recent notices, pages'><a class='button' href='runmodule.php?module=criersboard'>Newer</a></nav>", $out);
+        self::assertStringNotContainsString('>Older<', $out);
+        // Yours: the player's own, newest first, at its own address.
+        $out = self::tab('yours');
+        self::assertStringContainsString('Notice 27', $out);
+        self::assertStringNotContainsString('Notice 26', $out);
+        self::assertStringNotContainsString('rz-pager', $out, '14 notices: one page');
     }
 
     public function testTheBioFootIsShownToASignedInPlayerOnly(): void
@@ -620,7 +629,12 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertStringContainsString('A reply on the bio', $out);
         self::assertStringContainsString("href='runmodule.php?module=criersboard&amp;op=notices&amp;id=$a'>All of Farmboy CrierBio&#039;s notices (12)</a>", $out);
         self::assertStringNotContainsString("name='text'", $out, 'the bio only reads');
+        self::assertStringNotContainsString('rz-reply-box', $out, 'no Reply');
         self::assertStringNotContainsString('Delete', $out);
+        // Its rows are the board's without Reply or Follow: the reader's own reply has Take Down (maintenance task 69).
+        self::assertSame(1, substr_count($out, "aria-label='Take down your reply'"));
+        self::assertStringNotContainsString("aria-label='Take down your notice'", $out);
+        self::assertSame(1, substr_count($out, ">Follow</button>"), 'the player\'s own buttons only, none on a row');
         // Signed out: nothing at all.
         $GLOBALS['session']['user']['loggedin'] = false;
         $GLOBALS['output'] = '';
@@ -861,10 +875,10 @@ final class ModuleCriersBoardTest extends TestCase
         self::signIn($a, 1);
         $mail = db_query('SELECT COUNT(*) AS n FROM mail')[0]['n'];
         $told = db_query('SELECT * FROM accounts WHERE acctid=?', true, [$b]);
-        self::assertSame(['name' => '`2Zed `bthe`b "Loud"', 'locked' => false], criersboard_follow($b, true));
+        self::assertSame(['name' => '`2Zed `bthe`b "Loud"', 'locked' => false, 'already' => false], criersboard_follow($b, true));
         self::assertSame([[$a, $b]], self::follows(), 'one-way');
         $row = db_query('SELECT followdate FROM criersboard_follows');
-        criersboard_follow($b, true);
+        self::assertTrue(criersboard_follow($b, true)['already'], 'said so, for the board (maintenance task 69)');
         self::assertSame([[$a, $b]], self::follows(), 'again: nothing changes');
         self::assertSame($row, db_query('SELECT followdate FROM criersboard_follows'));
         self::assertSame($mail, db_query('SELECT COUNT(*) AS n FROM mail')[0]['n'], 'no game mail');
@@ -926,14 +940,15 @@ final class ModuleCriersBoardTest extends TestCase
             html_entity_decode(strip_tags($out), ENT_QUOTES));
         self::assertStringContainsString("output(\"`&\\\"Nobody you're listening for yet,\\\"`7 Barnaby says. `&\\\"Find a name you like on the board and follow it. I'll do the shouting.\\\"`0\");",
             (string)file_get_contents('modules/criersboard.php'), 'with the codes Jim gave');
-        self::assertStringNotContainsString('<ul', $out);
-        self::assertStringNotContainsString('Players you follow', $out);
+        self::assertStringNotContainsString('rz-notices', $out);
+        self::assertStringNotContainsString('<ul class="rz-people">', $out);
+        self::assertStringNotContainsString('Players You Follow', $out);
         // Following someone, but no notice up (a locked player's is not shown): the Quiet day line, and the players.
         self::followed($a, $b, $locked);
         self::row($locked, 0, 'From a locked account');
         $out = self::followingPage();
         self::assertStringContainsString('"Quiet day," Barnaby says, and sounds a little disappointed.', html_entity_decode(strip_tags($out), ENT_QUOTES));
-        self::assertStringContainsString('Players you follow', $out);
+        self::assertStringContainsString('Players You Follow', $out);
         self::assertStringContainsString('Farmboy CrierShut', $out, 'a locked player is listed, to be unfollowed');
         self::assertStringNotContainsString('rz-comments', $out);
         // Newest first, 25 to a page, only the followed players' notices, each with its replies.
@@ -951,7 +966,8 @@ final class ModuleCriersBoardTest extends TestCase
         foreach (['Heard 2.', 'My own notice', 'ody follows this', 'Their reply elsewhere', 'From a locked account'] as $absent) self::assertStringNotContainsString($absent, $out, $absent);
         self::assertStringContainsString("<a class='button' href='runmodule.php?module=criersboard&amp;op=following&amp;page=2'>Older</a>", $out);
         self::assertStringContainsString("<input type='hidden' name='from' value='following'>", $out);
-        self::assertSame(25, substr_count($out, "name='text'"), 'a Reply box on each');
+        self::assertSame(25, substr_count($out, "<details class='rz-reply-box'>"), 'a Reply box on each');
+        self::assertStringNotContainsString(">Follow</button>", $out, 'no Follow on Following: the list under them has Unfollow');
         $out = self::followingPage(2);
         self::assertStringContainsString('Heard 1.', $out);
         self::assertStringNotContainsString('Heard 3.', $out);
@@ -1070,9 +1086,10 @@ final class ModuleCriersBoardTest extends TestCase
         $a = $this->account('CrierAsked');
         $b = $this->account('CrierAnswers');
         $locked = $this->account('CrierGagged');
-        $line = '>New replies to your notices</a>';
-        $board = static fn (): string => self::shown(static fn () => criersboard_board(null, '', 1, 1, criersboard_settings()));
-        $open = static fn (int $page = 1): string => self::shown(static fn () => criersboard_replies_page(null, $page, criersboard_settings()));
+        // Maintenance task 69: the count of new replies on the Replies tab, in the circle Mail has (before: a button).
+        $line = "<span class='rz-badge' aria-hidden='true'>";
+        $board = static fn (): string => self::tab('everyone');
+        $open = static fn (int $page = 1): string => self::tab('replies', $page);
         self::signIn($a);
         self::assertStringContainsString('Nobody has replied to your notices yet.', $open());
         $first = self::row($a, 0, 'First question', 50);
@@ -1088,7 +1105,13 @@ final class ModuleCriersBoardTest extends TestCase
         // Another player's: said, as a link to the page, until its first page is opened; reading the board changes nothing.
         self::row($b, $second, 'Answer to the second', 20);
         $newest = self::row($b, $first, 'Answer to the first', 10);
-        foreach ([1, 2] as $time) self::assertStringContainsString("href='runmodule.php?module=criersboard&amp;op=replies'" . $line, $board());
+        foreach ([1, 2] as $time) {
+            $out = $board();
+            self::assertMatchesRegularExpression("~href='runmodule\\.php\\?module=criersboard&amp;op=replies'><span>Replies</span>.*?<span class='rz-badge' aria-hidden='true'>2</span><span class='rz-sr'>, 2 new</span>~s", $out);
+            // The count is the player's alone: the page the game keeps holds none of it.
+            self::assertStringNotContainsString($line, self::keptCopy($out));
+            self::assertStringNotContainsString('2 new', self::keptCopy($out));
+        }
         self::signIn($b);
         self::assertStringNotContainsString($line, $board(), 'only the notice\'s author');
         self::signIn($a);
@@ -1105,7 +1128,17 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertSame([['value' => (string)$newest]], db_query("SELECT value FROM module_userprefs WHERE modulename='criersboard' AND setting='repliesseen' AND userid=?", true, [$a]));
         // Back with a newer one.
         self::row($b, $second, 'One more answer');
-        self::assertStringContainsString($line, $board());
+        self::assertStringContainsString($line . '1</span>', $board());
+        // Not the player's own, a locked player's or a blocked one's (maintenance task 69 counts them as the rule does).
+        $blocked = $this->account('CrierNoisy');
+        self::row($blocked, $second, 'From one you blocked');
+        self::row($a, $second, 'Your own');
+        self::assertStringContainsString($line . '2</span>', $board());
+        self::blocked($a, $blocked);
+        self::assertStringContainsString($line . '1</span>', $board());
+        // Opening Replies shows none, and then none anywhere.
+        self::assertStringNotContainsString($line, $open());
+        self::assertStringNotContainsString($line, $board());
         // 25 to a page; only the first page clears it.
         for ($n = 1; $n <= 24; $n++) self::row($b, self::row($a, 0, "Question $n."), "Answer $n.");
         $open(2);
@@ -1169,7 +1202,7 @@ final class ModuleCriersBoardTest extends TestCase
         self::signIn($a);
         $pages = [
             'following' => self::followingPage(),
-            'replies' => self::shown(static fn () => criersboard_replies_page(null, 1, criersboard_settings())),
+            'replies' => self::tab('replies'),
             'bio' => self::shown(static fn () => criersboard_bio($b, $name)),
             'part' => self::shown(static fn () => criersboard_follow_part(criersboard_author($b), 'You now follow ' . full_sanitize($name) . '.')),
         ];
@@ -1180,7 +1213,7 @@ final class ModuleCriersBoardTest extends TestCase
             self::assertStringNotContainsString('`2', $out, "$page: a colour code is never shown as typed");
             // No quote of the name ends an attribute: every tag parses, and the only elements are the board's.
             preg_match_all('/<([a-z0-9]+)/', $out, $tags);
-            self::assertSame([], array_values(array_diff(array_unique($tags[1]), ['h3', 'p', 'a', 'ul', 'li', 'nav', 'span', 'div', 'form', 'input', 'button', 'label', 'img', 'time', 'br'])), $page);
+            self::assertSame([], array_values(array_diff(array_unique($tags[1]), ['h3', 'p', 'a', 'ul', 'li', 'nav', 'span', 'div', 'form', 'input', 'button', 'label', 'img', 'time', 'br', 'details', 'summary', 'textarea', 'b', 'small'])), $page);
         }
         foreach (['following', 'bio', 'part'] as $page) {
             self::assertStringContainsString("aria-label='Unfollow &lt;script&gt;x&lt;/script&gt; &quot;Q&quot; &amp; &#039;s ", $pages[$page], $page);
@@ -1364,8 +1397,8 @@ final class ModuleCriersBoardTest extends TestCase
                 'a reply to report' => criersboard_item($replies[$other]) !== null,
                 'your own reply under their notice, to report' => criersboard_item($answers[$viewer]) !== null,
             ];
-            // Whole pages: the board and Your notices, Following, Replies to your notices, and the bio's foot name nothing of theirs.
-            $pages = self::shown(static fn () => criersboard_board(null, '', 1, 1, $settings)) . self::shown(static fn () => criersboard_replies_page(null, 1, $settings))
+            // Whole pages: Everyone, Yours, Following, Replies and the bio's foot name nothing of theirs.
+            $pages = self::tab('everyone') . self::tab('yours') . self::tab('following') . self::tab('replies')
                 . self::shown(static fn () => criersboard_bio($other, 'x'));
             db_query("DELETE FROM module_userprefs WHERE modulename='criersboard'");
             $GLOBALS['module_prefs'] = [];
@@ -1514,14 +1547,15 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertSame($all, self::everything());
         // The author: "This notice was removed by staff." only in Your notices, with Delete and nothing else: not its text,
         // its replies, the reason or a Reply. Their removed reply in its place, on the notice it is on.
-        $board = static fn (): string => self::shown(static fn () => criersboard_board(null, '', 1, 1, $settings));
+        $board = static fn (): string => self::tab('everyone');
         self::signIn($author);
-        $out = $board();
-        [$recent, $yours] = explode('Your notices</h3>', $out);
+        $recent = $board();
+        $yours = self::tab('yours');
+        $out = $recent . $yours;
         self::assertStringNotContainsString('This notice was removed by staff.', $recent);
         self::assertSame(1, substr_count($yours, 'This notice was removed by staff.'));
-        self::assertMatchesRegularExpression("~<li class='rz-comment rz-comment-own'><div class='rz-comment-body'><div class='rz-comment-text'>This notice was removed by staff\\.</div><div class='rz-comment-head'><form action='runmodule\\.php\\?module=criersboard&amp;op=delete' method='POST'[^>]*>(?:<input type=['\"]hidden['\"][^>]*>)*<button type='submit' class='[^']*' aria-label='Delete your notice'>Delete</button></form></div></div></li>~", $yours);
-        self::assertStringNotContainsString('criersboard-reply-y-', $yours, 'no Reply box');
+        self::assertMatchesRegularExpression("~<li class='rz-comment rz-notice rz-comment-own'><div class='rz-comment-body'><div class='rz-comment-text'>This notice was removed by staff\\.</div><div class='rz-notice-acts'><form action='runmodule\\.php\\?module=criersboard&amp;op=delete' method='POST'[^>]*>(?:<input type=['\"]hidden['\"][^>]*>)*<button type='submit' class='[^']*' data-rz-once aria-label='Take down your notice'>Take Down</button></form></div></div></li>~", $yours);
+        self::assertStringNotContainsString('rz-reply-box', $yours, 'no Reply box');
         self::assertSame(1, substr_count($recent, 'This reply was removed by staff.'));
         foreach (['Rude notice', 'Rude reply', 'A reply on it', 'says the staff', 'Rude again', 'Staff Sam'] as $hidden) self::assertStringNotContainsString($hidden, $out, $hidden);
         // Everywhere else the notice is gone for its author too: their bio, their notices, and their own page of replies.
@@ -1804,13 +1838,12 @@ final class ModuleCriersBoardTest extends TestCase
         self::reported($notice, $b, $hostile);
         self::reported($reply, $a, $hostile);
         self::blocked($a, $b);
-        $settings = criersboard_settings();
         self::signIn($a, 5, 0, SU_EDIT_COMMENTS | SU_AUDIT_MODERATION);
         $pages = ['blocked' => self::shown(static fn () => criersboard_blocked('You blocked ' . full_sanitize($hostile) . '.', 1))];
         db_query('DELETE FROM criersboard_blocks');
         db_query('DELETE FROM criersboard_reports WHERE item=?', true, [$notice]);
         $pages['ask'] = self::shown(static fn () => criersboard_ask(criersboard_reportable($notice)));
-        $pages['report buttons'] = self::shown(static fn () => criersboard_board(null, 'Reported. Staff will look at it.', 1, 1, $settings));
+        $pages['report buttons'] = self::tab('everyone', 1, ['note' => 'Reported. Staff will look at it.']);
         self::reported($notice, $b, $hostile);
         foreach ([0, SU_EDIT_USERS] as $flags) {
             self::signIn($a, 5, 0, SU_EDIT_COMMENTS | SU_AUDIT_MODERATION | $flags);
@@ -1829,7 +1862,7 @@ final class ModuleCriersBoardTest extends TestCase
             // No quote ends an attribute: every tag parses, and the only elements are the board's.
             preg_match_all('/<([a-z0-9]+)/', $out, $tags);
             self::assertSame([], array_values(array_diff(array_unique($tags[1]), ['h3', 'p', 'a', 'ul', 'li', 'nav', 'span', 'div', 'form', 'input', 'button', 'label', 'img', 'time', 'br',
-                'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td'])), $page);
+                'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td', 'details', 'summary', 'textarea', 'b', 'small', 'blockquote'])), $page);
             $dom = \Dom\HTMLDocument::createFromString("<!DOCTYPE html><html><head><title>x</title></head><body>$out</body></html>", LIBXML_NOERROR);
             foreach ($dom->querySelectorAll('*') as $element) {
                 foreach ($element->attributes as $attribute) self::assertMatchesRegularExpression('/\A[a-z][a-z-]*\z/', $attribute->name, "$page: an attribute a value made");
@@ -1853,13 +1886,14 @@ final class ModuleCriersBoardTest extends TestCase
         self::followed($a, $b);
         self::signIn($a, 1);
         $pages = [
-            'the board' => static fn () => criersboard_board(null, '', 1, 1, $settings), 'Following' => static fn () => criersboard_following(null, '', 1, 1, $settings),
-            'Replies to your notices' => static fn () => criersboard_replies_page(null, 1, $settings), 'the bio foot' => static fn () => criersboard_bio($b, 'x'),
-            'the notices page' => static fn () => criersboard_list(criersboard_notices($b, 1, 25)['rows'], false, false, 'p'),
+            'Everyone' => static fn () => criersboard_board('everyone', 1, $settings), 'Yours' => static fn () => criersboard_board('yours', 1, $settings),
+            'Following' => static fn () => criersboard_board('following', 1, $settings),
+            'Replies' => static fn () => criersboard_board('replies', 1, $settings), 'the bio foot' => static fn () => criersboard_bio($b, 'x'),
+            'the notices page' => static fn () => criersboard_list(criersboard_notices($b, 1, 25)['rows'], 'notices'),
         ];
-        // Their notice and their reply on the board, the reply again in Your notices; one each on the others. Never on the
-        // player's own, and below the level all the same.
-        $buttons = ['the board' => 3, 'Following' => 1, 'Replies to your notices' => 1, 'the bio foot' => 1, 'the notices page' => 1];
+        // Their notice and their reply on Everyone, the reply again in Yours; one each on the others. Never on the player's
+        // own, and below the level all the same.
+        $buttons = ['Everyone' => 2, 'Yours' => 1, 'Following' => 1, 'Replies' => 1, 'the bio foot' => 1, 'the notices page' => 1];
         foreach ($pages as $page => $draw) {
             $GLOBALS['session']['allowednavs'] = [];
             $out = self::shown($draw);
@@ -1872,7 +1906,7 @@ final class ModuleCriersBoardTest extends TestCase
         criersboard_report($their, '');
         foreach ($pages as $page => $draw) {
             $out = self::shown($draw);
-            $done = $page === 'Replies to your notices' ? 0 : 1;
+            $done = $page === 'Replies' || $page === 'Yours' ? 0 : 1;
             self::assertSame([$done, $buttons[$page] - $done], [substr_count($out, ">Reported</span>"), substr_count($out, '>Report</button>')], $page);
         }
     }

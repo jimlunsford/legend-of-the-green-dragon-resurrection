@@ -362,6 +362,162 @@ final class CharacterPanelTest extends TestCase
         ], $icons);
     }
 
+    /** Maintenance task 86: the name, what the panel shows of it, and the element it stands in (null: none of its own). */
+    private const array NAMES = [
+        'a color code' => ['`^Sunblade', 'Sunblade', "span[class='colLtYellow']"],
+        'bold left open' => ['`bHeavy Maul', 'Heavy Maul', 'b'],
+        'italics left open' => ['`iQuiet Knife', 'Quiet Knife', 'i'],
+        'centering left open' => ['`cMiddle Staff', 'Middle Staff', "div[class='rz-center']"],
+        'a lone mark at its end' => ['Odd Blade`', 'Odd Blade`', null],
+        'é and ß' => ['Épée of Straße', 'Épée of Straße', null],
+        'quotes, an ampersand, a percent sign and braces' => ['Jo\'s "Best" 100% {Fish} & Chips', 'Jo\'s "Best" 100% {Fish} & Chips', null],
+        'fifty characters' => ['The Very Long And Most Excellent Sword Of Somebody', 'The Very Long And Most Excellent Sword Of Somebody', null],
+    ];
+
+    /**
+     * Maintenance task 86: a weapon's, an armor's and an animal's name, a buff's, a companion's, the race and the home
+     * city are each shown the way the talk shows a name: color codes work, what a name opens ends with it, and every
+     * character shows as typed.
+     */
+    public function testEveryNameInThePanelEndsWithItself(): void
+    {
+        self::assertSame(50, mb_strlen(self::NAMES['fifty characters'][0]));
+        foreach (self::NAMES as $case => [$name, $shown, $element]) {
+            $page = $this->render(self::named($name));
+            self::assertSame(self::everyName($shown), $this->names($page['html']), $case);
+            if ($element === null) continue;
+            // The element the name opens holds that name and nothing else, in each of the seven places.
+            $held = [];
+            foreach ($this->document($page['html'])->querySelectorAll($element) as $node) {
+                if ($node->querySelector($element) === null && str_contains($node->textContent ?? '', $shown)) $held[] = trim($node->textContent ?? '');
+            }
+            // The race stands in the card's one line of text, which holds no box of its own.
+            self::assertSame(array_fill(0, $element === "div[class='rz-center']" ? 6 : 7, $shown), $held, $case);
+        }
+    }
+
+    public function testEveryPrintableCharacterShowsAsTypedInEveryName(): void
+    {
+        // The space among them, not first, where a page would fold it into the one before.
+        $name = implode('', array_map('chr', range(33, 63))) . ' ' . implode('', array_map('chr', range(64, 126)));
+        self::assertSame(95, strlen($name));
+        $html = $this->render(self::named($name))['html'];
+        self::assertSame(self::everyName($name), $this->names($html));
+        // Nothing is left that the finished page would take for one of the template's own places.
+        self::assertSame(0, preg_match('/{[^} \t\n\r]*}/', $html));
+    }
+
+    public function testBoldLeftOpenInTheWeaponsNameLeavesTheRowsAfterItPlain(): void
+    {
+        $player = self::players()['alive'];
+        $player['user']['weapon'] = '`bHeavy Maul';
+        $doc = $this->document($this->render($player)['html']);
+        $bold = [];
+        foreach ($doc->querySelectorAll('b') as $node) $bold[] = $node->textContent;
+        self::assertSame(['Heavy Maul'], $bold);
+        self::assertSame(3, $doc->querySelectorAll('.rz-equiprow')->length);
+        self::assertSame(2, $doc->querySelectorAll('.rz-statsection')->length);
+    }
+
+    public function testAModuleReadsARowAsThePanelShowsItAndAddsToIt(): void
+    {
+        $name = '`bOld "Faithful" & Co';
+        $player = self::named($name);
+        unset($player['homecity']);
+        $player['user']['race'] = 'Elf';
+        $player['module'] = [
+            ['addtocharstat', 'Equipment Info', 'Weapon', ' `^+1'],
+            ['addtocharstat', 'Equipment Info', 'Armor', ' `^+2'],
+            ['addtocharstat', 'Equipment Info', 'Creature', ' `^+3'],
+            ['addtocharstat', 'Vital Info', 'Race', ' of the Woods'],
+        ];
+        $page = $this->render($player);
+        $names = $this->names($page['html']);
+        $shown = 'Old "Faithful" & Co';
+        self::assertSame(["$shown +1", "$shown +2", "$shown +3"], [$names['weapon'], $names['armor'], $names['animal']]);
+        self::assertSame('Level 7 Elf of the Woods', $this->text($page['html'], 'rz-statsub'));
+        // The portrait and its text are found by the words alone.
+        self::assertSame(['src' => self::v('assets/portraits/race/elf.svg'), 'alt' => 'Elf of the Woods'], $this->portrait($page['html']));
+        // What the module read is ready to print, and so is getcharstats()'s output.
+        foreach (['Weapon', 'Armor', 'Creature'] as $row) {
+            self::assertStringStartsWith('<b>Old ', $page['seen']['rows']['Equipment Info'][$row]);
+            self::assertStringContainsString('</b>', $page['seen']['rows']['Equipment Info'][$row]);
+        }
+        self::assertStringNotContainsString('`', $page['seen']['stats']);
+        self::assertSame(3, substr_count($this->document($page['seen']['stats'])->body->textContent ?? '', "$shown +"));
+    }
+
+    public function testARowAModuleWritesItselfStaysAsItWroteIt(): void
+    {
+        $player = self::players()['alive'];
+        $player['module'] = [
+            ['setcharstat', 'Equipment Info', 'Weapon', '<em class="own">Ringblade</em>'],
+            ['setcharstat', 'Equipment Info', 'Ring', '<em class="own">{ring} of Fire</em>'],
+        ];
+        $html = $this->render($player)['html'];
+        self::assertStringContainsString('<span class="rz-equiprow-value"><em class="own">Ringblade</em></span>', $html);
+        self::assertStringContainsString('<span class="rz-equiprow-value"><em class="own">{ring} of Fire</em></span>', $html);
+    }
+
+    public function testACompanionsTranslationAndNamesThatShowAlikeAreKept(): void
+    {
+        $player = self::players()['alive'];
+        $player['translations'] = ['`&`7Fido`0' => '`&`7Struppi`0'];
+        $player['companions']['one'] = ['name' => '`@Wolf', 'hitpoints' => 3, 'maxhitpoints' => 9];
+        $player['companions']['two'] = ['name' => '`@Wolf`0', 'hitpoints' => 4, 'maxhitpoints' => 9];
+        $labels = [];
+        foreach ($this->document($this->render($player)['html'])->querySelectorAll('.rz-statlabel') as $label) $labels[] = trim($label->textContent ?? '');
+        self::assertSame(['Struppi', 'Stone Golem', 'Ghost', 'Wolf', 'Wolf'], $labels);
+    }
+
+    public function testCrazyAudreysBuffShowsTheNameTheHostTyped(): void
+    {
+        $typed = 'Audrey\'s "Warm" & Fuzzy';
+        $player = self::players()['alive'];
+        // As modules/crazyaudrey.php stores it.
+        $player['bufflist'] = ['crazyaudrey' => ['name' => htmlspecialchars($typed, ENT_QUOTES, 'UTF-8'), 'rounds' => 5, 'schema' => 'module-crazyaudrey']];
+        $buffs = $this->document($this->render($player)['html'])->querySelector('.rz-statbuff');
+        self::assertSame("$typed (5 rounds left)", trim($buffs?->textContent ?? ''));
+    }
+
+    /** @return array<string, mixed> a player with $name in all seven places */
+    private static function named(string $name): array
+    {
+        $player = self::players()['alive'];
+        $player['user'] = array_merge(self::ALIVE, ['weapon' => $name, 'armor' => $name, 'race' => $name, 'specialty' => '', 'location' => 'Degolburg']);
+        $player['mount'] = ['mountname' => $name];
+        $player['bufflist'] = ['one' => ['name' => $name, 'rounds' => 12, 'schema' => '']];
+        $player['companions'] = ['one' => ['name' => $name, 'hitpoints' => 8, 'maxhitpoints' => 10]];
+        $player['homecity'] = $name;
+        $player['tempstats'] = [];
+        return $player;
+    }
+
+    /** @return array<string, string> what names() finds when every place shows $shown */
+    private static function everyName(string $shown): array
+    {
+        return ['weapon' => $shown, 'armor' => $shown, 'animal' => $shown, 'buff' => "$shown (12 rounds left)",
+            'companion' => $shown, 'race' => "Level 7 $shown", 'home city' => $shown];
+    }
+
+    /** @return array<string, string> the text of each of the seven places */
+    private function names(string $html): array
+    {
+        $doc = $this->document($html);
+        $all = fn (string $selector): array => array_map(fn (\Dom\Element $e): string => trim($e->textContent ?? ''), iterator_to_array($doc->querySelectorAll($selector), false));
+        $equipment = $all('.rz-equiprow-value');
+        $labels = $all('.rz-statlabel');
+        $values = $all('.rz-statvalue');
+        self::assertSame([3, $values === [] || count($labels) === 1 ? [] : ['Home City', 'Free Travel']], [count($equipment), array_slice($labels, 1)]);
+        return ['weapon' => $equipment[0], 'armor' => $equipment[1], 'animal' => $equipment[2], 'buff' => $all('.rz-statbuff')[0],
+            'companion' => $labels[0], 'race' => $all('.rz-statsub')[0], 'home city' => $values[1] ?? ''];
+    }
+
+    private function document(string $html): \Dom\HTMLDocument
+    {
+        return \Dom\HTMLDocument::createFromString('<!DOCTYPE html><html><body>' . $html . '</body></html>', LIBXML_NOERROR, 'UTF-8');
+    }
+
     /**
      * Every label of the panel, in order, with the icon before it: [component, label text, icon name or null]. Each icon
      * is the label element's first child, a decorative 20px image: alt="", aria-hidden="true", width and height 20 (16 before maintenance task 47), an

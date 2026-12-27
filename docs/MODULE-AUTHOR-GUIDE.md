@@ -114,6 +114,17 @@ answer them only while the Cities module is active, as they answer `validlocatio
 villages places; a module that adds a place should do the same. A mount or companion stored with a place no hook gives
 shows in the editors as available nowhere, with the place named, and a save keeps it until staff choose another.
 
+### Names in the character panel
+
+Since maintenance task 86:
+
+- `getcharstat()` gives a weapon's, an armor's, an animal's and the race's row (`"Equipment Info"`: `"Weapon"`, `"Armor"`,
+  `"Creature"`; `"Vital Info"`: `"Race"`) as the panel shows it, ready to print, and `getcharstats()` prints them so. Add to
+  such a row and write it back with `setcharstat()`, and the panel shows the result. So it does Multiple Cities' `"Home City"`.
+- A buff's name and a companion's name are text with color codes. The panel shows every character of them as typed, and
+  what they open ends with them. A companion's row in `"Companions"` is labelled with the name as shown, not as stored.
+- A row your module adds or changes is your own, printed as you write it.
+
 ### What a module no longer gets
 
 - **No install or upgrade on load.** 1.1.2's `injectmodule()` reinstalled a module whenever its file's date changed.
@@ -150,7 +161,7 @@ A hook not in this list never fires, and a module that registers it is never cal
 
 `about`, `addpetition`, `adjuststats`, `ale`, `alter-companion`, `alter-gemchance`, `apply-specialties`, `armortext`,
 `battle`, `battle-defeat`, `battle-victory`, `bio-mount`, `bioactions`, `bioend`, `bioinfo`, `biostat`, `biotop`,
-`blockcommentarea`, `boughtmount`, `buffbadguy`, `buffdragon`, `camplocs`, `censor`, `changesetting`, `charstats`,
+`blockcommentarea`, `boughtarmor`, `boughtmount`, `boughtweapon`, `buffbadguy`, `buffdragon`, `camplocs`, `censor`, `changesetting`, `charstats`,
 `check-create`, `check-login`, `check_su_access`, `checkuserpref`, `choose-specialty`, `chooserace`,
 `cities-usetravel`, `clan-applymember`, `clan-delete`, `clan-enter`, `clan-setrank`, `clan-withdraw`, `clanhall`,
 `clanranks`, `collapse-nav{`, `collapse{`, `collect-events`, `commentary`, `companionsallowed`, `count-travels`,
@@ -380,6 +391,20 @@ each thing for sale with its button, then their story (`docs/UI-DESIGN-SPEC.md`,
 - **The `modify-weapon` and `modify-armor` hooks** run once for each row, as before: `skip` leaves the row out, `unavailable`
   shows it with no button, and `alternatetext` stands in the price's place. The price a button says is bound into its form, so
   a price your hook changes between the page and the press is refused, and nothing is paid.
+- **The `boughtweapon` and `boughtarmor` hooks** (new since maintenance task 87) run once in a purchase of a weapon or a piece of
+  armor, after the account has it and its strength and before anything is saved, as `boughtmount` does for an animal. They get
+  `['old' => ..., 'item' => ...]`: what the account's column held before, and the row bought, of the `weapons` or the `armor`
+  table. They run inside the purchase's own transaction (`resurrection_equipment_purchase()`, `lib/equipment_authority.php`): what
+  you write commits with it, and an exception undoes the whole purchase, gold and all, so throw only when that is right. What you
+  print stands under the shop's own words in the answer. `$session['user']['weapon']` and `['armor']` may be changed there; the
+  strength, the worth and the gold are the shop's.
+- **A mount with a name of its own.** Core reads two keys of `$playermount` that no table has: `newname` is what a sentence calls
+  the animal in place of "your Pony" (`getmountname()`), and `basename` the word Merick puts after "yer". The panel, the bio page
+  and the stables' card print `mountname`. `resurrection_mount_named($mount, $name)` (`lib/mountname.php`, maintenance task 87)
+  sets all three ("Biscuit", "Biscuit" and "Biscuit the Pony") and keeps what the stables call it as `mountkind`. Set them where the
+  row is loaded: in `everyhit-loggedin` for a page, in `boughtmount` for a purchase, on `$args` in `bio-mount` for another player's.
+  The new day reads the row again after your hook, and puts the name back itself (`resurrection_mount_name_kept()`). Never write
+  any of it to the `mounts` table: that row is every player's.
 - **The `stables-desc` hook** prints in its place in the stables' story, and what your `stables-nav` hook adds is in the menu,
   which the page has only when something does. A link you add to the camp is there too.
 - **To hide the healing** at the camp, block `mercenarycamp.php?op=heal` as before (`blocknav()` with `true`): the wounded, the
@@ -516,6 +541,9 @@ It works in the menu, in the inn's one group, on the map, on a phone, in a host'
   lock in `resurrection_player_mutation()`: the price, the limit, whether it may happen at all (section 5).
 - **By a GET** the same address must change nothing: show what the press would do, with a button. An old link and a refused press
   lead there.
+- **Presses side by side need a scope each** (maintenance task 66). The session keeps one token for a scope, so two presses on a
+  page that share one, with different contexts, leave only the last able to work. Name each its own, one for each thing it acts
+  on, as `resurrection_healer_companion_scope()` does: `"mymodule-" . hash("sha256", $name)`, for the page and for the route.
 - A link that opens a popup cannot be a press. One the page shows as its way out ("Return to ...") can, since maintenance
   task 65: the control beside the title is then the same form with a button.
 
@@ -532,6 +560,29 @@ function mymodule_dohook($hookname, $args){
 	return $args;
 }
 ```
+
+### A village on the travel page
+
+Since maintenance task 66 Multiple Cities' travel page lists the villages as rows. A village your module adds (name it in
+`validlocation` as the bundled race modules do, with the value `village-` and your race's name, or `village` for a place with no
+race, and link it in the `travel` hook with `addnav()` to `runmodule.php?module=cities&op=travel&city=` and the name, encoded
+for an address) is a row by itself: its name, who lives there (your race's own word, translated under `race`, with the
+unknown portrait), how safe the road is and "Set Out", which pays in one press. Any other link your module adds in the `travel`
+hook stays in the menu, and what `pre-travel` prints stands over the rows. A link to where the player stands is not shown.
+
+### The Hunter's Lodge's lists
+
+Since maintenance task 66 the lodge's door and its Points page hold two lists. What your `pointsdesc` hook prints stands under
+"What Points Buy": print with `$args['format']` and add to `$args['count']`, as before; with a count of 0 the page says there is
+nothing to buy yet. The `donator_point_messages` hook's `messages` still has `default`, the staff's grant: while you leave it as
+it is, it is the row "From the Staff". Put another text there or take it out and the row goes; your text, and any message you add,
+stand under "How to Get Points", printed as before. Both hooks now run on the door too, the page a player with no point sees.
+
+Since maintenance task 87 the bundled Lodge's Book sells there. While it is on, `resurrection_lodge_ways()` has "Slay the Green
+Dragon" first, and the `lodge` hook, for a member inside, prints under the shelf, before the line that says what pays points; until
+then it printed at the page's end. A link your hook adds is in the menu under "Use Points", as before, and the page has a menu only
+when something does. The hook runs on the page a purchase gives too (`runmodule.php?module=lodgebook`), once a page. With The
+Lodge's Book off, the page, the menu and the hook's place are as they were.
 
 ### What your new day hook prints
 

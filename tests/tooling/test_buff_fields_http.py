@@ -131,7 +131,7 @@ class BuffFieldsHttpTests(unittest.TestCase):
         """The character panel's Defense line, as text, and whether the buff's name shows as written."""
         defense = re.search(r'<span class="rz-stattile-label">(?:<[^>]*>)*Defense</span><span class="rz-stattile-value">(.*?)</span></div>', page, re.S)
         self.assertIsNotNone(defense, text(page)[:800])
-        return re.sub(r'\s+', '', text(defense.group(1))), 'Holy Shield <b>bold</b>' in page
+        return re.sub(r'\s+', '', text(defense.group(1))), 'Holy Shield &lt;b&gt;bold&lt;/b&gt;' in page
 
     def test_a_buff_whose_name_holds_a_word_in_angle_brackets_no_longer_stops_a_page(self):
         """The player's buff "Holy Shield <b>bold</b>" (3 rounds, a defense bonus by the bundled expression, a plain round

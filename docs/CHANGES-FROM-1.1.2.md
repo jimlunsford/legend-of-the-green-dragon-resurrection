@@ -2185,3 +2185,221 @@ hints, in each module's namespace); the game's lines of story, talk and joke kee
 | The line about how you look | "%s7 ish alsho": a stray 7 after the name | The same | The 7 is gone | A fault of 1.1.2 | `test_tavern_pages_http.py` |
 | The same form sent twice | Not checked | The second was refused | The second gets the page the first one gave, with status 409 | As the other presses since task 58 | `test_tavern_pages_http.py` |
 | The leaving addresses by GET | The page that left | A page with one button, "Leave the tavern" | The tavern's own page, outside or in, with the way out on it; with a bet on the table, the question | A GET changes nothing | `test_tavern_pages_http.py` |
+
+### Maintenance task 86: names in the character panel
+
+The character panel's names (`docs/history/maintenance/MAINT86-20261226.md`). The version stays `1.2.0-dev`. No setting, hook,
+schema, row or upgrade step changes. With the names the game ships, the panel looks as it did: only the place where a color
+ends can differ.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| Bold or italics opened in a weapon's, an armor's or an animal's name and never closed | Ran on into the rows after it | The same | Ends with the name | A fault of 1.1.2 | `CharacterPanelTest.php` |
+| Each name in the panel: a weapon's, an armor's, an animal's, a buff's, a companion's, the race and the home city | Shown with its colors | The same | Shown the way the talk shows a name: its colors, bold and italics end with it, and every character shows as it was typed | One rule for every name | `CharacterPanelTest.php` |
+
+### Maintenance task 66: travel, the gypsy, the lodge and the hats
+
+The gypsy, the Hunter's Lodge and inviting friends, against 1.1.2; Deimos' Haberdashery and Multiple Cities' travel page,
+against the archive's versions 2.6 and 1.0 (`docs/history/maintenance/MAINT66-20261226.md`). The version stays `1.2.0-dev`.
+No setting, schema, row or upgrade step changes. Every price, chance, roll, trip and point is as before, and so is what each
+press writes and the debug log, but for a hat's size at an exact step and the least upgrade at a percentage that is not
+whole. A host with a translation of its own has new texts to translate (the titles, the headlines, the buttons, the rows and
+the new lines, in each page's namespace); the game's lines of story, talk and joke keep their strings.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The gypsy's payment | A link that charged on a GET | A menu's link to a page with one button | One gold button first on the tent, "Talk to the Dead" over the price, one press; with too little gold the price, what is missing and her own line in its place | Jim's decision of 2026-12-22, as drawn | `test_travel_lodge_pages_http.py` |
+| The tent and the trance | "Forget it"; "In a deep trance, you talk with the shades" with "Snap out of your trance" | The same | The village beside the title; "In a Deep Trance", the talk first under "The Dead", then her line with a period for its colon; "Wake Up" beside the title | As drawn | `test_travel_lodge_pages_http.py` |
+| The story in the tent, the lodge's door, the hats and the road | In color | The same | In the page's text color; a name keeps its own | As the village and the shops | `test_travel_lodge_pages_http.py` |
+| The lodge's door | "The Hunter's Lodge" under the title, the guard's story alone | The same | No second heading; who may go in, "How to Get Points" and "What Points Buy", then the guard's story and the words about points | Jim's decision of 2026-12-25, as drawn | `test_travel_lodge_pages_http.py` |
+| The Points page | The words about points, then "Purchases that are currently available:" and "None -- Please talk to your admin about creating some." | The same, with the grant by the server's staff | A member's points to spend (and earned, when more), the two lists and 1.1.2's words; with nothing listed, "There's nothing to buy with points here yet."; for a player with none, the door's page | Jim's decision of 2026-12-22 | `test_travel_lodge_pages_http.py`, `test_web_application.py` |
+| "Referrals" and "Describe Points" | | The same | "Invite Friends" and "Points"; on the village's map the lodge says "See how to get in" to a player with no point | As drawn | `test_village_page_http.py` |
+| Inviting friends | "Referral Page", a paragraph, the link in the text and a table of Name, Level and "Awarded?" | The same | "Invite Friends", what a friend is worth, the link in a box to copy, "Who Came" a row each with how many levels to go or whether the points came, then 1.1.2's words about the link | Jim's decision of 2026-12-22, as drawn | `test_travel_lodge_pages_http.py`, `test_sign_up_http.py` |
+| The hats' pages | 2.6: the greeting, then a page to buy or to upgrade, then a page for the answer | The same, each press a POST | One page: what you have, the box with the least in it, "Buy a Hat" or "Improve Your Hat", the three grandest hats, then the story whole | Jim's decision of 2026-12-22, as drawn | `test_travel_lodge_pages_http.py`, `test_web_application.py` |
+| A wrong amount of hat gold | 2.6: a page of its own | A refusal page for what is not a whole number; the story's page for too little, too much and no gold | On the shop's page, the box and what was typed still in it; the statuses as before | As drawn | `test_travel_lodge_pages_http.py` |
+| A hat's size at an exact step | 2.6: a size short (1,100 gold was size 1 and 1,210 size 2, at the default settings) | The same | The step's size | A fault of 2.6's arithmetic; no release has had the module | `ModuleCertificationTest.php`, `test_travel_lodge_pages_http.py` |
+| The least upgrade at a percentage | 2.6: compared with a fraction (7 percent of 1,100 refused 77) | The same | The smallest whole amount that reaches the percentage | A fault of 2.6's arithmetic | `ModuleCertificationTest.php` |
+| The customer list | 2.6: a table with the rank, size, name, sex and race; the player's own row by name; a menu link for each page | The same, fitted to a phone | Rows with a place, a portrait, a name and "Size 14", one's own marked by account; "Previous", "Page 2 of 5" and "Next" under them; the sex's column is gone, the race is the portrait's; "The Shop" beside the title | As every list of players since task 57 | `test_travel_lodge_pages_http.py`, `test_web_application.py` |
+| A hat bought or improved | 2.6: a page with the words | The same | The answer over the page: "A Size 2 Hat", the words whole and the gold spent; the same form again gets that page, 409 | As the shops since task 58 | `test_travel_lodge_pages_http.py` |
+| The travel page | 1.0: "Travel", the story over "Safer Travel" and "More Dangerous Travel" in the menu, each link a page with one button | The same, setting out a POST | "The Road from Romar", what is left to travel with, a row for each village with who lives there, how safe the road is and "Set Out", which pays in one press, then the story; a village's address by GET shows this page | Jim's decision of 2026-12-22, as drawn | `test_travel_lodge_pages_http.py`, `test_web_application.py` |
+| The staff's free trip to where one stands | 1.0: a link that was refused | The same | No link | No dead ends | `test_travel_lodge_pages_http.py` |
+| A journey under way | 1.0: none (a journey went on by its address) | "Travel", a line and "Continue your journey" | "The Road to Romar", the line and the gold button, and nothing else to press | As drawn | `test_travel_lodge_pages_http.py` |
+
+### Maintenance task 66b: the hat's price and the lodge's door
+
+Against the archive's `haberdasher` 2.6 and, for the lodge, 1.1.2 (`docs/history/maintenance/MAINT66B-20261226.md`). The
+version stays `1.2.0-dev`. No setting, schema, row or upgrade step changes, and no new text.
+
+| What | 2.6 or 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The size of a hat bought or improved | The size its new worth gives, smaller or not | The same | Never smaller than the size it has: where the starting price or the multiplier was raised after the hat was made, it keeps its size. A Dragon kill's loss is as before | Gold spent on a hat should not shrink it | `test_travel_lodge_pages_http.py` |
+| The least for a hat worth less than the starting price | The improve percent; an amount that did not reach the starting price was refused | The same, and the page put that amount in the box | The page asks for, fills in and compares the purse with what is refused no more: the larger of the percent and what is missing. The rules and words of the refusal are as before | The page asked for an amount it refused | `test_travel_lodge_pages_http.py` |
+| The size shown for such a hat | The upgrade page showed the size the worth gives (0) | The same | The stored size, as the list and the bio page | One hat, one size | `test_travel_lodge_pages_http.py` |
+| The lodge's door | No "Referrals" link to itself; "Describe Points" in the menu | "Invite Friends", "Points" and the way back in the menu | No menu: the "Invite" button and the village beside the title; "Invite Friends" stays where there is no reward | Each link said what the page already had | `test_travel_lodge_pages_http.py` |
+| "The Whole List" | | Its key badge against its words, on a phone too | A space after the badge; no badge at 600 wide and below | As the other buttons | `travel_lodge.py` |
+
+### Maintenance task 87: the lodge sells for points
+
+The Hunter's Lodge, the inn's room and what a player carries, against 1.1.2 (`docs/history/maintenance/MAINT87-20261226.md`).
+The version stays `1.2.0-dev`. The upgrade step `0015-lodgebook.php` installs The Lodge's Book (`modules/lodgebook.php`, Jim
+Lunsford's own module) and pays 25 points for each dragon an account has slain. No table or column is new. Points only are spent,
+and nothing sold changes a fight, a roll, a price in gold or a turn. With the module off the lodge, the inn, the shops and the
+stables are as before this task. A host with a translation of its own has new texts to translate (the module's, in
+`module-lodgebook`; "Slay the Green Dragon", the lodge's points and "Rugged Hunters" in `lodge`; the paid night in `inn`; "%s the
+%s" in `mountname`), and "Nearby some other rugged hunters talk." ends with a period for its colon; the game's other lines of
+story, talk and joke keep their strings.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| What points buy | Nothing of core's: modules sold there, none of them bundled | "There's nothing to buy with points here yet." | A name for a weapon, an armor and a mount, 50 points each, a new name later 25; ten nights at the inn, 25. The staff set each price, 0 takes a thing off the shelf | Jim's decision of 2026-12-25: points had nothing to buy | `test_lodge_shop_http.py`, `ModuleLodgeBookTest.php` |
+| How points are earned | The staff's grant, 100 for a dollar given, and a referral | The staff's grant and a referral | 25 for each slain dragon too, in the kill's own transaction, with a line on its page; the upgrade pays the dragons slain before | Jim's decision of 2026-12-25: what a player does in the game should count | `ModuleLodgeBookTest.php`, `UpgradeTest.php` |
+| Inside the lodge | A second heading, the story, the talk, and a menu | The same | The points to spend, a row for each thing with its button, what pays points with links to "Invite Friends" and "Points", the talk under "Rugged Hunters", then the story whole; no menu but what a module adds | As drawn | `test_lodge_shop_http.py`, `lodge_shop.py` |
+| The guard's greeting | "You have earned 1 points" | The same | One point reads as one, thousands have their comma | Every count reads right | `test_lodge_shop_http.py` |
+| What the `lodge` hook prints | At the page's end | The same | Under the shelf | It belongs with what is sold | `test_lodge_shop_http.py` |
+| A weapon's and an armor's name | The shop's | The same | The player's own, where one was bought: on every page that prints it, on each one bought later, inside its purchase. After a dragon kill fists are fists until the next one. Strength and worth are the shop's | Jim's decision of 2026-12-25 | `test_lodge_shop_http.py` |
+| A mount's name | "Your Pony" everywhere; `newname` and `basename` read and never set by core | The same, the two keys guarded | "Biscuit" in a sentence, "Biscuit the Pony" in the panel, on the bio page and at the stables, where one was bought | Jim's decision of 2026-12-25 | `test_lodge_shop_http.py` |
+| A purchase of a weapon or an armor | No hook | The same | `boughtweapon` and `boughtarmor`, inside the purchase, as `boughtmount` | A module could not follow a purchase | `ModuleLodgeBookTest.php`, `docs/MODULE-AUTHOR-GUIDE.md` |
+| The inn's room | Gold on hand, or from the bank with a fee | The same | A night paid for ahead is a third way (`pay=3`): one night less, no gold; the other two stand quiet beside it. Without nights the page is as before | Jim's decision of 2026-12-25 | `test_lodge_shop_http.py` |
+| The mark for the player's weapon in a text | | | The mark for the player's weapon prints the weapon's name without that mark | | `ModuleLodgeBookTest.php` |
+| "Lodge Names" | None | None | The staff who moderate see each player's names, the latest first, and may clear one: the shop's name comes back, the points do not, and the player gets a mail | What a player types for others to read needs a moderator | `test_lodge_shop_http.py` |
+
+### Maintenance task 87b: colors in a player's name
+
+The Hunter's Lodge, the staff's Lodge Names and the village's map, against 1.1.2
+(`docs/history/maintenance/MAINT87B-20261227.md`). The version stays `1.2.0-dev`. One new setting of The Lodge's Book
+(`colorprice`, 100), which the upgrade step `0015-lodgebook.php` installs from the module's own file; no table, column, hook,
+upgrade step or module is new. With the module off the lodge is as before the module. A host with a translation of its own has
+new texts to translate (the module's, in `module-lodgebook`, the colors' words among them; "See what points buy" in `village`),
+and the setting "Price in points of changing a name or its colors later" has new words.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| Colors in a name | Given by the staff in the user editor, the game's help says | The same | The lodge sells them too, 100 points, a change 25: one of the fourteen marks the barman teaches for all of the name, or a color for each letter. The letters and the title stay. Back to plain is a change. They stay through every new title, a custom title and a dragon kill, and with the module off | Jim's decision of 2026-12-25 | `test_lodge_colors_http.py`, `ModuleLodgeBookTest.php` |
+| "Lodge Names" | None | Each player's names of a weapon, an armor and a mount | The name's colors too, shown in them; "Clear" takes them away (the points do not come back, the next cost the first price, a mail says so), or only the lodge's record where the staff changed the name since | What a player picks for others to see needs a moderator | `test_lodge_colors_http.py` |
+| A name bought for a thing the player does not have | None | "Your Weapon Is Now Widowmaker" | "Your Next Weapon Will Be Widowmaker", and the armor's and the mount's so | The headline said what had not happened | `test_lodge_colors_http.py` |
+| The mail about a weapon's or an armor's name cleared | None | The shop's name is back, always | Only where something carried the name | The mail said what had not happened | `test_lodge_colors_http.py` |
+| The lodge's line on the village's map | None | "Spend your points" for every player who gets in | "See what points buy" to one who gets in with none left | There was nothing to spend | `test_village_page_http.py`, `test_travel_lodge_pages_http.py` |
+| A haunting by a long name | A name over 50 characters was cut by the database | Cut by the game at 50 | As before, and the lone backtick such a cut can leave of a mark is taken off before the new day prints it | It took the color's end with it, and the color ran on | `ModuleLodgeBookTest.php` |
+
+### Maintenance task 67: Thornquill's Gallery
+
+The gallery's five pages (`modules/gallery.php`, Resurrection's own module; 1.1.2 had none), the player's page, the village
+as the gallery is left, the staff's navigation and the lodge's page to color a name, against 1.1.2
+(`docs/history/maintenance/MAINT67-20261227.md`). The version stays `1.2.0-dev` and the gallery's `1.1`, which no release has.
+No setting, table, upgrade step or module is new; the gallery takes on one hook, `bioactions`, and gives up `biotop`. A host
+with a translation of its own has new texts to translate, in `module-gallery`: the titles, the headings, the buttons and the
+lines named below as new.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The gallery's front page | None | The title twice, the story, and a menu of "The Rolls", "The Wall" and the way back | "The Face You Show" with the portrait the player shows, "You own 1 of 307 portraits.", "Choose a Portrait" and "Choose a Title" over what each takes, then the story whole; the way out beside the title and no menu | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py` |
+| The wall | None | One group a page, chosen in the menu, a table; "An empty frame" with "Ask about it" for each locked one | "The Wall": a list of walls with how many are beaten, the player's race walls and level first; frames with "Buy", "Show This" or "On your wall", a price and what is missing where the purse is short; what is not beaten an empty outline with no name, number or picture | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py` |
+| The rolls | None | Her words over a table of Title and Dragon kills | "The Rolls": a row each title, when it was earned, "Read It Out" over the price or what is missing, her words under the rows; with none, or a title the staff wrote, her line alone | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py` |
+| After a press | None | Her line on a page with the menu | The answer over the page as it is now: "Elf, Yours for Good" and "−1,000 gold", "Now Showing: Elf", "Your Own Face Again", "You Are Farmboy Rowan" and "−5,000 gold" | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py` |
+| A press's token | None | One for every button, not bound to a price; a price changed since the page was paid at the new price | One a page, bound to the account and to the prices it shows: a price changed since is refused, "The price is 1,100 gold now. Nothing was changed."; a button the page did not offer is refused; the same form again gets the page its first press gave | Nobody pays a price they did not read | `test_gallery_pages_http.py` |
+| A press whose purse is short, or a portrait not unlocked | None | Her line on a page of its own | The wall with her line in the answer's place | As the shops | `test_gallery_pages_http.py` |
+| Motto and links | None | "Your Motto and Links": fields labelled "Motto (60 characters)" and "Link", a menu; a refused save on a small page, what was typed gone | "Motto and Links": "Your motto" and "Your links" with a box each; saved, the same page under "Your motto and links are saved."; refused, the same page with its status, everything typed still there and why under its own box, opened there on a phone | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py`, `tests/browser/gallery.py` |
+| The way to them | None | "Profile" and "Edit your motto and links" in the menu of one's own page | "Edit Your Motto and Links", a button on one's own page, where the board's Follow and Block stand | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py`, `test_player_pages_http.py` |
+| Leaving the gallery | None | A page with "As you leave, Odile is already sketching your jaw..." and a way to the village | Straight to the village, the line over its map once; a page that shows something else first drops it | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py` |
+| "Profiles" in the staff's navigation, the gallery off | None | Shown, leading to "no longer active" | Not shown | Its page does not open then | `test_gallery_pages_http.py` |
+| A player with no race yet at the gallery | None | Sent to the new day, which asks for one | The gallery opens with the unknown portrait; the village, which leads there, still sends them | Jim's decision of 2026-12-22: it opens for them | `test_gallery_pages_http.py` |
+| A refused name's colors on a phone | None | The page opened at its top, the reason 932px down | The page opens at the reason, the box and its label over it | The player saw nothing happen | `tests/browser/gallery.py`, `test_lodge_colors_http.py` |
+
+Every line of Odile Thornquill's is on the pages it was on, a price now with its comma ("50,000 gold", "5,000 gold"); her
+words about the walls, the empty frame and the purse stand under the frames. Gone, being said by what stands in its place: the
+table's heads, "An empty frame", "Ask about it", "Your own face, free", "Yours", "Buy it", "Hang it", "Read it out", the
+menu's "Thornquill's Gallery", "The Rolls", "The Wall", "Return to ..." and "Profile", "Return to your bio", "Motto (60
+characters)", the five "Link" labels, and "You may have up to five links: each an https address of at most 200 characters. Leave
+a field empty to remove its link." New, through the translator: "The Face You Show", "%s. It stands beside your name wherever
+you talk, fight or make a list.", "Your own", "You own %s of %s portraits.", "Choose a Portrait", "Anyone you have beaten",
+"Choose a Title", "None to take back yet", "Show", "Races and Level %s", "Yours", "Masters, %s of %s", "Level %s Creatures, %s
+of %s", "%s More to Beat", "On your wall", "Show This", "Buy", "Read It Out", "What you were called at the start", "After 1
+dragon kill", "After %s dragon kills", "Take back a title you've earned. It's yours until your next dragon kill.", the
+answers' headlines, "The price is %s gold now. Nothing was changed.", "Motto and Links", "Your Page", "Your motto", "Stands on
+your page, under your own words. Up to %s letters, color marks counted.", "Your links", "Up to five, each starting with
+https. Empty means none." and "Edit Your Motto and Links".
+
+### Maintenance task 68: clans
+
+The clan halls' pages (`clan.php`, `lib/clan/`, `lib/clan_view.php`), against 1.1.2
+(`docs/history/maintenance/MAINT68-20261227.md`). Who may do what, the rules for a clan's names, the fees, the ranks, what
+each press writes, the letters of before and the debug log are unchanged. The version stays `1.2.0-dev`. No setting, table,
+hook, upgrade step or module. A host with a translation of its own has new texts to translate, in `clans`: the titles,
+headings, buttons, counts, questions, answers and the three letters named below (the clans' other words keep the text they
+had, so their translations hold).
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The clans' menu | A menu of each page's options | The same | No menu of the game's: the way out beside the title, the rest in the page; a module's links keep their menu; the dead keep their links | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| The lobby of a player in no clan | The story, then "Apply for Membership to a Clan" and "Apply for a New Clan" | The same | "You're not in a clan. Ask to join one, or start your own.", the clans with "Ask to Join", "Start a Clan", "The Waiting Area", then the story; with no clan at all the registrar's line about gumption and a gold "Start a Clan" | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| Asking to join | A link from a list of clans; the link asked | A list, then a page with "Apply for Membership" | One press from the lobby, the clans or a clan's page; one token a page, bound to the player and the clans offered; "You Asked to Join" with her words, the waiting area, the clans and "Take It Back", then the form's story | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| Withdrawing an application | A link that withdrew | A link to a question, then "Withdraw Application" | "Take It Back" is one press; "You Took It Back" and her words over the lobby; the address alone shows the lobby | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| Starting a clan | Her story, the fees, the form with a note about colors | The same | "Start a Clan": the fees beside what the player has, both lines where both are short, the form with what each name may hold, then her story | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| A refused clan name | Her words, then the form with the names as cleaned | The same | The page at 400, both boxes as typed, her words under the box they are about, opened there | Jim's decision of 2026-12-22 | `test_clan_pages_http.py`, `tests/browser/clans.py` |
+| A clan started | Her words and "Enter your clan hall" | The same | "... Is Yours" with her words and what was paid, over the new clan's hall | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| The hall | The story, the MoTD, the talk, the description, "Membership Details" by rank | The same | "Today's Word", the talk, "Members, 4" and the other links with their counts, "About the Clan", the story; no counts by rank; the leaderless line over the page | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| A clan's words left open in color or bold | They ran on over the talk and the list | The same | They end with the text, and the page's markup is nested properly | A page that broke | `test_clan_pages_http.py` |
+| The members | A table; "Promote | Demote | Remove From Clan" with what was not allowed as plain text | The same, as protected forms | A row each; "Waiting to Join" first with "Accept" and "Turn Down"; "Manage" with only the buttons allowed; "Step Down as Founder" under the list; a done note after a press | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| Turning down an application | "Remove From Clan", asked in the browser | "Remove this member from your clan?" from the server | "Turn down this application?": they stay out and can ask again | Removing and turning down are not the same | `test_clan_pages_http.py` |
+| Letters to the player accepted, turned down or taken out | None | None | "You're In", "Not This Time" and "Out of the Clan", in the same transaction; none for a change of rank | A player who asked heard nothing | `test_clan_pages_http.py` |
+| The clan's words | Both texts over two boxes; "Updating MoTD" and the like; over 4,096 characters cut off | The same, as a protected form; a form overtaken by another officer refused with what was typed gone | "The Clan's Words": a box each with who wrote it last; saved, a done note; too long, 400 with all of it still there; overtaken, 409 with what was typed and a form that saves it | Nothing typed is lost in silence | `test_clan_pages_http.py` |
+| The clans | "Clan Listing": "• <EMBER> Order of the Ember (4 members)" | The same | "The Clans": a row each with its dragon kills, "Your clan." on one's own, "Ask to Join" for a player in no clan | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| One clan | "Clan Membership for Name <SHORT>", a table with those who asked among its members and their kills in its total | The same | The clan's name, "WATCH. 1 member, 12 dragon kills in all.", its words, rows with rank, kills and join date, who asked as "Applicant"; the counts are its members' | Those who only asked are not members | `test_clan_pages_http.py` |
+| The members' total | Counted the kills of those who asked | The same | "4 members, 7 dragon kills between them." counts its members | The same | `test_clan_pages_http.py` |
+| Leaving a clan | A link that left | "Are you sure you want to withdraw from your clan?" with No and Yes | That question from the server with what will happen: the rank lost, who becomes leader, or that the clan is deleted and what another costs; bound to whether the lead passes or the clan ends | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| After leaving | Titled with the old clan, "You have withdrawn from your clan." | The same | The lobby, "You Left Order of the Ember" over it with the promotion's or deletion's line and that line | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| A press sent again | It acted again or was refused | Refused with "That action has expired" | The page its first press gave, with 409, nothing more | As the shops | `test_clan_pages_http.py` |
+
+Every line of the clans' story, talk and jokes is on the pages, the registrar's words about the application form now after
+asking. Gone, being said by what stands in its place: "New Clan Application Form", "Clan Name:", "Short Name:" (but on the
+moderator's form), the note about color codes and where the names show, "Apply", "(4 members)", "Current MoTD: by",
+"Current Description: by", "Membership Details:" and the counts by rank, "This is your current clan membership:", the
+table heads, "Operations", "Promote", "Demote", "This clan has a total of ... dragon kills.", "This is the current clan
+membership of ...:", "MoTD: (4096 chars)", "Description: (4096 chars)", "Custom Talk Line ...", "Updating MoTD",
+"Updating description", "Updating custom say line", "Withdraw your application to ...?", "Withdraw Application", "Yes",
+"No" and the menu's names.
+
+### Maintenance task 69: The Crier's Board
+
+The board's player pages (`modules/criersboard.php`, Resurrection's own module; 1.1.2 had none), the bio page's foot, and two
+things of the clans, against 1.1.2 (`docs/history/maintenance/MAINT69-20261227.md`). The level, the dragon kill, the length,
+the colors, the word filter, the limit, the numbers of replies, follows, blocks and reports, what each press writes and the
+staff's pages are unchanged. The version stays `1.2.0-dev` and the module's `1.0`, which no release has. No setting, table,
+hook, upgrade step or module. A host with a translation of its own has new texts to translate, in `module-criersboard` (the
+titles, buttons, labels, questions and answers named below; the board's story, Barnaby's lines and the other words keep the
+text they had) and in `clans` (the fourth letter).
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The board's pages | None | A menu of the game's on each page: "Read the board again", "Following", "Replies to your notices", "Blocked players", the way back | No menu: the way out beside the title, the rest in the page; a module's links keep their menu | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| The board | None | The title twice, the story, the box "Pin a notice (280 characters)", then "Recent" and "Your notices" on one page | "Pin a Notice", "280 letters at most" and "Post" first; four tabs, "Everyone", "Following", "Replies" and "Yours"; 25 notices to a page; Barnaby's story whole after Everyone's; "Players You Blocked" and the Bonumark Stream line at the foot | Jim's decision of 2026-12-22 | `test_criersboard_http.py`, `tests/browser/board.py` |
+| The player's own notices | None | Under "Recent", paged by a second page number | The "Yours" tab, `op=yours` | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| New replies | None | "New replies to your notices" and its button | A count beside "Replies" in the gold circle Mail has, by the same rule; none at none | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| Older and Newer | None | Both shown, one greyed where it leads nowhere | Only where they lead somewhere | Nothing is shown greyed | `test_criersboard_http.py` |
+| A notice | None | The chat's row, its replies under it, "Delete" or "Report", "Follow" or "Unfollow", a reply box open under each | The row, its replies set in behind a line with name and time, then "Reply", "Follow" and "Report", or "Reply" and "Take Down"; "Reply" opens its box with "Send"; none under the level or at 50 replies, with why | Jim's decision of 2026-12-22 | `test_criersboard_http.py`, `tests/browser/board.py` |
+| "Follow" on a notice | None | "Follow" or "Unfollow" by whether the player follows them | Always "Follow", the same fields and address; the answer over the page is "You now follow %s." or "You already follow %s." with "Unfollow", private | What a button says must not tell who is followed | `test_criersboard_http.py`, `ModuleCriersBoardTest` |
+| Posting a notice | None | A line at the top of the page | Everyone, Barnaby's line with a green edge | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| Posting a reply | None | The board's first page | The tab and page the notice stands on, opened at the new reply | The player saw nothing happen | `test_criersboard_http.py`, `tests/browser/board.py` |
+| A refused notice or reply | None | A page of its own with the text to copy | The same page at the same status, what was typed still in its box, why under it, opened there; where the box cannot stand, the page as before | Nothing typed is lost | `test_criersboard_http.py`, `tests/browser/board.py` |
+| A line break typed in a box | None | Refused as a control character | A space, before anything is counted; every other control character refused as before | A phone's keyboard adds them | `test_criersboard_http.py` |
+| Taking down | None | "Delete" deleted | "Take Down" asks first, "Take down your notice?" or "your reply?", with its words and the replies that go with it; "Take It Down" or "Cancel" | It cannot be undone | `test_criersboard_http.py`, `ModuleCriersBoardTest` |
+| Reporting | None | "Report this notice?" with "Send the report" | "Report a Notice" or "Report a Reply": the words, who wrote it, "What is wrong with it?", what staff see; "Report It" or "Never mind"; a refused reason comes back with why; sent, Everyone | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| Following | None | The notices and "Players you follow" | The notices, then "Players You Follow", a row each with "Unfollow" | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| Blocked players | None | "Blocked players" with "Unblock" | "Players You Blocked", the same rows as Following, no scene | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| One player's notices | None | "Notices pinned by %s" | "Notices Pinned by %s", their page beside it, Follow or Unfollow and Block, the notices to read with "Report" | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| The bio page's foot | None | The counts, ten notices with their buttons | The counts, ten notices as above without "Reply" and "Follow", and the way to all of them | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| Leaving the board | None | A page with "Behind you, Barnaby starts reading the board aloud to a pigeon." and a way to the village | Straight to the village, the line over its map once | Jim's decision of 2026-12-22 | `test_criersboard_http.py`, `test_village_page_http.py` |
+| Asking and taking back, where a module gives one clan a rank of its own | A link; no token | "That action has expired" on "Ask to Join" (the clan's page, "You Took It Back", "You Left") and "Take It Back" ("You Asked to Join") | Each acts: the token is bound to the player and the clans offered, not to rank numbers, which asking does not change | A player could not ask or take it back | `test_clan_pages_http.py` |
+| A clan whose last member leaves | Those who had asked were reset in silence | The same | Each gets "The Clan Is Gone", "The last member of %s has left, and the clan is gone. You can ask another clan, or start your own.", in the same transaction | A player who asked heard nothing | `test_clan_pages_http.py` |
+
+Every line of the board's story, Barnaby's talk and jokes is on the pages. Gone, being said by what stands in its place:
+"Pin a notice (280 characters)", "Recent", the "Your notices" heading, "New replies to your notices", "Delete", "Delete your
+notice" and "your reply", "Report this notice?" and "reply?", "Send the report", the headings "Following", "Players you
+follow" and "Blocked players" and the menu's names. New, through the translator: "Pin a Notice", "%s letters at most", "Post
+your notice", "Everyone", "Following", "Replies", "Yours", "Notices", "%s new", "Send", "Reply to %s", "Reply to your
+notice", "Send your reply to %s", "Send your reply to your notice", "Take Down", "This notice has %s replies, the most it
+can hold.", "You already follow %s.", "Players You Blocked", "Players You Follow", "Notices Pinned by %s", "Your Page",
+"Their Page", "The Board", "Report a Notice", "Report a Reply", "What is wrong with it?", "You can leave this empty. %s
+letters at most.", "Staff read every report, and see who sent it. The player is not told, and the line stays on the board
+until staff decide.", "Report It", "Report It: the notice by %s", "Report It: the reply by %s", "Never mind", "Take down your
+notice?", "Take down your reply?", "Take It Down", the lines that count what goes with it, and the clans' new letter.

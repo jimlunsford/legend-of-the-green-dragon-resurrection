@@ -933,7 +933,9 @@ and the spent intent cannot retry.
   1.1.2 issued any URL the request named.
 - Gypsy seance: the 1.1.2 price (level x 20) is paid by the protected POST; the
   seance page is open only to the player who paid in this session, until they snap
-  out of it, and to comment moderators (1.1.2 relied on allowed navigation).
+  out of it, and to comment moderators (1.1.2 relied on allowed navigation). Since
+  maintenance task 66 the form is the tent's own button, a GET of `op=pay` shows the
+  tent, and a press whose purse has grown short gets the tent, 409.
 Prices, formulas, texts and hooks are unchanged. Read-only player pages bound in the
 same task: `list.php` (search, paging, clan list), `hof.php`, `news.php` and the
 mail read page's previous and next lookups. See the

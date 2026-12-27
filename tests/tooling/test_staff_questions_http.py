@@ -337,7 +337,8 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         described = lambda: tuple(self.query('SELECT clandesc,descauthor FROM clans WHERE clanid=?', [clan])[0].values())
         browser, village = self.sign_in(MEGA)
         page = village
-        for address in ['clan.php', 'clan.php?op=list', f'clan.php?detail={clan}']:
+        # Maintenance task 68: the lobby of one in no clan lists the clans, each row leading to its page.
+        for address in ['clan.php', f'clan.php?detail={clan}']:
             path, status, page = self.press(browser, page, address)
             self.assertEqual(200, status)
         self.asks(browser, page, f'clan.php?detail={clan}', "Block this clan's public description?", described,

@@ -166,6 +166,11 @@ class LabelTest(unittest.TestCase):
         for rel in S5_LABELLED:
             with self.subTest(rel):
                 self.assertLabelled(rel, (ROOT / rel).read_text())
+        # Maintenance task 66: the haberdashery's gold box is the shared one, labelled by the id it is given.
+        box = (ROOT / 'lib' / 'shop_view.php').read_text()
+        self.assertIn('''<label for="' . $id . '">''', box)
+        self.assertIn('''<input id="' . $id . '" name="' . $name . '"''', box)
+        self.assertIn("'amount', 'rz-hat')", (ROOT / 'modules' / 'haberdasher.php').read_text())
 
     def test_the_s5_choices_sit_inside_their_labels(self):
         # Phase 6 task 8 (S5, 6.6): each radio button and checkbox on these pages is inside a <label>, which the
@@ -361,12 +366,13 @@ class PhoneTablesTest(unittest.TestCase):
     # (test_sign_up_is_one_column_of_fields).
     STACK = {'companions.php': "rawoutput(\"</h3><table width='100%' class='rz-stack'>\");",
              'mounts.php': "rawoutput(\"</h3><table class='rz-stack'>\");"}
-    # Maintenance task 26: Deimos' Customer List, whose 2.6 table set its own grid colour (bgcolor). Maintenance task 31:
-    # Thornquill's Gallery's wall and rolls.
-    FIT = {'modules/haberdasher.php': 'resurrection_presentation("grid-fit")', 'modules/gallery.php': 'resurrection_presentation("grid-fit")'}
+    # Maintenance task 67: Thornquill's Gallery's wall is a grid of frames, two a line on a phone, and its rolls are rows
+    # (two fitted tables from maintenance task 31 until then).
+    GALLERY = 'modules/gallery.php'
     # Maintenance task 57: these lists of players are rows, not tables: one a line on a phone, and nothing of them scrolls.
-    # Maintenance task 59: Dag's wanted list is one of them.
-    ROWS = ['list.php', 'hof.php', 'lib/pvplist.php', 'modules/dag/table.php']
+    # Maintenance task 59: Dag's wanted list is one of them. Maintenance task 66: Deimos' Customer List (until then a fitted
+    # table, maintenance task 26).
+    ROWS = ['list.php', 'hof.php', 'lib/pvplist.php', 'modules/dag/table.php', 'modules/haberdasher.php']
 
     @classmethod
     def setUpClass(cls):
@@ -443,8 +449,12 @@ class PhoneTablesTest(unittest.TestCase):
             self.assertIn(value, fit, value)
 
     def test_player_lists_fit_the_screen(self):
-        for path, text in self.FIT.items():
-            self.assertIn(text, (ROOT / path).read_text(), path)
+        source = (ROOT / self.GALLERY).read_text()
+        self.assertNotIn('<table', source, self.GALLERY)
+        for text in ('<ul class="rz-frames">', 'resurrection_shop_rows($rows)'):
+            self.assertIn(text, source, self.GALLERY)
+        self.assertIn('.rz-frames { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));', self.outside)
+        self.assertIn('grid-template-columns: repeat(2, minmax(0, 1fr));', self.phone_rule('.rz-frames'))
         for path in self.ROWS:
             source = (ROOT / path).read_text()
             self.assertIn('resurrection_player_rows($rows', source, path)

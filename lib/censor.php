@@ -95,6 +95,30 @@ function soap($input,$debug=false,$skiphook=false){
 	}
 }
 
+/**
+ * Whether the word filter would change a text, by the filter's own lists, nasty_word_list() and good_word_list(),
+ * matched the way soap() matches them, whoever asks: soap() lets a moderator's text through, and this does not, so a
+ * moderator's links and names meet the check a player's do. With the filter off nothing changes. For a text that cannot be
+ * rewritten: a profile's link (Thornquill's Gallery, maintenance task 32) and a name of the lodge's (maintenance task 87).
+ */
+function resurrection_filter_changes(string $text): bool {
+	require_once 'lib/sanitize.php';
+	if (!getsetting("soap", 1)) return false;
+	$output = full_sanitize($text);
+	$exceptions = array_flip(good_word_list());
+	foreach (nasty_word_list() as $word) {
+		if (!is_string($word) || $word === '') continue;
+		$times = (int)preg_match_all($word, $output, $matches);
+		for ($x = 0; $x < $times; $x++) {
+			$first = (string)$matches[0][$x];
+			$second = (string)($matches[1][$x] ?? $first);
+			$long = strlen($first) < strlen($second) ? $second : $first;
+			if (!isset($exceptions[strtolower($long)])) return true;
+		}
+	}
+	return false;
+}
+
 function good_word_list(){
 	$sql = "SELECT * FROM " . db_prefix("nastywords") . " WHERE type='good'";
 	$result = db_query_cached($sql,"goodwordlist");

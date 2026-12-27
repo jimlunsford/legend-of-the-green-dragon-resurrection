@@ -126,7 +126,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const search = (name) => then(bartender, async (page) => { await page.fill('#name', name); }, press('.rz-enemy-find button'));
   const ask = (name, login) => then(search(name), press(`form[action="forest.php?op=bartender&what=enemies&who=${login}"] button`));
   const ROAD = 'runmodule.php?module=cities&';
-  const trip = then(go(ROAD + 'op=travel&city=Qexelcrag'), press('form button'));
+  // A village's address shows the travel page since maintenance task 66: that village's row sets out.
+  const trip = then(go(ROAD + 'op=travel&city=Qexelcrag'), press(`form[action^="${ROAD}op=travel&city=Qexelcrag&"] button`));
   const road = [setting('crawl_met', 'darkhorse'), ["UPDATE modules SET active=1 WHERE modulename='cities'", []], state("specialinc=''")];
   // Every page: how it is reached, and what it needs first.
   const cases = {

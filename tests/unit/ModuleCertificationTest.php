@@ -321,10 +321,10 @@ final class ModuleCertificationTest extends TestCase
             self::assertSame($beforeEvents, db_query('SELECT event_type,event_chance FROM module_event_hooks WHERE modulename=? ORDER BY event_type', true, [$module]));
             self::assertTrue(activate_module($module), $module);
         }
-        // All 28 bundled modules active together (maintenance task 26 added Deimos' Haberdashery to 1.1.2's 24,
-        // maintenance task 28 Multiple Cities, maintenance task 31 Thornquill's Gallery, and maintenance task 39 The
+        // All 29 bundled modules active together (maintenance task 26 added Deimos' Haberdashery to 1.1.2's 24,
+        // maintenance task 28 Multiple Cities, maintenance task 31 Thornquill's Gallery, maintenance task 87 The Lodge's Book, and maintenance task 39 The
         // Crier's Board).
-        self::assertSame('28', db_query('SELECT COUNT(*) AS n FROM modules WHERE active=1')[0]['n']);
+        self::assertSame('29', db_query('SELECT COUNT(*) AS n FROM modules WHERE active=1')[0]['n']);
         self::assertSame('3', db_query('SELECT COUNT(*) AS n FROM drinks')[0]['n']);
         self::assertSame('1', db_query('SELECT COUNT(*) AS n FROM bounty')[0]['n']);
         self::assertSame([], db_query('SELECT modulename,location,`function`,COUNT(*) AS n FROM module_hooks GROUP BY modulename,location,`function` HAVING COUNT(*)>1'));
@@ -619,6 +619,41 @@ final class ModuleCertificationTest extends TestCase
                 set_module_setting($setting, $kept, 'haberdasher');
             }
             self::assertSame(50, haberdasher_settings()['perpage']);
+        });
+    }
+
+    /**
+     * Maintenance task 66: a worth that is exactly a step is that step's size (2.6 divided two logarithms and landed a hair
+     * under: 1,100 gold at 1,000 and 1.1 was size 1), and the least upgrade is the smallest whole amount that reaches the
+     * percentage (2.6 refused 77 as under 7 percent of 1,100).
+     */
+    public function testHaberdasherSizesEachStepExactlyAndTakesTheSmallestLeastUpgrade(): void
+    {
+        $this->haberdasher(function (int $id): void {
+            foreach ([[1000, 11, 10], [500, 21, 20], [300, 6, 5]] as [$start, $num, $den]) {
+                $settings = ['lowesthat'=>$start, 'sizebase'=>$num / $den] + haberdasher_settings();
+                // Exact whole-number arithmetic: size n once the worth reaches start * (num/den)^(n-1).
+                $size = static function (int $gold) use ($start, $num, $den): int {
+                    for ($n = 0; $n < 12 && $start * $num ** $n <= $gold * $den ** $n; $n++);
+                    return $n;
+                };
+                for ($k = 0; $k < 10; $k++) {
+                    $step = intdiv($start * $num ** $k + $den ** $k - 1, $den ** $k);
+                    foreach ([$step, $step - 1] as $gold) self::assertSame($size($gold), haberdasher_rawsizecalc($gold, $settings), "$gold at $start and $num/$den");
+                }
+            }
+            foreach ([7=>77, 10=>110, 33=>363] as $percent=>$least) {
+                self::assertSame($least, haberdasher_least('upgrade', 1100, ['improvemin'=>$percent] + haberdasher_settings()), "$percent percent of 1100");
+            }
+            self::assertSame(1000, haberdasher_least('buy', 0, haberdasher_settings()));
+            set_module_setting('improvemin', '7', 'haberdasher');
+            set_module_pref('hatgold', 1100, 'haberdasher', $id);
+            set_module_pref('hatsize', 2, 'haberdasher', $id);
+            self::hatCustomer($id, 100);
+            self::assertSame('toolittle', haberdasher_purchase('upgrade', 76)['result']);
+            $upgraded = haberdasher_purchase('upgrade', 77);
+            self::assertSame(['upgraded', 1177, 2], [$upgraded['result'], $upgraded['worth'], $upgraded['size']]);
+            self::assertSame([23, 1177, 2], self::hatState($id));
         });
     }
 
@@ -1967,8 +2002,8 @@ final class ModuleCertificationTest extends TestCase
                 self::assertSame('is not allowed', gallery_link_error('https://example.com/badword'));
                 self::assertSame('is not allowed', gallery_link_error('https://badword.example.com'));
                 self::assertNull(gallery_link_error('https://example.com/goodword'));
-                self::assertTrue(gallery_filter_changes('see badword now'));
-                self::assertFalse(gallery_filter_changes('see goodword now'));
+                self::assertTrue(resurrection_filter_changes('see badword now'));
+                self::assertFalse(resurrection_filter_changes('see goodword now'));
             });
             // A word on the good list is an exception, as it is to soap().
             self::galleryWords('badword', 'badword', function (): void {

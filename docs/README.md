@@ -630,6 +630,28 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   old man's three games and the barman: the pages, what guards a wager and a payment, the comparison with the code before, the
   addresses, every line of 1.1.2's four modules and where it is read now, the numbers of the first screen, and the tests
   (2026-12-26).
+- [MAINT86-20261226.md](history/maintenance/MAINT86-20261226.md): maintenance task 86, names in the character panel: where
+  each of the seven names is shown, what a module reads, the comparison with the code before and the tests (2026-12-26).
+- [MAINT66-20261226.md](history/maintenance/MAINT66-20261226.md): maintenance task 66, travel, the gypsy, the lodge and the
+  hats: the pages, what guards the gold and a trip, the hats' sizes, the addresses, every line and label that moved or changed,
+  the numbers of the first screen, and the tests (2026-12-26).
+- [MAINT66B-20261226.md](history/maintenance/MAINT66B-20261226.md): maintenance task 66b, the hat's price and the lodge's
+  door: a hat under a raised starting price, the door's menu, "The Whole List" and two corrected words (2026-12-26).
+- [MAINT87-20261226.md](history/maintenance/MAINT87-20261226.md): maintenance task 87, the lodge sells for points: The Lodge's
+  Book, what guards each purchase and the points, the upgrade, every page that shows a name, the lodge and the inn line by line,
+  the numbers of the first screen, and the tests (2026-12-26).
+- [MAINT87B-20261227.md](history/maintenance/MAINT87B-20261227.md): maintenance task 87b, colors in a player's name: what a
+  name may be, what guards the purchase, what the colors stay through, each search, the pages that show a name plain, the
+  numbers of the first screen, and the tests (2026-12-27).
+- [MAINT67-20261227.md](history/maintenance/MAINT67-20261227.md): maintenance task 67, Thornquill's Gallery: the five pages,
+  what guards each purchase, the addresses, every line and label that moved or changed, the numbers of the first screen,
+  where a refused page opens, and the tests (2026-12-27).
+- [MAINT68-20261227.md](history/maintenance/MAINT68-20261227.md): maintenance task 68, clans: the pages, who may do what to
+  whom, the letters, leaving, the addresses, every line that moved or changed, the numbers of the first screen, and the tests
+  (2026-12-27).
+- [MAINT69-20261227.md](history/maintenance/MAINT69-20261227.md): maintenance task 69, The Crier's Board: the pages, what
+  must not leak, what guards each press, the two things from task 68, the buttons, the addresses, every line that moved or
+  changed, the numbers of the first screen, and the tests (2026-12-27).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

@@ -79,11 +79,12 @@ function resurrection_comment_portrait(int $author, string $race): ?array {
  *
  * $board, null for the chat, makes it a row of the Crier's Board (maintenance task 39, modules/criersboard.php): its
  * text is always a plain comment, as typed (never an emote, an area's verb or a game master's line), and $board, the
- * board's own markup (its Reply link, its Delete and its replies), ends its body. With null the row is the chat's, byte
- * for byte.
+ * board's own markup (its replies and its buttons), ends its body. With null the row is the chat's, byte for byte. A board
+ * row's answer also holds its name (the head line's first part), its time and its words, each its own markup (maintenance
+ * task 69: a reply shows these and no portrait).
  *
  * @param array<string, mixed> $row
- * @return array{html: string, class: string, link: string, ban: ?string}
+ * @return array{html: string, class: string, link: string, ban: ?string, name?: string, time?: string, words?: string}
  */
 function resurrection_comment_row(array $row, bool $linkbios, bool $moderation, ?string $board = null): array {
 	global $session;
@@ -212,7 +213,11 @@ function resurrection_comment_row(array $row, bool $linkbios, bool $moderation, 
 	$html = $portrait . "<div class='rz-comment-body'>" . $body . "</div>";
 	$class = 'rz-comment' . ($kind === 'game' ? ' rz-comment-game'
 		: (!empty($session['user']['acctid']) && (int)$row['author'] === (int)$session['user']['acctid'] ? ' rz-comment-own' : ''));
-	return array('html' => $html, 'class' => $class, 'link' => $link, 'ban' => $ban);
+	$out = array('html' => $html, 'class' => $class, 'link' => $link, 'ban' => $ban);
+	// The board's row has its parts too, for a reply and the report page (maintenance task 69): the name as the head line
+	// has it, the time and the words.
+	if ($board !== null) $out += array('name' => $head[0] ?? '', 'time' => $meta[0] ?? '', 'words' => resurrection_comment_markup($text));
+	return $out;
 }
 
 /**

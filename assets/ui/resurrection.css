@@ -2279,6 +2279,219 @@ a.hotmotd { color: var(--accent); }
 }
 
 /*
+  Travel, the gypsy, the lodge and the hats (Maintenance task 66). What stands in a button's place; the lodge's two lists;
+  the invitation's link; the road's rows, a safe road and a dangerous one told by their words and their colors; and Deimos'
+  answer over his box.
+*/
+.rz-stead { margin: 0 0 20px; }
+.rz-stead .rz-short { width: 100%; }
+.rz-howto .rz-ware-text p { color: var(--text); }
+.rz-content .rz-howto .button { min-width: 156px; }
+.rz-howto ~ .rz-wares-head { margin-top: 20px; }
+.rz-nothing-yet { color: var(--text); }
+.rz-copy label { display: block; margin-bottom: 6px; font-family: var(--font-ui); font-weight: var(--weight-ui-bold); }
+.rz-content .rz-copy input { box-sizing: border-box; width: 100%; max-width: 560px; min-height: 48px; margin: 0; }
+.rz-copy-hint { margin: 6px 0 20px; }
+/* Two villages side by side where each has 305px, else one a line: beside the character panel two are too narrow. */
+.rz-roads { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(305px, 40%)), 1fr)); margin-bottom: 20px; }
+.rz-content .rz-roads .rz-who { flex-wrap: nowrap; gap: 8px 10px; padding: 10px; }
+.rz-roads .rz-who-text { flex: 1 1 auto; }
+.rz-roads .rz-who-text > small > span { display: block; }
+.rz-safe { color: var(--health); }
+.rz-risk { color: var(--damage); }
+.rz-content .rz-roads .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--touch-target); padding: 0 10px; }
+/* The hats' box: its key a space before its words, and what the purse holds no larger than the question. */
+#rz-hat ~ .button .rz-key { margin-right: 8px; }
+#rz-hat-have { font-size: var(--size-ui); }
+.rz-hat-said .rz-shop-story { margin: 0 0 16px; }
+.rz-hats-top .rz-people { margin-bottom: 8px; }
+.rz-hats-top + .rz-also { margin-top: 0; }
+.rz-content .rz-hats-more a { gap: 8px; }
+
+/*
+  The Lodge's Book (Maintenance task 87): the shelf's rows with their line in the text color, the line that says what pays points
+  with its two links, a name to write with how it looks and its two buttons, the room's two quiet ways to pay, and the staff's list.
+*/
+.rz-lodge-wares .rz-ware-text p { color: var(--text); }
+.rz-lodge-pays a { display: inline-block; margin-left: 8px; }
+/* What a purchase took, on one line: points have no icon. */
+.rz-gains li:not(:has(img)) :is(.rz-gain-number, .rz-gain-words):is(.rz-content:has(> .rz-lodge-wares) *) { display: inline; }
+.rz-gains li:not(:has(img)) .rz-gain-words:is(.rz-content:has(> .rz-lodge-wares) *) { color: var(--text); font-size: var(--size-ui); }
+.rz-naming { margin-bottom: 0; }
+.rz-naming .rz-field { margin: 0 0 16px; }
+.rz-content .rz-naming input[aria-invalid="true"] { border-color: var(--damage); }
+.rz-looks { box-sizing: border-box; margin: 0 0 20px; padding: 14px 16px; background: var(--raised); border-radius: var(--radius-control); font-family: var(--font-ui); }
+.rz-content .rz-looks h2 { margin: 0 0 8px; font-size: 17px; }
+.rz-looks dl { margin: 0; }
+.rz-looks dl > div { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 4px 0; }
+.rz-looks dt { min-width: 172px; color: var(--muted); font-size: 15px; }
+.rz-looks dd { min-width: 0; margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.rz-lodgebar { align-items: stretch; gap: 8px; margin-bottom: 20px; }
+.rz-lodgebar > form { display: flex; min-width: 0; }
+.rz-content .rz-lodgebar .button { min-height: 56px; margin: 0; padding: 6px 16px; overflow-wrap: anywhere; white-space: normal; }
+.rz-content .rz-lodgebar .rz-button-big { padding: 6px 28px; }
+.rz-lodgebar .rz-two { text-align: center; }
+.rz-lodgebar .button:not(.rz-button-primary) .rz-two b { font-size: 16px; font-weight: var(--weight-ui-medium); }
+.rz-lodgebar .button:not(.rz-button-primary) .rz-two small { color: var(--muted); }
+.rz-content .rz-lodgebar > form .button { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.rz-lodge-names { margin: 4px 0 0; padding: 0; list-style: none; }
+.rz-lodge-names li { overflow-wrap: anywhere; }
+/*
+  Colors in a name (Maintenance task 87b): how it looks, a button for each color of all of it with the gold edge on the one
+  shown, and closed until used the box for a color for each letter with the marks. The longer the name, the fewer buttons stand
+  in a line.
+*/
+.rz-colorlook, .rz-eachletter { max-width: 640px; }
+.rz-looksname { margin: 0; font-family: var(--font-display); font-size: 26px; font-weight: var(--weight-display-bold); line-height: 1.25; overflow-wrap: anywhere; }
+.rz-swatches { max-width: 760px; margin: 0 0 16px; font-family: var(--font-ui); }
+.rz-swatches fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.rz-swatches legend { margin: 0 0 8px; padding: 0; font-weight: var(--weight-ui-bold); }
+.rz-swatchgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; }
+.rz-swatchgrid-mid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.rz-swatchgrid-long { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.rz-content .rz-swatch { min-width: 0; min-height: 48px; margin: 0; padding: 4px 8px; background: var(--raised); font-weight: var(--weight-ui-bold); line-height: 1.25; overflow-wrap: anywhere; white-space: normal; }
+.rz-content .rz-swatch[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rz-eachletter { margin: 0 0 16px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-family: var(--font-ui); }
+.rz-eachletter > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-weight: var(--weight-ui-bold); list-style: none; cursor: pointer; }
+.rz-eachletter > summary::-webkit-details-marker { display: none; }
+.rz-eachletter > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.rz-eachletter[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.rz-eachletter .rz-field { margin: 8px 0 12px; }
+.rz-content .rz-showme { margin: 0 0 12px; }
+.rz-eachletter .rz-colors li { flex-wrap: wrap; overflow-wrap: anywhere; white-space: normal; }
+.rz-tiles-mid .rz-colors { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.rz-tiles-long .rz-colors { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+/* A low window: the picture as low as a fight's, so that the button that buys a name shown is on the first screen. */
+@media (min-width: 601px) and (max-height: 700px) {
+  .rz-main-player:has(.rz-looks) > .rz-scene { height: var(--scene-height-fight); }
+  .rz-content > .rz-lead:has(+ .rz-naming), .rz-content > .rz-lead:has(+ .rz-colorlook) { margin-bottom: 16px; }
+  .rz-colorlook { margin-bottom: 12px; padding-top: 10px; padding-bottom: 10px; }
+  .rz-colorlook + .rz-lodgebar { margin-bottom: 12px; }
+}
+
+/*
+  Thornquill's Gallery (Maintenance task 67): the face the player shows and the two ways in, side by side; the wall's frames,
+  four across, the one shown with the gold edge, and an empty outline for each portrait not beaten yet; the motto and the
+  links, each link's box after its number; and Odile's line over the village's map as the player leaves. A refused form opens
+  at its first reason, its box and label still in view above it.
+*/
+.rz-face .rz-hint { margin: 0; }
+.rz-face-ways > .rz-next-ways > .rz-next-main { grid-column: auto; }
+.rz-main-player:has(.rz-wallpick) > .rz-scene, .rz-content:has(> .rz-wallpick) > .rz-scene { height: var(--scene-height-fight); }
+.rz-main-player:has(.rz-wallpick) > .rz-scene .rz-scene-img { object-position: center 62%; }
+.rz-wallpick { max-width: 520px; margin-bottom: 20px; }
+.rz-content .rz-wallpick select { min-height: 48px; }
+.rz-frames { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; padding: 0; list-style: none; font-family: var(--font-ui); line-height: 1.3; }
+.rz-frames-one { grid-template-columns: minmax(0, 280px); }
+.rz-frame-card { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 14px 10px; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-control); text-align: center; }
+.rz-frame-card > img, .rz-frame-blank { display: block; width: 100%; max-width: 128px; height: auto; aspect-ratio: 5 / 6; }
+.rz-frames-one .rz-frame-card > img { max-width: 200px; }
+.rz-frame-card > b { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.rz-frame-card > form { display: flex; width: 100%; margin: auto 0 0; }
+.rz-content .rz-frame-card .button { display: grid; justify-items: center; align-content: center; box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 4px 8px; font-weight: var(--weight-ui-bold); line-height: 1.25; }
+.rz-content .rz-frame-card .button small { font-size: 14px; font-weight: var(--weight-ui); font-variant-numeric: tabular-nums; }
+.rz-frame-card > .rz-short { width: 100%; min-width: 0; margin-top: auto; }
+.rz-frame-on { border-color: var(--accent); }
+.rz-frame-state { display: grid; place-items: center; min-height: 48px; margin-top: auto; color: var(--accent); font-size: 14px; }
+.rz-content .rz-frames + .rz-wares-head, .rz-content .rz-outlines + .rz-shop-story + .rz-wares-head { margin-top: 20px; }
+.rz-outlines { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 8px; margin: 4px 0 12px; padding: 0; list-style: none; }
+.rz-outlines > li { box-sizing: border-box; width: 100%; max-width: 56px; aspect-ratio: 5 / 6; border: 2px dashed var(--input-border); border-radius: 999px 999px 4px 4px; }
+.rz-links { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 8px; min-width: 0; margin: 0 0 18px; padding: 0; border: 0; }
+.rz-links > legend { margin-bottom: 4px; padding: 0; font-weight: var(--weight-ui-bold); }
+.rz-links > .rz-help { grid-column: 1 / -1; font-size: 15px; }
+.rz-links > label { color: var(--muted); }
+.rz-content .rz-links > input { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; }
+.rz-links > .rz-bet-why { grid-column: 2; margin: -2px 0 0; }
+.rz-content .rz-motto input[aria-invalid="true"] { border-color: var(--damage); }
+.rz-motto .rz-blocked { margin: 0 0 12px; }
+.rz-motto .rz-bet-why + .rz-help { margin-top: 6px; }
+#rz-gallery-why, #rz-colorname-why { scroll-margin-top: 112px; }
+.rz-parting { margin: 0 0 16px; }
+/* Where four frames are narrow, a name such as a master's keeps its word whole. */
+@media (min-width: 601px) and (max-width: 690px), (min-width: 901px) and (max-width: 975px) {
+  .rz-frames { gap: 8px; }
+  .rz-frame-card { padding-left: 4px; padding-right: 4px; }
+  .rz-frame-card > b { font-size: 14px; }
+  .rz-content .rz-frame-card .button, .rz-frame-card > .rz-short { padding-left: 2px; padding-right: 2px; font-size: 15px; }
+}
+/* A low window: the frames close up, so that a whole row of them, or the answer over them, is on the first screen. */
+@media (min-width: 601px) and (max-height: 700px) {
+  .rz-main-player:has(.rz-wallpick) > .rz-scene, .rz-content:has(> .rz-wallpick) > .rz-scene { height: var(--scene-height-fight-phone); }
+  .rz-content > .rz-wallpick { margin-bottom: 8px; }
+  .rz-content > .rz-wallpick + .rz-wares-head { margin-top: 0; }
+  .rz-frame-card { gap: 4px; padding: 8px; }
+  .rz-frame-card > img, .rz-frame-blank { max-width: 96px; }
+}
+
+/*
+  The clans (Maintenance task 68, approved by Jim on 2026-12-22; lib/clan_view.php). A clan is a row with its short name in a
+  frame; a member's row is one across, with "Manage" opening its buttons without a script. The hall: today's word in a
+  framed box, the talk, the links, about the clan, then the story. Starting a clan: what it costs beside what you have.
+*/
+.rz-people-one { grid-template-columns: minmax(0, 1fr); }
+.rz-banner { flex: none; box-sizing: border-box; min-width: 64px; max-width: 96px; padding: 10px 4px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-badge); color: var(--health); font-size: 14px; font-weight: var(--weight-ui-bold); text-align: center; overflow-wrap: anywhere; }
+/* A clan's name beside its button on a phone too. */
+.rz-content .rz-who.rz-clanrow { gap: 8px; }
+.rz-clanrow > .rz-who-text { flex-basis: 80px; }
+.rz-clanheard { grid-column: 1 / -1; min-width: 0; list-style: none; overflow-wrap: anywhere; }
+.rz-clansaid { margin: 0 0 16px; overflow-wrap: anywhere; }
+.rz-clanstart { margin: 0 0 16px; }
+.rz-content .rz-clanstart .button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.rz-clanafter { margin-top: 12px; }
+.rz-content .rz-clanlinks { margin-bottom: 16px; }
+.rz-content .rz-clanpress > form { display: flex; margin: 0; }
+.rz-content .rz-clanpress .button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); margin: 0; padding: 0 12px; background: transparent; border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); font-family: var(--font-ui); font-size: 15px; font-weight: var(--weight-ui); }
+.rz-content .rz-clanpress .button:hover { border-color: var(--accent); color: var(--accent-hover); }
+.rz-content .rz-clanwait { margin-bottom: 20px; }
+.rz-clanword { margin: 0 0 20px; padding: 14px 16px; background: var(--raised); border-left: 3px solid var(--accent); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-content .rz-clanword h2, .rz-content .rz-clanabout h2 { margin: 0 0 4px; font-size: 18px; }
+.rz-clanword-text { overflow-wrap: anywhere; }
+.rz-clanword-by { margin: 6px 0 0; color: var(--muted); font-family: var(--font-ui); font-size: 14px; overflow-wrap: anywhere; }
+.rz-clanabout { margin: 0 0 16px; overflow-wrap: anywhere; }
+.rz-clanown { margin: 0 0 16px; overflow-wrap: anywhere; }
+.rz-clanown + form { margin: 0 0 16px; }
+.rz-clannews, .rz-clanchanged { margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--accent); border-radius: var(--radius-control); font-family: var(--font-ui); overflow-wrap: anywhere; }
+.rz-clanchanged { border-left-color: var(--damage); }
+.rz-content .rz-waiting { scroll-margin-top: 112px; }
+#rz-clan-why { scroll-margin-top: 112px; }
+/* A refused text opens with its box and label over its reason still in view. */
+.rz-content .rz-clanwords #rz-clan-why { scroll-margin-top: 184px; }
+/* The moderator's form keeps its fields and its link; they fit a phone, and the link is a thumb high. */
+.rz-content:has(> .rz-clan-mark) #hidearea input { max-width: 100%; box-sizing: border-box; white-space: normal; }
+.rz-content:has(> .rz-clan-mark) > a[data-rz-reveal] { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+.rz-manage { display: contents; }
+.rz-content .rz-manage > summary { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); margin: 0 0 0 auto; list-style: none; cursor: pointer; }
+.rz-manage > summary::-webkit-details-marker { display: none; }
+.rz-manage::details-content { flex: 1 1 100%; }
+.rz-manage > div { flex: 1 1 100%; padding-top: 10px; border-top: 1px solid var(--border); }
+.rz-content .rz-who > .rz-manage > div > form { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.rz-content .rz-who > form.rz-clandecide { display: flex; flex-wrap: wrap; gap: 8px; }
+.rz-content .rz-who .rz-managed .button, .rz-content .rz-who .rz-clandecide .button { margin: 0; }
+.rz-content .rz-stepdown { margin: 0 0 16px; }
+.rz-needs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 640px; margin: 0 0 18px; padding: 0; list-style: none; font-family: var(--font-ui); line-height: 1.4; }
+.rz-needs > li { padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--health); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-needs > li.rz-lacks { border-left-color: var(--damage); }
+.rz-needs b { display: block; font-size: 18px; }
+.rz-needs span { display: block; color: var(--muted); font-size: 15px; }
+.rz-clanwords textarea, .rz-founding input { box-sizing: border-box; width: 100%; margin: 0; }
+.rz-founding .rz-daybar, .rz-clanwords .rz-daybar { margin-top: 4px; }
+.rz-founding > .rz-help { margin-bottom: 12px; }
+/* A clan's page keeps a short picture, so that today's word and the talk's box are on the first screen. */
+.rz-main-player:has(.rz-clan-mark) > .rz-scene, .rz-content:has(> .rz-clan-mark) > .rz-scene { height: var(--scene-height-fight); }
+.rz-main-player:has(.rz-clan-mark) > .rz-scene .rz-scene-img { object-position: center 62%; }
+/* A low window: a short picture, and none over the hall's words, today's word closed up, so that the talk's box is on the
+   first screen. */
+@media (min-width: 601px) and (max-height: 700px) {
+  .rz-main-player:has(.rz-clan-mark) > .rz-scene, .rz-content:has(> .rz-clan-mark) > .rz-scene { height: var(--scene-height-fight-phone); }
+  .rz-main-player:has(.rz-clan-hall) > .rz-scene, .rz-content:has(> .rz-clan-hall) > .rz-scene { display: none; }
+  .rz-main-player:has(.rz-clan-hall) > .rz-scene ~ .rz-content { border-top: 1px solid var(--border); border-radius: var(--radius-panel); }
+  .rz-clanword { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; margin-bottom: 14px; padding: 10px 14px; }
+  .rz-clanword-text { grid-column: 1 / -1; }
+  .rz-content .rz-clanword h2 { grid-area: 1 / 1; margin-bottom: 2px; }
+  .rz-clanword-by { grid-area: 1 / 2; align-self: center; margin: 0; }
+}
+
+/*
   Below --breakpoint-stack (900px) each column takes the full width, in the phone's order (Phase 5 task 8): the page's
   content first, then its navs, then the character panel. On a signed-in player's page (Maintenance task 47) the navs
   are inside the main part, before the story, in the source's own order. Elsewhere (signed out) the order is CSS only:
@@ -2323,6 +2536,11 @@ a.hotmotd { color: var(--accent); }
 
 /* Below --breakpoint-phone (600px): phone spacing and type, and the phone chrome (task 8). */
 @media (max-width: 600px) {
+  /* The clans (Maintenance task 68): a short picture, today's word closed up, the gold buttons across. */
+  .rz-main-player:has(.rz-clan-mark) > .rz-scene, .rz-content:has(> .rz-clan-mark) > .rz-scene { height: var(--scene-height-fight-phone); }
+  .rz-clanword { margin-bottom: 14px; padding: 10px 14px; }
+  .rz-content .rz-clanword h2 { margin-bottom: 2px; }
+  .rz-content .rz-clanpress > form, .rz-content .rz-clanpress .button, .rz-content .rz-clanstart .button { width: 100%; }
   /* The pages of the Green Dragon (Maintenance task 63): after a loss her picture is the strip, so the gold button shows. */
   .rz-main-player:has(.rz-battle > .rz-answer-lost):not(.rz-main-fight) > .rz-scene { height: var(--scene-height-fight-phone); }
   .rz-main-player:has(.rz-battle > .rz-answer-lost):not(.rz-main-fight) > .rz-content { padding-top: 8px; }
@@ -2381,6 +2599,8 @@ a.hotmotd { color: var(--accent); }
   .rz-facts dd { font-size: 18px; }
   /* The Dark Horse (maintenance task 65): the doors' key badges go with the keys, and the old man's buttons are narrow. */
   .rz-tavern-doors .rz-key, .rz-bet .rz-key { display: none; }
+  /* The hats' whole list, as their box's button: no key badge (maintenance task 66b). */
+  .rz-hats-more .rz-key { display: none; }
   /* "You set the bet" on one line, as drawn: a step above the shops' narrower button further down. */
   .rz-content .rz-tavern-games .rz-ware .button { min-width: 128px; }
   .rz-seat { gap: 8px; padding: 14px 4px; }
@@ -2396,6 +2616,15 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-next-ways .button { padding: 6px 8px; }
   .rz-next-ways .rz-two { text-align: center; }
   .rz-next-ways .rz-two b { font-size: 15px; }
+  /* The gallery (Maintenance task 67): one way in over the other, two frames a row, and the wall's picture the strip. */
+  .rz-face-ways > .rz-next-ways { grid-template-columns: minmax(0, 1fr); }
+  .rz-main-player:has(.rz-wallpick) > .rz-scene, .rz-content:has(> .rz-wallpick) > .rz-scene { height: var(--scene-height-fight-phone); }
+  .rz-wallpick { margin-bottom: 12px; }
+  .rz-frames { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .rz-frames-one { grid-template-columns: minmax(0, 1fr); }
+  .rz-frame-card { gap: 6px; padding: 10px 8px; }
+  .rz-frame-card > img, .rz-frame-blank { max-width: 104px; }
+  .rz-outlines { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 6px; }
   /* Home and the invitation (Maintenance task 49): one way in over the other, and only the new character's button. */
   .rz-lead { margin-bottom: 16px; font-size: var(--size-body-phone); line-height: 1.5; }
   .rz-ways { grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -2834,6 +3063,10 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-inn-bank .rz-button-big { width: 100%; }
   .rz-inn-bank > form { flex: 1 1 100%; }
   .rz-colors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* The Crier's Board (Maintenance task 69): the four tabs across the page, a reply's quiet button a full target. */
+  .rz-content .rz-boardtabs { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; }
+  .rz-content .rz-boardtabs > a { padding: 0 4px; font-size: 15px; }
+  .rz-content .rz-reply .rz-reply-head .button.rz-quiet-press { min-width: var(--touch-target); min-height: var(--touch-target); }
 }
 
 /*
@@ -2926,6 +3159,16 @@ a.hotmotd { color: var(--accent); }
   .rz-page:has(.rz-tabbar) .rz-fightbar { bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom)); padding-bottom: 8px; }
   .rz-page:has(.rz-fightbar):has(.rz-tabbar) { padding-bottom: calc(var(--tab-height) + var(--button-height-fight) + 18px + env(safe-area-inset-bottom)); }
   html:has(.rz-fightbar) { scroll-padding-bottom: calc(var(--tab-height) + var(--button-height-fight) + 18px + env(safe-area-inset-bottom)); }
+  /* Travel, the gypsy, the lodge and the hats (Maintenance task 66): no key badges on the road's buttons, and a narrower "Invite". */
+  .rz-stead { margin-bottom: 16px; }
+  .rz-roads .rz-key { display: none; }
+  .rz-content .rz-howto .button { min-width: 104px; }
+  .rz-copy-hint { margin-bottom: 16px; }
+  /* The Lodge's Book (Maintenance task 87): the two buttons each across the page, a label over its words, the two links a thumb high. */
+  .rz-lodgebar > form, .rz-content .rz-lodgebar .button { flex: 1 1 100%; width: 100%; }
+  .rz-looks dt { min-width: 100%; }
+  .rz-lodge-pays > span { display: block; }
+  .rz-lodge-pays a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); margin: 0 16px 0 0; }
 }
 
 /* The narrowest phones: a tile is 80px wide inside, and every word of the game's names fits but Haberdashery, which is hyphenated
@@ -2933,8 +3176,74 @@ a.hotmotd { color: var(--accent); }
 @media (max-width: 360px) { .rz-place > b { padding-left: 0; padding-right: 0; font-size: 13px; hyphens: auto; } }
 /* "Hedgehog!" stays whole at 320px, three baskets a row (Maintenance task 64). */
 @media (max-width: 360px) { .rz-baskets b { font-size: 13px; } }
+/* "Haberdashery" beside its way out, and a village's name beside its button, stay whole at 320px (Maintenance task 66). */
+@media (max-width: 360px) { .rz-main-player:has(> .rz-scene > .rz-scene-img[src^="assets/scenes/hats."]) > .rz-title { font-size: 21px; } }
+@media (max-width: 360px) { .rz-content .rz-roads .rz-who { gap: 8px; padding: 8px; } .rz-roads .rz-who > img { width: 40px; } .rz-content .rz-roads .button { padding: 0 8px; } }
 /* "The Mausoleum" beside its way out stays whole at 320px (Maintenance task 62). */
 @media (max-width: 360px) { .rz-main-player > .rz-title:has(+ .rz-wayout[href^="graveyard.php"]) { font-size: 21px; } }
+
+/*
+  The Crier's Board (maintenance task 69, approved by Jim on 2026-12-22; modules/criersboard.php; docs/UI-DESIGN-SPEC.md,
+  "The Crier's Board"). The box for a notice, four tabs, then the notices: each the chat's row, its replies set in behind a
+  line and its buttons under them, none of them gold. A notice's Reply is closed until used; its box opens on a line of its
+  own under the buttons. A low window has no picture, so that the box, the tabs and the first notice are on the first screen.
+*/
+.rz-pin { margin: 0 0 20px; }
+.rz-content .rz-pin > label { display: block; margin: 0 0 4px; color: var(--text); font-weight: var(--weight-ui-bold); }
+.rz-pin textarea, .rz-reply-box textarea { box-sizing: border-box; width: 100%; margin: 0; }
+.rz-pin-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; }
+.rz-content .rz-pin-foot .button { margin: 0 0 0 auto; padding: 0 28px; }
+.rz-boardwhy p { margin: 6px 0 0; }
+.rz-boardsay { overflow-wrap: anywhere; }
+/* An answered page opens at the reason, its box and label in view above it, or at the new reply. */
+#rz-board-answer { scroll-margin-top: 184px; }
+.rz-reply#rz-board-answer { scroll-margin-top: 112px; }
+.rz-boardtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.rz-content .rz-boardtabs > a { box-sizing: border-box; margin: 0; }
+.rz-content .rz-boardtabs > a[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: var(--weight-ui-bold); }
+.rz-content .rz-boardtabs .rz-badge { margin-left: 6px; }
+/* The count is the player's alone; the page the game keeps has its note there, which the tabs do not show. */
+.rz-boardtabs .rz-secret-note { display: none; }
+.rz-boardline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--health); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: 16px; font-weight: var(--weight-ui-bold); overflow-wrap: anywhere; }
+.rz-boardline > span { flex: 1 1 12rem; min-width: 0; }
+.rz-boardline > form { margin: 0; }
+.rz-content .rz-boardline .button { margin: 0; }
+.rz-content .rz-notices { margin: 0 0 16px; }
+.rz-notices > .rz-notice:first-child { border-top: 1px solid var(--border); }
+.rz-notice-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.rz-notice-acts > form { margin: 0; }
+.rz-content .rz-notice-acts .button { box-sizing: border-box; margin: 0; padding: 0 14px; border-color: var(--border); font-size: 15px; font-weight: 400; }
+.rz-reply-box { display: contents; }
+.rz-content .rz-reply-box > summary { list-style: none; cursor: pointer; }
+.rz-reply-box > summary::-webkit-details-marker { display: none; }
+.rz-reply-box::details-content { order: 1; flex: 1 1 100%; }
+.rz-reply-box > form { order: 1; flex: 1 1 100%; margin: 0; }
+.rz-content .rz-reply-box > form > .button { margin: 8px 0 0; }
+.rz-notice-acts > .rz-full { flex: 1 1 100%; margin: 0; }
+.rz-replies { margin: 10px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--border); list-style: none; }
+.rz-reply + .rz-reply { margin-top: 10px; }
+.rz-reply .rz-donenote { margin: 0 0 8px; }
+.rz-reply-head { display: flex; align-items: center; gap: 8px; font-family: var(--font-ui); font-size: 15px; line-height: 1.35; }
+.rz-reply-who { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rz-reply-who > .rz-comment-time { margin: 0; }
+.rz-comment .rz-reply-head > form.rz-inline, .rz-reply-head > .rz-action-note { flex: none; margin: 0; }
+.rz-reply.rz-comment-own > .rz-reply-head > .rz-reply-who > .rz-comment-name { color: var(--accent); }
+.rz-reply.rz-comment-own > .rz-reply-head > .rz-reply-who > a.rz-comment-name:hover { color: var(--accent-hover); }
+.rz-reply-gone { color: var(--muted); }
+.rz-content .rz-reply-head .button.rz-quiet-press { min-height: 32px; margin: 0; padding: 0 10px; border-color: var(--border); color: var(--muted); font-size: 14px; font-weight: 400; }
+.rz-content .rz-reply-head .button.rz-quiet-press:hover { border-color: var(--accent); color: var(--accent-hover); }
+.rz-reply-text { font-size: var(--size-ui); line-height: 1.45; overflow-wrap: anywhere; }
+.rz-reported { margin: 0 0 20px; padding: 14px 16px; background: var(--raised); border-left: 3px solid var(--input-border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-reported-name { font-family: var(--font-display); font-weight: var(--weight-display-bold); }
+.rz-reported-words { margin-top: 4px; }
+.rz-report > .rz-hint { margin: 0 0 16px; }
+.rz-content .rz-boardcredit { margin: 12px 0 0; }
+.rz-content > .rz-shop-story + .rz-people-links { margin-top: 20px; }
+@media (min-width: 601px) and (max-height: 700px) {
+  .rz-main-player:has(.rz-board-mark) > .rz-scene, .rz-content:has(> .rz-board-mark) > .rz-scene { display: none; }
+  .rz-main-player:has(.rz-board-mark) > .rz-scene ~ .rz-content { border-top: 1px solid var(--border); border-radius: var(--radius-panel); }
+}
+@media (max-width: 360px) { .rz-content .rz-boardtabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

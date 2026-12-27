@@ -11,52 +11,59 @@ require_once("lib/http.php");
 tlschema("referral");
 
 if ($session['user']['loggedin']){
-	page_header("Referral Page");
+	// Inviting friends (maintenance task 66, approved by Jim on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Inviting friends"):
+	// what a friend is worth, the link in a box of its own, and who came, a row each; then 1.1.2's words about the link.
+	require_once("lib/lodge_view.php");
+	require_once("lib/player_row.php");
+	page_header("Invite Friends");
 	if (file_exists("lodge.php")) {
 		addnav("L?Return to the Lodge","lodge.php");
 	} else {
 		require_once("lib/villagenav.php");
 		villagenav();
 	}
-	output("You will automatically receive %s points for each person that you refer to this website who makes it to level %s.`n`n", getsetting("refereraward", 25), getsetting("referminlevel", 4));
+	$reward = (int)getsetting("refereraward", 25);
+	$least = (int)getsetting("referminlevel", 4);
+	if ($reward > 0) {
+		rawoutput('<p class="rz-lead">' . resurrection_dead_html('You get %s for each friend who starts from your link and reaches level %s.',
+			array('<b>' . resurrection_plain_text(resurrection_lodge_points($reward)) . '</b>', (string)$least)) . '</p>');
+	}
 
 	// The configured URL; when it is unset, 1.1.2's request-built URL is shown to this player but never saved.
 	require_once("lib/server_url.php");
 	$url = resurrection_server_url() ?? resurrection_request_server_url() ?? "";
+	$link = $url . "referral.php?r=" . rawurlencode($session['user']['login']);
+	rawoutput('<div class="rz-copy"><label for="rz-invite">' . resurrection_plain_text(translate_inline("Your link")) . '</label><input id="rz-invite" type="text" readonly value="'
+		. htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"></div>');
+	rawoutput('<p class="rz-hint rz-copy-hint">' . resurrection_plain_text(translate_inline("Copy it and send it to a friend.")) . '</p>');
 
-	output("How does the site know that I referred a person?`n");
-	output("Easy!  When you tell your friends about this site, give out the following link:`n`n");
-	output_notl("%sreferral.php?r=%s`n`n",$url,rawurlencode($session['user']['login']));
-	output("If you do, the site will know that you were the one who sent them here.");
-	output("When they reach level %s for the first time, you'll get your points!", getsetting("referminlevel", 4));
+	// Who came, in 1.1.2's order. A friend past the level whose points have not come gets them with the next level, as the
+	// training yard pays them (lib/training_outcomes.php).
+	$result = db_query("SELECT acctid,name,race,level,dragonkills,refererawarded FROM " . db_prefix("accounts") . " WHERE referer=? ORDER BY dragonkills,level,acctid",
+		true, array((int)$session['user']['acctid']));
+	$rows = array();
+	while ($row = db_fetch_assoc($result)) {
+		$level = (int)$row['level'];
+		$togo = $least - $level;
+		if ($row['refererawarded']) $line = resurrection_shop_format('Level %s. Your points came', array($level));
+		elseif ($reward <= 0) $line = resurrection_shop_format('Level %s', array($level));
+		elseif ($togo <= 0 || $row['dragonkills'] > 0) $line = resurrection_shop_format('Level %s. Your points come with the next level', array($level));
+		elseif ($togo === 1) $line = resurrection_shop_format('Level %s. 1 level to go', array($level));
+		else $line = resurrection_shop_format('Level %s. %s levels to go', array($level, $togo));
+		$rows[] = resurrection_player_row(array('acctid'=>$row['acctid'], 'name'=>$row['name'], 'race'=>$row['race'], 'line'=>array($line)));
+	}
+	rawoutput(resurrection_shop_head((string)translate_inline("Who Came")));
+	rawoutput($rows === array() ? "<p class='rz-people-note'>" . resurrection_plain_text(translate_inline("Nobody yet.")) . "</p>" : resurrection_player_rows($rows));
 
-	$sql = "SELECT name,level,refererawarded FROM " . db_prefix("accounts") . " WHERE referer={$session['user']['acctid']} ORDER BY dragonkills,level";
-	$result = db_query($sql);
-	$name=translate_inline("Name");
-	$level=translate_inline("Level");
-	$awarded=translate_inline("Awarded?");
-	$yes=translate_inline("`@Yes!`0");
-	$no=translate_inline("`\$No!`0");
-	$none=translate_inline("`iNone`i");
-	output("`n`nAccounts which you referred:`n");
-	rawoutput("<table border='0' cellpadding='3' cellspacing='0'><tr><td>$name</td><td>$level</td><td>$awarded</td></tr>");
-	$number=db_num_rows($result);
-	for ($i=0;$i<$number;$i++){
-		$row = db_fetch_assoc($result);
-		rawoutput("<tr class='".($i%2?"trlight":"trdark")."'><td>");
-		output_notl($row['name']);
-		rawoutput("</td><td>");
-		output_notl($row['level']);
-		rawoutput("</td><td>");
-		output_notl($row['refererawarded']?$yes:$no);
-		rawoutput("</td></tr>");
-	}
-	if (db_num_rows($result)==0){
-		rawoutput("<tr><td colspan='3' align='center'>");
-		output_notl($none);
-		rawoutput("</td></tr>");
-	}
-	rawoutput("</table>",true);
+	// 1.1.2's words about the link; its two lines about the points are the line over the box.
+	$words = array(
+		resurrection_dead_line("How does the site know that I referred a person?`n"),
+		resurrection_dead_line("Easy!  When you tell your friends about this site, give out the following link:`n`n"),
+	);
+	// The link again, where 1.1.2 printed it, a backtick kept as one.
+	$words[] = str_replace('`', '``', $link) . "`n`n";
+	$words[] = resurrection_dead_line("If you do, the site will know that you were the one who sent them here.");
+	rawoutput(resurrection_dead_story($words, 'rz-shop-story rz-story-after'));
 	page_footer();
 }else{
 	// What an invited friend sees (Maintenance task 49): who asked them, the first lines, and the way in. Nothing says a

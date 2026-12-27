@@ -2,6 +2,7 @@
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 require_once __DIR__ . '/player_mutation.php';
 require_once __DIR__ . '/datetime.php';
+require_once __DIR__ . '/mountname.php';
 require_once __DIR__ . '/../src/Game/NewDayState.php';
 require_once __DIR__ . '/../src/Game/BuffState.php';
 require_once __DIR__ . '/../src/Game/CompanionState.php';
@@ -92,6 +93,7 @@ function resurrection_newday_sources(bool $lock = false): array {
     }
     $GLOBALS['module_settings'] = []; $GLOBALS['module_prefs'] = [];
     $mountId = NewDayState::integer($session['user']['hashorse']);
+    $named = $playermount;
     $playermount = [];
     if ($mountId) {
         $mounts = db_query('SELECT * FROM '.db_prefix('mounts').' WHERE mountid=?'.$suffix, true, [$mountId]);
@@ -102,6 +104,9 @@ function resurrection_newday_sources(bool $lock = false): array {
     }
     $mountContext = $playermount;
     if ($mountId) $mountContext['mountbuff'] = \Resurrection\Security\ScalarState::read($playermount['mountbuff']);
+    // The name a module gave the mount as the page began, on the row just read (maintenance task 87): the token above compares
+    // the row as it is stored.
+    $playermount = resurrection_mount_name_kept($playermount, $named);
     return ['settings'=>$material,'modules'=>$modules,'hooks'=>$hooks,'moduleSettings'=>$moduleSettings,'prefs'=>$prefs,'mount'=>$mountContext];
 }
 

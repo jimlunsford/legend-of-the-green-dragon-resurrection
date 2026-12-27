@@ -65,9 +65,11 @@ function resurrection_equipment_offered(array $shop, int $id, int $tier): ?array
 /**
  * The 1.1.2 purchase, on the locked account inside resurrection_player_mutation(): funds count the trade-in;
  * gold, item, item stat, item value and the attack or defense total change together. $price is the value the form's button
- * said (maintenance task 58): an item repriced since is refused, and nothing changes.
+ * said (maintenance task 58): an item repriced since is refused, and nothing changes. The hook boughtweapon or boughtarmor
+ * runs last, in the same transaction, as the stables' boughtmount does (maintenance task 87), and what it prints is kept for
+ * the shop's answer.
  * @param array<string, string> $shop
- * @return array{outcome:string, old?:string, row?:array<string, mixed>}
+ * @return array{outcome:string, old?:string, row?:array<string, mixed>, heard?:string}
  */
 function resurrection_equipment_purchase(array $shop, int $id, string $price): array {
     global $session;
@@ -85,7 +87,13 @@ function resurrection_equipment_purchase(array $shop, int $id, string $price): a
     $session['user'][$shop['itemstat']] = $row[$shop['stat']];
     $session['user'][$shop['total']] += $session['user'][$shop['itemstat']];
     $session['user'][$shop['itemvalue']] = $row['value'];
-    return ['outcome'=>'bought', 'old'=>$old, 'row'=>$row];
+    $args = ['old'=>$old, 'item'=>$row];
+    $heard = resurrection_village_heard(static function () use ($shop, $args): void {
+        // Named as each shop's hook is, so that a reader, and the module guide's test, finds them.
+        if ($shop['kind'] === 'weapon') modulehook('boughtweapon', $args);
+        else modulehook('boughtarmor', $args);
+    });
+    return ['outcome'=>'bought', 'old'=>$old, 'row'=>$row, 'heard'=>$heard];
 }
 
 /**
@@ -284,7 +292,7 @@ function resurrection_equipment_press(array $shop, array $texts, array $schemas,
         elseif ($change < 0) $more = resurrection_shop_format($gained . ', %s less', [resurrection_shop_number(-$change)]);
         else $more = translate_inline($gained . ', no change');
         resurrection_shop_answer((string)\Resurrection\Compatibility\LegacySprintf::format((string)translate_inline('Your New %s'), [$name]), [$words],
-            [[$shop['item'], resurrection_shop_number($purchase['row'][$shop['stat']]), $more]]);
+            [[$shop['item'], resurrection_shop_number($purchase['row'][$shop['stat']]), $more]], false, '', $purchase['heard'] ?? '');
     }
     $tier = resurrection_equipment_tier($shop, (int)$session['user']['dragonkills']);
     resurrection_equipment_listing($shop, $tier, resurrection_equipment_rows($shop, $tier));

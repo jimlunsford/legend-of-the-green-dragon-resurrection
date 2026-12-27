@@ -1022,6 +1022,31 @@ function getcharstat_value($section,$title){
 }
 
 /**
+ * A name as the character panel shows it (maintenance task 86): a weapon's, an armor's, an animal's, a buff's, a
+ * companion's, the race or the home city, shown the way the talk shows one (resurrection_comment_markup()), so that its
+ * color codes work, what it opens is closed at its end, and every character shows as typed. The layout codes (`c, `>,
+ * `< and `H) are closed here too. Braces are kept from page_footer(), which takes out what is left between a pair of
+ * them. The answer holds no backtick, so printing it again changes nothing.
+ *
+ * @param mixed $name text with color codes
+ */
+function resurrection_charpanel_name($name): string {
+	require_once __DIR__ . '/commentary.php';
+	$html = resurrection_comment_markup((string)$name);
+	foreach (array('span', 'div') as $tag) {
+		$html .= str_repeat("</$tag>", max(0, substr_count($html, "<$tag") - substr_count($html, "</$tag>")));
+	}
+	// An "&" before a space is left as it was: it shows the same, and the shipped bows keep their bytes.
+	$html = preg_replace('/&amp;(?=\s)/', '&', $html);
+	return str_replace(array('{', '}'), array('&#123;', '&#125;'), $html);
+}
+
+/** The words of a shown row, to find a picture by (maintenance task 86). */
+function resurrection_charpanel_plain($row): string {
+	return html_entity_decode(strip_tags((string)$row), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+/**
  * Returns the current character stats or (if the character isn't logged in) the currently online players
  * Hooks provided:
  *		charstats
@@ -1065,6 +1090,11 @@ function charstats(){
 				} else { //in case it's a string
 					$val['name']=translate_inline($val['name']);
 				}
+				// Crazy Audrey's module stores its buff's name already written for a page (modules/crazyaudrey.php); read
+				// it back as the host typed it, as the module's own page does.
+				if ($val['schema'] === 'module-crazyaudrey') $val['name'] = html_entity_decode($val['name'], ENT_QUOTES, 'UTF-8');
+				// The name as the panel shows one (maintenance task 86).
+				$val['name'] = resurrection_charpanel_name($val['name']);
 				if ($val['rounds']>=0){
 					// We're about to sprintf, so, let's makes sure that
 					// `% is handled.
@@ -1117,12 +1147,13 @@ function charstats(){
 		}
 		addcharstat("Spirits", translate_inline("`b".$spirits[(int)$u['spirits']]."`b"));
 		if ($u['race'] != RACE_UNKNOWN) {
-			addcharstat("Race", translate_inline($u['race'],"race"));
+			addcharstat("Race", resurrection_charpanel_name(translate_inline($u['race'],"race")));
 		}else {
-			addcharstat("Race", translate_inline(RACE_UNKNOWN,"race"));
+			addcharstat("Race", resurrection_charpanel_name(translate_inline(RACE_UNKNOWN,"race")));
 		}
 		if (count($companions)>0) {
 			addcharstat("Companions");
+			$labelled = array();
 			foreach ($companions as $name=>$companion) {
 				if ($companion['hitpoints'] > 0 ||(isset($companion['cannotdie']) && $companion['cannotdie'] == true)) {
 					if ($companion['hitpoints']<0) {
@@ -1138,7 +1169,15 @@ function charstats(){
 					} else {
 						$suspcode = "";
 					}
-					addcharstat($companion['name'], $color.($companion['hitpoints'])."`7/`&".($companion['maxhitpoints'])."$suspcode`0");
+					// The row's label is the name as the panel shows it (maintenance task 86), so a host's translation
+					// of it, which the panel looked up as it drew the row until then, is looked up here.
+					$written = "`&".$companion['name']."`0";
+					$translated = translate_inline($written);
+					$label = resurrection_charpanel_name($translated === $written ? $companion['name'] : $translated);
+					// Two names that show alike keep a row each.
+					while (isset($labelled[$label]) && $labelled[$label] !== (string)$companion['name']) $label .= " ";
+					$labelled[$label] = (string)$companion['name'];
+					addcharstat($label, $color.($companion['hitpoints'])."`7/`&".($companion['maxhitpoints'])."$suspcode`0");
 				}
 			}
 		}
@@ -1151,10 +1190,10 @@ function charstats(){
 		addcharstat("Gems", $u['gems'].check_temp_stat("gems",1));
 		addcharstat("Experience", $u['experience'].check_temp_stat("experience",1));
 		addcharstat("Equipment Info");
-		addcharstat("Weapon", $u['weapon']);
-		addcharstat("Armor", $u['armor']);
+		addcharstat("Weapon", resurrection_charpanel_name($u['weapon']));
+		addcharstat("Armor", resurrection_charpanel_name($u['armor']));
 		if ($u['hashorse'])
-			addcharstat("Creature", $playermount['mountname'] . "`0");
+			addcharstat("Creature", resurrection_charpanel_name($playermount['mountname']));
 
 		// The new template's panel (Phase 5 task 7) renders from the numbers; it needs the rows as charstats() set
 		// them, to tell the rows a module added or changed from its own.
@@ -1702,7 +1741,7 @@ function resurrection_charpanel_changed($standard, $section, $label){
  * @return string
  */
 function resurrection_charpanel($standard, $buffs, $spirits, $modded){
-	global $session, $playermount, $charstat_info;
+	global $session, $charstat_info;
 	require_once __DIR__ . '/experience.php';
 	require_once __DIR__ . '/sanitize.php';
 	require_once __DIR__ . '/../src/Ui/Art.php';
@@ -1713,7 +1752,14 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 
 	// The header card: portrait, name, and level, race and specialty.
 	list($race, $racename) = resurrection_charpanel_race((string)($u['race'] ?? ''));
-	if (($v = $changed("Vital Info", "Race")) !== null) $racename = $v;
+	// The portrait is found by the race's plain word; the panel shows it as it shows a name (maintenance task 86).
+	$raceword = $racename;
+	// The subtitle is one line of text: a centering or floating code in the name has no box of its own there.
+	$racename = preg_replace('#</?div\b[^>]*>#', '', resurrection_charpanel_name($racename));
+	if (($v = $changed("Vital Info", "Race")) !== null) {
+		$racename = $v;
+		$raceword = resurrection_charpanel_plain($v);
+	}
 	$level = $u['level'].check_temp_stat("level",1);
 	if (($v = $changed("Vital Info", "Level")) !== null) $level = $v;
 	$subtitle = sprintf(translate_inline("Level %s %s"), $level, $racename);
@@ -1732,13 +1778,14 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 	$portrait = "";
 	// The one they show, bought or their race's (Maintenance task 57; the race's alone until then).
 	$art = resurrection_player_portrait();
-	$raceart = \Resurrection\Ui\Art::portrait($race, trim(full_sanitize($racename)));
+	$raceart = \Resurrection\Ui\Art::portrait($race, trim(full_sanitize($raceword)));
 	// Their race's says the race as this panel does, a module's word for it too.
 	if ($art === null || ($raceart !== null && $raceart['src'] === $art['src'])) $art = $raceart;
 	if ($art !== null) {
 		$portrait = templatereplace("statportrait", array(
 			"src"=>htmlspecialchars($art['src'], ENT_QUOTES, "UTF-8"),
-			"alt"=>htmlspecialchars($art['alt'], ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8"),
+			// Braces kept from page_footer(), as resurrection_charpanel_name() keeps a name's.
+			"alt"=>str_replace(array('{', '}'), array('&#123;', '&#125;'), htmlspecialchars($art['alt'], ENT_QUOTES|ENT_SUBSTITUTE, "UTF-8")),
 			"width"=>(string)$art['width'],
 			"height"=>(string)$art['height'],
 		));
@@ -1819,13 +1866,14 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 	}
 	$str .= templatereplace("stattiles", array("tiles"=>$tilestr));
 
-	// The equipment rows, and any row a module added to Equipment Info.
-	$equipment = array(array("Weapon", "Weapon", $u['weapon']), array("Armor", "Armor", $u['armor']));
-	if ($u['hashorse']) $equipment[] = array("Creature", "Mount", ($playermount['mountname'] ?? '')."`0");
+	// The equipment rows, and any row a module added to Equipment Info. Each as its row has it: charstats()'s, or what a
+	// module made of it (maintenance task 86; until then the account was read again here).
+	$equipment = array(array("Weapon", "Weapon"), array("Armor", "Armor"));
+	if ($u['hashorse']) $equipment[] = array("Creature", "Mount");
 	$rows = "";
 	foreach ($equipment as $item) {
-		list($row, $label, $value) = $item;
-		if (($v = $changed("Equipment Info", $row)) !== null) $value = $v;
+		list($row, $label) = $item;
+		$value = (string)($charstat_info["Equipment Info"][$row] ?? '');
 		$rows .= templatereplace("equiprow", array("icon"=>resurrection_icon_html($label), "label"=>translate_inline($label), "value"=>$value."`0"));
 	}
 	foreach (resurrection_charpanel_extras($standard, "Equipment Info") as $label=>$value) {
@@ -1858,7 +1906,12 @@ function resurrection_charpanel($standard, $buffs, $spirits, $modded){
 				$shown = "`^$value`0";
 				// A companion's hitpoints stay on one line, "172/180"; a long name wraps beside them (Maintenance task 47).
 				if ($section === "Companions" && ($standard[$section][$label] ?? null) === $value) $shown = "<span class='rz-numbers'>$shown</span>";
-				$str .= $head.templatereplace("statrow", array("title"=>resurrection_icon_html($label).translate_inline("`&$label`0"), "value"=>$shown));
+				// A companion's label is shown already (maintenance task 86): translated in charstats(), and its icon found
+				// by its plain text.
+				$companion = $section === "Companions" && array_key_exists($label, $standard[$section] ?? array());
+				$title = $companion ? resurrection_icon_html(resurrection_charpanel_plain($label))."`&$label`0"
+					: resurrection_icon_html($label).translate_inline("`&$label`0");
+				$str .= $head.templatereplace("statrow", array("title"=>$title, "value"=>$shown));
 				$head = "";
 			}
 		}

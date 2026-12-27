@@ -6557,10 +6557,13 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             purse=lambda:tuple(q('SELECT gold,gems FROM accounts WHERE acctid=?',[player])[0].values())
             clan_named=lambda name:q('SELECT clanid FROM clans WHERE clanname=?',[name])
             new='clan.php?op=new&apply=1'
-            def new_form(): return self._security_fields(request('clan.php?op=new')[1],new)
+            # Maintenance task 68: the form's address ends in the reason's id, which only a refused page has.
+            def new_form(): return self._security_fields(request('clan.php?op=new')[1],new+'#rz-clan-why')
             # Invalid, duplicate and unfunded applications create nothing and take nothing.
             for clanname,clanshort,text in [('Bad Hall 9','BAD','consist only of letters'),('Ab','AB','at least 5'),('Fine Hall','A','at least 2'),('Alpha Hall','ALPHB','is already taken'),('Other Hall','ALPHA','is already taken')]:
-                status,body=request(new,{**new_form(),'clanname':clanname,'clanshort':clanshort});self.assertEqual(200,status);self.assertIn(text,html.unescape(body),clanname)
+                # Maintenance task 68: a refused name is the page at 400, what was typed still in its boxes.
+                status,body=request(new,{**new_form(),'clanname':clanname,'clanshort':clanshort});self.assertEqual(400,status);self.assertIn(text,html.unescape(body),clanname)
+                self.assertIn(f'name="clanname" value="{html.escape(clanname)}"',body,clanname);self.assertIn(f'name="clanshort" value="{clanshort}"',body,clanname)
             self.assertEqual(403,request(new,{'clanname':'Gamma Hall','clanshort':'GAMMA'})[0]);self.assertEqual(400,request(new,{**new_form(),'clanname[]':'x','clanshort':'GAMMA'})[0])
             # Without the fee the registrar offers no form (1.1.2), and a form from a richer moment is stale.
             fields=new_form();q('UPDATE accounts SET gold=50 WHERE acctid=?',[player])
@@ -6581,6 +6584,9 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             hopeful=f['target']('ClanHopeful',mine,0,2)
             self.assertEqual(200,request('clan.php?op=withdraw')[0]);self.assertEqual((str(mine),'31',False),member(player))
             fields=self._security_fields(request('clan.php?op=withdrawconfirm')[1],'clan.php?op=withdraw')
+            # Maintenance task 68: the question's answer is what leaves; a POST without it only asks again.
+            status,body=request('clan.php?op=withdraw',fields);self.assertEqual(200,status);self.assertIn('Are you sure you want to withdraw from your clan?',body)
+            self.assertEqual((str(mine),'31',False),member(player));fields={**self._security_fields(body,'clan.php?op=withdraw'),'confirmed':'1'}
             status,body=request('clan.php?op=withdraw',fields);self.assertEqual(200,status);self.assertIn('it has been deleted',body)
             self.assertEqual([],clan_named("O'Brien Hall"));self.assertEqual(('0','0',True),member(player));self.assertEqual(('0','0',True),member(hopeful))
             self.assertNotEqual(500,request('clan.php?op=withdraw',fields)[0]);self.assertEqual(('0','0',True),member(player));self.assertEqual([],clan_named("O'Brien Hall"))
@@ -6602,7 +6608,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             # Sole-leader withdrawal promotes the highest-ranking, then oldest, member and notifies officers.
             senior=f['target']('ClanSenior',a,10,30);f['target']('ClanJunior',a,10,1)
             place(player,a,30,40);place(off,a,0,7);f['login']()
-            fields=self._security_fields(request('clan.php?op=withdrawconfirm')[1],'clan.php?op=withdraw')
+            fields={**self._security_fields(request('clan.php?op=withdrawconfirm')[1],'clan.php?op=withdraw'),'confirmed':'1'}
             status,body=request('clan.php?op=withdraw',fields);self.assertEqual(200,status);self.assertIn('Promoting',body)
             self.assertEqual('30',member(senior)[1]);self.assertEqual(('0','0',True),member(player))
             self.assertEqual(1,f['notices'](senior,['`$Clan Withdraw: `&%s`0',"Clan O'Reilly 雪"]))
@@ -6646,7 +6652,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             a=f['clan']('Alpha Hall','ALPHA');b=f['clan']('Beta Hall','BETA');f['target']('ClanLeaderA',a,30,9);f['target']('ClanLeaderB',b,30,8)
             text=lambda clan:tuple(q('SELECT clanmotd,clandesc,motdauthor,descauthor,customsay FROM clans WHERE clanid=?',[clan])[0].values())
             url='clan.php?op=motd';fresh=text(a);other=text(b);self.assertEqual((None,None,'0','0'),fresh[:4])
-            form=lambda:self._security_fields(request(url)[1],url)
+            # Maintenance task 68: the form's address ends in the reason's id, which only a refused page has.
+            form=lambda:self._security_fields(request(url)[1],url+'#rz-clan-why')
             motd="MoTD O'Reilly \\ 雪 <b>bold</b> `^gold";desc="Desc O'Hara \\\\ 雪 <img src=x onerror=alert(1)>\nline two";say="O'R \\ 雪<q>x"
             # Anonymous visitors, players in no clan and plain members change nothing.
             anonymous=self._security_client(login=None)
@@ -6667,7 +6674,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
                 self.assertEqual(400,request(url,{**fields,**bad})[0],bad)
             self.assertEqual(fresh,text(a))
             status,body=request(url,{**fields,'clanmotd':motd,'clandesc':desc});self.assertEqual(200,status)
-            self.assertIn('Updating MoTD',body);self.assertIn('Updating description',body)
+            self.assertIn("The clan&#039;s words are saved.",body)
             self.assertEqual((motd,desc,str(player),str(player),fresh[4]),text(a));self.assertEqual(other,text(b))
             # Replayed and stale forms write nothing.
             self.assertEqual(409,request(url,{**fields,'clanmotd':'Replayed'})[0]);self.assertEqual(motd,text(a)[0])
@@ -6678,9 +6685,14 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             for page in ['clan.php',url]:
                 status,body=request(page);self.assertEqual(200,status)
                 for raw in ['<img src=x','<b>bold']: self.assertNotIn(raw,body,page)
-                self.assertIn("O'Hara \\\\ 雪",html.unescape(body),page);self.assertIn("by Clan O'Reilly 雪",html.unescape(body),page)
-            # The historical 4096-character limits hold on the server, by characters.
-            self.assertEqual(200,request(url,{**form(),'clanmotd':'é'*5000,'clandesc':'雪'*4097})[0]);self.assertEqual(('é'*4096,'雪'*4096),text(a)[:2])
+                self.assertIn("O'Hara \\\\ 雪",html.unescape(body),page)
+                # Maintenance task 68: the hall names who wrote it; the words page says so under each box.
+                self.assertIn("Clan O'Reilly 雪</p>" if page=='clan.php' else "Last written by Clan O'Reilly 雪.",html.unescape(body),page)
+            # The historical 4096-character limits hold on the server, by characters: since maintenance task 68 a longer
+            # text is refused whole at 400, where 1.1.2 cut it off without a word, and exactly 4096 fit.
+            before=text(a);status,body=request(url,{**form(),'clanmotd':'é'*5000,'clandesc':'雪'*4097});self.assertEqual(400,status);self.assertEqual(before,text(a))
+            self.assertIn("That&#039;s 5,000 letters, and 4,096 fit.",body);self.assertIn('é'*5000,html.unescape(body))
+            self.assertEqual(200,request(url,{**form(),'clanmotd':'é'*4096,'clandesc':'雪'*4096})[0]);self.assertEqual(('é'*4096,'雪'*4096),text(a)[:2])
             # Another clan's officer: a form from clan A cannot write once the player is in clan B, and B's form writes only B.
             fields=form();place(player,b,20)
             self.assertEqual(409,request(url,{**fields,'clanmotd':'Cross clan'})[0]);self.assertEqual('é'*4096,text(a)[0]);self.assertEqual(other,text(b))
@@ -6690,7 +6702,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             status,body=request(url);self.assertTrue(has(body,'customsay'));self.assertNotIn('<q>',body);self.assertIn('"x\'><q>',html.unescape(body))
             fields=form()
             for bad in [{'customsay':'a\nb'},{'customsay':'a\x00b'}]: self.assertEqual(400,request(url,{**fields,**bad})[0],bad)
-            status,body=request(url,{**fields,'customsay':say});self.assertEqual(200,status);self.assertIn('Updating custom say line',body);self.assertEqual(say,text(a)[4])
+            status,body=request(url,{**fields,'customsay':say});self.assertEqual(200,status);self.assertIn("The clan&#039;s words are saved.",body);self.assertEqual(say,text(a)[4])
             self.assertEqual(200,request(url,{**form(),'customsay':'é'*20})[0]);self.assertEqual('é'*15,text(a)[4])
             self.assertEqual(200,request(url,{**form(),'customsay':say})[0]);self.assertEqual(say,text(a)[4])
             status,body=request('clan.php');self.assertEqual(200,status);self.assertNotIn('<q>',body)
@@ -6724,9 +6736,9 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             def role(bits): q('UPDATE accounts SET superuser=? WHERE acctid=?',[bits,player]);f['login']()
             form=lambda:self._security_fields(request(url)[1],url)
             # The public view of a new clan (NULL description) renders without moderator controls; detail must be a clan id.
-            # Maintenance task 22: the membership line writes the short name as the title does, <ALPHA> (1.1.2: "< ALPHA >").
+            # Maintenance task 68: the clan's name is its title and the short name leads its line.
             place(player,b,10);role(0)
-            status,body=request(url);self.assertEqual(200,status,body[:1500]);self.assertIn('current clan membership of Alpha Hall <ALPHA>:',html.unescape(body))
+            status,body=request(url);self.assertEqual(200,status,body[:1500]);self.assertIn('<h1 class="rz-title">Alpha Hall</h1>',body);self.assertIn('<p class="rz-lead"><b>ALPHA</b>. 1 member, no dragon kills in all.</p>',body)
             self.assertFalse(has(body,'clanname'))
             for bad,code in [(urllib.parse.quote(f'{a} OR 1=1'),400),('999999',404)]: self.assertEqual(code,request('clan.php?detail='+bad)[0],bad)
             # Only SU_EDIT_COMMENTS moderates.
@@ -6759,8 +6771,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertTrue(has(request(url)[1],'unblock'))
             place(player,a,20);role(0);motd='clan.php?op=motd'
             status,body=request(motd);self.assertEqual(200,status,body[:1500]);self.assertIn('Your clan has been blocked from posting a description.',body);self.assertFalse(has(body,'clandesc'))
-            self.assertEqual(400,request(motd,{**self._security_fields(body,motd),'clanmotd':'News','clandesc':'Sneaky'})[0]);self.assertEqual(blocked,row())
-            self.assertEqual(200,request(motd,{**self._security_fields(request(motd)[1],motd),'clanmotd':'News'})[0]);self.assertEqual(blocked,row())
+            self.assertEqual(400,request(motd,{**self._security_fields(body,motd+'#rz-clan-why'),'clanmotd':'News','clandesc':'Sneaky'})[0]);self.assertEqual(blocked,row())
+            self.assertEqual(200,request(motd,{**self._security_fields(request(motd)[1],motd+'#rz-clan-why'),'clanmotd':'News'})[0]);self.assertEqual(blocked,row())
             role(16);status,body=request(url,{**form(),'clanname':"O'Brien-Hall",'clanshort':'OBH','unblock':'Save & UNblock public description'});self.assertEqual(200,status)
             self.assertIn('UNblocking public description',body);self.assertEqual(("O'Brien-Hall",'OBH','','0'),row())
             # The public description stays escaped.
@@ -7332,7 +7344,9 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             q('UPDATE accounts SET level=11 WHERE acctid=?',[f['player']]);self.assertEqual(409,request(pay,data)[0])
             setup(gold=1000);self.assertEqual(before,state())
             setup(gold=199);mine=state()
-            status,body=request(pay,form());self.assertEqual(200,status,body[:2000]);self.assertIn("they ain't cheap",html.unescape(body));self.assertEqual(mine,state())
+            status,body=request(pay);self.assertEqual(200,status,body[:2000]);self.assertIn("they ain't cheap",html.unescape(body));self.assertNotIn(pay,forms(body));self.assertEqual(mine,state())
+            setup(gold=1000);data=form();setup(gold=199);mine=state()
+            status,body=request(pay,data);self.assertEqual(409,status,body[:2000]);self.assertIn("they ain't cheap",html.unescape(body));self.assertNotIn(pay,forms(body));self.assertEqual(mine,state())
             self.assertEqual(403,request(talk)[0])
             setup(gold=1000);data=form()
             with f['failing']('gold <> 800'):
@@ -9983,7 +9997,7 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
                         def as_member(url,data=None,client=mc):
                             q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[s['day'],member]);self._security_allow(member,url);return client(url,data)
                         status,body=as_member('clan.php?op=withdrawconfirm');self.assertEqual(200,status,body[:2000])
-                        withdraw=self._security_fields(body,'clan.php?op=withdraw')
+                        withdraw={**self._security_fields(body,'clan.php?op=withdraw'),'confirmed':'1'}
                         status,body=request('user.php?q='+f'RaceFixtureLead{suffix}');self.assertEqual(200,status,body[:2000])
                         # The answer to the delete's question (maintenance task 20), posted with the list's fields.
                         delete=f'user.php?op=del&userid={lead}';fields={**self._security_fields(body,delete),'confirmed':'1'}
@@ -10714,12 +10728,14 @@ function MODULE_run() {
             self.assertIn('You have earned 100 points and have 100 points available to spend',self._shown(lodge))
             status,path,points=b.follow(lodge,'lodge.php?op=points'); self.assertEqual(200,status,points[:1500])
             shown=self._shown(points)
-            for text in ["Contributor points are granted by this server's staff.",'But what are points," you ask?',
+            # Maintenance task 66: the grant is the staff's row, and what points buy stands under its heading.
+            for text in ['From the Staff','They give points when they see fit.','But what are points," you ask?',
                          "Even one contributor point will gain you a membership card to the Hunter's Lodge, an area reserved exclusively for contributors.",
                          'There is another way that you can obtain points: by referring other people to our site!',
                          'You can also gain contributor points for contributing in other ways that the administration may specify.',
-                         'Purchases that are currently available:','A lantern costs 25 points.']:
+                         'You have 100 points to spend.','How to Get Points','25 points when someone you invited reaches level 4.','What Points Buy','A lantern costs 25 points.']:
                 self.assertIn(text,shown)
+            self.assertNotIn("There's nothing to buy with points here yet.",shown)
             content=self._shown(re.search(r'<div class="rz-card rz-content" id="rz-content">(.*?)</main>',points,re.S).group(1))
             self.assertNotIn('$',content)
             for page in [lodge,points]:
@@ -12969,8 +12985,8 @@ function MODULE_run() {
                     _,page,_=f['follow'](village(body),shop)
                     status,body=f['post'](shop+'?op=buy&id=1',self._security_fields(page,shop+'?op=buy&id=1'))
                     body=self._one_way_out(f,status,body,500,title,'Nothing was changed. Return to the shop and try again.',shop,title)
-                _,gypsy,_=f['follow'](village(body),'gypsy.php'); _,pay,_=f['follow'](gypsy,'gypsy.php?op=pay')
-                status,body=f['post']('gypsy.php?op=pay',self._security_fields(pay,'gypsy.php?op=pay'))
+                _,gypsy,_=f['follow'](village(body),'gypsy.php')
+                status,body=f['post']('gypsy.php?op=pay',self._security_fields(gypsy,'gypsy.php?op=pay'))
                 body=self._one_way_out(f,status,body,500,'Ze Gypsy Tent','Nothing was changed. Return to the gypsy and try again.','gypsy.php','Ze Gypsy Tent')
                 _,forest,_=f['follow'](village(body),'forest.php'); _,healer,_=f['follow'](forest,'healer.php')
                 # The potions are buttons on the healer's page since maintenance task 54.
@@ -13048,20 +13064,21 @@ function MODULE_run() {
                 before=f['account'](*columns)
                 _,village,_=f['sign_in']()
                 # The clan list: the first clan is gone (disbanded elsewhere) before the player opens it.
-                _,halls,_=f['follow'](village,'clan.php'); _,listing,_=f['follow'](halls,'clan.php?op=list')
+                _,halls,_=f['follow'](village,'clan.php'); _,second,_=f['follow'](halls,f'clan.php?detail={clans[1]}'); _,listing,_=f['follow'](second,'clan.php?op=list')
                 detail=next(link for link in f['links'](listing) if link.startswith(f'clan.php?detail={clans[0]}'))
                 self.query('UPDATE accounts SET clanid=0,clanrank=0 WHERE acctid=?',[others[0]]); self.query('DELETE FROM clans WHERE clanid=?',[clans[0]])
                 status,_,body=f['request'](detail)
-                body=self._one_way_out(f,status,body,404,'Clan Halls','No such clan.','clan.php?op=list','Clan Listing')
+                body=self._one_way_out(f,status,body,404,'Clan Halls','No such clan.','clan.php?op=list','The Clans')
                 # The applications: the second clan stops taking them (its last member leaves) before the player asks.
                 _,halls,_=f['get'](next(link for link in f['navs'](body) if re.fullmatch(r'clan\.php(\?c=[0-9a-z-]+)?',link)))
-                _,apply,_=f['follow'](halls,'clan.php?op=apply')
-                link=next(link for link in f['links'](apply) if link.startswith(f'clan.php?op=apply&to={clans[1]}'))
+                link=next(html.unescape(action) for action in re.findall(r'<form method="POST" action="([^"]+)"',halls) if html.unescape(action)==f'clan.php?op=apply&to={clans[1]}')
                 self.query('UPDATE accounts SET clanid=0,clanrank=0 WHERE acctid=?',[others[1]])
                 status,_,body=f['request'](link)
-                body=self._one_way_out(f,status,body,409,'Clan Halls','That clan is not accepting your application.','clan.php?op=list','Clan Listing')
+                body=self._one_way_out(f,status,body,409,'Clan Halls','That clan is not accepting your application.','clan.php?op=list','The Clans')
                 # The fields: the database refuses the attack.
-                _,fields,_=f['follow'](body,'village.php'); _,fields,_=f['follow'](fields,'pvp.php')
+                # Maintenance task 68: the list's way out is the clan halls, whose way out is the village.
+                _,halls,_=f['get'](next(link for link in f['navs'](body) if re.fullmatch(r'clan\.php(\?c=[0-9a-z-]+)?',link)))
+                _,fields,_=f['follow'](halls,'village.php'); _,fields,_=f['follow'](fields,'pvp.php')
                 # Attack stands on the list itself since maintenance task 57 (on a page of its own until then).
                 action=f'pvp.php?act=attack&name={others[0]}'
                 with self._refused_write('ClanPvpRefusals','playerfights',10):
@@ -13745,8 +13762,9 @@ function MODULE_run() {
         """Maintenance task 26: Deimos' Haberdashery (modules/haberdasher.php), the first module admitted from the archive,
         on the game's own pages. Buying and upgrading are POSTs with the form token and a one-use action token: 2.6 bought
         on op=bought with the amount in the request, so the same request bought again. A replay, a missing form token, an
-        amount that is not a whole number and a refusal change nothing; the customer list fits a phone (rz-fit, no grid
-        colour of its own) and pages; the shop's link is on Market Street in the capital. The PHPUnit tests
+        amount that is not a whole number and a refusal change nothing; the customer list's rows are every list of players'
+        (maintenance task 66; until then a fitted table) and it pages; the shop's link is on Market Street in the capital.
+        Since maintenance task 66 one page holds the box, so each page's form is the one the hat calls for. The PHPUnit tests
         (ModuleCertificationTest, testHaberdasher*) hold the purchase's rules and its one transaction."""
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         admin=self.query('SELECT acctid FROM accounts WHERE login=?',['FixtureAdmin'])[0]['acctid']
@@ -13788,8 +13806,8 @@ function MODULE_run() {
             # The buy page's form: a labelled gold box, the form token and an action token.
             body=page('buy')
             self.assertIn('Hats start at 1000 gold, for the basic model.',text(body))
-            box=re.search(r"<input name='amount' id='([^']+)' inputmode='numeric'>",body)
-            self.assertIsNotNone(box,body[-2500:]); self.assertRegex(body,r'<label for=["\']'+re.escape(box.group(1))+r'["\']')
+            box=re.search(r'<input id="([^"]+)" name="amount" type="text" inputmode="numeric" autocomplete="off" maxlength="20" value="1000">',body)
+            self.assertIsNotNone(box,body[-2500:]); self.assertRegex(body,r'<label for="'+re.escape(box.group(1))+r'">')
             # No form token: refused before the module runs. Not a whole number from 1: refused, the token spent.
             fields=self._security_fields(body,'runmodule.php?module=haberdasher&op=bought'); before=state()
             self.assertEqual(403,call('runmodule.php?module=haberdasher&op=bought',{'action_token':fields['action_token'],'amount':'1000'})[0])
@@ -13804,7 +13822,12 @@ function MODULE_run() {
             self.assertIn('You pay Deimos his 2000 gold and are now the proud owner of a size 8 hat.',text(body))
             bought=state(); self.assertEqual(('3000',[{'setting':'hatgold','value':'2000'},{'setting':'hatsize','value':'8'}],str(int(before[2])+1)),bought)
             _,body=post('buy','2000',409,fields); self.assertEqual(bought,state(),'a replay buys nothing')
-            _,body=post('buy','1000',409); self.assertIn('You did not buy a hat: you already have one. Nothing was changed.',text(body))
+            # A buy form from before the hat: drawn without one, sent once the player has it.
+            def hat(worth,size):
+                for key,value in [('hatgold',worth),('hatsize',size)]:
+                    self.query("UPDATE module_userprefs SET value=? WHERE modulename='haberdasher' AND setting=? AND userid=?",[value,key,player])
+            hat('0','0'); stale=self._security_fields(page('buy'),'runmodule.php?module=haberdasher&op=bought'); hat('2000','8')
+            _,body=post('buy','1000',409,stale); self.assertIn('You did not buy a hat: you already have one. Nothing was changed.',text(body))
             self.assertEqual(bought,state())
             # The upgrade page shows the hat and stores nothing; below the improve percent is told in the story.
             self.assertIn('Your size 8 hat is worth 2000 gold so far.',text(page('upgrade')))
@@ -13813,18 +13836,23 @@ function MODULE_run() {
             self.assertIn('You now have a size 12 hat, worth 3000 gold!',text(body))
             upgraded=state(); self.assertEqual(('2000',[{'setting':'hatgold','value':'3000'},{'setting':'hatsize','value':'12'}],str(int(bought[2])+1)),upgraded)
             _,body=post('upgrade','1000',409,fields); self.assertEqual(upgraded,state(),'a replay upgrades nothing')
-            # The customer list: biggest first, one to a page here, fitting a phone, with its page links.
+            # The customer list: biggest first, one to a page here, its rows as every list of players has them.
             self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('haberdasher','hatsize',?,'3')",[admin])
             self.query("UPDATE module_settings SET value='1' WHERE modulename='haberdasher' AND setting='perpage'")
             def listed(body):
-                part=body[body.index('rz-grid rz-fit'):]; return part[:part.index('</table>')]
+                part=body[body.index('<ol class="rz-people"'):]; return part[:part.index('</ol>')]
+            def rows(part):
+                return [(re.search(r'<span class="rz-rank">(\d+)</span>',row).group(1),re.search(r'<small><span>(.*?)</span></small>',row).group(1),'rz-who-me' in row) for row in re.findall(r'<li class="rz-who.*?</li>',part,re.S)]
+            def pages(body):
+                part=re.findall(r'<ul class="rz-also rz-people-links">(.*?)</ul>',body,re.S)[-1]
+                return [(text(item).strip(),re.sub(r'&c=[0-9-]+$','',html.unescape(''.join(re.findall(r'href="([^"]+)"',item))))) for item in re.findall(r'<li[^>]*>(.*?)</li>',part,re.S)]
             body=page('listing')
-            self.assertIn("<table border='0' cellpadding='2' cellspacing='1' align='center' class='rz-grid rz-fit'>",body)
-            self.assertNotRegex(listed(body),r'(?i)bgcolor=|style=')
-            self.assertIn('trhilight',listed(body)); self.assertEqual('1. 12',text(listed(body)).split('Race')[1].strip()[:5])
-            for number in ['1','2']: self.assertIn('runmodule.php?module=haberdasher&amp;op=listing&amp;page='+number,body)
+            self.assertNotIn('<table',listed(body)); self.assertNotRegex(listed(body),r'(?i)bgcolor=|style=')
+            self.assertEqual([('1','Size 12',True)],rows(listed(body)))
+            self.assertEqual([('Page 1 of 2',''),('Next 1','runmodule.php?module=haberdasher&op=listing&page=2')],pages(body))
             second=page('listing&page=2')
-            self.assertNotIn('trhilight',listed(second)); self.assertEqual('2. 3',text(listed(second)).split('Race')[1].strip()[:4])
+            self.assertEqual([('2','Size 3',False)],rows(listed(second)))
+            self.assertEqual([('Previous 1','runmodule.php?module=haberdasher&op=listing&page=1'),('Page 2 of 2','')],pages(second))
             self.assertEqual(listed(second),listed(page('listing&page=99')),'a page past the last shows the last')
             for bad in ['0','-1','x','2.5']:
                 url='runmodule.php?module=haberdasher&op=listing&page='+bad; before=state()
@@ -13849,9 +13877,9 @@ function MODULE_run() {
         """Maintenance task 31: Thornquill's Gallery (modules/gallery.php), the first module Phoenix 2:33 LLC built for the
         game, on the game's own pages. Its link is on Market Street in the capital with a hotkey (y) no other link there
         uses. Buying a title or a portrait and hanging one are POSTs with the form token and a one-use action token: a
-        replay, a missing form token and a refusal change nothing. A locked portrait is an empty frame, no picture and no
-        name; the wall and the rolls fit a phone, with no inline style or script; the portrait bought is the one the
-        player's panel shows. The PHPUnit tests (ModuleCertificationTest, testGallery*) hold the prices, the unlocks, the
+        replay, a missing form token and a refusal change nothing. A locked portrait is an empty outline, no picture and no
+        name; the wall and the rolls have no inline style or script; the portrait bought is the one the player's panel
+        shows. Maintenance task 67 gave the pages their frames, rows and answers, and leaving its own redirect. The PHPUnit tests (ModuleCertificationTest, testGallery*) hold the prices, the unlocks, the
         settings' bounds and the one transaction.
         Maintenance task 32 adds the profile page (_gallery_profile_checks): the bio's honors, motto and links, the player's
         editing page and its save, and the staff's Profiles page with Block, Unblock and Clear."""
@@ -13874,8 +13902,8 @@ function MODULE_run() {
             return body
         def form(body,action,fields):
             """The first form on the page that posts to action and carries the given hidden fields."""
-            for url,part in re.findall(r"<form\b[^>]*action='([^']+)'[^>]*>(.*?)</form>",body,re.S):
-                if html.unescape(url)==action and all(f"name='{k}' value='{v}'" in part for k,v in fields.items()):
+            for url,part in re.findall(r'<form\b[^>]*action="([^"]+)"[^>]*>(.*?)</form>',body,re.S):
+                if html.unescape(url)==action and all(f'name="{k}" value="{v}"' in part for k,v in fields.items()):
                     return {**self._security_fields(part),**fields}
             self.fail(action+' '+repr(fields)+' '+body[-2500:])
         def post(source,op,fields,expected,sent=None):
@@ -13895,15 +13923,17 @@ function MODULE_run() {
             self.assertIn('accesskey="y"',link.group(0)); self.assertEqual(1,body.count('accesskey="y"'))
             self.assertIn("A small bell above the door gives a polite cough",text(page('')))
             self.assertIn(scene_address('gallery'),page(''))
-            # The wall's races: the player's own free, another at 1,000. The masters: empty frames, unnamed.
+            # The wall's races: the player's own on it, another at 1,000. The masters: empty outlines, unnamed.
             body=page('wall')
-            self.assertIn("<table border='0' cellpadding='2' cellspacing='1' align='center' class='rz-grid rz-fit'>",body)
-            self.assertIn('Your own face, free',text(body)); self.assertIn('Elf 1000 gold',text(body))
-            masters=page('wall&group=masters'); self.assertEqual(14,text(masters).count('An empty frame'))
+            self.assertIn('<ul class="rz-frames">',body)
+            self.assertIn('Human On your wall',text(body)); self.assertIn('Elf Buy 1,000 gold',text(body))
+            masters=page('wall&group=masters'); self.assertIn('14 More to Beat',text(masters)); self.assertEqual(14,masters.count('<li></li>'))
             self.assertNotIn('assets/portraits/master/',masters)
-            for name in [row['creaturename'] for row in self.query('SELECT creaturename FROM masters')]: self.assertNotIn(name,text(masters).replace("Mireraband, looking",''))
+            for name in [row['creaturename'] for row in self.query('SELECT creaturename FROM masters')]: self.assertNotIn(name,text(masters))
             before=state()
-            _,body=post('wall&group=masters','paint',{'portrait':'m:1'},200)
+            fields=form(page('wall'),'runmodule.php?module=gallery&op=paint',{'portrait':'r:dwarf'})
+            self._security_allow(player,'runmodule.php?module=gallery&op=paint')
+            status,body=call('runmodule.php?module=gallery&op=paint',{**fields,'portrait':'m:1'}); self.assertEqual(200,status)
             self.assertIn("Haven't seen you best one of those",text(body)); self.assertEqual(before,state())
             self.assertIn("Not that one. Not yet.",text(page('wall&group=dragon')))
             # The Green Dragon before a kill shows no button; asked for anyway, it sells nothing.
@@ -13923,15 +13953,16 @@ function MODULE_run() {
             self._security_allow(player,'runmodule.php?module=gallery&op=paint')
             status,body=call('runmodule.php?module=gallery&op=paint',{**fields,'portrait':'c:999'}); self.assertEqual(409,status)
             self.assertIn('There is no such portrait on the wall. Nothing was changed.',text(body)); self.assertEqual(bought,state())
-            # Already owned: hung again, free. The player's own race: free, and the race portrait shows again.
-            _,body=post('wall','paint',{'portrait':'r:elf'},200); self.assertIn("You've got that one already",text(body)); self.assertEqual(bought[0],state()[0])
+            # The player's own race: free, and the race portrait shows again. One already owned: shown again, free.
             _,body=post('wall','paint',{'portrait':'r:human'},200); self.assertIn("Your own face is free",text(body))
-            self.assertIn('assets/portraits/race/human.svg',body); self.assertNotIn('assets/portraits/race/elf.svg',body.split('rz-grid')[0] if 'rz-grid' in body else body)
+            self.assertIn('assets/portraits/race/human.svg',body); self.assertNotIn('assets/portraits/race/elf.svg',body.split('<main')[0]+body[body.index('</main>'):])
             self.assertEqual(bought[0],state()[0])
+            _,body=post('wall','paint',{'portrait':'r:elf'},200); self.assertIn("You've got that one already",text(body)); self.assertEqual(bought[0],state()[0])
+            _,body=post('wall','paint',{'portrait':'r:human'},200); self.assertIn("Your own face is free",text(body)); self.assertEqual(bought[0],state()[0])
             # The rolls: none before a dragon kill; then every earlier title but the one shown, 5,000 each.
             self.assertIn("Nothing on the rolls yet but what you're already called",text(page('rolls')))
             self.query('UPDATE accounts SET dragonkills=2 WHERE acctid=?',[player])
-            body=page('rolls'); self.assertIn('Page 1',text(body)); self.assertNotIn('Farmboy 0',text(body))
+            body=page('rolls'); self.assertIn('Page After 1 dragon kill',text(body)); self.assertNotIn('Farmboy What you were called at the start',text(body))
             page_title=self.query("SELECT titleid FROM titles WHERE male='Page'")[0]['titleid']
             before=state()
             sent,body=post('rolls','proclaim',{'titleid':str(page_title)},200)
@@ -13950,8 +13981,11 @@ function MODULE_run() {
             # No such wall: refused. The way out: the leaving line, then the village.
             status,body=request('runmodule.php?module=gallery&op=wall&group=goblins'); self.assertEqual(400,status)
             self.assertIn("There is no such wall in Thornquill's Gallery. Nothing was changed.",text(body))
-            body=page('leave'); self.assertIn("As you leave, Odile is already sketching your jaw from memory",text(body))
-            self.assertIn('village.php',body)
+            # The village is a new day's first: a player with unspent dragon points would be led to it instead.
+            self.query('UPDATE accounts SET dragonkills=0,lastnewday=?,experience=0,seenmaster=1 WHERE acctid=?',[self._current_game_day(),player])
+            status,_=request('runmodule.php?module=gallery&op=leave'); self.assertEqual(302,status)
+            status,body=call('village.php'); self.assertEqual(200,status,body[-1500:]); self.assertIn("As you leave, Odile is already sketching your jaw from memory",text(body))
+            self.assertNotIn("sketching your jaw",text(request('village.php')[1]),'once')
             # A setting the game cannot read closes the shop, on every page.
             self.query("INSERT INTO module_settings (modulename,setting,value) VALUES ('gallery','raceprice','-1') ON DUPLICATE KEY UPDATE value='-1'")
             for op in ['','wall','rolls','profile']:
@@ -13983,6 +14017,7 @@ function MODULE_run() {
         mails=lambda who:[(r['subject'],r['body']) for r in q('SELECT subject,body FROM mail WHERE msgto=? ORDER BY messageid',[who])]
         logs=lambda who:[(r['actor'],r['message']) for r in q("SELECT actor,message FROM debuglog WHERE target=? AND (message LIKE '%the motto' OR message LIKE '%the profile links') ORDER BY id",[who])]
         edit='runmodule.php?module=gallery&op=profile'; save='runmodule.php?module=gallery&op=saveprofile'
+        posted=save+'#rz-gallery-why'  # the form's address ends in the first reason's id (maintenance task 67)
         call=None
         def login(role):
             nonlocal call
@@ -13993,7 +14028,7 @@ function MODULE_run() {
             status,body=request(url); self.assertEqual(200,status,url+' '+body[-1500:])
             self.assertNotRegex(body,r'(?i)<[^>]+\sstyle=|<script(?![^>]*\bsrc=)','no inline style or script'); return body
         def send(extra,expected,fields=None):
-            fields=fields or self._security_fields(page(edit),save)
+            fields=fields or self._security_fields(page(edit),posted)
             status,body=request(save,{**fields,**extra}); self.assertEqual(expected,status,body[-1500:]); return fields,body
         marker='`iBlocked for inappropriate usage`i'
         target=int(self._security_target('GalleryProfile')); missing=target+1000
@@ -14014,17 +14049,17 @@ function MODULE_run() {
             self.assertIn("<a href='https://example.com/?a=1&amp;b=2' rel='nofollow ugc noopener noreferrer'>example.com/?a=1&amp;b=2</a>",body)
             self.assertNotIn('op=profile',body)
             # The player's own bio offers the editing page; a new player has no fastest kill and owns their own race.
-            body=page(f'bio.php?char={player}'); self.assertRegex(body,r'runmodule\.php\?module=gallery&amp;op=profile'); self.assertIn('Edit your motto and links',text(body))
+            body=page(f'bio.php?char={player}'); self.assertRegex(body,r'runmodule\.php\?module=gallery&amp;op=profile'); self.assertIn('Edit Your Motto and Links',text(body))
             shown=text(body); self.assertNotIn('Fastest dragon kill',shown); self.assertIn(('Portraits owned','1 of 307'),tiles(body)); self.assertNotIn('Motto:',shown)
             # The editing page below the link level: a motto field, no link fields.
             before=prefs(); body=page(edit); shown=text(body); self.assertEqual(before,prefs(),'the page changes nothing')
-            self.assertIn('Your Motto and Links',shown); self.assertIn('Motto (60 characters)',shown); self.assertIn('Links open at level 5.',shown)
-            self.assertNotIn("name='link1'",body); self.assertIn("name='motto'",body); self.assertEqual(1,body.count("value='Save'"))
+            self.assertIn('Motto and Links',shown); self.assertIn('Up to 60 letters',shown); self.assertIn('Links open at level 5.',shown)
+            self.assertNotIn('name="link1"',body); self.assertIn('name="motto"',body); self.assertEqual(1,len(re.findall(r'<button type="submit"[^>]*>Save</button>',body)))
             # A save: trimmed, stored, stamped; a replay and a missing form token change nothing.
             fields,body=send({'motto':'  Hail <b>the</b> road '},200); self.assertIn('Your motto and links are saved.',text(body))
             saved=prefs(); self.assertEqual('Hail <b>the</b> road',saved['motto']); self.assertRegex(saved['profiletime'],r'\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\Z')
             send({'motto':'Replayed'},409,fields); self.assertEqual(saved,prefs())
-            fields=self._security_fields(page(edit),save); self.assertIn("value='Hail &lt;b&gt;the&lt;/b&gt; road'",page(edit))
+            fields=self._security_fields(page(edit),posted); self.assertIn('value="Hail &lt;b&gt;the&lt;/b&gt; road"',page(edit))
             self.assertEqual(403,request(save,{'action_token':fields['action_token'],'motto':'x'})[0]); self.assertEqual(saved,prefs())
             # Refused with its reason and the token spent: a link below the level, a field the page does not have, a long motto.
             _,body=send({'motto':'x','link1':'https://example.com'},409); self.assertIn('Links open at level 5. Nothing was changed.',text(body)); self.assertEqual(saved,prefs())
@@ -14033,9 +14068,9 @@ function MODULE_run() {
             # At the link level: five link fields, each labelled Link.
             q('UPDATE accounts SET level=5 WHERE acctid=?',[player])
             body=page(edit); shown=text(body)
-            for n in range(1,6): self.assertIn(f"name='link{n}'",body)
-            self.assertEqual(5,len(re.findall(r'<label for=.gallery-link\d.>Link</label>',body))); self.assertNotIn('Links open at level',shown)
-            fields=self._security_fields(body,save)
+            for n in range(1,6): self.assertIn(f'name="link{n}"',body)
+            self.assertEqual(5,len(re.findall(r'<label for="gallery-link\d"><span class="rz-sr">Link </span>\d</label>',body))); self.assertNotIn('Links open at level',shown)
+            fields=self._security_fields(body,posted)
             for bad,why in [({'link1':'http://example.com'},'Link 1 must start with https://'),({'link2':'https://exa mple.com'},'Link 2 cannot hold spaces or control characters'),
                             ({'link3':'https://user:pw@example.com'},'Link 3 cannot hold a user name or password'),({'link4':'https://localhost'},'Link 4 must have a host name with a dot in it'),
                             ({'link5':'https://example.com/'+'a'*200},'Link 5 is longer than 200 characters'),({'link1':'nonsense'},'Link 1 is not a valid address')]:
@@ -14106,8 +14141,8 @@ function MODULE_run() {
             # A moderator's own profile is a player's too: blocked, the page says so and saves nothing; unblocked, it saves again.
             fields=form('block',player); fields=self._security_fields(request(act('block',player),fields)[1],act('block',player))
             self.assertEqual(200,request(act('block',player),{**fields,'confirmed':'1'})[0]); self.assertEqual((marker,'1'),(prefs()['motto'],prefs()['mottoblocked']))
-            body=page(edit); self.assertIn('Your motto has been blocked by the administrators, so you cannot change it.',text(body)); self.assertNotIn("name='motto'",body); self.assertIn("name='link1'",body)
-            kept=prefs(); fields=self._security_fields(body,save)
+            body=page(edit); self.assertIn('Your motto has been blocked by the administrators, so you cannot change it.',text(body)); self.assertNotIn('name="motto"',body); self.assertIn('name="link1"',body)
+            kept=prefs(); fields=self._security_fields(body,posted)
             status,body=request(save,{**fields,'motto':'Free at last'}); self.assertEqual(409,status); self.assertIn('You cannot modify your motto. It has been blocked by the administrators! Nothing was changed.',text(body)); self.assertEqual(kept,prefs())
             send({'link1':'https://example.net/n'},200); self.assertEqual('https://example.net/n',prefs()['link1']); self.assertEqual(marker,prefs()['motto'])
             fields=form('unblock',player); self.assertEqual(200,request(act('unblock',player),fields)[0]); self.assertNotIn('mottoblocked',prefs()); self.assertNotIn('motto',prefs())
@@ -14167,9 +14202,8 @@ function MODULE_run() {
             link=road+'op=travel&city='+urllib.parse.quote_plus(to)+('&d=1' if dangerous else '')
             self.assertIn(html.escape(link),body,'the travel page links '+to)
             before=state(); status,body=request(link); self.assertEqual(200,status,body[-1500:]); self.assertEqual(before,state(),'the link changes nothing')
-            scene(body,'travel'); action=road+'op=travel&city='+urllib.parse.quote(to)
-            self.assertIn('Go to '+to,text(body))
-            fields=form(body,action); status,body=call(action,fields)
+            scene(body,'travel'); self.assertIn('Set Out to '+to+', ',text(body))
+            action,fields=self._menu_press(body,link); status,body=call(action,fields)
             if expected is not None: self.assertEqual(expected,status,body[-1500:])
             go.last=(action,fields)
             return status,body
@@ -14227,12 +14261,12 @@ function MODULE_run() {
                 # refused before its action is spent, in the game's frame with the way back to the travel page, and the
                 # travel page itself begins the new day. The day is put back afterwards.
                 status,body=request(road+'op=travel&city=Qexelcrag'); self.assertEqual(200,status,body[-1500:])
-                fields=form(body,road+'op=travel&city=Qexelcrag'); before=state()
+                action,fields=self._menu_press(body,road+'op=travel&city=Qexelcrag'); before=state()
                 day=self._current_game_day(); lastnewday=self.query('SELECT lastnewday FROM accounts WHERE acctid=?',[player])[0]['lastnewday']
                 yesterday=time.strftime('%Y-%m-%d',time.gmtime(time.mktime(time.strptime(day,'%Y-%m-%d'))-86400))
                 self.query('UPDATE accounts SET lastnewday=? WHERE acctid=?',[yesterday,player])
                 try:
-                    status,body=call(road+'op=travel&city=Qexelcrag',fields); self.assertEqual(409,status,body[-1500:])
+                    status,body=call(action,fields); self.assertEqual(409,status,body[-1500:])
                     self.assertIn('You did not set out: a new day has begun. Nothing was changed.',text(body))
                     self.assertIn(html.escape(road+'op=travel'),body,'the way back to the travel page')
                     self.assertEqual(before,state(),'a trip after the rollover charges nothing')
@@ -14257,7 +14291,7 @@ function MODULE_run() {
                 # Qexelcrag to the capital, the safer road even with d=1 in the address and the dangerous road's chance at
                 # 100: the road is the route's, so the player arrives.
                 status,body=request(road+'op=travel&city='+capital)
-                fields=form(body,road+'op=travel&city='+capital)
+                _,fields=self._menu_press(body,road+'op=travel&city='+capital)
                 self._security_allow(player,road+'op=travel&city='+capital+'&d=1')
                 status,body=call(road+'op=travel&city='+capital+'&d=1',fields); self.assertEqual(302,status,body[-1500:])
                 self.assertEqual((capital,'10','0','1',False,'','2','0',''),state())
@@ -14300,13 +14334,13 @@ function MODULE_run() {
                 ready(capital); pref('traveltoday',3)
                 status,body=go('Qexelcrag',302); self.assertEqual(('Qexelcrag','9','0','1',False,'','3','0',''),state())
                 ready(capital,turns=1); pref('traveltoday',3)
-                status,body=request(road+'op=travel&city=Qexelcrag'); kept=form(body,road+'op=travel&city=Qexelcrag')
+                status,body=request(road+'op=travel&city=Qexelcrag'); action,kept=self._menu_press(body,road+'op=travel&city=Qexelcrag')
                 self.query('UPDATE accounts SET turns=0 WHERE acctid=?',[player])
                 before=state(); status,body=request(road+'op=travel'); self.assertEqual(200,status)
                 self.assertIn("You don't feel as if you could face the prospect of walking to another city today, it's far too exhausting.",text(body))
                 status,body=request(road+'op=travel&city=Qexelcrag'); self.assertNotIn('<form method="POST" action="'+html.escape(road+'op=travel&city=Qexelcrag'),body)
-                self._security_allow(player,road+'op=travel&city=Qexelcrag')
-                status,body=call(road+'op=travel&city=Qexelcrag',kept); self.assertEqual(409,status,body[-1500:]); self.assertEqual(before,state())
+                self._security_allow(player,action)
+                status,body=call(action,kept); self.assertEqual(409,status,body[-1500:]); self.assertEqual(before,state())
                 # Qexelcrag to Romar, the dangerous road (waylay chance 100, scaled to 50; seed 145 rolls 28): waylaid, the
                 # trip paid once and the journey recorded. A foe with one hit point falls to the player's rounds.
                 foe_is(1,1,1); ready('Qexelcrag')
@@ -14315,7 +14349,7 @@ function MODULE_run() {
                 self.assertIn(road+'op=run',html.unescape(body))
                 # A GET of the road shows the fight and changes nothing; Continue and setting out again are refused.
                 status,body=request(road+'op=fight'); self.assertEqual(200,status); self.assertEqual(waylaid,state()); scene(body,'road')
-                status,body=request(road+'op=travel&city='+capital); self.assertEqual(200,status); self.assertNotIn('Go to '+capital+'</button>',body); self.assertEqual(waylaid,state()); scene(body,'road')
+                status,body=request(road+'op=travel&city='+capital); self.assertEqual(200,status); self.assertNotIn('<form method="POST" action="'+html.escape(road+'op=travel&city='+capital),body); self.assertNotIn('Set Out',text(body)); self.assertEqual(waylaid,state()); scene(body,'road')
                 for round_ in range(20):
                     body=fight('fight',1000+round_,seed)
                     if not state()[4]: break
@@ -14370,7 +14404,7 @@ function MODULE_run() {
                 setting('dangerchance',100); ready('Qexelcrag',superuser=64)
                 status,body=request(road+'op=travel'); self.assertIn('runmodule.php?module=cities&amp;op=travel&amp;city='+capital+'&amp;su=1',body)
                 status,body=request(road+'op=travel&city='+capital+'&su=1'); self.assertEqual(200,status)
-                fields=form(body,road+'op=travel&city='+capital+'&su=1'); status,body=call(road+'op=travel&city='+capital+'&su=1',fields)
+                action,fields=self._menu_press(body,road+'op=travel&city='+capital+'&su=1'); status,body=call(action,fields)
                 self.assertEqual(302,status,body[-1500:]); self.assertEqual((capital,'10','0','1',False,'','0','0',''),state())
             # The FAQ, outside forced navigation: 1.0's text without the two lines that sent players to surfaces this game
             # does not have (Jim's decision of 2026-12-20).

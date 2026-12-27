@@ -1,5 +1,5 @@
 {
-  "scope": "The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game; and since maintenance task 39 (2026-12-21), The Crier's Board (criersboard 1.0), the second, installed off by default. Until task 39: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; and since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game.\" Until task 31: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; and since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default.\" Until task 28: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24 and, since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name.\" Until task 26: \"Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.\"",
+  "scope": "The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game; since maintenance task 39 (2026-12-21), The Crier's Board (criersboard 1.0), the second, installed off by default; and since maintenance task 87 (2026-12-26), The Lodge's Book (lodgebook 1.0), the third. Until task 87: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game; and since maintenance task 39 (2026-12-21), The Crier's Board (criersboard 1.0), the second, installed off by default.\" Until task 39: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; and since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game.\" Until task 31: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; and since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default.\" Until task 28: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24 and, since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name.\" Until task 26: \"Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.\"",
   "date": "2026-10-15",
   "evidence": "Accepted: 24 PASS / 0 limitations / 0 BLOCKED; all 24 lifecycle PASS. The Mystical Powers candidate 0944188 (from 816e709) was never accepted at its exact head: its Modern core 36313854531 was cancelled when bc94205 superseded it. Acceptance comes from the first accepted descendant cf6a349 (Modern core 36317455788 SUCCESS on both legs, Baseline integrity 36317455823 SUCCESS), where the six Mystical Powers HTTP tests are present and byte-identical to the candidate and modules/specialtymysticpower.php is unchanged. See mysticalpowers_acceptance_20261015 and MYSTICAL-POWERS-20260927.md.",
   "status_meaning": "Final certification is per module in the supported bundled scope. PASS requires actual behavior/security evidence; PARTIAL is a component route result only and final remains BLOCKED. Core editor/combat/hosting gates are tracked separately and still prevent merge.",
@@ -228,7 +228,7 @@
       "settings_preferences_result": "PASS: every declaration reads in the typed settings form with 1.0's labels and defaults; a danger chance below the safe chance, which 1.0's validatesettings hook refused, is refused by the form as a pair (lib/typed_editor.php), the hook's check kept; named defaults and raw round trips",
       "object_preferences_result": "PASS: declared as 1.0's; a mount's extra travels (mountfeatures, count-travels) and a drink served in the capital (drinks-check) read by its hooks",
       "direct_runmodule_route": "PASS",
-      "direct_route_note": "op=travel (a destination's GET shows the form to set out; its POST, with CSRF and a one-use action token, pays once and records the journey), continue, fight and run (POSTs), specialty and faq; the road is the route's, never the request's; a place the game does not know or where the player stands is refused; su=1 for the Edit Users flag only; a replay is 409, no form token 403, a trip after the rollover 409, each charging nothing; test_web_application.py::test_module_cities_travel_road_fight_event_and_replay",
+      "direct_route_note": "op=travel (a destination's GET shows the travel page; its POST, with CSRF and a one-use action token, pays once and records the journey), continue, fight and run (POSTs), specialty and faq; the road is the route's, never the request's; a place the game does not know or where the player stands is refused; su=1 for the Edit Users flag only; a replay is 409, no form token 403, a trip after the rollover 409, each charging nothing; test_web_application.py::test_module_cities_travel_road_fight_event_and_replay",
       "database_tables": [],
       "database_behavior": "PASS: the payment, the journey's preferences and the road's roll commit together; the uninstall moves everyone not in the inn to the capital with bound values",
       "daily_hooks": [
@@ -419,7 +419,7 @@
       "settings_preferences_result": "PASS: every declaration reads in the typed settings form, bounded whole numbers with the decision's defaults, each at its bounds and refused past them; a stored value its declaration refuses closes the board. One stored preference, repliesseen (the highest reply id the player has seen), not declared, so no form shows it",
       "object_preferences_result": "NOT APPLICABLE",
       "direct_runmodule_route": "PASS",
-      "direct_route_note": "post, reply, delete, follow and unfollow are POSTs with CSRF and a one-use action token, each in one transaction with the module's row and the player's account locked (the first two with its settings too); a replay is 409, a notice or reply below the level 403, over the limit 429 with Retry-After and the text kept, a reply to a reply or to a notice with 50 replies 409, an item not there 404, someone else's 403, an id that is not a whole number 400; following oneself 409, a player not there or, to follow, locked 404, a 501st follow 409; the way back (from) one of the module's own page names, anything else ignored; the board, following, replies (which stores the highest reply id seen), the player's page, bio (the way to a followed player's bio by a word of the session's own) and leave change nothing else; since maintenance task 41 report is a POST with CSRF that only asks, then a POST with a one-use action token too (one's own 409, one not on the board or hidden 404, reported already 409, a reason that cannot be read 400, a 21st open report 409), block and unblock POSTs with both (oneself 409, a player not there or, to block, locked 404, a 501st 409), blocked the player's own list; staff (SU_EDIT_COMMENTS) and staffaudit (SU_AUDIT_MODERATION) refuse any other account 403 on every request, their Remove, Keep and Restore POSTs with both tokens; test_criersboard_http.py",
+      "direct_route_note": "post, reply, follow and unfollow are POSTs with CSRF and a one-use action token; delete, since maintenance task 69, a POST with CSRF that only asks, then a POST with a one-use action token bound to the row; each change in one transaction with the module's row and the player's account locked (the first two with its settings too); a replay is 409, a notice or reply below the level 403, over the limit 429 with Retry-After and the text kept, a reply to a reply or to a notice with 50 replies 409, an item not there 404, someone else's 403, an id that is not a whole number 400; following oneself 409, a player not there or, to follow, locked 404, a 501st follow 409; the way back (from) one of the module's own page names, anything else ignored; the board, following, yours, replies (which stores the highest reply id seen on its first page, never for a refused press), the player's page, bio (the way to a followed player's bio by a word of the session's own) and leave (to the village) change nothing else; since maintenance task 41 report is a POST with CSRF that only asks, then a POST with a one-use action token too (one's own 409, one not on the board or hidden 404, reported already 409, a reason that cannot be read 400, a 21st open report 409), block and unblock POSTs with both (oneself 409, a player not there or, to block, locked 404, a 501st 409), blocked the player's own list; staff (SU_EDIT_COMMENTS) and staffaudit (SU_AUDIT_MODERATION) refuse any other account 403 on every request, their Remove, Keep and Restore POSTs with both tokens; test_criersboard_http.py",
       "database_tables": [
         "criersboard",
         "criersboard_follows",
@@ -447,7 +447,7 @@
       "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
       "security_notes": "Entry guard; no inline style or script; every row is the chat's (resurrection_comment_row(), its board form), so the text, the name and the clan tag are escaped by resurrection_comment_markup() and nothing becomes a link; 280 characters as typed, the word filter and the colour cap as the chat applies them; ids read as whole numbers; the limit counted from what was pinned, keyed on the account, a moderator (SU_EDIT_COMMENTS) exempt; the bio foot only for a signed-in player; who follows whom is shown to the follower alone: another player sees two counts, and the page the game keeps and the allowed links, which the account editor shows to staff, name nobody the player follows; who blocks whom is the blocker's alone in the same way, and a blocked player gets what a locked account gives, word for word; the report page and its result keep nothing of the page it came from; the staff pages check their flag on every request and again inside each change, escape every value and name an author as a link to the user editor only for SU_EDIT_USERS; a failure in the bio foot is logged by FailureLog with no player value and leaves the bio page whole",
       "final_certification": "PASS",
-      "continuation_evidence": "MAINT39-20261221.md; MAINT40-20261221.md; MAINT41-20261221.md; ModuleCriersBoardTest.php (thirty-three tests); ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php (step 0014-criersboard in every upgrade path); test_criersboard_http.py::test_the_board_its_posts_its_refusals_and_the_bio, ::test_follows_the_following_page_and_new_replies, ::test_report_asks_first_and_keeps_nothing_of_where_it_was_made, ::test_block_unblock_and_what_the_game_keeps_of_them, ::test_a_blocked_player_gets_word_for_word_what_a_locked_account_gives, ::test_the_staff_page_its_count_and_its_audit",
+      "continuation_evidence": "MAINT39-20261221.md; MAINT40-20261221.md; MAINT41-20261221.md; MAINT69-20261227.md; ModuleCriersBoardTest.php (thirty-three tests); ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php (step 0014-criersboard in every upgrade path); test_criersboard_http.py::test_the_board_its_posts_and_the_bio, ::test_follows_the_following_tab_and_new_replies, ::test_take_down_asks_first_with_what_goes_with_it, ::test_the_kept_page_and_links_tell_nobody_whom_a_player_follows_or_blocks, ::test_report_asks_first_and_keeps_nothing_of_where_it_was_made, ::test_block_unblock_and_what_the_game_keeps_of_them, ::test_a_blocked_player_gets_word_for_word_what_a_locked_account_gives, ::test_the_staff_page_its_count_and_its_audit",
       "next_required_gate": "",
       "previous_certification": "none (new in maintenance task 39)"
     },
@@ -938,7 +938,7 @@
       "deactivation": "PASS",
       "reactivation_and_cache_invalidation": "PASS",
       "reinstall": "PASS: registration equality, configured setting preserved, leaves inactive before explicit reactivation",
-      "legacy_schema_upgrade": "NOT APPLICABLE: no table of its own; an upgraded game gets the module installed and active by the upgrade step 0013-gallery, equal to a fresh install (UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes, the release upgrade check); a game with 1.0 gets 1.1 from the module upgrade (the bundled registry names 1.1): the four new hooks and the linklevel setting at 5, its other settings and every preference kept, equal to a fresh install (UpgradeTest.php::testGalleryUpgradesFromTheFirstVersionToWhatAFreshInstallHolds, the release upgrade check)",
+      "legacy_schema_upgrade": "NOT APPLICABLE: no table of its own; an upgraded game gets the module installed and active by the upgrade step 0013-gallery, equal to a fresh install (UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes, the release upgrade check); a game with 1.0 gets 1.1 from the module upgrade (the bundled registry names 1.1): the module file's hooks (bioactions since maintenance task 67, biotop before it) and the linklevel setting at 5, its other settings and every preference kept, equal to a fresh install (UpgradeTest.php::testGalleryUpgradesFromTheFirstVersionToWhatAFreshInstallHolds, the release upgrade check)",
       "declared_dependencies": {},
       "hook_registrations": [
         {
@@ -960,7 +960,7 @@
           "whenactive": ""
         },
         {
-          "location": "biotop",
+          "location": "bioactions",
           "callback": "gallery_dohook",
           "priority": 50,
           "whenactive": ""
@@ -997,7 +997,7 @@
       "settings_preferences_result": "PASS: every declaration reads in the typed settings form, bounded whole numbers with the decision's defaults, each at its bounds; a stored value its declaration refuses closes the shop. Its preferences are undeclared, written only by the module: u:c:<id> and u:m:<id> (unlocks), o:<key> (owned) and shown, and since 1.1 motto, mottoblocked, link1 to link5 and profiletime (the profile; an empty value is deleted, not stored)",
       "object_preferences_result": "NOT APPLICABLE",
       "direct_runmodule_route": "PASS",
-      "direct_route_note": "proclaim (a title) and paint (a portrait) are POSTs with CSRF and a one-use action token, the gold and the title or portrait in one transaction; the story's refusals change nothing; a replay is 409, no form token 403, a title that is not a whole number 400, a portrait not on the wall 409; the other ops only show; test_web_application.py::test_module_gallery_pages_post_replay_and_portrait. Since 1.1: profile shows the editing page and saveprofile is a POST with CSRF and a one-use action token in one transaction (a replay 409, no form token 403, a field the page lacks 400, a refused motto or link 400 with its reason, a link below the link level or a posted motto while blocked 409, nothing changed); profiles lists, and block, unblock and clearlinks are staff POSTs (SU_EDIT_COMMENTS, resurrection_admin_mutation()), each audited in the debug log and mailed, block and clearlinks asking first on a page from the server, with a replay or stale form 409; the same HTTP test",
+      "direct_route_note": "proclaim (a title) and paint (a portrait) are POSTs with CSRF and a one-use action token (since maintenance task 67 one a page, bound to the account and the prices shown: a price changed since, or a portrait or title the page did not offer, 409), the gold and the title or portrait in one transaction; the story's refusals change nothing; a replay is 409, no form token 403, a title that is not a whole number 400, a portrait not on the wall 409; the other ops only show (the wall's list posts its choice, changing nothing), and leave redirects to the village, which shows a line once; test_web_application.py::test_module_gallery_pages_post_replay_and_portrait. Since 1.1: profile shows the editing page and saveprofile is a POST with CSRF and a one-use action token in one transaction (a replay 409, no form token 403, a field the page lacks 400, a refused motto or link 400 with its reason, a link below the link level or a posted motto while blocked 409, nothing changed); profiles lists, and block, unblock and clearlinks are staff POSTs (SU_EDIT_COMMENTS, resurrection_admin_mutation()), each audited in the debug log and mailed, block and clearlinks asking first on a page from the server, with a replay or stale form 409; the same HTTP test",
       "database_tables": [],
       "database_behavior": "PASS: the account's gold, title and name, the gallery's preferences and the debug log line commit together; an injected failure after the gold is taken rolls back the whole purchase and a retry commits once; an unlock write the database refuses is logged and the fight goes on",
       "daily_hooks": [],
@@ -1013,9 +1013,9 @@
       "mariadb_11_4": "Acceptance is CI on the maintenance task 32 pull request",
       "mysql_8_4": "Acceptance is CI on the maintenance task 32 pull request",
       "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
-      "security_notes": "Entry guard; no inline style or script (the wall and the rolls are rz-grid rz-fit); a portrait key and a title id read by fixed patterns and checked against the kit and the rolls before anything is read; a locked portrait an empty frame with no picture or name; the hook answers a kind and an id only, which core resolves through Art, falling back to the race portrait; a failure in either hook is logged by FailureLog with no player value and changes nothing. Since 1.1 every player-typed value on the bio is escaped (the motto through soap() and the output filters, a link by htmlspecialchars with rel nofollow ugc noopener noreferrer); a link must be https, at most 200 characters, with a host with a dot, no user name or password, no space or control character, and unchanged by the word filter, and is checked again on display; the motto is at most 60 characters after comment_sanitize(); the staff pages need SU_EDIT_COMMENTS and a form token and an action token per op and profile state, so a stale form is refused",
+      "security_notes": "Entry guard; no inline style or script (the wall is frames and the rolls are rows, the module's own markup); a portrait key and a title id read by fixed patterns and checked against the kit and the rolls before anything is read; a locked portrait an empty outline with no picture, name or button, so nothing says which it is; the hook answers a kind and an id only, which core resolves through Art, falling back to the race portrait; a failure in either hook is logged by FailureLog with no player value and changes nothing. Since 1.1 every player-typed value on the bio is escaped (the motto through soap() and the output filters, a link by htmlspecialchars with rel nofollow ugc noopener noreferrer); a link must be https, at most 200 characters, with a host with a dot, no user name or password, no space or control character, and unchanged by the word filter, and is checked again on display; the motto is at most 60 characters after comment_sanitize(); the staff pages need SU_EDIT_COMMENTS and a form token and an action token per op and profile state, so a stale form is refused",
       "final_certification": "PASS",
-      "continuation_evidence": "MAINT31-20261220.md, MAINT32-20261220.md; ModuleCertificationTest.php testGallery* (twelve tests, five of them for the profile page: testGalleryHonorsShowWhatTheGameRecords, testGalleryMottoAndLinkRules, testGalleryShowsTheMottoAndLinksOnTheBio, testGallerySavesAProfileOnlyAsTheRulesAllow, testGalleryStaffActionsPlanTheirWritesAndMailsAndRefuseWhatDoesNotFit), testValidDkTitleKeepsALowerRankTitleAndTheRebuildLeavesIt, testThePortraitHookFallsBackToTheRacePortraitForAnythingItCannotResolve, testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes, testGalleryUpgradesFromTheFirstVersionToWhatAFreshInstallHolds; test_web_application.py::test_module_gallery_pages_post_replay_and_portrait",
+      "continuation_evidence": "MAINT31-20261220.md, MAINT32-20261220.md; ModuleCertificationTest.php testGallery* (twelve tests, five of them for the profile page: testGalleryHonorsShowWhatTheGameRecords, testGalleryMottoAndLinkRules, testGalleryShowsTheMottoAndLinksOnTheBio, testGallerySavesAProfileOnlyAsTheRulesAllow, testGalleryStaffActionsPlanTheirWritesAndMailsAndRefuseWhatDoesNotFit), testValidDkTitleKeepsALowerRankTitleAndTheRebuildLeavesIt, testThePortraitHookFallsBackToTheRacePortraitForAnythingItCannotResolve, testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes, testGalleryUpgradesFromTheFirstVersionToWhatAFreshInstallHolds; test_web_application.py::test_module_gallery_pages_post_replay_and_portrait; test_gallery_pages_http.py (maintenance task 67)",
       "next_required_gate": "",
       "previous_certification": "PASS at 1.0 (maintenance task 31)"
     },
@@ -1355,11 +1355,117 @@
       "mariadb_11_4": "Acceptance is CI on the maintenance task 26 pull request",
       "mysql_8_4": "Acceptance is CI on the maintenance task 26 pull request",
       "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
-      "security_notes": "Entry guard; no inline style (the list is rz-grid rz-fit); the gold box labelled; whole positive numbers only (0 or nothing only where spend all is on); a buy refused with a hat, an upgrade without one, an upgrade below a raised starting price or past 2147483647 gold; the customer list's LIMIT bound; the bio line shows only a size the game can read; at a Dragon kill (task 26's follow-up), settings or a worth the game cannot read leave the hat as it is, are logged by FailureLog with no player value, and never refuse the kill",
+      "security_notes": "Entry guard; no inline style (the list is rows); the gold box labelled; whole positive numbers only (0 or nothing only where spend all is on); a buy refused with a hat, an upgrade without one, an upgrade below a raised starting price or past 2147483647 gold; the customer list's LIMIT bound; the bio line shows only a size the game can read; at a Dragon kill (task 26's follow-up), settings or a worth the game cannot read leave the hat as it is, are logged by FailureLog with no player value, and never refuse the kill",
       "final_certification": "PASS",
       "continuation_evidence": "MAINT26-20261219.md (its follow-up, section 9); ModuleCertificationTest.php testHaberdasher* (seven tests), testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testHaberdasherStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes; test_web_application.py::test_module_haberdasher_pages_post_replay_and_list",
       "next_required_gate": "",
       "previous_certification": "none (not in 1.1.2's distribution)"
+    },
+    {
+      "module": "lodgebook",
+      "historical_version": "1.0",
+      "sources": [
+        "modules/lodgebook.php"
+      ],
+      "origin": "Written for Resurrection in maintenance task 87 (2026-12-26) by Jim Lunsford for Phoenix 2:33 LLC; not in 1.1.2's distribution or the module archive",
+      "admission": "APPROVED FOR RESURRECTION, version 1.0, maintenance task 87 (2026-12-26); component record in LICENSING-AND-PROVENANCE.md; offered under AGPL-3.0-or-later with a section 7 additional permission, or CC BY-NC-SA 2.0, as its user chooses (its header; LICENSE-AGPL-3.0.txt)",
+      "installation": "PASS",
+      "activation": "PASS",
+      "deactivation": "PASS",
+      "reactivation_and_cache_invalidation": "PASS",
+      "reinstall": "PASS: registration equality, configured setting preserved, leaves inactive before explicit reactivation",
+      "legacy_schema_upgrade": "NOT APPLICABLE: no table of its own; an upgraded game gets the module installed and active by the upgrade step 0015-lodgebook, equal to a fresh install, and in the same transaction every account gets 25 points for each dragon it has slain, once (UpgradeTest.php::testLodgebookStepInstallsTheModuleAndPaysEveryKillOnce, the release upgrade check)",
+      "declared_dependencies": {},
+      "hook_registrations": [
+        {
+          "location": "dragonkill",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "pointsdesc",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "boughtweapon",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "boughtarmor",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "boughtmount",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "everyhit-loggedin",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "bio-mount",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "superuser",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        }
+      ],
+      "event_hooks": [],
+      "settings": {
+        "killpoints": "Points for each dragon kill (0 gives none),int,0,1000000|25",
+        "colorprice": "Price in points of colors in a name (0 takes them off the shelf),int,0,1000000000|100",
+        "weaponprice": "Price in points of a name for a weapon (0 takes it off the shelf),int,0,1000000000|50",
+        "armorprice": "Price in points of a name for an armor (0 takes it off the shelf),int,0,1000000000|50",
+        "mountprice": "Price in points of a name for a mount (0 takes it off the shelf),int,0,1000000000|50",
+        "changeprice": "Price in points of changing a name or its colors later (0 makes a change free),int,0,1000000000|25",
+        "nightsprice": "Price in points of ten nights at the inn (0 takes them off the shelf),int,0,1000000000|25"
+      },
+      "user_preferences": {},
+      "object_preferences": {},
+      "settings_preferences_result": "PASS: every declaration reads in the typed settings form, bounded whole numbers with the decision's defaults; a stored value its declaration refuses closes the shelf and pays no kill, and the page stays whole. Its preferences are undeclared, written only by the module: weaponname, armorname and mountname (the three names), weaponshop and armorshop (what the shop calls the weapon and the armor that carry one), nights (paid for and not used), colorpaid (colors were paid for, so the next are a change), colorname (the name in its colors as the lodge last wrote it) and namedat (when a name last changed; an empty value is deleted, not stored)",
+      "object_preferences_result": "NOT APPLICABLE",
+      "direct_runmodule_route": "PASS",
+      "direct_route_note": "name shows the page to write a name on, and its POST with CSRF only shows how the name looks (a name it cannot take 400, what was typed still in the box); buy (a name) and nights are POSTs with CSRF and a one-use action token bound to the account, the price and the name the button said, in one transaction; a replay is 409 with the page its first press gave; a changed price, a point short and a thing off the shelf are 409, no form token 403, a GET changes nothing; names lists and clear is a staff POST (SU_EDIT_COMMENTS, resurrection_admin_mutation()), asking first on a page from the server, audited in the debug log and mailed, a replay or stale form 409; test_lodge_shop_http.py. Since maintenance task 87b colors shows the page to pick a name's colors (its POSTs with CSRF only show them, a letter changed or another code 400) and buy with thing=colors buys them as a name is bought, the token bound to the price, the name shown, and the name and title the account has; clear takes colors too; test_lodge_colors_http.py",
+      "database_tables": [],
+      "database_behavior": "PASS: the account's points, its weapon or armor, the module's preferences and the debug log line commit together; a write that fails halfway rolls back the whole purchase, the shop's purchase that carries a name, the kill that pays and the room a night pays for; the points spent never pass the points earned",
+      "daily_hooks": [],
+      "combat_hooks": [
+        "dragonkill"
+      ],
+      "integration_hooks": [
+        "pointsdesc",
+        "boughtweapon",
+        "boughtarmor",
+        "boughtmount",
+        "everyhit-loggedin",
+        "bio-mount",
+        "superuser"
+      ],
+      "php_8_4": "Local PASS on PHP 8.4 with MariaDB 10.11; acceptance is CI on the branch's pull request, which the last task of maintenance/66-69-rest-of-the-village opens",
+      "php_8_5": "Local PASS on PHP 8.5 (PHPUnit and the module's web tests); acceptance is CI on the branch's pull request, which the last task of maintenance/66-69-rest-of-the-village opens",
+      "mariadb_11_4": "Acceptance is CI on the branch's pull request, which the last task of maintenance/66-69-rest-of-the-village opens",
+      "mysql_8_4": "Acceptance is CI on the branch's pull request, which the last task of maintenance/66-69-rest-of-the-village opens",
+      "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
+      "security_notes": "Entry guard; no inline style or script; a name is valid UTF-8, trimmed, 1 to 30 characters, only letters with two marks at most, numbers, spaces and ' - . , ! ? &, with a letter or a number in it and unchanged by the word filter, checked when shown and again under the lock when bought; it holds no color code and no markup, and is escaped by each page as any other text; the price and the points are read again under the lock; a weapon the staff renamed is not touched by Clear; the staff page needs SU_EDIT_COMMENTS and a form token and an action token for the account and the name as shown, so a stale form is refused; colors in a name (maintenance task 87b) hold only the player's own letters and the fourteen color marks, 32 characters at most, checked when shown and again under the lock when bought, escaped by each page as any other text; a failure in a hook that only shows a name is logged by FailureLog and changes nothing",
+      "final_certification": "PASS",
+      "continuation_evidence": "MAINT87-20261226.md; MAINT87B-20261227.md; ModuleLodgeBookTest.php; test_lodge_colors_http.py; ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testLodgebookStepInstallsTheModuleAndPaysEveryKillOnce; test_lodge_shop_http.py; tests/browser/lodge_shop.py",
+      "next_required_gate": ""
     },
     {
       "module": "lovers",
@@ -2458,10 +2564,10 @@
     }
   ],
   "counts": {
-    "PASS": 28,
+    "PASS": 29,
     "PASS WITH DOCUMENTED LIMITATION": 0,
     "BLOCKED": 0,
-    "lifecycle_PASS": 28
+    "lifecycle_PASS": 29
   },
   "recovery_checkpoint": {
     "sha": "4bd0569e43567f29908434826c9d5dc23ad47460",
@@ -2630,5 +2736,16 @@
       "lifecycle_PASS": 28
     },
     "acceptance": "CI on the task's pull request: all 21 Modern core jobs and Baseline integrity"
+  },
+  "maintenance_task_87_20261226": {
+    "record": "MAINT87-20261226.md",
+    "admitted": "lodgebook 1.0, the third module Phoenix 2:33 LLC built for the game, bundled and on by default, on Jim's decision for maintenance task 87 (MODULE-POLICY.md)",
+    "counts": {
+      "PASS": 29,
+      "PASS WITH DOCUMENTED LIMITATION": 0,
+      "BLOCKED": 0,
+      "lifecycle_PASS": 29
+    },
+    "acceptance": "CI on the branch's pull request: all 21 Modern core jobs and Baseline integrity"
   }
 }

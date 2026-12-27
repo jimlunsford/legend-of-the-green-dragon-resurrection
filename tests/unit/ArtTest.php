@@ -164,6 +164,8 @@ final class ArtTest extends TestCase
         'home.php' => ['village', 'Degolburg'], 'village.php' => ['village', 'Degolburg'], 'forest.php' => ['forest', 'The Forest'],
         // The warriors are the village's (maintenance task 57; the fallback until then).
         'list.php' => ['village', 'Degolburg'],
+        // Inviting friends is the lodge's (maintenance task 66; the fallback until then).
+        'referral.php' => ['lodge', "JCP's Hunter Lodge"],
     ];
 
     /** Phase 5 task 12: the bundled modules whose pages happen in a place, and that place's scene. */
@@ -173,6 +175,8 @@ final class ArtTest extends TestCase
         'crazyaudrey' => 'village', 'haberdasher' => 'hats', 'outhouse' => 'forest',
         // Thornquill's Gallery (maintenance task 31): a Market Street shop beside the haberdashery.
         'gallery' => 'gallery',
+        // The Lodge's Book (maintenance task 87): its pages are in the lodge.
+        'lodgebook' => 'lodge',
         // Multiple Cities (maintenance task 44): its travel page's scene; a road page asks for the road's through the hook.
         'cities' => 'travel',
         // The Dark Horse Tavern's ride in and its games (maintenance task 65): in the forest; on the road each page names the
@@ -229,7 +233,7 @@ final class ArtTest extends TestCase
     public function testEachMappedModuleShowsItsPlacesScene(): void
     {
         $alts = ['inn' => "The Boar's Head Inn", 'village' => 'Degolburg', 'forest' => 'The Forest',
-            'gallery' => "Thornquill's Gallery", 'hats' => "Deimos' Haberdashery", 'travel' => 'The City Gates'];
+            'gallery' => "Thornquill's Gallery", 'hats' => "Deimos' Haberdashery", 'lodge' => "JCP's Hunter Lodge", 'travel' => 'The City Gates'];
         foreach (self::MODULE_SCENES as $module => $scene) {
             self::assertSame($scene, Art::place('runmodule.php', $module), $module);
             self::assertSame(['src' => self::v("assets/scenes/$scene.svg"), 'alt' => $alts[$scene], 'width' => 1200, 'height' => 320],
@@ -292,8 +296,8 @@ final class ArtTest extends TestCase
             self::assertSame(Art::FALLBACK, Art::place('runmodule.php', $module), $module);
             self::assertSame($fallback, Art::scene('runmodule.php', Art::PLAYER, self::names([], 'Daily News'), null, $module), $module);
         }
-        // Every bundled module is listed once here or in the mapped list: 28.
-        self::assertCount(28, array_unique(array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES)));
+        // Every bundled module is listed once here or in the mapped list: 29.
+        self::assertCount(29, array_unique(array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES)));
         $bundled = array_map(static fn (string $f): string => basename($f, '.php'), glob(Art::ASSETS . '/../modules/*.php') ?: []);
         sort($bundled);
         $listed = array_merge(array_keys(self::MODULE_SCENES), self::FALLBACK_MODULES);

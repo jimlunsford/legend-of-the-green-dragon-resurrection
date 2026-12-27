@@ -1,7 +1,9 @@
 # Bundled module certification
 
-**Since maintenance task 39 (2026-12-21): 28 bundled modules, 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
-lifecycle/metadata 28 PASS. The 28th is The Crier's Board (`criersboard` 1.0), the second module Phoenix 2:33 LLC built
+**Since maintenance task 87 (2026-12-26): 29 bundled modules, 29 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
+lifecycle/metadata 29 PASS. The 29th is The Lodge's Book (`lodgebook` 1.0), the third module Phoenix 2:33 LLC built for the
+game, bundled and on by default (its section below, and "Maintenance task 87" at the end). Since maintenance task 39
+(2026-12-21) the 28th has been The Crier's Board (`criersboard` 1.0), the second module Phoenix 2:33 LLC built
 for the game, bundled and installed off by default (its section below, and "Maintenance task 39", "Maintenance
 task 40" and "Maintenance task 41" at the end). Since
 maintenance task 31 (2026-12-20) the 27th has been Thornquill's Gallery (`gallery`, 1.1 since maintenance task 32), the first module Phoenix 2:33 LLC built
@@ -37,6 +39,7 @@ PASS covers the named module in supported bundled use, not arbitrary core/editor
 | `glowingstream` | 1.1 | PASS | PASS |
 | `goldmine` | 1.0 | PASS | PASS |
 | `haberdasher` | 2.6 | PASS | PASS (maintenance task 26) |
+| `lodgebook` | 1.0 | PASS | PASS (maintenance task 87) |
 | `lovers` | 1.0 | PASS | PASS |
 | `outhouse` | 2.0 | PASS | PASS |
 | `racedwarf` | 1.1 | PASS | PASS |
@@ -83,8 +86,8 @@ supported bundled scope:
 - **Settings.** Every declaration reads in the settings form, with 1.0's labels and defaults; a danger chance below the
   safe chance, which 1.0's `validatesettings` hook refused, is refused by the form as a pair of its own, and the hook's
   check is kept: `testCitiesKeepsItsInfoHooksSettingsAndTheirPair`.
-- **Setting out.** The race modules' destination links stay; a link's GET shows the form to set out and changes
-  nothing, and its POST, with the form token and a one-use action token, pays once (a free travel, then a forest fight,
+- **Setting out.** The race modules' destination links stay; a link's GET shows the travel page and changes
+  nothing (until maintenance task 66, a page with one button), and its POST, with the form token and a one-use action token, pays once (a free travel, then a forest fight,
   else refused) and records the journey. The road is the safer one to or from the capital and the more dangerous one
   between two villages, from the route, never the request (`d=1` is ignored). A place the game does not know, or the
   place the player stands in, is refused; a superuser's trip (`su=1`) needs the Edit Users flag; a form with no form
@@ -114,7 +117,8 @@ supported bundled scope:
   2026-12-20): `testCitiesFaqDropsOnlyTheLinesForSurfacesThisGameLacks` and the HTTP test above.
 - **The uninstall.** Everyone not in the inn goes to the capital, with bound values, the signed-in staff member too;
   the uninstall question names the step and its count: `testCitiesUninstallMovesEveryoneButTheInnToTheCapital`.
-- Since maintenance task 44 its travel page, its form to set out and a refusal to set out show the travel scene, and
+- Since maintenance task 44 its travel page and a refusal to set out show the travel scene (and, until maintenance task
+  66, its form to set out), and
   its road pages the road's, the module's `scene` hook answering on its own pages only (`ArtTest.php`,
   `ModuleCertificationTest.php::testCitiesNamesTheTravelPagesAndTheRoadsScenes` and the HTTP test above).
 - Previous certification: none (not in 1.1.2's distribution; its installer names it, off its recommended list).
@@ -157,27 +161,32 @@ and installed off by default, and certified in the supported bundled scope:
 - **Replies and deleting.** One level deep, oldest first, at most 50, the 51st refused; a notice deleted takes its
   replies: `testRepliesOneLevelDeepFiftyAtMostOldestFirst`. Someone else's or one not there is refused and changes
   nothing: `testDeletingSomeoneElsesOrOneNotThereIsRefusedAndChangesNothing`; a replayed POST is 409 on the game's
-  pages (`test_criersboard_http.py`).
-- **Pages.** Recent and a player's notices newest first, 25 to a page, Older and Newer:
+  pages, and since maintenance task 69 Take Down asks first on a page from the server (`test_criersboard_http.py`).
+- **Pages.** Since maintenance task 69 the four tabs, Everyone, Following, Replies and Yours, and a player's notices,
+  newest first, 25 to a page, Older and Newer:
   `testRecentAndAPlayersNoticesNewestFirstTwentyFiveToAPage`; the bio page's foot, and since maintenance task 57 Follow and Block among
   its buttons (`test_player_pages_http.py`), for a signed-in player only:
   `testTheBioFootIsShownToASignedInPlayerOnly`; the village's Info link and the board's scene
   (maintenance task 44): `testTheVillageLinkAndTheScene` and the HTTP test, with no inline style or script.
 - **Follows** (maintenance task 40). One-way and at once, at most 500, nobody told; oneself, a player not there or
   locked, and the 501st refused with nothing changed: `testFollowAndUnfollowAreAtOnceAndEachRefusalChangesNothing`. The
-  Following page and Players you follow, the signed-in player's own rows whatever the request carries:
+  Following tab and Players You Follow, the signed-in player's own rows whatever the request carries:
   `testTheFollowingPageItsOrderItsPagesAndItsTwoEmptyLines`. Nobody else sees who follows whom, the staff's account
   editor included: `testNobodyElseEverSeesWhoFollowsWhom`. The bio's two counts, locked accounts left out:
   `testTheCountsLeaveOutLockedAccountsAndALockedPlayersBioOffersOnlyUnfollow`. The way back, a foreign value ignored, and
   a replayed POST 409: `test_criersboard_http.py`.
-- **New replies** (maintenance task 40). Said on the board until the page of them is opened, never for one's own or a
-  locked player's: `testNewRepliesAreSaidUntilThePageIsOpened`. A name's markup escaped on each new page:
+- **New replies** (maintenance task 40). Counted on the Replies tab, since maintenance task 69, until it is opened, never
+  one's own, a locked player's or a blocked one's, and never in the kept page: `testNewRepliesAreSaidUntilThePageIsOpened`. A name's markup escaped on each new page:
   `testANameIsEscapedOnEachNewPage`.
 - **Report** (maintenance task 41). One report a player an item, with a reason of up to 100 characters, 20 open at
   most; one's own, one not on the board, one reported already and a reason that cannot be read refused with nothing
   changed: `testReportOnceAnItemAndEachRefusalChangesNothing`, `testReportIsOnEveryRowOfAnotherPlayerAndSaysReportedOnceDone`.
   It asks first, and the page the game keeps never tells where it was made:
   `test_criersboard_http.py::test_report_asks_first_and_keeps_nothing_of_where_it_was_made`.
+- **What the kept page and the allowed links tell** (maintenance task 69). On each page and press, those of a player who
+  follows or blocks somebody are those of one who does not, less tokens, counters and times; on Following the random words
+  its names lead by follow what it lists, and name nobody:
+  `test_criersboard_http.py::test_the_kept_page_and_links_tell_nobody_whom_a_player_follows_or_blocks`.
 - **Block** (maintenance task 41). At once, at most 500, the follows both ways gone with it, nobody told:
   `testBlockAndUnblockAreAtOnceTakeTheFollowsAndEachRefusalChangesNothing`. Every query a player's page makes leaves out
   the other player, each way: `testABlockHidesEachPlayerFromTheOtherInEveryQuery`. What a blocked player gets is word for
@@ -255,7 +264,8 @@ Built for the game in maintenance task 31 (`MAINT31-20261220.md`; its component 
 supported bundled scope:
 
 - **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its seven hooks (`village`, `battle-victory`,
-  `playerportrait`, and since 1.1 `biotop`, `biostat`, `bioinfo` and `superuser`, priority 50), its five settings round trips, and all 27 active together:
+  `playerportrait`, and since 1.1 `biostat`, `bioinfo` and `superuser`, and since maintenance task 67 `bioactions` in place of
+  1.1's `biotop`, priority 50), its five settings round trips, and all 27 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install activates it
   (`FreshInstallTest.php`); an upgraded game gets it from the step `0013-gallery`, equal to a fresh install
   (`UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes`, the release upgrade check).
@@ -269,13 +279,15 @@ supported bundled scope:
   Green Dragon by a dragon kill; a race from the start: `testGalleryUnlocksEachKindOfPortraitByItsDeed`. Recording an
   unlock never changes or refuses a fight: a write the database refuses is logged by `FailureLog` and the foe comes back
   unchanged: `testGalleryNeverStopsAFightWhenItsDataFails`.
-- **Buying and hanging.** Each a POST with the form token and a one-use action token, in one transaction with the
-  module's row, its settings and the player's preferences locked: bought once and kept, the gold taken once; not
-  enough gold, a locked portrait and the locked Green Dragon take nothing; an owned one hangs free; the player's own race
+- **Buying and hanging.** Each a POST with the form token and a one-use action token (since maintenance task 67 one token a
+  page, bound to the account and the prices the page shows, a changed price or a portrait the page did not offer refused), in
+  one transaction with the module's row, its settings and the player's preferences locked: bought once and kept, the gold taken
+  once; not enough gold, a locked portrait and the locked Green Dragon take nothing; an owned one hangs free; the player's own race
   is free; a failure after the gold is taken rolls back whole; a closed shop or a dead player sells nothing; the
   portrait shown goes through the `playerportrait` hook only while owned:
   `testGalleryBuysAPortraitOnceAndHangsOwnedOnesFree`; on the game's pages, with a replay and no form token:
-  `test_web_application.py::test_module_gallery_pages_post_replay_and_portrait`.
+  `test_web_application.py::test_module_gallery_pages_post_replay_and_portrait` and `test_gallery_pages_http.py` (maintenance
+  task 67: each try to pay twice, pay less or buy what the page did not offer).
 - **The rolls.** Every title at a kill count below the player's, in their gender, but the one shown; none before a
   dragon kill; 5,000 from gold on hand; a custom title refuses, and a name that would not fit is refused before any gold
   is taken; the title shows until the next dragon kill: `testGalleryRollsSellAnEarlierTitleUntilTheNextDragonKill`.
@@ -285,7 +297,8 @@ supported bundled scope:
   `testThePortraitHookFallsBackToTheRacePortraitForAnythingItCannotResolve`. The shop is on Market Street in the
   capital only, with the hotkey y: `testGalleryLinksFromMarketStreetWithItsOwnHotkey` and the HTTP test above; its
   pages show the gallery's scene (maintenance task 44; `src/Ui/Art.php`;
-  `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`) and fit a phone (`rz-fit`), with no inline style or script.
+  `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`) and, since maintenance task 67, stand in frames and rows that fit a
+  phone (`test_gallery_pages_http.py`, `test_ui_forms.py`), with no inline style or script.
 - **The profile page (1.1, maintenance task 32).** The bio's four honors, from the game's own records, numbers
   of the page's since maintenance task 57 (`resurrection_bio_number()`):
   `testGalleryHonorsShowWhatTheGameRecords`. The motto (at most 60 characters after `comment_sanitize()`, an empty one
@@ -361,8 +374,8 @@ Admitted from the module archive in maintenance task 26 (`MAINT26-20261219.md`; 
   not whole numbers: `test_web_application.py::test_module_haberdasher_pages_post_replay_and_list`.
 - **The customer list, the bio line and the village.** Biggest hats first, its pages with bound values, a page past
   the last showing the last, an invalid page refused; the bio's hat size; the shop on Market Street in the capital
-  only: `testHaberdasherCustomerListPagesTheBioLineAndTheMarketStreetLink` and the HTTP test above; the list fits a
-  phone (`test_ui_forms.py`, `rz-fit`) and its gold box is labelled. Since maintenance task 44 its pages show the
+  only: `testHaberdasherCustomerListPagesTheBioLineAndTheMarketStreetLink` and the HTTP test above; the list is every
+  list of players' rows (`test_ui_forms.py`; until maintenance task 66 a fitted table) and its gold box is labelled. Since maintenance task 44 its pages show the
   haberdashery's scene (`src/Ui/Art.php`; `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`).
 - **The dragon kill and the user editor.** With `losepercent` 0 the hat is kept as it was; above 0 it loses that share,
   burnt away at or below the starting price; the user editor gets the size the worth gives, as text:
@@ -374,6 +387,45 @@ Admitted from the module archive in maintenance task 26 (`MAINT26-20261219.md`; 
   `testHaberdasherNeverRefusesADragonKillOverAHatWorthTheGameCannotRead`. The shop still closes on those values, and
   the user editor still refuses the save.
 - Previous certification: none (not in 1.1.2's distribution).
+
+### lodgebook (1.0): PASS
+
+Built for the game in maintenance task 87 (`MAINT87-20261226.md`; its component record in `LICENSING-AND-PROVENANCE.md`),
+Jim Lunsford's own work for Phoenix 2:33 LLC, on by default, and certified in the supported bundled scope:
+
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its eight hooks (`dragonkill`, `pointsdesc`,
+  `boughtweapon`, `boughtarmor`, `boughtmount`, `everyhit-loggedin`, `bio-mount` and `superuser`, priority 50), its seven
+  settings round trips (six until maintenance task 87b), and all 29 active together:
+  `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install activates it
+  (`FreshInstallTest.php`); an upgraded game gets it from the step `0015-lodgebook`, which also pays 25 points for each dragon
+  an account has slain, in one transaction and once: `UpgradeTest.php::testLodgebookStepInstallsTheModuleAndPaysEveryKillOnce`,
+  the release upgrade check.
+- **Settings.** Whole numbers within bounds, with the decision's defaults: `testItsHeaderInfoAndSettings`. A price of 0 takes
+  the thing off the shelf, a change's price of 0 makes a change free: `testEveryPriceIsReadAgainAndZeroMeansWhatTheSettingsSay`.
+  A stored value the form refuses closes the shelf and leaves the page whole.
+- **A name.** What may be in one, 30 characters and 31, accents, other alphabets, stacked marks, spaces, every other ASCII
+  character refused, and a word the installed filter knows, whoever asks: `testANameItTakes`, `testANameItCannotTake`,
+  `testEveryOtherAsciiCharacterIsRefused`, `testAWordTheFilterKnowsIsRefusedWhoeverAsks`.
+- **Colors in a name** (maintenance task 87b). Only the player's own letters with the barman's fourteen marks, 32 characters as
+  stored at most, written to the account and kept through every new title; a letter changed, another code and a doubled backtick
+  are refused: `testAColoredNameInItsShortestForm`, `testTheLettersAreThePlayersOwn`, `testOnlyTheColorsCanChange`,
+  `testThirtyTwoCharactersAsStoredAndNoMore`, `testColorsAreBoughtKeptThroughAKillAndCostAChangeAfter`,
+  `testEveryCachedListThatHoldsANameIsCleared` and `test_lodge_colors_http.py`.
+- **Paying.** Points only, and never gold; each a POST with the form token and a one-use action token, in one transaction with
+  the module's row, its settings and the preferences locked: paid once, at the price the button said, for the name it said;
+  a point short, a changed price, a module turned off, an old form, another player's and a GET change nothing; a write that
+  fails leaves nothing: `testANameGoesOnTheWeaponAndTheShopsNameIsKept`, `testAWriteThatFailsLeavesNothing` and
+  `test_lodge_shop_http.py`.
+- **Where a name is.** The weapon's and the armor's in the account, the shop's own name kept beside it, their strength and
+  their worth in trade unchanged; the next one bought gets it inside its purchase, which is undone when it cannot:
+  `testAPurchaseThatCannotKeepTheNameIsUndone`. The mount's put on its row where the row is loaded, and stored nowhere else:
+  `testAMountsNameIsPutOnItsRowAndNowhereElse`. Every page that shows one: `test_lodge_shop_http.py`.
+- **A dragon kill.** The points once, in the kill's own transaction, at 25, another number and 0, and none when the kill
+  fails: `testAKillPaysOnceInItsOwnTransaction`, `testAKillThatFailsPaysNothing`.
+- **Nights at the inn.** Ten at a time, one less for each room, in the room's own transaction: `testNightsAreBoughtByTenAndUsedOneByOne`.
+- **The staff's page.** `SU_EDIT_COMMENTS`; Clear asks on a page from the server, gives the shop's name back, mails the
+  player and writes the debug log, once: `test_lodge_shop_http.py`. A name's colors the same way, which takes the colors and
+  leaves the letters: `test_lodge_colors_http.py`.
 
 ### lovers (1.0): PASS
 
@@ -724,3 +776,32 @@ with its audit, with three more tables of its own (`criersboard_blocks`, `criers
 one more column (`removed`) and one more hook (`moderatepages`), and is certified again as it was (its section above). The
 counts are unchanged: 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 28 PASS. Record:
 `MAINT41-20261221.md`; acceptance is CI on the task's pull request (all 21 Modern core jobs and Baseline integrity).
+
+## Maintenance task 87: The Lodge's Book, 2026-12-26
+
+On Jim's decisions for maintenance task 87 (`MODULE-POLICY.md`, "Jim Lunsford's own modules"), The Lodge's Book 1.0, by Jim
+Lunsford for Phoenix 2:33 LLC, is built for the game and certified as the 28 were (its section above). It is bundled and on by
+default. The counts are 29 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 29 PASS. The 28 are unchanged; the
+gallery's question to the word filter is now `resurrection_filter_changes()` in `lib/censor.php`, which both ask. Record:
+`MAINT87-20261226.md`; acceptance is CI on the branch's pull request (all 21 Modern core jobs and Baseline integrity).
+
+## Maintenance task 87b: colors in a name, 2026-12-27
+
+The Lodge's Book, still 1.0 (no release has it), also sells colors in the player's name (`MAINT87B-20261227.md`), with one
+setting more, `colorprice`, and two preferences, `colorpaid` and `colorname`. Its certification above and its counts are
+unchanged; acceptance is CI on the branch's pull request.
+
+## Maintenance task 67: the gallery's pages, 2026-12-27
+
+Thornquill's Gallery, still 1.1 (no release has it), gets its new pages: `bioactions` takes the place of `biotop`, and its
+purchases take what their page showed. No setting, table or preference changes. Its certification above and its counts are
+unchanged. Record: `MAINT67-20261227.md`; acceptance is CI on the branch's pull request.
+
+## Maintenance task 69: The Crier's Board, redrawn, 2026-12-27
+
+The Crier's Board stays 1.0 (no release has it). Its players' pages are redrawn: four tabs, each notice with its replies and
+its buttons, a press that follows, Take Down asked on a page from the server, a refused box kept with what was typed, and no
+menu; a line break typed becomes a space. Its hooks, settings, tables and every rule and number are unchanged, and it is
+certified again as it was (its section above). The counts are unchanged: 29 PASS, 0 PASS WITH DOCUMENTED LIMITATION,
+0 BLOCKED, lifecycle 29 PASS. Record: `MAINT69-20261227.md`; acceptance is CI on the group's pull request (all 21 Modern
+core jobs and Baseline integrity).

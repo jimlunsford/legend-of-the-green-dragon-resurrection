@@ -104,7 +104,9 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const ends = (op) => then(forest, button('forest.php?op=' + op));
   const search = then(forest, press('.rz-next-main button'));
   const ROAD = 'runmodule.php?module=cities&op=';
-  const trip = then(go(ROAD + 'travel&city=Qexelcrag'), button(ROAD + 'travel&city=Qexelcrag'));
+  // A village's address shows the travel page since maintenance task 66: its row's button, whose address carries the menu's
+  // counter after the village, sets out.
+  const trip = then(go(ROAD + 'travel&city=Qexelcrag'), press(`form[action^="${ROAD}travel&city=Qexelcrag&"] button`));
   const OUTHOUSE = 'runmodule.php?module=outhouse';
   const AUDREY = 'runmodule.php?module=crazyaudrey&op=';
   const SETH = 'runmodule.php?module=sethsong';

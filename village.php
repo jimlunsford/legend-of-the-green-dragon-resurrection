@@ -115,6 +115,9 @@ page_header($texts['title']);
 tlschema();
 
 addcommentary();
+// What a place said as the player left it (maintenance task 67: the gallery's Odile). It is taken before anything can lead
+// elsewhere (an event, a new day, which also winds the request counter back, or death), so that it is never shown later.
+$parting = resurrection_village_parting();
 $skipvillagedesc = handle_event("village");
 checkday();
 
@@ -261,6 +264,8 @@ addnav("","weaponeditor.php");
 // The menu is a map in the page's card (maintenance task 56, lib/village_map.php; until then a column): the links above and
 // every one a module adds, made when the page is. What an event that has ended said stands over it.
 output_notl("`0");
+// The parting line stands over the map once. An event's words are something else, and drop it.
+if (!$skipvillagedesc && $parting !== "") rawoutput($parting);
 rawoutput(resurrection_village_map(array($texts['infonav'], $texts['othernav'])));
 
 // Under it the village's own words, then the talk. Its words are in the page's color; a color a line's value has stays.
