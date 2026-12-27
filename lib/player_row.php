@@ -88,10 +88,9 @@ function resurrection_player_clan(string $short, int $rank): string {
 	return ' <span class="' . trim('rz-comment-clan ' . $color) . '"><span class="rz-comment-tag">' . resurrection_comment_markup(comment_sanitize($short)) . '</span></span>';
 }
 
-/** The envelope at a row's end: it writes to that player, in the mail's window. */
+/** The envelope at a row's end: it writes to that player. */
 function resurrection_player_mail(string $login, string $name): string {
-	return '<a class="rz-who-mail" href="mail.php?op=write&amp;to=' . rawurlencode($login) . '" target="_blank"' . resurrection_popup_attributes()
-		. ' aria-label="' . resurrection_plain_text((string)\Resurrection\Compatibility\LegacySprintf::format(translate_inline('Write to %s'), [full_sanitize($name)])) . '">'
+	return '<a class="rz-who-mail" href="mail.php?op=write&amp;to=' . rawurlencode($login) . '" aria-label="' . resurrection_plain_text((string)\Resurrection\Compatibility\LegacySprintf::format(translate_inline('Write to %s'), [full_sanitize($name)])) . '">'
 		. '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
 		. '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg></a>';
 }

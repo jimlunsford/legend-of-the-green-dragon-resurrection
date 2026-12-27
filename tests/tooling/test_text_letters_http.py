@@ -75,7 +75,7 @@ class TextLettersHttpTests(unittest.TestCase):
 
     def fields(self, body, address):
         """The hidden fields of the page's form that posts to `address`."""
-        for action, part in re.findall(r"<form action='([^']+)' method='(?:POST|post)'>(.*?)</form>", body, re.S):
+        for action, part in re.findall(r'''<form action=['"]([^'"]+)['"] method=['"](?:POST|post)['"][^>]*>(.*?)</form>''', body, re.S):
             if html.unescape(action) == address:
                 return dict(re.findall(r'<input type="hidden" name="([^"]+)" (?:id="[^"]*" )?value="([^"]*)"', part))
         self.fail(f'no form for {address}: ' + said(body)[:900])
@@ -159,13 +159,17 @@ class TextLettersHttpTests(unittest.TestCase):
         reply = f'mail.php?op=write&replyto={ident}'
         body = self.popup(reader, reply)
         self.assertIn('RE: ' + sent['subject'], body)
-        self.assertIn(sent['body'], body)
+        # The letter answered is folded under the form (maintenance task 70), its words as a letter shows them.
+        inside = re.search(r"<details class=\"rz-answering\">.*?<div class=\"rz-mail-body\">(.*?)</div>", body, re.S)[1]
+        self.assertEqual('A first line `é.\n' + SHOWN, re.sub(r"<br>|</?span[^>]*>", '', inside).strip())
         self.village(reader)
         answer = {'subject': 'RE: ' + sent['subject'], 'body': '`😀'}
         status, _, _ = reader.request('mail.php?op=send', {**self.fields(self.popup(reader, reply), 'mail.php?op=send'), 'to': 'LetterSender', **answer})
         self.assertEqual(303, status)
         stored = self.query('SELECT messageid,subject,body FROM mail WHERE msgto=?', [writer.acctid])
-        self.assertEqual([answer], [{key: row[key] for key in answer} for row in stored])
+        # What it answers goes under it when it is sent, as the box held it until maintenance task 70.
+        self.assertEqual([answer['subject']], [row['subject'] for row in stored])
+        self.assertRegex(stored[0]['body'], r'\A`😀\n\n---Original Message from [^\n]*---\n' + re.escape(sent['body']) + r'\n\Z')
         self.assertIn('`😀', re.search(r"<div class='rz-mail-body'>(.*?)</div>", self.popup(writer, f"mail.php?op=read&id={stored[0]['messageid']}"), re.S)[1])
         self.village(writer, reader)
 

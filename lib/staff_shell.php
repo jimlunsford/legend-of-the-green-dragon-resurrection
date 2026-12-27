@@ -501,8 +501,7 @@ function resurrection_staff_shell_nav(): string {
             $reports !== [] => sprintf(resurrection_staff_shell_label('Moderation, %s reported'), array_sum($reports)),
             default => resurrection_staff_shell_label($label),
         };
-        // The MoTD editor is the MoTD window, a popup, as the header's MoTD control opened it.
-        $out .= resurrection_staff_shell_item($shown, $link, $keys[$id] ?? '', $current === $id, $id === 'motd', $id === 'motd' ? '550x300' : '500x300');
+        $out .= resurrection_staff_shell_item($shown, $link, $keys[$id] ?? '', $current === $id);
     }
     return $out;
 }

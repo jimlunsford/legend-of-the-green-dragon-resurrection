@@ -38,7 +38,6 @@ MARKED = "Your password isn't changed yet. Fix what's marked below."
 SHORT, LONG = 'Too short. Use at least 12 characters. A short sentence works.', 'Too long. Use a shorter one.'
 DIFFERS = "This isn't the same as the one above."
 TOO_OLD = 'That form is too old to use. Nothing was sent.'
-PETITION = ' target="_blank" rel="noopener" data-rz-popup="550x300" data-rz-popup-media="desktop"'
 VILLAGE_NAV = 'a:1:{s:11:"village.php";b:1;}'
 
 
@@ -220,14 +219,14 @@ class AccountPagesHttpTests(unittest.TestCase):
         self.assertIn('<label for="rz-forgot-who">Character name or email address</label><input type="text" name="who" id="rz-forgot-who" '
                       'maxlength="128" autocomplete="username" required>', page)
         self.assertForm(page, 'account.php?op=forgot', 'Email Me a Link')
-        self.assertIn('<a href="petition.php"' + PETITION + '>Ask the staff</a>', page)
+        self.assertIn('<a href="petition.php">Ask the staff</a>', page)
         answer = client.request('account.php?op=forgot', {'csrf_token': CSRF.search(page).group(1), 'who': 'Nobody by that name'})
         page = self.assertShows(answer, 'Check Your Mail', signed_in, [ANSWER])
         self.assertNotIn('<form', main(page))
         self.assertNotIn('class="' + BUTTON, page)
         self.setting('account_mail', '0')
         page = self.assertShows(client.request('account.php?op=forgot'), 'Forgot Your Password?', signed_in, [OFF])
-        self.assertButton(page, 'petition.php', 'Petition for Help', PETITION)
+        self.assertButton(page, 'petition.php', 'Petition for Help')
         self.assertNotIn('<form', main(page))
         self.on()
 

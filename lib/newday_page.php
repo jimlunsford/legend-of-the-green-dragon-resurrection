@@ -329,9 +329,9 @@ function resurrection_day_first_page(array $day): never {
         $user['armor'] === 'T-Shirt' ? translate_inline('a T-shirt') : sprintf_translate('your %s', $user['armor']),
         number_format((int)$user['gold']), $fights === 1 ? translate_inline('1 forest fight') : sprintf_translate('%s forest fights', number_format($fights)))]));
     rawoutput(resurrection_day_first_things());
-    // The primer is a popup page, as the header's Petition for Help: it opens beside the game and changes nothing in it.
+    // The primer is a paper, as the header's Petition for Help: it changes nothing of this page, and its way back shows it.
     rawoutput(resurrection_day_bar(resurrection_day_part('daymore', ['link' => 'petition.php?op=primer',
-        'attributes' => ' target="_blank" rel="noopener"' . resurrection_popup_attributes('550x300', true), 'text' => resurrection_day_text('Read the New Player Primer')])));
+        'attributes' => '', 'text' => resurrection_day_text('Read the New Player Primer')])));
     resurrection_day_way_on('Enter %s');
     foreach ([$day['choice']['words'] ?? '', $day['before'], $day['opening'] . $day['story']] as $words) resurrection_day_story($words);
     page_footer();

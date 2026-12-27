@@ -51,6 +51,8 @@ final class FormsRenderTest extends TestCase
         'healer.php?op=buy&pct=100' => ['healer.php?op=buy&pct=100'],
         'prefs.php' => ['prefs.php?op=save'],
         'mail.php?op=write&to=' . self::LOGIN => ['mail.php?op=send'],
+        // Maintenance task 70: the search is what the page is for.
+        'mail.php?op=address' => ['mail.php?op=write'],
         // Phase 5 task 11: the petition's Submit is its form's primary action.
         'petition.php' => ['petition.php?op=submit'],
     ];

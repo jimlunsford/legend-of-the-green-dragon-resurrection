@@ -114,8 +114,8 @@ function resurrection_account_submit(string $text): string {
 }
 
 /** A wide gold button that is a link. */
-function resurrection_account_button(string $link, string $text, string $attributes = ''): void {
-    rawoutput('<p class="rz-account-bar"><a href="' . $link . '"' . $attributes . ' class="' . resurrection_button_class(true) . ' rz-button-big">'
+function resurrection_account_button(string $link, string $text): void {
+    rawoutput('<p class="rz-account-bar"><a href="' . $link . '" class="' . resurrection_button_class(true) . ' rz-button-big">'
         . resurrection_account_text($text) . '</a></p>');
 }
 
@@ -124,11 +124,6 @@ function resurrection_account_done_button(): void {
     global $session;
     [$link, $label] = resurrection_account_way();
     resurrection_account_button($link, !empty($session['loggedin']) ? $label : 'Log In');
-}
-
-/** The attributes of a link to the petition, opened as the header's Petition for Help is. */
-function resurrection_account_petition_attributes(): string {
-    return ' target="_blank" rel="noopener"' . resurrection_popup_attributes('550x300', true);
 }
 
 /** The page for a link of another account than the one signed in: nothing happens until the player logs out. */
@@ -229,14 +224,14 @@ if ($op === 'forgot') {
         resurrection_account_send_then(static function () use ($who): void { resurrection_account_recovery_request($who); }, RESURRECTION_ACCOUNT_RESPONSE_FLOOR);
     } elseif (!resurrection_account_mail_on()) {
         rawoutput('<div class="rz-account"><p class="rz-lead">' . htmlspecialchars(RESURRECTION_ACCOUNT_RECOVERY_OFF, ENT_QUOTES, 'UTF-8') . '</p>');
-        resurrection_account_button('petition.php', 'Petition for Help', resurrection_account_petition_attributes());
+        resurrection_account_button('petition.php', 'Petition for Help');
         rawoutput('</div>');
     } else {
         rawoutput('<div class="rz-account"><form class="rz-account-form" action="account.php?op=forgot" method="POST">' . resurrection_csrf_field('forgot-password'));
         rawoutput(resurrection_getting_in_part('signupfield', ['bad' => '', 'label' => resurrection_account_text('Character name or email address'),
             'type' => 'text', 'name' => 'who', 'attributes' => ' maxlength="128" autocomplete="username" required', 'note' => '', 'id' => 'rz-forgot-who']));
         rawoutput('<p class="rz-account-bar">' . resurrection_account_submit('Email Me a Link') . '</p></form>');
-        $staff = '<a href="petition.php"' . resurrection_account_petition_attributes() . '>' . resurrection_account_text('Ask the staff') . '</a>';
+        $staff = '<a href="petition.php">' . resurrection_account_text('Ask the staff') . '</a>';
         rawoutput('<p class="rz-account-hint">' . \Resurrection\Compatibility\LegacySprintf::format(resurrection_account_text(
             "If your account has an address you've confirmed, a link to choose a new password goes to it. No address, or no way into it? %s to reset your password."), [$staff])
             . '</p></div>');

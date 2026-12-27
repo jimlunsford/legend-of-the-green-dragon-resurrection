@@ -213,7 +213,7 @@ class LabelTest(unittest.TestCase):
         forms = (ROOT / 'lib' / 'forms.php').read_text()
         self.assertIn("id='input$name'", forms)
         self.assertIn("<label for='inputinsertcommentary'>", (ROOT / 'lib' / 'commentary.php').read_text())
-        self.assertIn("$label('inputbody',", (ROOT / 'lib' / 'mail' / 'case_write.php').read_text())
+        self.assertIn('<label for="inputbody">', (ROOT / 'lib' / 'mail_view.php').read_text())
 
     def test_showform_labels_every_control(self):
         showform = (ROOT / 'lib' / 'showform.php').read_text()
@@ -541,11 +541,10 @@ class PhoneTablesTest(unittest.TestCase):
                                '  .rz-content a[href^="petition.php?op="]:not(form a), .rz-content a[href^="mail.php?op=write"]:has(> img)')
         for value in ('display: inline-flex;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
             self.assertIn(value, rule, value)
-        self.assertIn('min-height: var(--touch-target);', self.phone_rule('.rz-content a.rz-mail-subject'))
         label = self.phone_rule('.rz-content li.rz-comment > input[type="checkbox"] + label.rz-sr')
         for value in ('position: static;', 'clip: auto;', 'min-height: var(--touch-target);'):
             self.assertIn(value, label, value)
-        for selector in ('td > a', 'li.rz-comment > a', 'moderate.php?area=', 'a[data-rz-append]', 'a.rz-mail-subject {',
+        for selector in ('td > a', 'li.rz-comment > a', 'moderate.php?area=', 'a[data-rz-append]',
                          'petition.php?op=', 'mail.php?op=write', 'label.rz-sr'):
             self.assertNotIn(selector, self.outside, selector)
         # The moderation label is the screen readers' one (lib/output.php), shown only here.

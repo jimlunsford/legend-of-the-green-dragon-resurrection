@@ -47,11 +47,11 @@ function resurrection_motd_text(mixed $value, int $characters, int $bytes): stri
 final class ResurrectionMotdNoAnswer extends InvalidArgumentException {}
 
 /**
- * A refusal of the Message of the day (Maintenance task 48): the popup's small page with one plain sentence and the way
+ * A refusal of the Message of the day (Maintenance task 48): the small page, a paper, with one plain sentence and the way
  * back. Nothing is written to the account, as when these were bare text. A visitor who is not signed in gets it too.
  */
 function resurrection_motd_refuse(int $status, string $plain, string $message): never {
-	resurrection_refuse_popup($status, $plain, 'Message of the day', $message, ['Back to the Message of the day', 'motd.php'], [], false);
+	resurrection_refuse_paper($status, $plain, 'Message of the day', $message, ['Back to the Message of the day', 'motd.php'], [], false);
 }
 
 function resurrection_motd_failure(Throwable $error): never {
@@ -63,7 +63,7 @@ function resurrection_motd_failure(Throwable $error): never {
 	resurrection_motd_refuse(500, 'That was not completed. Nothing was changed.', 'That was not completed. Nothing was changed.');
 }
 
-/** Spend a form's intent as resurrection_consume_action() does; one that was spent already is refused in the popup's frame. */
+/** Spend a form's intent as resurrection_consume_action() does; one that was spent already is refused in the page's own frame. */
 function resurrection_motd_consume(string $scope, string $context): void {
 	resurrection_require_post();
 	try {
@@ -446,7 +446,7 @@ function motd_del($id) {
 		if ($row === null) throw new OutOfBoundsException('Unknown item.');
 	} catch (Throwable $error) { resurrection_motd_failure($error); }
 	resurrection_motd_consume('motd-del-'.$id, resurrection_motd_context($row));
-	// Maintenance task 20: Del asks on a page from the server first, in the popup (its intent, spent above, is issued again
+	// Maintenance task 20: Del asks on a page from the server first, in the page's own frame (its intent, spent above, is issued again
 	// for the answer); Cancel goes back to the Message of the day.
 	require_once __DIR__ . '/admin_table.php';
 	$poll = (int)$row['motdtype'] === 1;

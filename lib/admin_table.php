@@ -107,7 +107,8 @@ function resurrection_admin_post(string $label, string $url, string $fields): st
  *   outlined in the damage color, Cancel beside it.
  * - A confirmed value other than 1 is refused (400), with the way back, before anything changes.
  *
- * $title is the page's title for the refusal; $popup draws the question in a popup's frame (the Message of the day).
+ * $title is the page's title for the refusal; $popup draws the question on a page outside forced navigation: a paper (the
+ * mail, the Message of the day; maintenance task 70), or a host's own window.
  * @param list<string> $lines
  * @param array{0: string, 1: string}|null $intent
  * @param array<string, string> $hidden
@@ -133,6 +134,7 @@ function resurrection_staff_question(string $url, string $title, string $questio
         . "<input type='hidden' name='confirmed' value='1'><button type='submit' class='button rz-button-danger'>" . resurrection_admin_text($button) . "</button> "
         . "<a class='button' href=\"" . resurrection_admin_text($back) . "\">" . resurrection_admin_text(translate_inline('Cancel')) . "</a></form></section>";
     rawoutput($out);
+    if ($popup && resurrection_paper_active()) paper_footer();
     if ($popup) popup_footer();
     page_footer();
 }

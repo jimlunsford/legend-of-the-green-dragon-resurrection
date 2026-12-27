@@ -248,8 +248,8 @@ function resurrection_attribute_value(string $value): string {
 
 /**
  * A link that opens as popup() opens it: in a window named after the page, of this size (assets/ui/behaviors.js).
- * $desktop opens it so only on a desktop with a mouse, as the header controls do (resurrection_header_control()).
- * Double quotes, as the other data attributes: the header control's link then never ends in '> before its icon.
+ * $desktop opens it so only on a desktop with a mouse, as the header controls did until maintenance task 70. The game's own
+ * papers (the mail, the Message of the day, the petition and the help) open in the same tab, and none of their links has it.
  */
 function resurrection_popup_attributes(string $size = "550x300", bool $desktop = false): string {
 	if (!preg_match('/\A[0-9]+x[0-9]+\z/', $size)) $size = "550x300";
@@ -1191,6 +1191,9 @@ function private_addnav($text,$link=false,$priv=false,$pop=false,$popsize="500x3
 
 	if (is_blocked($link)) return false;
 	$press = is_string($link) && $pop != true ? ($resurrection_nav_presses[$link] ?? null) : null;
+	// A paper opens in the same tab, whoever adds the link (maintenance task 70); its address takes no counter.
+	$paper = is_string($link) && resurrection_paper_address($link);
+	if ($paper) $pop = false;
 
 	$thisnav = "";
 	$unschema = 0;
@@ -1336,12 +1339,12 @@ function private_addnav($text,$link=false,$priv=false,$pop=false,$popsize="500x3
 					// Its key presses its button (assets/ui/keys.js finds it by the key, which a selector must be able to hold).
 					if (preg_match('/\A[^"\\\\]\z/', $key) === 1) $quickkeys[$key]=array("press");
 				}else{
-					$quickkeys[$key]=array("go", $link.$extra);
+					$quickkeys[$key]=array("go", $paper ? $link : $link.$extra);
 				}
 			}
 			$parts = array(
 				"text"=>resurrection_nav_label($label,$priv),
-				"link"=>HTMLEntities($link.($pop!=true?$extra:""), ENT_COMPAT, getsetting("charset", "ISO-8859-1")),
+				"link"=>HTMLEntities($link.($pop!=true && !$paper?$extra:""), ENT_COMPAT, getsetting("charset", "ISO-8859-1")),
 				"accesskey"=>$keyrep,
 				// A popup nav opens as popup() did, from data for assets/ui/behaviors.js (Phase 6 task 3); 1.1.2 wrote an onClick.
 				"popup"=>($pop==true ? "target='_blank'".($popsize>""?resurrection_popup_attributes($popsize):"") : "")

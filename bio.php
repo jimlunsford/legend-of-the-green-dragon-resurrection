@@ -120,7 +120,7 @@ if ($target = db_fetch_assoc($result)) {
 	  .($more !== "" ? "<div class='rz-person-more'>$more</div>" : "")."</div></div>");
 
   // What to do: a letter, then what a module offers (the Crier's Board's Follow and Block). Nothing of the game's own on one's own page.
-  $send = $mine ? "" : "<a href='mail.php?op=write&amp;to={$target['login']}' class='".resurrection_button_class(true)."' target='_blank'".resurrection_popup_attributes().">".resurrection_plain_text(translate_inline("Send Mail"))."</a>";
+  $send = $mine ? "" : "<a href='mail.php?op=write&amp;to={$target['login']}' class='".resurrection_button_class(true)."'>".resurrection_plain_text(translate_inline("Send Mail"))."</a>";
   $acts = resurrection_village_heard(static function () use ($target): void { modulehook("bioactions", $target); });
   if ($send.$acts !== "") rawoutput("<div class='rz-person-acts'>$send$acts</div>");
 

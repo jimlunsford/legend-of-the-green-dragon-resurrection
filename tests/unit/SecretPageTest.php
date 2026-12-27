@@ -51,6 +51,27 @@ final class SecretPageTest extends TestCase
         self::assertSame('<p class="rz-secret-note">A secret was shown here once. It is not kept, so it cannot be shown again.</p>', $out);
     }
 
+    /**
+     * A part that is the player's alone (maintenance task 70) goes by the same rule, and the page that has one may be opened
+     * again by its own address: only the answer to a GET, with no real secret, and the address in the session alone.
+     */
+    public function testAPrivatePartIsNotKeptAndItsPageMayBeOpenedAgain(): void
+    {
+        $page = static fn (string $print, string $method, string $address): array => json_decode(self::page("\$_SESSION = ['page_opened' => 'old.php']; \$session = ['user' => ['acctid' => 7]]; \$_SERVER['REQUEST_METHOD'] = '$method'; \$REQUEST_URI = '$address'; $print"
+            . " \$kept = resurrection_secret_kept_copy('<h1>Page</h1>' . \$GLOBALS['output']); resurrection_page_again_keep(\$kept); echo json_encode([\$kept, \$_SESSION]);"), true, 512, JSON_THROW_ON_ERROR);
+        $note = "<p class=\"rz-secret-note\">A secret was shown here once. It is not kept, so it cannot be shown again.</p>\n";
+        foreach (['<b>Unfollow</b>', ''] as $part) {
+            [$kept, $session] = $page("resurrection_private_output('$part');", 'GET', 'bio.php?char=5&c=7-101010');
+            self::assertSame('<h1>Page</h1>' . $note, $kept);
+            self::assertSame(['page_again' => ['account' => 7, 'address' => 'bio.php?char=5&c=7-101010', 'copy' => hash('sha256', $kept)]], $session);
+        }
+        foreach (["resurrection_private_output('x');|POST|bio.php" => 'a POST', "resurrection_private_output('x'); resurrection_secret_output('<b>key</b>', 'key');|GET|bio.php" => 'a real secret beside it',
+                  "resurrection_secret_output('<b>key</b>', 'key');|GET|bio.php" => 'a real secret', 'rawoutput("plain");|GET|bio.php' => 'no part', "resurrection_private_output('x');|GET|//elsewhere.example/" => 'no page of the game',
+                  "define('RESURRECTION_REFUSAL_PRESENTATION', true); resurrection_private_output('x');|GET|bio.php" => 'a refusal'] as $case => $label) {
+            self::assertSame([], $page(...explode('|', $case))[1], $label);
+        }
+    }
+
     public function testPageFooterKeepsTheMaskedCopy(): void
     {
         // The rule sits where the kept copy is made: page_footer() hands saveuser() the copy, never the page.
@@ -58,7 +79,9 @@ final class SecretPageTest extends TestCase
         self::assertSame(1, substr_count($source, "\$session['output']=resurrection_secret_kept_copy(\$output);"));
         self::assertSame(0, preg_match("/\\\$session\\['output'\\]\\s*=\\s*\\\$output\\s*;/", $source));
         // The copy then keeps markers for the session's form tokens, never the tokens (Phase 6 task 9).
-        self::assertSame(1, substr_count($source, "\$session['output']=resurrection_secret_kept_copy(\$output);\n\t// The setup page's frame has no session before a grant (Phase 6 task 5b): nothing to replace then.\n\t\$session['output']=\\Resurrection\\Security\\KeptPage::keep(\$session['output'], \$_SESSION ?? []);"));
+        self::assertSame(1, substr_count($source, "\$session['output']=resurrection_secret_kept_copy(\$output);\n\t// The setup page's frame has no session before a grant (Phase 6 task 5b): nothing to replace then.\n"
+            . "\t// Nor Mail's count and the MoTD's dot, which are the moment's (Maintenance task 70): a marker stands for each.\n"
+            . "\t\$session['output']=\\Resurrection\\Security\\KeptPage::keep(\$session['output'], \$_SESSION ?? [], resurrection_marks_shown());"));
         // Both pages that show a secret use it: Game Settings' web maintenance and the setup page.
         self::assertStringContainsString('resurrection_secret_output(resurrection_webcron_once_html(', (string)file_get_contents('lib/webcron.php'));
         self::assertStringContainsString('resurrection_secret_output(', (string)file_get_contents('lib/setup/page.php'));

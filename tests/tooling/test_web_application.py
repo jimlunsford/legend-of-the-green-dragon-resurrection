@@ -1947,10 +1947,10 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             for url in ['list.php?page=1','bio.php?char=FixtureAdmin','weapons.php','armor.php','about.php?op=listmodules',
                         'runmodule.php?module=cedrikspotions&op=gems','runmodule.php?module=dag&op=addbounty']:
                 status,body=request(url); self.assertEqual(200,status,url+' '+body[:1500]); pages[url]=content(body)
-                # Maintenance task 57: a row's envelope names whom it writes to, and a player's page has a button (the mail mark until then).
+                # Maintenance task 57: a row's envelope names whom it writes to, and a player's page has a button (the mail mark until then). Both open in the same tab since maintenance task 70.
                 if url.split('?')[0] in ('list.php','bio.php'):
-                    self.assertRegex(body,{'list.php':r'<a class="rz-who-mail" href="mail\.php\?op=write&amp;to=[^"]+" target="_blank"[^>]* aria-label="Write to [^"]+"><svg [^>]*aria-hidden="true"',
-                        'bio.php':r"<a href='mail\.php\?op=write&amp;to=[^']+' class='button rz-button-primary' target='_blank'[^>]*>Send Mail</a>"}[url.split('?')[0]],url)
+                    self.assertRegex(body,{'list.php':r'<a class="rz-who-mail" href="mail\.php\?op=write&amp;to=[^"]+" aria-label="Write to [^"]+"><svg [^>]*aria-hidden="true"',
+                        'bio.php':r"<a href='mail\.php\?op=write&amp;to=[^']+' class='button rz-button-primary'>Send Mail</a>"}[url.split('?')[0]],url)
                     self.assertNotIn('newscroll',body,url)
             status,body=self._security_client(login=None)('create.php'); self.assertEqual(200,status,body[:1500]); pages['create.php']=content(body)
             self.query('UPDATE accounts SET superuser=? WHERE acctid=?',[64|2|65536,player])
@@ -5833,8 +5833,10 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
         client=self._security_client()
         def form(url='mail.php?op=write&to=MailAlpha',data=None):
             status,body=client(url,data);self.assertEqual(200,status,body[:2000])
+            # The form's own fields as a browser sends them, what it says of its letter with its tokens (maintenance task 70).
             result=self._security_fields(body,'mail.php?op=send')
-            result.update(to='MailAlpha',subject='Subject',body='Body')
+            result|={name:html.unescape(value) for name,value in re.findall(r'<input type="hidden" name="([a-z]+)" value="([^"]*)">',re.search(r'<form action="mail\.php\?op=send".*?</form>',body,re.S)[0])}
+            result.update(subject='Subject',body='Body')
             return result,body
         def mails():return self.query('SELECT * FROM mail WHERE msgto IN (?,?,?) ORDER BY messageid',targets)
         try:yield dict(actor=actor,targets=targets,client=client,form=form,setting=setting,mails=mails)
@@ -5858,13 +5860,16 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                 self.assertEqual(400,c('mail.php?op=write',data)[0]);self.assertEqual([],f['mails']())
             for term in ["' OR 1=1 --",'%', '_', 'NothingLikeThis']:
                 status,body=c('mail.php?op=write',{'to':term});self.assertEqual(200,status);self.assertNotIn('action_token',body)
-            form,body=f['form']('mail.php?op=write',{'to':'Mail Al'})
-            self.assertIn('<select',body);self.assertIn('MailAlpine',body);self.assertNotIn('value="MailOther"',body)
-            self.assertEqual(409,c(send,form|{'to':'MailOther'})[0]);self.assertEqual([],f['mails']())
-            form,_=f['form']('mail.php?op=write',{'to':'Mail Al'})
+            # Several fit (maintenance task 70; one list to pick from until then): a row each, which opens the letter to that player alone.
+            status,body=c('mail.php?op=write',{'to':'Mail Al'});self.assertEqual(200,status);self.assertNotIn('action_token',body)
+            self.assertEqual(['MailAlpha','MailAlpine'],sorted(re.findall(r'href="mail\.php\?op=write&amp;to=([^"&]+)"',body)));self.assertNotIn('MailOther',body)
+            form,_=f['form']('mail.php?op=write&to=MailAlpine')
+            for other in ['MailOther','MailAlpha']:
+                self.assertEqual(409,c(send,form|{'to':other})[0]);self.assertEqual([],f['mails']())
+                form,_=f['form']('mail.php?op=write&to=MailAlpine')
             # Sent: a redirect to the inbox, never a page (maintenance task 48; a 200 until then).
             self.assertEqual(303,c(send,form|{'to':'MailAlpine'})[0]);self.assertEqual('mail.php',c.headers['Location']);self.assertEqual(str(f['targets'][1]),f['mails']()[-1]['msgto'])
-            for extra in [{'from':'0'},{'from':'System'},{'msgfrom':str(f['targets'][0])},{'msgto':'1'},{'count':'0'},{'returnto':'1'},{'replyto':'1'},{'body[]':'x'},{'csrf.token':'x'}]:
+            for extra in [{'from':'0'},{'from':'System'},{'msgfrom':str(f['targets'][0])},{'msgto':'1'},{'count':'0'},{'returnto':'1'},{'replyto':'1'},{'player':'1'},{'player':str(f['targets'][1])},{'quote':'x'},{'body[]':'x'},{'csrf.token':'x'}]:
                 form,_=f['form']();before=f['mails']();self.assertEqual(400,c(send,form|extra)[0]);self.assertEqual(before,f['mails']())
             form,_=f['form']();before=f['mails']()
             self.assertEqual(400,c(send,list(form.items())+[('subject','duplicate')])[0]);self.assertEqual(before,f['mails']())
@@ -5873,9 +5878,13 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
             self.assertEqual(303,c(send,form)[0]);after=f['mails']();self.assertEqual(str(f['actor']),after[-1]['msgfrom']);self.assertEqual(str(f['actor']),after[-1]['originator'])
             self.assertEqual(409,c(send,form)[0]);self.assertEqual(409,c(send,second)[0]);self.assertEqual(after,f['mails']())
             f['setting']('mailsizelimit',5)
-            for subject,body,expected in [('', '', ''),('normal','1234','1234'),('雪'*255,'12345','12345'),('controls`n\r\n\t','123456','12345'),('literal','雪雪','雪'),('line','a\r\nb\rc','a\nb\nc'),('line','a\nb`nc','a\nb\nc')]:
+            for subject,body,expected in [('', '', ''),('normal','1234','1234'),('雪'*255,'12345','12345'),('controls`n\r\n\t','12345','12345'),('literal','雪','雪'),('line','a\r\nb\rc','a\nb\nc'),('line','a\nb`nc','a\nb\nc')]:
                 form,_=f['form']();self.assertEqual(303,c(send,form|{'subject':subject,'body':body})[0]);row=f['mails']()[-1]
                 self.assertEqual(expected,row['body']);self.assertEqual(subject.replace('`n','').replace('\r','').replace('\n','').replace('\t',''),row['subject'])
+            # Over the limit nothing is sent, whatever the browser did (maintenance task 70; the end was cut in silence until then).
+            for body in ['123456','雪雪']:
+                form,_=f['form']();before=f['mails']();status,page=c(send,form|{'subject':'literal','body':body});self.assertEqual(409,status)
+                self.assertIn('Your letter is 1 letter too long. Shorten it and send it again. Nothing was sent.',page);self.assertIn('>\n'+body+'</textarea>',page);self.assertEqual(before,f['mails']())
             form,_=f['form']();before=f['mails']();self.assertEqual(409,c(send,form|{'subject':'雪'*256})[0]);self.assertEqual(before,f['mails']())
             f['setting']('mailsizelimit',1024)
             plain='a:1:{i:0;s:5:"hello";}'
@@ -5893,11 +5902,13 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
             try:
                 for ident in [foreign,4294967295,system]:
                     status,body=c('mail.php?op=write&replyto='+str(ident));self.assertEqual(409,status);self.assertNotIn('action_token',body);self.assertNotIn('SECRET FOREIGN',body)
-                status,body=c('mail.php?op=read&id='+str(foreign));self.assertEqual(200,status);self.assertNotIn('SECRET FOREIGN',body)
+                status,body=c('mail.php?op=read&id='+str(foreign));self.assertEqual(404,status);self.assertIn('Eek, no such message was found!',body);self.assertNotIn('SECRET FOREIGN',body)
                 url='mail.php?op=write&replyto='+str(owned)
-                form,body=f['form'](url);self.assertIn('RE: &lt;img src=x&gt;',body);self.assertIn('&lt;/textarea&gt;',body);self.assertNotIn('<script>bad()',body);self.assertIn('Original Message from Mail Alpha',body)
+                form,body=f['form'](url);self.assertIn('RE: &lt;img src=x&gt;',body);self.assertIn('&lt;/textarea&gt;',body);self.assertNotIn('<script>bad()',body)
                 self.assertEqual(400,c(url+'&to=MailOther')[0]);self.assertEqual(409,c(send,form|{'to':'MailOther'})[0]);self.assertEqual(1,len(f['mails']()))
                 form,_=f['form'](url);original=self.query('SELECT * FROM mail WHERE messageid=?',[owned]);self.assertEqual(303,c(send,form)[0]);self.assertEqual(str(target),f['mails']()[-1]['msgto'])
+                # The letter answered goes under the player's words as it is sent (maintenance task 70; it stood in their box until then).
+                self.assertRegex(f['mails']()[-1]['body'],r'\ABody\n\n---Original Message from Mail Alpha \([-0-9: ]+\)---\n'+re.escape('</textarea><script>bad()</script>')+r'\n\Z')
                 # Successful return is an owned read, with the historical mark-seen behavior: since maintenance task 48 by a
                 # redirect to the letter that was answered.
                 self.assertEqual(f'mail.php?op=read&id={owned}',c.headers['Location']);self.assertEqual(200,c(c.headers['Location'])[0])
@@ -5924,7 +5935,10 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
             for label in ['System','`^System','0','1','99999999999999999999','1notSystem']:
                 self.assertEqual(409,c('mail.php?op=write',{'to':'MailAlpha','from':label})[0])
             form,_=f['form']('mail.php?op=write',{'to':'MailAlpha','from':"`^Ramius O'Reilly"})
-            self.assertNotIn('from',form);self.assertEqual(303,c(send,form)[0]);self.assertEqual("`^Ramius O'Reilly",f['mails']()[-1]['msgfrom'])
+            self.assertEqual("`^Ramius O'Reilly",form['from'])
+            for other in ['','Ramius','0']:
+                self.assertEqual(400,c(send,form|{'from':other})[0]);self.assertEqual([],f['mails']());form,_=f['form']('mail.php?op=write',{'to':'MailAlpha','from':"`^Ramius O'Reilly"})
+            self.assertEqual(303,c(send,form)[0]);self.assertEqual("`^Ramius O'Reilly",f['mails']()[-1]['msgfrom'])
             form,_=f['form']('mail.php?op=write',{'to':'MailAlpha','from':'Ramius'})
             self.query('UPDATE accounts SET superuser=0 WHERE acctid=?',[actor]);before=f['mails']();self.assertEqual(403,c(send,form)[0]);self.assertEqual(before,f['mails']())
             for field,value in [('locked',1),('name','New name'),('prefs','a:0:{}')]:
@@ -5959,7 +5973,8 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                     def getform():return f['form']('mail.php?op=write&replyto='+str(source) if mode=='reply' else 'mail.php?op=write',None if mode=='reply' else ({'to':'MailAlpha','from':'Ramius'} if mode=='gm' else {'to':'MailAlpha'}))[0]
                     form=getform();before=f['mails']();original=self.query('SELECT * FROM mail WHERE messageid=?',[source])
                     # Real INSERT failure, after authority and capacity locks. No early rejection.
-                    self.query("ALTER TABLE mail ADD CONSTRAINT fixture_mail_failure CHECK (body <> 'LATE FAIL')")
+                    # (A reply's words have the letter they answer under them.)
+                    self.query("ALTER TABLE mail ADD CONSTRAINT fixture_mail_failure CHECK (body NOT LIKE 'LATE FAIL%')")
                     try:self.assertEqual(500,c(send,form|{'body':'LATE FAIL'})[0])
                     finally:self.query('ALTER TABLE mail DROP CONSTRAINT fixture_mail_failure')
                     self.assertEqual(before,f['mails']());self.assertEqual(original,self.query('SELECT * FROM mail WHERE messageid=?',[source]))
@@ -6042,7 +6057,11 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                 self.assertEqual(303,c('mail.php?op=unread',{'csrf_token':csrf,'id':str(mid)})[0]);self.assertEqual('0',self.query('SELECT seen FROM mail WHERE messageid=?',[mid])[0]['seen'])
                 foreign=int(f['mails']()[0]['messageid']);self.assertEqual(303,c('mail.php?op=unread',{'csrf_token':csrf,'id':str(foreign)})[0]);self.assertEqual(3,len(f['mails']()))
                 self.assertEqual(303,c('mail.php?op=process',[('csrf_token',csrf),('msg[]',str(foreign))])[0]);self.assertEqual(3,len(f['mails']()))
-                self.assertEqual(403,c('mail.php?op=del',{'id':str(mid)})[0]);self.assertEqual(303,c('mail.php?op=del',{'csrf_token':csrf,'id':str(mid)})[0])
+                self.assertEqual(403,c('mail.php?op=del',{'id':str(mid)})[0])
+                # Deleting asks first (maintenance task 70): the press deletes nothing, the answer deletes.
+                kept=lambda:len(self.query('SELECT messageid FROM mail WHERE messageid=?',[mid]))
+                status,body=c('mail.php?op=del',{'csrf_token':csrf,'id':str(mid)});self.assertEqual(200,status);self.assertIn('Delete this letter?',body);self.assertEqual(1,kept())
+                self.assertEqual(303,c('mail.php?op=del',{'csrf_token':csrf,'id':str(mid),'confirmed':'1'})[0]);self.assertEqual(0,kept())
             finally:self.query('DELETE FROM mail WHERE messageid=?',[mid])
 
     def test_player_mail_privilege_rechecked_after_waiting_for_account_lock(self):
@@ -6095,8 +6114,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
     def test_player_mail_is_limited_over_time_http(self):
         """Maintenance task 4 (Jim's decision J3): 1.1.2 had no limit over time on player mail. One sender may send
         mail_send_limit messages (10) in mail_send_window seconds (600) through the mail form; the next is refused with 429
-        and Retry-After in the mail popup's own frame, with the way back to the inbox and what the player wrote kept,
-        escaped and read-only, and nothing is sent. The game's own mail sent while the player acted (msgfrom 0) is never
+        and Retry-After on the letter's own page, with what the player wrote in its boxes to send again (maintenance task 70;
+        the popup's refusal with the words read-only until then), and nothing is sent. The game's own mail sent while the player acted (msgfrom 0) is never
         counted."""
         said=lambda body: re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
         with self._mail_fixture() as f:
@@ -6108,23 +6127,25 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
                 form,_=f['form']();self.assertEqual(303,c(send,form|{'subject':f'Limit {n}','body':f'Message {n}'})[0],n)
             sent=f['mails']()
             self.assertEqual([f'Limit {n}' for n in range(1,11)],[m['subject'] for m in sent if m['msgfrom']==str(actor)])
-            # The eleventh: refused in the popup's frame, the subject and message kept (escaped, read-only), the way back.
+            # The eleventh: the letter's page again, why at its top, the subject and the words as typed in their boxes, the way back.
             form,_=f['form']()
             status,body=c(send,form|{'subject':'Eleventh <b>one</b>','body':'Line one\nLine <i>two</i> & "three"'})
             headers=c.headers; wait=int(headers['Retry-After'])
             self.assertEqual(429,status,said(body)[:1500]); self.assertTrue(1<=wait<=600,wait); self.assertIn('no-store',headers['Cache-Control'])
-            self.assertIn('<title>Ye Olde Poste Office</title>',body); self.assertIn('rz-popup',body)
+            self.assertIn('<title>Write a Letter</title>',body); self.assertNotIn('rz-popup',body)
             self.assertIn('Your message was not sent: you can send 10 messages in 10 minutes. Try again in '+self._limit_duration(wait)+'. Nothing was changed.',said(body))
             for credit in self.REFUSAL_CREDITS: self.assertIn(credit,body)
-            content=re.search(r'<div class="rz-card rz-content">(.*?)</main>',body,re.S).group(1)
-            self.assertEqual([('mail.php','Return to the Inbox')],re.findall(r'<a href="([^"]*)"[^>]*>([^<]*)</a>',content))
-            self.assertIn('<label for="rz-kept-0">Subject, not sent:</label><br><textarea id="rz-kept-0" readonly rows="4" cols="60">\nEleventh &lt;b&gt;one&lt;/b&gt;</textarea>',body)
-            self.assertIn('<label for="rz-kept-1">Message, not sent:</label><br><textarea id="rz-kept-1" readonly rows="4" cols="60">\n'
-                          'Line one\nLine &lt;i&gt;two&lt;/i&gt; &amp; &quot;three&quot;</textarea>',body)
+            self.assertRegex(body,r'<h1 class="rz-title">Write a Letter</h1><a class="rz-wayout" href="mail\.php"[^>]* aria-label="Your Mail">')
+            self.assertIn('<label for="subject">Subject</label><input name="subject" id="subject" maxlength="255" value="Eleventh &lt;b&gt;one&lt;/b&gt;">',body)
+            self.assertRegex(body,r'(?s)<label for="inputbody">Letter</label>.*<textarea name=\'body\'[^>]*>\nLine one\nLine &lt;i&gt;two&lt;/i&gt; &amp; &quot;three&quot;</textarea>')
             self.assertNotIn('<b>one</b>',body); self.assertEqual(sent,f['mails']())
             # The way back is the inbox, which works.
             status,inbox=c('mail.php'); self.assertEqual(200,status,inbox[:1500]); self.assertIn('<title>Ye Olde Poste Office</title>',inbox)
-            self.assertNotIn('rz-kept-0',inbox); self.assertEqual(sent,f['mails']())
+            self.assertNotIn('Eleventh',inbox); self.assertEqual(sent,f['mails']())
+            # The refused page's own form, once the time has passed, sends it.
+            self.query("UPDATE mail SET sent=? WHERE msgfrom=? AND originator=?",['2000-01-01 00:00:00',str(actor),actor])
+            again=self._security_fields(body,'mail.php?op=send')|{'to':'MailAlpha','subject':'Eleventh <b>one</b>','body':'Line one\nLine <i>two</i> & "three"'}
+            self.assertEqual(303,c(send,again)[0]); self.assertEqual(11,sum(m['msgfrom']==str(actor) for m in f['mails']()))
 
     def test_systemmail_clan_application_null_description_reminder(self):
         # New clans store NULL clandesc: the applicant is recorded and receives no reminder.
@@ -8168,8 +8189,8 @@ function MODULE_dohook($hook,$args) {
         status,body=anonymous('home.php');self.assertEqual(200,status);self.assertNotIn('Upgrade Needed',body)
 
     def test_header_and_footer_links_never_cause_a_bad_nav_http(self):
-        # Phase 5 task 4 (docs/history/phase-5/PHASE5-TASK4-HEADER-FOOTER-20261030.md). Mail, MoTD and Petition are real links (a new tab,
-        # the popup window only an enhancement); following them from a game page, a forest fight included, is no bad nav
+        # Phase 5 task 4 (docs/history/phase-5/PHASE5-TASK4-HEADER-FOOTER-20261030.md). Mail, MoTD and Petition are ordinary links (a new
+        # tab, or a window, until maintenance task 70); following them from a game page, a forest fight included, is no bad nav
         # and leaves the page's allowed navs and restore page as they were. The footer's Credits link appears only where
         # about.php is allowed: always signed out, on home and news, never in the village or a fight. Every page carries
         # the 1.1.2 copyright line and the Resurrection attribution line once.
@@ -8181,12 +8202,12 @@ function MODULE_dohook($hook,$args) {
         def footer(body):
             self.assertEqual(1,body.count(copyright),body[-3000:]);self.assertEqual(1,body.count(attribution),body[-3000:])
         def controls(body,signed_in):
-            hrefs=re.findall(r"<a href='([^']+)' target='_blank' rel='noopener' class='rz-control ",body)
+            hrefs=re.findall(r"<a href='([^']+)' class='rz-control ",body)
             # The header's controls, then (Phase 5 task 8) the phone header's mail control when signed in and the More
             # section's MoTD and Petition, the same links shown below 600px.
             header=(['mail.php'] if signed_in else [])+['motd.php','petition.php']
             self.assertEqual(header+(['mail.php'] if signed_in else [])+['motd.php','petition.php'],hrefs)
-            self.assertNotIn("window.open('motd.php'",body.split('</head>')[0])
+            self.assertNotIn("window.open('motd.php'",body.split('</head>')[0]);self.assertNotIn('data-rz-popup',body)
         def credits(body): return [html.unescape(h) for h in re.findall(r'<a href="([^"]+)" class="rz-credits">Credits</a>',body)]
         anonymous=self._security_client(login=None)
         for page in ['home.php','news.php']:
@@ -11158,8 +11179,8 @@ function MODULE_run() {
     def test_security_headers_on_every_page_type_in_each_mode_http(self):
         # Phase 6 task 3 (S1): src/Http/SecurityHeaders.php sends X-Frame-Options, X-Content-Type-Options and
         # Referrer-Policy on every response, and the Content Security Policy as csp_mode says: enforced (the default),
-        # report-only, or off. A signed-out game page, a signed-in one, a popup, an operator's page, the installer's 403
-        # and index.php's redirect. (The not-installed, configuration and safe-frame pages are in test_operator_pages.py,
+        # report-only, or off. A signed-out game page, a signed-in one, a paper (the mail, a popup until maintenance task 70), a window (the translator's tool), an
+        # operator's page, the installer's 403 and index.php's redirect. (The not-installed, configuration and safe-frame pages are in test_operator_pages.py,
         # which runs them without a database; the last hit's sandbox is in the user editor test.)
         player = self.query("SELECT acctid FROM accounts WHERE login='WebPlayer'")[0]['acctid']
         admin = self.query("SELECT acctid FROM accounts WHERE login='FixtureAdmin'")[0]['acctid']
@@ -11167,7 +11188,10 @@ function MODULE_run() {
         players = self._security_client()
         admins = self._security_client('FixtureAdmin', 'Synthetic administrator password')
         cookies = lambda call: [urllib.request.HTTPCookieProcessor(call.cookiejar)]
+        flags = int(self.query('SELECT superuser FROM accounts WHERE acctid=?', [admin])[0]['superuser'])
         try:
+            # The translator's tool, for the one window of the game's own that is left.
+            self.query('UPDATE accounts SET superuser=? WHERE acctid=?', [flags | int(php_run("require 'lib/constants.php';echo SU_IS_TRANSLATOR;")), admin])
             for mode in ['enforce', 'report-only', 'off']:
                 self.query("INSERT INTO settings (setting,value) VALUES ('csp_mode',?) ON DUPLICATE KEY UPDATE value=?", [mode, mode])
                 day = self._current_game_day()
@@ -11175,7 +11199,7 @@ function MODULE_run() {
                 self._security_allow(player, 'village.php')
                 self._security_allow(admin, 'configuration.php')
                 pages = [('home.php', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-place'),
-                         ('mail.php', cookies(players), 200, 'rz-popup'), ('configuration.php', cookies(admins), 200, 'csp_mode')]
+                         ('mail.php', cookies(players), 200, 'Write a Letter'), ('translatortool.php?u=village.php&t=Village', cookies(admins), 200, 'rz-popup'), ('configuration.php', cookies(admins), 200, 'csp_mode')]
                 for path, client, status, needle in pages:
                     code, headers, body = self._headers(self.port, path, client)
                     self.assertEqual(status, code, f'{mode} {path}: {body[:1500]}')
@@ -11194,6 +11218,7 @@ function MODULE_run() {
                     self.assertEqual(status, code, path)
                     self.assertSecurityHeaders(headers, 'enforce', f'{mode} {path}')
         finally:
+            self.query('UPDATE accounts SET superuser=? WHERE acctid=?', [flags, admin])
             value = stored[0]['value'] if stored else 'enforce'
             self.query("INSERT INTO settings (setting,value) VALUES ('csp_mode',?) ON DUPLICATE KEY UPDATE value=?", [value, value])
 
@@ -11210,7 +11235,7 @@ function MODULE_run() {
             closed = ("<?php $DB_HOST='127.0.0.1:1'; $DB_USER='nobody'; $DB_PASS='docroot-file-must-not-be-read'; $DB_NAME='none';"
                       " $DB_PREFIX=''; $DB_USEDATACACHE=0; $DB_DATACACHEPATH='';\n")
             player = self.query("SELECT acctid FROM accounts WHERE login='WebPlayer'")[0]['acctid']
-            # The game plays from the file outside the docroot: sign in, the village, a popup, the warriors list.
+            # The game plays from the file outside the docroot: sign in, the village, the mail, the warriors list.
             with self._tree_server(env={'LOGD_DBCONNECT': str(config)}) as port:
                 status, body = self._security_client(login=None, port=port)('home.php')
                 self.assertEqual(200, status, body[:1500])
@@ -12853,7 +12878,7 @@ function MODULE_run() {
         the form from a player who wrote half the comments shown). A player may post comment_post_limit comments (6) in
         comment_post_window seconds (60), every section together; the next is refused with 429 and Retry-After, in the
         game's frame with the way back to the page and the comment kept, escaped and read-only, and nothing is stored.
-        The MoTD popup's talk is counted with the rest and refused in the popup's own frame. A game master's /game post
+        The Message of the day's talk is counted with the rest and refused in its own frame. A game master's /game post
         (the game's own comment, author 0) and a moderator (SU_EDIT_COMMENTS) are not limited."""
         said=lambda body: re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
         gm=int(php_run("require 'lib/constants.php';echo SU_IS_GAMEMASTER;"))
@@ -12890,15 +12915,16 @@ function MODULE_run() {
                 self.assertEqual([f'Limit post {n}' for n in range(1,7)],stored())
                 # From here on an hour's window, so the rest does not depend on how fast the runner is.
                 self.query("UPDATE settings SET value='3600' WHERE setting='comment_post_window'")
-                # The MoTD popup's talk counts with the rest: refused in the popup's own frame, with its one link back.
+                # The Message of the day's talk counts with the rest: refused in the papers' frame (a popup's until maintenance
+                # task 70), with its one link back.
                 status,_,motd=f['request']('motd.php'); self.assertEqual(200,status,motd[:1500])
                 status,_,body=f['request']('motd.php?comment=1',talk(motd,'motd.php')|{'insertcommentary':"From the MoTD's talk"})
                 headers=f['request'].headers; wait=int(headers['Retry-After'])
                 self.assertEqual(429,status,said(body)[:1500]); self.assertTrue(3000<=wait<=3600,wait)
-                self.assertIn('<title>Commentary</title>',body); self.assertIn('rz-popup',body)
+                self.assertIn('<title>Commentary</title>',body); self.assertNotIn('rz-popup',body)
                 self.assertIn('Your comment was not posted: you can post 6 comments in 60 minutes. Try again in '+self._limit_duration(wait)+'. Nothing was changed.',said(body))
                 for credit in self.REFUSAL_CREDITS: self.assertIn(credit,body)
-                content=re.search(r'<div class="rz-card rz-content">(.*?)</main>',body,re.S).group(1)
+                content=re.search(r'<div class="rz-card rz-content"[^>]*>(.*?)</main>',body,re.S).group(1)
                 self.assertEqual([('motd.php','Return to the page')],re.findall(r'<a href="([^"]*)"[^>]*>([^<]*)</a>',content))
                 self.assertIn('<textarea id="rz-kept-0" readonly rows="4" cols="60">\nFrom the MoTD&#039;s talk</textarea>',body)
                 self.assertEqual(6,len(stored())); self.assertEqual([],self.query("SELECT commentid FROM commentary WHERE section='motd' AND comment LIKE '%From the MoTD%'"))
@@ -15248,6 +15274,10 @@ function MODULE_run() {
         status, _, body = request('mail.php')
         self.assertEqual(200, status)
         self.assertNotIn(subject, body)
+        # The letters are picked on a page of their own (maintenance task 70; in the inbox until then).
+        status, _, body = request('mail.php?op=pick')
+        self.assertEqual(200, status)
+        self.assertNotIn(subject, body)
         csrf = token(body)
         status, _, _ = request('mail.php?op=del&id=' + message_id)
         self.assertEqual(403, status)
@@ -15256,7 +15286,12 @@ function MODULE_run() {
         status, _, _ = request('mail.php?op=process', {'csrf_token':csrf, 'msg[]':"1') OR 1=1 --"})
         self.assertEqual(400, status)
         self.assertEqual(1, len(self.query('SELECT messageid FROM mail WHERE messageid=?', [message_id])))
-        status, _, _ = request('mail.php?op=del', {'csrf_token':csrf, 'id':message_id})
+        # Deleting asks first (maintenance task 70).
+        status, _, body = request('mail.php?op=del', {'csrf_token':csrf, 'id':message_id})
+        self.assertEqual(200, status)
+        self.assertIn('Delete this letter?', body)
+        self.assertEqual(1, len(self.query('SELECT messageid FROM mail WHERE messageid=?', [message_id])))
+        status, _, _ = request('mail.php?op=del', {'csrf_token':csrf, 'id':message_id, 'confirmed':'1'})
         self.assertEqual(303, status)
         self.assertEqual([], self.query('SELECT messageid FROM mail WHERE messageid=?', [message_id]))
 

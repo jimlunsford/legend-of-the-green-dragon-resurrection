@@ -30,13 +30,51 @@ final class MailContent
         return $value;
     }
 
+    /** The control characters no letter may hold. */
+    private const CONTROLS = '/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/';
+
     public static function body(mixed $value, int $limit): string
     {
         if ($limit < 1 || $limit > 65535) throw new \DomainException('Invalid mail size limit.');
-        $value = str_replace(["\r\n", "\r"], "\n", str_replace('`n', "\n", self::text($value)));
-        if (preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/', $value)) throw new \DomainException('Invalid mail control character.');
         // Historical byte cap, without splitting a UTF-8 code point or stripping literal slashes.
-        return mb_strcut($value, 0, $limit, 'UTF-8');
+        return mb_strcut(self::words($value), 0, $limit, 'UTF-8');
+    }
+
+    /** A letter's words as they are stored, before the cap: each line's end one newline, and no control character. */
+    private static function words(mixed $value): string
+    {
+        $value = str_replace(["\r\n", "\r"], "\n", str_replace('`n', "\n", self::text($value)));
+        if (preg_match(self::CONTROLS, $value)) throw new \DomainException('Invalid mail control character.');
+        return $value;
+    }
+
+    /** A text without the control characters no letter may hold, its bytes made valid. */
+    public static function readable(string $value): string
+    {
+        return (string)preg_replace(self::CONTROLS, '', mb_scrub($value, 'UTF-8'));
+    }
+
+    /**
+     * By how many letters a player's own words are over the cap, which counts bytes (maintenance task 70): how many have to go
+     * from their end for the rest to fit. A letter is what a reader sees as one, an accent or an emoji of several parts too.
+     */
+    public static function over(mixed $value, int $limit): int
+    {
+        $value = self::words($value);
+        if (strlen($value) <= $limit) return 0;
+        if (!preg_match_all('/\X/u', $value, $found)) return mb_strlen($value, 'UTF-8') - mb_strlen(mb_strcut($value, 0, $limit, 'UTF-8'), 'UTF-8');
+        $size = 0;
+        foreach ($found[0] as $place => $letter) {
+            $size += strlen($letter);
+            if ($size > $limit) return count($found[0]) - $place;
+        }
+        return 0;
+    }
+
+    /** Whether a text that a link brings along begins with an empty line: it is what the letter answers, and goes under it. */
+    public static function answered(string $value): bool
+    {
+        return preg_match('/\A[\r\n]/', $value) === 1;
     }
 
     /** @return non-empty-list<string|int|float|bool> */

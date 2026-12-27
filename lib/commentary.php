@@ -317,8 +317,8 @@ function resurrection_commentary_refuse(int $status, string $message): never {
  * The commentary limit (Maintenance task 4, Jim's decision J3; lib/abuse_limits.php): a player who has posted
  * comment_post_limit comments in the last comment_post_window seconds, every section together, posts no more until the
  * oldest of them leaves the window. The comment is refused with 429 and Retry-After before anything else is done with it
- * (no module hook runs and nothing is stored), in the game's frame with the way back to the page, or in the MoTD popup's
- * frame (resurrection_refuse_popup()); what the player typed is kept on the refusal, read-only. Moderators
+ * (no module hook runs and nothing is stored), in the game's frame with the way back to the page, on the Message of the day
+ * as a paper (resurrection_refuse_paper()) and in a host's own window in the window's frame; what the player typed is kept on the refusal, read-only. Moderators
  * (SU_EDIT_COMMENTS) are not limited, and a game master's /game post is the game's own comment (author 0), so it is
  * neither limited nor counted.
  */
@@ -334,8 +334,8 @@ function resurrection_commentary_limit(string $comment): void {
     $kept = [['Your comment, not posted:', $comment]];
     $way = resurrection_commentary_way();
     if (resurrection_refusal_framed()) resurrection_refuse_page(429, $message, 'Commentary', $message, $way, $kept);
-    // Outside forced navigation the comment came from a popup: the MoTD is the one with commentary.
-    resurrection_refuse_popup(429, $message, 'Commentary', $message, $way ?? ['Return to the MoTD', 'motd.php'], $kept);
+    // Outside forced navigation the comment came from the Message of the day, or from a window of a host's own.
+    (resurrection_paper_address((string)$GLOBALS['REQUEST_URI']) ? 'resurrection_refuse_paper' : 'resurrection_refuse_popup')(429, $message, 'Commentary', $message, $way ?? ['Return to the MoTD', 'motd.php'], $kept);
 }
 
 function addcommentary() {

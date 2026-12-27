@@ -286,7 +286,8 @@ class PlayerPagesHttpTests(unittest.TestCase):
         self.assertEqual(['ViewsStranger', 'ViewsMate', 'ViewsMember'], names(body))
         self.assertEqual(['Level 12 Elf · Degolburg', 'Level 12 Elf · Degolburg', 'Level 9 Human · Degolburg'], [row['line'] for row in rows(body)])
         self.assertEqual('mail.php?op=write&to=ViewsMate', rows(body)[1]['mail'])
-        self.assertRegex(body, r'<a class="rz-who-mail" [^>]*target="_blank" data-rz-popup="550x300"')
+        # The envelope opens the mail in the same tab (maintenance task 70; a window until then).
+        self.assertRegex(body, r'<a class="rz-who-mail" href="mail\.php\?op=write&amp;to=ViewsMate" aria-label="Write to [^"]+">')
         self.assertNotIn('Clan Hall', said(body))
         self.assertIn('assets/scenes/village.svg', body)
         self.assertNotIn('id="rz-nav"', body)
@@ -764,7 +765,7 @@ class PlayerPagesHttpTests(unittest.TestCase):
         self.assertEqual(('race/elf', ['Level 12 Elf, Dark Arts', 'Officer in Order of the Ember'], ('Online now', True), 'I hunt at <dusk>.', None), person(body))
         self.assertIn(f"<a href='clan.php?detail={clan}'>Order of the Ember</a>", body)
         self.assertEqual(['Send Mail', 'Follow', 'Block'], acts(body))
-        self.assertRegex(body, r"<a href='mail\.php\?op=write&amp;to=ReadMaren' class='button rz-button-primary' target='_blank' data-rz-popup=\"550x300\">Send Mail</a>")
+        self.assertRegex(body, r"<a href='mail\.php\?op=write&amp;to=ReadMaren' class='button rz-button-primary'>Send Mail</a>")
         self.assertEqual([('Dragon kills', '2'), ('Fastest dragon kill', '14 days'), ('Creatures beaten', '0 of 288'), ('Portraits owned', '1 of 307'), ('Titles reached', '3'), ('Resurrections', '1,234'), ('Mount', re.sub('`.', '', mount)), ('Gender', 'Female')], facts(body))
         self.assertIn('<h2>Recent Accomplishments (and Defeats) of Page Maren</h2>', body)
         lately = re.findall(r"<li><span class='rz-lately-day'>([^<]*)</span><span>(.*?)</span></li>", body, re.S)

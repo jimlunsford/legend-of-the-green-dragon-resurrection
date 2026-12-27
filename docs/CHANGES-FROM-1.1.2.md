@@ -2403,3 +2403,57 @@ can hold.", "You already follow %s.", "Players You Blocked", "Players You Follow
 letters at most.", "Staff read every report, and see who sent it. The player is not told, and the line stays on the board
 until staff decide.", "Report It", "Report It: the notice by %s", "Report It: the reply by %s", "Never mind", "Take down your
 notice?", "Take down your reply?", "Take It Down", the lines that count what goes with it, and the clans' new letter.
+
+### Maintenance task 70: mail, and papers as pages of the game
+
+The mail (`mail.php`), and how the mail, the Message of the day, the petition, the help and Multiple Cities' "Multi-Village
+Questions" open (`docs/history/maintenance/MAINT70-20261227.md`). Who may write to whom, a full mailbox, the limit and its
+count, the tokens, one sending for one form, the account locks, the notice by email, a Game Master's names and the translated
+letters of the game are unchanged. The version stays `1.2.0-dev`. No setting, table, hook, upgrade step or module. A host with
+a translation of its own has new texts to translate, in `mail` (the titles, buttons, labels, lines and answers named below),
+and "Back to the Game" and "Home" in `mail`, `motd`, `petition` and `faq`; "Yesterday" and the months'
+short names are looked up in `datetime`.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| How the mail, the Message of the day, the petition, the help and the primer open | A popup window; an unread MoTD opened one by itself | On a desktop with a mouse a window of 550x300 (the help 500x300), anywhere else a new tab, in the windows' frame | Pages of the game in the same tab, in the player's own frame, with no menu and no picture; the header's links, "Send Mail", the envelopes, the help on the village's map and in the Shades with its key, the primer, `account.php`'s, the staff's Message of the day, "Write mail" on a petition and a letter's "Report" are ordinary links | Jim's decision of 2026-12-22: a phone has no windows, and a tab of its own was easily lost | `test_papers_http.py`, `tests/browser/papers.py` |
+| A module's link to one of them that asks for a window | A window | A window | An ordinary link, its key too | The same | `NavigationTest`, `test_papers_http.py` |
+| The way out of them | Closing the window | The same | "Back to the Game" beside the title, which shows the page the player left as they left it, with the links it had and forms that work once; for a visitor "Home"; inside the mail "Your Mail" | The same | `test_papers_http.py` |
+| Mail's count and the MoTD's dot on a page shown again | As the page was drawn | The same | The ones of that moment | The page said "1 new" after the letter was read | `test_papers_http.py`, `KeptPageTest` |
+| A page of the Crier's Board, or a player's, shown again | None | Without Follow and Block, the Following list and the count of new replies, "A secret was shown here once" in their place | Opened again by its own address, once, when it was the answer to a GET; the answer to a POST as before | Coming back from the mail lost them | `test_papers_http.py`, `SecretPageTest` |
+| Your letters | "Mail Box", a table with icons, checkboxes, the subject, the sender and the date | Tabs, "Mail Box", a list with checkboxes, "Dec 24, 06:09 pm" | "Your Mail": "Write a Letter", then a row each, one link, with the sender's portrait, the subject, who and when ("6:09 pm", "Yesterday", "Dec 24"), "New" on an unread one | Jim's decision of 2026-12-22 | `test_papers_http.py`, `PopupAdminRenderTest` |
+| Who a letter is from | "System" for the game's own, nothing for a deleted player | The same | "The game" with the star, a Game Master's other name with the star, "A player who is gone" | An empty place told nothing | `test_papers_http.py` |
+| The hours on a letter | The server's | The same | The player's own, as the chat's Real Time | The chat has had them all along | `test_papers_http.py` |
+| The lines under the list | "You currently have %s messages in your inbox. You will no longer be able to receive messages from players if you have more than %s unread messages in your inbox. Messages are automatically deleted (read or unread) after %s days." | The same | "Letters are deleted after 14 days. With 50 unread, players can't send you more.", or "With 50 letters" where the setting counts them all | One line, and it was untrue where all are counted | `test_papers_http.py` |
+| A module's mail function (`mailfunctions`) | A link in the table over every page of the mail | A tab there | A quiet link at the foot of Your Mail; the hook gets what it got | No tabs | `test_papers_http.py` |
+| A letter | "From:", "Subject:", "Sent:" with the date as stored, then a table of actions | The subject as a heading, "From:", "Sent:", four buttons, "< Previous" and "Next >", one greyed at an end | The subject is the title; the portrait, the name and "Yesterday, 10:39 pm"; "Reply" in gold where the player is still there; "Delete", "Mark Unread", "Report"; "Newer Letter" and "Older Letter" only where there is one | Nothing is shown greyed | `test_papers_http.py` |
+| A letter that is not there, or another player's | "Eek, no such message was found!" | The same, 200 | The same words, 404 | It is not found | `test_papers_http.py` |
+| Deleting a letter | It was deleted at once | The same | It asks on a page from the server: the subject, who wrote it, that it can't be brought back, "Delete It" or "Cancel" | It cannot be undone | `test_papers_http.py` |
+| Deleting several | Boxes in the list and "Delete Checked", with "Check All" | The same | "Pick Letters to Delete", a page of its own, at most 100 on it; it is the question; "Check All" only where a script runs; "3 letters are deleted." on Your Mail; none picked, the same page with why | The same; a list to read has no boxes | `test_papers_http.py`, `tests/browser/papers.py` |
+| Who a letter is for | "Address:", "To:", "Search"; several names in a select on the letter | The same | "Who is it for?" with "A name, or part of one."; several players a row each, under the box; none, the sentence with what was typed; a name that cannot be looked up, the same page with why (before: a page of its own) | Jim's decision of 2026-12-22 | `test_papers_http.py` |
+| Writing a letter | "To:", "Subject:", "Body:", a line with the limit in bytes | The same | The portrait, "To" and the name, "Change"; "Subject"; "Letter"; "Up to about 1,000 letters."; "Send" | Jim's decision of 2026-12-22 | `test_papers_http.py` |
+| The staff's words for a letter to them | Shown by the page's script | The same | Over the boxes, from the server | With no script nobody saw them | `test_papers_http.py` |
+| Answering a letter | The letter stood in the box under two empty lines | The same | The box is empty; the letter is folded under "Send", "The letter you're answering"; the game puts it under the player's words when it is sent, line for line as the box held it, its end cut where it does not fit | On a phone the box was full before a word was written; what is stored is the same | `test_papers_http.py` |
+| A text a link brings that begins with an empty line (a petition's) | In the box | The same | As the letter that is answered; any other fills the box, as before | The same | `test_papers_http.py` |
+| A letter longer than the limit | Cut without a word, its end lost | The same | Not sent: "Your letter is 476 letters too long. Shorten it and send it again. Nothing was sent.", the words still in the box | Words were lost in silence | `test_papers_http.py`, `MailContentTest` |
+| A refused letter | A plain text and a dead end | A page of its own with the words to copy | The letter's page again with the words in their boxes and why at the top, at the same status, while one can still be written to that player; else the page of its own; "Return to the Inbox" is "Your Mail" | Nothing has to be copied | `test_papers_http.py`, `test_what_just_happened_http.py` |
+| A session that ran out while writing | The front page, the words lost | The same when the time-out ended it; the words to copy when the session was gone | "You're signed out. Log in to read your mail." with the words to copy, both ways | The same | `test_papers_http.py` |
+| "Write mail" on a petition longer than 2,000 bytes | Its first 2,000 bytes | The same, which cut an accented letter or an emoji in two, and the mail refused it | Cut between two letters | Such a petition could not be answered | `test_papers_http.py` |
+
+Every line of the mail's own talk is on the pages: "Ye Olde Poste Office" in the browser's tab and over a refusal and the
+question, "Aww, you have no mail, how sad.", "Eek, no such message was found!", "No one was found who matches your search.
+Please try again." and the staff's warning. Gone, being said by what stands in its place: "Inbox" and "Write" as tabs (the
+hook still gets both), "Mail Box", "Select", "Check All" without a script, "Delete Checked", "From:" but for a Game Master's
+name, "Sent:", "Report to Admin", "< Previous", "Next >", "Messages", "Address:", "To:", "Subject:", "Body:", "Before
+sending: %s" (now "Before sending:" and the text), "Maximum message size: %s UTF-8 bytes. Longer messages are shortened to
+this limit.", "Return to the Inbox", "Look up the player" and "Pick the letters to delete first. Nothing was changed." New,
+through the translator, in `mail`: "Your Mail", "Write a Letter", "The game", "A player who is gone", "a player who is gone",
+"Pick Letters to Delete", "Letters are deleted after %s days.", "Letters are deleted after 1 day.", "With %s unread, players
+can't send you more.", "With %s letters, players can't send you more.", "With 1 letter, players can't send you more.", "Reply
+to %s", "Delete: %s", "Mark Unread: %s", "Report", "Report: %s", "Newer Letter", "Older Letter", "Delete this letter?", "It's
+from the game.", "It was written by %s.", "It can't be brought back.", "Delete It", "They can't be brought back.", "Delete the
+Picked Letters", "Older", "Newer", "Pick a letter first. Nothing was deleted.", "The letter is deleted.", "%s letters are
+deleted.", "Nothing was deleted: the letters were gone already.", "Who is it for?", "A name, or part of one.", "To", "Change",
+"Change who it is for", "Before sending:", "Subject", "Letter", "Up to about %s letters.", "Up to about 1 letter.", "Send to
+%s", "The letter you're answering", the two sentences of a letter too long and "Something about this letter changed while you
+were writing. Nothing was sent. Read it over and send it again."

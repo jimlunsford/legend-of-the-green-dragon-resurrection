@@ -215,7 +215,9 @@ class DeadPagesHttpTests(unittest.TestCase):
         places = [text_.index(part) for part in order]
         self.assertEqual(sorted(places), places, text_)
         self.assertEqual(['petition.php?op=faq', 'login.php?op=logout'], re.findall(r'href="([^"]+)"', re.search(r'<ul class="rz-also rz-also-two rz-shades-quiet">(.*?)</ul>', body, re.S)[1]))
-        self.assertIn('data-rz-popup="500x300"', body)
+        # The help opens in the same tab, by its key too (maintenance task 70; a window until then).
+        self.assertIn('<a href="petition.php?op=faq" accesskey="?" aria-keyshortcuts="?">New Player Help</a>', body)
+        self.assertNotIn('data-rz-popup', body)
         self.assertEqual({'graveyard.php', 'news.php', 'list.php', 'petition.php?op=faq', 'login.php?op=logout', 'shades.php'} - self.allowed(me), {'shades.php'})
 
     def test_the_time_under_an_hour_and_the_talk_a_module_closes(self):

@@ -86,4 +86,32 @@ final class MailContentTest extends TestCase
         $gm['superuser']=0;
         $this->expectException(\DomainException::class); GameMasterMailSender::resolve($gm,'Ramius');
     }
+
+    /**
+     * A player's own words are never cut (maintenance task 70): over() says by how many letters they are over the cap, which
+     * counts bytes. A letter is what a reader sees as one.
+     */
+    public function testOver(): void
+    {
+        $family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}"; // one picture of three people: 18 bytes
+        foreach ([['', 5, 0], ['12345', 5, 0], ['123456', 5, 1], [str_repeat('x', 1500), 1024, 476], ['éé', 4, 0], ['ééé', 4, 1], ['ééé', 5, 1], ["e\u{301}e\u{301}", 5, 1],
+            [$family, 18, 0], [$family, 17, 1], ['ab' . $family . 'cd', 20, 2], ['ab' . $family . 'cd', 19, 3], ["a\r\nb", 3, 0], ['a`nb', 3, 0], ["a\r\nb", 2, 1]] as [$words, $limit, $over]) {
+            self::assertSame($over, MailContent::over($words, $limit), json_encode([$words, $limit]));
+            // What is left once that many are gone fits, and one more letter would not.
+            if ($over > 0) {
+                preg_match_all('/\X/u', str_replace(["\r\n", '`n'], "\n", $words), $letters);
+                self::assertSame(0, MailContent::over(implode('', array_slice($letters[0], 0, -$over)), $limit));
+                self::assertGreaterThan(0, MailContent::over(implode('', array_slice($letters[0], 0, count($letters[0]) - $over + 1)), $limit));
+            }
+        }
+        $this->expectException(\DomainException::class);
+        MailContent::over("a\x01", 5);
+    }
+
+    public function testReadableAndAnswered(): void
+    {
+        self::assertSame("a\tb\nc", MailContent::readable("a\tb\n\x00c\x07"));
+        self::assertSame('caf?', MailContent::readable("caf\xc3"));
+        foreach (["\n\nTheirs" => true, "\r\nTheirs" => true, 'Theirs' => false, ' Theirs' => false, '' => false] as $text => $answered) self::assertSame($answered, MailContent::answered((string)$text));
+    }
 }

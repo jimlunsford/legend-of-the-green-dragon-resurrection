@@ -1141,7 +1141,7 @@ function cities_run(){
 function cities_faq() {
 	global $session;
 	tlschema("faq");
-	popup_header("Multi-Village Questions");
+	paper_header("Multi-Village Questions");
 	$c = translate_inline("Return to Contents");
 	rawoutput("<a href='petition.php?op=faq'>$c</a><hr>");
 	output("`n`n`c`bQuestions about the multiple village system`b`c`n");
@@ -1188,7 +1188,7 @@ function cities_faq() {
 		}
 	}
 	rawoutput("<hr><a href='petition.php?op=faq'>$c</a>");
-	popup_footer();
+	paper_footer();
 }
 
 ?>

@@ -10,7 +10,8 @@
 
   - data-rz-popup="WxH": the link opens as popup() opened it, a window named after the page with everything but
     letters and digits removed (popup_window()). data-rz-popup-media="desktop" does that only on a desktop with a
-    mouse (the header controls); anywhere else, or if the window is blocked, the link is followed.
+    mouse; anywhere else, or if the window is blocked, the link is followed. The translator's tool and a host's own
+    windows open so; since maintenance task 70 the mail, the Message of the day, the petition and the help do not.
   - data-rz-focus="id" (a hidden marker): the field with that id gets the focus.
   - data-rz-autosubmit: a select sends its form when it changes.
   - data-rz-copy-to="id": a field copies its value to another when it changes.
@@ -24,8 +25,9 @@
   - data-rz-userinfo="id": a link loads its own XML list of names and writes them into the element (the ban list's
     and the mount editor's owners).
   - data-rz-close-window (a hidden marker): the popup closes itself (the translator tool after a save).
-  - data-rz-mail-warnings='["login", ...]' on the mail form's warning: shown while the recipient (data-rz-mail-to)
-    is one of those players.
+  - data-rz-scripted: a part that needs a script, hidden in the markup and shown when the page loads (Check All where
+    letters are picked to be deleted; maintenance task 70). Until then a list of players to warn of, data-rz-mail-warnings,
+    was read here; the server says it now.
   - data-rz-points-left="N" on the dragon point form: how many are left to place, said in the element of
     data-rz-points-target (data-rz-points-text while some are left, -done when all N are placed, -over past N; %s is the
     number).
@@ -453,15 +455,7 @@
       area.style.display = 'none';
     });
 
-    each('[data-rz-mail-warnings]', function (warning) {
-      var logins;
-      try { logins = JSON.parse(warning.getAttribute('data-rz-mail-warnings')); } catch (err) { return; }
-      var to = byId(warning.getAttribute('data-rz-mail-to'));
-      if (!to || !Array.isArray(logins)) { return; }
-      var update = function () { warning.hidden = logins.indexOf(to.value) < 0; };
-      to.addEventListener('change', update);
-      update();
-    });
+    each('[data-rz-scripted]', function (part) { part.hidden = false; });
 
     each('form[data-rz-points-left]', function (form) {
       var counter = byId(form.getAttribute('data-rz-points-target'));

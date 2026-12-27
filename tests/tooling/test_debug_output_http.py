@@ -80,8 +80,14 @@ def kind(address):
     return script + '?' + '&'.join(sorted(names))
 
 
+# The pages outside forced navigation that every page's header leads to, and the one that brings the game back.
+PAPERS = ('mail.php', 'motd.php', 'petition.php')
+BACK = 'badnav.php'
+
+
 def offered(body):
-    """The game's own links on a page, in order, as the page offers them: (href, popup)."""
+    """The game's own links on a page, in order, as the page offers them: (href, paper). A paper (maintenance task 70; a window
+    until then) stands outside forced navigation: mail, the Message of the day and the petition with its help."""
     found = []
     for tag, href in re.findall(r'(<a\s[^>]*href=["\']([^"\']+)["\'][^>]*>)', body):
         href = html.unescape(href)
@@ -90,7 +96,7 @@ def offered(body):
         href = href.lstrip('/')
         if not href.split('?')[0].endswith('.php'):
             continue
-        found.append((href, 'data-rz-popup' in tag or 'target=' in tag))
+        found.append((href, 'data-rz-popup' in tag or 'target=' in tag or href.split('?')[0] in PAPERS))
     return found
 
 
@@ -283,6 +289,14 @@ class DebugOutputHttpTests(unittest.TestCase):
             if level >= depth:
                 continue
             for href, popup in offered(body):
+                if href.split('?')[0] == BACK:
+                    # Back to the Game, on a paper: the page the player left, never the navigation check's own words.
+                    if kind(path).split('?')[0] in PAPERS and level == 1:
+                        self.put_back(login, kept)
+                        found = self.press(browser, href)
+                        self.assertEqual((200, []), (found[1], found[3]), route)
+                        self.assertNotIn('Your Navs Are Corrupted', found[2], route)
+                    continue
                 if kind(href) in opened or not follows(href):
                     continue
                 self.put_back(login, kept)
@@ -291,7 +305,7 @@ class DebugOutputHttpTests(unittest.TestCase):
                 if found[1] == 200 and not popup and found[0].split('?')[0] != 'badnav.php':
                     queue.append((found[0], found[2], self.stored(login), route + [href], level + 1))
                 elif popup and found[1] == 200:
-                    # A window: its own links are pressed from it (the main page's navigation is untouched).
+                    # A paper: its own links are pressed from it (the page the player left keeps its navigation).
                     queue.append((found[0], found[2], self.stored(login), route + [href], level + 1))
         return opened
 

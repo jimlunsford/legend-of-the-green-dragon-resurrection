@@ -161,9 +161,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     }
     await page.unroute('**/*');
     check(`${LOGINS[account][0]}: ${links.length} keys, each goes where its link goes`, [missed, links.length > 20], [[], true]);
-    const [popup] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('?')]);
-    check(`${LOGINS[account][0]}: ? opens the help in a window of its own`, popup.url().replace(base, ''), 'petition.php?op=faq');
-    await popup.close();
+    // The help is one of them, in the same tab, since maintenance task 70 (a window of its own until then).
+    check(`${LOGINS[account][0]}: ? is a key of the same tab`, links.filter(([key]) => key === '?').map(([, link]) => link.replace(base, '')), ['petition.php?op=faq']);
   }
 
   // The strip, with an account whose numbers are as long as they get.

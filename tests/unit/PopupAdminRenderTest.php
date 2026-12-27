@@ -6,7 +6,7 @@ use Resurrection\Configuration\LegacyConfig;
 require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
 
 /**
- * The popups (mail, petition, MoTD, the translator tool) and the admin and superuser screens on real pages (Phase 5
+ * The papers (mail, petition, MoTD; popups until maintenance task 70), the translator tool and the admin and superuser screens on real pages (Phase 5
  * task 11, docs/history/phase-5/PHASE5-TASK11-POPUPS-ADMIN-20261101.md).
  *
  * A staff account with every editor's flag reads its mail (unread, read and system mail), the MoTD with a poll, the
@@ -34,7 +34,7 @@ final class PopupAdminRenderTest extends TestCase
     private const string ATTRIBUTION = '<p class="rz-attribution">Resurrection: Copyright (c) 2026 <a href="https://jimlunsford.com" target="_blank" rel="noopener">Jim Lunsford</a>.'
         . ' A <a href="https://phoenix233.com" target="_blank" rel="noopener">Phoenix 2:33 LLC</a> Project.</p>';
 
-    /** The popups, by label: their URL ({unread}, {read}, {system} and {pen} are the fixture's ids). */
+    /** The papers and the one popup, by label: their URL ({unread}, {read}, {system} and {pen} are the fixture's ids). */
     private const array POPUPS = [
         'mail inbox' => 'mail.php',
         'mail read' => 'mail.php?op=read&id={unread}',
@@ -167,70 +167,76 @@ final class PopupAdminRenderTest extends TestCase
             self::assertGreaterThan(strpos($page, self::COPYRIGHT), strpos($page, self::ATTRIBUTION), $label);
             $document = $this->document($page);
             self::assertNotNull($document->querySelector('.rz-footer-credits'), $label);
+            self::assertSame($label === 'translator', $document->querySelector('body.rz-popup') !== null, $label . ': the translator tool alone is a window');
             self::assertNull($document->querySelector('i .rz-footer-credits, b .rz-footer-credits, em .rz-footer-credits'), $label . ': the footer is not inside an open tag');
         }
     }
 
     /**
-     * The mail popup: the Inbox and Write tabs; the inbox as a list, unread first, each unread letter with a New badge,
-     * its subject the link, the sender and date after; Check All and Delete Checked secondary; the note plain; no italics
-     * anywhere in the page (1.1.2's note left `i open to the end of the page). The read view: subject, sender, date, body,
-     * then Reply (the one primary action, on a player's letter), Delete, Mark Unread, and Previous and Next.
+     * The mail (maintenance task 70; tests/tooling/test_papers_http.py plays it): no tabs; the letters as a list, unread first,
+     * each one link with its picture, its subject, who and when, and New while unread; Write a Letter the one primary; the
+     * settings' line plain; no italics anywhere in the page. A letter: its subject the title, who and when, its body, then
+     * Reply (the one primary action, on a player's letter), Delete, Mark Unread and Report, and the letters beside it. The
+     * letters to delete are picked on a page of their own, each box in its label.
      */
-    public function testMailPopup(): void
+    public function testMail(): void
     {
         $ids = self::$ids;
         $inbox = $this->document($this->page('mail.php'));
-        $this->assertTabs($inbox, ['Inbox' => 'mail.php', 'Write' => 'mail.php?op=address'], 'Inbox');
-        $letters = $inbox->querySelectorAll('.rz-content ul.rz-inbox > li.rz-mail');
+        self::assertNull($inbox->querySelector('[role="tablist"], [role="tab"]'));
+        self::assertSame('Your Mail', trim((string)$inbox->querySelector('h1.rz-title')?->textContent));
+        self::assertSame('Ye Olde Poste Office', $inbox->title);
+        $letters = $inbox->querySelectorAll('.rz-content ul.rz-letters > li > a.rz-letter');
         self::assertSame(3, $letters->length);
+        self::assertSame(3, $inbox->querySelectorAll('.rz-content ul.rz-letters > li')->length);
         $order = [];
         foreach ($letters as $letter) {
-            $box = $letter->querySelector('input[type="checkbox"][name="msg[]"]');
-            self::assertNotNull($box);
-            $id = (string)$box->getAttribute('value');
-            $order[] = $id;
-            self::assertNotNull($box->closest('label'), "letter $id: the checkbox is labelled");
-            self::assertStringContainsString('Select: ', (string)$box->closest('label')->textContent);
+            self::assertSame(1, preg_match('/\Amail\.php\?op=read&id=(\d+)\z/', (string)$letter->getAttribute('href'), $found));
+            $order[] = $id = $found[1];
             $unread = $id !== $ids['read'];
-            self::assertSame($unread, str_contains((string)$letter->getAttribute('class'), 'rz-mail-unread'), "letter $id");
-            $badge = $letter->querySelector('.rz-badge.rz-badge-new');
-            self::assertSame($unread, $badge !== null, "letter $id: a New badge only while unread");
-            if ($badge !== null) { self::assertSame('New', trim((string)$badge->textContent)); }
-            $subject = $letter->querySelector('a.rz-mail-subject');
-            self::assertNotNull($subject);
-            self::assertSame("mail.php?op=read&id=$id", $subject->getAttribute('href'));
-            self::assertNotNull($letter->querySelector('.rz-mail-meta .rz-mail-from'));
-            self::assertMatchesRegularExpression('/\A[A-Z][a-z]{2} \d\d, \d\d:\d\d [ap]m\z/', trim((string)$letter->querySelector('.rz-mail-meta .rz-mail-date')?->textContent));
+            self::assertSame($unread, str_contains((string)$letter->getAttribute('class'), 'rz-letter-new'), "letter $id");
+            $mark = $letter->querySelector('.rz-letter-mark');
+            self::assertSame($unread ? 'New' : null, $mark === null ? null : trim((string)$mark->textContent), "letter $id: New only while unread");
+            // The game's star, and the empty frame of a player without a portrait: neither says anything of its own.
+            self::assertNotNull($letter->querySelector($id === $ids['system'] ? 'img[alt=""]' : '.rz-who-none[aria-hidden="true"]'), "letter $id: its picture");
+            self::assertNotNull($letter->querySelector('.rz-letter-text > b'));
+            self::assertMatchesRegularExpression('/\A2026-1[01]-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d\z/', (string)$letter->querySelector('small time')?->getAttribute('datetime'));
         }
         self::assertSame([$ids['unread'], $ids['system'], $ids['read']], $order, 'unread first, then newest first');
-        self::assertSame('Meet me at the inn', trim((string)$letters->item(0)?->querySelector('.rz-mail-subject')?->textContent));
-        self::assertSame('System', trim((string)$letters->item(1)?->querySelector('.rz-mail-from')?->textContent));
-        self::assertStringContainsString('RzPen', (string)$letters->item(2)?->querySelector('.rz-mail-from')?->textContent);
-        $checkall = $inbox->querySelector('.rz-mail-actions button[data-rz-checkall="msg[]"]');
-        self::assertNotNull($checkall);
-        self::assertSame('Check All', trim((string)$checkall->textContent));
-        self::assertSame('Delete Checked', $inbox->querySelector('.rz-mail-actions input[type="submit"]')?->getAttribute('value'));
-        self::assertNull($inbox->querySelector('.rz-content .rz-button-primary'), 'the inbox has no primary action');
-        self::assertSame('mail.php?op=process', $inbox->querySelector('form.rz-inbox-form')?->getAttribute('action'));
-        self::assertNotNull($inbox->querySelector('form.rz-inbox-form input[name="csrf_token"]'));
-        self::assertNotNull($inbox->querySelector('script[src^="assets/ui/showform.js?v="]'));
-        self::assertStringStartsWith('You currently have 3 messages in your inbox.', trim((string)$inbox->querySelector('.rz-content p.rz-mail-note')?->textContent));
-        self::assertSame('Mail Box', trim((string)$inbox->querySelector('.rz-content h2.rz-mail-heading')?->textContent));
+        self::assertSame('Meet me at the inn', trim((string)$letters->item(0)?->querySelector('b')?->textContent));
+        self::assertStringStartsWith('The game ·', trim((string)$letters->item(1)?->querySelector('small')?->textContent));
+        self::assertStringStartsWith('assets/icons/experience.svg?v=', (string)$letters->item(1)?->querySelector('img')?->getAttribute('src'));
+        self::assertStringContainsString('RzPen', (string)$letters->item(2)?->querySelector('small')?->textContent);
+        $primary = $inbox->querySelectorAll('.rz-content .rz-button-primary');
+        self::assertSame(['Write a Letter', 'mail.php?op=address'], [trim((string)$primary->item(0)?->textContent), $primary->item(0)?->getAttribute('href')]);
+        self::assertSame(1, $primary->length);
+        self::assertSame("Letters are deleted after 14 days. With 50 unread, players can't send you more.", trim((string)$inbox->querySelector('.rz-content p.rz-hint')?->textContent));
         $this->assertNoItalics($inbox, 'mail inbox');
         $html = $inbox->saveHtml();
-        foreach (['newscroll.GIF', 'oldscroll.GIF', 'onClick', 'onclick'] as $gone) { self::assertStringNotContainsString($gone, $html, 'mail inbox'); }
+        foreach (['newscroll.GIF', 'oldscroll.GIF', 'onClick', 'onclick', 'type="checkbox"'] as $gone) { self::assertStringNotContainsString($gone, $html, 'mail inbox'); }
+
+        // The letters to delete: the same rows, each a box and its label; Check All only where the page's script shows it.
+        self::assertSame('Pick Letters to Delete', trim((string)$inbox->querySelector('a[href="mail.php?op=pick"]')?->textContent));
+        $pick = $this->document($this->page('mail.php?op=pick'));
+        $form = $pick->querySelector('form[action="mail.php?op=process"]');
+        self::assertNotNull($form?->querySelector('input[name="csrf_token"]'));
+        $picked = [];
+        foreach ($form->querySelectorAll('ul.rz-letters > li > label.rz-letter > input[type="checkbox"][name="msg[]"]') as $box) { $picked[] = (string)$box->getAttribute('value'); }
+        self::assertSame($order, $picked);
+        self::assertSame('Check All', trim((string)$form->querySelector('div[hidden][data-rz-scripted] > button[type="button"][data-rz-checkall="msg[]"]')?->textContent));
+        self::assertSame('Delete the Picked Letters', trim((string)$form->querySelector('button[type="submit"].rz-button-danger')?->textContent));
+        self::assertNull($pick->querySelector('.rz-content .rz-button-primary'), 'picking has no primary action');
+        self::assertNotNull($pick->querySelector('script[src^="assets/ui/showform.js?v="]'));
+        $this->assertLabelled($pick, 'mail pick');
+        $this->assertNoItalics($pick, 'mail pick');
 
         // A player's unread letter.
         $read = $this->document($this->page('mail.php?op=read&id={unread}'));
-        $this->assertTabs($read, ['Inbox' => 'mail.php', 'Write' => 'mail.php?op=address'], 'Inbox');
-        $message = $read->querySelector('.rz-content article.rz-mail-message');
-        self::assertNotNull($message);
-        self::assertSame('New Meet me at the inn', preg_replace('/\s+/', ' ', trim((string)$message->querySelector('h2.rz-mail-heading')?->textContent)));
-        self::assertNotNull($message->querySelector('h2 .rz-badge.rz-badge-new'));
-        self::assertStringContainsString('RzPen', (string)$message->querySelector('.rz-mail-meta .rz-mail-from')?->textContent);
-        self::assertSame('2026-10-31 18:40:00', trim((string)$message->querySelector('.rz-mail-meta .rz-mail-date')?->textContent));
-        $body = $message->querySelector('.rz-mail-body');
+        self::assertSame('Meet me at the inn', trim((string)$read->querySelector('h1.rz-title')?->textContent));
+        self::assertNull($read->querySelector('.rz-content h2'), 'no heading says it again');
+        self::assertStringContainsString('RzPen', (string)$read->querySelector('.rz-from b')?->textContent);
+        self::assertStringStartsWith('2026-10-31T18:40:00', (string)$read->querySelector('.rz-from time')?->getAttribute('datetime'));
+        $body = $read->querySelector('.rz-mail-body');
         self::assertNotNull($body);
         self::assertStringContainsString('The bard plays tonight.', (string)$body->textContent);
         self::assertStringContainsString('Save me a seat by the fire.', (string)$body->textContent);
@@ -240,44 +246,45 @@ final class PopupAdminRenderTest extends TestCase
         self::assertSame('Reply', trim((string)$primary->item(0)?->textContent));
         self::assertSame('mail.php?op=write&replyto=' . $ids['unread'], $primary->item(0)?->getAttribute('href'));
         foreach (['del' => 'Delete', 'unread' => 'Mark Unread'] as $op => $label) {
-            $form = $message->querySelector('form[action="mail.php?op=' . $op . '"]');
+            $form = $read->querySelector('.rz-letteracts form[action="mail.php?op=' . $op . '"]');
             self::assertNotNull($form, $label);
             self::assertSame($ids['unread'], $form->querySelector('input[name="id"]')?->getAttribute('value'));
             self::assertNotNull($form->querySelector('input[name="csrf_token"]'));
             self::assertSame($label, trim((string)$form->querySelector('button[type="submit"]')?->textContent));
         }
-        $report = $message->querySelector('a[href^="petition.php?problem="]');
+        $report = $read->querySelector('.rz-letteracts a[href^="petition.php?problem="]');
         self::assertNotNull($report);
-        self::assertSame('Report to Admin', trim((string)$report->textContent));
-        self::assertSame('mail.php?op=read&id=' . $ids['read'], $message->querySelector('nav.rz-pager a[href*="id=' . $ids['read'] . '"]')?->getAttribute('href'));
-        self::assertNotNull($message->querySelector('nav.rz-pager a[href="mail.php?op=read&id=' . $ids['system'] . '"]'));
+        self::assertSame('Report', trim((string)$report->textContent));
+        self::assertSame('Older Letter', trim((string)$read->querySelector('.rz-also a[href="mail.php?op=read&id=' . $ids['read'] . '"]')?->textContent));
+        self::assertSame('Newer Letter', trim((string)$read->querySelector('.rz-also a[href="mail.php?op=read&id=' . $ids['system'] . '"]')?->textContent));
         $this->assertNoItalics($read, 'mail read');
         self::assertStringNotContainsString('scroll.GIF', $read->saveHtml());
         self::assertSame('1', self::php('echo db_query("SELECT seen FROM mail WHERE messageid=?", true, [' . (int)$ids['unread'] . '])[0]["seen"];'), 'reading marks the letter read');
 
-        // The game's own letter: no Reply and no Report to Admin; the last letter's Next is off.
+        // The game's own letter: no Reply and no Report; the last letter has no Newer.
         $system = $this->document($this->page('mail.php?op=read&id={system}'));
         self::assertNull($system->querySelector('.rz-content .rz-button-primary'));
         self::assertNull($system->querySelector('.rz-content a[href^="mail.php?op=write"]'));
         self::assertNull($system->querySelector('.rz-content a[href^="petition.php"]'));
-        self::assertSame('System', trim((string)$system->querySelector('.rz-mail-meta .rz-mail-from')?->textContent));
+        self::assertSame('The game', trim((string)$system->querySelector('.rz-from b')?->textContent));
         self::assertSame('The clan has accepted you.', trim((string)$system->querySelector('.rz-mail-body')?->textContent));
-        self::assertSame('true', $system->querySelector('nav.rz-pager span.rz-pager-off')?->getAttribute('aria-disabled'));
+        self::assertSame(['Older Letter'], array_map(static fn (\Dom\Element $link): string => trim((string)$link->textContent), iterator_to_array($system->querySelectorAll('.rz-also a'))));
+        self::assertStringNotContainsString('aria-disabled', $system->saveHtml(), 'nothing is shown greyed');
         $this->assertNoItalics($system, 'mail read system');
 
-        // Writing: the Write tab, every field labelled, Send the one primary action.
+        // Writing: every field labelled, Search and then Send the one primary action.
         foreach (['mail address' => 'mail.php?op=address', 'mail write' => 'mail.php?op=write&to=RzPen', 'mail reply' => 'mail.php?op=write&replyto={read}'] as $label => $url) {
             $page = $this->document($this->page($url));
-            $this->assertTabs($page, ['Inbox' => 'mail.php', 'Write' => 'mail.php?op=address'], 'Write');
             $this->assertLabelled($page, $label);
             $this->assertNoItalics($page, $label);
+            $primary = $page->querySelectorAll('.rz-content .rz-button-primary');
+            self::assertSame(1, $primary->length, $label);
+            self::assertSame($label === 'mail address' ? 'Search' : 'Send', trim((string)$primary->item(0)?->textContent));
+            self::assertSame($label === 'mail reply', $page->querySelector('.rz-content form + details.rz-answering > summary') !== null, $label);
         }
         $write = $this->document($this->page('mail.php?op=write&to=RzPen'));
-        $primary = $write->querySelectorAll('.rz-content .rz-button-primary');
-        self::assertSame(1, $primary->length);
-        self::assertSame('Send', trim((string)$primary->item(0)?->textContent));
-        self::assertNotNull($write->querySelector('label[for="subject"]'));
-        self::assertNotNull($write->querySelector('label[for="inputbody"]'));
+        self::assertSame('Subject', trim((string)$write->querySelector('label[for="subject"]')?->textContent));
+        self::assertSame('Letter', trim((string)$write->querySelector('label[for="inputbody"]')?->textContent));
     }
 
     /**
@@ -621,23 +628,6 @@ final class PopupAdminRenderTest extends TestCase
     }
 
     // Checks.
-
-    /**
-     * The mail tabs: real links, the current one aria-selected.
-     *
-     * @param array<string, string> $tabs label => link
-     */
-    private function assertTabs(\Dom\HTMLDocument $document, array $tabs, string $current): void
-    {
-        $found = [];
-        foreach ($document->querySelectorAll('.rz-content nav.rz-mailtabs [role="tablist"] a[role="tab"]') as $tab) {
-            $label = trim((string)$tab->textContent);
-            $found[$label] = $tab->getAttribute('href');
-            self::assertSame($label === $current ? 'true' : 'false', $tab->getAttribute('aria-selected'), $label);
-            self::assertStringContainsString('rz-tab-button', (string)$tab->getAttribute('class'));
-        }
-        self::assertSame($tabs, $found);
-    }
 
     /** No italics anywhere in the content (1.1.2's mail note left `i open to the page's end). */
     private function assertNoItalics(\Dom\HTMLDocument $document, string $label): void

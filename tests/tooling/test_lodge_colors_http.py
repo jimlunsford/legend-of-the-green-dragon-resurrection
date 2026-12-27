@@ -590,7 +590,8 @@ class LodgeColorsHttpTests(unittest.TestCase):
             forms.feed(self.get(seeker, 'mail.php?op=address'))
             address, fields = next((action, fields) for action, fields in forms.forms if action.startswith('mail.php?op=write'))
             body = self.page(seeker.request(address, [(key, 'Quillon' if key == 'to' else value) for key, value in fields]))
-            found['mail'] = 'name="to" id="to" value="Quillon"' in body
+            # One player found: the letter's page, to them (maintenance task 70).
+            found['mail'] = '<input type="hidden" name="to" value="Quillon">' in body
             self.allow(seeker.acctid, 'bank.php?op=transfer2')
             # plain(): a colored name's letters stand in spans, with no space between them.
             # At least the sender's level in gold, or the bank refuses before it looks.

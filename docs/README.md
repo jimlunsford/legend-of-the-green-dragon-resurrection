@@ -652,6 +652,10 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT69-20261227.md](history/maintenance/MAINT69-20261227.md): maintenance task 69, The Crier's Board: the pages, what
   must not leak, what guards each press, the two things from task 68, the buttons, the addresses, every line that moved or
   changed, the numbers of the first screen, and the tests (2026-12-27).
+- [MAINT70-20261227.md](history/maintenance/MAINT70-20261227.md): maintenance task 70, mail, and papers as pages of the game:
+  Back to the Game and what it was compared by, the parts that are the player's alone, every link that opened a window, each
+  refusal of a letter, what the game stores, every line that moved or changed, the numbers of the first screen, and the tests
+  (2026-12-27).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

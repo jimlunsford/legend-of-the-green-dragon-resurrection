@@ -273,7 +273,7 @@ class NewDayHttpTests(unittest.TestCase):
             self.assertIn('<h2>Do These First</h2><ol', body)
             self.assertIn("Buy a weapon. MightyE's sells one for 48 gold. Go into the forest. Winning pays gold and experience. Get healed. The healer's in the forest, "
                           'free at level 1. Bank your gold. Die and you lose what you carry.', said(body))
-            self.assertIn('<a class="rz-quietlink" href="petition.php?op=primer" target="_blank" rel="noopener" data-rz-popup="550x300" data-rz-popup-media="desktop">Read the New Player Primer</a>', body)
+            self.assertIn('<a class="rz-quietlink" href="petition.php?op=primer">Read the New Player Primer</a>', body)
             self.used = set()
             self.assertLines(printed('modules/specialtymysticpower.php', 'set-specialty') + self.day_lines('You open your eyes', 'You feel refreshed', 'Turns for today', "Today's interest rate: 0% (Bankers",
                              'Hitpoints have been restored', 'You are in', 'You strap your'), body)

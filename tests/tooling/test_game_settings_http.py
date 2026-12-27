@@ -1064,7 +1064,7 @@ class GameSettingsHttpTests(unittest.TestCase):
     def test_player_mail_limits_and_its_age_are_bounded(self):
         """TESTS 5: the longest message 1 to 65535 bytes, the inbox 1 to 10000 messages, and mail kept 1 to 3650 days; a
         value outside is refused with one line and nothing changes, and the ends save. An install that stored oldmail 0
-        shows it marked, and the game reads it as 1 day: the inbox says so. At 4ab2360 any whole number saved, and 0 days
+        shows it marked, and the game reads it as 1 day: Your Mail says so. At 4ab2360 any whole number saved, and 0 days
         deleted every message at the next daily run."""
         self.settings({'mailsizelimit': '1024', 'inboxlimit': '50', 'oldmail': '14'})
         browser, body = self.open_settings()
@@ -1099,7 +1099,7 @@ class GameSettingsHttpTests(unittest.TestCase):
         self.assertEqual('<input name="oldmail" value="0" id="rz-set-oldmail" aria-describedby="rz-help-oldmail rz-asks-oldmail">', control)
         hops = self.follow(browser, self.link(body, 'mail.php'))
         self.assertEqual(200, hops[-1][1])
-        self.assertIn('Messages are automatically deleted (read or unread) after 1 days.', text(hops[-1][3]))
+        self.assertIn('Letters are deleted after 1 day.', text(hops[-1][3]))
         self.assertEqual('0', self.stored()['oldmail'], 'reading it changed nothing')
 
     def test_retired_translation_settings_are_off_the_form(self):

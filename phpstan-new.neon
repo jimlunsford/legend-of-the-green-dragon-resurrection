@@ -118,6 +118,8 @@ parameters:
         - lib/saveuser.php
         - lib/taunt.php
         - lib/commentary.php
+        - lib/getting_in.php
+        - lib/forms.php
         - lib/pvpsupport.php
         - lib/debuglog.php
         - lib/addnews.php

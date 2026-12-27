@@ -2,15 +2,15 @@
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 tlschema("petition");
 /**
- * A refusal of the petition (Maintenance task 48): the popup's small page with one plain sentence, what the player wrote and
+ * A refusal of the petition (Maintenance task 48): the small page, a paper, with one plain sentence, what the player wrote and
  * the way back, signed in or not. Nothing was sent, and nothing is written to the account.
  */
 function resurrection_petition_refuse(string $message, int $status = 400, string $plain = 'Invalid petition.'): never {
     $written = $_POST['description'] ?? '';
     $kept = is_string($written) && trim($written) !== '' && mb_check_encoding($written, 'UTF-8') ? [['Your petition, not sent:', $written]] : [];
-    resurrection_refuse_popup($status, $plain, 'Petition for Help', $message, ['Back to the petition', 'petition.php'], $kept, false);
+    resurrection_refuse_paper($status, $plain, 'Petition for Help', $message, ['Back to the petition', 'petition.php'], $kept, false);
 }
-popup_header("Petition for Help");
+paper_header("Petition for Help");
 $post = httpallpost();
 if ($op === 'submit' || count($post)>0){
     // A form that is too old, signed in or not (Maintenance task 50): the same small page, with what was written.

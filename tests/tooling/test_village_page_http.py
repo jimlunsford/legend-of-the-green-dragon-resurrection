@@ -319,6 +319,11 @@ class VillagePageHttpTests(unittest.TestCase):
         self.assertEqual(list(before), list(found))
         self.assertEqual(30, len(found))
         for case, was in before.items():
+            # The one change since: the help is a page of the game, in the same tab (maintenance task 70; a window until then).
+            self.assertEqual(1, len([link for link in was['menu'] if link == [FAQ, '?', True]]))
+            was['menu'] = [[FAQ, '?', False] if link[0] == FAQ else link for link in was['menu']]
+            self.assertEqual(1, len([key for key in was['keys'] if key[:3] == ['?', 'popup', FAQ]]))
+            was['keys'] = [['?', 'go', FAQ] if key[0] == '?' else key for key in was['keys']]
             for part in ('menu', 'keys', 'allowed', 'hooks'):
                 with self.subTest(case=case, part=part):
                     self.assertEqual(was[part], found[case][part])
@@ -435,9 +440,10 @@ class VillagePageHttpTests(unittest.TestCase):
         self.assertEqual("Pet Crazy Audrey's Kittens (5 gold)", found[KITTENS][2])
         # Its colors, closed in its name.
         self.assertIn("<b><span class='colLtMagenta'>A Quiet</span> Corner</b>", body)
-        window, = [whole for link, _, popup, _, whole in anchors(menu(body)) if popup and link != FAQ]
+        window, = [whole for _, _, popup, _, whole in anchors(menu(body)) if popup]
         self.assertIn('data-rz-popup="300x200"', window)
-        self.assertRegex(next(whole for link, _, _, _, whole in anchors(menu(body)) if link == FAQ), r"target='_blank' data-rz-popup=\"[0-9x]+\"")
+        # The game's own help is an ordinary link, with no counter (maintenance task 70).
+        self.assertRegex(next(whole for link, _, _, _, whole in anchors(menu(body)) if link == FAQ), r'<a\s+href="petition\.php\?op=faq"[^>]*>')
         self.assertEqual([*list(QUIET)[:-1], shop + '&op=letters', LOGOUT], [link for link, _, _ in also(body)])
         self.assertRegex(body, r'</ul><div class="rz-map-lines"><div class="rz-navhelp">A line of the fixture\.</div>\s*<i class="fixture-raw">Raw\.</i></div></nav>')
         self.assertNotIn('Fixture Row', body)
