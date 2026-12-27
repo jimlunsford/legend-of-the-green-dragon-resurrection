@@ -2224,3 +2224,16 @@ the new lines, in each page's namespace); the game's lines of story, talk and jo
 | The travel page | 1.0: "Travel", the story over "Safer Travel" and "More Dangerous Travel" in the menu, each link a page with one button | The same, setting out a POST | "The Road from Romar", what is left to travel with, a row for each village with who lives there, how safe the road is and "Set Out", which pays in one press, then the story; a village's address by GET shows this page | Jim's decision of 2026-12-22, as drawn | `test_travel_lodge_pages_http.py`, `test_web_application.py` |
 | The staff's free trip to where one stands | 1.0: a link that was refused | The same | No link | No dead ends | `test_travel_lodge_pages_http.py` |
 | A journey under way | 1.0: none (a journey went on by its address) | "Travel", a line and "Continue your journey" | "The Road to Romar", the line and the gold button, and nothing else to press | As drawn | `test_travel_lodge_pages_http.py` |
+
+### Maintenance task 66b: the hat's price and the lodge's door
+
+Against the archive's `haberdasher` 2.6 and, for the lodge, 1.1.2 (`docs/history/maintenance/MAINT66B-20261226.md`). The
+version stays `1.2.0-dev`. No setting, schema, row or upgrade step changes, and no new text.
+
+| What | 2.6 or 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The size of a hat bought or improved | The size its new worth gives, smaller or not | The same | Never smaller than the size it has: where the starting price or the multiplier was raised after the hat was made, it keeps its size. A Dragon kill's loss is as before | Gold spent on a hat should not shrink it | `test_travel_lodge_pages_http.py` |
+| The least for a hat worth less than the starting price | The improve percent; an amount that did not reach the starting price was refused | The same, and the page put that amount in the box | The page asks for, fills in and compares the purse with what is refused no more: the larger of the percent and what is missing. The rules and words of the refusal are as before | The page asked for an amount it refused | `test_travel_lodge_pages_http.py` |
+| The size shown for such a hat | The upgrade page showed the size the worth gives (0) | The same | The stored size, as the list and the bio page | One hat, one size | `test_travel_lodge_pages_http.py` |
+| The lodge's door | No "Referrals" link to itself; "Describe Points" in the menu | "Invite Friends", "Points" and the way back in the menu | No menu: the "Invite" button and the village beside the title; "Invite Friends" stays where there is no reward | Each link said what the page already had | `test_travel_lodge_pages_http.py` |
+| "The Whole List" | | Its key badge against its words, on a phone too | A space after the badge; no badge at 600 wide and below | As the other buttons | `travel_lodge.py` |

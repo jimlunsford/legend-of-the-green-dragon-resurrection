@@ -1741,6 +1741,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
     "From the Staff" over "They give points when they see fit."; "What Points Buy", what a module's `pointsdesc` hook lists,
     else "There's nothing to buy with points here yet." (before: "None -- Please talk to your admin about creating some.");
     then the guard's story and 1.1.2's words about points, whole. No heading under the title (before: "The Hunter's Lodge").
+    No menu, and the village beside the title at every width (maintenance task 66b; before: "Invite Friends", "Points" and the
+    way back); with `refereraward` at 0 there is no "Invite", and "Invite Friends" stays in the menu. A member's pages keep
+    their menu.
   - **A member's Points page**: "You have 25 points to spend." ("1 point", "no points"), with "You have earned 100 points in
     all." when that is more; "The Lodge" beside the title; the two lists, then 1.1.2's words.
   - The menu's "Referrals" and "Describe Points" are "Invite Friends" and "Points". The room inside is as before.
@@ -1758,8 +1761,13 @@ query, so the template writes the two breakpoints as literals equal to these tok
     improve it."; the box for gold (`.rz-bet`, as the tavern's) under 2.6's question, with "You have 1,457 gold" beside it,
     the least in it, and "Buy a Hat" (B) or "Improve Your Hat" (U) in gold (before: "Buy Hat", "Upgrade Hat"). Where "spend
     all" is on, 2.6's "Enter 0 or nothing..." under it. With less than the least, the least over how short, in the box's place.
+  - **A hat worth less than the starting price** (raised since it was made; maintenance task 66b): the least is the larger of
+    the improve percent and what is missing to the starting price (before: the percent alone, which was refused). The size
+    shown, first line and story, is the stored one (before: the size the worth gives, "size 0" here), and a purchase never
+    makes a hat smaller.
   - **The grandest hats in town**: the first three, a row each with its place, portrait, name and "Size 14", the player's own
-    marked; "The Whole List" (L) under them. Then 2.6's story whole, the first page's and the buying or upgrading page's, in the
+    marked; "The Whole List" (L) under them, its key badge 8px before its words and, at 600 wide and below, not shown (before,
+    maintenance task 66b: against the words, at every width). Then 2.6's story whole, the first page's and the buying or upgrading page's, in the
     text color, Deimos' name in its own; the title is not said again.
   - **A purchase**: the answer over the page, "A Size 2 Hat", Deimos' words whole and the gold spent. **A wrong amount** is
     answered on the page: his words over the box, what is wrong under it in `--damage`, what was typed still in it, with status

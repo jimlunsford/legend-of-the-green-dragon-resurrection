@@ -2292,7 +2292,7 @@ a.hotmotd { color: var(--accent); }
 .rz-copy label { display: block; margin-bottom: 6px; font-family: var(--font-ui); font-weight: var(--weight-ui-bold); }
 .rz-content .rz-copy input { box-sizing: border-box; width: 100%; max-width: 560px; min-height: 48px; margin: 0; }
 .rz-copy-hint { margin: 6px 0 20px; }
-/* Two villages side by side where each has 290px, else one a line: beside the character panel two are too narrow. */
+/* Two villages side by side where each has 305px, else one a line: beside the character panel two are too narrow. */
 .rz-roads { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(305px, 40%)), 1fr)); margin-bottom: 20px; }
 .rz-content .rz-roads .rz-who { flex-wrap: nowrap; gap: 8px 10px; padding: 10px; }
 .rz-roads .rz-who-text { flex: 1 1 auto; }
@@ -2306,6 +2306,7 @@ a.hotmotd { color: var(--accent); }
 .rz-hat-said .rz-shop-story { margin: 0 0 16px; }
 .rz-hats-top .rz-people { margin-bottom: 8px; }
 .rz-hats-top + .rz-also { margin-top: 0; }
+.rz-content .rz-hats-more a { gap: 8px; }
 
 /*
   Below --breakpoint-stack (900px) each column takes the full width, in the phone's order (Phase 5 task 8): the page's
@@ -2410,6 +2411,8 @@ a.hotmotd { color: var(--accent); }
   .rz-facts dd { font-size: 18px; }
   /* The Dark Horse (maintenance task 65): the doors' key badges go with the keys, and the old man's buttons are narrow. */
   .rz-tavern-doors .rz-key, .rz-bet .rz-key { display: none; }
+  /* The hats' whole list, as their box's button: no key badge (maintenance task 66b). */
+  .rz-hats-more .rz-key { display: none; }
   /* "You set the bet" on one line, as drawn: a step above the shops' narrower button further down. */
   .rz-content .rz-tavern-games .rz-ware .button { min-width: 128px; }
   .rz-seat { gap: 8px; padding: 14px 4px; }

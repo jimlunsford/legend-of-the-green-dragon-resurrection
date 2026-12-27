@@ -635,6 +635,8 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT66-20261226.md](history/maintenance/MAINT66-20261226.md): maintenance task 66, travel, the gypsy, the lodge and the
   hats: the pages, what guards the gold and a trip, the hats' sizes, the addresses, every line and label that moved or changed,
   the numbers of the first screen, and the tests (2026-12-26).
+- [MAINT66B-20261226.md](history/maintenance/MAINT66B-20261226.md): maintenance task 66b, the hat's price and the lodge's
+  door: a hat under a raised starting price, the door's menu, "The Whole List" and two corrected words (2026-12-26).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

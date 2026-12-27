@@ -253,6 +253,10 @@ class TravelLodgePagesHttpTests(unittest.TestCase):
         self.allow(client.acctid, address)
         return self.page(client.request(address), status, title)
 
+    def allowed(self, client):
+        """The addresses the last page allows, without the menu's counter."""
+        return sorted({re.sub(r'[?&]c=[0-9-]+\Z', '', address) for address in self.read(self.row(client)['allowednavs'])})
+
     def together(self, client, *requests):
         answers = []
         threads = [threading.Thread(target=lambda request=request: answers.append(client.request(*request))) for request in requests]
@@ -435,8 +439,10 @@ class TravelLodgePagesHttpTests(unittest.TestCase):
             with self.subTest(address):
                 body = self.get(me, address, "JCP's Hunter Lodge")
                 self.assertDoor(body)
-                self.assertEqual(['Invite Friends', 'Points', 'Return to Degolburg'], menu(body))
+                # No menu (maintenance task 66b): the "Invite" button and the way out beside the title.
+                self.assertNotIn('<nav class="rz-nav"', body)
                 self.assertEqual('Degolburg', wayout(body))
+                self.assertEqual(['referral.php', 'village.php'], self.allowed(me))
         self.assertIn('See how to get in', said(self.get(me, 'village.php')))
 
     def test_a_members_points(self):
@@ -453,6 +459,8 @@ class TravelLodgePagesHttpTests(unittest.TestCase):
                 body = self.get(me, 'lodge.php?op=points', "JCP's Hunter Lodge")
                 self.assertEqual(line, lead(body))
                 self.assertEqual('The Lodge', wayout(body))
+                self.assertEqual(['Invite Friends', 'Points', 'Back to the Lodge', 'Return to Degolburg'], menu(body))
+                self.assertEqual(['lodge.php', 'lodge.php?op=points', 'referral.php', 'village.php'], self.allowed(me))
                 self.assertEqual(['How to Get Points', 'What Points Buy'], heads(body))
                 self.assertEqual(2, len(ways(body)))
                 words = said(body)
@@ -468,7 +476,13 @@ class TravelLodgePagesHttpTests(unittest.TestCase):
     def test_no_points_for_a_friend(self):
         self.setting('refereraward', '0')
         me = self.hero('DoorNoFriend', donation=0)
-        body = self.get(me, 'lodge.php')
+        for address in ('lodge.php?op=points', 'lodge.php'):
+            with self.subTest(address):
+                body = self.get(me, address)
+                # No button to invite with, so the menu keeps it.
+                self.assertEqual(['Invite Friends', 'Return to Degolburg'], menu(body))
+                self.assertEqual('Degolburg', wayout(body))
+                self.assertEqual(['referral.php', 'village.php'], self.allowed(me))
         self.assertEqual([('From the Staff', 'They give points when they see fit.', None)], ways(body))
         words = said(body)
         for line in REFERRED:
@@ -727,6 +741,45 @@ class TravelLodgePagesHttpTests(unittest.TestCase):
                 self.assertEqual('1000', self.row(me)['gold'])
                 self.assertIsNotNone(answer(self.buy(me, str(least))))
                 self.assertEqual(str(1000 - least), self.row(me)['gold'])
+
+    def test_a_hat_worth_less_than_a_raised_starting_price(self):
+        self.hats(lowesthat=2000, improvemin=10)
+        me = self.hero('HatUnder', gold=1457)
+        self.hat(me, 1210, 3)
+        body = self.hat_page(me)
+        self.assertEqual('Your size 3 hat is worth 1,210 gold. Deimos wants at least 790 gold to improve it.', lead(body))
+        self.assertEqual('790', amount(body)['value'])
+        for line in ('You have a size 3 hat.', 'Your size 3 hat is worth 1210 gold so far.'):
+            self.assertIn(line, read(body))
+        self.assertNotIn('size 0', read(body))
+        # 1.1.2 module's rule and words stay: less than what reaches the starting price is refused.
+        for value in ('121', '789'):
+            with self.subTest(value):
+                body = self.buy(me, value, 409)
+                self.assertIn('You did not upgrade your hat: it would still be worth less than 2000 gold, the price of the basic model. Nothing was changed.', said(body))
+                self.assertEqual(('1457', []), (self.row(me)['gold'], self.logs(me)))
+        self.put(me.acctid, gold=789)
+        body = self.hat_page(me)
+        self.assertEqual(('790 gold 1 short', None), (missing(body), amount(body)))
+        self.put(me.acctid, gold=790)
+        body = self.hat_page(me)
+        self.assertEqual((None, '790'), (missing(body), amount(body)['value']))
+        # Its new worth, 2,000, gives size 1: the hat keeps its 3.
+        body = self.buy(me, '790')
+        self.assertEqual('A Size 3 Hat', answer(body)[0])
+        self.assertEqual(('0', '2000', '3'), (self.row(me)['gold'], self.pref(me, 'haberdasher', 'hatgold'), self.pref(me, 'haberdasher', 'hatsize')))
+        # The next upgrade: the percentage again, and 2,200 gives size 2, so still 3; 2,700 gives 4.
+        self.put(me.acctid, gold=700)
+        body = self.hat_page(me)
+        self.assertEqual('Your size 3 hat is worth 2,000 gold. Deimos wants at least 200 gold to improve it.', lead(body))
+        self.assertEqual('A Size 3 Hat', answer(self.buy(me, '200'))[0])
+        self.assertEqual('A Size 4 Hat', answer(self.buy(me, '500'))[0])
+        self.assertEqual(('0', '2700', '4'), (self.row(me)['gold'], self.pref(me, 'haberdasher', 'hatgold'), self.pref(me, 'haberdasher', 'hatsize')))
+        # Where the percentage is more than what is missing, the percentage.
+        other = self.hero('HatUnderNear', gold=1457)
+        self.hat(other, 1900, 3)
+        self.assertEqual('190', amount(self.hat_page(other))['value'])
+        self.assertEqual([(1, 'Rowan', 'Size 4', True), (2, 'Rowan', 'Size 3', False)], people(self.hat_page(me, address=HATS + '&op=listing')))
 
     def test_every_refusal_keeps_its_words(self):
         for login, prefs, settings, gold, words in (

@@ -329,7 +329,14 @@ function haberdasher_purchase(string $kind, int $amount): array {
 		$session['user']['gold'] -= $amount;
 		debuglog($kind === 'buy' ? "spent $amount gold buying a hat." : "spent $amount gold upgrading their hat.");
 		set_module_pref("hatgold", $newworth, "haberdasher", $id);
+		$had = $size;
 		$size = haberdasher_sizecalc($id, $settings);
+		// A purchase never makes a hat smaller (maintenance task 66b): where the starting price or the multiplier was raised
+		// after the hat was made, its new worth can give a smaller size, and it keeps the one it has.
+		if ($size < $had) {
+			$size = $had;
+			set_module_pref("hatsize", $size, "haberdasher", $id);
+		}
 		return ['result'=>$kind === 'buy' ? 'bought' : 'upgraded', 'size'=>$size, 'worth'=>haberdasher_worth($id)] + $result;
 	});
 }
@@ -452,8 +459,9 @@ function haberdasher_page(array $settings, ?array $purchase = null, string $why 
 	$gold = (int)$session['user']['gold'];
 	$kind = $has ? 'upgrade' : 'buy';
 	$least = max(1, haberdasher_least($kind, $worth, $settings));
-	// The size the hat's worth gives, as 2.6's upgrade page showed it; a GET stores nothing.
-	$size = haberdasher_rawsizecalc($worth, $settings);
+	// A hat worth less than the starting price (raised since it was made) needs what is missing too: haberdasher_purchase()
+	// refuses less (maintenance task 66b). The size shown is the stored one, as in the list and on the bio page.
+	if ($has) $least = max($least, $settings['lowesthat'] - $worth);
 
 	page_header("Deimos' Haberdashery");
 	$said = [];
@@ -465,7 +473,7 @@ function haberdasher_page(array $settings, ?array $purchase = null, string $why 
 
 	if ($has) {
 		$lead = resurrection_dead_html('Your size %s hat is worth %s gold. Deimos wants at least %s gold to improve it.',
-			[(string)$size, '<b>' . number_format($worth) . '</b>', '<b>' . number_format($least) . '</b>']);
+			[(string)$hatsize, '<b>' . number_format($worth) . '</b>', '<b>' . number_format($least) . '</b>']);
 	} else {
 		$lead = resurrection_dead_html("You don't have a hat. They start at %s, and more gold makes a grander one.",
 			['<b>' . resurrection_plain_text(resurrection_shop_format('%s gold', [number_format($settings['lowesthat'])])) . '</b>']);
@@ -497,7 +505,7 @@ function haberdasher_page(array $settings, ?array $purchase = null, string $why 
 	$url = 'runmodule.php?module=haberdasher&op=listing';
 	$words = (string)translate_inline('The Whole List');
 	rawoutput(resurrection_dead_place($url, 'L', static fn (string $link, string $keys, string $badge): string =>
-		'<ul class="rz-also rz-people-links"><li><a href="' . $link . '"' . $keys . '>' . $badge . '<span>' . resurrection_plain_text($words) . '</span></a></li></ul>'));
+		'<ul class="rz-also rz-people-links rz-hats-more"><li><a href="' . $link . '"' . $keys . '>' . $badge . '<span>' . resurrection_plain_text($words) . '</span></a></li></ul>'));
 
 	$hattypes=["rakish","stylish","dashing","snazzy","jaunty","dapper"];
 	$hattype=$hattypes[array_rand($hattypes)];
@@ -518,7 +526,7 @@ function haberdasher_page(array $settings, ?array $purchase = null, string $why 
 			haberdasher_line("I'll tell you what, I'll do just that, just let me know how much to improve it."),
 			haberdasher_line("Bear in mind, I won't keep doing this bit by bit, as I'm quite busy."),
 			haberdasher_line("You'll have to spend at least %s percent of what you've already spent on your hat to make it worth my doing.`7\"`n`n", [$settings['improvemin']]),
-			haberdasher_line("`7Your size `@%s `7hat is worth `^%s `7gold so far.`n`n", [$size, $worth]));
+			haberdasher_line("`7Your size `@%s `7hat is worth `^%s `7gold so far.`n`n", [$hatsize, $worth]));
 	} else {
 		array_push($lines,
 			haberdasher_line("`7\"`3I think I'd like to buy a hat,`7\" you say.`n`n"),

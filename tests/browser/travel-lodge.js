@@ -167,6 +167,19 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     }
   }
 
+  // "The Whole List": its key badge a space before its words, and none on a phone (maintenance task 66b).
+  for (const [width, height, wanted] of [[390, 844, 'no badge'], [1280, 650, 'a space']]) {
+    await set(rowan, ...calm);
+    await rowan.setViewportSize({ width, height });
+    await rowan.goto(base + HATS);
+    const found = await rowan.$eval('.rz-hats-top ~ .rz-also a, .rz-people-note ~ .rz-also a', (link) => {
+      const [badge, words] = [link.querySelector('.rz-key'), link.querySelector('span:not(.rz-key)')];
+      if (!badge || !badge.checkVisibility()) return 'no badge';
+      return words.getBoundingClientRect().left - badge.getBoundingClientRect().right >= 7 ? 'a space' : 'no space';
+    });
+    check(`the hats at ${width}: The Whole List has ${wanted}`, found, wanted);
+  }
+
   // The keys of the three presses, with scripts: the gypsy's P, the hats' B and a village's own.
   await set(rowan, ...calm);
   await rowan.setViewportSize({ width: 1280, height: 650 });
