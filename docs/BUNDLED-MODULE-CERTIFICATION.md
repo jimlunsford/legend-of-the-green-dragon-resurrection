@@ -83,8 +83,8 @@ supported bundled scope:
 - **Settings.** Every declaration reads in the settings form, with 1.0's labels and defaults; a danger chance below the
   safe chance, which 1.0's `validatesettings` hook refused, is refused by the form as a pair of its own, and the hook's
   check is kept: `testCitiesKeepsItsInfoHooksSettingsAndTheirPair`.
-- **Setting out.** The race modules' destination links stay; a link's GET shows the form to set out and changes
-  nothing, and its POST, with the form token and a one-use action token, pays once (a free travel, then a forest fight,
+- **Setting out.** The race modules' destination links stay; a link's GET shows the travel page and changes
+  nothing (until maintenance task 66, a page with one button), and its POST, with the form token and a one-use action token, pays once (a free travel, then a forest fight,
   else refused) and records the journey. The road is the safer one to or from the capital and the more dangerous one
   between two villages, from the route, never the request (`d=1` is ignored). A place the game does not know, or the
   place the player stands in, is refused; a superuser's trip (`su=1`) needs the Edit Users flag; a form with no form
@@ -114,7 +114,8 @@ supported bundled scope:
   2026-12-20): `testCitiesFaqDropsOnlyTheLinesForSurfacesThisGameLacks` and the HTTP test above.
 - **The uninstall.** Everyone not in the inn goes to the capital, with bound values, the signed-in staff member too;
   the uninstall question names the step and its count: `testCitiesUninstallMovesEveryoneButTheInnToTheCapital`.
-- Since maintenance task 44 its travel page, its form to set out and a refusal to set out show the travel scene, and
+- Since maintenance task 44 its travel page and a refusal to set out show the travel scene (and, until maintenance task
+  66, its form to set out), and
   its road pages the road's, the module's `scene` hook answering on its own pages only (`ArtTest.php`,
   `ModuleCertificationTest.php::testCitiesNamesTheTravelPagesAndTheRoadsScenes` and the HTTP test above).
 - Previous certification: none (not in 1.1.2's distribution; its installer names it, off its recommended list).
@@ -361,8 +362,8 @@ Admitted from the module archive in maintenance task 26 (`MAINT26-20261219.md`; 
   not whole numbers: `test_web_application.py::test_module_haberdasher_pages_post_replay_and_list`.
 - **The customer list, the bio line and the village.** Biggest hats first, its pages with bound values, a page past
   the last showing the last, an invalid page refused; the bio's hat size; the shop on Market Street in the capital
-  only: `testHaberdasherCustomerListPagesTheBioLineAndTheMarketStreetLink` and the HTTP test above; the list fits a
-  phone (`test_ui_forms.py`, `rz-fit`) and its gold box is labelled. Since maintenance task 44 its pages show the
+  only: `testHaberdasherCustomerListPagesTheBioLineAndTheMarketStreetLink` and the HTTP test above; the list is every
+  list of players' rows (`test_ui_forms.py`; until maintenance task 66 a fitted table) and its gold box is labelled. Since maintenance task 44 its pages show the
   haberdashery's scene (`src/Ui/Art.php`; `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`).
 - **The dragon kill and the user editor.** With `losepercent` 0 the hat is kept as it was; above 0 it loses that share,
   burnt away at or below the starting price; the user editor gets the size the worth gives, as text:

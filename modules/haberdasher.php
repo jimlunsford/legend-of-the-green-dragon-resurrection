@@ -232,13 +232,27 @@ function haberdasher_stored_size(int $id, bool $strict = false): int {
 	return $size === false ? 0 : $size;
 }
 
-/** 2.6's size for a hat worth $gold: 0 below the starting price, else one more for each multiple of the multiplier. */
+/**
+ * 2.6's size for a hat worth $gold: 0 below the starting price, else one more for each multiple of the multiplier. A worth
+ * that is exactly a step is that step's size: 2.6 divided two logarithms, which lands a hair under the whole number there
+ * (1,100 gold at 1,000 and 1.1 was size 1, and 1,210 size 2; maintenance task 66).
+ */
 function haberdasher_rawsizecalc($gold, ?array $settings = null){
 	$settings ??= haberdasher_settings();
 	$base=$settings['sizebase'];
 	$start=$settings['lowesthat'];
 	if (!is_numeric($gold) || $gold < $start) return 0;
-	return (int)floor((log($gold)-log($start))/log($base))+1;
+	return (int)floor(log($gold / $start) / log($base) + 1e-11) + 1;
+}
+
+/**
+ * The least gold that buys a hat (the starting price) or improves one worth $worth: the smallest whole amount that reaches
+ * the percentage (maintenance task 66; 2.6 compared with a fraction a float holds a hair high: 7 percent of 1,100 refused 77).
+ *
+ * @param array{improvemin:int,lowesthat:int,sizebase:float,spendall:bool,losepercent:int,perpage:int} $settings
+ */
+function haberdasher_least(string $kind, int $worth, array $settings): int {
+	return $kind === 'buy' ? $settings['lowesthat'] : intdiv($worth * $settings['improvemin'] + 99, 100);
 }
 
 function haberdasher_sizecalc($id, ?array $settings = null){
@@ -300,7 +314,7 @@ function haberdasher_purchase(string $kind, int $amount): array {
 		$gold = (int)$session['user']['gold'];
 		if ($amount === 0) $amount = $gold;
 		$result = ['amount'=>$amount, 'size'=>$size, 'worth'=>$worth, 'starting'=>$settings['lowesthat'], 'improvemin'=>$settings['improvemin']];
-		$least = $kind === 'buy' ? $settings['lowesthat'] : $worth * ($settings['improvemin'] / 100);
+		$least = haberdasher_least($kind, $worth, $settings);
 		if ($gold == 0) return ['result'=>'nogold'] + $result;
 		if ($amount > $gold) return ['result'=>'toomuch'] + $result;
 		if ($amount < $least) return ['result'=>'toolittle'] + $result;
@@ -347,220 +361,270 @@ function haberdasher_refuse(int $status, string $message, ?string $url = 'runmod
 	resurrection_refuse_page($status, $message, "Deimos' Haberdashery", $message, $way);
 }
 
-/** The buy and upgrade pages' form (2.6's, with a label, the form token and an action token). */
-function haberdasher_form(string $kind, string $button, bool $spendall): void {
-	global $session;
-	$url = $kind === 'buy' ? "runmodule.php?module=haberdasher&op=bought" : "runmodule.php?module=haberdasher&op=upgraded";
-	resurrection_label_open('haberdasher-amount');
-	output("`7How much gold do you want to spend on your hat?`n");
-	resurrection_label_close();
-	addnav("", $url);
-	rawoutput("<form action='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "' method='POST'>");
-	rawoutput(resurrection_action_fields('haberdasher-' . $kind, (string)$session['user']['acctid']));
-	rawoutput("<input name='amount'" . resurrection_control_id('haberdasher-amount') . " inputmode='numeric'>");
-	rawoutput("<input type='submit' class='" . resurrection_button_class(true) . "' value='" . htmlspecialchars($button, ENT_QUOTES, 'UTF-8') . "'>");
-	rawoutput("</form>");
-	if ($spendall) {
-		output("`i`7Enter 0 or nothing to spend all your gold on your hat.`i");
+/**
+ * One of Deimos' lines: translated in the module's namespace, its values in place, its colors dropped but for his name's,
+ * so that it stands in the page's text color (maintenance task 66).
+ *
+ * @param list<mixed> $values
+ */
+function haberdasher_line(string $said, array $values = []): string {
+	$words = (string)preg_replace('/`\$(Deimos\'?)`7/', "\x01\$1\x02", (string)translate($said));
+	$words = str_replace(["\x01", "\x02"], ['`$', '`0'], resurrection_village_plain($words));
+	if ($values !== []) $words = (string)\Resurrection\Compatibility\LegacySprintf::format(str_replace('`%', '`%%', $words), $values);
+	return holidayize($words, 'output');
+}
+
+/**
+ * The customer list's rows: a place, a portrait, a name and the size, the player's own marked by account (2.6 marked a
+ * matching name).
+ *
+ * @param array{total:int,page:int,offset:int,rows:list<array<string,mixed>>} $list haberdasher_listing()'s
+ */
+function haberdasher_rows(array $list): string {
+	$rows = [];
+	foreach ($list['rows'] as $n => $row) {
+		$rows[] = resurrection_player_row(['acctid'=>$row['userid'], 'name'=>$row['name'], 'race'=>$row['race'],
+			'line'=>[resurrection_shop_format('Size %s', [number_format((float)$row['hatsize'])])], 'rank'=>$list['offset'] + $n + 1]);
 	}
+	return resurrection_player_rows($rows, $list['offset'] + 1);
+}
+
+/** The line where nobody has a hat, 2.6's. */
+function haberdasher_nobody(): string {
+	return "<p class='rz-people-note'>" . resurrection_appoencode_closed(haberdasher_line("`i`7Nobody has yet bought one of `\$Deimos'`7 fine hats. Why not be the first?`i")) . '</p>';
+}
+
+/** Deimos' words for a press that bought nothing, and what is wrong: [over the box, under the box]. */
+function haberdasher_said(array $purchase): array {
+	$kind = $purchase['kind'];
+	if ($purchase['result'] === 'nogold') return [[resurrection_shop_words("`\$Deimos`7 stares at you blankly, as you don't have any gold, then walks off to do more important things.")], ''];
+	if ($purchase['result'] === 'toomuch') {
+		return [[resurrection_shop_words("`\$Deimos`7 stares at you blankly, as you don't have that much gold, then walks off to do more important things.")],
+			(string)translate_inline("That's more gold than you have.")];
+	}
+	$why = $kind === 'buy' ? resurrection_shop_words("`7You need to spend at least `^%s`7 gold on a hat.", [$purchase['starting']])
+		: resurrection_shop_words("`7You need to improve your hat by at least %s percent.", [$purchase['improvemin']]);
+	return [[resurrection_shop_words("`\$Deimos`7 looks at you pointedly and says, \"`\$I thought we went over this,`7\" then walks off to do more important things.`n`n")], $why];
+}
+
+/** What a purchase got: the answer over the page, a headline with the new size, Deimos' words whole and the gold spent. */
+function haberdasher_bought(array $purchase): void {
+	if ($purchase['kind'] === 'buy') {
+		$lines = [
+			implode("\n", [
+				resurrection_shop_words("`\$Deimos`7 quickly and skillfully fashions you a hat as you try and follow what he is doing."),
+				resurrection_shop_words("When he is done he hands the hat to you and watches you don it."),
+				resurrection_shop_words("\"`\$Wonderful hat, if I do say so myself. Which I do."),
+				resurrection_shop_words("You'll surely have some bragging rights with a hat like that,`7\" he says, mostly to himself.`n`n"),
+			]),
+			resurrection_shop_words("You pay `\$Deimos`7 his `^%s `7gold and are now the proud owner of a size `@%s `7hat.", [$purchase['amount'], $purchase['size']]),
+		];
+	} else {
+		$lines = [
+			implode("\n", [
+				resurrection_shop_words("`\$Deimos`7 takes your hat and sets to work quickly and skillfully improving it."),
+				resurrection_shop_words("In what seems to be a lot less time than it should take, your hat is ready to be donned again."),
+				resurrection_shop_words("`\$Deimos`7 hands your hat back to you, better than ever."),
+				resurrection_shop_words("\"`\$I didn't think I could improve on my own work, but here I am, doing it again,`7\" he comments, mostly to himself.`n`n"),
+			]),
+			resurrection_shop_words("You pay `\$Deimos`7 his `^%s `7gold. You now have a size `@%s `7hat, worth `^%s`7 gold!", [$purchase['amount'], $purchase['size'], $purchase['worth']]),
+		];
+	}
+	resurrection_shop_answer(resurrection_shop_format('A Size %s Hat', [number_format($purchase['size'])]), $lines,
+		[['gold', "\u{2212}" . number_format($purchase['amount']), (string)translate_inline('gold')]]);
+}
+
+/**
+ * The haberdashery on one page (maintenance task 66, approved by Jim on 2026-12-22; docs/UI-DESIGN-SPEC.md, "The hats"):
+ * what a press got, what the player has, the box and its button, the grandest hats and the way to the whole list, then
+ * Deimos' story whole, the first page's and the buying or upgrading page's. $why is what was wrong with what was typed
+ * ($typed), under the box.
+ *
+ * @param array{improvemin:int,lowesthat:int,sizebase:float,spendall:bool,losepercent:int,perpage:int} $settings
+ * @param array<string,mixed>|null $purchase haberdasher_purchase()'s, with its kind
+ */
+function haberdasher_page(array $settings, ?array $purchase = null, string $why = '', ?string $typed = null): void {
+	global $session;
+	$uid = (int)$session['user']['acctid'];
+	$hatsize = haberdasher_stored_size($uid, true);
+	$worth = haberdasher_worth($uid);
+	$has = $hatsize >= 1;
+	$gold = (int)$session['user']['gold'];
+	$kind = $has ? 'upgrade' : 'buy';
+	$least = max(1, haberdasher_least($kind, $worth, $settings));
+	// The size the hat's worth gives, as 2.6's upgrade page showed it; a GET stores nothing.
+	$size = haberdasher_rawsizecalc($worth, $settings);
+
+	page_header("Deimos' Haberdashery");
+	$said = [];
+	if ($purchase !== null && ($purchase['result'] === 'bought' || $purchase['result'] === 'upgraded')) {
+		haberdasher_bought($purchase);
+	} elseif ($purchase !== null) {
+		[$said, $why] = haberdasher_said($purchase);
+	}
+
+	if ($has) {
+		$lead = resurrection_dead_html('Your size %s hat is worth %s gold. Deimos wants at least %s gold to improve it.',
+			[(string)$size, '<b>' . number_format($worth) . '</b>', '<b>' . number_format($least) . '</b>']);
+	} else {
+		$lead = resurrection_dead_html("You don't have a hat. They start at %s, and more gold makes a grander one.",
+			['<b>' . resurrection_plain_text(resurrection_shop_format('%s gold', [number_format($settings['lowesthat'])])) . '</b>']);
+	}
+	rawoutput('<p class="rz-lead">' . $lead . '</p>');
+
+	// Under the box only, where there is one.
+	if ($gold < $least && $why !== '') { $said[] = $why; $why = ''; }
+	if ($said !== []) rawoutput('<div class="rz-hat-said" role="status">' . resurrection_dead_story($said, 'rz-shop-story rz-story-after') . '</div>');
+
+	if ($gold < $least) {
+		rawoutput('<div class="rz-stead">' . resurrection_shop_short(resurrection_plain_text(resurrection_shop_format('%s gold', [number_format($least)])),
+			resurrection_shop_missing($least - $gold, 0, false)) . '</div>');
+	} else {
+		$url = 'runmodule.php?module=haberdasher&op=' . ($has ? 'upgraded' : 'bought');
+		$key = $has ? 'U' : 'B';
+		resurrection_hold_key($key);
+		$button = '<button type="submit" class="' . resurrection_button_class(true) . '"' . resurrection_button_key($key) . resurrection_button_once() . '>'
+			. resurrection_plain_text((string)translate_inline($has ? 'Improve Your Hat' : 'Buy a Hat')) . '</button>';
+		$under = $settings['spendall'] ? '<p class="rz-hint">' . resurrection_appoencode_closed(haberdasher_line("`i`7Enter 0 or nothing to spend all your gold on your hat.`i")) . '</p>' : '';
+		$label = trim(full_sanitize((string)translate("`7How much gold do you want to spend on your hat?`n")));
+		resurrection_amount_box($url, resurrection_action_fields('haberdasher-' . $kind, (string)$uid), $typed ?? (string)$least, $why, $gold, $button, $under, $label, 'amount', 'rz-hat');
+	}
+
+	// The grandest hats in town, and the way to the whole list.
+	$top = haberdasher_listing(1, 3);
+	rawoutput(resurrection_shop_head((string)translate_inline('The Grandest Hats in Town')));
+	rawoutput($top['rows'] === [] ? haberdasher_nobody() : '<div class="rz-hats-top">' . haberdasher_rows($top) . '</div>');
+	$url = 'runmodule.php?module=haberdasher&op=listing';
+	$words = (string)translate_inline('The Whole List');
+	rawoutput(resurrection_dead_place($url, 'L', static fn (string $link, string $keys, string $badge): string =>
+		'<ul class="rz-also rz-people-links"><li><a href="' . $link . '"' . $keys . '>' . $badge . '<span>' . resurrection_plain_text($words) . '</span></a></li></ul>'));
+
+	$hattypes=["rakish","stylish","dashing","snazzy","jaunty","dapper"];
+	$hattype=$hattypes[array_rand($hattypes)];
+	$lines = [
+		haberdasher_line("`7You step into a respectable building, and see `\$Deimos`7 hard at work on a hat, as usual."),
+		haberdasher_line("`7He himself wears a `\$%s red hat`7, which you take to be a good sign of his skill.`n`n", [$hattype]),
+		haberdasher_line("`\$Deimos`7 notices your entrance and stands and doffs his hat to you and says, \"`\$Hi, I assume you're here about a hat."),
+		haberdasher_line("Most people who come in here are, this being a haberdashery and all."),
+		haberdasher_line("So, what can I do for you?`7\"`n`n"),
+		$has ? haberdasher_line("`7You have a size `@%s `7hat.", [$hatsize]) : haberdasher_line("`7You currently do not have a hat."),
+		'`n`n',
+	];
+	if ($has) {
+		array_push($lines,
+			haberdasher_line("`7You inform `\$Deimos`7 that you want a bigger hat.`n`n"),
+			haberdasher_line("`\$Deimos`7 looks at you and your hat and says, \"`\$I suppose you're right."),
+			haberdasher_line("Your hat, grand as it is, could stand some improving."),
+			haberdasher_line("I'll tell you what, I'll do just that, just let me know how much to improve it."),
+			haberdasher_line("Bear in mind, I won't keep doing this bit by bit, as I'm quite busy."),
+			haberdasher_line("You'll have to spend at least %s percent of what you've already spent on your hat to make it worth my doing.`7\"`n`n", [$settings['improvemin']]),
+			haberdasher_line("`7Your size `@%s `7hat is worth `^%s `7gold so far.`n`n", [$size, $worth]));
+	} else {
+		array_push($lines,
+			haberdasher_line("`7\"`3I think I'd like to buy a hat,`7\" you say.`n`n"),
+			haberdasher_line("`\$Deimos`7 says, \"`\$Good plan. Everyone should have a hat, especially you.`7\"`n`n"),
+			haberdasher_line("You ask him, \"`3What would a hat do?`7\""),
+			haberdasher_line("You expect it'd look rather charming, or maybe help you defend yourself.`n`n"),
+			haberdasher_line("`\$Deimos`7 gives you a look, then answers, \"`\$Why, it sits on your head, of course."),
+			haberdasher_line("What else would it do?"),
+			haberdasher_line("My hats are a luxury, you see."),
+			haberdasher_line("Well, I suppose you could compare your hat to others, and see whose is the grandest."),
+			haberdasher_line("Hats start at `^%s `\$gold, for the basic model.`7\"`n`n", [$settings['lowesthat']]));
+	}
+	rawoutput(resurrection_dead_story($lines, 'rz-shop-story rz-story-after'));
+	villagenav();
+}
+
+/**
+ * Deimos' Customer List, a page of it, its rows as every list of players has them and its pages as the warriors' list has
+ * them.
+ *
+ * @param array{improvemin:int,lowesthat:int,sizebase:float,spendall:bool,losepercent:int,perpage:int} $settings
+ */
+function haberdasher_list_page(array $settings): void {
+	try {
+		$page = \Resurrection\Http\Input::integer($_GET, 'page', 1, 1);
+	} catch (InvalidArgumentException $error) {
+		haberdasher_refuse(400, "There is no such page of Deimos' Customer List. Nothing was changed.", "runmodule.php?module=haberdasher&op=listing");
+	}
+	$perpage = $settings['perpage'];
+	$list = haberdasher_listing($page, $perpage);
+	$page = $list['page'];
+	page_header("Deimos' Haberdashery");
+	rawoutput(resurrection_dead_story([
+		haberdasher_line("`7You take a look at `\$Deimos`7' customer listing, which is sitting on the counter."),
+		haberdasher_line("Apparently `\$Deimos`7 is rather proud of his biggest customers.`n`n"),
+	]));
+	rawoutput(resurrection_shop_head(trim(full_sanitize((string)translate("`c`b`\$Deimos' Customer Listing`b`c`n")))));
+	rawoutput($list['rows'] === [] ? haberdasher_nobody() : haberdasher_rows($list));
+	$pages = max(1, (int)ceil($list['total'] / $perpage));
+	if ($pages > 1) {
+		$links = [];
+		$address = 'runmodule.php?module=haberdasher&op=listing&page=';
+		if ($page > 1) $links[] = [$address . ($page - 1), sprintf_translate("Previous %s", $perpage)];
+		$links[] = [null, sprintf_translate("Page %s of %s", $page, number_format($pages))];
+		if ($page < $pages) $links[] = [$address . ($page + 1), sprintf_translate("Next %s", $perpage)];
+		rawoutput(resurrection_player_links($links));
+	}
+	addnav("H?Return to Haberdashery","runmodule.php?module=haberdasher");
+	// Beside the title a shorter name, so that the title stays whole on the narrowest phone.
+	resurrection_way_out("runmodule.php?module=haberdasher", "The Shop");
+	villagenav();
 }
 
 function haberdasher_run(){
 	global $session;
 	require_once 'lib/player_mutation.php';
+	require_once 'lib/shop_view.php';
+	require_once 'lib/graveyard_view.php';
+	require_once 'lib/player_row.php';
 	$uid=$session['user']['acctid'];
 	$op = httpget('op');
 	try {
 		$settings = haberdasher_settings();
-		$hatsize = haberdasher_stored_size((int)$uid, true);
+		haberdasher_stored_size((int)$uid, true);
 		haberdasher_worth((int)$uid);
 	} catch (DomainException $error) {
 		haberdasher_refuse(409, "Deimos' Haberdashery is closed. Nothing was changed.", null);
 	}
 	$purchase = null;
+	$why = '';
+	$typed = null;
 	if ($op == "bought" || $op == "upgraded") {
 		$kind = $op == "bought" ? "buy" : "upgrade";
 		$did = $kind == "buy" ? "You did not buy a hat" : "You did not upgrade your hat";
-		resurrection_consume_action('haberdasher-' . $kind, (string)$uid);
+		// Sent again, the same form gets the page its first press gave, with 409, as in the other shops.
+		resurrection_consume_action('haberdasher-' . $kind, (string)$uid, true);
+		$typed = is_string($_POST['amount'] ?? null) ? $_POST['amount'] : '';
 		try {
 			$amount = haberdasher_amount($_POST, $settings['spendall']);
 		} catch (InvalidArgumentException $error) {
-			$form = $kind == "buy" ? "runmodule.php?module=haberdasher&op=buy" : "runmodule.php?module=haberdasher&op=upgrade";
-			haberdasher_refuse(400, $did . ($settings['spendall']
+			// Answered on the shop's page, with the box and what was typed still in it.
+			http_response_code(400);
+			header('Cache-Control: no-store');
+			$why = (string)translate_inline($did . ($settings['spendall']
 				? ": the gold to spend must be a whole number, or nothing to spend all your gold. Nothing was changed."
-				: ": the gold to spend must be a whole number from 1. Nothing was changed."), $form);
+				: ": the gold to spend must be a whole number from 1. Nothing was changed."));
 		}
-		try {
-			$purchase = haberdasher_purchase($kind, $amount);
-		} catch (DomainException | InvalidArgumentException $error) {
-			haberdasher_refuse(409, $error->getCode() === 2600 ? $error->getMessage() : $did . ". Nothing was changed.");
-		} catch (Throwable $error) {
-			\Resurrection\Http\FailureLog::record($error);
-			haberdasher_refuse(500, $did . ". Nothing was changed.");
+		if ($why === '') {
+			try {
+				$purchase = haberdasher_purchase($kind, $amount) + ['kind'=>$kind];
+			} catch (DomainException | InvalidArgumentException $error) {
+				haberdasher_refuse(409, $error->getCode() === 2600 ? $error->getMessage() : $did . ". Nothing was changed.");
+			} catch (Throwable $error) {
+				\Resurrection\Http\FailureLog::record($error);
+				haberdasher_refuse(500, $did . ". Nothing was changed.");
+			}
+			if ($purchase['result'] === 'bought' || $purchase['result'] === 'upgraded') $typed = null;
 		}
 	}
-	$spendall=$settings['spendall'];
-	$perpage = $settings['perpage'];
-	page_header("Deimos' Haberdashery");
-	output("`c`b`\$Deimos' Haberdashery`b`c");
-	$starting=$settings['lowesthat'];
-	if ($op=="buy") {
-		output("`7\"`3I think I'd like to buy a hat,`7\" you say.`n`n");
-		output("`\$Deimos`7 says, \"`\$Good plan. Everyone should have a hat, especially you.`7\"`n`n");
-		output("You ask him, \"`3What would a hat do?`7\"");
-		output("You expect it'd look rather charming, or maybe help you defend yourself.`n`n");
-		output("`\$Deimos`7 gives you a look, then answers, \"`\$Why, it sits on your head, of course.");
-		output("What else would it do?");
-		output("My hats are a luxury, you see.");
-		output("Well, I suppose you could compare your hat to others, and see whose is the grandest.");
-		output("Hats start at `^%s `\$gold, for the basic model.`7\"`n`n", $starting);
-
-		haberdasher_form('buy', translate_inline("Buy Hat"), $spendall);
-		addnav("H?Return to Haberdashery","runmodule.php?module=haberdasher");
-		addnav("L?View Deimos' Customer List","runmodule.php?module=haberdasher&op=listing");
-		villagenav();
-	}elseif($op=="bought"){
-		if ($purchase['result']=="nogold"){
-			output("`\$Deimos`7 stares at you blankly, as you don't have any gold, then walks off to do more important things.");
-		}elseif ($purchase['result']=="toomuch"){
-			output("`\$Deimos`7 stares at you blankly, as you don't have that much gold, then walks off to do more important things.");
-		}elseif($purchase['result']=="toolittle"){
-			output("`\$Deimos`7 looks at you pointedly and says, \"`\$I thought we went over this,`7\" then walks off to do more important things.`n`n");
-			output("`7You need to spend at least `^%s`7 gold on a hat.", $purchase['starting']);
-		}else{
-			output("`\$Deimos`7 quickly and skillfully fashions you a hat as you try and follow what he is doing.");
-			output("When he is done he hands the hat to you and watches you don it.");
-			output("\"`\$Wonderful hat, if I do say so myself. Which I do.");
-			output("You'll surely have some bragging rights with a hat like that,`7\" he says, mostly to himself.`n`n");
-			output("You pay `\$Deimos`7 his `^%s `7gold and are now the proud owner of a size `@%s `7hat.",$purchase['amount'], $purchase['size']);
-
-			addnav("H?Return to Haberdashery","runmodule.php?module=haberdasher");
-			addnav("L?View Deimos' Customer List","runmodule.php?module=haberdasher&op=listing");
-		}
-		villagenav();
-	}elseif($op=="upgrade"){
-		output("`7You inform `\$Deimos`7 that you want a bigger hat.`n`n");
-		output("`\$Deimos`7 looks at you and your hat and says, \"`\$I suppose you're right.");
-		output("Your hat, grand as it is, could stand some improving.");
-		output("I'll tell you what, I'll do just that, just let me know how much to improve it.");
-		output("Bear in mind, I won't keep doing this bit by bit, as I'm quite busy.");
-		$impmin = $settings['improvemin'];
-		output("You'll have to spend at least %s percent of what you've already spent on your hat to make it worth my doing.`7\"`n`n", $impmin);
-		// The size the hat's worth gives, as 2.6 showed it; a GET page stores nothing (2.6 stored it here).
-		$worth = haberdasher_worth((int)$uid);
-		$hatsize=haberdasher_rawsizecalc($worth, $settings);
-		output("`7Your size `@%s `7hat is worth `^%s `7gold so far.`n`n", $hatsize, $worth);
-		haberdasher_form('upgrade', translate_inline("Upgrade Hat"), $spendall);
-		addnav("H?Return to Haberdashery","runmodule.php?module=haberdasher");
-		addnav("L?View Deimos' Customer List","runmodule.php?module=haberdasher&op=listing");
-		villagenav();
-	}elseif($op=="upgraded"){
-		if ($purchase['result']=="nogold"){
-			output("`\$Deimos`7 stares at you blankly, as you don't have any gold, then walks off to do more important things.");
-		}elseif ($purchase['result']=="toomuch"){
-			output("`\$Deimos`7 stares at you blankly, as you don't have that much gold, then walks off to do more important things.");
-		}elseif ($purchase['result']=="toolittle"){
-			output("`\$Deimos`7 looks at you pointedly and says, \"`\$I thought we went over this,`7\" then walks off to do more important things.`n`n");
-			$impmin = $purchase['improvemin'];
-			output("`7You need to improve your hat by at least %s percent.",$impmin);
-		}else{
-			output("`\$Deimos`7 takes your hat and sets to work quickly and skillfully improving it.");
-			output("In what seems to be a lot less time than it should take, your hat is ready to be donned again.");
-			output("`\$Deimos`7 hands your hat back to you, better than ever.");
-			output("\"`\$I didn't think I could improve on my own work, but here I am, doing it again,`7\" he comments, mostly to himself.`n`n");
-			$worth = $purchase['worth'];
-			output("You pay `\$Deimos`7 his `^%s `7gold. You now have a size `@%s `7hat, worth `^%s`7 gold!", $purchase['amount'], $purchase['size'], $worth);
-
-			addnav("H?Return to Haberdashery","runmodule.php?module=haberdasher");
-			addnav("L?View Deimos' Customer List","runmodule.php?module=haberdasher&op=listing");
-		}
-		villagenav();
-	}elseif($op=="listing"){
-		try {
-			$page = \Resurrection\Http\Input::integer($_GET, 'page', 1, 1);
-		} catch (InvalidArgumentException $error) {
-			haberdasher_refuse(400, "There is no such page of Deimos' Customer List. Nothing was changed.", "runmodule.php?module=haberdasher&op=listing");
-		}
-		$list = haberdasher_listing($page, $perpage);
-		$page = $list['page'];
-		$pageoffset = $list['offset'];
-		$listtotal = $list['total'];
-
-		output("`7You take a look at `\$Deimos`7' customer listing, which is sitting on the counter.");
-		output("Apparently `\$Deimos`7 is rather proud of his biggest customers.`n`n");
-
-		output("`c`b`\$Deimos' Customer Listing`b`c`n");
-		$count = count($list['rows']);
-
-		$rank = translate_inline("Rank");
-		$size = translate_inline("Size");
-		$cust = translate_inline("Customer");
-		$sex = translate_inline("Sex");
-		$race = translate_inline("Race");
-		rawoutput("<table border='0' cellpadding='2' cellspacing='1' align='center'" . resurrection_presentation("grid-fit") . ">");
-		rawoutput("<tr class='trhead'><td>$rank</td><td>$size</td><td>$cust</td><td>$sex</td><td>$race</td></tr>");
-
-		foreach ($list['rows'] as $n => $row) {
-			$i = $pageoffset + $n;
-			if ($row['name']==$session['user']['name']){
-				rawoutput("<tr class='trhilight'><td>");
-			} else {
-				rawoutput("<tr class='".($i%2?"trdark":"trlight")."'><td>");
-			}
-			$j=$i+1;
-			output_notl("$j.");
-			rawoutput("</td><td align=\"center\">");
-			output_notl("`@%s`0", $row['hatsize']);
-			rawoutput("</td><td>");
-			output_notl("`&%s`0", $row['name']);
-			rawoutput("</td><td>");
-			output_notl("%s`0",
-					translate_inline($row['sex']?"`%Female":"`!Male"));
-			rawoutput("</td><td>");
-			output_notl("`#%s`0", translate_inline($row['race'], "race"));
-			rawoutput("</td></tr>");
-		}
-
-		if ($count == 0) {
-			rawoutput("<tr><td colspan='5'>");
-			output("`i`7Nobody has yet bought one of `\$Deimos'`7 fine hats. Why not be the first?`i");
-			rawoutput("</td></tr>");
-		}
-
-		rawoutput("</table>");
-		addnav("H?Return to Haberdashery","runmodule.php?module=haberdasher");
-		villagenav();
-		if ($listtotal>$perpage){
-			// only show multipage navs if multiple pages are used.
-			addnav("Pages");
-			for ($p=0;$p<$listtotal;$p+=$perpage){
-				$pnum = $p/$perpage+1;
-				if ($pnum == $page) {
-					addnav(array("`b`#Page %s`0 (%s-%s)`b", ($p/$perpage+1), ($p+1), min($p+$perpage,$listtotal)), "runmodule.php?module=haberdasher&op=listing&page=$pnum");
-				} else {
-					addnav(array("Page %s (%s-%s)", $pnum, ($p+1), min($p+$perpage,$listtotal)), "runmodule.php?module=haberdasher&op=listing&page=$pnum");
-				}
-			}
-		}
-	}else{
+	if ($op == "listing") {
+		haberdasher_list_page($settings);
+	} elseif ($op == "buy" || $op == "upgrade" || $op == "bought" || $op == "upgraded") {
+		haberdasher_page($settings, $purchase, $why, $typed);
+	} else {
 		checkday();
-		output("`7You step into a respectable building, and see `\$Deimos`7 hard at work on a hat, as usual.");
-		$hattypes=array("rakish","stylish","dashing","snazzy","jaunty","dapper");
-		$n=array_rand($hattypes);
-		$hattype=$hattypes[$n];
-		output("`7He himself wears a `\$%s red hat`7, which you take to be a good sign of his skill.`n`n", $hattype);
-		output("`\$Deimos`7 notices your entrance and stands and doffs his hat to you and says, \"`\$Hi, I assume you're here about a hat.");
-		output("Most people who come in here are, this being a haberdashery and all.");
-		output("So, what can I do for you?`7\"`n`n");
-		if ($hatsize<1){
-			output("`7You currently do not have a hat.");
-			addnav("Buy a Hat","runmodule.php?module=haberdasher&op=buy");
-		}else{
-			output("`7You have a size `@%s `7hat.", $hatsize);
-			addnav("Upgrade Your Hat","runmodule.php?module=haberdasher&op=upgrade");
-		}
-		addnav("L?View Deimos' Customer List","runmodule.php?module=haberdasher&op=listing");
-		villagenav();
+		haberdasher_page($settings);
 	}
 	page_footer();
 }

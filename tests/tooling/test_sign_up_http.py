@@ -692,7 +692,9 @@ class SignUpHttpTests(unittest.TestCase):
         self.query('UPDATE accounts SET allowednavs=? WHERE acctid=?', ['a:1:{s:12:"referral.php";b:1;}', inviter])
         status, _, listed = host.request('referral.php')
         self.assertEqual(200, status)
-        self.assertRegex(re.sub(r'<[^>]*>|\s+', ' ', listed), r'Farmgirl SignUpGood +4 +Yes!')
+        # Maintenance task 66: a row for each friend under "Who Came", with whether the points came.
+        row, = re.findall(r'<li class="rz-who">.*?</li>', listed, re.S)
+        self.assertRegex(re.sub(r'<[^>]*>|\s+', ' ', row), r'Farmgirl SignUpGood +Level 4\. Your points came *\Z')
         self.assertEqual('25', points())
         # The next level pays nothing more.
         self.query('UPDATE accounts SET seenmaster=0,experience=100000,hitpoints=1000 WHERE acctid=?', [made['acctid']])

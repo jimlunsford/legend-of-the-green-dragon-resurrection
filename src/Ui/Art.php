@@ -34,6 +34,8 @@ final class Art
         'clan.php' => 'clan', 'graveyard.php' => 'graveyard', 'shades.php' => 'shades', 'dragon.php' => 'dragon',
         // The warriors are the village's (maintenance task 57; the fallback until then).
         'pvp.php' => 'fields', 'list.php' => 'village',
+        // Inviting friends is the lodge's (maintenance task 66; what an invited friend sees has no picture).
+        'referral.php' => 'lodge',
     ];
     public const string FALLBACK = 'fallback';
 

@@ -2279,6 +2279,35 @@ a.hotmotd { color: var(--accent); }
 }
 
 /*
+  Travel, the gypsy, the lodge and the hats (Maintenance task 66). What stands in a button's place; the lodge's two lists;
+  the invitation's link; the road's rows, a safe road and a dangerous one told by their words and their colors; and Deimos'
+  answer over his box.
+*/
+.rz-stead { margin: 0 0 20px; }
+.rz-stead .rz-short { width: 100%; }
+.rz-howto .rz-ware-text p { color: var(--text); }
+.rz-content .rz-howto .button { min-width: 156px; }
+.rz-howto ~ .rz-wares-head { margin-top: 20px; }
+.rz-nothing-yet { color: var(--text); }
+.rz-copy label { display: block; margin-bottom: 6px; font-family: var(--font-ui); font-weight: var(--weight-ui-bold); }
+.rz-content .rz-copy input { box-sizing: border-box; width: 100%; max-width: 560px; min-height: 48px; margin: 0; }
+.rz-copy-hint { margin: 6px 0 20px; }
+/* Two villages side by side where each has 290px, else one a line: beside the character panel two are too narrow. */
+.rz-roads { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(305px, 40%)), 1fr)); margin-bottom: 20px; }
+.rz-content .rz-roads .rz-who { flex-wrap: nowrap; gap: 8px 10px; padding: 10px; }
+.rz-roads .rz-who-text { flex: 1 1 auto; }
+.rz-roads .rz-who-text > small > span { display: block; }
+.rz-safe { color: var(--health); }
+.rz-risk { color: var(--damage); }
+.rz-content .rz-roads .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--touch-target); padding: 0 10px; }
+/* The hats' box: its key a space before its words, and what the purse holds no larger than the question. */
+#rz-hat ~ .button .rz-key { margin-right: 8px; }
+#rz-hat-have { font-size: var(--size-ui); }
+.rz-hat-said .rz-shop-story { margin: 0 0 16px; }
+.rz-hats-top .rz-people { margin-bottom: 8px; }
+.rz-hats-top + .rz-also { margin-top: 0; }
+
+/*
   Below --breakpoint-stack (900px) each column takes the full width, in the phone's order (Phase 5 task 8): the page's
   content first, then its navs, then the character panel. On a signed-in player's page (Maintenance task 47) the navs
   are inside the main part, before the story, in the source's own order. Elsewhere (signed out) the order is CSS only:
@@ -2926,6 +2955,11 @@ a.hotmotd { color: var(--accent); }
   .rz-page:has(.rz-tabbar) .rz-fightbar { bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom)); padding-bottom: 8px; }
   .rz-page:has(.rz-fightbar):has(.rz-tabbar) { padding-bottom: calc(var(--tab-height) + var(--button-height-fight) + 18px + env(safe-area-inset-bottom)); }
   html:has(.rz-fightbar) { scroll-padding-bottom: calc(var(--tab-height) + var(--button-height-fight) + 18px + env(safe-area-inset-bottom)); }
+  /* Travel, the gypsy, the lodge and the hats (Maintenance task 66): no key badges on the road's buttons, and a narrower "Invite". */
+  .rz-stead { margin-bottom: 16px; }
+  .rz-roads .rz-key { display: none; }
+  .rz-content .rz-howto .button { min-width: 104px; }
+  .rz-copy-hint { margin-bottom: 16px; }
 }
 
 /* The narrowest phones: a tile is 80px wide inside, and every word of the game's names fits but Haberdashery, which is hyphenated
@@ -2933,6 +2967,9 @@ a.hotmotd { color: var(--accent); }
 @media (max-width: 360px) { .rz-place > b { padding-left: 0; padding-right: 0; font-size: 13px; hyphens: auto; } }
 /* "Hedgehog!" stays whole at 320px, three baskets a row (Maintenance task 64). */
 @media (max-width: 360px) { .rz-baskets b { font-size: 13px; } }
+/* "Haberdashery" beside its way out, and a village's name beside its button, stay whole at 320px (Maintenance task 66). */
+@media (max-width: 360px) { .rz-main-player:has(> .rz-scene > .rz-scene-img[src^="assets/scenes/hats."]) > .rz-title { font-size: 21px; } }
+@media (max-width: 360px) { .rz-content .rz-roads .rz-who { gap: 8px; padding: 8px; } .rz-roads .rz-who > img { width: 40px; } .rz-content .rz-roads .button { padding: 0 8px; } }
 /* "The Mausoleum" beside its way out stays whole at 320px (Maintenance task 62). */
 @media (max-width: 360px) { .rz-main-player > .rz-title:has(+ .rz-wayout[href^="graveyard.php"]) { font-size: 21px; } }
 

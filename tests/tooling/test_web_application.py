@@ -7332,7 +7332,9 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             q('UPDATE accounts SET level=11 WHERE acctid=?',[f['player']]);self.assertEqual(409,request(pay,data)[0])
             setup(gold=1000);self.assertEqual(before,state())
             setup(gold=199);mine=state()
-            status,body=request(pay,form());self.assertEqual(200,status,body[:2000]);self.assertIn("they ain't cheap",html.unescape(body));self.assertEqual(mine,state())
+            status,body=request(pay);self.assertEqual(200,status,body[:2000]);self.assertIn("they ain't cheap",html.unescape(body));self.assertNotIn(pay,forms(body));self.assertEqual(mine,state())
+            setup(gold=1000);data=form();setup(gold=199);mine=state()
+            status,body=request(pay,data);self.assertEqual(409,status,body[:2000]);self.assertIn("they ain't cheap",html.unescape(body));self.assertNotIn(pay,forms(body));self.assertEqual(mine,state())
             self.assertEqual(403,request(talk)[0])
             setup(gold=1000);data=form()
             with f['failing']('gold <> 800'):
@@ -10714,12 +10716,14 @@ function MODULE_run() {
             self.assertIn('You have earned 100 points and have 100 points available to spend',self._shown(lodge))
             status,path,points=b.follow(lodge,'lodge.php?op=points'); self.assertEqual(200,status,points[:1500])
             shown=self._shown(points)
-            for text in ["Contributor points are granted by this server's staff.",'But what are points," you ask?',
+            # Maintenance task 66: the grant is the staff's row, and what points buy stands under its heading.
+            for text in ['From the Staff','They give points when they see fit.','But what are points," you ask?',
                          "Even one contributor point will gain you a membership card to the Hunter's Lodge, an area reserved exclusively for contributors.",
                          'There is another way that you can obtain points: by referring other people to our site!',
                          'You can also gain contributor points for contributing in other ways that the administration may specify.',
-                         'Purchases that are currently available:','A lantern costs 25 points.']:
+                         'You have 100 points to spend.','How to Get Points','25 points when someone you invited reaches level 4.','What Points Buy','A lantern costs 25 points.']:
                 self.assertIn(text,shown)
+            self.assertNotIn("There's nothing to buy with points here yet.",shown)
             content=self._shown(re.search(r'<div class="rz-card rz-content" id="rz-content">(.*?)</main>',points,re.S).group(1))
             self.assertNotIn('$',content)
             for page in [lodge,points]:
@@ -12969,8 +12973,8 @@ function MODULE_run() {
                     _,page,_=f['follow'](village(body),shop)
                     status,body=f['post'](shop+'?op=buy&id=1',self._security_fields(page,shop+'?op=buy&id=1'))
                     body=self._one_way_out(f,status,body,500,title,'Nothing was changed. Return to the shop and try again.',shop,title)
-                _,gypsy,_=f['follow'](village(body),'gypsy.php'); _,pay,_=f['follow'](gypsy,'gypsy.php?op=pay')
-                status,body=f['post']('gypsy.php?op=pay',self._security_fields(pay,'gypsy.php?op=pay'))
+                _,gypsy,_=f['follow'](village(body),'gypsy.php')
+                status,body=f['post']('gypsy.php?op=pay',self._security_fields(gypsy,'gypsy.php?op=pay'))
                 body=self._one_way_out(f,status,body,500,'Ze Gypsy Tent','Nothing was changed. Return to the gypsy and try again.','gypsy.php','Ze Gypsy Tent')
                 _,forest,_=f['follow'](village(body),'forest.php'); _,healer,_=f['follow'](forest,'healer.php')
                 # The potions are buttons on the healer's page since maintenance task 54.
@@ -13745,8 +13749,9 @@ function MODULE_run() {
         """Maintenance task 26: Deimos' Haberdashery (modules/haberdasher.php), the first module admitted from the archive,
         on the game's own pages. Buying and upgrading are POSTs with the form token and a one-use action token: 2.6 bought
         on op=bought with the amount in the request, so the same request bought again. A replay, a missing form token, an
-        amount that is not a whole number and a refusal change nothing; the customer list fits a phone (rz-fit, no grid
-        colour of its own) and pages; the shop's link is on Market Street in the capital. The PHPUnit tests
+        amount that is not a whole number and a refusal change nothing; the customer list's rows are every list of players'
+        (maintenance task 66; until then a fitted table) and it pages; the shop's link is on Market Street in the capital.
+        Since maintenance task 66 one page holds the box, so each page's form is the one the hat calls for. The PHPUnit tests
         (ModuleCertificationTest, testHaberdasher*) hold the purchase's rules and its one transaction."""
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         admin=self.query('SELECT acctid FROM accounts WHERE login=?',['FixtureAdmin'])[0]['acctid']
@@ -13788,8 +13793,8 @@ function MODULE_run() {
             # The buy page's form: a labelled gold box, the form token and an action token.
             body=page('buy')
             self.assertIn('Hats start at 1000 gold, for the basic model.',text(body))
-            box=re.search(r"<input name='amount' id='([^']+)' inputmode='numeric'>",body)
-            self.assertIsNotNone(box,body[-2500:]); self.assertRegex(body,r'<label for=["\']'+re.escape(box.group(1))+r'["\']')
+            box=re.search(r'<input id="([^"]+)" name="amount" type="text" inputmode="numeric" autocomplete="off" maxlength="20" value="1000">',body)
+            self.assertIsNotNone(box,body[-2500:]); self.assertRegex(body,r'<label for="'+re.escape(box.group(1))+r'">')
             # No form token: refused before the module runs. Not a whole number from 1: refused, the token spent.
             fields=self._security_fields(body,'runmodule.php?module=haberdasher&op=bought'); before=state()
             self.assertEqual(403,call('runmodule.php?module=haberdasher&op=bought',{'action_token':fields['action_token'],'amount':'1000'})[0])
@@ -13804,7 +13809,12 @@ function MODULE_run() {
             self.assertIn('You pay Deimos his 2000 gold and are now the proud owner of a size 8 hat.',text(body))
             bought=state(); self.assertEqual(('3000',[{'setting':'hatgold','value':'2000'},{'setting':'hatsize','value':'8'}],str(int(before[2])+1)),bought)
             _,body=post('buy','2000',409,fields); self.assertEqual(bought,state(),'a replay buys nothing')
-            _,body=post('buy','1000',409); self.assertIn('You did not buy a hat: you already have one. Nothing was changed.',text(body))
+            # A buy form from before the hat: drawn without one, sent once the player has it.
+            def hat(worth,size):
+                for key,value in [('hatgold',worth),('hatsize',size)]:
+                    self.query("UPDATE module_userprefs SET value=? WHERE modulename='haberdasher' AND setting=? AND userid=?",[value,key,player])
+            hat('0','0'); stale=self._security_fields(page('buy'),'runmodule.php?module=haberdasher&op=bought'); hat('2000','8')
+            _,body=post('buy','1000',409,stale); self.assertIn('You did not buy a hat: you already have one. Nothing was changed.',text(body))
             self.assertEqual(bought,state())
             # The upgrade page shows the hat and stores nothing; below the improve percent is told in the story.
             self.assertIn('Your size 8 hat is worth 2000 gold so far.',text(page('upgrade')))
@@ -13813,18 +13823,23 @@ function MODULE_run() {
             self.assertIn('You now have a size 12 hat, worth 3000 gold!',text(body))
             upgraded=state(); self.assertEqual(('2000',[{'setting':'hatgold','value':'3000'},{'setting':'hatsize','value':'12'}],str(int(bought[2])+1)),upgraded)
             _,body=post('upgrade','1000',409,fields); self.assertEqual(upgraded,state(),'a replay upgrades nothing')
-            # The customer list: biggest first, one to a page here, fitting a phone, with its page links.
+            # The customer list: biggest first, one to a page here, its rows as every list of players has them.
             self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('haberdasher','hatsize',?,'3')",[admin])
             self.query("UPDATE module_settings SET value='1' WHERE modulename='haberdasher' AND setting='perpage'")
             def listed(body):
-                part=body[body.index('rz-grid rz-fit'):]; return part[:part.index('</table>')]
+                part=body[body.index('<ol class="rz-people"'):]; return part[:part.index('</ol>')]
+            def rows(part):
+                return [(re.search(r'<span class="rz-rank">(\d+)</span>',row).group(1),re.search(r'<small><span>(.*?)</span></small>',row).group(1),'rz-who-me' in row) for row in re.findall(r'<li class="rz-who.*?</li>',part,re.S)]
+            def pages(body):
+                part=re.findall(r'<ul class="rz-also rz-people-links">(.*?)</ul>',body,re.S)[-1]
+                return [(text(item).strip(),re.sub(r'&c=[0-9-]+$','',html.unescape(''.join(re.findall(r'href="([^"]+)"',item))))) for item in re.findall(r'<li[^>]*>(.*?)</li>',part,re.S)]
             body=page('listing')
-            self.assertIn("<table border='0' cellpadding='2' cellspacing='1' align='center' class='rz-grid rz-fit'>",body)
-            self.assertNotRegex(listed(body),r'(?i)bgcolor=|style=')
-            self.assertIn('trhilight',listed(body)); self.assertEqual('1. 12',text(listed(body)).split('Race')[1].strip()[:5])
-            for number in ['1','2']: self.assertIn('runmodule.php?module=haberdasher&amp;op=listing&amp;page='+number,body)
+            self.assertNotIn('<table',listed(body)); self.assertNotRegex(listed(body),r'(?i)bgcolor=|style=')
+            self.assertEqual([('1','Size 12',True)],rows(listed(body)))
+            self.assertEqual([('Page 1 of 2',''),('Next 1','runmodule.php?module=haberdasher&op=listing&page=2')],pages(body))
             second=page('listing&page=2')
-            self.assertNotIn('trhilight',listed(second)); self.assertEqual('2. 3',text(listed(second)).split('Race')[1].strip()[:4])
+            self.assertEqual([('2','Size 3',False)],rows(listed(second)))
+            self.assertEqual([('Previous 1','runmodule.php?module=haberdasher&op=listing&page=1'),('Page 2 of 2','')],pages(second))
             self.assertEqual(listed(second),listed(page('listing&page=99')),'a page past the last shows the last')
             for bad in ['0','-1','x','2.5']:
                 url='runmodule.php?module=haberdasher&op=listing&page='+bad; before=state()
@@ -14167,9 +14182,8 @@ function MODULE_run() {
             link=road+'op=travel&city='+urllib.parse.quote_plus(to)+('&d=1' if dangerous else '')
             self.assertIn(html.escape(link),body,'the travel page links '+to)
             before=state(); status,body=request(link); self.assertEqual(200,status,body[-1500:]); self.assertEqual(before,state(),'the link changes nothing')
-            scene(body,'travel'); action=road+'op=travel&city='+urllib.parse.quote(to)
-            self.assertIn('Go to '+to,text(body))
-            fields=form(body,action); status,body=call(action,fields)
+            scene(body,'travel'); self.assertIn('Set Out to '+to+', ',text(body))
+            action,fields=self._menu_press(body,link); status,body=call(action,fields)
             if expected is not None: self.assertEqual(expected,status,body[-1500:])
             go.last=(action,fields)
             return status,body
@@ -14227,12 +14241,12 @@ function MODULE_run() {
                 # refused before its action is spent, in the game's frame with the way back to the travel page, and the
                 # travel page itself begins the new day. The day is put back afterwards.
                 status,body=request(road+'op=travel&city=Qexelcrag'); self.assertEqual(200,status,body[-1500:])
-                fields=form(body,road+'op=travel&city=Qexelcrag'); before=state()
+                action,fields=self._menu_press(body,road+'op=travel&city=Qexelcrag'); before=state()
                 day=self._current_game_day(); lastnewday=self.query('SELECT lastnewday FROM accounts WHERE acctid=?',[player])[0]['lastnewday']
                 yesterday=time.strftime('%Y-%m-%d',time.gmtime(time.mktime(time.strptime(day,'%Y-%m-%d'))-86400))
                 self.query('UPDATE accounts SET lastnewday=? WHERE acctid=?',[yesterday,player])
                 try:
-                    status,body=call(road+'op=travel&city=Qexelcrag',fields); self.assertEqual(409,status,body[-1500:])
+                    status,body=call(action,fields); self.assertEqual(409,status,body[-1500:])
                     self.assertIn('You did not set out: a new day has begun. Nothing was changed.',text(body))
                     self.assertIn(html.escape(road+'op=travel'),body,'the way back to the travel page')
                     self.assertEqual(before,state(),'a trip after the rollover charges nothing')
@@ -14257,7 +14271,7 @@ function MODULE_run() {
                 # Qexelcrag to the capital, the safer road even with d=1 in the address and the dangerous road's chance at
                 # 100: the road is the route's, so the player arrives.
                 status,body=request(road+'op=travel&city='+capital)
-                fields=form(body,road+'op=travel&city='+capital)
+                _,fields=self._menu_press(body,road+'op=travel&city='+capital)
                 self._security_allow(player,road+'op=travel&city='+capital+'&d=1')
                 status,body=call(road+'op=travel&city='+capital+'&d=1',fields); self.assertEqual(302,status,body[-1500:])
                 self.assertEqual((capital,'10','0','1',False,'','2','0',''),state())
@@ -14300,13 +14314,13 @@ function MODULE_run() {
                 ready(capital); pref('traveltoday',3)
                 status,body=go('Qexelcrag',302); self.assertEqual(('Qexelcrag','9','0','1',False,'','3','0',''),state())
                 ready(capital,turns=1); pref('traveltoday',3)
-                status,body=request(road+'op=travel&city=Qexelcrag'); kept=form(body,road+'op=travel&city=Qexelcrag')
+                status,body=request(road+'op=travel&city=Qexelcrag'); action,kept=self._menu_press(body,road+'op=travel&city=Qexelcrag')
                 self.query('UPDATE accounts SET turns=0 WHERE acctid=?',[player])
                 before=state(); status,body=request(road+'op=travel'); self.assertEqual(200,status)
                 self.assertIn("You don't feel as if you could face the prospect of walking to another city today, it's far too exhausting.",text(body))
                 status,body=request(road+'op=travel&city=Qexelcrag'); self.assertNotIn('<form method="POST" action="'+html.escape(road+'op=travel&city=Qexelcrag'),body)
-                self._security_allow(player,road+'op=travel&city=Qexelcrag')
-                status,body=call(road+'op=travel&city=Qexelcrag',kept); self.assertEqual(409,status,body[-1500:]); self.assertEqual(before,state())
+                self._security_allow(player,action)
+                status,body=call(action,kept); self.assertEqual(409,status,body[-1500:]); self.assertEqual(before,state())
                 # Qexelcrag to Romar, the dangerous road (waylay chance 100, scaled to 50; seed 145 rolls 28): waylaid, the
                 # trip paid once and the journey recorded. A foe with one hit point falls to the player's rounds.
                 foe_is(1,1,1); ready('Qexelcrag')
@@ -14315,7 +14329,7 @@ function MODULE_run() {
                 self.assertIn(road+'op=run',html.unescape(body))
                 # A GET of the road shows the fight and changes nothing; Continue and setting out again are refused.
                 status,body=request(road+'op=fight'); self.assertEqual(200,status); self.assertEqual(waylaid,state()); scene(body,'road')
-                status,body=request(road+'op=travel&city='+capital); self.assertEqual(200,status); self.assertNotIn('Go to '+capital+'</button>',body); self.assertEqual(waylaid,state()); scene(body,'road')
+                status,body=request(road+'op=travel&city='+capital); self.assertEqual(200,status); self.assertNotIn('<form method="POST" action="'+html.escape(road+'op=travel&city='+capital),body); self.assertNotIn('Set Out',text(body)); self.assertEqual(waylaid,state()); scene(body,'road')
                 for round_ in range(20):
                     body=fight('fight',1000+round_,seed)
                     if not state()[4]: break
@@ -14370,7 +14384,7 @@ function MODULE_run() {
                 setting('dangerchance',100); ready('Qexelcrag',superuser=64)
                 status,body=request(road+'op=travel'); self.assertIn('runmodule.php?module=cities&amp;op=travel&amp;city='+capital+'&amp;su=1',body)
                 status,body=request(road+'op=travel&city='+capital+'&su=1'); self.assertEqual(200,status)
-                fields=form(body,road+'op=travel&city='+capital+'&su=1'); status,body=call(road+'op=travel&city='+capital+'&su=1',fields)
+                action,fields=self._menu_press(body,road+'op=travel&city='+capital+'&su=1'); status,body=call(action,fields)
                 self.assertEqual(302,status,body[-1500:]); self.assertEqual((capital,'10','0','1',False,'','0','0',''),state())
             # The FAQ, outside forced navigation: 1.0's text without the two lines that sent players to surfaces this game
             # does not have (Jim's decision of 2026-12-20).

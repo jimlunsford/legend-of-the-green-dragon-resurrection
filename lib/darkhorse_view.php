@@ -352,20 +352,9 @@ function resurrection_tavern_purse(string $typed, int $gold): void {
     ]);
 }
 
-/**
- * The box for a bet, "Your Bet" with what the player has beside it, and what sends it: $inline beside the box, $under
- * below. $why, plain text, marks the box and says under it what is wrong.
- */
+/** The tavern's box for a bet (resurrection_amount_box()): "Your Bet", sent as `bet`. */
 function resurrection_tavern_bet_box(string $url, string $fields, string $typed, string $why, int $gold, string $inline = '', string $under = ''): void {
-    $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    addnav('', $url);
-    rawoutput('<form method="POST" action="' . $escape($url) . '" class="rz-bet">' . $fields
-        . '<div class="rz-bet-head"><label for="rz-bet">' . resurrection_plain_text(translate_inline('Your Bet')) . '</label> <span id="rz-bet-have">'
-        . resurrection_plain_text(resurrection_shop_format('You have %s gold', [number_format($gold)])) . '</span></div>'
-        . '<div class="rz-bet-row"><input id="rz-bet" name="bet" type="text" inputmode="numeric" autocomplete="off" maxlength="20" value="' . $escape(mb_substr($typed, 0, 20, 'UTF-8')) . '"'
-        . ($why === '' ? '' : ' aria-invalid="true" aria-describedby="rz-bet-why"') . '>' . $inline . '</div>'
-        . ($why === '' ? '' : '<p class="rz-bet-why" id="rz-bet-why">' . resurrection_plain_text($why) . '</p>')
-        . $under . '</form>');
+    resurrection_amount_box($url, $fields, $typed, $why, $gold, $inline, $under, translate_inline('Your Bet'), 'bet', 'rz-bet');
 }
 
 /** One of a game's buttons, sent once: $name and $value go with it, $words resurrection_next_words()'s. */

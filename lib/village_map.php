@@ -195,6 +195,10 @@ function resurrection_map_line(string $link): string {
 	case 'clan.php':
 		if ((int)$user['clanid'] > 0 && (int)$user['clanrank'] > CLAN_APPLICANT) return translate_inline('Meet your clan');
 		break;
+	case 'lodge.php':
+		// A player with no point is stopped at its door, as the lodge itself has it (maintenance task 66).
+		if ((int)($user['donation'] ?? 0) <= 0 && !($user['superuser'] & SU_EDIT_COMMENTS)) return translate_inline('See how to get in');
+		break;
 	}
 	return translate_inline(RESURRECTION_MAP_PLACES[$link]);
 }

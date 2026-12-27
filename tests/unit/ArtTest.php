@@ -164,6 +164,8 @@ final class ArtTest extends TestCase
         'home.php' => ['village', 'Degolburg'], 'village.php' => ['village', 'Degolburg'], 'forest.php' => ['forest', 'The Forest'],
         // The warriors are the village's (maintenance task 57; the fallback until then).
         'list.php' => ['village', 'Degolburg'],
+        // Inviting friends is the lodge's (maintenance task 66; the fallback until then).
+        'referral.php' => ['lodge', "JCP's Hunter Lodge"],
     ];
 
     /** Phase 5 task 12: the bundled modules whose pages happen in a place, and that place's scene. */

@@ -527,6 +527,9 @@ It works in the menu, in the inn's one group, on the map, on a phone, in a host'
   lock in `resurrection_player_mutation()`: the price, the limit, whether it may happen at all (section 5).
 - **By a GET** the same address must change nothing: show what the press would do, with a button. An old link and a refused press
   lead there.
+- **Presses side by side need a scope each** (maintenance task 66). The session keeps one token for a scope, so two presses on a
+  page that share one, with different contexts, leave only the last able to work. Name each its own, one for each thing it acts
+  on, as `resurrection_healer_companion_scope()` does: `"mymodule-" . hash("sha256", $name)`, for the page and for the route.
 - A link that opens a popup cannot be a press. One the page shows as its way out ("Return to ...") can, since maintenance
   task 65: the control beside the title is then the same form with a button.
 
@@ -543,6 +546,23 @@ function mymodule_dohook($hookname, $args){
 	return $args;
 }
 ```
+
+### A village on the travel page
+
+Since maintenance task 66 Multiple Cities' travel page lists the villages as rows. A village your module adds (name it in
+`validlocation` as the bundled race modules do, with the value `village-` and your race's name, or `village` for a place with no
+race, and link it in the `travel` hook with `addnav()` to `runmodule.php?module=cities&op=travel&city=` and the name, encoded
+for an address) is a row by itself: its name, who lives there (your race's own word, translated under `race`, with the
+unknown portrait), how safe the road is and "Set Out", which pays in one press. Any other link your module adds in the `travel`
+hook stays in the menu, and what `pre-travel` prints stands over the rows. A link to where the player stands is not shown.
+
+### The Hunter's Lodge's lists
+
+Since maintenance task 66 the lodge's door and its Points page hold two lists. What your `pointsdesc` hook prints stands under
+"What Points Buy": print with `$args['format']` and add to `$args['count']`, as before; with a count of 0 the page says there is
+nothing to buy yet. The `donator_point_messages` hook's `messages` still has `default`, the staff's grant: while you leave it as
+it is, it is the row "From the Staff". Put another text there or take it out and the row goes; your text, and any message you add,
+stand under "How to Get Points", printed as before. Both hooks now run on the door too, the page a player with no point sees.
 
 ### What your new day hook prints
 

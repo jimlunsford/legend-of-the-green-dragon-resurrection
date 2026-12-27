@@ -1164,8 +1164,9 @@ class FightPageHttpTests(unittest.TestCase):
         client = self.player('OnceBegins')
         # A master's challenge has its key too (maintenance task 54): test_training_page_http.py holds it, and a truant's.
         for address, mark in (('train.php', r' data-rz-key="M" aria-keyshortcuts="M" data-rz-once><span class="rz-key" aria-hidden="true">M</span>Challenge Now Anyway'),
-                              (ROAD + 'travel&city=Qexelcrag', ' data-rz-once>Go to Qexelcrag')):
-            self.assertRegex(self.show(client, address), r'<button class="[^"]+"' + mark + '</button>')
+                              # A village's row since maintenance task 66: "Set Out", its key and where it leads.
+                              (ROAD + 'travel&city=Qexelcrag', ' accesskey="[A-Za-z]" aria-keyshortcuts="[A-Za-z]" data-rz-key="[A-Z]" data-rz-nav data-rz-once><span class="rz-key" aria-hidden="true">[A-Za-z]</span>Set Out<span class="rz-sr"> to Qexelcrag, a free trip</span>')):
+            self.assertRegex(self.show(client, address), r'<button (?:type="submit" )?class="[^"]+"' + mark + '</button>')
         # The forest's searches, each with its key (maintenance task 53): test_forest_page_http.py holds each to the mark.
         body = self.show(client, 'forest.php')
         self.assertEqual((3, 3), (body.count('action="forest.php?op=search"'), len(re.findall(r'<button class="[^"]+" data-rz-key="[LST]" aria-keyshortcuts="[LST]" data-rz-once>', body))))

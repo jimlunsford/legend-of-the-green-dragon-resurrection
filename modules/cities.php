@@ -437,6 +437,11 @@ function cities_travel_context(string $action, string $to, bool $su, bool $lock 
 	return hash('sha256', json_encode([$action, $to, $su, $player, (string)($playermount['mountid'] ?? ''), cities_stored($lock)], JSON_THROW_ON_ERROR));
 }
 
+/** The scope of a trip's press: one for each village, and another for the staff's free trip there (maintenance task 66). */
+function cities_travel_scope(string $to, bool $su): string {
+	return 'cities-travel-' . ($su ? 'su-' : '') . hash('sha256', $to);
+}
+
 /**
  * A road form: its action is $url (the road's op by default); a fight's joins the battle screen's $group, and one that
  * follows a win ('next') stands under its result.
@@ -632,24 +637,31 @@ function cities_event_over(): never {
 	$tale = resurrection_event_tale();
 	if ($journey !== '' && !empty($session['user']['alive']) && $session['user']['badguy'] === '') {
 		if ($tale === null) cities_continue_form($journey);
-		else {
-			$url = RESURRECTION_CITIES_ROAD . 'op=continue';
-			tlschema("module-cities");
-			$words = resurrection_next_words(translate_inline("Continue your journey"));
-			tlschema();
-			resurrection_battle_next(resurrection_template_part('next', array('ways'=>resurrection_made_last(static function () use ($url): void {
-				addnav('', $url);
-				resurrection_hold_key('C');
-			}, static function () use ($url, $words, $journey): string {
-				return resurrection_next_form($url, resurrection_action_fields('cities-continue',
-					resurrection_shop_as_saved(static fn (): string => cities_travel_context('continue', $journey, false))), $words, 'C', true);
-			}))));
-		}
+		else resurrection_battle_next(cities_continue_way($journey));
 	} elseif (!empty($session['user']['alive'])) cities_travel_navs();
 	else villagenav();
 	if ($tale !== null) rawoutput($tale);
 	module_display_events("travel", rtrim(RESURRECTION_CITIES_ROAD, '&'));
 	page_footer(); exit;
+}
+
+/**
+ * "Continue your journey" as the one gold button across the page, made last of the player as the page saves them, so that
+ * its first press works whatever else the page changed.
+ */
+function cities_continue_way(string $journey): string {
+	require_once __DIR__ . '/../lib/shop_view.php';
+	$url = RESURRECTION_CITIES_ROAD . 'op=continue';
+	tlschema("module-cities");
+	$words = resurrection_next_words(translate_inline("Continue your journey"));
+	tlschema();
+	return resurrection_template_part('next', array('ways'=>resurrection_made_last(static function () use ($url): void {
+		addnav('', $url);
+		resurrection_hold_key('C');
+	}, static function () use ($url, $words, $journey): string {
+		return resurrection_next_form($url, resurrection_action_fields('cities-continue',
+			resurrection_shop_as_saved(static fn (): string => cities_travel_context('continue', $journey, false))), $words, 'C', true);
+	})));
 }
 
 /** The navs of a page with no journey left: the travel page and the village. */
@@ -660,31 +672,148 @@ function cities_travel_navs(): void {
 	villagenav();
 }
 
-/** The travel page: 1.0's, with its destinations from the travel hook. Shows nothing it would refuse. */
+/**
+ * The travel page (maintenance task 66, approved by Jim on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Travel"): what there is to
+ * travel with, a row for each village the travel hook links, with who lives there, how safe the road is and "Set Out", then
+ * 1.0's story, whole. What pre-travel prints stands over the rows. Shows nothing it would refuse. The hooks count-travels,
+ * collapse{, }collapse, pre-travel and travel run as before, in that order.
+ */
 function cities_travel_page(): never {
 	global $session;
+	require_once __DIR__ . '/../lib/shop_view.php';
+	require_once __DIR__ . '/../lib/graveyard_view.php';
+	require_once __DIR__ . '/../lib/commentary.php';
 	resurrection_checkday_on_rollover();
 	$args = modulehook("count-travels", array('available'=>0,'used'=>0));
 	$free = max(0, $args['available'] - $args['used']);
-	page_header("Travel");
-	modulehook("collapse{", array("name"=>"traveldesc"));
-	output("`%Travelling the world can be a dangerous occupation.");
-	output("Although other villages might offer things not found in your current one, getting from village to village is no easy task, and might subject you to various dangerous creatures or brigands.");
-	output("Be sure you're willing to take on the adventure before you set out, as not everyone arrives at their destination intact.");
-	output("Also, pay attention to the signs, some roads are safer than others.`n");
-	modulehook("}collapse");
+	page_header("The Road from %s", $session['user']['location']);
+	$story = resurrection_village_heard(static function (): void {
+		modulehook("collapse{", array("name"=>"traveldesc"));
+		rawoutput(resurrection_dead_story([
+			resurrection_dead_line("`%Travelling the world can be a dangerous occupation."),
+			resurrection_dead_line("Although other villages might offer things not found in your current one, getting from village to village is no easy task, and might subject you to various dangerous creatures or brigands."),
+			resurrection_dead_line("Be sure you're willing to take on the adventure before you set out, as not everyone arrives at their destination intact."),
+			resurrection_dead_line("Also, pay attention to the signs, some roads are safer than others.`n"),
+		], 'rz-shop-story rz-story-after'));
+		modulehook("}collapse");
+	});
 	addnav("Forget about it");
 	villagenav();
-	modulehook("pre-travel");
-	if (!($session['user']['superuser']&SU_EDIT_USERS) && ($session['user']['turns']<=0) && $free == 0) {
+	$heard = resurrection_village_heard(static function (): void { modulehook("pre-travel"); });
+	$turns = (int)$session['user']['turns'];
+	$none = $turns <= 0 && $free == 0;
+	if ($none) {
 		// this line rewritten so as not to clash with the hitch module.
-		output("`nYou don't feel as if you could face the prospect of walking to another city today, it's far too exhausting.`n");
-	}else{
-		addnav("Travel");
-		modulehook("travel");
+		$lead = resurrection_appoencode_closed(resurrection_shop_trim(resurrection_dead_line("`nYou don't feel as if you could face the prospect of walking to another city today, it's far too exhausting.`n")));
+	} elseif ($free > 0) {
+		$trips = $free == 1 ? (string)translate_inline('1 free trip') : resurrection_shop_format('%s free trips', [number_format($free)]);
+		$lead = resurrection_dead_html('You have %s left today. Something may stop you on any road.', ['<b>' . resurrection_plain_text($trips) . '</b>']);
+	} else {
+		$lead = resurrection_dead_html('No free trips left today. Setting out takes 1 turn, and you have %s.', ['<b>' . number_format($turns) . '</b>']);
 	}
+	rawoutput('<p class="rz-lead">' . $lead . '</p>' . resurrection_dead_module($heard));
+	if (($session['user']['superuser']&SU_EDIT_USERS) || !$none) {
+		addnav("Travel");
+		$said = resurrection_village_heard(static function (): void { modulehook("travel"); });
+		cities_travel_roads(!$none, $free > 0);
+		rawoutput(resurrection_dead_module($said));
+	}
+	rawoutput($story);
 	module_display_events("travel", rtrim(RESURRECTION_CITIES_ROAD, '&'));
 	page_footer(); exit;
+}
+
+/** The address every trip's link begins with: the travel hook's "Go to" links, of this module and of others. */
+const RESURRECTION_CITIES_GO = 'runmodule.php?module=cities&op=travel&city=';
+
+/**
+ * The trips the travel hook linked, as rows: each link is taken out of the menu and made a press that pays
+ * (resurrection_nav_press()), its row the link's own nav. The staff's free trip stays in the menu, a press too; no link
+ * leads to where the player stands. A module's other links stay in the menu. With $rows false (no trip and no turn) only
+ * the staff's trips are kept. $free says what a trip costs now.
+ */
+function cities_travel_roads(bool $rows, bool $free): void {
+	global $navbysection, $session;
+	$roads = []; $staff = [];
+	foreach ($navbysection as $section => $navs) {
+		foreach ($navs as $place => $nav) {
+			if (!is_array($nav) || !is_string($nav[1] ?? null) || !str_starts_with($nav[1], RESURRECTION_CITIES_GO)) continue;
+			parse_str((string)parse_url($nav[1], PHP_URL_QUERY), $query);
+			$to = is_string($query['city'] ?? null) ? $query['city'] : '';
+			if ($to === (string)$session['user']['location']) { unset($navbysection[$section][$place]); continue; }
+			if (($query['su'] ?? '') === '1') { $staff[] = [$nav[1], $to]; continue; }
+			unset($navbysection[$section][$place]);
+			if ($rows) $roads[] = [$nav, $to];
+		}
+	}
+	$places = cities_places();
+	$made = new \ArrayObject();
+	rawoutput(resurrection_made_last(static function () use ($roads, $staff, $made): void {
+		// A first read writes a preference's default: read the ones the trips' tokens are bound to before they are made.
+		get_module_pref('traveltoday', 'cities');
+		get_module_pref('homecity', 'cities');
+		foreach ($staff as [$link, $to]) {
+			resurrection_nav_press($link, cities_travel_scope($to, true),
+				resurrection_shop_as_saved(static fn (): string => cities_travel_context('travel', $to, true)));
+		}
+		foreach ($roads as [$nav, $to]) {
+			unset($nav['translate']);
+			// Its token is bound below, of the player as the page saves them.
+			resurrection_nav_press($nav[1], cities_travel_scope($to, false), '');
+			$GLOBALS['resurrection_nav_made'] = null;
+			if (private_addnav(...array_values($nav)) === false || $GLOBALS['resurrection_nav_made'] === null) continue;
+			$made->append([$to, $GLOBALS['resurrection_nav_made']]);
+		}
+	}, static function () use ($made, $places, $free): string {
+		$items = '';
+		tlschema('module-cities');
+		$cost = (string)translate_inline($free ? 'a free trip' : '1 turn');
+		foreach ($made as [$to, $link]) {
+			try {
+				$bound = resurrection_shop_as_saved(static fn (): string => cities_travel_context('travel', $to, false));
+			} catch (Throwable $error) {
+				// The rest of the page stands without it.
+				\Resurrection\Http\FailureLog::record($error);
+				continue;
+			}
+			$link['press'] = resurrection_action_fields(cities_travel_scope($to, false), $bound);
+			$items .= cities_road_row($to, $places[$to] ?? null, $link, $cost);
+		}
+		tlschema();
+		return $items === '' ? '' : '<ul class="rz-people rz-roads">' . $items . '</ul>';
+	}));
+}
+
+/**
+ * One village's row: who lives there, with their race's portrait, how safe the road is and "Set Out". The capital's is a
+ * human's; a race of a host's is named by its own word, with the unknown portrait; a place with no race has no such line.
+ *
+ * @param array<string, mixed> $made what private_addnav() left of the trip's link
+ */
+function cities_road_row(string $to, mixed $kind, array $made, string $cost): string {
+	require_once __DIR__ . '/../src/Ui/Art.php';
+	$race = ''; $who = '';
+	if ($to === (string)getsetting("villagename", LOCATION_FIELDS)) {
+		[$race, $who] = ['Human', (string)translate_inline('The capital')];
+	} elseif (is_string($kind) && str_starts_with($kind, 'village-') && strlen($kind) > 8) {
+		$race = substr($kind, 8);
+		$said = ['Elf'=>'The elves', 'Dwarf'=>'The dwarves', 'Troll'=>'The trolls', 'Human'=>'The humans'][$race] ?? null;
+		$who = $said !== null ? (string)translate_inline($said) : full_sanitize((string)translate_inline($race, 'race'));
+	}
+	$art = \Resurrection\Ui\Art::portrait($race, $to);
+	// The name stands beside it, so the picture says nothing of its own.
+	$portrait = $art === null ? '<span class="rz-who-none" aria-hidden="true"></span>'
+		: '<img src="' . htmlspecialchars($art['src'], ENT_QUOTES, 'UTF-8') . '" alt="" width="' . $art['width'] . '" height="' . $art['height'] . '" loading="lazy">';
+	$dangerous = cities_dangerous($to);
+	$road = (string)translate_inline($dangerous ? 'A dangerous road' : 'A safer road');
+	$key = $made['key'] === '' ? '' : '<span class="rz-key" aria-hidden="true">' . $made['key'] . '</span>';
+	// A screen reader hears what the press does, where to and what it costs.
+	$words = $key . resurrection_plain_text((string)translate_inline('Set Out')) . '<span class="rz-sr"> '
+		. resurrection_plain_text(resurrection_shop_format('to %s, %s', [full_sanitize($to), $cost])) . '</span>';
+	return '<li class="rz-who">' . $portrait . '<div class="rz-who-text"><span class="rz-who-name"><b>' . resurrection_comment_markup($to) . '</b></span> <small>'
+		. ($who === '' ? '' : '<span>' . resurrection_plain_text($who) . '</span> ')
+		. '<span class="' . ($dangerous ? 'rz-risk' : 'rz-safe') . '">' . resurrection_plain_text($road) . '</span></small></div>'
+		. $made['button'] . resurrection_nav_tag($made, $words, resurrection_button_class()) . '</li>';
 }
 
 /**
@@ -712,10 +841,12 @@ function cities_road_page(): never {
 	}
 	$journey = cities_journey();
 	if ($journey !== '' && !empty($session['user']['alive'])) {
+		// The journey's page (maintenance task 66): where it goes, the one gold button, and nothing else to press.
+		require_once __DIR__ . '/../lib/graveyard_view.php';
 		cities_road_scene(true);
-		page_header("Travel");
-		output("`%You are on the road to %s.`0`n`n", $journey);
-		cities_continue_form($journey);
+		page_header("The Road to %s", $journey);
+		rawoutput(resurrection_dead_story([resurrection_dead_line("`%You are on the road to %s.`0`n`n", [$journey])], 'rz-shop-story rz-story-after'));
+		rawoutput(cities_continue_way($journey));
 		module_display_events("travel", rtrim(RESURRECTION_CITIES_ROAD, '&'));
 		page_footer(); exit;
 	}
@@ -733,9 +864,9 @@ function cities_destination(): string {
 }
 
 /**
- * Setting out for $to: the GET shows the form (its button is the travel hook's "Go to"), the POST pays and takes the
- * road, once. A free travel is used first, then a forest fight, as 1.0 paid; with neither it is refused. A superuser's
- * trip (su=1, the Edit Users flag only) is 1.0's: free, never waylaid.
+ * Setting out for $to: a GET of the village's address shows the travel page (maintenance task 66; until then a page with one
+ * button), and the POST of its "Set Out" pays and takes the road, once. A free travel is used first, then a forest fight, as
+ * 1.0 paid; with neither it is refused. A superuser's trip (su=1, the Edit Users flag only) is 1.0's: free, never waylaid.
  */
 function cities_set_out(): never {
 	global $session;
@@ -743,22 +874,10 @@ function cities_set_out(): never {
 	$to = cities_destination();
 	$su = httpget('su') === '1';
 	if ($su && !($session['user']['superuser'] & SU_EDIT_USERS)) cities_refuse(403, "You did not set out: only staff who can edit users travel as a superuser. Nothing was changed.");
-	$get = ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET';
-	if ($get) {
+	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
 		resurrection_checkday_on_rollover();
 		if (cities_has_fight() || $session['user']['badguy'] !== '' || cities_journey() !== '') cities_road_page();
-		$args = modulehook("count-travels", array('available'=>0,'used'=>0));
-		$free = max(0, $args['available'] - $args['used']);
-		page_header("Travel");
-		addnav("Forget about it");
-		villagenav();
-		if (!$su && ($session['user']['turns']<=0) && $free == 0) {
-			output("`nYou don't feel as if you could face the prospect of walking to another city today, it's far too exhausting.`n");
-		} else {
-			$url = RESURRECTION_CITIES_ROAD . "op=travel&city=" . rawurlencode($to) . ($su ? "&su=1" : "");
-			cities_form('travel', sprintf_translate("Go to %s", $to), cities_travel_context('travel', $to, $su), $url, '', '', true);
-		}
-		page_footer(); exit;
+		cities_travel_page();
 	}
 	// A trip posted after the game day rolled over is refused before its action is spent: the travel page begins the
 	// new day, whose travels and forest fights pay for it (resurrection_checkday_on_rollover()).
@@ -768,7 +887,7 @@ function cities_set_out(): never {
 			"You did not set out: a new day has begun. Nothing was changed.", ['Travel', RESURRECTION_CITIES_ROAD . 'op=travel']);
 	}
 	$context = cities_travel_context('travel', $to, $su);
-	resurrection_consume_action('cities-travel', $context, true);
+	resurrection_consume_action(cities_travel_scope($to, $su), $context, true);
 	if (array_diff(array_keys($_GET), ['module','op','city','d','su','c']) !== [] ||
 		array_diff(array_keys($_POST), ['csrf_token','action_token']) !== []) cities_refuse(400, "You did not set out: the request was not one this page sends. Nothing was changed.");
 	page_header("Travel");

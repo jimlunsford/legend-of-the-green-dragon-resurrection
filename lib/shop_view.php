@@ -300,3 +300,24 @@ function resurrection_shop_refuse(string $title, array $lines, ?array $way): nev
     tlschema('notranslate');
     resurrection_refuse_page(409, full_sanitize($words), $title, $words, $way);
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// An amount of gold typed (maintenance task 65's box for a bet, shared since task 66).
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * A box for an amount of gold, with what the player has beside its label, what was typed still in it, and under it what is
+ * wrong with that ($why) and then $under. $inline is what stands beside the box, its button. $label is already translated;
+ * "You have %s gold" is translated here, in the page's namespace.
+ */
+function resurrection_amount_box(string $url, string $fields, string $typed, string $why, int $gold, string $inline, string $under, string $label, string $name, string $id): void {
+    $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    addnav('', $url);
+    rawoutput('<form method="POST" action="' . $escape($url) . '" class="rz-bet">' . $fields
+        . '<div class="rz-bet-head"><label for="' . $id . '">' . resurrection_plain_text($label) . '</label> <span id="' . $id . '-have">'
+        . resurrection_plain_text(resurrection_shop_format('You have %s gold', [number_format($gold)])) . '</span></div>'
+        . '<div class="rz-bet-row"><input id="' . $id . '" name="' . $name . '" type="text" inputmode="numeric" autocomplete="off" maxlength="20" value="' . $escape(mb_substr($typed, 0, 20, 'UTF-8')) . '"'
+        . ($why === '' ? '' : ' aria-invalid="true" aria-describedby="' . $id . '-why"') . '>' . $inline . '</div>'
+        . ($why === '' ? '' : '<p class="rz-bet-why" id="' . $id . '-why">' . resurrection_plain_text($why) . '</p>')
+        . $under . '</form>');
+}

@@ -606,7 +606,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **What a place is for**: "Get your wounds seen to", "Buy a weapon", "Buy armor", "Keep your gold safe", "Challenge your
     master" (at level 15, where no master is left: "Nothing left but memories"), "Drinks, gossip, a room" (without the drinks
     module: "Gossip and a room"), "Buy a mount", "Find them asleep", "Hire a companion", "Join or start a clan" (a member: "Meet
-    your clan"), "Talk to the dead", "Buy a portrait", "Buy a hat", "Spend your points", "Stroll and talk", "Just a rock.
+    your clan"), "Talk to the dead", "Buy a portrait", "Buy a hat", "Spend your points" (to a player with no point, "See how to get
+    in": maintenance task 66; before: "Spend your points" for both), "Stroll and talk", "Just a rock.
     Probably."; on Travel the free trips left as the character panel counts them. In the `village` namespace.
   - **The quiet links** (`ul.rz-also`, their border `--border`): Daily News, The Crier's Board, List Warriors, Hall o' Fame, New
     Player Help (before: "F.A.Q. (newbies start here)"), Preferences, then a module's others under the Info and Other headings,
@@ -1721,6 +1722,65 @@ query, so the template writes the two breakpoints as literals equal to these tok
   look, its words, its place and its key, and is a form with a button (`form.rz-navpress`), sent once, with a one-use token; its key is
   a `press` in the page's key map. It has its place in the inn's one group, on the map, on a phone's Go tab, in a host's older template
   and in the safe frame, with the translator's link right before it, and it works with no script.
+- **The gypsy** (approved by Jim on 2026-12-22, maintenance task 66; `gypsy.php`; before: a story, a menu's "Pay to talk to
+  the dead (160 gold)" leading to a page with one button, and "Forget it").
+  - **The tent**: one gold button first, "Talk to the Dead" over "160 gold" (P), which pays in one press and opens the trance;
+    then her story, whole, in two paragraphs, and what a module's `gypsy` hook prints. The village beside the title (before:
+    "Forget it" in the menu). With too little gold the price over "60 short" stands in the button's place (`.rz-stead`), and
+    1.1.2's "You offer the old gypsy woman your 100 gold for your gen-u-wine say-ance..." stands after the price she names.
+    A GET of `gypsy.php?op=pay` shows the tent. A press whose purse has grown short gets the same tent, with status 409.
+  - **The trance**: "In a Deep Trance" (before: "In a deep trance, you talk with the shades"), "Wake Up" beside the title
+    (before: "Snap out of your trance" in the menu); the talk first, under "The Dead" (a place to talk), then 1.1.2's line
+    with a period for its colon.
+  - Whoever moderates the talk has "Superuser Entry" in the menu, as before.
+- **The lodge's door and points** (approved by Jim on 2026-12-22, the door on 2026-12-25, maintenance task 66; `lodge.php`,
+  `lib/lodge_view.php`; before: a heading under the title, the guard's story alone, and the Points page's text).
+  - **The door**, for a player with no point, at `lodge.php` and its Points page: "A guard stops you at the door. The lodge is
+    for members, and **one point** makes you a member. You have none yet."; "How to Get Points", a row each: "Invite a Friend"
+    over "25 points when someone you invited reaches level 4." with "Invite" in gold (gone while `refereraward` is 0), and
+    "From the Staff" over "They give points when they see fit."; "What Points Buy", what a module's `pointsdesc` hook lists,
+    else "There's nothing to buy with points here yet." (before: "None -- Please talk to your admin about creating some.");
+    then the guard's story and 1.1.2's words about points, whole. No heading under the title (before: "The Hunter's Lodge").
+  - **A member's Points page**: "You have 25 points to spend." ("1 point", "no points"), with "You have earned 100 points in
+    all." when that is more; "The Lodge" beside the title; the two lists, then 1.1.2's words.
+  - The menu's "Referrals" and "Describe Points" are "Invite Friends" and "Points". The room inside is as before.
+- **Inviting friends** (approved by Jim on 2026-12-22, maintenance task 66; `referral.php` signed in; before: "Referral Page",
+  a paragraph, the link in the text and a table of Name, Level and "Awarded?").
+  - "Invite Friends", "The Lodge" beside it, the lodge's picture; "You get **25 points** for each friend who starts from your
+    link and reaches level 4." (gone while `refereraward` is 0); "Your link" over a box that can be selected and not changed
+    (`.rz-copy`), "Copy it and send it to a friend." under it (`.rz-copy-hint`).
+  - "Who Came", a row each (`lib/player_row.php`'s): "Level 1. 3 levels to go", "Level 4. Your points come with the next
+    level", "Level 9. Your points came"; with none, "Nobody yet." Then 1.1.2's words about the link, whole.
+- **The hats** (approved by Jim on 2026-12-22, maintenance task 66; `modules/haberdasher.php`; before: a page for each of the
+  greeting, buying, upgrading and every answer, and the list as a table with columns for the sex and the race).
+  - **One page**, at the shop's address and at `op=buy` and `op=upgrade`: "You don't have a hat. They start at **1,000 gold**,
+    and more gold makes a grander one.", or "Your size 2 hat is worth **1,200** gold. Deimos wants at least **120** gold to
+    improve it."; the box for gold (`.rz-bet`, as the tavern's) under 2.6's question, with "You have 1,457 gold" beside it,
+    the least in it, and "Buy a Hat" (B) or "Improve Your Hat" (U) in gold (before: "Buy Hat", "Upgrade Hat"). Where "spend
+    all" is on, 2.6's "Enter 0 or nothing..." under it. With less than the least, the least over how short, in the box's place.
+  - **The grandest hats in town**: the first three, a row each with its place, portrait, name and "Size 14", the player's own
+    marked; "The Whole List" (L) under them. Then 2.6's story whole, the first page's and the buying or upgrading page's, in the
+    text color, Deimos' name in its own; the title is not said again.
+  - **A purchase**: the answer over the page, "A Size 2 Hat", Deimos' words whole and the gold spent. **A wrong amount** is
+    answered on the page: his words over the box, what is wrong under it in `--damage`, what was typed still in it, with status
+    200 for too little, too much or no gold and 400 for what is not a whole number. A form sent twice gets its first page, 409.
+  - **The whole list**: 2.6's two lines, "Deimos' Customer Listing", the rows, and "Previous 50", "Page 2 of 5", "Next 50"
+    under them as the warriors' list has its pages (before: a link for each page in the menu). "The Shop" beside the title.
+- **Travel** (approved by Jim on 2026-12-22, maintenance task 66; `modules/cities.php`; before: "Travel", 1.0's story over
+  "Safer Travel" and "More Dangerous Travel" in the menu, each link to a page with one button).
+  - "The Road from Romar", the village beside the title; "You have **3 free trips** left today. Something may stop you on any
+    road.", with none "No free trips left today. Setting out takes 1 turn, and you have 20.", with neither 1.0's sentence about
+    the prospect of walking and no rows.
+  - **A row for each village** the travel hook links (`.rz-people.rz-roads`, two side by side from 601 wide): the portrait of
+    who lives there, the name, "The elves" (the capital: a human's, "The capital"; a host's race: its word and the unknown
+    portrait; a place with no race: no line), "A safer road" in `--health` or "A dangerous road" in `--damage`, told apart by
+    their words too, and "Set Out" (its key above 600 wide), a press of its own that pays. A screen reader hears "Set Out to
+    Glorfindal, a free trip". Then 1.0's story, whole.
+  - The staff's free trip stays in the menu, a press too; no link leads to where the player stands. A module's other links stay
+    in the menu.
+  - **On a journey**: "The Road to Romar", "You are on the road to Romar.", "Continue your journey" across the page in gold,
+    and nothing else to press.
+
 - **The Dark Horse** (approved by Jim on 2026-12-22, maintenance task 65; `modules/darkhorse.php`, `lib/darkhorse_view.php`;
   before: the pages under "Something Special!" with the tavern's name under it, the story in color in a gray block, and every
   choice a row of the menu). The markup is code's, not the template's. The game's lines of story, talk and joke are all
@@ -2357,13 +2417,13 @@ and added five: there are 25 scenes (`assets/scenes/<scene>.svg`):
 | `stables` | `stables.php` | "Merick's Stables" |
 | `mercenarycamp` | `mercenarycamp.php` | "Mercenary Camp" |
 | `gypsy` | `gypsy.php` (the seance too) | "Ze Gypsy Tent" |
-| `lodge` | `lodge.php` | "JCP's Hunter Lodge" |
+| `lodge` | `lodge.php`, and Invite Friends, `referral.php` signed in (maintenance task 66; before: the fallback) | "JCP's Hunter Lodge" |
 | `clan` | `clan.php` | "Clan Halls" |
 | `graveyard` | `graveyard.php` | "The Graveyard" |
 | `shades` | `shades.php` | "Land of the Shades" |
 | `dragon` | `dragon.php` (the fight in the lair; the approach is `forest.php`, so the forest) | "The Green Dragon's Lair" |
 | `fields` | `pvp.php` | "The Fields" |
-| `travel` | Multiple Cities' travel page, its form to set out and a refusal to set out (maintenance task 44) | "The City Gates" |
+| `travel` | Multiple Cities' travel page and a refusal to set out (maintenance task 44; until maintenance task 66 also the page with one button to set out) | "The City Gates" |
 | `road` | Multiple Cities' road: the waylaying and its fight, a special ability, a win, a defeat, the escape, an event met on the road, "You are on the road to ...", "You turn back.", and a refusal of any of those requests | "The Road" |
 | `gallery` | Thornquill's Gallery's pages | "Thornquill's Gallery" |
 | `board` | The Crier's Board's pages (the module's `scene` hook) | "The Crier's Board" |

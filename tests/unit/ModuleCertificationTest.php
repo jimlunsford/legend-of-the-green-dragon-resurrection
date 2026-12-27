@@ -622,6 +622,41 @@ final class ModuleCertificationTest extends TestCase
         });
     }
 
+    /**
+     * Maintenance task 66: a worth that is exactly a step is that step's size (2.6 divided two logarithms and landed a hair
+     * under: 1,100 gold at 1,000 and 1.1 was size 1), and the least upgrade is the smallest whole amount that reaches the
+     * percentage (2.6 refused 77 as under 7 percent of 1,100).
+     */
+    public function testHaberdasherSizesEachStepExactlyAndTakesTheSmallestLeastUpgrade(): void
+    {
+        $this->haberdasher(function (int $id): void {
+            foreach ([[1000, 11, 10], [500, 21, 20], [300, 6, 5]] as [$start, $num, $den]) {
+                $settings = ['lowesthat'=>$start, 'sizebase'=>$num / $den] + haberdasher_settings();
+                // Exact whole-number arithmetic: size n once the worth reaches start * (num/den)^(n-1).
+                $size = static function (int $gold) use ($start, $num, $den): int {
+                    for ($n = 0; $n < 12 && $start * $num ** $n <= $gold * $den ** $n; $n++);
+                    return $n;
+                };
+                for ($k = 0; $k < 10; $k++) {
+                    $step = intdiv($start * $num ** $k + $den ** $k - 1, $den ** $k);
+                    foreach ([$step, $step - 1] as $gold) self::assertSame($size($gold), haberdasher_rawsizecalc($gold, $settings), "$gold at $start and $num/$den");
+                }
+            }
+            foreach ([7=>77, 10=>110, 33=>363] as $percent=>$least) {
+                self::assertSame($least, haberdasher_least('upgrade', 1100, ['improvemin'=>$percent] + haberdasher_settings()), "$percent percent of 1100");
+            }
+            self::assertSame(1000, haberdasher_least('buy', 0, haberdasher_settings()));
+            set_module_setting('improvemin', '7', 'haberdasher');
+            set_module_pref('hatgold', 1100, 'haberdasher', $id);
+            set_module_pref('hatsize', 2, 'haberdasher', $id);
+            self::hatCustomer($id, 100);
+            self::assertSame('toolittle', haberdasher_purchase('upgrade', 76)['result']);
+            $upgraded = haberdasher_purchase('upgrade', 77);
+            self::assertSame(['upgraded', 1177, 2], [$upgraded['result'], $upgraded['worth'], $upgraded['size']]);
+            self::assertSame([23, 1177, 2], self::hatState($id));
+        });
+    }
+
     public function testHaberdasherBuysAndUpgradesInOneTransactionAndChangesNothingOnARefusal(): void
     {
         $this->haberdasher(function (int $id): void {

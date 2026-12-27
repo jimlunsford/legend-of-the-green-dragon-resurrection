@@ -49,7 +49,7 @@ PLACES = {
     'train.php': ('train', "Bluspring's Warrior Training", 'Challenge your master'), 'inn.php': ('inn', "The Boar's Head Inn", 'Drinks, gossip, a room'),
     'stables.php': ('stables', "Merick's Stables", 'Buy a mount'), 'pvp.php': ('fields', 'Slay Other Players', 'Find them asleep'),
     'mercenarycamp.php': ('mercenarycamp', 'Mercenary Camp', 'Hire a companion'), 'clan.php': ('clan', 'Clan Halls', 'Join or start a clan'), 'gypsy.php': ('gypsy', 'Ze Gypsy Tent', 'Talk to the dead'),
-    GALLERY: ('gallery', "Thornquill's Gallery", 'Buy a portrait'), HATS: ('hats', "Deimos' Haberdashery", 'Buy a hat'), 'lodge.php': ('lodge', "JCP's Hunter Lodge", 'Spend your points'),
+    GALLERY: ('gallery', "Thornquill's Gallery", 'Buy a portrait'), HATS: ('hats', "Deimos' Haberdashery", 'Buy a hat'), 'lodge.php': ('lodge', "JCP's Hunter Lodge", 'See how to get in'),
     'gardens.php': ('gardens', 'The Gardens', 'Stroll and talk'), 'rock.php': ('rock', 'Curious Looking Rock', 'Just a rock. Probably.')}
 QUIET = {'news.php': 'Daily News', BOARD: "The Crier's Board", 'list.php': 'List Warriors', 'hof.php': "Hall o' Fame", FAQ: 'New Player Help', 'prefs.php': 'Preferences',
          LOGOUT: 'Log Out and Sleep in the Fields'}
@@ -384,6 +384,14 @@ class VillagePageHttpTests(unittest.TestCase):
             self.query('DELETE FROM clans WHERE clanid=77')
         self.put(me.acctid, level=15)
         self.assertEqual('Nothing left but memories', line('train.php'))
+        # The lodge (maintenance task 66): a member reads what points are for, a player with none how to get in, a moderator as a member.
+        self.assertEqual('See how to get in', line('lodge.php'))
+        for points, words in ((1, 'Spend your points'), (0, 'See how to get in')):
+            self.put(me.acctid, donation=points)
+            self.assertEqual(words, line('lodge.php'))
+        self.put(me.acctid, superuser=16)
+        self.assertEqual('Spend your points', line('lodge.php'))
+        self.put(me.acctid, superuser=0)
         # The trips left are the character panel's, a mount's or a module's among them.
         self.active(ALL)
         self.at(me, 'Romar', 'Romar')
