@@ -2318,3 +2318,43 @@ dragon kill", "After %s dragon kills", "Take back a title you've earned. It's yo
 answers' headlines, "The price is %s gold now. Nothing was changed.", "Motto and Links", "Your Page", "Your motto", "Stands on
 your page, under your own words. Up to %s letters, color marks counted.", "Your links", "Up to five, each starting with
 https. Empty means none." and "Edit Your Motto and Links".
+
+### Maintenance task 68: clans
+
+The clan halls' pages (`clan.php`, `lib/clan/`, `lib/clan_view.php`), against 1.1.2
+(`docs/history/maintenance/MAINT68-20261227.md`). Who may do what, the rules for a clan's names, the fees, the ranks, what
+each press writes, the letters of before and the debug log are unchanged. The version stays `1.2.0-dev`. No setting, table,
+hook, upgrade step or module. A host with a translation of its own has new texts to translate, in `clans`: the titles,
+headings, buttons, counts, questions, answers and the three letters named below (the clans' other words keep the text they
+had, so their translations hold).
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The clans' menu | A menu of each page's options | The same | No menu of the game's: the way out beside the title, the rest in the page; a module's links keep their menu; the dead keep their links | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| The lobby of a player in no clan | The story, then "Apply for Membership to a Clan" and "Apply for a New Clan" | The same | "You're not in a clan. Ask to join one, or start your own.", the clans with "Ask to Join", "Start a Clan", "The Waiting Area", then the story; with no clan at all the registrar's line about gumption and a gold "Start a Clan" | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| Asking to join | A link from a list of clans; the link asked | A list, then a page with "Apply for Membership" | One press from the lobby, the clans or a clan's page; one token a page, bound to the player and the clans offered; "You Asked to Join" with her words, the waiting area, the clans and "Take It Back", then the form's story | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| Withdrawing an application | A link that withdrew | A link to a question, then "Withdraw Application" | "Take It Back" is one press; "You Took It Back" and her words over the lobby; the address alone shows the lobby | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| Starting a clan | Her story, the fees, the form with a note about colors | The same | "Start a Clan": the fees beside what the player has, both lines where both are short, the form with what each name may hold, then her story | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| A refused clan name | Her words, then the form with the names as cleaned | The same | The page at 400, both boxes as typed, her words under the box they are about, opened there | Jim's decision of 2026-12-22 | `test_clan_pages_http.py`, `tests/browser/clans.py` |
+| A clan started | Her words and "Enter your clan hall" | The same | "... Is Yours" with her words and what was paid, over the new clan's hall | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| The hall | The story, the MoTD, the talk, the description, "Membership Details" by rank | The same | "Today's Word", the talk, "Members, 4" and the other links with their counts, "About the Clan", the story; no counts by rank; the leaderless line over the page | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| A clan's words left open in color or bold | They ran on over the talk and the list | The same | They end with the text, and the page's markup is nested properly | A page that broke | `test_clan_pages_http.py` |
+| The members | A table; "Promote | Demote | Remove From Clan" with what was not allowed as plain text | The same, as protected forms | A row each; "Waiting to Join" first with "Accept" and "Turn Down"; "Manage" with only the buttons allowed; "Step Down as Founder" under the list; a done note after a press | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| Turning down an application | "Remove From Clan", asked in the browser | "Remove this member from your clan?" from the server | "Turn down this application?": they stay out and can ask again | Removing and turning down are not the same | `test_clan_pages_http.py` |
+| Letters to the player accepted, turned down or taken out | None | None | "You're In", "Not This Time" and "Out of the Clan", in the same transaction; none for a change of rank | A player who asked heard nothing | `test_clan_pages_http.py` |
+| The clan's words | Both texts over two boxes; "Updating MoTD" and the like; over 4,096 characters cut off | The same, as a protected form; a form overtaken by another officer refused with what was typed gone | "The Clan's Words": a box each with who wrote it last; saved, a done note; too long, 400 with all of it still there; overtaken, 409 with what was typed and a form that saves it | Nothing typed is lost in silence | `test_clan_pages_http.py` |
+| The clans | "Clan Listing": "• <EMBER> Order of the Ember (4 members)" | The same | "The Clans": a row each with its dragon kills, "Your clan." on one's own, "Ask to Join" for a player in no clan | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| One clan | "Clan Membership for Name <SHORT>", a table with those who asked among its members and their kills in its total | The same | The clan's name, "WATCH. 1 member, 12 dragon kills in all.", its words, rows with rank, kills and join date, who asked as "Applicant"; the counts are its members' | Those who only asked are not members | `test_clan_pages_http.py` |
+| The members' total | Counted the kills of those who asked | The same | "4 members, 7 dragon kills between them." counts its members | The same | `test_clan_pages_http.py` |
+| Leaving a clan | A link that left | "Are you sure you want to withdraw from your clan?" with No and Yes | That question from the server with what will happen: the rank lost, who becomes leader, or that the clan is deleted and what another costs; bound to whether the lead passes or the clan ends | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| After leaving | Titled with the old clan, "You have withdrawn from your clan." | The same | The lobby, "You Left Order of the Ember" over it with the promotion's or deletion's line and that line | Jim's decision of 2026-12-22 | `test_clan_pages_http.py` |
+| A press sent again | It acted again or was refused | Refused with "That action has expired" | The page its first press gave, with 409, nothing more | As the shops | `test_clan_pages_http.py` |
+
+Every line of the clans' story, talk and jokes is on the pages, the registrar's words about the application form now after
+asking. Gone, being said by what stands in its place: "New Clan Application Form", "Clan Name:", "Short Name:" (but on the
+moderator's form), the note about color codes and where the names show, "Apply", "(4 members)", "Current MoTD: by",
+"Current Description: by", "Membership Details:" and the counts by rank, "This is your current clan membership:", the
+table heads, "Operations", "Promote", "Demote", "This clan has a total of ... dragon kills.", "This is the current clan
+membership of ...:", "MoTD: (4096 chars)", "Description: (4096 chars)", "Custom Talk Line ...", "Updating MoTD",
+"Updating description", "Updating custom say line", "Withdraw your application to ...?", "Withdraw Application", "Yes",
+"No" and the menu's names.

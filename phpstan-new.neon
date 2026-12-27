@@ -44,6 +44,7 @@ parameters:
         - lib/petition_admin.php
         - lib/inn_economy.php
         - lib/clan_authority.php
+        - lib/clan_view.php
         - lib/bank_authority.php
         - lib/equipment_authority.php
         - lib/stables_authority.php
@@ -100,6 +101,7 @@ parameters:
         - lib/extended-battle.php
         - lib/battle-skills.php
         - lib/datetime.php
+        - lib/nltoappon.php
         - lib/sanitize.php
         - lib/holiday_texts.php
         - lib/clan/func.php

@@ -6557,10 +6557,13 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             purse=lambda:tuple(q('SELECT gold,gems FROM accounts WHERE acctid=?',[player])[0].values())
             clan_named=lambda name:q('SELECT clanid FROM clans WHERE clanname=?',[name])
             new='clan.php?op=new&apply=1'
-            def new_form(): return self._security_fields(request('clan.php?op=new')[1],new)
+            # Maintenance task 68: the form's address ends in the reason's id, which only a refused page has.
+            def new_form(): return self._security_fields(request('clan.php?op=new')[1],new+'#rz-clan-why')
             # Invalid, duplicate and unfunded applications create nothing and take nothing.
             for clanname,clanshort,text in [('Bad Hall 9','BAD','consist only of letters'),('Ab','AB','at least 5'),('Fine Hall','A','at least 2'),('Alpha Hall','ALPHB','is already taken'),('Other Hall','ALPHA','is already taken')]:
-                status,body=request(new,{**new_form(),'clanname':clanname,'clanshort':clanshort});self.assertEqual(200,status);self.assertIn(text,html.unescape(body),clanname)
+                # Maintenance task 68: a refused name is the page at 400, what was typed still in its boxes.
+                status,body=request(new,{**new_form(),'clanname':clanname,'clanshort':clanshort});self.assertEqual(400,status);self.assertIn(text,html.unescape(body),clanname)
+                self.assertIn(f'name="clanname" value="{html.escape(clanname)}"',body,clanname);self.assertIn(f'name="clanshort" value="{clanshort}"',body,clanname)
             self.assertEqual(403,request(new,{'clanname':'Gamma Hall','clanshort':'GAMMA'})[0]);self.assertEqual(400,request(new,{**new_form(),'clanname[]':'x','clanshort':'GAMMA'})[0])
             # Without the fee the registrar offers no form (1.1.2), and a form from a richer moment is stale.
             fields=new_form();q('UPDATE accounts SET gold=50 WHERE acctid=?',[player])
@@ -6581,6 +6584,9 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             hopeful=f['target']('ClanHopeful',mine,0,2)
             self.assertEqual(200,request('clan.php?op=withdraw')[0]);self.assertEqual((str(mine),'31',False),member(player))
             fields=self._security_fields(request('clan.php?op=withdrawconfirm')[1],'clan.php?op=withdraw')
+            # Maintenance task 68: the question's answer is what leaves; a POST without it only asks again.
+            status,body=request('clan.php?op=withdraw',fields);self.assertEqual(200,status);self.assertIn('Are you sure you want to withdraw from your clan?',body)
+            self.assertEqual((str(mine),'31',False),member(player));fields={**self._security_fields(body,'clan.php?op=withdraw'),'confirmed':'1'}
             status,body=request('clan.php?op=withdraw',fields);self.assertEqual(200,status);self.assertIn('it has been deleted',body)
             self.assertEqual([],clan_named("O'Brien Hall"));self.assertEqual(('0','0',True),member(player));self.assertEqual(('0','0',True),member(hopeful))
             self.assertNotEqual(500,request('clan.php?op=withdraw',fields)[0]);self.assertEqual(('0','0',True),member(player));self.assertEqual([],clan_named("O'Brien Hall"))
@@ -6602,7 +6608,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             # Sole-leader withdrawal promotes the highest-ranking, then oldest, member and notifies officers.
             senior=f['target']('ClanSenior',a,10,30);f['target']('ClanJunior',a,10,1)
             place(player,a,30,40);place(off,a,0,7);f['login']()
-            fields=self._security_fields(request('clan.php?op=withdrawconfirm')[1],'clan.php?op=withdraw')
+            fields={**self._security_fields(request('clan.php?op=withdrawconfirm')[1],'clan.php?op=withdraw'),'confirmed':'1'}
             status,body=request('clan.php?op=withdraw',fields);self.assertEqual(200,status);self.assertIn('Promoting',body)
             self.assertEqual('30',member(senior)[1]);self.assertEqual(('0','0',True),member(player))
             self.assertEqual(1,f['notices'](senior,['`$Clan Withdraw: `&%s`0',"Clan O'Reilly 雪"]))
@@ -6646,7 +6652,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             a=f['clan']('Alpha Hall','ALPHA');b=f['clan']('Beta Hall','BETA');f['target']('ClanLeaderA',a,30,9);f['target']('ClanLeaderB',b,30,8)
             text=lambda clan:tuple(q('SELECT clanmotd,clandesc,motdauthor,descauthor,customsay FROM clans WHERE clanid=?',[clan])[0].values())
             url='clan.php?op=motd';fresh=text(a);other=text(b);self.assertEqual((None,None,'0','0'),fresh[:4])
-            form=lambda:self._security_fields(request(url)[1],url)
+            # Maintenance task 68: the form's address ends in the reason's id, which only a refused page has.
+            form=lambda:self._security_fields(request(url)[1],url+'#rz-clan-why')
             motd="MoTD O'Reilly \\ 雪 <b>bold</b> `^gold";desc="Desc O'Hara \\\\ 雪 <img src=x onerror=alert(1)>\nline two";say="O'R \\ 雪<q>x"
             # Anonymous visitors, players in no clan and plain members change nothing.
             anonymous=self._security_client(login=None)
@@ -6667,7 +6674,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
                 self.assertEqual(400,request(url,{**fields,**bad})[0],bad)
             self.assertEqual(fresh,text(a))
             status,body=request(url,{**fields,'clanmotd':motd,'clandesc':desc});self.assertEqual(200,status)
-            self.assertIn('Updating MoTD',body);self.assertIn('Updating description',body)
+            self.assertIn("The clan&#039;s words are saved.",body)
             self.assertEqual((motd,desc,str(player),str(player),fresh[4]),text(a));self.assertEqual(other,text(b))
             # Replayed and stale forms write nothing.
             self.assertEqual(409,request(url,{**fields,'clanmotd':'Replayed'})[0]);self.assertEqual(motd,text(a)[0])
@@ -6678,9 +6685,14 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             for page in ['clan.php',url]:
                 status,body=request(page);self.assertEqual(200,status)
                 for raw in ['<img src=x','<b>bold']: self.assertNotIn(raw,body,page)
-                self.assertIn("O'Hara \\\\ 雪",html.unescape(body),page);self.assertIn("by Clan O'Reilly 雪",html.unescape(body),page)
-            # The historical 4096-character limits hold on the server, by characters.
-            self.assertEqual(200,request(url,{**form(),'clanmotd':'é'*5000,'clandesc':'雪'*4097})[0]);self.assertEqual(('é'*4096,'雪'*4096),text(a)[:2])
+                self.assertIn("O'Hara \\\\ 雪",html.unescape(body),page)
+                # Maintenance task 68: the hall names who wrote it; the words page says so under each box.
+                self.assertIn("Clan O'Reilly 雪</p>" if page=='clan.php' else "Last written by Clan O'Reilly 雪.",html.unescape(body),page)
+            # The historical 4096-character limits hold on the server, by characters: since maintenance task 68 a longer
+            # text is refused whole at 400, where 1.1.2 cut it off without a word, and exactly 4096 fit.
+            before=text(a);status,body=request(url,{**form(),'clanmotd':'é'*5000,'clandesc':'雪'*4097});self.assertEqual(400,status);self.assertEqual(before,text(a))
+            self.assertIn("That&#039;s 5,000 letters, and 4,096 fit.",body);self.assertIn('é'*5000,html.unescape(body))
+            self.assertEqual(200,request(url,{**form(),'clanmotd':'é'*4096,'clandesc':'雪'*4096})[0]);self.assertEqual(('é'*4096,'雪'*4096),text(a)[:2])
             # Another clan's officer: a form from clan A cannot write once the player is in clan B, and B's form writes only B.
             fields=form();place(player,b,20)
             self.assertEqual(409,request(url,{**fields,'clanmotd':'Cross clan'})[0]);self.assertEqual('é'*4096,text(a)[0]);self.assertEqual(other,text(b))
@@ -6690,7 +6702,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             status,body=request(url);self.assertTrue(has(body,'customsay'));self.assertNotIn('<q>',body);self.assertIn('"x\'><q>',html.unescape(body))
             fields=form()
             for bad in [{'customsay':'a\nb'},{'customsay':'a\x00b'}]: self.assertEqual(400,request(url,{**fields,**bad})[0],bad)
-            status,body=request(url,{**fields,'customsay':say});self.assertEqual(200,status);self.assertIn('Updating custom say line',body);self.assertEqual(say,text(a)[4])
+            status,body=request(url,{**fields,'customsay':say});self.assertEqual(200,status);self.assertIn("The clan&#039;s words are saved.",body);self.assertEqual(say,text(a)[4])
             self.assertEqual(200,request(url,{**form(),'customsay':'é'*20})[0]);self.assertEqual('é'*15,text(a)[4])
             self.assertEqual(200,request(url,{**form(),'customsay':say})[0]);self.assertEqual(say,text(a)[4])
             status,body=request('clan.php');self.assertEqual(200,status);self.assertNotIn('<q>',body)
@@ -6724,9 +6736,9 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             def role(bits): q('UPDATE accounts SET superuser=? WHERE acctid=?',[bits,player]);f['login']()
             form=lambda:self._security_fields(request(url)[1],url)
             # The public view of a new clan (NULL description) renders without moderator controls; detail must be a clan id.
-            # Maintenance task 22: the membership line writes the short name as the title does, <ALPHA> (1.1.2: "< ALPHA >").
+            # Maintenance task 68: the clan's name is its title and the short name leads its line.
             place(player,b,10);role(0)
-            status,body=request(url);self.assertEqual(200,status,body[:1500]);self.assertIn('current clan membership of Alpha Hall <ALPHA>:',html.unescape(body))
+            status,body=request(url);self.assertEqual(200,status,body[:1500]);self.assertIn('<h1 class="rz-title">Alpha Hall</h1>',body);self.assertIn('<p class="rz-lead"><b>ALPHA</b>. 1 member, no dragon kills in all.</p>',body)
             self.assertFalse(has(body,'clanname'))
             for bad,code in [(urllib.parse.quote(f'{a} OR 1=1'),400),('999999',404)]: self.assertEqual(code,request('clan.php?detail='+bad)[0],bad)
             # Only SU_EDIT_COMMENTS moderates.
@@ -6759,8 +6771,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertTrue(has(request(url)[1],'unblock'))
             place(player,a,20);role(0);motd='clan.php?op=motd'
             status,body=request(motd);self.assertEqual(200,status,body[:1500]);self.assertIn('Your clan has been blocked from posting a description.',body);self.assertFalse(has(body,'clandesc'))
-            self.assertEqual(400,request(motd,{**self._security_fields(body,motd),'clanmotd':'News','clandesc':'Sneaky'})[0]);self.assertEqual(blocked,row())
-            self.assertEqual(200,request(motd,{**self._security_fields(request(motd)[1],motd),'clanmotd':'News'})[0]);self.assertEqual(blocked,row())
+            self.assertEqual(400,request(motd,{**self._security_fields(body,motd+'#rz-clan-why'),'clanmotd':'News','clandesc':'Sneaky'})[0]);self.assertEqual(blocked,row())
+            self.assertEqual(200,request(motd,{**self._security_fields(request(motd)[1],motd+'#rz-clan-why'),'clanmotd':'News'})[0]);self.assertEqual(blocked,row())
             role(16);status,body=request(url,{**form(),'clanname':"O'Brien-Hall",'clanshort':'OBH','unblock':'Save & UNblock public description'});self.assertEqual(200,status)
             self.assertIn('UNblocking public description',body);self.assertEqual(("O'Brien-Hall",'OBH','','0'),row())
             # The public description stays escaped.
@@ -9985,7 +9997,7 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
                         def as_member(url,data=None,client=mc):
                             q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[s['day'],member]);self._security_allow(member,url);return client(url,data)
                         status,body=as_member('clan.php?op=withdrawconfirm');self.assertEqual(200,status,body[:2000])
-                        withdraw=self._security_fields(body,'clan.php?op=withdraw')
+                        withdraw={**self._security_fields(body,'clan.php?op=withdraw'),'confirmed':'1'}
                         status,body=request('user.php?q='+f'RaceFixtureLead{suffix}');self.assertEqual(200,status,body[:2000])
                         # The answer to the delete's question (maintenance task 20), posted with the list's fields.
                         delete=f'user.php?op=del&userid={lead}';fields={**self._security_fields(body,delete),'confirmed':'1'}
@@ -13052,20 +13064,21 @@ function MODULE_run() {
                 before=f['account'](*columns)
                 _,village,_=f['sign_in']()
                 # The clan list: the first clan is gone (disbanded elsewhere) before the player opens it.
-                _,halls,_=f['follow'](village,'clan.php'); _,listing,_=f['follow'](halls,'clan.php?op=list')
+                _,halls,_=f['follow'](village,'clan.php'); _,second,_=f['follow'](halls,f'clan.php?detail={clans[1]}'); _,listing,_=f['follow'](second,'clan.php?op=list')
                 detail=next(link for link in f['links'](listing) if link.startswith(f'clan.php?detail={clans[0]}'))
                 self.query('UPDATE accounts SET clanid=0,clanrank=0 WHERE acctid=?',[others[0]]); self.query('DELETE FROM clans WHERE clanid=?',[clans[0]])
                 status,_,body=f['request'](detail)
-                body=self._one_way_out(f,status,body,404,'Clan Halls','No such clan.','clan.php?op=list','Clan Listing')
+                body=self._one_way_out(f,status,body,404,'Clan Halls','No such clan.','clan.php?op=list','The Clans')
                 # The applications: the second clan stops taking them (its last member leaves) before the player asks.
                 _,halls,_=f['get'](next(link for link in f['navs'](body) if re.fullmatch(r'clan\.php(\?c=[0-9a-z-]+)?',link)))
-                _,apply,_=f['follow'](halls,'clan.php?op=apply')
-                link=next(link for link in f['links'](apply) if link.startswith(f'clan.php?op=apply&to={clans[1]}'))
+                link=next(html.unescape(action) for action in re.findall(r'<form method="POST" action="([^"]+)"',halls) if html.unescape(action)==f'clan.php?op=apply&to={clans[1]}')
                 self.query('UPDATE accounts SET clanid=0,clanrank=0 WHERE acctid=?',[others[1]])
                 status,_,body=f['request'](link)
-                body=self._one_way_out(f,status,body,409,'Clan Halls','That clan is not accepting your application.','clan.php?op=list','Clan Listing')
+                body=self._one_way_out(f,status,body,409,'Clan Halls','That clan is not accepting your application.','clan.php?op=list','The Clans')
                 # The fields: the database refuses the attack.
-                _,fields,_=f['follow'](body,'village.php'); _,fields,_=f['follow'](fields,'pvp.php')
+                # Maintenance task 68: the list's way out is the clan halls, whose way out is the village.
+                _,halls,_=f['get'](next(link for link in f['navs'](body) if re.fullmatch(r'clan\.php(\?c=[0-9a-z-]+)?',link)))
+                _,fields,_=f['follow'](halls,'village.php'); _,fields,_=f['follow'](fields,'pvp.php')
                 # Attack stands on the list itself since maintenance task 57 (on a page of its own until then).
                 action=f'pvp.php?act=attack&name={others[0]}'
                 with self._refused_write('ClanPvpRefusals','playerfights',10):

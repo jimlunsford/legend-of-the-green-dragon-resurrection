@@ -41,6 +41,36 @@ function resurrection_clan_rank_actions(array $ranks, array $actor, array $targe
 }
 
 /**
+ * What leaving would do to the clan, by the rule the leaving follows, for the question that asks first (Maintenance task
+ * 68): the member who would become leader, when the one leaving is the only one, and whether the leaving one is the clan's
+ * last member.
+ * @param array{acctid:int,clanid:int,clanrank:int} $actor
+ * @return array{successor: ?string, alone: bool}
+ */
+function resurrection_clan_leaving(array $actor): array {
+    $others = db_query('SELECT name FROM ' . db_prefix('accounts') . ' WHERE clanid=? AND clanrank > ? AND acctid<>? ORDER BY clanrank DESC, clanjoindate, acctid LIMIT 1', true,
+        [$actor['clanid'], CLAN_APPLICANT, $actor['acctid']]);
+    $successor = null;
+    if ($actor['clanrank'] >= CLAN_LEADER && $others !== []) {
+        $leaders = (int)db_query('SELECT count(*) AS c FROM ' . db_prefix('accounts') . ' WHERE clanid=? AND clanrank>=? AND acctid<>?', true,
+            [$actor['clanid'], CLAN_LEADER, $actor['acctid']])[0]['c'];
+        if ($leaders === 0) $successor = (string)$others[0]['name'];
+    }
+    return ['successor' => $successor, 'alone' => $others === []];
+}
+
+/**
+ * The leaving form's state: the player and the ranks, as before, and whether leaving passes the lead on or ends the clan.
+ * Who would lead may change after the question, and the answer says who it was; that it passes or ends may not.
+ * @param array<int|string, mixed> $ranks
+ * @param array{acctid:int,clanid:int,clanrank:int} $actor
+ * @param array{successor: ?string, alone: bool} $leaving
+ */
+function resurrection_clan_leaving_context(array $ranks, array $actor, array $leaving): string {
+    return resurrection_clan_context($ranks, $actor) . ':' . (int)$leaving['alone'] . (int)($leaving['successor'] !== null);
+}
+
+/**
  * @param array<int|string, mixed> $ranks
  * @param array<string, mixed> ...$rows
  */

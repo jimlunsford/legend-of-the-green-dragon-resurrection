@@ -306,35 +306,37 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
 
     # TESTS 8: task 20's leftovers -----------------------------------------------------------------------------------
 
-    def test_the_clan_page_body_shows_the_short_name_in_its_brackets(self):
-        """Maintenance task 22: a clan's page says "This is the current clan membership of <name> <<short>>:", the short
-        name in its brackets as the title shows it since task 21. At 8750686 the body said "< short >"."""
+    def test_the_clan_page_leads_with_its_short_name(self):
+        """Maintenance task 68: a clan's page has its name for a title and leads with its short name and its counts,
+        "PQB. 2 members, no dragon kills in all."; the short name stands without brackets (maintenance task 22 had
+        "<PQB>" in 1.1.2's line, which the title and this line replace)."""
         name = f'Hearth Keepers {MARKER}'
         clan = self.clan(name, 'PQB')
-        browser, page = self.staff_page(['village.php', 'clan.php', 'clan.php?op=list', f'clan.php?detail={clan}'])
-        self.assertIn(f'This is the current clan membership of {name} <PQB>:', text(page))
+        browser, page = self.staff_page(['village.php', 'clan.php', f'clan.php?detail={clan}'])
+        self.assertEqual(name, shell.title(page))
+        self.assertIn('<p class="rz-lead"><b>PQB</b>. 2 members, no dragon kills in all.</p>', page)
         self.assertNotIn('< PQB >', text(page))
 
-    def test_the_clan_page_title_shows_the_short_name_and_says_updating_only_on_a_change(self):
-        """The clan page's title is "Clan Membership for <name> <<short>>", the brackets as text (escaped once in the
-        page); the moderator's Save with the names as they are says nothing about updating them; a changed name says
-        "Updating clan names" and is saved. At cc15216 the title showed "&lt;" and every Save said "Updating clan names"."""
-        name = f'Hearth Keepers {MARKER}'
+    def test_the_clan_page_title_is_its_name_and_says_updating_only_on_a_change(self):
+        """The clan page's title is the clan's name (maintenance task 68; "Clan Membership for <name> <<short>>" until
+        then), escaped once in the page; the moderator's Save with the names as they are says nothing about updating them;
+        a changed name says "Updating clan names" and is saved. At cc15216 every Save said "Updating clan names"."""
+        name = f"Hearth Keepers' {MARKER}"
         clan = self.clan(name, 'PQT')
-        browser, page = self.staff_page(['village.php', 'clan.php', 'clan.php?op=list', f'clan.php?detail={clan}'])
-        self.assertEqual(f'Clan Membership for {name} <PQT>', shell.title(page))
-        self.assertIn(f'<title>Clan Membership for {name} &lt;PQT&gt;</title>', page)
-        self.assertNotIn('&amp;lt;', page)
+        browser, page = self.staff_page(['village.php', 'clan.php', f'clan.php?detail={clan}'])
+        self.assertEqual(name, shell.title(page))
+        self.assertIn(f'<title>Hearth Keepers&#039; {MARKER}</title>', page)
+        self.assertNotIn('&amp;#039;', page)
         path, status, page = self.submit(browser, page, lambda a: a == f'clan.php?detail={clan}')
         self.assertEqual(200, status)
         self.assertNotIn('Updating clan names', text(page))
-        self.assertEqual(f'Clan Membership for {name} <PQT>', shell.title(page))
+        self.assertEqual(name, shell.title(page))
         renamed = f'Hearth Wardens {LETTERS}'
         path, status, page = self.submit(browser, page, lambda a: a == f'clan.php?detail={clan}', {'clanname': renamed})
         self.assertEqual(200, status)
         self.assertIn('Updating clan names', text(page))
         self.assertEqual(renamed, self.query('SELECT clanname FROM clans WHERE clanid=?', [clan])[0]['clanname'])
-        self.assertEqual(f'Clan Membership for {renamed} <PQT>', shell.title(page))
+        self.assertEqual(renamed, shell.title(page))
 
     def test_the_moderation_overview_lists_a_full_page_and_says_where_clan_comments_are(self):
         """The moderation overview's page is its full 25 comments when the newest comments are in a clan hall: the clan

@@ -1967,6 +1967,74 @@ query, so the template writes the two breakpoints as literals equal to these tok
     had before, everything typed still in it and what is wrong under its own box (`.rz-bet-why`); a phone opens it at the
     first box that is wrong (approved with this task, as "Colors in your name").
 
+- **The clan halls** (approved by Jim on 2026-12-22, maintenance task 68; `clan.php`, `lib/clan/`, `lib/clan_view.php`;
+  before: a menu of the clan's options and a table in each page). No page of the clans has a menu of the game's: the way
+  out stands beside the title, everything else is in the page as quiet links (`.rz-also.rz-clanlinks`, two a row on a
+  phone) or buttons, and a link a module adds keeps its place in a menu. The dead keep their links (the Shades, the clans
+  and the page's way back) in a menu, and where a module blocks a clan's address the way out is the village. A clan is a
+  row (`.rz-clanrow`): its short name in a frame (`.rz-banner`), its name leading to its page, "4 members, 7 dragon
+  kills" (without those who only asked), and at the end what can be done. What an officer wrote shows its colors, bold,
+  italics and center, all of them closed with it (before: an open one ran on over the talk and the list). The clans'
+  picture is low, as a fight's.
+- **No clan yet** (approved by Jim on 2026-12-22, maintenance task 68; before: the lobby's story over a menu of "Apply for
+  Membership to a Clan" and "Apply for a New Clan"). "Clan Halls", the village beside it. "You're not in a clan. Ask to
+  join one, or start your own.", the clans, most members first, each with "Ask to Join" (without it where a module hides
+  the clan from the applications), "Start a Clan" and "The Waiting Area", then the lobby's story, whole, what the
+  clan-enter hook prints, and "You are not a member of any clan." With no clan at all the registrar's line about gumption
+  stands in the rows' place and "Start a Clan" is gold. `op=apply` opened by its address shows this page.
+- **Asking to join** (approved by Jim on 2026-12-22, maintenance task 68; before: a list to pick from, then a page with one
+  button). "Ask to Join" is the press, one one-use token for the page, bound to the player and to the clans the page
+  offered. "You Asked to Join" with her words of accepting it, "The Waiting Area", "The Clans" and "Take It Back", "An
+  officer of Order of the Ember says yes or no. You get a letter.", then the story of the form, whole. Until they answer
+  the lobby says so first, in her words, with "Take It Back", and no clan has a button. "Take It Back" is one press; "You
+  Took It Back" and her words stand over the lobby. A GET of its address shows the lobby.
+- **Starting a clan** (approved by Jim on 2026-12-22, maintenance task 68; before: her story, then "New Clan Application
+  Form" with two boxes side by side of the words). "Start a Clan", "Clan Halls" beside it. The gold and the gems it costs,
+  each with what the player has, a green edge where that is enough and a red one with what is short where it is not
+  (`.rz-needs`); a fee of 0 is not shown. "The clan's name", "Its short name", each with what it may hold, "No colors in
+  either.", "Start the Clan" gold, then her story, whole. With too little there is no form: her line for what is missing,
+  or both lines. A refused name is the page at 400 with both boxes as typed and her words under the box they are about;
+  the form's address ends in the reason's id (`rz-clan-why`), which only a refused page has, so it opens there. Started:
+  "The Long Watch Is Yours", her words whole and "−10,000 gold" and "−15 gems" over the new clan's hall.
+- **The hall** (approved by Jim on 2026-12-22, maintenance task 68; before: the story, the MoTD, the talk, the description,
+  the counts by rank and a menu). The clan's name for a title. "Today's Word" with its author in a framed box
+  (`.rz-clanword`), left out where there is none; the talk, "Clan Mates", with the clan's own word for speaking, and what
+  the clanhall hook prints; the links "Members, 4", "Online Now, 2", "Waiting to Join, 1" (left out at none; it opens the
+  members' page at those waiting), "The Waiting Area", "Change the Clan's Words" (officers and up), "Other Clans" and
+  "Leave the Clan", each count as the page it leads to has it; "About the Clan" with its author; the story of the levers.
+  When the hall finds no leader and makes one, its line stands over the page. In a low window wider than 600 there is no
+  picture and today's word is closed up, so that the talk's box is on the first screen.
+- **The members** (approved by Jim on 2026-12-22, maintenance task 68; before: a table with "Operations" cells reading
+  "[ Promote | Demote | Remove From Clan ]"). The clan's name, "Clan Hall" beside it. "4 members, 7 dragon kills between
+  them." "Waiting to Join" with those who asked, first come first, and for who may "Accept" and "Turn Down"; "Members" when
+  someone waits, then the members, one across (`.rz-people-one`): the portrait, the name with the rank's chip in the rank's
+  colors, "Level 12 · 2 dragon kills · online now" (or "last on: ...", the warriors' words) "· joined 2026-11-01", and "You"
+  on one's own. "Manage" (`details.rz-manage`, no script) opens only the buttons allowed: "Promote to Leader", "Demote to
+  Member" (the rank it gives, in its colors), "Remove from Clan". A founder's "Step Down as Founder" stands under the list.
+  A press answers with a done note: "Page Maren is an Officer now.", "Farmboy Oswin is in the clan.", "Knight Brannock is
+  out of the clan.", "Farmboy Oswin was turned down."
+- **The clan's words** (approved by Jim on 2026-12-22, maintenance task 68; before: "Update Clan Description / MoTD", both
+  texts shown over the boxes, "Updating MoTD" after a save and a text over 4,096 characters cut off without a word). "The
+  Clan's Words", "Clan Hall" beside it, no picture. "Today's Word" ("Members see it first in the hall."), "About the Clan"
+  ("Anyone who looks at the clan sees it.") and for a leader "How Members Speak", each with "Last written by ..." where it
+  is kept, then "Save", gold. Saved: "The clan's words are saved." A text too long: 400, everything typed still in it and
+  "That's 4,210 letters, and 4,096 fit." under its box. Saved over by another officer meanwhile: 409, what was typed still
+  in the boxes, "Somebody changed the clan's words while you wrote. Theirs are in the hall now. Save puts yours in their
+  place." and a form that does. A blocked description shows today's line in its box's place.
+- **The clans and one of them** (approved by Jim on 2026-12-22, maintenance task 68; before: "Clan Listing", a list of
+  "• <EMBER> Order of the Ember (4 members)", and "Clan Membership for Name <SHORT>" with a table). "The Clans", "Clan Hall"
+  or "Clan Halls" beside it: the rows, "Your clan." on one's own, then the registrar's words; a player in no clan has "Ask
+  to Join". One clan: its name for a title, "The Clans" beside it, "WATCH. 1 member, 12 dragon kills in all.", its own words
+  or "They have written nothing about themselves yet.", "Ask to Join" for a player in no clan, then its members as rows
+  with rank, dragon kills and when they joined, then who asked, as "Applicant" (before: counted among the members, their
+  kills in the total). The moderator's form stays as it was, under the page.
+- **Leaving a clan** (approved by Jim on 2026-12-22, maintenance task 68; before: "Are you sure you want to withdraw from
+  your clan?" with No in the menu and Yes, then "You have withdrawn from your clan." on a page titled with the old clan).
+  The question that asks before anything that cannot be undone, with what will happen, read from the clan as it is: the
+  rank that is lost; who becomes leader, for the only leader; that the clan is deleted for good and what starting another
+  costs, for its last member. "Leave the Clan" and Cancel. Left: the lobby, "You Left Order of the Ember" over it with the
+  promotion's or deletion's line and "You have withdrawn from your clan."
+
 ### One template (Phase 5 task 15)
 
 `templates/resurrection.htm` is the game's only template (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). The 18 1.1.2 skins
@@ -2298,7 +2366,9 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   Game Settings' dangerous settings (its confirmation page, each change old to new). The player's own (maintenance task
   21): deleting one's character in Preferences (while `selfdelete` is on; the question says what is deleted and kept,
   as `HOST-GUIDE.md`, section 7 has it), and a clan leader's Remove From Clan (naming the member); since maintenance
-  task 22, a founder's Step down (the new rank, and whether another founder can make them founder again). A question
+  task 22, a founder's Step down (the new rank, and whether another founder can make them founder again); since
+  maintenance task 68, turning down an application and leaving a clan (before: leaving asked "Are you sure you want to
+  withdraw from your clan?" with No and Yes and nothing about what would happen). A question
   names every thing it acts on: the bulk question lists each module chosen (`ul.rz-module-mass-names` for Deactivate;
   one `section.rz-module-mass-item` a module, its name an `h3`, for Uninstall, each with its own losses). An action
   that can be set back asks nothing: a petition's Close (Set status opens it again), Moderation's Delete checked comments

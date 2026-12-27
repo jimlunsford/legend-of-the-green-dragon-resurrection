@@ -1,6 +1,6 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
-	require_once("lib/clan_authority.php");
+	require_once("lib/clan_view.php");
 	// The clan id comes from the URL: it must be a clan id, and every query binds it.
 	try {
 		$detail = \Resurrection\Http\Input::integer($_GET, 'detail', 0, 1);
@@ -8,6 +8,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 	$moderator = ($session['user']['superuser'] & SU_EDIT_COMMENTS) == SU_EDIT_COMMENTS;
 	$row1 = resurrection_clan_text_row($detail);
 	if ($row1 === null) resurrection_clan_refuse(404, 'No such clan.', ['Return to the clan list', 'clan.php?op=list']);
+	// One clan's page (maintenance task 68): its name for a title, the clans beside it, and the moderator's form under it.
+	resurrection_clan_way('clan.php?op=list', 'The Clans');
 	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
 		if (!$moderator) resurrection_clan_refuse(403, 'Only moderators may change clan details.', ['Return to the clan', 'clan.php?detail=' . $detail]);
 		try {
@@ -41,7 +43,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 				// Maintenance task 20: Block asks on a page from the server first, because the description is replaced
 				// and not kept; the answer carries the form's names and the same intent, issued again.
 				require_once("lib/admin_table.php");
-				if (!array_key_exists('confirmed', $_POST)) page_header("Clan Membership for %s <%s>", full_sanitize($row1['clanname']), full_sanitize($row1['clanshort']));
+				if (!array_key_exists('confirmed', $_POST)) page_header('%s', full_sanitize((string)$row1['clanname']));
 				$lines = [sprintf_translate('Its description is replaced by "%s" and is not kept: unblocking leaves it empty.', $blockdesc)];
 				if ($changed) $lines[] = sprintf_translate('The new names, %s <%s>, are saved with it.', $clanname, $clanshort);
 				resurrection_staff_question("clan.php?detail=$detail", "Clans", translate_inline("Block this clan's public description?"),
@@ -85,6 +87,46 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 			$row1 = resurrection_clan_text_row($detail) ?? $row1;
 		}
 	}
+	// Maintenance task 21: the title is text, escaped once by page_header() (lib/pageparts.php).
+	page_header('%s', full_sanitize((string)$row1['clanname']));
+	resurrection_clan_mark();
+	addnav("Clan Options");
+	//little hack with the hook...can't think of any other way
+	$ranks = array(CLAN_APPLICANT=>"`!Applicant`0",CLAN_MEMBER=>"`#Member`0",CLAN_OFFICER=>"`^Officer`0",CLAN_LEADER=>"`&Leader`0", CLAN_FOUNDER=>"`\$Founder");
+	$args = modulehook("clanranks", array("ranks"=>$ranks, "clanid"=>$detail));
+	$ranks = translate_inline($args['ranks']);
+	//end
+	$result = db_query("SELECT acctid,name,login,clanrank,clanjoindate,dragonkills,race FROM " . db_prefix("accounts") . " WHERE clanid=? ORDER BY clanrank DESC,clanjoindate", true, [$detail]);
+	$members = $asking = array();
+	$tot = 0;
+	while ($row=db_fetch_assoc($result)){
+		// Those who only asked are not its members, and their dragon kills are not the clan's (1.1.2 counted both).
+		if ($row['clanrank'] > CLAN_APPLICANT) { $members[] = $row; $tot += (int)$row['dragonkills']; }
+		else $asking[] = $row;
+	}
+	$short = trim(full_sanitize((string)$row1['clanshort']));
+	rawoutput('<p class="rz-lead">' . ($short === '' ? '' : '<b>' . resurrection_plain_text($short) . '</b>. ')
+		. resurrection_plain_text(resurrection_shop_format('%s, %s in all.', [resurrection_clan_members(count($members)), resurrection_clan_kills($tot)])) . '</p>');
+	if ((string)$row1['clandesc'] !== '') {
+		rawoutput('<div class="rz-clanword-text rz-clanown">' . resurrection_clan_written((string)$row1['clandesc']) . '</div>');
+	} else {
+		rawoutput('<p class="rz-clanown">' . resurrection_plain_text(translate_inline('They have written nothing about themselves yet.')) . '</p>');
+	}
+	// For a player in no clan, "Ask to Join" under its words, unless a module hides it from the applications.
+	if ((int)$session['user']['clanid'] === 0 && $members !== array()) {
+		$offered = false;
+		$heard = resurrection_village_heard(static function () use ($detail, &$offered): void { $offered = resurrection_clan_offered($detail); });
+		if ($heard !== '') rawoutput('<div class="rz-clanheard">' . $heard . '</div>');
+		if ($offered) rawoutput(resurrection_clan_ask($detail, (string)$row1['clanname'], resurrection_clan_apply_fields($ranks, [$detail])));
+	}
+	$person = static function (array $row, bool $asked) use ($ranks): string {
+		return resurrection_clan_person($row, [resurrection_clan_kills((int)$row['dragonkills']), resurrection_clan_since($row['clanjoindate'], $asked)],
+			resurrection_clan_rank($ranks, (int)$row['clanrank']));
+	};
+	$html = '';
+	foreach ($members as $row) $html .= $person($row, false);
+	foreach ($asking as $row) $html .= $person($row, true);
+	if ($html !== '') rawoutput('<ul class="rz-people rz-people-one">' . $html . '</ul>');
 	if ($moderator){
 		$url = "clan.php?detail=$detail";
 		rawoutput("<div id='hidearea' data-rz-reveal-area>");
@@ -117,48 +159,4 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		output_notl("`n");
 	}
 
-	$clandesc = nltoappon((string)$row1['clandesc']);
-	output_notl($clandesc);
-	if ($clandesc != "") output ("`n`n");
-	// Maintenance task 22: the short name as the title shows it, <Ember> (1.1.2 wrote "< Ember >" here). output() escapes
-	// the brackets once.
-	output("`0This is the current clan membership of %s <%s>:`n",$row1['clanname'],$row1['clanshort']);
-	// Maintenance task 21: the title is text, escaped once by page_header() (lib/pageparts.php), so the short name's
-	// brackets are written as they are; 1.1.2's "&lt;%s&gt;" showed as a literal "&lt;".
-	page_header("Clan Membership for %s <%s>", full_sanitize($row1['clanname']), full_sanitize($row1['clanshort']));
-	addnav("Clan Options");
-	$rank = translate_inline("Rank");
-	$name = translate_inline("Name");
-	$dk = translate_inline("Dragon Kills");
-	$jd = translate_inline("Join Date");
-	rawoutput("<table border='0' cellpadding='2' cellspacing='0'>");
-	rawoutput("<tr class='trhead'><td>$rank</td><td>$name</td><td>$dk</td><td>$jd</td></tr>");
-	$i=0;
-	$result = db_query("SELECT acctid,name,login,clanrank,clanjoindate,dragonkills FROM " . db_prefix("accounts") . " WHERE clanid=? ORDER BY clanrank DESC,clanjoindate", true, [$detail]);
-	$tot = 0;
-	//little hack with the hook...can't think of any other way
-	$ranks = array(CLAN_APPLICANT=>"`!Applicant`0",CLAN_MEMBER=>"`#Member`0",CLAN_OFFICER=>"`^Officer`0",CLAN_LEADER=>"`&Leader`0", CLAN_FOUNDER=>"`\$Founder");
-	$args = modulehook("clanranks", array("ranks"=>$ranks, "clanid"=>$detail));
-	$ranks = translate_inline($args['ranks']);
-	//end
-	while ($row=db_fetch_assoc($result)){
-		$i++;
-		$tot += $row['dragonkills'];
-		rawoutput("<tr class='".($i%2?"trlight":"trdark")."'>");
-		rawoutput("<td>");
-		output_notl($ranks[$row['clanrank']]); //translated earlier
-		rawoutput("</td><td>");
-		$link = "bio.php?char=".$row['acctid']."&ret=".urlencode($_SERVER['REQUEST_URI']);
-		rawoutput("<a href='$link'>");
-		addnav("", $link);
-		output_notl("`&%s`0", $row['name']);
-		rawoutput("</a>");
-		rawoutput("</td><td align='center'>");
-		output_notl("`\$%s`0", $row['dragonkills']);
-		rawoutput("</td><td>");
-		output_notl("`3%s`0", $row['clanjoindate']);
-		rawoutput("</td></tr>");
-	}
-	rawoutput("</table>");
-	output("`n`n`^This clan has a total of `\$%s`^ dragon kills.",$tot);
 ?>

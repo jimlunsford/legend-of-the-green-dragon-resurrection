@@ -11,15 +11,17 @@ require_once("lib/systemmail.php");
 require_once("lib/sanitize.php");
 require_once("lib/http.php");
 require_once("lib/villagenav.php");
+require_once("lib/clan_view.php");
 
 tlschema("clans");
 
 
-addnav("Village");
-villagenav();
+// The way out and every other link are each page's own (maintenance task 68, approved by Jim on 2026-12-22): the pages have no
+// menu of the game's, and a link a module adds keeps its place under its heading.
 addnav("Clan Options");
-addnav("C?List Clans","clan.php?op=list");
 addcommentary();
+// A form of these pages that was used, sent again, gets the page its first press gave (with 409), and does nothing more.
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') resurrection_fight_form_again();
 $gold = getsetting("goldtostartclan",10000);
 $gems = getsetting("gemstostartclan",15);
 $ranks = array(CLAN_APPLICANT=>"`!Applicant`0",CLAN_MEMBER=>"`#Member`0",CLAN_OFFICER=>"`^Officer`0",CLAN_LEADER=>"`&Leader`0", CLAN_FOUNDER=>"`\$Founder");
@@ -46,19 +48,4 @@ if ($detail>0){
 
 
 page_footer();
-
-function clanform(){
-	require_once("lib/clan_authority.php");
-	rawoutput("<form action='clan.php?op=new&apply=1' method='POST'>".resurrection_action_fields('clan-new', resurrection_clan_new_context()));
-	addnav("","clan.php?op=new&apply=1");
-	output("`b`cNew Clan Application Form`c`b");
-	output("Clan Name: ");
-	rawoutput("<input name='clanname' maxlength='50' value=\"".htmlentities((string)httppost('clanname'), ENT_COMPAT, getsetting("charset", "ISO-8859-1"))."\">");
-	output("`nShort Name: ");
-	rawoutput("<input name='clanshort' maxlength='5' size='5' value=\"".htmlentities((string)httppost('clanshort'), ENT_COMPAT, getsetting("charset", "ISO-8859-1"))."\">");
-	output("`nNote, color codes are permitted in neither clan names nor short names.");
-	output("The clan name is shown on player bios and on clan overview pages while the short name is displayed next to players' names in comment areas and such.`n");
-	$apply = translate_inline("Apply");
-	rawoutput("<input type='submit' class='button' value='$apply'></form>");
-}
 ?>

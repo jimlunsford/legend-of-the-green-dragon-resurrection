@@ -2424,6 +2424,74 @@ a.hotmotd { color: var(--accent); }
 }
 
 /*
+  The clans (Maintenance task 68, approved by Jim on 2026-12-22; lib/clan_view.php). A clan is a row with its short name in a
+  frame; a member's row is one across, with "Manage" opening its buttons without a script. The hall: today's word in a
+  framed box, the talk, the links, about the clan, then the story. Starting a clan: what it costs beside what you have.
+*/
+.rz-people-one { grid-template-columns: minmax(0, 1fr); }
+.rz-banner { flex: none; box-sizing: border-box; min-width: 64px; max-width: 96px; padding: 10px 4px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-badge); color: var(--health); font-size: 14px; font-weight: var(--weight-ui-bold); text-align: center; overflow-wrap: anywhere; }
+/* A clan's name beside its button on a phone too. */
+.rz-content .rz-who.rz-clanrow { gap: 8px; }
+.rz-clanrow > .rz-who-text { flex-basis: 80px; }
+.rz-clanheard { grid-column: 1 / -1; min-width: 0; list-style: none; overflow-wrap: anywhere; }
+.rz-clansaid { margin: 0 0 16px; overflow-wrap: anywhere; }
+.rz-clanstart { margin: 0 0 16px; }
+.rz-content .rz-clanstart .button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.rz-clanafter { margin-top: 12px; }
+.rz-content .rz-clanlinks { margin-bottom: 16px; }
+.rz-content .rz-clanpress > form { display: flex; margin: 0; }
+.rz-content .rz-clanpress .button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); margin: 0; padding: 0 12px; background: transparent; border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); font-family: var(--font-ui); font-size: 15px; font-weight: var(--weight-ui); }
+.rz-content .rz-clanpress .button:hover { border-color: var(--accent); color: var(--accent-hover); }
+.rz-content .rz-clanwait { margin-bottom: 20px; }
+.rz-clanword { margin: 0 0 20px; padding: 14px 16px; background: var(--raised); border-left: 3px solid var(--accent); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-content .rz-clanword h2, .rz-content .rz-clanabout h2 { margin: 0 0 4px; font-size: 18px; }
+.rz-clanword-text { overflow-wrap: anywhere; }
+.rz-clanword-by { margin: 6px 0 0; color: var(--muted); font-family: var(--font-ui); font-size: 14px; overflow-wrap: anywhere; }
+.rz-clanabout { margin: 0 0 16px; overflow-wrap: anywhere; }
+.rz-clanown { margin: 0 0 16px; overflow-wrap: anywhere; }
+.rz-clanown + form { margin: 0 0 16px; }
+.rz-clannews, .rz-clanchanged { margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--accent); border-radius: var(--radius-control); font-family: var(--font-ui); overflow-wrap: anywhere; }
+.rz-clanchanged { border-left-color: var(--damage); }
+.rz-content .rz-waiting { scroll-margin-top: 112px; }
+#rz-clan-why { scroll-margin-top: 112px; }
+/* A refused text opens with its box and label over its reason still in view. */
+.rz-content .rz-clanwords #rz-clan-why { scroll-margin-top: 184px; }
+/* The moderator's form keeps its fields and its link; they fit a phone, and the link is a thumb high. */
+.rz-content:has(> .rz-clan-mark) #hidearea input { max-width: 100%; box-sizing: border-box; white-space: normal; }
+.rz-content:has(> .rz-clan-mark) > a[data-rz-reveal] { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+.rz-manage { display: contents; }
+.rz-content .rz-manage > summary { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); margin: 0 0 0 auto; list-style: none; cursor: pointer; }
+.rz-manage > summary::-webkit-details-marker { display: none; }
+.rz-manage::details-content { flex: 1 1 100%; }
+.rz-manage > div { flex: 1 1 100%; padding-top: 10px; border-top: 1px solid var(--border); }
+.rz-content .rz-who > .rz-manage > div > form { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.rz-content .rz-who > form.rz-clandecide { display: flex; flex-wrap: wrap; gap: 8px; }
+.rz-content .rz-who .rz-managed .button, .rz-content .rz-who .rz-clandecide .button { margin: 0; }
+.rz-content .rz-stepdown { margin: 0 0 16px; }
+.rz-needs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 640px; margin: 0 0 18px; padding: 0; list-style: none; font-family: var(--font-ui); line-height: 1.4; }
+.rz-needs > li { padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--health); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-needs > li.rz-lacks { border-left-color: var(--damage); }
+.rz-needs b { display: block; font-size: 18px; }
+.rz-needs span { display: block; color: var(--muted); font-size: 15px; }
+.rz-clanwords textarea, .rz-founding input { box-sizing: border-box; width: 100%; margin: 0; }
+.rz-founding .rz-daybar, .rz-clanwords .rz-daybar { margin-top: 4px; }
+.rz-founding > .rz-help { margin-bottom: 12px; }
+/* A clan's page keeps a short picture, so that today's word and the talk's box are on the first screen. */
+.rz-main-player:has(.rz-clan-mark) > .rz-scene, .rz-content:has(> .rz-clan-mark) > .rz-scene { height: var(--scene-height-fight); }
+.rz-main-player:has(.rz-clan-mark) > .rz-scene .rz-scene-img { object-position: center 62%; }
+/* A low window: a short picture, and none over the hall's words, today's word closed up, so that the talk's box is on the
+   first screen. */
+@media (min-width: 601px) and (max-height: 700px) {
+  .rz-main-player:has(.rz-clan-mark) > .rz-scene, .rz-content:has(> .rz-clan-mark) > .rz-scene { height: var(--scene-height-fight-phone); }
+  .rz-main-player:has(.rz-clan-hall) > .rz-scene, .rz-content:has(> .rz-clan-hall) > .rz-scene { display: none; }
+  .rz-main-player:has(.rz-clan-hall) > .rz-scene ~ .rz-content { border-top: 1px solid var(--border); border-radius: var(--radius-panel); }
+  .rz-clanword { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; margin-bottom: 14px; padding: 10px 14px; }
+  .rz-clanword-text { grid-column: 1 / -1; }
+  .rz-content .rz-clanword h2 { grid-area: 1 / 1; margin-bottom: 2px; }
+  .rz-clanword-by { grid-area: 1 / 2; align-self: center; margin: 0; }
+}
+
+/*
   Below --breakpoint-stack (900px) each column takes the full width, in the phone's order (Phase 5 task 8): the page's
   content first, then its navs, then the character panel. On a signed-in player's page (Maintenance task 47) the navs
   are inside the main part, before the story, in the source's own order. Elsewhere (signed out) the order is CSS only:
@@ -2468,6 +2536,11 @@ a.hotmotd { color: var(--accent); }
 
 /* Below --breakpoint-phone (600px): phone spacing and type, and the phone chrome (task 8). */
 @media (max-width: 600px) {
+  /* The clans (Maintenance task 68): a short picture, today's word closed up, the gold buttons across. */
+  .rz-main-player:has(.rz-clan-mark) > .rz-scene, .rz-content:has(> .rz-clan-mark) > .rz-scene { height: var(--scene-height-fight-phone); }
+  .rz-clanword { margin-bottom: 14px; padding: 10px 14px; }
+  .rz-content .rz-clanword h2 { margin-bottom: 2px; }
+  .rz-content .rz-clanpress > form, .rz-content .rz-clanpress .button, .rz-content .rz-clanstart .button { width: 100%; }
   /* The pages of the Green Dragon (Maintenance task 63): after a loss her picture is the strip, so the gold button shows. */
   .rz-main-player:has(.rz-battle > .rz-answer-lost):not(.rz-main-fight) > .rz-scene { height: var(--scene-height-fight-phone); }
   .rz-main-player:has(.rz-battle > .rz-answer-lost):not(.rz-main-fight) > .rz-content { padding-top: 8px; }

@@ -105,12 +105,13 @@ class TextLettersHttpTests(unittest.TestCase):
         edit = 'clan.php?op=motd'
         body = self.show(officer, edit)
         typed = {'clanmotd': 'MoTD: ' + MOTTO, 'clandesc': 'Description: ' + MOTTO, 'customsay': 'whispers'}
-        answer = self.page(officer.request(edit, {**self.fields(body, edit), **typed}), 200)
-        for line in ('Updating MoTD', 'Updating description', 'MoTD: ' + SHOWN, 'Description: ' + SHOWN):
-            self.assertIn(line, said(answer))
+        # Maintenance task 68: the form's address ends in the reason's id, and the page's two texts stand in the boxes only.
+        form = re.search(r'<form method="POST" class="rz-paperform rz-clanwords" action="clan\.php\?op=motd#rz-clan-why">(.*?)</form>', body, re.S)[1]
+        answer = self.page(officer.request(edit, {**dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', form)), **typed}), 200)
+        self.assertIn("The clan's words are saved.", said(answer))
         self.assertEqual([typed], self.query('SELECT clanmotd,clandesc,customsay FROM clans WHERE clanid=?', [clan]))
         self.village(officer)
-        for client, address, lines in ((officer, edit, ('MoTD: ', 'Description: ')), (officer, 'clan.php', ('MoTD: ', 'Description: ')),
+        for client, address, lines in ((officer, edit, ()), (officer, 'clan.php', ('MoTD: ', 'Description: ')),
                                        (member, 'clan.php', ('MoTD: ', 'Description: ')), (member, f'clan.php?detail={clan}', ('Description: ',)),
                                        (visitor, f'clan.php?detail={clan}', ('Description: ',))):
             with self.subTest(address, who=client.acctid):
