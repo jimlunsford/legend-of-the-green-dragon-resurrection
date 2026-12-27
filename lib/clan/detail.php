@@ -117,7 +117,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		$offered = false;
 		$heard = resurrection_village_heard(static function () use ($detail, &$offered): void { $offered = resurrection_clan_offered($detail); });
 		if ($heard !== '') rawoutput('<div class="rz-clanheard">' . $heard . '</div>');
-		if ($offered) rawoutput(resurrection_clan_ask($detail, (string)$row1['clanname'], resurrection_clan_apply_fields($ranks, [$detail])));
+		if ($offered) rawoutput(resurrection_clan_ask($detail, (string)$row1['clanname'], resurrection_clan_apply_fields([$detail])));
 	}
 	$person = static function (array $row, bool $asked) use ($ranks): string {
 		return resurrection_clan_person($row, [resurrection_clan_kills((int)$row['dragonkills']), resurrection_clan_since($row['clanjoindate'], $asked)],

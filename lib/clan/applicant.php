@@ -13,7 +13,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 			resurrection_clan_fields();
 			$actor = resurrection_clan_account((int)$session['user']['acctid']);
 			if ($actor === null) throw new DomainException('Applicant unavailable.');
-			resurrection_consume_action('clan-unapply', resurrection_clan_context($ranks, $actor), true);
+			resurrection_consume_action('clan-unapply', resurrection_clan_applicant_context($actor), true);
 			resurrection_clan_mutation(function () use ($apply_subj) {
 				global $session;
 				if ((int)$session['user']['clanid'] < 1 || (int)$session['user']['clanrank'] !== CLAN_APPLICANT) throw new DomainException('No application.');
@@ -31,11 +31,11 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 			resurrection_shop_words("She reaches into her desk, withdraws your application, and tears it up.  \"`5You wouldn't have been happy there anyhow, I don't think,`7\" as she tosses the shreds in her trash can."),
 		]);
 		$claninfo = array();
-		resurrection_clan_lobby($ranks, $claninfo);
+		resurrection_clan_lobby($claninfo);
 	}else{
 		page_header("Clan Halls");
 		resurrection_clan_way(null);
 		resurrection_clan_mark();
-		resurrection_clan_lobby($ranks, $claninfo);
+		resurrection_clan_lobby($claninfo);
 	}
 ?>

@@ -161,27 +161,32 @@ and installed off by default, and certified in the supported bundled scope:
 - **Replies and deleting.** One level deep, oldest first, at most 50, the 51st refused; a notice deleted takes its
   replies: `testRepliesOneLevelDeepFiftyAtMostOldestFirst`. Someone else's or one not there is refused and changes
   nothing: `testDeletingSomeoneElsesOrOneNotThereIsRefusedAndChangesNothing`; a replayed POST is 409 on the game's
-  pages (`test_criersboard_http.py`).
-- **Pages.** Recent and a player's notices newest first, 25 to a page, Older and Newer:
+  pages, and since maintenance task 69 Take Down asks first on a page from the server (`test_criersboard_http.py`).
+- **Pages.** Since maintenance task 69 the four tabs, Everyone, Following, Replies and Yours, and a player's notices,
+  newest first, 25 to a page, Older and Newer:
   `testRecentAndAPlayersNoticesNewestFirstTwentyFiveToAPage`; the bio page's foot, and since maintenance task 57 Follow and Block among
   its buttons (`test_player_pages_http.py`), for a signed-in player only:
   `testTheBioFootIsShownToASignedInPlayerOnly`; the village's Info link and the board's scene
   (maintenance task 44): `testTheVillageLinkAndTheScene` and the HTTP test, with no inline style or script.
 - **Follows** (maintenance task 40). One-way and at once, at most 500, nobody told; oneself, a player not there or
   locked, and the 501st refused with nothing changed: `testFollowAndUnfollowAreAtOnceAndEachRefusalChangesNothing`. The
-  Following page and Players you follow, the signed-in player's own rows whatever the request carries:
+  Following tab and Players You Follow, the signed-in player's own rows whatever the request carries:
   `testTheFollowingPageItsOrderItsPagesAndItsTwoEmptyLines`. Nobody else sees who follows whom, the staff's account
   editor included: `testNobodyElseEverSeesWhoFollowsWhom`. The bio's two counts, locked accounts left out:
   `testTheCountsLeaveOutLockedAccountsAndALockedPlayersBioOffersOnlyUnfollow`. The way back, a foreign value ignored, and
   a replayed POST 409: `test_criersboard_http.py`.
-- **New replies** (maintenance task 40). Said on the board until the page of them is opened, never for one's own or a
-  locked player's: `testNewRepliesAreSaidUntilThePageIsOpened`. A name's markup escaped on each new page:
+- **New replies** (maintenance task 40). Counted on the Replies tab, since maintenance task 69, until it is opened, never
+  one's own, a locked player's or a blocked one's, and never in the kept page: `testNewRepliesAreSaidUntilThePageIsOpened`. A name's markup escaped on each new page:
   `testANameIsEscapedOnEachNewPage`.
 - **Report** (maintenance task 41). One report a player an item, with a reason of up to 100 characters, 20 open at
   most; one's own, one not on the board, one reported already and a reason that cannot be read refused with nothing
   changed: `testReportOnceAnItemAndEachRefusalChangesNothing`, `testReportIsOnEveryRowOfAnotherPlayerAndSaysReportedOnceDone`.
   It asks first, and the page the game keeps never tells where it was made:
   `test_criersboard_http.py::test_report_asks_first_and_keeps_nothing_of_where_it_was_made`.
+- **What the kept page and the allowed links tell** (maintenance task 69). On each page and press, those of a player who
+  follows or blocks somebody are those of one who does not, less tokens, counters and times; on Following the random words
+  its names lead by follow what it lists, and name nobody:
+  `test_criersboard_http.py::test_the_kept_page_and_links_tell_nobody_whom_a_player_follows_or_blocks`.
 - **Block** (maintenance task 41). At once, at most 500, the follows both ways gone with it, nobody told:
   `testBlockAndUnblockAreAtOnceTakeTheFollowsAndEachRefusalChangesNothing`. Every query a player's page makes leaves out
   the other player, each way: `testABlockHidesEachPlayerFromTheOtherInEveryQuery`. What a blocked player gets is word for
@@ -791,3 +796,12 @@ unchanged; acceptance is CI on the branch's pull request.
 Thornquill's Gallery, still 1.1 (no release has it), gets its new pages: `bioactions` takes the place of `biotop`, and its
 purchases take what their page showed. No setting, table or preference changes. Its certification above and its counts are
 unchanged. Record: `MAINT67-20261227.md`; acceptance is CI on the branch's pull request.
+
+## Maintenance task 69: The Crier's Board, redrawn, 2026-12-27
+
+The Crier's Board stays 1.0 (no release has it). Its players' pages are redrawn: four tabs, each notice with its replies and
+its buttons, a press that follows, Take Down asked on a page from the server, a refused box kept with what was typed, and no
+menu; a line break typed becomes a space. Its hooks, settings, tables and every rule and number are unchanged, and it is
+certified again as it was (its section above). The counts are unchanged: 29 PASS, 0 PASS WITH DOCUMENTED LIMITATION,
+0 BLOCKED, lifecycle 29 PASS. Record: `MAINT69-20261227.md`; acceptance is CI on the group's pull request (all 21 Modern
+core jobs and Baseline integrity).

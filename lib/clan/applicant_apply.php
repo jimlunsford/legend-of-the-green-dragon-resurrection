@@ -16,7 +16,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 			if ($actor === null || !in_array($to, $listed, true)) resurrection_refuse_action(409, 'Expired or repeated action.');
 			try {
 				resurrection_clan_fields();
-				resurrection_consume_action('clan-apply', resurrection_clan_apply_context($ranks, $actor, $listed), true);
+				resurrection_consume_action('clan-apply', resurrection_clan_apply_context($actor, $listed), true);
 				resurrection_clan_mutation(function () use ($to, $apply_subj) {
 					global $session;
 					db_query("SELECT clanid FROM " . db_prefix("clans") . " WHERE clanid=? FOR UPDATE", true, [$to]);
@@ -53,7 +53,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 			]);
 			$actor = resurrection_clan_account((int)$session['user']['acctid']);
 			rawoutput(resurrection_clan_links([['clan.php?op=waiting', translate_inline('The Waiting Area')], ['clan.php?op=list', translate_inline('The Clans')]],
-				'rz-also rz-clanlinks', $actor === null ? '' : resurrection_clan_take_back($ranks, $actor)));
+				'rz-also rz-clanlinks', $actor === null ? '' : resurrection_clan_take_back($actor)));
 			rawoutput('<p class="rz-hint rz-clanwait">' . resurrection_plain_text(resurrection_shop_format('An officer of %s says yes or no. You get a letter.', [full_sanitize($name)])) . '</p>');
 			// The story of the application form, whole, as the form's two pages told it.
 			rawoutput(resurrection_dead_story([
@@ -67,6 +67,6 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 			page_header("Clan Halls");
 			resurrection_clan_way(null);
 			resurrection_clan_mark();
-			resurrection_clan_lobby($ranks, $claninfo);
+			resurrection_clan_lobby($claninfo);
 		}
 ?>

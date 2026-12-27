@@ -34,6 +34,7 @@ function NAME_dohook($hook,$args){
 	if ($hook==='clan-enter' && NAME_does('enter')) { output('`2The fixture speaks in the lobby.`0`n'); addnav('Fixture Desk','runmodule.php?module=NAME'); }
 	if ($hook==='clanhall' && NAME_does('hall')) { output('`2The fixture speaks in the hall.`0`n'); addnav('Fixture Trophies','runmodule.php?module=NAME'); }
 	if ($hook==='clanranks' && NAME_does('ranks')) { $args['ranks'][CLAN_MEMBER]='`%Sworn`0'; $args['ranks'][CLAN_OFFICER]='`$Warden`0'; $args['ranks'][CLAN_LEADER]='`@Ealdor'; }
+	if ($hook==='clanranks' && NAME_does('ownrank') && (int)$args['clanid']===(int)getsetting('fixture_clan_own', '0')) $args['ranks'][25]='`&Steward`0';
 	if ($hook==='clan-applymember' && NAME_does('hides') && $args['clanname']===getsetting('fixture_clan_hidden','')) { output('`2%s wants no one new.`0`n', $args['clanname']); $args['handled']=true; }
 	if ($hook==='process-createclan' && NAME_does('blocks')) { $args['blocked']=true; $args['blockmsg']='`4The fixture refuses that name.`0'; }
 	if ($hook==='clan-setrank' && NAME_does('takes')) $args['handled']=true;
@@ -66,6 +67,7 @@ TOOK = ["You tell Karissa that you're no longer interested in joining %s.",
         'She reaches into her desk, withdraws your application, and tears it up. "You wouldn\'t have been happy there anyhow, I don\'t think," as she tosses the shreds in her trash can.']
 APPLY_SUBJECT = '`@Clan App: `&%s`0'
 WITHDRAW_SUBJECT = '`$Clan Withdraw: `&%s`0'
+GONE_LETTER = ['The Clan Is Gone', 'The last member of %s has left, and the clan is gone. You can ask another clan, or start your own.']
 ACCEPTED_LETTER = ["You're In", "%s has let you into %s. Your clan's hall is open to you."]
 TURNED_LETTER = ['Not This Time', '%s looked at your application to %s and said no. You can ask another clan, or start your own.']
 OUT_LETTER = ['Out of the Clan', '%s has taken you out of %s. To come back you have to ask again.']
@@ -248,7 +250,7 @@ class ClanPagesHttpTests(unittest.TestCase):
         self.kept_rows = self.query('SELECT * FROM clans')
         self.query('DELETE FROM clans')
         for name, value in (('allowclans', 1), ('goldtostartclan', 10000), ('gemstostartclan', 15), ('villagename', 'Degolburg'), ('villagechance', 0),
-                            ('LOGINTIMEOUT', 900), ('clanregistrar', '`%Karissa'), ('fixture_clan_does', ''), ('fixture_clan_hidden', '')):
+                            ('LOGINTIMEOUT', 900), ('clanregistrar', '`%Karissa'), ('fixture_clan_does', ''), ('fixture_clan_hidden', ''), ('fixture_clan_own', '0')):
             self.setting(name, value)
 
     def tearDown(self):
@@ -550,6 +552,57 @@ class ClanPagesHttpTests(unittest.TestCase):
         before = self.state()
         self.allow(me.acctid, request[0])
         self.assertEqual(409, me.request(*request)[0])
+        self.assertEqual(before, self.state())
+
+    def test_a_clans_own_rank_number_refuses_nobody_who_asks_or_takes_it_back(self):
+        """Maintenance task 69: a host's module gives one clan a rank of its own (clanranks gets the clan's id), so each
+        press below is drawn with one clan's rank numbers and checked with another's."""
+        ember = self.clan()
+        watch = self.clan('The Long Watch', 'WATCH')
+        self.mate('OwnOne', ember, LEADER)
+        self.mate('OwnTwo', watch, LEADER)
+        me = self.hero('OwnMe')
+        self.setting('fixture_clan_does', 'ownrank')
+        self.setting('fixture_clan_own', ember)
+
+        def asks(body, clan):
+            request = self.form(body, f'clan.php?op=apply&to={clan}')
+            body = self.post(me, request, title='Clan Halls')
+            self.assertEqual((clan, APPLICANT), self.clanstate(me.acctid))
+            self.assertEqual('You Asked to Join', answer(body)[0])
+            return body
+
+        def takes_back(body):
+            request = self.form(body, 'clan.php?op=withdraw')
+            body = self.post(me, request, title='Clan Halls')
+            self.assertEqual((0, APPLICANT), self.clanstate(me.acctid))
+            self.assertEqual('You Took It Back', answer(body)[0])
+            return body
+
+        # Ask to Join on that clan's page: drawn with its numbers, checked with those of no clan.
+        body = asks(self.get(me, f'clan.php?detail={ember}', 'Order of the Ember'), ember)
+        # Take It Back on "You Asked to Join": drawn with no clan's numbers, checked with that clan's.
+        body = takes_back(body)
+        # Ask to Join on "You Took It Back": drawn with that clan's numbers, checked with those of no clan.
+        body = asks(body, ember)
+        # Ask to Join on "You Left": the lobby is drawn with the left clan's numbers.
+        self.put(me.acctid, clanrank=MEMBER)
+        lines, answered = self.ask_to_leave(me)
+        body = self.left(me, answered, ['You have withdrawn from your clan.'])
+        asks(body, watch)
+        # A form the player's clan has changed under is still refused, and so is one used.
+        take = self.form(self.get(me, 'clan.php', 'Clan Halls'), 'clan.php?op=withdraw')
+        self.put(me.acctid, clanid=ember)
+        before = self.state()
+        self.allow(me.acctid, take[0])
+        self.assertEqual(409, me.request(*take)[0])
+        self.assertEqual(before, self.state())
+        self.put(me.acctid, clanid=watch)
+        take = self.form(self.get(me, 'clan.php', 'Clan Halls'), 'clan.php?op=withdraw')
+        self.post(me, take)
+        before = self.state()
+        self.allow(me.acctid, take[0])
+        self.assertEqual(409, me.request(*take)[0])
         self.assertEqual(before, self.state())
 
     # Starting a clan ------------------------------------------------------------------------------------------------
@@ -1196,6 +1249,39 @@ class ClanPagesHttpTests(unittest.TestCase):
         clan = self.clan()
         self.put(me.acctid, clanid=clan, clanrank=FOUNDER)
         self.assertEqual('Starting another clan costs nothing.', self.ask_to_leave(me)[0][2])
+
+    def test_the_last_member_leaving_writes_to_each_who_had_asked(self):
+        """Maintenance task 69: with the clan gone, each who had asked to join it hears of it, once, in the same transaction."""
+        clan = self.clan()
+        watch = self.clan('The Long Watch', 'WATCH')
+        asked = [self.mate('GoneOne', clan, APPLICANT), self.mate('GoneTwo', clan, APPLICANT)]
+        others = [self.mate('GoneElse', watch, APPLICANT), self.mate('GoneLead', watch, LEADER), self.mate('GoneNone', 0, APPLICANT)]
+        me = self.hero('GoneMe', clan, FOUNDER)
+        lines, answered = self.ask_to_leave(me)
+        # A letter that cannot be written undoes the leaving.
+        before = self.state()
+        self.query('ALTER TABLE mail ADD fixture_gone INT NOT NULL')
+        try:
+            self.allow(me.acctid, answered[0])
+            self.assertEqual(500, me.request(*answered)[0])
+        finally:
+            self.query('ALTER TABLE mail DROP fixture_gone')
+        self.assertEqual(before, self.state())
+        self.assertRegex(self.error_log.read_text(), r'\A\[[^\]]+\] Resurrection: clan\.php failed: RuntimeException at lib/dbwrapper_pdo\.php:\d+\n\Z')
+        self.error_log.write_text('')
+        self.query('UPDATE accounts SET restorepage=? WHERE acctid=?', ['clan.php', me.acctid])
+        lines, answered = self.ask_to_leave(me)
+        self.left(me, answered, ['As you were the last member of this clan, it has been deleted.', 'You have withdrawn from your clan.'])
+        letter = ([GONE_LETTER[0]], [GONE_LETTER[1], 'Order of the Ember'])
+        for who in asked:
+            self.assertEqual([letter], self.letters(who))
+            self.assertEqual((0, APPLICANT), self.clanstate(who))
+        for who in (*others, me.acctid):
+            self.assertEqual([], self.letters(who))
+        # The answer sent again: refused, and no second letter.
+        self.allow(me.acctid, answered[0])
+        self.assertEqual(409, me.request(*answered)[0])
+        self.assertEqual([letter], self.letters(asked[0]))
 
     def test_leaving_when_the_clan_changed_since_the_question(self):
         clan = self.clan()

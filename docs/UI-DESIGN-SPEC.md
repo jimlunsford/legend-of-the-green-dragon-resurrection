@@ -692,7 +692,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
     not begin with it. What a module prints in `biostat` stands under them.
   - **"Recent Accomplishments (and Defeats) of Page Maren"**, a heading, then a row each (`ol.rz-lately`), the day once, at the left
     (over it on a phone), "Today" and "Yesterday" by their names; with none, "Nothing yet."
-  - **The Crier's Board**: its heading, the counts, the notices, as before.
+  - **The Crier's Board**: its heading, the counts and its ten notices as the board's rows, without Reply and Follow, then
+    the way to all of them (approved by Jim on 2026-12-22, maintenance task 69; before: the chat's rows with Report, and
+    Delete only on a line staff had removed).
   - The menu has only "Edit User" for staff; without it there is no menu (approved by Jim on 2026-12-22, maintenance task 67;
     before: the gallery's "Edit your motto and links" too).
 - **Playing Now** (maintenance task 47), on every signed-out page: the names are in `--text` with their own codes (approved by Jim on
@@ -1250,8 +1252,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   (approved by Jim on 2026-12-22, maintenance task 55; before: a page that does not exist was the same label as a `<span>`
   with `aria-disabled="true"`, `--muted` with a `--border` outline, and Older led to an empty page when a talk had exactly
   one page of comments). The row is a `<nav>` named "Comment pages", 8px under the box (before: 12px). None is
-  primary (Send is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged, and so is the
-  Crier's Board's.
+  primary (Send is the page's primary). Mail's and the admin pagers (`rz-pager` elsewhere) are unchanged. The Crier's Board's,
+  since maintenance task 69, shows Older and Newer only where they lead somewhere (before: the other one greyed).
 - **A place to talk** (approved by Jim on 2026-12-22, maintenance task 55; before: the place's story, then the talk under it).
   `resurrection_talk_place()` in `lib/commentary.php`, for a page whose talk is what a player comes for: a heading
   (`h2.rz-talkplace-head`), the talk, and a short line right under the box, over the pager (`.rz-hint`, `--muted`). The page's
@@ -2033,7 +2035,59 @@ query, so the template writes the two breakpoints as literals equal to these tok
   The question that asks before anything that cannot be undone, with what will happen, read from the clan as it is: the
   rank that is lost; who becomes leader, for the only leader; that the clan is deleted for good and what starting another
   costs, for its last member. "Leave the Clan" and Cancel. Left: the lobby, "You Left Order of the Ember" over it with the
-  promotion's or deletion's line and "You have withdrawn from your clan."
+  promotion's or deletion's line and "You have withdrawn from your clan." Those who had asked to join a clan that goes with
+  its last member get a letter, "The Clan Is Gone" (maintenance task 69; before: nothing).
+- **The Crier's Board** (approved by Jim on 2026-12-22, maintenance task 69; `modules/criersboard.php`; before: the title
+  again under the title, Barnaby's story over a one-line box, "Recent" and "Your notices" one under the other, and Read the
+  board again, Following, Replies to your notices, Blocked players and the village in a menu).
+  - **The board**: "The Crier's Board", the village beside it (the Shades for the dead) and no menu. The box first, "Pin a
+    Notice", two lines, "280 letters at most" and "Post" in gold (before: one line, "Pin a notice (280 characters)"); below
+    the level, today's line in its place. Then four tabs (`nav.rz-boardtabs`), "Everyone", "Following", "Replies" and
+    "Yours", the open one in `--accent` and marked `aria-current` (before: links in the menu; Your notices under Recent on
+    the front page, now at its own address, `op=yours`). "Replies" carries how many replies by others are new, in the
+    circle Mail has (`.rz-badge`), none at none (before: a button, "New replies to your notices"). Then the notices,
+    newest first, 25 to a page, and Older and Newer only where they lead; on Everyone, Barnaby's story whole after them
+    (before: over the box), in `--text`, his name in its color. At the foot of each tab "Players You Blocked", a quiet link,
+    then the line about Bonumark Stream. With none, today's line for each tab. The picture is the board's scene, the
+    player's height, and none in a window wider than 600 and no taller than 700, so that the box, the tabs and the first
+    notice are on the first screen at 390 by 844 and 1280 by 650.
+  - **A notice** (`li.rz-notice`): the chat's row (portrait, name, clan, time, words), its replies set in behind a line
+    (`ul.rz-replies`), each with its author's name, the time and the words, and then its buttons, none of them gold: "Reply",
+    "Follow", "Report"; on one's own, "Reply", "Take Down" (before: a link to a box always shown, "Report" and "Delete"; no
+    Follow on the board). A reply's "Report" or "Take Down" is a quiet button at the end of its first line, 44px at 600 wide
+    and below. One reported shows "Reported" in the button's place; one staff removed, today's line with "Take Down".
+  - **Reply** is closed until used (a `<details>` part, no script needed): its box under the notice's buttons, with "Send".
+    Below the level there is none; a notice with 50 replies has none, and "This notice has 50 replies, the most it can
+    hold."
+  - **Follow** is the press itself, and always says "Follow", its fields and address the same, whether or not the player
+    follows the author. The page comes back with a line over it that only the player sees: "You now follow Page Maren.", or
+    "You already follow Page Maren." with "Unfollow" beside it. On Following there is no Follow: the list under it has
+    "Unfollow". Replies lists only the player's own notices, so none there has Follow.
+  - **Pinned**: Everyone, Barnaby's line with a green edge (the done note). A reply comes back to its tab, at the page its
+    notice stands on, opened at the new reply with Barnaby's line there (before: the tab's first page); where the notice no
+    longer stands on that tab, Everyone's.
+  - **Refused** for what was typed, or by the limit (429, `Retry-After`, "Breathe, friend"): the same page at the same
+    status, what was typed still in its box and why under it, opened there (the form's address ends in an id that only an
+    answered page has, `rz-board-answer`, the same for every notice). Where the box cannot stand any more (the notice gone
+    or full, or below the level), the small page with what was typed to copy, as before. A line break typed becomes a space
+    before anything is counted (before: refused); every other control character is refused as before.
+  - **Take Down** asks first: "Take down your notice?" or "Take down your reply?", its words, how many replies by others
+    and by the player go with it (nothing at none), "Take It Down" and "Cancel". Then Barnaby's line where the press was, on
+    Everyone, Replies or Yours; from Following and a player's page, on Everyone, and nothing says where the player was
+    (before: "Delete", with no question).
+  - **Report** (before: "Report this notice?", "Send the report" and "Cancel" under the board's title): "Report a Notice" or
+    "Report a Reply", "The Board" beside it and no picture; the words and who wrote them (`.rz-reported`), "What is wrong
+    with it?" with "You can leave this empty. 100 letters at most." under its box, "Staff read every report, and see who
+    sent it. The player is not told, and the line stays on the board until staff decide.", "Report It" in gold and "Never
+    mind". A refused reason comes back in its box with why. Sent: "Reported. Staff will look at it." on Everyone.
+  - **Following**: the notices, then "Players You Follow", a row each (`lib/player_row.php`'s): portrait, name,
+    "Unfollow"; with nobody followed, Barnaby's words. **Players You Blocked** ("The Board" beside it, no picture): the same
+    rows with "Unblock". Both private, and a name on a private row leads to the player's page by a word only the session
+    reads; one blocked has no link (before: "Players you follow" and "Blocked players", plain lists).
+  - **All of one player's notices**: "Notices Pinned by Page Maren", "Their Page" beside it (before: "Return to the bio"
+    and the village in a menu); Follow or Unfollow and Block as before; the notices to read, with "Report".
+  - **Leaving** goes straight to the village, with "Behind you, Barnaby starts reading the board aloud to a pigeon." over the
+    map once (before: a page saying it, then the village).
 
 ### One template (Phase 5 task 15)
 
@@ -2368,7 +2422,8 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   as `HOST-GUIDE.md`, section 7 has it), and a clan leader's Remove From Clan (naming the member); since maintenance
   task 22, a founder's Step down (the new rank, and whether another founder can make them founder again); since
   maintenance task 68, turning down an application and leaving a clan (before: leaving asked "Are you sure you want to
-  withdraw from your clan?" with No and Yes and nothing about what would happen). A question
+  withdraw from your clan?" with No and Yes and nothing about what would happen); since maintenance task 69 (approved by
+  Jim on 2026-12-22), Take Down on the Crier's Board (before: Delete asked nothing). A question
   names every thing it acts on: the bulk question lists each module chosen (`ul.rz-module-mass-names` for Deactivate;
   one `section.rz-module-mass-item` a module, its name an `h3`, for Uninstall, each with its own losses). An action
   that can be set back asks nothing: a petition's Close (Set status opens it again), Moderation's Delete checked comments

@@ -40,7 +40,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 			if (empty($asked['handled'])) $asks[$at] = (int)$row['clanid'];
 		}
 	}
-	$fields = resurrection_clan_apply_fields($ranks, array_values($asks));
+	$fields = resurrection_clan_apply_fields(array_values($asks));
 	$figures = resurrection_clan_figures();
 	resurrection_clan_mark();
 	if ($clans !== array()){

@@ -71,6 +71,17 @@ function resurrection_clan_leaving_context(array $ranks, array $actor, array $le
 }
 
 /**
+ * What asking to join a clan and taking it back are bound to (maintenance task 69): the player as they are, and no clan's
+ * rank numbers. A host's module may give one clan a rank of its own (clanranks gets the clan's id), so a form drawn with one
+ * clan's numbers was refused by another's; neither press gives anyone a rank.
+ *
+ * @param array{acctid:int,clanid:int,clanrank:int} $actor
+ */
+function resurrection_clan_applicant_context(array $actor): string {
+    return hash('sha256', json_encode([$actor['acctid'], $actor['clanid'], $actor['clanrank']], JSON_THROW_ON_ERROR));
+}
+
+/**
  * @param array<int|string, mixed> $ranks
  * @param array<string, mixed> ...$rows
  */

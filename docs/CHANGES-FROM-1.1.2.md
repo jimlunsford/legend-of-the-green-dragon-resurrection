@@ -2358,3 +2358,48 @@ table heads, "Operations", "Promote", "Demote", "This clan has a total of ... dr
 membership of ...:", "MoTD: (4096 chars)", "Description: (4096 chars)", "Custom Talk Line ...", "Updating MoTD",
 "Updating description", "Updating custom say line", "Withdraw your application to ...?", "Withdraw Application", "Yes",
 "No" and the menu's names.
+
+### Maintenance task 69: The Crier's Board
+
+The board's player pages (`modules/criersboard.php`, Resurrection's own module; 1.1.2 had none), the bio page's foot, and two
+things of the clans, against 1.1.2 (`docs/history/maintenance/MAINT69-20261227.md`). The level, the dragon kill, the length,
+the colors, the word filter, the limit, the numbers of replies, follows, blocks and reports, what each press writes and the
+staff's pages are unchanged. The version stays `1.2.0-dev` and the module's `1.0`, which no release has. No setting, table,
+hook, upgrade step or module. A host with a translation of its own has new texts to translate, in `module-criersboard` (the
+titles, buttons, labels, questions and answers named below; the board's story, Barnaby's lines and the other words keep the
+text they had) and in `clans` (the fourth letter).
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The board's pages | None | A menu of the game's on each page: "Read the board again", "Following", "Replies to your notices", "Blocked players", the way back | No menu: the way out beside the title, the rest in the page; a module's links keep their menu | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| The board | None | The title twice, the story, the box "Pin a notice (280 characters)", then "Recent" and "Your notices" on one page | "Pin a Notice", "280 letters at most" and "Post" first; four tabs, "Everyone", "Following", "Replies" and "Yours"; 25 notices to a page; Barnaby's story whole after Everyone's; "Players You Blocked" and the Bonumark Stream line at the foot | Jim's decision of 2026-12-22 | `test_criersboard_http.py`, `tests/browser/board.py` |
+| The player's own notices | None | Under "Recent", paged by a second page number | The "Yours" tab, `op=yours` | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| New replies | None | "New replies to your notices" and its button | A count beside "Replies" in the gold circle Mail has, by the same rule; none at none | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| Older and Newer | None | Both shown, one greyed where it leads nowhere | Only where they lead somewhere | Nothing is shown greyed | `test_criersboard_http.py` |
+| A notice | None | The chat's row, its replies under it, "Delete" or "Report", "Follow" or "Unfollow", a reply box open under each | The row, its replies set in behind a line with name and time, then "Reply", "Follow" and "Report", or "Reply" and "Take Down"; "Reply" opens its box with "Send"; none under the level or at 50 replies, with why | Jim's decision of 2026-12-22 | `test_criersboard_http.py`, `tests/browser/board.py` |
+| "Follow" on a notice | None | "Follow" or "Unfollow" by whether the player follows them | Always "Follow", the same fields and address; the answer over the page is "You now follow %s." or "You already follow %s." with "Unfollow", private | What a button says must not tell who is followed | `test_criersboard_http.py`, `ModuleCriersBoardTest` |
+| Posting a notice | None | A line at the top of the page | Everyone, Barnaby's line with a green edge | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| Posting a reply | None | The board's first page | The tab and page the notice stands on, opened at the new reply | The player saw nothing happen | `test_criersboard_http.py`, `tests/browser/board.py` |
+| A refused notice or reply | None | A page of its own with the text to copy | The same page at the same status, what was typed still in its box, why under it, opened there; where the box cannot stand, the page as before | Nothing typed is lost | `test_criersboard_http.py`, `tests/browser/board.py` |
+| A line break typed in a box | None | Refused as a control character | A space, before anything is counted; every other control character refused as before | A phone's keyboard adds them | `test_criersboard_http.py` |
+| Taking down | None | "Delete" deleted | "Take Down" asks first, "Take down your notice?" or "your reply?", with its words and the replies that go with it; "Take It Down" or "Cancel" | It cannot be undone | `test_criersboard_http.py`, `ModuleCriersBoardTest` |
+| Reporting | None | "Report this notice?" with "Send the report" | "Report a Notice" or "Report a Reply": the words, who wrote it, "What is wrong with it?", what staff see; "Report It" or "Never mind"; a refused reason comes back with why; sent, Everyone | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| Following | None | The notices and "Players you follow" | The notices, then "Players You Follow", a row each with "Unfollow" | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| Blocked players | None | "Blocked players" with "Unblock" | "Players You Blocked", the same rows as Following, no scene | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| One player's notices | None | "Notices pinned by %s" | "Notices Pinned by %s", their page beside it, Follow or Unfollow and Block, the notices to read with "Report" | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| The bio page's foot | None | The counts, ten notices with their buttons | The counts, ten notices as above without "Reply" and "Follow", and the way to all of them | Jim's decision of 2026-12-22 | `test_criersboard_http.py` |
+| Leaving the board | None | A page with "Behind you, Barnaby starts reading the board aloud to a pigeon." and a way to the village | Straight to the village, the line over its map once | Jim's decision of 2026-12-22 | `test_criersboard_http.py`, `test_village_page_http.py` |
+| Asking and taking back, where a module gives one clan a rank of its own | A link; no token | "That action has expired" on "Ask to Join" (the clan's page, "You Took It Back", "You Left") and "Take It Back" ("You Asked to Join") | Each acts: the token is bound to the player and the clans offered, not to rank numbers, which asking does not change | A player could not ask or take it back | `test_clan_pages_http.py` |
+| A clan whose last member leaves | Those who had asked were reset in silence | The same | Each gets "The Clan Is Gone", "The last member of %s has left, and the clan is gone. You can ask another clan, or start your own.", in the same transaction | A player who asked heard nothing | `test_clan_pages_http.py` |
+
+Every line of the board's story, Barnaby's talk and jokes is on the pages. Gone, being said by what stands in its place:
+"Pin a notice (280 characters)", "Recent", the "Your notices" heading, "New replies to your notices", "Delete", "Delete your
+notice" and "your reply", "Report this notice?" and "reply?", "Send the report", the headings "Following", "Players you
+follow" and "Blocked players" and the menu's names. New, through the translator: "Pin a Notice", "%s letters at most", "Post
+your notice", "Everyone", "Following", "Replies", "Yours", "Notices", "%s new", "Send", "Reply to %s", "Reply to your
+notice", "Send your reply to %s", "Send your reply to your notice", "Take Down", "This notice has %s replies, the most it
+can hold.", "You already follow %s.", "Players You Blocked", "Players You Follow", "Notices Pinned by %s", "Your Page",
+"Their Page", "The Board", "Report a Notice", "Report a Reply", "What is wrong with it?", "You can leave this empty. %s
+letters at most.", "Staff read every report, and see who sent it. The player is not told, and the line stays on the board
+until staff decide.", "Report It", "Report It: the notice by %s", "Report It: the reply by %s", "Never mind", "Take down your
+notice?", "Take down your reply?", "Take It Down", the lines that count what goes with it, and the clans' new letter.

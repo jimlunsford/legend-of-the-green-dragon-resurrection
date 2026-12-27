@@ -649,6 +649,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT68-20261227.md](history/maintenance/MAINT68-20261227.md): maintenance task 68, clans: the pages, who may do what to
   whom, the letters, leaving, the addresses, every line that moved or changed, the numbers of the first screen, and the tests
   (2026-12-27).
+- [MAINT69-20261227.md](history/maintenance/MAINT69-20261227.md): maintenance task 69, The Crier's Board: the pages, what
+  must not leak, what guards each press, the two things from task 68, the buttons, the addresses, every line that moved or
+  changed, the numbers of the first screen, and the tests (2026-12-27).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

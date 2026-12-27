@@ -58,8 +58,13 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 								output("`^Promoting %s`^ to leader as they are the highest ranking member (or oldest member in the event of a tie).`n`n",$rows[0]['name']);
 							}else{
 								//There are no other members, we need to delete the clan.
+								// Those who only asked to join it get a letter (maintenance task 69), in this transaction.
+								$asked = db_query("SELECT acctid FROM " . db_prefix("accounts") . " WHERE clanid=? AND acctid<>? ORDER BY acctid", true, [$clanid, (int)$session['user']['acctid']]);
+								$gone = (string)(resurrection_clan_text_row($clanid)['clanname'] ?? '');
 								modulehook("clan-delete", array("clanid"=>$clanid));
 								db_query("DELETE FROM " . db_prefix("clans") . " WHERE clanid=?", true, [$clanid]);
+								foreach ($asked as $applicant) systemmail((int)$applicant['acctid'], array("The Clan Is Gone"),
+									array("The last member of %s has left, and the clan is gone. You can ask another clan, or start your own.", $gone));
 								//just in case we goofed, we don't want to have to worry
 								//about people being associated with a deleted clan.
 								db_query("UPDATE " . db_prefix("accounts") . " SET clanid=0,clanrank=?,clanjoindate=NULL WHERE clanid=? AND acctid<>?", true, [CLAN_APPLICANT, $clanid, (int)$session['user']['acctid']]);
@@ -91,5 +96,5 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		resurrection_clan_mark();
 		resurrection_shop_answer(resurrection_shop_format('You Left %s', [$clanname]), [resurrection_shop_words("`&You have withdrawn from your clan.")], [], false, $heard);
 		$claninfo = array();
-		resurrection_clan_lobby($ranks, $claninfo);
+		resurrection_clan_lobby($claninfo);
 ?>

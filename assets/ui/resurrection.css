@@ -3063,6 +3063,10 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-inn-bank .rz-button-big { width: 100%; }
   .rz-inn-bank > form { flex: 1 1 100%; }
   .rz-colors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* The Crier's Board (Maintenance task 69): the four tabs across the page, a reply's quiet button a full target. */
+  .rz-content .rz-boardtabs { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; }
+  .rz-content .rz-boardtabs > a { padding: 0 4px; font-size: 15px; }
+  .rz-content .rz-reply .rz-reply-head .button.rz-quiet-press { min-width: var(--touch-target); min-height: var(--touch-target); }
 }
 
 /*
@@ -3177,6 +3181,69 @@ a.hotmotd { color: var(--accent); }
 @media (max-width: 360px) { .rz-content .rz-roads .rz-who { gap: 8px; padding: 8px; } .rz-roads .rz-who > img { width: 40px; } .rz-content .rz-roads .button { padding: 0 8px; } }
 /* "The Mausoleum" beside its way out stays whole at 320px (Maintenance task 62). */
 @media (max-width: 360px) { .rz-main-player > .rz-title:has(+ .rz-wayout[href^="graveyard.php"]) { font-size: 21px; } }
+
+/*
+  The Crier's Board (maintenance task 69, approved by Jim on 2026-12-22; modules/criersboard.php; docs/UI-DESIGN-SPEC.md,
+  "The Crier's Board"). The box for a notice, four tabs, then the notices: each the chat's row, its replies set in behind a
+  line and its buttons under them, none of them gold. A notice's Reply is closed until used; its box opens on a line of its
+  own under the buttons. A low window has no picture, so that the box, the tabs and the first notice are on the first screen.
+*/
+.rz-pin { margin: 0 0 20px; }
+.rz-content .rz-pin > label { display: block; margin: 0 0 4px; color: var(--text); font-weight: var(--weight-ui-bold); }
+.rz-pin textarea, .rz-reply-box textarea { box-sizing: border-box; width: 100%; margin: 0; }
+.rz-pin-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; }
+.rz-content .rz-pin-foot .button { margin: 0 0 0 auto; padding: 0 28px; }
+.rz-boardwhy p { margin: 6px 0 0; }
+.rz-boardsay { overflow-wrap: anywhere; }
+/* An answered page opens at the reason, its box and label in view above it, or at the new reply. */
+#rz-board-answer { scroll-margin-top: 184px; }
+.rz-reply#rz-board-answer { scroll-margin-top: 112px; }
+.rz-boardtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.rz-content .rz-boardtabs > a { box-sizing: border-box; margin: 0; }
+.rz-content .rz-boardtabs > a[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: var(--weight-ui-bold); }
+.rz-content .rz-boardtabs .rz-badge { margin-left: 6px; }
+/* The count is the player's alone; the page the game keeps has its note there, which the tabs do not show. */
+.rz-boardtabs .rz-secret-note { display: none; }
+.rz-boardline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--health); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: 16px; font-weight: var(--weight-ui-bold); overflow-wrap: anywhere; }
+.rz-boardline > span { flex: 1 1 12rem; min-width: 0; }
+.rz-boardline > form { margin: 0; }
+.rz-content .rz-boardline .button { margin: 0; }
+.rz-content .rz-notices { margin: 0 0 16px; }
+.rz-notices > .rz-notice:first-child { border-top: 1px solid var(--border); }
+.rz-notice-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.rz-notice-acts > form { margin: 0; }
+.rz-content .rz-notice-acts .button { box-sizing: border-box; margin: 0; padding: 0 14px; border-color: var(--border); font-size: 15px; font-weight: 400; }
+.rz-reply-box { display: contents; }
+.rz-content .rz-reply-box > summary { list-style: none; cursor: pointer; }
+.rz-reply-box > summary::-webkit-details-marker { display: none; }
+.rz-reply-box::details-content { order: 1; flex: 1 1 100%; }
+.rz-reply-box > form { order: 1; flex: 1 1 100%; margin: 0; }
+.rz-content .rz-reply-box > form > .button { margin: 8px 0 0; }
+.rz-notice-acts > .rz-full { flex: 1 1 100%; margin: 0; }
+.rz-replies { margin: 10px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--border); list-style: none; }
+.rz-reply + .rz-reply { margin-top: 10px; }
+.rz-reply .rz-donenote { margin: 0 0 8px; }
+.rz-reply-head { display: flex; align-items: center; gap: 8px; font-family: var(--font-ui); font-size: 15px; line-height: 1.35; }
+.rz-reply-who { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rz-reply-who > .rz-comment-time { margin: 0; }
+.rz-comment .rz-reply-head > form.rz-inline, .rz-reply-head > .rz-action-note { flex: none; margin: 0; }
+.rz-reply.rz-comment-own > .rz-reply-head > .rz-reply-who > .rz-comment-name { color: var(--accent); }
+.rz-reply.rz-comment-own > .rz-reply-head > .rz-reply-who > a.rz-comment-name:hover { color: var(--accent-hover); }
+.rz-reply-gone { color: var(--muted); }
+.rz-content .rz-reply-head .button.rz-quiet-press { min-height: 32px; margin: 0; padding: 0 10px; border-color: var(--border); color: var(--muted); font-size: 14px; font-weight: 400; }
+.rz-content .rz-reply-head .button.rz-quiet-press:hover { border-color: var(--accent); color: var(--accent-hover); }
+.rz-reply-text { font-size: var(--size-ui); line-height: 1.45; overflow-wrap: anywhere; }
+.rz-reported { margin: 0 0 20px; padding: 14px 16px; background: var(--raised); border-left: 3px solid var(--input-border); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.rz-reported-name { font-family: var(--font-display); font-weight: var(--weight-display-bold); }
+.rz-reported-words { margin-top: 4px; }
+.rz-report > .rz-hint { margin: 0 0 16px; }
+.rz-content .rz-boardcredit { margin: 12px 0 0; }
+.rz-content > .rz-shop-story + .rz-people-links { margin-top: 20px; }
+@media (min-width: 601px) and (max-height: 700px) {
+  .rz-main-player:has(.rz-board-mark) > .rz-scene, .rz-content:has(> .rz-board-mark) > .rz-scene { display: none; }
+  .rz-main-player:has(.rz-board-mark) > .rz-scene ~ .rz-content { border-top: 1px solid var(--border); border-radius: var(--radius-panel); }
+}
+@media (max-width: 360px) { .rz-content .rz-boardtabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

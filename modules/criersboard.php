@@ -23,14 +23,19 @@ Maintenance task 40 (docs/history/maintenance/MAINT40-20261221.md): follows, one
 page; the page of replies to your notices; and the limit counted from what was pinned, not from what is left. Who follows
 whom is the follower's alone: no page, link, address, attribute or message shows it to anyone else, staff included. So
 the parts of a page that tell it are never in the page's kept copy (criersboard_private()), which the account editor
-shows, and no address on the Following page, nor the set of them, names a followed player (criersboard_bio_link(),
-criersboard_follow_button()), since the account editor shows a player's allowed links.
+shows, and no address on the Following tab, nor the set of them, names a followed player (criersboard_bio_link(),
+criersboard_board_links()), since the account editor shows a player's allowed links.
 
 Maintenance task 41 (docs/history/maintenance/MAINT41-20261221.md): Report on every row that is not the player's own; Block
 and Unblock, the blocker's alone as follows are the follower's, hiding each player's notices and replies from the other;
 and the staff's page (op=staff, SU_EDIT_COMMENTS) with Remove and Keep, and its audit (op=staffaudit,
 SU_AUDIT_MODERATION) with Restore, offered to the staff's pages through the moderatepages hook. One rule says what a
 player sees (CRIERSBOARD_SHOWN, with its two joins), and every query that shows or counts notices and replies uses it.
+
+Maintenance task 69 (docs/history/maintenance/MAINT69-20261227.md) redrew the players' pages: the board's box and its four
+tabs (Everyone, Following, Replies, Yours), each notice the chat's row with its replies and its buttons under it, Take
+Down asked on a page from the server, and no menu. The rules, the numbers, what each press writes and the staff's pages
+did not change.
 
 Built from Bonumark Stream (https://bonumark.org/), Jim Lunsford's microblog: its posts, its comments (here the
 replies), its comment limit, its paging and its text length were read at Bonumark Stream 0.8.11 (commit 3e97e35) and
@@ -42,7 +47,7 @@ notice or the notice a reply is on, notice: the text, postdate, removed: 0 on th
 removal). criersboard_follows: who follows whom, and since when. criersboard_pins: when each notice or reply was pinned,
 and by whom, for the limit. criersboard_blocks: who blocks whom, and since when. criersboard_reports: who reported which
 row, why, and who closed the report. criersboard_audit: what staff removed and what its author deleted while it was
-reported. One preference, repliesseen: the highest reply id the player has seen on the page of replies to their notices.
+reported. One preference, repliesseen: the highest reply id the player has seen on the Replies tab.
 */
 
 require_once("lib/http.php");
@@ -587,10 +592,11 @@ function criersboard_delete(int $noticeid): string {
  * and both accounts locked, in id order: one-way and at once, at any level, and nobody is told (Jim's decision for
  * maintenance task 40). Already so, nothing changes. Refused, changing nothing: themselves (409), a player who is not
  * there, or to follow one who is locked or in a block with them, either way, in the same words (404), and a follow past
- * the 500th, every row the player holds counted (409). Returns the other player's name and whether they are hidden from
- * this one ('locked': a locked account or a block), so an Unfollow from an old page ends as it does for a locked player.
+ * the 500th, every row the player holds counted (409). Returns the other player's name, whether they are hidden from
+ * this one ('locked': a locked account or a block), so an Unfollow from an old page ends as it does for a locked player,
+ * and whether the player followed them already (maintenance task 69, for the board's Follow).
  *
- * @return array{name: string, locked: bool}
+ * @return array{name: string, locked: bool, already: bool}
  */
 function criersboard_follow(int $id, bool $follow): array {
 	return criersboard_transaction(function () use ($id, $follow): array {
@@ -603,16 +609,17 @@ function criersboard_follow(int $id, bool $follow): array {
 		if (!isset($accounts[$id]) || ($follow && $hidden)) {
 			throw criersboard_refusal(404, "There is no such player on the board. Nothing was changed.");
 		}
+		$already = $follow && criersboard_follows($uid, $id);
 		if (!$follow) {
 			db_query('DELETE FROM ' . db_prefix('criersboard_follows') . ' WHERE follower=? AND followed=?', true, array($uid, $id));
-		} elseif (!criersboard_follows($uid, $id)) {
+		} elseif (!$already) {
 			$held = (int)db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard_follows') . ' WHERE follower=?', true, array($uid))[0]['n'];
 			if ($held >= CRIERSBOARD_FOLLOWS) {
 				throw criersboard_refusal(409, sprintf("You already follow %s players, the most you can. Unfollow someone first. Nothing was changed.", CRIERSBOARD_FOLLOWS));
 			}
 			db_query('INSERT INTO ' . db_prefix('criersboard_follows') . ' (follower,followed,followdate) VALUES (?,?,?)', true, array($uid, $id, date('Y-m-d H:i:s')));
 		}
-		return array('name'=>(string)$accounts[$id]['name'], 'locked'=>$hidden);
+		return array('name'=>(string)$accounts[$id]['name'], 'locked'=>$hidden, 'already'=>$already);
 	});
 }
 
@@ -872,7 +879,7 @@ const CRIERSBOARD_COLUMNS = 'n.noticeid,n.author,n.parent,n.notice AS comment,n.
 
 /**
  * One page of notices, newest first, every player's or one author's: the page asked for, or the last when it is past
- * the end, by the board's one rule (CRIERSBOARD_SHOWN). $removed: the signed-in player's own (Your notices), with the
+ * the end, by the board's one rule (CRIERSBOARD_SHOWN). $removed: the signed-in player's own (the Yours tab), with the
  * ones staff removed.
  *
  * From Bonumark Stream 3e97e35, _bonumark_stream/app/stream-order.php, bms_stream_query_paged() (the total, the page,
@@ -999,7 +1006,7 @@ function criersboard_followed_notices(int $uid, int $page): array {
 function criersboard_followed_players(int $uid, int $page): array {
 	return criersboard_page(
 		'SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard_follows') . ' AS f JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=f.followed WHERE f.follower=?',
-		'SELECT a.acctid,a.name FROM ' . db_prefix('criersboard_follows') . ' AS f JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=f.followed WHERE f.follower=? ORDER BY a.name, a.acctid LIMIT ? OFFSET ?',
+		'SELECT a.acctid,a.name,a.race FROM ' . db_prefix('criersboard_follows') . ' AS f JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=f.followed WHERE f.follower=? ORDER BY a.name, a.acctid LIMIT ? OFFSET ?',
 		array($uid), $page);
 }
 
@@ -1011,7 +1018,7 @@ function criersboard_followed_players(int $uid, int $page): array {
 function criersboard_blocked_players(int $uid, int $page): array {
 	return criersboard_page(
 		'SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard_blocks') . ' AS k JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=k.blocked WHERE k.blocker=?',
-		'SELECT a.acctid,a.name FROM ' . db_prefix('criersboard_blocks') . ' AS k JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=k.blocked WHERE k.blocker=? ORDER BY a.name, a.acctid LIMIT ? OFFSET ?',
+		'SELECT a.acctid,a.name,a.race FROM ' . db_prefix('criersboard_blocks') . ' AS k JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=k.blocked WHERE k.blocker=? ORDER BY a.name, a.acctid LIMIT ? OFFSET ?',
 		array($uid), $page);
 }
 
@@ -1054,25 +1061,54 @@ function criersboard_counts(int $acctid): array {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The pages.
+// The pages (maintenance task 69, approved by Jim on 2026-12-22; docs/UI-DESIGN-SPEC.md, "The Crier's Board"). No page
+// has a menu: the way out stands beside the title. The board has its box and its four tabs on each of them; a notice is
+// the chat's row, its replies behind a line and its buttons under them. A button outside a private part
+// (criersboard_private()) never changes with whom the player follows or blocks, and neither does the page around it.
 // ---------------------------------------------------------------------------------------------------------------------
 
+/** The four tabs: each its words and its op ('' is the board's own address, Everyone). */
+const CRIERSBOARD_TABS = array('everyone'=>array('Everyone', ''), 'following'=>array('Following', 'following'), 'replies'=>array('Replies', 'replies'), 'yours'=>array('Yours', 'yours'));
 /**
- * A POST form of one button: its action, the form token, the action token ($scope '': none, for a button that only opens
- * a page), its hidden fields and its button.
+ * The id only an answered page has: a new reply, or why a box was refused. Each box's form ends its address in it, the
+ * same for every notice, so that a phone opens the answered page there, and no address names a notice.
  */
-function criersboard_button(string $url, string $scope, array $fields, string $button, string $label): string {
+const CRIERSBOARD_ANSWER = 'rz-board-answer';
+
+/** Plain text, escaped. */
+function criersboard_escape(string $text): string {
+	return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/** The address of page $page of a tab. */
+function criersboard_tab_url(string $tab, int $page = 1): string {
+	$op = CRIERSBOARD_TABS[$tab][1];
+	return CRIERSBOARD_ADDRESS . ($op === '' ? '' : '&op=' . $op) . ($page > 1 ? '&page=' . $page : '');
+}
+
+/** Hidden fields of a form. */
+function criersboard_hidden(array $fields): string {
+	$html = '';
+	foreach ($fields as $name => $value) {
+		$html .= "<input type='hidden' name='" . criersboard_escape((string)$name) . "' value='" . criersboard_escape((string)$value) . "'>";
+	}
+	return $html;
+}
+
+/**
+ * A POST form of one button, sent once from a page: its action, the form token, the action token ($scope '': none, for a
+ * button that only opens a page or asks), its hidden fields and its button, which $label names to a screen reader.
+ */
+function criersboard_button(string $url, string $scope, array $fields, string $button, string $label, string $class = '', bool $once = true): string {
 	global $session;
 	// bio.php does not load the form and action tokens' helpers; the button is on the bio page since maintenance task 40.
 	require_once 'lib/player_mutation.php';
 	addnav("", $url);
-	$html = "<form action='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "' method='POST'" . resurrection_presentation("inline-form") . ">"
-		. ($scope === '' ? resurrection_csrf_field() : resurrection_action_fields($scope, (string)$session['user']['acctid']));
-	foreach ($fields as $name => $value) {
-		$html .= "<input type='hidden' name='" . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . "' value='" . htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8') . "'>";
-	}
-	return $html . "<button type='submit' class='" . resurrection_button_class() . "' aria-label='" . htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>"
-		. htmlspecialchars($button, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</button></form>";
+	return "<form action='" . criersboard_escape($url) . "' method='POST'" . resurrection_presentation("inline-form") . ">"
+		. ($scope === '' ? resurrection_csrf_field() : resurrection_action_fields($scope, (string)$session['user']['acctid']))
+		. criersboard_hidden($fields)
+		. "<button type='submit' class='" . trim(resurrection_button_class() . ' ' . $class) . "'" . ($once ? resurrection_button_once() : '')
+		. " aria-label='" . criersboard_escape($label) . "'>" . criersboard_escape($button) . "</button></form>";
 }
 
 /**
@@ -1084,6 +1120,7 @@ function criersboard_button(string $url, string $scope, array $fields, string $b
  * The comment put in front keeps the part from ever being empty. The game remembers no empty secret
  * (resurrection_secret_register()), so a page whose only secret part printed nothing was kept as it was, with two bare
  * markers where another player's page has the note, and the two told apart whether the player follows a locked one.
+ * A private part never holds another: the kept copy would end at the inner one's end.
  */
 function criersboard_private(callable $draw): void {
 	global $output;
@@ -1127,21 +1164,40 @@ function criersboard_follow_links(): void {
 	addnav("", "runmodule.php?module=criersboard&op=unblock");
 }
 
-/** Follow or Unfollow for one player, by what the signed-in player does now. $from: the page the change comes back to. */
-function criersboard_follow_button(int $acctid, string $name, bool $follows, string $from = ''): string {
+/**
+ * The addresses of every press a tab can offer, allowed on each tab whether or not it has the button: what Following lists,
+ * and so which buttons it has, is the follower's alone, so the allowed links must not tell it (maintenance task 69).
+ */
+function criersboard_board_links(): void {
+	criersboard_follow_links();
+	foreach (array("post", "reply", "delete", "report") as $op) addnav("", "runmodule.php?module=criersboard&op=" . $op);
+}
+
+/** Follow or Unfollow for one player, by what the signed-in player does now: on a player's page and their notices. */
+function criersboard_follow_button(int $acctid, string $name, bool $follows, bool $once = true): string {
 	criersboard_follow_links();
 	$op = $follows ? "unfollow" : "follow";
 	$button = translate_inline($follows ? "Unfollow" : "Follow");
-	return criersboard_button("runmodule.php?module=criersboard&op=" . $op, 'criersboard-' . $op,
-		array('id'=>$acctid) + ($from === '' ? array() : array('from'=>$from)), $button, $button . ' ' . full_sanitize($name));
+	return criersboard_button("runmodule.php?module=criersboard&op=" . $op, 'criersboard-' . $op, array('id'=>$acctid), $button, $button . ' ' . full_sanitize($name), '', $once);
+}
+
+/**
+ * The board's Follow on a notice (Everyone and Replies): always "Follow", its fields and its address the same whether or
+ * not the player follows the author, so that it tells nothing. The page it comes back to says which it was, privately.
+ */
+function criersboard_follow_press(int $acctid, string $name, string $tab, int $page): string {
+	criersboard_follow_links();
+	$button = translate_inline("Follow");
+	return criersboard_button("runmodule.php?module=criersboard&op=follow", 'criersboard-follow',
+		array('id'=>$acctid, 'from'=>$tab) + ($page > 1 ? array('page'=>$page) : array()), $button, $button . ' ' . full_sanitize($name));
 }
 
 /** Block or Unblock for one player, by what the signed-in player does now. */
-function criersboard_block_button(int $acctid, string $name, bool $blocks): string {
+function criersboard_block_button(int $acctid, string $name, bool $blocks, bool $once = true): string {
 	criersboard_follow_links();
 	$op = $blocks ? "unblock" : "block";
 	$button = translate_inline($blocks ? "Unblock" : "Block");
-	return criersboard_button("runmodule.php?module=criersboard&op=" . $op, 'criersboard-' . $op, array('id'=>$acctid), $button, $button . ' ' . full_sanitize($name));
+	return criersboard_button("runmodule.php?module=criersboard&op=" . $op, 'criersboard-' . $op, array('id'=>$acctid), $button, $button . ' ' . full_sanitize($name), '', $once);
 }
 
 /**
@@ -1150,215 +1206,335 @@ function criersboard_block_button(int $acctid, string $name, bool $blocks): stri
  *
  * @param array<string, mixed> $row
  */
-function criersboard_report_button(array $row, bool $reported): string {
-	if ($reported) return "<span class='rz-action-note'>" . htmlspecialchars(translate_inline("Reported"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</span>";
+function criersboard_report_button(array $row, bool $reported, string $class = ''): string {
+	if ($reported) return "<span class='rz-action-note'>" . criersboard_escape(translate_inline("Reported")) . "</span>";
 	return criersboard_button("runmodule.php?module=criersboard&op=report", '', array('id'=>(int)$row['noticeid']), translate_inline("Report"),
-		sprintf_translate((int)$row['parent'] === 0 ? "Report the notice by %s" : "Report the reply by %s", full_sanitize((string)$row['name'])));
-}
-
-/** A text box of the board with its label and button, posting to $op: the board's own box, or a notice's Reply box. */
-function criersboard_box(string $op, string $id, string $label, string $button, array $fields, bool $visible): string {
-	global $session;
-	$url = "runmodule.php?module=criersboard&op=" . $op;
-	addnav("", $url);
-	$html = "<form action='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "' method='POST' class='rz-talkform'>"
-		. resurrection_action_fields('criersboard-' . $op, (string)$session['user']['acctid'])
-		. "<label for='" . $id . "'" . ($visible ? "" : " class='rz-sr'") . ">" . htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</label>"
-		. "<input type='text' id='" . $id . "' name='text' maxlength='" . CRIERSBOARD_LENGTH . "' size='40' autocomplete='off'>";
-	foreach ($fields as $name => $value) {
-		$html .= "<input type='hidden' name='" . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . "' value='" . htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8') . "'>";
-	}
-	return $html . "<input type='submit' class='" . resurrection_button_class(true) . "' value='" . htmlspecialchars($button, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'></form>";
+		sprintf_translate((int)$row['parent'] === 0 ? "Report the notice by %s" : "Report the reply by %s", full_sanitize((string)$row['name'])), $class);
 }
 
 /**
- * One row, the chat's (resurrection_comment_row(), its board form): the portrait, the name linked to the bio, the clan
- * tag, the time and the text, then the board's markup at the end of its body. $private: on the Following page, the name's
- * link is criersboard_bio_link()'s, which names nobody. $ret: the page the bio's way back leads to, never this page's own
- * address: after a follow or a block that would tell which it was, in the kept page and the allowed links. It is the
- * board's front page (maintenance task 41), as op=bio's is, so a bio opened from Following has the same address.
+ * Take Down on the player's own notice or reply, staff-removed ones too: it asks first. Its fields say where the press
+ * was, for Everyone, Replies and Yours; from Following and a player's page it says nothing, as on Everyone's first page.
  *
  * @param array<string, mixed> $row
  */
-function criersboard_row(array $row, string $board, bool $private = false, string $ret = CRIERSBOARD_ADDRESS): string {
-	require_once 'lib/commentary.php';
-	$item = resurrection_comment_row($row, true, false, $board);
-	$link = $private ? criersboard_bio_link((int)$row['acctid']) : "bio.php?char=" . (int)$row['acctid'] . "&ret=" . urlencode($ret);
-	if (!$private) addnav("", $link);
-	$item['html'] = str_replace("<a href='" . $item['link'] . "'", "<a href='" . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . "'", $item['html']);
-	return "<li class='" . $item['class'] . "'>" . $item['html'] . "</li>";
-}
-
-/** The signed-in player's own notice or reply that staff removed (maintenance task 41): that it was, and Delete. No text. */
-function criersboard_removed_row(string $said, string $delete): string {
-	return "<li class='rz-comment rz-comment-own'><div class='rz-comment-body'><div class='rz-comment-text'>" . htmlspecialchars($said, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
-		. "</div><div class='rz-comment-head'>" . $delete . "</div></div></li>";
+function criersboard_takedown_button(array $row, string $tab, int $page, string $class = ''): string {
+	$fields = array('id'=>(int)$row['noticeid']);
+	if ($tab === 'replies' || $tab === 'yours') $fields['from'] = $tab;
+	if ($page > 1 && ($tab === 'everyone' || $tab === 'replies' || $tab === 'yours')) $fields['page'] = $page;
+	return criersboard_button("runmodule.php?module=criersboard&op=delete", '', $fields, translate_inline("Take Down"),
+		translate_inline((int)$row['parent'] === 0 ? "Take down your notice" : "Take down your reply"), $class);
 }
 
 /**
- * A list of notices, each with its replies. $forms: the Reply link and box under each notice and Delete on the player's
- * own, with $where (a short name for the list) keeping each box's id unique on the page; without it the list only reads.
- * Every row that is not the player's own has Report, or "Reported", and a row of theirs that staff removed is only that
- * line and Delete, on every list (maintenance task 41).
- * $from: the page of the module a reply or delete made here comes back to ('' for the board; criersboard_from()).
- * $ret: criersboard_row()'s.
+ * A notice's Reply, closed until used (it works with no script): a box under the notice's buttons, with Send. A refused
+ * reply's is open, with what was typed still in it and why under it.
+ *
+ * @param array<string, mixed> $notice
+ * @param array{box: int, text: string, why: string}|null $refused
+ */
+function criersboard_reply_box(array $notice, string $tab, int $page, ?array $refused): string {
+	global $session;
+	$url = "runmodule.php?module=criersboard&op=reply";
+	addnav("", $url);
+	$id = (int)$notice['noticeid'];
+	$own = (int)$notice['author'] === (int)$session['user']['acctid'];
+	$name = full_sanitize((string)$notice['name']);
+	$mine = $refused !== null && $refused['box'] === $id;
+	$box = "criersboard-reply-" . $tab . "-" . $id;
+	$typed = $mine ? $refused['text'] : '';
+	$fields = array('notice'=>$id) + ($tab === 'everyone' ? array() : array('from'=>$tab)) + ($page > 1 ? array('page'=>$page) : array());
+	return "<details class='rz-reply-box'" . ($mine ? " open" : "") . "><summary class='" . resurrection_button_class() . "' aria-label='"
+		. criersboard_escape($own ? translate_inline("Reply to your notice") : sprintf_translate("Reply to %s", $name)) . "'>" . criersboard_escape(translate_inline("Reply")) . "</summary>"
+		. "<form action='" . criersboard_escape($url . '#' . CRIERSBOARD_ANSWER) . "' method='POST'>" . resurrection_action_fields('criersboard-reply', (string)$session['user']['acctid'])
+		. criersboard_hidden($fields)
+		. "<label for='" . $box . "' class='rz-sr'>" . criersboard_escape(translate_inline("Reply to this notice (280 characters)")) . "</label>"
+		. "<textarea id='" . $box . "' name='text' rows='2' maxlength='" . CRIERSBOARD_LENGTH . "'"
+		. ($mine ? " aria-invalid='true' aria-describedby='" . CRIERSBOARD_ANSWER . "'" : "") . ">" . criersboard_textarea($typed) . "</textarea>"
+		. ($mine ? $refused['why'] : '')
+		. "<button type='submit' class='" . resurrection_button_class() . "'" . resurrection_button_once() . " aria-label='"
+		. criersboard_escape($own ? translate_inline("Send your reply to your notice") : sprintf_translate("Send your reply to %s", $name)) . "'>"
+		. criersboard_escape(translate_inline("Send")) . "</button></form></details>";
+}
+
+/** What was typed, as a textarea holds it: the parser drops a first line break, so one more stands in its place. */
+function criersboard_textarea(string $typed): string {
+	return (preg_match('/\A[\r\n]/', $typed) === 1 ? "\n" : '') . criersboard_escape($typed);
+}
+
+/**
+ * The board's box for a notice, on all four tabs; under the level, today's line in its place. A refused notice is still in
+ * it, with why under it. The page it was on goes with it, for a refusal to come back to; the Following page's number is
+ * the follower's alone.
+ *
+ * @param array{box: int, text: string, why: string}|null $refused
+ */
+function criersboard_post_box(string $tab, int $page, bool $canpost, int $postlevel, ?array $refused): void {
+	global $session;
+	if (!$canpost) {
+		criersboard_empty(sprintf_translate("You can pin a notice from level %s, or with a dragon kill.", $postlevel));
+		return;
+	}
+	$url = "runmodule.php?module=criersboard&op=post";
+	addnav("", $url);
+	$mine = $refused !== null && $refused['box'] === 0;
+	$here = $page > 1 ? array('page'=>$page) : array();
+	rawoutput("<form action='" . criersboard_escape($url . '#' . CRIERSBOARD_ANSWER) . "' method='POST' class='rz-pin'>"
+		. resurrection_action_fields('criersboard-post', (string)$session['user']['acctid']) . criersboard_hidden($tab === 'everyone' ? array() : array('from'=>$tab)));
+	if ($tab === 'following') criersboard_private(static function () use ($here): void { rawoutput(criersboard_hidden($here)); });
+	else rawoutput(criersboard_hidden($here));
+	rawoutput("<label for='criersboard-notice'>" . criersboard_escape(translate_inline("Pin a Notice")) . "</label>"
+		. "<textarea id='criersboard-notice' name='text' rows='2' maxlength='" . CRIERSBOARD_LENGTH . "' aria-describedby='" . ($mine ? CRIERSBOARD_ANSWER . ' ' : '') . "criersboard-notice-help'"
+		. ($mine ? " aria-invalid='true'" : "") . ">" . criersboard_textarea($mine ? $refused['text'] : '') . "</textarea>"
+		. ($mine ? $refused['why'] : '')
+		. "<div class='rz-pin-foot'><span class='rz-hint' id='criersboard-notice-help'>" . criersboard_escape(sprintf_translate("%s letters at most", CRIERSBOARD_LENGTH)) . "</span>"
+		. "<button type='submit' class='" . resurrection_button_class(true) . "'" . resurrection_button_once() . " aria-label='" . criersboard_escape(translate_inline("Post your notice")) . "'>"
+		. criersboard_escape(translate_inline("Post")) . "</button></div></form>");
+}
+
+/** How many replies by others on the player's notices are new since they last opened Replies, by the board's one rule. */
+function criersboard_new_replies(int $uid): int {
+	$seen = (int)get_module_pref('repliesseen', 'criersboard', $uid);
+	return (int)db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard') . ' AS o JOIN ' . db_prefix('criersboard') . ' AS n ON n.parent=o.noticeid JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKED . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKER
+		. ' WHERE ' . CRIERSBOARD_SHOWN . ' AND o.removed=0 AND o.author=? AND o.parent=0 AND n.author<>? AND n.noticeid>?', true, array($uid, $uid, $uid, $uid, $seen))[0]['n'];
+}
+
+/**
+ * The four tabs, the open one marked for a screen reader too. Replies carries how many are new, in the circle Mail has:
+ * the player's alone (criersboard_private()), since a block changes it.
+ */
+function criersboard_tabs(string $current): void {
+	rawoutput("<nav class='rz-boardtabs' aria-label='" . criersboard_escape(translate_inline("Notices")) . "'>");
+	foreach (CRIERSBOARD_TABS as $tab => [$words, $op]) {
+		$url = criersboard_tab_url($tab);
+		addnav("", $url);
+		rawoutput("<a class='button' href='" . criersboard_escape($url) . "'" . ($tab === $current ? " aria-current='page'" : "") . "><span>" . criersboard_escape(translate_inline($words)) . "</span>");
+		if ($tab === 'replies') criersboard_private(static function (): void {
+			global $session;
+			$new = criersboard_new_replies((int)$session['user']['acctid']);
+			if ($new > 0) rawoutput("<span class='rz-badge' aria-hidden='true'>" . $new . "</span><span class='rz-sr'>, " . criersboard_escape(sprintf_translate("%s new", $new)) . "</span>");
+		});
+		rawoutput("</a>");
+	}
+	rawoutput("</nav>");
+}
+
+/** How many replies each of the notices holds, staff-removed and hidden ones counted, as the limit of 50 counts them. */
+function criersboard_reply_counts(array $notices): array {
+	if ($notices === array()) return array();
+	$rows = db_query('SELECT parent, COUNT(*) AS n FROM ' . db_prefix('criersboard') . ' WHERE parent<>0 AND FIND_IN_SET(parent,?)>0 GROUP BY parent', true, array(implode(',', $notices)));
+	return array_column(array_map(static fn (array $row): array => array((int)$row['parent'], (int)$row['n']), $rows), 1, 0);
+}
+
+/** A row's name linked: bio.php with the board as the way back, or on a private row criersboard_bio_link()'s, which names nobody. */
+function criersboard_linked(string $html, array $item, int $acctid, bool $private, string $ret): string {
+	$link = $private ? criersboard_bio_link($acctid) : "bio.php?char=" . $acctid . "&ret=" . urlencode($ret);
+	if (!$private) addnav("", $link);
+	return str_replace("<a href='" . $item['link'] . "'", "<a href='" . criersboard_escape($link) . "'", $html);
+}
+
+/**
+ * A list of notices, each the chat's row (resurrection_comment_row(), its board form) with its replies set in behind a line
+ * and its buttons under them. $tab is a tab of the board ('everyone', 'following', 'replies', 'yours'), 'bio' (a player's
+ * page: no Reply, no Follow) or 'notices' (all of one player's: to read, with Report). Every row that is not the player's
+ * own has Report, or "Reported", and a row of theirs that staff removed is only that line and Take Down, on every list
+ * (maintenance task 41).
+ *
+ * $state: what the last press did here, 'answer' a new reply's id and 'line' Barnaby's line beside it, or 'refused' a
+ * reply's box with what was typed. $ret: the page a bio's way back leads to, never this page's own address: after a follow
+ * or a block that would tell which it was, in the kept page and the allowed links (maintenance task 41).
  *
  * @param list<array<string, mixed>> $notices
+ * @param array<string, mixed> $state
  */
-function criersboard_list(array $notices, bool $forms, bool $canpost, string $where, string $from = '', string $ret = CRIERSBOARD_ADDRESS): void {
+function criersboard_list(array $notices, string $tab, int $page = 1, bool $canpost = false, array $state = array(), string $ret = CRIERSBOARD_ADDRESS): void {
 	global $session;
 	require_once 'lib/commentary.php';
-	$private = $from === 'following';
-	$back = $from === '' ? array() : array('from'=>$from);
+	require_once 'lib/what_happened.php';
+	$board = isset(CRIERSBOARD_TABS[$tab]);
+	$private = $tab === 'following';
 	$own = (int)$session['user']['acctid'];
 	$standing = array();
 	foreach ($notices as $row) if ((int)$row['removed'] === 0) $standing[] = (int)$row['noticeid'];
 	$replies = criersboard_replies($standing);
+	$held = $board && $canpost ? criersboard_reply_counts($standing) : array();
 	$others = array();
 	foreach (array_merge($notices, ...array_values($replies)) as $row) if ((int)$row['author'] !== $own) $others[] = (int)$row['noticeid'];
 	$reported = criersboard_reported($others);
-	$reply = translate_inline("Reply");
-	$delete = static fn (array $row): string => criersboard_button("runmodule.php?module=criersboard&op=delete", 'criersboard-delete', array('id'=>(int)$row['noticeid']) + $back,
-		translate_inline("Delete"), translate_inline((int)$row['parent'] === 0 ? "Delete your notice" : "Delete your reply"));
-	$html = "<ul class='rz-comments'>";
+	$refused = $state['refused'] ?? null;
+	$answer = (int)($state['answer'] ?? 0);
+	$html = "<ul class='rz-comments rz-notices'>";
 	foreach ($notices as $notice) {
 		$id = (int)$notice['noticeid'];
 		if ((int)$notice['removed'] !== 0) {
-			$html .= criersboard_removed_row(translate_inline("This notice was removed by staff."), $delete($notice));
+			$html .= "<li class='rz-comment rz-notice rz-comment-own'><div class='rz-comment-body'><div class='rz-comment-text'>" . criersboard_escape(translate_inline("This notice was removed by staff."))
+				. "</div><div class='rz-notice-acts'>" . criersboard_takedown_button($notice, $tab, $page) . "</div></div></li>";
 			continue;
 		}
-		$box = "criersboard-reply-" . $where . "-" . $id;
-		$actions = array();
-		if ($forms && $canpost) $actions[] = "<a class='button' href='#" . $box . "'>" . htmlspecialchars($reply, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</a>";
-		if ((int)$notice['author'] !== $own) $actions[] = criersboard_report_button($notice, isset($reported[$id]));
-		elseif ($forms) $actions[] = $delete($notice);
-		$board = $actions === array() ? "" : "<div class='rz-comment-head'>" . implode(' ', $actions) . "</div>";
+		$under = '';
 		if (isset($replies[$id])) {
-			$board .= "<ul class='rz-comments'>";
-			foreach ($replies[$id] as $row) {
-				if ((int)$row['removed'] !== 0) {
-					$board .= criersboard_removed_row(translate_inline("This reply was removed by staff."), $delete($row));
-					continue;
-				}
-				$action = (int)$row['author'] !== $own ? criersboard_report_button($row, isset($reported[(int)$row['noticeid']])) : ($forms ? $delete($row) : "");
-				$board .= criersboard_row($row, $action === "" ? "" : "<div class='rz-comment-head'>" . $action . "</div>", $private, $ret);
-			}
-			$board .= "</ul>";
+			$under .= "<ul class='rz-replies'>";
+			foreach ($replies[$id] as $row) $under .= criersboard_reply_row($row, $tab, $page, isset($reported[(int)$row['noticeid']]), $answer, (string)($state['line'] ?? ''), $ret);
+			$under .= "</ul>";
 		}
-		if ($forms && $canpost) {
-			$board .= criersboard_box("reply", $box, translate_inline("Reply to this notice (280 characters)"), $reply, array('notice'=>$id) + $back, false);
-		}
-		$html .= criersboard_row($notice, $board, $private, $ret);
+		$mine = (int)$notice['author'] === $own;
+		$full = ($held[$id] ?? 0) >= CRIERSBOARD_REPLIES;
+		$acts = $board && $canpost && !$full ? criersboard_reply_box($notice, $tab, $page, $refused) : '';
+		// Everyone and Replies; Replies holds the player's own notices, which have none.
+		if (!$mine && ($tab === 'everyone' || $tab === 'replies')) $acts .= criersboard_follow_press((int)$notice['author'], (string)$notice['name'], $tab, $page);
+		if (!$mine) $acts .= criersboard_report_button($notice, isset($reported[$id]));
+		elseif ($tab !== 'notices') $acts .= criersboard_takedown_button($notice, $tab, $page);
+		if ($board && $canpost && $full) $acts .= "<p class='rz-hint rz-full'>" . criersboard_escape(sprintf_translate("This notice has %s replies, the most it can hold.", CRIERSBOARD_REPLIES)) . "</p>";
+		if ($acts !== '') $under .= "<div class='rz-notice-acts'>" . $acts . "</div>";
+		$item = resurrection_comment_row($notice, true, false, $under);
+		$html .= "<li class='" . $item['class'] . " rz-notice'>" . criersboard_linked($item['html'], $item, (int)$notice['author'], $private, $ret) . "</li>";
 	}
 	output_notl("`0");
 	rawoutput($html . "</ul>");
 }
 
 /**
- * Older and Newer for a list: the chat's pager row (resurrection_comment_pager()'s markup), each a link to that page of
- * the board, or the same label marked unavailable.
+ * One reply under its notice: the author's name, the time and, at the end of the first line, a quiet Report or Take Down;
+ * then the words. A new one ($answer) is the place the page opens at, with Barnaby's line there.
+ *
+ * @param array<string, mixed> $row
+ */
+function criersboard_reply_row(array $row, string $tab, int $page, bool $reported, int $answer, string $line, string $ret): string {
+	global $session;
+	$new = (int)$row['noticeid'] === $answer;
+	$at = $new ? " id='" . CRIERSBOARD_ANSWER . "'" : "";
+	$said = $new && $line !== '' ? resurrection_done_note_html($line) : '';
+	if ((int)$row['removed'] !== 0) {
+		return "<li class='rz-reply rz-comment-own'" . $at . ">" . $said . "<div class='rz-reply-head'><span class='rz-reply-who rz-reply-gone'>" . criersboard_escape(translate_inline("This reply was removed by staff."))
+			. "</span>" . criersboard_takedown_button($row, $tab, $page, 'rz-quiet-press') . "</div></li>";
+	}
+	$mine = (int)$row['author'] === (int)$session['user']['acctid'];
+	$item = resurrection_comment_row($row, true, false, '');
+	$press = $mine ? ($tab === 'notices' ? '' : criersboard_takedown_button($row, $tab, $page, 'rz-quiet-press')) : criersboard_report_button($row, $reported, 'rz-quiet-press');
+	return "<li class='rz-reply" . ($mine ? " rz-comment-own" : "") . "'" . $at . ">" . $said . "<div class='rz-reply-head'><span class='rz-reply-who'>"
+		. criersboard_linked((string)($item['name'] ?? ''), $item, (int)$row['author'], $tab === 'following', $ret) . ' ' . ($item['time'] ?? '') . "</span>" . $press . "</div>"
+		. "<div class='rz-reply-text'>" . ($item['words'] ?? '') . "</div></li>";
+}
+
+/**
+ * Older and Newer for a list, only where they lead somewhere, each a link to that page.
  *
  * @param array{total:int,page:int,pages:int,rows:list<array<string, mixed>>} $list
  */
 function criersboard_pager(array $list, callable $url, string $label): void {
-	$older = translate_inline("Older");
-	$newer = translate_inline("Newer");
-	$out = "<nav class='rz-pager' aria-label='" . htmlspecialchars(translate_inline($label), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>";
-	foreach (array(array($older, $list['page'] < $list['pages'] ? $list['page'] + 1 : null), array($newer, $list['page'] > 1 ? $list['page'] - 1 : null)) as [$text, $page]) {
-		$text = htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-		if ($page === null) {
-			$out .= "<span class='button rz-pager-off' aria-disabled='true'>" . $text . "</span>";
-		} else {
-			$link = $url($page);
-			addnav("", $link);
-			$out .= "<a class='button' href='" . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . "'>" . $text . "</a>";
-		}
+	$links = '';
+	foreach (array(array("Older", $list['page'] < $list['pages'] ? $list['page'] + 1 : null), array("Newer", $list['page'] > 1 ? $list['page'] - 1 : null)) as [$text, $page]) {
+		if ($page === null) continue;
+		$link = $url($page);
+		addnav("", $link);
+		$links .= "<a class='button' href='" . criersboard_escape($link) . "'>" . criersboard_escape(translate_inline($text)) . "</a>";
 	}
-	rawoutput($out . "</nav>");
+	if ($links !== '') rawoutput("<nav class='rz-pager' aria-label='" . criersboard_escape(translate_inline($label)) . "'>" . $links . "</nav>");
 }
 
 /** A heading of the board's pages. */
 function criersboard_heading(string $text): void {
-	rawoutput("<h3 class='rz-bios-heading'>" . htmlspecialchars(translate_inline($text), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h3>");
+	rawoutput("<h3 class='rz-bios-heading'>" . criersboard_escape(translate_inline($text)) . "</h3>");
 }
 
 /** A line saying a list is empty. */
 function criersboard_empty(string $text): void {
-	rawoutput("<p class='rz-empty'>" . htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</p>");
+	rawoutput("<p class='rz-empty'>" . criersboard_escape($text) . "</p>");
 }
 
-/** The line at the foot of the board: what it is built from, the About page's words. */
+/** The line at the foot of a page: what the board is built from, the About page's words. */
 function criersboard_credit(): void {
-	$link = "<a href='https://bonumark.org/' rel='noopener'>" . htmlspecialchars(translate_inline("Bonumark Stream"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</a>";
-	rawoutput("<p>" . sprintf(htmlspecialchars(translate_inline("This board is built from %s, software for running your own microblog."), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), $link) . "</p>");
+	$link = "<a href='https://bonumark.org/' rel='noopener'>" . criersboard_escape(translate_inline("Bonumark Stream")) . "</a>";
+	rawoutput("<p class='rz-hint rz-boardcredit'>" . sprintf(criersboard_escape(translate_inline("This board is built from %s, software for running your own microblog.")), $link) . "</p>");
 }
 
-/** The board's pages, and the way back to the village by Barnaby's leaving line. */
-function criersboard_navs(): void {
-	global $session;
-	addnav("The Crier's Board");
-	addnav("R?Read the board again", "runmodule.php?module=criersboard");
-	addnav("F?Following", "runmodule.php?module=criersboard&op=following");
-	addnav("P?Replies to your notices", "runmodule.php?module=criersboard&op=replies");
-	addnav("B?Blocked players", "runmodule.php?module=criersboard&op=blocked");
-	addnav(array("V?Return to %s", $session['user']['location']), "runmodule.php?module=criersboard&op=leave");
-}
-
-/** The address of a page of the board: Recent's page and Your notices' page. */
-function criersboard_board_url(int $page, int $mine): string {
-	return "runmodule.php?module=criersboard" . ($page > 1 ? "&page=" . $page : "") . ($mine > 1 ? "&mine=" . $mine : "");
+/** The foot of each tab: the players the player blocked, a quiet link, and the line about Bonumark Stream. */
+function criersboard_foot(): void {
+	require_once 'lib/player_row.php';
+	rawoutput(resurrection_player_links(array(array(CRIERSBOARD_ADDRESS . '&op=blocked', translate_inline("Players You Blocked")))));
+	criersboard_credit();
 }
 
 /**
- * The board: the way to new replies on the player's notices, when there are any (maintenance task 40), Barnaby's line
- * ($line, or his entering line), the box when the player may pin, Recent (every player's
- * notices, newest first, 25 to a page, each with its replies, a Reply box and Delete on the player's own), Your notices
- * the same for the player's own, with the ones staff removed, and the line at the foot. $said: what a report did, in place
- * of Barnaby's line.
+ * Barnaby's story, whole, in the page's text color as the other places' stories stand; his name keeps its own.
+ */
+function criersboard_story(): void {
+	require_once 'lib/village_map.php';
+	$words = (string)translate("`7A tall oak board stands at the edge of the square, shingled against the rain and bristling with notes: pinned, nailed, and in one case stabbed there with a fork. Beside it, `^Barnaby Wick`7, the town crier, clears a throat that has been cleared ten thousand times.`n`n`&\"Hear ye,\"`7 he says, mostly out of habit. `&\"Pin it short, pin it true, and I'll cry it to anyone who cares to listen.\"`0");
+	$words = (string)preg_replace('/`\^(Barnaby[^`]*)`7/', "\x01\$1\x02", $words);
+	$words = str_replace(array("\x01", "\x02"), array('`^', '`0'), resurrection_village_plain($words));
+	rawoutput("<div class='rz-shop-story'>" . (string)tlbutton_clear() . resurrection_appoencode_closed(holidayize($words, 'output')) . "</div>");
+}
+
+/** What a follow, a block or a report did on a page of its own, or a staff member's change, in plain words. */
+function criersboard_said(string $said): void {
+	rawoutput("<p role='status'>" . criersboard_escape($said) . "</p>");
+}
+
+/**
+ * The line over a tab about whom the player follows: what the press did, and Unfollow beside it where $unfollow has its
+ * fields. It tells whom the player follows, so it stands in a private part.
+ *
+ * @param array<string, int|string> $unfollow
+ */
+function criersboard_follow_line(string $said, array $unfollow, string $name): void {
+	criersboard_follow_links();
+	$press = $unfollow === array() ? '' : criersboard_button("runmodule.php?module=criersboard&op=unfollow", 'criersboard-unfollow', $unfollow,
+		translate_inline("Unfollow"), translate_inline("Unfollow") . ' ' . $name);
+	rawoutput("<div class='rz-boardline' role='status'><span>" . criersboard_escape($said) . "</span>" . $press . "</div>");
+}
+
+/**
+ * One of the board's four tabs: Barnaby's line or what a follow did over it, the box, the tabs, the notices, on Everyone
+ * his story, and the foot. Following's list, its players and its page numbers are the follower's alone. Replies stores
+ * the highest reply seen on its first page, unless the page answers a refused press, which changes nothing.
+ *
+ * $state: 'note' Barnaby's line for the top, 'said' what a follow did (the words, Unfollow's fields, the name), 'answer'
+ * and 'line' a new reply and its line, 'refused' the box a refusal left full.
  *
  * @param array{postlevel:int,postlimit:int,postwindow:int} $settings
+ * @param array<string, mixed> $state
  */
-function criersboard_board(?string $line, string $said, int $page, int $mine, array $settings): void {
+function criersboard_board(string $tab, int $page, array $settings, array $state = array(), int $players = 1): void {
 	global $session;
+	require_once 'lib/what_happened.php';
+	require_once 'lib/commentary.php';
+	require_once 'lib/player_row.php';
 	$uid = (int)$session['user']['acctid'];
-	if (criersboard_newest_reply($uid) > (int)get_module_pref('repliesseen', 'criersboard', $uid)) {
-		$url = "runmodule.php?module=criersboard&op=replies";
-		addnav("", $url);
-		rawoutput("<p><a class='button' href='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "'>"
-			. htmlspecialchars(translate_inline("New replies to your notices"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</a></p>");
-	}
-	if ($said !== '') {
-		criersboard_said($said);
-	} elseif ($line === null) {
-		output("`7A tall oak board stands at the edge of the square, shingled against the rain and bristling with notes: pinned, nailed, and in one case stabbed there with a fork. Beside it, `^Barnaby Wick`7, the town crier, clears a throat that has been cleared ten thousand times.`n`n`&\"Hear ye,\"`7 he says, mostly out of habit. `&\"Pin it short, pin it true, and I'll cry it to anyone who cares to listen.\"`0");
-	} else {
-		output($line);
-	}
-	if ($said === '') output_notl("`n`n");
 	$canpost = criersboard_may_post($session['user'], $settings['postlevel']);
-	if ($canpost) {
-		rawoutput(criersboard_box("post", "criersboard-notice", translate_inline("Pin a notice (280 characters)"), translate_inline("Post"), array(), true));
+	$refused = $state['refused'] ?? null;
+	$said = $state['said'] ?? null;
+	if ($tab === 'following') {
+		$list = criersboard_followed_notices($uid, $page);
+	} elseif ($tab === 'replies') {
+		// Read before the list, and stored before the tabs count it: a reply that comes in between is still new next time.
+		$highest = criersboard_newest_reply($uid);
+		$list = criersboard_replied_notices($uid, $page);
+		if ($list['page'] === 1 && $refused === null) criersboard_seen($highest);
+	} elseif ($tab === 'yours') {
+		$list = criersboard_notices($uid, $page, CRIERSBOARD_PAGE, true);
 	} else {
-		criersboard_empty(sprintf_translate("You can pin a notice from level %s, or with a dragon kill.", $settings['postlevel']));
+		$list = criersboard_notices(null, $page, CRIERSBOARD_PAGE);
 	}
-	$recent = criersboard_notices(null, $page, CRIERSBOARD_PAGE);
-	$yours = criersboard_notices($uid, $mine, CRIERSBOARD_PAGE, true);
-	criersboard_heading("Recent");
-	if ($recent['rows'] === array()) {
-		output("`&\"Quiet day,\"`7 Barnaby says, and sounds a little disappointed.`0`n");
+	criersboard_board_links();
+	rawoutput("<span class='rz-board-mark' hidden></span>");
+	if (($state['note'] ?? '') !== '') resurrection_done_note((string)$state['note']);
+	if ($said !== null && $tab !== 'following') criersboard_private(static function () use ($said): void { criersboard_follow_line($said[0], $said[1], $said[2]); });
+	criersboard_post_box($tab, $list['page'], $canpost, $settings['postlevel'], $refused);
+	criersboard_tabs($tab);
+	if ($tab === 'following') {
+		criersboard_following($list, $canpost, $state, $players);
+	} elseif ($list['rows'] === array()) {
+		if ($tab === 'replies') criersboard_empty(translate_inline("Nobody has replied to your notices yet."));
+		elseif ($tab === 'yours') criersboard_empty(translate_inline("You have not pinned a notice."));
+		else output("`&\"Quiet day,\"`7 Barnaby says, and sounds a little disappointed.`0`n");
 	} else {
-		criersboard_list($recent['rows'], true, $canpost, 'r');
-		criersboard_pager($recent, static fn (int $n): string => criersboard_board_url($n, $yours['page']), "Recent notices, pages");
+		criersboard_list($list['rows'], $tab, $list['page'], $canpost, $state);
+		criersboard_pager($list, static fn (int $n): string => criersboard_tab_url($tab, $n),
+			array('everyone'=>"Recent notices, pages", 'replies'=>"Replies to your notices, pages", 'yours'=>"Your notices, pages")[$tab]);
 	}
-	criersboard_heading("Your notices");
-	if ($yours['rows'] === array()) {
-		criersboard_empty(translate_inline("You have not pinned a notice."));
-	} else {
-		criersboard_list($yours['rows'], true, $canpost, 'y');
-		criersboard_pager($yours, static fn (int $n): string => criersboard_board_url($recent['page'], $n), "Your notices, pages");
-	}
-	criersboard_credit();
-	criersboard_navs();
+	if ($tab === 'everyone') criersboard_story();
+	criersboard_foot();
 }
 
 /** The address of a page of the Following page: the notices' page and the players' page. */
@@ -1366,93 +1542,55 @@ function criersboard_following_url(int $page, int $players): string {
 	return "runmodule.php?module=criersboard&op=following" . ($page > 1 ? "&page=" . $page : "") . ($players > 1 ? "&players=" . $players : "");
 }
 
-/** What a follow, a block or a report did, or a staff member's change, in plain words. */
-function criersboard_said(string $said): void {
-	rawoutput("<p role='status'>" . htmlspecialchars($said, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</p>");
-}
-
 /**
- * The Following page (maintenance task 40): the notices of the players the signed-in player follows, newest first, 25 to
- * a page, each with its replies, a Reply box and Delete on the player's own replies, then Players you follow, by name, 25
- * to a page, each linked to the bio with an Unfollow button. It reads the signed-in player's own rows and takes no
- * player id. All of it is private (criersboard_private()).
+ * The Following tab (maintenance task 40): the notices of the players the signed-in player follows, newest first, 25 to a
+ * page, then Players You Follow, by name, 25 to a page, each linked to the bio with Unfollow. It reads the signed-in
+ * player's own rows and takes no player id. All of it is private (criersboard_private()).
  *
- * @param array{postlevel:int,postlimit:int,postwindow:int} $settings
+ * @param array{total:int,page:int,pages:int,rows:list<array<string, mixed>>} $notices
+ * @param array<string, mixed> $state
  */
-function criersboard_following(?string $line, string $said, int $page, int $players, array $settings): void {
-	global $session;
-	$uid = (int)$session['user']['acctid'];
-	$_SESSION['criersboard_bios'] = array();
-	if ($line !== null) {
-		output($line);
-		output_notl("`n`n");
-	}
-	criersboard_heading("Following");
-	criersboard_private(static function () use ($uid, $said, $page, $players, $settings): void {
+function criersboard_following(array $notices, bool $canpost, array $state, int $players): void {
+	criersboard_private(static function () use ($notices, $canpost, $state, $players): void {
 		global $session;
-		if ($said !== '') criersboard_said($said);
+		$uid = (int)$session['user']['acctid'];
+		$_SESSION['criersboard_bios'] = array();
+		if (isset($state['said'])) criersboard_follow_line($state['said'][0], $state['said'][1], $state['said'][2]);
 		$followed = criersboard_followed_players($uid, $players);
 		if ($followed['rows'] === array()) {
 			output("`&\"Nobody you're listening for yet,\"`7 Barnaby says. `&\"Find a name you like on the board and follow it. I'll do the shouting.\"`0");
 			output_notl("`n");
 			return;
 		}
-		$notices = criersboard_followed_notices($uid, $page);
 		if ($notices['rows'] === array()) {
 			output("`&\"Quiet day,\"`7 Barnaby says, and sounds a little disappointed.`0`n");
 		} else {
-			criersboard_list($notices['rows'], true, criersboard_may_post($session['user'], $settings['postlevel']), 'f', 'following');
+			criersboard_list($notices['rows'], 'following', $notices['page'], $canpost, $state);
 			criersboard_pager($notices, static fn (int $n): string => criersboard_following_url($n, $followed['page']), "Notices of the players you follow, pages");
 		}
-		criersboard_heading("Players you follow");
-		$html = "<ul class='rz-bios'>";
+		criersboard_heading("Players You Follow");
+		$rows = array();
 		foreach ($followed['rows'] as $row) {
-			$html .= "<li><a class='rz-tap' href='" . htmlspecialchars(criersboard_bio_link((int)$row['acctid']), ENT_QUOTES, 'UTF-8') . "'>"
-				. resurrection_comment_markup("`&" . $row['name']) . "</a> " . criersboard_follow_button((int)$row['acctid'], (string)$row['name'], true, 'following') . "</li>";
+			$name = (string)$row['name'];
+			$rows[] = resurrection_player_row(array('acctid'=>$row['acctid'], 'name'=>$name, 'race'=>$row['race'], 'line'=>array(),
+				'link'=>criersboard_bio_link((int)$row['acctid']),
+				'do'=>criersboard_button("runmodule.php?module=criersboard&op=unfollow", 'criersboard-unfollow', array('id'=>(int)$row['acctid'], 'from'=>'following'),
+					translate_inline("Unfollow"), translate_inline("Unfollow") . ' ' . full_sanitize($name))));
 		}
-		rawoutput($html . "</ul>");
+		rawoutput(resurrection_player_rows($rows));
 		criersboard_pager($followed, static fn (int $n): string => criersboard_following_url($notices['page'], $n), "Players you follow, pages");
 	});
-	criersboard_credit();
-	criersboard_navs();
 }
 
 /**
- * Replies to your notices (maintenance task 40): the player's notices that have a reply by another player, the one with
- * the newest first, 25 to a page, with Reply and Delete as the board has them. The highest such reply is read before the
- * list and, on the first page, stored as seen: a reply that comes in between is still new next time.
- *
- * @param array{postlevel:int,postlimit:int,postwindow:int} $settings
- */
-function criersboard_replies_page(?string $line, int $page, array $settings): void {
-	global $session;
-	$uid = (int)$session['user']['acctid'];
-	if ($line !== null) {
-		output($line);
-		output_notl("`n`n");
-	}
-	$highest = criersboard_newest_reply($uid);
-	$list = criersboard_replied_notices($uid, $page);
-	criersboard_heading("Replies to your notices");
-	if ($list['rows'] === array()) {
-		criersboard_empty(translate_inline("Nobody has replied to your notices yet."));
-	} else {
-		criersboard_list($list['rows'], true, criersboard_may_post($session['user'], $settings['postlevel']), 'a', 'replies');
-		criersboard_pager($list, static fn (int $n): string => "runmodule.php?module=criersboard&op=replies" . ($n > 1 ? "&page=" . $n : ""), "Replies to your notices, pages");
-	}
-	if ($list['page'] === 1) criersboard_seen($highest);
-	criersboard_credit();
-	criersboard_navs();
-}
-
-/**
- * Blocked players (maintenance task 41): the signed-in player's own list, by name, 25 to a page, each a plain name with
- * Unblock. It takes no player id, and all of it is private (criersboard_private()).
+ * Players You Blocked (maintenance task 41): the signed-in player's own list, by name, 25 to a page, each a row with
+ * Unblock and no link. It takes no player id, and all of it is private (criersboard_private()).
  */
 function criersboard_blocked(string $said, int $page): void {
 	global $session;
+	require_once 'lib/player_row.php';
 	$uid = (int)$session['user']['acctid'];
-	criersboard_heading("Blocked players");
+	rawoutput("<span class='rz-board-mark' hidden></span>");
 	criersboard_private(static function () use ($uid, $said, $page): void {
 		criersboard_follow_links();
 		if ($said !== '') criersboard_said($said);
@@ -1461,45 +1599,87 @@ function criersboard_blocked(string $said, int $page): void {
 			criersboard_empty(translate_inline("You have not blocked anyone."));
 			return;
 		}
-		$html = "<ul class='rz-bios'>";
+		$rows = array();
 		foreach ($list['rows'] as $row) {
-			$html .= "<li>" . resurrection_comment_markup("`&" . $row['name']) . " " . criersboard_block_button((int)$row['acctid'], (string)$row['name'], true) . "</li>";
+			$rows[] = resurrection_player_row(array('acctid'=>$row['acctid'], 'name'=>(string)$row['name'], 'race'=>$row['race'], 'line'=>array(),
+				'do'=>criersboard_block_button((int)$row['acctid'], (string)$row['name'], true)));
 		}
-		rawoutput($html . "</ul>");
+		rawoutput(resurrection_player_rows($rows));
 		criersboard_pager($list, static fn (int $n): string => "runmodule.php?module=criersboard&op=blocked" . ($n > 1 ? "&page=" . $n : ""), "Blocked players, pages");
 	});
 	criersboard_credit();
-	criersboard_navs();
 }
 
 /**
- * The page Report opens (maintenance task 41): the notice or reply, a box for a reason, Send the report and Cancel.
- * Nothing is reported yet. All of it is private (criersboard_private()): opened from the Following page, it shows a
- * followed player's line. It says nowhere which page the player came from.
+ * The page Report opens (maintenance task 41): the notice or reply and who wrote it, a box for a reason, Report It and
+ * Never mind. Nothing is reported yet. All of it is private (criersboard_private()): opened from the Following page, it
+ * shows a followed player's line. It says nowhere which page the player came from. A refused reason is back in its box,
+ * with why under it.
  *
  * @param array<string, mixed> $row criersboard_reportable()'s
  */
-function criersboard_ask(array $row): void {
-	criersboard_heading((int)$row['parent'] === 0 ? "Report this notice?" : "Report this reply?");
-	criersboard_private(static function () use ($row): void {
+function criersboard_ask(array $row, string $typed = '', string $why = ''): void {
+	criersboard_private(static function () use ($row, $typed, $why): void {
 		global $session;
 		$url = "runmodule.php?module=criersboard&op=report";
-		$text = static fn (string $words): string => htmlspecialchars(translate_inline($words), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		$text = static fn (string $words): string => criersboard_escape(translate_inline($words));
 		addnav("", $url);
 		addnav("", CRIERSBOARD_ADDRESS);
 		$item = resurrection_comment_row($row, false, false, '');
+		$name = full_sanitize((string)$row['name']);
 		output_notl("`0");
-		rawoutput("<ul class='rz-comments'><li class='" . $item['class'] . "'>" . $item['html'] . "</li></ul>"
-			. "<p>" . $text("Staff read every report. The player is not told, and the line stays on the board until staff decide.") . "</p>"
-			. "<form action='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "' method='POST' class='rz-talkform'>"
+		rawoutput("<blockquote class='rz-reported'><div class='rz-reported-name'>" . ($item['name'] ?? '') . "</div><div class='rz-reported-words'>" . ($item['words'] ?? '') . "</div></blockquote>"
+			. "<form action='" . criersboard_escape($url . '#' . CRIERSBOARD_ANSWER) . "' method='POST' class='rz-paperform rz-report'>"
 			. resurrection_action_fields('criersboard-report', (string)$session['user']['acctid'])
-			. "<input type='hidden' name='id' value='" . (int)$row['noticeid'] . "'><input type='hidden' name='send' value='1'>"
-			. "<label for='criersboard-reason'>" . $text("What is wrong with it? You can leave this empty (100 characters)") . "</label>"
-			. "<input type='text' id='criersboard-reason' name='reason' maxlength='" . CRIERSBOARD_REPORT_REASON . "' size='40' autocomplete='off'>"
-			. "<input type='submit' class='" . resurrection_button_class(true) . "' value='" . $text("Send the report") . "'>"
-			. "<a class='button' href='" . htmlspecialchars(CRIERSBOARD_ADDRESS, ENT_QUOTES, 'UTF-8') . "'>" . $text("Cancel") . "</a></form>");
+			. criersboard_hidden(array('id'=>(int)$row['noticeid'], 'send'=>1))
+			. "<div class='rz-field'><label for='criersboard-reason'>" . $text("What is wrong with it?") . "</label>"
+			. "<input type='text' id='criersboard-reason' name='reason' maxlength='" . CRIERSBOARD_REPORT_REASON . "' autocomplete='off' value='" . criersboard_escape($typed) . "'"
+			. ($why === '' ? '' : " aria-invalid='true'") . " aria-describedby='" . ($why === '' ? '' : CRIERSBOARD_ANSWER . ' ') . "criersboard-reason-help'>"
+			. ($why === '' ? '' : "<p class='rz-bet-why' id='" . CRIERSBOARD_ANSWER . "'>" . criersboard_escape($why) . "</p>")
+			. "<p class='rz-help' id='criersboard-reason-help'>" . criersboard_escape(sprintf_translate("You can leave this empty. %s letters at most.", CRIERSBOARD_REPORT_REASON)) . "</p></div>"
+			. "<p class='rz-hint'>" . $text("Staff read every report, and see who sent it. The player is not told, and the line stays on the board until staff decide.") . "</p>"
+			. "<div class='rz-daybar'><button type='submit' class='" . resurrection_button_class(true) . " rz-button-big'" . resurrection_button_once() . " aria-label='"
+			. criersboard_escape(sprintf_translate((int)$row['parent'] === 0 ? "Report It: the notice by %s" : "Report It: the reply by %s", $name)) . "'>" . $text("Report It") . "</button>"
+			. "<a class='rz-quietlink' href='" . criersboard_escape(CRIERSBOARD_ADDRESS) . "'>" . $text("Never mind") . "</a></div></form>");
 	});
-	criersboard_navs();
+}
+
+/**
+ * What goes with a notice that is taken down: its replies by others and by the player, staff-removed ones too. A reply has
+ * none.
+ */
+function criersboard_going(array $row): string {
+	global $session;
+	if ((int)$row['parent'] !== 0) return '';
+	$uid = (int)$session['user']['acctid'];
+	$count = db_query('SELECT COALESCE(SUM(author<>?),0) AS others, COALESCE(SUM(author=?),0) AS own FROM ' . db_prefix('criersboard') . ' WHERE parent=?', true,
+		array($uid, $uid, (int)$row['noticeid']))[0];
+	$others = (int)$count['others'];
+	$own = (int)$count['own'];
+	$theirs = $others === 1 ? translate_inline("1 reply by others") : sprintf_translate("%s replies by others", $others);
+	$yours = $own === 1 ? translate_inline("1 reply of yours") : sprintf_translate("%s replies of yours", $own);
+	if ($others > 0 && $own > 0) return sprintf_translate("%s and %s go with it.", $theirs, $yours);
+	if ($others > 0) return $others === 1 ? translate_inline("1 reply by others goes with it.") : sprintf_translate("%s replies by others go with it.", $others);
+	if ($own > 0) return $own === 1 ? translate_inline("1 reply of yours goes with it.") : sprintf_translate("%s replies of yours go with it.", $own);
+	return '';
+}
+
+/**
+ * The question before a notice or reply is taken down (resurrection_staff_question()): its words and what goes with it. A
+ * staff-removed one shows the line its author sees, not its words. $fields say where the press was.
+ *
+ * @param array<string, mixed> $row noticeid, author, parent, notice, removed
+ * @param array<string, int|string> $fields
+ */
+function criersboard_takedown_question(array $row, array $fields, string $back): void {
+	global $session;
+	require_once 'lib/admin_table.php';
+	$notice = (int)$row['parent'] === 0;
+	$words = (int)$row['removed'] !== 0 ? translate_inline($notice ? "This notice was removed by staff." : "This reply was removed by staff.") : full_sanitize((string)$row['notice']);
+	$going = criersboard_going($row);
+	resurrection_staff_question(CRIERSBOARD_ADDRESS . '&op=delete', "The Crier's Board", translate_inline($notice ? "Take down your notice?" : "Take down your reply?"),
+		$words, $going === '' ? array() : array($going), translate_inline("Take It Down"), $back,
+		array('criersboard-takedown', (int)$session['user']['acctid'] . ':' . (int)$row['noticeid']), array_map('strval', $fields));
 }
 
 /**
@@ -1534,9 +1714,9 @@ function criersboard_follow_part(array $author, string $said = ''): void {
 		criersboard_follow_links();
 		$name = (string)$author['name'];
 		$buttons = array();
-		if ($blocks) $buttons[] = criersboard_block_button($id, $name, true);
-		elseif (!$hidden || $follows) $buttons[] = criersboard_follow_button($id, $name, $follows);
-		if (!$hidden) $buttons[] = criersboard_block_button($id, $name, false);
+		if ($blocks) $buttons[] = criersboard_block_button($id, $name, true, false);
+		elseif (!$hidden || $follows) $buttons[] = criersboard_follow_button($id, $name, $follows, false);
+		if (!$hidden) $buttons[] = criersboard_block_button($id, $name, false, false);
 		if ($buttons === array()) return;
 		if ($said !== '') criersboard_said($said);
 		rawoutput("<div>" . implode(' ', $buttons) . "</div>");
@@ -1560,10 +1740,10 @@ function criersboard_bio_actions(int $acctid, bool $foot = false): void {
 
 /**
  * The bio page's foot (the bioend hook), on every bio page since maintenance task 40: the two counts, then the player's 10
- * newest notices with their replies and the way to all of them. Follow or Unfollow, and Block, stand among the page's buttons
- * (criersboard_bio_actions()). For a player in a block with this one, either way, it is what it is for a locked one: the
- * heading and the two counts (maintenance task 41). The names in the list lead to a bio whose way back is the warrior list, as from here
- * before, and their addresses do not carry how this bio was opened.
+ * newest notices with their replies, without Reply or Follow, and the way to all of them. Follow or Unfollow, and Block,
+ * stand among the page's buttons (criersboard_bio_actions()). For a player in a block with this one, either way, it is what
+ * it is for a locked one: the heading and the two counts (maintenance task 41). The names in the list lead to a bio whose
+ * way back is the warrior list, as from here before, and their addresses do not carry how this bio was opened.
  */
 function criersboard_bio(int $acctid, string $name): void {
 	$author = criersboard_author($acctid, true);
@@ -1571,23 +1751,23 @@ function criersboard_bio(int $acctid, string $name): void {
 	$counts = criersboard_counts($acctid);
 	$list = criersboard_notices($acctid, 1, CRIERSBOARD_BIO);
 	criersboard_heading("Notices on the Crier's Board");
-	rawoutput("<p>" . htmlspecialchars(sprintf_translate("Following %s, Followers %s", $counts['following'], $counts['followers']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</p>");
+	rawoutput("<p>" . criersboard_escape(sprintf_translate("Following %s, Followers %s", $counts['following'], $counts['followers'])) . "</p>");
 	criersboard_bio_actions($acctid, true);
 	if ($list['rows'] === array()) return;
-	criersboard_list($list['rows'], false, false, 'b', '', "bio.php?char=" . $acctid);
+	criersboard_list($list['rows'], 'bio', 1, false, array(), "bio.php?char=" . $acctid);
 	$url = "runmodule.php?module=criersboard&op=notices&id=" . $acctid;
 	addnav("", $url);
-	rawoutput("<p><a class='button' href='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "'>"
-		. htmlspecialchars(sprintf_translate("All of %s's notices (%s)", full_sanitize($name), $list['total']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</a></p>");
+	rawoutput("<p><a class='button' href='" . criersboard_escape($url) . "'>"
+		. criersboard_escape(sprintf_translate("All of %s's notices (%s)", full_sanitize($name), $list['total'])) . "</a></p>");
 }
 
 /**
- * The page of the module a change comes back to, from the form's hidden field: one of the module's own page names, never
+ * The page of the module a change comes back to, from the form's hidden field: one of the module's own tab names, never
  * an address; anything else is '', the page the change comes back to by default.
  */
 function criersboard_from(): string {
 	$from = $_POST['from'] ?? '';
-	return in_array($from, array('following', 'replies'), true) ? $from : '';
+	return is_string($from) && isset(CRIERSBOARD_TABS[$from]) ? $from : '';
 }
 
 /** A refused request in the game's frame, with the way back to the board; what the player typed kept, read-only. */
@@ -1597,14 +1777,337 @@ function criersboard_refuse(int $status, string $message, array $kept = array(),
 }
 
 /** A whole number of at least 1 from the request, or a refusal (400) that changes nothing. */
-function criersboard_number(array $source, string $key, int $default): int {
+function criersboard_number(array $source, string $key, int $default, array $kept = array()): int {
 	try {
 		$value = \Resurrection\Http\Input::integer($source, $key, $default, 1);
 		if ($value > 2147483647) throw new InvalidArgumentException('Out of range.');
 		return $value;
 	} catch (InvalidArgumentException $error) {
-		criersboard_refuse(400, "That request cannot be read. Nothing was changed.");
+		criersboard_refuse(400, "That request cannot be read. Nothing was changed.", $kept);
 	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Where a press comes back to, and what each press answers with.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** A notice pinned later than another: its date, its date again and its number bound. */
+const CRIERSBOARD_LATER = ' AND (n.postdate>? OR (n.postdate=? AND n.noticeid>?))';
+
+/** The page of a tab the notice $noticeid stands on for the signed-in player; null where it does not stand on it. */
+function criersboard_notice_page(string $tab, int $noticeid): ?int {
+	global $session;
+	$uid = (int)$session['user']['acctid'];
+	$rows = db_query('SELECT author,postdate,removed FROM ' . db_prefix('criersboard') . ' WHERE noticeid=? AND parent=0', true, array($noticeid));
+	if (count($rows) !== 1) return null;
+	$mine = (int)$rows[0]['author'] === $uid;
+	if ($tab === 'yours' ? !$mine : criersboard_item($noticeid) === null) return null;
+	$later = array((string)$rows[0]['postdate'], (string)$rows[0]['postdate'], $noticeid);
+	if ($tab === 'yours') {
+		$before = db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard') . ' AS n WHERE n.parent=0 AND n.author=?' . CRIERSBOARD_LATER, true, array_merge(array($uid), $later));
+	} elseif ($tab === 'following') {
+		if (!criersboard_follows($uid, (int)$rows[0]['author'])) return null;
+		$before = db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard_follows') . ' AS f JOIN ' . db_prefix('criersboard') . ' AS n ON n.author=f.followed JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKED . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKER
+			. ' WHERE ' . CRIERSBOARD_SHOWN . ' AND n.parent=0 AND f.follower=?' . CRIERSBOARD_LATER, true, array_merge(array($uid, $uid, $uid), $later));
+	} elseif ($tab === 'replies') {
+		if (!$mine) return null;
+		$newest = db_query('SELECT MAX(n.noticeid) AS n FROM ' . db_prefix('criersboard') . ' AS n JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKED . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKER
+			. ' WHERE ' . CRIERSBOARD_SHOWN . ' AND n.parent=? AND n.author<>?', true, array($uid, $uid, $noticeid, $uid))[0]['n'];
+		if ($newest === null) return null;
+		$before = db_query('SELECT COUNT(*) AS n FROM (SELECT n.parent, MAX(n.noticeid) AS newest FROM ' . db_prefix('criersboard') . ' AS o JOIN ' . db_prefix('criersboard') . ' AS n ON n.parent=o.noticeid JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKED . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKER
+			. ' WHERE ' . CRIERSBOARD_SHOWN . ' AND o.removed=0 AND o.author=? AND o.parent=0 AND n.author<>? GROUP BY n.parent) AS l WHERE l.newest>?', true, array($uid, $uid, $uid, $uid, (int)$newest));
+	} else {
+		$before = db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard') . ' AS n JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKED . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKER
+			. ' WHERE ' . CRIERSBOARD_SHOWN . ' AND n.parent=0' . CRIERSBOARD_LATER, true, array_merge(array($uid, $uid), $later));
+	}
+	return intdiv((int)$before[0]['n'], CRIERSBOARD_PAGE) + 1;
+}
+
+/**
+ * Where a reply comes back to: the tab it was made on and the page its notice stands on now; Everyone's where it no longer
+ * stands on that tab.
+ *
+ * @return array{0: string, 1: int}
+ */
+function criersboard_place(string $tab, int $noticeid): array {
+	$page = criersboard_notice_page($tab, $noticeid);
+	return $page === null ? array('everyone', criersboard_notice_page('everyone', $noticeid) ?? 1) : array($tab, $page);
+}
+
+/** The way out of the board: the village, by Barnaby's leaving line (the Shades for the dead). */
+function criersboard_village_way(): void {
+	global $session;
+	require_once 'lib/villagenav.php';
+	if (empty($session['user']['alive'])) villagenav();
+	else addnav(array("V?Return to %s", $session['user']['location']), "runmodule.php?module=criersboard&op=leave");
+}
+
+/** A tab of the board in the game's frame. */
+function criersboard_show(string $tab, int $page, array $settings, array $state = array(), int $players = 1): void {
+	page_header("The Crier's Board");
+	criersboard_village_way();
+	criersboard_board($tab, $page, $settings, $state, $players);
+	page_footer();
+}
+
+/** Players You Blocked in the game's frame, the board beside its title. */
+function criersboard_show_blocked(string $said, int $page): void {
+	page_header("Players You Blocked");
+	resurrection_way_out(CRIERSBOARD_ADDRESS, "The Board");
+	resurrection_page_without_picture();
+	criersboard_blocked($said, $page);
+	page_footer();
+}
+
+/** All of one player's notices, their page beside the title, with Follow and Block (private) and Report. */
+function criersboard_show_notices(int $id, int $page, string $said = ''): void {
+	global $session;
+	$author = $id === 0 ? null : criersboard_author($id);
+	if ($author === null) criersboard_refuse(404, "There is no such player on the board.");
+	$list = criersboard_notices($id, $page, CRIERSBOARD_PAGE);
+	page_header("Notices Pinned by %s", full_sanitize((string)$author['name']));
+	resurrection_way_out("bio.php?char=" . $id, $id === (int)$session['user']['acctid'] ? "Your Page" : "Their Page");
+	rawoutput("<span class='rz-board-mark' hidden></span>");
+	criersboard_follow_part($author, $said);
+	if ($list['rows'] === array()) {
+		criersboard_empty(translate_inline("No notices are pinned in this name."));
+	} else {
+		criersboard_list($list['rows'], 'notices');
+		criersboard_pager($list, static fn (int $n): string => "runmodule.php?module=criersboard&op=notices&id=" . $id . ($n > 1 ? "&page=" . $n : ""), "Notice pages");
+	}
+	criersboard_credit();
+	page_footer();
+}
+
+/** The page that asks before a report, with the reason as typed and why it was refused, the board beside its title. */
+function criersboard_show_report(array $row, array $settings, string $typed = '', string $why = ''): void {
+	page_header((int)$row['parent'] === 0 ? "Report a Notice" : "Report a Reply");
+	resurrection_way_out(CRIERSBOARD_ADDRESS, "The Board");
+	resurrection_page_without_picture();
+	criersboard_ask($row, $typed, $why);
+	page_footer();
+}
+
+/**
+ * Post or a reply. A line break typed becomes a space before anything is counted. Pinned: Everyone with Barnaby's line, or
+ * the reply's tab at the notice's page, opened at the new reply. Refused for what was typed, or by the limit (429,
+ * Retry-After): the same page, at the same status, with what was typed still in its box and why under it. Where that box
+ * cannot stand any more, the small page with what was typed to copy. Every other refusal is that page too.
+ *
+ * @param array{postlevel:int,postlimit:int,postwindow:int} $settings
+ */
+function criersboard_press_pin(string $op, array $settings): void {
+	global $session;
+	$uid = (int)$session['user']['acctid'];
+	resurrection_consume_action('criersboard-' . $op, (string)$uid);
+	$what = $op == "post" ? "notice" : "reply";
+	$raw = $_POST['text'] ?? '';
+	$raw = is_string($raw) ? $raw : '';
+	$kept = array(array($op == "post" ? "Your notice, not pinned:" : "Your reply, not pinned:", $raw));
+	$parent = $op == "post" ? 0 : criersboard_number($_POST, 'notice', 0, $kept);
+	if ($op == "reply" && $parent === 0) criersboard_refuse(400, "That request cannot be read. Nothing was changed.", $kept);
+	$from = criersboard_from() ?: 'everyone';
+	$page = criersboard_number($_POST, 'page', 1, $kept);
+	$status = 0;
+	$message = '';
+	$story = null;
+	$result = array();
+	try {
+		$result = criersboard_pin($parent, criersboard_clean($what, str_replace(array("\r\n", "\r", "\n"), ' ', $raw)));
+	} catch (DomainException $error) {
+		if ($error->getCode() === 400) {
+			$status = 400;
+			$message = $error->getMessage();
+		} elseif (in_array($error->getCode(), array(403, 404, 409), true)) {
+			criersboard_refuse($error->getCode(), $error->getMessage(), $kept);
+		} else {
+			criersboard_refuse(409, "Your $what was not pinned. Nothing was changed.", $kept);
+		}
+	} catch (Throwable $error) {
+		\Resurrection\Http\FailureLog::record($error);
+		criersboard_refuse(500, "Your $what was not pinned. Nothing was changed.", $kept);
+	}
+	if (($result['result'] ?? '') === 'limited') {
+		require_once 'lib/abuse_limits.php';
+		resurrection_limit_retry_after($result['wait']);
+		$status = 429;
+		$message = criersboard_limited_message($what, $result['wait'], $settings);
+		$story = "`&\"Breathe, friend,\"`7 Barnaby says. `&\"Even I don't cry that fast.\"`0";
+	}
+	if ($status !== 0) {
+		// Whether the box can still stand on the page: the player may pin, and the notice is there and has room.
+		$stands = criersboard_may_post($session['user'], $settings['postlevel']);
+		if ($stands && $parent !== 0) {
+			$notice = criersboard_item($parent);
+			$stands = $notice !== null && (int)$notice['parent'] === 0 && (criersboard_reply_counts(array($parent))[$parent] ?? 0) < CRIERSBOARD_REPLIES;
+		}
+		if (!$stands) criersboard_refuse($status, $message, $kept, $story);
+		if ($parent !== 0) list($from, $page) = criersboard_place($from, $parent);
+		http_response_code($status);
+		header('Cache-Control: no-store');
+		// Signing in again leads to the page, not to the press.
+		$session['user']['restorepage'] = criersboard_tab_url($from, $page);
+		$why = "<div class='rz-boardwhy' id='" . CRIERSBOARD_ANSWER . "'>"
+			. ($story === null ? '' : "<p class='rz-boardsay'>" . resurrection_appoencode_closed((string)translate($story)) . "</p>")
+			. "<p class='rz-bet-why'>" . criersboard_escape((string)translate_inline($message)) . "</p></div>";
+		criersboard_show($from, $page, $settings, array('refused'=>array('box'=>$parent, 'text'=>$raw, 'why'=>$why)));
+		return;
+	}
+	if ($parent === 0) {
+		criersboard_show('everyone', 1, $settings, array('note'=>translate_inline("`7Barnaby reads your notice twice, nods, and hammers it to the board with more force than it needs.`0")));
+		return;
+	}
+	list($from, $page) = criersboard_place($from, $parent);
+	criersboard_show($from, $page, $settings, array('answer'=>(int)$result['id'], 'line'=>translate_inline("`7Barnaby pins your note beneath the other, at a respectful angle.`0")));
+}
+
+/**
+ * Take Down: the first press asks on a page from the server and changes nothing; its answer, with a one-use token bound to
+ * the row, takes it down and says so where the press was, on Everyone, Replies or Yours.
+ *
+ * @param array{postlevel:int,postlimit:int,postwindow:int} $settings
+ */
+function criersboard_press_delete(array $settings): void {
+	global $session;
+	$uid = (int)$session['user']['acctid'];
+	resurrection_require_post();
+	$id = criersboard_number($_POST, 'id', 0);
+	if ($id === 0) criersboard_refuse(400, "That request cannot be read. Nothing was changed.");
+	$from = criersboard_from();
+	$tab = $from === 'replies' || $from === 'yours' ? $from : 'everyone';
+	$page = criersboard_number($_POST, 'page', 1);
+	$back = criersboard_tab_url($tab, $page);
+	require_once 'lib/admin_table.php';
+	if (!array_key_exists('confirmed', $_POST)) {
+		$rows = db_query('SELECT noticeid,author,parent,notice,removed FROM ' . db_prefix('criersboard') . ' WHERE noticeid=?', true, array($id));
+		if (count($rows) !== 1) criersboard_refuse(404, "That was not deleted: it is not on the board. Nothing was changed.");
+		if ((int)$rows[0]['author'] !== $uid) criersboard_refuse(403, "That was not deleted: it is not yours. Nothing was changed.");
+		page_header("The Crier's Board");
+		resurrection_way_out($back, "The Board");
+		resurrection_page_without_picture();
+		criersboard_takedown_question($rows[0], array('id'=>$id) + ($tab === 'everyone' ? array() : array('from'=>$tab)) + ($page > 1 ? array('page'=>$page) : array()), $back);
+		return;
+	}
+	// The answer: "1" goes on; anything else is refused there.
+	resurrection_staff_question(CRIERSBOARD_ADDRESS . '&op=delete', "The Crier's Board", '', '', array(), '', $back);
+	resurrection_consume_action('criersboard-takedown', $uid . ':' . $id);
+	try {
+		criersboard_delete($id);
+	} catch (DomainException $error) {
+		if (in_array($error->getCode(), array(403, 404), true)) criersboard_refuse($error->getCode(), $error->getMessage());
+		criersboard_refuse(409, "That was not deleted. Nothing was changed.");
+	} catch (Throwable $error) {
+		\Resurrection\Http\FailureLog::record($error);
+		criersboard_refuse(500, "That was not deleted. Nothing was changed.");
+	}
+	criersboard_show($tab, $page, $settings, array('note'=>translate_inline("`7Barnaby pulls your notice down and pockets the nail.`0")));
+}
+
+/**
+ * Follow or Unfollow. From the board's Follow or its line, the tab and page it was on, with what happened in a private
+ * line over it, and Unfollow beside "You already follow". From Following, Following; from a player's page or notices,
+ * their notices, or Following for a locked player, who has none.
+ *
+ * @param array{postlevel:int,postlimit:int,postwindow:int} $settings
+ */
+function criersboard_press_follow(string $op, array $settings): void {
+	global $session;
+	resurrection_consume_action('criersboard-' . $op, (string)(int)$session['user']['acctid']);
+	$id = criersboard_number($_POST, 'id', 0);
+	if ($id === 0) criersboard_refuse(400, "That request cannot be read. Nothing was changed.");
+	$from = criersboard_from();
+	$page = criersboard_number($_POST, 'page', 1);
+	try {
+		$other = criersboard_follow($id, $op == "follow");
+	} catch (DomainException $error) {
+		if (in_array($error->getCode(), array(404, 409), true)) criersboard_refuse($error->getCode(), $error->getMessage());
+		criersboard_refuse(409, "That was not done. Nothing was changed.");
+	} catch (Throwable $error) {
+		\Resurrection\Http\FailureLog::record($error);
+		criersboard_refuse(500, "That was not done. Nothing was changed.");
+	}
+	$name = full_sanitize($other['name']);
+	$board = $from === 'everyone' || $from === 'replies';
+	$already = $board && $op == "follow" && $other['already'];
+	$said = sprintf_translate($already ? "You already follow %s." : ($op == "follow" ? "You now follow %s." : "You no longer follow %s."), $name);
+	if ($board) {
+		$unfollow = $already ? array('id'=>$id, 'from'=>$from) + ($page > 1 ? array('page'=>$page) : array()) : array();
+		criersboard_show($from, $page, $settings, array('said'=>array($said, $unfollow, $name)));
+	} elseif ($from === 'following' || $other['locked']) {
+		criersboard_show('following', 1, $settings, array('said'=>array($said, array(), $name)));
+	} else {
+		criersboard_show_notices($id, 1, $said);
+	}
+}
+
+/** Block or Unblock: Players You Blocked, saying what happened. */
+function criersboard_press_block(string $op): void {
+	global $session;
+	resurrection_consume_action('criersboard-' . $op, (string)(int)$session['user']['acctid']);
+	$id = criersboard_number($_POST, 'id', 0);
+	if ($id === 0) criersboard_refuse(400, "That request cannot be read. Nothing was changed.");
+	try {
+		$name = criersboard_block($id, $op == "block");
+	} catch (DomainException $error) {
+		if (in_array($error->getCode(), array(404, 409), true)) criersboard_refuse($error->getCode(), $error->getMessage());
+		criersboard_refuse(409, "That was not done. Nothing was changed.");
+	} catch (Throwable $error) {
+		\Resurrection\Http\FailureLog::record($error);
+		criersboard_refuse(500, "That was not done. Nothing was changed.");
+	}
+	criersboard_show_blocked(sprintf_translate($op == "block" ? "You blocked %s. Neither of you sees the other's notices or replies." : "You unblocked %s.", full_sanitize($name)), 1);
+}
+
+/**
+ * Report: the button's POST changes nothing and opens the page that asks; Report It is the second, with send and a one-use
+ * token. Neither carries the page the player was on: it would tell whom they follow, in the kept page. A refused reason is
+ * back on the page that asks; sent, Everyone says so.
+ *
+ * @param array{postlevel:int,postlimit:int,postwindow:int} $settings
+ */
+function criersboard_press_report(array $settings): void {
+	global $session;
+	$send = isset($_POST['send']);
+	if ($send) resurrection_consume_action('criersboard-report', (string)(int)$session['user']['acctid']);
+	else resurrection_require_post();
+	$raw = $_POST['reason'] ?? '';
+	$raw = $send && is_string($raw) ? $raw : '';
+	$kept = $raw === '' ? array() : array(array("Your reason, not sent:", $raw));
+	$id = criersboard_number($_POST, 'id', 0, $kept);
+	if ($id === 0) criersboard_refuse(400, "That request cannot be read. Nothing was changed.", $kept);
+	$asked = array();
+	$why = '';
+	try {
+		if ($send) criersboard_report($id, criersboard_reason($raw, CRIERSBOARD_REPORT_REASON, false, "Your report was not sent"));
+		else $asked = criersboard_reportable($id);
+	} catch (DomainException $error) {
+		if ($send && $error->getCode() === 400) {
+			$why = $error->getMessage();
+			try {
+				$asked = criersboard_reportable($id);
+			} catch (DomainException) {
+				criersboard_refuse(400, $why, $kept);
+			}
+		} else {
+			if (in_array($error->getCode(), array(404, 409), true)) criersboard_refuse($error->getCode(), $error->getMessage(), $kept);
+			criersboard_refuse(409, "Your report was not sent. Nothing was changed.", $kept);
+		}
+	} catch (Throwable $error) {
+		\Resurrection\Http\FailureLog::record($error);
+		criersboard_refuse(500, "Your report was not sent. Nothing was changed.", $kept);
+	}
+	if ($why !== '') {
+		http_response_code(400);
+		header('Cache-Control: no-store');
+		$session['user']['restorepage'] = CRIERSBOARD_ADDRESS;
+		criersboard_show_report($asked, $settings, $raw, (string)translate_inline($why));
+		return;
+	}
+	if (!$send) {
+		criersboard_show_report($asked, $settings);
+		return;
+	}
+	criersboard_show('everyone', 1, $settings, array('note'=>translate_inline("Reported. Staff will look at it.")));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1841,6 +2344,7 @@ function criersboard_run(){
 	global $session;
 	require_once 'lib/player_mutation.php';
 	require_once 'lib/commentary.php';
+	require_once 'lib/what_happened.php';
 	$uid = (int)$session['user']['acctid'];
 	$op = httpget('op');
 	if ($op == "staff" || $op == "staffaudit") {
@@ -1854,160 +2358,40 @@ function criersboard_run(){
 	}
 	if ($op == "bio") {
 		// A name on the Following page: the word its link holds, read from this session, to the bio page, at the address
-		// the board's own names have (criersboard_row()).
+		// the board's own names have (criersboard_linked()).
 		$word = httpget('to');
 		$links = $_SESSION['criersboard_bios'] ?? null;
 		if (is_string($word) && is_array($links) && isset($links[$word])) redirect("bio.php?char=" . (int)$links[$word] . "&ret=" . urlencode(CRIERSBOARD_ADDRESS));
 		$op = "following";
 	}
-	$line = null;
-	$said = '';
-	$show = in_array($op, array("following", "replies", "notices", "blocked", "leave"), true) ? $op : 'board';
-	$viewed = 0;
 	if ($op == "post" || $op == "reply") {
-		resurrection_consume_action('criersboard-' . $op, (string)$uid);
-		$what = $op == "post" ? "notice" : "reply";
-		$raw = $_POST['text'] ?? '';
-		$raw = is_string($raw) ? $raw : '';
-		$kept = array(array($op == "post" ? "Your notice, not pinned:" : "Your reply, not pinned:", $raw));
-		$parent = $op == "post" ? 0 : criersboard_number($_POST, 'notice', 0);
-		if ($op == "reply" && $parent === 0) criersboard_refuse(400, "That request cannot be read. Nothing was changed.", $kept);
-		try {
-			$result = criersboard_pin($parent, criersboard_clean($what, $raw));
-		} catch (DomainException $error) {
-			if (in_array($error->getCode(), array(400, 403, 404, 409), true)) criersboard_refuse($error->getCode(), $error->getMessage(), $kept);
-			criersboard_refuse(409, "Your $what was not pinned. Nothing was changed.", $kept);
-		} catch (Throwable $error) {
-			\Resurrection\Http\FailureLog::record($error);
-			criersboard_refuse(500, "Your $what was not pinned. Nothing was changed.", $kept);
-		}
-		if ($result['result'] === 'limited') {
-			require_once 'lib/abuse_limits.php';
-			resurrection_limit_retry_after($result['wait']);
-			criersboard_refuse(429, criersboard_limited_message($what, $result['wait'], $settings), $kept,
-				"`&\"Breathe, friend,\"`7 Barnaby says. `&\"Even I don't cry that fast.\"`0");
-		}
-		$line = $op == "post"
-			? "`7Barnaby reads your notice twice, nods, and hammers it to the board with more force than it needs.`0"
-			: "`7Barnaby pins your note beneath the other, at a respectful angle.`0";
-		$show = criersboard_from() ?: 'board';
+		criersboard_press_pin($op, $settings);
 	} elseif ($op == "delete") {
-		resurrection_consume_action('criersboard-delete', (string)$uid);
-		$id = criersboard_number($_POST, 'id', 0);
-		if ($id === 0) criersboard_refuse(400, "That request cannot be read. Nothing was changed.");
-		try {
-			criersboard_delete($id);
-		} catch (DomainException $error) {
-			if (in_array($error->getCode(), array(403, 404), true)) criersboard_refuse($error->getCode(), $error->getMessage());
-			criersboard_refuse(409, "That was not deleted. Nothing was changed.");
-		} catch (Throwable $error) {
-			\Resurrection\Http\FailureLog::record($error);
-			criersboard_refuse(500, "That was not deleted. Nothing was changed.");
-		}
-		$line = "`7Barnaby pulls your notice down and pockets the nail.`0";
-		$show = criersboard_from() ?: 'board';
+		criersboard_press_delete($settings);
 	} elseif ($op == "follow" || $op == "unfollow") {
-		resurrection_consume_action('criersboard-' . $op, (string)$uid);
-		$id = criersboard_number($_POST, 'id', 0);
-		if ($id === 0) criersboard_refuse(400, "That request cannot be read. Nothing was changed.");
-		try {
-			$other = criersboard_follow($id, $op == "follow");
-		} catch (DomainException $error) {
-			if (in_array($error->getCode(), array(404, 409), true)) criersboard_refuse($error->getCode(), $error->getMessage());
-			criersboard_refuse(409, "That was not done. Nothing was changed.");
-		} catch (Throwable $error) {
-			\Resurrection\Http\FailureLog::record($error);
-			criersboard_refuse(500, "That was not done. Nothing was changed.");
-		}
-		$said = sprintf_translate($op == "follow" ? "You now follow %s." : "You no longer follow %s.", full_sanitize($other['name']));
-		// The player's notices page, or the Following page the button was on; a locked player has no notices page.
-		$show = criersboard_from() === 'following' || $other['locked'] ? 'following' : 'notices';
-		$viewed = $id;
+		criersboard_press_follow($op, $settings);
 	} elseif ($op == "block" || $op == "unblock") {
-		resurrection_consume_action('criersboard-' . $op, (string)$uid);
-		$id = criersboard_number($_POST, 'id', 0);
-		if ($id === 0) criersboard_refuse(400, "That request cannot be read. Nothing was changed.");
-		try {
-			$name = criersboard_block($id, $op == "block");
-		} catch (DomainException $error) {
-			if (in_array($error->getCode(), array(404, 409), true)) criersboard_refuse($error->getCode(), $error->getMessage());
-			criersboard_refuse(409, "That was not done. Nothing was changed.");
-		} catch (Throwable $error) {
-			\Resurrection\Http\FailureLog::record($error);
-			criersboard_refuse(500, "That was not done. Nothing was changed.");
-		}
-		$said = sprintf_translate($op == "block" ? "You blocked %s. Neither of you sees the other's notices or replies." : "You unblocked %s.", full_sanitize($name));
-		$show = 'blocked';
+		criersboard_press_block($op);
 	} elseif ($op == "report") {
-		// The button's POST changes nothing: it opens the page that asks. Send the report is the second, with send and a
-		// one-use token. Neither carries the page the player was on: it would tell whom they follow, in the kept page.
-		$send = isset($_POST['send']);
-		if ($send) resurrection_consume_action('criersboard-report', (string)$uid);
-		else resurrection_require_post();
-		$raw = $_POST['reason'] ?? '';
-		$raw = $send && is_string($raw) ? $raw : '';
-		$kept = $raw === '' ? array() : array(array("Your reason, not sent:", $raw));
-		$id = criersboard_number($_POST, 'id', 0);
-		if ($id === 0) criersboard_refuse(400, "That request cannot be read. Nothing was changed.", $kept);
-		$asked = array();
-		try {
-			if ($send) criersboard_report($id, criersboard_reason($raw, CRIERSBOARD_REPORT_REASON, false, "Your report was not sent"));
-			else $asked = criersboard_reportable($id);
-		} catch (DomainException $error) {
-			if (in_array($error->getCode(), array(400, 404, 409), true)) criersboard_refuse($error->getCode(), $error->getMessage(), $kept);
-			criersboard_refuse(409, "Your report was not sent. Nothing was changed.", $kept);
-		} catch (Throwable $error) {
-			\Resurrection\Http\FailureLog::record($error);
-			criersboard_refuse(500, "Your report was not sent. Nothing was changed.", $kept);
-		}
-		if (!$send) {
-			page_header("The Crier's Board");
-			output("`c`b`^The Crier's Board`b`c`n");
-			criersboard_ask($asked);
-			page_footer();
-			return;
-		}
-		$said = translate_inline("Reported. Staff will look at it.");
-	}
-	if ($show === 'notices') {
-		$id = $viewed > 0 ? $viewed : criersboard_number($_GET, 'id', 0);
-		$author = $id === 0 ? null : criersboard_author($id);
-		if ($author === null) criersboard_refuse(404, "There is no such player on the board.");
-		$list = criersboard_notices($id, $viewed > 0 ? 1 : criersboard_number($_GET, 'page', 1), CRIERSBOARD_PAGE);
-		page_header("The Crier's Board");
-		output("`c`b`^The Crier's Board`b`c`n");
-		rawoutput("<h3 class='rz-bios-heading'>" . htmlspecialchars(sprintf_translate("Notices pinned by %s", full_sanitize((string)$author['name'])), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h3>");
-		criersboard_follow_part($author, $said);
-		if ($list['rows'] === array()) {
-			criersboard_empty(translate_inline("No notices are pinned in this name."));
-		} else {
-			criersboard_list($list['rows'], false, false, 'p');
-			criersboard_pager($list, static fn (int $n): string => "runmodule.php?module=criersboard&op=notices&id=" . $id . ($n > 1 ? "&page=" . $n : ""), "Notice pages");
-		}
-		criersboard_credit();
-		addnav("Return");
-		addnav("Return to the bio", "bio.php?char=" . $id);
-		villagenav();
-		page_footer();
-		return;
-	}
-	// The page numbers are the address's on a page opened by its link; after a change the page starts at its first.
-	$opened = $op == "" || $op === false || $op == "following" || $op == "replies" || $op == "blocked";
-	$page = $opened ? criersboard_number($_GET, 'page', 1) : 1;
-	$mine = $opened && $show === 'board' ? criersboard_number($_GET, 'mine', 1) : 1;
-	$players = $opened && $show === 'following' ? criersboard_number($_GET, 'players', 1) : 1;
-	page_header("The Crier's Board");
-	output("`c`b`^The Crier's Board`b`c`n");
-	if ($show === "leave") {
-		output("`7Behind you, Barnaby starts reading the board aloud to a pigeon.`0");
-		villagenav();
+		criersboard_press_report($settings);
+	} elseif ($op == "leave") {
+		// Straight to the village, where Barnaby's line stands over the map (maintenance task 69).
+		require_once 'lib/village_map.php';
+		resurrection_village_leave("`7Behind you, Barnaby starts reading the board aloud to a pigeon.`0", 'module-criersboard');
+	} elseif ($op == "notices") {
+		criersboard_show_notices(criersboard_number($_GET, 'id', 0), criersboard_number($_GET, 'page', 1));
+	} elseif ($op == "blocked") {
+		$page = criersboard_number($_GET, 'page', 1);
+		checkday();
+		criersboard_show_blocked('', $page);
 	} else {
-		if ($line === null && $said === '') checkday();
-		if ($show === 'following') criersboard_following($line, $said, $page, $players, $settings);
-		elseif ($show === 'replies') criersboard_replies_page($line, $page, $settings);
-		elseif ($show === 'blocked') criersboard_blocked($said, $page);
-		else criersboard_board($line, $said, $page, $mine, $settings);
+		// A tab opened by its link: the page numbers are the address's. Anything else is Everyone's first page.
+		$tab = in_array($op, array("following", "replies", "yours"), true) ? $op : 'everyone';
+		$opened = $tab !== 'everyone' || $op == "" || $op === false;
+		$page = $opened ? criersboard_number($_GET, 'page', 1) : 1;
+		$players = $tab === 'following' ? criersboard_number($_GET, 'players', 1) : 1;
+		checkday();
+		criersboard_show($tab, $page, $settings, array(), $players);
 	}
-	page_footer();
 }
 ?>

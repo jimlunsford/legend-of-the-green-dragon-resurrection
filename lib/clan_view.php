@@ -241,13 +241,12 @@ function resurrection_clan_asked_hook(array $row): array {
 /**
  * The page's one token for "Ask to Join": the player as they are and the clans the page offered.
  *
- * @param array<int|string, mixed> $ranks
  * @param array{acctid:int,clanid:int,clanrank:int} $actor
  * @param list<int> $offered
  */
-function resurrection_clan_apply_context(array $ranks, array $actor, array $offered): string {
+function resurrection_clan_apply_context(array $actor, array $offered): string {
     sort($offered);
-    return json_encode(['clan-apply', resurrection_clan_context($ranks, $actor), $offered], JSON_THROW_ON_ERROR);
+    return json_encode(['clan-apply', resurrection_clan_applicant_context($actor), $offered], JSON_THROW_ON_ERROR);
 }
 
 /**
@@ -265,14 +264,13 @@ function resurrection_clan_apply_listed(): array {
 /**
  * The fields of a page's "Ask to Join" buttons, made once the page knows which clans it offers; '' with none.
  *
- * @param array<int|string, mixed> $ranks
  * @param list<int> $offered
  */
-function resurrection_clan_apply_fields(array $ranks, array $offered): string {
+function resurrection_clan_apply_fields(array $offered): string {
     global $session;
     if ($offered === []) return '';
     $actor = resurrection_clan_account((int)$session['user']['acctid']);
-    return $actor === null ? '' : resurrection_action_fields('clan-apply', resurrection_clan_apply_context($ranks, $actor, $offered));
+    return $actor === null ? '' : resurrection_action_fields('clan-apply', resurrection_clan_apply_context($actor, $offered));
 }
 
 /** "Ask to Join" for one clan, the press itself; an address a module blocks has none. */
@@ -287,10 +285,8 @@ function resurrection_clan_ask(int $id, string $name, string $fields): string {
  * The clans, most members first: each with a member above applicant, as the application form listed them, with "Ask to
  * Join" where $ask, unless a module hides it from the applications (clan-applymember), whose row stays without the button.
  * Returns '' when there is no clan.
- *
- * @param array<int|string, mixed> $ranks
  */
-function resurrection_clan_offers(array $ranks, bool $ask): string {
+function resurrection_clan_offers(bool $ask): string {
     $sql = "SELECT MAX(" . db_prefix("clans") . ".clanid) AS clanid,MAX(clanname) AS clanname,count(" . db_prefix("accounts") . ".acctid) AS c FROM " . db_prefix("clans") . " INNER JOIN " . db_prefix("accounts") . " ON " . db_prefix("clans") . ".clanid=" . db_prefix("accounts") . ".clanid WHERE " . db_prefix("accounts") . ".clanrank > " . CLAN_APPLICANT . " GROUP BY " . db_prefix("clans") . ".clanid ORDER BY c DESC";
     $result = db_query($sql);
     $rows = [];
@@ -312,7 +308,7 @@ function resurrection_clan_offers(array $ranks, bool $ask): string {
         if ($offer) $offered[] = $id;
         $found[] = [$id, $row, $heard, $offer];
     }
-    $fields = resurrection_clan_apply_fields($ranks, $offered);
+    $fields = resurrection_clan_apply_fields($offered);
     $html = '';
     foreach ($found as [$id, $row, $heard, $offer]) {
         if ($heard !== '') $html .= '<li class="rz-clanheard">' . $heard . '</li>';
@@ -332,10 +328,9 @@ function resurrection_clan_offers(array $ranks, bool $ask): string {
  * no other clan's button; else the clans with "Ask to Join", then "Start a Clan" and the waiting area. Then the lobby's
  * story, whole, what the clan-enter hook prints, and, for a player in no clan, 1.1.2's line that they are in none.
  *
- * @param array<int|string, mixed> $ranks
  * @param array<string, mixed> $claninfo
  */
-function resurrection_clan_lobby(array $ranks, array $claninfo): void {
+function resurrection_clan_lobby(array $claninfo): void {
     global $session;
     $registrar = getsetting('clanregistrar', '`%Karissa');
     $pending = isset($claninfo['clanid']) && $claninfo['clanid'] > 0;
@@ -345,12 +340,12 @@ function resurrection_clan_lobby(array $ranks, array $claninfo): void {
             resurrection_dead_line("Perhaps you'd like to take a seat in the waiting area, she suggests."),
         ], 'rz-clansaid'));
         $actor = resurrection_clan_account((int)$session['user']['acctid']);
-        $back = $actor === null ? '' : resurrection_clan_take_back($ranks, $actor);
+        $back = $actor === null ? '' : resurrection_clan_take_back($actor);
         rawoutput(resurrection_clan_links([['clan.php?op=waiting', translate_inline('The Waiting Area')]], 'rz-also rz-clanlinks', $back));
-        rawoutput(resurrection_clan_offers($ranks, false));
+        rawoutput(resurrection_clan_offers(false));
     } else {
         rawoutput('<p class="rz-lead">' . resurrection_plain_text(translate_inline("You're not in a clan. Ask to join one, or start your own.")) . '</p>');
-        $offers = resurrection_clan_offers($ranks, true);
+        $offers = resurrection_clan_offers(true);
         rawoutput($offers);
         if ($offers === '') {
             rawoutput(resurrection_dead_story([
@@ -387,14 +382,13 @@ function resurrection_clan_start_link(bool $primary): string {
 /**
  * "Take It Back", the press that withdraws an application.
  *
- * @param array<int|string, mixed> $ranks
  * @param array{acctid:int,clanid:int,clanrank:int} $actor
  */
-function resurrection_clan_take_back(array $ranks, array $actor): string {
+function resurrection_clan_take_back(array $actor): string {
     $url = 'clan.php?op=withdraw';
     if (is_blocked($url)) return '';
     $verb = translate_inline('Take It Back');
-    return resurrection_clan_post($url, resurrection_action_fields('clan-unapply', resurrection_clan_context($ranks, $actor)),
+    return resurrection_clan_post($url, resurrection_action_fields('clan-unapply', resurrection_clan_applicant_context($actor)),
         resurrection_clan_press(resurrection_plain_text($verb), resurrection_shop_format('%s, %s', [$verb, translate_inline('your application')])), 'rz-clanask');
 }
 
