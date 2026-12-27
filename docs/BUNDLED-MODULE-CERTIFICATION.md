@@ -1,7 +1,9 @@
 # Bundled module certification
 
-**Since maintenance task 39 (2026-12-21): 28 bundled modules, 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
-lifecycle/metadata 28 PASS. The 28th is The Crier's Board (`criersboard` 1.0), the second module Phoenix 2:33 LLC built
+**Since maintenance task 87 (2026-12-26): 29 bundled modules, 29 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED;
+lifecycle/metadata 29 PASS. The 29th is The Lodge's Book (`lodgebook` 1.0), the third module Phoenix 2:33 LLC built for the
+game, bundled and on by default (its section below, and "Maintenance task 87" at the end). Since maintenance task 39
+(2026-12-21) the 28th has been The Crier's Board (`criersboard` 1.0), the second module Phoenix 2:33 LLC built
 for the game, bundled and installed off by default (its section below, and "Maintenance task 39", "Maintenance
 task 40" and "Maintenance task 41" at the end). Since
 maintenance task 31 (2026-12-20) the 27th has been Thornquill's Gallery (`gallery`, 1.1 since maintenance task 32), the first module Phoenix 2:33 LLC built
@@ -37,6 +39,7 @@ PASS covers the named module in supported bundled use, not arbitrary core/editor
 | `glowingstream` | 1.1 | PASS | PASS |
 | `goldmine` | 1.0 | PASS | PASS |
 | `haberdasher` | 2.6 | PASS | PASS (maintenance task 26) |
+| `lodgebook` | 1.0 | PASS | PASS (maintenance task 87) |
 | `lovers` | 1.0 | PASS | PASS |
 | `outhouse` | 2.0 | PASS | PASS |
 | `racedwarf` | 1.1 | PASS | PASS |
@@ -375,6 +378,39 @@ Admitted from the module archive in maintenance task 26 (`MAINT26-20261219.md`; 
   `testHaberdasherNeverRefusesADragonKillOverAHatWorthTheGameCannotRead`. The shop still closes on those values, and
   the user editor still refuses the save.
 - Previous certification: none (not in 1.1.2's distribution).
+
+### lodgebook (1.0): PASS
+
+Built for the game in maintenance task 87 (`MAINT87-20261226.md`; its component record in `LICENSING-AND-PROVENANCE.md`),
+Jim Lunsford's own work for Phoenix 2:33 LLC, on by default, and certified in the supported bundled scope:
+
+- **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its eight hooks (`dragonkill`, `pointsdesc`,
+  `boughtweapon`, `boughtarmor`, `boughtmount`, `everyhit-loggedin`, `bio-mount` and `superuser`, priority 50), its six
+  settings round trips, and all 29 active together:
+  `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install activates it
+  (`FreshInstallTest.php`); an upgraded game gets it from the step `0015-lodgebook`, which also pays 25 points for each dragon
+  an account has slain, in one transaction and once: `UpgradeTest.php::testLodgebookStepInstallsTheModuleAndPaysEveryKillOnce`,
+  the release upgrade check.
+- **Settings.** Whole numbers within bounds, with the decision's defaults: `testItsHeaderInfoAndSettings`. A price of 0 takes
+  the thing off the shelf, a change's price of 0 makes a change free: `testEveryPriceIsReadAgainAndZeroMeansWhatTheSettingsSay`.
+  A stored value the form refuses closes the shelf and leaves the page whole.
+- **A name.** What may be in one, 30 characters and 31, accents, other alphabets, stacked marks, spaces, every other ASCII
+  character refused, and a word the installed filter knows, whoever asks: `testANameItTakes`, `testANameItCannotTake`,
+  `testEveryOtherAsciiCharacterIsRefused`, `testAWordTheFilterKnowsIsRefusedWhoeverAsks`.
+- **Paying.** Points only, and never gold; each a POST with the form token and a one-use action token, in one transaction with
+  the module's row, its settings and the preferences locked: paid once, at the price the button said, for the name it said;
+  a point short, a changed price, a module turned off, an old form, another player's and a GET change nothing; a write that
+  fails leaves nothing: `testANameGoesOnTheWeaponAndTheShopsNameIsKept`, `testAWriteThatFailsLeavesNothing` and
+  `test_lodge_shop_http.py`.
+- **Where a name is.** The weapon's and the armor's in the account, the shop's own name kept beside it, their strength and
+  their worth in trade unchanged; the next one bought gets it inside its purchase, which is undone when it cannot:
+  `testAPurchaseThatCannotKeepTheNameIsUndone`. The mount's put on its row where the row is loaded, and stored nowhere else:
+  `testAMountsNameIsPutOnItsRowAndNowhereElse`. Every page that shows one: `test_lodge_shop_http.py`.
+- **A dragon kill.** The points once, in the kill's own transaction, at 25, another number and 0, and none when the kill
+  fails: `testAKillPaysOnceInItsOwnTransaction`, `testAKillThatFailsPaysNothing`.
+- **Nights at the inn.** Ten at a time, one less for each room, in the room's own transaction: `testNightsAreBoughtByTenAndUsedOneByOne`.
+- **The staff's page.** `SU_EDIT_COMMENTS`; Clear asks on a page from the server, gives the shop's name back, mails the
+  player and writes the debug log, once: `test_lodge_shop_http.py`.
 
 ### lovers (1.0): PASS
 
@@ -725,3 +761,11 @@ with its audit, with three more tables of its own (`criersboard_blocks`, `criers
 one more column (`removed`) and one more hook (`moderatepages`), and is certified again as it was (its section above). The
 counts are unchanged: 28 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 28 PASS. Record:
 `MAINT41-20261221.md`; acceptance is CI on the task's pull request (all 21 Modern core jobs and Baseline integrity).
+
+## Maintenance task 87: The Lodge's Book, 2026-12-26
+
+On Jim's decisions for maintenance task 87 (`MODULE-POLICY.md`, "Jim Lunsford's own modules"), The Lodge's Book 1.0, by Jim
+Lunsford for Phoenix 2:33 LLC, is built for the game and certified as the 28 were (its section above). It is bundled and on by
+default. The counts are 29 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 29 PASS. The 28 are unchanged; the
+gallery's question to the word filter is now `resurrection_filter_changes()` in `lib/censor.php`, which both ask. Record:
+`MAINT87-20261226.md`; acceptance is CI on the branch's pull request (all 21 Modern core jobs and Baseline integrity).

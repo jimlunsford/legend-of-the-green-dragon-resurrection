@@ -2309,6 +2309,40 @@ a.hotmotd { color: var(--accent); }
 .rz-content .rz-hats-more a { gap: 8px; }
 
 /*
+  The Lodge's Book (Maintenance task 87): the shelf's rows with their line in the text color, the line that says what pays points
+  with its two links, a name to write with how it looks and its two buttons, the room's two quiet ways to pay, and the staff's list.
+*/
+.rz-lodge-wares .rz-ware-text p { color: var(--text); }
+.rz-lodge-pays a { display: inline-block; margin-left: 8px; }
+/* What a purchase took, on one line: points have no icon. */
+.rz-gains li:not(:has(img)) :is(.rz-gain-number, .rz-gain-words):is(.rz-content:has(> .rz-lodge-wares) *) { display: inline; }
+.rz-gains li:not(:has(img)) .rz-gain-words:is(.rz-content:has(> .rz-lodge-wares) *) { color: var(--text); font-size: var(--size-ui); }
+.rz-naming { margin-bottom: 0; }
+.rz-naming .rz-field { margin: 0 0 16px; }
+.rz-content .rz-naming input[aria-invalid="true"] { border-color: var(--damage); }
+.rz-looks { box-sizing: border-box; margin: 0 0 20px; padding: 14px 16px; background: var(--raised); border-radius: var(--radius-control); font-family: var(--font-ui); }
+.rz-content .rz-looks h2 { margin: 0 0 8px; font-size: 17px; }
+.rz-looks dl { margin: 0; }
+.rz-looks dl > div { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 4px 0; }
+.rz-looks dt { min-width: 172px; color: var(--muted); font-size: 15px; }
+.rz-looks dd { min-width: 0; margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.rz-lodgebar { align-items: stretch; gap: 8px; margin-bottom: 20px; }
+.rz-lodgebar > form { display: flex; min-width: 0; }
+.rz-content .rz-lodgebar .button { min-height: 56px; margin: 0; padding: 6px 16px; overflow-wrap: anywhere; white-space: normal; }
+.rz-content .rz-lodgebar .rz-button-big { padding: 6px 28px; }
+.rz-lodgebar .rz-two { text-align: center; }
+.rz-lodgebar .button:not(.rz-button-primary) .rz-two b { font-size: 16px; font-weight: var(--weight-ui-medium); }
+.rz-lodgebar .button:not(.rz-button-primary) .rz-two small { color: var(--muted); }
+.rz-content .rz-lodgebar > form .button { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.rz-lodge-names { margin: 4px 0 0; padding: 0; list-style: none; }
+.rz-lodge-names li { overflow-wrap: anywhere; }
+/* A low window: the picture as low as a fight's, so that the button that buys a name shown is on the first screen. */
+@media (min-width: 601px) and (max-height: 700px) {
+  .rz-main-player:has(.rz-looks) > .rz-scene { height: var(--scene-height-fight); }
+  .rz-content > .rz-lead:has(+ .rz-naming) { margin-bottom: 16px; }
+}
+
+/*
   Below --breakpoint-stack (900px) each column takes the full width, in the phone's order (Phase 5 task 8): the page's
   content first, then its navs, then the character panel. On a signed-in player's page (Maintenance task 47) the navs
   are inside the main part, before the story, in the source's own order. Elsewhere (signed out) the order is CSS only:
@@ -2963,6 +2997,11 @@ a.hotmotd { color: var(--accent); }
   .rz-roads .rz-key { display: none; }
   .rz-content .rz-howto .button { min-width: 104px; }
   .rz-copy-hint { margin-bottom: 16px; }
+  /* The Lodge's Book (Maintenance task 87): the two buttons each across the page, a label over its words, the two links a thumb high. */
+  .rz-lodgebar > form, .rz-content .rz-lodgebar .button { flex: 1 1 100%; width: 100%; }
+  .rz-looks dt { min-width: 100%; }
+  .rz-lodge-pays > span { display: block; }
+  .rz-lodge-pays a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); margin: 0 16px 0 0; }
 }
 
 /* The narrowest phones: a tile is 80px wide inside, and every word of the game's names fits but Haberdashery, which is hyphenated

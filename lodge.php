@@ -28,11 +28,14 @@ page_header("JCP's Hunter Lodge");
 // The guard's door has no menu (maintenance task 66b): "Points" would lead to the page itself, and its own "Invite" button
 // invites friends. With no reward there is no button, so the menu keeps "Invite Friends".
 $door = ($op=="" || $op=="points") && !$entry;
-if (!$door || (int)getsetting('refereraward', 25) <= 0)
+// Inside, while The Lodge's Book sells there (maintenance task 87), the page has no menu either: its links are in the page.
+// With that module off everything here is as it was.
+$shelf = $op=="" && $entry && injectmodule('lodgebook', false);
+if ($door ? (int)getsetting('refereraward', 25) <= 0 : !$shelf)
 	addnav("Invite Friends", "referral.php");
 if ($op != "" && $entry)
 	addnav("L?Back to the Lodge", "lodge.php");
-if (!$door)
+if (!$door && !$shelf)
 	addnav("Points","lodge.php?op=points");
 villagenav();
 
@@ -40,6 +43,8 @@ villagenav();
 if ($door){
 	// The door (maintenance task 66), for a player with no point, at its Points page too.
 	resurrection_lodge_door();
+}else if ($shelf){
+	resurrection_lodge_inside(lodgebook_shelf());
 }else if ($op==""){
 	output("`b`c`!The Hunter's Lodge`0`c`b");
 	output("`7You follow a narrow path away from the stables and come across a rustic Hunter's Lodge.");

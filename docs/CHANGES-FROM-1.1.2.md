@@ -2237,3 +2237,28 @@ version stays `1.2.0-dev`. No setting, schema, row or upgrade step changes, and 
 | The size shown for such a hat | The upgrade page showed the size the worth gives (0) | The same | The stored size, as the list and the bio page | One hat, one size | `test_travel_lodge_pages_http.py` |
 | The lodge's door | No "Referrals" link to itself; "Describe Points" in the menu | "Invite Friends", "Points" and the way back in the menu | No menu: the "Invite" button and the village beside the title; "Invite Friends" stays where there is no reward | Each link said what the page already had | `test_travel_lodge_pages_http.py` |
 | "The Whole List" | | Its key badge against its words, on a phone too | A space after the badge; no badge at 600 wide and below | As the other buttons | `travel_lodge.py` |
+
+### Maintenance task 87: the lodge sells for points
+
+The Hunter's Lodge, the inn's room and what a player carries, against 1.1.2 (`docs/history/maintenance/MAINT87-20261226.md`).
+The version stays `1.2.0-dev`. The upgrade step `0015-lodgebook.php` installs The Lodge's Book (`modules/lodgebook.php`, Jim
+Lunsford's own module) and pays 25 points for each dragon an account has slain. No table or column is new. Points only are spent,
+and nothing sold changes a fight, a roll, a price in gold or a turn. With the module off the lodge, the inn, the shops and the
+stables are as before this task. A host with a translation of its own has new texts to translate (the module's, in
+`module-lodgebook`; "Slay the Green Dragon", the lodge's points and "Rugged Hunters" in `lodge`; the paid night in `inn`; "%s the
+%s" in `mountname`), and "Nearby some other rugged hunters talk." ends with a period for its colon; the game's other lines of
+story, talk and joke keep their strings.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| What points buy | Nothing of core's: modules sold there, none of them bundled | "There's nothing to buy with points here yet." | A name for a weapon, an armor and a mount, 50 points each, a new name later 25; ten nights at the inn, 25. The staff set each price, 0 takes a thing off the shelf | Jim's decision of 2026-12-25: points had nothing to buy | `test_lodge_shop_http.py`, `ModuleLodgeBookTest.php` |
+| How points are earned | The staff's grant, 100 for a dollar given, and a referral | The staff's grant and a referral | 25 for each slain dragon too, in the kill's own transaction, with a line on its page; the upgrade pays the dragons slain before | Jim's decision of 2026-12-25: what a player does in the game should count | `ModuleLodgeBookTest.php`, `UpgradeTest.php` |
+| Inside the lodge | A second heading, the story, the talk, and a menu | The same | The points to spend, a row for each thing with its button, what pays points with links to "Invite Friends" and "Points", the talk under "Rugged Hunters", then the story whole; no menu but what a module adds | As drawn | `test_lodge_shop_http.py`, `lodge_shop.py` |
+| The guard's greeting | "You have earned 1 points" | The same | One point reads as one, thousands have their comma | Every count reads right | `test_lodge_shop_http.py` |
+| What the `lodge` hook prints | At the page's end | The same | Under the shelf | It belongs with what is sold | `test_lodge_shop_http.py` |
+| A weapon's and an armor's name | The shop's | The same | The player's own, where one was bought: on every page that prints it, on each one bought later, inside its purchase. After a dragon kill fists are fists until the next one. Strength and worth are the shop's | Jim's decision of 2026-12-25 | `test_lodge_shop_http.py` |
+| A mount's name | "Your Pony" everywhere; `newname` and `basename` read and never set by core | The same, the two keys guarded | "Biscuit" in a sentence, "Biscuit the Pony" in the panel, on the bio page and at the stables, where one was bought | Jim's decision of 2026-12-25 | `test_lodge_shop_http.py` |
+| A purchase of a weapon or an armor | No hook | The same | `boughtweapon` and `boughtarmor`, inside the purchase, as `boughtmount` | A module could not follow a purchase | `ModuleLodgeBookTest.php`, `docs/MODULE-AUTHOR-GUIDE.md` |
+| The inn's room | Gold on hand, or from the bank with a fee | The same | A night paid for ahead is a third way (`pay=3`): one night less, no gold; the other two stand quiet beside it. Without nights the page is as before | Jim's decision of 2026-12-25 | `test_lodge_shop_http.py` |
+| The mark for the player's weapon in a text | | | The mark for the player's weapon prints the weapon's name without that mark | | `ModuleLodgeBookTest.php` |
+| "Lodge Names" | None | None | The staff who moderate see each player's names, the latest first, and may clear one: the shop's name comes back, the points do not, and the player gets a mail | What a player types for others to read needs a moderator | `test_lodge_shop_http.py` |

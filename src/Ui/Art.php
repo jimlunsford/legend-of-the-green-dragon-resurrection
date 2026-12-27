@@ -50,7 +50,7 @@ final class Art
      */
     public const array MODULES = [
         'cedrikspotions' => 'inn', 'dag' => 'inn', 'drinks' => 'inn', 'lovers' => 'inn', 'sethsong' => 'inn',
-        'crazyaudrey' => 'village', 'gallery' => 'gallery', 'haberdasher' => 'hats', 'outhouse' => 'forest',
+        'crazyaudrey' => 'village', 'gallery' => 'gallery', 'haberdasher' => 'hats', 'lodgebook' => 'lodge', 'outhouse' => 'forest',
         // The Dark Horse Tavern's ride in and its games' pages are in the forest; on the road a page names the road's scene
         // itself (maintenance task 65).
         'darkhorse' => 'forest', 'game_dice' => 'forest', 'game_stones' => 'forest', 'game_fivesix' => 'forest',

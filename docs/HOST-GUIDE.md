@@ -637,7 +637,7 @@ Game address in section 6, then open `/robots.txt` and follow its sitemap addres
 setting is valid.
 
 An upgrade to 1.2.0 from an earlier release installs the bundled modules new in it, as a fresh install has them:
-Deimos' Haberdashery and Thornquill's Gallery turned on, Multiple Cities and The Crier's Board turned off, with the
+Deimos' Haberdashery, Thornquill's Gallery and The Lodge's Book turned on, Multiple Cities and The Crier's Board turned off, with the
 board's own tables. Turn a module on or off afterwards on the Modules page. With The Crier's Board on, players can
 report what others post there, and someone has to read the reports: section 16, "The Crier's Board's reports", says where.
 

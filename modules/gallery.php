@@ -657,30 +657,6 @@ function gallery_pref_write(int $id, string $name, string $value): void {
 	else set_module_pref($name, $value, 'gallery', $id);
 }
 
-/**
- * Whether the word filter would change a text, by the filter's own lists, nasty_word_list() and good_word_list(),
- * matched the way soap() matches them (lib/censor.php), whoever asks: soap() lets a moderator's text through, and this
- * does not, so a moderator's links meet the check a player's do. With the filter off nothing changes.
- */
-function gallery_filter_changes(string $text): bool {
-	require_once 'lib/censor.php';
-	require_once 'lib/sanitize.php';
-	if (!getsetting("soap", 1)) return false;
-	$output = full_sanitize($text);
-	$exceptions = array_flip(good_word_list());
-	foreach (nasty_word_list() as $word) {
-		if (!is_string($word) || $word === '') continue;
-		$times = (int)preg_match_all($word, $output, $matches);
-		for ($x = 0; $x < $times; $x++) {
-			$first = (string)$matches[0][$x];
-			$second = (string)($matches[1][$x] ?? $first);
-			$long = strlen($first) < strlen($second) ? $second : $first;
-			if (!isset($exceptions[strtolower($long)])) return true;
-		}
-	}
-	return false;
-}
-
 /** A refusal of what the player typed: its message is shown to them (gallery_profile_page()). */
 function gallery_invalid(string $message): InvalidArgumentException {
 	return new InvalidArgumentException($message, 3101);
@@ -713,7 +689,8 @@ function gallery_link_error(string $link): ?string {
 	if (array_key_exists('user', $parts) || array_key_exists('pass', $parts)) return "cannot hold a user name or password";
 	$host = (string)($parts['host'] ?? '');
 	if ($host === '' || !str_contains($host, '.')) return "must have a host name with a dot in it";
-	if (gallery_filter_changes($link)) return "is not allowed";
+	require_once 'lib/censor.php';
+	if (resurrection_filter_changes($link)) return "is not allowed";
 	return null;
 }
 

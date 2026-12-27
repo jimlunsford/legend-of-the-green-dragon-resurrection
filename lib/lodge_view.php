@@ -14,8 +14,16 @@ function resurrection_lodge_points(int $points): string {
     return $points === 1 ? (string)translate_inline('1 point') : resurrection_shop_format('%s points', [number_format($points)]);
 }
 
+/** What a slain dragon pays, by The Lodge's Book (modules/lodgebook.php, maintenance task 87): 0 while it is off or pays none. */
+function resurrection_lodge_kill_points(): int {
+    if (!is_module_active('lodgebook')) return 0;
+    $points = get_module_setting('killpoints', 'lodgebook');
+    return is_numeric($points) ? max(0, (int)$points) : 0;
+}
+
 /**
- * How to get points, a row each, in their order; a later task adds its own row here. Inviting a friend is there while the
+ * How to get points, a row each, in their order; a later task adds its own row here. A slain dragon is first, while The
+ * Lodge's Book is on and pays for one (maintenance task 87). Inviting a friend is there while the
  * host pays for it (refereraward). The staff's row is the donator_point_messages hook's own default message: where a
  * module takes it out or puts another in its place, the row goes.
  *
@@ -23,6 +31,14 @@ function resurrection_lodge_points(int $points): string {
  */
 function resurrection_lodge_ways(bool $staff): array {
     $rows = [];
+    $kill = resurrection_lodge_kill_points();
+    if ($kill > 0) {
+        $rows[] = resurrection_shop_row([
+            'name' => resurrection_plain_text((string)translate_inline('Slay the Green Dragon')),
+            'line' => resurrection_plain_text(resurrection_shop_format('%s for each one.', [resurrection_lodge_points($kill)])),
+            'side' => '',
+        ]);
+    }
     $reward = (int)getsetting('refereraward', 25);
     if ($reward > 0) {
         $line = resurrection_shop_format('%s when someone you invited reaches level %s.',
@@ -120,4 +136,95 @@ function resurrection_lodge_member_points(int $available, int $earned): void {
     rawoutput('<p class="rz-lead">' . $line . '</p>');
     resurrection_lodge_lists();
     resurrection_lodge_words();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Inside, while The Lodge's Book sells there (maintenance task 87).
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * What the lodge pays points for, in one line that says only what is paid, a number each where the two differ, then two
+ * links: inviting friends, and the Points page.
+ */
+function resurrection_lodge_pays(): string {
+    $kill = resurrection_lodge_kill_points();
+    $friend = max(0, (int)getsetting('refereraward', 25));
+    $level = number_format((int)getsetting('referminlevel', 4));
+    if ($kill > 0 && $friend === $kill) $line = resurrection_shop_format('You get %s for each dragon you slay, and for each friend you invite who reaches level %s.', [resurrection_lodge_points($kill), $level]);
+    elseif ($kill > 0 && $friend > 0) $line = resurrection_shop_format('You get %s for each dragon you slay, and %s for each friend you invite who reaches level %s.', [resurrection_lodge_points($kill), resurrection_lodge_points($friend), $level]);
+    elseif ($kill > 0) $line = resurrection_shop_format('You get %s for each dragon you slay.', [resurrection_lodge_points($kill)]);
+    elseif ($friend > 0) $line = resurrection_shop_format('You get %s for each friend you invite who reaches level %s.', [resurrection_lodge_points($friend), $level]);
+    else $line = '';
+    $links = '';
+    foreach (['referral.php' => 'Invite Friends', 'lodge.php?op=points' => 'Points'] as $link => $label) {
+        if (is_blocked($link)) continue;
+        addnav('', $link);
+        $links .= ' <a href="' . $link . '">' . resurrection_plain_text((string)translate_inline($label)) . '</a>';
+    }
+    return resurrection_shop_note(($line === '' ? '' : '<span>' . resurrection_plain_text($line) . '</span>') . $links, 'rz-banknote rz-lodge-pays');
+}
+
+/**
+ * The hunters' talk, 1.1.2's, on the lodge's own address wherever the page is shown: on the page a purchase gives, its box, its
+ * pager and a moderator's buttons lead to lodge.php, not to the purchase.
+ */
+function resurrection_lodge_talk(): void {
+    global $REQUEST_URI;
+    $was = [$_SERVER['REQUEST_URI'] ?? null, $_SERVER['SCRIPT_NAME'] ?? null, $REQUEST_URI];
+    $elsewhere = basename((string)$was[1]) !== 'lodge.php';
+    if ($elsewhere) {
+        $_SERVER['SCRIPT_NAME'] = preg_replace('#[^/]*\z#', 'lodge.php', (string)$was[1], 1);
+        $_SERVER['REQUEST_URI'] = $_SERVER['SCRIPT_NAME'];
+        $REQUEST_URI = 'lodge.php';
+    }
+    try {
+        // 1.1.2's line over the talk stands under its box now, and ends with a period for its colon, as the village's does.
+        resurrection_talk_place('Rugged Hunters', 'hunterlodge', 'Talk quietly', 25, 'says', 'Nearby some other rugged hunters talk.');
+    } finally {
+        if ($elsewhere) [$_SERVER['REQUEST_URI'], $_SERVER['SCRIPT_NAME'], $REQUEST_URI] = $was;
+    }
+}
+
+/** 1.1.2's story of the lodge, whole, the guard's greeting with the points earned and left among it, one point read as one. */
+function resurrection_lodge_story(int $available, int $earned): string {
+    global $session;
+    if ($earned === 1) $have = "You have earned `^%s`3 point and have `^%s`3 " . ($available === 1 ? 'point' : 'points') . " available to spend,\"`7 and admits you in.`n`n";
+    elseif ($available === 1) $have = "You have earned `^%s`3 points and have `^%s`3 point available to spend,\"`7 and admits you in.`n`n";
+    else $have = "You have earned `^%s`3 points and have `^%s`3 points available to spend,\"`7 and admits you in.`n`n";
+    return resurrection_dead_story([
+        resurrection_dead_line("`7You follow a narrow path away from the stables and come across a rustic Hunter's Lodge."),
+        resurrection_dead_line("A guard stops you at the door and asks to see your membership card.`n`n"),
+        resurrection_dead_line("Upon showing it to him, he says, `3\"Very good %s, welcome to the J. C. Petersen Hunting Lodge.", [translate_inline($session['user']['sex'] ? "ma'am" : "sir")]),
+        resurrection_dead_line($have, [number_format($earned), number_format($available)]),
+        resurrection_dead_line("You enter a room dominated by a large fireplace at the far end."),
+        resurrection_dead_line("The wood-panelled walls are covered with weapons, shields, and mounted hunting trophies, including the heads of several dragons that seem to move in the flickering light.`n`n"),
+        resurrection_dead_line("Many high-backed leather chairs fill the room."),
+        resurrection_dead_line("In the chair closest to the fire sits J. C. Petersen, reading a heavy tome entitled \"Alchemy Today.\"`n`n"),
+        resurrection_dead_line("As you approach, a large hunting dog at his feet raises her head and looks at you."),
+        resurrection_dead_line("Sensing that you belong, she lays down and goes back to sleep.`n`n"),
+    ], 'rz-shop-story rz-story-after');
+}
+
+/**
+ * The lodge inside, under its title (approved by Jim on 2026-12-25; docs/UI-DESIGN-SPEC.md, "The lodge inside"): the points to
+ * spend, what they buy ($rows, resurrection_shop_row()'s, The Lodge's Book's), what the lodge hook of a host's module prints
+ * under the shelf, what pays points, the talk and the story. The page a purchase gives is the same, under its answer.
+ *
+ * @param list<string> $rows
+ */
+function resurrection_lodge_inside(array $rows): void {
+    global $session;
+    tlschema('lodge');
+    $earned = (int)$session['user']['donation'];
+    $available = max(0, $earned - (int)$session['user']['donationspent']);
+    $have = $available === 0 ? (string)translate_inline('no points') : resurrection_lodge_points($available);
+    rawoutput('<p class="rz-lead">' . resurrection_dead_html('You have %s to spend.', ['<b>' . resurrection_plain_text($have) . '</b>']) . '</p>'
+        . resurrection_shop_head((string)translate_inline('What Points Buy'))
+        . ($rows === [] ? resurrection_shop_note(resurrection_plain_text((string)translate_inline("There's nothing to buy with points here yet.")), 'rz-nothing-yet')
+            : '<ul class="rz-wares rz-lodge-wares">' . implode('', $rows) . '</ul>'));
+    addnav("Use Points");
+    rawoutput(resurrection_dead_module(resurrection_village_heard(static function (): void { modulehook("lodge"); })) . resurrection_lodge_pays());
+    resurrection_lodge_talk();
+    rawoutput(resurrection_lodge_story($available, $earned));
+    tlschema();
 }

@@ -19,13 +19,13 @@ As of maintenance task 39 (2026-12-21):
 - **Fonts.** Inter and Manrope, under the SIL Open Font License 1.1 (`THIRD-PARTY-LICENSES.md`).
 - **Development packages.** PHPUnit, PHPStan and their dependencies keep their own licenses (MIT or BSD-3-Clause).
   Composer installs them; they are not in the repository or the release package.
-- **Jim Lunsford's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31) and The Crier's
-  Board (`modules/criersboard.php`, maintenance task 39, built from Jim's own Bonumark Stream), Jim Lunsford's own
-  work, are each Copyright (c) 2026 Jim Lunsford and offered under either license, as its user chooses:
+- **Jim Lunsford's own modules.** Thornquill's Gallery (`modules/gallery.php`, maintenance task 31), The Crier's
+  Board (`modules/criersboard.php`, maintenance task 39, built from Jim's own Bonumark Stream) and The Lodge's Book
+  (`modules/lodgebook.php`, maintenance task 87), Jim Lunsford's own work, are each Copyright (c) 2026 Jim Lunsford and offered under either license, as its user chooses:
   the GNU Affero General Public License, version 3 or any later version, with an additional permission under its
   section 7 to convey and run it combined with LoGD 1.1.2 or a work based on it; or CC BY-NC-SA 2.0, the core's.
   Each header gives the terms; `LICENSE-AGPL-3.0.txt` holds the AGPL's text (Jim's decision for maintenance task 31;
-  2026-12-20 and 2026-12-21, below).
+  2026-12-20, 2026-12-21 and 2026-12-26, below).
 - **No other file is labeled AGPL.** For AGPL code other than Jim's own modules, bundled in this repository and run
   inside the noncommercial core, the open question stands: hosts may be unable to satisfy both licenses. A clean-room
   rewrite under AGPL-3.0-or-later is a possible future, not started.
@@ -369,3 +369,31 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
   `scripts/art/build_favicon.py`.
 - **Removed.** `images/new.gif` and `images/newscroll.GIF`, which closes the question of their authorship here. They
   remain at `historical-source-1.1.2`.
+
+## 2026-12-26: The Lodge's Book (maintenance task 87)
+
+`MAINT87-20261226.md`. An engineering record, not a legal ruling.
+
+- **What.** The Lodge's Book is Jim Lunsford's own work, the third module built for the game, bundled and on by default
+  (his decision of 2026-12-25): what points buy at the Hunter's Lodge, and points for a slain dragon.
+- **License.** Thornquill's Gallery's header, word for word but for the module's name: the GNU AGPL, version 3 or any later
+  version, with the additional permission under its section 7, or CC BY-NC-SA 2.0, as its user chooses.
+- **What it takes from elsewhere.** Nothing: written for this game against its own helpers. J. C. Petersen, his tome, the
+  lodge's hunting dog and the inn are 1.1.2's, named here by its settings and its pages.
+
+### Component record: The Lodge's Book (`lodgebook`) 1.0
+
+| Field | Record |
+|---|---|
+| Status | APPROVED FOR RESURRECTION, version 1.0 (maintenance task 87, 2026-12-26) |
+| Source | Written for Resurrection in maintenance task 87: `modules/lodgebook.php`, the one file; no archive copy |
+| Files | That one file, and its upgrade step `upgrades/0015-lodgebook.php`. No table of its own, no support folder, no image, no data file |
+| Credited author | Jim Lunsford, in `"author"=>"Jim Lunsford"` and the file's header |
+| Version and date | 1.0, `"version"=>"1.0"`, 2026-12-26 |
+| License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Jim Lunsford |
+| License, contextual | Not needed: the file states its terms |
+| Evidence the other way | None: the code and text are Jim's own |
+| Dependencies | Core only: `lib/lodge_view.php`, `lib/shop_view.php`, `lib/inn_view.php`, `lib/battle_view.php`, `lib/mountname.php`, `lib/player_mutation.php`, `lib/censor.php`, `lib/typed_editor.php`, `lib/admin_authority.php`, `lib/admin_table.php`, `lib/villagenav.php`. No other module, no `requires` in its info |
+| Assets and content | The lodge's scene, `assets/scenes/lodge.svg`, and what J. C. Petersen says of a purchase, Jim's own, as his brief gave it; no new art |
+| Modifications | None: the first version |
+| Open question | None for this file |

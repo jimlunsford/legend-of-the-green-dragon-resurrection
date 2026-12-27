@@ -182,9 +182,10 @@ function resurrection_inn_room_bound(string $pay, string $price): string {
     return resurrection_shop_context($price, [resurrection_inn_room_context($pay)]);
 }
 
-/** What the press would take now: nothing for a room already paid for today. */
+/** What the press would take now: nothing for a room already paid for today; for a paid night, the nights there are. */
 function resurrection_inn_room_cost(string $pay): string {
     global $session;
+    if ($pay === '3') return (string)resurrection_inn_room_nights();
     if ($session['user']['boughtroomtoday']) return '0';
     $prices = resurrection_inn_room_prices((int)$session['user']['level']);
     return (string)($pay === '2' ? $prices['bank'] : $prices['expense']);
@@ -212,7 +213,7 @@ function resurrection_inn_room_why(string $pay, string $title, string $barkeep):
         global $session;
         if (!resurrection_inn_own_token('inn-room-' . $pay)) return;
         $balance = (int)$session['user'][$pay === '2' ? 'goldinbank' : 'gold'];
-        $lines = !$session['user']['boughtroomtoday'] && $balance < (int)resurrection_inn_room_cost($pay)
+        $lines = $pay !== '3' && !$session['user']['boughtroomtoday'] && $balance < (int)resurrection_inn_room_cost($pay)
             ? resurrection_inn_room_short($barkeep)
             : [(string)translate_inline('Your situation changed. Return to the inn and ask again.', 'inn')];
         resurrection_shop_refuse($title, $lines, ['Return to the room', 'inn.php?op=room']);
@@ -257,13 +258,33 @@ function resurrection_inn_room_bank(int $cost, string $hint, bool $primary): str
 }
 
 /**
+ * A quiet way to pay beside a paid night (maintenance task 87): what it does over what it costs, its own form with its
+ * one-use token, made last as the gold button is.
+ */
+function resurrection_inn_room_quiet(string $pay, string $words, string $note, string $key): string {
+    $url = 'inn.php?op=room&pay=' . $pay;
+    return resurrection_made_last(static function () use ($url, $key): void {
+        if (!is_blocked($url)) addnav('', $url);
+        resurrection_hold_key($key);
+    }, static function () use ($url, $pay, $words, $note, $key): string {
+        global $session;
+        if (is_blocked($url) || empty($session['allowednavs'][$url])) return '';
+        $price = resurrection_inn_room_cost($pay);
+        $fields = resurrection_action_fields('inn-room-' . $pay, resurrection_shop_as_saved(static fn (): string => resurrection_inn_room_bound($pay, $price)));
+        return '<form method="POST" action="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">' . $fields . '<button type="submit" class="' . resurrection_button_class() . '"'
+            . resurrection_button_key($key) . resurrection_button_once() . '><span class="rz-two"><b>' . resurrection_plain_text($words) . '</b> <small>' . resurrection_plain_text($note) . '</small></span></button></form>';
+    });
+}
+
+/**
  * The room under its title: what it is for, the button from the purse, or the price and how short it is, the button from the
- * bank where the account holds enough, then 1.1.2's story with what innrooms prints in its place. Where it is paid for
- * already, 1.1.2's line and the way to it.
+ * bank where the account holds enough, then 1.1.2's story with what innrooms prints in its place. With $nights paid for
+ * ahead at the lodge (maintenance task 87) the gold button uses one, and the two others stand quiet beside each other, each
+ * where it can pay. Where the room is paid for already, 1.1.2's line and the way to it.
  *
  * @param array{expense:int, bank:int, fee:string, percent:bool} $prices
  */
-function resurrection_inn_room_page(array $prices, string $barkeep): void {
+function resurrection_inn_room_page(array $prices, string $barkeep, int $nights = 0): void {
     global $session;
     if ($session['user']['boughtroomtoday']) {
         resurrection_inn_story([resurrection_shop_words("You already paid for a room for the day.")]);
@@ -278,7 +299,13 @@ function resurrection_inn_room_page(array $prices, string $barkeep): void {
     $heard = resurrection_village_heard(static function (): void { modulehook("innrooms"); });
     rawoutput('<p class="rz-lead">' . resurrection_plain_text(translate_inline("Sleep here and it's far harder for anyone to attack you than in the fields. Taking the room logs you out.")) . '</p>');
     $short = $gold < $expense;
-    if (!$short) {
+    if ($nights > 0) {
+        rawoutput(resurrection_inn_room_button('3', (string)translate_inline('Use a Paid Night'), resurrection_shop_format('%s left from the lodge', [number_format($nights)])));
+        $quiet = '';
+        if (!$short) $quiet .= resurrection_inn_room_quiet('1', (string)translate_inline('Take the Room'), resurrection_shop_format('%s gold', [number_format($expense)]), 'T');
+        if ($banked >= $bankexpense) $quiet .= resurrection_inn_room_quiet('2', (string)translate_inline('Pay from the Bank'), resurrection_shop_format('%s gold', [number_format($bankexpense)]), 'P');
+        if ($quiet !== '') rawoutput('<div class="rz-daybar rz-lodgebar">' . $quiet . '</div>');
+    } elseif (!$short) {
         rawoutput(resurrection_inn_room_button('1', (string)translate_inline('Take the Room'), resurrection_shop_format('%s gold', [number_format($expense)])));
     } else {
         $price = resurrection_shop_format('%s gold', [number_format($expense)]);
@@ -286,7 +313,7 @@ function resurrection_inn_room_page(array $prices, string $barkeep): void {
         rawoutput('<div class="rz-inn-short">' . resurrection_shop_short(resurrection_plain_text($price), $missing, 'inn.php?op=room&pay=1',
             translate_inline('Take the Room') . ', ' . $price . ', ' . $missing) . '</div>');
     }
-    if ($banked >= $bankexpense) {
+    if ($nights === 0 && $banked >= $bankexpense) {
         $hint = '';
         if ($bankexpense != $expense) {
             $hint = $prices['percent'] ? resurrection_shop_format('%s more, for the transaction.', [$prices['fee']])

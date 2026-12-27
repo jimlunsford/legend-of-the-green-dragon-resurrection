@@ -1,5 +1,5 @@
 {
-  "scope": "The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game; and since maintenance task 39 (2026-12-21), The Crier's Board (criersboard 1.0), the second, installed off by default. Until task 39: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; and since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game.\" Until task 31: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; and since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default.\" Until task 28: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24 and, since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name.\" Until task 26: \"Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.\"",
+  "scope": "The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game; since maintenance task 39 (2026-12-21), The Crier's Board (criersboard 1.0), the second, installed off by default; and since maintenance task 87 (2026-12-26), The Lodge's Book (lodgebook 1.0), the third. Until task 87: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game; and since maintenance task 39 (2026-12-21), The Crier's Board (criersboard 1.0), the second, installed off by default.\" Until task 39: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default; and since maintenance task 31 (2026-12-20), Thornquill's Gallery (gallery 1.0), the first module Phoenix 2:33 LLC built for the game.\" Until task 31: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24; since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name; and since maintenance task 28 (2026-12-20), Multiple Cities (cities 1.0), the second, installed off by default.\" Until task 28: \"The bundled entrypoints, verified against modules/*.php: 1.1.2's 24 and, since maintenance task 26 (2026-12-19), Deimos' Haberdashery (haberdasher 2.6), the first module admitted from the module archive by name.\" Until task 26: \"Only the 24 bundled entrypoints, verified against modules/*.php; no archive import.\"",
   "date": "2026-10-15",
   "evidence": "Accepted: 24 PASS / 0 limitations / 0 BLOCKED; all 24 lifecycle PASS. The Mystical Powers candidate 0944188 (from 816e709) was never accepted at its exact head: its Modern core 36313854531 was cancelled when bc94205 superseded it. Acceptance comes from the first accepted descendant cf6a349 (Modern core 36317455788 SUCCESS on both legs, Baseline integrity 36317455823 SUCCESS), where the six Mystical Powers HTTP tests are present and byte-identical to the candidate and modules/specialtymysticpower.php is unchanged. See mysticalpowers_acceptance_20261015 and MYSTICAL-POWERS-20260927.md.",
   "status_meaning": "Final certification is per module in the supported bundled scope. PASS requires actual behavior/security evidence; PARTIAL is a component route result only and final remains BLOCKED. Core editor/combat/hosting gates are tracked separately and still prevent merge.",
@@ -1362,6 +1362,111 @@
       "previous_certification": "none (not in 1.1.2's distribution)"
     },
     {
+      "module": "lodgebook",
+      "historical_version": "1.0",
+      "sources": [
+        "modules/lodgebook.php"
+      ],
+      "origin": "Written for Resurrection in maintenance task 87 (2026-12-26) by Jim Lunsford for Phoenix 2:33 LLC; not in 1.1.2's distribution or the module archive",
+      "admission": "APPROVED FOR RESURRECTION, version 1.0, maintenance task 87 (2026-12-26); component record in LICENSING-AND-PROVENANCE.md; offered under AGPL-3.0-or-later with a section 7 additional permission, or CC BY-NC-SA 2.0, as its user chooses (its header; LICENSE-AGPL-3.0.txt)",
+      "installation": "PASS",
+      "activation": "PASS",
+      "deactivation": "PASS",
+      "reactivation_and_cache_invalidation": "PASS",
+      "reinstall": "PASS: registration equality, configured setting preserved, leaves inactive before explicit reactivation",
+      "legacy_schema_upgrade": "NOT APPLICABLE: no table of its own; an upgraded game gets the module installed and active by the upgrade step 0015-lodgebook, equal to a fresh install, and in the same transaction every account gets 25 points for each dragon it has slain, once (UpgradeTest.php::testLodgebookStepInstallsTheModuleAndPaysEveryKillOnce, the release upgrade check)",
+      "declared_dependencies": {},
+      "hook_registrations": [
+        {
+          "location": "dragonkill",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "pointsdesc",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "boughtweapon",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "boughtarmor",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "boughtmount",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "everyhit-loggedin",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "bio-mount",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        },
+        {
+          "location": "superuser",
+          "callback": "lodgebook_dohook",
+          "priority": 50,
+          "whenactive": ""
+        }
+      ],
+      "event_hooks": [],
+      "settings": {
+        "killpoints": "Points for each dragon kill (0 gives none),int,0,1000000|25",
+        "weaponprice": "Price in points of a name for a weapon (0 takes it off the shelf),int,0,1000000000|50",
+        "armorprice": "Price in points of a name for an armor (0 takes it off the shelf),int,0,1000000000|50",
+        "mountprice": "Price in points of a name for a mount (0 takes it off the shelf),int,0,1000000000|50",
+        "changeprice": "Price in points of changing a name later (0 makes a change free),int,0,1000000000|25",
+        "nightsprice": "Price in points of ten nights at the inn (0 takes them off the shelf),int,0,1000000000|25"
+      },
+      "user_preferences": {},
+      "object_preferences": {},
+      "settings_preferences_result": "PASS: every declaration reads in the typed settings form, bounded whole numbers with the decision's defaults; a stored value its declaration refuses closes the shelf and pays no kill, and the page stays whole. Its preferences are undeclared, written only by the module: weaponname, armorname and mountname (the three names), weaponshop and armorshop (what the shop calls the weapon and the armor that carry one), nights (paid for and not used) and namedat (when a name last changed; an empty value is deleted, not stored)",
+      "object_preferences_result": "NOT APPLICABLE",
+      "direct_runmodule_route": "PASS",
+      "direct_route_note": "name shows the page to write a name on, and its POST with CSRF only shows how the name looks (a name it cannot take 400, what was typed still in the box); buy (a name) and nights are POSTs with CSRF and a one-use action token bound to the account, the price and the name the button said, in one transaction; a replay is 409 with the page its first press gave; a changed price, a point short and a thing off the shelf are 409, no form token 403, a GET changes nothing; names lists and clear is a staff POST (SU_EDIT_COMMENTS, resurrection_admin_mutation()), asking first on a page from the server, audited in the debug log and mailed, a replay or stale form 409; test_lodge_shop_http.py",
+      "database_tables": [],
+      "database_behavior": "PASS: the account's points, its weapon or armor, the module's preferences and the debug log line commit together; a write that fails halfway rolls back the whole purchase, the shop's purchase that carries a name, the kill that pays and the room a night pays for; the points spent never pass the points earned",
+      "daily_hooks": [],
+      "combat_hooks": [
+        "dragonkill"
+      ],
+      "integration_hooks": [
+        "pointsdesc",
+        "boughtweapon",
+        "boughtarmor",
+        "boughtmount",
+        "everyhit-loggedin",
+        "bio-mount",
+        "superuser"
+      ],
+      "php_8_4": "Local PASS on PHP 8.4 with MariaDB 10.11; acceptance is CI on the branch's pull request, which the last task of maintenance/66-69-rest-of-the-village opens",
+      "php_8_5": "Local PASS on PHP 8.5 (PHPUnit and the module's web tests); acceptance is CI on the branch's pull request, which the last task of maintenance/66-69-rest-of-the-village opens",
+      "mariadb_11_4": "Acceptance is CI on the branch's pull request, which the last task of maintenance/66-69-rest-of-the-village opens",
+      "mysql_8_4": "Acceptance is CI on the branch's pull request, which the last task of maintenance/66-69-rest-of-the-village opens",
+      "warnings_errors": "No PHP warnings/errors in the passing tests; unexecuted paths unverified.",
+      "security_notes": "Entry guard; no inline style or script; a name is valid UTF-8, trimmed, 1 to 30 characters, only letters with two marks at most, numbers, spaces and ' - . , ! ? &, with a letter or a number in it and unchanged by the word filter, checked when shown and again under the lock when bought; it holds no color code and no markup, and is escaped by each page as any other text; the price and the points are read again under the lock; a weapon the staff renamed is not touched by Clear; the staff page needs SU_EDIT_COMMENTS and a form token and an action token for the account and the name as shown, so a stale form is refused; a failure in a hook that only shows a name is logged by FailureLog and changes nothing",
+      "final_certification": "PASS",
+      "continuation_evidence": "MAINT87-20261226.md; ModuleLodgeBookTest.php; ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip; UpgradeTest.php::testLodgebookStepInstallsTheModuleAndPaysEveryKillOnce; test_lodge_shop_http.py; tests/browser/lodge_shop.py",
+      "next_required_gate": ""
+    },
+    {
       "module": "lovers",
       "historical_version": "1.0",
       "sources": [
@@ -2458,10 +2563,10 @@
     }
   ],
   "counts": {
-    "PASS": 28,
+    "PASS": 29,
     "PASS WITH DOCUMENTED LIMITATION": 0,
     "BLOCKED": 0,
-    "lifecycle_PASS": 28
+    "lifecycle_PASS": 29
   },
   "recovery_checkpoint": {
     "sha": "4bd0569e43567f29908434826c9d5dc23ad47460",
@@ -2630,5 +2735,16 @@
       "lifecycle_PASS": 28
     },
     "acceptance": "CI on the task's pull request: all 21 Modern core jobs and Baseline integrity"
+  },
+  "maintenance_task_87_20261226": {
+    "record": "MAINT87-20261226.md",
+    "admitted": "lodgebook 1.0, the third module Phoenix 2:33 LLC built for the game, bundled and on by default, on Jim's decision for maintenance task 87 (MODULE-POLICY.md)",
+    "counts": {
+      "PASS": 29,
+      "PASS WITH DOCUMENTED LIMITATION": 0,
+      "BLOCKED": 0,
+      "lifecycle_PASS": 29
+    },
+    "acceptance": "CI on the branch's pull request: all 21 Modern core jobs and Baseline integrity"
   }
 }

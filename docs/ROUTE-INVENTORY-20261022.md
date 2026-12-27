@@ -37,11 +37,11 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 
 | Status | Entries |
 |---|---|
-| CLOSED | 114 |
+| CLOSED | 116 |
 | DISABLED | 3 |
 | READ-ONLY | 76 |
 | OPEN | 0 |
-| Total | 193 |
+| Total | 195 |
 
 ## Top-level pages
 
@@ -120,12 +120,12 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 | `index.php?op=timeout` | anyone | no | READ-ONLY | Same. |
 | `inn.php` | player | commentary, events | CLOSED | `INN-ECONOMY-AUTHORITY-20261015.md`; commentary through the shared helper; `test_inn_room_and_dragon_flee_authority_http`. |
 | `inn.php?op=bartender` | player | gold, gems, specialty | CLOSED | `INN-ECONOMY-AUTHORITY-20261015.md`; `test_inn_bartender_bribe_and_specialty_authority_http`. |
-| `inn.php?op=room\|fleedragon` | player | gold, logout, Dragon flee | CLOSED | `INN-ECONOMY-AUTHORITY-20261015.md`; `test_inn_room_and_dragon_flee_authority_http`. |
+| `inn.php?op=room\|fleedragon` | player | gold, logout, Dragon flee | CLOSED | `INN-ECONOMY-AUTHORITY-20261015.md`; `test_inn_room_and_dragon_flee_authority_http`. Since maintenance task 87 a night paid for at the lodge is a third way to pay (`pay=3`, only while The Lodge's Book is on): `test_lodge_shop_http.py`. |
 | `inn.php?op=converse\|strolldown` | player | commentary | CLOSED | Commentary through the shared helper; Seth's song hooks here (`runmodule.php?module=sethsong` row). |
 | `installer.php` | none | no | DISABLED | 403: installation is a CLI action (`MODERN-INSTALLATION.md`); the web installer test checks it. |
 | `list.php` | anyone | no | READ-ONLY | This task: `op` and `page` checked, paging bound; `test_list_hall_of_fame_and_news_bound_requests_http`. |
 | `list.php?op=search\|clan` | anyone / player | no | READ-ONLY | This task: the search is bound (1.1.2 pasted it with `addslashes()`), split by character so the pattern stays UTF-8, at most 255 bytes; the clan list bound. |
-| `lodge.php` | player | commentary | CLOSED | Core spends no points: the `lodge` hook has no bundled consumer. Commentary through the shared helper, for members only. |
+| `lodge.php` | player | commentary | CLOSED | Core spends no points: the `lodge` hook has no bundled consumer. Commentary through the shared helper, for members only. Since maintenance task 87 the page shows The Lodge's Book's shelf, whose purchases are that module's own page (`runmodule.php?module=lodgebook` rows). |
 | `lodge.php?op=points` | player | no | READ-ONLY | The points (since maintenance task 66, the two lists, or the door for a player with none); no query. |
 | `login.php` | anonymous | session | CLOSED | POST + CSRF, rotation (`MODERN-CORE-CHECKPOINT-20260913-PHASE2.md`); `test_create_login_rotate_render_logout`. Since task 13c a pending sign-up is refused after its correct password while account mail is on (303 to `account.php?op=resend`), and signs in while it is off; `test_account_verification_http.py`. |
 | `login.php?op=logout` | player | session | CLOSED | Same. |
@@ -238,6 +238,8 @@ installed off (28 PASS, lifecycle 28 PASS).
 | `forest.php?module=glowingstream&op=search\|drink` | player (Forest event) | hit points, turns, death | CLOSED | `CRS` (Fairy and Glowing Stream row), `BMC`; `ModuleCertificationTest` (PHPUnit). |
 | `forest.php?module=goldmine&op=search\|mine\|no` | player (Forest event) | gold, gems, death, mount | CLOSED | `CRS` (Goldmine closure), `BMC`; `test_goldmine_deterministic_http_authority`. |
 | `runmodule.php?module=haberdasher&op=buy\|bought\|upgrade\|upgraded\|listing` | player (the capital's Market Street) | gold, the hat (module preferences) | CLOSED | Maintenance task 26 (`MAINT26-20261219.md`), `BMC`: `buy` and `upgrade` (GET) only show the shop's page with its box (until maintenance task 66, their own forms); `bought` and `upgraded` are POSTs with CSRF and a one-use action token, the gold and the hat changing in one transaction (`resurrection_player_mutation()`), a whole number of gold from 1 (0 or nothing only with "spend all" on), else 400; a replay 409; `listing` reads only, its page a whole number from 1 bound into the query (else 400), a page past the last showing the last; `ModuleCertificationTest` (PHPUnit), `test_module_haberdasher_pages_post_replay_and_list`. |
+| `runmodule.php?module=lodgebook&op=name\|buy\|nights` | player (the Hunter's Lodge, `lodge.php`) | points spent, the weapon's or the armor's name (the account), the three names and the nights paid for (module preferences) | CLOSED | Maintenance task 87 (`MAINT87-20261226.md`), `BMC`: `name` (`thing` weapon, armor or mount, else 400) shows the page to write a name on, and its POST, with CSRF, only shows how the name looks, a name it cannot take 400; `buy` and `nights` are POSTs with CSRF and a one-use action token bound to the account, the price and the name the button said, the points, the preferences and the account changing in one transaction (`resurrection_player_mutation()`) with the module's row, its settings and the preferences read with locks; a replay 409 with the page its first press gave; a changed price, a missing point and a thing off the shelf 409; a GET of either shows the lodge; `ModuleLodgeBookTest` (PHPUnit), `test_lodge_shop_http.py`. |
+| `runmodule.php?module=lodgebook&op=names\|clear` | admin SU_EDIT_COMMENTS | a player's name for a weapon, an armor or a mount (module preferences, the account's weapon and armor), the player's mail, the debug log | CLOSED | Maintenance task 87 (`MAINT87-20261226.md`), `BMC`: `names` only lists; `clear` is a POST with CSRF and a one-use action token for the account and the name as shown (`resurrection_admin_mutation()`, one transaction with the account's lock), asks first on a page from the server (`resurrection_staff_question()`), mails the player, is written to the debug log, and refuses a replay or a form made stale by a change, 409; `userid` a whole number from 1 and `thing` one of the three else 400, a missing account 404, GET 405, a staff member without the flag 403; `test_lodge_shop_http.py`. |
 | `runmodule.php?module=lovers&op=flirt\|chat` | player | charm, daily flag | CLOSED | `CRS` (Lovers rows), `BMC`; `test_lovers_alternative_choices_daily_authority_http`. |
 | `runmodule.php?module=outhouse&op=pay\|free\|washpay\|washfree\|nowash` | player | gold, outcomes | CLOSED | `CRS` (outhouse row), `BMC`; `test_outhouse_configured_outcomes_http`; `test_event_pages_http.py::test_one_visit_is_paid_once`. |
 | `runmodule.php?module=racedwarf&op=ale` | player | no | READ-ONLY | The dwarven ale room: navigation and the `ale` hook (drink forms are the drinks module's). |
@@ -660,3 +662,11 @@ Maintenance task 41 (`MAINT41-20261221.md`) adds reports, blocks and removal by 
 `blocked` join the board's row above, and the staff's page and its audit have a row of their own (CLOSED: every change is
 a POST with CSRF and a one-use action token). `moderate.php` gains links to them and no op. There are now 113 CLOSED,
 3 DISABLED, 76 READ-ONLY and 0 OPEN entries, 192 in all.
+
+## The Lodge's Book, 2026-12-26
+
+Maintenance task 87 (`MAINT87-20261226.md`) adds The Lodge's Book, the third module built for the game, the 29th bundled
+module, on by default, and two rows: `runmodule.php?module=lodgebook` with `op=name|buy|nights` (CLOSED: a name and ten nights
+are bought by POSTs with CSRF and a one-use action token, in one transaction; `name` only shows), and with `op=names|clear` for
+the staff (CLOSED). `inn.php?op=room` takes `pay=3`, a night paid for ahead. There are now 116 CLOSED, 3 DISABLED, 76 READ-ONLY
+and 0 OPEN entries, 195 in all.

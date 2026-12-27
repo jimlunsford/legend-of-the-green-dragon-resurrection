@@ -552,7 +552,8 @@ function appoencode($data,$priv=false){
 					global $session;
 					if(!isset($session['user']['weapon']))
 						$session['user']['weapon']="";
-					$out.=appoencode($session['user']['weapon'],$priv);
+					// The name without this mark (maintenance task 87); a doubled backtick before a w is no mark.
+					$out.=appoencode(preg_replace_callback('/`./s', static fn (array $mark): string => $mark[0] === '`w' ? '' : $mark[0], (string)$session['user']['weapon']),$priv);
 					break;
 				case "`":
 					$out.="`";

@@ -1457,6 +1457,10 @@ query, so the template writes the two breakpoints as literals equal to these tok
   1.1.2's story, whole, in `--text` with its own numbers. Where the purse is short: "97 gold", "1 short", a quiet link whose
   answer is "Aah, so that's how it is". Already paid today: his line and one gold button, "Go to Your Room". What `innrooms`
   prints stands under the buttons, before the story. The page with one button is gone; its two addresses show this page.
+  - **With nights paid for at the lodge** (approved by Jim on 2026-12-25, maintenance task 87; before: two ways to pay). "Use a
+    Paid Night" over "10 left from the lodge" is the gold button (G); "Take the Room" over "97 gold" (T) and "Pay from the Bank"
+    over "102 gold" (P) stand quiet beside each other under it, 56px high, each only where it can pay, across the page and one
+    over the other at 600 wide and below. With none left the page is the one above.
 - **The inn's presses** (maintenance task 60). Each form has a one-use token and a scope of its own, bound to the price its
   button says, is sent once, made last, and gets the page its first press gave when sent again. A press refused because
   something changed says why in the game's words (too little money, too drunk, too many hard drinks, "Your situation changed.
@@ -1746,7 +1750,40 @@ query, so the template writes the two breakpoints as literals equal to these tok
     their menu.
   - **A member's Points page**: "You have 25 points to spend." ("1 point", "no points"), with "You have earned 100 points in
     all." when that is more; "The Lodge" beside the title; the two lists, then 1.1.2's words.
-  - The menu's "Referrals" and "Describe Points" are "Invite Friends" and "Points". The room inside is as before.
+  - The menu's "Referrals" and "Describe Points" are "Invite Friends" and "Points". The room inside is as before (redrawn by
+    maintenance task 87, below).
+  - "Slay the Green Dragon" over "25 points for each one." is the first row of "How to Get Points" on both pages while The Lodge's
+    Book is on and pays for a kill (approved by Jim on 2026-12-25, maintenance task 87; before: "Invite a Friend" was first).
+- **The lodge inside** (approved by Jim on 2026-12-25, maintenance task 87; `lodge.php`, `lib/lodge_view.php`,
+  `modules/lodgebook.php`; before: the heading "The Hunter's Lodge" under the title, the story, the talk under it, and "Invite
+  Friends" and "Points" in the menu; with The Lodge's Book off the page is still that).
+  - "You have **75 points** to spend."; "What Points Buy", a row each (the shops' row), its line in `--text`: "A Name for Your
+    Weapon", "A Name for Your Armor", "A Name for Your Mount" and "Ten Nights at the Inn", with "Name It" or "Buy" over "50
+    points" at the end; once named, the row's title is the name, its line says what the shop calls the thing, and the button is
+    "Rename It" over "25 points". With too few points the price and "25 short" stand in the button's place, no link. With
+    nothing for sale, "There's nothing to buy with points here yet."
+  - One line under them, `--muted`: "You get 25 points for each dragon you slay, and for each friend you invite who reaches level
+    4.", only what is paid, a number each where they differ; then two links, "Invite Friends" and "Points", 44px high at 600
+    wide and below.
+  - "Rugged Hunters", the talk as a place to talk, 1.1.2's line under its box; then 1.1.2's story whole, in `--text`, the guard's
+    greeting with the points earned and left among it.
+  - No menu; a host's module that adds a link on the `lodge` hook brings one back with its link, and what it prints stands under
+    the shelf.
+- **After a purchase at the lodge** (approved by Jim on 2026-12-25, maintenance task 87; there was none). The shops' answer over
+  the lodge's page as it is now: "Your Weapon Is Now Widowmaker" or "Ten Nights, Paid", what J. C. Petersen says, and "−50
+  points" on one line, with no icon.
+- **A name to write** (approved by Jim on 2026-12-25, maintenance task 87; there was none). "Name Your Weapon", "Name Your Armor"
+  or "Name Your Mount", "The Lodge" beside the title and the lodge's scene.
+  - "It costs **50 points**. You have 75."; the box "Its name", across the page to its form's width, "Up to 30 letters. No
+    colors." under it (`.rz-help`); "Show Me", gold. A name it can't take: the box keeps what was typed, edged in `--damage`, and
+    what is wrong stands right under it (`.rz-bet-why`).
+  - After "Show Me", "How It Looks" (`.rz-looks`: `--raised`, `--radius-control`, 14px 16px), a label in `--muted` and the words
+    beside it, over each other at 600 wide and below; then the gold button "Name It Widowmaker" over the price, 56px high, and
+    "Show Me Again", quiet, beside it, each across the page at 600 wide and below. The gold button buys the name it says.
+  - What the name does for good stands under the buttons (`.rz-hint`). In a window 700px high or lower the scene is a fight's
+    height once a name is shown, so that the gold button is on the first screen.
+- **Lodge Names** (approved by Jim on 2026-12-25, maintenance task 87; there was none), the staff's, built as the gallery's
+  Profiles is: each player's names, the latest first, "Clear" at each, asked on a page from the server.
 - **Inviting friends** (approved by Jim on 2026-12-22, maintenance task 66; `referral.php` signed in; before: "Referral Page",
   a paragraph, the link in the text and a table of Name, Level and "Awarded?").
   - "Invite Friends", "The Lodge" beside it, the lodge's picture; "You get **25 points** for each friend who starts from your

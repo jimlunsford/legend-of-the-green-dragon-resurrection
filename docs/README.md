@@ -637,6 +637,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   the numbers of the first screen, and the tests (2026-12-26).
 - [MAINT66B-20261226.md](history/maintenance/MAINT66B-20261226.md): maintenance task 66b, the hat's price and the lodge's
   door: a hat under a raised starting price, the door's menu, "The Whole List" and two corrected words (2026-12-26).
+- [MAINT87-20261226.md](history/maintenance/MAINT87-20261226.md): maintenance task 87, the lodge sells for points: The Lodge's
+  Book, what guards each purchase and the points, the upgrade, every page that shows a name, the lodge and the inn line by line,
+  the numbers of the first screen, and the tests (2026-12-26).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

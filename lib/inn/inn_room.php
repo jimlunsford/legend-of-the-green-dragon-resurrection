@@ -5,8 +5,10 @@ require_once __DIR__ . '/../inn_economy.php';
 require_once __DIR__ . '/../inn_view.php';
 $config = \Resurrection\Security\ScalarState::read($session['user']['donationconfig']);
 $prices = resurrection_inn_room_prices((int)$session['user']['level']);
+// Nights paid for ahead at the lodge are a third way to pay while its module is on (maintenance task 87).
+$nights = resurrection_inn_room_nights();
 try {
-	$pay = \Resurrection\Http\Input::choice($_GET, 'pay', ['', '1', '2'], '');
+	$pay = \Resurrection\Http\Input::choice($_GET, 'pay', $nights === null ? ['', '1', '2'] : ['', '1', '2', '3'], '');
 } catch (InvalidArgumentException $error) { resurrection_inn_refuse(400, 'Invalid room request.'); }
 $roomtitle = (string)translate_inline('A Room for the Night');
 // The room was not to be had: 1.1.2's "so that's how it is", at the top, over the room.
@@ -24,7 +26,14 @@ if ($pay !== '' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
 		$paid = resurrection_player_mutation(function () use ($pay, $iname, $price) {
 			global $session;
 			$prices = resurrection_inn_room_prices((int)$session['user']['level']);
-			if (!$session['user']['boughtroomtoday']) {
+			if ($pay === '3') {
+				// One night less and no gold. The nights the button said are the ones there are, and a room paid for already
+				// today takes none: that form is refused before this.
+				if ($session['user']['boughtroomtoday'] || (string)resurrection_inn_room_nights() !== $price) throw new DomainException('Room situation changed.');
+				$left = resurrection_inn_room_nights(true);
+				$session['user']['boughtroomtoday'] = 1;
+				debuglog("used a night paid for at the lodge on an inn room, $left left");
+			} elseif (!$session['user']['boughtroomtoday']) {
 				// 1.1.2 skipped the funds check for the bank; each path now checks its own balance.
 				$balance = $pay === '2' ? 'goldinbank' : 'gold';
 				$cost = $pay === '2' ? $prices['bank'] : $prices['expense'];
@@ -52,11 +61,11 @@ if ($pay !== '' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'){
 	$answered = true;
 }elseif ($pay !== ''){
 	// GET only displays: the room, and for a purse or an account that is short, what he says (maintenance task 60).
-	$answered = !$session['user']['boughtroomtoday'] &&
+	$answered = $pay !== '3' && !$session['user']['boughtroomtoday'] &&
 		!($pay === '2' ? $session['user']['goldinbank'] >= $prices['bank'] : $session['user']['gold'] >= $prices['expense']);
 }
 if ($answered) {
 	resurrection_shop_answer((string)translate_inline('Not Enough Gold'), resurrection_inn_room_short((string)$barkeep), [], true);
 }
-resurrection_inn_room_page($prices, (string)$barkeep);
+resurrection_inn_room_page($prices, (string)$barkeep, (int)$nights);
 ?>

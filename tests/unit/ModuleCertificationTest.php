@@ -321,10 +321,10 @@ final class ModuleCertificationTest extends TestCase
             self::assertSame($beforeEvents, db_query('SELECT event_type,event_chance FROM module_event_hooks WHERE modulename=? ORDER BY event_type', true, [$module]));
             self::assertTrue(activate_module($module), $module);
         }
-        // All 28 bundled modules active together (maintenance task 26 added Deimos' Haberdashery to 1.1.2's 24,
-        // maintenance task 28 Multiple Cities, maintenance task 31 Thornquill's Gallery, and maintenance task 39 The
+        // All 29 bundled modules active together (maintenance task 26 added Deimos' Haberdashery to 1.1.2's 24,
+        // maintenance task 28 Multiple Cities, maintenance task 31 Thornquill's Gallery, maintenance task 87 The Lodge's Book, and maintenance task 39 The
         // Crier's Board).
-        self::assertSame('28', db_query('SELECT COUNT(*) AS n FROM modules WHERE active=1')[0]['n']);
+        self::assertSame('29', db_query('SELECT COUNT(*) AS n FROM modules WHERE active=1')[0]['n']);
         self::assertSame('3', db_query('SELECT COUNT(*) AS n FROM drinks')[0]['n']);
         self::assertSame('1', db_query('SELECT COUNT(*) AS n FROM bounty')[0]['n']);
         self::assertSame([], db_query('SELECT modulename,location,`function`,COUNT(*) AS n FROM module_hooks GROUP BY modulename,location,`function` HAVING COUNT(*)>1'));
@@ -2002,8 +2002,8 @@ final class ModuleCertificationTest extends TestCase
                 self::assertSame('is not allowed', gallery_link_error('https://example.com/badword'));
                 self::assertSame('is not allowed', gallery_link_error('https://badword.example.com'));
                 self::assertNull(gallery_link_error('https://example.com/goodword'));
-                self::assertTrue(gallery_filter_changes('see badword now'));
-                self::assertFalse(gallery_filter_changes('see goodword now'));
+                self::assertTrue(resurrection_filter_changes('see badword now'));
+                self::assertFalse(resurrection_filter_changes('see goodword now'));
             });
             // A word on the good list is an exception, as it is to soap().
             self::galleryWords('badword', 'badword', function (): void {

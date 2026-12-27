@@ -148,7 +148,9 @@ function resurrection_stables_listing(array $texts, array $schemas, string $stor
             $does .= resurrection_shop_form('stables.php?op=feed', 'stables-feed', static fn (): string => resurrection_stables_context('feed', 0, $bound),
                 resurrection_shop_face($verb, resurrection_plain_text($price)), resurrection_shop_label($verb, (string)$name, $price), 'rz-ware-button');
         }
-        $html .= resurrection_shop_card('mount', resurrection_shop_name((string)$name), resurrection_stables_about($own), '<div class="rz-yours-does">' . $does . '</div>');
+        // The row says what it is beside a name of its own, "Biscuit the Pony", as the panel does, where the row has both
+        // (resurrection_mount_named(), maintenance task 87).
+        $html .= resurrection_shop_card('mount', resurrection_shop_name((string)(isset($own['mountkind']) ? $own['mountname'] : $name)), resurrection_stables_about($own), '<div class="rz-yours-does">' . $does . '</div>');
     }
     $result = db_query("SELECT * FROM " . db_prefix("mounts") . " WHERE mountactive=1 AND mountlocation IN ('all',?) ORDER BY mountcategory,mountcostgems,mountcostgold",
         true, [(string)$session['user']['location']]);
