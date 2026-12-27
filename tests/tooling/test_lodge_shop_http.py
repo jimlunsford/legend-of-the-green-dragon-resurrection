@@ -128,7 +128,8 @@ class LodgeShopHttpTests(unittest.TestCase):
 
     def state(self, client):
         row = self.row(client)
-        return {key: row[key] for key in ('donation', 'donationspent', 'gold', 'weapon', 'weapondmg', 'weaponvalue', 'armor', 'armordef', 'armorvalue', 'attack', 'defense', 'hashorse', 'turns')}, self.kept(client), self.logs(client)
+        # The name and its titles too (maintenance task 67): a refused press for colors must leave the name alone.
+        return {key: row[key] for key in ('donation', 'donationspent', 'gold', 'weapon', 'weapondmg', 'weaponvalue', 'armor', 'armordef', 'armorvalue', 'attack', 'defense', 'hashorse', 'turns', 'name', 'title', 'ctitle')}, self.kept(client), self.logs(client)
 
     def lodge(self, client):
         return self.get(client, 'lodge.php', LODGE)

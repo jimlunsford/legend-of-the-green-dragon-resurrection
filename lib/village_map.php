@@ -284,3 +284,33 @@ function resurrection_village_heard(callable $run): string {
 function resurrection_village_module(string $heard): void {
 	if ($heard !== '') rawoutput('<div class="rz-sight-module">' . $heard . '</div>');
 }
+
+/**
+ * A place's parting line (Maintenance task 67: Thornquill's Gallery's Odile; approved by Jim on 2026-12-22): leaving answers
+ * with a redirect to the village, and the line stands over the village's map there, once. It is kept for the request right
+ * after this one and no other, so a page that shows something else first (an event, a new day, death, another page) drops it.
+ * The dead go to the Shades, with no line.
+ *
+ * $text is the line as output() takes it, in English, and $schema the namespace it is translated in, where it is shown.
+ */
+function resurrection_village_leave(string $text, string $schema): never {
+	global $session;
+	require_once __DIR__ . '/redirect.php';
+	if (empty($session['user']['alive'])) redirect('shades.php');
+	$_SESSION['village_parting'] = ['text' => $text, 'schema' => $schema, 'request' => (int)($session['counter'] ?? 0) + 1];
+	redirect('village.php');
+	exit; // redirect() always exits; this states it for the never return type.
+}
+
+/** The parting line kept for this request, in the page's text color, or nothing. It is forgotten as it is taken. */
+function resurrection_village_parting(): string {
+	global $session;
+	$kept = $_SESSION['village_parting'] ?? null;
+	unset($_SESSION['village_parting']);
+	if (!is_array($kept) || ($kept['request'] ?? null) !== (int)($session['counter'] ?? 0)) return '';
+	tlschema((string)$kept['schema']);
+	$words = (string)translate((string)$kept['text']);
+	$button = (string)tlbutton_pop();
+	tlschema();
+	return '<p class="rz-parting">' . $button . resurrection_appoencode_closed(holidayize(resurrection_village_plain($words), 'output')) . '</p>';
+}

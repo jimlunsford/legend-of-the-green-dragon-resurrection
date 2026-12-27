@@ -824,11 +824,13 @@ class PlayerPagesHttpTests(unittest.TestCase):
     def test_one_s_own_page_and_the_staff_s(self):
         me = self.player('ReadsOwn', bio='Mine.')
         body = self.show(me, f'bio.php?char={me.acctid}', 'Farmboy ReadsOwn')
-        self.assertEqual([], acts(body))
-        self.assertNotIn('rz-person-acts', body)
+        # The gallery's button, where other modules' buttons stand (maintenance task 67; its menu's "Profile" until then).
+        self.assertEqual(['Edit Your Motto and Links'], acts(body))
         self.assertNotIn('op=write', body[body.index('<main'):body.index('</main>')])
-        menu = re.search(r'<nav class="rz-nav".*?</nav>', body, re.S).group(0)
-        self.assertIn('Edit your motto and links', plain(menu))
+        menu = re.search(r'<nav class="rz-nav".*?</nav>', body, re.S)
+        self.assertNotIn('motto', plain(menu.group(0) if menu else '').lower())
+        self.assertNotIn('Profile', plain(menu.group(0) if menu else ''))
+        self.assertIn('runmodule.php?module=gallery&op=profile', [bare(link) for link in self.allowed(me)])
         staff = self.player('ReadsAsStaff', superuser=STAFF)
         body = self.show(staff, f'bio.php?char={me.acctid}')
         edits = 'user.php?op=edit&userid=' + str(me.acctid) in self.allowed(staff)

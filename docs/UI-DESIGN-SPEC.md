@@ -685,14 +685,16 @@ query, so the template writes the two breakpoints as literals equal to these tok
     "Online now" with a 10px `--health` dot, or "Offline", 15px `--muted`; their own words in italics and quotation marks; what the
     `bioinfo` hook prints.
   - **What to do** (`.rz-person-acts`): "Send Mail" in gold, then what the `bioactions` hook offers, the board's Follow and Block;
-    on a phone as wide as each other. On one's own page none.
+    on a phone as wide as each other. On one's own page only the gallery's "Edit Your Motto and Links", while it is on
+    (approved by Jim on 2026-12-22, maintenance task 67; before: none, the gallery's link in the menu).
   - **The numbers** (`dl.rz-facts`): tiles on `--raised`, four a row, three where four would be under 122px wide, two on a phone, the value (20px bold, 18px) over its label
     (14px `--muted`): dragon kills, the modules' (`resurrection_bio_number()`), resurrections, mount, gender; the title only when the name does
     not begin with it. What a module prints in `biostat` stands under them.
   - **"Recent Accomplishments (and Defeats) of Page Maren"**, a heading, then a row each (`ol.rz-lately`), the day once, at the left
     (over it on a phone), "Today" and "Yesterday" by their names; with none, "Nothing yet."
   - **The Crier's Board**: its heading, the counts, the notices, as before.
-  - The menu has only "Edit User" for staff and the gallery's "Edit your motto and links"; without either there is no menu.
+  - The menu has only "Edit User" for staff; without it there is no menu (approved by Jim on 2026-12-22, maintenance task 67;
+    before: the gallery's "Edit your motto and links" too).
 - **Playing Now** (maintenance task 47), on every signed-out page: the names are in `--text` with their own codes (approved by Jim on
   2026-12-22, maintenance task 57; before: in yellow).
 - **Strip** (approved by Jim on 2026-12-22, maintenance task 47; there was none). Under the header, a `--header` bar
@@ -1802,6 +1804,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - "Only the colors change, never the letters. Your title keeps its own. Changing the colors later costs 25 points." (`.rz-hint`).
   - In a window 700px high or lower the scene is a fight's height and How It Looks is tighter, so that the gold button and
     every color are on the first screen at 1280 by 650; at 390 by 844 it shows the gold button and two lines of colors.
+  - **A refused page opens at its reason** (approved with maintenance task 67; before: at its top, the reason 932px down on a
+    phone). The box's form ends its address in the reason's id, which only a refused page has, with `scroll-margin-top` so
+    that the label and the box stay in view above it; a name shown opens at the top. No script is needed.
 - **A name to write** (approved by Jim on 2026-12-25, maintenance task 87; there was none). "Name Your Weapon", "Name Your Armor"
   or "Name Your Mount", "The Lodge" beside the title and the lodge's scene.
   - "It costs **50 points**. You have 75."; the box "Its name", across the page to its form's width, "Up to 30 letters. No
@@ -1909,6 +1914,58 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **The first screen.** At 390 by 844, above the tabs: the room's four doors, the old man's first two games, both dice
     with the stake and both buttons, both dice with the whole answer at the end, the pair with its tiles and button, the
     five dice with the headline, and the enemy's name and six tiles. At 1280 by 650 the same, but three of the doors.
+
+- **The gallery** (approved by Jim on 2026-12-22, maintenance task 67; `modules/gallery.php`; before: the title twice, the
+  story and a menu of "The Rolls", "The Wall" and the way back). The markup is the module's, not the template's. The game's
+  lines are all there, in `--text`; Odile Thornquill's name keeps its color. No page of the gallery has a menu.
+  - "Thornquill's Gallery", the village beside the title (a redirect to it), the gallery's picture; "The Face You Show"
+    beside the portrait the player shows, large (`.rz-master.rz-face`): "Your own." or a bought one's name, "It stands
+    beside your name wherever you talk, fight or make a list.", then "You own 1 of 307 portraits.", counted as the player's
+    page counts them. A race without a portrait shows the unknown one.
+  - Two ways side by side, one over the other at 600 wide and below (`.rz-face-ways`): "Choose a Portrait" over "Anyone you
+    have beaten" (gold, W) and "Choose a Title" over "5,000 gold" (R), or "None to take back yet". Then the story, whole.
+  - **Leaving**: straight to the village, where "As you leave, Odile is already sketching your jaw from memory, and getting
+    it slightly wrong." stands over the map once (`.rz-parting`). The next page of the village does not have it, and a page
+    that shows something else first (an event, a new day, death, another page) drops it (`resurrection_village_leave()`,
+    `lib/village_map.php`, for any place; before: a page of its own with that line and the menu's way on).
+- **The wall** (approved by Jim on 2026-12-22, maintenance task 67; before: a table of one group at a time, "An empty frame"
+  with "Ask about it" for each locked one, and the groups as rows of the menu).
+  - "The Wall", "Gallery" beside it, the picture as low as a fight's. "Show" and its button, a form that changes nothing:
+    "Races and Level 8" (the player's level; first, and when nothing was chosen), "Yours" once a second portrait is owned,
+    "Masters, 3 of 14", each level as "Level 8 Creatures, 2 of 24" (the first number what the player has beaten) and "The
+    Green Dragon". An address with `group=` still shows its group.
+  - Each group under its heading, its frames four across, two at 600 and below (`.rz-frames`, `.rz-frame-card`): the picture
+    (loaded as it comes into view), the name, and "Buy" over the price; "Show This" for one that is owned, the player's own
+    race too; "On your wall" and the gold edge for the one that is shown. A price the purse does not have stands in the
+    button's place with what is missing, as in the shops.
+  - What the player has beaten first, in the wall's order. The rest under "22 More to Beat" as small empty outlines
+    (`.rz-outlines`), without a picture, a name or a button: nothing on the page says which creature each is. Odile's line
+    about them stands once under them.
+  - **The Green Dragon**: before a kill, her line about the curtain and no button; after one, its frame alone, large
+    (`.rz-frames-one`), with her line and its price.
+  - Under the frames Odile's line about the walls and, where something shown costs more than the purse holds, her line about
+    the purse.
+  - **After a press** the shops' answer over the wall, which shows the same group as things are now: "Elf, Yours for Good" with
+    her words and "−1,000 gold", "Now Showing: Elf", "Your Own Face Again"; a short purse or a portrait that is not unlocked
+    gets her line ("Not Enough Gold", "Not Beaten Yet", "Not Yet"). A price changed since the page: 409, "The price is
+    1,100 gold now. Nothing was changed."
+- **The rolls** (approved by Jim on 2026-12-22, maintenance task 67; before: her words, then a table of Title and Dragon kills
+  with a "Read it out" button).
+  - "The Rolls", "Gallery" beside it, the gallery's picture; "Take back a title you've earned. It's yours until your next
+    dragon kill.", a row for each title (the shops' row): "What you were called at the start", "After 1 dragon kill" or
+    "After 5 dragon kills", with "Read It Out" over the price, or the price and what is missing; then her words, whole.
+    With none, and for a title the staff wrote, her line and no list.
+  - **Read out**: "You Are Farmboy Rowan" (no colors in the headline) with her words and "−5,000 gold", over the rolls as
+    they are now. The press, the second press and the refusals are the wall's.
+- **Motto and links** (approved by Jim on 2026-12-22, maintenance task 67; before: "Your Motto and Links", the fields under
+  "Motto (60 characters)" and five "Link", a menu and a refusal on a small page).
+  - "Motto and Links", "Your Page" beside it, no picture. "Your motto" with "Stands on your page, under your own words. Up to
+    60 letters, color marks counted." under it; "Your links" with "Up to five, each starting with https. Empty means none."
+    and a numbered box each (`.rz-links`); "Save", gold. Below the level for links, "Links open at level 5." in their place;
+    a blocked motto, its line in its place.
+  - Saved: the same page under the done note "Your motto and links are saved." Refused: the same page, with the status it
+    had before, everything typed still in it and what is wrong under its own box (`.rz-bet-why`); a phone opens it at the
+    first box that is wrong (approved with this task, as "Colors in your name").
 
 ### One template (Phase 5 task 15)
 

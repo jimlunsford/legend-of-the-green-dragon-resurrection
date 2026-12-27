@@ -2280,3 +2280,41 @@ and the setting "Price in points of changing a name or its colors later" has new
 | The mail about a weapon's or an armor's name cleared | None | The shop's name is back, always | Only where something carried the name | The mail said what had not happened | `test_lodge_colors_http.py` |
 | The lodge's line on the village's map | None | "Spend your points" for every player who gets in | "See what points buy" to one who gets in with none left | There was nothing to spend | `test_village_page_http.py`, `test_travel_lodge_pages_http.py` |
 | A haunting by a long name | A name over 50 characters was cut by the database | Cut by the game at 50 | As before, and the lone backtick such a cut can leave of a mark is taken off before the new day prints it | It took the color's end with it, and the color ran on | `ModuleLodgeBookTest.php` |
+
+### Maintenance task 67: Thornquill's Gallery
+
+The gallery's five pages (`modules/gallery.php`, Resurrection's own module; 1.1.2 had none), the player's page, the village
+as the gallery is left, the staff's navigation and the lodge's page to color a name, against 1.1.2
+(`docs/history/maintenance/MAINT67-20261227.md`). The version stays `1.2.0-dev` and the gallery's `1.1`, which no release has.
+No setting, table, upgrade step or module is new; the gallery takes on one hook, `bioactions`, and gives up `biotop`. A host
+with a translation of its own has new texts to translate, in `module-gallery`: the titles, the headings, the buttons and the
+lines named below as new.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The gallery's front page | None | The title twice, the story, and a menu of "The Rolls", "The Wall" and the way back | "The Face You Show" with the portrait the player shows, "You own 1 of 307 portraits.", "Choose a Portrait" and "Choose a Title" over what each takes, then the story whole; the way out beside the title and no menu | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py` |
+| The wall | None | One group a page, chosen in the menu, a table; "An empty frame" with "Ask about it" for each locked one | "The Wall": a list of walls with how many are beaten, the player's race walls and level first; frames with "Buy", "Show This" or "On your wall", a price and what is missing where the purse is short; what is not beaten an empty outline with no name, number or picture | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py` |
+| The rolls | None | Her words over a table of Title and Dragon kills | "The Rolls": a row each title, when it was earned, "Read It Out" over the price or what is missing, her words under the rows; with none, or a title the staff wrote, her line alone | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py` |
+| After a press | None | Her line on a page with the menu | The answer over the page as it is now: "Elf, Yours for Good" and "−1,000 gold", "Now Showing: Elf", "Your Own Face Again", "You Are Farmboy Rowan" and "−5,000 gold" | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py` |
+| A press's token | None | One for every button, not bound to a price; a price changed since the page was paid at the new price | One a page, bound to the account and to the prices it shows: a price changed since is refused, "The price is 1,100 gold now. Nothing was changed."; a button the page did not offer is refused; the same form again gets the page its first press gave | Nobody pays a price they did not read | `test_gallery_pages_http.py` |
+| A press whose purse is short, or a portrait not unlocked | None | Her line on a page of its own | The wall with her line in the answer's place | As the shops | `test_gallery_pages_http.py` |
+| Motto and links | None | "Your Motto and Links": fields labelled "Motto (60 characters)" and "Link", a menu; a refused save on a small page, what was typed gone | "Motto and Links": "Your motto" and "Your links" with a box each; saved, the same page under "Your motto and links are saved."; refused, the same page with its status, everything typed still there and why under its own box, opened there on a phone | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py`, `tests/browser/gallery.py` |
+| The way to them | None | "Profile" and "Edit your motto and links" in the menu of one's own page | "Edit Your Motto and Links", a button on one's own page, where the board's Follow and Block stand | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py`, `test_player_pages_http.py` |
+| Leaving the gallery | None | A page with "As you leave, Odile is already sketching your jaw..." and a way to the village | Straight to the village, the line over its map once; a page that shows something else first drops it | Jim's decision of 2026-12-22 | `test_gallery_pages_http.py` |
+| "Profiles" in the staff's navigation, the gallery off | None | Shown, leading to "no longer active" | Not shown | Its page does not open then | `test_gallery_pages_http.py` |
+| A player with no race yet at the gallery | None | Sent to the new day, which asks for one | The gallery opens with the unknown portrait; the village, which leads there, still sends them | Jim's decision of 2026-12-22: it opens for them | `test_gallery_pages_http.py` |
+| A refused name's colors on a phone | None | The page opened at its top, the reason 932px down | The page opens at the reason, the box and its label over it | The player saw nothing happen | `tests/browser/gallery.py`, `test_lodge_colors_http.py` |
+
+Every line of Odile Thornquill's is on the pages it was on, a price now with its comma ("50,000 gold", "5,000 gold"); her
+words about the walls, the empty frame and the purse stand under the frames. Gone, being said by what stands in its place: the
+table's heads, "An empty frame", "Ask about it", "Your own face, free", "Yours", "Buy it", "Hang it", "Read it out", the
+menu's "Thornquill's Gallery", "The Rolls", "The Wall", "Return to ..." and "Profile", "Return to your bio", "Motto (60
+characters)", the five "Link" labels, and "You may have up to five links: each an https address of at most 200 characters. Leave
+a field empty to remove its link." New, through the translator: "The Face You Show", "%s. It stands beside your name wherever
+you talk, fight or make a list.", "Your own", "You own %s of %s portraits.", "Choose a Portrait", "Anyone you have beaten",
+"Choose a Title", "None to take back yet", "Show", "Races and Level %s", "Yours", "Masters, %s of %s", "Level %s Creatures, %s
+of %s", "%s More to Beat", "On your wall", "Show This", "Buy", "Read It Out", "What you were called at the start", "After 1
+dragon kill", "After %s dragon kills", "Take back a title you've earned. It's yours until your next dragon kill.", the
+answers' headlines, "The price is %s gold now. Nothing was changed.", "Motto and Links", "Your Page", "Your motto", "Stands on
+your page, under your own words. Up to %s letters, color marks counted.", "Your links", "Up to five, each starting with
+https. Empty means none." and "Edit Your Motto and Links".

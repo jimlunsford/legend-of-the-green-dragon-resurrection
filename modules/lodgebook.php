@@ -736,7 +736,9 @@ function lodgebook_colors_page(int $price, array $prefs): never {
 		. ($room >= $marked ? translate_inline("There's room for one on every letter of your name.")
 			: resurrection_shop_format($room === 1 ? "There's room for %s mark." : "There's room for %s marks.", [number_format($room)]));
 	$html .= '<details class="rz-eachletter"' . ($used ? ' open' : '') . '><summary>' . resurrection_plain_text((string)translate_inline('Or a color for each letter')) . '</summary>'
-		. '<div class="rz-paperform rz-naming"><form method="POST" action="' . $escape($url) . '">' . resurrection_csrf_field()
+		// The reason's own id ends the address: only a refused page has it, so on a phone a refused name opens there (maintenance
+		// task 67).
+		. '<div class="rz-paperform rz-naming"><form method="POST" action="' . $escape($url . '#rz-colorname-why') . '">' . resurrection_csrf_field()
 		. '<div class="rz-field"><label for="rz-colorname">' . resurrection_plain_text((string)translate_inline('Your name')) . '</label><input id="rz-colorname" name="name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="96" value="'
 		. $escape(mb_substr(mb_scrub($typed, 'UTF-8'), 0, 96, 'UTF-8')) . '"' . ($why === '' ? '' : ' aria-invalid="true"') . ' aria-describedby="' . ($why === '' ? '' : 'rz-colorname-why ') . 'rz-colorname-help">'
 		. ($why === '' ? '' : '<p class="rz-bet-why" id="rz-colorname-why">' . $escape($why) . '</p>')

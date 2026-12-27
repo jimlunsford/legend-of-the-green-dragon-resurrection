@@ -13864,9 +13864,9 @@ function MODULE_run() {
         """Maintenance task 31: Thornquill's Gallery (modules/gallery.php), the first module Phoenix 2:33 LLC built for the
         game, on the game's own pages. Its link is on Market Street in the capital with a hotkey (y) no other link there
         uses. Buying a title or a portrait and hanging one are POSTs with the form token and a one-use action token: a
-        replay, a missing form token and a refusal change nothing. A locked portrait is an empty frame, no picture and no
-        name; the wall and the rolls fit a phone, with no inline style or script; the portrait bought is the one the
-        player's panel shows. The PHPUnit tests (ModuleCertificationTest, testGallery*) hold the prices, the unlocks, the
+        replay, a missing form token and a refusal change nothing. A locked portrait is an empty outline, no picture and no
+        name; the wall and the rolls have no inline style or script; the portrait bought is the one the player's panel
+        shows. Maintenance task 67 gave the pages their frames, rows and answers, and leaving its own redirect. The PHPUnit tests (ModuleCertificationTest, testGallery*) hold the prices, the unlocks, the
         settings' bounds and the one transaction.
         Maintenance task 32 adds the profile page (_gallery_profile_checks): the bio's honors, motto and links, the player's
         editing page and its save, and the staff's Profiles page with Block, Unblock and Clear."""
@@ -13889,8 +13889,8 @@ function MODULE_run() {
             return body
         def form(body,action,fields):
             """The first form on the page that posts to action and carries the given hidden fields."""
-            for url,part in re.findall(r"<form\b[^>]*action='([^']+)'[^>]*>(.*?)</form>",body,re.S):
-                if html.unescape(url)==action and all(f"name='{k}' value='{v}'" in part for k,v in fields.items()):
+            for url,part in re.findall(r'<form\b[^>]*action="([^"]+)"[^>]*>(.*?)</form>',body,re.S):
+                if html.unescape(url)==action and all(f'name="{k}" value="{v}"' in part for k,v in fields.items()):
                     return {**self._security_fields(part),**fields}
             self.fail(action+' '+repr(fields)+' '+body[-2500:])
         def post(source,op,fields,expected,sent=None):
@@ -13910,15 +13910,17 @@ function MODULE_run() {
             self.assertIn('accesskey="y"',link.group(0)); self.assertEqual(1,body.count('accesskey="y"'))
             self.assertIn("A small bell above the door gives a polite cough",text(page('')))
             self.assertIn(scene_address('gallery'),page(''))
-            # The wall's races: the player's own free, another at 1,000. The masters: empty frames, unnamed.
+            # The wall's races: the player's own on it, another at 1,000. The masters: empty outlines, unnamed.
             body=page('wall')
-            self.assertIn("<table border='0' cellpadding='2' cellspacing='1' align='center' class='rz-grid rz-fit'>",body)
-            self.assertIn('Your own face, free',text(body)); self.assertIn('Elf 1000 gold',text(body))
-            masters=page('wall&group=masters'); self.assertEqual(14,text(masters).count('An empty frame'))
+            self.assertIn('<ul class="rz-frames">',body)
+            self.assertIn('Human On your wall',text(body)); self.assertIn('Elf Buy 1,000 gold',text(body))
+            masters=page('wall&group=masters'); self.assertIn('14 More to Beat',text(masters)); self.assertEqual(14,masters.count('<li></li>'))
             self.assertNotIn('assets/portraits/master/',masters)
-            for name in [row['creaturename'] for row in self.query('SELECT creaturename FROM masters')]: self.assertNotIn(name,text(masters).replace("Mireraband, looking",''))
+            for name in [row['creaturename'] for row in self.query('SELECT creaturename FROM masters')]: self.assertNotIn(name,text(masters))
             before=state()
-            _,body=post('wall&group=masters','paint',{'portrait':'m:1'},200)
+            fields=form(page('wall'),'runmodule.php?module=gallery&op=paint',{'portrait':'r:dwarf'})
+            self._security_allow(player,'runmodule.php?module=gallery&op=paint')
+            status,body=call('runmodule.php?module=gallery&op=paint',{**fields,'portrait':'m:1'}); self.assertEqual(200,status)
             self.assertIn("Haven't seen you best one of those",text(body)); self.assertEqual(before,state())
             self.assertIn("Not that one. Not yet.",text(page('wall&group=dragon')))
             # The Green Dragon before a kill shows no button; asked for anyway, it sells nothing.
@@ -13938,15 +13940,16 @@ function MODULE_run() {
             self._security_allow(player,'runmodule.php?module=gallery&op=paint')
             status,body=call('runmodule.php?module=gallery&op=paint',{**fields,'portrait':'c:999'}); self.assertEqual(409,status)
             self.assertIn('There is no such portrait on the wall. Nothing was changed.',text(body)); self.assertEqual(bought,state())
-            # Already owned: hung again, free. The player's own race: free, and the race portrait shows again.
-            _,body=post('wall','paint',{'portrait':'r:elf'},200); self.assertIn("You've got that one already",text(body)); self.assertEqual(bought[0],state()[0])
+            # The player's own race: free, and the race portrait shows again. One already owned: shown again, free.
             _,body=post('wall','paint',{'portrait':'r:human'},200); self.assertIn("Your own face is free",text(body))
-            self.assertIn('assets/portraits/race/human.svg',body); self.assertNotIn('assets/portraits/race/elf.svg',body.split('rz-grid')[0] if 'rz-grid' in body else body)
+            self.assertIn('assets/portraits/race/human.svg',body); self.assertNotIn('assets/portraits/race/elf.svg',body.split('<main')[0]+body[body.index('</main>'):])
             self.assertEqual(bought[0],state()[0])
+            _,body=post('wall','paint',{'portrait':'r:elf'},200); self.assertIn("You've got that one already",text(body)); self.assertEqual(bought[0],state()[0])
+            _,body=post('wall','paint',{'portrait':'r:human'},200); self.assertIn("Your own face is free",text(body)); self.assertEqual(bought[0],state()[0])
             # The rolls: none before a dragon kill; then every earlier title but the one shown, 5,000 each.
             self.assertIn("Nothing on the rolls yet but what you're already called",text(page('rolls')))
             self.query('UPDATE accounts SET dragonkills=2 WHERE acctid=?',[player])
-            body=page('rolls'); self.assertIn('Page 1',text(body)); self.assertNotIn('Farmboy 0',text(body))
+            body=page('rolls'); self.assertIn('Page After 1 dragon kill',text(body)); self.assertNotIn('Farmboy What you were called at the start',text(body))
             page_title=self.query("SELECT titleid FROM titles WHERE male='Page'")[0]['titleid']
             before=state()
             sent,body=post('rolls','proclaim',{'titleid':str(page_title)},200)
@@ -13965,8 +13968,11 @@ function MODULE_run() {
             # No such wall: refused. The way out: the leaving line, then the village.
             status,body=request('runmodule.php?module=gallery&op=wall&group=goblins'); self.assertEqual(400,status)
             self.assertIn("There is no such wall in Thornquill's Gallery. Nothing was changed.",text(body))
-            body=page('leave'); self.assertIn("As you leave, Odile is already sketching your jaw from memory",text(body))
-            self.assertIn('village.php',body)
+            # The village is a new day's first: a player with unspent dragon points would be led to it instead.
+            self.query('UPDATE accounts SET dragonkills=0,lastnewday=?,experience=0,seenmaster=1 WHERE acctid=?',[self._current_game_day(),player])
+            status,_=request('runmodule.php?module=gallery&op=leave'); self.assertEqual(302,status)
+            status,body=call('village.php'); self.assertEqual(200,status,body[-1500:]); self.assertIn("As you leave, Odile is already sketching your jaw from memory",text(body))
+            self.assertNotIn("sketching your jaw",text(request('village.php')[1]),'once')
             # A setting the game cannot read closes the shop, on every page.
             self.query("INSERT INTO module_settings (modulename,setting,value) VALUES ('gallery','raceprice','-1') ON DUPLICATE KEY UPDATE value='-1'")
             for op in ['','wall','rolls','profile']:
@@ -13998,6 +14004,7 @@ function MODULE_run() {
         mails=lambda who:[(r['subject'],r['body']) for r in q('SELECT subject,body FROM mail WHERE msgto=? ORDER BY messageid',[who])]
         logs=lambda who:[(r['actor'],r['message']) for r in q("SELECT actor,message FROM debuglog WHERE target=? AND (message LIKE '%the motto' OR message LIKE '%the profile links') ORDER BY id",[who])]
         edit='runmodule.php?module=gallery&op=profile'; save='runmodule.php?module=gallery&op=saveprofile'
+        posted=save+'#rz-gallery-why'  # the form's address ends in the first reason's id (maintenance task 67)
         call=None
         def login(role):
             nonlocal call
@@ -14008,7 +14015,7 @@ function MODULE_run() {
             status,body=request(url); self.assertEqual(200,status,url+' '+body[-1500:])
             self.assertNotRegex(body,r'(?i)<[^>]+\sstyle=|<script(?![^>]*\bsrc=)','no inline style or script'); return body
         def send(extra,expected,fields=None):
-            fields=fields or self._security_fields(page(edit),save)
+            fields=fields or self._security_fields(page(edit),posted)
             status,body=request(save,{**fields,**extra}); self.assertEqual(expected,status,body[-1500:]); return fields,body
         marker='`iBlocked for inappropriate usage`i'
         target=int(self._security_target('GalleryProfile')); missing=target+1000
@@ -14029,17 +14036,17 @@ function MODULE_run() {
             self.assertIn("<a href='https://example.com/?a=1&amp;b=2' rel='nofollow ugc noopener noreferrer'>example.com/?a=1&amp;b=2</a>",body)
             self.assertNotIn('op=profile',body)
             # The player's own bio offers the editing page; a new player has no fastest kill and owns their own race.
-            body=page(f'bio.php?char={player}'); self.assertRegex(body,r'runmodule\.php\?module=gallery&amp;op=profile'); self.assertIn('Edit your motto and links',text(body))
+            body=page(f'bio.php?char={player}'); self.assertRegex(body,r'runmodule\.php\?module=gallery&amp;op=profile'); self.assertIn('Edit Your Motto and Links',text(body))
             shown=text(body); self.assertNotIn('Fastest dragon kill',shown); self.assertIn(('Portraits owned','1 of 307'),tiles(body)); self.assertNotIn('Motto:',shown)
             # The editing page below the link level: a motto field, no link fields.
             before=prefs(); body=page(edit); shown=text(body); self.assertEqual(before,prefs(),'the page changes nothing')
-            self.assertIn('Your Motto and Links',shown); self.assertIn('Motto (60 characters)',shown); self.assertIn('Links open at level 5.',shown)
-            self.assertNotIn("name='link1'",body); self.assertIn("name='motto'",body); self.assertEqual(1,body.count("value='Save'"))
+            self.assertIn('Motto and Links',shown); self.assertIn('Up to 60 letters',shown); self.assertIn('Links open at level 5.',shown)
+            self.assertNotIn('name="link1"',body); self.assertIn('name="motto"',body); self.assertEqual(1,len(re.findall(r'<button type="submit"[^>]*>Save</button>',body)))
             # A save: trimmed, stored, stamped; a replay and a missing form token change nothing.
             fields,body=send({'motto':'  Hail <b>the</b> road '},200); self.assertIn('Your motto and links are saved.',text(body))
             saved=prefs(); self.assertEqual('Hail <b>the</b> road',saved['motto']); self.assertRegex(saved['profiletime'],r'\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\Z')
             send({'motto':'Replayed'},409,fields); self.assertEqual(saved,prefs())
-            fields=self._security_fields(page(edit),save); self.assertIn("value='Hail &lt;b&gt;the&lt;/b&gt; road'",page(edit))
+            fields=self._security_fields(page(edit),posted); self.assertIn('value="Hail &lt;b&gt;the&lt;/b&gt; road"',page(edit))
             self.assertEqual(403,request(save,{'action_token':fields['action_token'],'motto':'x'})[0]); self.assertEqual(saved,prefs())
             # Refused with its reason and the token spent: a link below the level, a field the page does not have, a long motto.
             _,body=send({'motto':'x','link1':'https://example.com'},409); self.assertIn('Links open at level 5. Nothing was changed.',text(body)); self.assertEqual(saved,prefs())
@@ -14048,9 +14055,9 @@ function MODULE_run() {
             # At the link level: five link fields, each labelled Link.
             q('UPDATE accounts SET level=5 WHERE acctid=?',[player])
             body=page(edit); shown=text(body)
-            for n in range(1,6): self.assertIn(f"name='link{n}'",body)
-            self.assertEqual(5,len(re.findall(r'<label for=.gallery-link\d.>Link</label>',body))); self.assertNotIn('Links open at level',shown)
-            fields=self._security_fields(body,save)
+            for n in range(1,6): self.assertIn(f'name="link{n}"',body)
+            self.assertEqual(5,len(re.findall(r'<label for="gallery-link\d"><span class="rz-sr">Link </span>\d</label>',body))); self.assertNotIn('Links open at level',shown)
+            fields=self._security_fields(body,posted)
             for bad,why in [({'link1':'http://example.com'},'Link 1 must start with https://'),({'link2':'https://exa mple.com'},'Link 2 cannot hold spaces or control characters'),
                             ({'link3':'https://user:pw@example.com'},'Link 3 cannot hold a user name or password'),({'link4':'https://localhost'},'Link 4 must have a host name with a dot in it'),
                             ({'link5':'https://example.com/'+'a'*200},'Link 5 is longer than 200 characters'),({'link1':'nonsense'},'Link 1 is not a valid address')]:
@@ -14121,8 +14128,8 @@ function MODULE_run() {
             # A moderator's own profile is a player's too: blocked, the page says so and saves nothing; unblocked, it saves again.
             fields=form('block',player); fields=self._security_fields(request(act('block',player),fields)[1],act('block',player))
             self.assertEqual(200,request(act('block',player),{**fields,'confirmed':'1'})[0]); self.assertEqual((marker,'1'),(prefs()['motto'],prefs()['mottoblocked']))
-            body=page(edit); self.assertIn('Your motto has been blocked by the administrators, so you cannot change it.',text(body)); self.assertNotIn("name='motto'",body); self.assertIn("name='link1'",body)
-            kept=prefs(); fields=self._security_fields(body,save)
+            body=page(edit); self.assertIn('Your motto has been blocked by the administrators, so you cannot change it.',text(body)); self.assertNotIn('name="motto"',body); self.assertIn('name="link1"',body)
+            kept=prefs(); fields=self._security_fields(body,posted)
             status,body=request(save,{**fields,'motto':'Free at last'}); self.assertEqual(409,status); self.assertIn('You cannot modify your motto. It has been blocked by the administrators! Nothing was changed.',text(body)); self.assertEqual(kept,prefs())
             send({'link1':'https://example.net/n'},200); self.assertEqual('https://example.net/n',prefs()['link1']); self.assertEqual(marker,prefs()['motto'])
             fields=form('unblock',player); self.assertEqual(200,request(act('unblock',player),fields)[0]); self.assertNotIn('mottoblocked',prefs()); self.assertNotIn('motto',prefs())

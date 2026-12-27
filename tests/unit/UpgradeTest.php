@@ -2110,11 +2110,11 @@ final class UpgradeTest extends TestCase
         $fresh = self::withoutLedgerTimes();
         self::assertSame('1.1', resurrection_bundled_module_versions()['gallery']);
         $hooks = static fn (): array => array_column(db_query("SELECT location FROM module_hooks WHERE modulename='gallery' ORDER BY location"), 'location');
-        self::assertSame(['battle-victory', 'bioinfo', 'biostat', 'biotop', 'playerportrait', 'superuser', 'village'], $hooks());
+        self::assertSame(['battle-victory', 'bioactions', 'bioinfo', 'biostat', 'playerportrait', 'superuser', 'village'], $hooks());
         try {
             // A database with 1.0: the old row and hooks, no linklevel; a setting the host changed, and a player's data, stay.
             db_query("UPDATE modules SET version='1.0' WHERE modulename='gallery'");
-            db_query("DELETE FROM module_hooks WHERE modulename='gallery' AND location IN ('biotop','biostat','bioinfo','superuser')");
+            db_query("DELETE FROM module_hooks WHERE modulename='gallery' AND location IN ('bioactions','biostat','bioinfo','superuser')");
             db_query("DELETE FROM module_settings WHERE modulename='gallery' AND setting='linklevel'");
             db_query("UPDATE module_settings SET value='7000' WHERE modulename='gallery' AND setting='titleprice'");
             db_query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','o:r:elf',1,'1') ON DUPLICATE KEY UPDATE value='1'");
@@ -2125,7 +2125,7 @@ final class UpgradeTest extends TestCase
             self::assertSame(['Pending:', '- module gallery: upgrade from 1.0 to 1.1', 'Applying:', '- upgraded module gallery from 1.0 to 1.1',
                 'Upgrade complete: applied 0 upgrade step(s) and 1 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::assertSame('1.1', db_query("SELECT version FROM modules WHERE modulename='gallery'")[0]['version']);
-            self::assertSame(['battle-victory', 'bioinfo', 'biostat', 'biotop', 'playerportrait', 'superuser', 'village'], $hooks());
+            self::assertSame(['battle-victory', 'bioactions', 'bioinfo', 'biostat', 'playerportrait', 'superuser', 'village'], $hooks());
             self::assertSame('5', db_query("SELECT value FROM module_settings WHERE modulename='gallery' AND setting='linklevel'")[0]['value']);
             self::assertSame('7000', db_query("SELECT value FROM module_settings WHERE modulename='gallery' AND setting='titleprice'")[0]['value'], 'a changed setting is kept');
             self::assertSame('1', db_query("SELECT value FROM module_userprefs WHERE modulename='gallery' AND setting='o:r:elf' AND userid=1")[0]['value'], 'a preference is kept');

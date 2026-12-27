@@ -259,7 +259,8 @@ Built for the game in maintenance task 31 (`MAINT31-20261220.md`; its component 
 supported bundled scope:
 
 - **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its seven hooks (`village`, `battle-victory`,
-  `playerportrait`, and since 1.1 `biotop`, `biostat`, `bioinfo` and `superuser`, priority 50), its five settings round trips, and all 27 active together:
+  `playerportrait`, and since 1.1 `biostat`, `bioinfo` and `superuser`, and since maintenance task 67 `bioactions` in place of
+  1.1's `biotop`, priority 50), its five settings round trips, and all 27 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install activates it
   (`FreshInstallTest.php`); an upgraded game gets it from the step `0013-gallery`, equal to a fresh install
   (`UpgradeTest.php::testGalleryStepInstallsAndActivatesTheModuleAsTheFreshInstallDoes`, the release upgrade check).
@@ -273,13 +274,15 @@ supported bundled scope:
   Green Dragon by a dragon kill; a race from the start: `testGalleryUnlocksEachKindOfPortraitByItsDeed`. Recording an
   unlock never changes or refuses a fight: a write the database refuses is logged by `FailureLog` and the foe comes back
   unchanged: `testGalleryNeverStopsAFightWhenItsDataFails`.
-- **Buying and hanging.** Each a POST with the form token and a one-use action token, in one transaction with the
-  module's row, its settings and the player's preferences locked: bought once and kept, the gold taken once; not
-  enough gold, a locked portrait and the locked Green Dragon take nothing; an owned one hangs free; the player's own race
+- **Buying and hanging.** Each a POST with the form token and a one-use action token (since maintenance task 67 one token a
+  page, bound to the account and the prices the page shows, a changed price or a portrait the page did not offer refused), in
+  one transaction with the module's row, its settings and the player's preferences locked: bought once and kept, the gold taken
+  once; not enough gold, a locked portrait and the locked Green Dragon take nothing; an owned one hangs free; the player's own race
   is free; a failure after the gold is taken rolls back whole; a closed shop or a dead player sells nothing; the
   portrait shown goes through the `playerportrait` hook only while owned:
   `testGalleryBuysAPortraitOnceAndHangsOwnedOnesFree`; on the game's pages, with a replay and no form token:
-  `test_web_application.py::test_module_gallery_pages_post_replay_and_portrait`.
+  `test_web_application.py::test_module_gallery_pages_post_replay_and_portrait` and `test_gallery_pages_http.py` (maintenance
+  task 67: each try to pay twice, pay less or buy what the page did not offer).
 - **The rolls.** Every title at a kill count below the player's, in their gender, but the one shown; none before a
   dragon kill; 5,000 from gold on hand; a custom title refuses, and a name that would not fit is refused before any gold
   is taken; the title shows until the next dragon kill: `testGalleryRollsSellAnEarlierTitleUntilTheNextDragonKill`.
@@ -289,7 +292,8 @@ supported bundled scope:
   `testThePortraitHookFallsBackToTheRacePortraitForAnythingItCannotResolve`. The shop is on Market Street in the
   capital only, with the hotkey y: `testGalleryLinksFromMarketStreetWithItsOwnHotkey` and the HTTP test above; its
   pages show the gallery's scene (maintenance task 44; `src/Ui/Art.php`;
-  `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`) and fit a phone (`rz-fit`), with no inline style or script.
+  `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`) and, since maintenance task 67, stand in frames and rows that fit a
+  phone (`test_gallery_pages_http.py`, `test_ui_forms.py`), with no inline style or script.
 - **The profile page (1.1, maintenance task 32).** The bio's four honors, from the game's own records, numbers
   of the page's since maintenance task 57 (`resurrection_bio_number()`):
   `testGalleryHonorsShowWhatTheGameRecords`. The motto (at most 60 characters after `comment_sanitize()`, an empty one
@@ -781,3 +785,9 @@ gallery's question to the word filter is now `resurrection_filter_changes()` in 
 The Lodge's Book, still 1.0 (no release has it), also sells colors in the player's name (`MAINT87B-20261227.md`), with one
 setting more, `colorprice`, and two preferences, `colorpaid` and `colorname`. Its certification above and its counts are
 unchanged; acceptance is CI on the branch's pull request.
+
+## Maintenance task 67: the gallery's pages, 2026-12-27
+
+Thornquill's Gallery, still 1.1 (no release has it), gets its new pages: `bioactions` takes the place of `biotop`, and its
+purchases take what their page showed. No setting, table or preference changes. Its certification above and its counts are
+unchanged. Record: `MAINT67-20261227.md`; acceptance is CI on the branch's pull request.

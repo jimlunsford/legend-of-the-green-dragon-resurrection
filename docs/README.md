@@ -643,6 +643,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT87B-20261227.md](history/maintenance/MAINT87B-20261227.md): maintenance task 87b, colors in a player's name: what a
   name may be, what guards the purchase, what the colors stay through, each search, the pages that show a name plain, the
   numbers of the first screen, and the tests (2026-12-27).
+- [MAINT67-20261227.md](history/maintenance/MAINT67-20261227.md): maintenance task 67, Thornquill's Gallery: the five pages,
+  what guards each purchase, the addresses, every line and label that moved or changed, the numbers of the first screen,
+  where a refused page opens, and the tests (2026-12-27).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

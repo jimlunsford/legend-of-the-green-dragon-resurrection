@@ -288,7 +288,11 @@ class LodgeColorsHttpTests(unittest.TestCase):
     def test_what_the_box_does_not_take(self):
         me = self.hero('Rowan')
         letters = "Only the colors can change. Your name's letters are Rowan."
-        self.colors(me)
+        # The box's form ends its address in the reason's id (maintenance task 67), which only a refused page has, so that a
+        # phone opens a refused page at it and a name shown at the top.
+        address = re.search(r'<div class="rz-paperform rz-naming"><form method="POST" action="([^"]+)">', self.colors(me))[1]
+        self.assertTrue(address.endswith('#rz-colorname-why'), address)
+        self.assertNotIn('id="rz-colorname-why"', self.write(me, '`^Rowan'))
         before = self.state(me)
         for typed, why in (('Rowen', letters), ('Rowa', letters), ('Rowans', letters), ('rowan', letters), ('`^Ro`@wen', letters), ('Page Rowan', letters), ('', letters),
                            ('`bRowan', "`b isn't one of the fourteen marks."), ('`0Rowan', "`0 isn't one of the fourteen marks."), ('``Rowan', "`` isn't one of the fourteen marks."),
