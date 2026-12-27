@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""The lodge's shop in a browser (maintenance task 87; docs/UI-DESIGN-SPEC.md, "The lodge inside", "A name to write" and "A room
-for the night").
+"""The lodge's shop in a browser (maintenance tasks 87 and 87b; docs/UI-DESIGN-SPEC.md, "The lodge inside", "A name to write",
+"Colors in your name" and "A room for the night").
 
 - The lodge inside with points, too few, bare hands, all named, and names of thirty wide letters; a name to write for each of the
-  three, wrong, shown and changed; each purchase; the room with paid nights; the Points page, the door, a named weapon in the
+  three, wrong, shown and changed; colors for all of a name and for each letter, of names of five to twenty-five wide letters,
+  with no room and too few points; each purchase; the room with paid nights; the Points page, the door, a named weapon in the
   shop, a named mount in the stables; the staff's page and its question, at twelve sizes: nothing scrolls sideways, nothing
   cut, no word broken, every target on a phone 44px or more, text 4.5:1 or better, and no message in the console, the Content
   Security Policy's among them.

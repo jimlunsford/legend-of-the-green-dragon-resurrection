@@ -607,7 +607,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     master" (at level 15, where no master is left: "Nothing left but memories"), "Drinks, gossip, a room" (without the drinks
     module: "Gossip and a room"), "Buy a mount", "Find them asleep", "Hire a companion", "Join or start a clan" (a member: "Meet
     your clan"), "Talk to the dead", "Buy a portrait", "Buy a hat", "Spend your points" (to a player with no point, "See how to get
-    in": maintenance task 66; before: "Spend your points" for both), "Stroll and talk", "Just a rock.
+    in": maintenance task 66; before: "Spend your points" for both; to one who gets in with no point left to spend, "See what
+    points buy": approved by Jim on 2026-12-25, maintenance task 87b; before: "Spend your points"), "Stroll and talk", "Just a rock.
     Probably."; on Travel the free trips left as the character panel counts them. In the `village` namespace.
   - **The quiet links** (`ul.rz-also`, their border `--border`): Daily News, The Crier's Board, List Warriors, Hall o' Fame, New
     Player Help (before: "F.A.Q. (newbies start here)"), Preferences, then a module's others under the Info and Other headings,
@@ -1754,9 +1755,17 @@ query, so the template writes the two breakpoints as literals equal to these tok
     maintenance task 87, below).
   - "Slay the Green Dragon" over "25 points for each one." is the first row of "How to Get Points" on both pages while The Lodge's
     Book is on and pays for a kill (approved by Jim on 2026-12-25, maintenance task 87; before: "Invite a Friend" was first).
+  - "Colors in your name, 100." is the first line under "What Points Buy" on the door and the Points page while the lodge sells
+    colors (approved by Jim on 2026-12-25, maintenance task 87b; before: "A name for your weapon, 50." was first).
 - **The lodge inside** (approved by Jim on 2026-12-25, maintenance task 87; `lodge.php`, `lib/lodge_view.php`,
   `modules/lodgebook.php`; before: the heading "The Hunter's Lodge" under the title, the story, the talk under it, and "Invite
   Friends" and "Points" in the menu; with The Lodge's Book off the page is still that).
+  - "Colors in Your Name" is the first row (approved by Jim on 2026-12-25, maintenance task 87b; before: "A Name for Your
+    Weapon" was first): "Everyone sees them, in the talk, the lists and the news." and "Pick Them" over "100 points", or the
+    price and what is missing. Once bought, the row's title is the player's name without the title, in its colors, over "Your
+    name, in color.", with "Change Them" over "25 points"; bought and plain now, "Colors in Your Name" over "Your name is plain
+    now." with "Change Them". A name with no room for a color: "Your name has no room for a color.", gray, and no button. Off
+    the shelf at a price of 0.
   - "You have **75 points** to spend."; "What Points Buy", a row each (the shops' row), its line in `--text`: "A Name for Your
     Weapon", "A Name for Your Armor", "A Name for Your Mount" and "Ten Nights at the Inn", with "Name It" or "Buy" over "50
     points" at the end; once named, the row's title is the name, its line says what the shop calls the thing, and the button is
@@ -1771,7 +1780,28 @@ query, so the template writes the two breakpoints as literals equal to these tok
     the shelf.
 - **After a purchase at the lodge** (approved by Jim on 2026-12-25, maintenance task 87; there was none). The shops' answer over
   the lodge's page as it is now: "Your Weapon Is Now Widowmaker" or "Ten Nights, Paid", what J. C. Petersen says, and "−50
-  points" on one line, with no icon.
+  points" on one line, with no icon. A name for a thing the player does not have: "Your Next Weapon Will Be Widowmaker",
+  "Your Next Armor Will Be Second Skin", "Your Next Mount Will Be Biscuit" (approved by Jim on 2026-12-25, maintenance task
+  87b; before: "Your Weapon Is Now Widowmaker" whatever the player had). Colors: "Your Name Is in Color Now" or "Your Name Is
+  Plain Again", what J. C. Petersen says, the name in it in its colors.
+- **Colors in your name** (approved by Jim on 2026-12-25, maintenance task 87b; there was none). "Colors in Your Name", "The
+  Lodge" beside the title and the lodge's scene.
+  - "It costs **100 points**. You have 150." With too few points no link leads here, and the page's address says what is
+    missing. A name with no room sells nothing.
+  - "How It Looks" (`.rz-looks`), the title and the name as everyone sees them (`.rz-looksname`, `--font-display`, 26px). Right
+    under it, only while what is shown is not what the player has, the gold button "Color My Name" over the price, or "Make My
+    Name Plain" for no color, 56px high; it buys what is shown.
+  - "One color for all of it": the barman's fourteen marks in their order, each a button with the name in that color
+    (`.rz-swatch`, `--raised`, 48px high at least), the one shown with the gold edge; it says its color in words to a screen
+    reader ("Rowan in light yellow") and whether it is the one shown. A name with color in it has "No Color" as one more. As
+    many stand in a line as fit: three at 390 wide for a name of seven letters or fewer, and fewer the longer the name.
+  - "Or a color for each letter", closed until used (`.rz-eachletter`, a line above and under it): the box "Your name", with
+    the name and its marks; "Put a mark before a letter, and the letters after it take its color. There's room for one on
+    every letter of your name." (or "There's room for 3 marks."); "Show Me"; then the fourteen marks, each beside the name in
+    its color. What it cannot take stays in the box, edged in `--damage`, with why under it, and the part open.
+  - "Only the colors change, never the letters. Your title keeps its own. Changing the colors later costs 25 points." (`.rz-hint`).
+  - In a window 700px high or lower the scene is a fight's height and How It Looks is tighter, so that the gold button and
+    every color are on the first screen at 1280 by 650; at 390 by 844 it shows the gold button and two lines of colors.
 - **A name to write** (approved by Jim on 2026-12-25, maintenance task 87; there was none). "Name Your Weapon", "Name Your Armor"
   or "Name Your Mount", "The Lodge" beside the title and the lodge's scene.
   - "It costs **50 points**. You have 75."; the box "Its name", across the page to its form's width, "Up to 30 letters. No
@@ -1783,7 +1813,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - What the name does for good stands under the buttons (`.rz-hint`). In a window 700px high or lower the scene is a fight's
     height once a name is shown, so that the gold button is on the first screen.
 - **Lodge Names** (approved by Jim on 2026-12-25, maintenance task 87; there was none), the staff's, built as the gallery's
-  Profiles is: each player's names, the latest first, "Clear" at each, asked on a page from the server.
+  Profiles is: each player's names, the latest first, "Clear" at each, asked on a page from the server. A player with colors
+  from the lodge has one more line, "Name colors:" and the name in them, with "Clear" (approved by Jim on 2026-12-25,
+  maintenance task 87b; before: the three things' names only).
 - **Inviting friends** (approved by Jim on 2026-12-22, maintenance task 66; `referral.php` signed in; before: "Referral Page",
   a paragraph, the link in the text and a table of Name, Level and "Awarded?").
   - "Invite Friends", "The Lodge" beside it, the lodge's picture; "You get **25 points** for each friend who starts from your

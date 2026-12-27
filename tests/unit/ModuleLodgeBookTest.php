@@ -14,7 +14,7 @@ use Resurrection\Security\Csrf;
  */
 final class ModuleLodgeBookTest extends TestCase
 {
-    private const array DEFAULTS = ['killpoints' => 25, 'weaponprice' => 50, 'armorprice' => 50, 'mountprice' => 50, 'changeprice' => 25, 'nightsprice' => 25];
+    private const array DEFAULTS = ['killpoints' => 25, 'colorprice' => 100, 'weaponprice' => 50, 'armorprice' => 50, 'mountprice' => 50, 'changeprice' => 25, 'nightsprice' => 25];
     /** @var list<int> accounts made by a test, removed after it */
     private array $made = [];
     /** @var list<array<string, mixed>> */
@@ -152,7 +152,7 @@ final class ModuleLodgeBookTest extends TestCase
         self::assertSame(["The Lodge's Book", 'Jim Lunsford', '1.0', 'Lodge'], [$info['name'], $info['author'], $info['version'], $info['category']]);
         self::assertArrayNotHasKey('prefs', $info);
         $schema = \Resurrection\Http\SettingDescriptor::declare($info['settings']);
-        self::assertSame(['killpoints' => ['25', 0, 1000000], 'weaponprice' => ['50', 0, 1000000000], 'armorprice' => ['50', 0, 1000000000], 'mountprice' => ['50', 0, 1000000000],
+        self::assertSame(['killpoints' => ['25', 0, 1000000], 'colorprice' => ['100', 0, 1000000000], 'weaponprice' => ['50', 0, 1000000000], 'armorprice' => ['50', 0, 1000000000], 'mountprice' => ['50', 0, 1000000000],
             'changeprice' => ['25', 0, 1000000000], 'nightsprice' => ['25', 0, 1000000000]], array_map(static fn (array $descriptor): array => [$descriptor['default'], $descriptor['min'], $descriptor['max']], $schema));
         foreach ($schema as $key => $descriptor) self::assertStringContainsString('(0 ', $descriptor['label'], "$key says what 0 does");
         self::assertSame(self::DEFAULTS, lodgebook_settings());
@@ -467,6 +467,161 @@ final class ModuleLodgeBookTest extends TestCase
         db_query("UPDATE modules SET active=0 WHERE modulename='lodgebook'");
         $GLOBALS['injected_modules'] = [0 => [], 1 => []];
         try { self::assertNull(resurrection_inn_room_nights()); } finally { db_query("UPDATE modules SET active=1 WHERE modulename='lodgebook'"); }
+    }
+
+    // Colors in the player's name (maintenance task 87b).
+
+    /** @return array<string, array{string, string}> a name with marks, its shortest form */
+    public static function shortest(): array
+    {
+        return ['no mark' => ['Rowan', 'Rowan'], 'one for all' => ['`^Rowan', '`^Rowan'], 'one a letter, the same' => ['`^R`^o`^w`^a`^n', '`^Rowan'], 'at the end' => ['`^Rowan`@', '`^Rowan'],
+            'two at the start' => ['`1`2Rowan', '`2Rowan'], 'a change' => ['`^Ro`@wan', '`^Ro`@wan'], 'back again' => ['`^Ro`@w`^an', '`^Ro`@w`^an'], 'before a space only' => ['`^Ro`@ `^wan', '`^Ro wan'],
+            'before a space, then another' => ['`^Ro`@ wan', '`^Ro `@wan'], 'the first letters plain' => ['Ro`&wan', 'Ro`&wan'], 'accented' => ['`^É`^owyn', '`^Éowyn'],
+            'a reset between' => ['`^Ro`0wan', '`^Ro`0wan'], 'a reset at the end' => ['Page `^Rowan`0', 'Page `^Rowan'], 'another code' => ['`^Ro`bwan', '`^Ro`bwan']];
+    }
+
+    #[DataProvider('shortest')]
+    public function testAColoredNameInItsShortestForm(string $name, string $shortest): void
+    {
+        self::assertSame($shortest, lodgebook_shortest($name));
+        self::assertSame($shortest, lodgebook_shortest($shortest), 'the shortest form is itself');
+    }
+
+    public function testTheMarksAreTheInnsFourteenAndEachHasAColorAndAWord(): void
+    {
+        self::assertSame(RESURRECTION_INN_COLORS, array_map('strval', array_keys(LODGEBOOK_COLOR_WORDS)));
+        self::assertCount(14, array_unique(LODGEBOOK_COLOR_WORDS));
+        foreach (RESURRECTION_INN_COLORS as $mark) self::assertMatchesRegularExpression("/\\A<span class='col\\w+'>a<\/span>\\z/", resurrection_appoencode_closed('`' . $mark . 'a'));
+    }
+
+    /** @return array<string, array{string, string, ?string}> the name, the title, the letters it has or none */
+    public static function letters(): array
+    {
+        return ['a title and a name' => ['Page Rowan', 'Page', 'Rowan'], 'no title' => ['Rowan', '', 'Rowan'], 'colored' => ['Page `^Ro`@wan`0', 'Page', 'Rowan'], 'a title the name begins with' => ['Page Pageant', 'Page', 'Pageant'],
+            'the title again in it' => ['Page Page Turner', 'Page', 'Page Turner'], 'accented' => ['Page Éowyn', 'Page', 'Éowyn'], 'thirty' => ['Page ' . str_repeat('W', 30), 'Page', str_repeat('W', 30)],
+            'thirty-one' => ['Page ' . str_repeat('W', 31), 'Page', null], 'thirty-one of two bytes' => ['Page ' . str_repeat('é', 31), 'Page', null], 'a doubled backtick' => ['Page Ro``wan', 'Page', null],
+            'a backtick before no code' => ['Page Ro`éwan', 'Page', null], 'a backtick at its end' => ['Page Rowan`', 'Page', null], 'a line break' => ['Page Ro`nwan', 'Page', null], 'the weapon' => ['Page Ro`wwan', 'Page', null],
+            'bold' => ['Page `bRowan', 'Page', 'Rowan'], 'the title not in front' => ['Rowan', 'Page', null], 'not text' => ["Page Ro\xC3wan", 'Page', null]];
+    }
+
+    #[DataProvider('letters')]
+    public function testTheLettersAreThePlayersOwn(string $name, string $title, ?string $letters): void
+    {
+        self::assertSame($letters, lodgebook_letters(['name' => $name, 'title' => $title, 'ctitle' => '', 'weapon' => 'Broadsword']));
+    }
+
+    public function testOnlyTheColorsCanChange(): void
+    {
+        $user = ['name' => 'Page Rowan', 'title' => 'Page', 'ctitle' => ''];
+        foreach (RESURRECTION_INN_COLORS as $mark) self::assertSame('`' . $mark . 'Rowan', lodgebook_colored('`' . $mark . 'Rowan', $user));
+        self::assertSame('`1R`2o`3w`4a`5n', lodgebook_colored('  `1R`2o`3w`4a`5n`6 ', $user));
+        $letters = "Only the colors can change. Your name's letters are Rowan.";
+        foreach (['Rowen' => $letters, 'Rowa' => $letters, 'rowan' => $letters, 'Row an' => $letters, '`^Rowans' => $letters, '' => $letters, '`bRowan' => "`b isn't one of the fourteen marks.",
+            '`0Rowan' => "`0 isn't one of the fourteen marks.", '``Rowan' => "`` isn't one of the fourteen marks.", 'Rowan`' => "` isn't one of the fourteen marks.",
+            '`~Rowan' => "`~ isn't one of the fourteen marks.", 'Rowan' => "That's how it looks already.", "Row\xC3an" => "That can't be read as text."] as $typed => $why) {
+            try {
+                lodgebook_colored($typed, $user);
+                self::fail('Taken: ' . bin2hex($typed));
+            } catch (\InvalidArgumentException $error) {
+                self::assertSame([8701, $why], [$error->getCode(), $error->getMessage()]);
+            }
+        }
+    }
+
+    public function testThirtyTwoCharactersAsStoredAndNoMore(): void
+    {
+        $marked = static function (string $letters, int $marks): string {
+            $out = '';
+            foreach (mb_str_split($letters) as $n => $letter) $out .= ($n < $marks ? '`' . RESURRECTION_INN_COLORS[$n % 14] : '') . $letter;
+            return $out;
+        };
+        foreach ([['Tenletters', 10, 30], ['Elevenlette', 10, 31], ['Elevenlette', 11, 33], ['Twelveletter', 10, 32], ['Twelveletter', 11, 34], [str_repeat('é', 25), 3, 31], [str_repeat('é', 25), 4, 33], [str_repeat('a', 30), 1, 32]] as [$letters, $marks, $length]) {
+            $user = ['name' => 'Page ' . $letters, 'title' => 'Page', 'ctitle' => ''];
+            $typed = $marked($letters, $marks);
+            self::assertSame($length, mb_strlen($typed, 'UTF-8'), $typed);
+            if ($length <= 32) { self::assertSame($typed, lodgebook_colored($typed, $user)); continue; }
+            try {
+                lodgebook_colored($typed, $user);
+                self::fail("Taken at $length characters.");
+            } catch (\InvalidArgumentException $error) {
+                self::assertSame("That takes $length characters with its marks, and 32 fit. Use fewer marks.", $error->getMessage());
+            }
+        }
+    }
+
+    public function testColorsAreBoughtKeptThroughAKillAndCostAChangeAfter(): void
+    {
+        $id = $this->player('BookColors', ['donation' => 175, 'level' => 15, 'title' => 'Farmboy', 'name' => 'Farmboy BookColors']);
+        lodgebook_buy_colors('`^Book`@Colors', 100);
+        self::assertSame(['name' => 'Farmboy `^Book`@Colors`0', 'donationspent' => '100'], self::row($id, 'name,donationspent'));
+        self::assertSame(['colorname' => '`^Book`@Colors', 'colorpaid' => '1'], self::prefs($id));
+        self::assertSame(['spent 100 lodge points on colors in their name, `^Book`@Colors'], self::logged($id));
+        // Another price than a change's, a name that is not as it is stored, or one they have: nothing.
+        $before = [self::row($id, '*'), self::prefs($id), self::logged($id)];
+        foreach ([['`1BookColors', 100, 'Repriced.'], ['`1B`1ookColors', 25, 'Not a name as it is stored.']] as [$name, $price, $why]) {
+            try { lodgebook_buy_colors($name, $price); self::fail('bought'); } catch (\DomainException $error) { self::assertSame($why, $error->getMessage()); }
+        }
+        try { lodgebook_buy_colors('`^Book`@Colors', 25); self::fail('bought'); } catch (\InvalidArgumentException $error) { self::assertSame("That's how it looks already.", $error->getMessage()); }
+        self::assertSame($before, [self::row($id, '*'), self::prefs($id), self::logged($id)]);
+        // A dragon kill gives a new title and keeps the colors.
+        self::signIn($id);
+        self::kill();
+        $row = self::row($id, 'name,title,dragonkills');
+        self::assertSame('1', $row['dragonkills']);
+        self::assertNotSame('Farmboy', $row['title']);
+        self::assertSame($row['title'] . ' `^Book`@Colors`0', $row['name']);
+        // Plain again, and colored again: each a change.
+        self::signIn($id);
+        lodgebook_buy_colors('BookColors', 25);
+        self::assertSame($row['title'] . ' BookColors`0', self::row($id, 'name')['name']);
+        self::assertSame(['colorpaid' => '1'], self::prefs($id));
+        self::signIn($id);
+        lodgebook_buy_colors('`$BookColors', 25);
+        self::assertSame(['name' => $row['title'] . ' `$BookColors`0', 'donationspent' => '150'], self::row($id, 'name,donationspent'));
+        // A write that fails leaves nothing.
+        self::signIn($id);
+        $before = [self::row($id, '*'), self::prefs($id), self::logged($id)];
+        db_query("ALTER TABLE module_userprefs ADD CONSTRAINT fixture_lodgebook CHECK (setting<>'colorname' OR value<>'`!BookColors')");
+        try {
+            try { lodgebook_buy_colors('`!BookColors', 25); self::fail('bought'); } catch (\RuntimeException $error) { self::assertSame('Database operation failed.', $error->getMessage()); }
+        } finally { db_query('ALTER TABLE module_userprefs DROP CONSTRAINT fixture_lodgebook'); }
+        self::assertSame($before, [self::row($id, '*'), self::prefs($id), self::logged($id)]);
+        self::assertSame($before[0]['name'], $GLOBALS['session']['user']['name'], 'the page has the name as it was');
+    }
+
+    public function testEveryCachedListThatHoldsANameIsCleared(): void
+    {
+        $id = $this->player('BookCached', ['donation' => 100, 'title' => 'Page', 'name' => 'Page BookCached']);
+        $folder = sys_get_temp_dir() . '/rz-lodge-cache-' . bin2hex(random_bytes(6));
+        mkdir($folder);
+        $lists = ['list.php-warsonline', 'charlisthomepage', 'newest', 'newest-Degolburg', "home-newest-$id", 'motd', 'motd-2026-12', 'lastmotd'];
+        $others = ['home-newest-999999', 'clandata-77', 'mail-' . $id];
+        foreach ([...$lists, ...$others] as $name) file_put_contents("$folder/datacache_$name", 'a:0:{}');
+        $saved = [$GLOBALS['DB_USEDATACACHE'], $GLOBALS['DB_DATACACHEPATH'] ?? '', $GLOBALS['datacachefilepath'] ?? ''];
+        [$GLOBALS['DB_USEDATACACHE'], $GLOBALS['DB_DATACACHEPATH'], $GLOBALS['datacachefilepath']] = [1, $folder, ''];
+        try {
+            lodgebook_buy_colors('`^BookCached', 100);
+            self::assertSame([], array_values(array_filter($lists, static fn (string $name): bool => file_exists("$folder/datacache_$name"))));
+            self::assertSame($others, array_values(array_filter($others, static fn (string $name): bool => file_exists("$folder/datacache_$name"))));
+        } finally {
+            [$GLOBALS['DB_USEDATACACHE'], $GLOBALS['DB_DATACACHEPATH'], $GLOBALS['datacachefilepath']] = $saved;
+            $GLOBALS['datacache'] = [];
+            foreach (glob("$folder/*") ?: [] as $file) unlink($file);
+            rmdir($folder);
+        }
+    }
+
+    public function testAHauntingsCutNameDoesNotRunOn(): void
+    {
+        // A haunting stores 50 characters of the haunter's name: the cut can leave a lone backtick, which the page's `0 would
+        // go to. A doubled one is a backtick that shows, and stays.
+        $this->player('BookHaunted');
+        foreach (['Sir `1a`2b`' => 'Sir `1a`2b', 'Sir `1a`2b``' => 'Sir `1a`2b``', 'Sir `1a```' => 'Sir `1a``', 'Sir `1a`2b`0' => 'Sir `1a`2b`0', 'Plain' => 'Plain', '' => ''] as $stored => $printed) {
+            $GLOBALS['session']['user']['hauntedby'] = $stored;
+            modulehook('everyhit-loggedin');
+            self::assertSame($printed, $GLOBALS['session']['user']['hauntedby']);
+            if ($stored !== '') self::assertStringNotContainsString('`0', resurrection_appoencode_closed('You have been haunted by ' . $printed . '`0; as a result.'));
+        }
     }
 
     // The mark for the player's weapon.

@@ -385,8 +385,8 @@ Built for the game in maintenance task 87 (`MAINT87-20261226.md`; its component 
 Jim Lunsford's own work for Phoenix 2:33 LLC, on by default, and certified in the supported bundled scope:
 
 - **Lifecycle.** Install, activate, deactivate, reactivate and reinstall, its eight hooks (`dragonkill`, `pointsdesc`,
-  `boughtweapon`, `boughtarmor`, `boughtmount`, `everyhit-loggedin`, `bio-mount` and `superuser`, priority 50), its six
-  settings round trips, and all 29 active together:
+  `boughtweapon`, `boughtarmor`, `boughtmount`, `everyhit-loggedin`, `bio-mount` and `superuser`, priority 50), its seven
+  settings round trips (six until maintenance task 87b), and all 29 active together:
   `ModuleCertificationTest.php::testEveryBundledLifecycleAndMetadataRoundTrip`. A fresh install activates it
   (`FreshInstallTest.php`); an upgraded game gets it from the step `0015-lodgebook`, which also pays 25 points for each dragon
   an account has slain, in one transaction and once: `UpgradeTest.php::testLodgebookStepInstallsTheModuleAndPaysEveryKillOnce`,
@@ -397,6 +397,11 @@ Jim Lunsford's own work for Phoenix 2:33 LLC, on by default, and certified in th
 - **A name.** What may be in one, 30 characters and 31, accents, other alphabets, stacked marks, spaces, every other ASCII
   character refused, and a word the installed filter knows, whoever asks: `testANameItTakes`, `testANameItCannotTake`,
   `testEveryOtherAsciiCharacterIsRefused`, `testAWordTheFilterKnowsIsRefusedWhoeverAsks`.
+- **Colors in a name** (maintenance task 87b). Only the player's own letters with the barman's fourteen marks, 32 characters as
+  stored at most, written to the account and kept through every new title; a letter changed, another code and a doubled backtick
+  are refused: `testAColoredNameInItsShortestForm`, `testTheLettersAreThePlayersOwn`, `testOnlyTheColorsCanChange`,
+  `testThirtyTwoCharactersAsStoredAndNoMore`, `testColorsAreBoughtKeptThroughAKillAndCostAChangeAfter`,
+  `testEveryCachedListThatHoldsANameIsCleared` and `test_lodge_colors_http.py`.
 - **Paying.** Points only, and never gold; each a POST with the form token and a one-use action token, in one transaction with
   the module's row, its settings and the preferences locked: paid once, at the price the button said, for the name it said;
   a point short, a changed price, a module turned off, an old form, another player's and a GET change nothing; a write that
@@ -410,7 +415,8 @@ Jim Lunsford's own work for Phoenix 2:33 LLC, on by default, and certified in th
   fails: `testAKillPaysOnceInItsOwnTransaction`, `testAKillThatFailsPaysNothing`.
 - **Nights at the inn.** Ten at a time, one less for each room, in the room's own transaction: `testNightsAreBoughtByTenAndUsedOneByOne`.
 - **The staff's page.** `SU_EDIT_COMMENTS`; Clear asks on a page from the server, gives the shop's name back, mails the
-  player and writes the debug log, once: `test_lodge_shop_http.py`.
+  player and writes the debug log, once: `test_lodge_shop_http.py`. A name's colors the same way, which takes the colors and
+  leaves the letters: `test_lodge_colors_http.py`.
 
 ### lovers (1.0): PASS
 
@@ -769,3 +775,9 @@ Lunsford for Phoenix 2:33 LLC, is built for the game and certified as the 28 wer
 default. The counts are 29 PASS, 0 PASS WITH DOCUMENTED LIMITATION, 0 BLOCKED, lifecycle 29 PASS. The 28 are unchanged; the
 gallery's question to the word filter is now `resurrection_filter_changes()` in `lib/censor.php`, which both ask. Record:
 `MAINT87-20261226.md`; acceptance is CI on the branch's pull request (all 21 Modern core jobs and Baseline integrity).
+
+## Maintenance task 87b: colors in a name, 2026-12-27
+
+The Lodge's Book, still 1.0 (no release has it), also sells colors in the player's name (`MAINT87B-20261227.md`), with one
+setting more, `colorprice`, and two preferences, `colorpaid` and `colorname`. Its certification above and its counts are
+unchanged; acceptance is CI on the branch's pull request.

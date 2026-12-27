@@ -389,11 +389,11 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 | Source | Written for Resurrection in maintenance task 87: `modules/lodgebook.php`, the one file; no archive copy |
 | Files | That one file, and its upgrade step `upgrades/0015-lodgebook.php`. No table of its own, no support folder, no image, no data file |
 | Credited author | Jim Lunsford, in `"author"=>"Jim Lunsford"` and the file's header |
-| Version and date | 1.0, `"version"=>"1.0"`, 2026-12-26 |
+| Version and date | 1.0, `"version"=>"1.0"`, 2026-12-26; maintenance task 87b (2026-12-27, `MAINT87B-20261227.md`) added colors in a name before any release, so the version stays 1.0 |
 | License, explicit | The header: AGPL-3.0-or-later with the section 7 additional permission, or CC BY-NC-SA 2.0, as the user chooses; Copyright (c) 2026 Jim Lunsford |
 | License, contextual | Not needed: the file states its terms |
 | Evidence the other way | None: the code and text are Jim's own |
-| Dependencies | Core only: `lib/lodge_view.php`, `lib/shop_view.php`, `lib/inn_view.php`, `lib/battle_view.php`, `lib/mountname.php`, `lib/player_mutation.php`, `lib/censor.php`, `lib/typed_editor.php`, `lib/admin_authority.php`, `lib/admin_table.php`, `lib/villagenav.php`. No other module, no `requires` in its info |
-| Assets and content | The lodge's scene, `assets/scenes/lodge.svg`, and what J. C. Petersen says of a purchase, Jim's own, as his brief gave it; no new art |
+| Dependencies | Core only: `lib/lodge_view.php`, `lib/shop_view.php`, `lib/inn_view.php`, `lib/battle_view.php`, `lib/mountname.php`, `lib/player_mutation.php`, `lib/censor.php`, `lib/typed_editor.php`, `lib/admin_authority.php`, `lib/admin_table.php`, `lib/villagenav.php`, and since maintenance task 87b `lib/names.php`. No other module, no `requires` in its info |
+| Assets and content | The lodge's scene, `assets/scenes/lodge.svg`, and what J. C. Petersen says of a purchase, Jim's own, as his brief gave it; no new art. The fourteen color marks it offers are the barman's (1.1.2's, `RESURRECTION_INN_COLORS`) |
 | Modifications | None: the first version |
 | Open question | None for this file |

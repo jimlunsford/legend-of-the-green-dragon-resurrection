@@ -2281,7 +2281,7 @@ final class UpgradeTest extends TestCase
             self::assertSame(['Pending:', self::LODGEBOOK, 'Applying:', '- applied and recorded step 0015-lodgebook', 'Upgrade complete: applied 1 upgrade step(s) and 0 module upgrade(s). The database is current.'], $this->upgrade($real, true));
             self::assertSame($paid, $points());
             self::assertSame('1', (string)db_query("SELECT active FROM modules WHERE modulename='lodgebook'")[0]['active']);
-            self::assertSame(['armorprice' => '50', 'changeprice' => '25', 'killpoints' => '25', 'mountprice' => '50', 'nightsprice' => '25', 'weaponprice' => '50'],
+            self::assertSame(['armorprice' => '50', 'changeprice' => '25', 'colorprice' => '100', 'killpoints' => '25', 'mountprice' => '50', 'nightsprice' => '25', 'weaponprice' => '50'],
                 array_column(db_query("SELECT setting,value FROM module_settings WHERE modulename='lodgebook' ORDER BY setting"), 'value', 'setting'));
             // Run again; run after a stop between the step and its record; and the step by itself: nobody is paid twice.
             self::assertSame(['The database is current: 15 of 15 upgrade steps applied, and every installed bundled module is at its version. Nothing was changed.'], $this->upgrade($real, true));

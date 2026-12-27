@@ -543,12 +543,13 @@ function resurrection_inn_bribe_page(string $barkeep, bool $opening): void {
 const RESURRECTION_INN_COLORS = ['1', '2', '3', '4', '5', '6', '7', '!', '@', '#', '$', '%', '^', '&'];
 
 /**
- * Each mark beside "Words" in its color.
+ * Each mark beside "Words" in its color, or beside $word, text with no codes (the player's name at the lodge, maintenance
+ * task 87b).
  *
  * @param list<string> $codes the marks, Cedrik's fourteen unless the page teaches more
  */
-function resurrection_inn_color_tiles(array $codes = RESURRECTION_INN_COLORS): string {
-    $word = (string)translate_inline('Words');
+function resurrection_inn_color_tiles(array $codes = RESURRECTION_INN_COLORS, ?string $word = null): string {
+    $word ??= (string)translate_inline('Words');
     $tiles = '';
     foreach ($codes as $code) {
         $tiles .= '<li><code>`' . htmlspecialchars($code, ENT_QUOTES, 'UTF-8') . '</code> ' . resurrection_appoencode_closed('`' . $code . $word) . '</li>';

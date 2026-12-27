@@ -102,4 +102,17 @@ function change_player_title($ntitle, $old=false) {
 	return $newname;
 }
 
+/**
+ * accounts.name for a name written whole, its marks with it, for the player whose row $old is (the signed-in player without
+ * one): the title they show, a space, the name and `0, or with no title the name and `0 (maintenance task 87b, the colors
+ * The Lodge's Book sells). Unlike change_player_name(), a title the name's own letters begin with stays in them: a "Page"
+ * named "Pageant" keeps all seven.
+ *
+ * @param array<string, mixed>|null $old
+ */
+function resurrection_colored_name(string $name, ?array $old=null): string {
+	$title = (string)get_player_title($old ?? false);
+	return ($title === '' ? '' : $title . ' ') . $name . '`0';
+}
+
 ?>

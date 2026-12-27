@@ -2262,3 +2262,21 @@ story, talk and joke keep their strings.
 | The inn's room | Gold on hand, or from the bank with a fee | The same | A night paid for ahead is a third way (`pay=3`): one night less, no gold; the other two stand quiet beside it. Without nights the page is as before | Jim's decision of 2026-12-25 | `test_lodge_shop_http.py` |
 | The mark for the player's weapon in a text | | | The mark for the player's weapon prints the weapon's name without that mark | | `ModuleLodgeBookTest.php` |
 | "Lodge Names" | None | None | The staff who moderate see each player's names, the latest first, and may clear one: the shop's name comes back, the points do not, and the player gets a mail | What a player types for others to read needs a moderator | `test_lodge_shop_http.py` |
+
+### Maintenance task 87b: colors in a player's name
+
+The Hunter's Lodge, the staff's Lodge Names and the village's map, against 1.1.2
+(`docs/history/maintenance/MAINT87B-20261227.md`). The version stays `1.2.0-dev`. One new setting of The Lodge's Book
+(`colorprice`, 100), which the upgrade step `0015-lodgebook.php` installs from the module's own file; no table, column, hook,
+upgrade step or module is new. With the module off the lodge is as before the module. A host with a translation of its own has
+new texts to translate (the module's, in `module-lodgebook`, the colors' words among them; "See what points buy" in `village`),
+and the setting "Price in points of changing a name or its colors later" has new words.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| Colors in a name | Given by the staff in the user editor, the game's help says | The same | The lodge sells them too, 100 points, a change 25: one of the fourteen marks the barman teaches for all of the name, or a color for each letter. The letters and the title stay. Back to plain is a change. They stay through every new title, a custom title and a dragon kill, and with the module off | Jim's decision of 2026-12-25 | `test_lodge_colors_http.py`, `ModuleLodgeBookTest.php` |
+| "Lodge Names" | None | Each player's names of a weapon, an armor and a mount | The name's colors too, shown in them; "Clear" takes them away (the points do not come back, the next cost the first price, a mail says so), or only the lodge's record where the staff changed the name since | What a player picks for others to see needs a moderator | `test_lodge_colors_http.py` |
+| A name bought for a thing the player does not have | None | "Your Weapon Is Now Widowmaker" | "Your Next Weapon Will Be Widowmaker", and the armor's and the mount's so | The headline said what had not happened | `test_lodge_colors_http.py` |
+| The mail about a weapon's or an armor's name cleared | None | The shop's name is back, always | Only where something carried the name | The mail said what had not happened | `test_lodge_colors_http.py` |
+| The lodge's line on the village's map | None | "Spend your points" for every player who gets in | "See what points buy" to one who gets in with none left | There was nothing to spend | `test_village_page_http.py`, `test_travel_lodge_pages_http.py` |
+| A haunting by a long name | A name over 50 characters was cut by the database | Cut by the game at 50 | As before, and the lone backtick such a cut can leave of a mark is taken off before the new day prints it | It took the color's end with it, and the color ran on | `ModuleLodgeBookTest.php` |

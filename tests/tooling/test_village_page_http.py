@@ -384,14 +384,17 @@ class VillagePageHttpTests(unittest.TestCase):
             self.query('DELETE FROM clans WHERE clanid=77')
         self.put(me.acctid, level=15)
         self.assertEqual('Nothing left but memories', line('train.php'))
-        # The lodge (maintenance task 66): a member reads what points are for, a player with none how to get in, a moderator as a member.
+        # The lodge (maintenance task 66): a member reads what points are for, a player with none how to get in, a moderator as a
+        # member. One who gets in and has none left to spend is told what they would buy (maintenance task 87b).
         self.assertEqual('See how to get in', line('lodge.php'))
-        for points, words in ((1, 'Spend your points'), (0, 'See how to get in')):
-            self.put(me.acctid, donation=points)
+        for points, spent, words in ((1, 0, 'Spend your points'), (0, 0, 'See how to get in'), (50, 49, 'Spend your points'), (50, 50, 'See what points buy'), (1, 1, 'See what points buy')):
+            self.put(me.acctid, donation=points, donationspent=spent)
             self.assertEqual(words, line('lodge.php'))
-        self.put(me.acctid, superuser=16)
+        self.put(me.acctid, superuser=16, donation=0, donationspent=0)
+        self.assertEqual('See what points buy', line('lodge.php'))
+        self.put(me.acctid, donation=1)
         self.assertEqual('Spend your points', line('lodge.php'))
-        self.put(me.acctid, superuser=0)
+        self.put(me.acctid, superuser=0, donation=0)
         # The trips left are the character panel's, a mount's or a module's among them.
         self.active(ALL)
         self.at(me, 'Romar', 'Romar')

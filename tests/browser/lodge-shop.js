@@ -1,4 +1,4 @@
-// Maintenance task 87: the lodge inside, a name to write, a purchase and the paid room in Chromium. Run by lodge_shop.py, which installs the game,
+// Maintenance tasks 87 and 87b: the lodge inside, a name to write, colors in a name, a purchase and the paid room in Chromium. Run by lodge_shop.py, which installs the game,
 // makes the players and serves it (tap_targets.py's harness); CI has no browser, so this is a local check (CLAUDE.md, "No test
 // may skip in CI").  node lodge-shop.js BASE OUT.json
 const { chromium } = require('playwright');
@@ -39,12 +39,16 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   // The player as the drawings have them: level 8, 1,457 gold, a Broadsword, Chain Mail and a Pony, 75 points, nothing named.
   const named = (name, value) => pref('lodgebook', name, value);
   const calm = [
-    ["UPDATE accounts SET gold=1457,goldinbank=3000,gems=6,turns=60,hitpoints=73,maxhitpoints=96,experience=5075,attack=16,defense=16,weapon='Broadsword',weapondmg=8,weaponvalue=2400,armor='Chain Mail',armordef=8,armorvalue=2400,hashorse=1,donation=75,donationspent=0,superuser=0,boughtroomtoday=0,dragonkills=0,location='Degolburg',specialinc='',badguy='',bufflist='a:0:{}',companions='a:0:{}' WHERE acctid=4", []],
+    ["UPDATE accounts SET gold=1457,goldinbank=3000,gems=6,turns=60,hitpoints=73,maxhitpoints=96,experience=5075,attack=16,defense=16,weapon='Broadsword',weapondmg=8,weaponvalue=2400,armor='Chain Mail',armordef=8,armorvalue=2400,hashorse=1,donation=75,donationspent=0,superuser=0,boughtroomtoday=0,dragonkills=0,location='Degolburg',specialinc='',badguy='',bufflist='a:0:{}',companions='a:0:{}',name='Yeoman Rowan',title='Yeoman',ctitle='' WHERE acctid=4", []],
     ["DELETE FROM module_userprefs WHERE modulename='lodgebook'", []],
   ];
   const account = (set) => ['UPDATE accounts SET ' + set + ' WHERE acctid=4', []];
   // Thirty wide letters, one word: the longest a name gets.
   const WIDE = 'W'.repeat(30);
+  // The longest name that still has room for colors: 25 wide letters, one word. The drawings' colors player has 150 points.
+  const LONG = 'W'.repeat(25);
+  const rich = account('donation=150');
+  const colored = (name, paid = true) => [rich, ['UPDATE accounts SET name=? WHERE acctid=4', [name]], ...(paid ? [named('colorpaid', 1), named('colorname', name.replace(/^Yeoman /, '').replace(/`0$/, '')), named('namedat', '2026-12-27 12:00:00')] : [])];
   const all = (name) => [named('weaponname', name), named('weaponshop', 'Broadsword'), named('armorname', name), named('armorshop', 'Chain Mail'), named('mountname', name), named('namedat', '2026-12-26 12:00:00'),
     ['UPDATE accounts SET weapon=?,armor=? WHERE acctid=4', [name, name]]];
   const picture = async (page, name) => {
@@ -83,8 +87,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     }
     const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
     while (texts.nextNode()) for (const word of texts.currentNode.data.matchAll(/[^\s-]+/g)) {
-      // Thirty wide letters in one word wrap where they must.
-      if (!shown(texts.currentNode.parentElement) || /W{30}/.test(word[0])) continue;
+      // Twenty-five wide letters or more in one word wrap where they must.
+      if (!shown(texts.currentNode.parentElement) || /W{25}/.test(word[0])) continue;
       const range = document.createRange();
       range.setStart(texts.currentNode, word.index);
       range.setEnd(texts.currentNode, word.index + word[0].length);
@@ -95,7 +99,11 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
 
   const rowan = await open();
   const go = (address) => (page) => page.goto(base + address);
-  const press = (selector) => async (page) => Promise.all([page.waitForNavigation(), page.locator(selector).first().click()]);
+  // Scrolled to the middle first, as a reader scrolls: on a phone the fixed tabs cover whatever stands at the very bottom.
+  const press = (selector) => async (page) => {
+    await page.locator(selector).first().evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await Promise.all([page.waitForNavigation(), page.locator(selector).first().click()]);
+  };
   const then = (...reach) => async (page) => { for (const step of reach) await step(page); };
   const typed = (name) => async (page) => page.fill('#rz-name', name);
   const BOOK = 'runmodule.php?module=lodgebook';
@@ -103,6 +111,13 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const show = press('button[form=rz-nameform]');
   const shown = (thing, name) => then(naming(thing), typed(name), show);
   const buy = press('.rz-lodgebar .rz-button-primary');
+  const colors = then(go('lodge.php'), press('.rz-lodge-wares a[href$="op=colors"]'));
+  const swatch = (code) => press(`.rz-swatch[value="${code}"]`);
+  const fold = async (page) => {
+    await page.locator('.rz-eachletter summary').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await page.locator('.rz-eachletter summary').click();
+  };
+  const box = (value) => then(fold, async (page) => page.fill('#rz-colorname', value), press('.rz-showme'));
   const cases = {
     'lodge': [go('lodge.php')],
     'lodge-poor': [go('lodge.php'), [account('donation=100,donationspent=90')]],
@@ -131,6 +146,26 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     'staff': [go(BOOK + '&op=names&admin=true'), [...all('Biscuit'), account('superuser=16')]],
     'staff-wide': [go(BOOK + '&op=names&admin=true'), [...all(WIDE), account('superuser=16')]],
     'staff-asks': [then(go(BOOK + '&op=names&admin=true'), press('.rz-lodge-names button')), [...all('Biscuit'), account('superuser=16')]],
+    'lodge-colors-offer': [go('lodge.php'), [rich]],
+    'lodge-colored': [go('lodge.php'), colored('Yeoman `^Ro`@wan`0')],
+    'lodge-plain-again': [go('lodge.php'), [...colored('Yeoman Rowan`0'), ['DELETE FROM module_userprefs WHERE setting=? AND userid=4', ['colorname']]]],
+    'lodge-long': [go('lodge.php'), colored('Yeoman `$' + LONG + '`0')],
+    'colors': [colors, [rich]],
+    'colors-open': [then(colors, fold), [rich]],
+    'colors-shown': [then(colors, swatch('^')), [rich]],
+    'colors-by-letter': [then(colors, box('`^Ro`@wan')), [rich]],
+    'colors-wrong': [then(colors, box('Rowen')), [rich]],
+    'colors-plain-shown': [then(colors, swatch('none')), colored('Yeoman `^Rowan`0')],
+    'colors-mid': [then(colors, swatch('$')), [rich, account("name='Yeoman Rowan Ashby Lee',title='Yeoman'")]],
+    'colors-long': [then(colors, swatch('1')), [rich, account("name='Yeoman " + LONG + "'")]],
+    'colors-long-letters': [then(colors, box('`4' + LONG)), [rich, account("name='Yeoman " + LONG + "'")]],
+    'colors-no-room': [go('lodge.php'), [rich, account("name='Yeoman " + 'W'.repeat(31) + "'")]],
+    'colors-poor': [go('runmodule.php?module=lodgebook&op=colors'), [account('donation=40')]],
+    'colored-bought': [then(colors, swatch('^'), buy), [rich]],
+    'plain-bought': [then(colors, swatch('none'), buy), colored('Yeoman `^Rowan`0')],
+    'staff-colors': [go(BOOK + '&op=names&admin=true'), [...colored('Yeoman `^Ro`@wan`0'), ...all('Biscuit'), account('superuser=16')]],
+    'staff-colors-long': [go(BOOK + '&op=names&admin=true'), [...colored('Yeoman `&' + LONG + '`0'), account('superuser=16')]],
+    'staff-colors-asks': [then(go(BOOK + '&op=names&admin=true'), press('.rz-lodge-names button')), [...colored('Yeoman `^Ro`@wan`0'), account('superuser=16')]],
   };
   const only = process.env.RZ_LODGE_ONLY ? process.env.RZ_LODGE_ONLY.split(',') : null;
   for (const [name, [reach, queries = []]] of Object.entries(cases)) {
@@ -157,6 +192,9 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     ['named: the answer, the points left', then(shown('weapon', 'Widowmaker'), buy), spans('.rz-answer', '.rz-lead')],
     ['nights: the answer, the points left', then(go('lodge.php'), press('.rz-lodge-wares form button')), spans('.rz-answer', '.rz-lead')],
     ['room: a paid night, the purse, the bank', go('inn.php?op=room'), spans('.rz-next-form button', '.rz-lodgebar form:nth-child(1) button', '.rz-lodgebar form:nth-child(2) button'), [named('nights', 10)]],
+    // Three colors stand in a line on a phone, so the sixth ends the second; a wide window has every color over its fold.
+    ['colors: the points, how it looks, the gold button, the colors', then(colors, swatch('^')), async (page) => spans('.rz-lead', '.rz-looks', '.rz-lodgebar .rz-button-primary', '.rz-swatch >> nth=0',
+      page.viewportSize().width === 390 ? '.rz-swatch >> nth=5' : '.rz-swatch >> nth=13')(page), [rich]],
   ];
   for (const [name, reach, measure, queries = []] of screens) {
     if (only && !only.includes('screens')) continue;
@@ -165,6 +203,10 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
       await rowan.setViewportSize({ width, height });
       await reach(rowan);
       await rowan.evaluate(() => scrollTo(0, 0));
+      if (name.startsWith('colors:')) {
+        const rows = await rowan.locator('.rz-swatch').evaluateAll((all) => [...new Set(all.map((e) => Math.round(e.getBoundingClientRect().top)))].length);
+        check(`colors at ${width} x ${height}: ${rows} lines of color buttons, three to a line on a phone`, width === 390 ? await rowan.locator('.rz-swatch >> nth=2').evaluate((e) => Math.round(e.getBoundingClientRect().top) === Math.round(e.parentElement.firstElementChild.getBoundingClientRect().top)) : true, true);
+      }
       const edge = width === 390 ? await rowan.$eval('.rz-tabbar', (e) => Math.round(e.getBoundingClientRect().top)) : height;
       const parts = await measure(rowan);
       check(`${name} at ${width} x ${height}: ${parts.map((p) => p.join(' to ')).join(', ')}, whole over ${edge}`, parts.every(([, bottom]) => bottom <= edge), true);
@@ -187,6 +229,23 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     await rowan.fill('.rz-talkform input[name=insertcommentary]', 'A fine name.');
     await Promise.all([rowan.waitForNavigation(), rowan.click('.rz-talkform input[type=submit]')]);
     check('the talk under an answer: the lodge, with the line said', [/lodge\.php\?comment=1/.test(rowan.url()), await rowan.locator('.rz-comments').last().textContent().then((t) => t.includes('A fine name.')), await rowan.locator('.rz-answer').count()], [true, true, 0]);
+    // Colors: Enter in the box shows and buys nothing; a swatch shows; what is typed after is not bought.
+    await set(rowan, ...calm, rich);
+    await then(colors, fold, async (page) => page.fill('#rz-colorname', '`#Rowan'))(rowan);
+    await Promise.all([rowan.waitForNavigation(), rowan.press('#rz-colorname', 'Enter')]);
+    const points = () => rowan.locator('.rz-lead').first().textContent();
+    check('colors: Enter shows them, the part stays open', [await rowan.locator('.rz-eachletter').getAttribute('open') !== null, await rowan.locator('.rz-looksname').textContent(), await points()], [true, 'Yeoman Rowan', 'It costs 100 points. You have 150.']);
+    await rowan.fill('#rz-colorname', '`$Rowan');
+    const said = await rowan.locator('.rz-lodgebar .rz-button-primary').getAttribute('aria-label');
+    await buy(rowan);
+    check('colors: the button buys what is shown', [said, await rowan.locator('.rz-answer h2').textContent(), await rowan.locator('.rz-answer .colLtCyan').first().textContent()], ['Color My Name, 100 points', 'Your Name Is in Color Now', 'Rowan']);
+    // Keyboard: a color's button is reached and pressed with the keys, and says which is shown.
+    await set(rowan, ...calm, rich);
+    await colors(rowan);
+    await rowan.focus('.rz-swatch[value="1"]');
+    await rowan.keyboard.press('Tab');
+    await Promise.all([rowan.waitForNavigation(), rowan.keyboard.press('Enter')]);
+    check('colors: a color picked with the keys', [await rowan.locator('.rz-swatch[aria-pressed="true"]').getAttribute('aria-label'), await rowan.locator('.rz-swatch[aria-pressed="true"]').count()], ['Rowan in dark green', 1]);
     // Two presses on a slow page act once.
     await set(rowan, ...calm);
     await rowan.goto(base + 'lodge.php');
@@ -213,6 +272,17 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
       await set(bare, ...calm);
       await then(go('lodge.php'), press('.rz-lodge-wares form button'))(bare);
       check(`ten nights at ${width}, no scripts`, await bare.locator('.rz-answer h2').textContent(), 'Ten Nights, Paid');
+      await set(bare, ...calm, rich);
+      await then(colors, swatch('@'))(bare);
+      await keep('colors');
+      await buy(bare);
+      await keep('colored');
+      check(`a color at ${width}, no scripts`, await bare.locator('.rz-answer h2').textContent(), 'Your Name Is in Color Now');
+      await set(bare, ...calm, rich);
+      await then(colors, box('`^Ro`@wan'))(bare);
+      await keep('by-letter');
+      await buy(bare);
+      check(`a color for each letter at ${width}, no scripts`, await bare.locator('.rz-answer h2').textContent(), 'Your Name Is in Color Now');
       await set(bare, ...calm, named('nights', 2));
       await bare.goto(base + 'inn.php?op=room');
       await keep('room');

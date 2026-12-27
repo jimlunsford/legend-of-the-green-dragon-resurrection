@@ -198,6 +198,8 @@ function resurrection_map_line(string $link): string {
 	case 'lodge.php':
 		// A player with no point is stopped at its door, as the lodge itself has it (maintenance task 66).
 		if ((int)($user['donation'] ?? 0) <= 0 && !($user['superuser'] & SU_EDIT_COMMENTS)) return translate_inline('See how to get in');
+		// One who gets in and has no point left to spend is not told to spend them (maintenance task 87b).
+		if ((int)($user['donation'] ?? 0) - (int)($user['donationspent'] ?? 0) <= 0) return translate_inline('See what points buy');
 		break;
 	}
 	return translate_inline(RESURRECTION_MAP_PLACES[$link]);

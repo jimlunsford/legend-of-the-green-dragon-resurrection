@@ -161,7 +161,9 @@ class LodgeShopHttpTests(unittest.TestCase):
         self.assertEqual('You have 75 points to spend.', lead(body))
         self.assertIn('You have <b>75 points</b> to spend.', body)
         self.assertEqual(['What Points Buy'], heads(body))
-        self.assertEqual([('A Name for Your Weapon', 'Your Broadsword gets a name of its own. So does every weapon after it.', 'Name It 50 points', BOOK + 'name&thing=weapon'),
+        # Colors in the name are first (maintenance task 87b), and 75 points are too few for them.
+        self.assertEqual([('Colors in Your Name', 'Everyone sees them, in the talk, the lists and the news.', '100 points 25 short', None),
+                          ('A Name for Your Weapon', 'Your Broadsword gets a name of its own. So does every weapon after it.', 'Name It 50 points', BOOK + 'name&thing=weapon'),
                           ('A Name for Your Armor', 'The same for your Chain Mail, and all your armor after it.', 'Name It 50 points', BOOK + 'name&thing=armor'),
                           ('A Name for Your Mount', 'Your Pony answers to it, and so does any mount after it.', 'Name It 50 points', BOOK + 'name&thing=mount'),
                           ('Ten Nights at the Inn', 'Paid for ahead. You have none left.', 'Buy 25 points', NIGHTS)], shelf(body))
@@ -176,7 +178,7 @@ class LodgeShopHttpTests(unittest.TestCase):
         self.assertIn('You have earned 75 points and have 75 points available to spend," and admits you in.', words)
         # The heading that said the title again is gone; the talk's own is there, then its line, then the story.
         self.assertNotIn("The Hunter's Lodge You follow", words)
-        order = ['You have 75 points to spend.', 'What Points Buy', 'A Name for Your Weapon', 'Ten Nights at the Inn', 'You get 25 points', 'Rugged Hunters', 'Talk quietly', 'Nearby some other rugged hunters talk.', STORY[0], STORY[-1]]
+        order = ['You have 75 points to spend.', 'What Points Buy', 'Colors in Your Name', 'A Name for Your Weapon', 'Ten Nights at the Inn', 'You get 25 points', 'Rugged Hunters', 'Talk quietly', 'Nearby some other rugged hunters talk.', STORY[0], STORY[-1]]
         self.assertEqual(sorted(words.index(part) for part in order), [words.index(part) for part in order])
         self.assertIn("<input type='hidden' name='section' value='hunterlodge'>", body)
         self.assertIn("<input type='hidden' name='schema' value='lodge'>", body)
@@ -198,7 +200,8 @@ class LodgeShopHttpTests(unittest.TestCase):
                 if told:
                     self.assertIn(told, said(body))
                 have = points - spent
-                self.assertEqual([f'50 points {50 - have} short' if have < 50 else 'Name It 50 points'] * 3 + [f'25 points {25 - have} short' if have < 25 else 'Buy 25 points'], [row[2] for row in shelf(body)])
+                self.assertEqual([f'100 points {100 - have} short' if have < 100 else 'Pick Them 100 points'] + [f'50 points {50 - have} short' if have < 50 else 'Name It 50 points'] * 3
+                                 + [f'25 points {25 - have} short' if have < 25 else 'Buy 25 points'], [row[2] for row in shelf(body)])
         moderator = self.member('ReadsMod', 0, superuser=SU_EDIT_COMMENTS)
         body = self.lodge(moderator)
         self.assertEqual('You have no points to spend.', lead(body))
@@ -209,30 +212,35 @@ class LodgeShopHttpTests(unittest.TestCase):
     def test_the_rows_with_nothing_to_name_and_with_names(self):
         me = self.member('Rows', 500, weapon='Fists', weapondmg=0, weaponvalue=0, armor='T-Shirt', armordef=0, armorvalue=0, hashorse=0)
         self.assertEqual(['The next weapon you buy gets it. So does every one after it.', 'The next armor you buy gets it. So does every one after it.', 'The next mount you buy answers to it.'],
-                         [row[1] for row in shelf(self.lodge(me))][:3])
+                         [row[1] for row in shelf(self.lodge(me))][1:4])
         self.named(me, 'Biscuit', 'mount')
         for thing in ('weapon', 'armor'):
             self.pref(me, 'lodgebook', thing + 'name', 'Biscuit')
         self.pref(me, 'lodgebook', 'nights', 7)
         body = self.lodge(me)
-        self.assertEqual([('Biscuit', 'It waits for your next weapon.', 'Rename It 25 points'), ('Biscuit', 'It waits for your next armor.', 'Rename It 25 points'), ('Biscuit', 'It waits for your next mount.', 'Rename It 25 points'),
+        self.assertEqual([('Colors in Your Name', 'Everyone sees them, in the talk, the lists and the news.', 'Pick Them 100 points'),
+                          ('Biscuit', 'It waits for your next weapon.', 'Rename It 25 points'), ('Biscuit', 'It waits for your next armor.', 'Rename It 25 points'), ('Biscuit', 'It waits for your next mount.', 'Rename It 25 points'),
                           ('Ten Nights at the Inn', 'Paid for ahead. You have 7 left.', 'Buy 25 points')], [row[:3] for row in shelf(body)])
-        self.assertEqual('Rename It: Biscuit, 25 points', labels(body)[0])
+        self.assertEqual(['Pick Them: Colors in Your Name, 100 points', 'Rename It: Biscuit, 25 points'], labels(body)[:2])
         other = self.member('RowsNamed', 500)
         self.named(other, HARD)
         self.pref(other, 'lodgebook', 'nights', 1)
         self.assertEqual([(HARD, "Your weapon. In the shop it's called Broadsword."), (HARD, "Your armor. In the shop it's called Chain Mail."), (HARD, "Your mount. In the stables it's called Pony."),
-                          ('Ten Nights at the Inn', 'Paid for ahead. You have 1 left.')], [row[:2] for row in shelf(self.lodge(other))])
+                          ('Ten Nights at the Inn', 'Paid for ahead. You have 1 left.')], [row[:2] for row in shelf(self.lodge(other))][1:])
         # With the weapon named already, the armor's row says it whole.
         half = self.member('RowsHalf', 500)
         self.named(half, 'Widowmaker', 'weapon')
-        self.assertEqual('Your Chain Mail gets a name of its own. So does all your armor after it.', shelf(self.lodge(half))[1][1])
+        self.assertEqual('Your Chain Mail gets a name of its own. So does all your armor after it.', shelf(self.lodge(half))[2][1])
 
     def test_prices_of_nothing_and_what_pays_points(self):
         me = self.member('Prices', 500)
         self.named(me, 'Widowmaker', 'weapon')
         self.book(weaponprice=0, changeprice=0, nightsprice=0)
+        # A change that costs nothing is a change of colors too, once they are paid for; unpaid, colors keep their price.
+        self.assertEqual(['Colors in Your Name', 'A Name for Your Armor', 'A Name for Your Mount'], [row[0] for row in shelf(self.lodge(me))])
+        self.book(colorprice=0)
         self.assertEqual(['A Name for Your Armor', 'A Name for Your Mount'], [row[0] for row in shelf(self.lodge(me))])
+        self.refuses(me, (BOOK + 'colors', None), 409, "That isn't for sale any more. Nothing was changed.")
         self.refuses(me, (BOOK + 'name&thing=weapon', None), 409, "That isn't for sale any more. Nothing was changed.")
         self.book(weaponprice=60)
         self.assertEqual(('Widowmaker', 'Rename It free'), shelf(self.lodge(me))[0][0::2])
@@ -274,14 +282,15 @@ class LodgeShopHttpTests(unittest.TestCase):
                 self.assertEqual([('Slay the Green Dragon', '25 points for each one.', None), ('Invite a Friend', '25 points when someone you invited reaches level 4.', ('referral.php', 'Invite a Friend', 'Invite')),
                                   ('From the Staff', 'They give points when they see fit.', None)], ways(body))
                 words = said(body)
-                lines = ['A name for your weapon, 50.', 'A name for your armor, 50.', 'A name for your mount, 50.', 'Ten nights at the inn, 25.']
+                lines = ['Colors in your name, 100.', 'A name for your weapon, 50.', 'A name for your armor, 50.', 'A name for your mount, 50.', 'Ten nights at the inn, 25.']
                 self.assertEqual(sorted(words.index(line) for line in lines), [words.index(line) for line in lines])
                 self.assertGreater(words.index(lines[0]), words.index('What Points Buy'))
                 self.assertNotIn("There's nothing to buy with points here yet.", words)
-        self.book(killpoints=1, weaponprice=0, nightsprice=1250)
+        self.book(killpoints=1, colorprice=0, weaponprice=0, nightsprice=1250)
         body = self.get(me, 'lodge.php?op=points', LODGE)
         self.assertEqual('1 point for each one.', ways(body)[0][1])
         self.assertNotIn('A name for your weapon', said(body))
+        self.assertNotIn('Colors in your name', said(body))
         self.assertIn('Ten nights at the inn, 1,250.', said(body))
         self.book(killpoints=0)
         self.assertEqual('Invite a Friend', ways(self.get(me, 'lodge.php?op=points', LODGE))[0][0])
@@ -404,7 +413,7 @@ class LodgeShopHttpTests(unittest.TestCase):
                 # The lodge's page under it, as it is now.
                 self.assertEqual('You have 25 points to spend.', lead(body))
                 self.assertLess(body.index('rz-answer'), body.index('rz-lead'))
-                row = shelf(body)[list(TITLES).index(thing)]
+                row = shelf(body)[1 + list(TITLES).index(thing)]
                 self.assertEqual(('Biscuit', 'Rename It 25 points'), row[0::2])
                 self.assertEqual({'Weapon': 'Biscuit' if thing == 'weapon' else 'Broadsword', 'Armor': 'Biscuit' if thing == 'armor' else 'Chain Mail', 'Mount': 'Biscuit the Pony' if thing == 'mount' else 'Pony'}, panel(body))
                 self.assertIn('assets/scenes/lodge.svg', body)
@@ -417,7 +426,7 @@ class LodgeShopHttpTests(unittest.TestCase):
                 body = self.page(me.request(*self.button(me, thing, 'Crumb')), 200, LODGE)
                 self.assertEqual('You have no points to spend.', lead(body))
                 self.assertEqual(({**after, 'donationspent': '75', **({} if thing == 'mount' else {thing: 'Crumb'})}, {thing + 'name': 'Crumb', **shop}), self.state(me)[:2])
-                self.assertEqual('25 points 25 short', shelf(body)[list(TITLES).index(thing)][2])
+                self.assertEqual('25 points 25 short', shelf(body)[1 + list(TITLES).index(thing)][2])
 
     def test_exactly_enough_one_short_and_none(self):
         for points in (50, 49, 1):
@@ -541,7 +550,7 @@ class LodgeShopHttpTests(unittest.TestCase):
         heading, words, _ = answer(body)
         self.assertEqual('Ten Nights, Paid', heading)
         self.assertEqual('J. C. Petersen counts out ten wooden tokens, each burned with the sign of The Boar\'s Head Inn. "Show Cedrik one of these," he says. "He owes me."', words)
-        self.assertEqual(('Ten Nights at the Inn', 'Paid for ahead. You have 10 left.'), shelf(body)[3][:2])
+        self.assertEqual(('Ten Nights at the Inn', 'Paid for ahead. You have 10 left.'), shelf(body)[4][:2])
         self.assertEqual('You have 35 points to spend.', lead(body))
         # The next from the page it gave; the inn's and the barkeep's names are the settings'.
         self.setting('innname', '`@The Salty "Dog"')
@@ -598,7 +607,7 @@ class LodgeShopHttpTests(unittest.TestCase):
         self.put(me.acctid, weapon='Frostbrand')
         body = self.lodge(me)
         self.assertEqual('Frostbrand', panel(body)['Weapon'])
-        self.assertEqual((HARD, 'It waits for your next weapon.'), shelf(body)[0][:2])
+        self.assertEqual((HARD, 'It waits for your next weapon.'), shelf(body)[1][:2])
         # A new name goes on it, and its shop's name is the one they typed.
         self.page(me.request(*self.button(me, 'weapon', 'Kindness')), 200, LODGE)
         self.assertEqual(('Kindness', 'Frostbrand'), (self.row(me)['weapon'], self.kept(me)['weaponshop']))
@@ -785,7 +794,7 @@ class LodgeShopHttpTests(unittest.TestCase):
         self.put(me.acctid, dragonpoints=self.serialized(['ff']), race='Human', specialty='MP', lastnewday=self.today, slaydragon=0, gold=99999, laston='2099-01-01 00:00:00')
         body = self.lodge(me)
         self.assertEqual({'Weapon': 'Fists', 'Armor': 'T-Shirt', 'Mount': 'Widowmaker the Pony'}, panel(body))
-        self.assertEqual(['It waits for your next weapon.', 'It waits for your next armor.', "Your mount. In the stables it's called Pony."], [row[1] for row in shelf(body)][:3])
+        self.assertEqual(['It waits for your next weapon.', 'It waits for your next armor.', "Your mount. In the stables it's called Pony."], [row[1] for row in shelf(body)][1:4])
         bought = self.page(me.request(*self.form(self.get(me, 'weapons.php'), 'weapons.php?op=buy')))
         self.assertIn("It's Widowmaker now.", said(bought))
         self.assertEqual({'Weapon': 'Widowmaker', 'Armor': 'T-Shirt', 'Mount': 'Widowmaker the Pony'}, panel(bought))
@@ -927,7 +936,7 @@ class LodgeShopHttpTests(unittest.TestCase):
         body = self.lodge(me)
         self.assertEqual({'Weapon': 'Broadsword', 'Armor': 'Chain Mail', 'Mount': 'Pony'}, panel(body))
         self.assertEqual({**before[0], 'weapon': 'Broadsword', 'armor': 'Chain Mail'}, self.state(me)[0])
-        self.assertEqual('50 points 25 short', shelf(body)[0][2])
+        self.assertEqual(('A Name for Your Weapon', '50 points 25 short'), shelf(body)[1][0::2])
         letters = [json.loads(self.php_eval('echo json_encode(array_map(static fn ($s) => (string)$s, [' + ','.join(json.dumps(row[k]).replace('$', '\\$') for k in ('subject', 'body')) + ']));')) for row in
                    self.query('SELECT subject,body FROM mail WHERE msgto=? ORDER BY messageid', [me.acctid])]
         self.assertEqual(3, len(letters))
@@ -984,7 +993,7 @@ class LodgeShopHttpTests(unittest.TestCase):
 
     def whole(self, login):
         me = self.member(login, 500)
-        self.assertEqual(4, len(shelf(self.lodge(me))))
+        self.assertEqual(5, len(shelf(self.lodge(me))))
         self.assertIsNotNone(writing(self.write(me, 'weapon', 'Widowmaker'))['gold'])
         body = self.page(me.request(*self.button(me, 'weapon', 'Widowmaker')))
         self.assertEqual('Your Weapon Is Now Widowmaker', answer(body)[0])

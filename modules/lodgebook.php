@@ -24,12 +24,17 @@ a paid night, which is the inn's own room: nothing it sells changes a fight, a r
   transaction (the hooks boughtweapon and boughtarmor). The mount's is put on $playermount as each page begins.
 - Ten nights at the inn, paid for ahead: the room (lib/inn/inn_room.php) takes one as a third way to pay.
 
+Since maintenance task 87b (docs/history/maintenance/MAINT87B-20261227.md) it also sells colors in the player's own name: the
+letters stay, the inn's fourteen marks (RESURRECTION_INN_COLORS) go among them, and the result is written to accounts.name,
+so that every page that shows the name in its colors has it, and it stays through a new title and with the module off.
+
 The lodge's page shows the shelf (lib/lodge_view.php, resurrection_lodge_inside()); the pages here are the one to write a name on,
-the one a purchase gives, and the staff's Lodge Names.
+the one to pick a name's colors on, the one a purchase gives, and the staff's Lodge Names.
 
 Storage is module preferences only: "weaponname", "armorname" and "mountname", the names; "weaponshop" and "armorshop", what
-the shop calls the weapon or the armor that carries one; "nights", the nights left; and "namedat", when a name last changed,
-for the staff list's order.
+the shop calls the weapon or the armor that carries one; "nights", the nights left; "colorpaid", that colors were paid for, so
+that the next are a change, and "colorname", the name in its colors as the lodge last wrote it (none while it is plain); and
+"namedat", when a name last changed, for the staff list's order.
 */
 
 require_once("lib/http.php");
@@ -43,6 +48,11 @@ const LODGEBOOK_NAME_LENGTH = 30;
 const LODGEBOOK_NIGHTS = 10;
 /** accounts.donation is int(11) unsigned. */
 const LODGEBOOK_MAX_POINTS = 4294967295;
+/** A name with its colors, as stored, marks counted: a title of 25, the space and the closing `0 still fit the 60 of accounts.name. */
+const LODGEBOOK_COLOR_LENGTH = 32;
+/** The marks a color may be, RESURRECTION_INN_COLORS, each with its color in words for a screen reader. */
+const LODGEBOOK_COLOR_WORDS = ['1'=>'dark blue', '2'=>'dark green', '3'=>'dark cyan', '4'=>'dark red', '5'=>'dark magenta', '6'=>'dark yellow', '7'=>'gray',
+	'!'=>'light blue', '@'=>'light green', '#'=>'light cyan', '$'=>'light red', '%'=>'light magenta', '^'=>'light yellow', '&'=>'white'];
 
 function lodgebook_getmoduleinfo(){
 	$info = array(
@@ -50,14 +60,15 @@ function lodgebook_getmoduleinfo(){
 		"author"=>"Jim Lunsford",
 		"version"=>"1.0",
 		"category"=>"Lodge",
-		"description"=>"What points buy at the Hunter's Lodge: a name for a weapon, an armor or a mount, and nights at the inn paid for ahead. Also points for each dragon kill.",
+		"description"=>"What points buy at the Hunter's Lodge: colors in a name, a name for a weapon, an armor or a mount, and nights at the inn paid for ahead. Also points for each dragon kill.",
 		"settings"=>array(
 			"The Lodge's Book Settings,title",
 			"killpoints"=>"Points for each dragon kill (0 gives none),int,0,1000000|25",
+			"colorprice"=>"Price in points of colors in a name (0 takes them off the shelf),int,0,1000000000|100",
 			"weaponprice"=>"Price in points of a name for a weapon (0 takes it off the shelf),int,0,1000000000|50",
 			"armorprice"=>"Price in points of a name for an armor (0 takes it off the shelf),int,0,1000000000|50",
 			"mountprice"=>"Price in points of a name for a mount (0 takes it off the shelf),int,0,1000000000|50",
-			"changeprice"=>"Price in points of changing a name later (0 makes a change free),int,0,1000000000|25",
+			"changeprice"=>"Price in points of changing a name or its colors later (0 makes a change free),int,0,1000000000|25",
 			"nightsprice"=>"Price in points of ten nights at the inn (0 takes them off the shelf),int,0,1000000000|25",
 		),
 	);
@@ -78,7 +89,7 @@ function lodgebook_install(){
 
 function lodgebook_uninstall(){
 	// Every uninstall removes the module's settings and preferences. A name already on a weapon or an armor stays there until
-	// the next one is bought; points earned and spent are the account's and stay.
+	// the next one is bought; a name's colors are the account's name and stay, as points earned and spent do.
 	return true;
 }
 
@@ -97,7 +108,7 @@ function lodgebook_dohook($hookname, $args){
 			\Resurrection\Http\FailureLog::record($error);
 			break;
 		}
-		foreach (['weapon'=>"A name for your weapon, %s.", 'armor'=>"A name for your armor, %s.", 'mount'=>"A name for your mount, %s.", 'nights'=>"Ten nights at the inn, %s."] as $thing => $line) {
+		foreach (['color'=>"Colors in your name, %s.", 'weapon'=>"A name for your weapon, %s.", 'armor'=>"A name for your armor, %s.", 'mount'=>"A name for your mount, %s.", 'nights'=>"Ten nights at the inn, %s."] as $thing => $line) {
 			if ($settings[$thing . 'price'] === 0) continue;
 			$args['count']++;
 			output($args['format'], sprintf_translate($line, number_format($settings[$thing . 'price'])), true);
@@ -112,6 +123,11 @@ function lodgebook_dohook($hookname, $args){
 		$playermount = resurrection_mount_named($playermount, lodgebook_prefs((int)$session['user']['acctid'])['mountname'] ?? '');
 		break;
 	case "everyhit-loggedin":
+		// A haunting keeps 50 characters of the haunter's name (lib/graveyard/case_haunt3.php), which can cut a colored name
+		// in the middle of a mark: the lone backtick left at its end would take the `0 the new day prints after it, and the
+		// color would run on (maintenance task 87b).
+		$haunted = (string)($session['user']['hauntedby'] ?? '');
+		if ((strlen($haunted) - strlen(rtrim($haunted, '`'))) % 2 === 1) $session['user']['hauntedby'] = substr($haunted, 0, -1);
 		// Every page's mount, as common.php has just loaded it. A failure to read leaves it without its name, never the page.
 		if (empty($playermount['mountname'])) break;
 		try {
@@ -160,7 +176,7 @@ function lodgebook_settings(bool $lock = false): array {
 		throw new DomainException("Invalid settings of The Lodge's Book.", 0, $error);
 	}
 	$out = [];
-	foreach (['killpoints', 'weaponprice', 'armorprice', 'mountprice', 'changeprice', 'nightsprice'] as $key) $out[$key] = (int)($values[$key] ?? $schema[$key]['default']);
+	foreach (['killpoints', 'colorprice', 'weaponprice', 'armorprice', 'mountprice', 'changeprice', 'nightsprice'] as $key) $out[$key] = (int)($values[$key] ?? $schema[$key]['default']);
 	return $out;
 }
 
@@ -312,12 +328,115 @@ function lodgebook_new_name(string $thing, string $name, array $user, array $pre
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Colors in the player's name (maintenance task 87b). What is bought is the player's own letters with the fourteen marks
+// among them; the name in accounts.name is the title shown, a space, that and `0 (resurrection_colored_name()).
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** What colors cost now: the first price, or a change's once paid for. Null where they are off the shelf. */
+function lodgebook_color_price(array $settings, array $prefs): ?int {
+	if ($settings['colorprice'] === 0) return null;
+	return ($prefs['colorpaid'] ?? '') === '' ? $settings['colorprice'] : $settings['changeprice'];
+}
+
+/** Whether a name shows in any color. */
+function lodgebook_in_color(string $name): bool {
+	return str_contains(resurrection_appoencode_closed($name), "<span class='col");
+}
+
+/**
+ * The letters of the player's name, without its title or any mark (maintenance task 87b): null where the page has nothing to
+ * sell them. That is a name with no room for one mark; one with a backtick among its letters (a doubled one, or one before
+ * what is no code, both of which show); one whose other codes show as something the letters don't (a line break, the
+ * weapon's name); and one whose title does not stand in front of it, where writing the title there would add one.
+ */
+function lodgebook_letters(array $user): ?string {
+	require_once 'lib/names.php';
+	$title = (string)get_player_title($user);
+	$name = (string)($user['name'] ?? '');
+	if (!mb_check_encoding($name, 'UTF-8') || ($title !== '' && !str_starts_with($name, $title . ' '))) return null;
+	$base = get_player_basename($user);
+	$letters = full_sanitize($base);
+	$shows = html_entity_decode(strip_tags(resurrection_appoencode_closed($base)), ENT_QUOTES | ENT_HTML401, getsetting('charset', 'ISO-8859-1'));
+	if ($letters === '' || $letters !== $shows || str_contains($letters, '`') || mb_strlen($letters, 'UTF-8') + 2 > LODGEBOOK_COLOR_LENGTH) return null;
+	return $letters;
+}
+
+/**
+ * A name with its colors in its shortest form: a mark only where the color changes, none at the end and none before a space
+ * only. `0 ends a color, and any other code stays where it is, so that two names that look the same read the same.
+ */
+function lodgebook_shortest(string $name): string {
+	preg_match_all('/`.|./su', $name, $found);
+	$out = '';
+	$wanted = $shown = '';
+	foreach ($found[0] as $piece) {
+		if (strlen($piece) > 1 && $piece[0] === '`') {
+			$mark = substr($piece, 1);
+			if ($mark === '0') { $wanted = ''; continue; }
+			if (isset(LODGEBOOK_COLOR_WORDS[$mark])) { $wanted = $mark; continue; }
+		}
+		if ($piece !== ' ' && $wanted !== $shown) {
+			$out .= '`' . ($wanted === '' ? '0' : $wanted);
+			$shown = $wanted;
+		}
+		$out .= $piece;
+	}
+	return $out;
+}
+
+/**
+ * A name with its colors as it is stored, from what was typed: the player's own letters, in their order and case, with only
+ * the fourteen marks, in the shortest form, 32 characters at most. What the player has already is refused too. Throws
+ * lodgebook_refused(), its message translated.
+ */
+function lodgebook_colored(string $typed, array $user): string {
+	require_once 'lib/inn_view.php';
+	$letters = lodgebook_letters($user);
+	if ($letters === null) throw lodgebook_refused((string)translate_inline('Your name has no room for a color.'));
+	if (!mb_check_encoding($typed, 'UTF-8')) throw lodgebook_refused((string)translate_inline("That can't be read as text."));
+	$typed = trim($typed, ' ');
+	preg_match_all('/`(.?)/su', $typed, $marks);
+	foreach ($marks[1] as $mark) {
+		if (!in_array($mark, RESURRECTION_INN_COLORS, true)) throw lodgebook_refused(resurrection_shop_format("%s isn't one of the fourteen marks.", ['`' . $mark]));
+	}
+	if (full_sanitize($typed) !== $letters) throw lodgebook_refused(resurrection_shop_format("Only the colors can change. Your name's letters are %s.", [$letters]));
+	$name = lodgebook_shortest($typed);
+	$length = mb_strlen($name, 'UTF-8');
+	if ($length > LODGEBOOK_COLOR_LENGTH) {
+		throw lodgebook_refused(resurrection_shop_format('That takes %s characters with its marks, and %s fit. Use fewer marks.', [number_format($length), LODGEBOOK_COLOR_LENGTH]));
+	}
+	if (lodgebook_shortest(resurrection_colored_name($name, $user)) === lodgebook_shortest((string)$user['name'])) {
+		throw lodgebook_refused((string)translate_inline("That's how it looks already."));
+	}
+	return $name;
+}
+
+/** The row for colors: the offer, or once bought the name in its colors, or that it is plain now. */
+function lodgebook_color_row(int $price, array $prefs): string {
+	global $session;
+	$title = (string)translate_inline('Colors in Your Name');
+	$letters = lodgebook_letters($session['user']);
+	if ($letters === null) {
+		return resurrection_shop_row(['name'=>resurrection_plain_text($title), 'line'=>resurrection_plain_text((string)translate_inline('Your name has no room for a color.')), 'side'=>'', 'far'=>true]);
+	}
+	$paid = ($prefs['colorpaid'] ?? '') !== '';
+	$base = get_player_basename($session['user']);
+	$colored = $paid && lodgebook_in_color($base);
+	$line = $colored ? 'Your name, in color.' : ($paid ? 'Your name is plain now.' : 'Everyone sees them, in the talk, the lists and the news.');
+	$verb = (string)translate_inline($paid ? 'Change Them' : 'Pick Them');
+	$said = lodgebook_label($verb, $colored ? $letters : $title, $price);
+	return resurrection_shop_row(['name'=>$colored ? resurrection_shop_name($base) : resurrection_plain_text($title), 'line'=>resurrection_plain_text((string)translate_inline($line)),
+		'far'=>$price > lodgebook_points($session['user']),
+		'side'=>lodgebook_side($price, static fn (): string => resurrection_shop_link(lodgebook_url('colors'), resurrection_shop_face($verb, resurrection_plain_text(lodgebook_cost($price))), $said))]);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The shelf.
 // ---------------------------------------------------------------------------------------------------------------------
 
 /**
- * The shelf's rows, in order: a name for the weapon, the armor and the mount, and ten nights at the inn, each while it has a
- * price. A setting that cannot be read leaves the shelf empty. One more thing for sale is one more row here, before or after
+ * The shelf's rows, in order: colors in the player's name, a name for the weapon, the armor and the mount, and ten nights at
+ * the inn, each while it has a price. A setting that cannot be read leaves the shelf empty. One more thing for sale is one more row here, before or after
  * these, made with resurrection_shop_row(): lodgebook_side() gives its button, or its price and what is missing.
  *
  * @return list<string>
@@ -334,6 +453,8 @@ function lodgebook_shelf(): array {
 	}
 	tlschema('module-lodgebook');
 	$rows = [];
+	$price = lodgebook_color_price($settings, $prefs);
+	if ($price !== null) $rows[] = lodgebook_color_row($price, $prefs);
 	foreach (array_keys(LODGEBOOK_THINGS) as $thing) {
 		$price = lodgebook_price($thing, $settings, $prefs);
 		if ($price === null) continue;
@@ -450,10 +571,7 @@ function lodgebook_name_page(string $thing, int $price, array $prefs): never {
 	$url = lodgebook_url('name', $thing);
 	addnav('', $url);
 	$points = lodgebook_points($session['user']);
-	$cost = $price === 0 ? resurrection_plain_text((string)translate_inline("It's free."))
-		: resurrection_dead_html('It costs %s.', ['<b>' . resurrection_plain_text(resurrection_lodge_points($price)) . '</b>']);
-	$have = $points === 0 ? (string)translate_inline('You have none.') : resurrection_shop_format('You have %s.', [number_format($points)]);
-	$html = '<p class="rz-lead">' . $cost . ' ' . resurrection_plain_text($have) . '</p>';
+	$html = lodgebook_cost_line($price, $points);
 	if ($price > $points) {
 		// Nothing links here with too few points; opened by its address it says what is missing.
 		$short = $price - $points;
@@ -481,6 +599,14 @@ function lodgebook_name_page(string $thing, int $price, array $prefs): never {
 	rawoutput($html . '</div><p class="rz-hint">' . resurrection_plain_text(lodgebook_promise($thing)) . '</p>');
 	page_footer();
 	exit; // page_footer() always exits; this states it for the never return type.
+}
+
+/** A page's first line: what it costs and what the player has. */
+function lodgebook_cost_line(int $price, int $points): string {
+	$cost = $price === 0 ? resurrection_plain_text((string)translate_inline("It's free."))
+		: resurrection_dead_html('It costs %s.', ['<b>' . resurrection_plain_text(resurrection_lodge_points($price)) . '</b>']);
+	$have = $points === 0 ? (string)translate_inline('You have none.') : resurrection_shop_format('You have %s.', [number_format($points)]);
+	return '<p class="rz-lead">' . $cost . ' ' . resurrection_plain_text($have) . '</p>';
 }
 
 /** How a name will look: a weapon's in a fight and beside the numbers, an armor's and a mount's beside the numbers. */
@@ -511,6 +637,118 @@ function lodgebook_promise(string $thing): string {
 	};
 	$change = lodgebook_settings()['changeprice'];
 	return translate_inline($line) . ' ' . ($change === 0 ? translate_inline('A new name later is free.') : resurrection_shop_format('A new name later costs %s.', [resurrection_lodge_points($change)]));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Colors to pick (maintenance task 87b).
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** What the button that buys a name's colors is bound to: the price it says, the name shown, and the name and title now. */
+function lodgebook_colors_bound(string $name, int $price): string {
+	global $session;
+	require_once 'lib/names.php';
+	return resurrection_shop_context((string)$price, [(string)$session['user']['acctid'], 'colors', $name, (string)$session['user']['name'], (string)get_player_title($session['user'])]);
+}
+
+/**
+ * The page: what it costs, how the name looks, a button for the name shown where it differs from the player's, a button for
+ * each color of all of it, and closed until used a box for a color for each letter with the fourteen marks. A color's button
+ * and "Show Me" only show; the button under How It Looks buys the name shown, not what is in the box since.
+ */
+function lodgebook_colors_page(int $price, array $prefs): never {
+	global $session;
+	require_once 'lib/inn_view.php';
+	$user = $session['user'];
+	$letters = lodgebook_letters($user);
+	$now = $letters === null ? '' : lodgebook_shortest(get_player_basename($user));
+	// The box begins with the marks it takes: another code a staff member gave the name would be refused as it stands.
+	$typed = lodgebook_shortest((string)preg_replace_callback('/`./su', static fn (array $code): string => isset(LODGEBOOK_COLOR_WORDS[substr($code[0], 1)]) ? $code[0] : '', $now));
+	$shown = null;
+	$why = '';
+	$used = false;
+	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+		resurrection_require_post();
+		$fields = array_values(array_diff(array_keys($_POST), ['csrf_token']));
+		$color = $_POST['color'] ?? null;
+		if ($fields === ['name'] && is_string($_POST['name'])) {
+			$used = true;
+			$typed = $_POST['name'];
+			if ($letters !== null) {
+				try {
+					$shown = $typed = lodgebook_colored($typed, $user);
+				} catch (InvalidArgumentException $error) {
+					if ($error->getCode() !== 8701) throw $error;
+					$why = $error->getMessage();
+					http_response_code(400);
+				}
+			}
+		} elseif ($fields === ['color'] && is_string($color) && ($color === 'none' || in_array($color, RESURRECTION_INN_COLORS, true))) {
+			if ($letters !== null) $shown = $typed = $color === 'none' ? $letters : lodgebook_shortest('`' . $color . $letters);
+		} else {
+			lodgebook_refuse(400, "The lodge can't read that request. Nothing was changed.");
+		}
+	}
+	page_header('Colors in Your Name');
+	resurrection_way_out('lodge.php', 'The Lodge');
+	if ($letters === null) {
+		rawoutput(resurrection_shop_note(resurrection_plain_text((string)translate_inline('Your name has no room for a color.')), 'rz-shop-said'));
+		page_footer();
+	}
+	$url = lodgebook_url('colors');
+	addnav('', $url);
+	$points = lodgebook_points($user);
+	$html = lodgebook_cost_line($price, $points);
+	if ($price > $points) {
+		// Nothing links here with too few points; opened by its address it says what is missing.
+		$short = $price - $points;
+		rawoutput($html . resurrection_shop_note(resurrection_plain_text(resurrection_shop_format($short === 1 ? 'You are %s point short.' : 'You are %s points short.', [number_format($short)])), 'rz-shop-said'));
+		page_footer();
+	}
+	$escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+	$look = $shown === null ? (string)$user['name'] : resurrection_colored_name($shown, $user);
+	$html .= '<section class="rz-looks rz-colorlook" role="status"><h2>' . resurrection_plain_text((string)translate_inline('How It Looks')) . '</h2><p class="rz-looksname">' . resurrection_shop_name($look) . '</p></section>';
+	if ($shown !== null && lodgebook_shortest($look) !== lodgebook_shortest((string)$user['name'])) {
+		$verb = (string)translate_inline(str_contains($shown, '`') ? 'Color My Name' : 'Make My Name Plain');
+		$note = lodgebook_cost($price);
+		$html .= '<div class="rz-daybar rz-lodgebar">' . resurrection_shop_form(lodgebook_url('buy', 'colors'), 'lodgebook-colors', static fn (): string => lodgebook_colors_bound($shown, $price),
+			resurrection_next_words($verb, $note), $verb . ', ' . $note, 'rz-button-primary rz-button-big', ['name'=>$shown]) . '</div>';
+	}
+	// Which button is the one shown: the name shown, or the player's own where nothing is.
+	$is = $shown ?? $now;
+	$swatch = static function (string $value, bool $pressed, string $said, string $face) use ($escape): string {
+		return '<button type="submit" class="rz-swatch" name="color" value="' . $escape($value) . '" aria-pressed="' . ($pressed ? 'true' : 'false') . '"'
+			. ($said === '' ? '' : ' aria-label="' . $escape($said) . '"') . '>' . $face . '</button>';
+	};
+	$swatches = '';
+	foreach (RESURRECTION_INN_COLORS as $code) {
+		$one = lodgebook_shortest('`' . $code . $letters);
+		$swatches .= $swatch($code, $is === $one, resurrection_shop_format('%s in %s', [$letters, (string)translate_inline(LODGEBOOK_COLOR_WORDS[$code])]), resurrection_appoencode_closed($one));
+	}
+	if (lodgebook_in_color(get_player_basename($user))) $swatches .= $swatch('none', $is === $letters, '', resurrection_plain_text((string)translate_inline('No Color')));
+	$length = mb_strlen($letters, 'UTF-8');
+	// The buttons are as wide as the name needs: the longer it is, the fewer stand in a line.
+	$size = $length <= 7 ? 'short' : ($length <= 13 ? 'mid' : 'long');
+	$html .= '<form class="rz-swatches" method="POST" action="' . $escape($url) . '">' . resurrection_csrf_field() . '<fieldset><legend>'
+		. resurrection_plain_text((string)translate_inline('One color for all of it')) . '</legend><div class="rz-swatchgrid rz-swatchgrid-' . $size . '">' . $swatches . '</div></fieldset></form>';
+	$room = intdiv(LODGEBOOK_COLOR_LENGTH - $length, 2);
+	$marked = $length - substr_count($letters, ' ');
+	$help = translate_inline('Put a mark before a letter, and the letters after it take its color.') . ' '
+		. ($room >= $marked ? translate_inline("There's room for one on every letter of your name.")
+			: resurrection_shop_format($room === 1 ? "There's room for %s mark." : "There's room for %s marks.", [number_format($room)]));
+	$html .= '<details class="rz-eachletter"' . ($used ? ' open' : '') . '><summary>' . resurrection_plain_text((string)translate_inline('Or a color for each letter')) . '</summary>'
+		. '<div class="rz-paperform rz-naming"><form method="POST" action="' . $escape($url) . '">' . resurrection_csrf_field()
+		. '<div class="rz-field"><label for="rz-colorname">' . resurrection_plain_text((string)translate_inline('Your name')) . '</label><input id="rz-colorname" name="name" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="96" value="'
+		. $escape(mb_substr(mb_scrub($typed, 'UTF-8'), 0, 96, 'UTF-8')) . '"' . ($why === '' ? '' : ' aria-invalid="true"') . ' aria-describedby="' . ($why === '' ? '' : 'rz-colorname-why ') . 'rz-colorname-help">'
+		. ($why === '' ? '' : '<p class="rz-bet-why" id="rz-colorname-why">' . $escape($why) . '</p>')
+		. '<p class="rz-help" id="rz-colorname-help">' . resurrection_plain_text($help) . '</p></div>'
+		. '<button type="submit" class="' . resurrection_button_class() . ' rz-showme">' . resurrection_plain_text((string)translate_inline('Show Me')) . '</button></form>'
+		. '<div class="rz-tiles-' . $size . '">' . resurrection_inn_color_tiles(RESURRECTION_INN_COLORS, $letters) . '</div></div></details>';
+	$change = lodgebook_settings()['changeprice'];
+	$promise = translate_inline('Only the colors change, never the letters. Your title keeps its own.') . ' '
+		. ($change === 0 ? translate_inline('Changing the colors later is free.') : resurrection_shop_format('Changing the colors later costs %s.', [resurrection_lodge_points($change)]));
+	rawoutput($html . '<p class="rz-hint">' . resurrection_plain_text($promise) . '</p>');
+	page_footer();
+	exit; // page_footer() always exits; this states it for the never return type.
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -557,6 +795,49 @@ function lodgebook_buy_name(string $thing, string $name, int $price): void {
 	if ($thing === 'mount') $playermount = resurrection_mount_named($playermount, $name);
 }
 
+/**
+ * Buys a name's colors for the signed-in player, as lodgebook_buy_name(): the points, the name in the account and what the
+ * lodge keeps of it together, or nothing. $name is as it is stored, checked again against the account as it is locked.
+ */
+function lodgebook_buy_colors(string $name, int $price): void {
+	global $session;
+	require_once 'lib/names.php';
+	resurrection_player_mutation(function () use ($name, $price): void {
+		global $session;
+		$id = (int)$session['user']['acctid'];
+		lodgebook_pay(static fn (array $settings): ?int => lodgebook_color_price($settings, lodgebook_prefs($id, true)), $price);
+		if (lodgebook_colored($name, $session['user']) !== $name) throw new DomainException('Not a name as it is stored.');
+		$new = resurrection_colored_name($name, $session['user']);
+		if (!resurrection_name_fits($new, (string)get_player_title($session['user']))) throw new DomainException('The name would be too long.');
+		$session['user']['name'] = $new;
+		$colored = str_contains($name, '`');
+		lodgebook_pref_write($id, 'colorpaid', '1');
+		lodgebook_pref_write($id, 'colorname', $colored ? $name : '');
+		lodgebook_pref_write($id, 'namedat', date('Y-m-d H:i:s'));
+		debuglog("spent $price lodge points on " . ($colored ? 'colors in their name' : 'a plain name') . ", $name");
+	});
+	lodgebook_forget_lists((int)$session['user']['acctid']);
+}
+
+/**
+ * Every cached list that holds a player's name, after the lodge changed one (lib/datacache.php; a game without usedatacache
+ * has none): the warriors online, the home page's and the village's newest player, the players a village of one race names,
+ * and the Message of the day's authors. The change is committed by then, so a cache that cannot be cleared is logged, and
+ * the page still says what happened; the list is read again when its time is up.
+ */
+function lodgebook_forget_lists(int $id): void {
+	try {
+		invalidatedatacache('list.php-warsonline');
+		invalidatedatacache('charlisthomepage');
+		invalidatedatacache('home-newest-' . $id);
+		massinvalidate('newest'); // "newest" and each "newest-<village>"
+		invalidatedatacache('lastmotd');
+		massinvalidate('motd');
+	} catch (Throwable $error) {
+		\Resurrection\Http\FailureLog::record($error);
+	}
+}
+
 /** Buys ten nights for the signed-in player, as lodgebook_buy_name(). */
 function lodgebook_buy_nights(int $price): void {
 	resurrection_player_mutation(function () use ($price): void {
@@ -591,7 +872,7 @@ function lodgebook_reason(string $said, ?int $price): void {
 	resurrection_shop_refuse((string)translate_inline("JCP's Hunter Lodge", 'lodge'), [$line], empty($session['user']['alive']) ? null : [(string)translate_inline('Return to the lodge'), 'lodge.php']);
 }
 
-/** A purchase's press: the token, the purchase, and the lodge's page as it is now under what came of it. $thing is '' for the nights. */
+/** A purchase's press: the token, the purchase, and the lodge's page as it is now under what came of it. $thing is '' for the nights, 'colors' for a name's. */
 function lodgebook_press(string $thing): never {
 	global $session;
 	require_once 'lib/inn_view.php';
@@ -601,20 +882,25 @@ function lodgebook_press(string $thing): never {
 	$name = $thing === '' ? '' : ($_POST['name'] ?? null);
 	if (array_diff(array_keys($_POST), $fields) !== [] || !is_string($name)) lodgebook_refuse(400, "The lodge can't read that request. Nothing was changed.");
 	$id = (int)$session['user']['acctid'];
-	$scope = $thing === '' ? 'lodgebook-nights' : 'lodgebook-name-' . $thing;
+	$scope = match ($thing) { '' => 'lodgebook-nights', 'colors' => 'lodgebook-colors', default => 'lodgebook-name-' . $thing };
 	try {
 		$settings = lodgebook_settings();
 	} catch (DomainException) { lodgebook_refuse(409, 'The lodge sells nothing now. Nothing was changed.'); }
 	$prefs = lodgebook_prefs($id);
-	$price = $thing === '' ? ($settings['nightsprice'] === 0 ? null : $settings['nightsprice']) : lodgebook_price($thing, $settings, $prefs);
+	$price = lodgebook_press_price($thing, $settings, $prefs);
 	// What this session's own form said, read before its token is spent.
 	$said = resurrection_inn_own_token($scope) ? resurrection_shop_price_shown($scope) : '';
 	$why = static function () use ($said, $price): void { lodgebook_reason($said, $price); };
 	// The token holds the name its button said: another one posted with it is refused here.
-	resurrection_shop_consume($scope, $thing === '' ? lodgebook_nights_bound((int)$price, lodgebook_nights($prefs)) : lodgebook_name_bound($thing, $name, (int)$price, $prefs), $why);
+	resurrection_shop_consume($scope, match ($thing) {
+		'' => lodgebook_nights_bound((int)$price, lodgebook_nights($prefs)),
+		'colors' => lodgebook_colors_bound($name, (int)$price),
+		default => lodgebook_name_bound($thing, $name, (int)$price, $prefs),
+	}, $why);
 	try {
 		if ($price === null) throw new DomainException('Not for sale.');
 		if ($thing === '') lodgebook_buy_nights($price);
+		elseif ($thing === 'colors') lodgebook_buy_colors($name, $price);
 		else {
 			// The name is checked again: the word filter's lists may be others by now.
 			if (lodgebook_name($name) !== $name) throw new DomainException('Not a name as it is stored.');
@@ -625,7 +911,7 @@ function lodgebook_press(string $thing): never {
 	} catch (DomainException) {
 		try { $settings = lodgebook_settings(); } catch (DomainException) { lodgebook_refuse(409, 'The lodge sells nothing now. Nothing was changed.'); }
 		$prefs = lodgebook_prefs($id);
-		lodgebook_reason($said, $thing === '' ? ($settings['nightsprice'] === 0 ? null : $settings['nightsprice']) : lodgebook_price($thing, $settings, $prefs));
+		lodgebook_reason($said, lodgebook_press_price($thing, $settings, $prefs));
 		lodgebook_refuse(409, 'Something changed meanwhile. Nothing was bought.');
 	} catch (Throwable $error) {
 		\Resurrection\Http\FailureLog::record($error);
@@ -634,14 +920,32 @@ function lodgebook_press(string $thing): never {
 	lodgebook_lodge_page(static function () use ($thing, $name, $price): void { lodgebook_answer($thing, $name, $price); });
 }
 
+/** What the thing a press names costs now, null where it is off the shelf. */
+function lodgebook_press_price(string $thing, array $settings, array $prefs): ?int {
+	return match ($thing) {
+		'' => $settings['nightsprice'] === 0 ? null : $settings['nightsprice'],
+		'colors' => lodgebook_color_price($settings, $prefs),
+		default => lodgebook_price($thing, $settings, $prefs),
+	};
+}
+
 /** What a purchase brought, over the lodge's page. */
 function lodgebook_answer(string $thing, string $name, int $price): void {
-	if ($thing === '') {
+	global $session;
+	if ($thing === 'colors') {
+		$colored = str_contains($name, '`');
+		$headline = (string)translate_inline($colored ? 'Your Name Is in Color Now' : 'Your Name Is Plain Again');
+		$words = resurrection_shop_words($colored ? "`!J. C. Petersen`0 uncorks his inks and writes \"%s`0\" in the lodge's book. \"There,\" he says. \"Now they'll see you coming.\""
+			: "`!J. C. Petersen`0 turns a page and writes \"%s`0\" in black. \"Suits you,\" he says.", [$name]);
+	} elseif ($thing === '') {
 		$headline = (string)translate_inline('Ten Nights, Paid');
 		$words = resurrection_shop_words("`!J. C. Petersen`0 counts out ten wooden tokens, each burned with the sign of %s`0. \"Show %s`0 one of these,\" he says. \"He owes me.\"",
 			[getsetting('innname', LOCATION_INN), getsetting('barkeep', '`tCedrik')]);
 	} else {
-		$headline = resurrection_shop_format(['weapon'=>'Your Weapon Is Now %s', 'armor'=>'Your Armor Is Now %s', 'mount'=>'Your Mount Is Now %s'][$thing], [$name]);
+		// A name bought for a thing the player does not have waits for the next one (maintenance task 87b).
+		$headline = resurrection_shop_format((lodgebook_has($thing, $session['user'])
+			? ['weapon'=>'Your Weapon Is Now %s', 'armor'=>'Your Armor Is Now %s', 'mount'=>'Your Mount Is Now %s']
+			: ['weapon'=>'Your Next Weapon Will Be %s', 'armor'=>'Your Next Armor Will Be %s', 'mount'=>'Your Next Mount Will Be %s'])[$thing], [$name]);
 		$words = resurrection_shop_words(['weapon'=>"`!J. C. Petersen`0 looks up from his tome. \"%s,\" he says, and writes it in the lodge's book. \"See that you live up to it.\"",
 			'armor'=>"`!J. C. Petersen`0 looks up from his tome. \"%s,\" he says, and writes it in the lodge's book. \"May it always be between you and the teeth.\"",
 			'mount'=>"`!J. C. Petersen`0 looks up from his tome. \"%s,\" he says, and writes it in the lodge's book. The hunting dog at his feet lifts an ear."][$thing], [$name]);
@@ -685,6 +989,10 @@ function lodgebook_staff_clear(int $id, string $thing): void {
 	require_once 'lib/admin_authority.php';
 	require_once 'lib/admin_table.php';
 	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') resurrection_refuse_page(405, 'Use the Clear button.', 'Lodge Names', 'Use the Clear button.', ['Return to the names', lodgebook_staff_url()]);
+	if ($thing === 'colors') {
+		lodgebook_staff_clear_colors($id);
+		return;
+	}
 	try {
 		resurrection_admin_fields(['confirmed']);
 		$account = resurrection_admin_account($id, 'acctid,name');
@@ -710,6 +1018,7 @@ function lodgebook_staff_clear(int $id, string $thing): void {
 			global $session;
 			$prefs = lodgebook_prefs($id, true);
 			if (($prefs[$thing . 'name'] ?? '') !== $name) throw new DomainException('Name changed.');
+			$carried = false;
 			if ($thing !== 'mount') {
 				$user = resurrection_admin_account($id, 'weapon,weapondmg,armor,armordef');
 				if ($user !== null && lodgebook_carries($thing, $user, $prefs)) {
@@ -718,22 +1027,94 @@ function lodgebook_staff_clear(int $id, string $thing): void {
 					else db_query('UPDATE ' . db_prefix('accounts') . ' SET armor=? WHERE acctid=?', true, [$shop, $id]);
 					// A moderator clearing their own: the locked session write must carry the same value.
 					if ($id === (int)$session['user']['acctid']) $session['user'][$thing] = $shop;
+					$carried = true;
 				}
 				lodgebook_pref_write($id, $thing . 'shop', '');
 			}
 			lodgebook_pref_write($id, $thing . 'name', '');
-			$left = array_filter(array_keys(LODGEBOOK_THINGS), static fn (string $other): bool => $other !== $thing && ($prefs[$other . 'name'] ?? '') !== '');
-			if ($left === []) lodgebook_pref_write($id, 'namedat', '');
-			$notice = ['weapon'=>["The name of your weapon has been cleared", "The system administrators have decided that the name you gave your weapon is inappropriate, so it has been taken away, and your weapon has the shop's name again. The points you paid don't come back, and another name costs the first price.`n`nIf you wish to appeal this decision, you may do so with the petition link."],
-				'armor'=>["The name of your armor has been cleared", "The system administrators have decided that the name you gave your armor is inappropriate, so it has been taken away, and your armor has the shop's name again. The points you paid don't come back, and another name costs the first price.`n`nIf you wish to appeal this decision, you may do so with the petition link."],
-				'mount'=>["The name of your mount has been cleared", "The system administrators have decided that the name you gave your mount is inappropriate, so it has been taken away. The points you paid don't come back, and another name costs the first price.`n`nIf you wish to appeal this decision, you may do so with the petition link."]][$thing];
+			lodgebook_last_named($id, $thing, $prefs);
+			// The shop's name is back only where something carried the name (maintenance task 87b).
+			$notice = match ($thing) {
+				'weapon' => ["The name of your weapon has been cleared", $carried ? "The system administrators have decided that the name you gave your weapon is inappropriate, so it has been taken away, and your weapon has the shop's name again. The points you paid don't come back, and another name costs the first price.`n`nIf you wish to appeal this decision, you may do so with the petition link."
+					: "The system administrators have decided that the name you gave your weapon is inappropriate, so it has been taken away. The points you paid don't come back, and another name costs the first price.`n`nIf you wish to appeal this decision, you may do so with the petition link."],
+				'armor' => ["The name of your armor has been cleared", $carried ? "The system administrators have decided that the name you gave your armor is inappropriate, so it has been taken away, and your armor has the shop's name again. The points you paid don't come back, and another name costs the first price.`n`nIf you wish to appeal this decision, you may do so with the petition link."
+					: "The system administrators have decided that the name you gave your armor is inappropriate, so it has been taken away. The points you paid don't come back, and another name costs the first price.`n`nIf you wish to appeal this decision, you may do so with the petition link."],
+				default => ["The name of your mount has been cleared", "The system administrators have decided that the name you gave your mount is inappropriate, so it has been taken away. The points you paid don't come back, and another name costs the first price.`n`nIf you wish to appeal this decision, you may do so with the petition link."],
+			};
 			if (!systemmail($id, [$notice[0]], [$notice[1]])) throw new DomainException('Account no longer exists.');
 			debuglog($session['user']['name'] . "`0 cleared the lodge name of the $thing, $name", $id);
 		}, $id);
 	} catch (Throwable $error) { resurrection_admin_failure($error, 'the list of names'); }
 }
 
-/** The staff's Lodge Names (SU_EDIT_COMMENTS): the players who have named something, the latest first, a hundred at most, and Clear at each name. */
+/** Whether the lodge's list still has a line for an account once $cleared is gone: without one, when a name last changed goes too. */
+function lodgebook_last_named(int $id, string $cleared, array $prefs): void {
+	$left = array_filter([...array_keys(LODGEBOOK_THINGS), 'color'], static fn (string $other): bool => $other !== $cleared && ($prefs[$other . 'name'] ?? '') !== '');
+	if ($left === []) lodgebook_pref_write($id, 'namedat', '');
+}
+
+/** Whether an account's name is still the one the lodge wrote, whatever title stands in front of it now. */
+function lodgebook_wears(array $user, string $written): bool {
+	require_once 'lib/names.php';
+	return get_player_basename($user) === $written;
+}
+
+/**
+ * Clear for a name's colors, asked and done as lodgebook_staff_clear() (maintenance task 87b): the letters and the title
+ * stay, the points do not come back and the next colors cost the first price. Where the name is no longer the one the lodge
+ * wrote, only the lodge's own record goes.
+ */
+function lodgebook_staff_clear_colors(int $id): void {
+	require_once 'lib/names.php';
+	try {
+		resurrection_admin_fields(['confirmed']);
+		$account = resurrection_admin_account($id, 'acctid,name,title,ctitle');
+		if ($account === null) throw new OutOfBoundsException('Account not found.');
+		$written = lodgebook_prefs($id)['colorname'] ?? '';
+	} catch (Throwable $error) { resurrection_admin_failure($error, 'the list of names'); }
+	$scope = 'lodgebook-clear-colors-' . $id;
+	resurrection_consume_action($scope, lodgebook_staff_context($id, 'colors', $written));
+	if ($written === '') resurrection_admin_failure(new DomainException('No colors to clear.'), 'the list of names');
+	if (!array_key_exists('confirmed', $_POST)) {
+		page_header('Lodge Names');
+		require_once 'lib/superusernav.php';
+		superusernav();
+	}
+	$letters = full_sanitize($written);
+	resurrection_staff_question(lodgebook_staff_url($id, 'colors'), 'Lodge Names',
+		translate_inline("Clear this name's colors?"), full_sanitize((string)$account['name']),
+		[lodgebook_wears($account, $written) ? sprintf_translate('The colors of "%s" are taken away. The letters and the title stay.', $letters)
+				: sprintf_translate('The name has been changed since the lodge colored it "%s", and it stays as it is. Only the lodge\'s record of the colors goes.', $letters),
+			translate_inline('The points paid for them do not come back, and the next colors cost the first price.'),
+			translate_inline('The player is sent a mail saying so.')],
+		translate_inline('Clear the colors'), lodgebook_staff_url(), [$scope, lodgebook_staff_context($id, 'colors', $written)]);
+	try {
+		resurrection_admin_mutation(function () use ($id, $written): void {
+			global $session;
+			$prefs = lodgebook_prefs($id, true);
+			if (($prefs['colorname'] ?? '') !== $written) throw new DomainException('Colors changed.');
+			$user = resurrection_admin_account($id, 'name,title,ctitle');
+			if ($user === null) throw new DomainException('Account no longer exists.');
+			$worn = lodgebook_wears($user, $written);
+			if ($worn) {
+				$plain = resurrection_colored_name(full_sanitize($written), $user);
+				db_query('UPDATE ' . db_prefix('accounts') . ' SET name=? WHERE acctid=?', true, [$plain, $id]);
+				// A moderator clearing their own: the locked session write must carry the same value.
+				if ($id === (int)$session['user']['acctid']) $session['user']['name'] = $plain;
+			}
+			lodgebook_pref_write($id, 'colorname', '');
+			lodgebook_pref_write($id, 'colorpaid', '');
+			lodgebook_last_named($id, 'color', $prefs);
+			$notice = ["The colors in your name have been cleared", $worn ? "The system administrators have decided that the colors of your name are inappropriate, so they have been taken away, and your name is plain again. The points you paid don't come back, and other colors cost the first price.`n`nIf you wish to appeal this decision, you may do so with the petition link."
+				: "The system administrators have decided that the colors you gave your name are inappropriate. Your name has been changed since, so it stays as it is. The points you paid don't come back, and other colors cost the first price.`n`nIf you wish to appeal this decision, you may do so with the petition link."];
+			if (!systemmail($id, [$notice[0]], [$notice[1]])) throw new DomainException('Account no longer exists.');
+			debuglog($session['user']['name'] . "`0 cleared the lodge colors of the name, $written", $id);
+		}, $id);
+	} catch (Throwable $error) { resurrection_admin_failure($error, 'the list of names'); }
+	lodgebook_forget_lists($id);
+}
+
+/** The staff's Lodge Names (SU_EDIT_COMMENTS): the players who have colored or named something, the latest first, a hundred at most, and Clear at each. */
 function lodgebook_staff_page(string $op): void {
 	global $session, $playermount;
 	check_su_access(SU_EDIT_COMMENTS);
@@ -741,7 +1122,7 @@ function lodgebook_staff_page(string $op): void {
 	if ($op === 'clear') {
 		try {
 			$id = \Resurrection\Http\Input::integer($_GET, 'userid', 0, 1);
-			$thing = \Resurrection\Http\Input::choice($_GET, 'thing', array_keys(LODGEBOOK_THINGS), '');
+			$thing = \Resurrection\Http\Input::choice($_GET, 'thing', ['colors', ...array_keys(LODGEBOOK_THINGS)], '');
 			if ($id < 1 || $id > RESURRECTION_ADMIN_MAX_ID) throw new InvalidArgumentException('Invalid account.');
 		} catch (InvalidArgumentException $error) {
 			resurrection_refuse_page(400, 'Invalid request for a name.', 'Lodge Names', 'Invalid request for a name.', ['Return to the names', lodgebook_staff_url()]);
@@ -754,15 +1135,15 @@ function lodgebook_staff_page(string $op): void {
 	addnav("Moderation");
 	addnav("Refresh", lodgebook_staff_url());
 	$rows = db_query('SELECT a.acctid,a.name FROM ' . db_prefix('accounts') . ' AS a LEFT JOIN ' . db_prefix('module_userprefs') . ' AS t ON t.userid=a.acctid AND t.modulename=? AND t.setting=? '
-		. 'WHERE EXISTS (SELECT 1 FROM ' . db_prefix('module_userprefs') . ' AS n WHERE n.userid=a.acctid AND n.modulename=? AND n.value<>? AND n.setting IN (?,?,?)) '
-		. 'ORDER BY COALESCE(t.value,?) DESC, a.acctid DESC LIMIT 100', true, ['lodgebook', 'namedat', 'lodgebook', '', 'weaponname', 'armorname', 'mountname', '']);
+		. 'WHERE EXISTS (SELECT 1 FROM ' . db_prefix('module_userprefs') . ' AS n WHERE n.userid=a.acctid AND n.modulename=? AND n.value<>? AND n.setting IN (?,?,?,?)) '
+		. 'ORDER BY COALESCE(t.value,?) DESC, a.acctid DESC LIMIT 100', true, ['lodgebook', 'namedat', 'lodgebook', '', 'colorname', 'weaponname', 'armorname', 'mountname', '']);
 	rawoutput("<h3 class='rz-bios-heading'>" . resurrection_plain_text((string)translate_inline('Names players have given, latest first')) . "</h3>");
 	if ($rows === []) {
 		rawoutput("<p class='rz-empty'>" . resurrection_plain_text((string)translate_inline('No player has named a weapon, an armor or a mount.')) . "</p>");
 		page_footer();
 	}
-	$labels = ['weapon'=>translate_inline('Weapon'), 'armor'=>translate_inline('Armor'), 'mount'=>translate_inline('Mount')];
-	$aria = ['weapon'=>"Clear the weapon's name", 'armor'=>"Clear the armor's name", 'mount'=>"Clear the mount's name"];
+	$labels = ['colors'=>translate_inline('Name colors'), 'weapon'=>translate_inline('Weapon'), 'armor'=>translate_inline('Armor'), 'mount'=>translate_inline('Mount')];
+	$aria = ['colors'=>"Clear the name's colors", 'weapon'=>"Clear the weapon's name", 'armor'=>"Clear the armor's name", 'mount'=>"Clear the mount's name"];
 	rawoutput("<ul class='rz-bios'>");
 	foreach ($rows as $row) {
 		$id = (int)$row['acctid'];
@@ -771,7 +1152,7 @@ function lodgebook_staff_page(string $op): void {
 		output_notl("`&%s`0", $row['name']);
 		rawoutput("<ul class='rz-lodge-names'>");
 		foreach ($labels as $thing => $label) {
-			$name = $prefs[$thing . 'name'] ?? '';
+			$name = $prefs[($thing === 'colors' ? 'color' : $thing) . 'name'] ?? '';
 			if ($name === '') continue;
 			$url = lodgebook_staff_url($id, $thing);
 			addnav('', $url);
@@ -779,7 +1160,8 @@ function lodgebook_staff_page(string $op): void {
 				. resurrection_action_fields('lodgebook-clear-' . $thing . '-' . $id, lodgebook_staff_context($id, $thing, $name))
 				. "<button type='submit' class='button' aria-label='" . htmlspecialchars((string)translate_inline($aria[$thing]), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>"
 				. resurrection_plain_text((string)translate_inline('Clear')) . "</button></form> ");
-			output_notl("%s: `^%s`0", $label, $name);
+			// A name's colors are shown as they are; the three names, which have none, in yellow.
+			output_notl($thing === 'colors' ? "%s: %s`0" : "%s: `^%s`0", $label, $name);
 			rawoutput("</li>");
 		}
 		rawoutput("</ul></li>");
@@ -805,11 +1187,12 @@ function lodgebook_run(){
 	checkday();
 	$entry = (int)$session['user']['donation'] > 0 || ($session['user']['superuser'] & SU_EDIT_COMMENTS);
 	try {
-		$thing = \Resurrection\Http\Input::choice($_GET, 'thing', ['', ...array_keys(LODGEBOOK_THINGS)], '');
-		if (!in_array($op, ['name', 'buy', 'nights'], true) || ($thing === '') !== ($op === 'nights') || !$entry) throw new InvalidArgumentException('No such page.');
+		$thing = \Resurrection\Http\Input::choice($_GET, 'thing', ['', 'colors', ...array_keys(LODGEBOOK_THINGS)], '');
+		if (!in_array($op, ['name', 'colors', 'buy', 'nights'], true) || ($thing === '') !== in_array($op, ['colors', 'nights'], true)
+			|| ($thing === 'colors' && $op !== 'buy') || !$entry) throw new InvalidArgumentException('No such page.');
 	} catch (InvalidArgumentException) { lodgebook_refuse(400, 'There is no such page in the lodge. Nothing was changed.'); }
 	if (!is_module_active('lodgebook')) lodgebook_refuse(409, 'The lodge sells nothing now. Nothing was changed.');
-	if ($op !== 'name') {
+	if ($op !== 'name' && $op !== 'colors') {
 		if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') lodgebook_press($thing);
 		// A purchase's address opened as a link shows the lodge, and buys nothing.
 		lodgebook_lodge_page();
@@ -818,8 +1201,9 @@ function lodgebook_run(){
 		$settings = lodgebook_settings();
 	} catch (DomainException) { lodgebook_refuse(409, 'The lodge sells nothing now. Nothing was changed.'); }
 	$prefs = lodgebook_prefs((int)$session['user']['acctid']);
-	$price = lodgebook_price($thing, $settings, $prefs);
+	$price = $op === 'colors' ? lodgebook_color_price($settings, $prefs) : lodgebook_price($thing, $settings, $prefs);
 	if ($price === null) lodgebook_refuse(409, "That isn't for sale any more. Nothing was changed.");
+	if ($op === 'colors') lodgebook_colors_page($price, $prefs);
 	lodgebook_name_page($thing, $price, $prefs);
 }
 ?>

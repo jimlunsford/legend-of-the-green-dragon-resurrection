@@ -467,11 +467,12 @@ class TravelLodgePagesHttpTests(unittest.TestCase):
                 for said_ in POINTS + REFERRED:
                     self.assertIn(said_, words)
                 self.assertNotIn(GUARD[2], words)
-                self.assertIn('Spend your points', said(self.get(me, 'village.php')))
+                # With none left to spend the village's map says what they would buy (maintenance task 87b).
+                self.assertIn('Spend your points' if donation > spent else 'See what points buy', said(self.get(me, 'village.php')))
         moderator = self.hero('DoorMod', donation=0, superuser=SU_EDIT_COMMENTS)
         self.assertIn('You have earned 0 points', said(self.get(moderator, 'lodge.php')))
         self.assertEqual('You have no points to spend.', lead(self.get(moderator, 'lodge.php?op=points')))
-        self.assertIn('Spend your points', said(self.get(moderator, 'village.php')))
+        self.assertIn('See what points buy', said(self.get(moderator, 'village.php')))
 
     def test_no_points_for_a_friend(self):
         self.setting('refereraward', '0')
