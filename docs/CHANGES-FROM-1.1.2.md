@@ -2511,3 +2511,52 @@ character's name", "Your email address", "Without an address the staff can't ans
 what you pressed and what happened.", "Send to the Staff", "Your Mail", "That letter isn't in your mail any more.", the six
 sentences of a text that is too long, "This petition was sent already, or its page is too old. This press sent nothing." and
 "Your petition could not be sent. Nothing was sent. Try it again in a moment."
+
+### Maintenance task 72: help and About
+
+The help (`petition.php?op=faq`, `faq1`, `faq2`, `faq3` and `primer`, and Multiple Cities' part of it) and About (`about.php`)
+(`docs/history/maintenance/MAINT72-20261227.md`). Who can open them, the hooks they run, what a due new day does on each, the
+authors' text and their explanation of the license are unchanged. The version stays `1.2.0-dev`. No setting, table, hook, upgrade
+step or module. A host with a translation of its own keeps what it has for the help's words, in `faq`, but for the lines in the
+table; its new texts are in `faq`, `about` and `module-cities` (named under the table). "Yes" and "No" are looked up in
+`showform`, the hours, the minutes and the months in `datetime`.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The help | "Frequently Asked Questions (FAQ)": the story in color, "Contents:", a list with bullets | The same | "New Player Help": the topics first, each a row with a line about it, Multiple Cities' the fifth; "Still stuck? Ask the staff."; then the story, whole | Jim's decision of 2026-12-22: who opens it has a question | `test_help_and_about_http.py`, `tests/browser/help_and_about.py` |
+| What a module prints in `faq-pretoc`, `faq-toc` and `faq-posttoc` | Over the list, in it and after it | The same | Under the topics, as it printed it; `faq-toc` can give back a topic of its own | The same | `test_help_and_about_http.py`, `ModuleCertificationTest` |
+| The primer | Its parts under yellow lines | The same | A link to each part at the top, the headings in title case, "Help" and "Back to the Game" at the foot | It is long | `test_help_and_about_http.py` |
+| The hit points | "This is found under "Vital Info."" | The same | "They're the green bar by your name.", and a new paragraph after it | No page has "Vital Info" any more | `test_help_and_about_http.py` |
+| One game day in a real day, or one day of safety from other players | "There are 1 game days each real day.", "This server has 1 days per calendar day.", "for your first 1 game days" | The same | "There is 1 game day each real day. It begins when the clock ...", "This server has 1 day per calendar day.", "for your first game day" | They read wrong | `test_help_and_about_http.py` |
+| `daysperday` with no stored row | The help said 2 and stored it, which changed the game's pace | The same | The help says 4, as the game does, and stores nothing | A page of words changed a setting | `test_help_and_about_http.py`, `GameSettingsDefaultsTest` |
+| The questions | "General Questions", "General Questions with Spoilers", "Specific and Technical Questions", "Multi-Village Questions": all of each on one page, numbered, thirteen empty lines under the spoilers' warning | The same | "How the Game Works", "How the Game Works, with Spoilers", "Technical Questions", "Travel and the Other Villages": each question opens its answer, with no script; no numbers and no empty lines | A phone's thumb | `test_help_and_about_http.py`, `tests/browser/help_and_about.py` |
+| Colors in a name | The mushrooms and the admins | The same | The same, and "JCP's Hunter Lodge sells them too, for points." while it does | It has since maintenance task 87b | `test_help_and_about_http.py` |
+| The popups | "Why is the site giving me so many popups?", "Please turn off your popup blocker.", three uses of them, and a window that opens until it is read | The same | "Why did the site give me so many popups?", "It doesn't any more. ...", and what the messages are for, whole | There are none since maintenance task 70 | `test_help_and_about_http.py` |
+| The crowded talk | Comments wait for a press of refresh | The same | "... people type at different speeds, so an answer often stands several lines under what it answers." | The talk is live since maintenance task 37 | `test_help_and_about_http.py` |
+| How to travel (Multiple Cities 1.0) | "Or press the Travel link (in the City Gates or Village Gates category) in the navigation bar." | The same | "Or press Travel on the village's map." | The village has a map | `test_help_and_about_http.py`, `test_web_application.py` |
+| About's title and ways | "About Legend of the Green Dragon"; a menu of its parts, "Return to the news", "Login Page" | The same, and "About Resurrection" as a heading | "About Resurrection", "Its Settings", "Its Modules", "License", each its own title; four choices in a row; "Daily News", "Home" or "About" beside the title; no picture | Jim's decision of 2026-12-22 | `test_about_pages_http.py`, `test_help_and_about_http.py` |
+| The authors' text | Greens | The same | The page's text color, by the stylesheet; the text and its code are the tag's, byte for byte | It was hard to read | `test_about_pages_http.py`, `test_license_text.py`, `tests/browser/help_and_about.py` |
+| The server's own words | Under a rule, in the last color of the text before them; a rule with nothing under it without any | The same | Under a rule, in the host's own colors; without any, no rule | The rule closed nothing | `test_help_and_about_http.py` |
+| The modules | A table: "Module Name", "Version", "Module Author", "Download Location"; "Core Distribution" to DragonPrime | The same table, each "Core Distribution" to the game's own modules | "See Their Source", once; a row for each module with its version, and its author's credit under it; "Download" where it has an address | Four columns do not fit a phone | `test_about_pages_http.py`, `test_help_and_about_http.py` |
+| A module that names no download | "Not publically released." | The same | Nothing | It says something about the module that its maker did not | `test_help_and_about_http.py` |
+| A module's download that begins with "http", "ftp" and no colon | A link to a page that is not there | The same | "Contact Admin for Release" | It is no address | `test_help_and_about_http.py` |
+| The settings | A form of tabs with each setting's admin name, and what the table held: nothing for one with no row | The same | Rows of a name and a value in plain words, what the game uses, numbers with commas; what only counts with fights or gifts on shows with them on | Jim's decision of 2026-12-22 | `test_help_and_about_http.py` |
+| "Player must have fewer than how many forest fights to earn interest?" | 4, though a player with 4 earns it | The same | "Most forest fights left that still earn interest", 4 | The name was off by one | `test_help_and_about_http.py` |
+| How long a game day lasts, and the next new day | Whole hours, "5 hours" for 4.8; "06:00:00 pm (03h 12m 05s)" | The same | "4 hours, 48 minutes"; "6:00 pm, in 3 hours, 12 minutes" | The same | `test_help_and_about_http.py` |
+| What modules add to the settings | Their form's rows, HTML in a name rendered | The same | Text, under their titles | The same | `test_help_and_about_http.py` |
+
+Gone, being said by what stands in its place: "Frequently Asked Questions (FAQ)", "Contents:", "New Player & FAQ", the three
+"Frequently Asked Questions on ...", "Return to Contents", "General Questions", "General questions", "General Questions with
+Spoilers", "Specific and Technical Questions", "Specific and technical questions", "Multi-Village Questions", "Questions about the
+multiple village system" and "Frequently Asked Questions on Multiple Villages" in the help; "About Legend of the Green Dragon",
+"Return to the news", "Login Page", "About LoGD", "Game Setup Info", "Module Info", "License Info", the heading "About Resurrection",
+"Module Name", "Version", "Module Author", "Download Location", "Core Distribution", "Not publically released.", "Settings for this
+game" and every setting's old name on About; and the lines the table quotes. No line of story, talk or joke is gone. New, through
+the translator: in `faq` "New Player Help", "How the Game Works", "How the Game Works, with Spoilers", "Technical Questions", the
+line about each topic, "Still stuck?", "Ask the staff.", "Help", "Back to the Game", "Home", "The Village Square", "Your First Day",
+"PvP (Player Versus Player)", "Ready to Take On the World!" (each of the four only where the old heading has no translation),
+"Travel and the Other Villages" and the lines of the table; in `module-cities` "Travel and the Other Villages" and "How to get about,
+and what it costs."; in `about` "About Resurrection", "Its Settings", "Its Modules", "License", "The Game", "About", "Daily News",
+"Home", the paragraph over the modules, "See Their Source", "Download: %s", the settings' headings and names as the page shows
+them, "Filtered", "Not Filtered", "about %s letters", "about 1 letter", "%s unread", "For good", "1 day", "%s days", "%s
+minutes", "Other Settings", "The Clock" and its five names, "%s, in %s" and "less than a minute".

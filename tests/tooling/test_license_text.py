@@ -5,7 +5,8 @@ information, and original text from the about page must be preserved, though the
 the authors' terms and README.txt their credits.
 
 Compared to the historical tag, the about page's files (about.php and every lib/about/*.php, one per op) must still
-hold every original copyright line and every sentence of the original displayed text. LICENSE.txt and README.txt must
+hold every original copyright line and every sentence of the original displayed text, but for the titles, ways, table
+headings and settings' names that REPLACED lists one by one with what holds each one's place. LICENSE.txt and README.txt must
 each be exactly its approved note (tests/tooling/license_notes.py; Jim, 2026-12-20, maintenance task 29), one blank line,
 then the tag's copy byte for byte, with nothing before, between or after. Added text passes; removed or altered original
 text fails.
@@ -27,21 +28,67 @@ BYTE_IDENTICAL = ('LICENSE.txt', 'README.txt')
 SHOWN = r'(?:output|output_notl|rawoutput|translate_inline|addnav|page_header)'
 STRING = r"""'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*\""""
 COPYRIGHT = re.compile(r'copyright|©|\(c\)', re.I)
-# The one original string the about page no longer holds, and what holds its place (maintenance task 27, Jim's decision
-# of 2026-12-19): the module list's "Core Distribution" link went to DragonPrime's downloads page, which is gone. Its
-# label and the rest of its markup stay 1.1.2's; its address is the game's own modules folder at the running version's
-# tag, or main for a -dev version (resurrection_modules_url(), lib/source_link.php).
-CORE_DISTRIBUTION = ('lib/about/about_listmodules.php', 'sentence',
-                     "<a href='http://dragonprime.net/index.php?module=Downloads;catd=4' target='_blank'>")
-CORE_DISTRIBUTION_NOW = [
-    "\t\trawoutput(\"<span class='rz-tap-wrap'>\");\n"
-    "\t\trawoutput(\"<a href='$coredistribution' target='_blank'>\");\n"
-    "\t\toutput(\"Core Distribution\");\n"
-    "\t\trawoutput(\"</a>\");\n"
-    "\t\trawoutput(\"</span>\");\n",
-    "$coredistribution = htmlspecialchars(resurrection_modules_url(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');",
-]
+# The original strings the about pages no longer hold, file by file in their order, and what holds each one's place. None is of
+# the authors' text or their explanation of the license, which stand string for string (test_about_pages_http.py): they are
+# the pages' titles and ways, the module list's table and the settings' names, which Jim's decision of 2026-12-22 replaced
+# (maintenance task 72; docs/CHANGES-FROM-1.1.2.md), and the module list's link to DragonPrime's downloads page, which is
+# gone (maintenance task 27, his decision of 2026-12-19).
+VIEW = 'lib/help_view.php'
+WAYS = {'About LoGD': ('about.php', 'resurrection_about_way("about.php", "About");'), 'about.php': ('about.php', 'resurrection_about_way("about.php", "About");'),
+        'Game Setup Info': (VIEW, "'about.php?op=setup' => 'Its Settings'"), 'about.php?op=setup': (VIEW, "'about.php?op=setup' => 'Its Settings'"),
+        'Module Info': (VIEW, "'about.php?op=listmodules' => 'Its Modules'"), 'about.php?op=listmodules': (VIEW, "'about.php?op=listmodules' => 'Its Modules'"),
+        'License Info': (VIEW, "'about.php?op=license' => 'License'"), 'about.php?op=license': (VIEW, "'about.php?op=license' => 'License'")}
+LIST = 'lib/about/about_listmodules.php'
+ROW, CATEGORY = (VIEW, "return '<li><b>'"), (LIST, '<h2 class=\'rz-wares-head\'>" . resurrection_help_plain((string)$row[\'category\'])')
+SOURCE = (LIST, 'resurrection_help_plain("See Their Source")')
+FIELD = {name: (VIEW, f"$row['{name}']") for name in ('formalname', 'version', 'moduleauthor')}
+DOWNLOAD = (VIEW, "resurrection_help_plain('Download')")
 
+
+def setting(name, words):
+    """A setting's row: the setting it reads and what it is called, both in the shared file."""
+    return VIEW, f"'{name}'", f"'{words}'" if "'" not in words else f'"{words}"'
+
+
+FOR_GOOD = (VIEW, "translate_inline('For good')")
+REPLACED = {
+    'about.php': [('About Legend of the Green Dragon', ('about.php', 'page_header("About Resurrection")')), ('Return to the news', ('about.php', '"Daily News"')),
+                  ('news.php', ('about.php', '"news.php", "Daily News"')), ('Login Page', ('about.php', '"home.php", "Home"')), ('index.php', ('about.php', '"home.php", "Home"'))],
+    'lib/about/about_default.php': [(old, WAYS[old]) for old in ('About LoGD', 'Game Setup Info', 'about.php?op=setup', 'Module Info', 'about.php?op=listmodules', 'License Info', 'about.php?op=license')],
+    'lib/about/about_license.php': [(old, WAYS[old]) for old in ('About LoGD', 'About LoGD', 'about.php', 'Game Setup Info', 'about.php?op=setup', 'Module Info', 'about.php?op=listmodules')],
+    LIST: [(old, WAYS[old]) for old in ('About LoGD', 'About LoGD', 'about.php', 'Game Setup Info', 'about.php?op=setup', 'License Info', 'about.php?op=license')] + [
+        ('Module Name', FIELD['formalname']), ('Version', FIELD['version']), ('Module Author', (LIST, 'credited under its name.')), ('Download Location', DOWNLOAD),
+        ("<table border='0' cellpadding='2' cellspacing='1' bgcolor='#999999'>", (LIST, "<ul class='rz-mods'>")),
+        ("<tr class='trhead'><td>$mname</td><td>$mver</td><td>$mauth</td><td>$mdown</td></tr>", ROW), ("<tr class='trlight'><td colspan='4' align='center'>", (LIST, 'rawoutput("<p>" . ')),
+        ('</td></tr>', (LIST, '"</p>")')), ("<tr class='trhead'><td colspan='4' align='left'>", CATEGORY), (':</td></tr>', CATEGORY), ("<tr class='", ROW), ('trlight', ROW), ('trdark', ROW),
+        ("<td valign='top'>", ROW), ('`&%s`0', FIELD['formalname']), ('formalname', FIELD['formalname']), ("<td valign='top'>", ROW), ('`^%s`0', FIELD['version']), ('version', FIELD['version']),
+        ("</td><td valign='top'>", ROW), ('`^%s`0', FIELD['moduleauthor']), ('moduleauthor', FIELD['moduleauthor']), ("</td><td nowrap valign='top'>", ROW),
+        ("<a href='http://dragonprime.net/index.php?module=Downloads;catd=4' target='_blank'>", (LIST, 'htmlspecialchars(resurrection_modules_url(), ENT_QUOTES | ENT_SUBSTITUTE, \'UTF-8\')')),
+        ('Core Distribution', SOURCE), ('`\\$Contact Admin for Release', (VIEW, "resurrection_help_plain('`$Contact Admin for Release')")), ("<a href='{$row['download']}' target='_blank'>", (VIEW, "$row['download']")),
+        ('Download', DOWNLOAD), ('`\\$Not publically released.`0', (VIEW, "$download !== '' && $download !== 'core_module'")), ('</td>', ROW), ('</tr>', ROW), ('</table>', (LIST, 'rawoutput("</ul>")'))],
+    'lib/about/about_setup.php': [(old + ',viewonly', setting(name, words)) for old, name, words in [
+        ('Enable Slay Other Players', 'pvp', 'Players can attack each other'), ('Player Fights per day', 'pvpday', 'Attacks a day'), ('Days that new players are safe from PvP', 'pvpimmunity', 'Days a new player is safe'),
+        ('Amount of experience when players become killable in PvP', 'pvpminexp', 'Experience that ends the safety'),
+        ('Clean user posts (filters bad language and splits words over 45 chars long)', 'soap', 'Rude words in talk'), ('Amount of gold to start a new character with', 'newplayerstartgold', 'Gold to start with'),
+        ('Player must have fewer than how many forest fights to earn interest?', 'fightsforinterest', 'Most forest fights left that still earn interest'), ('Max Interest Rate (%)', 'maxinterest', 'Highest interest'),
+        ('Min Interest Rate (%)', 'mininterest', 'Lowest interest'), ('Game days per calendar day', 'daysperday', 'Game days in a real day'), ('Extra daily uses in specialty area', 'specialtybonus', 'Extra uses of your specialty a day'),
+        ('Max amount player can borrow per level', 'borrowperlevel', 'Gold you can borrow, for each level'), ('Are players allowed to transfer gold', 'allowgoldtransfer', 'Players can send gold'),
+        ('Max amount player can transfer per level of recipient (if transfers are enabled)', 'transferperlevel', 'Most in one gift, for each level of who gets it'),
+        ('Minimum level a player has to be before they can transfer gold (if transfers are enabled)', 'mintransferlev', 'Level to send gold from'),
+        ('Total transfers a player can receive in one play day (if transfers are enabled)', 'transferreceive', 'Gifts a player can get a day'),
+        ('Max amount total a player can transfer to others per level (if transfers are enabled)', 'maxtransferout', 'Most you can send a day, for each of your levels'), ('Forest Fights per day', 'turns', 'Forest fights a day'),
+        ('Forest Creatures always drop at least 1/4 of possible gold', 'dropmingold', 'Creatures always drop at least a quarter of their gold'), ('Message size limit per message', 'mailsizelimit', 'Longest letter'),
+        ('Limit # of messages in inbox', 'inboxlimit', 'Letters that fill a mailbox'), ('Automatically delete old messages after (days)', 'oldmail', 'Days a letter is kept')]]
+    + [('Days to keep comments and news?', setting('expirecontent', 'Talk and news')), ('(0 for infinite),viewonly', FOR_GOOD),
+       ('Days to keep accounts that were never logged in to?', setting('expiretrashacct', 'A character nobody ever played')), ('(0 for infinite),viewonly', FOR_GOOD),
+       ('Days to keep level 1 accounts with no dragon kills?', setting('expirenewacct', 'A character at level 1 with no dragon kills')), ('(0 for infinite),viewonly', FOR_GOOD),
+       ('Days to keep all other accounts?', setting('expireoldacct', 'Any other character nobody plays')), ('(0 for infinite),viewonly', FOR_GOOD),
+       ('Seconds of inactivity before auto-logoff,viewonly', setting('LOGINTIMEOUT', "Time until you're logged out")), ('Day Duration,viewonly', (VIEW, "'How long a game day lasts'")),
+       ('Current game time,viewonly', (VIEW, "'The time in the game'")), ('Current Server Time,viewonly', (VIEW, '"The server\'s time"')), ('Last new day,viewonly', (VIEW, "'The last new day'")),
+       ('Next new day,viewonly', (VIEW, "'The next new day'"))]
+    + [(old, WAYS[old]) for old in ('About LoGD', 'About LoGD', 'about.php', 'Module Info', 'about.php?op=listmodules', 'License Info', 'about.php?op=license')]
+    + [('`@<h3>Settings for this game</h3>`n`n', ('about.php', 'page_header("Its Settings")'))],
+}
 
 def historical(path):
     return subprocess.run(['git', '-C', str(ROOT), 'show', f'{TAG}:{path}'], capture_output=True, check=True).stdout
@@ -126,12 +173,11 @@ class LicenseTextTests(unittest.TestCase):
                 self.assertTrue((ROOT / path).is_file(), path + ' was removed')
                 original = historical(path).decode('utf-8')
                 current = (ROOT / path).read_text(encoding='utf-8')
-                replaced = [(kind, text) for name, kind, text in [CORE_DISTRIBUTION] if name == path]
-                self.assertEqual(replaced, missing(original, current), path)
-                for _, text in replaced:
-                    self.assertIn(text, original)
-                    for markup in CORE_DISTRIBUTION_NOW:
-                        self.assertIn(markup, current)
+                self.assertEqual([('sentence', old) for old, _ in REPLACED[path]], missing(original, current), path)
+                for old, (holder, *now) in REPLACED[path]:
+                    self.assertIn(old, original)
+                    for text in now:
+                        self.assertIn(text, (ROOT / holder).read_text(encoding='utf-8'), old)
                 checked += len(copyright_lines(original)) + sum(len(sentences(text)) for text in shown_strings(original))
         # The comparison is not vacuous: the 1.1.2 files hold this many copyright lines and shown sentences.
         self.assertGreater(checked, 100)

@@ -152,7 +152,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     check(`${name}: at most one gold button, no menu, no scene`, await rowan.evaluate(() => [document.querySelectorAll('.rz-content .rz-button-primary').length <= 1, document.querySelectorAll('.rz-nav, .rz-scene, .rz-map').length]), [true, 0]);
   }
 
-  // The other papers have their own words and layout, which tasks 71 and 72 draw: here, the frame holds them.
+  // The other papers have their own words and layout, which tasks 71 and 72 drew: here, the frame holds them. A part of the help leads back to the help.
   await set(rowan, ...calm, ["DELETE FROM motd WHERE motditem=900", []], ["INSERT INTO motd (motditem,motdtitle,motdbody,motddate,motdtype,motdauthor) VALUES (900,'A word','The gates close at dusk.',NOW(),0,1)", []]);
   for (const address of ['motd.php', 'petition.php', 'petition.php?op=faq', 'petition.php?op=faq1', 'petition.php?op=faq2', 'petition.php?op=faq3', 'petition.php?op=primer']) {
     await rowan.goto(base + address);
@@ -163,7 +163,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
       await picture(rowan, `${address.replace(/\W+/g, '-')}-${width}`);
     }
     check(`${address}: nothing sideways at eleven sizes`, found, []);
-    check(`${address}: the way back`, await rowan.locator('.rz-main .rz-wayout').getAttribute('aria-label'), 'Back to the Game');
+    check(`${address}: the way back`, await rowan.locator('.rz-main .rz-wayout').getAttribute('aria-label'), /op=(faq[123]|primer)$/.test(address) ? 'Help' : 'Back to the Game');
   }
   await rowan.setViewportSize({ width: 1280, height: 650 });
 

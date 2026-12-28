@@ -31,9 +31,12 @@ FIXTURE = 'resurrectionpapersfixture'
 BOARD = 'runmodule.php?module=criersboard'
 HELP = 'runmodule.php?module=cities&op=faq'
 PAPERS = {'mail.php': 'Your Mail', 'mail.php?op=address': 'Write a Letter', 'mail.php?op=pick': 'Pick Letters to Delete', 'motd.php': 'Message of the Day', 'petition.php': 'Ask for Help',
-          'petition.php?op=faq': 'Frequently Asked Questions (FAQ)', 'petition.php?op=faq1': 'General Questions', 'petition.php?op=faq2': 'General Questions with Spoilers',
-          'petition.php?op=faq3': 'Specific and Technical Questions', 'petition.php?op=primer': 'New Player Primer', HELP: 'Multi-Village Questions'}
+          'petition.php?op=faq': 'New Player Help', 'petition.php?op=faq1': 'How the Game Works', 'petition.php?op=faq2': 'How the Game Works, with Spoilers',
+          'petition.php?op=faq3': 'Technical Questions', 'petition.php?op=primer': 'New Player Primer', HELP: 'Travel and the Other Villages'}
 BACK = ('Back to the Game', 'badnav.php')
+# A part of the help leads back to the help since maintenance task 72.
+PARTS = [address for address in PAPERS if address == HELP or address.startswith('petition.php?op=') and address != 'petition.php?op=faq']
+TO_HELP = ('Help', 'petition.php?op=faq')
 YOURS = ('Your Mail', 'mail.php')
 NOTE = 'A secret was shown here once. It is not kept, so it cannot be shown again.'
 MARK = re.compile(r'<!--rz-kept-mark:([a-z]+):([A-Za-z0-9+/=]*)-->')
@@ -567,7 +570,7 @@ class PapersHttpTests(unittest.TestCase):
         for address, title in PAPERS.items():
             with self.subTest(address):
                 body = self.open(client, address, title)
-                self.assertEqual(YOURS if 'op=' in address and address.startswith('mail') else BACK, wayout(body))
+                self.assertEqual(YOURS if 'op=' in address and address.startswith('mail') else TO_HELP if address in PARTS else BACK, wayout(body))
                 self.assertIn('class="rz-character"', body)
                 self.assertIn('PapersFrame', body[body.index('class="rz-character"'):])
                 # No menu, whatever a hook adds; no picture; no statistics' line; and the hooks of both frames ran.
@@ -583,7 +586,7 @@ class PapersHttpTests(unittest.TestCase):
         visitor = Client(self.port)
         for address, title in PAPERS.items():
             if not address.startswith('mail'):
-                self.assertEqual(('Home', 'home.php'), wayout(self.open(visitor, address, title)), address)
+                self.assertEqual(TO_HELP if address in PARTS else ('Home', 'home.php'), wayout(self.open(visitor, address, title)), address)
         body = self.page(visitor.request('mail.php'), 403, 'Ye Olde Poste Office')
         self.assertIn("You're signed out. Log in to read your mail.", said(body))
         self.assertEqual([], [cookie.name for cookie in visitor.jar if cookie.name == 'PHPSESSID'])
@@ -630,7 +633,7 @@ class PapersHttpTests(unittest.TestCase):
             for address, title in {**PAPERS, f'mail.php?op=read&id={number}': "A subject of one's own", 'mail.php?op=write&to=PapersOlder': 'Write a Letter'}.items():
                 body = self.open(client, address, title)
                 # Its menu has the way out, where it has no place for one beside the title.
-                self.assertIn('Back to the Game' if not (address.startswith('mail') and 'op=' in address) else 'Your Mail', said(body) + words(body), address)
+                self.assertIn('href="petition.php?op=faq"' if address in PARTS else 'Back to the Game' if not (address.startswith('mail') and 'op=' in address) else 'Your Mail', body + said(body) + words(body), address)
             fields = self.write(client, 'mail.php?op=write&to=PapersOlder', subject='Hi', body='x' * 1025)
             self.assertIn('1 letter too long', why(self.page(self.send(client, fields), 409, 'Write a Letter')))
         # A template the game refuses: the safe frame, whole, with the credits; the refusal is logged, and nothing else is.
@@ -646,7 +649,7 @@ class PapersHttpTests(unittest.TestCase):
                 self.assertIn('Game Design and Code: Copyright &copy; 2002-2005', body)
                 self.assertIn('Jim Lunsford</a>', body)
                 self.assertIn('</footer>', body)
-                self.assertIn('Back to the Game' if not (address.startswith('mail') and 'op=' in address) else 'Your Mail', words(body), address)
+                self.assertIn('href="petition.php?op=faq"' if address in PARTS else 'Back to the Game' if not (address.startswith('mail') and 'op=' in address) else 'Your Mail', body + words(body), address)
             self.assertEqual(bare(village), bare(self.back(client)))
             fields = self.write(client, 'mail.php?op=write&to=PapersSafe', subject='Hi', body='There.')
             self.sent(client, fields)

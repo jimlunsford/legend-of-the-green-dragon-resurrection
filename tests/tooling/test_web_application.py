@@ -1905,7 +1905,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
     def test_s5_labels_and_tap_targets_render_http(self):
         # Phase 6 task 8 (S5; PHASE6-RC-READINESS-20261106.md, 6.5 and 6.6), as each page renders: every control a player
         # fills in has a label; every radio button and checkbox sits inside its label (the stylesheet's 44px tap target);
-        # the write-mail icon links carry rz-tap and the module list's links sit in an rz-tap-wrap span; each affordable
+        # the write-mail icon links and the module list's carry a class that makes them 44px; each affordable
         # shop item has a button in its row. The sizes themselves are measured in a browser
         # (docs/history/phase-6/PHASE6-TASK8-20261112.md); test_ui_forms.StylesheetTest.test_tap_targets holds the rules.
         class Content(HTMLParser):
@@ -1921,7 +1921,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     if kind not in ('hidden','submit','button','reset','image'):
                         self.controls.append({'tag':tag,'type':kind,'name':a.get('name'),'id':a.get('id'),'inside':self.labels>0})
                 elif tag=='span': self.spans.append('rz-tap-wrap' in (a.get('class') or '').split())
-                # A link inside an rz-tap-wrap span (the module list, whose markup stays 1.1.2's) counts as rz-tap.
+                # A link inside an rz-tap-wrap span counts as rz-tap.
                 elif tag=='a': self.links.append((a.get('href') or '',(a.get('class') or '')+(' rz-tap' if any(self.spans) else '')))
                 elif tag=='button': self.buttons.append(a.get('class') or '')
             def handle_endtag(self,tag):
@@ -1970,8 +1970,8 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                 with self.subTest(url=url): self.assertTrue(any(c['type']==kind for c in pages[url].controls),url)
                 labelled(pages[url],url,choices_only=True)
             # The small links (6.6): what writes to a player, the module list's links. The module list's paragraph above the
-            # table (maintenance task 27) is running text: its two links sit in its sentences, as the about page's do
-            # (tests/browser/tap_targets.py, EXEMPT), and are the only links it holds.
+            # list (maintenance task 27) is running text: its two links sit in its sentences, as the about page's do.
+            # Since maintenance task 72 the list has one link of its own to the shipped modules' source, a marked one.
             running={'about.php?op=listmodules':['https://phoenix233.com','https://jimlunsford.com']}
             for url,prefix in [('list.php?page=1','mail.php?op=write'),('bio.php?char=FixtureAdmin','mail.php?op=write'),('about.php?op=listmodules','http')]:
                 links=[(href,cls) for href,cls in pages[url].links if href.startswith(prefix) and href not in running.get(url,[])]
@@ -10817,10 +10817,12 @@ function MODULE_run() {
                 status,path,page=b.get(link[0]) if n<3 else quoting(link[0]); self.assertEqual(200,status,page[:1500]); plain(page)
                 if n==1:
                     shown=self._shown(page)
-                    for line in ['3. How do I increase my level? Ask nicely.',"No, asking won't do it - you increase your experience by fighting creatures in the forest.",
-                                 'There is no shortcut: every level is earned in the forest.','5. I used up all my turns. How do I get more? Wish really hard.',
-                                 "No, that won't work either.","8. Something's gone wrong!!! How do I let you know? Shout really loudly. Better yet, send a petition."]:
+                    for line in ['How do I increase my level? Ask nicely.',"No, asking won't do it - you increase your experience by fighting creatures in the forest.",
+                                 'There is no shortcut: every level is earned in the forest.','I used up all my turns. How do I get more? Wish really hard.',
+                                 "No, that won't work either.","Something's gone wrong!!! How do I let you know? Shout really loudly. Better yet, send a petition."]:
                         self.assertIn(line,shown)
+                    # The questions' numbers went with maintenance task 72.
+                    self.assertNotRegex(shown,r'\b[0-9]+\. (?:How|I used|Something)')
             # The staff page, from the Grotto.
             status,path,village=b.get('village.php'); self.assertEqual((200,'village.php'),(status,path),village[:1500])
             status,path,grotto=b.follow(village,'superuser.php'); self.assertEqual(200,status,grotto[:1500])
@@ -14443,8 +14445,9 @@ function MODULE_run() {
             status,body=call('runmodule.php?module=cities&op=faq'); self.assertEqual(200,status); shown=text(body)
             self.assertNotIn('rz-scene-img',body)
             self.assertIn("c) Are you sure you didn't just see that feature in a dream?",shown)
-            self.assertIn("5. I've used up my free travels and forest fights. How do I travel now?",shown)
-            for gone in ['LoGD Net','pay for more travels','d) Are you sure']: self.assertNotIn(gone,shown)
+            self.assertIn("I've used up my free travels and forest fights. How do I travel now?",shown)
+            for gone in ['LoGD Net','pay for more travels','d) Are you sure',"5. I've used",'navigation bar']: self.assertNotIn(gone,shown)
+            self.assertIn("Or press Travel on the village's map.",shown)
         finally:
             self.query('UPDATE accounts SET '+','.join('`'+k+'`=?' for k in prior if k!='acctid')+' WHERE acctid=?',[*[v for k,v in prior.items() if k!='acctid'],player])
             self.query('DELETE FROM module_settings WHERE modulename=?',['cities'])

@@ -2107,8 +2107,8 @@ attribution line are as before: a template without `{copyright}` is still refuse
 ### Papers (Maintenance task 70)
 
 Approved by Jim on 2026-12-22. The mail, the Message of the day, the petition, the help with its parts, the primer and
-Multiple Cities' "Multi-Village Questions", with their refusals and the questions they ask, are **pages of the game** in
-its own frame (`paper_header()` and `paper_footer()`, `lib/pageparts.php`; before: windows, or tabs of their own, in the
+Multiple Cities' part of it ("Travel and the Other Villages" since maintenance task 72, before "Multi-Village Questions"), with
+their refusals and the questions they ask, are **pages of the game** in its own frame (`paper_header()` and `paper_footer()`, `lib/pageparts.php`; before: windows, or tabs of their own, in the
 windows' frame).
 
 - **The frame** is a player's page's, or a visitor's, as it is: the header, the panel, the strip, the phone's header and
@@ -2126,7 +2126,7 @@ windows' frame).
   count of new replies) is opened again by its own address where its kept copy would lack the part, once, when it was the
   answer to a GET (before: "A secret was shown here once" stood in its place).
 - The Message of the Day and asking for help have sections of their own since maintenance task 71 (below; before: "as they were");
-  the help is as it was.
+  the help since task 72 (below; before: "as it was").
 
 ### Your mail (Maintenance task 70)
 
@@ -2597,7 +2597,50 @@ titled "Ask for Help"; the header's "Petition for Help" keeps its words.
   that is too old: the small page with the words to copy.
 - **A reported letter** stands quoted over the box as a reported notice does (`.rz-reported`): its subject, who wrote it and
   when, its words. The way out is "Your Mail" until it is sent.
-- The help's own pages are plain readable text.
+- The help's own pages have a section of their own since maintenance task 72 (before: "plain readable text").
+
+### The help (Maintenance task 72)
+
+Approved by Jim on 2026-12-22 (`lib/petition/petition_faq.php`, its three question files and `petition_primer.php`,
+`cities_faq()`, `lib/help_view.php`; before: "Frequently Asked Questions (FAQ)" and its parts, 1.1.2's colored lines between two
+rules with "Return to Contents" over and under them). Papers, with no picture. Every word is 1.1.2's but for the lines named in
+`CHANGES-FROM-1.1.2.md`; the strings keep their codes and their numbers for a host's translation, and lose both when shown.
+
+- **"New Player Help"** begins with its topics (`ul.rz-topics`; before: the story first, then "Contents:" with bullets). A topic is
+  a row that is one link, 14px over and under, a 1px `--border` rule over each and under the last: the title in `--accent`, 18px
+  bold, over a line in `--muted`, 15px. Multiple Cities' is the fifth. What a host's module prints stands under them. Then "Still
+  stuck? Ask the staff.", then the story in paragraphs, its signature in two lines.
+- **"New Player Primer"** has a quiet link to each of its parts, two in a row at every width (`.rz-parts`, 44px or more), then
+  the parts under headings of 22px in title case (before: yellow lines). At its foot "Help" and "Back to the Game", or "Home".
+- **The questions** ("How the Game Works", "How the Game Works, with Spoilers", "Technical Questions", "Travel and the Other
+  Villages"): each is a `details.rz-fold`, its line 18px bold and 56px tall or more, with a caret in `--muted` at its end and a
+  1px `--border` rule over it; the answer opens under it with no script (before: all of them one long text, numbered). The first
+  of "How the Game Works" stands open.
+- **The text** is a story's (`.rz-tale`): `--text`, 18px, at most 68 letters a line. The way out of each part is "Help" (before:
+  "Back to the Game" beside the title).
+
+### About (Maintenance task 72)
+
+Approved by Jim on 2026-12-22 (`about.php`, `lib/about/`; before: "About Legend of the Green Dragon" with the fallback picture and
+a menu of "About LoGD", "Game Setup Info", "Module Info", "License Info" and "Return to the news" or "Login Page"). Pages of the
+game's own frame, with no picture and no menu but for a link a module adds.
+
+- **"About Resurrection"**: four choices in a row, as the board's tabs are (`.rz-boardtabs`, the open one in `--accent`), "The Game",
+  "Its Settings", "Its Modules" and "License"; two in a row at 360px and below. Then what the game is now, without a heading of its own
+  (before: "About Resurrection" again), "Who Made Resurrection" and "The Original Game, in Its Authors' Words". The way out is
+  "Daily News", or "Home"; on the other three pages "About".
+- **The authors' text** (`.rz-about-authors`) is in `--text`: its code and its markup are 1.1.2's, colors too, and the stylesheet
+  leaves them out (before: greens). The server's own words stand under a rule in the host's colors, and without any there is no
+  rule (before: a rule with nothing under it).
+- **"Its Modules"**: Jim's paragraph, "See Their Source", one link (before: "Core Distribution" on each row), then a heading for each
+  category and a row for each module (`ul.rz-mods`, a 1px `--border` rule over each; before: 1.1.2's table of four columns): its
+  name, 16px, its version in `--muted`, "Download" or "Contact Admin for Release" at the end, and the author's credit under them in
+  `--muted`, 15px.
+- **"Its Settings"**: headings with rows of a name and its value, the value bold at the right (`dl.rz-vals`; before: a form of tabs
+  that nobody could change). It shows what the game uses, also for a setting with no stored row; what modules add as text; and
+  "The Clock" last.
+- **A link in running text**, here and in the help, reaches 13px over and under its line on a phone, so that it is 44px tall
+  where it stands and the line does not move (before: an exemption of the tap targets' check).
 
 ### The translator tool
 
@@ -2913,13 +2956,8 @@ Colors that are also UI tokens are named; transparency comes from `opacity` and 
   checkbox and radio on every page is at least 44 x 44 px, a checkbox or radio by its label; the rules sit in
   `assets/ui/resurrection.css` under `--breakpoint-phone` only, so the desktop does not change. The one exemption is
   running text: a link inside a sentence of game prose, where a 44 px box would break the sentence. A link alone in a
-  table cell or a nav row is never running text. The exemptions, each named in `tests/browser/tap_targets.py`:
-  - `about.php`: the links inside its 1.1.2 paragraphs ("by Seth Able Robinson", "under a Creative Commons License",
-    "at DragonPrime"), whose markup stays 1.1.2's byte for byte;
-  - `about.php`: the links inside its own sentences since maintenance task 22: on the About page the game's source, Free
-    Country, Bonumark Stream, Only Empowerment, Proof, phoenix233.com and jimlunsford.com (maintenance task 27), on the
-    License page "LICENSE.txt, NOTICE and assets/LICENSE", and on the Module Info page "Phoenix 2:33 LLC" and "Jim
-    Lunsford" (maintenance task 27);
+  table cell or a nav row is never running text. The exemption, named in `tests/browser/tap_targets.py` (before maintenance
+  task 72 also the links inside `about.php`'s paragraphs, the authors' and its own, which are 44px tall now):
   - `viewpetition.php`: an address inside the petition's own text, which the page turns into a mailto link where it
     stands.
 

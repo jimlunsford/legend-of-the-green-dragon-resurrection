@@ -660,6 +660,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   petition: every line of news before and after, the news' ends, each refusal of a petition and a vote, what is stored, each
   address of a form opened without one, every line that moved or changed, the numbers of the first screen, and the tests
   (2026-12-27).
+- [MAINT72-20261227.md](history/maintenance/MAINT72-20261227.md): maintenance task 72, help and About: every sentence of the help
+  that changed and what else in it the game no longer does, each setting's name with what the game does with it, the modules'
+  credits and addresses, every line that moved or changed, the numbers of the first screen, and the tests (2026-12-27).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

@@ -116,6 +116,9 @@ supported bundled scope:
 - **The FAQ.** 1.0's text without answer 4's c) and question 6, re-lettered and renumbered (Jim's decision of
   2026-12-20): `testCitiesFaqDropsOnlyTheLinesForSurfacesThisGameLacks` and the HTTP test above. A page of the game, in its
   frame, since maintenance task 70 (a window until then): `test_papers_http.py::test_every_paper_is_in_the_games_frame`.
+  Since maintenance task 72 it is "Travel and the Other Villages", a topic of the help that `faq-toc` gives back rather than
+  prints; its questions open on the page without their numbers, and "Or press Travel on the village's map." names the map:
+  `test_help_and_about_http.py::test_every_string_of_the_old_help_is_there_in_order`.
 - **The uninstall.** Everyone not in the inn goes to the capital, with bound values, the signed-in staff member too;
   the uninstall question names the step and its count: `testCitiesUninstallMovesEveryoneButTheInnToTheCapital`.
 - Since maintenance task 44 its travel page and a refusal to set out show the travel scene (and, until maintenance task

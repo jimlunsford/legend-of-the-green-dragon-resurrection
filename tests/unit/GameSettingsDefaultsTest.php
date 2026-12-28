@@ -21,7 +21,6 @@ final class GameSettingsDefaultsTest extends TestCase
      */
     private const array DISAGREE = [
         'gameadminemail' => ['postmaster@localhost'],
-        'daysperday' => ['2'],
         'allowclans' => ['0'],
         'barkeep' => ['`)Cedrik'],
         'serverlanguages' => ['en,English,de,Deutsch,fr,Français,dk,Danish,es,Español,it,Italian'],

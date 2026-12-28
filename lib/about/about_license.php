@@ -13,10 +13,6 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * @subpackage Library
  * @license http://creativecommons.org/licenses/by-nc-sa/2.0/legalcode
  */
-addnav("About LoGD");
-addnav("About LoGD","about.php");
-addnav("Game Setup Info","about.php?op=setup");
-addnav("Module Info","about.php?op=listmodules");
 /*
  * Maintenance task 22 (docs/history/maintenance/MAINT22-20261204.md; Jim's decision of 2026-12-04): the licenses as they stand today come
  * first, in plain words, with the license files linked at the tag this version was cut from (resurrection_doc_url(),
@@ -44,6 +40,8 @@ rawoutput("</p><p>");
 output("This page is a summary, not legal advice: the license texts are what apply.");
 rawoutput("</p></section>");
 rawoutput("<h2 class='rz-about-original'>" . htmlspecialchars(translate_inline("The 1.1.2 Authors' Explanation"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h2>");
+// Its colors go by the page's style (maintenance task 72); about.php ends this part, so that the text below stays as it was.
+resurrection_about_part("1");
 output("`@MightyE tells you, \"`2We're going to take a few moments to try and explain this new license and the reasons behind it in plain English.");
 output("The legalese for the license can be found online at <a href='http://creativecommons.org/licenses/by-nc-sa/2.0/legalcode' target='_blank'>http://creativecommons.org/licenses/by-nc-sa/2.0/legalcode</a> and should be read and understood in detail before you use this code.`@\"`n`n", true);
 output("`@\"`2This new license was chosen because of a failing with the GPL.");

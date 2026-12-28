@@ -27,12 +27,10 @@ SKIPPED = ('vendor', 'tests', '.git')
 
 # Each place inline presentation may stay, with why. (file, text on the line, reason)
 ALLOWED = [
-    ('lib/about/about_listmodules.php', "bgcolor='#999999'",
-     "the about page's 1.1.2 strings stay verbatim (\"original text from the about page must be preserved\", "
-     "test_license_text.py); the stylesheet draws its grid as rz-grid's (table[bgcolor='#999999'])"),
     ('lib/installer/installer_sqlstatements.php', "'Gypsy Bandit'",
      "data: the Gypsy Bandit's stored creature script, which CreatureAi::supported() recognizes by its SHA-256; the "
      "pickpocket's output is printed by lib/extended-battle.php, which uses classes"),
+    # The about page's module list was 1.1.2's table until maintenance task 72.
     # The safe frame's bar parts drew their fill width inline until Phase 6 task 3; they use rz-fill-N classes now.
 ]
 
@@ -56,11 +54,13 @@ S5_LABELLED = ['list.php', 'modules/cedrikspotions.php', 'modules/dag/run.php', 
 # Since maintenance task 50 sign-up's Female and Male are in the template's signuppick part.
 S5_CHOICES = ['templates/resurrection.htm', 'src/Ui/SafeFrame.php', 'modules/cedrikspotions.php', 'modules/dag/misc_functions.php', 'companions.php', 'modules.php']
 # The small links that are 44px tap targets: the envelope that writes to a player (maintenance task 57: in the row of every list
-# of players, and a button on a player's page; until then an icon with the class rz-tap on both), and the module list's links,
-# each inside an rz-tap-wrap span because the about pages keep 1.1.2's markup (test_license_text.py). File => (links, how).
-S5_TAP_LINKS = {'lib/player_row.php': (1, 'envelope'), 'bio.php': (1, 'button'), 'lib/about/about_listmodules.php': (2, 'wrap')}
+# of players, and a button on a player's page; until then an icon with the class rz-tap on both), and the module list's links:
+# the one to the modules' source, and each "Download" on a module's row, with the class rz-tap (maintenance task 72; until then
+# each in an rz-tap-wrap span of 1.1.2's table). File => (links, how).
+S5_TAP_LINKS = {'lib/player_row.php': (1, 'envelope'), 'bio.php': (1, 'button'), 'lib/about/about_listmodules.php': (1, 'tap'),
+                'lib/help_view.php': (1, 'tap')}
 # The lines of running text among them, whose links sit in a sentence (each file => the line's start).
-S5_RUNNING_TEXT = {'lib/about/about_listmodules.php': 'output("Each module is its author\'s work, credited in the Module'}
+S5_RUNNING_TEXT = {'lib/about/about_listmodules.php': 'output("Each module is its author\'s work, credited under'}
 
 
 def sources():
@@ -185,7 +185,7 @@ class LabelTest(unittest.TestCase):
 
     def test_the_s5_small_links_are_tap_targets(self):
         # Phase 6 task 8 (S5, 6.6): the links that write to a player are the row's envelope and a button, and the module list's
-        # links sit inside an rz-tap-wrap span; the stylesheet makes each 44px each way (StylesheetTest.test_tap_targets).
+        # links carry rz-tap; the stylesheet makes each 44px each way (StylesheetTest.test_tap_targets).
         envelope = re.search(r'(?m)^\.rz-content a\.rz-who-mail \{([^}]*)\}', CSS.read_text()).group(1)
         self.assertIn('width: var(--touch-target); height: var(--touch-target);', envelope)
         self.assertNotIn('mail.php?op=write', (ROOT / 'list.php').read_text())
@@ -193,9 +193,9 @@ class LabelTest(unittest.TestCase):
             with self.subTest(rel):
                 lines = (ROOT / rel).read_text().splitlines()
                 # The module list's paragraph above the table (maintenance task 27) is running text, its two links in its
-                # sentences (tests/browser/tap_targets.py, EXEMPT); "Core Distribution" links $coredistribution since.
+                # sentences, 44px tall on a phone (test_a_link_in_the_helps_and_abouts_text_is_a_tap_target).
                 at = [n for n, line in enumerate(lines)
-                      if re.search(r"""<a (?:class="[^"]*" )?href=(?:\\?["'])(?:mail\.php\?op=write|http|\{\$row\['download'\]\}|\$coredistribution)""", line)
+                      if re.search(r"""<a (?:class=["'][^"']*["'] )?href=(?:\\?["'])(?:mail\.php\?op=write|http|" \. htmlspecialchars\(resurrection_modules_url\(\)|" \. htmlspecialchars\(\$download)""", line)
                       and not line.strip().startswith(S5_RUNNING_TEXT.get(rel, '\0'))]
                 self.assertEqual(count, len(at), rel)
                 for n in at:
@@ -204,9 +204,7 @@ class LabelTest(unittest.TestCase):
                     elif how == 'button':
                         self.assertIn('class=\'".resurrection_button_class(true)."\'', lines[n], rel)
                     else:
-                        self.assertEqual('rawoutput("<span class=\'rz-tap-wrap\'>");', lines[n - 1].strip(), rel)
-                        self.assertEqual('rawoutput("</a>");', lines[n + 2].strip(), rel)
-                        self.assertEqual('rawoutput("</span>");', lines[n + 3].strip(), rel)
+                        self.assertIn("<a class='rz-tap' href='", lines[n], rel)
 
     def test_previewfield_inputs_are_labelled_where_they_are_used(self):
         # lib/forms.php's previewfield() prints input$name; each caller labels it.
@@ -461,11 +459,11 @@ class PhoneTablesTest(unittest.TestCase):
             self.assertNotIn('<table', source, path)
         self.assertIn('grid-template-columns: minmax(0, 1fr);', self.phone_rule('.rz-people'))
         self.assertIn('.rz-people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));', self.outside)
-        # The about page's module list: an rz-fit box around the table, whose own markup stays 1.1.2's.
-        about = (ROOT / 'lib' / 'about' / 'about_listmodules.php').read_text()
-        table = 'rawoutput("<table border=\'0\' cellpadding=\'2\' cellspacing=\'1\' bgcolor=\'#999999\'>",true);'
-        self.assertIn('rawoutput("<div class=\'rz-fit\'>");\n' + table, about)
-        self.assertIn('rawoutput("</table>");\nrawoutput("</div>");\n?>', about)
+        # The about page's module list and its settings are rows, whose names break anywhere (maintenance task 72; a table until then).
+        for path in ('lib/about/about_listmodules.php', 'lib/about/about_setup.php', 'lib/help_view.php'):
+            self.assertNotIn('<table', (ROOT / path).read_text(), path)
+        for start in ('.rz-mods > li > b {', '.rz-mods > li > small {', '.rz-vals dt {', '.rz-vals dd {'):
+            self.assertRegex(self.outside, re.escape(start) + r'[^}]*overflow-wrap: anywhere;')
         rule = self.phone_rule('.rz-content table.rz-fit, .rz-content .rz-fit > table')
         for value in ('display: table;', 'max-width: none;', 'overflow: visible;'):
             self.assertIn(value, rule, value)
@@ -553,16 +551,21 @@ class PhoneTablesTest(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('tap_targets', ROOT / 'tests' / 'browser' / 'tap_targets.py')
         check = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(check)
-        # The petition's sentence went with maintenance task 71, whose links are 44px tall.
-        self.assertEqual(['about.php', 'about.php', 'viewpetition.php'], [page for page, _, _, _ in check.EXEMPT])
+        # The petition's sentence went with maintenance task 71 and About's with task 72, whose links are 44px tall.
+        self.assertEqual(['viewpetition.php'], [page for page, _, _, _ in check.EXEMPT])
         self.assertTrue(all(len(reason) > 40 for _, _, _, reason in check.EXEMPT))
         self.assertEqual(44, check.TOUCH)
         design = (ROOT / 'docs' / 'UI-DESIGN-SPEC.md').read_text()
         self.assertIn('**Tap targets (Phase 6 task 19, N3 and N8 site-wide).**', design)
-        for page in ('`about.php`: the links inside its 1.1.2 paragraphs', '`about.php`: the links inside its own sentences since maintenance task 22',
-                     '`viewpetition.php`: an address'):
-            self.assertIn(page, design, page)
+        self.assertIn('`viewpetition.php`: an address', design)
         self.assertIn('`python3 tests/browser/tap_targets.py`', design)
+
+    def test_a_link_in_the_helps_and_abouts_text_is_a_tap_target(self):
+        """Maintenance task 72: a link in running text of the help or of About reaches 13px over and under its line on a phone,
+        which with the line of 18px or more is 44px, and the line does not move; until then About's were exempt."""
+        rule = self.phone_rule('.rz-askstaff > a, .rz-about-section a, .rz-about-authors a, .rz-about-host a, .rz-about-credit a')
+        self.assertIn('padding: 13px 3px;', rule)
+        self.assertIn('padding: 13px;', self.phone_rule('.rz-mods > li > small a'))
 
     def test_desktop_is_unchanged(self):
         for name in ('rz-stack', 'rz-fit'):

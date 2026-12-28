@@ -359,6 +359,36 @@ function mymodule_run(){
 "Carrier pigeons"))`). Since maintenance task 70 it runs on Your Mail, and what you add stands at that page's foot as a
 quiet link (before: a tab on every page of the mail). The page it leads to must override forced navigation.
 
+### The help and About
+
+Since maintenance task 72 (`lib/help_view.php`):
+
+- **The help's three hooks**, `faq-pretoc`, `faq-toc` and `faq-posttoc`, run in that order as they did, on "New Player Help".
+  What you print in any of them stands under the game's topics, in one place, with its own colors and lines (before: over them,
+  under them and at the end). `faq-toc` also gets a list to add a topic to, a row like the game's own: the address, the title
+  and what it is about, already translated. The address must be a paper's, as above.
+
+```php
+<?php
+function mymodule_help($args){
+	$args['topics'][] = array("runmodule.php?module=mymodule&op=rules", translate_inline("The Lantern Fair"), translate_inline("What to bring, and what to bring back."));
+	return $args;
+}
+```
+
+- **`showsettings`** gets and gives back what it did: `settings`, each "Name,viewonly" under a "Title,title", and `values` by the
+  same keys. "Its Settings" shows them as text, a name and a value in a row, after the game's own and before its clock: colors
+  go, and HTML in a name or a value shows as it is written. A "bool" is Yes or No, a "note" is a line, and "hidden", "invisible"
+  and "password" are not shown. A name with no value stands alone, a title with nothing under it does not stand (before: a form
+  of tabs, with HTML in a name rendered). Your rows with no title of your own stand under "Other Settings".
+- **On "Its Modules"** your module has its `name` and `version` in a row under its `category`, and your `author` under them as
+  you wrote it, with its line breaks and links, without its colors. Your `download` makes the end of the row: an address that
+  begins with `http:`, `https:`, `ftp:` or `ftps:` is "Download"; any other words say "Contact Admin for Release"; `core_module`,
+  which is for what ships with the game, and nothing at all say nothing (before: "Core Distribution" and "Not publically
+  released.").
+- **The `about` hook** runs at the end of About, as it did. A link you add there has the page's menu, which has nothing of the
+  game's but the way out.
+
 ### The forest and its hooks
 
 Since maintenance task 53 the forest's searches are buttons in the page, one press each, and not links in its menu.
