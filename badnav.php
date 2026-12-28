@@ -20,21 +20,23 @@ if ($session['user']['loggedin'] && $session['loggedin']){
 	if (strpos($session['output'] ?? '',"<!--CheckNewDay()-->")){
 		checkday();
 	}
-	while (list($key,$val)=resurrection_array_next($session['allowednavs'])){
+	// The links a page allows, but for those that lead to no page of its own; the page's own list stays as it is (Maintenance
+	// task 70: until then the mail's and the MoTD's were taken out of it here).
+	$allowed = is_array($session['allowednavs']) ? $session['allowednavs'] : array();
+	while (list($key,$val)=resurrection_array_next($allowed)){
 		//hack-tastic.
 		if (
 			trim($key)=="" ||
 			$key===0 ||
 			substr($key,0,8)=="motd.php" ||
 			substr($key,0,8)=="mail.php"
-		) unset($session['allowednavs'][$key]);
+		) unset($allowed[$key]);
 	}
 	$sql="SELECT output FROM ".db_prefix("accounts_output")." WHERE acctid={$session['user']['acctid']};";
 	$result=db_query($sql);
 	$row=db_fetch_assoc($result);
 	if (is_array($row) && str_contains((string)$row['output'], "<!--CheckNewDay()-->") && resurrection_day_rolled_over()) checkday();
-	if (!is_array($session['allowednavs']) ||
-			count($session['allowednavs'])==0 || $row['output']=="") {
+	if (count($allowed)==0 || $row['output']=="") {
 		$session['allowednavs']=array();
 		page_header("Your Navs Are Corrupted");
 		resurrection_small_page();
@@ -54,9 +56,13 @@ if ($session['user']['loggedin'] && $session['loggedin']){
 		}
 		page_footer();
 	}
-	// The kept page with this session's form tokens (Phase 6 task 9). Its actions are issued afresh only on the first
-	// replay after signing in (login.php), when the session is new; the earlier session's tokens are never accepted.
-	echo \Resurrection\Security\KeptPage::replay($row['output'], $_SESSION, !empty($_SESSION['kept_page_reissue']));
+	// A page with a part that is the player's alone comes back without it from the copy: it is opened again by its own
+	// address instead, once (Maintenance task 70, resurrection_page_again()).
+	resurrection_page_again($row['output']);
+	// The kept page with this session's form tokens (Phase 6 task 9), and Mail's and the MoTD's marks as they are now
+	// (Maintenance task 70). Its actions are issued afresh only on the first replay after signing in (login.php), when the
+	// session is new; the earlier session's tokens are never accepted.
+	echo \Resurrection\Security\KeptPage::replay($row['output'], $_SESSION, !empty($_SESSION['kept_page_reissue']), resurrection_marks_now());
 	unset($_SESSION['kept_page_reissue']);
 	$session['debug']="";
 	$session['user']['allowednavs']=$session['allowednavs'];

@@ -5,12 +5,12 @@ Static: runs wherever the suite runs (Baseline integrity too). It checks that
 
 - every input on the admin and editor pages has a label: the 105 controls task 9 left unlabelled
   (docs/history/phase-5/PHASE5-TASK9-FORMS-20261031.md) are now 0;
-- the form script ticks the inbox's checkboxes (Check All) and draws the settings editors' tabs without an extra field;
-- the stylesheet draws the mail tabs and inbox, the New badge, the MoTD items and poll, the staff's petition badges and
+- the form script ticks the boxes of the letters to delete (Check All) and draws the settings editors' tabs without an extra field;
+- the stylesheet draws the letters, their New mark and their boxes, the MoTD items and poll, the staff's petition badges and
   the tables' scroll boxes as docs/UI-DESIGN-SPEC.md says;
 - the spec and the changes ledger describe them.
 
-The rendered pages (the mail popup with no italics, petition, MoTD, the translator tool, the Grotto, the settings tabs,
+The rendered pages (the mail with no italics, petition, MoTD, the translator tool, the Grotto, the settings tabs,
 the creature editor's table, the petition badges' counts) are checked in
 tests/unit/PopupAdminRenderTest.php.
 """
@@ -100,7 +100,9 @@ class ScriptTests(unittest.TestCase):
             self.assertIn(needle, script, needle)
         self.assertIsNone(re.search(r'innerHTML|eval\(|document\.write', script))
         inbox = (ROOT / 'lib' / 'mail_view.php').read_text()
-        self.assertIn("data-rz-checkall='msg[]'", inbox)
+        # The button is hidden until a script shows it (maintenance task 70): with none, nothing on the page does nothing.
+        self.assertIn('hidden data-rz-scripted><button type="button" class="\' . resurrection_button_class() . \'" data-rz-checkall="msg[]">', inbox)
+        self.assertIn("each('[data-rz-scripted]', function (part) { part.hidden = false; });", (ROOT / 'assets/ui/behaviors.js').read_text())
         self.assertNotIn('onClick', inbox)
         editor = (ROOT / 'lib' / 'typed_editor.php').read_text()
         self.assertIn('data-rz-tabs-noindex', editor)
@@ -117,22 +119,35 @@ class PopupAdminStyleTests(unittest.TestCase):
         return found.group(1)
 
     def test_mail(self):
-        self.assertIn('flex-wrap: wrap;', self.rule('.rz-mailtabs ul'))
-        new = self.rule('.rz-badge-new')
-        for value in ('background: transparent;', 'border: 1px solid var(--accent);', 'color: var(--accent);'):
-            self.assertIn(value, new)
-        self.assertIn('color: var(--muted);', self.rule('.rz-mail-meta'))
-        self.assertIn('list-style: none;', self.rule('.rz-inbox'))
-        self.assertIn('min-height: var(--touch-target);', self.rule('.rz-mail-pick'))
-        self.assertIn('color: var(--muted);', self.rule('.rz-mail-note, .rz-mail-empty'))
+        # Maintenance task 70: the letters are a list of rows, each one link or a box's label, well over 44px tall.
+        self.assertIn('list-style: none;', self.rule('.rz-letters'))
+        row = self.rule('.rz-letter')
+        self.assertGreaterEqual(int(re.search(r'min-height: (\d+)px', row)[1]), 44)
+        self.assertIn('display: flex;', row)
+        self.assertIn('width: 100%;', self.rule('.rz-content .rz-letters label.rz-letter'))
+        self.assertIn('font-weight: 400;', self.rule('.rz-letter-text > b'))
+        self.assertIn('font-weight: var(--weight-ui-bold);', self.rule('.rz-letter-new .rz-letter-text > b'))
+        self.assertIn('color: var(--muted);', self.rule('.rz-letter-text > small'))
+        for value in ('background: var(--accent);', 'color: var(--ground);'):
+            self.assertIn(value, self.rule('.rz-letter-mark'))
+        self.assertIn('overflow-wrap: anywhere;', self.rule('.rz-letter-text'))
+        self.assertIn('overflow-wrap: anywhere;', self.rule('.rz-mail-body'))
         self.assertIn('position: absolute;', self.rule('.rz-sr'))
+        # What the windows' inbox had is gone with it.
+        for gone in ('.rz-mailtabs', '.rz-inbox', '.rz-mail-pick', '.rz-badge-new', '.rz-mail-note'):
+            self.assertNotIn(gone, self.css)
 
     def test_motd(self):
         self.assertIn('font-family: var(--font-display);', self.rule('.rz-content .rz-motd-title'))
         self.assertIn('font-family: var(--font-story);', self.rule('.rz-motd-body'))
         self.assertIn('color: var(--muted);', self.rule('.rz-motd-meta'))
-        self.assertIn('background: var(--accent);', self.rule('.rz-poll-bar::-webkit-progress-value'))
-        self.assertIn('min-height: var(--touch-target);', self.rule('.rz-poll-option > label'))
+        # Maintenance task 71: the whole row is its answer's label, and its bar is the accent's fill (a progress until then).
+        self.assertIn('background: var(--accent);', self.rule('.rz-need-fill'))
+        row = self.rule('.rz-poll-row, .rz-content label.rz-poll-row:has(> input[type="radio"])')
+        self.assertGreaterEqual(int(re.search(r'min-height: (\d+)px', row)[1]), 44)
+        self.assertIn('grid-column: 1 / -1;', self.rule('.rz-poll-row > .rz-need'))
+        for gone in ('.rz-poll-bar', '.rz-poll-option', '.rz-motd-kind'):
+            self.assertNotIn(gone, self.css)
 
     def test_petition_badges(self):
         outlined = self.rule('.rz-petition-badge')
@@ -153,7 +168,7 @@ class PopupAdminStyleTests(unittest.TestCase):
 class DocumentationTests(unittest.TestCase):
     def test_spec_and_changes(self):
         spec = SPEC.read_text()
-        for needle in ('### Tabs in popups', '### The inbox', '### MoTD items', '### Admin tables', '### Petition badges'):
+        for needle in ('### Papers', '### Your mail', '### The Daily News', '### The Message of the Day', '### Asking for help', '### Admin tables', '### Petition badges'):
             self.assertIn(needle, spec)
         changes = CHANGES.read_text()
         for needle in ('newscroll.GIF', 'italic', 'Phase 5 task 11'):

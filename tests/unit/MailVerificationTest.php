@@ -394,9 +394,12 @@ final class MailVerificationTest extends TestCase
         self::assertSame('', resurrection_account_verify_prompt($user, 'prefs.php'), 'The same address, as the mail log keys it.');
         $user['emailaddress'] = 'new@example.org';
         self::assertNotSame('', resurrection_account_verify_prompt($user, 'prefs.php'), 'Shown again for a new address.');
-        // The dismissal is stored in the account's preferences, which the preferences form can never write.
+        // The dismissal is stored in the account's preferences, which no form of Preferences can write: each part takes its own
+        // fields and no others (maintenance task 73; test_preferences_http.py sends it with each).
         self::assertSame('verifyprompt', RESURRECTION_ACCOUNT_PROMPT_PREF);
-        self::assertStringContainsString('RESURRECTION_ACCOUNT_PROMPT_PREF=>1,', (string)file_get_contents('prefs.php'));
+        require_once 'lib/prefs_view.php';
+        self::assertSame(['bio', 'timestamp', 'timeformat', 'timeoffset', 'nojump', 'emailonmail', 'systemmail', 'dirtyemail', 'currentpassword', 'pass1', 'pass2', 'language', 'ihavenocheer', 'tabconfig'],
+            array_merge(...array_values(RESURRECTION_PREFS_FIELDS)));
     }
 }
 

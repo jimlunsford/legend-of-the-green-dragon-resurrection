@@ -26,6 +26,7 @@ import test_village_page_http as village
 ROOT = fights.ROOT
 said, plain = fights.said, fights.plain
 FIXTURE = 'resurrectionclanfixture'
+NOBODY = 4294961  # nobody's account
 MODULE = r"""<?php
 function NAME_getmoduleinfo(){return ['name'=>'Clan Fixture','version'=>'1','author'=>'Tests','category'=>'Tests'];}
 function NAME_does($what){return in_array($what, explode(' ', (string)getsetting('fixture_clan_does', '')), true);}
@@ -252,8 +253,15 @@ class ClanPagesHttpTests(unittest.TestCase):
         for name, value in (('allowclans', 1), ('goldtostartclan', 10000), ('gemstostartclan', 15), ('villagename', 'Degolburg'), ('villagechance', 0),
                             ('LOGINTIMEOUT', 900), ('clanregistrar', '`%Karissa'), ('fixture_clan_does', ''), ('fixture_clan_hidden', ''), ('fixture_clan_own', '0')):
             self.setting(name, value)
+        # A letter the staff sent under a name stands in the mail through every test here, to nobody's account (maintenance task
+        # 88's follow-up): MySQL refuses an UPDATE or a DELETE that compares its sender with a number, and MariaDB does not.
+        self.query('INSERT INTO mail (msgfrom,msgto,subject,body,sent,seen) VALUES (?,?,?,?,NOW(),0)', ['`^Ramius', NOBODY, 'Under a name', 'Some words.'])
 
     def tearDown(self):
+        under = self.query('SELECT msgfrom FROM mail WHERE msgto=?', [NOBODY])
+        self.query('DELETE FROM mail WHERE msgto=?', [NOBODY])
+        with self.subTest('the letter under a name still stands in the mail'):
+            self.assertEqual([{'msgfrom': '`^Ramius'}], under)
         ids = ','.join(str(i) for i in self.made) or '0'
         self.query(f'DELETE FROM commentary WHERE author IN ({ids})')
         self.query('DELETE FROM clans')

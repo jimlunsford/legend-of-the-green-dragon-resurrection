@@ -1115,7 +1115,8 @@ function criersboard_button(string $url, string $scope, array $fields, string $b
  * Prints what $draw prints as a part of the page that tells whom the player follows (maintenance task 40), or whom they
  * block or name in a report (maintenance task 41): shown now and never kept. The game keeps each player's last page
  * (accounts_output) and the account editor shows it to staff, so this part goes through the game's one rule for that
- * (resurrection_secret_output(), lib/pageparts.php): the kept copy has a fixed note in its place.
+ * (resurrection_private_output(), lib/pageparts.php): the kept copy has a fixed note in its place, and "Back to the Game"
+ * opens the page again by its own address, with the part (maintenance task 70).
  *
  * The comment put in front keeps the part from ever being empty. The game remembers no empty secret
  * (resurrection_secret_register()), so a page whose only secret part printed nothing was kept as it was, with two bare
@@ -1133,7 +1134,7 @@ function criersboard_private(callable $draw): void {
 		$output = $before;
 	}
 	$part = '<!--rz-criersboard-->' . $part;
-	resurrection_secret_output($part, $part);
+	resurrection_private_output($part);
 }
 
 /**

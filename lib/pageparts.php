@@ -6,6 +6,7 @@ require_once __DIR__ . '/../src/Ui/AssetUrl.php';
 require_once __DIR__ . '/../src/Ui/WayOut.php';
 require_once __DIR__ . '/what_happened.php';
 require_once __DIR__ . '/web_security.php';
+require_once __DIR__ . '/public_pages.php';
 /**
  * Library (supporting) functions for page output
  *		addnews ready
@@ -68,7 +69,11 @@ function page_header(){
 	$header = $template['header'];
 	// A page may name its tab apart from its heading (Maintenance task 49, resurrection_tab_title()).
 	$tab = $GLOBALS['resurrection_tab_title'] ?? null;
-	if (is_string($tab) && $tab !== "") {
+	// A visitor's page has the game's name after its own title, for a search result (Maintenance task 88).
+	if (resurrection_visitor_page()) {
+		$own = $GLOBALS['resurrection_visitor_title'] = trim(full_sanitize(is_string($tab) && $tab !== "" ? $tab : $title));
+		$header=str_replace("<title>{title}</title>","<title>".resurrection_head_text(resurrection_visitor_title($own))."</title>",$header);
+	} elseif (is_string($tab) && $tab !== "") {
 		$header=str_replace("<title>{title}</title>","<title>".htmlspecialchars(full_sanitize($tab),ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8")."</title>",$header);
 	}
 	$header=str_replace("{title}",htmlspecialchars($title,ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8"),$header);
@@ -79,7 +84,8 @@ function page_header(){
 
 /**
  * The browser tab's title for the page page_header() is about to make, where it is not the heading (Maintenance task 49:
- * home). Plain text, already translated; color codes are dropped. Every other page's two are one.
+ * home). Plain text, already translated; color codes are dropped. Every other page's two are one, but that a visitor's tab has
+ * the game's name after it (Maintenance task 88).
  */
 function resurrection_tab_title(string $title): void {
 	$GLOBALS['resurrection_tab_title'] = $title;
@@ -146,6 +152,66 @@ function resurrection_secret_output(#[\SensitiveParameter] string $html, #[\Sens
 	if (!headers_sent()) header('Cache-Control: no-store');
 	resurrection_secret_register($secrets);
 	rawoutput(RESURRECTION_SECRET_OPEN . $html . RESURRECTION_SECRET_CLOSE);
+}
+
+/**
+ * A part of a page that is the player's alone and no secret (maintenance task 70: whom they follow or block, on the Crier's
+ * Board). It goes by the rule above: sent once, never kept. But the player may always see it again, so where badnav.php would
+ * show the kept copy without it, it opens the page again by its own address instead, once (resurrection_page_again_keep()).
+ *
+ * The page must print one wherever another player's page has one, with nothing in it if need be, so that the kept copies are
+ * alike; and what its GET does must be right to do twice.
+ */
+function resurrection_private_output(#[\SensitiveParameter] string $html): void {
+	if ($html === '') $html = '<!--rz-private-->';
+	resurrection_private_parts(1);
+	resurrection_secret_output($html, $html);
+}
+
+/** How many private parts this request's page printed; $add is one more. */
+function resurrection_private_parts(int $add = 0): int {
+	static $parts = 0;
+	return $parts += $add;
+}
+
+/**
+ * page_footer(), with the copy of the page it keeps: whether badnav.php may open this page again by its own address in place
+ * of that copy. Only the answer to a GET, with a private part and no real secret. The address is kept in this session alone,
+ * never in the copy, which staff can see: which page of a list the player was on may tell of what is in it.
+ */
+function resurrection_page_again_keep(string $kept): void {
+	global $session, $REQUEST_URI;
+	unset($_SESSION['page_again'], $_SESSION['page_opened']);
+	$parts = resurrection_private_parts();
+	if ($parts === 0 || count(resurrection_secret_register()) !== $parts || $kept === '' || defined('RESURRECTION_REFUSAL_PRESENTATION')
+		|| ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET' || !is_string($REQUEST_URI)) return;
+	require_once __DIR__ . '/../src/Security/NavigationState.php';
+	if (!\Resurrection\Security\NavigationState::validRestorePage($REQUEST_URI)) return;
+	$_SESSION['page_again'] = array('account'=>(int)$session['user']['acctid'], 'address'=>$REQUEST_URI, 'copy'=>hash('sha256', $kept));
+}
+
+/**
+ * badnav.php, with the kept copy it is about to show: opens the page again by its own address where it may
+ * (resurrection_page_again_keep()), and ends the request; else returns. The address joins the links the player may follow
+ * for that one opening, and nothing else does. It is forgotten before the page is opened, and the page's own footer writes
+ * the next one, so an address that is refused, whose way is back here, finds the copy: it cannot go round in a circle. The
+ * link is taken back then, unless the page itself allowed it.
+ */
+function resurrection_page_again(string $kept): void {
+	global $session;
+	$opened = $_SESSION['page_opened'] ?? null;
+	unset($_SESSION['page_opened']);
+	if (is_string($opened)) unset($session['allowednavs'][$opened]);
+	$again = $_SESSION['page_again'] ?? null;
+	unset($_SESSION['page_again']);
+	if (!is_array($again) || ($again['account'] ?? null) !== (int)$session['user']['acctid'] || !is_string($again['address'] ?? null)
+		|| !is_string($again['copy'] ?? null) || !hash_equals($again['copy'], hash('sha256', $kept))) return;
+	if (empty($session['allowednavs'][$again['address']])) $_SESSION['page_opened'] = $again['address'];
+	$session['allowednavs'][$again['address']] = true;
+	saveuser();
+	header('Cache-Control: no-store');
+	header('Location: ' . $again['address'], true, 303);
+	exit;
 }
 
 /**
@@ -241,6 +307,12 @@ function page_footer($saveuser=true){
 		$replacementbits = modulehook("everyfooter-loggedin", $replacementbits);
 	}
 	unset($replacementbits['__scriptfile__']);
+	// A paper (Maintenance task 70) runs the windows' hook too, and has no menu.
+	$paper = resurrection_paper_active();
+	if ($paper) {
+		$replacementbits = array_merge_recursive($replacementbits, modulehook("footer-popup",array()));
+		resurrection_paper_navs();
+	}
 	//output any template part replacements that above hooks need (eg,
 	//advertising)
 	reset($replacementbits);
@@ -330,17 +402,12 @@ function page_footer($saveuser=true){
 	}
 	// 1.1.2 opened an unread MoTD in a popup window on every page load (from page_footer()). Popup blockers stop that,
 	// and a phone has no popups: an unread MoTD now marks the header's MoTD link instead, on every page (Phase 5 task 4).
-	if ($row && isset($session['user']['lastmotd']) &&
-			($row['motddate']>$session['user']['lastmotd']) &&
-			$session['user']['loggedin']){
-		$session['needtoviewmotd']=true;
-	}else{
-		$session['needtoviewmotd']=false;
-	}
+	resurrection_motd_mark($row);
 	// {headscript}: the icons (Phase 6 task 17; 1.1.2 wrote one shortcut icon link here) and the page behaviors (Phase 6
 	// task 3). 1.1.2 could also write an inline script here (its $headscript, which nothing in the game set after the MoTD
 	// popup went in Phase 5 task 4); no page prints one now.
-	$header = str_replace("{headscript}",resurrection_icon_links().resurrection_behaviors_script(),$header);
+	// Between them, on a visitor's page, what a search engine reads (Maintenance task 88, lib/public_pages.php).
+	$header = str_replace("{headscript}",resurrection_icon_links().resurrection_visitor_head().resurrection_behaviors_script(),$header);
 
 	$script = "";
 
@@ -362,8 +429,8 @@ function page_footer($saveuser=true){
 	foreach ($lastparts as $mark=>$part) $output = str_replace($mark, $part['html'](), $output);
 	// The verify prompt (Phase 6 task 13c, S11): one line at the top of the content, on a signed-in page that links to
 	// Preferences, while account mail is on and the player's address is not verified and not dismissed for. Never on
-	// account.php (its quiet footer) or an operator page.
-	if (!$operator && !defined('RESURRECTION_QUIET_FOOTER') && !empty($session['loggedin']) && is_array($session['user'] ?? null)) {
+	// account.php (its quiet footer), a paper or an operator page.
+	if (!$operator && !$paper && !defined('RESURRECTION_QUIET_FOOTER') && !empty($session['loggedin']) && is_array($session['user'] ?? null)) {
 		$output = resurrection_verify_prompt_html() . $output;
 	}
 	// What the player just did on the page before (Maintenance task 48): one line at the top, once.
@@ -438,7 +505,8 @@ function page_footer($saveuser=true){
 		if ($session['user']['superuser'] & SU_EDIT_USERS) addnav("", "user.php");
 		addnav("", "viewpetition.php");
 		// A staff page shows no badges: Petitions in its side navigation says how many wait, in words (Maintenance task 13).
-		$pcount = $shell ? "" : templatereplace("petitioncount", array("petitioncount"=>resurrection_petition_badges($petitions, ($session['user']['superuser'] & SU_EDIT_USERS) != 0)));
+		// On a paper its two links stand where the page the player left allows them.
+		$pcount = $shell || ($paper && !resurrection_paper_staff_links()) ? "" : templatereplace("petitioncount", array("petitioncount"=>resurrection_petition_badges($petitions, ($session['user']['superuser'] & SU_EDIT_USERS) != 0)));
 		$footer = str_replace("{petitiondisplay}", $pcount, $footer);
 		$header = str_replace("{petitiondisplay}", $pcount, $header);
 	} else {
@@ -494,11 +562,14 @@ function page_footer($saveuser=true){
 	$footer=str_replace("{newday}", $quiet ? '' : resurrection_newday_text(), $footer);
 	//output page generation time
 	$gentime = getmicrotime()-$pagestarttime;
-	$session['user']['gentime']+=$gentime;
-	$session['user']['gentimecount']++;
+	// A paper counts for nothing in the page statistics, and has no such line.
+	if (!$paper) {
+		$session['user']['gentime']+=$gentime;
+		$session['user']['gentimecount']++;
+	}
 	// The line is for the staff (Maintenance task 47): an account with the Grotto. 1.1.2 showed it to everyone. A quiet page
 	// shows it to no one.
-	if ($quiet || !((int)($session['user']['superuser'] ?? 0) & ~SU_DOESNT_GIVE_GROTTO)) $footer=str_replace("{pagegen}", "", $footer);
+	if ($quiet || $paper || !((int)($session['user']['superuser'] ?? 0) & ~SU_DOESNT_GIVE_GROTTO)) $footer=str_replace("{pagegen}", "", $footer);
 	else $footer=str_replace("{pagegen}","Page gen: ".round($gentime,3)."s / ".$dbinfo['queriesthishit']." queries (".round($dbinfo['querytime'],3)."s), Ave: ".round($session['user']['gentime']/$session['user']['gentimecount'],3)."s - ".round($session['user']['gentime'],3)."/".round($session['user']['gentimecount'],3)."",$footer);
 
 	tlschema();
@@ -509,12 +580,14 @@ function page_footer($saveuser=true){
 
 	//finalize output
 	$output=$header.$output.$footer;
+	if ($paper) resurrection_paper_end($output, $saveuser);
 	$session['user']['gensize']+=strlen($output);
 	// The kept copy of the page (accounts_output): never a secret the page showed once (Phase 6 task 5b, step 0), and
 	// never this session's form tokens, only markers badnav.php fills from the session that shows it (Phase 6 task 9).
 	$session['output']=resurrection_secret_kept_copy($output);
 	// The setup page's frame has no session before a grant (Phase 6 task 5b): nothing to replace then.
-	$session['output']=\Resurrection\Security\KeptPage::keep($session['output'], $_SESSION ?? []);
+	// Nor Mail's count and the MoTD's dot, which are the moment's (Maintenance task 70): a marker stands for each.
+	$session['output']=\Resurrection\Security\KeptPage::keep($session['output'], $_SESSION ?? [], resurrection_marks_shown());
 	// Nor a done note (Maintenance task 48): what it says was done once.
 	$session['output']=resurrection_done_note_strip($session['output']);
 	// A page that is never kept (account.php, Phase 6 task 13a): saveuser() keeps nothing, the earlier copy stays.
@@ -523,6 +596,7 @@ function page_footer($saveuser=true){
 	$session['output']=mb_scrub($session['output'], 'UTF-8');
 	// The page a fight's form gave, told by its own bytes (Maintenance task 52).
 	if ($saveuser === true) resurrection_fight_form_page($session['output']);
+	if ($saveuser === true && !defined('RESURRECTION_NO_KEPT_PAGE')) resurrection_page_again_keep($session['output']);
 	// This session issued the page now kept, so a later replay never issues its actions afresh.
 	unset($_SESSION['kept_page_reissue']);
 	if ($saveuser === true) {
@@ -824,7 +898,8 @@ function resurrection_petition_badges(array $petitions, $useredit){
 }
 
 /**
- * Page header for popup windows.
+ * Page header for popup windows: the translator's tool, and a host's own module that opens in a window. A page that opens in
+ * the game's own tab and stays outside forced navigation is a paper (paper_header(), Maintenance task 70).
  *
  * @param string $title The title of the popup window
  */
@@ -888,9 +963,9 @@ function popup_footer($saveuser=true){
 	// What the player just did (Maintenance task 48): one line at the top, once.
 	if ($saveuser === true) $output = resurrection_done_note_take() . $output;
 	$output=$header.$output.$footer;
-	// A popup page (mail.php, motd.php, petition.php, translatortool.php) runs outside forced navigation and needs no
-	// navs of its own, so it keeps the navs the game page allowed exactly as they were: opening one from the header
-	// never changes what the game page allows. 1.1.2 saved the navs a popup added (the MoTD commentary's refresh
+	// A popup page (translatortool.php; the mail, the Message of the day and the petition until Maintenance task 70) runs
+	// outside forced navigation and needs no navs of its own, so it keeps the navs the game page allowed exactly as they
+	// were: opening one never changes what the game page allows. 1.1.2 saved the navs a popup added (the MoTD commentary's refresh
 	// links) into the game page's allowed navs (Phase 5 task 4).
 	if (OVERRIDE_FORCED_NAV && isset($baseaccount['allowednavs'])) {
 		$session['allowednavs'] = \Resurrection\Security\NavigationState::read($baseaccount['allowednavs']);
@@ -899,6 +974,97 @@ function popup_footer($saveuser=true){
 	session_write_close();
 	echo $output;
 	exit();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Papers (Maintenance task 70, approved by Jim on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Papers"): the mail, the Message of
+// the day, the petition and the help are pages of the game, in its frame and in the same tab, and stay outside forced
+// navigation: opening one, and whatever is done there, changes nothing of the page the player left.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Whether an address is one of the game's papers. Every link to one is an ordinary link (private_addnav()), and a refusal of
+ * one is drawn in the papers' frame.
+ */
+function resurrection_paper_address(string $link): bool {
+	if (preg_match('/\A(?:\.\/)?(?:mail|motd|petition)\.php(?=[?#]|\z)/', $link) === 1) return true;
+	if (preg_match('/\A(?:\.\/)?runmodule\.php\?([^#]*)/', $link, $found) !== 1) return false;
+	// Multiple Cities' part of the help.
+	parse_str($found[1], $query);
+	return ($query['module'] ?? null) === 'cities' && ($query['op'] ?? null) === 'faq';
+}
+
+/** Whether this request's page is a paper: it called paper_header(). */
+function resurrection_paper_active(): bool {
+	return !empty($GLOBALS['resurrection_paper']);
+}
+
+/**
+ * Page header for a paper: a page in the game's frame that stays outside forced navigation. The page must have
+ * OVERRIDE_FORCED_NAV (a module: override_forced_nav), and end with paper_footer(). It takes what page_header() takes, runs
+ * what page_header() runs, and the header-popup hook, which these pages ran when they were windows. It has no menu and no
+ * picture; the way out is paper_footer()'s.
+ *
+ * @param array|string $title
+ */
+function paper_header(){
+	$GLOBALS['resurrection_paper'] = true;
+	page_header(...func_get_args());
+	resurrection_page_without_picture();
+	modulehook("header-popup");
+}
+
+/**
+ * Ends a paper: page_footer(), but what it saves of the account is what popup_footer() saved, never the kept page, the links
+ * the player may follow or the page they go back to, and the page counts for nothing in the page statistics.
+ *
+ * The way out beside the title is "Back to the Game", to badnav.php, which shows the page the player left; for a visitor
+ * "Home". A page that named another (resurrection_way_out()) has that one. $saveuser false writes nothing to the account.
+ */
+function paper_footer($saveuser=true){
+	global $session, $resurrection_way_out;
+	if (!is_array($resurrection_way_out ?? null)) {
+		if (!empty($session['loggedin'])) resurrection_way_out("badnav.php", "Back to the Game");
+		else resurrection_way_out("home.php", "Home");
+	}
+	page_footer($saveuser);
+}
+
+/**
+ * The end of a paper's page_footer(): it keeps no copy, and the links the page the player left allows stay exactly as they
+ * were, as on a window (popup_footer()). The first replay after signing in stays to come, too.
+ */
+function resurrection_paper_end(string $output, bool $saveuser): never {
+	global $session, $baseaccount;
+	if (isset($baseaccount['allowednavs'])) $session['allowednavs'] = \Resurrection\Security\NavigationState::read($baseaccount['allowednavs']);
+	unset($session['output']);
+	if ($saveuser === true) saveuser();
+	session_write_close();
+	echo $output;
+	exit();
+}
+
+/** Whether the page the player left allows both links of the staff's petition counts, so that a paper may show them. */
+function resurrection_paper_staff_links(): bool {
+	global $session, $baseaccount;
+	$allowed = isset($baseaccount['allowednavs']) ? \Resurrection\Security\NavigationState::read($baseaccount['allowednavs']) : array();
+	return !empty($allowed['viewpetition.php']) && (!($session['user']['superuser'] & SU_EDIT_USERS) || !empty($allowed['user.php']));
+}
+
+/**
+ * page_footer() on a paper: the menu holds nothing but the way out, whatever a hook that runs on every page added. Its links
+ * would lead nowhere, since a paper allows no link of its own.
+ */
+function resurrection_paper_navs(): void {
+	global $navbysection, $navschema, $notranslate, $accesskeys, $quickkeys, $resurrection_nav_map, $resurrection_way_out;
+	$accesskeys = array();
+	$quickkeys = array();
+	$resurrection_nav_map = null;
+	// An ordinary nav, so that a template without a place beside the title has it in the menu.
+	$nav = array($resurrection_way_out['label'], $resurrection_way_out['link']);
+	$notranslate[] = $nav;
+	$navschema[\Resurrection\Ui\WayOut::LEAVE] ??= "nav";
+	$navbysection = array(\Resurrection\Ui\WayOut::LEAVE=>array($nav));
 }
 
 $charstat_info = array();
@@ -1300,8 +1466,53 @@ function maillink_counts(){
 function maillink(){
 	$counts = maillink_counts();
 	$label = sprintf(translate_inline("Ye Olde Mail: %s new, %s old", 'common'), $counts['new'], $counts['old']);
-	return resurrection_header_control('mail.php', 'mail', translate_inline("Mail", 'common'), $label,
-		$counts['new'] > 0 ? (string)$counts['new'] : null, $counts['new'] > 0);
+	return resurrection_mark_shown('mail', resurrection_header_control('mail.php', 'mail', translate_inline("Mail", 'common'), $label,
+		$counts['new'] > 0 ? (string)$counts['new'] : null, $counts['new'] > 0));
+}
+
+/** A header control that says something of the moment, remembered as this request showed it, for the kept copy's marker. */
+function resurrection_mark_shown(string $mark, string $html): string {
+	resurrection_marks_shown(array($html=>$mark));
+	return $html;
+}
+
+/**
+ * The marks this request's page shows: Mail's control and the MoTD's, each by its HTML. With $add, adds to them.
+ *
+ * @param array<string, string> $add
+ * @return array<string, string>
+ */
+function resurrection_marks_shown(array $add = array()): array {
+	static $shown = array();
+	return $shown += $add;
+}
+
+/**
+ * The marks as they are now, for a kept page that is shown again (\Resurrection\Security\KeptPage::replay(), Maintenance task
+ * 70): the same two controls, asked as page_footer() asks them.
+ *
+ * @return array<string, string>
+ */
+function resurrection_marks_now(): array {
+	global $session;
+	$result = db_query("SELECT motddate FROM " . db_prefix("motd") . " ORDER BY motditem DESC LIMIT 1");
+	resurrection_motd_mark(db_fetch_assoc($result));
+	db_free_result($result);
+	tlschema("common");
+	$marks = array('mail'=>maillink(), 'motd'=>motdlink());
+	tlschema();
+	return $marks;
+}
+
+/**
+ * Whether the newest item of the Message of the day is one the player has not read, as motdlink() says it.
+ *
+ * @param array<string, mixed>|false|null $row the newest item's motddate, if there is one
+ */
+function resurrection_motd_mark($row): void {
+	global $session;
+	$session['needtoviewmotd'] = $row && isset($session['user']['lastmotd']) &&
+		($row['motddate']>$session['user']['lastmotd']) && $session['user']['loggedin'] ? true : false;
 }
 
 /**
@@ -1314,8 +1525,8 @@ function motdlink(){
 	global $session;
 	$unread = !empty($session['needtoviewmotd']);
 	$label = translate_inline("MoTD");
-	return resurrection_header_control('motd.php', 'motd', $label, $unread ? translate_inline("MoTD (unread)") : $label,
-		$unread ? '' : null, $unread);
+	return resurrection_mark_shown('motd', resurrection_header_control('motd.php', 'motd', $label, $unread ? translate_inline("MoTD (unread)") : $label,
+		$unread ? '' : null, $unread));
 }
 
 /**
@@ -1329,13 +1540,11 @@ function petitionlink(){
 }
 
 /**
- * One header control: a real link to a popup page (mail.php, motd.php or petition.php) that works without JavaScript and
- * on a phone. It opens in a new tab or window (target="_blank"), so the game page and the navigation it allows stay as
- * they were: those pages are outside forced navigation (OVERRIDE_FORCED_NAV) and keep no restore page. On a desktop
- * with a mouse (at least 900px wide, hover and a fine pointer), the click opens 1.1.2's small popup window instead
- * (assets/ui/behaviors.js; an inline onclick until Phase 6 task 3); if a blocker stops it, the link opens as usual.
+ * One header control: an ordinary link to a paper (mail.php, motd.php or petition.php) that opens in the same tab
+ * (Maintenance task 70; until then a new tab, and on a desktop 1.1.2's small window). The game page and the navigation it
+ * allows stay as they were: a paper is outside forced navigation, and its "Back to the Game" shows that page again.
  *
- * @param string $page The popup page
+ * @param string $page The paper's address
  * @param string $kind mail, motd or petition: the icon and the CSS class
  * @param string $text The visible label (hidden on a phone)
  * @param string $label The accessible name: aria-label and title
@@ -1352,8 +1561,8 @@ function resurrection_header_control($page, $kind, $text, $label, $badge, $hot){
 	$charset = getsetting("charset", "ISO-8859-1");
 	$label = htmlentities(full_sanitize($label), ENT_QUOTES | ENT_SUBSTITUTE, $charset);
 	$text = htmlentities(full_sanitize($text), ENT_QUOTES | ENT_SUBSTITUTE, $charset);
-	$out = "<a href='$page' target='_blank' rel='noopener' class='rz-control rz-control-$kind ".($hot ? "hotmotd" : "motd")."'"
-		." aria-label='$label' title='$label'".resurrection_popup_attributes("550x300", true).">"
+	$out = "<a href='$page' class='rz-control rz-control-$kind ".($hot ? "hotmotd" : "motd")."'"
+		." aria-label='$label' title=\"$label\">"
 		."<svg class='rz-icon' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8'"
 		." stroke-linecap='round' stroke-linejoin='round' aria-hidden='true' focusable='false'>{$icons[$kind]}</svg>"
 		."<span class='rz-control-label'>$text</span>";

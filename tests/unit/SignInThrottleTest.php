@@ -220,6 +220,34 @@ final class SignInThrottleTest extends TestCase
         self::assertGreaterThanOrEqual(0.67, min($wrong, $locked) / max($wrong, $locked), sprintf('wrong %.3f s, locked %.3f s', $wrong, $locked));
     }
 
+    /** The current password that Preferences asks for goes by the same three limits (maintenance task 73). */
+    public function testTheCurrentPasswordIsHeldToTheSignInsLimits(): void
+    {
+        self::from('203.0.113.12');
+        $account = ['login' => 'CurrentPlayer', 'password' => password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4])];
+        $rows = fn (): array => array_column(db_query('SELECT post FROM faillog WHERE eventid>? ORDER BY eventid', true, [$this->firstEvent]), 'post');
+        self::assertTrue(resurrection_current_password($account, self::PASSWORD, self::NOW));
+        foreach (['', null, ['x']] as $none) self::assertFalse(resurrection_current_password($account, $none, self::NOW));
+        self::assertSame([], $rows(), 'A right one and none at all are no failures.');
+        for ($i = 1; $i <= 5; $i++) {
+            self::assertFalse(resurrection_current_password($account, 'Not the synthetic password', self::NOW));
+            self::assertCount($i, $rows());
+        }
+        self::assertSame([['ip' => '203.0.113.12', 'acctid' => '0', 'id' => resurrection_signin_login_key('CurrentPlayer')]], db_query('SELECT DISTINCT ip,acctid,id FROM faillog WHERE eventid>?', true, [$this->firstEvent]));
+        // The sign-in is held by them, and they by the sign-in's; the right one is not checked and clears nothing.
+        self::assertSame(15, resurrection_signin_throttled('CurrentPlayer', self::NOW));
+        try { resurrection_current_password($account, self::PASSWORD, self::NOW); self::fail('Over the limit.'); }
+        catch (\ResurrectionSignInHeld $held) { self::assertSame(15, $held->minutes); }
+        self::assertSame([...array_fill(0, 5, 'invalid_credentials'), 'signin_throttled'], $rows());
+        self::assertTrue(resurrection_current_password($account, self::PASSWORD, self::NOW + 900));
+        db_query('DELETE FROM faillog WHERE eventid>?', true, [$this->firstEvent]);
+        self::failures('AnybodyElse', 20, self::NOW - 60);
+        try { resurrection_current_password($account, self::PASSWORD, self::NOW); self::fail('Over the limit of the address.'); }
+        catch (\ResurrectionSignInHeld $held) { self::assertSame(14, $held->minutes); }
+        self::from('203.0.113.13');
+        self::assertTrue(resurrection_current_password($account, self::PASSWORD, self::NOW));
+    }
+
     public function testMaintenanceDeletesRowsOlderThanThirtyDays(): void
     {
         self::from('203.0.113.10');

@@ -1750,9 +1750,9 @@ a.hotmotd { color: var(--accent); }
 .rz-tried p + p { margin-top: 8px; }
 .rz-content > .rz-inn-offers:last-child > .rz-next, .rz-content > .rz-inn-choices:last-child > .rz-next, .rz-content > .rz-inn-visit:last-child > .rz-next { margin-bottom: 0; }
 /*
-  Tap targets (Phase 6 task 8, S5): a small link marked rz-tap (a name in the Crier's Board's lists, a staff pager's page),
-  or inside an rz-tap-wrap span (each module's link on about.php's module list, whose markup stays 1.1.2's), is at least
-  44px each way.
+  Tap targets (Phase 6 task 8, S5): a small link marked rz-tap (a name in the Crier's Board's lists, a staff pager's page, a
+  module's Download on about.php) or inside an rz-tap-wrap span (about.php's until maintenance task 72) is at least 44px each
+  way.
 */
 .rz-content a.rz-tap, .rz-content .rz-tap-wrap > a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); vertical-align: middle; }
 
@@ -1779,69 +1779,211 @@ a.hotmotd { color: var(--accent); }
 .rz-verify-prompt form { margin: 0; }
 
 /*
-  The MoTD (Phase 5 task 11, lib/motd.php): each item's title in --font-display, its author and date in --muted, its body in
-  --font-story. A poll's question is its ballot's legend; each choice has its label, its count and a bar in --accent.
+  The Daily News (Maintenance task 71, news.php, lib/news_line.php): one row, the day before by its weekday, the day itself,
+  the day after; then the lines, a rule under each. A line stands in the text color, with what it names in bold; what the
+  winner or the loser said stands under it in --muted italics. A player's page lists the same lines.
 */
-.rz-motd { padding: 0 0 16px; margin: 0 0 16px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.rz-motd:last-of-type { border-bottom: 0; }
-.rz-content .rz-motd-title { margin: 0 0 4px; font-family: var(--font-display); font-weight: var(--weight-display-bold); font-size: var(--size-heading); }
-.rz-motd-kind { color: var(--accent); }
-.rz-motd-meta { margin: 0 0 8px; color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); }
-.rz-motd-meta .rz-motd-author + .rz-motd-date::before { content: "\00b7\00a0"; }
+.rz-newsdead { margin: 0 0 12px; font-weight: var(--weight-ui-bold); }
+.rz-daynav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 0 8px; border-bottom: 1px solid var(--border); font-family: var(--font-ui); }
+.rz-content .rz-daynav h2 { margin: 0; font-size: 18px; line-height: 1.3; text-align: center; text-wrap: balance; }
+.rz-daynav > span { display: flex; min-width: 0; }
+.rz-daynav > span:last-child { justify-content: flex-end; }
+.rz-content .rz-daynav .button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); min-width: var(--touch-target); margin: 0; padding: 0 14px; border-color: var(--border); font-size: 15px; font-weight: 400; }
+.rz-content .rz-daynav .button:hover { border-color: var(--accent); }
+.rz-content .rz-newslist { margin: 0 0 20px; padding: 0; list-style: none; font-size: 17px; line-height: 1.5; }
+.rz-newslist > li { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--border); }
+.rz-newswords { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rz-newssaid { margin: 4px 0 0; color: var(--muted); font-style: italic; }
+.rz-newsunread { color: var(--muted); }
+.rz-newsdelete { flex: none; margin: 0; }
+.rz-content .rz-newsdelete .button { margin: -8px 0; min-height: var(--touch-target); padding: 0 12px; border-color: var(--border); color: var(--muted); font-size: 14px; font-weight: 400; }
+.rz-content .rz-newsdelete .button:hover { border-color: var(--accent); color: var(--accent-hover); }
+.rz-daynav ~ .rz-people-note { margin-top: 16px; }
+.rz-motdline { margin: 0 0 16px; font-family: var(--font-ui); font-size: var(--size-ui); overflow-wrap: anywhere; }
+.rz-newsfoot > .rz-also { margin-bottom: 0; }
+@media (max-width: 360px) {
+  .rz-daynav { grid-template-columns: auto auto; justify-content: space-between; }
+  .rz-daynav > h2 { grid-row: 1; grid-column: 1 / -1; }
+}
+
+/*
+  The Message of the Day (Maintenance task 71, lib/motd.php): each item's title in --font-display, who wrote it and when in
+  --muted, its body in --font-story, the staff's Edit and Del at its end. A poll's question is its ballot's legend; each answer
+  is a row, the whole of it the answer's label, with its votes and a bar as long as its share of all of them.
+*/
+.rz-motd { padding: 0 0 20px; margin: 0 0 20px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.rz-content .rz-motd-title { margin: 0 0 2px; font-family: var(--font-display); font-weight: var(--weight-display-bold); font-size: 22px; line-height: 1.3; }
+.rz-motd-meta { margin: 0 0 12px; color: var(--muted); font-family: var(--font-ui); font-size: 15px; }
 .rz-motd-body { font-family: var(--font-story); }
-.rz-motd-admin { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
-.rz-motd-admin .button, .rz-motd-admin form.rz-inline { margin: 0; }
-.rz-poll { max-width: 480px; margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
-.rz-poll-question { padding: 0; margin: 0 0 8px; font-family: var(--font-story); }
-.rz-poll-option { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0 0 8px; font-family: var(--font-ui); }
-.rz-poll-option > label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-height: var(--touch-target); }
-.rz-poll-bar { flex: 1 1 100%; width: 100%; height: 6px; border: 0; border-radius: var(--radius-bar); background: var(--raised); appearance: none; -webkit-appearance: none; }
-.rz-poll-bar::-webkit-progress-bar { background: var(--raised); border-radius: var(--radius-bar); }
-.rz-poll-bar::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-bar); }
-.rz-poll-bar::-moz-progress-bar { background: var(--accent); border-radius: var(--radius-bar); }
+.rz-motd-admin { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.rz-motd-add { margin: 0 0 16px; }
+.rz-motd-admin form.rz-inline { margin: 0; }
+.rz-content .rz-motd-admin .button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); min-width: var(--touch-target); margin: 0; border-color: var(--border); font-size: 15px; font-weight: 400; }
+.rz-content .rz-motd-admin .button:hover { border-color: var(--accent); }
+.rz-poll { max-width: 520px; margin: 0 0 16px; padding: 0; border: 0; min-width: 0; list-style: none; }
+.rz-poll-question { max-width: 100%; padding: 0; margin: 0 0 8px; font-family: var(--font-story); overflow-wrap: anywhere; }
+.rz-poll-row, .rz-content label.rz-poll-row:has(> input[type="radio"]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 54px; margin: 0; font-family: var(--font-ui); font-size: 17px; line-height: 1.35; }
+.rz-content label.rz-poll-row:has(> input[type="radio"]) { grid-template-columns: 22px minmax(0, 1fr) auto; }
+.rz-poll-row > input { width: 22px; height: 22px; margin: 0; }
+.rz-poll-text { overflow-wrap: anywhere; padding: 6px 0; }
+.rz-poll-votes { color: var(--muted); font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rz-poll-row > .rz-need { display: block; grid-column: 1 / -1; max-width: none; }
+.rz-poll-row > .rz-need > .rz-need-fill { display: block; }
+.rz-motd-poll form .button { margin: 0; }
+.rz-motd-months { max-width: 520px; }
+.rz-content .rz-motd-months select, .rz-content .rz-motd-months .button { min-height: 48px; }
+
+/*
+  Asking for help (Maintenance task 71, lib/petition/petition_default.php): the two lines over the form, who it is from, a
+  reported letter as the board's reports show theirs, and the one box.
+*/
+.rz-before { margin: 0 0 16px; padding: 0 0 0 20px; }
+.rz-before li { margin: 0 0 6px; }
+.rz-petition .rz-from { margin: 0 0 16px; }
+.rz-petition .rz-field { margin: 0 0 14px; }
+.rz-petition textarea { box-sizing: border-box; width: 100%; height: 176px; margin: 0; }
+.rz-petition .rz-daybar { margin: 0; }
+@media (min-width: 601px) and (max-height: 700px) { .rz-petition textarea { height: 156px; } }
+.rz-petition pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-ui); font-size: var(--size-ui); }
+.rz-petition .rz-reported .rz-hint { margin: 0; }
+.rz-petition .rz-reported > p { margin: 0; }
+
+/*
+  The help (Maintenance task 72, lib/help_view.php): its topics, a row that is one link each, a rule over every one; the
+  questions, a line each that opens its answer with no script, a caret at its end; the primer's parts, two links a row over
+  their headings. The text is a story's (.rz-tale).
+*/
+.rz-topics { margin: 0 0 20px; padding: 0; list-style: none; border-bottom: 1px solid var(--border); font-family: var(--font-ui); }
+.rz-content .rz-topics > li > a[href] { display: block; max-width: none; padding: 14px 0; border-top: 1px solid var(--border); color: var(--text); line-height: 1.45; text-decoration: none; overflow-wrap: anywhere; }
+.rz-topics b { display: block; color: var(--accent); font-size: 18px; }
+.rz-content .rz-topics a:hover b { color: var(--accent-hover); text-decoration: underline; }
+.rz-topics small { display: block; margin-top: 2px; color: var(--muted); font-size: 15px; }
+.rz-help-module { margin: 0 0 20px; overflow-wrap: anywhere; }
+.rz-askstaff { margin: 0 0 16px; }
+.rz-folds { border-bottom: 1px solid var(--border); }
+.rz-fold { border-top: 1px solid var(--border); }
+.rz-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 8px 0; box-sizing: border-box; font-family: var(--font-ui); font-size: 18px; line-height: 1.4; list-style: none; cursor: pointer; }
+.rz-fold > summary > b { min-width: 0; overflow-wrap: anywhere; }
+.rz-fold > summary::-webkit-details-marker { display: none; }
+.rz-fold > summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-2px) rotate(45deg); }
+.rz-fold[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.rz-fold > summary:hover { color: var(--accent-hover); }
+.rz-fold > .rz-tale { margin: 0; padding: 4px 0 16px; }
+.rz-content .rz-tale + .rz-folds { margin-top: 0; }
+.rz-content .rz-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 20px; }
+.rz-content .rz-parts a { justify-content: center; height: 100%; padding: 4px 8px; line-height: 1.3; text-align: center; }
+.rz-content .rz-primer > h2 { margin: 24px 0 8px; font-size: 22px; line-height: 1.3; scroll-margin-top: 16px; }
+.rz-primer { margin-bottom: 20px; }
+
+/*
+  Preferences (Maintenance task 73, lib/prefs_view.php): the help's lines that open, each with what it is set to beside its
+  name, under it on a phone. A part is the narrow form (.rz-paperform); a choice, and a box to tick, is a row whose whole
+  width is its label, with what the choice looks like now at its end. A saved or refused part opens at its line, with the
+  part's name still over it. The question before a character is deleted has such a line under its card.
+*/
+.rz-prefs-part > summary { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr) auto; gap: 0 16px; min-height: 60px; }
+.rz-prefs-part > summary > span { min-width: 0; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.rz-prefs-in { padding-top: 2px; }
+.rz-prefs-in > div:not([class]):empty { display: none; }
+.rz-prefs-in > form { margin: 0; }
+.rz-prefs-in > form > .button { margin: 0 0 24px; }
+#rz-prefs-said { scroll-margin-top: 72px; }
+.rz-prefs-line { max-width: 640px; margin: 0 0 16px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.5; overflow-wrap: anywhere; }
+.rz-prefs .rz-blocked, .rz-prefs-way { margin: 0 0 12px; font-family: var(--font-ui); font-size: var(--size-ui); }
+.rz-prefs textarea, .rz-prefs .rz-field > select { box-sizing: border-box; width: 100%; margin: 0; }
+.rz-prefs .rz-field > .rz-prefs-hours { width: 120px; }
+.rz-prefs-rows { min-width: 0; margin: 0 0 18px; padding: 0; border: 0; }
+.rz-prefs-rows > legend { padding: 0; font-weight: var(--weight-ui-bold); }
+.rz-content label.rz-prefs-row:has(> input) { display: flex; gap: 12px; width: 100%; min-height: 48px; box-sizing: border-box; margin: 0; }
+.rz-prefs-row > span, .rz-prefs-row > small { min-width: 0; overflow-wrap: anywhere; }
+.rz-prefs-rows .rz-prefs-row > span { flex: none; }
+.rz-prefs-row > small { margin-left: auto; color: var(--muted); font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+.rz-prefs-row + .rz-help { margin: -6px 0 6px 32px; }
+.rz-prefs-row + .rz-daybar, .rz-prefs-row + .rz-help + .rz-daybar { margin-top: 10px; }
+.rz-prefs-exactly { max-width: 640px; }
+/* A module's part is showform()'s table: its boxes are as wide as their column. */
+.rz-prefs .rz-form-section input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), .rz-prefs .rz-form-section select { box-sizing: border-box; width: 100%; }
+
+/*
+  About (Maintenance task 72, about.php): the choices are the board's (.rz-boardtabs), the authors' text in the page's color
+  whatever colors its strings have, the server's own words under a rule in theirs. Its Modules and Its Settings are rows, a
+  rule over each: a name and its version or its value, the author's credit under a module.
+*/
+.rz-content .rz-aboutnav { margin-bottom: 16px; }
+.rz-content .rz-aboutnav > a { text-align: center; }
+.rz-about-section, .rz-about-authors, .rz-about-host { max-width: 68ch; font-size: 18px; line-height: 1.65; text-wrap: pretty; overflow-wrap: anywhere; }
+.rz-about-section > p, .rz-about-list { margin: 0 0 1em; }
+.rz-about-list > li + li { margin-top: 8px; }
+.rz-content .rz-foot > .rz-people-links a[href] { display: flex; }
+.rz-content .rz-about-section > h2, .rz-content .rz-about-original { margin: 24px 0 8px; font-size: 22px; line-height: 1.3; }
+.rz-content > .rz-about-section:first-child > h2 { margin-top: 0; }
+.rz-about-authors [class^="col"] { color: inherit; }
+.rz-about-credit { margin: 0 0 4px; }
+.rz-modsource { margin: 0 0 16px; }
+.rz-mods, .rz-vals { margin: 0 0 24px; padding: 0; list-style: none; border-bottom: 1px solid var(--border); font-family: var(--font-ui); font-size: 16px; line-height: 1.45; }
+.rz-content > .rz-mods:last-child, .rz-content > .rz-vals:last-child { margin-bottom: 0; }
+.rz-mods > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--border); }
+.rz-mods > li > b { flex: 1 1 0; min-width: 55%; font-weight: 400; overflow-wrap: anywhere; }
+.rz-mod-version { color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rz-mods > li > a.rz-tap { margin: -11px 0; vertical-align: baseline; }
+.rz-mod-ask { color: var(--muted); font-size: 15px; }
+.rz-mods > li > small { flex: 1 1 100%; min-width: 0; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+.rz-vals > div { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--border); }
+.rz-vals dt { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.rz-vals dd { flex: 0 1 auto; min-width: 0; max-width: 60%; margin: 0; font-weight: var(--weight-ui-bold); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 /* Popups: one column. */
 .rz-popup .rz-frame { padding-top: 16px; padding-bottom: 16px; }
 
-/* Text for screen readers only (a mail row's checkbox label). */
+/* Text for screen readers only. */
 .rz-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /*
-  Mail (Phase 5 task 11, lib/mail_view.php). Inbox and Write are tabs: 44px links in a row, the current one --accent
-  with aria-selected. The inbox is a list: an unread row has a small New badge (an --accent outline) before its subject,
-  the subject is the row's link, the sender and the date follow in --muted. A message is its subject, a --muted line
-  with the sender and the date, the body, then its actions.
+  Mail (Maintenance task 70, lib/mail_view.php; docs/UI-DESIGN-SPEC.md, "Your mail"): papers, pages in the game's frame with
+  no menu and no picture. Your letters are rows, each one link: who wrote it as a picture, the subject over who and when in
+  --muted, and "New" in the accent on an unread one, whose subject is bold. The same row is a box's label where letters are
+  picked to be deleted. A letter has who wrote it over its words, then Reply, what else can be done with it, and the letters
+  beside it. Writing one is the narrow form (.rz-paperform), the letter it answers folded under it.
 */
-.rz-mailtabs ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
-.rz-mailtabs .rz-tab-button { margin: 0; }
-.rz-content .rz-mail-heading { margin-top: 0; }
-.rz-inbox { margin: 0 0 12px; padding: 0; list-style: none; border-top: 1px solid var(--border); }
-.rz-mail { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-family: var(--font-ui); font-size: var(--size-ui); }
-.rz-mail-pick { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); margin: -10px 0; flex: none; }
-.rz-mail-main { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.rz-mail-subject { color: var(--text); font-weight: var(--weight-ui-medium); }
-.rz-mail-unread .rz-mail-subject { font-weight: var(--weight-ui-bold); }
-.rz-mail-meta { display: block; margin: 2px 0 0; color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); }
-.rz-mail-meta .rz-mail-from + .rz-mail-date::before { content: "\00b7\00a0"; }
-.rz-mail-message .rz-mail-meta { margin: -4px 0 12px; }
-.rz-mail-message .rz-mail-from + .rz-mail-label::before { content: "\00b7\00a0"; }
-.rz-badge-new {
-  min-width: 0;
-  height: 20px;
-  padding: 0 6px;
-  background: transparent;
-  border: 1px solid var(--accent);
-  color: var(--accent);
-  font-family: var(--font-ui);
-  font-size: var(--size-small);
-  line-height: 18px;
-  vertical-align: 2px;
-}
-.rz-mail-body { padding: 12px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.rz-mail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
-.rz-mail-actions .button, .rz-mail-actions form.rz-inline { margin: 0; }
-.rz-mail-note, .rz-mail-empty { color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); }
-.rz-mail-empty { font-size: var(--size-ui); }
+.rz-mailbar { margin: 0 0 12px; }
+.rz-mailbar[hidden] { display: none; }
+.rz-content .rz-mailbar .button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 48px; margin: 0; padding: 0 24px; }
+.rz-letters { margin: 0 0 20px; padding: 0; list-style: none; border-top: 1px solid var(--border); font-family: var(--font-ui); }
+.rz-letters > li { border-bottom: 1px solid var(--border); }
+.rz-letter { display: flex; align-items: center; gap: 14px; min-height: 74px; padding: 12px 0; box-sizing: border-box; color: var(--text); line-height: 1.35; }
+.rz-content a.rz-letter { color: var(--text); text-decoration: none; }
+.rz-content .rz-letters label.rz-letter { display: flex; flex-wrap: nowrap; gap: 14px; width: 100%; max-width: none; margin: 0; padding: 12px 0; cursor: pointer; }
+.rz-letter > input { flex: none; width: 22px; height: 22px; margin: 0 4px 0 0; }
+.rz-letter > img, .rz-letter > .rz-who-none { flex: none; width: 40px; height: 48px; object-fit: contain; }
+.rz-letter-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rz-letter-text > b { display: block; font-size: 17px; font-weight: 400; }
+.rz-letter-new .rz-letter-text > b { font-weight: var(--weight-ui-bold); }
+.rz-content a.rz-letter:hover .rz-letter-text > b { color: var(--accent-hover); text-decoration: underline; }
+.rz-letter-text > small { display: block; margin-top: 4px; color: var(--muted); font-size: 15px; }
+.rz-letter-text time { white-space: nowrap; }
+.rz-letter-mark { flex: none; padding: 2px 10px; background: var(--accent); border-radius: 999px; color: var(--ground); font-size: 14px; font-weight: var(--weight-ui-bold); }
+.rz-mail-empty { margin: 0 0 20px; }
+.rz-mail-gone { margin: 0 0 12px; font-family: var(--font-ui); font-size: var(--size-ui); }
+.rz-content > .rz-mail-more { margin-top: 20px; }
+.rz-content .rz-mail-more a { border-color: var(--border); }
+.rz-from > img, .rz-from > .rz-who-none { flex: none; width: 48px; height: 58px; object-fit: contain; }
+.rz-mail-body { margin: 0 0 20px; overflow-wrap: anywhere; }
+.rz-letteracts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
+.rz-letteracts > form { margin: 0; }
+.rz-content .rz-letteracts .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin: 0; }
+.rz-letterform .rz-from { margin: 0 0 14px; }
+.rz-letterform .rz-from span { font-size: 15px; }
+.rz-letterform .rz-field { margin-bottom: 12px; }
+.rz-letterform textarea { box-sizing: border-box; width: 100%; margin: 0; }
+@media (min-width: 601px) and (max-height: 700px) { .rz-letterform textarea { height: 168px; } }
+.rz-letterform #charsleftbody:empty, .rz-letterform #previewtextbody:empty { display: none; }
+.rz-letterform #previewtextbody { overflow-wrap: anywhere; }
+.rz-mail-as { margin: 0 0 8px; }
+.rz-mail-warning { margin: 0 0 16px; padding: 10px 14px; background: var(--raised); border-left: 3px solid var(--accent); border-radius: var(--radius-control); font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.rz-answering { max-width: 640px; font-family: var(--font-ui); }
+.rz-answering > summary { display: flex; align-items: center; width: fit-content; min-height: var(--touch-target); color: var(--accent); font-size: var(--size-ui); text-decoration: underline; cursor: pointer; }
+.rz-answering > summary:hover { color: var(--accent-hover); }
+.rz-answering > .rz-mail-body { margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--border); font-size: var(--size-ui); }
 
 /*
   Game Settings' web maintenance (Phase 6 task 5a): the address shown once in an --accent outlined box, its field the
@@ -2609,6 +2751,21 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-also .rz-navpress > button { justify-content: center; width: 100%; padding: 0 6px; text-align: center; }
   .rz-lately > li { grid-template-columns: minmax(0, 1fr); }
   .rz-lately-day:empty { display: none; }
+  /* The news (Maintenance task 71): the day has a row of its own where three do not fit; a link in a line is as tall as a tap target. */
+  .rz-daynav { gap: 6px; }
+  .rz-content .rz-daynav h2 { font-size: 17px; }
+  .rz-content .rz-daynav .button { padding: 0 10px; }
+  .rz-motdline > a, .rz-before a { display: inline-flex; align-items: center; min-height: var(--touch-target); margin: -9px 0; }
+  .rz-before li + li { margin-top: 14px; }
+  /* A link in the help's or About's running text (Maintenance task 72) is as tall as a tap target where it stands: the box
+     reaches over and under its line, which does not move. */
+  .rz-askstaff > a, .rz-about-section a, .rz-about-authors a, .rz-about-host a, .rz-about-credit a { margin: 0 -3px; padding: 13px 3px; }
+  .rz-mods > li > small a { margin: 0 -13px; padding: 13px; }
+  .rz-about-section, .rz-about-authors, .rz-about-host { font-size: var(--size-body-phone); line-height: 1.6; }
+  /* Preferences (Maintenance task 73): a part's name over what it is set to. */
+  .rz-prefs-part > summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .rz-prefs-part > summary > span { grid-row: 2; font-size: 15px; }
+  .rz-prefs-part > summary::after { grid-column: 2; grid-row: 1 / 3; }
   /* A page with much above what there is to press (Maintenance task 62). */
   .rz-main-player:has(.rz-tight) > .rz-scene { height: var(--scene-height-fight-phone); }
   /* Several ways on (Maintenance task 53): no key badges, the words in the middle. */
@@ -2767,8 +2924,8 @@ a.hotmotd { color: var(--accent); }
   }
   /* The FAQ's contents links stay on the line of their bullet, their text wrapping inside the box (task 19). */
   .rz-content a[href^="petition.php?op="]:not(form a) { max-width: calc(100% - 1em); }
-  /* A mail's subject in the list is a full-width row (task 19). */
-  .rz-content a.rz-mail-subject { display: flex; align-items: center; min-height: var(--touch-target); }
+  /* Mail (Maintenance task 70): its first button is the page's width, as every page's is. */
+  .rz-content .rz-mailbar .button { width: 100%; }
   /*
     The moderation pages' "Select this comment" label (task 19): read by screen readers only on the desktop, it shows on
     a phone beside its checkbox, a 44 px tall tap target.
@@ -3179,6 +3336,10 @@ a.hotmotd { color: var(--accent); }
 /* "Haberdashery" beside its way out, and a village's name beside its button, stay whole at 320px (Maintenance task 66). */
 @media (max-width: 360px) { .rz-main-player:has(> .rz-scene > .rz-scene-img[src^="assets/scenes/hats."]) > .rz-title { font-size: 21px; } }
 @media (max-width: 360px) { .rz-content .rz-roads .rz-who { gap: 8px; padding: 8px; } .rz-roads .rz-who > img { width: 40px; } .rz-content .rz-roads .button { padding: 0 8px; } }
+/* "Resurrection" beside its way out stays whole at 320px (Maintenance task 72). */
+@media (max-width: 360px) { .rz-main:has(.rz-aboutnav) > .rz-title { font-size: 21px; } }
+/* "Preferences" beside a way out as wide as "Preferences" or "The Shades" (maintenance task 73). */
+@media (max-width: 360px) { .rz-main:has(.rz-prefs, .rz-prefs-exactly) > .rz-title { font-size: 21px; } }
 /* "The Mausoleum" beside its way out stays whole at 320px (Maintenance task 62). */
 @media (max-width: 360px) { .rz-main-player > .rz-title:has(+ .rz-wayout[href^="graveyard.php"]) { font-size: 21px; } }
 

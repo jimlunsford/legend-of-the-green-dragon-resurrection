@@ -8,7 +8,8 @@
 
   - "go": follow the link (window.location);
   - "open": open the link in a new window (window.open(url));
-  - "popup": open it as popup() does (window.open(url, name, features).focus()).
+  - "popup": open it as popup() does (window.open(url, name, features).focus()): a host's own window. The game's own
+    papers go where their link goes since maintenance task 70.
 
   Since maintenance task 52 a form's button may have a key too, written by resurrection_button_keys() there:
 

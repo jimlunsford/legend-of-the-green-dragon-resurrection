@@ -1,5 +1,6 @@
 <?php
-define('RESURRECTION_ENTRY', true);
+// index.php runs this page at the game's folder (Maintenance task 88), and has defined the constant then.
+if (!defined('RESURRECTION_ENTRY')) define('RESURRECTION_ENTRY', true);
 require_once __DIR__ . '/src/autoload.php';
 // translator ready
 // addnews ready
@@ -22,7 +23,7 @@ tlschema("home");
 $op = httpget('op');
 
 // The heading, and the tab's own title, which still names the game for a search result (Maintenance task 49).
-resurrection_tab_title(translate_inline('Legend of the Green Dragon: Resurrection'));
+resurrection_tab_title(resurrection_game_name());
 page_header('Welcome to Resurrection');
 rawoutput(resurrection_getting_in_lead());
 
@@ -38,7 +39,7 @@ addnav("List Warriors","list.php");
 addnav("Daily News", "news.php");
 addnav("Other Info");
 addnav("About Resurrection","about.php");
-addnav("Game Setup Info", "about.php?op=setup");
+addnav("Its Settings", "about.php?op=setup");
 
 modulehook("index", array());
 

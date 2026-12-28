@@ -20,21 +20,31 @@ require_once __DIR__ . '/ActionToken.php';
  * - otherwise the token is left empty, and the form is refused as an expired action, as it was before.
  *
  * A token from an earlier session is never in the copy and never in the new session, so its forms stay refused.
+ *
+ * Mail's control and the Message of the day's say something of the moment (Maintenance task 70): how many letters are new,
+ * and whether an item is unread. In the copy a marker stands for each, and when the page is shown again it is filled with
+ * the control of that moment. The marker holds the control as the page showed it, so that staff see the page as it was.
  */
 final class KeptPage
 {
     public const CSRF_MARKER = 'rz-kept-csrf';
     public const ACTION_MARKER = 'rz-kept-action-';
+    /** A mark's marker: its name, then the HTML it stands for in base64. */
+    public const MARK_MARKER = '/<!--rz-kept-mark:([a-z]+):([A-Za-z0-9+\/=]*)-->/';
     /** Where the session keeps what tells a fight's form, or one of the healer's, sent twice (formUsed()). */
     public const FIGHT_FORM = 'fight_form';
 
     /**
-     * The copy of $page to keep: every token of $state replaced by its marker.
+     * The copy of $page to keep: every token of $state replaced by its marker, and every mark of $marks by its own.
      * @param array<string, mixed> $state the session ($_SESSION)
+     * @param array<string, string> $marks each mark the page shows, its HTML => its name
      */
-    public static function keep(string $page, array $state): string
+    public static function keep(string $page, array $state, array $marks = []): string
     {
         $replace = [];
+        foreach ($marks as $html => $mark) {
+            if ($html !== '') $replace[$html] = '<!--rz-kept-mark:' . $mark . ':' . base64_encode($html) . '-->';
+        }
         if (isset($state['csrf']) && is_string($state['csrf']) && preg_match('/\A[a-f0-9]{64}\z/', $state['csrf'])) {
             $replace[$state['csrf']] = self::CSRF_MARKER;
         }
@@ -49,13 +59,14 @@ final class KeptPage
     }
 
     /**
-     * The kept copy, its markers filled from $state (see the class comment). A copy kept before this rule, with its
-     * tokens in it, is returned as it is.
+     * The kept copy, its markers filled from $state and $marks (see the class comment). A copy kept before this rule, with
+     * its tokens and its marks in it, is returned as it is. A mark $marks does not have is shown as the page had it.
      * @param array<string, mixed> $state the session ($_SESSION), which a reissued action is added to
+     * @param array<string, string> $marks each mark as it is now, its name => its HTML
      */
-    public static function replay(string $kept, array &$state, bool $reissue): string
+    public static function replay(string $kept, array &$state, bool $reissue, array $marks = []): string
     {
-        $page = str_replace(self::CSRF_MARKER, Csrf::token($state), $kept);
+        $page = str_replace(self::CSRF_MARKER, Csrf::token($state), self::marks($kept, $marks));
         return (string)preg_replace_callback('/' . preg_quote(self::ACTION_MARKER, '/') . '([a-f0-9]+)/', static function (array $match) use (&$state, $reissue): string {
             $named = self::named($match[1]);
             if ($named === null) return '';
@@ -113,10 +124,17 @@ final class KeptPage
         return is_string($page) && is_string($kept) && hash_equals($page, hash('sha256', $kept));
     }
 
-    /** The kept copy for the user editor's last-page view: the markers left empty, no token filled in. */
+    /** The kept copy for the user editor's last-page view: the marks as the page had them, no token filled in. */
     public static function view(string $kept): string
     {
+        $kept = self::marks($kept, []);
         return (string)preg_replace('/' . preg_quote(self::CSRF_MARKER, '/') . '|' . preg_quote(self::ACTION_MARKER, '/') . '[a-f0-9]+/', '', $kept);
+    }
+
+    /** @param array<string, string> $marks */
+    private static function marks(string $kept, array $marks): string
+    {
+        return (string)preg_replace_callback(self::MARK_MARKER, static fn (array $match): string => $marks[$match[1]] ?? (string)base64_decode($match[2], true), $kept);
     }
 
     /** @return array{0: string, 1: string}|null the scope and context a marker names */

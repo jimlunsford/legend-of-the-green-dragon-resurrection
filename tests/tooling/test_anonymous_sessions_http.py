@@ -482,13 +482,15 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         # Browser sends the loopback Host and never follows a redirect. No request leaves the test server.
         crawler = Browser(self.port, agent=CRAWLER)
         namespace = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
-        pages = ['home.php', 'about.php', 'list.php']
+        # Maintenance task 88: the public pages, the front as the game's folder itself (test_public_pages_http.py opens each).
+        pages = ['', 'create.php', 'news.php', 'list.php', 'about.php', 'about.php?op=setup', 'about.php?op=listmodules', 'about.php?op=license',
+                 'petition.php?op=faq', 'petition.php?op=primer', 'petition.php?op=faq1', 'petition.php?op=faq3']
         for stored, base in [(None, None), ('', None), ('https://user:secret@example.org/', None),
                              ('https://example.org/?secret=bad', None), ('https://example.org/\nBad: value', None),
                              ('https://game.example.org:8443/play', 'https://game.example.org:8443/play/'),
                              ('http://[::1]/', 'http://[::1]/')]:
             with self.subTest(stored=stored):
-                self.settings({'serverurl': stored})
+                self.settings({'serverurl': stored, 'allowcreation': '1'})
                 before = self.query('SELECT setting,value FROM settings ORDER BY setting')
                 for path, mime in [('robots.php', 'text/plain'), ('sitemap.php', 'application/xml')]:
                     for method in ('GET', 'HEAD'):
@@ -521,7 +523,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         # with a form for the visitor sends the form cookie, whose nonce leads the form's token; any other sends none.
         self.on()
         pages = [  # (address, status, whether it holds a visitor's form)
-            ('index.php', 302, False), ('home.php', 200, True), ('news.php', 200, False), ('list.php', 200, False),
+            ('', 200, True), ('index.php', 200, True), ('home.php', 200, True), ('news.php', 200, False), ('list.php', 200, False),
             ('about.php', 200, False), ('about.php?op=setup', 200, False), ('motd.php', 200, False), ('petition.php', 200, True),
             ('create.php', 200, True), ('referral.php', 200, False), ('login.php', 403, False), ('login.php?op=logout', 200, True),
             ('account.php?op=forgot', 200, True), ('account.php?op=reset', 400, False), ('account.php?op=resend', 400, False),
@@ -542,15 +544,22 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
                     if method == 'GET' and status == 200:
                         self.assertNotRegex(body, ERROR)
 
-    def test_index_with_no_query_sends_the_visitor_home_and_logs_nothing(self):
-        """Maintenance task 22 (task 21's "found, not changed" item 3): index.php with no query sends the visitor to
+    def test_index_with_no_query_is_home_or_sends_the_visitor_there_and_logs_nothing(self):
+        """Maintenance task 22 (task 21's "found, not changed" item 3): index.php with no query sent the visitor to
         home.php? as 1.1.2's did, and writes nothing to the PHP error log under PHP's built-in server, which sets no
         QUERY_STRING then (Apache and nginx always set it); a query goes along. At 8750686 the address with no query wrote
-        "Undefined array key "QUERY_STRING"" (tearDown reads the log)."""
-        for path, location in (('index.php', 'home.php?'), ('index.php?op=timeout', 'home.php?op=timeout')):
+        "Undefined array key "QUERY_STRING"" (tearDown reads the log). Since maintenance task 88 index.php and the game's
+        folder are home itself, and the redirect is what any other address a server hands to index.php gets."""
+        for path, location in (('nowhere', 'home.php?'), ('nowhere?op=timeout', 'home.php?op=timeout')):
             with self.subTest(path=path):
                 status, headers, body = Browser(self.port).request(path)
                 self.assertEqual((302, location), (status, headers['Location']))
+        for path in ('', 'index.php', '?op=timeout', 'index.php?op=timeout'):
+            with self.subTest(path=path):
+                status, headers, body = Browser(self.port).request(path)
+                self.assertEqual((200, None), (status, headers['Location']))
+                self.assertIn('<h1 class="rz-title">Welcome to Resurrection</h1>', body)
+                self.assertEqual('op=timeout' in path, 'Your session has timed out, you must log in again.' in text(body))
 
     def test_a_crawler_following_every_link_home_offers_leaves_no_session(self):
         # Jim's test 2: a crawler that keeps no cookies opens home.php and every address it points to, and every address
@@ -575,11 +584,11 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
                         if not target.startswith(f'http://127.0.0.1:{self.port}/'):
                             continue
                         path = urllib.parse.urldefrag(target)[0][len(f'http://127.0.0.1:{self.port}/'):]
-                        # The same page with another cache-busting c= value is the same page.
-                        key = re.sub(r'([?&])c=[^&]*&?', r'\1', path).rstrip('?&')
-                        if not path or key in seen or len(seen) >= 150:
+                        # No address of a visitor's has the counter (maintenance task 88), so each is one page.
+                        self.assertNotRegex(path, r'[?&]c=', page)
+                        if not path or path in seen or len(seen) >= 150:
                             continue
-                        seen.add(key)
+                        seen.add(path)
                         hops = self.follow(crawler, path)
                         opened.append((path, [hop[1] for hop in hops]))
                         for hop_path, hop_status, _, hop_body in hops:
@@ -592,18 +601,18 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
                 self.assertNoSessionCookie(crawler)
                 self.assertEqual([], self.files(), opened)
                 for core in ['create.php', 'list.php', 'news.php', 'about.php', 'about.php?op=setup', 'petition.php', 'motd.php']:
-                    self.assertTrue(any(path.split('&c=')[0].split('?c=')[0] == core for path, _ in opened), core + ' was not opened')
+                    self.assertTrue(any(path == core for path, _ in opened), core + ' was not opened')
                 self.assertEqual(mail, any(path.startswith('account.php?op=forgot') for path, _ in opened))
 
     def test_a_cookieless_game_page_leads_to_the_sign_in_form_without_a_session(self):
-        # Jim's test 3: a client that keeps no cookies opens village.php and follows every redirect. It ends on home.php
-        # with the sign-in form, and no hop sent a session cookie or left a file.
+        # Jim's test 3: a client that keeps no cookies opens village.php and follows every redirect. It ends on the
+        # front address (home.php until maintenance task 88) with the sign-in form, and no hop sent a session cookie or left a file.
         crawler = Browser(self.port, keep=False, agent=CRAWLER)
         hops = self.follow(crawler, 'village.php')
         self.assertIn(hops[0][1], (302, 303))
         path, status, _, body = hops[-1]
         self.assertEqual(200, status, [hop[:2] for hop in hops])
-        self.assertTrue(path.startswith('home.php'), [hop[:2] for hop in hops])
+        self.assertEqual('index.php?op=timeout', path, [hop[:2] for hop in hops])
         self.assertEqual({'name', 'password', 'csrf_token'}, set(self.form(body, 'login.php')))
         self.assertNoSessionCookie(crawler)
         self.assertEqual([], self.files())
@@ -660,7 +669,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         # Signed out, it signs in through the form as any account.
         _, _, page = visitor.request('login.php?op=logout')
         hops = self.follow(visitor, 'login.php?op=logout', self.form(page, 'login.php?op=logout'))
-        self.assertTrue(hops[-1][0].startswith('home.php'))
+        self.assertEqual('index.php', hops[-1][0])
         self.assertEqual([], self.files())
         hops = self.follow(visitor, 'login.php', {**self.form(hops[-1][3], 'login.php'), 'name': 'AnonSignUp', 'password': PASSWORD})
         self.assertSignedIn(hops, acctid)
@@ -673,9 +682,14 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         _, _, page = petitioner.request(self.link(home, 'petition.php'))
         fields = {**self.form(page, 'petition.php?op=submit'), 'charname': 'Anon Petitioner', 'email': 'anonpetitioner@example.org',
                   'description': 'Synthetic petition from a visitor with no cookies.'}
-        status, _, sent = petitioner.request('petition.php?op=submit', fields)
-        self.assertEqual(200, status, text(sent)[:800])
-        self.assertIn('Your petition has been sent to the server admin.', text(sent))
+        status, headers, sent = petitioner.request('petition.php?op=submit', fields)
+        # The answer is a page of its own (maintenance task 71), which a reload shows again: no session remembers it.
+        self.assertEqual(303, status, text(sent)[:800])
+        for _ in range(2):
+            status, _, sent = petitioner.request(headers['Location'])
+            self.assertEqual(200, status)
+            self.assertIn('Your petition has been sent to the server admin.', text(sent))
+        self.assertNotIn('Your petition has been sent', text(Browser(self.port).request(headers['Location'])[2]))
         self.assertEqual(1, len(self.query("SELECT petitionid FROM petitions WHERE petitionid>? AND body LIKE ?",
                                            [self.first['petitions'], '%Synthetic petition from a visitor with no cookies.%'])))
         self.assertNoSessionCookie(petitioner)
@@ -777,9 +791,9 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         # The petition.
         _, _, page = browser.request('petition.php')
         petition = {**self.form(page, 'petition.php?op=submit'), 'charname': 'Anon Refused', 'email': 'anonrefused@example.org', 'description': 'Synthetic refused petition.'}
-        status, _, body = self.assertRefusesEveryBadToken(browser, 'petition.php?op=submit', petition, 'petition', petition['csrf_token'], signin['csrf_token'])
-        self.assertEqual(200, status)
-        self.assertIn('Your petition has been sent to the server admin.', text(body))
+        status, headers, _ = self.assertRefusesEveryBadToken(browser, 'petition.php?op=submit', petition, 'petition', petition['csrf_token'], signin['csrf_token'])
+        self.assertEqual(303, status)
+        self.assertIn('Your petition has been sent to the server admin.', text(browser.request(headers['Location'])[2]))
         # Forgot-password. (The petition may have mailed its notice to the admin address.)
         self.mail.clear()
         _, _, page = browser.request('account.php?op=forgot')
@@ -841,7 +855,11 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         self.assertSignedIn(hops, acctid)
         session = browser.cookies[SESSION]
         _, _, prefs = browser.request(self.link(self.village(browser, hops[-1][3]), 'prefs.php'))
-        fields = self.form(prefs, 'prefs.php?op=save')
+        # Preferences' parts have a form each (maintenance task 73): the first is About You.
+        forms = Forms()
+        forms.feed(prefs)
+        fields = next(dict(found) for target, found in forms.forms if target == 'prefs.php?op=save#rz-prefs-said')
+        self.assertEqual('about', fields['part'])
         secret, later = self.secret(), int(time.time()) + 3600
         stored = lambda: self.query('SELECT prefs,emailaddress,loggedin FROM accounts WHERE acctid=?', [acctid])[0]  # noqa: E731
         before = stored()
@@ -932,30 +950,30 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         settings = hops[-1][3]
         self.assertEqual(sorted([session, staff.cookies[SESSION]]), self.files())
         # The time-out: the player's last page was an hour ago. The next page ends the session and sends the player to
-        # home.php's time-out message, without a new session.
+        # the front's time-out message, without a new session.
         self.query('UPDATE accounts SET laston=DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE acctid=?', [acctid])
         hops = self.follow(player, 'village.php')
         self.assertEqual((303, 'index.php?op=timeout'), (hops[0][1], hops[0][2]['Location']))
-        self.assertTrue(hops[-1][0].startswith('home.php?op=timeout'), [hop[:2] for hop in hops])
+        self.assertEqual([('village.php', 303), ('index.php?op=timeout', 200)], [hop[:2] for hop in hops])
         self.assertIn('Your session has timed out, you must log in again.', text(hops[-1][3]))
         self.assertNotIn(SESSION, player.cookies)
         self.assertEqual([staff.cookies[SESSION]], self.files())
         hops = self.follow(player, 'village.php')
-        self.assertTrue(hops[-1][0].startswith('home.php'), [hop[:2] for hop in hops])
+        self.assertEqual('index.php?op=timeout', hops[-1][0], [hop[:2] for hop in hops])
         self.assertEqual({'name', 'password', 'csrf_token'}, set(self.form(hops[-1][3], 'login.php')))
         self.assertEqual([staff.cookies[SESSION]], self.files())
         # The sign-out from Game Settings: back to the village by its link, "Quit to the fields", and the form. The file
         # is deleted, and the pages after it make none.
         hops = self.sign_out(staff, settings)
         self.assertEqual((303, 'index.php'), (hops[0][1], hops[0][2]['Location']))
-        self.assertTrue(hops[-1][0].startswith('home.php'), [hop[:2] for hop in hops])
+        self.assertEqual(('index.php', 200), hops[-1][:2], [hop[:2] for hop in hops])
         self.assertNotIn(SESSION, staff.cookies)
         self.assertEqual([], self.files())
         self.assertEqual('0', str(self.query('SELECT loggedin FROM accounts WHERE acctid=?', [staff_id])[0]['loggedin']))
 
     def test_a_failed_sign_in_still_shows_its_message(self):
-        # Jim's test 10: the sign-in page makes no session; a failed sign-in makes one, for its message, which home.php
-        # shows once after the redirect.
+        # Jim's test 10: the sign-in page makes no session; a failed sign-in makes one, for its message, which the
+        # front shows once after the redirect.
         self.account('AnonWrongPassword')
         browser = Browser(self.port)
         status, _, home = browser.request('home.php')
@@ -964,7 +982,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         hops = self.follow(browser, 'login.php', {**self.form(home, 'login.php'), 'name': 'AnonWrongPassword', 'password': 'Not the password at all'})
         self.assertEqual((303, 'index.php'), (hops[0][1], hops[0][2]['Location']))
         self.assertEqual([browser.cookies[SESSION]], self.files())
-        self.assertTrue(hops[-1][0].startswith('home.php'))
+        self.assertEqual(('index.php', 200), hops[-1][:2])
         self.assertIn(INCORRECT, text(hops[-1][3]))
         status, _, again = browser.request('home.php')
         self.assertNotIn(INCORRECT, text(again))

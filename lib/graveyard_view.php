@@ -140,11 +140,11 @@ function resurrection_dead_place(string $link, string $key, callable $html): str
 }
 
 /**
- * The quiet links at the Shades' foot, made last: each [address, key, the game's own words for it, the page's words, whether
- * it opens a window]. The page allows each, a key a link has stays the link's, and a blocked one is not there. Where a host
- * has translated the old words and not yet the new, the old ones show.
+ * The quiet links at the Shades' foot, made last: each [address, key, the game's own words for it, the page's words]. The page
+ * allows each, a key a link has stays the link's, and a blocked one is not there. Where a host has translated the old words
+ * and not yet the new, the old ones show.
  *
- * @param list<array{0: string, 1: string, 2: string, 3: string, 4: bool}> $links
+ * @param list<array{0: string, 1: string, 2: string, 3: string}> $links
  */
 function resurrection_dead_quiet(array $links): string {
     $words = [];
@@ -155,21 +155,20 @@ function resurrection_dead_quiet(array $links): string {
     }
     return resurrection_made_last(static function () use ($links): void {
         global $accesskeys, $quickkeys;
-        foreach ($links as [$link, $key, , , $pop]) {
+        foreach ($links as [$link, $key]) {
             if (is_blocked($link)) continue;
             addnav('', $link);
             if ($key === '' || !empty($accesskeys[strtolower($key)])) continue;
             $accesskeys[strtolower($key)] = 1;
-            $quickkeys[$key] = $pop ? array_merge(['popup', $link], popup_window($link, '500x300')) : ['go', $link];
+            $quickkeys[$key] = ['go', $link];
         }
     }, static function () use ($links, $words): string {
         global $quickkeys, $session;
         $html = '';
-        foreach ($links as $at => [$link, $key, , , $pop]) {
+        foreach ($links as $at => [$link, $key]) {
             if (is_blocked($link) || empty($session['allowednavs'][$link])) continue;
             $mine = $key !== '' && ($quickkeys[$key][1] ?? null) === $link;
-            $html .= '<li><a href="' . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '"' . ($mine ? ' accesskey="' . $key . '" aria-keyshortcuts="' . $key . '"' : '')
-                . ($pop ? ' target="_blank"' . resurrection_popup_attributes('500x300') : '') . '>' . resurrection_plain_text($words[$at]) . '</a></li>';
+            $html .= '<li><a href="' . htmlspecialchars($link, ENT_QUOTES, 'UTF-8') . '"' . ($mine ? ' accesskey="' . $key . '" aria-keyshortcuts="' . $key . '"' : '') . '>' . resurrection_plain_text($words[$at]) . '</a></li>';
         }
         return $html === '' ? '' : '<ul class="rz-also rz-also-two rz-shades-quiet">' . $html . '</ul>';
     });

@@ -88,7 +88,7 @@ EXCEPTIONS = {
 STATUS_CALL = re.compile(r'\\?\bhttp_response_code\s*\(')
 HEADER_STATUS = re.compile(r"""\\?\bheader\s*\(\s*['"]\s*HTTP/[\d.]+\s+([45]\d\d)""", re.I)
 # Calls that frame the answer, or end the page in the frame, so that what follows is not a bare refusal.
-FRAMED = re.compile(r'\\?\b(?:resurrection_refuse_page|resurrection_refuse_action|resurrection_refuse_popup|resurrection_require_post|page_footer|popup_footer|'
+FRAMED = re.compile(r'\\?\b(?:resurrection_refuse_page|resurrection_refuse_action|resurrection_refuse_popup|resurrection_refuse_paper|resurrection_refuse_outside|resurrection_require_post|page_footer|popup_footer|paper_footer|'
                     r'resurrection_\w+_refuse)\s*\(')
 OUTPUT = '\x01'  # marks output in the stripped code: echo, print, inline HTML
 

@@ -4,6 +4,7 @@ require_once __DIR__ . '/../src/Security/MotdPoll.php';
 require_once __DIR__ . '/../src/Compatibility/array_cursor.php';
 require_once __DIR__ . '/../src/Http/Input.php';
 require_once __DIR__ . '/player_mutation.php';
+require_once __DIR__ . '/news_line.php';
 // addnews ready
 // translator ready
 // mail ready
@@ -47,11 +48,11 @@ function resurrection_motd_text(mixed $value, int $characters, int $bytes): stri
 final class ResurrectionMotdNoAnswer extends InvalidArgumentException {}
 
 /**
- * A refusal of the Message of the day (Maintenance task 48): the popup's small page with one plain sentence and the way
+ * A refusal of the Message of the day (Maintenance task 48): the small page, a paper, with one plain sentence and the way
  * back. Nothing is written to the account, as when these were bare text. A visitor who is not signed in gets it too.
  */
 function resurrection_motd_refuse(int $status, string $plain, string $message): never {
-	resurrection_refuse_popup($status, $plain, 'Message of the day', $message, ['Back to the Message of the day', 'motd.php'], [], false);
+	resurrection_refuse_paper($status, $plain, 'Message of the Day', $message, ['Back to the Message of the Day', 'motd.php'], [], false);
 }
 
 function resurrection_motd_failure(Throwable $error): never {
@@ -63,7 +64,7 @@ function resurrection_motd_failure(Throwable $error): never {
 	resurrection_motd_refuse(500, 'That was not completed. Nothing was changed.', 'That was not completed. Nothing was changed.');
 }
 
-/** Spend a form's intent as resurrection_consume_action() does; one that was spent already is refused in the popup's frame. */
+/** Spend a form's intent as resurrection_consume_action() does; one that was spent already is refused in the page's own frame. */
 function resurrection_motd_consume(string $scope, string $context): void {
 	resurrection_require_post();
 	try {
@@ -89,112 +90,132 @@ function resurrection_motd_transaction(callable $action): void {
 	invalidatedatacache("motddate");
 }
 
-function motd_admin($id, $poll=false) {
+/**
+ * The staff's Edit and Del on an item, at its end (Maintenance task 71; until then under its title): quiet, each naming the item to
+ * a screen reader. Edit is a link and Del a protected POST (1.1.2's deleted on a GET), which asks on a page from the server
+ * (Maintenance task 20, motd_del()).
+ */
+function motd_admin($id, $poll=false, $subject="") {
 	global $session;
 	if ($session['user']['superuser'] & SU_POST_MOTD) {
+		$name = trim((string)full_sanitize((string)$subject));
+		$named = static fn (string $words): string => " aria-label='" . resurrection_plain_text($words . ($name === "" ? "" : ": " . $name)) . "'";
 		$ed = translate_inline("Edit");
 		$del = translate_inline("Del");
-		// Phase 5 task 11: the item's controls as a row of secondary buttons. The same link and the same POST. (1.1.2's
-		// "[ Edit | Del ]" line, with Del as the same protected POST, was kept for the 1.1.2 skins until Phase 5 task 15.
-		// 1.1.2's Del link deleted on GET.) Maintenance task 20: Del asks on a page from the server (motd_del()), no longer
-		// in the browser.
 		rawoutput("<div class='rz-motd-admin'>");
-		if (!$poll) rawoutput("<a href='motd.php?op=add&id=$id' class='button'>" . htmlspecialchars($ed, ENT_QUOTES, 'UTF-8') . "</a>");
+		if (!$poll) rawoutput("<a href='motd.php?op=add&id=$id' class='button'" . $named((string)$ed) . ">" . htmlspecialchars($ed, ENT_QUOTES, 'UTF-8') . "</a>");
 		$row = resurrection_motd_row((int)$id);
 		if ($row !== null) {
 			rawoutput("<form action='motd.php?op=del&id=".(int)$id."' method='POST' class='rz-inline'>".
 				resurrection_action_fields('motd-del-'.(int)$id, resurrection_motd_context($row)).
-				"<button type='submit' class='button'>".htmlspecialchars($del, ENT_QUOTES, 'UTF-8')."</button></form>");
+				"<button type='submit' class='button'" . $named((string)$del) . ">".htmlspecialchars($del, ENT_QUOTES, 'UTF-8')."</button></form>");
 		}
 		rawoutput("</div>" . resurrection_form_script());
 	}
 }
 
-function motditem($subject,$body,$author,$date,$id){
-	// Phase 5 task 11: an item is its title (Manrope), its author and date (--muted), then its body (Inter). (1.1.2's
-	// bold title, author and date line, colored body and rule were kept for the 1.1.2 skins until Phase 5 task 15.)
-	rawoutput("<article class='rz-motd'" . ($date ? " id='motd".date("YmdHis",strtotime($date))."'" : "") . ">");
-	rawoutput("<h2 class='rz-motd-title'>" . resurrection_plain_text($subject) . "</h2>");
-	if ($id > "") motd_admin($id);
-	if ($date || $author) {
-		rawoutput("<p class='rz-motd-meta'>" . ($author > "" ? "<span class='rz-motd-author'>" . resurrection_plain_text($author) . "</span> " : "")
-			. ($date > "" ? "<span class='rz-motd-date'>" . htmlspecialchars((string)$date, ENT_QUOTES, 'UTF-8') . "</span>" : "") . "</p>");
+/**
+ * Who wrote an item and when, "Farmboy Keeper, December 19" (Maintenance task 71; before: the date as the table stores it): "today"
+ * for this day, and the year when it is not this one, by the server's clock, as the months of the list are.
+ */
+function resurrection_motd_meta(mixed $author, mixed $date): string {
+	$who = trim((string)full_sanitize((string)$author));
+	$stamp = $date > "" ? strtotime((string)$date) : false;
+	$when = "";
+	if ($stamp !== false) {
+		$words = date("Y-m-d", $stamp) === date("Y-m-d") ? translate_inline("today", "datetime") : resurrection_day_words(new DateTimeImmutable(date("Y-m-d H:i:s", $stamp)));
+		$when = "<time class='rz-motd-date' datetime='" . date("c", $stamp) . "'>" . resurrection_plain_text($words) . "</time>";
 	}
+	if ($who === "" && $when === "") return "";
+	return "<p class='rz-motd-meta'>" . ($who === "" ? "" : "<span class='rz-motd-author'>" . htmlspecialchars($who, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</span>" . ($when === "" ? "" : ", ")) . $when . "</p>";
+}
+
+function motditem($subject,$body,$author,$date,$id){
+	// An item is its title (Manrope), who wrote it and when (--muted), its body (Inter), and the staff's own two.
+	rawoutput("<article class='rz-motd'" . ($date ? " id='motd".date("YmdHis",strtotime($date))."'" : "") . ">");
+	rawoutput("<h2 class='rz-motd-title'>" . resurrection_plain_text($subject) . "</h2>" . resurrection_motd_meta($author, $date));
 	rawoutput("<div class='rz-motd-body'>" . resurrection_appoencode_closed(nltoappon($body)) . "</div>");
+	if ($id > "") motd_admin($id, false, $subject);
 	rawoutput("</article>");
 }
 
-function pollitem($id,$subject,$body,$author,$date,$showpoll=true){
+/** "1 vote" or "3 votes". */
+function resurrection_motd_votes(int $votes): string {
+	return $votes === 1 ? translate_inline("1 vote") : sprintf_translate("%s votes", number_format($votes));
+}
+
+/**
+ * A poll (Maintenance task 71): its title, who wrote it and when, its question, and a row for each answer with its votes and a bar
+ * as long as its share of all of them. A signed-in player's rows are the ballot: the whole row is its answer's label. Nothing is
+ * picked for one who has not voted; one who has sees theirs, and changes it. $month is the list's month the page shows, which
+ * a vote comes back to.
+ */
+function pollitem($id,$subject,$body,$author,$date,$showpoll=true,$month=""){
 	global $session;
 	$id = (int)$id;
 	$sql = "SELECT count(resultid) AS c, MAX(choice) AS choice FROM " . db_prefix("pollresults") . " WHERE motditem=? AND account=?";
 	$result = db_query($sql, true, [$id, (int)($session['user']['acctid'] ?? 0)]);
 	$row = db_fetch_assoc($result);
-	$choice = $row['choice'];
+	// No vote is no answer: 1.1.2 compared NULL with the first answer's number, 0, and picked it.
+	$choice = $row['choice'] === null ? null : (int)$row['choice'];
 	// A stored poll that fails its schema is listed by its subject only, without a ballot.
 	try { $body = \Resurrection\Security\MotdPoll::read($body); }
 	catch (DomainException $error) { $body = null; }
 	$showform = $session['user']['loggedin'] && $showpoll && $body !== null;
 
-	$poll = translate_inline("Poll:");
-	// Phase 5 task 11: a poll is an item like the others; its question is the ballot's legend, and each choice's radio
-	// button has its label. (1.1.2's markup, with its rule image bars, was kept for the 1.1.2 skins until Phase 5 task 15.)
-	rawoutput("<article class='rz-motd rz-motd-poll'><h2 class='rz-motd-title'><span class='rz-motd-kind'>" . resurrection_plain_text($poll) . "</span> " . resurrection_plain_text($subject) . "</h2>");
-	if ($showpoll) motd_admin($id, true);
-	// The ballot opens after the admin controls: the Del form cannot sit inside it.
-	if ($showform) {
-		rawoutput("<form action='motd.php?op=vote' method='POST'>");
-		rawoutput(resurrection_action_fields('motd-vote-'.$id, resurrection_motd_context(resurrection_motd_row($id))));
-		rawoutput("<input type='hidden' name='motditem' value='$id'>",true);
-	}
-	rawoutput("<p class='rz-motd-meta'><span class='rz-motd-author'>" . resurrection_plain_text($author) . "</span> <span class='rz-motd-date'>" . htmlspecialchars((string)$date, ENT_QUOTES, 'UTF-8') . "</span></p>");
-	if ($body === null) {
-		rawoutput("</article>",true);
-		return;
-	}
-	rawoutput("<fieldset class='rz-poll'><legend class='rz-poll-question'>" . resurrection_appoencode_closed(stripslashes($body['body'])) . "</legend>");
-	$sql = "SELECT count(resultid) AS c, choice FROM " . db_prefix("pollresults") . " WHERE motditem=? GROUP BY choice ORDER BY choice";
-	$result = db_query_cached($sql,"poll-$id", 900, [$id]);
-	$choices=array();
-	$totalanswers=0;
-	$maxitem = 0;
-	while ($row = db_fetch_assoc($result)) {
-		$choices[$row['choice']]=$row['c'];
-		$totalanswers+=$row['c'];
-		if ($row['c']>$maxitem) $maxitem = $row['c'];
-	}
-	while (list($key,$val)=resurrection_array_next($body['opt'])){
-		if (trim($val)!=""){
-			if ($totalanswers<=0) $totalanswers=1;
-			$percent = 0;
-			if(isset($choices[$key])) {
-				$percent = round($choices[$key] / $totalanswers * 100,1);
-			}
-			rawoutput("<div class='rz-poll-option'>");
-			if ($showform) {
-				rawoutput("<input type='radio' name='choice' value='$key'".($choice==$key?" checked":"").resurrection_control_id("motd-$id-choice-$key").">");
-				resurrection_label_open("motd-$id-choice-$key");
-			}
-			// The same text as 1.1.2 ("choice (count - percent%)", its color codes kept), each tag it opens closed.
-			rawoutput("<span class='rz-poll-text'>" . resurrection_appoencode_closed(sprintf("%s (%s - %s%%)", stripslashes($val),
-				(isset($choices[$key])?(int)$choices[$key]:0), $percent)) . "</span>");
-			if ($showform) resurrection_label_close();
-			if ($maxitem==0 || !isset($choices[$key])){
-				$width=1;
-			} else {
-				$width = round(($choices[$key]/$maxitem) * 400,0);
-			}
-			$width = max($width,1);
-			// The bar's length is the 1.1.2 rule's: the votes as a share of the most any choice has (400px there).
-			rawoutput("<progress class='rz-poll-bar' max='400' value='$width' aria-hidden='true'></progress></div>");
+	rawoutput("<article class='rz-motd rz-motd-poll'><h2 class='rz-motd-title'>" . resurrection_plain_text($subject) . "</h2>" . resurrection_motd_meta($author, $date));
+	if ($body !== null) {
+		$sql = "SELECT count(resultid) AS c, choice FROM " . db_prefix("pollresults") . " WHERE motditem=? GROUP BY choice ORDER BY choice";
+		$result = db_query_cached($sql,"poll-$id", 900, [$id]);
+		$votes = array();
+		while ($row = db_fetch_assoc($result)) $votes[(int)$row['choice']] = (int)$row['c'];
+		$all = array_sum($votes);
+		$html = "";
+		foreach (\Resurrection\Security\MotdPoll::choices($body) as $key => $answer) {
+			$mine = $votes[$key] ?? 0;
+			$row = "<span class='rz-poll-text'>" . resurrection_appoencode_closed(stripslashes($answer)) . "</span> <span class='rz-poll-votes'>" . resurrection_plain_text(resurrection_motd_votes($mine))
+				. "</span> <span class='rz-need' aria-hidden='true'><span class='rz-need-fill rz-fill-" . resurrection_fill_percent($all > 0 ? $mine / $all * 100 : 0) . "'></span></span>";
+			$html .= $showform ? "<label class='rz-poll-row'><input type='radio' name='choice' value='$key'" . ($choice === $key ? " checked" : "") . resurrection_control_id("motd-$id-choice-$key") . "> $row</label>"
+				: "<li class='rz-poll-row'>$row</li>";
 		}
+		$question = resurrection_appoencode_closed(stripslashes($body['body']));
+		if ($showform) {
+			$words = translate_inline($choice === null ? "Vote" : "Change Your Vote");
+			$name = trim((string)full_sanitize((string)$subject));
+			rawoutput("<form action='motd.php?op=vote" . ($month === "" ? "" : "&amp;month=$month") . "' method='POST'>" . resurrection_action_fields('motd-vote-'.$id, resurrection_motd_context(resurrection_motd_row($id)))
+				. "<input type='hidden' name='motditem' value='$id'><fieldset class='rz-poll'><legend class='rz-poll-question'>$question</legend>$html</fieldset><button type='submit' class='"
+				. resurrection_button_class($choice === null) . "'" . resurrection_button_once() . " aria-label='" . resurrection_plain_text($words . ($name === "" ? "" : ": " . $name)) . "'>" . resurrection_plain_text($words) . "</button></form>");
+		} else rawoutput("<div class='rz-poll-question'>$question</div>" . ($html === "" ? "" : "<ul class='rz-poll'>$html</ul>"));
 	}
-	rawoutput("</fieldset>");
-	if ($showform) {
-		$vote = translate_inline("Vote");
-		rawoutput("<input type='submit' class='" . resurrection_button_class(true) . "' value='$vote'></form>");
-	}
-	rawoutput("</article>",true);
+	// After the ballot: the Del form cannot sit inside it.
+	if ($showpoll) motd_admin($id, true, $subject);
+	rawoutput("</article>");
+}
+
+/** Whether a request's month is one, "2026-11". */
+function resurrection_motd_month(mixed $month): bool {
+	return is_string($month) && preg_match('/\A[0-9]{4}-(?:0[1-9]|1[0-2])\z/', $month) === 1;
+}
+
+/** A month by its name and year, "November 2026". */
+function resurrection_motd_month_words(string $month): string {
+	$first = new DateTimeImmutable($month . '-01');
+	return translate_inline($first->format('F'), 'datetime') . ' ' . $first->format('Y');
+}
+
+/**
+ * The list of the months that have a message, the newest first, with $month picked, and the one button that opens it. A month
+ * without one stands in it only while it is the one shown.
+ *
+ * @param list<string> $months
+ */
+function resurrection_motd_months(array $months, string $month): void {
+	if ($month !== "" && !in_array($month, $months, true)) { $months[] = $month; rsort($months); }
+	$html = "";
+	foreach ($months as $one) $html .= "<option value='$one'" . ($one === $month ? " selected" : "") . ">" . resurrection_plain_text(resurrection_motd_month_words($one)) . "</option>";
+	rawoutput("<form action='motd.php' method='GET' class='rz-find rz-motd-months'><div class='rz-field'><label for='motd-month'>" . resurrection_plain_text(translate_inline($month === "" ? "Older messages" : "Messages from"))
+		. "</label><select name='month' id='motd-month'>$html</select></div><button type='submit' class='button' aria-label='" . resurrection_plain_text(translate_inline("Show that month's messages")) . "'>"
+		. resurrection_plain_text(translate_inline("Show")) . "</button></form>");
 }
 
 /**
@@ -209,13 +230,17 @@ function resurrection_motd_choice(array $poll, int $choice): void {
 
 /**
  * A vote: a protected POST from a signed-in player, for an existing poll and one of the choices it lists.
- * As in 1.1.2, a player has one vote per poll, and voting again replaces it.
+ * As in 1.1.2, a player has one vote per poll, and voting again replaces it. The page comes back and says which one is in
+ * (Maintenance task 71).
  */
 function motd_vote(): never {
 	global $session;
 	resurrection_require_post();
 	if (empty($session['loggedin']) || (int)($session['user']['acctid'] ?? 0) < 1) resurrection_motd_refuse(403, 'Sign in to vote.', "You're signed out. Log in to vote.");
+	// The page the vote was made on: the newest messages, or a month's.
+	$month = httpget('month');
 	try {
+		if ($month !== false && !resurrection_motd_month($month)) throw new InvalidArgumentException('Invalid month.');
 		resurrection_motd_fields(['motditem', 'choice']);
 		$item = \Resurrection\Http\Input::integer($_POST, 'motditem', 0, 1);
 		$choice = \Resurrection\Http\Input::integer($_POST, 'choice', -1, 0);
@@ -244,7 +269,9 @@ function motd_vote(): never {
 		resurrection_motd_failure($error);
 	}
 	invalidatedatacache("poll-$item");
-	header("Location: motd.php");
+	$answer = \Resurrection\Security\MotdPoll::choices(\Resurrection\Security\MotdPoll::read($poll['motdbody']))[$choice];
+	resurrection_done_note_keep(sprintf_translate("Your vote is in: %s.", trim((string)full_sanitize(stripslashes($answer)))));
+	header("Location: motd.php" . ($month === false ? "" : "?month=$month"));
 	exit();
 }
 
@@ -446,11 +473,11 @@ function motd_del($id) {
 		if ($row === null) throw new OutOfBoundsException('Unknown item.');
 	} catch (Throwable $error) { resurrection_motd_failure($error); }
 	resurrection_motd_consume('motd-del-'.$id, resurrection_motd_context($row));
-	// Maintenance task 20: Del asks on a page from the server first, in the popup (its intent, spent above, is issued again
+	// Maintenance task 20: Del asks on a page from the server first, in the page's own frame (its intent, spent above, is issued again
 	// for the answer); Cancel goes back to the Message of the day.
 	require_once __DIR__ . '/admin_table.php';
 	$poll = (int)$row['motdtype'] === 1;
-	resurrection_staff_question("motd.php?op=del&id=$id", 'Message of the day', $poll ? translate_inline("Delete this poll?") : translate_inline("Delete this message?"),
+	resurrection_staff_question("motd.php?op=del&id=$id", 'Message of the Day', $poll ? translate_inline("Delete this poll?") : translate_inline("Delete this message?"),
 		sprintf_translate("%s (%s)", full_sanitize((string)$row['motdtitle']), (string)$row['motddate']),
 		[$poll ? translate_inline("It is deleted for good, with its choices: players no longer see it or its results in the Message of the day.")
 			: translate_inline("It is deleted for good: players no longer see it in the Message of the day.")],

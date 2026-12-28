@@ -2403,3 +2403,237 @@ can hold.", "You already follow %s.", "Players You Blocked", "Players You Follow
 letters at most.", "Staff read every report, and see who sent it. The player is not told, and the line stays on the board
 until staff decide.", "Report It", "Report It: the notice by %s", "Report It: the reply by %s", "Never mind", "Take down your
 notice?", "Take down your reply?", "Take It Down", the lines that count what goes with it, and the clans' new letter.
+
+### Maintenance task 70: mail, and papers as pages of the game
+
+The mail (`mail.php`), and how the mail, the Message of the day, the petition, the help and Multiple Cities' "Multi-Village
+Questions" open (`docs/history/maintenance/MAINT70-20261227.md`). Who may write to whom, a full mailbox, the limit and its
+count, the tokens, one sending for one form, the account locks, the notice by email, a Game Master's names and the translated
+letters of the game are unchanged. The version stays `1.2.0-dev`. No setting, table, hook, upgrade step or module. A host with
+a translation of its own has new texts to translate, in `mail` (the titles, buttons, labels, lines and answers named below),
+and "Back to the Game" and "Home" in `mail`, `motd`, `petition` and `faq`; "Yesterday" and the months'
+short names are looked up in `datetime`.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| How the mail, the Message of the day, the petition, the help and the primer open | A popup window; an unread MoTD opened one by itself | On a desktop with a mouse a window of 550x300 (the help 500x300), anywhere else a new tab, in the windows' frame | Pages of the game in the same tab, in the player's own frame, with no menu and no picture; the header's links, "Send Mail", the envelopes, the help on the village's map and in the Shades with its key, the primer, `account.php`'s, the staff's Message of the day, "Write mail" on a petition and a letter's "Report" are ordinary links | Jim's decision of 2026-12-22: a phone has no windows, and a tab of its own was easily lost | `test_papers_http.py`, `tests/browser/papers.py` |
+| A module's link to one of them that asks for a window | A window | A window | An ordinary link, its key too | The same | `NavigationTest`, `test_papers_http.py` |
+| The way out of them | Closing the window | The same | "Back to the Game" beside the title, which shows the page the player left as they left it, with the links it had and forms that work once; for a visitor "Home"; inside the mail "Your Mail" | The same | `test_papers_http.py` |
+| Mail's count and the MoTD's dot on a page shown again | As the page was drawn | The same | The ones of that moment | The page said "1 new" after the letter was read | `test_papers_http.py`, `KeptPageTest` |
+| A page of the Crier's Board, or a player's, shown again | None | Without Follow and Block, the Following list and the count of new replies, "A secret was shown here once" in their place | Opened again by its own address, once, when it was the answer to a GET; the answer to a POST as before | Coming back from the mail lost them | `test_papers_http.py`, `SecretPageTest` |
+| Your letters | "Mail Box", a table with icons, checkboxes, the subject, the sender and the date | Tabs, "Mail Box", a list with checkboxes, "Dec 24, 06:09 pm" | "Your Mail": "Write a Letter", then a row each, one link, with the sender's portrait, the subject, who and when ("6:09 pm", "Yesterday", "Dec 24"), "New" on an unread one | Jim's decision of 2026-12-22 | `test_papers_http.py`, `PopupAdminRenderTest` |
+| Who a letter is from | "System" for the game's own, nothing for a deleted player | The same | "The game" with the star, a Game Master's other name with the star, "A player who is gone" | An empty place told nothing | `test_papers_http.py` |
+| The hours on a letter | The server's | The same | The player's own, as the chat's Real Time | The chat has had them all along | `test_papers_http.py` |
+| The lines under the list | "You currently have %s messages in your inbox. You will no longer be able to receive messages from players if you have more than %s unread messages in your inbox. Messages are automatically deleted (read or unread) after %s days." | The same | "Letters are deleted after 14 days. With 50 unread, players can't send you more.", or "With 50 letters" where the setting counts them all | One line, and it was untrue where all are counted | `test_papers_http.py` |
+| A module's mail function (`mailfunctions`) | A link in the table over every page of the mail | A tab there | A quiet link at the foot of Your Mail; the hook gets what it got | No tabs | `test_papers_http.py` |
+| A letter | "From:", "Subject:", "Sent:" with the date as stored, then a table of actions | The subject as a heading, "From:", "Sent:", four buttons, "< Previous" and "Next >", one greyed at an end | The subject is the title; the portrait, the name and "Yesterday, 10:39 pm"; "Reply" in gold where the player is still there; "Delete", "Mark Unread", "Report"; "Newer Letter" and "Older Letter" only where there is one | Nothing is shown greyed | `test_papers_http.py` |
+| A letter that is not there, or another player's | "Eek, no such message was found!" | The same, 200 | The same words, 404 | It is not found | `test_papers_http.py` |
+| Deleting a letter | It was deleted at once | The same | It asks on a page from the server: the subject, who wrote it, that it can't be brought back, "Delete It" or "Cancel" | It cannot be undone | `test_papers_http.py` |
+| Deleting several | Boxes in the list and "Delete Checked", with "Check All" | The same | "Pick Letters to Delete", a page of its own, at most 100 on it; it is the question; "Check All" only where a script runs; "3 letters are deleted." on Your Mail; none picked, the same page with why | The same; a list to read has no boxes | `test_papers_http.py`, `tests/browser/papers.py` |
+| Who a letter is for | "Address:", "To:", "Search"; several names in a select on the letter | The same | "Who is it for?" with "A name, or part of one."; several players a row each, under the box; none, the sentence with what was typed; a name that cannot be looked up, the same page with why (before: a page of its own) | Jim's decision of 2026-12-22 | `test_papers_http.py` |
+| Writing a letter | "To:", "Subject:", "Body:", a line with the limit in bytes | The same | The portrait, "To" and the name, "Change"; "Subject"; "Letter"; "Up to about 1,000 letters."; "Send" | Jim's decision of 2026-12-22 | `test_papers_http.py` |
+| The staff's words for a letter to them | Shown by the page's script | The same | Over the boxes, from the server | With no script nobody saw them | `test_papers_http.py` |
+| Answering a letter | The letter stood in the box under two empty lines | The same | The box is empty; the letter is folded under "Send", "The letter you're answering"; the game puts it under the player's words when it is sent, line for line as the box held it, its end cut where it does not fit | On a phone the box was full before a word was written; what is stored is the same | `test_papers_http.py` |
+| A text a link brings that begins with an empty line (a petition's) | In the box | The same | As the letter that is answered; any other fills the box, as before | The same | `test_papers_http.py` |
+| A letter longer than the limit | Cut without a word, its end lost | The same | Not sent: "Your letter is 476 letters too long. Shorten it and send it again. Nothing was sent.", the words still in the box | Words were lost in silence | `test_papers_http.py`, `MailContentTest` |
+| A refused letter | A plain text and a dead end | A page of its own with the words to copy | The letter's page again with the words in their boxes and why at the top, at the same status, while one can still be written to that player; else the page of its own; "Return to the Inbox" is "Your Mail" | Nothing has to be copied | `test_papers_http.py`, `test_what_just_happened_http.py` |
+| A session that ran out while writing | The front page, the words lost | The same when the time-out ended it; the words to copy when the session was gone | "You're signed out. Log in to read your mail." with the words to copy, both ways | The same | `test_papers_http.py` |
+| "Write mail" on a petition longer than 2,000 bytes | Its first 2,000 bytes | The same, which cut an accented letter or an emoji in two, and the mail refused it | Cut between two letters | Such a petition could not be answered | `test_papers_http.py` |
+
+Every line of the mail's own talk is on the pages: "Ye Olde Poste Office" in the browser's tab and over a refusal and the
+question, "Aww, you have no mail, how sad.", "Eek, no such message was found!", "No one was found who matches your search.
+Please try again." and the staff's warning. Gone, being said by what stands in its place: "Inbox" and "Write" as tabs (the
+hook still gets both), "Mail Box", "Select", "Check All" without a script, "Delete Checked", "From:" but for a Game Master's
+name, "Sent:", "Report to Admin", "< Previous", "Next >", "Messages", "Address:", "To:", "Subject:", "Body:", "Before
+sending: %s" (now "Before sending:" and the text), "Maximum message size: %s UTF-8 bytes. Longer messages are shortened to
+this limit.", "Return to the Inbox", "Look up the player" and "Pick the letters to delete first. Nothing was changed." New,
+through the translator, in `mail`: "Your Mail", "Write a Letter", "The game", "A player who is gone", "a player who is gone",
+"Pick Letters to Delete", "Letters are deleted after %s days.", "Letters are deleted after 1 day.", "With %s unread, players
+can't send you more.", "With %s letters, players can't send you more.", "With 1 letter, players can't send you more.", "Reply
+to %s", "Delete: %s", "Mark Unread: %s", "Report", "Report: %s", "Newer Letter", "Older Letter", "Delete this letter?", "It's
+from the game.", "It was written by %s.", "It can't be brought back.", "Delete It", "They can't be brought back.", "Delete the
+Picked Letters", "Older", "Newer", "Pick a letter first. Nothing was deleted.", "The letter is deleted.", "%s letters are
+deleted.", "Nothing was deleted: the letters were gone already.", "Who is it for?", "A name, or part of one.", "To", "Change",
+"Change who it is for", "Before sending:", "Subject", "Letter", "Up to about %s letters.", "Up to about 1 letter.", "Send to
+%s", "The letter you're answering", the two sentences of a letter too long and "Something about this letter changed while you
+were writing. Nothing was sent. Read it over and send it again."
+
+### Maintenance task 71: the news, the Message of the Day and the petition
+
+The Daily News (`news.php`), the lines of news on a player's page (`bio.php`), the Message of the Day (`motd.php`), asking for
+help (`petition.php`) and a letter's "Report" (`docs/history/maintenance/MAINT71-20261227.md`). Who may vote and how often, which
+staff may do what, five petitions a day and the staff's exemption, the email to the administrator, how long news is kept, the wand
+of forgetfulness, and what is stored of a petition, a vote and a line of news are unchanged. The version stays `1.2.0-dev`. No
+setting, table, hook, upgrade step or module. A host with a translation of its own has new texts to translate, in `news`, `motd`
+and `petition` (named under the table); the days' and the months' whole names and "today" are looked up in `datetime`; "You're
+dead, Jane!", "You're dead, Jim!", "G?The Graveyard" and "Log out" are still looked up in `nav`, and a stored line in its own
+namespace, as they were.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The news' title and ways | "LoGD News"; "Login Screen", the village, "You're dead, Jane!" as a menu heading, Previous News, Next News, Preferences, About this game and the pages in the menu | The same, the Shades beside the title for the dead, with the fallback picture | "Daily News", the board's picture, no menu but the staff's and a module's; "Home" for a visitor; what else the page leads to in quiet links at its foot; "You're dead, Jane!" as a line over the news | Jim's decision of 2026-12-22 | `test_news_and_help_http.py`, `ArtTest`, `tests/browser/news_and_help.py` |
+| The day | "News for Tue, Dec 22, 2026" | The same | "Tuesday, December 22" between the day before and the day after, each by its weekday, only where there is one | The same | `test_news_and_help_http.py` |
+| An offset past the oldest line, below 0, or no number | An empty day, however long ago; a day to come; today, or the number it begins with | The same | The oldest day; today; today | A way that never ended led nowhere | `test_news_and_help_http.py` |
+| More than 50 lines | "(Items 1 - 50 of 120)" and "Page 1" in the menu; a page past the end was empty | The same | "Previous 50", "Page 1 of 3", "Next 50" under the lines; a page past the end is the last | As the list of warriors | `test_news_and_help_http.py` |
+| The newest message | Whole over the news, a poll with its results | The same | "From the staff:" and its title, a link | The news begin on the first screen | `test_news_and_help_http.py` |
+| A line of news | In its colors, rules of green dashes between | The same | In the text color, what it names in bold, what was said after it in a paragraph of its own in quiet italics; a name's own colors stay. The words are the same, letter for letter; a player's page draws it the same | Most of a line was hard to read, and its colors ran on into the next | `test_news_and_help_http.py` |
+| Deleting a line | "[ Del ]" before it | The same | "Delete" at its end, named for the line; a line that can't be read says so to the moderator who can delete it (before: nothing beside "Del") | The same | `test_news_and_help_http.py` |
+| The Message of the Day's title | "LoGD Message of the Day (MoTD)" | "Message of the day" | "Message of the Day", over its refusals too, whose button is "Back to the Message of the Day" | Titles are in title case | `test_news_and_help_http.py`, `test_world_admin_http.py` |
+| Who wrote an item and when | "by" and the date as stored | The name, a dot and the date as stored | "Farmboy Keeper, December 19", "today", the year when it is another one | Jim's decision of 2026-12-22 | `test_news_and_help_http.py`, `PopupAdminRenderTest` |
+| A poll | "Poll:", "Friday (1 - 20%)", a bar against the most votes | The same | Its title alone, each answer a row with "1 vote" and a bar as long as its share of all votes, the whole row its label | A phone's thumb | `test_news_and_help_http.py`, `PopupAdminRenderTest` |
+| The ballot of a player who has not voted | The first answer picked | The same | Nothing picked | A press on "Vote" voted for the first | `test_news_and_help_http.py` |
+| After a vote | The page | The same | "Your vote is in: Saturday." over it, on the month's page when the vote was made there; the answer picked and "Change Your Vote" | Nothing said that it counted | `test_news_and_help_http.py` |
+| The archives | "MoTD Archives:", "Nov, 2026 (3)" without the newest month, opened when picked, "--Current--", and two buttons | The same | "Older messages", every month that has one, "November 2026", and "Show"; a month's page has the list first, then "The Newest Messages" | More than five in the newest month could not all be read, and with a keyboard a list that opens by itself cannot be looked through | `test_news_and_help_http.py`, `tests/browser/news_and_help.py` |
+| No message, or none from a month | An empty page | The same | "The staff haven't written a message yet.", "No message from that month." | An empty page says nothing | `test_news_and_help_http.py` |
+| Asking for help | "Petition for Help", two red lines, "Your Character's Name:", "Description of the problem:", "Submit", four sentences under it | The same | "Ask for Help", two lines with links, "From" with the portrait, "What's wrong?", "Send to the Staff" | Jim's decision of 2026-12-22 | `test_news_and_help_http.py` |
+| A player with a name over 64 bytes | Sent | "That's too long to send." whatever they wrote | Sent: the name and the address are the account's and are not in the form | Its owner could ask for nothing | `test_news_and_help_http.py` |
+| A petition that is sent | The answer to the form; a reload sent it again | The same | Once a form; a page of its own, which a reload shows again; pressed twice, 409 with "This petition was sent already, or its page is too old. This press sent nothing." and the words in their box | A reload used up the day's five | `test_news_and_help_http.py` |
+| A petition refused for what was written | None | The small page with the words to copy | The form again, the words in their boxes, and why: "Your petition is 12 letters too long. Shorten it and send it again. Nothing was sent." (before: "That's too long to send. Shorten it and send it again."); a visitor's name and address say their own | Nothing has to be copied | `test_news_and_help_http.py`, `test_what_just_happened_http.py` |
+| Past the day's five, and one a module refuses | The game's sentences, the words lost | The same, 200 | The same sentences on the small page, with the words to copy; 429 past the five | The words were lost | `test_news_and_help_http.py` |
+| "Report" on a letter | None | An address that held the whole letter, over 4,096 bytes refused | `petition.php?letter=` and its number; the letter quoted over the box; the staff read the same, letter for letter, and a long letter too | A player's letter stood in addresses, logs and the browser's history | `test_news_and_help_http.py` |
+| The address of a letter's, a petition's or a vote's form, opened with no form | None | A line of plain text with no way back | The page's own refusal, "That form is too old to use. Nothing was sent.", at the same 403 | Enter in the address bar over a refused letter asks for it | `test_news_and_help_http.py`, `test_what_just_happened_http.py` |
+
+Gone, being said by what stands in its place: "LoGD News", "News for %s %s", "(Items %s - %s of %s)", "Login Screen", "Previous
+News", "Next News", "Today's news", "Page %s", "News" and "Del" on the news; "Poll:", "MoTD Archives:", "--Current--", "Submit",
+"%s (%s - %s%%)" and the line "Commentary:" on the Message of the Day; "Before sending a petition, please make sure you have
+read the motd.", "Petitions about problems we already know about just take up time we could be using to fix those problems.",
+"Your Character's Name:", "Your email address:", "Description of the problem:", "Submit", "Please be as descriptive as possible in
+your petition.", "If you have questions about how the game works, please check out the FAQ.", "Petitions about game mechanics will
+more than likely not be answered unless they have something to do with a bug." and "Remember, if you are not signed in, and do
+not provide an email address, we have no way to contact you." over and under the petition. No line of story, talk or joke is
+gone. New, through the translator: in `news` "Daily News", "Day", "Delete: %s", "Delete", "This line can't be read. Only the
+staff see it.", "Previous %s", "Page %s of %s", "Next %s", "From the staff:", "Message of the Day", "About This Game" and "Home",
+in `nav` "The Graveyard" and "Log Out"; in `motd` "Message of the Day", "Back to the Message of the Day", "1 vote", "%s votes",
+"Change Your Vote", "Your vote is in: %s.", "Older messages", "Messages from", "Show", "Show that month's messages", "The Newest
+Messages", "The staff haven't written a message yet.", "No message from that month." and "Commentary"; in `petition` "Ask for
+Help", the two lines over the form with "New Player Help" and "Message of the Day", "From", "No email address", "Your
+character's name", "Your email address", "Without an address the staff can't answer you.", "What's wrong?", "Say where you were,
+what you pressed and what happened.", "Send to the Staff", "Your Mail", "That letter isn't in your mail any more.", the six
+sentences of a text that is too long, "This petition was sent already, or its page is too old. This press sent nothing." and
+"Your petition could not be sent. Nothing was sent. Try it again in a moment."
+
+### Maintenance task 72: help and About
+
+The help (`petition.php?op=faq`, `faq1`, `faq2`, `faq3` and `primer`, and Multiple Cities' part of it) and About (`about.php`)
+(`docs/history/maintenance/MAINT72-20261227.md`). Who can open them, the hooks they run, what a due new day does on each, the
+authors' text and their explanation of the license are unchanged. The version stays `1.2.0-dev`. No setting, table, hook, upgrade
+step or module. A host with a translation of its own keeps what it has for the help's words, in `faq`, but for the lines in the
+table; its new texts are in `faq`, `about` and `module-cities` (named under the table). "Yes" and "No" are looked up in
+`showform`, the hours, the minutes and the months in `datetime`.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The help | "Frequently Asked Questions (FAQ)": the story in color, "Contents:", a list with bullets | The same | "New Player Help": the topics first, each a row with a line about it, Multiple Cities' the fifth; "Still stuck? Ask the staff."; then the story, whole | Jim's decision of 2026-12-22: who opens it has a question | `test_help_and_about_http.py`, `tests/browser/help_and_about.py` |
+| What a module prints in `faq-pretoc`, `faq-toc` and `faq-posttoc` | Over the list, in it and after it | The same | Under the topics, as it printed it; `faq-toc` can give back a topic of its own | The same | `test_help_and_about_http.py`, `ModuleCertificationTest` |
+| The primer | Its parts under yellow lines | The same | A link to each part at the top, the headings in title case, "Help" and "Back to the Game" at the foot | It is long | `test_help_and_about_http.py` |
+| The hit points | "This is found under "Vital Info."" | The same | "They're the green bar by your name.", and a new paragraph after it | No page has "Vital Info" any more | `test_help_and_about_http.py` |
+| One game day in a real day, or one day of safety from other players | "There are 1 game days each real day.", "This server has 1 days per calendar day.", "for your first 1 game days" | The same | "There is 1 game day each real day. It begins when the clock ...", "This server has 1 day per calendar day.", "for your first game day" | They read wrong | `test_help_and_about_http.py` |
+| `daysperday` with no stored row | The help said 2 and stored it, which changed the game's pace | The same | The help says 4, as the game does, and stores nothing | A page of words changed a setting | `test_help_and_about_http.py`, `GameSettingsDefaultsTest` |
+| The questions | "General Questions", "General Questions with Spoilers", "Specific and Technical Questions", "Multi-Village Questions": all of each on one page, numbered, thirteen empty lines under the spoilers' warning | The same | "How the Game Works", "How the Game Works, with Spoilers", "Technical Questions", "Travel and the Other Villages": each question opens its answer, with no script; no numbers and no empty lines | A phone's thumb | `test_help_and_about_http.py`, `tests/browser/help_and_about.py` |
+| Colors in a name | The mushrooms and the admins | The same | The same, and "JCP's Hunter Lodge sells them too, for points." while it does | It has since maintenance task 87b | `test_help_and_about_http.py` |
+| The popups | "Why is the site giving me so many popups?", "Please turn off your popup blocker.", three uses of them, and a window that opens until it is read | The same | "Why did the site give me so many popups?", "It doesn't any more. ...", and what the messages are for, whole | There are none since maintenance task 70 | `test_help_and_about_http.py` |
+| The crowded talk | Comments wait for a press of refresh | The same | "... people type at different speeds, so an answer often stands several lines under what it answers." | The talk is live since maintenance task 37 | `test_help_and_about_http.py` |
+| How to travel (Multiple Cities 1.0) | "Or press the Travel link (in the City Gates or Village Gates category) in the navigation bar." | The same | "Or press Travel on the village's map." | The village has a map | `test_help_and_about_http.py`, `test_web_application.py` |
+| About's title and ways | "About Legend of the Green Dragon"; a menu of its parts, "Return to the news", "Login Page" | The same, and "About Resurrection" as a heading | "About Resurrection", "Its Settings", "Its Modules", "License", each its own title; four choices in a row; "Daily News", "Home" or "About" beside the title; no picture | Jim's decision of 2026-12-22 | `test_about_pages_http.py`, `test_help_and_about_http.py` |
+| The authors' text | Greens | The same | The page's text color, by the stylesheet; the text and its code are the tag's, byte for byte | It was hard to read | `test_about_pages_http.py`, `test_license_text.py`, `tests/browser/help_and_about.py` |
+| The server's own words | Under a rule, in the last color of the text before them; a rule with nothing under it without any | The same | Under a rule, in the host's own colors; without any, no rule | The rule closed nothing | `test_help_and_about_http.py` |
+| The modules | A table: "Module Name", "Version", "Module Author", "Download Location"; "Core Distribution" to DragonPrime | The same table, each "Core Distribution" to the game's own modules | "See Their Source", once; a row for each module with its version, and its author's credit under it; "Download" where it has an address | Four columns do not fit a phone | `test_about_pages_http.py`, `test_help_and_about_http.py` |
+| A module that names no download | "Not publically released." | The same | Nothing | It says something about the module that its maker did not | `test_help_and_about_http.py` |
+| A module's download that begins with "http", "ftp" and no colon | A link to a page that is not there | The same | "Contact Admin for Release" | It is no address | `test_help_and_about_http.py` |
+| The settings | A form of tabs with each setting's admin name, and what the table held: nothing for one with no row | The same | Rows of a name and a value in plain words, what the game uses, numbers with commas; what only counts with fights or gifts on shows with them on | Jim's decision of 2026-12-22 | `test_help_and_about_http.py` |
+| "Player must have fewer than how many forest fights to earn interest?" | 4, though a player with 4 earns it | The same | "Most forest fights left that still earn interest", 4 | The name was off by one | `test_help_and_about_http.py` |
+| How long a game day lasts, and the next new day | Whole hours, "5 hours" for 4.8; "06:00:00 pm (03h 12m 05s)" | The same | "4 hours, 48 minutes"; "6:00 pm, in 3 hours, 12 minutes" | The same | `test_help_and_about_http.py` |
+| What modules add to the settings | Their form's rows, HTML in a name rendered | The same | Text, under their titles | The same | `test_help_and_about_http.py` |
+
+Gone, being said by what stands in its place: "Frequently Asked Questions (FAQ)", "Contents:", "New Player & FAQ", the three
+"Frequently Asked Questions on ...", "Return to Contents", "General Questions", "General questions", "General Questions with
+Spoilers", "Specific and Technical Questions", "Specific and technical questions", "Multi-Village Questions", "Questions about the
+multiple village system" and "Frequently Asked Questions on Multiple Villages" in the help; "About Legend of the Green Dragon",
+"Return to the news", "Login Page", "About LoGD", "Game Setup Info", "Module Info", "License Info", the heading "About Resurrection",
+"Module Name", "Version", "Module Author", "Download Location", "Core Distribution", "Not publically released.", "Settings for this
+game" and every setting's old name on About; and the lines the table quotes. No line of story, talk or joke is gone. New, through
+the translator: in `faq` "New Player Help", "How the Game Works", "How the Game Works, with Spoilers", "Technical Questions", the
+line about each topic, "Still stuck?", "Ask the staff.", "Help", "Back to the Game", "Home", "The Village Square", "Your First Day",
+"PvP (Player Versus Player)", "Ready to Take On the World!" (each of the four only where the old heading has no translation),
+"Travel and the Other Villages" and the lines of the table; in `module-cities` "Travel and the Other Villages" and "How to get about,
+and what it costs."; in `about` "About Resurrection", "Its Settings", "Its Modules", "License", "The Game", "About", "Daily News",
+"Home", the paragraph over the modules, "See Their Source", "Download: %s", the settings' headings and names as the page shows
+them, "Filtered", "Not Filtered", "about %s letters", "about 1 letter", "%s unread", "For good", "1 day", "%s days", "%s
+minutes", "Other Settings", "The Clock" and its five names, "%s, in %s" and "less than a minute".
+
+### Maintenance task 73: Preferences
+
+Preferences (`prefs.php`), the question before a character is deleted, and the number a letter, a petition or a player's own words
+are too long by (`docs/history/maintenance/MAINT73-20261228.md`). What every preference is called where it is stored, its type, what it
+does and what reads it, account mail's rules, limits and letters, what deleting a character removes and keeps, and who may delete one
+are unchanged. The version stays `1.2.0-dev`. No setting, table, hook, upgrade step or module.
+
+A wrong current password, in the password's form and in the address's, counts as a failed sign-in does, for the account's name from
+that address, and sign-in's three limits hold there too: over one the answer is 429 with sign-in's sentence, and the password is not
+checked. A right one counts for nothing and clears nothing.
+
+A host with a translation of its own has new texts to translate, in `prefs` (named under the table); "Too short. Use at least 12
+characters. A short sentence works." and "Too long. Use a shorter one." are looked up in `create`, where signing up has them, and the
+letters of "1h, 42m" in `datetime`.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The page | One form of three tabs, "Account Preferences", "Display Preferences" and "Game Behavior Preferences", with one Save | The same form, the address in a section over it; the fallback picture; "View Bio" in the menu | Its parts, each a line that opens with no script, with its name and what it is set to, and a form of its own; no picture and no menu | Jim's decision of 2026-12-22 | `test_preferences_http.py`, `tests/browser/preferences.py` |
+| The way out of the dead | "Return to the news" | The same | "The Shades" | The same | `test_preferences_http.py` |
+| Saving | Every preference at once; "Settings Saved" over the page | The same, though the password was refused: "Your passwords do not match. Settings Saved" | One part and no other; back to the page with a redirect, the part open with a line on what was saved; a reload sends nothing | One wrong box said "saved" and "not" in one breath | `test_preferences_http.py`, `test_web_application.py` |
+| A refused save | A line over the page, or stored as it came | A page of its own with the way back, and what was typed gone | The page again, that part open, why at its top, and what was typed still in its boxes, never a password | The same | `test_preferences_http.py` |
+| A form of the page as it was, or with a field it has not | Stored, whatever its name | The same, but for a value of the wrong type | "That form is too old to use. Nothing was changed.", or "That form holds something this part does not take. Nothing was changed." | A part takes its own fields | `test_preferences_http.py` |
+| The same form sent twice | Stored twice | The same | One press counts; both show what was saved | The same | `test_preferences_http.py` |
+| Opening the page | Stored a time format for a player who had none | The same | Stores nothing | Looking changes nothing | `test_preferences_http.py` |
+| "Short Character Biography (255 chars max)" | A box of one line that cut a longer paste at 255 | The same; 256 sent all the same got the game's error page | "A few words", a box of three lines that cuts nothing; a line's end becomes a space; too long is refused with the number of letters | A paste was cut in silence | `test_preferences_http.py` |
+| A mark in those words that is no color's, a backtick before another letter | Stored twice, and twice that each time the words were changed | The same | Stored twice, once; the box shows it as it was typed | It grew | `test_preferences_http.py` |
+| "View Bio" | In the menu | The same | "See Your Page", in About You | It is where the words stand | `test_preferences_http.py` |
+| "Show timestamps in commentary?" | "None", "Real Time [12/25 1:27pm]", "Relative Time (1h35m)" | The same | "When something was said": "How long ago", "The time" and "Nothing", each with what it looks like now | Jim's decision | `test_preferences_http.py`, `BattleCommentaryRenderTest` |
+| "Timestamp format (currently displaying time as ...)" and "Hours to offset time displays (...)?" | Text | The same | "How the time is written" and "Hours to add to the server's time", with what each gives now, and that letters follow the hours too | The same | `test_preferences_http.py` |
+| "Don't jump to comment areas after refreshing or posting a comment?", "Send email when you get new Ye Olde Mail?", "Send email for system generated messages?", "Allow profanity in received Ye Olde Poste messages?", "Always disable all holiday related text replacements (...)" | Lists of No and Yes | The same | Boxes to tick: "Stay where you are after you post", "An email when a player writes to you", "And one for the game's own letters", "Show rude words in letters", "Leave out the holiday words" | The same | `test_preferences_http.py`, `test_web_application.py` |
+| "Language" | A list, however many there are | The same | A list where there is more than one; one the host does not offer is refused | One choice is none | `test_preferences_http.py` |
+| "Show config sections in tabs" | For everyone | The same | "Show long forms in tabs", for whoever has a staff page | Only they see such a form | `test_preferences_http.py` |
+| What a module adds | In the one form | The same, and since such a preference is refused when it is sent, nothing on the page could be saved while a host's module offered one | Parts of its own under the module's titles, refused as before; the game's parts are saved beside them | One module closed the page | `test_preferences_http.py` |
+| The password | "Your passwords do not match.", "Your password is too short." | "Your passwords do not match.", or one sentence for every other reason, "Password change rejected. Check your current password and use 12 to 72 bytes for the new password." | One reason: which of the boxes, and why; "Your password is changed. You're signed out everywhere else." | Nobody knows what 72 bytes are | `test_preferences_http.py` |
+| The address | A box in the form | A section of its own with "Verify my address" and "Change my address"; its answers over it, each with the status 200 | The part "Email Address": "Verify", "Change My Address"; the same sentences, a refusal with its own status and with the address that was typed | Jim's decision | `test_preferences_http.py`, `test_account_verification_http.py` |
+| The question before a character is deleted | Asked in the browser | "Delete your character?" with four paragraphs, "Delete Character" and "Cancel" | "Delete Yeoman Rowan?", the level and the dragon kills in words that count right, what goes and what stays in a line each, "Delete My Character" and "Keep Playing"; the four paragraphs under a line that opens | The same | `test_preferences_http.py`, `test_player_questions_http.py` |
+| "Your letter is %s letters too long." | None: it was cut | With the PCRE2 of Debian 12 and Ubuntu 24.04 a row of emoji counted as one letter | Each is one | The number was wrong there | `MailContentTest` |
+| "Your petition is %s letters too long." | None | Right but for a row of a few signs, the trade mark's among them, and the flags of England, Scotland and Wales | Right for them too: the letter, the petition and the page's words share one count | The same | `MailContentTest` |
+
+Gone, being said by what stands in its place: "Account Preferences", "Display Preferences", "Game Behavior Preferences", "New password
+(12 to 72 bytes)", "Retype", "Settings Saved" (but for a module's part), "Your passwords do not match.", "Your password has been
+changed.", "Password change rejected. ...", "Your account has no email address.", "Your address is ...", "View Bio", "Return to the
+news", "Delete your character?" and the names the table quotes. New, through the translator, in `prefs`: the parts' names, "What others
+read on your page", "At least 12 characters", "Gone for good", "None", "%s, verified", "%s, not verified", "A few words", "%s letters at
+most.", "See Your Page", "Save", "When something was said", "How long ago", "The time", "Nothing", "Times show as %s", "No times", "How the
+time is written", "Now it gives %s. The usual one is %s.", "nothing", "Hours to add to the server's time", "It's %s on the server and %s
+for you. The times of your letters follow it too.", "Stay where you are after you post", "No email when a letter comes", "An email when a
+player writes to you", "An email for every letter", "And one for the game's own letters", "Emails go to a verified address only.", "Show
+rude words in letters", "Verify", "Change My Address", "New email address", "Current password", "New password", "At least 12 characters. A
+short sentence works.", "The same again", "The language of the game", "Leave out the holiday words", "Such as "egg nog" for "ale" in
+December.", "Show long forms in tabs", "Long forms show in tabs", "Long forms show whole", the line on what each part saved, the reason of
+each refusal, and the question's words. The sentences of the address's answers and what its part says were in the code before, and go
+through the translator since this task.
+
+### Maintenance task 88: what search engines get
+
+What a visitor's page is called, where it leads, and what it says to a search engine and to whoever shows a shared link
+(`docs/history/maintenance/MAINT88-20261228.md`). What a visitor sees on each page, signing in and up, sessions, `robots.txt` and the
+server rules are unchanged but for what the table says. A signed-in player's page, the staff's, a window's and the operator's are
+the same, byte for byte. The version stays `1.2.0-dev`. No setting, table, hook, upgrade step or module.
+
+A host with a translation of its own has the pages' descriptions and the picture's words to translate, in `publicpages`; home's
+description is its first lines, looked up in `home`, and so is the game's name, which every visitor's tab has now. In `home` the
+menu's "Its Settings" is new, and "Game Setup Info" is gone.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A visitor's links | Each link of the menu ended with a counter and the time, `c=1-093015` | The same, the way out beside the title too | None has it; a signed-in player's have it as before | A search engine found every page at a new address each second, and never came to the end | `test_public_pages_http.py`, `NavigationTest` |
+| The game's folder, and `index.php` | Sent the visitor on to `home.php` | The same | The home page itself; for any other address a server hands to `index.php`, the redirect | The front address had no page | `test_public_pages_http.py`, `test_anonymous_sessions_http.py` |
+| A visitor's tab | The page's title | The same, and on home "Legend of the Green Dragon: Resurrection" | "Daily News \| Legend of the Green Dragon: Resurrection", the page's own first; home's as it was | A search result did not name the game | `test_public_pages_http.py`, `GettingInTest` |
+| The head of a public page | Nothing for a search engine | The same | A description, the page's one address, and what a shared link shows: the title, the description and a picture | The same | `test_public_pages_http.py` |
+| The head of any other visitor's page | Nothing | The same | It asks not to be listed (`noindex`) | An older day's news and a refused form are no way into the game | `test_public_pages_http.py` |
+| An invitation (`referral.php`) | Nothing | The same | The front's description and address, its own title, "Yeoman Rowan Invites You", and its own address for whoever shares it | A friend sees who asked | `test_public_pages_http.py` |
+| The sitemap | None | `home.php`, `about.php` and `list.php` | The public pages, the front as the folder itself, signing up only while characters can be made | Every page on it says itself that it is one | `test_public_pages_http.py`, `test_anonymous_sessions_http.py` |
+| Home's menu | "Game Setup Info" | The same | "Its Settings" | The page's name since maintenance task 72 | `GettingInTest`, `test_public_pages_http.py` |
+| The clan's notices, on MySQL while a letter the staff sent under a name (`` `^Ramius ``) stands in the mail | Clearing the old notice compared each letter's sender, which can be a name, with the number 0 | The same, which MySQL refuses in a DELETE: asking to join a clan, taking it back, turning a player down or out and leaving answered 500, "Nothing was changed."; MariaDB let it pass | The sender is compared as text, and each works on both | A letter in somebody's mail closed the clans (found by CI's MySQL leg, in a test's own cleanup) | `test_clan_pages_http.py` |

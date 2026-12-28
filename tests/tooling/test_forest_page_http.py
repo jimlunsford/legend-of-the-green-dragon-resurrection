@@ -652,7 +652,7 @@ class ForestPageHttpTests(unittest.TestCase):
         self.assertNotIn('rz-wayout', body)
         allowed = self.row(client)['allowednavs']
         self.assertEqual({'shades.php', 'news.php'}, {link for link in self.read(allowed) if not re.search(r'[?&]op=', link)})
-        for address, name in (('shades.php', 'Land of the Shades'), ('news.php', 'LoGD News')):
+        for address, name in (('shades.php', 'Land of the Shades'), ('news.php', 'Daily News')):
             self.put(client.acctid, allowednavs=allowed)
             self.page(client.request(address), 200, name)
 

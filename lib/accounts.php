@@ -150,11 +150,16 @@ function resurrection_account_pending_blocked(): bool {
     return resurrection_account_mail_on();
 }
 
-/** Self-service changes require the current password; the caller rotates its session. */
+/**
+ * Self-service changes require the current password; the caller rotates its session. The current password goes by sign-in's limits,
+ * and a wrong one counts as a failed sign-in (maintenance task 73, resurrection_current_password()): over a limit nothing is
+ * checked and ResurrectionSignInHeld is thrown.
+ */
 function resurrection_change_password(int $id, #[\SensitiveParameter] string $current, #[\SensitiveParameter] string $next): int {
-    $rows = db_query('SELECT password FROM ' . db_prefix('accounts') . ' WHERE acctid=?', true, [$id]);
+    require_once __DIR__ . '/signin_throttle.php';
+    $rows = db_query('SELECT login,password FROM ' . db_prefix('accounts') . ' WHERE acctid=?', true, [$id]);
     $account = db_fetch_assoc($rows);
-    if (!$account || !\Resurrection\Security\Passwords::verify($current, $account['password'])) { throw new DomainException('Password change rejected.'); }
+    if (!$account || !resurrection_current_password($account, $current)) { throw new DomainException('Password change rejected.'); }
     $hash = \Resurrection\Security\Passwords::hash($next);
     $db = $GLOBALS['dbinfo']['connection'];
     $db->beginTransaction();

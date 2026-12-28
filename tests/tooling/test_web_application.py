@@ -1905,7 +1905,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
     def test_s5_labels_and_tap_targets_render_http(self):
         # Phase 6 task 8 (S5; PHASE6-RC-READINESS-20261106.md, 6.5 and 6.6), as each page renders: every control a player
         # fills in has a label; every radio button and checkbox sits inside its label (the stylesheet's 44px tap target);
-        # the write-mail icon links carry rz-tap and the module list's links sit in an rz-tap-wrap span; each affordable
+        # the write-mail icon links and the module list's carry a class that makes them 44px; each affordable
         # shop item has a button in its row. The sizes themselves are measured in a browser
         # (docs/history/phase-6/PHASE6-TASK8-20261112.md); test_ui_forms.StylesheetTest.test_tap_targets holds the rules.
         class Content(HTMLParser):
@@ -1921,7 +1921,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     if kind not in ('hidden','submit','button','reset','image'):
                         self.controls.append({'tag':tag,'type':kind,'name':a.get('name'),'id':a.get('id'),'inside':self.labels>0})
                 elif tag=='span': self.spans.append('rz-tap-wrap' in (a.get('class') or '').split())
-                # A link inside an rz-tap-wrap span (the module list, whose markup stays 1.1.2's) counts as rz-tap.
+                # A link inside an rz-tap-wrap span counts as rz-tap.
                 elif tag=='a': self.links.append((a.get('href') or '',(a.get('class') or '')+(' rz-tap' if any(self.spans) else '')))
                 elif tag=='button': self.buttons.append(a.get('class') or '')
             def handle_endtag(self,tag):
@@ -1947,10 +1947,10 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             for url in ['list.php?page=1','bio.php?char=FixtureAdmin','weapons.php','armor.php','about.php?op=listmodules',
                         'runmodule.php?module=cedrikspotions&op=gems','runmodule.php?module=dag&op=addbounty']:
                 status,body=request(url); self.assertEqual(200,status,url+' '+body[:1500]); pages[url]=content(body)
-                # Maintenance task 57: a row's envelope names whom it writes to, and a player's page has a button (the mail mark until then).
+                # Maintenance task 57: a row's envelope names whom it writes to, and a player's page has a button (the mail mark until then). Both open in the same tab since maintenance task 70.
                 if url.split('?')[0] in ('list.php','bio.php'):
-                    self.assertRegex(body,{'list.php':r'<a class="rz-who-mail" href="mail\.php\?op=write&amp;to=[^"]+" target="_blank"[^>]* aria-label="Write to [^"]+"><svg [^>]*aria-hidden="true"',
-                        'bio.php':r"<a href='mail\.php\?op=write&amp;to=[^']+' class='button rz-button-primary' target='_blank'[^>]*>Send Mail</a>"}[url.split('?')[0]],url)
+                    self.assertRegex(body,{'list.php':r'<a class="rz-who-mail" href="mail\.php\?op=write&amp;to=[^"]+" aria-label="Write to [^"]+"><svg [^>]*aria-hidden="true"',
+                        'bio.php':r"<a href='mail\.php\?op=write&amp;to=[^']+' class='button rz-button-primary'>Send Mail</a>"}[url.split('?')[0]],url)
                     self.assertNotIn('newscroll',body,url)
             status,body=self._security_client(login=None)('create.php'); self.assertEqual(200,status,body[:1500]); pages['create.php']=content(body)
             self.query('UPDATE accounts SET superuser=? WHERE acctid=?',[64|2|65536,player])
@@ -1970,8 +1970,8 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                 with self.subTest(url=url): self.assertTrue(any(c['type']==kind for c in pages[url].controls),url)
                 labelled(pages[url],url,choices_only=True)
             # The small links (6.6): what writes to a player, the module list's links. The module list's paragraph above the
-            # table (maintenance task 27) is running text: its two links sit in its sentences, as the about page's do
-            # (tests/browser/tap_targets.py, EXEMPT), and are the only links it holds.
+            # list (maintenance task 27) is running text: its two links sit in its sentences, as the about page's do.
+            # Since maintenance task 72 the list has one link of its own to the shipped modules' source, a marked one.
             running={'about.php?op=listmodules':['https://phoenix233.com','https://jimlunsford.com']}
             for url,prefix in [('list.php?page=1','mail.php?op=write'),('bio.php?char=FixtureAdmin','mail.php?op=write'),('about.php?op=listmodules','http')]:
                 links=[(href,cls) for href,cls in pages[url].links if href.startswith(prefix) and href not in running.get(url,[])]
@@ -5833,8 +5833,10 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
         client=self._security_client()
         def form(url='mail.php?op=write&to=MailAlpha',data=None):
             status,body=client(url,data);self.assertEqual(200,status,body[:2000])
+            # The form's own fields as a browser sends them, what it says of its letter with its tokens (maintenance task 70).
             result=self._security_fields(body,'mail.php?op=send')
-            result.update(to='MailAlpha',subject='Subject',body='Body')
+            result|={name:html.unescape(value) for name,value in re.findall(r'<input type="hidden" name="([a-z]+)" value="([^"]*)">',re.search(r'<form action="mail\.php\?op=send".*?</form>',body,re.S)[0])}
+            result.update(subject='Subject',body='Body')
             return result,body
         def mails():return self.query('SELECT * FROM mail WHERE msgto IN (?,?,?) ORDER BY messageid',targets)
         try:yield dict(actor=actor,targets=targets,client=client,form=form,setting=setting,mails=mails)
@@ -5858,13 +5860,16 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                 self.assertEqual(400,c('mail.php?op=write',data)[0]);self.assertEqual([],f['mails']())
             for term in ["' OR 1=1 --",'%', '_', 'NothingLikeThis']:
                 status,body=c('mail.php?op=write',{'to':term});self.assertEqual(200,status);self.assertNotIn('action_token',body)
-            form,body=f['form']('mail.php?op=write',{'to':'Mail Al'})
-            self.assertIn('<select',body);self.assertIn('MailAlpine',body);self.assertNotIn('value="MailOther"',body)
-            self.assertEqual(409,c(send,form|{'to':'MailOther'})[0]);self.assertEqual([],f['mails']())
-            form,_=f['form']('mail.php?op=write',{'to':'Mail Al'})
+            # Several fit (maintenance task 70; one list to pick from until then): a row each, which opens the letter to that player alone.
+            status,body=c('mail.php?op=write',{'to':'Mail Al'});self.assertEqual(200,status);self.assertNotIn('action_token',body)
+            self.assertEqual(['MailAlpha','MailAlpine'],sorted(re.findall(r'href="mail\.php\?op=write&amp;to=([^"&]+)"',body)));self.assertNotIn('MailOther',body)
+            form,_=f['form']('mail.php?op=write&to=MailAlpine')
+            for other in ['MailOther','MailAlpha']:
+                self.assertEqual(409,c(send,form|{'to':other})[0]);self.assertEqual([],f['mails']())
+                form,_=f['form']('mail.php?op=write&to=MailAlpine')
             # Sent: a redirect to the inbox, never a page (maintenance task 48; a 200 until then).
             self.assertEqual(303,c(send,form|{'to':'MailAlpine'})[0]);self.assertEqual('mail.php',c.headers['Location']);self.assertEqual(str(f['targets'][1]),f['mails']()[-1]['msgto'])
-            for extra in [{'from':'0'},{'from':'System'},{'msgfrom':str(f['targets'][0])},{'msgto':'1'},{'count':'0'},{'returnto':'1'},{'replyto':'1'},{'body[]':'x'},{'csrf.token':'x'}]:
+            for extra in [{'from':'0'},{'from':'System'},{'msgfrom':str(f['targets'][0])},{'msgto':'1'},{'count':'0'},{'returnto':'1'},{'replyto':'1'},{'player':'1'},{'player':str(f['targets'][1])},{'quote':'x'},{'body[]':'x'},{'csrf.token':'x'}]:
                 form,_=f['form']();before=f['mails']();self.assertEqual(400,c(send,form|extra)[0]);self.assertEqual(before,f['mails']())
             form,_=f['form']();before=f['mails']()
             self.assertEqual(400,c(send,list(form.items())+[('subject','duplicate')])[0]);self.assertEqual(before,f['mails']())
@@ -5873,9 +5878,13 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
             self.assertEqual(303,c(send,form)[0]);after=f['mails']();self.assertEqual(str(f['actor']),after[-1]['msgfrom']);self.assertEqual(str(f['actor']),after[-1]['originator'])
             self.assertEqual(409,c(send,form)[0]);self.assertEqual(409,c(send,second)[0]);self.assertEqual(after,f['mails']())
             f['setting']('mailsizelimit',5)
-            for subject,body,expected in [('', '', ''),('normal','1234','1234'),('雪'*255,'12345','12345'),('controls`n\r\n\t','123456','12345'),('literal','雪雪','雪'),('line','a\r\nb\rc','a\nb\nc'),('line','a\nb`nc','a\nb\nc')]:
+            for subject,body,expected in [('', '', ''),('normal','1234','1234'),('雪'*255,'12345','12345'),('controls`n\r\n\t','12345','12345'),('literal','雪','雪'),('line','a\r\nb\rc','a\nb\nc'),('line','a\nb`nc','a\nb\nc')]:
                 form,_=f['form']();self.assertEqual(303,c(send,form|{'subject':subject,'body':body})[0]);row=f['mails']()[-1]
                 self.assertEqual(expected,row['body']);self.assertEqual(subject.replace('`n','').replace('\r','').replace('\n','').replace('\t',''),row['subject'])
+            # Over the limit nothing is sent, whatever the browser did (maintenance task 70; the end was cut in silence until then).
+            for body in ['123456','雪雪']:
+                form,_=f['form']();before=f['mails']();status,page=c(send,form|{'subject':'literal','body':body});self.assertEqual(409,status)
+                self.assertIn('Your letter is 1 letter too long. Shorten it and send it again. Nothing was sent.',page);self.assertIn('>\n'+body+'</textarea>',page);self.assertEqual(before,f['mails']())
             form,_=f['form']();before=f['mails']();self.assertEqual(409,c(send,form|{'subject':'雪'*256})[0]);self.assertEqual(before,f['mails']())
             f['setting']('mailsizelimit',1024)
             plain='a:1:{i:0;s:5:"hello";}'
@@ -5893,11 +5902,13 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
             try:
                 for ident in [foreign,4294967295,system]:
                     status,body=c('mail.php?op=write&replyto='+str(ident));self.assertEqual(409,status);self.assertNotIn('action_token',body);self.assertNotIn('SECRET FOREIGN',body)
-                status,body=c('mail.php?op=read&id='+str(foreign));self.assertEqual(200,status);self.assertNotIn('SECRET FOREIGN',body)
+                status,body=c('mail.php?op=read&id='+str(foreign));self.assertEqual(404,status);self.assertIn('Eek, no such message was found!',body);self.assertNotIn('SECRET FOREIGN',body)
                 url='mail.php?op=write&replyto='+str(owned)
-                form,body=f['form'](url);self.assertIn('RE: &lt;img src=x&gt;',body);self.assertIn('&lt;/textarea&gt;',body);self.assertNotIn('<script>bad()',body);self.assertIn('Original Message from Mail Alpha',body)
+                form,body=f['form'](url);self.assertIn('RE: &lt;img src=x&gt;',body);self.assertIn('&lt;/textarea&gt;',body);self.assertNotIn('<script>bad()',body)
                 self.assertEqual(400,c(url+'&to=MailOther')[0]);self.assertEqual(409,c(send,form|{'to':'MailOther'})[0]);self.assertEqual(1,len(f['mails']()))
                 form,_=f['form'](url);original=self.query('SELECT * FROM mail WHERE messageid=?',[owned]);self.assertEqual(303,c(send,form)[0]);self.assertEqual(str(target),f['mails']()[-1]['msgto'])
+                # The letter answered goes under the player's words as it is sent (maintenance task 70; it stood in their box until then).
+                self.assertRegex(f['mails']()[-1]['body'],r'\ABody\n\n---Original Message from Mail Alpha \([-0-9: ]+\)---\n'+re.escape('</textarea><script>bad()</script>')+r'\n\Z')
                 # Successful return is an owned read, with the historical mark-seen behavior: since maintenance task 48 by a
                 # redirect to the letter that was answered.
                 self.assertEqual(f'mail.php?op=read&id={owned}',c.headers['Location']);self.assertEqual(200,c(c.headers['Location'])[0])
@@ -5924,7 +5935,10 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
             for label in ['System','`^System','0','1','99999999999999999999','1notSystem']:
                 self.assertEqual(409,c('mail.php?op=write',{'to':'MailAlpha','from':label})[0])
             form,_=f['form']('mail.php?op=write',{'to':'MailAlpha','from':"`^Ramius O'Reilly"})
-            self.assertNotIn('from',form);self.assertEqual(303,c(send,form)[0]);self.assertEqual("`^Ramius O'Reilly",f['mails']()[-1]['msgfrom'])
+            self.assertEqual("`^Ramius O'Reilly",form['from'])
+            for other in ['','Ramius','0']:
+                self.assertEqual(400,c(send,form|{'from':other})[0]);self.assertEqual([],f['mails']());form,_=f['form']('mail.php?op=write',{'to':'MailAlpha','from':"`^Ramius O'Reilly"})
+            self.assertEqual(303,c(send,form)[0]);self.assertEqual("`^Ramius O'Reilly",f['mails']()[-1]['msgfrom'])
             form,_=f['form']('mail.php?op=write',{'to':'MailAlpha','from':'Ramius'})
             self.query('UPDATE accounts SET superuser=0 WHERE acctid=?',[actor]);before=f['mails']();self.assertEqual(403,c(send,form)[0]);self.assertEqual(before,f['mails']())
             for field,value in [('locked',1),('name','New name'),('prefs','a:0:{}')]:
@@ -5959,7 +5973,8 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                     def getform():return f['form']('mail.php?op=write&replyto='+str(source) if mode=='reply' else 'mail.php?op=write',None if mode=='reply' else ({'to':'MailAlpha','from':'Ramius'} if mode=='gm' else {'to':'MailAlpha'}))[0]
                     form=getform();before=f['mails']();original=self.query('SELECT * FROM mail WHERE messageid=?',[source])
                     # Real INSERT failure, after authority and capacity locks. No early rejection.
-                    self.query("ALTER TABLE mail ADD CONSTRAINT fixture_mail_failure CHECK (body <> 'LATE FAIL')")
+                    # (A reply's words have the letter they answer under them.)
+                    self.query("ALTER TABLE mail ADD CONSTRAINT fixture_mail_failure CHECK (body NOT LIKE 'LATE FAIL%')")
                     try:self.assertEqual(500,c(send,form|{'body':'LATE FAIL'})[0])
                     finally:self.query('ALTER TABLE mail DROP CONSTRAINT fixture_mail_failure')
                     self.assertEqual(before,f['mails']());self.assertEqual(original,self.query('SELECT * FROM mail WHERE messageid=?',[source]))
@@ -6042,7 +6057,11 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                 self.assertEqual(303,c('mail.php?op=unread',{'csrf_token':csrf,'id':str(mid)})[0]);self.assertEqual('0',self.query('SELECT seen FROM mail WHERE messageid=?',[mid])[0]['seen'])
                 foreign=int(f['mails']()[0]['messageid']);self.assertEqual(303,c('mail.php?op=unread',{'csrf_token':csrf,'id':str(foreign)})[0]);self.assertEqual(3,len(f['mails']()))
                 self.assertEqual(303,c('mail.php?op=process',[('csrf_token',csrf),('msg[]',str(foreign))])[0]);self.assertEqual(3,len(f['mails']()))
-                self.assertEqual(403,c('mail.php?op=del',{'id':str(mid)})[0]);self.assertEqual(303,c('mail.php?op=del',{'csrf_token':csrf,'id':str(mid)})[0])
+                self.assertEqual(403,c('mail.php?op=del',{'id':str(mid)})[0])
+                # Deleting asks first (maintenance task 70): the press deletes nothing, the answer deletes.
+                kept=lambda:len(self.query('SELECT messageid FROM mail WHERE messageid=?',[mid]))
+                status,body=c('mail.php?op=del',{'csrf_token':csrf,'id':str(mid)});self.assertEqual(200,status);self.assertIn('Delete this letter?',body);self.assertEqual(1,kept())
+                self.assertEqual(303,c('mail.php?op=del',{'csrf_token':csrf,'id':str(mid),'confirmed':'1'})[0]);self.assertEqual(0,kept())
             finally:self.query('DELETE FROM mail WHERE messageid=?',[mid])
 
     def test_player_mail_privilege_rechecked_after_waiting_for_account_lock(self):
@@ -6095,8 +6114,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
     def test_player_mail_is_limited_over_time_http(self):
         """Maintenance task 4 (Jim's decision J3): 1.1.2 had no limit over time on player mail. One sender may send
         mail_send_limit messages (10) in mail_send_window seconds (600) through the mail form; the next is refused with 429
-        and Retry-After in the mail popup's own frame, with the way back to the inbox and what the player wrote kept,
-        escaped and read-only, and nothing is sent. The game's own mail sent while the player acted (msgfrom 0) is never
+        and Retry-After on the letter's own page, with what the player wrote in its boxes to send again (maintenance task 70;
+        the popup's refusal with the words read-only until then), and nothing is sent. The game's own mail sent while the player acted (msgfrom 0) is never
         counted."""
         said=lambda body: re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
         with self._mail_fixture() as f:
@@ -6108,23 +6127,25 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
                 form,_=f['form']();self.assertEqual(303,c(send,form|{'subject':f'Limit {n}','body':f'Message {n}'})[0],n)
             sent=f['mails']()
             self.assertEqual([f'Limit {n}' for n in range(1,11)],[m['subject'] for m in sent if m['msgfrom']==str(actor)])
-            # The eleventh: refused in the popup's frame, the subject and message kept (escaped, read-only), the way back.
+            # The eleventh: the letter's page again, why at its top, the subject and the words as typed in their boxes, the way back.
             form,_=f['form']()
             status,body=c(send,form|{'subject':'Eleventh <b>one</b>','body':'Line one\nLine <i>two</i> & "three"'})
             headers=c.headers; wait=int(headers['Retry-After'])
             self.assertEqual(429,status,said(body)[:1500]); self.assertTrue(1<=wait<=600,wait); self.assertIn('no-store',headers['Cache-Control'])
-            self.assertIn('<title>Ye Olde Poste Office</title>',body); self.assertIn('rz-popup',body)
+            self.assertIn('<title>Write a Letter</title>',body); self.assertNotIn('rz-popup',body)
             self.assertIn('Your message was not sent: you can send 10 messages in 10 minutes. Try again in '+self._limit_duration(wait)+'. Nothing was changed.',said(body))
             for credit in self.REFUSAL_CREDITS: self.assertIn(credit,body)
-            content=re.search(r'<div class="rz-card rz-content">(.*?)</main>',body,re.S).group(1)
-            self.assertEqual([('mail.php','Return to the Inbox')],re.findall(r'<a href="([^"]*)"[^>]*>([^<]*)</a>',content))
-            self.assertIn('<label for="rz-kept-0">Subject, not sent:</label><br><textarea id="rz-kept-0" readonly rows="4" cols="60">\nEleventh &lt;b&gt;one&lt;/b&gt;</textarea>',body)
-            self.assertIn('<label for="rz-kept-1">Message, not sent:</label><br><textarea id="rz-kept-1" readonly rows="4" cols="60">\n'
-                          'Line one\nLine &lt;i&gt;two&lt;/i&gt; &amp; &quot;three&quot;</textarea>',body)
+            self.assertRegex(body,r'<h1 class="rz-title">Write a Letter</h1><a class="rz-wayout" href="mail\.php"[^>]* aria-label="Your Mail">')
+            self.assertIn('<label for="subject">Subject</label><input name="subject" id="subject" maxlength="255" value="Eleventh &lt;b&gt;one&lt;/b&gt;">',body)
+            self.assertRegex(body,r'(?s)<label for="inputbody">Letter</label>.*<textarea name=\'body\'[^>]*>\nLine one\nLine &lt;i&gt;two&lt;/i&gt; &amp; &quot;three&quot;</textarea>')
             self.assertNotIn('<b>one</b>',body); self.assertEqual(sent,f['mails']())
             # The way back is the inbox, which works.
             status,inbox=c('mail.php'); self.assertEqual(200,status,inbox[:1500]); self.assertIn('<title>Ye Olde Poste Office</title>',inbox)
-            self.assertNotIn('rz-kept-0',inbox); self.assertEqual(sent,f['mails']())
+            self.assertNotIn('Eleventh',inbox); self.assertEqual(sent,f['mails']())
+            # The refused page's own form, once the time has passed, sends it.
+            self.query("UPDATE mail SET sent=? WHERE msgfrom=? AND originator=?",['2000-01-01 00:00:00',str(actor),actor])
+            again=self._security_fields(body,'mail.php?op=send')|{'to':'MailAlpha','subject':'Eleventh <b>one</b>','body':'Line one\nLine <i>two</i> & "three"'}
+            self.assertEqual(303,c(send,again)[0]); self.assertEqual(11,sum(m['msgfrom']==str(actor) for m in f['mails']()))
 
     def test_systemmail_clan_application_null_description_reminder(self):
         # New clans store NULL clandesc: the applicant is recorded and receives no reminder.
@@ -7583,12 +7604,13 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             q("UPDATE accounts SET bio='Moderator bio',biotime='2026-01-02 03:04:05',prefs=? WHERE acctid=?",
                 ['a:%d:{%s}'%(len(settings),''.join(f's:{len(k)}:"{k}";i:{v};' for k,v in settings.items())),player]);m=state(player)[2]
             csrf=form('block',player)['csrf_token']
+            # The page's own form for the words (maintenance task 73); where there is none, one with the session's token alone.
             def prefs(bio):
-                return request('prefs.php',{'csrf_token':csrf,'bio':bio,'email':q('SELECT emailaddress FROM accounts WHERE acctid=?',[player])[0]['emailaddress']})
+                return request('prefs.php?op=save',{**(self._prefs_form(request('prefs.php')[1],'about') or {'csrf_token':csrf,'part':'about'}),'bio':bio})
             fields=form('block',player);self.assertEqual(200,request(act('block',player),{**fields,'confirmed':'1'})[0]);self.assertEqual((*blocked,m+1),state(player))
-            status,body=prefs('Changed');self.assertEqual(200,status);self.assertIn('You cannot modify your bio',body);self.assertEqual((*blocked,m+1),state(player))
+            status,body=prefs('Changed');self.assertEqual(409,status);self.assertIn('You cannot modify your bio',body);self.assertEqual((*blocked,m+1),state(player))
             fields=form('unblock',player);self.assertEqual(200,request(act('unblock',player),fields)[0]);self.assertEqual(('',None,m+2),state(player))
-            status,body=prefs('Fresh bio');self.assertEqual(200,status);after=state(player);self.assertEqual(('Fresh bio',m+2),(after[0],after[2]));self.assertIsNotNone(after[1])
+            status,body=prefs('Fresh bio');self.assertEqual(303,status);after=state(player);self.assertEqual(('Fresh bio',m+2),(after[0],after[2]));self.assertIsNotNone(after[1])
         finally:
             q('DELETE FROM mail WHERE msgto=?',[player])
             for who in targets: q('DELETE FROM mail WHERE msgto=?',[who]);q('DELETE FROM accounts_output WHERE acctid=?',[who]);q('DELETE FROM accounts WHERE acctid=?',[who])
@@ -8168,8 +8190,8 @@ function MODULE_dohook($hook,$args) {
         status,body=anonymous('home.php');self.assertEqual(200,status);self.assertNotIn('Upgrade Needed',body)
 
     def test_header_and_footer_links_never_cause_a_bad_nav_http(self):
-        # Phase 5 task 4 (docs/history/phase-5/PHASE5-TASK4-HEADER-FOOTER-20261030.md). Mail, MoTD and Petition are real links (a new tab,
-        # the popup window only an enhancement); following them from a game page, a forest fight included, is no bad nav
+        # Phase 5 task 4 (docs/history/phase-5/PHASE5-TASK4-HEADER-FOOTER-20261030.md). Mail, MoTD and Petition are ordinary links (a new
+        # tab, or a window, until maintenance task 70); following them from a game page, a forest fight included, is no bad nav
         # and leaves the page's allowed navs and restore page as they were. The footer's Credits link appears only where
         # about.php is allowed: always signed out, on home and news, never in the village or a fight. Every page carries
         # the 1.1.2 copyright line and the Resurrection attribution line once.
@@ -8181,12 +8203,12 @@ function MODULE_dohook($hook,$args) {
         def footer(body):
             self.assertEqual(1,body.count(copyright),body[-3000:]);self.assertEqual(1,body.count(attribution),body[-3000:])
         def controls(body,signed_in):
-            hrefs=re.findall(r"<a href='([^']+)' target='_blank' rel='noopener' class='rz-control ",body)
+            hrefs=re.findall(r"<a href='([^']+)' class='rz-control ",body)
             # The header's controls, then (Phase 5 task 8) the phone header's mail control when signed in and the More
             # section's MoTD and Petition, the same links shown below 600px.
             header=(['mail.php'] if signed_in else [])+['motd.php','petition.php']
             self.assertEqual(header+(['mail.php'] if signed_in else [])+['motd.php','petition.php'],hrefs)
-            self.assertNotIn("window.open('motd.php'",body.split('</head>')[0])
+            self.assertNotIn("window.open('motd.php'",body.split('</head>')[0]);self.assertNotIn('data-rz-popup',body)
         def credits(body): return [html.unescape(h) for h in re.findall(r'<a href="([^"]+)" class="rz-credits">Credits</a>',body)]
         anonymous=self._security_client(login=None)
         for page in ['home.php','news.php']:
@@ -8203,11 +8225,12 @@ function MODULE_dohook($hook,$args) {
         try:
             q("UPDATE accounts SET lastnewday=?,alive=1,hitpoints=500,maxhitpoints=1000,turns=10,badguy='',specialinc='',companions='a:0:{}',bufflist='a:0:{}' WHERE acctid=?",
               [self._current_game_day(),player])
-            # News allows about.php: the Credits link is that exact nav, and following it is allowed.
+            # News allows about.php: the Credits link is that exact nav, and following it is allowed. It is a link of the page's own
+            # since maintenance task 71, whose address takes no counter, as every such link's (a row of the menu until then).
             self._security_allow(player,'news.php');status,body=client('news.php')
             self.assertEqual(200,status,body[:2000]);footer(body);controls(body,True)
             # In the footer and (Phase 5 task 8) again in the More section: the same nav.
-            links=credits(body);self.assertEqual(2,len(links),body[-3000:]);self.assertEqual(links[0],links[1]);self.assertRegex(links[0],r'^about\.php\?c=\d+-\d{6}$')
+            links=credits(body);self.assertEqual(2,len(links),body[-3000:]);self.assertEqual(links[0],links[1]);self.assertEqual('about.php',links[0])
             status,body=client(links[0]);self.assertEqual(200,status,body[:2000]);self.assertNotIn('Your Navs Are Corrupted',body);footer(body)
             # The village allows no about.php nav: no Credits link, and no link to about.php at all.
             self._security_allow(player,'village.php');status,body=client('village.php')
@@ -8517,8 +8540,8 @@ function MODULE_dohook($hook,$args) {
                 def place(*placed):
                     q('DELETE FROM bans');put([{k:v for k,v in ban.items() if v is not None} for ban in placed]);q("UPDATE bans SET lasthit='2001-01-01 00:00:00'")
                 def shown(call,status,location,matching,other=()):
-                    self.assertEqual((302,'index.php'),(status,location));self.assertEqual((302,'home.php?'),call('index.php')[:2])
-                    status,_,body=call('home.php?');self.assertEqual(200,status,body[:2000]);self.assertNotRegex(body,r'(?i)(fatal error|warning:|deprecated:|notice:)')
+                    self.assertEqual((302,'index.php'),(status,location))
+                    status,location,body=call('index.php');self.assertEqual((200,None),(status,location),body[:2000]);self.assertNotRegex(body,r'(?i)(fatal error|warning:|deprecated:|notice:)')
                     text=re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
                     self.assertIn('You fall under a ban currently in place on this website:',text);self.assertIn('If you wish, you may appeal your ban with the petition link.',text)
                     for ban in matching:
@@ -9497,7 +9520,10 @@ function MODULE_dohook($hook,$args) {
             fields=self._security_fields(request('motd.php')[1],'motd.php?op=vote');self.assertIn(vote(fields,choice='4')[0],[302,303])
             self.assertEqual([(str(player),'4')],votes(poll))
             body=request('motd.php')[1];self.assertIn("name='choice' value='4' checked",body)
-            self.assertIn("it's &lt;b&gt;fun&lt;/b&gt;",body);self.assertIn("O'Reilly (0 - 0%)",body);self.assertIn('Blue (1 - 100%)',body)
+            self.assertIn("it's &lt;b&gt;fun&lt;/b&gt;",body)
+            # Each answer's row since maintenance task 71: its votes in words, and a bar as long as its share of all of them.
+            row=lambda body,answer:re.sub(r'\s+',' ',re.sub(r'<[^>]*>','',html.unescape(next(part for part in re.findall(r"<label class='rz-poll-row'>(.*?)</label>",body,re.S) if answer in html.unescape(part))))).strip()
+            self.assertEqual(["O'Reilly 0 votes",'Blue 1 vote'],[row(body,"O'Reilly"),row(body,'Blue')]);self.assertRegex(body,r"Blue</span>.*rz-fill-100")
             # The MoTD flag: GET never writes (1.1.2 deleted on GET).
             login(4096);status,body=request('motd.php');self.assertEqual(200,status)
             self.assertIn(f'motd.php?op=add&id={item}',body);self.assertNotIn(f'motd.php?op=add&id={poll}',body)
@@ -9532,7 +9558,7 @@ function MODULE_dohook($hook,$args) {
             status,_=request(url,data);self.assertIn(status,[302,303]);created=motds()[-1]
             self.assertEqual(('Fixture MoTD new poll',serialize({'body':"Vote O\\'Reilly",'opt':['Yes',"It\\'s",'']}),'1',str(player)),created[1:])
             self.assertEqual(409,request(url,data)[0]);self.assertEqual(count+1,len(motds()))
-            body=request('motd.php')[1];self.assertIn("Vote O'Reilly",html.unescape(body));self.assertIn("It's (0 - 0%)",html.unescape(body))
+            body=request('motd.php')[1];self.assertIn("Vote O'Reilly",html.unescape(body));self.assertEqual("It's 0 votes",row(body,"It's"))
             # Delete: a protected POST bound to the item.
             fields=self._security_fields(body,f'motd.php?op=del&id={broken}');stale=self._security_fields(body,f'motd.php?op=del&id={poll}')
             # It asks in the popup, on a page from the server, first (maintenance task 20): the press deletes nothing; the answer deletes.
@@ -9781,9 +9807,11 @@ function MODULE_dohook($hook,$args) {
         # text its form showed, the stored texts are escaped, and save-and-continue returns only to this tool's list.
         with self._admin_tool_session() as s:
             q,player,login,request,located=(s[k] for k in ['q','player','login','request','located'])
-            prefs=q('SELECT prefs FROM accounts WHERE acctid=?',[player])[0]['prefs'];self.assertIn('s:8:"language";s:2:"en";',prefs)
-            # A fixture language keeps the rows apart from the install's own.
-            q('UPDATE accounts SET prefs=? WHERE acctid=?',[prefs.replace('s:8:"language";s:2:"en";','s:8:"language";s:2:"fx";'),player])
+            # A fixture language keeps the rows apart from the install's own. The test gives it to the player itself: where a game
+            # offers one language, Preferences stores none (maintenance task 73).
+            prefs=q('SELECT prefs FROM accounts WHERE acctid=?',[player])[0]['prefs'];stored=re.fullmatch(r'a:(\d+):\{(.*)\}',prefs,re.S);self.assertIsNotNone(stored,prefs)
+            others=re.sub(r's:8:"language";s:\d+:"[^"]*";','',stored[2]);count=int(stored[1])-(others!=stored[2])+1
+            q('UPDATE accounts SET prefs=? WHERE acctid=?',[f'a:{count}:{{{others}s:8:"language";s:2:"fx";}}',player])
             ns="fixture-tool.php?op=x'\"<b>";page='fixture-tool.php';text="Fixture text O'Reilly \\ 雪 <b>bold</b>";version='1.1.2 Dragonprime Edition'
             quote=lambda value:urllib.parse.quote(value,safe='')
             tool=lambda u=ns,t=text:f'translatortool.php?u={quote(u)}&t={quote(t)}'
@@ -10248,7 +10276,8 @@ function MODULE_dohook($hook,$args) {
             # Self-deletion off (the default): no form, and a POST changes nothing.
             setting('selfdelete',0);status,body=call('prefs.php');self.assertEqual(200,status,body[:2000]);self.assertNotIn('op=suicide',body)
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
-            self.assertEqual(200,call(suicide,{'csrf_token':csrf})[0]);self.assertEqual(whole,traces(me))
+            # No part of the page has such a form, so it is one that is too old (maintenance task 73).
+            self.assertEqual(409,call(suicide,{'csrf_token':csrf})[0]);self.assertEqual(whole,traces(me))
             setting('selfdelete',1);status,body=call('prefs.php');fields=self._security_fields(body,suicide)
             self.assertEqual(403,call(suicide)[0]);self.assertEqual(409,call(suicide,{'csrf_token':fields['csrf_token']})[0])
             self.assertEqual(400,call(suicide,{**fields,'extra':'1'})[0]);self.assertEqual(whole,traces(me))
@@ -10256,7 +10285,7 @@ function MODULE_dohook($hook,$args) {
             # issued again, and confirmed=1) is what deletes.
             def answer():
                 status,body=call('prefs.php');fields=self._security_fields(body,suicide)
-                status,body=call(suicide,fields);self.assertEqual(200,status,body[:2000]);self.assertIn('Delete your character?',body);self.assertEqual(whole,traces(me))
+                status,body=call(suicide,fields);self.assertEqual(200,status,body[:2000]);self.assertIn(f'Delete DelFixtureSuicide{me}?',body);self.assertEqual(whole,traces(me))
                 return {**self._security_fields(body,suicide),'confirmed':'1'}
             # A veto and a failure at the last step each leave the account and everything it owns intact.
             setting('fixture_delete_mode','veto');fields=answer()
@@ -10542,9 +10571,9 @@ function MODULE_dohook($hook,$args) {
                 self.assertEqual(d['whole'],d['records']())
                 # Maintenance task 21: the press asks on a page from the server and changes nothing; the answer deletes.
                 status,path,body=b.post(action,self._security_fields(prefs,action))
-                self.assertEqual(200,status,body[:1500]); self.assertIn('Delete your character?',body); self.assertEqual(d['whole'],d['records']())
+                self.assertEqual(200,status,body[:1500]); self.assertIn('Delete My Character',body); self.assertEqual(d['whole'],d['records']())
                 status,path,body=b.post(action,{**self._security_fields(body,action),'confirmed':'1'})
-                self.assertEqual(['index.php','home.php?'],b.chain[:2],body[:1500]); self.assertEqual(200,status,body[:1500])
+                self.assertEqual(['index.php'],b.chain,body[:1500]); self.assertEqual(200,status,body[:1500])
                 self.assertEqual(d['treated'],d['records']())
             finally:
                 self.query("DELETE FROM settings WHERE setting='selfdelete'")
@@ -10792,10 +10821,12 @@ function MODULE_run() {
                 status,path,page=b.get(link[0]) if n<3 else quoting(link[0]); self.assertEqual(200,status,page[:1500]); plain(page)
                 if n==1:
                     shown=self._shown(page)
-                    for line in ['3. How do I increase my level? Ask nicely.',"No, asking won't do it - you increase your experience by fighting creatures in the forest.",
-                                 'There is no shortcut: every level is earned in the forest.','5. I used up all my turns. How do I get more? Wish really hard.',
-                                 "No, that won't work either.","8. Something's gone wrong!!! How do I let you know? Shout really loudly. Better yet, send a petition."]:
+                    for line in ['How do I increase my level? Ask nicely.',"No, asking won't do it - you increase your experience by fighting creatures in the forest.",
+                                 'There is no shortcut: every level is earned in the forest.','I used up all my turns. How do I get more? Wish really hard.',
+                                 "No, that won't work either.","Something's gone wrong!!! How do I let you know? Shout really loudly. Better yet, send a petition."]:
                         self.assertIn(line,shown)
+                    # The questions' numbers went with maintenance task 72.
+                    self.assertNotRegex(shown,r'\b[0-9]+\. (?:How|I used|Something)')
             # The staff page, from the Grotto.
             status,path,village=b.get('village.php'); self.assertEqual((200,'village.php'),(status,path),village[:1500])
             status,path,grotto=b.follow(village,'superuser.php'); self.assertEqual(200,status,grotto[:1500])
@@ -10848,7 +10879,7 @@ function MODULE_run() {
             _,_,home=visitor('home.php')
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',home).group(1)
             status,path,page=visitor.post('login.php',{'csrf_token':csrf,'name':'M5BannedPlayer','password':password})
-            self.assertEqual((200,['index.php','home.php?']),(status,visitor.chain),page[:1500])
+            self.assertEqual((200,['index.php']),(status,visitor.chain),page[:1500])
             shown=self._shown(page)
             self.assertIn('You fall under a ban currently in place on this website:',shown); self.assertIn(text,shown)
             self.assertIn("<span class='colLtRed'>square</span>",page); self.assertIn(': &lt;b&gt;bold&lt;/b&gt; &lt;img src=x&gt; &amp; &quot;quoted&quot;',page)
@@ -10874,7 +10905,7 @@ function MODULE_run() {
         self.assertEqual([{'value':welcome}],self.query(setting),'the fresh install stores it')
         def shown():
             status,path,page=self._browser().get('index.php')
-            self.assertEqual(200,status,page[:1500]); self.assertTrue(path.startswith('home.php'),path)
+            self.assertEqual((200,'index.php'),(status,path),page[:1500])
             return page
         page=shown()
         self.assertNotIn(welcome,self._shown(page)); self.assertNotIn('BETA',self._shown(page)); self.assertNotIn('rz-login-banner',page)
@@ -10991,6 +11022,8 @@ function MODULE_run() {
                     token=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
                     status,body=request('petition.php?op=submit',{'csrf_token':token,'charname':'Petitioner','email':'p@example.invalid','description':description},
                                         host=host,fixture='forged-host' if host else None)
+                    # The answer is a page of its own (maintenance task 71).
+                    self.assertEqual(303,status,body[:3000]);status,body=request(request.headers['Location'],host=host,fixture='forged-host' if host else None)
                     self.assertEqual(200,status,body[:3000]);self.assertIn('Your petition has been sent to the server admin.',text(body))
                     rows=q('SELECT petitionid,body FROM petitions WHERE body LIKE ? ORDER BY petitionid',['%'+description+'%']);self.assertEqual(1,len(rows),rows)
                     created.append(rows[0]['petitionid']);return int(rows[0]['petitionid'])
@@ -11070,28 +11103,36 @@ function MODULE_run() {
             with self.subTest('the preference writer checks every value before anything is changed'):
                 reset(); request=self._security_client(); self._security_allow(player,'prefs.php')
                 status,body=request('prefs.php'); self.assertEqual(200,status,body[:2000]); self.assertNotIn('oldvalues',body)
-                csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
                 # Since Phase 6 task 27 (no dead ends) the refusal answers in the game's frame with the way back to the
                 # preferences: it writes the navigation only (that way out as the one allowed nav and the return page, the
                 # page timing and the kept page) and, as every page shown does, the time the player was last seen;
                 # nothing else of the account changes.
                 navigation=['allowednavs','restorepage','gentime','gentimecount','gensize','laston']
                 unframed=lambda shot: ([{k:v for k,v in row.items() if k not in navigation} for row in shot[0]],shot[2])
-                for field,value in [('timestamp','9'),('tabconfig','yes'),('timeoffset','soon'),('language',"en' OR 1=1 -- "),('5','x'),('bad[]','x')]:
-                    with self.subTest(field=field,value=value):
-                        before=snapshot()
-                        status,body=request('prefs.php?op=save',{'csrf_token':csrf,field:value,'currentpassword':password,
-                            'pass1':'Synthetic new password 1','pass2':'Synthetic new password 1'})
-                        # prefs.php already refused a posted array as 'Invalid preference.'
-                        self.assertEqual(400,status,body[:2000]); self.assertIn('Invalid preference.' if field=='bad[]' else 'Your preferences were not saved',body)
-                        after=snapshot(); self.assertEqual(unframed(before),unframed(after))
-                        way=page_navs(body)
-                        self.assertEqual(['prefs.php'],[re.sub(r'[?&]c=[0-9a-z-]+$','',link) for link in way],body[-3000:])
-                        self.assertEqual('prefs.php',after[0][0]['restorepage'])
-                        # The way out is the preferences' form again, as a player would follow it.
-                        status,body=request(way[0]); self.assertEqual(200,status,body[:2000]); self.assertIn('prefs.php?op=save',body)
-                status,body=request('prefs.php?op=save',{'csrf_token':csrf,'timestamp':'1','timeoffset':''})
-                self.assertEqual(200,status,body[:2000]); self.assertIn('Settings Saved',body)
+                # Each part has a form of its own since maintenance task 73. A refused one is the page again, which leads on as it
+                # did, with its own reason; with the password's boxes beside its own fields it is not the part's form at all.
+                other='That form holds something this part does not take. Nothing was changed.'
+                for part,field,value,words in [('talk','timestamp','9','Your preferences were not saved: a value is not valid. Nothing was changed.'),('talk','nojump','yes','Your preferences were not saved'),
+                        ('talk','tabconfig','yes',other),('talk','timeoffset','soon','Hours have to be a number, such as 2 or -5. Nothing was saved.'),
+                        ('language','language',"en' OR 1=1 -- ",'This game does not offer that language. Nothing was saved.'),('mail','5','x',other),('mail','bad[]','x','Invalid preference.')]:
+                    for passwords in [{},{'currentpassword':password,'pass1':'Synthetic new password 1','pass2':'Synthetic new password 1'}]:
+                        with self.subTest(field=field,value=value,passwords=bool(passwords)):
+                            self._security_allow(player,'prefs.php'); fields=self._prefs_form(request('prefs.php')[1],part)
+                            before=snapshot()
+                            status,body=request('prefs.php?op=save',{**fields,field:value,**passwords})
+                            # prefs.php already refused a posted array as 'Invalid preference.'
+                            self.assertEqual(400,status,body[:2000]); self.assertIn(words if field=='bad[]' or not passwords else other,html.unescape(body))
+                            after=snapshot(); self.assertEqual(unframed(before),unframed(after))
+                            self.assertEqual('prefs.php',after[0][0]['restorepage'])
+                            way=page_navs(body)
+                            self.assertEqual(['prefs.php' if field=='bad[]' else 'village.php'],[re.sub(r'[?&]c=[0-9a-z-]+$','',link) for link in way],body[-3000:])
+                            # The way out is the preferences' form again, as a player would follow it; a refused part has its form already.
+                            if field=='bad[]':
+                                status,body=request(way[0]); self.assertEqual(200,status,body[:2000])
+                            self.assertIsNotNone(self._prefs_form(body,part))
+                self._security_allow(player,'prefs.php'); fields=self._prefs_form(request('prefs.php')[1],'talk')
+                status,body=request('prefs.php?op=save',{**fields,'timestamp':'1','timeoffset':''}); self.assertEqual(303,status,body[:2000])
+                status,body=request('prefs.php'); self.assertEqual(200,status,body[:2000]); self.assertIn('How you see talk is saved.',body)
                 prefs=q('SELECT prefs FROM accounts WHERE acctid=?',[player])[0]['prefs']
                 self.assertIn('s:9:"timestamp";s:1:"1";',prefs); self.assertIn('s:10:"timeoffset";i:0;',prefs)
             with self.subTest('a request the restorepage column cannot hold keeps the previous page'):
@@ -11158,8 +11199,8 @@ function MODULE_run() {
     def test_security_headers_on_every_page_type_in_each_mode_http(self):
         # Phase 6 task 3 (S1): src/Http/SecurityHeaders.php sends X-Frame-Options, X-Content-Type-Options and
         # Referrer-Policy on every response, and the Content Security Policy as csp_mode says: enforced (the default),
-        # report-only, or off. A signed-out game page, a signed-in one, a popup, an operator's page, the installer's 403
-        # and index.php's redirect. (The not-installed, configuration and safe-frame pages are in test_operator_pages.py,
+        # report-only, or off. A signed-out game page, a signed-in one, a paper (the mail, a popup until maintenance task 70), a window (the translator's tool), an
+        # operator's page, the installer's 403 and index.php's redirect (for an address it was not asked for; index.php itself is home since maintenance task 88). (The not-installed, configuration and safe-frame pages are in test_operator_pages.py,
         # which runs them without a database; the last hit's sandbox is in the user editor test.)
         player = self.query("SELECT acctid FROM accounts WHERE login='WebPlayer'")[0]['acctid']
         admin = self.query("SELECT acctid FROM accounts WHERE login='FixtureAdmin'")[0]['acctid']
@@ -11167,15 +11208,18 @@ function MODULE_run() {
         players = self._security_client()
         admins = self._security_client('FixtureAdmin', 'Synthetic administrator password')
         cookies = lambda call: [urllib.request.HTTPCookieProcessor(call.cookiejar)]
+        flags = int(self.query('SELECT superuser FROM accounts WHERE acctid=?', [admin])[0]['superuser'])
         try:
+            # The translator's tool, for the one window of the game's own that is left.
+            self.query('UPDATE accounts SET superuser=? WHERE acctid=?', [flags | int(php_run("require 'lib/constants.php';echo SU_IS_TRANSLATOR;")), admin])
             for mode in ['enforce', 'report-only', 'off']:
                 self.query("INSERT INTO settings (setting,value) VALUES ('csp_mode',?) ON DUPLICATE KEY UPDATE value=?", [mode, mode])
                 day = self._current_game_day()
                 self.query('UPDATE accounts SET lastnewday=? WHERE acctid IN (?,?)', [day, player, admin])
                 self._security_allow(player, 'village.php')
                 self._security_allow(admin, 'configuration.php')
-                pages = [('home.php', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-place'),
-                         ('mail.php', cookies(players), 200, 'rz-popup'), ('configuration.php', cookies(admins), 200, 'csp_mode')]
+                pages = [('home.php', None, 200, '<form'), ('index.php', None, 200, '<form'), ('', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-place'),
+                         ('mail.php', cookies(players), 200, 'Write a Letter'), ('translatortool.php?u=village.php&t=Village', cookies(admins), 200, 'rz-popup'), ('configuration.php', cookies(admins), 200, 'csp_mode')]
                 for path, client, status, needle in pages:
                     code, headers, body = self._headers(self.port, path, client)
                     self.assertEqual(status, code, f'{mode} {path}: {body[:1500]}')
@@ -11189,11 +11233,12 @@ function MODULE_run() {
                                  '<link rel="apple-touch-icon" href="apple-touch-icon.png">']:
                         self.assertEqual(1, head.count(link), f'{mode} {path}: {link}')
                 # No settings before these answer: the policy is always enforced.
-                for path, status in [('installer.php', 403), ('index.php', 302)]:
+                for path, status in [('installer.php', 403), ('nowhere', 302)]:
                     code, headers, _ = self._headers(self.port, path)
                     self.assertEqual(status, code, path)
                     self.assertSecurityHeaders(headers, 'enforce', f'{mode} {path}')
         finally:
+            self.query('UPDATE accounts SET superuser=? WHERE acctid=?', [flags, admin])
             value = stored[0]['value'] if stored else 'enforce'
             self.query("INSERT INTO settings (setting,value) VALUES ('csp_mode',?) ON DUPLICATE KEY UPDATE value=?", [value, value])
 
@@ -11210,7 +11255,7 @@ function MODULE_run() {
             closed = ("<?php $DB_HOST='127.0.0.1:1'; $DB_USER='nobody'; $DB_PASS='docroot-file-must-not-be-read'; $DB_NAME='none';"
                       " $DB_PREFIX=''; $DB_USEDATACACHE=0; $DB_DATACACHEPATH='';\n")
             player = self.query("SELECT acctid FROM accounts WHERE login='WebPlayer'")[0]['acctid']
-            # The game plays from the file outside the docroot: sign in, the village, a popup, the warriors list.
+            # The game plays from the file outside the docroot: sign in, the village, the mail, the warriors list.
             with self._tree_server(env={'LOGD_DBCONNECT': str(config)}) as port:
                 status, body = self._security_client(login=None, port=port)('home.php')
                 self.assertEqual(200, status, body[:1500])
@@ -11279,6 +11324,21 @@ function MODULE_run() {
         whose first form is Fight, as the Dragon's always was."""
         forms=[part for url,part in re.findall(r'<form[^>]*action="([^"]+)"[^>]*>(.*?)</form>',body,re.S) if html.unescape(url)==action]
         self.assertTrue(forms,body[:2000]); return forms[0]
+
+    def _prefs_form(self, body, part):
+        """What Preferences' form for `part` sends when nothing on it is touched (maintenance task 73), or None where it has none:
+        the last value of each name, a box or a row only when it is picked."""
+        form=re.search(r'<form class="rz-paperform" action="prefs\.php\?op=save#rz-prefs-said" method="POST">((?:(?!</form>).)*?<input type="hidden" name="part" value="'+part+r'">.*?)</form>',body,re.S)
+        if form is None: return None
+        fields={}
+        for tag in re.findall(r'<input\b[^>]*>',form[1]):
+            name,value=re.search(r' name="([^"]+)"',tag),re.search(r' value="([^"]*)"',tag)
+            if re.search(r'type="(?:checkbox|radio)"',tag) and ' checked' not in tag: continue
+            fields[name[1]]=html.unescape(value[1]) if value else ''
+        for name,options in re.findall(r'<select name="([^"]+)"[^>]*>(.*?)</select>',form[1],re.S):
+            fields[name]=html.unescape((re.search(r'<option value="([^"]*)" selected',options) or re.search(r'<option value="([^"]*)"',options))[1])
+        for name,words in re.findall(r'<textarea[^>]* name="([^"]+)"[^>]*>\n?(.*?)</textarea>',form[1],re.S): fields[name]=html.unescape(words)
+        return fields
 
     def _security_fields(self, body, action=None, kind=None):
         """The tokens of the page's one form for `action`; `kind` names one of the forest's searches, which share an address
@@ -12853,7 +12913,7 @@ function MODULE_run() {
         the form from a player who wrote half the comments shown). A player may post comment_post_limit comments (6) in
         comment_post_window seconds (60), every section together; the next is refused with 429 and Retry-After, in the
         game's frame with the way back to the page and the comment kept, escaped and read-only, and nothing is stored.
-        The MoTD popup's talk is counted with the rest and refused in the popup's own frame. A game master's /game post
+        The Message of the day's talk is counted with the rest and refused in its own frame. A game master's /game post
         (the game's own comment, author 0) and a moderator (SU_EDIT_COMMENTS) are not limited."""
         said=lambda body: re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
         gm=int(php_run("require 'lib/constants.php';echo SU_IS_GAMEMASTER;"))
@@ -12890,15 +12950,16 @@ function MODULE_run() {
                 self.assertEqual([f'Limit post {n}' for n in range(1,7)],stored())
                 # From here on an hour's window, so the rest does not depend on how fast the runner is.
                 self.query("UPDATE settings SET value='3600' WHERE setting='comment_post_window'")
-                # The MoTD popup's talk counts with the rest: refused in the popup's own frame, with its one link back.
+                # The Message of the day's talk counts with the rest: refused in the papers' frame (a popup's until maintenance
+                # task 70), with its one link back.
                 status,_,motd=f['request']('motd.php'); self.assertEqual(200,status,motd[:1500])
                 status,_,body=f['request']('motd.php?comment=1',talk(motd,'motd.php')|{'insertcommentary':"From the MoTD's talk"})
                 headers=f['request'].headers; wait=int(headers['Retry-After'])
                 self.assertEqual(429,status,said(body)[:1500]); self.assertTrue(3000<=wait<=3600,wait)
-                self.assertIn('<title>Commentary</title>',body); self.assertIn('rz-popup',body)
+                self.assertIn('<title>Commentary</title>',body); self.assertNotIn('rz-popup',body)
                 self.assertIn('Your comment was not posted: you can post 6 comments in 60 minutes. Try again in '+self._limit_duration(wait)+'. Nothing was changed.',said(body))
                 for credit in self.REFUSAL_CREDITS: self.assertIn(credit,body)
-                content=re.search(r'<div class="rz-card rz-content">(.*?)</main>',body,re.S).group(1)
+                content=re.search(r'<div class="rz-card rz-content"[^>]*>(.*?)</main>',body,re.S).group(1)
                 self.assertEqual([('motd.php','Return to the page')],re.findall(r'<a href="([^"]*)"[^>]*>([^<]*)</a>',content))
                 self.assertIn('<textarea id="rz-kept-0" readonly rows="4" cols="60">\nFrom the MoTD&#039;s talk</textarea>',body)
                 self.assertEqual(6,len(stored())); self.assertEqual([],self.query("SELECT commentid FROM commentary WHERE section='motd' AND comment LIKE '%From the MoTD%'"))
@@ -12957,10 +13018,15 @@ function MODULE_run() {
             _,hof,_=f['follow'](village(body),'hof.php')
             self._security_allow(f['player'],'hof.php?op=bogus'); status,_,body=f['request']('hof.php?op=bogus')
             body=self._one_way_out(f,status,body,400,'Hall of Fame','Invalid Hall of Fame request.','hof.php','Hall of Fame')
-            # The preferences: an hour offset typed as a word.
+            # The preferences: an hour offset typed as a word gets the page again, which leads on to the village (maintenance task
+            # 73); a form of the page as it was before that is too old, in the game's frame with the way back to the preferences.
             _,prefs,_=f['follow'](village(body),'prefs.php'); stored=f['account']('prefs')
-            status,body=f['post']('prefs.php?op=save',{'csrf_token':self._security_fields(prefs,'prefs.php?op=changeemail')['csrf_token'],'timeoffset':'soon'})
-            body=self._one_way_out(f,status,body,400,'Preferences','Your preferences were not saved: a value is not valid. Nothing was changed.','prefs.php','Preferences')
+            fields=self._prefs_form(prefs,'talk')
+            status,body=f['post']('prefs.php?op=save',{**fields,'timeoffset':'soon'})
+            self.assertEqual(400,status,body[:2000]); self.assertIn('Hours have to be a number, such as 2 or -5. Nothing was saved.',body); self.assertIn('value="soon"',body)
+            _,prefs,_=f['follow'](village(body),'prefs.php')
+            status,body=f['post']('prefs.php?op=save',{'csrf_token':fields['csrf_token'],'timeoffset':'soon'})
+            body=self._one_way_out(f,status,body,409,'Preferences','That form is too old to use. Nothing was changed.','prefs.php','Preferences')
             self.assertEqual(stored,f['account']('prefs'))
             # The village's talk: a comment form whose section was edited to one the page did not offer.
             square=village(body)
@@ -14411,8 +14477,9 @@ function MODULE_run() {
             status,body=call('runmodule.php?module=cities&op=faq'); self.assertEqual(200,status); shown=text(body)
             self.assertNotIn('rz-scene-img',body)
             self.assertIn("c) Are you sure you didn't just see that feature in a dream?",shown)
-            self.assertIn("5. I've used up my free travels and forest fights. How do I travel now?",shown)
-            for gone in ['LoGD Net','pay for more travels','d) Are you sure']: self.assertNotIn(gone,shown)
+            self.assertIn("I've used up my free travels and forest fights. How do I travel now?",shown)
+            for gone in ['LoGD Net','pay for more travels','d) Are you sure',"5. I've used",'navigation bar']: self.assertNotIn(gone,shown)
+            self.assertIn("Or press Travel on the village's map.",shown)
         finally:
             self.query('UPDATE accounts SET '+','.join('`'+k+'`=?' for k in prior if k!='acctid')+' WHERE acctid=?',[*[v for k,v in prior.items() if k!='acctid'],player])
             self.query('DELETE FROM module_settings WHERE modulename=?',['cities'])
@@ -14425,6 +14492,9 @@ function MODULE_run() {
             for row in modules: self.query('UPDATE modules SET active=? WHERE modulename=?',[row['active'],row['modulename']])
 
     def test_module_purchases_post_csrf_replay_and_effects(self):
+        # The day's song at the Inn, which an earlier test may have heard (the sign-in's does): this one gives it back itself
+        # (maintenance task 73), whatever ran before it in its shard.
+        self.query("DELETE FROM module_userprefs WHERE modulename='sethsong' AND setting='been' AND userid=(SELECT acctid FROM accounts WHERE login='WebPlayer')")
         class NoRedirect(urllib.request.HTTPRedirectHandler):
             def redirect_request(self, *args): return None
         jar=http.cookiejar.CookieJar()
@@ -15023,29 +15093,20 @@ function MODULE_run() {
             status, headers, body = request(issued_link(body, 'village.php'))
         self.assertEqual(200, status, headers.get('Location', 'Unexpected HTTP status'))
         self.assertIn('WebPlayer', body)
-        # A new account has no stored preferences. prefs.php renders a missing boolean as 1.1.2 did
-        # (an undefined key compared equal to 0, so "No" is selected) and saves what the browser posts.
+        # A new account has no stored preferences. prefs.php shows a missing boolean as 1.1.2 did (an undefined key
+        # compared equal to 0, so it is off) and saves what the browser posts.
         self.assertNotIn('emailonmail', self.query('SELECT prefs FROM accounts WHERE login=?', ['WebPlayer'])[0]['prefs'])
-        def browser_form(page, action):
-            part = re.search(r"<form action='" + re.escape(action) + r"' method='POST'>(.*?)</form>", page, re.S).group(1)
-            values = {}
-            for tag in re.findall(r'<input\b[^>]*>', part):
-                name = re.search(r'name=[\'"]([^\'"]+)', tag)
-                if not name or re.search(r'type=[\'"](?:submit|button)', tag): continue
-                value = re.search(r'value=([\'"])(.*?)\1', tag, re.S)
-                values[name.group(1)] = html.unescape(value.group(2)) if value else ''
-            # A select's own attributes follow its name: showform() gives each one an id for its label (Phase 5 task 9).
-            for name, options in re.findall(r"<select name='([^']+)'[^>]*>(.*?)</select>", part, re.S):
-                chosen = re.search(r"<option value='([^']*)' selected", options) or re.search(r"<option value='([^']*)'", options)
-                values[name] = html.unescape(chosen.group(1))
-            return values
         status, _, prefs_body = request(issued_link(body, 'prefs.php'))
         self.assertEqual(200, status)
+        # Boxes to tick since maintenance task 73, lists of Yes and No until then: none is ticked, and an unticked one is sent as 0.
         for key in ['emailonmail', 'systemmail', 'dirtyemail', 'nojump']:
-            self.assertRegex(prefs_body, r"<select name='" + key + r"' id='showform1-" + key + r"'>\s*<option value='0' selected>", prefs_body[prefs_body.find("name='" + key + "'"):][:300])
-        status, _, prefs_body = request('prefs.php?op=save', browser_form(prefs_body, 'prefs.php?op=save'))
-        self.assertEqual(200, status)
-        self.assertIn('Settings Saved', prefs_body)
+            self.assertRegex(prefs_body, r'<input type="hidden" name="' + key + r'" value="0"><label class="rz-prefs-row"><input type="checkbox" name="' + key + r'" value="1">', prefs_body[prefs_body.find('name="' + key + '"'):][:300])
+        for part, line in [('mail', 'What comes with your mail is saved.'), ('talk', 'How you see talk is saved.')]:
+            status, headers, _ = request('prefs.php?op=save', self._prefs_form(prefs_body, part))
+            self.assertEqual((303, 'prefs.php#rz-prefs-said'), (status, headers.get('Location')))
+            status, _, prefs_body = request('prefs.php')
+            self.assertEqual(200, status)
+            self.assertIn(line, prefs_body)
         saved = self.query('SELECT prefs FROM accounts WHERE login=?', ['WebPlayer'])[0]['prefs']
         for key in ['emailonmail', 'systemmail', 'dirtyemail', 'nojump']:
             self.assertIn('s:%d:"%s";s:1:"0";' % (len(key), key), saved)
@@ -15248,6 +15309,10 @@ function MODULE_run() {
         status, _, body = request('mail.php')
         self.assertEqual(200, status)
         self.assertNotIn(subject, body)
+        # The letters are picked on a page of their own (maintenance task 70; in the inbox until then).
+        status, _, body = request('mail.php?op=pick')
+        self.assertEqual(200, status)
+        self.assertNotIn(subject, body)
         csrf = token(body)
         status, _, _ = request('mail.php?op=del&id=' + message_id)
         self.assertEqual(403, status)
@@ -15256,20 +15321,29 @@ function MODULE_run() {
         status, _, _ = request('mail.php?op=process', {'csrf_token':csrf, 'msg[]':"1') OR 1=1 --"})
         self.assertEqual(400, status)
         self.assertEqual(1, len(self.query('SELECT messageid FROM mail WHERE messageid=?', [message_id])))
-        status, _, _ = request('mail.php?op=del', {'csrf_token':csrf, 'id':message_id})
+        # Deleting asks first (maintenance task 70).
+        status, _, body = request('mail.php?op=del', {'csrf_token':csrf, 'id':message_id})
+        self.assertEqual(200, status)
+        self.assertIn('Delete this letter?', body)
+        self.assertEqual(1, len(self.query('SELECT messageid FROM mail WHERE messageid=?', [message_id])))
+        status, _, _ = request('mail.php?op=del', {'csrf_token':csrf, 'id':message_id, 'confirmed':'1'})
         self.assertEqual(303, status)
         self.assertEqual([], self.query('SELECT messageid FROM mail WHERE messageid=?', [message_id]))
 
         status, _, body = request('petition.php')
         self.assertEqual(200, status)
         petition_token = token(body)
+        petition_form = self._security_fields(body, 'petition.php?op=submit')
         status, _, _ = request('petition.php?op=submit')
         self.assertEqual(403, status)
         status, _, _ = request('petition.php?op=submit', {'description':'missing token'})
         self.assertEqual(403, status)
         description = "Petition O'Reilly \\ <script>synthetic</script>"
-        status, _, body = request('petition.php?op=submit', {'csrf_token':petition_token, 'description':description,
+        status, headers, _ = request('petition.php?op=submit', {**petition_form, 'description':description,
             'password':'SYNTHETIC-UNEXPECTED-FIELD', 'charname':'Forged identity'})
+        # The form is used once and the answer is a page of its own (maintenance task 71).
+        self.assertEqual((303, 'petition.php?op=sent'), (status, headers['Location']))
+        status, _, body = request('petition.php?op=sent')
         self.assertEqual(200, status)
         self.assertIn('Your petition has been sent', body)
         saved = self.query('SELECT body,pageinfo,id FROM petitions WHERE author=? ORDER BY petitionid DESC LIMIT 1', [player_id])[0]
@@ -15277,7 +15351,7 @@ function MODULE_run() {
         self.assertNotIn('Forged identity', saved['body'])
         self.assertEqual('Session diagnostics intentionally omitted.', saved['pageinfo'])
         self.assertEqual('', saved['id'])
-        for secret in [password, stored_hash, session_id(), petition_token, 'SYNTHETIC-UNEXPECTED-FIELD']:
+        for secret in [password, stored_hash, session_id(), petition_token, petition_form['action_token'], 'SYNTHETIC-UNEXPECTED-FIELD']:
             self.assertNotIn(secret, json.dumps(saved))
 
         status, _, body = request('login.php?op=logout')

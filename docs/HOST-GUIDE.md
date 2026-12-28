@@ -151,7 +151,9 @@ site; then that sub-folder is the game's folder.
 
 - `/robots.txt` and `/sitemap.xml`: the game serves these through `robots.php` and `sitemap.php` with the rules below.
   Crawling is allowed. With a valid Game address (section 6), robots.txt names the full sitemap address and the
-  sitemap lists the public pages there. Otherwise robots.txt omits that line and the sitemap answers 404.
+  sitemap lists the public pages there: the game's folder itself, signing up (only while **Allow new sign-ups** is
+  on), today's news, who is online, the four pages of About, and four pages of the help. Otherwise robots.txt omits
+  that line and the sitemap answers 404.
 - `*.php`: the pages in the game's folder (each one starts by marking itself as a page)
 - `assets/`: the style sheets, scripts, fonts and art
 - `images/`: the few 1.1.2 images still used
@@ -399,7 +401,11 @@ changes. The modules' settings are under **Module settings** in This page, close
   (`setup.php` over HTTPS: the right one, as PHP saw it; `scripts/install.php`: `http://localhost/`), so check it. The
   game puts it in its mail and in the web maintenance address, so it must be `https://`. A save refuses an address the
   game cannot build links from: it must be the whole address, starting with `https://` or `http://`, with a host name
-  or address and no query.
+  or address and no query. Since 1.2.0 it is also what search engines and shared links are told. Each public page gives
+  its one address there, and a link to the game that somebody shares shows its name, a sentence and a picture. With no
+  valid Game address the pages say neither an address nor a picture. `http://localhost/` is a valid one, so correct it
+  before you open the game: it would send search engines there. Pages that are not on the sitemap's list, an older day's
+  news for example, ask search engines not to list them.
 - **Sender address for game mail** (`gameadminemail`, under Server and mail): a real address you read. It is the
   sender of the game's mail and receives petition notices when **Mail each new petition to the sender address**
   (`emailpetitions`) is on.
@@ -434,6 +440,9 @@ changes. The modules' settings are under **Module settings** in This page, close
   - **Failed sign-ins from one address per 15 minutes** (`signin_fail_address`): default 20, 5 to 1000.
   - **Failed sign-ins for one name from all addresses per hour** (`signin_fail_account`): default 50, 20 to 1000. It
     is high on purpose: lower, anyone could keep a player out by failing on purpose.
+
+  A wrong current password in Preferences, where a player changes their password or their address, counts as a failed
+  sign-in of theirs does, and the same limits hold there.
 
   Over a limit, every attempt gets the same "Too many attempts. Try again in N minutes." and no password is checked.
   The waits end by themselves; there is nothing to reset. A wrong password and a name no account has get the same
@@ -623,7 +632,8 @@ New versions can change the database. Upgrades go one release at a time. Read th
    version (`?v=` and part of the file's hash) that changes when the file changes. So the server may let browsers
    cache `assets/ui/` and `assets/fonts/` for a long time. Since 1.2.0 the scenes, portraits, icons,
    the small pictures of the village's map and Crazy Audrey's baskets carry a version too, so it may let browsers cache
-   `assets/scenes/`, `assets/places/`, `assets/portraits/`, `assets/icons/` and `assets/events/` for a long time.
+   `assets/scenes/`, `assets/places/`, `assets/portraits/`, `assets/icons/` and `assets/events/` for a long time. So does
+   the picture of a shared link, `assets/brand/social-preview.png`.
    The other pictures carry none: let browsers check them again (the server's default), or keep their cache short.
    The scenes are drawings of 51 to 124 KB that shrink to about a third when the server compresses them, so compress
    `image/svg+xml` if the server doesn't already. The portraits are up to 38 KB each, and a page can show a couple of
@@ -838,7 +848,7 @@ While account mail is on:
   Staff accounts may recover too, and every other megauser gets a game mail after a staff reset; "Exclude staff
   accounts from recovery" on the Account mail page (`account_mail_staff`) turns that off, and you then reset staff
   passwords in Accounts.
-- **Verification.** A player verifies their address from Preferences ("Verify my address"); the link works for 24
+- **Verification.** A player verifies their address from Preferences ("Verify", under Email Address); the link works for 24
   hours. A signed-in player whose address is not verified sees a one-line reminder, which they can dismiss.
 - **Address changes.** A player changes their address in Preferences with their current password; the address changes
   only when the link mailed to the new address is confirmed, and a verified old address gets a notice of the request
@@ -1079,7 +1089,7 @@ days), shows no privacy notice and has no export of a player's data.
 | Petitions: the text, the name and email typed into the form, the account, the network address, the page the player was on, and the staff's discussion | `petitions`, and `commentary` for the discussion | an open petition until staff close it; a closed one 7 days | daily maintenance (closed for 7 days); deleting the character deletes the petitions it filed |
 | The debug log: a player's gold, gems, gear, staff edits to the account and bans entered | `debuglog` | a tenth of `expirecontent`: 18 days by default | daily maintenance; deleting the character deletes its own lines |
 | The game log: settings changes, maintenance, the sign-in names of characters that expired | `gamelog` | one month | daily maintenance |
-| Failed and throttled sign-ins: the network address (an IPv6 address as its /64) and a hash of the name typed; `setup.php`'s failures with the address | `faillog` | 30 days | daily maintenance |
+| Failed and throttled sign-ins, a wrong current password in Preferences among them: the network address (an IPv6 address as its /64) and a hash of the name typed; `setup.php`'s failures with the address | `faillog` | 30 days | daily maintenance |
 | Account mail events: the account, the network address (IPv6 as its /64) and a hash of the email address | `account_mail_log` | 30 days | daily maintenance; deleting the character deletes its rows older than a day and unlinks the last day's |
 | Account mail links: a hash of each link's token, with the address it was sent to | `account_tokens` | 7 days after it is used or expires | daily maintenance; deleting the character |
 | Referring sites: the address a visitor came from, its site, the page, and the network address of the last visitor from it | `referers` | until not seen for a month, or for `expirecontent` days when that is shorter | daily maintenance; Rebuild Sites keeps the rows |
@@ -1163,7 +1173,8 @@ The overview leaves the clan halls' and the petitions' comments out, and says so
 a petition's comments are on the petition.
 
 A player's own actions that cannot be undone ask the same way: deleting their character in Preferences (while
-**Players may delete their own character** is on; the question says what is deleted and kept, as section 7 does) and a
+**Players may delete their own character** is on; the question says what goes and what stays, and a line under it opens what is
+deleted and kept, as section 7 has it) and a
 clan leader's or officer's Remove From Clan (the question names the member) and Turn Down of an application, a
 founder's Step down (the question gives the new rank and says whether another founder of the clan could make them founder
 again), and leaving a clan (the question says the rank that is lost, who becomes leader, or that the clan is deleted and

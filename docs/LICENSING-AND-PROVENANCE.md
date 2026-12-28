@@ -216,8 +216,8 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 | License, contextual | `"download"=>"core_module"` in its module info, the value 1.1.2's own bundled modules carry; its author is one of 1.1.2's; 1.1.2's installer names it (`installer.php` at `historical-source-1.1.2`, line 41: `//	"cities", //I don't think this is good for most people.`, commented out of `$recommended_modules`); and 1.1.2's four race modules (`racedwarf`, `raceelf`, `racehuman`, `racetroll`, by Eric Stevens) are written for it, each answering its hooks behind `is_module_active("cities")`. On that evidence it is admitted under the core's terms, CC BY-NC-SA 2.0 and `LICENSE.txt` (Jim's decision of 2026-12-20) |
 | Evidence the other way | None found. No other license, restriction or rights claim; a search of the file for license, copyright, GPL, Creative Commons, rights, permission and distribution finds nothing |
 | Dependencies | Core only: `lib/forcednavigation.php`, `lib/events.php`, `lib/villagenav.php`, `lib/forestoutcomes.php`, `lib/fightnav.php` and `battle.php`. Two other modules are named, each only behind `is_module_active()`: `calendar` (a line of the capital's text) and `newbieisland` (an FAQ answer). Neither is imported, and the checks are kept. No `requires` in its info, no table of its own |
-| Assets and content | None beyond its text: the travel page, the road, the capital's names and the FAQ, the author's, kept as written but for two FAQ lines (Modifications) |
-| Modifications | The port to the module author guide's rules, every change in `CHANGES-FROM-1.1.2.md` (maintenance task 28). Two FAQ lines that sent players to surfaces this game does not have are removed, and what followed is re-lettered and renumbered (Jim's decision of 2026-12-20) |
+| Assets and content | None beyond its text: the travel page, the road, the capital's names and the FAQ, the author's, kept as written but for three FAQ lines (Modifications) |
+| Modifications | The port to the module author guide's rules, every change in `CHANGES-FROM-1.1.2.md` (maintenance task 28). Two FAQ lines that sent players to surfaces this game does not have are removed, and what followed is re-lettered and renumbered (Jim's decision of 2026-12-20). The line that named the menu's Travel link names the village's map (Jim's decision of 2026-12-22, maintenance task 72) |
 | Open question | The file names no license. It is admitted on the contextual evidence above. If the author or another rights holder states other terms, the admission is reviewed again |
 
 ## 2026-12-20: Resurrection's own module (maintenance task 31)
@@ -397,3 +397,13 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 | Assets and content | The lodge's scene, `assets/scenes/lodge.svg`, and what J. C. Petersen says of a purchase, Jim's own, as his brief gave it; no new art. The fourteen color marks it offers are the barman's (1.1.2's, `RESURRECTION_INN_COLORS`) |
 | Modifications | None: the first version |
 | Open question | None for this file |
+
+## 2026-12-28: the picture of a shared link (maintenance task 88)
+
+`MAINT88-20261228.md`. An engineering record, not a legal ruling.
+
+- **What.** `assets/brand/social-preview.png`, 1280 x 640, which a shared link to the game shows. `docs/images/social-preview.png`
+  is GitHub's and stays as it is.
+- **Source.** Jim Lunsford's own art, supplied and approved by him for this task.
+- **Files.** Committed byte for byte as supplied, with its SHA-256 checksum in `assets/README.md` and `tests/tooling/test_art.py`.
+- **License.** Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0, under `assets/LICENSE`, as the rest of `assets/brand/`.

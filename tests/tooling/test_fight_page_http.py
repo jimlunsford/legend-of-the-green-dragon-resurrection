@@ -674,7 +674,8 @@ class FightPageHttpTests(unittest.TestCase):
                     where = 'in the forest' if kind == 'forest' else 'travelling to Qexelcrag'
                     self.assertEqual(("`%%s`5 has been slain %s by %s.`n%s", ['Farmboy ' + login, where, names[killer], [True, 'taunts', '`5"`6You stood no chance against %s`5," laughs %s`5 at %s`5.',
                                       weapons[killer], names[killer], f'`^Farmboy {login}`^']]), (news['newstext'], list(self.read(news['arguments']))))
-                    self.assertIn(f'Farmboy {login} has been slain {where} by {names[killer]}. " You stood no chance against {weapons[killer]}," laughs {names[killer]} at Farmboy {login}.',
+                    # What was said stands under the line without its colors since maintenance task 71: no mark is apart from its word.
+                    self.assertIn(f'Farmboy {login} has been slain {where} by {names[killer]}. "You stood no chance against {weapons[killer]}," laughs {names[killer]} at Farmboy {login}.',
                                   said(self.show(client, 'news.php')))
         finally:
             for row in taunts:

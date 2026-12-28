@@ -652,6 +652,23 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT69-20261227.md](history/maintenance/MAINT69-20261227.md): maintenance task 69, The Crier's Board: the pages, what
   must not leak, what guards each press, the two things from task 68, the buttons, the addresses, every line that moved or
   changed, the numbers of the first screen, and the tests (2026-12-27).
+- [MAINT70-20261227.md](history/maintenance/MAINT70-20261227.md): maintenance task 70, mail, and papers as pages of the game:
+  Back to the Game and what it was compared by, the parts that are the player's alone, every link that opened a window, each
+  refusal of a letter, what the game stores, every line that moved or changed, the numbers of the first screen, and the tests
+  (2026-12-27).
+- [MAINT71-20261227.md](history/maintenance/MAINT71-20261227.md): maintenance task 71, the news, the Message of the Day and the
+  petition: every line of news before and after, the news' ends, each refusal of a petition and a vote, what is stored, each
+  address of a form opened without one, every line that moved or changed, the numbers of the first screen, and the tests
+  (2026-12-27).
+- [MAINT72-20261227.md](history/maintenance/MAINT72-20261227.md): maintenance task 72, help and About: every sentence of the help
+  that changed and what else in it the game no longer does, each setting's name with what the game does with it, the modules'
+  credits and addresses, every line that moved or changed, the numbers of the first screen, and the tests (2026-12-27).
+- [MAINT73-20261228.md](history/maintenance/MAINT73-20261228.md): maintenance task 73, Preferences: each preference with its name,
+  its part and what reads it, each answer of each part, where a typed password was looked for, the one count of letters, every line
+  that moved or changed, the numbers of the first screen, and the tests (2026-12-28).
+- [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
+  before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
+  differently, the hops of signing in and out, and the tests (2026-12-28).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

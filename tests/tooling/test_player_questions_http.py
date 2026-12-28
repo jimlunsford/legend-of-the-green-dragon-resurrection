@@ -60,6 +60,14 @@ MARKER = 'pq21-' + hashlib.sha256(os.urandom(16)).hexdigest()[:10]
 LETTERS = MARKER.translate(str.maketrans('0123456789', 'abcdefghij'))
 MODULES = ('dag',)
 # The settings the tests change, put back as they were.
+# The question before a character is deleted, drawn (maintenance task 73): what it says of the character, what goes and what stays,
+# and every line of the whole under the card.
+DRAWN = re.compile(r"<section class='rz-ask rz-staff-question' aria-labelledby='rz-staff-question-title'>"
+                   r"<h2 id='rz-staff-question-title'>(?P<question>[^<]*)</h2><p>(?P<thing>[^<]*)</p>"
+                   r"<p><b>Goes:</b> your character, what you said, your mail and your news\.</p><p><b>Stays:</b> the news line that says you left, and what the staff must keep, with your name taken out\.</p>"
+                   r"<form action=\"(?P<action>[^\"]*)\" method='POST' class='rz-askbar'>.*?<button type='submit' class='button rz-button-danger'>Delete My Character</button> "
+                   r"<a class='button' href=\"(?P<cancel>[^\"]*)\">Keep Playing</a></form></section>"
+                   r'<div class="rz-folds rz-prefs-exactly"><details class="rz-fold"><summary><b>Exactly what goes and what stays</b></summary><div class="rz-tale">(?P<lines>(?:<p>[^<]*</p>)*)</div></details></div>', re.S)
 SETTINGS = ('selfdelete', 'defaultlanguage', 'serverlanguages')
 
 
@@ -206,10 +214,11 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
     # TESTS 7: a player's one-way actions ask on a page from the server ----------------------------------------------
 
     def test_deleting_your_own_character_asks_on_a_page_from_the_server(self):
-        """Preferences' Delete Character, with Players may delete their own character on: the press asks "Delete your
-        character?" on a page from the server, naming the character and saying what is deleted, what is kept without the
-        player and what is kept as it is (docs/HOST-GUIDE.md, "What deleting a character removes"); Cancel goes back to
-        Preferences; the answer deletes the account and signs the player out. No script of the game asks in the browser.
+        """Preferences' Delete Character, with Players may delete their own character on: the press asks "Delete Farmboy ...?" on a
+        page from the server, naming the character and saying what goes and what stays, with what is deleted, what is kept without
+        the player and what is kept as it is, whole, under a line that opens (docs/HOST-GUIDE.md, "What deleting a character
+        removes"; maintenance task 73, until which the whole of it stood in the card); Keep Playing goes back to Preferences; the
+        answer deletes the account and signs the player out. No script of the game asks in the browser.
         At cc15216 the button asked in the browser (data-rz-confirm) and the press deleted at once."""
         for name in ('behaviors.js', 'showform.js'):
             code = (ROOT / 'assets' / 'ui' / name).read_text().split('*/', 1)[1]
@@ -224,8 +233,8 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
             path, status, page = self.press(browser, village, 'prefs.php')
             self.assertEqual(200, status)
             exists = lambda: self.count('SELECT COUNT(*) AS n FROM accounts WHERE acctid=?', [acctid])
-            before, page = self.asks(browser, page, f'prefs.php?op=suicide&userid={acctid}', 'Delete your character?', exists,
-                                     thing=f'Farmboy {login}, level 3, 2 dragon kills', lines=[
+            before, page = self.asks(browser, page, f'prefs.php?op=suicide&userid={acctid}', f'Delete Farmboy {login}?', exists,
+                                     thing='Level 3, 2 dragon kills. This is for good.', card=DRAWN, lines=[
                 'Deleted: your account and what exists only about you: your saved page, comments, mail sent and received, news lines, module '
                 'preferences, account mail links, debug log lines, poll votes, your petitions with the staff\'s discussion of them, and your '
                 'account mail log rows older than a day.',

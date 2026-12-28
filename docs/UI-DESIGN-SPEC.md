@@ -27,7 +27,8 @@ the same way. The bank, Send Gold, the loan and Dag are approved by Jim on 2026-
 the gold on 2026-12-23 (maintenance task 59), marked the same way. The inn, the barkeep, the elixirs and a room are approved
 by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 60), marked the same way. The Dark Horse
 Tavern, the old man and his three games, the barman and a way out that is a press are approved by Jim on 2026-12-22
-(maintenance task 65), marked the same way.
+(maintenance task 65), marked the same way. Preferences, a refused password there and the question before a character is deleted
+are approved by Jim on 2026-12-22 (maintenance task 73), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -283,7 +284,9 @@ own box.
 
 **Home** (approved by Jim on 2026-12-22, maintenance task 49). The heading is "Welcome to Resurrection" (before: the tab
 and the heading were both "Legend of the Green Dragon"); the tab is "Legend of the Green Dragon: Resurrection", named
-apart from the heading by `resurrection_tab_title()`, on this page only. Under the picture, in this order:
+apart from the heading by `resurrection_tab_title()`, on this page only. Every other page a visitor sees has its own title
+and then the game's name in the tab, "Daily News | Legend of the Green Dragon: Resurrection" (maintenance task 88; before:
+its own alone). The page is the game's front address too: the folder itself, and `index.php`. Under the picture, in this order:
 
 - **The first lines** (`.rz-lead`, `--size-body`, `--size-body-phone` on a phone), shared with the invitation: "A free
   fantasy game you play in your browser. Fight in the forest, train under the masters, and get strong enough to slay the
@@ -307,7 +310,13 @@ apart from the heading by `resurrection_tab_title()`, on this page only. Under t
 - **Right Now in** the village: the village's time, "Until next day" without seconds and the newest player with their
   portrait, the value 18px bold over what it is (`--muted`, 14px); two columns at 600 and below, an odd last one across.
   Each by its setting; with none, no section (before: three colored sentences above the form).
-- **The menu**: "New Here?" (before: "New to LoGD?") and "About Resurrection" (before: "About LoGD").
+- **The menu**: "New Here?" (before: "New to LoGD?") and "About Resurrection" (before: "About LoGD"), and "Its Settings",
+  as the page names itself (maintenance task 88; before: "Game Setup Info").
+
+**A shared link** (maintenance task 88): a link to one of the public pages shows the page's title, its sentence and one picture,
+`assets/brand/social-preview.png` (1280 x 640, "The Green Dragon on her hoard."). The pages and their sentences are in
+`lib/public_pages.php`. An invitation's shows its own title, "Yeoman Rowan Invites You", with home's sentence. No page of the game
+draws the picture.
 
 **The invitation** (approved by Jim on 2026-12-22, maintenance task 49): `referral.php?r=` signed out. The title is
 "Yeoman Rowan Invites You", or "Welcome to Resurrection" when `r` names nobody or a locked player; no picture; the first
@@ -352,7 +361,8 @@ visitor, in the game's own frame: a sentence and one wide button, no picture, no
 or `account.php` that is too old is "Not Now", "That form is too old to use. Nothing was sent." and "Try Again", to that
 form's own page (before: the bare text "Invalid form submission."), and since maintenance task 50b a signed-in player's
 form of `account.php` gets the same page (before: the bare text); the petition, the letter and the Message of the day
-say the same in their own window, with the way back each has. On `create.php`: sign-up off ("New characters can't be made
+say the same as papers, with the way back each has, and since maintenance task 71 to a GET of the form's address too (before:
+the bare text). On `create.php`: sign-up off ("New characters can't be made
 right now.", "Home"), an old confirmation link ("This link is from an old version of the game. It doesn't work any more.",
 "Log In"), an unknown page ("That page isn't here. Nothing was changed.", "Create a Character"), and a character made while
 the game is full or not signed in ("Log In"), under "Create a Character" (before: a line of text over the picture). An
@@ -514,15 +524,17 @@ query, so the template writes the two breakpoints as literals equal to these tok
 
 ## Components (approved)
 
-- **Header controls** (Phase 5 task 4). Mail, MoTD and petition are real links (`<a href>` to `mail.php`, `motd.php`,
-  `petition.php`, `target="_blank"`), written by `maillink()`, `motdlink()` and `petitionlink()` in
+- **Header controls** (Phase 5 task 4). Mail, MoTD and petition are ordinary links (`<a href>` to `mail.php`, `motd.php`,
+  `petition.php`, in the same tab; approved by Jim on 2026-12-22, maintenance task 70; before: `target="_blank"`), written by `maillink()`, `motdlink()` and `petitionlink()` in
   `lib/pageparts.php`. Each is a 44px outlined control on the header fill: a line icon (24px grid, 1.8 stroke,
   `currentColor`; an envelope, a scroll, a question mark in a circle), its label, and a badge. Mail's badge is the
   unread count from `maillink_counts()` (none at zero); its `aria-label` and `title` are the full sentence ("Ye Olde
   Mail: 2 new, 1 old"). An unread MoTD item gives the MoTD control a dot badge and the `aria-label` "MoTD (unread)";
   the MoTD is never opened automatically. Highlighted controls (`hotmotd`) take an `--accent` outline and label. The
-  badge is `--accent` with `--ground` text, `--size-small` bold, fully rounded. On a desktop with a mouse a click opens
-  1.1.2's popup window instead (550x300); anywhere else the link opens as a page in a new tab. Below
+  badge is `--accent` with `--ground` text, `--size-small` bold, fully rounded. No width opens a window (before: on a
+  desktop with a mouse a click opened 1.1.2's popup window, 550x300; anywhere else the link opened a new tab): each is
+  a page of the game ("Papers"). On a page shown again by "Back to the Game" the count and the dot are the ones of that
+  moment. Below
   `--breakpoint-phone` the labels are visually hidden (they stay as the accessible names) and the three controls are
   44px squares on one row, each badge on its corner.
 - **Footer Credits link** (task 4). `{credits}`: a link to `about.php` only where following it is allowed: always for a
@@ -691,7 +703,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
     (14px `--muted`): dragon kills, the modules' (`resurrection_bio_number()`), resurrections, mount, gender; the title only when the name does
     not begin with it. What a module prints in `biostat` stands under them.
   - **"Recent Accomplishments (and Defeats) of Page Maren"**, a heading, then a row each (`ol.rz-lately`), the day once, at the left
-    (over it on a phone), "Today" and "Yesterday" by their names; with none, "Nothing yet."
+    (over it on a phone), "Today" and "Yesterday" by their names; with none, "Nothing yet." Each line is the Daily News' own ("A
+    line of news", approved by Jim on 2026-12-22, maintenance task 71; before: in 1.1.2's colors).
   - **The Crier's Board**: its heading, the counts and its ten notices as the board's rows, without Reply and Follow, then
     the way to all of them (approved by Jim on 2026-12-22, maintenance task 69; before: the chat's rows with Report, and
     Delete only on a line staff had removed).
@@ -713,8 +726,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
 - **The small page** (approved by Jim on 2026-12-22, maintenance task 48; before: a refusal was red text over the page's
   picture, its way out a row of the menu or beside the title). A page with one thing to say and one way on: a title, a
   message, one wide button. No picture, no menu, and no way out beside the title: the button is it.
-  - **What draws it.** Every refusal (`resurrection_refuse_page()`, `resurrection_refuse_action()` and, in a popup's
-    frame, `resurrection_refuse_popup()`), `badnav.php`'s lost navs, `runmodule.php`'s module that is gone,
+  - **What draws it.** Every refusal (`resurrection_refuse_page()`, `resurrection_refuse_action()`, on a paper
+    `resurrection_refuse_paper()` and in a host's own window `resurrection_refuse_popup()`), `badnav.php`'s lost navs, `runmodule.php`'s module that is gone,
     `bio.php`'s player who is gone, and `account.php`'s unusable link and old form (maintenance task 50b). On a staff page the staff shell stays around it.
   - **The title** is the caller's; an expired or repeated form's is "Not Now" (before: "That action has expired", which
     its message says).
@@ -724,8 +737,9 @@ query, so the template writes the two breakpoints as literals equal to these tok
     the message to 40rem.
   - **The button** (`.rz-next`): the primary button as wide as the card, at least 56px tall, 18px. It is the page's one
     nav, a link: the same address, the same one entry in the allowed navs. No key badge on it yet; its key works.
-  - **In a popup** the same, without a character panel, for a visitor too: the petition is open to them. Nothing is kept
-    for a visitor and no session starts.
+  - **On a paper** (maintenance task 70; before: in the popup's frame, without a character panel) the same, with "Back to
+    the Game" beside the title, for a visitor "Home": the petition is open to them. Nothing is kept for a visitor and no
+    session starts. In a host's own window the same without the panel and the way out.
 - **Logging out** (`login.php?op=logout`, signed in; approved by Jim on 2026-12-22, maintenance task 48; before: a "Log
   out" button alone, under the page's picture). The small page, titled "Log Out": what happens to the player, each
   sentence only when it is true (sleeping in the fields; that other players can attack there, and take the gold carried;
@@ -737,7 +751,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
 - **What just happened** (maintenance task 48, `lib/what_happened.php`; there was none). Two parts, both `role="status"`,
   for what an action has just done.
   - **The done note** (approved by Jim on 2026-12-23; `.rz-donenote`): one line, 16px bold on `--raised`, a 3px
-    `--health` edge at its left, `--radius-control`, at the top of the story or the popup. Plain text. Kept in the
+    `--health` edge at its left, `--radius-control`, at the top of the story or the paper. Plain text. Kept in the
     session for the next page and shown once; never in the page the game keeps. The mail uses it: "Your letter to Page
     Maren is on its way." (before: "Your message was sent!", on a page whose reload asked to send again).
   - **The answer** (approved by Jim on 2026-12-23; `.rz-answer`): a box on `--header` with a 1px `--accent` border, or
@@ -1587,7 +1601,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
     to coming back", not "lost to low spirits"), "Go On to Degolburg" in gold; under it the ritual's words, then every other
     line of the day, a haunting's among them. The picture is the strip's height where the window is up to 700px high (64px on
     a phone), and the lines stand closer, so that the gold button is on the first screen.
-  - **News and the warriors.** A dead player's news has "The Shades" beside its title, and the warriors' list leads the dead
+  - **News and the warriors.** A dead player's news has "The Shades" beside its title ("The Daily News"), and the warriors' list leads the dead
     back to the Shades (before: to the graveyard).
   - **The first screen.** At 390 by 844, above the tabs: the Shades' gold button and the two under it, the graveyard's search,
     bar and mausoleum, a round's two buttons, after a win or a loss the answer and the gold button, the mausoleum's three
@@ -2099,9 +2113,78 @@ install are ignored. Every component in this spec is drawn on every page; no cod
 template without a part. The required tags, the copyright tag enforcement and its XOR check, the license block and the
 attribution line are as before: a template without `{copyright}` is still refused.
 
+### Papers (Maintenance task 70)
+
+Approved by Jim on 2026-12-22. The mail, the Message of the day, the petition, the help with its parts, the primer and
+Multiple Cities' part of it ("Travel and the Other Villages" since maintenance task 72, before "Multi-Village Questions"), with
+their refusals and the questions they ask, are **pages of the game** in its own frame (`paper_header()` and `paper_footer()`, `lib/pageparts.php`; before: windows, or tabs of their own, in the
+windows' frame).
+
+- **The frame** is a player's page's, or a visitor's, as it is: the header, the panel, the strip, the phone's header and
+  the bottom bar. No menu column, so no "Go" in the bar, and no scene.
+- **The way out** stands beside the title: "Back to the Game" (`badnav.php`), which shows the page the player left, with
+  its links and its forms; for a visitor "Home". Inside the mail it is "Your Mail" (below). On a refusal it stands beside
+  the title too, and the wide button leads back to the paper.
+- **They open in the same tab**, on a desktop too: every link and key to one is an ordinary one, a module's own among
+  them (`resurrection_paper_address()`). What still opens a window: the translator's tool, a link of a host's own module,
+  and the links to other sites, which open a tab.
+- **They change nothing of the page the player left**: not its kept copy, the links it allows or where it leads back to.
+  A due new day does not begin there, the confirm-your-address line does not show, and they count for nothing in the page
+  statistics, whose line they leave out.
+- **A page with a part that is the player's alone** (the Crier's Board's Follow and Block, its Following list and its
+  count of new replies) is opened again by its own address where its kept copy would lack the part, once, when it was the
+  answer to a GET (before: "A secret was shown here once" stood in its place).
+- The Message of the Day and asking for help have sections of their own since maintenance task 71 (below; before: "as they were");
+  the help since task 72 (below; before: "as it was").
+
+### Your mail (Maintenance task 70)
+
+Approved by Jim on 2026-12-22 (`lib/mail_view.php`; before: "Tabs in popups" and "The inbox", whose old values are named
+at each part). Papers, with no menu, no picture, and one gold button each: what the page is for. Nothing is greyed: a link
+stands only where it leads somewhere (before: Previous and Next, one of them marked unavailable at an end).
+
+- **Your Mail** (`mail.php`; before: "Ye Olde Poste Office" over the tabs Inbox and Write and the heading "Mail Box"; the
+  browser's tab still says "Ye Olde Poste Office"). "Write a Letter" in gold, the page's width on a phone, 48px. Then the
+  letters (`ul.rz-letters`), the unread first and then the newest: each a row that is one link (`.rz-letter`, at least
+  74px, a 1px `--border` between), with the sender's portrait as every list of players has it, 40px wide; the subject,
+  17px, bold while unread; under it who and when in `--muted`, 15px; and on an unread one "New" at the row's end
+  (`.rz-letter-mark`: `--accent` fill, `--ground` text, fully rounded; before: an outlined badge before the subject).
+  Before, each row had a checkbox, and Check All and Delete Checked stood under the list.
+  - The game's own letters have the star (`experience.svg`) and "The game" (before: "System"); a Game Master's under
+    another name the star and that name; a player who is gone the empty frame and "A player who is gone" (before: nothing).
+  - **When**, by the player's own offset as the chat's Real Time, in a `time` element: "6:09 pm" today, "Yesterday",
+    "Dec 24" before that, with the year when it is not this one (before: "Dec 24, 06:09 pm").
+  - Then "Pick Letters to Delete" and one line from the settings: "Letters are deleted after 14 days. With 50 unread,
+    players can't send you more." (`.rz-hint`; before: three sentences, the count of letters among them). Without a letter
+    "Aww, you have no mail, how sad." and nothing to pick. What a module adds stands at the foot as quiet links (before:
+    tabs).
+- **A letter.** Its subject is the title, "Your Mail" beside it. Who wrote it (`.rz-from`: the portrait 48px, the name 18px
+  bold, "Yesterday, 10:39 pm" in `--muted`; before: "From:" and "Sent:" with the date as the table stores it). Its words on
+  the text color with their own color codes. "Reply" in gold on a player's letter; then "Delete", "Mark Unread" and
+  "Report" (before: "Report to Admin"; since maintenance task 71 it leads to `petition.php?letter=` and the letter's number,
+  before that to an address that held the whole letter), 48px, outlined, none of the last on the game's own; then "Newer Letter" and
+  "Older Letter" as quiet links. A button's name says to a screen reader what it acts on ("Delete: Tonight's hunt").
+- **Deleting asks** ("Asking first"): "Delete" with the asking card, the letter's subject, who wrote it, that it can't be
+  brought back, "Delete It" and Cancel (before: it deleted). "Pick Letters to Delete" is a page of its own: the same rows,
+  each a box (22px) in its label, "Check All" only where a script runs, "They can't be brought back." and "Delete the Picked
+  Letters", outlined in `--damage`; that page is the question, and nothing asks again. At most 100 rows, then "Older" and
+  "Newer".
+- **Write a Letter.** First who it is for: one box, "Who is it for?" with "A name, or part of one.", and "Search" in gold; a
+  Game Master's second box with its note. One player found: the letter's page. Several: a row each as a list of players
+  has them, under the box (before: a select). Then the letter (`.rz-paperform`, 640px at most): the portrait, "To" and the
+  name, "Change"; "Subject" and "Letter", each label over its box; "Up to about 1,000 letters."; the live preview of colors;
+  "Send" in gold. The staff's words for a letter to a player who gives that warning stand over the boxes in a card with an
+  `--accent` edge, from the server (before: shown by the page's script). In a reply the box is empty, and what it answers is
+  folded under "Send", "The letter you're answering", with no script (before: it filled the box).
+- **Refused**, while a letter can still be written to that player: the letter's page again with what was typed in its boxes
+  and why in one line at the top (`.rz-refused`, the damage color's outline, `role="alert"`; before: the small page with the
+  words to copy). Where none can be written, that small page, with "Your Mail". Picking none and a search that finds
+  nothing say why in the same line.
+
 ### Popups and staff screens (Phase 5 task 11)
 
-The popups (mail, petition, MoTD, the translator tool) use the same frame, cards and buttons as every page, in one column.
+The translator tool, and a window of a host's own module, use the same frame, cards and buttons as every page, in one
+column, in a window (the mail, the petition and the MoTD too until maintenance task 70, "Papers" above).
 The 1.1.2 credit line (`{copyright}`) and the attribution line stay in `popupfoot`. Staff pages render in the staff
 shell since maintenance task 13 (below, "Staff screens"); the popups do not change.
 
@@ -2117,7 +2200,7 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   the Grotto (any flag outside `SU_DOESNT_GIVE_GROTTO`, as `superusernav()` and the village decide it). Every staff page
   calls it, so it is the one switch. A player never sees the shell: a player a module lets open its editor (the drink
   editor's `canedit` preference) gets the player frame and `superusernav()`'s Return to the Mundane, as before. The
-  popups never use it.
+  papers and the popups never use it: a staff member's mail is in the player's frame.
 - **Header.** The game's header: the wordmark, then a **Staff** mark (`staffmark` part, `.rz-staffmark`: `--accent`
   fill, `--ground` text, Manrope 700 at `--size-label`, caps, `--radius-badge`), then the Mail control. No race
   portrait, no MoTD or Petition for Help control, no petition badges (Petitions in the navigation says how many wait,
@@ -2130,7 +2213,7 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   - **Players:** Accounts, Bans, Petitions ("Petitions, 3 waiting": the unhandled petitions, in words), Moderation
     ("Moderation, 3 reported" while a module offers a moderation page, the `moderatepages` hook, maintenance task 41: what
     players reported and staff have not answered, at 0 too), Contributor points, Bios, Message of the
-    day (the MoTD window, a popup, as the header's MoTD control opened it);
+    day (a paper, in the same tab, maintenance task 70; before: the MoTD window);
   - **World:** Creatures, Masters, Weapons, Armor, Loot (only where `looteditor.php` exists), Mounts, Companions,
     Titles, Taunts, Nasty words, then **Module editors**: one entry for each link a module adds in the `superuser` hook,
     named as the module named it;
@@ -2413,17 +2496,18 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   action's own fields, a fresh CSRF token, a fresh one-use intent for the same action and state, and `confirmed=1`; a
   used intent is refused, and nothing changes until the answer. It is used for: every Delete on the content lists
   (Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions, the Drink Editor), the Message of the day's
-  Del (in its window), the Daily News' Del, an account's Delete (with `HOST-GUIDE.md`, section 7's account of what is
+  Del (on its own page), the Daily News' Del, an account's Delete (with `HOST-GUIDE.md`, section 7's account of what is
   deleted and kept), Grant New Day, Fix Broken Navs and Allow sign-in without confirmation, Lift ban, Dag's Close and
   Clean up, Block on a bio and on a clan's description, web maintenance's new address and Turn off; and, from earlier
   tasks, Modules' Deactivate and Uninstall (from a row or the list's bulk buttons), Rebuild Sites, the title reset, and
   Game Settings' dangerous settings (its confirmation page, each change old to new). The player's own (maintenance task
-  21): deleting one's character in Preferences (while `selfdelete` is on; the question says what is deleted and kept,
-  as `HOST-GUIDE.md`, section 7 has it), and a clan leader's Remove From Clan (naming the member); since maintenance
+  21): deleting one's character in Preferences (while `selfdelete` is on; the question says what goes and what stays, and what
+  is deleted and kept, as `HOST-GUIDE.md`, section 7 has it, under a line that opens since maintenance task 73), and a clan leader's Remove From Clan (naming the member); since maintenance
   task 22, a founder's Step down (the new rank, and whether another founder can make them founder again); since
   maintenance task 68, turning down an application and leaving a clan (before: leaving asked "Are you sure you want to
   withdraw from your clan?" with No and Yes and nothing about what would happen); since maintenance task 69 (approved by
-  Jim on 2026-12-22), Take Down on the Crier's Board (before: Delete asked nothing). A question
+  Jim on 2026-12-22), Take Down on the Crier's Board (before: Delete asked nothing); since maintenance task 70 (approved by
+  Jim on 2026-12-22), deleting a letter (before: it asked nothing), and picking several, whose page is the question. A question
   names every thing it acts on: the bulk question lists each module chosen (`ul.rz-module-mass-names` for Deactivate;
   one `section.rz-module-mass-item` a module, its name an `h3`, for Uninstall, each with its own losses). An action
   that can be set back asks nothing: a petition's Close (Set status opens it again), Moderation's Delete checked comments
@@ -2442,43 +2526,163 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
 - **Text.** Plain words, the page's own names (the entry labels, the flag editor's labels), ages and sizes in units
   ("2 days 7 hours ago", "6.28 MB"), no 1.1.2 shorthand ("1d6h", "Logon Graph").
 
-### Tabs in popups
+### The Daily News (Maintenance task 71)
 
-Mail's Inbox and Write are tabs (`nav.rz-mailtabs`, a `role="tablist"` list): real links (`mail.php`,
-`mail.php?op=address`), each a 44px secondary tab button (`rz-tab-button`), the current one `--accent` filled with
-`aria-selected="true"`, the other `false`. They wrap. Reading a letter keeps Inbox current; the address and write forms
-keep Write current. They need no script: each tab is a page.
+Approved by Jim on 2026-12-22 (`news.php`; before: "LoGD News", with the whole newest message or its poll over "News for Tue,
+Dec 22, 2026", lines in color between rules of green dashes, and Previous News, Next News, Preferences, About this game and the
+pages in the menu).
 
-### The inbox
+- **The page.** "Daily News", the village beside it, for the dead "The Shades", for a visitor "Home" (before: "Login Screen" in
+  the menu). The picture is the board's (before: the fallback). No menu but for the staff's links and a module's.
+- **The day** (`.rz-daynav`), one row: the day before by its weekday, a quiet button (44px, 1px `--border`, 15px); the day's
+  own date in words as the heading, 18px, "Tuesday, December 22", with its year when it is not this one, in a `time` element; the
+  day after, up to today. A neighbor stands only where there is one: the day before while an older line is stored. The buttons'
+  names say the whole date. At 360px and below the date has a row of its own over them.
+- **The lines** (`ul.rz-newslist`), the newest first, 17px, 13px over and under each and a 1px `--border` line under it. A
+  comment moderator has "Delete" at each line's end (`.rz-newsdelete`, `--muted`, 1px `--border`), named with the line's first
+  words (before: "[ Del ]" before the line). At most 50; then the pages as the list of warriors has them: "Previous 50", "Page 2
+  of 3", "Next 50" (before: "Page 1", "Page 2" in the menu, and the count in the heading). Without a line: "Nothing of note
+  happened this day. All in all a boring day."
+- **"From the staff:"** and the newest message's title, a link to the Message of the Day; nothing without one.
+- **For the dead** "You're dead, Jane!" or "You're dead, Jim!" stands over the news in bold, in the text color.
+- **The quiet links** at the foot: for the dead "The Graveyard" first and "Log Out" last, then "Preferences" and "About This
+  Game".
 
-- A heading ("Mail Box", plain), then a list (`ul.rz-inbox`), unread first and then newest first, as 1.1.2 ordered it.
-- Each row: a labelled checkbox in a 44px square (its label, for screen readers only, is "Select: " and the subject);
-  then the subject as the row's link (`--text`, weight 500, bold while unread); then the sender and the date on a line
-  under it in `--muted`, `--size-small`, a middle dot between. An unread row has a small New badge before the subject:
-  20px tall, transparent, a 1px `--accent` outline and `--accent` text. The New and Old scroll GIFs are gone.
-- Check All (`data-rz-checkall="msg[]"`, `assets/ui/showform.js`) and Delete Checked are secondary buttons in a row;
-  the inbox has no primary action. The form, its fields and its target are 1.1.2's.
-- The note under the list (how many letters, the inbox limit, the days they keep) is a plain `--muted` paragraph,
-  `--size-small`; an empty inbox says so in `--muted`. Nothing in the popup is italic.
-- A letter: its subject as the heading (with New while unread), a `--muted` line with "From:" and the sender, "Sent:" and
-  the date, the body between two 1px `--border` lines, then the actions: Reply (the one primary, only on a player's
-  letter), Delete and Mark Unread (secondary forms), Report to Admin (secondary, not on the game's own letters), then
-  Previous and Next as secondary buttons (an end with no letter is the same label marked unavailable).
-- The write form keeps task 9's labels; Send is its one primary.
+### A line of news (Maintenance task 71)
 
-### MoTD items
+Approved by Jim on 2026-12-22 (`lib/news_line.php`; before: 1.1.2's colors, most of the line in one of them). One function draws
+a line for the Daily News and for a player's page.
 
-- Each item is an `article.rz-motd`, a 1px `--border` line under each but the last. Its title in Manrope
-  (`--font-display`, `--size-heading`); for staff, Edit and Del as secondary buttons (Del asks first, on a page from the server in
-  the window since maintenance task 20);
-  the author and the date on a `--muted` line, `--size-small`, a middle dot between; the body in Inter
-  (`--font-story`), its line breaks kept.
-- A poll is the same item with "Poll:" in `--accent` before its title. Its question is the legend of a fieldset; each
-  choice is a radio with its label (the choice and its count, as 1.1.2 wrote them), at least 44px tall, and a bar
-  under it: a 6px `progress`, `--accent` on `--raised`, fully rounded, its share of 400 as 1.1.2's image was (no
-  `rule.gif`). Vote is the poll's one primary. At most 480px wide.
-- Opening the MoTD clears its unread mark as 1.1.2 did (the account's `lastmotd` becomes the newest item's date).
-- The petition popup is a labelled form with Submit as its one primary; its FAQ pages are plain readable text.
+- It stands in `--text`. Its sentence's color is the one that most of its own words that begin with a small letter have; what it
+  colors apart from that and has a letter in it (a name, a place, a thing) is bold, in the text color too. A number is not.
+- A value keeps the colors it brought along, a player's own name among them, and they end with it. A color left open ends with
+  the line.
+- What the winner or the loser says, after the line's end, is a paragraph of its own under it (`.rz-newssaid`): italic,
+  `--muted`, 4px under the line, its own colors out.
+
+### The Message of the Day (Maintenance task 71)
+
+Approved by Jim on 2026-12-22 (`motd.php`, `lib/motd.php`; before: Phase 5 task 11's items, whose old values are named at each
+part). A paper, titled "Message of the Day" (before: "Message of the day"; the header's "MoTD" and the staff navigation keep
+their words), with no picture.
+
+- **A message** is an `article.rz-motd`, a 1px `--border` line under each. Its title in Manrope (`--font-display`), 22px
+  (before: `--size-heading`, 18px); who wrote it and when on a `--muted` line, 15px, "Farmboy Keeper, December 19", "today" for
+  this day, with the year when it is not this one, in a `time` element with the exact time, by the server's clock as the months
+  are (before: 13px, the date as the table stores it after a middle dot); the body in Inter (`--font-story`), its line breaks kept.
+- **A poll** is the same item (before: with "Poll:" in `--accent` before its title). Its question is the legend of a fieldset;
+  each answer is a row, 520px at most (before: 480px), the whole of it the answer's label, at least 54px tall: the radio, 22px,
+  the answer, 17px, "1 vote" or "3 votes" in `--muted` at the end, and under them a bar (`.rz-need`) as long as its share of
+  all votes (before: "Friday (1 - 20%)" and a 6px bar against the most any answer had). "Vote", gold. Nothing is picked for a
+  player who has not voted (before: the first answer); one who has sees theirs picked and "Change Your Vote", outlined. After a
+  vote the page comes back with the done note "Your vote is in: Saturday." A visitor sees the rows without a ballot, and a poll
+  that cannot be read is its title and its writer.
+- **The months** (`.rz-motd-months`, a select of 48px beside "Show"): "Older messages" under the messages, every month that has
+  one, the newest too, "November 2026" (before: "MoTD Archives:", "Nov, 2026 (3)" without the newest month, opened by the
+  page's script when picked, and two buttons, ">" and "Submit"). A month's page has the list first, "Messages from" with it
+  picked, then its messages, then "The Newest Messages", a quiet link. "No message from that month."; without any message "The
+  staff haven't written a message yet." and no list.
+- **The talk** last, as "A place to talk" has it, under "Commentary".
+- **The staff's** "Add a message" and "Add a poll" at the top, "Edit" and "Del" at an item's end (before: under its title), are
+  quiet: 1px `--border`, 15px, named for their item. Del asks first, on a page from the server since maintenance task 20.
+- Opening the page clears its unread mark as 1.1.2 did (the account's `lastmotd` becomes the newest item's date).
+
+### Asking for help (Maintenance task 71)
+
+Approved by Jim on 2026-12-22 (`petition.php`, `lib/petition/petition_default.php`; before: "Petition for Help", two red lines
+over the form, its name and address as text, "Description of the problem:", "Submit" and four sentences under it). A paper,
+titled "Ask for Help"; the header's "Petition for Help" keeps its words.
+
+- **Over the form** two lines (`ul.rz-before`): "A question about how to play? The New Player Help answers most of them." and
+  "Something broken? See if the Message of the Day already says so.", each with its link.
+- **The form** (`.rz-paperform.rz-petition`): "From" (`.rz-from`), the player's portrait, name and email address, or "No email
+  address"; "What's wrong?", a box 176px tall, its help "Say where you were, what you pressed and what happened."; what a
+  module prints; "Send to the Staff", the gold button. A visitor has "Your character's name" and "Your email address" as boxes in
+  place of "From", with "Without an address the staff can't answer you."
+- **Sent**: a page of its own that a reload shows again: the done note "Your petition has been sent to the server admin." and
+  the sentence after it (before: the answer to the form itself).
+- **Refused** for what was written: the form again, as a refused letter is, with why in one line at the top, and by how many
+  letters it is too long (before: the small page with the words to copy). Past the day's five, refused by a module, or a form
+  that is too old: the small page with the words to copy.
+- **A reported letter** stands quoted over the box as a reported notice does (`.rz-reported`): its subject, who wrote it and
+  when, its words. The way out is "Your Mail" until it is sent.
+- The help's own pages have a section of their own since maintenance task 72 (before: "plain readable text").
+
+### The help (Maintenance task 72)
+
+Approved by Jim on 2026-12-22 (`lib/petition/petition_faq.php`, its three question files and `petition_primer.php`,
+`cities_faq()`, `lib/help_view.php`; before: "Frequently Asked Questions (FAQ)" and its parts, 1.1.2's colored lines between two
+rules with "Return to Contents" over and under them). Papers, with no picture. Every word is 1.1.2's but for the lines named in
+`CHANGES-FROM-1.1.2.md`; the strings keep their codes and their numbers for a host's translation, and lose both when shown.
+
+- **"New Player Help"** begins with its topics (`ul.rz-topics`; before: the story first, then "Contents:" with bullets). A topic is
+  a row that is one link, 14px over and under, a 1px `--border` rule over each and under the last: the title in `--accent`, 18px
+  bold, over a line in `--muted`, 15px. Multiple Cities' is the fifth. What a host's module prints stands under them. Then "Still
+  stuck? Ask the staff.", then the story in paragraphs, its signature in two lines.
+- **"New Player Primer"** has a quiet link to each of its parts, two in a row at every width (`.rz-parts`, 44px or more), then
+  the parts under headings of 22px in title case (before: yellow lines). At its foot "Help" and "Back to the Game", or "Home".
+- **The questions** ("How the Game Works", "How the Game Works, with Spoilers", "Technical Questions", "Travel and the Other
+  Villages"): each is a `details.rz-fold`, its line 18px bold and 56px tall or more, with a caret in `--muted` at its end and a
+  1px `--border` rule over it; the answer opens under it with no script (before: all of them one long text, numbered). The first
+  of "How the Game Works" stands open.
+- **The text** is a story's (`.rz-tale`): `--text`, 18px, at most 68 letters a line. The way out of each part is "Help" (before:
+  "Back to the Game" beside the title).
+
+### About (Maintenance task 72)
+
+Approved by Jim on 2026-12-22 (`about.php`, `lib/about/`; before: "About Legend of the Green Dragon" with the fallback picture and
+a menu of "About LoGD", "Game Setup Info", "Module Info", "License Info" and "Return to the news" or "Login Page"). Pages of the
+game's own frame, with no picture and no menu but for a link a module adds.
+
+- **"About Resurrection"**: four choices in a row, as the board's tabs are (`.rz-boardtabs`, the open one in `--accent`), "The Game",
+  "Its Settings", "Its Modules" and "License"; two in a row at 360px and below. Then what the game is now, without a heading of its own
+  (before: "About Resurrection" again), "Who Made Resurrection" and "The Original Game, in Its Authors' Words". The way out is
+  "Daily News", or "Home"; on the other three pages "About".
+- **The authors' text** (`.rz-about-authors`) is in `--text`: its code and its markup are 1.1.2's, colors too, and the stylesheet
+  leaves them out (before: greens). The server's own words stand under a rule in the host's colors, and without any there is no
+  rule (before: a rule with nothing under it).
+- **"Its Modules"**: Jim's paragraph, "See Their Source", one link (before: "Core Distribution" on each row), then a heading for each
+  category and a row for each module (`ul.rz-mods`, a 1px `--border` rule over each; before: 1.1.2's table of four columns): its
+  name, 16px, its version in `--muted`, "Download" or "Contact Admin for Release" at the end, and the author's credit under them in
+  `--muted`, 15px.
+- **"Its Settings"**: headings with rows of a name and its value, the value bold at the right (`dl.rz-vals`; before: a form of tabs
+  that nobody could change). It shows what the game uses, also for a setting with no stored row; what modules add as text; and
+  "The Clock" last.
+- **A link in running text**, here and in the help, reaches 13px over and under its line on a phone, so that it is 44px tall
+  where it stands and the line does not move (before: an exemption of the tap targets' check).
+
+### Preferences (Maintenance task 73)
+
+Approved by Jim on 2026-12-22 (`prefs.php`, `lib/prefs_view.php`, `lib/prefs_email.php`; before: the address in a section of its
+own over one long form of three tabs, "Account Preferences", "Display Preferences" and "Game Behavior Preferences", with one Save).
+A page of the game's own frame, with no picture and no menu but for a link a module adds (before: the fallback picture, and a menu
+of "View Bio" and the village). The way out is the village, or "The Shades" for the dead (before: "Return to the news").
+
+- **The parts** are the help's lines that open (`details.rz-fold`, here `.rz-prefs-part`), with no script: the name, 18px bold,
+  and beside it, from 200px on, what it is set to in `--muted`, 16px; the line is 60px tall or more. At `--breakpoint-phone` and
+  below what it is set to stands under the name, 15px. In their order: "About You", "Talk", "Mail", "Email Address", "Password",
+  "Language", "Staff Pages" for whoever has a staff page, a part for each title of a module's preferences, with the module's
+  name beside it, and "Delete Character" where the host allows it, for the living. "About You" stands open, or the part that was
+  just saved or refused.
+- **A part** is the narrow form (`.rz-paperform`, at most 640px) with its own gold "Save", 44px; the password's is the wide one,
+  52px and as wide as the form on a phone. The labels are bold over their boxes, the help under them in `--muted`, 15px.
+- **A choice** and **a box to tick** are rows (`.rz-prefs-row`), 48px tall and as wide as the form, the whole of which is the label
+  (before: lists of "No" and "Yes"). A choice shows what it looks like now at the row's end, in `--muted`, 15px: "How long ago" "1h,
+  42m", "The time" as the player has it written, "Nothing".
+- **What was saved** is the done note at the top of the open part (before: "Settings Saved" over the page). **Why nothing was** is
+  one line in the refusal's box there, which the box it is about is described by. The page opens at that line, 72px under the top,
+  so that the part's name stands over it.
+- **"Email Address"** has "Verify" as its gold button while there is something to verify, and the change's is outlined then
+  (before: "Verify my address" gold, and "Change my address" never).
+- **"Delete Character"** has one button, outlined in the damage color, which asks.
+- **The question** ("Delete Yeoman Rowan?") is the asking card with words of its own: the level and the dragon kills, "Goes:" and
+  "Stays:" in bold, "Delete My Character" and "Keep Playing" (before: "Delete your character?", the name, the level and the kills in
+  bold, four paragraphs, "Delete Character" and "Cancel"). Under the card, 640px wide, "Exactly what goes and what stays" opens the
+  four paragraphs. "Preferences" is beside the title, and there is no picture (before: the fallback picture, and no way out).
+- At 360px and below the title is 21px, so that it stays one word beside its way out, as About's does.
+
+### The translator tool
+
 - The translator tool (staff with the translator's flag only) has visible labels for its namespace, text and
   translation; Save & Close is its one primary, Save No Close secondary.
 
@@ -2597,7 +2801,7 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
   (maintenance task 52, "The fight page"). The `width` and `height` attributes are the file's own size, 1200x320.
 - **Which scene.** `src/Ui/Art.php`, by page script: `home.php` and `village.php` the village, `forest.php` the forest
   (its fights included), each place's own page its place and a bundled module's page the place it happens in or its own
-  scene (task 12 and maintenance task 44, "Location scenes" below), every other player page the fallback. No scene on popups, on superuser and editor pages (a
+  scene (task 12 and maintenance task 44, "Location scenes" below), every other player page the fallback. No scene on papers and popups, on superuser and editor pages (a
   page that called `check_su_access()`), or on the operator pages (not installed, database error, upgrade needed,
   game unavailable). A module names its own scene for its pages through the `scene` hook: it gets `script`, `scene`
   and `alt`, and may set `scene` to another file in `assets/scenes/` (with `alt`) or to `''` for none; a name with no
@@ -2685,7 +2889,7 @@ and added five: there are 25 scenes (`assets/scenes/<scene>.svg`):
 | `travel` | Multiple Cities' travel page and a refusal to set out (maintenance task 44; until maintenance task 66 also the page with one button to set out) | "The City Gates" |
 | `road` | Multiple Cities' road: the waylaying and its fight, a special ability, a win, a defeat, the escape, an event met on the road, "You are on the road to ...", "You turn back.", and a refusal of any of those requests | "The Road" |
 | `gallery` | Thornquill's Gallery's pages | "Thornquill's Gallery" |
-| `board` | The Crier's Board's pages (the module's `scene` hook) | "The Crier's Board" |
+| `board` | The Crier's Board's pages (the module's `scene` hook), and `news.php` (approved by Jim on 2026-12-22, maintenance task 71; before: the fallback) | "The Crier's Board" |
 | `hats` | Deimos' Haberdashery's pages | "Deimos' Haberdashery" |
 | `fallback` | every other player page | the page's own title |
 
@@ -2700,14 +2904,14 @@ The rules:
   and Seth's song at the inn; Crazy Audrey's visit in the village square; the outhouses in the forest. Since
   maintenance task 44 Thornquill's Gallery, Deimos' Haberdashery and Multiple Cities have scenes of their own, and
   The Crier's Board shows its own through its `scene` hook. Cities has two: the map gives its travel page's, and its
-  `scene` hook gives the road's on a road page (not its FAQ, a popup, which shows none). A module's page reached from
+  `scene` hook gives the road's on a road page (not its FAQ, a paper, which shows none). A module's page reached from
   the road that runs as another module keeps that module's scene. The module is the one `runmodule.php` ran, recorded before its run function, so a hook that loads another
   module does not change it. The drink editor (`act=editor`) is an editor page and shows none, also for a player with the module's own edit
   preference, who never passes `check_su_access()`. Every other module page shows the fallback, named by its title.
 - **Third-party modules** keep the `scene` hook: it is asked with the scene the static maps chose and may name another.
 - **Forest specials** (the fairy, the gem and gold finds, the foil wench, the glowing stream, the gold mine, Crazy
   Audrey's forest visit, the Dark Horse's encounter) run inside `forest.php` and show the forest.
-- **No scene** on popups, superuser, editor and operator pages, whatever the script.
+- **No scene** on papers, popups, superuser, editor and operator pages, whatever the script.
 
 ### Small pictures of the places (Maintenance task 56)
 
@@ -2786,24 +2990,18 @@ Colors that are also UI tokens are named; transparency comes from `opacity` and 
 - Text contrast 4.5:1 or better against the color behind it.
 - Touch targets 44px or more in both directions (nav rows, the way out beside the title, tabs, buttons, inputs). On a phone (task 8) also the skip
   link, the footer's Credits and source links, the attribution's two links (taller, never smaller), a form's buttons,
-  the commentary's paging links and the mail popup's Inbox and Write links.
+  and the commentary's paging links (the mail popup's Inbox and Write too, until maintenance task 70).
 - **Tap targets (Phase 6 task 19, N3 and N8 site-wide).** On a phone (390 x 844), every visible link, button, select,
   checkbox and radio on every page is at least 44 x 44 px, a checkbox or radio by its label; the rules sit in
   `assets/ui/resurrection.css` under `--breakpoint-phone` only, so the desktop does not change. The one exemption is
   running text: a link inside a sentence of game prose, where a 44 px box would break the sentence. A link alone in a
-  table cell or a nav row is never running text. The exemptions, each named in `tests/browser/tap_targets.py`:
-  - `about.php`: the links inside its 1.1.2 paragraphs ("by Seth Able Robinson", "under a Creative Commons License",
-    "at DragonPrime"), whose markup stays 1.1.2's byte for byte;
-  - `about.php`: the links inside its own sentences since maintenance task 22: on the About page the game's source, Free
-    Country, Bonumark Stream, Only Empowerment, Proof, phoenix233.com and jimlunsford.com (maintenance task 27), on the
-    License page "LICENSE.txt, NOTICE and assets/LICENSE", and on the Module Info page "Phoenix 2:33 LLC" and "Jim
-    Lunsford" (maintenance task 27);
-  - `petition.php`: "FAQ" in the petition form's sentence "please check out the FAQ.";
+  table cell or a nav row is never running text. The exemption, named in `tests/browser/tap_targets.py` (before maintenance
+  task 72 also the links inside `about.php`'s paragraphs, the authors' and its own, which are 44px tall now):
   - `viewpetition.php`: an address inside the petition's own text, which the page turns into a mailto link where it
     stands.
 
   `python3 tests/browser/tap_targets.py` checks it: it crawls every page four roles reach (signed out, a living player,
-  a dead player, a superuser; the popups included) and fails on any other target under 44 x 44. It needs a browser,
+  a dead player, a superuser; the papers included) and fails on any other target under 44 x 44. It needs a browser,
   which CI does not have, so it is a local check, recorded in the task's evidence doc; its `--old-css` mode checks that
   a phone-only change moves nothing at 1440.
 - **The staff shell (maintenance task 13).** At 390 x 844 with scripts off, every staff page an administrator reaches

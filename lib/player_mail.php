@@ -33,20 +33,39 @@ enum ResurrectionMailReason: string {
     case LongSubject = 'That subject is too long. Shorten it. Nothing was sent.';
     case Unreadable = "Something in this letter can't be sent as text. Nothing was sent.";
     case SenderName = "You can't send a letter under that name. Nothing was sent.";
+    case TooLong = 'Your letter is %s letters too long. Shorten it and send it again. Nothing was sent.';
     case Settings = "Mail isn't working right now. Tell the staff with a petition. Nothing was sent.";
 }
 
-/** A letter refused with its reason; $name is the player the sentence names, their own colors taken out. */
+/**
+ * A letter refused with its reason; $name is the player the sentence names, their own colors taken out, and $over by how many
+ * letters it is too long.
+ */
 final class ResurrectionMailRefused extends DomainException {
-    public function __construct(public readonly ResurrectionMailReason $reason, public readonly string $name = '') {
+    public function __construct(public readonly ResurrectionMailReason $reason, public readonly string $name = '', public readonly int $over = 0) {
         parent::__construct('Mail refused: ' . $reason->name . '.');
     }
 
-    /** @return string|array{0: string, 1: string} the sentence, or it and the name it holds, for resurrection_refuse_popup() */
-    public function sentence(): string|array {
-        return $this->reason === ResurrectionMailReason::MailboxFull ? [$this->reason->value, $this->name] : $this->reason->value;
+    /**
+     * The sentence, or it and what it holds, for resurrection_refuse_paper(). $again: over the letter's page, with the words
+     * in their boxes.
+     * @return string|array{0: string, 1: string}
+     */
+    public function sentence(bool $again = false): string|array {
+        return match ($this->reason) {
+            ResurrectionMailReason::MailboxFull => [$this->reason->value, $this->name],
+            ResurrectionMailReason::TooLong => $this->over === 1 ? RESURRECTION_MAIL_ONE_TOO_LONG : [$this->reason->value, number_format($this->over)],
+            ResurrectionMailReason::Changed => $again ? RESURRECTION_MAIL_CHANGED_AGAIN : $this->reason->value,
+            default => $this->reason->value,
+        };
     }
 }
+
+/** ResurrectionMailReason::TooLong for one letter. */
+const RESURRECTION_MAIL_ONE_TOO_LONG = 'Your letter is 1 letter too long. Shorten it and send it again. Nothing was sent.';
+
+/** ResurrectionMailReason::Changed where the words are still in their boxes (maintenance task 70): nothing to copy. */
+const RESURRECTION_MAIL_CHANGED_AGAIN = 'Something about this letter changed while you were writing. Nothing was sent. Read it over and send it again.';
 
 /**
  * Run a check of the letter's own content; a value it refuses is refused for $reason.
@@ -122,38 +141,65 @@ function resurrection_mail_context(array $draft): string {
 
 function resurrection_mail_transport(string $op): void {
     $get = match ($op) {
-        'address'=>['op','prepop'], 'write'=>['op','to','replyto','subject','body'], 'send'=>['op'], default=>[]
+        'address'=>['op','prepop'], 'write'=>['op','to','from','replyto','subject','body'], 'send'=>['op'], default=>[]
     };
     \Resurrection\Security\MailContent::transport($_SERVER['QUERY_STRING'] ?? '', $_GET, $get);
     $method = $_SERVER['REQUEST_METHOD'] ?? '';
     if (!in_array($method, ['GET','POST'], true)) throw new InvalidArgumentException('Invalid mail method.');
-    $post = match ($op) { 'write'=>['to','from','subject'], 'send'=>['to','subject','body','csrf_token','action_token'], default=>[] };
+    $post = match ($op) { 'write'=>['to','from','subject'], 'send'=>['to','subject','body','csrf_token','action_token','player','from','replyto','quote'], default=>[] };
     if ($method === 'POST' && strtolower(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]) !== 'application/x-www-form-urlencoded') throw new InvalidArgumentException('Invalid mail encoding.');
     $raw = file_get_contents('php://input');
     if (!is_string($raw)) throw new InvalidArgumentException('Unavailable mail transport.');
     \Resurrection\Security\MailContent::transport($raw, $_POST, $method === 'POST' ? $post : []);
-    if ($op === 'write' && ((isset($_GET['replyto']) && (count($_GET) !== 2 || $_POST !== [])) || (isset($_GET['to']) && isset($_POST['to'])))) throw new InvalidArgumentException('Ambiguous recipient.');
+    if ($op === 'write' && ((isset($_GET['replyto']) && (count($_GET) !== 2 || $_POST !== [])) || (isset($_GET['to']) && isset($_POST['to'])) || (isset($_GET['from']) && isset($_POST['from'])))) throw new InvalidArgumentException('Ambiguous recipient.');
+}
+
+/**
+ * What the request asks to write: 'replyto', the letter it answers; or 'to', who it is for, 'exact' a login alone (a link's, or
+ * the form's own) and not a part of a name; 'from', a Game Master's other name; and 'body', a text a link brings along.
+ * With $again it is what a letter's own form says, sent and refused (maintenance task 70): its fields name nothing a link to
+ * this page could not.
+ * @return array{replyto: mixed, to: mixed, exact: bool, from: mixed, body: mixed}
+ */
+function resurrection_mail_asked(bool $again = false): array {
+    if ($again) return ['replyto'=>$_POST['replyto'] ?? null, 'to'=>$_POST['to'] ?? '', 'exact'=>true, 'from'=>$_POST['from'] ?? null, 'body'=>$_POST['quote'] ?? ''];
+    return ['replyto'=>$_GET['replyto'] ?? null, 'to'=>$_GET['to'] ?? $_POST['to'] ?? '', 'exact'=>isset($_GET['to']),
+        'from'=>$_GET['from'] ?? $_POST['from'] ?? null, 'body'=>$_GET['body'] ?? ''];
+}
+
+/**
+ * What the game puts under the player's own words: the letter they answer, with who wrote it and when, or a text a link brings
+ * along that begins with an empty line, as a petition's does. Line for line what the letter's box held under the player's words
+ * until maintenance task 70, its last line's end too; without what no letter may hold, which nobody could take out here.
+ * @param array<string,mixed>|null $reply
+ */
+function resurrection_mail_quote(?array $reply, string $name, string $body): string {
+    if ($reply !== null) {
+        $body = $reply['body'] === '' ? '' : "\n\n---".sprintf_translate('Original Message from %s (%s)', sanitize($name), date('Y-m-d H:i:s', strtotime($reply['sent'])))."---\n".$reply['body'];
+    } elseif (!\Resurrection\Security\MailContent::answered($body)) return '';
+    return $body === '' ? '' : \Resurrection\Security\MailContent::readable($body)."\n";
 }
 
 /** Lookup-only form construction, exact login first, literal subsequence name search second.
+ * @param array{replyto: mixed, to: mixed, exact: bool, from: mixed, body: mixed} $asked
  * @return array<string,mixed>
  */
-function resurrection_mail_draft(): array {
+function resurrection_mail_draft(array $asked): array {
     global $session;
     $actor = resurrection_mail_account($session['user']['acctid']);
     $settings = resurrection_mail_settings();
     $reply = null; $candidates = [];
-    if (isset($_GET['replyto'])) {
-        [$reply, $candidates[]] = resurrection_mail_check(static function () use ($actor): array {
-            $reply = resurrection_mail_reply($_GET['replyto'], (int)$actor['acctid']);
+    if ($asked['replyto'] !== null) {
+        [$reply, $candidates[]] = resurrection_mail_check(static function () use ($actor, $asked): array {
+            $reply = resurrection_mail_reply($asked['replyto'], (int)$actor['acctid']);
             return [$reply, resurrection_mail_account($reply['msgfrom'])];
         }, ResurrectionMailReason::Unanswerable);
     } else {
-        $to = resurrection_mail_check(static fn (): string => \Resurrection\Security\MailContent::text($_GET['to'] ?? $_POST['to'] ?? ''), ResurrectionMailReason::Unreadable);
+        $to = resurrection_mail_check(static fn (): string => \Resurrection\Security\MailContent::text($asked['to']), ResurrectionMailReason::Unreadable);
         if ($to === '') throw new ResurrectionMailRefused(ResurrectionMailReason::NoRecipient);
         if (mb_strlen($to, 'UTF-8') > 255) throw new ResurrectionMailRefused(ResurrectionMailReason::LongName);
         $rows = db_query('SELECT acctid FROM '.db_prefix('accounts').' WHERE login=? AND locked=0', true, [$to]);
-        if (count($rows) === 0 && !isset($_GET['to'])) {
+        if (count($rows) === 0 && !$asked['exact']) {
             $pattern = '%';
             foreach (mb_str_split($to, 1, 'UTF-8') as $char) $pattern .= str_replace(['!','%','_'], ['!!','!%','!_'], $char).'%';
             $rows = db_query("SELECT acctid FROM ".db_prefix('accounts')." WHERE name LIKE ? ESCAPE '!' AND locked=0 ORDER BY login=? DESC,name=? DESC,login LIMIT 101", true, [$pattern,$to,$to]);
@@ -162,16 +208,18 @@ function resurrection_mail_draft(): array {
         foreach ($rows as $row) $candidates[] = resurrection_mail_account($row['acctid']);
     }
     $label = '';
-    if (array_key_exists('from', $_POST)) {
+    if ($asked['from'] !== null) {
         if (((int)$actor['superuser'] & SU_IS_GAMEMASTER) === 0) throw new ResurrectionMailRefused(ResurrectionMailReason::SenderName);
-        $label = resurrection_mail_check(static function () use ($actor): string {
-            $label = trim(\Resurrection\Security\MailContent::text($_POST['from']));
+        $label = resurrection_mail_check(static function () use ($actor, $asked): string {
+            $label = trim(\Resurrection\Security\MailContent::text($asked['from']));
             return $label === '' ? '' : \Resurrection\Security\GameMasterMailSender::resolve($actor, $label)->label;
         }, ResurrectionMailReason::SenderName);
     }
+    $quote = resurrection_mail_quote($reply, (string)($candidates[0]['name'] ?? ''),
+        resurrection_mail_check(static fn (): string => \Resurrection\Security\MailContent::text($asked['body']), ResurrectionMailReason::Unreadable));
     // Complete candidate identities live only in the authenticated server session.
     unset($actor['prefs'], $actor['emailaddress']);
-    return ['actor'=>$actor, 'candidates'=>$candidates, 'reply'=>$reply, 'settings'=>$settings, 'sender_label'=>$label];
+    return ['actor'=>$actor, 'candidates'=>$candidates, 'reply'=>$reply, 'settings'=>$settings, 'sender_label'=>$label, 'quote'=>$quote];
 }
 
 /**
@@ -191,6 +239,12 @@ function resurrection_mail_send(string &$to = ''): int {
     $recipient = null;
     foreach ($draft['candidates'] as $candidate) if ($candidate['login'] === $_POST['to']) $recipient = $candidate;
     if ($recipient === null) throw new ResurrectionMailRefused(ResurrectionMailReason::NotOffered);
+    // What the form says of its own letter is for a refusal to draw its page again (resurrection_mail_asked()): the letter is
+    // the session's, and a form that says anything else is not the game's.
+    $own = ['player'=>(string)$recipient['acctid'], 'from'=>$draft['sender_label'], 'replyto'=>(string)($draft['reply']['messageid'] ?? ''), 'quote'=>substr($draft['quote'], 0, -1)];
+    // A browser ends a line in its own way.
+    $lines = static fn (string $text): string => str_replace(["\r\n", "\r"], "\n", $text);
+    foreach ($own as $field => $value) if (isset($_POST[$field]) && $lines($_POST[$field]) !== $lines($value)) throw new InvalidArgumentException('Invalid mail form.');
     $connection = $dbinfo['connection'];
     if ($connection->inTransaction() || isset($GLOBALS['mail_notifications'])) throw new LogicException('Nested mail settlement.');
     $GLOBALS['mail_notifications'] = [];
@@ -210,7 +264,12 @@ function resurrection_mail_send(string &$to = ''): int {
         $sender = $draft['sender_label'] === '' ? (int)$actor['acctid']
             : resurrection_mail_check(static fn (): \Resurrection\Security\GameMasterMailSender => \Resurrection\Security\GameMasterMailSender::resolve($actor, $draft['sender_label']), ResurrectionMailReason::Changed);
         $subject = resurrection_mail_subject($_POST['subject']);
-        $body = resurrection_mail_check(static fn (): string => \Resurrection\Security\MailContent::body($_POST['body'], $draft['settings']['mailsizelimit']), ResurrectionMailReason::Unreadable);
+        // The player's own words are never cut (maintenance task 70): over the limit, nothing is sent. What the letter answers
+        // goes under them, its end cut where it does not fit.
+        $limit = $draft['settings']['mailsizelimit'];
+        $over = resurrection_mail_check(static fn (): int => \Resurrection\Security\MailContent::over($_POST['body'], $limit), ResurrectionMailReason::Unreadable);
+        if ($over > 0) throw new ResurrectionMailRefused(ResurrectionMailReason::TooLong, '', $over);
+        $body = resurrection_mail_check(static fn (): string => \Resurrection\Security\MailContent::body($_POST['body'].$draft['quote'], $limit), ResurrectionMailReason::Unreadable);
         // The mail limit (Maintenance task 4): the messages this account sent through this form in the last
         // mail_send_window seconds. The sender's account row is locked above, so two sends from one account are counted
         // one after the other.

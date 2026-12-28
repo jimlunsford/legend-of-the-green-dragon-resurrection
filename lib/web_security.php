@@ -44,7 +44,7 @@ const RESURRECTION_FORM_PAGES = [
 
 /**
  * How this page itself refuses a form that is too old (Maintenance task 50): the petition, the mail and the Message of
- * the day say it in their own popup, with the way back each has. $refuse ends the request with a 403.
+ * the day say it in their own frame, with the way back each has. $refuse ends the request with a 403.
  *
  * @param (callable(): never)|null $refuse
  * @return (callable(): never)|null what the page named
@@ -58,17 +58,18 @@ function resurrection_form_refusal(?callable $refuse = null): ?callable {
 /**
  * Refuse a posted form whose token is missing, changed or too old: 403, with nothing done, counted or saved, and no
  * session started for a visitor. A page that named its own refusal (resurrection_form_refusal()) gives it, signed in or
- * not. A visitor's form on login.php, create.php or account.php gets the small page in the game's frame, with one wide
- * button to that form's own page (RESURRECTION_FORM_PAGES). Everything else, a GET included, is refused as before
- * (resurrection_refuse_action()).
+ * not, and to a GET of the form's address too (Maintenance task 71: Enter in the address bar over a refused letter asks for
+ * it). A visitor's form on login.php, create.php or account.php gets the small page in the game's frame, with one wide
+ * button to that form's own page (RESURRECTION_FORM_PAGES). Everything else, any other page's GET included, is refused as
+ * before (resurrection_refuse_action()).
  */
 function resurrection_refuse_form(string $purpose): never {
     global $output, $navbysection, $navsection;
     $plain = 'Invalid form submission.';
-    if (PHP_SAPI !== 'cli' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !headers_sent()) {
+    if (PHP_SAPI !== 'cli' && !headers_sent()) {
         $own = resurrection_form_refusal();
         if ($own !== null) $own();
-        $page = resurrection_csrf_anonymous() ? (RESURRECTION_FORM_PAGES[$purpose] ?? null) : null;
+        $page = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && resurrection_csrf_anonymous() ? (RESURRECTION_FORM_PAGES[$purpose] ?? null) : null;
         if ($page !== null) {
             http_response_code(403);
             header('Cache-Control: no-store');
@@ -99,7 +100,7 @@ function resurrection_refuse_form(string $purpose): never {
 /**
  * Whether this request is a game page under forced navigation (Phase 6 task 22, R10): a signed-in player's page whose
  * address do_forced_nav() checked against the allowed navs (lib/forcednavigation.php), rendered in the game frame.
- * Not a popup or page outside forced navigation (mail, MoTD, petitions, the translator, account.php, badnav.php,
+ * Not a paper, a popup or a page outside forced navigation (mail, MoTD, petitions, the translator, account.php, badnav.php,
  * a module that overrides it), not a page before common.php (setup.php, account.php's token exchange), and not a
  * visitor signed out. newday.php is a game page too since Phase 6 task 27 (no dead ends): task 22 left its refusals
  * plain because the next request replays its questions with this session's tokens, but a plain page has no link to
@@ -189,7 +190,7 @@ function resurrection_fight_form_again(): void {
     $kept = is_array($rows) ? ($rows[0]['output'] ?? null) : null;
     if (!is_string($kept) || !\Resurrection\Security\KeptPage::formPage($_SESSION, $kept)) return;
     if (str_contains($kept, '<!--CheckNewDay()-->') && resurrection_day_rolled_over()) return;
-    $page = \Resurrection\Security\KeptPage::replay($kept, $_SESSION, false);
+    $page = \Resurrection\Security\KeptPage::replay($kept, $_SESSION, false, resurrection_marks_now());
     // The session keeps of the account what a saved page leaves in it; nothing is saved here.
     unset($session['bufflist']);
     $session['user'] = ['acctid' => $session['user']['acctid'], 'login' => $session['user']['login']];
@@ -354,16 +355,31 @@ function resurrection_refuse_page(int $status, string $plain, string $title, str
 }
 
 /**
- * Refuse a popup's request (Maintenance task 4) in the popup's own frame: a popup (mail.php, motd.php) runs outside
- * forced navigation, so resurrection_refuse_page() and resurrection_refuse_action() answer it with plain text and no
- * link (resurrection_refusal_framed()). Here the answer is popup_header() and popup_footer(), with the credits, $title,
- * $message, what the player typed ($kept, as resurrection_refuse_page() shows it) and one way out, $way [label,
- * address], a wide button inside the popup, as the small page has it (Maintenance task 48). The status is unchanged, with
- * `Cache-Control: no-store`, and nothing the request asked for is done: only the navigation is written (saveuser() under
- * RESURRECTION_REFUSAL_PRESENTATION), and popup_footer() keeps the navs the game page allowed. $save false writes nothing
- * to the account at all: for a refusal that was plain text and wrote nothing (Maintenance task 48). A visitor who is not
- * signed in gets the same page (the petition and the Message of the day are open to them): nothing is saved for them and
- * no session starts. If the frame itself fails, the answer is $plain.
+ * Refuse a paper's request (Maintenance task 70; paper_header(), lib/pageparts.php): the mail, the Message of the day and the
+ * petition run outside forced navigation, so resurrection_refuse_page() and resurrection_refuse_action() answer them with
+ * plain text and no link (resurrection_refusal_framed()). Here the answer is a paper: the game's frame with $title, $message,
+ * what the player typed ($kept, as resurrection_refuse_page() shows it), one wide button, $way [label, address], as the small
+ * page has it (Maintenance task 48), and "Back to the Game" beside the title. The status is unchanged, with `Cache-Control:
+ * no-store`, and nothing the request asked for is done: only the navigation is written (saveuser() under
+ * RESURRECTION_REFUSAL_PRESENTATION), and it is the one the game page had. $save false writes nothing to the account at
+ * all: for a refusal that was plain text and wrote nothing (Maintenance task 48). A visitor who is not signed in gets the
+ * same page (the petition and the Message of the day are open to them): nothing is saved for them and no session starts. If
+ * the frame itself fails, the answer is $plain.
+ *
+ * $message is a text to translate, or [text with its %s places, their values] for one that names something.
+ *
+ * @param string|array{0: string, 1: string} $message
+ * @param array{0: string, 1: string} $way
+ * @param list<array{0: string, 1: string}> $kept
+ */
+function resurrection_refuse_paper(int $status, string $plain, string $title, string|array $message, array $way, array $kept = [], bool $save = true): never {
+    resurrection_refuse_outside('paper_header', 'paper_footer', $status, $plain, $title, $message, $way, $kept, $save);
+}
+
+/**
+ * Refuse a popup window's request (Maintenance task 4): what resurrection_refuse_paper() does, in the window's own frame,
+ * popup_header() and popup_footer(), with its wide button as its one way out. For a host's own module that opens in a window;
+ * a page that called paper_header() is answered in the papers' frame (Maintenance task 70).
  *
  * $message is a text to translate, or [text with its %s places, their values] for one that names something.
  *
@@ -372,21 +388,35 @@ function resurrection_refuse_page(int $status, string $plain, string $title, str
  * @param list<array{0: string, 1: string}> $kept
  */
 function resurrection_refuse_popup(int $status, string $plain, string $title, string|array $message, array $way, array $kept = [], bool $save = true): never {
+    $frame = function_exists('resurrection_paper_active') && resurrection_paper_active() ? 'paper' : 'popup';
+    resurrection_refuse_outside($frame . '_header', $frame . '_footer', $status, $plain, $title, $message, $way, $kept, $save);
+}
+
+/**
+ * The refusal of a page outside forced navigation, between the two functions of its frame.
+ *
+ * @param string|array{0: string, 1: string} $message
+ * @param array{0: string, 1: string} $way
+ * @param list<array{0: string, 1: string}> $kept
+ */
+function resurrection_refuse_outside(string $header, string $footer, int $status, string $plain, string $title, string|array $message, array $way, array $kept, bool $save): never {
     global $output;
     static $framing = false;
     http_response_code($status);
     header('Cache-Control: no-store');
-    if ($framing || PHP_SAPI === 'cli' || headers_sent() || !function_exists('popup_header') || !function_exists('popup_footer')) exit($plain);
+    if ($framing || PHP_SAPI === 'cli' || headers_sent() || !is_callable($header) || !is_callable($footer)) exit($plain);
     $framing = true;
     try {
         if (!defined('RESURRECTION_REFUSAL_PRESENTATION')) define('RESURRECTION_REFUSAL_PRESENTATION', true);
         $output = '';
-        popup_header($title);
+        // The refused page's own way out is not this one's.
+        $GLOBALS['resurrection_way_out'] = null;
+        $header($title);
         rawoutput('<div class="rz-small">');
         output_notl('%s`0', is_array($message) ? sprintf_translate(...$message) : translate_inline($message));
         resurrection_refusal_kept($kept);
         rawoutput('</div>' . resurrection_big_link(htmlspecialchars($way[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), translate_inline($way[0])));
-        popup_footer($save);
+        $footer($save);
     } catch (Throwable) {
         // The frame could not be drawn: the plain answer.
     }
@@ -588,7 +618,8 @@ function resurrection_player_id(mixed $cookie, mixed $stored): array {
 /**
  * End the session (sign-out, the time-out, a stale or missing account, a deleted character, a paid inn room): its
  * state is emptied, its cookie expired and its file deleted. Without an open session (one put off, Maintenance task 2)
- * there is no file to delete: the state is emptied, and the cookie is expired only if the request carried one.
+ * there is no file to delete: the state is emptied, and the cookie is expired only if the request carried one. A page
+ * that said what it does then (resurrection_session_ended()) does it, in place of what the caller would do next.
  */
 function resurrection_end_session(): void {
     $_SESSION = [];
@@ -601,4 +632,20 @@ function resurrection_end_session(): void {
         ]);
     }
     if ($open) session_destroy();
+    $then = resurrection_session_ended();
+    if ($then !== null) $then();
+}
+
+/**
+ * What this page answers when the session ends before it runs (Maintenance task 70): common.php sends a player whose session
+ * ran out to the front page, and what they had just written with it. A page that has to keep that names $then before it loads
+ * common.php; $then ends the request.
+ *
+ * @param (callable(): never)|null $then
+ * @return (callable(): never)|null what the page named
+ */
+function resurrection_session_ended(?callable $then = null): ?callable {
+    static $own = null;
+    if ($then !== null) $own = $then;
+    return $own;
 }

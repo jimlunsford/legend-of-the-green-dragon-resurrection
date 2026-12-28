@@ -43,7 +43,8 @@ final class NavigationTest extends TestCase
         ['`@Green `^Dragon', 'dragon.php'],
         ['&#149; Mercenary Camp', 'mercenarycamp.php', true],
         ['<b>Hall of Fame</b>', 'hof.php', true],
-        ['Mail', 'mail.php', false, true, '550x300'],
+        // A window of a host's own (maintenance task 70; the mail until then, whose link is an ordinary one now).
+        ['Mail', 'runmodule.php?module=fixture', false, true, '550x300'],
         ['Open a window', 'list.php', false, true, ''],
         ['Help'],
         ['Read the help', ''],
@@ -144,6 +145,30 @@ final class NavigationTest extends TestCase
         self::assertContains('hidden.php?op=secret', $page['allowednavs']);
     }
 
+    /**
+     * A link to one of the papers (maintenance task 70) opens in the same tab, whoever adds it and however: no window, no counter,
+     * which the mail would not take, and its key goes there.
+     */
+    public function testALinkToAPaperIsAnOrdinaryOne(): void
+    {
+        $papers = ['mail.php', 'mail.php?op=write&to=Maren', 'motd.php', 'petition.php?op=faq', 'runmodule.php?module=cities&op=faq'];
+        $windows = ['runmodule.php?module=cities&op=travel', 'mail.php.example', 'translatortool.php?u=mail.php', 'https://elsewhere.example/mail.php'];
+        foreach ([[false], [false, true], [false, true, ''], [false, true, '300x200']] as $how) {
+            foreach (array_merge($papers, $windows) as $link) {
+                $page = $this->render([['Go'], array_merge(['P?Paper', $link], $how)]);
+                $paper = in_array($link, $papers, true);
+                $html = '<a href="' . htmlspecialchars($link, ENT_QUOTES);
+                if ($paper) {
+                    self::assertStringContainsString($html . '"  accesskey="P" aria-keyshortcuts="P"  class="rz-navitem nav" >', $page['html'], $link);
+                    self::assertSame([['P', 'go', $link]], $page['keys'], $link);
+                } else {
+                    self::assertSame(count($how) > 1, str_contains($page['html'], "target='_blank'"), $link);
+                    self::assertSame(count($how) > 1 ? ($how[2] ?? '500x300') === '' ? 'open' : 'popup' : 'go', $page['keys'][0][1], $link);
+                }
+            }
+        }
+    }
+
     public function testTheKeyMapHasOneEntryPerKeyGoingWhereTheLinkGoes(): void
     {
         $page = $this->render();
@@ -154,8 +179,8 @@ final class NavigationTest extends TestCase
         foreach ($items as $n => $item) {
             $entry = $page['keys'][$n];
             self::assertSame($item['href'], $entry[2], $item['link']);
-            if ($item['href'] === 'mail.php') {
-                self::assertSame(['A', 'popup', 'mail.php', 'mailphp', 'scrollbars=yes,resizable=yes,width=550,height=300'], $entry);
+            if ($item['href'] === 'runmodule.php?module=fixture') {
+                self::assertSame(['A', 'popup', 'runmodule.php?module=fixture', 'runmodulephpmodulefixture', 'scrollbars=yes,resizable=yes,width=550,height=300'], $entry);
             } elseif ($item['href'] === 'list.php') {
                 self::assertSame(['O', 'open', 'list.php'], $entry);
             } else {
@@ -276,7 +301,7 @@ final class NavigationTest extends TestCase
         self::assertCount(1, $pressed);
         self::assertStringContainsString($page['actions']['fixture-scope']['token'], $pressed[0]['press']);
         // A blocked one is not there, and gives no token; one that opens a popup stays a link.
-        $page = $this->render(more: ['presses' => [$press, ['mail.php', 'fixture-popup', 'x']], 'block' => [$press[0]]]);
+        $page = $this->render(more: ['presses' => [$press, ['runmodule.php?module=fixture', 'fixture-popup', 'x']], 'block' => [$press[0]]]);
         self::assertSame([], $page['actions']);
         self::assertStringNotContainsString('<form', $page['html']);
     }
@@ -334,6 +359,36 @@ final class NavigationTest extends TestCase
         self::assertSame(['', ''], $this->render([])['column']);
         // Something in the {navad} slot shows the column.
         self::assertSame($navs['column'], $this->render([], false, '<div>ad</div>')['column']);
+    }
+
+    /** Maintenance task 88: a visitor's navs are the same rows with the same keys, and no address has the counter. */
+    public function testAVisitorsNavsAreTheSameWithNoCounterInAnyAddress(): void
+    {
+        $player = $this->render();
+        $visitor = $this->render(null, false, '', ['visitor' => true]);
+        $counter = '/(?:\?|&amp;|&|\\\\u0026)c=7-\d{6}/';
+        $bare = static function (mixed $value) use (&$bare, $counter): mixed {
+            if (is_string($value)) return preg_replace($counter, '', $value);
+            if (!is_array($value)) return $value;
+            $out = [];
+            foreach ($value as $key => $one) $out[$key] = $bare($one);
+            return $out;
+        };
+        self::assertStringContainsString('href="village.php"', $visitor['html']);
+        self::assertStringContainsString('href="inn.php?op=bartender"', $visitor['html']);
+        self::assertDoesNotMatchRegularExpression('/[?&;]c=/', (string)json_encode($visitor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        self::assertMatchesRegularExpression($counter, $player['html']);
+        foreach (['html', 'accesskeys', 'keys', 'script', 'column'] as $part) self::assertSame($bare($player[$part]), $visitor[$part], $part);
+        self::assertSame(array_values(array_unique($bare($player['allowednavs']))), $visitor['allowednavs']);
+        // appendcount(), whose links a page prints itself.
+        foreach ([[true, 'motd.php?refresh=1&c=7-T', 'list.php?c=7-T'], [false, 'motd.php?refresh=1', 'list.php']] as [$loggedin, $refresh, $list]) {
+            $code = 'function modulehook($n, $a = []) { return $a; } $session = ["loggedin" => ' . var_export($loggedin, true) . ', "counter" => 7]; require "lib/output.php";'
+                . ' echo json_encode([appendcount("motd.php?refresh=1"), appendcount("list.php")], JSON_UNESCAPED_SLASHES);';
+            exec('cd ' . escapeshellarg((string)realpath(self::ROOT)) . ' && ' . escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -r ' . escapeshellarg($code) . ' 2>&1', $out, $status);
+            self::assertSame(0, $status, implode("\n", $out));
+            self::assertSame([$refresh, $list], preg_replace('/-\d{6}\z/', '-T', json_decode((string)array_pop($out), true)));
+            $out = [];
+        }
     }
 
     /**

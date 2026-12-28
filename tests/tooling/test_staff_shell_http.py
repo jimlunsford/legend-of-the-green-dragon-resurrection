@@ -212,6 +212,10 @@ def follows(address):
     return script != 'runmodule.php' or 'admin=true' in address or 'manage=true' in address
 
 
+# The mail, the Message of the day, the petition and the help: outside the game's navigation.
+PAPER = re.compile(r'(?:mail|motd|petition)\.php(?:[?#]|\Z)')
+
+
 def section(body, start):
     """The markup of the element that opens with `start` up to its own </nav>, or ''."""
     at = body.find(start)
@@ -219,9 +223,10 @@ def section(body, start):
 
 
 def items(markup, ids=None):
-    """The navigation links in `markup`, in order: {address, href, key, label, current, popup}."""
+    """The navigation links in `markup`, in order: {address, href, key, label, current, popup}. popup: it leads out of the game's
+    navigation, to a window or, since maintenance task 70, to a paper in the same tab."""
     return [{'address': normal(m['href'], ids), 'href': html.unescape(m['href']), 'key': m['key'], 'label': text(m['label']).strip(),
-             'current': 'aria-current="page"' in m['post'], 'popup': 'data-rz-popup' in m['post']}
+             'current': 'aria-current="page"' in m['post'], 'popup': 'data-rz-popup' in m['post'] or PAPER.match(m['href']) is not None}
             for m in re.finditer(ITEM, markup, re.S)]
 
 
@@ -229,7 +234,7 @@ def map_items(body, ids=None):
     """The village's links, as items() gives them: since maintenance task 56 they are its map's, in the map's order."""
     nav = ''.join(re.findall(r'<nav class="rz-map".*?</nav>', body, re.S))
     return [{'address': normal(href, ids), 'href': html.unescape(href), 'key': ''.join(re.findall(r'<span class="rz-key" aria-hidden="true">([^<]*)</span>', inside)),
-             'label': text(re.sub(r'(?s)<span class="rz-key".*?</span>|<small>.*?</small>', '', inside)).strip(), 'current': False, 'popup': 'data-rz-popup' in rest}
+             'label': text(re.sub(r'(?s)<span class="rz-key".*?</span>|<small>.*?</small>', '', inside)).strip(), 'current': False, 'popup': 'data-rz-popup' in rest or PAPER.match(href) is not None}
             for href, rest, inside in re.findall(r'<a (?:class="[^"]*" )?href="([^"]*)"([^>]*)>(.*?)</a>', nav, re.S)]
 
 
@@ -694,7 +699,7 @@ class StaffShellHttpTests(unittest.TestCase):
 
     def each_entry_from_each_page(self, groups):
         """TESTS 4: from the page of each entry in `groups`, every entry the page shows opens its own page (Back to the game
-        the village, the Message of the day its window) and an address the page does not offer is refused."""
+        the village, the Message of the day its page in the player's frame) and an address the page does not offer is refused."""
         browser, village, home = self.staff_home(ADMIN)
         acctid = self.accounts[ADMIN]
         nav = staff_nav(home, self.ids)
@@ -721,7 +726,10 @@ class StaffShellHttpTests(unittest.TestCase):
                         self.assertEqual(['rz-page'], re.findall(r'<body class="([^"]*)">', body))
                         self.assertIn('rz-statcard', body)
                     elif link == 'motd.php':
-                        self.assertIn('<body class="rz-page rz-popup">', body)
+                        # A paper (maintenance task 70; a window until then), in the same tab, with the way back to the staff's page.
+                        self.assertIn('<body class="rz-page">', body)
+                        self.assertRegex(body, r'<h1 class="rz-title">Message of the Day</h1><a class="rz-wayout" href="badnav\.php\?c=[0-9-]+"[^>]* aria-label="Back to the Game">')
+                        self.assertNotIn('target=', next(tag for tag in re.findall(r'<a [^>]*>', shown) if 'href="motd.php"' in tag))
                     else:
                         self.assertEqual(link.split('?')[0], opened.split('?')[0])
                         self.assertEqual(target, [entry[2] for entry in staff_nav(body, self.ids) if entry[5]][0])

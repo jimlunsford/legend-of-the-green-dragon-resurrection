@@ -183,7 +183,7 @@ final class BoundedSettingsTest extends TestCase
         // reads its two limits from the table and refuses to work outside the same ranges, as before.
         $root = __DIR__ . '/../../';
         self::assertStringContainsString('strtotime("-".getsetting("oldmail",14)."days")', (string)file_get_contents($root . 'lib/newday/newday_runonce.php'));
-        self::assertStringContainsString("getsetting('inboxlimit',50),getsetting(\"oldmail\",14)", (string)file_get_contents($root . 'lib/mail/case_default.php'));
+        foreach (["getsetting('oldmail', 14)", "getsetting('inboxlimit', 50)"] as $read) self::assertStringContainsString($read, (string)file_get_contents($root . 'lib/mail_view.php'));
         self::assertStringContainsString("foreach (['mailsizelimit'=>65535,'inboxlimit'=>10000,'onlyunreadmails'=>1] as \$key=>\$max) {", (string)file_get_contents($root . 'lib/player_mail.php'));
     }
 }

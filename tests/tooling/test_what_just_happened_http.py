@@ -42,6 +42,8 @@ import test_players_admin_http as players  # noqa: E402
 import test_staff_home_http as home  # noqa: E402
 import test_staff_shell_http as shell  # noqa: E402
 
+GAME = ' | Legend of the Green Dragon: Resurrection'  # after a visitor's title, in the tab
+
 WRITER, READER = 'HappenedWriter', 'HappenedReader'
 # The reader's name has colors: a sentence says it as plain text.
 READER_NAME, READER_PLAIN = '`#Page `^Maren <b>', 'Page Maren <b>'
@@ -52,9 +54,10 @@ NOTE = '<p class="rz-donenote" role="status">' + html.escape(ON_ITS_WAY) + '</p>
 SEND = 'mail.php?op=send'
 EXPIRED = 'This letter was sent already, or its page is too old. This press sent nothing.'
 CHANGED = 'Something about this letter changed while you were writing. Nothing was sent. Copy your words and write it again.'
+CHANGED_AGAIN = 'Something about this letter changed while you were writing. Nothing was sent. Read it over and send it again.'
 UNREAD = "That request couldn't be read. Nothing was sent."
-INBOX, LOOK_UP = ('mail.php', 'Return to the Inbox'), ('mail.php?op=address', 'Look up the player')
-MOTD, PETITION = ('motd.php', 'Back to the Message of the day'), ('petition.php', 'Back to the petition')
+INBOX = ('mail.php', 'Your Mail')
+MOTD, PETITION = ('motd.php', 'Back to the Message of the Day'), ('petition.php', 'Back to the petition')
 WORDS = 'Meet me at the inn & bring <i>ale</i>.\nPage two.'
 BUTTON = re.compile(r'<div class="rz-next"><a href="(?P<href>[^"]*)"(?: accesskey="[^"]*"[^>]*)? class="button rz-button-primary">(?P<label>[^<]*)</a></div>')
 
@@ -182,14 +185,19 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         self.assertIn(ATTRIBUTION, body)
         self.assertIn("rel='license'", body)
 
-    def small(self, answer, status, title, sentence, way, kept=(), popup=True):
+    def small(self, answer, status, title, sentence, way, kept=(), paper=True, signed=True):
         """The answer is the small page: its status, its title, the sentence alone in the page's text color, what was typed, and
-        one wide button, the page's one link."""
+        one wide button, the page's one link. A paper's (maintenance task 70; a window's until then) is in the game's frame, with
+        the way back to the game, or for a visitor home, beside its title."""
         said, headers, body = answer
         self.assertEqual(status, said, text(body)[:600])
         self.assertIn('no-store', headers['Cache-Control'])
-        self.assertIn(f'<title>{html.escape(title)}</title>', body)
-        self.assertEqual(popup, '<body class="rz-page rz-popup">' in body)
+        # A visitor's tab has the game's name after the title (maintenance task 88).
+        self.assertIn(f'<title>{html.escape(title)}{"" if signed else GAME}</title>', body)
+        self.assertIn('<body class="rz-page">', body)
+        if paper:
+            beside = re.search(r'<a class="rz-wayout" href="(\w+\.php)[^"]*"[^>]*>.*?<span class="rz-wayout-label">(.*?)</span></a>', body, re.S)
+            self.assertEqual(('badnav.php', 'Back to the Game') if signed else ('home.php', 'Home'), beside.groups())
         content = self.content(body)
         message = html.escape(sentence).replace('&#x27;', "'").replace('&quot;', '"')
         said = re.sub(r'(?s)(?:\s|<!--.*?-->)+', ' ', content.replace('&#039;', "'").replace('&quot;', '"'))
@@ -219,6 +227,32 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         self.assertEqual(200, status, text(body)[:600])
         return dict(self.form(body, lambda target: target == SEND)[1], subject='About tonight', body=WORDS, **fields)
 
+    def again(self, answer, status, sentence, subject='About tonight', words=WORDS):
+        """answer() gives the letter's page again (maintenance task 70): the status, why at the top, a new token, the subject and the
+        words as typed in their boxes. It writes nothing: the writer's whole account and every letter stay."""
+        before, letters = self.row(self.accounts[WRITER]), self.letters()
+        said, headers, body = answer()
+        self.assertEqual((before, letters), (self.row(self.accounts[WRITER]), self.letters()))
+        self.assertEqual(status, said, text(body)[:600])
+        self.assertIn('no-store', headers['Cache-Control'])
+        self.assertIn('<title>Write a Letter</title>', body)
+        self.assertEqual([sentence], [html.unescape(found) for found in re.findall(r'<div class="rz-refused" role="alert">([^<]*)</div>', body)])
+        self.assertIn('value="' + html.escape(subject) + '"', body)
+        self.assertRegex(body, r"<textarea name='body'[^>]*>\n" + re.escape(html.escape(words).replace('&#x27;', '&#039;')) + '</textarea>')
+        self.credits(body)
+        return dict(self.form(body, lambda target: target == SEND)[1])
+
+    def search(self, answer, status, sentence, typed):
+        """answer() gives the search again (maintenance task 70): the status, why at the top and what was typed; it writes nothing."""
+        before = self.row(self.accounts[WRITER])
+        said, headers, body = answer()
+        self.assertEqual(before, self.row(self.accounts[WRITER]))
+        self.assertEqual(status, said, text(body)[:600])
+        self.assertIn('no-store', headers['Cache-Control'])
+        self.assertEqual([sentence], [html.unescape(found) for found in re.findall(r'<div class="rz-refused" role="alert">([^<]*)</div>', body)])
+        self.assertIn('id="to" maxlength="255" value="' + typed + '"', body)
+        self.credits(body)
+
     KEPT = (('Subject, not sent:', 'About tonight'), ('Message, not sent:', WORDS))
 
     # A letter sent --------------------------------------------------------------------------------------------------
@@ -239,7 +273,7 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         status, _, inbox = browser.request('mail.php')
         self.assertEqual((200, 0, 1), (status, inbox.count('rz-donenote'), len(self.letters())))
         # The same form again: refused, its words kept, and still one letter.
-        self.unwritten(lambda: browser.request(SEND, form), 409, 'Ye Olde Poste Office', EXPIRED, INBOX, self.KEPT)
+        self.again(lambda: browser.request(SEND, form), 409, EXPIRED)
         self.assertEqual(1, len(self.letters()))
 
     def test_an_answer_goes_back_to_the_letter_with_the_note(self):
@@ -281,11 +315,11 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         with self.subTest('the mailbox is full'):
             self.setting('inboxlimit', '1')
             self.query("INSERT INTO mail (msgfrom,msgto,subject,body,sent) VALUES ('0',?,'x','x',NOW())", [reader])
-            refused(SEND, self.write(browser), 409, f"{READER_PLAIN}'s mailbox is full. Nothing was sent.", INBOX, self.KEPT)
+            form = self.write(browser)
+            self.again(lambda: browser.request(SEND, form), 409, f"{READER_PLAIN}'s mailbox is full. Nothing was sent.")
             self.setting('inboxlimit', '50')
         with self.subTest('no recipient'):
-            way = refused('mail.php?op=write', {'to': ''}, 409, 'Say who the letter is for.', LOOK_UP)
-            self.assertIn("name='to'", browser.request(way)[2].replace('"', "'"))
+            self.search(lambda: browser.request('mail.php?op=write', {'to': ''}), 409, 'Say who the letter is for.', '')
         with self.subTest('too many matches'):
             self.query("INSERT INTO accounts (login,name,password,laston,badguy,companions,allowednavs,specialmisc,bufflist,dragonpoints,prefs,donationconfig) "
                        "SELECT CONCAT(?,a.n*10+b.n),CONCAT(?,a.n*10+b.n),'x',NOW(),'','','','','','','','' FROM "
@@ -293,26 +327,29 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
                        "(SELECT 0 AS n UNION SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6 UNION SELECT 7 UNION SELECT 8 UNION SELECT 9) b",
                        [MARKER, MARKER])
             try:
-                refused('mail.php?op=write', {'to': MARKER}, 409, 'Too many players match that name. Type more of it.', LOOK_UP)
+                self.search(lambda: browser.request('mail.php?op=write', {'to': MARKER}), 409, 'Too many players match that name. Type more of it.', MARKER)
             finally:
                 self.query('DELETE FROM accounts WHERE login LIKE ?', [MARKER + '%'])
         with self.subTest('a name too long'):
-            refused('mail.php?op=write', {'to': 'x' * 256}, 409, 'That name is too long to look up. Nothing was sent.', LOOK_UP)
-        # A changed, a locked and a deleted recipient, and a changed setting, all give the same sentence.
+            self.search(lambda: browser.request('mail.php?op=write', {'to': 'x' * 256}), 409, 'That name is too long to look up. Nothing was sent.', 'x' * 256)
+        # A locked and a deleted recipient give the same sentence; to a renamed one, or after a changed setting, the letter can be sent again.
         for case, change, back in [('renamed', "UPDATE accounts SET name='Someone' WHERE acctid=?", None), ('locked', 'UPDATE accounts SET locked=1 WHERE acctid=?', None),
                                    ('gone', 'UPDATE accounts SET acctid=acctid+1000000 WHERE acctid=?', 'UPDATE accounts SET acctid=acctid-1000000 WHERE acctid=?')]:
             with self.subTest(case):
                 form = self.write(browser)
                 self.query(change, [reader])
                 try:
-                    refused(SEND, form, 409, CHANGED, INBOX, self.KEPT)
+                    if case == 'renamed':
+                        self.again(lambda: browser.request(SEND, form), 409, CHANGED_AGAIN)
+                    else:
+                        refused(SEND, form, 409, CHANGED, INBOX, self.KEPT)
                 finally:
                     if back: self.query(back, [reader + 1000000])
                     self.query('UPDATE accounts SET name=?,locked=0 WHERE acctid=?', [READER_NAME, reader])
         with self.subTest('a setting changed'):
             form = self.write(browser)
             self.setting('mailsizelimit', '900')
-            refused(SEND, form, 409, CHANGED, INBOX, self.KEPT)
+            self.again(lambda: browser.request(SEND, form), 409, CHANGED_AGAIN)
         with self.subTest('mail misconfigured'):
             self.setting('mailsizelimit', '0')
             refused('mail.php?op=write&to=' + READER, None, 409, "Mail isn't working right now. Tell the staff with a petition. Nothing was sent.")
@@ -320,16 +357,17 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         with self.subTest('a recipient who was not offered'):
             refused(SEND, self.write(browser) | {'to': WRITER}, 409, "That player isn't on this letter's list. Nothing was sent.", INBOX, self.KEPT)
         with self.subTest('a subject too long'):
-            refused(SEND, self.write(browser) | {'subject': 'x' * 256}, 409, 'That subject is too long. Shorten it. Nothing was sent.', INBOX,
-                    (('Subject, not sent:', 'x' * 256), self.KEPT[1]))
+            form = self.write(browser) | {'subject': 'x' * 256}
+            self.again(lambda: browser.request(SEND, form), 409, 'That subject is too long. Shorten it. Nothing was sent.', 'x' * 256)
             refused(f'mail.php?op=write&to={READER}&subject=' + 'x' * 256, None, 409, 'That subject is too long. Shorten it. Nothing was sent.')
         with self.subTest('not text'):
-            refused(SEND, self.write(browser) | {'body': b'\xff\xfe'}, 409, "Something in this letter can't be sent as text. Nothing was sent.", INBOX, self.KEPT[:1])
+            form = self.write(browser) | {'body': b'A word\xff.'}
+            self.again(lambda: browser.request(SEND, form), 409, "Something in this letter can't be sent as text. Nothing was sent.", words='A word?.')
         with self.subTest('a letter that cannot be answered'):
             for letter in (4294967295, int(self.letters()[0]['messageid'])):
                 refused(f'mail.php?op=write&replyto={letter}', None, 409, "You can't answer that letter. Nothing was sent.")
         with self.subTest('a sender name'):
-            refused('mail.php?op=write', {'to': READER, 'from': 'Ramius'}, 409, "You can't send a letter under that name. Nothing was sent.")
+            self.search(lambda: browser.request('mail.php?op=write', {'to': READER, 'from': 'Ramius'}), 409, "You can't send a letter under that name. Nothing was sent.", READER)
         with self.subTest('a request that is no letter'):
             refused('mail.php?op=write&nothing=1', None, 400, UNREAD)
             refused(SEND, self.write(browser) | {'msgfrom': '0'}, 400, UNREAD, INBOX, self.KEPT)
@@ -337,13 +375,12 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
             old = self.write(browser)
             browser.request(SEND, self.write(browser))
             browser.request('mail.php')
-            refused(SEND, old, 409, EXPIRED, INBOX, self.KEPT)
+            self.again(lambda: browser.request(SEND, old), 409, EXPIRED)
 
     def test_the_mailbox_refusals(self):
         browser, _ = self.sign_in(WRITER)
         token = self.write(browser)['csrf_token']
         for path, data, status, sentence in [
-            ('mail.php?op=process', {'csrf_token': token}, 400, 'Pick the letters to delete first. Nothing was changed.'),
             ('mail.php?op=process', [('csrf_token', token)] + [('msg[]', str(n)) for n in range(1, 102)], 400, 'You can delete at most 100 letters at once. Nothing was changed.'),
             ('mail.php?op=process', {'csrf_token': token, 'msg[]': 'x'}, 400, "Those letters couldn't be read from the request. Nothing was changed."),
             ('mail.php?op=process', {'csrf_token': token, 'msg': 'x'}, 400, "Those letters couldn't be read from the request. Nothing was changed."),
@@ -352,12 +389,18 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         ]:
             with self.subTest(sentence):
                 self.unwritten(lambda: browser.request(path, data), status, 'Ye Olde Poste Office', sentence, INBOX)
+        # None picked: the page they are picked on again (maintenance task 70), with why.
+        before = self.row(self.accounts[WRITER])
+        status, _, body = browser.request('mail.php?op=process', {'csrf_token': token})
+        self.assertEqual((400, before), (status, self.row(self.accounts[WRITER])))
+        self.assertIn('<title>Pick Letters to Delete</title>', body)
+        self.assertIn('<div class="rz-refused" role="alert">Pick a letter first. Nothing was deleted.</div>', body)
 
     def visitor(self, answer, *expected, **options):
         """A visitor's refusal: the small page, and no session starts (no file, no cookie)."""
         sessions = sorted(path.name for path in self.sessions.iterdir())
         browser = Browser(self.port)
-        way = self.small(answer(browser), *expected, **options)
+        way = self.small(answer(browser), *expected, signed=False, **options)
         self.assertEqual(sessions, sorted(path.name for path in self.sessions.iterdir()))
         self.assertNotIn('PHPSESSID', [name for _, name, _ in browser.set])
         self.assertEqual(200, self.follow(browser, way)[-1][1])
@@ -366,13 +409,13 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         for path in ('mail.php', 'mail.php?op=write&to=' + READER, SEND, 'mail.php?op=del&id=1'):
             with self.subTest(path):
                 self.visitor(lambda browser: browser.request(path), 403, 'Ye Olde Poste Office', "You're signed out. Log in to read your mail.", ('index.php', 'Go to the Login'))
-        self.visitor(lambda browser: browser.request('motd.php?op=add'), 403, 'Message of the day', "That is for the game's staff. Nothing was changed.", MOTD)
-        self.visitor(lambda browser: browser.request('motd.php?month=x'), 400, 'Message of the day', "That isn't a month of the archives.", MOTD)
+        self.visitor(lambda browser: browser.request('motd.php?op=add'), 403, 'Message of the Day', "That is for the game's staff. Nothing was changed.", MOTD)
+        self.visitor(lambda browser: browser.request('motd.php?month=x'), 400, 'Message of the Day', "That isn't a month of the archives.", MOTD)
 
     # The Message of the day and the petition --------------------------------------------------------------------------
 
     def test_the_message_of_the_day_refusals(self):
-        title = 'Message of the day'
+        title = 'Message of the Day'
         poll = self.php_eval("require getenv('ROOT') . '/src/autoload.php'; echo \\Resurrection\\Security\\MotdPoll::encode(['body'=>'Which?','opt'=>['Pony','Gelding']]);")
         self.query('INSERT INTO motd (motdtitle,motdbody,motddate,motdtype,motdauthor) VALUES (?,?,NOW(),1,?)', ['Mounts ' + MARKER, poll, self.accounts[READER]])
         item = str(self.query('SELECT motditem FROM motd WHERE motdtitle=?', ['Mounts ' + MARKER])[0]['motditem'])
@@ -400,40 +443,55 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         self.assertEqual(1, votes())
 
     def test_a_refused_petition_keeps_its_words_signed_in_and_signed_out(self):
-        title, label = 'Petition for Help', 'Your petition, not sent:'
+        """What was written is refused with the form again, its words in their boxes and why at the top (maintenance task 71; the
+        small page with the words to copy until then), at the status it had, with a new token."""
         long = ('The bank ate my <b>gold</b> ' + MARKER + '. ') * 120
         petitions = lambda: self.count('SELECT COUNT(*) AS n FROM petitions')
         before = petitions()
-        cases = [(' \n ', "Say what's wrong first. Nothing was sent.", ()), (long, "That's too long to send. Shorten it and send it again.", ((label, long),)),
-                 (b'\xff' * 5000, "That's too long to send. Shorten it and send it again.", ())]
+        over = len(long.encode()) - 4096
+        cases = [(' \n ', "Say what's wrong first. Nothing was sent.", ' \n '),
+                 (long, f'Your petition is {over:,} letters too long. Shorten it and send it again. Nothing was sent.', long),
+                 (b'\xff' * 5000, "That petition couldn't be read. Nothing was sent.", '?' * 5000)]
 
         def opened(browser):
-            """The petition's page, opened: its token."""
+            """The petition's form, opened."""
             _, _, body = browser.request('petition.php')
-            return re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([^\'"]+)', body).group(1)
+            return self.form(body, lambda target: target == 'petition.php?op=submit')[1]
 
-        def send(browser, token, description):
-            return browser.request('petition.php?op=submit', {'csrf_token': token, 'description': description})
+        def refused(browser, form, description, sentence, words):
+            status, headers, body = browser.request('petition.php?op=submit', {**form, 'description': description})
+            self.assertEqual(400, status, text(body)[:600])
+            self.assertIn('no-store', headers['Cache-Control'])
+            self.assertIn('<title>Ask for Help' + ('' if browser.cookies.get('PHPSESSID') else GAME) + '</title>', body)
+            self.assertEqual([html.escape(sentence).replace('&#x27;', '&#039;')], re.findall(r'<div class="rz-refused" role="alert">(.*?)</div>', body, re.S))
+            again = self.form(body, lambda target: target == 'petition.php?op=submit')[1]
+            self.assertEqual(words, html.unescape(re.search(r'<textarea name="description"[^>]*>\n(.*?)</textarea>', body, re.S)[1]))
+            self.assertEqual(set(form), set(again))
+            if 'action_token' in form:
+                self.assertNotEqual(form['action_token'], again['action_token'])
         browser, _ = self.sign_in(WRITER)
-        for description, sentence, kept in cases:
+        for description, sentence, words in cases:
             with self.subTest(sentence, signed='in'):
-                token = opened(browser)
-                account = self.row(self.accounts[WRITER])
-                answer = send(browser, token, description)
-                self.small(answer, 400, title, sentence, PETITION, kept)
+                form = opened(browser)
                 # The petition's own page saved the navigation and the time as every page does, so it is opened before the
                 # copy; the refusal changes nothing after it.
+                account = self.row(self.accounts[WRITER])
+                refused(browser, form, description, sentence, words)
                 self.assertEqual(account, self.row(self.accounts[WRITER]))
-        for description, sentence, kept in cases[:2]:
+        for description, sentence, words in cases:
             with self.subTest(sentence, signed='out'):
-                self.visitor(lambda visitor: send(visitor, opened(visitor), description), 400, title, sentence, PETITION, kept)
+                sessions = sorted(path.name for path in self.sessions.iterdir())
+                visitor = Browser(self.port)
+                refused(visitor, opened(visitor), description, sentence, words)
+                self.assertEqual(sessions, sorted(path.name for path in self.sessions.iterdir()))
+                self.assertNotIn('PHPSESSID', [name for _, name, _ in visitor.set])
         self.assertEqual(before, petitions())
 
-    def test_a_form_that_is_too_old_says_so_in_its_own_window(self):
+    def test_a_form_that_is_too_old_says_so_in_its_own_frame(self):
         """Maintenance task 50: the letter, the petition and every form of the Message of the day, a comment's included, with no
         token, a changed one and one from an earlier session (signed in) or past its two hours (signed out). Until then each
         was the bare text "Invalid form submission."."""
-        mail_title, petition_title, motd_title = 'Ye Olde Poste Office', 'Petition for Help', 'Message of the day'
+        mail_title, petition_title, motd_title = 'Ye Olde Poste Office', 'Ask for Help', 'Message of the Day'
         poll = self.php_eval("require getenv('ROOT') . '/src/autoload.php'; echo \\Resurrection\\Security\\MotdPoll::encode(['body'=>'Which?','opt'=>['Pony','Gelding']]);")
         self.query('INSERT INTO motd (motdtitle,motdbody,motddate,motdtype,motdauthor) VALUES (?,?,NOW(),1,?)', ['Old forms ' + MARKER, poll, self.accounts[READER]])
         item = str(self.query('SELECT motditem FROM motd WHERE motdtitle=?', ['Old forms ' + MARKER])[0]['motditem'])
@@ -478,8 +536,14 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
                 with self.subTest(path, token=label, signed='out'):
                     self.visitor(lambda visitor: visitor.request(path, {**fields, **token(opened(visitor), purpose)}), 403, title, TOO_OLD, way, kept)
         self.assertEqual(before, rows())
-        # A GET of an address that takes a form only is refused as it was.
-        self.assertEqual((403, 'Invalid form submission.'), browser.request('motd.php?op=vote')[::2])
+        # A GET of an address that takes a form only gets its page's own refusal too (maintenance task 71; the plain text "Invalid
+        # form submission." until then), signed in and signed out; it writes nothing.
+        for path, title, way in ((SEND, mail_title, INBOX), ('petition.php?op=submit', petition_title, PETITION), ('motd.php?op=vote', motd_title, MOTD)):
+            with self.subTest(path, method='GET'):
+                self.unwritten(lambda: browser.request(path), 403, title, TOO_OLD, way)
+                if path != SEND:
+                    self.visitor(lambda visitor: visitor.request(path), 403, title, TOO_OLD, way)
+        self.assertEqual(before, rows())
 
     # Refusals on the game's pages --------------------------------------------------------------------------------------
 
@@ -497,7 +561,7 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         action, fields = self.form(deposit, lambda target: 'op=depositfinish' in target)
         before = self.row(writer)
         way = self.small(browser.request(action, dict(fields, amount='100', csrf_token='0' * 64)), 403, 'Not Now', 'That action has expired. Nothing was changed.',
-                         ('badnav.php', 'Return to the game'), popup=False)
+                         ('badnav.php', 'Return to the game'), paper=False)
         self.assertEqual(before, self.row(writer))
         # The way out shows the refused form's page again, and it still works.
         status, _, again = browser.request(way)
@@ -515,7 +579,7 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         before = self.row(writer)[0][0]
         answer = browser.request(action, dict(fields, amount='100', action_token='0' * 64))
         name = re.search(r'Return to [^<]*', self.content(answer[2])).group(0)
-        way = self.small(answer, 409, 'Not Now', 'That action has expired. Nothing was changed.', ('village.php', html.unescape(name)), popup=False)
+        way = self.small(answer, 409, 'Not Now', 'That action has expired. Nothing was changed.', ('village.php', html.unescape(name)), paper=False)
         after = self.row(writer)[0][0]
         # The navigation, and what every page shown writes: when it was, its size and its time (saveuser()).
         self.assertLessEqual({key for key in after if after[key] != before[key]}, {'allowednavs', 'restorepage', 'laston', 'gensize', 'gentime', 'gentimecount'})
@@ -533,14 +597,14 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         self.query("UPDATE accounts_output SET output='' WHERE acctid=?", [writer])
         answer = browser.request('badnav.php')
         village = re.search(r'Your navs are corrupted, please return to ([^<]*)\.', self.content(answer[2])).group(1)
-        way = self.small(answer, 200, 'Your Navs Are Corrupted', f'Your navs are corrupted, please return to {village}.', ('village.php', f'Return to {village}'), popup=False)
+        way = self.small(answer, 200, 'Your Navs Are Corrupted', f'Your navs are corrupted, please return to {village}.', ('village.php', f'Return to {village}'), paper=False)
         self.assertEqual(200, browser.request(way)[0])
         self.allow('runmodule.php?module=drinksgone')
         self.small(browser.request('runmodule.php?module=drinksgone'), 200, 'Error', 'You are attempting to use a module which is no longer active, or has been uninstalled.',
-                   ('village.php', f'Return to {village}'), popup=False)
+                   ('village.php', f'Return to {village}'), paper=False)
         self.allow('bio.php?char=NobodyHere&ret=list.php')
         self.small(browser.request('bio.php?char=NobodyHere&ret=list.php'), 200, 'Character has been deleted', 'This character is already deleted.',
-                   ('list.php', 'Return to the warrior list'), popup=False)
+                   ('list.php', 'Return to the warrior list'), paper=False)
 
     # Logging out ------------------------------------------------------------------------------------------------------
 
@@ -628,7 +692,7 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
             self.assertEqual('0', str(self.row(writer)[0][0]['loggedin']))
         with self.subTest('signed out, the page is as it was'):
             body = Browser(self.port).request('login.php?op=logout')[2]
-            self.assertIn('<title>Log out</title>', body)
+            self.assertIn('<title>Log out' + GAME + '</title>', body)
             self.assertIn('<input class="button" type="submit" value="Log out"></form>', body)
             self.assertNotIn('rz-small', body)
 

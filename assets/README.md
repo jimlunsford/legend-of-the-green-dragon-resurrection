@@ -16,7 +16,8 @@ The license covers exactly six folders and four files:
 - `portraits/`
 - `icons/`
 - `events/`: Crazy Audrey's six baskets (maintenance task 64)
-- `brand/`: the source of the game's icon, the dragon eye (Phase 6 task 17)
+- `brand/`: the source of the game's icon, the dragon eye (Phase 6 task 17), and the picture of a shared link, Jim's own
+  (maintenance task 88)
 - the icon built from it, in the game's top folder: `favicon.ico`, `favicon.png`, `favicon.svg` and
   `apple-touch-icon.png` (`scripts/art/build_favicon.py`)
 
@@ -49,6 +50,7 @@ assets/
   events/SHA256SUMS           their SHA-256
   brand/resurrection-eye.svg  the game's icon, the dragon eye, 64x64; scripts/art/build_favicon.py builds favicon.ico,
                               favicon.png, favicon.svg and apple-touch-icon.png from it (Phase 6 task 17)
+  brand/social-preview.png    what a shared link to the game shows, the Green Dragon on her hoard, 1280x640
   fonts/<family>/             woff2 faces and OFL.txt (SIL OFL 1.1)
   ui/                         tokens.css, fonts.css, resurrection.css
 ```
@@ -263,3 +265,13 @@ Art comes only from the command chat, approved by Jim, as new files with their S
 
 Every SVG here stays a plain drawing: no script, no event attribute, no `foreignObject`, no `href` or other external
 reference, a scene under 128 KB, a portrait under 40 KB and every other drawing under 16 KB. The static test enforces it.
+
+## The picture of a shared link (maintenance task 88)
+
+`brand/social-preview.png`, 1280x640, is Jim's own art, approved by him. A page that is on the list of public pages names it for
+whoever shows a link to it (`lib/public_pages.php`); no page of the game draws it. It is not an SVG and not drawn in the art
+palette. `tests/tooling/test_art.py` checks it against this table.
+
+| File | SHA-256 |
+|---|---|
+| `brand/social-preview.png` | `d500153e8c6d9cc2777bcfb1303244a5048a9d12d7ba442af174344d0648b95e` |

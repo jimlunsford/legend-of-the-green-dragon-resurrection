@@ -86,7 +86,7 @@ final class GettingInTest extends TestCase
         self::assertSame(self::LEAD, $this->one($d, '.rz-content .rz-lead'));
         self::assertStringNotContainsString('browser based role playing game', $page);
         self::assertSame(['New Here?', 'Game Functions', 'Other Info'], $this->all($d, '.rz-navhead'));
-        self::assertSame(['Create a character', 'List Warriors', 'Daily News', 'About Resurrection', 'Game Setup Info'], $this->all($d, '.rz-navitem .rz-navlabel'));
+        self::assertSame(['Create a character', 'List Warriors', 'Daily News', 'About Resurrection', 'Its Settings'], $this->all($d, '.rz-navitem .rz-navlabel'));
 
         self::assertSame(['New Here?', 'Already Playing?'], $this->all($d, '.rz-ways h2'));
         self::assertSame('Pick a name and a password. You\'ll be in the village in a minute.', $this->one($d, '.rz-way-new p'));
@@ -299,7 +299,7 @@ final class GettingInTest extends TestCase
         $page = $this->get('create.php', 'r=Rowan');
         $d = $this->document($page);
         self::assertSame('Create a Character', $this->one($d, 'h1.rz-title'));
-        self::assertSame('Create a Character', (string)$d->querySelector('title')?->textContent);
+        self::assertSame('Create a Character | Legend of the Green Dragon: Resurrection', (string)$d->querySelector('title')?->textContent);
         self::assertStringContainsString('class="rz-scene"', $page);
         // The menu's one link, and the one under the form, which keeps the invitation.
         self::assertSame(['Login'], $this->all($d, '.rz-navitem .rz-navlabel'));
@@ -418,7 +418,7 @@ final class GettingInTest extends TestCase
         $page = $this->get('referral.php', 'r=Rowan');
         $d = $this->document($page);
         self::assertSame('Yeoman Rowan Invites You', $this->one($d, 'h1.rz-title'));
-        self::assertSame('Yeoman Rowan Invites You', (string)$d->querySelector('title')?->textContent);
+        self::assertSame('Yeoman Rowan Invites You | Legend of the Green Dragon: Resurrection', (string)$d->querySelector('title')?->textContent);
         self::assertSame(self::LEAD, $this->one($d, '.rz-lead'));
         self::assertSame(['Yeoman Rowan', 'Level 8 Human, 1 dragon kill'], [$this->one($d, '.rz-from b'), $this->one($d, '.rz-from span')]);
         self::assertStringStartsWith('assets/portraits/race/human.svg', (string)$d->querySelector('.rz-from img')?->getAttribute('src'));
@@ -432,8 +432,8 @@ final class GettingInTest extends TestCase
         self::assertNull($d->querySelector('nav.rz-nav'));
         self::assertSame(1, substr_count($page, 'class="rz-wayout"'));
         $way = $d->querySelector('main.rz-main-way > h1.rz-title + a.rz-wayout');
-        // The address is the nav's own, with the counter every signed-out nav carries.
-        self::assertMatchesRegularExpression('/\Ahome\.php\?c=[0-9-]+\z/', (string)$way?->getAttribute('href'));
+        // The address is the nav's own, with no counter: a visitor's have none (Maintenance task 88).
+        self::assertSame('home.php', $way?->getAttribute('href'));
         self::assertSame('Home', trim((string)$way?->textContent));
         self::assertStringNotContainsString('href="#rz-nav"', $page);
 
@@ -441,7 +441,7 @@ final class GettingInTest extends TestCase
         parse_str((string)parse_url((string)$around?->getAttribute('href'), PHP_URL_QUERY), $query);
         $home = $this->document($this->get('home.php', http_build_query($query)));
         self::assertSame('create.php?r=Rowan', $home->querySelector('.rz-way-new a.rz-button-primary')?->getAttribute('href'));
-        self::assertStringStartsWith('create.php?r=Rowan&', (string)$home->querySelector('nav.rz-nav a[href^="create.php"]')?->getAttribute('href'));
+        self::assertSame('create.php?r=Rowan', $home->querySelector('nav.rz-nav a[href^="create.php"]')?->getAttribute('href'));
 
         // No dragon kills, then no race yet, with the unknown portrait.
         $this->php('db_query("UPDATE accounts SET dragonkills=0 WHERE login=?", true, ["Rowan"]);');

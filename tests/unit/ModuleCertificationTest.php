@@ -1284,8 +1284,10 @@ final class ModuleCertificationTest extends TestCase
             self::assertSame([$capital=>'The City of ' . $capital], modulehook('stablelocs', [], false, 'cities'));
             self::assertSame([$capital=>'The City of ' . $capital], modulehook('camplocs', [], false, 'cities'));
             $GLOBALS['output'] = '';
-            modulehook('faq-toc', [], false, 'cities');
-            self::assertStringContainsString("<a href='runmodule.php?module=cities&op=faq'>", $GLOBALS['output']);
+            // A topic of the help's own list since maintenance task 72, and nothing printed.
+            self::assertSame(['topics'=>[['runmodule.php?module=cities&op=faq', 'Travel and the Other Villages', 'How to get about, and what it costs.']]],
+                modulehook('faq-toc', ['topics'=>[]], false, 'cities'));
+            self::assertSame('', trim($GLOBALS['output']));
             set_module_objpref('drinks', 1, 'servedcapital', 0, 'cities');
             self::assertSame('0', (string)modulehook('drinks-check', ['drinkid'=>1, 'allowdrink'=>1], false, 'cities')['allowdrink']);
             $GLOBALS['session']['user']['location'] = 'Romar';
@@ -1436,10 +1438,10 @@ final class ModuleCertificationTest extends TestCase
         // what followed is re-lettered and renumbered, and the rest is 1.0's word for word.
         $source = (string)file_get_contents('modules/cities.php');
         foreach (['LoGD Net', 'pay for more travels', "d) Are you sure", "`^7. I'm on"] as $gone) self::assertStringNotContainsString($gone, $source);
-        foreach (["output(\"b) It's in another village, try travelling.`n\");", "output(\"c) Are you sure you didn't just see that feature in a dream?`n`n\");",
-                  "output(\"`^5. I've used up my free travels and forest fights. How do I travel now?`n\");",
-                  "output(\"`@We hope you like where you've ended up, because you're stuck there until the next new day.`n`n\");",
-                  "output(\"`^6. I'm on %s.\", \$newbieisland);"] as $kept) self::assertStringContainsString($kept, $source);
+        foreach (["resurrection_help_say(\$asked, \"b) It's in another village, try travelling.`n\");", "resurrection_help_say(\$asked, \"c) Are you sure you didn't just see that feature in a dream?`n`n\");",
+                  "resurrection_help_ask(\$asked, \"`^5. I've used up my free travels and forest fights. How do I travel now?`n\");",
+                  "resurrection_help_say(\$asked, \"`@We hope you like where you've ended up, because you're stuck there until the next new day.`n`n\");",
+                  "resurrection_help_ask(\$asked, \"`^6. I'm on %s.\", array(\$newbieisland), false, \"Why can't I see"] as $kept) self::assertStringContainsString($kept, $source);
     }
 
     public function testABuffTextHoldingAWordInAngleBracketsKeepsItsTextAndTheBuffWorks(): void

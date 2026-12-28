@@ -78,7 +78,7 @@ class ReleasePackageTests(unittest.TestCase):
         # The list's own entries are all there: the two shell commands, the pages, the folders and the credits.
         for name in ['scripts/install.php', 'scripts/upgrade.php', 'index.php', 'setup.php', 'common.php', 'lib/output.php',
                      'src/Version.php', 'templates/resurrection.htm', 'favicon.ico', 'favicon.png', 'favicon.svg',
-                     'apple-touch-icon.png', 'assets/brand/resurrection-eye.svg', *CREDITS]:
+                     'apple-touch-icon.png', 'assets/brand/resurrection-eye.svg', 'assets/brand/social-preview.png', *CREDITS]:
             self.assertIn(name, self.names())
         # The small pictures of the village's map, with their sums (maintenance task 56).
         self.assertEqual(['SHA256SUMS'] + sorted(p.name for p in (ROOT / 'assets' / 'places').glob('*.webp')), sorted(n.removeprefix('assets/places/') for n in self.names() if n.startswith('assets/places/')))

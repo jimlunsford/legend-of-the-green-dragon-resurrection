@@ -1,8 +1,6 @@
 <?php
 define('RESURRECTION_ENTRY', true);
 require_once __DIR__ . '/src/autoload.php';
-require_once __DIR__ . '/src/Security/NewsArguments.php';
-require_once __DIR__ . '/src/Compatibility/array_cursor.php';
 // addnews ready
 // translator ready
 // mail ready
@@ -10,6 +8,7 @@ require_once("common.php");
 require_once("lib/sanitize.php");
 require_once("lib/player_row.php");
 require_once("lib/village_map.php");
+require_once("lib/news_line.php");
 
 tlschema("bio");
 
@@ -120,7 +119,7 @@ if ($target = db_fetch_assoc($result)) {
 	  .($more !== "" ? "<div class='rz-person-more'>$more</div>" : "")."</div></div>");
 
   // What to do: a letter, then what a module offers (the Crier's Board's Follow and Block). Nothing of the game's own on one's own page.
-  $send = $mine ? "" : "<a href='mail.php?op=write&amp;to={$target['login']}' class='".resurrection_button_class(true)."' target='_blank'".resurrection_popup_attributes().">".resurrection_plain_text(translate_inline("Send Mail"))."</a>";
+  $send = $mine ? "" : "<a href='mail.php?op=write&amp;to={$target['login']}' class='".resurrection_button_class(true)."'>".resurrection_plain_text(translate_inline("Send Mail"))."</a>";
   $acts = resurrection_village_heard(static function () use ($target): void { modulehook("bioactions", $target); });
   if ($send.$acts !== "") rawoutput("<div class='rz-person-acts'>$send$acts</div>");
 
@@ -146,28 +145,15 @@ if ($target = db_fetch_assoc($result)) {
   $days = array(date("Y-m-d")=>translate_inline("Today", "datetime"), date("Y-m-d", strtotime("-1 day"))=>translate_inline("Yesterday", "datetime"));
   tlschema("news");
   while ($row = db_fetch_assoc($result)) {
-	  // A stored line whose arguments fail the schema is skipped.
-	  try { $base_arguments = \Resurrection\Security\NewsArguments::read($row['arguments']); }
-	  catch (DomainException $error) { continue; }
-	  tlschema($row['tlschema']);
-	  if ($row['arguments'] > "") {
-		  $arguments = array();
-		  array_push($arguments, $row['newstext']);
-		  while(list($key, $val) = resurrection_array_next($base_arguments)) {
-			  array_push($arguments, $val);
-		  }
-		  $news = call_user_func_array("sprintf_translate", $arguments);
-	  } else {
-		  $news = translate_inline($row['newstext']);
-	  }
-	  $button = tlbutton_clear();
-	  tlschema();
+	  // A stored line whose arguments fail the schema is skipped; any other is the Daily News' own (maintenance task 71, lib/news_line.php).
+	  $line = resurrection_news_line($row);
+	  if ($line === null) continue;
 	  $day = "";
 	  if ($odate!=$row['newsdate']){
 		  $day = $days[date("Y-m-d", strtotime($row['newsdate']))] ?? date("D, M d", strtotime($row['newsdate']));
 		  $odate=$row['newsdate'];
 	  }
-	  $html .= "<li><span class='rz-lately-day'>".resurrection_plain_text($day)."</span><span>$button".resurrection_nav_label(holidayize((string)$news,'output'))."</span></li>";
+	  $html .= "<li><span class='rz-lately-day'>".resurrection_plain_text($day)."</span><div class='rz-newswords'>".$line['html']."</div></li>";
   }
   tlschema();
   rawoutput($html === "" ? "<p class='rz-people-note'>".resurrection_plain_text(translate_inline("Nothing yet."))."</p>" : "<ol class='rz-lately'>$html</ol>");

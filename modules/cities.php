@@ -147,8 +147,8 @@ function cities_dohook($hookname,$args){
 		}
 		break;
 	case "faq-toc":
-		$t = translate_inline("`@Frequently Asked Questions on Multiple Villages`0");
-		output_notl("&#149;<a href='runmodule.php?module=cities&op=faq'>$t</a><br/>", true);
+		// A topic of the help's own list (lib/petition/petition_faq.php, maintenance task 72).
+		$args['topics'][] = array("runmodule.php?module=cities&op=faq", translate_inline("Travel and the Other Villages"), translate_inline("How to get about, and what it costs."));
 		break;
 	case "drinks-check":
 		if ($session['user']['location'] == $city) {
@@ -1084,8 +1084,8 @@ function cities_run(){
 	global $session;
 	$op = httpget("op");
 	if ($op == "faq") {
-		// The FAQ is a popup for anyone, signed in or not, outside forced navigation, and never an event's page (1.0
-		// ran a pending event first, so the FAQ link from the petition page could show the event instead).
+		// Its part of the help is a page for anyone, signed in or not, outside forced navigation, and never an event's page
+		// (1.0 ran a pending event first, so the FAQ link from the petition page could show the event instead).
 		cities_faq();
 	}
 	require_once("lib/forcednavigation.php");
@@ -1140,55 +1140,53 @@ function cities_run(){
 
 function cities_faq() {
 	global $session;
+	require_once("lib/help_view.php");
 	tlschema("faq");
-	popup_header("Multi-Village Questions");
-	$c = translate_inline("Return to Contents");
-	rawoutput("<a href='petition.php?op=faq'>$c</a><hr>");
-	output("`n`n`c`bQuestions about the multiple village system`b`c`n");
-	output("`^1. Why, oh why did you activate such a (choose one [wondrous, horrible]) feature?`n");
-	output("`@For kicks, of course. We like to mess with your head.`n");
-	output("But seriously, have you looked at the user list?  On lotgd.net, we've got over 6,000 people cramming themselves into the Village Square and trying to get their voices heard! Too much! Too much!`n");
-	output("In the interests of sanity, we've made more chat boards. And in the interests of game continuity, we've put them into separate villages with many cool new features.`n`n");
-	output("If you are a smaller server, this might not be right for you, but we think it works okay there too.`n`n");
-	output("`^2. How do I go to other villages?`n");
-	output("`@Walk, skate, take the bus...`n");
-	output("Or press the Travel link (in the City Gates or Village Gates category) in the navigation bar.`n`n");
-	output("`^3. How does travelling work?`n");
-	output("`@Pretty well, actually. Thanks for asking.`n");
-	output("You get some number of  free travels per day (%s on this server) in which you can travel to any other village you want.", get_module_setting("allowance", "cities"));
-	output("Also, it is possible for the admin to give additional free travels with some mounts.");
-	output("After that, you use up one forest fight per travel.");
-	output("After that...well, we hope you like where you end up.");
-	output("Since all major economic transactions come through %s (the capital of the region), the roads to and from there have been fortified to protect against monsters from wandering onto them.", getsetting("villagename", LOCATION_FIELDS));
-	output("That was a while back though, and the precautions are no longer perfect.`n");
-	output("Travel between the other villages have no such precautions.`n");
-	output("In either case, you might want to heal yourself before travelling.");
-	output("You have been warned.`n`n");
-	output("`^4. Where's (the Inn, the forest, my training master, etc.)?`n");
-	output("`@Look around. Do you see it? No? Then it's not here.`n");
-	output("The problem's usually:`n");
-	output("a) It's actually there, you just missed it the first time around.`n");
-	output("b) It's in another village, try travelling.`n");
+	resurrection_help_header("Travel and the Other Villages");
+	$asked = array();
+	resurrection_help_ask($asked, "`^1. Why, oh why did you activate such a (choose one [wondrous, horrible]) feature?`n");
+	resurrection_help_say($asked, "`@For kicks, of course. We like to mess with your head.`n");
+	resurrection_help_say($asked, "But seriously, have you looked at the user list?  On lotgd.net, we've got over 6,000 people cramming themselves into the Village Square and trying to get their voices heard! Too much! Too much!`n");
+	resurrection_help_say($asked, "In the interests of sanity, we've made more chat boards. And in the interests of game continuity, we've put them into separate villages with many cool new features.`n`n");
+	resurrection_help_say($asked, "If you are a smaller server, this might not be right for you, but we think it works okay there too.`n`n");
+	resurrection_help_ask($asked, "`^2. How do I go to other villages?`n");
+	resurrection_help_say($asked, "`@Walk, skate, take the bus...`n");
+	resurrection_help_say($asked, "Or press Travel on the village's map.`n`n");
+	resurrection_help_ask($asked, "`^3. How does travelling work?`n");
+	resurrection_help_say($asked, "`@Pretty well, actually. Thanks for asking.`n");
+	resurrection_help_say($asked, "You get some number of  free travels per day (%s on this server) in which you can travel to any other village you want.", array(get_module_setting("allowance", "cities")));
+	resurrection_help_say($asked, "Also, it is possible for the admin to give additional free travels with some mounts.");
+	resurrection_help_say($asked, "After that, you use up one forest fight per travel.");
+	resurrection_help_say($asked, "After that...well, we hope you like where you end up.");
+	resurrection_help_say($asked, "Since all major economic transactions come through %s (the capital of the region), the roads to and from there have been fortified to protect against monsters from wandering onto them.", array(resurrection_setting_now("villagename")));
+	resurrection_help_say($asked, "That was a while back though, and the precautions are no longer perfect.`n");
+	resurrection_help_say($asked, "Travel between the other villages have no such precautions.`n");
+	resurrection_help_say($asked, "In either case, you might want to heal yourself before travelling.");
+	resurrection_help_say($asked, "You have been warned.`n`n");
+	resurrection_help_ask($asked, "`^4. Where's (the Inn, the forest, my training master, etc.)?`n");
+	resurrection_help_say($asked, "`@Look around. Do you see it? No? Then it's not here.`n");
+	resurrection_help_say($asked, "The problem's usually:`n");
+	resurrection_help_say($asked, "a) It's actually there, you just missed it the first time around.`n");
+	resurrection_help_say($asked, "b) It's in another village, try travelling.`n");
 	// 1.0's answer c) sent players to the network link on the login page, and its question 6 sent them to pay (the
 	// Hunter's Lodge, or donating money): this game has no such link and takes no payment, so both are gone and what
 	// followed moves up (Jim's decision of 2026-12-20).
-	output("c) Are you sure you didn't just see that feature in a dream?`n`n");
-	output("`^5. I've used up my free travels and forest fights. How do I travel now?`n");
-	output("`@We hope you like where you've ended up, because you're stuck there until the next new day.`n`n");
+	resurrection_help_say($asked, "c) Are you sure you didn't just see that feature in a dream?`n`n");
+	resurrection_help_ask($asked, "`^5. I've used up my free travels and forest fights. How do I travel now?`n");
+	resurrection_help_say($asked, "`@We hope you like where you've ended up, because you're stuck there until the next new day.`n`n");
 	if (is_module_active("newbieisland")) {
 		$newbieisland=get_module_setting("villagename", "newbieisland");
-		if($session['user']['location'] == $newbieisland){
+		if (($session['user']['location'] ?? '') == $newbieisland) {
 			$newbieisland = translate_inline($newbieisland);
-			output("`^6. I'm on %s.", $newbieisland);
-			output("Why can't I see the Travel link or any of the other stuff this section talks about?`n");
-			output("`@You need at least 5 levels in search, or a Ring of Finding +2 to see any of this stuff.`n");
-			output("If you haven't figured it out by now, this second answer is always the real one.");
-			output("You'll only be able to see Travel once you leave %s.", $newbieisland);
-			output("Feel free to skip the rest of this section and come back to it later.`n`n");
+			resurrection_help_ask($asked, "`^6. I'm on %s.", array($newbieisland), false, "Why can't I see the Travel link or any of the other stuff this section talks about?`n");
+			resurrection_help_say($asked, "`@You need at least 5 levels in search, or a Ring of Finding +2 to see any of this stuff.`n");
+			resurrection_help_say($asked, "If you haven't figured it out by now, this second answer is always the real one.");
+			resurrection_help_say($asked, "You'll only be able to see Travel once you leave %s.", array($newbieisland));
+			resurrection_help_say($asked, "Feel free to skip the rest of this section and come back to it later.`n`n");
 		}
 	}
-	rawoutput("<hr><a href='petition.php?op=faq'>$c</a>");
-	popup_footer();
+	rawoutput(resurrection_help_questions($asked));
+	paper_footer();
 }
 
 ?>

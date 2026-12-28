@@ -25,6 +25,8 @@ final class MailEmailChangeTest extends TestCase
     private array $made = [];
     private ?string $savedDupe = null;
     private ?string $savedRequired = null;
+    /** The last row of faillog before the test: a wrong current password leaves one there (maintenance task 73). */
+    private ?int $lastFailure = null;
 
     public static function setUpBeforeClass(): void
     {
@@ -43,6 +45,7 @@ final class MailEmailChangeTest extends TestCase
         }
         if ($this->savedDupe !== null) { self::settings(['blockdupeemail' => $this->savedDupe === '' ? null : $this->savedDupe]); $this->savedDupe = null; }
         if ($this->savedRequired !== null) { self::settings(['requireemail' => $this->savedRequired === '' ? null : $this->savedRequired]); $this->savedRequired = null; }
+        if ($this->lastFailure !== null) { db_query('DELETE FROM faillog WHERE eventid>?', true, [$this->lastFailure]); $this->lastFailure = null; }
         $this->restoreAccountMailFixture();
         parent::tearDown();
     }
@@ -50,6 +53,7 @@ final class MailEmailChangeTest extends TestCase
     private function on(): void
     {
         $this->connectAccountMail();
+        $this->lastFailure ??= (int)db_query('SELECT COALESCE(MAX(eventid),0) AS n FROM faillog')[0]['n'];
         self::ready();
         self::settings(['account_mail' => 1, 'account_mail_proof' => json_encode(['time' => '2026-11-12 10:00:00', 'acctid' => 1,
             'fp' => resurrection_account_mail_fingerprint('https://game.example.org/', 'game@example.org')])]);
@@ -119,6 +123,12 @@ final class MailEmailChangeTest extends TestCase
         }
         self::assertSame(['changepassword@example.org', 'changepassword@example.org'], self::address($id), 'Nothing changed without the current password.');
         self::assertSame([], db_query("SELECT tokenid FROM account_tokens WHERE acctid=?", true, [$id]));
+        // Each wrong one is a failed sign-in, once (maintenance task 73); an empty one, or none at all, is no try.
+        $failed = fn (): array => array_map('array_values', db_query("SELECT post,acctid,id FROM faillog WHERE eventid>? ORDER BY eventid", true, [$this->lastFailure]));
+        $row = ['invalid_credentials', '0', resurrection_signin_login_key('ChangePassword')];
+        self::assertSame([$row, $row], $failed());
+        self::assertSame('password', resurrection_account_email_change_now($id, 'Not the synthetic password', ''), 'Removing the address asks for it too.');
+        self::assertSame([$row, $row, $row], $failed());
         // With it, while account mail is off: at once, checked, and unverified.
         foreach (['x a@bb.cc y', 'two@example.org,three@example.org', 'a@b', "line@example.org\r\nBcc: x@example.org"] as $invalid) {
             self::assertSame('invalid', resurrection_account_email_change_now($id, self::PASSWORD, $invalid), $invalid);
@@ -126,6 +136,12 @@ final class MailEmailChangeTest extends TestCase
         self::assertSame('same', resurrection_account_email_change_now($id, self::PASSWORD, 'ChangePassword@example.org'));
         self::assertSame('changed', resurrection_account_email_change_now($id, self::PASSWORD, 'changed@example.org'));
         self::assertSame(['changed@example.org', ''], self::address($id));
+        self::assertSame([$row, $row, $row], $failed(), 'A right one counts for nothing.');
+        // Under the account's lock the stored password has to be the one that was checked, and nothing is counted again.
+        $stored = db_query('SELECT login,password,emailaddress FROM accounts WHERE acctid=?', true, [$id])[0];
+        self::assertNull(resurrection_account_email_change_refusal($stored, null, 'other@example.org', false, null, (string)$stored['password']));
+        self::assertSame('password', resurrection_account_email_change_refusal($stored, self::PASSWORD, 'other@example.org', false, null, (string)password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4])));
+        self::assertSame([$row, $row, $row], $failed());
     }
 
     public function testNewAddressConfirmsBeforeItTakesEffect(): void

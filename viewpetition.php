@@ -251,9 +251,10 @@ if ($op==""){
 	// We assume that petitions are handled in default language
 	$yourpeti = translate_mail("Your Petition",0);
 	$peti = translate_mail("Petition",0);
-	// For email replies, make sure we don't overflow the URI buffer.
+	// For email replies, make sure we don't overflow the URI buffer: the first 2,000 bytes, cut between two letters and never
+	// inside one, which the mail would not take (maintenance task 70).
 	// Bodies are stored raw now; 1.1.2's stripslashes() only undid magic quotes.
-	$reppet = substr($row['body'], 0, 2000);
+	$reppet = mb_strcut($row['body'], 0, 2000, 'UTF-8');
 	// Maintenance task 15: the petition as labelled values, each escaped once. 1.1.2 printed its stored text with
 	// output_array()'s "[charname] = Aldric" lines and the address as "[ipaddress] = ...".
 	$field = static function (string $label): void { rawoutput("<dt>" . resurrection_admin_text($label) . "</dt><dd>"); };
@@ -268,7 +269,7 @@ if ($op==""){
 		output("No account (sent by a visitor who was not signed in)");
 	}
 	if ($row['login']>"") {
-		rawoutput(" <a href=\"mail.php?op=write&to=".rawurlencode($row['login'])."&body=".rawurlencode("\n\n----- $yourpeti -----\n$reppet")."&subject=RE:+".rawurlencode($peti)."\" target=\"_blank\"".resurrection_popup_attributes().">" . resurrection_admin_text($write) . "</a>");
+		rawoutput(" <a href=\"mail.php?op=write&to=".rawurlencode($row['login'])."&body=".rawurlencode("\n\n----- $yourpeti -----\n$reppet")."&subject=RE:+".rawurlencode($peti)."\">" . resurrection_admin_text($write) . "</a>");
 	}
 	rawoutput("</dd>");
 	$field(translate_inline("Sent"));

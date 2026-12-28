@@ -30,7 +30,7 @@ final class AutoloadTest extends TestCase
         foreach ($entries as $file) {
             $expected = str_contains($file, '/') ? self::SCRIPTS_REQUIRE : self::ROOT_REQUIRE;
             $statements = $this->firstStatements($root . '/' . $file, 2);
-            if ($statements !== [EntryGuardTest::DEFINE, $expected]) $wrong[$file] = $statements;
+            if ($statements !== [EntryGuardTest::define($file), $expected]) $wrong[$file] = $statements;
         }
         self::assertSame([], $wrong, 'Each entry point: the constant, then the class loader');
         // The same 68 entry points EntryGuardTest counts, the commands among them (chatfeed.php since maintenance task 37).

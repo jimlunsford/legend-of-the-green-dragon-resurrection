@@ -81,7 +81,7 @@ them in `mymodule_dohook($hookname, $args)`, which returns `$args`. `modulehook(
     first two.
   - `bioactions` stands where the buttons are, after Send Mail, and gets what `bioend` gets. Print a form with one button, or
     a link with the class `button`. Whatever tells something of the player who is looking (the Crier's Board's Follow and
-    Block do) goes through `resurrection_secret_output()`, and the page should allow the same addresses for everybody.
+    Block do) goes through `resurrection_private_output()` (section 6), and the page should allow the same addresses for everybody.
 - **The player fight's list** (maintenance task 57). `pvpstart` gets 1.1.2's line whole again as `atkmsg`, with `%s` for the fights left;
   the page shows it in the text color, a number in its own. A row of `pvpmodifytargets` has the player's `race` besides what it had: a row
   you add should have it too, or it shows no portrait. `pvplist()` takes what it took; with an address of your own for `$link` its
@@ -138,6 +138,14 @@ Since maintenance task 86:
 - **No session for a visitor without its cookie.** 1.1.2 started a session for every request. Since maintenance task
   2 a request without the session cookie keeps nothing between pages unless something calls
   `resurrection_session_keep()` (section 5).
+- **No counter in a visitor's links.** 1.1.2 ended every link of the menu with `c=` and a number and the time, so that no
+  two pages had the same link. Since maintenance task 88 only a signed-in player's have it, and the links stored for them.
+  A visitor's are the address you gave `addnav()`, and `appendcount()` gives a visitor's link back as it is: never read
+  `c` from a request, and never expect it there.
+- **No redirect from the front address.** 1.1.2's `index.php` sent every visitor on to `home.php`. Since maintenance task
+  88 the game's folder and `index.php` answer with the home page itself. It runs as `home.php` there: `header-home`,
+  `index` and `footer-home` fire as before, `everyheader` and `everyfooter` say `home`, and `$SCRIPT_NAME` and
+  `$REQUEST_URI` are `home.php`'s. There is no `header-index` or `footer-index`.
 - **No PHP in a buff, and no `<word>` in its text.** 1.1.2 ran any buff field holding `<word>` as PHP code.
   Now `calculate_buff_fields()` reads such a field only through `\Resurrection\Game\Expression`, which knows the
   expressions the bundled game ships and nothing else. So a buff's text (its name, its messages and every other text
@@ -185,6 +193,18 @@ A hook not in this list never fires, and a module that registers it is never cal
 `village-{location}`, `villagenav`, `villagetext`, `villagetext-{location}`, `weaponstext`, `}collapse`,
 `}collapse-nav`
 
+### The petition's two hooks
+
+`petitionform` runs inside the petition's form, after its box and before "Send to the Staff":
+print a field or a line there with `output()` and `rawoutput()`. A petition that is refused shows its form again, so the hook
+runs again and your field is empty unless you fill it from `$_POST`. `addpetition` gets what will be stored, by name
+(`charname`, `email`, `description`, `abuse`, and `unverified` for a visitor), and returns it: what you add is stored after
+these. To refuse one, set `cancelpetition` to `true` and `cancelreason` to why, as text `output()` takes. Since maintenance
+task 71 the player gets the small page: the game's two sentences, your reason, whole, and what they wrote, to copy (before: the
+same sentences, the words lost). What your hook prints there is not shown: a sent petition answers with a redirect. A link to
+`petition.php?problem=` with a text fills the box, and with `&abuse=yes` the text stands quoted over it and is stored as
+`abuse`, as before.
+
 ## 3. Presentation
 
 Resurrection has one UI (`templates/resurrection.htm`, styled by `assets/ui/resurrection.css`). A module prints
@@ -213,6 +233,14 @@ classes the stylesheet styles, never inline style: no `style` attribute, no `<st
 | `resurrection_presentation('typed')`, `resurrection_presentation('pre-wrap')` | `.rz-typed`: text shown as the player typed it |
 | `resurrection_presentation('indent')` | `.rz-indent` |
 | `resurrection_presentation('plain-link')` | `.rz-plain-link`: a link without its underline |
+
+**A line of news.** `addnews()` stores your line as before, a text with `%s` places and its values, and since maintenance task
+71 the Daily News and a player's page draw it the same way (`lib/news_line.php`). Its words are yours, letter for letter; its
+colors only say what it names. The line stands in the page's text color, and what you color apart from the sentence is bold when
+it has a letter in it: in ``addnews("`4%s`3 found a lantern in `^%s`3.", $name, $place)`` the name and the place. The sentence's
+color is the one that most of your own words that begin with a small letter have. A number is never bold, and a value keeps the
+colors it brings along, which end with it. After a `` `n `` stands what somebody said: a paragraph of its own under the line, in
+italics, without any color.
 
 A label-and-field table that should stack on a phone (each label above its field) takes `.rz-stack`.
 `tests/unit/PresentationTest.php` lists every key.
@@ -255,6 +283,10 @@ A signed-out page (one that allows anonymous visitors) shows a way out only when
 width and the page has no menu. With any other link, or without the call, a signed-out page is as it was. The words are
 never picked for you there, so name both.
 
+A signed-out page of yours tells search engines not to list it (`noindex`, maintenance task 88): only the game's own public
+pages are listed (`lib/public_pages.php`). Its tab has the game's name after your title, "The Lantern Shop | Legend of the Green
+Dragon: Resurrection". Your page needs no code for either, and a signed-in player's page has neither.
+
 ### What just happened
 
 Since maintenance task 48 (`lib/what_happened.php`, loaded on every page) two small parts tell a player what an action
@@ -262,8 +294,8 @@ did. A screen reader reads both out when they appear (`role="status"`).
 
 **The done note** is one line with a green edge, for an action whose whole answer is "it is done". It is plain text: a
 color code in it is taken out, and HTML is escaped. `resurrection_done_note($text)` shows it on this page, now.
-`resurrection_done_note_keep($text)` keeps it for the player's next page, which shows it once at the top of its story or
-popup and forgets it; use it when your POST answers with a redirect, so a reload repeats nothing. It is kept in the
+`resurrection_done_note_keep($text)` keeps it for the player's next page, which shows it once at the top of its story, a
+paper's or a popup's, and forgets it; use it when your POST answers with a redirect, so a reload repeats nothing. It is kept in the
 session only, never in the page `badnav.php` shows again, a refusal leaves it waiting for the page after, and a visitor
 without a session gets none. Translate the text first.
 
@@ -290,6 +322,84 @@ function mymodule_bought(int $price){
 			array("gems", "+1", translate_inline("gem, found inside"))));
 }
 ```
+
+### A page outside forced navigation: a paper
+
+Since maintenance task 70 the mail, the Message of the day, the petition, the help, the primer and Multiple Cities' part of
+the help are **papers**: pages of the game, in its frame and in the same tab, that change nothing of the page the player
+left. Until then they opened in a window (`popup_header()`), or on a phone in a new tab.
+
+Make a page of your module's one when a player may open it from anywhere and come back: help, rules, a list to read. Set
+`override_forced_nav` to `true` in your module's info (and `allowanonymous`, if a visitor may read it), then call
+`paper_header()`, which takes what `page_header()` takes, and end with `paper_footer()`:
+
+```php
+<?php
+function mymodule_run(){
+	if (httpget("op") == "rules") {
+		paper_header("The Rules of the Lantern Fair");
+		output("`@Bring a lantern. Bring it back.`0`n");
+		paper_footer();
+	}
+	page_header("The Lantern Fair");
+	output("The fair is in full swing.");
+	addnav("Read the rules", "runmodule.php?module=mymodule&op=rules");
+	addnav("Return to the Village", "village.php");
+	page_footer();
+}
+```
+
+- **The way out** is "Back to the Game", to `badnav.php`, which shows the page the player left with its links and forms; for
+  a visitor "Home". Name another with `resurrection_way_out()` where your paper has pages inside it.
+- **It allows no link of its own.** The links the page the player left allows stay as they were, and so do its kept copy and
+  the page they go back to. Link only to papers, or to a page of yours that overrides forced navigation too; `addnav()` on a
+  paper shows and allows nothing, and there is no menu and no picture.
+- **Everything the frame runs on a page runs there** (`everyheader`, `header-{script}`, `everyfooter`, `footer-{script}`,
+  `charstats` and the others), and so do `header-popup` and `footer-popup`, as they did in the window. A due new day does
+  not begin there; do not call `checkday()`.
+- **Changes** go as in section 5: a POST with a form token. Answer it with a redirect to a paper and
+  `resurrection_done_note_keep()`. Refuse with `resurrection_refuse_paper()`.
+- `paper_footer(false)` writes nothing to the account.
+- **What still is a window**: a page that calls `popup_header()` and `popup_footer()`, which are as they were: the
+  translator's tool, and a page of your own that you open with `addnav()`'s fourth argument or
+  `resurrection_popup_attributes()`. A link with that fourth argument to one of the game's own papers is an ordinary link now,
+  with no window and its key on it; write such links without it. A paper's address takes no counter, so a link you print
+  yourself needs no `addnav()` for it.
+
+**The mail's own hook**, `mailfunctions`, gets what it always got: a list of `[address, words]`, the mail's own two first
+(`mail.php` and `mail.php?op=address`). Add yours to it (`array_push($args, array("runmodule.php?module=mymodule",
+"Carrier pigeons"))`). Since maintenance task 70 it runs on Your Mail, and what you add stands at that page's foot as a
+quiet link (before: a tab on every page of the mail). The page it leads to must override forced navigation.
+
+### The help and About
+
+Since maintenance task 72 (`lib/help_view.php`):
+
+- **The help's three hooks**, `faq-pretoc`, `faq-toc` and `faq-posttoc`, run in that order as they did, on "New Player Help".
+  What you print in any of them stands under the game's topics, in one place, with its own colors and lines (before: over them,
+  under them and at the end). `faq-toc` also gets a list to add a topic to, a row like the game's own: the address, the title
+  and what it is about, already translated. The address must be a paper's, as above.
+
+```php
+<?php
+function mymodule_help($args){
+	$args['topics'][] = array("runmodule.php?module=mymodule&op=rules", translate_inline("The Lantern Fair"), translate_inline("What to bring, and what to bring back."));
+	return $args;
+}
+```
+
+- **`showsettings`** gets and gives back what it did: `settings`, each "Name,viewonly" under a "Title,title", and `values` by the
+  same keys. "Its Settings" shows them as text, a name and a value in a row, after the game's own and before its clock: colors
+  go, and HTML in a name or a value shows as it is written. A "bool" is Yes or No, a "note" is a line, and "hidden", "invisible"
+  and "password" are not shown. A name with no value stands alone, a title with nothing under it does not stand (before: a form
+  of tabs, with HTML in a name rendered). Your rows with no title of your own stand under "Other Settings".
+- **On "Its Modules"** your module has its `name` and `version` in a row under its `category`, and your `author` under them as
+  you wrote it, with its line breaks and links, without its colors. Your `download` makes the end of the row: an address that
+  begins with `http:`, `https:`, `ftp:` or `ftps:` is "Download"; any other words say "Contact Admin for Release"; `core_module`,
+  which is for what ships with the game, and nothing at all say nothing (before: "Core Distribution" and "Not publically
+  released.").
+- **The `about` hook** runs at the end of About, as it did. A link you add there has the page's menu, which has nothing of the
+  game's but the way out.
 
 ### The forest and its hooks
 
@@ -627,7 +737,7 @@ links are that navigation, on every staff page. A module's admin page gets the s
   are in the shell on every staff page, at the addresses `superusernav()` gave. The `grottonav` and `mundanenav` hooks
   still run: a module that handles the `mundanenav` hook replaces Back to the game, as it replaced Return to the
   Mundane; one that handles the `grottonav` hook adds its own link, which goes under "This page", and Staff home stays.
-- Popups (`popup_header()`) never use the shell.
+- Papers (`paper_header()`) and popups (`popup_header()`) never use the shell.
 
 ```php
 <?php
@@ -837,12 +947,13 @@ changes nothing. A game action also carries a one-use action token, so a repeate
 | Helper | What it does |
 | --- | --- |
 | `resurrection_csrf_field()` | the hidden CSRF field for a form: the session's token for a signed-in player, else a visitor's token for the form it names, as in `resurrection_csrf_field('mymodule-form')` (with no name, `AnonymousForm::DEFAULT_PURPOSE`). A name is 1 to 64 lower-case letters, digits and hyphens, starting with a letter |
-| `resurrection_require_post()` | stops the request with 403 unless it is a POST with a valid token: the session's while a player is signed in, and a visitor's token never passes for a signed-in player; else a visitor's token for the form named, the name the form gave, as in `resurrection_require_post('mymodule-form')`, whose cookie matches. Refused: on a game page, the small page (see "How a module refuses") titled "Not Now", with "That action has expired. Nothing was changed." and one wide button back to the player's own page, saving nothing; elsewhere the plain text "Invalid form submission." (`resurrection_refuse_action()`), but for the game's own forms outside a game page, which say so in a frame (maintenance task 50, `resurrection_refuse_form()`). A page of yours in a popup may do the same: name its refusal with `resurrection_form_refusal()`, given a function that ends with `resurrection_refuse_popup()` and status 403, before the check |
+| `resurrection_require_post()` | stops the request with 403 unless it is a POST with a valid token: the session's while a player is signed in, and a visitor's token never passes for a signed-in player; else a visitor's token for the form named, the name the form gave, as in `resurrection_require_post('mymodule-form')`, whose cookie matches. Refused: on a game page, the small page (see "How a module refuses") titled "Not Now", with "That action has expired. Nothing was changed." and one wide button back to the player's own page, saving nothing; elsewhere the plain text "Invalid form submission." (`resurrection_refuse_action()`), but for the game's own forms outside a game page, which say so in a frame (maintenance task 50, `resurrection_refuse_form()`), to a GET of the form's address too since maintenance task 71. A paper of yours, or a page in a popup, may do the same: name its refusal with `resurrection_form_refusal()`, given a function that ends with `resurrection_refuse_paper()`, or in a popup `resurrection_refuse_popup()`, and status 403, before the check |
 | `resurrection_action_fields()` | the CSRF field and a one-use action token for a scope and a context |
 | `resurrection_content_form()` | the opening `<form method='POST'>` tag with both, the action allowed as a navigation target (`addnav('', $url)`) |
 | `resurrection_consume_action()` | checks both and uses the token up; 409 if it is gone or does not match: on a game page, the same small page with a button to the village (or the Shades), kept as the player's last page; elsewhere the plain text "Expired or repeated action." While a fight is stored that its route can continue, the button leads back to that fight (maintenance task 52). A third argument, `true`, is for a form that starts, fights or leaves a fight: sent again, it gets the page its first press gave ("A module's fight" below) |
 | `resurrection_refuse_page()` | refuses your page's request with a status and message: on a game page, the small page: your title, your message in the page's own text color (your color codes in it stay) and one wide button, the way out (your `[label, address]`, or the village, the Shades for the dead), with no picture and no menu, kept as the player's page and made the return page, writing only the navigation; elsewhere your plain text. Use it in place of a bare status and text on a page a player can come back to. Its last argument, optional, is what the player typed into the refused form, a list of `[label, text]`, shown under the message read-only so it is not lost (maintenance task 4) |
-| `resurrection_refuse_popup()` | the same for a page that opens in the popup, as `mail.php` and `motd.php` do (maintenance task 4): the popup's own frame with the credits, your title, your message, what the player typed and one wide button, your `[label, address]`, a link inside the popup; nothing else is written. Your message may be a list, a text with `%s` and its values, as `output()` takes it. Since maintenance task 48 a visitor who is not signed in gets the same page, with nothing kept and no session started |
+| `resurrection_refuse_paper()` | the same for a paper, as `mail.php`, `motd.php` and `petition.php` have it (maintenance task 70; section 3, "A page outside forced navigation"): the game's frame with your title, your message, what the player typed, one wide button, your `[label, address]`, and "Back to the Game" beside the title; nothing of the page the player left changes, and with its last argument `false` nothing is written at all. Your message may be a list, a text with `%s` and its values, as `output()` takes it. A visitor who is not signed in gets the same page, with nothing kept and no session started |
+| `resurrection_refuse_popup()` | the same for a page that opens in a window, with the window's own frame and one wide button, a link inside it (maintenance task 4; the game's own mail and Message of the day until maintenance task 70). On a page that called `paper_header()` it is `resurrection_refuse_paper()` |
 | `resurrection_checkday_on_rollover()` | on the GET of a page whose form a new day would refuse: begins the due new day first (`checkday()`, whose Continue comes back to your page), else leaves `checkday()`'s mark, so a replay of the page after the rollover (`badnav.php`, as a sign-in does) begins it first. `resurrection_day_rolled_over()` says whether the game day has rolled over since the player's new day (unfinished race or specialty choices are not a rollover); refuse a POST that arrives after it with `resurrection_refuse_page()`, before your action token is used |
 | `resurrection_player_mutation()` | runs your change in one transaction with the player's account locked and checked again; a `DomainException` rolls it back |
 
@@ -1052,6 +1163,13 @@ function mymodule_show_code(string $code){
 	resurrection_secret_output('<p>' . htmlspecialchars($code, ENT_QUOTES, 'UTF-8') . '</p>', $code);
 }
 ```
+
+- **A part that is the player's alone goes through `resurrection_private_output()`** (maintenance task 70). It is no secret to
+  the player, but staff must not read it in the kept copy: whom they follow or block on the Crier's Board. `$html` is shown
+  now and never kept, as above. When "Back to the Game" would show the copy without it, the game opens the page again by
+  its own address instead, once, if the page was the answer to a GET and showed no real secret. So print it on a page whose
+  GET is right to do twice. Print it for every player, with nothing in it (`''`) where there is nothing to tell, and keep
+  the addresses your page allows the same for all: otherwise the copy, or the links, tell what the part says.
 
 Mark every parameter that carries a secret `#[\SensitiveParameter]`, so it never shows in a stack trace. Never put a
 secret in a URL, a navigation link, `debuglog()`, mail or a module preference.

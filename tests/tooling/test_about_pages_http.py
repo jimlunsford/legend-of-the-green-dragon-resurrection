@@ -24,6 +24,12 @@ the Module Info page opens with who made the modules, and each module's "Core Di
 modules folder at the running version's tag, or main for a -dev version (1.1.2's DragonPrime downloads page is gone).
 TESTS 4: the home page no longer says "Game server running version:"; the footer still shows the version. Each fails at
 2d3c16e.
+
+Maintenance task 72 (Jim's decision of 2026-12-22): the page is titled "About Resurrection", so that section has no heading of
+its own; the four choices stand in a row at its top and the way out beside its title, where 1.1.2 had a menu; "Its Modules" is a
+list under one link to their source, with no table. Three of Jim's texts changed with it: the heading that went, "credited in the
+Module Author column", now "credited under its name", and the "Core Distribution" links, now one, "See Their Source". The
+authors' code is still the tag's, string for string; test_help_and_about_http.py plays the rest.
 """
 import hashlib
 import html
@@ -45,6 +51,7 @@ import doc_urls  # noqa: E402
 import mail_capture  # noqa: E402
 from test_account_mail_http import text  # noqa: E402
 from test_anonymous_sessions_http import Browser  # noqa: E402
+from test_event_pages_http import wayout  # noqa: E402
 import test_staff_home_http as home  # noqa: E402
 import test_staff_shell_http as shell  # noqa: E402
 
@@ -80,10 +87,10 @@ MAKERS_LINKS = [[], [('https://freecountrygame.com/', 'Free Country'), ('https:/
                      ('https://onlyempowerment.com/', 'Only Empowerment'), ('https://github.com/jimlunsford/proof', 'Proof')],
                 [('https://phoenix233.com', 'phoenix233.com'), ('https://jimlunsford.com', 'jimlunsford.com')]]
 # The headings in title case since maintenance task 27.
-ABOUT_HEADINGS = ['About Resurrection', 'Who Made Resurrection', "The Original Game, in Its Authors' Words"]
-# The Module Info page (about.php?op=listmodules), above 1.1.2's table (maintenance task 27): who made the modules, in
+ABOUT_HEADINGS = ['Who Made Resurrection', "The Original Game, in Its Authors' Words"]
+# Its Modules (about.php?op=listmodules), above the list (maintenance task 27): who made the modules, in
 # Jim's words, his company and his name linked as in the footer's attribution line.
-MODULES_CREDIT = ("Each module is its author's work, credited in the Module Author column. For Resurrection, Phoenix 2:33 "
+MODULES_CREDIT = ("Each module is its author's work, credited under its name. For Resurrection, Phoenix 2:33 "
                   "LLC modernized every module that ships with the game. Jim Lunsford directed the work with AI: each "
                   "module was brought up to today's PHP and the game's security rules, then tested on its own and with all "
                   "the others active.")
@@ -245,16 +252,19 @@ class AboutPagesHttpTests(unittest.TestCase):
     # TESTS 1: the About page ----------------------------------------------------------------------------------------
 
     def test_the_about_page_says_what_the_game_is_now_and_who_made_it_then_keeps_the_authors_text(self):
-        """About: "About Resurrection" and "Who Made Resurrection" first, their text exactly as written and their links
+        """About: its title, "About Resurrection", what the game is now and "Who Made Resurrection" first, their text exactly as written and their links
         opening in a new tab; then "The Original Game, in Its Authors' Words" and 1.1.2's text, its code the historical tag's string
         for string (the "may not be modified" notes kept) and each of its strings shown in order; then the server's own
-        section, the impressum; the navigation is 1.1.2's. At 8750686 the page opened with 1.1.2's text."""
+        section, the impressum; the page's other parts are the choices at its top. At 8750686 the page opened with 1.1.2's text."""
         impressum = f'Server notes {MARKER}'
         self.setting('impressum', impressum)
         content = self.visit('about.php')
-        self.assertEqual(ABOUT_HEADINGS, headings(content)[:3])
+        self.assertEqual(ABOUT_HEADINGS, headings(content))
+        self.assertEqual(['About Resurrection'], [plain(found) for found in re.findall(r'<h1[^>]*>(.*?)</h1>', self.page, re.S)])
         for key, paragraphs, links in (('rz-about-now', ABOUT_NOW, ABOUT_NOW_LINKS), ('rz-about-makers', MAKERS, MAKERS_LINKS)):
-            found = re.search(rf"<section class='rz-about-section' aria-labelledby='{key}'><h2 id='{key}'>[^<]*</h2>\s*((?:<p>.*?</p>\s*)+)</section>",
+            # The first section's heading is the page's title.
+            head = rf"id='{key}'>" if key == 'rz-about-now' else rf"aria-labelledby='{key}'><h2 id='{key}'>[^<]*</h2>"
+            found = re.search(rf"<section class='rz-about-section' {head}\s*((?:<p>.*?</p>\s*)+)</section>",
                               content, re.S)
             self.assertIsNotNone(found, key)
             shown_paragraphs = re.findall(r'<p>(.*?)</p>', found.group(1), re.S)
@@ -265,13 +275,15 @@ class AboutPagesHttpTests(unittest.TestCase):
                              re.findall(r"<a href='([^']*)'" + NEW_TAB + ">", found.group(1)), key)
 
         # The authors' code: the historical tag's, string for string, both its sections (the authors' text and the
-        # server's own) and the navigation after them.
+        # server's own), to the end of its loop.
         source = (ROOT / 'lib' / 'about' / 'about_default.php').read_text(encoding='utf-8')
         original = at_tag('lib/about/about_default.php')
         self.assertIn('lib/about/about_default.php', at_tag('about.php').replace('about_$op', ''), 'the 1.1.2 about page is this file')
-        block = lambda code: code[code.index('\tswitch($val){'):code.index('addnav("About LoGD");')]
+        block = lambda code: code[code.index('\tswitch($val){'):code.index('\n}\n', code.index('\tswitch($val){')) + 3]
         self.assertEqual(block(original), block(source))
-        self.assertEqual(original[original.index('addnav("About LoGD");'):original.rindex('?>')], source[source.index('addnav("About LoGD");'):source.rindex('?>')])
+        self.assertTrue(original[original.index(block(original)) + len(block(original)):].startswith('addnav("About LoGD");'), 'the block is the whole loop')
+        self.assertTrue(original[original.index(block(original)):].endswith(block(original) + original[original.index('addnav("About LoGD");'):]))
+        self.assertIn('$order=array("1","2");\n', source)
         self.assertIn('This section may not be modified', block(source))
         authors = block(original)
         authors = authors[authors.index('case "1":'):]
@@ -282,24 +294,24 @@ class AboutPagesHttpTests(unittest.TestCase):
         # The page: Resurrection's sections, the heading, the authors' text in order, then the impressum.
         page = re.sub(r'\s+', '', text(content))
         now, makers = page.index(shown(ABOUT_NOW[0])), page.index(shown(MAKERS[0]))
-        heading = page.index(shown(ABOUT_HEADINGS[2]))
+        heading = page.index(shown(ABOUT_HEADINGS[1]))
         self.assertLess(now, makers)
         self.assertLess(makers, heading)
         end = self.assertShownInOrder(strings, page, heading)
         self.assertGreaterEqual(page.index(shown(impressum)), end)
-        links = {shell.normal(h) for h in re.findall(r'<a [^>]*href="([^"]+)"', self.page)}
-        for address in ('about.php?op=setup', 'about.php?op=listmodules', 'about.php?op=license', 'index.php'):
-            self.assertIn(address, links)
+        self.assertEqual([('about.php', 'The Game'), ('about.php?op=setup', 'Its Settings'), ('about.php?op=listmodules', 'Its Modules'), ('about.php?op=license', 'License')],
+                         re.findall(r'<a class="button" href="([^"]+)"[^>]*><span>([^<]*)</span></a>', content))
+        self.assertEqual(('Home', 'home.php'), wayout(self.page))
 
     # TESTS 2: the License page --------------------------------------------------------------------------------------
 
     def test_the_license_page_leads_with_the_licenses_today_then_keeps_mightyes_explanation(self):
-        """License Info: "The Licenses Today" first, its five lines exactly as written, LICENSE.txt, NOTICE and
+        """License: "The Licenses Today" first, its five lines exactly as written, LICENSE.txt, NOTICE and
         assets/LICENSE linked at the tag of the running version (at main for a -dev version), and the line that it is
         not legal advice; then "The 1.1.2 Authors' Explanation" and MightyE's text, its code the historical tag's string
         for string and each string shown in order. At 8750686 the page was MightyE's text alone."""
         content = self.visit('about.php', 'about.php?op=license')
-        self.assertEqual(LICENSE_HEADINGS, headings(content)[:2])
+        self.assertEqual(LICENSE_HEADINGS, headings(content))
         found = re.search(r"<section class='rz-about-section' aria-labelledby='rz-license-today'><h2 id='rz-license-today'>The Licenses Today</h2>"
                           r"<ul class='rz-about-list'>(.*?)</ul><p>(.*?)</p><p>(.*?)</p></section>", content, re.S)
         self.assertIsNotNone(found)
@@ -330,10 +342,10 @@ class AboutPagesHttpTests(unittest.TestCase):
     # TESTS 3: the Module Info page --------------------------------------------------------------------------------
 
     def test_the_module_info_page_credits_the_modules_and_links_the_games_own_modules(self):
-        """Module Info: one paragraph above 1.1.2's table, exactly as written, Phoenix 2:33 LLC and Jim Lunsford linked
-        as in the footer's attribution line; the table and its Module Author column as they were; each core module's
-        "Core Distribution" link at the game's own modules folder, at the running version's tag (main for a -dev
-        version), in its rz-tap-wrap span. At 2d3c16e the page had no paragraph and the link went to DragonPrime."""
+        """Its Modules: one paragraph above the list, exactly as written, Phoenix 2:33 LLC and Jim Lunsford linked as in the
+        footer's attribution line; then one link, "See Their Source", at the game's own modules folder, at the running
+        version's tag (main for a -dev version), and each module with its version and its author's credit. At 2d3c16e the
+        page had no paragraph and the link went to DragonPrime; at c500288 each core module had one of its own."""
         kept = self.query("SELECT modulename, active FROM modules WHERE modulename IN ('crazyaudrey','haberdasher')")
         self.assertEqual(2, len(kept))
         try:
@@ -342,15 +354,18 @@ class AboutPagesHttpTests(unittest.TestCase):
         finally:
             for row in kept:
                 self.query('UPDATE modules SET active=? WHERE modulename=?', [row['active'], row['modulename']])
-        table = content.index('<table')
-        paragraphs = re.findall(r'<p>(.*?)</p>', content[:table], re.S)
+        paragraphs = re.findall(r"<p class='rz-about-credit'>(.*?)</p>", content, re.S)
         self.assertEqual([MODULES_CREDIT], [plain(paragraph) for paragraph in paragraphs])
         self.assertEqual(MODULES_CREDIT_LINKS, re.findall(r"<a href='([^']*)'" + NEW_TAB + ">([^<]*)</a>", paragraphs[0]))
-        self.assertIn("<tr class='trhead'><td>Module Name</td><td>Version</td><td>Module Author</td><td>Download Location</td></tr>", content)
         modules = f'{doc_urls.REPOSITORY}/tree/{doc_urls.doc_ref()}/modules'
-        links = re.findall(r"<span class='rz-tap-wrap'>\s*<a href='([^']*)' target='_blank'>\s*Core Distribution\s*</a>\s*</span>", content)
-        self.assertGreaterEqual(len(links), 2)
-        self.assertEqual({modules}, set(links))
+        self.assertEqual([(modules, 'See Their Source')], re.findall(r"<p class='rz-modsource'><a class='rz-tap' href='([^']*)'" + NEW_TAB + ">([^<]*)</a></p>", content))
+        self.assertLess(content.index("<p class='rz-about-credit'>"), content.index("<p class='rz-modsource'>"))
+        self.assertLess(content.index("<p class='rz-modsource'>"), content.index("<ul class='rz-mods'>"))
+        self.assertNotIn('Core Distribution', content)
+        rows = {plain(name): (plain(version), plain(credit)) for name, version, credit in
+                re.findall(r"(?s)<li><b>(.*?)</b> <span class='rz-mod-version'>(.*?)</span>.*?<small>(.*?)</small></li>", content)}
+        self.assertEqual(('1.1', 'Eric Stevens'), rows["Crazy Audrey's Petting Zoo"])
+        self.assertEqual('Red Yates', rows["Deimos' Haberdashery"][1])
         self.assertTrue((ROOT / 'modules' / 'crazyaudrey.php').is_file())
         self.assertTrue((ROOT / 'modules' / 'haberdasher.php').is_file())
         self.assertNotIn('dragonprime.net/index.php?module=Downloads', content)

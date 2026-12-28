@@ -576,8 +576,10 @@ final class BattleCommentaryRenderTest extends TestCase
                 self::assertMatchesRegularExpression('/\A[1-9][0-9]*d\z/', $time->textContent);
                 self::assertSame(date('c', (int)strtotime('2026-10-30 08:00:00')), $time->getAttribute('datetime'));
                 $prefs = $this->document($this->page($s, 'prefs.php', null, true));
-                self::assertSame('2', $prefs->querySelector('select[name="timestamp"] option[selected]')?->getAttribute('value'));
-                self::assertSame(['0', '1', '2'], array_map(static fn (\Dom\Element $o): string => (string)$o->getAttribute('value'), iterator_to_array($prefs->querySelectorAll('select[name="timestamp"] option'))));
+                // Rows to pick since maintenance task 73, a list until then; one is chosen.
+                self::assertSame(1, $prefs->querySelectorAll('input[type="radio"][name="timestamp"][checked]')->length);
+                self::assertSame('2', $prefs->querySelector('input[type="radio"][name="timestamp"][checked]')?->getAttribute('value'));
+                self::assertSame(['2', '1', '0'], array_map(static fn (\Dom\Element $o): string => (string)$o->getAttribute('value'), iterator_to_array($prefs->querySelectorAll('[name="timestamp"]'))));
             });
             $this->withVillage($s, ['timestamp' => 0], [[$s['acctid'], 'No clock for me.']], function () use ($s): void {
                 $item = $this->document($this->page($s, 'village.php', null, true))->querySelector('.rz-content ul.rz-comments > li');

@@ -81,6 +81,24 @@ final class KeptPageTest extends TestCase
         self::assertArrayNotHasKey('actions', $other);
     }
 
+    /** Mail's control and the MoTD's (maintenance task 70): a marker each in the copy, the moment's on the page, the page's own to staff. */
+    public function testTheMarksAreTheMomentsAndStaffSeeThePagesOwn(): void
+    {
+        $state = [];
+        $mail = "<a href='mail.php' aria-label='Ye Olde Mail: 2 new, 1 old'>2 é</a>";
+        $motd = "<a href='motd.php' aria-label='MoTD (unread)'></a>";
+        $page = "<p>$mail</p><p>$motd</p><p>$mail</p>";
+        $kept = KeptPage::keep($page, $state, [$mail => 'mail', $motd => 'motd']);
+        self::assertStringNotContainsString('Ye Olde Mail', $kept);
+        self::assertStringNotContainsString('MoTD', $kept);
+        self::assertSame(3, preg_match_all(KeptPage::MARK_MARKER, $kept));
+        self::assertSame('<p>none</p><p>dot</p><p>none</p>', KeptPage::replay($kept, $state, false, ['mail' => 'none', 'motd' => 'dot']));
+        self::assertSame("<p>none</p><p>$motd</p><p>none</p>", KeptPage::replay($kept, $state, false, ['mail' => 'none']));
+        self::assertSame($page, KeptPage::view($kept));
+        // A copy from before the markers is shown as it is.
+        self::assertSame($page, KeptPage::replay($page, $state, false, ['mail' => 'none', 'motd' => 'dot']));
+    }
+
     public function testDamagedMarkersAndOldCopies(): void
     {
         $state = [];

@@ -679,8 +679,9 @@ class WorldAdminHttpTests(unittest.TestCase):
         self.assertEqual('Message of the day', motd[0][2])
         path, status, page = self.press(browser, staff, 'motd.php')
         self.assertEqual(200, status)
-        self.assertEqual('Message of the day', shell.title(page))
-        self.assertIn('<title>Message of the day</title>', page)
+        # In title case since maintenance task 71; the entry keeps its words.
+        self.assertEqual('Message of the Day', shell.title(page))
+        self.assertIn('<title>Message of the Day</title>', page)
         self.assertIn("<div class='rz-motd-admin rz-motd-add'><a href='motd.php?op=add' class='button'>Add a message</a>"
                       "<a href='motd.php?op=addpoll' class='button'>Add a poll</a></div>", page)
         self.assertNotIn('LoGD Message of the Day', page)

@@ -80,8 +80,14 @@ def kind(address):
     return script + '?' + '&'.join(sorted(names))
 
 
+# The pages outside forced navigation that every page's header leads to, and the one that brings the game back.
+PAPERS = ('mail.php', 'motd.php', 'petition.php')
+BACK = 'badnav.php'
+
+
 def offered(body):
-    """The game's own links on a page, in order, as the page offers them: (href, popup)."""
+    """The game's own links on a page, in order, as the page offers them: (href, paper). A paper (maintenance task 70; a window
+    until then) stands outside forced navigation: mail, the Message of the day and the petition with its help."""
     found = []
     for tag, href in re.findall(r'(<a\s[^>]*href=["\']([^"\']+)["\'][^>]*>)', body):
         href = html.unescape(href)
@@ -90,7 +96,7 @@ def offered(body):
         href = href.lstrip('/')
         if not href.split('?')[0].endswith('.php'):
             continue
-        found.append((href, 'data-rz-popup' in tag or 'target=' in tag))
+        found.append((href, 'data-rz-popup' in tag or 'target=' in tag or href.split('?')[0] in PAPERS))
     return found
 
 
@@ -283,6 +289,14 @@ class DebugOutputHttpTests(unittest.TestCase):
             if level >= depth:
                 continue
             for href, popup in offered(body):
+                if href.split('?')[0] == BACK:
+                    # Back to the Game, on a paper: the page the player left, never the navigation check's own words.
+                    if kind(path).split('?')[0] in PAPERS and level == 1:
+                        self.put_back(login, kept)
+                        found = self.press(browser, href)
+                        self.assertEqual((200, []), (found[1], found[3]), route)
+                        self.assertNotIn('Your Navs Are Corrupted', found[2], route)
+                    continue
                 if kind(href) in opened or not follows(href):
                     continue
                 self.put_back(login, kept)
@@ -291,7 +305,7 @@ class DebugOutputHttpTests(unittest.TestCase):
                 if found[1] == 200 and not popup and found[0].split('?')[0] != 'badnav.php':
                     queue.append((found[0], found[2], self.stored(login), route + [href], level + 1))
                 elif popup and found[1] == 200:
-                    # A window: its own links are pressed from it (the main page's navigation is untouched).
+                    # A paper: its own links are pressed from it (the page the player left keeps its navigation).
                     queue.append((found[0], found[2], self.stored(login), route + [href], level + 1))
         return opened
 
@@ -408,6 +422,12 @@ class DebugOutputHttpTests(unittest.TestCase):
                 self.query("DELETE FROM settings WHERE setting='forestchance'")
             self.query("UPDATE accounts SET badguy='', specialinc='' WHERE acctid=?", [self.accounts[PLAYER]])
 
+    def forms(self, body):
+        """The page's forms: (address, fields)."""
+        found = Forms()
+        found.feed(body)
+        return found.forms
+
     def form(self, body, action, without=()):
         """The page's one form posting to `action` (none of whose fields is named in `without`): its fields."""
         forms = Forms()
@@ -464,10 +484,11 @@ class DebugOutputHttpTests(unittest.TestCase):
 
     def test_the_preferences_line_shows_a_posted_value_as_text(self):
         """Maintenance task 22d: the debug line prefs.php writes for each changed preference shows the posted value as text.
-        A player with only the flag opens Preferences by the village's link and saves its form with a time format that
-        holds "<i>" and a color code: the page answers 200 with nothing in the PHP error log, and the line reads "Setting
-        timeformat to &lt;i&gt;&#0096;@[m/d h:ia]", each character as typed. At a7f5775 the value was written into the
-        page as markup, an italic left open, and the code stayed in the line as its two characters."""
+        A player with only the flag opens Preferences by the village's link and saves its Talk with a time format that
+        holds "<i>" and a color code: the page the save goes back to (maintenance task 73) answers 200 with nothing in the PHP
+        error log, and the line reads "Setting timeformat to &lt;i&gt;&#0096;@[m/d h:ia]", each character as typed, and there is one
+        for that preference alone. At a7f5775 the value was written into the page as markup, an italic left open, and the code
+        stayed in the line as its two characters."""
         acctid = self.accounts[PLAYER]
         prefs = self.query('SELECT prefs FROM accounts WHERE acctid=?', [acctid])[0]['prefs']
         try:
@@ -475,13 +496,15 @@ class DebugOutputHttpTests(unittest.TestCase):
             href = next(h for h, _ in offered(village) if kind(h) == 'prefs.php?')
             path, status, body, errors = self.press(browser, href)
             self.assertEqual((200, []), (status, errors))
-            fields = self.form(body, 'prefs.php?op=save')
-            self.assertIn('timeformat', fields)
-            path, status, body, errors = self.press_form(browser, 'prefs.php?op=save', {**fields, 'timeformat': '<i>`@[m/d h:ia]'})
+            talk = next(dict(fields) for action, fields in self.forms(body) if action == 'prefs.php?op=save#rz-prefs-said' and ('part', 'talk') in fields)
+            self.assertIn('timeformat', talk)
+            path, status, body, errors = self.press_form(browser, 'prefs.php?op=save', {**talk, 'timestamp': '2', 'timeoffset': '0', 'nojump': '0'})
+            path, status, body, errors = self.press_form(browser, 'prefs.php?op=save', {**talk, 'action_token': next(dict(fields)['action_token'] for action, fields in self.forms(body) if ('part', 'talk') in fields),
+                                                                                       'timestamp': '2', 'timeformat': '<i>`@[m/d h:ia]'})
             self.assertEqual((200, []), (status, errors), text(body)[:300])
-            self.assertIn('Settings Saved', text(body))
+            self.assertIn('How you see talk is saved.', text(body))
             lines = re.findall(r"<div class='debug'>(.*?)</div>", body, re.S)
-            self.assertIn('Setting timeformat to &lt;i&gt;&#0096;@[m/d h:ia]', lines)
+            self.assertEqual(['Setting timeformat to &lt;i&gt;&#0096;@[m/d h:ia]'], [line for line in lines if line.startswith('Setting ')])
             self.assertNotIn('<i>`@[m/d', body)
             self.assertNoCode(body, 'prefs.php?op=save')
         finally:

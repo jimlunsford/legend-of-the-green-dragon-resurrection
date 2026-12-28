@@ -15,6 +15,14 @@ final class EntryGuardTest extends TestCase
 {
     public const string GUARD = "if (!\\defined('RESURRECTION_ENTRY') && \\PHP_SAPI !== 'cli') { \\http_response_code(404); exit; }";
     public const string DEFINE = "define('RESURRECTION_ENTRY', true);";
+    /** home.php's: index.php, which has defined the constant, runs it at the game's folder (Maintenance task 88). */
+    public const string HOME = "if (!defined('RESURRECTION_ENTRY')) define('RESURRECTION_ENTRY', true);";
+
+    /** The first statement an entry point must have: home.php's its own, every other one's the plain one. */
+    public static function define(string $file): string
+    {
+        return $file === 'home.php' ? self::HOME : self::DEFINE;
+    }
 
     public function testEveryInternalFileChecksTheConstantFirst(): void
     {
@@ -39,10 +47,12 @@ final class EntryGuardTest extends TestCase
             if (!(preg_match('#\A[^/]+\.php\z#', $file) || preg_match('#\Ascripts/[^/]+\.php\z#', $file))
                 || in_array($file, ['common.php', 'battle.php', 'dbconnect.php', 'resurrection-setup.php', 'resurrection-setup-failures.php'], true)) continue;
             $entries[] = $file;
-            if ($this->firstStatement($root . '/' . $file) !== self::DEFINE) $wrong[] = $file;
+            if ($this->firstStatement($root . '/' . $file) !== self::define($file)) $wrong[] = $file;
         }
         self::assertSame([], $wrong);
         self::assertContains('village.php', $entries);
+        self::assertContains('home.php', $entries);
+        self::assertContains('index.php', $entries);
         self::assertContains('installer.php', $entries);
         self::assertContains('cron.php', $entries);
         // Phase 6 task 5a: web maintenance's entry point.

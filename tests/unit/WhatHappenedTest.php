@@ -100,7 +100,8 @@ final class WhatHappenedTest extends TestCase
         self::assertSame('Say who the letter is for.', $all['NoRecipient']);
         self::assertSame('Too many players match that name. Type more of it.', $all['TooManyMatches']);
         self::assertSame('Something about this letter changed while you were writing. Nothing was sent. Copy your words and write it again.', $all['Changed']);
-        $other = array_diff_key($all, array_flip(['MailboxFull', 'Expired', 'NoRecipient', 'TooManyMatches', 'Changed']));
+        self::assertSame(['Your letter is %s letters too long. Shorten it and send it again. Nothing was sent.', '0'], $all['TooLong']);
+        $other = array_diff_key($all, array_flip(['MailboxFull', 'TooLong', 'Expired', 'NoRecipient', 'TooManyMatches', 'Changed']));
         self::assertNotSame([], $other);
         foreach ($other as $name => $sentence) { self::assertStringEndsWith(' Nothing was sent.', $sentence, $name); }
         self::assertCount(count($all), array_unique(array_map('serialize', $all)));

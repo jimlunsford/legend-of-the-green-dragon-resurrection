@@ -38,7 +38,6 @@ MARKED = "Your password isn't changed yet. Fix what's marked below."
 SHORT, LONG = 'Too short. Use at least 12 characters. A short sentence works.', 'Too long. Use a shorter one.'
 DIFFERS = "This isn't the same as the one above."
 TOO_OLD = 'That form is too old to use. Nothing was sent.'
-PETITION = ' target="_blank" rel="noopener" data-rz-popup="550x300" data-rz-popup-media="desktop"'
 VILLAGE_NAV = 'a:1:{s:11:"village.php";b:1;}'
 
 
@@ -165,13 +164,14 @@ class AccountPagesHttpTests(unittest.TestCase):
         link, label = ('badnav.php', 'Back to the Game') if signed_in else ('home.php', 'Home')
         ways = re.findall(r'<a class="rz-wayout" href="([^"]+)"[^>]*aria-label="([^"]*)">.*?<span class="rz-wayout-label">([^<]*)</span></a>', page)
         self.assertEqual(1, len(ways), page[:1500])
-        self.assertRegex(ways[0][0], r'\A' + re.escape(link) + r'\?c=[0-9-]+\Z')
+        # A visitor's addresses have no counter (maintenance task 88).
+        self.assertRegex(ways[0][0], r'\A' + re.escape(link) + (r'\?c=[0-9-]+\Z' if signed_in else r'\Z'))
         self.assertEqual((label, label), ways[0][1:])
         self.assertNotIn('id="rz-nav"', body)
         self.assertNotIn('rz-account-title', body)
         return body
 
-    def assertSmall(self, answer, status, sentence, button):
+    def assertSmall(self, answer, status, sentence, button, signed_in=False):
         """The small page: its title, its sentence and one wide button, and no other way."""
         code, headers, body = answer
         self.assertPage(code, headers, body, status)
@@ -182,7 +182,7 @@ class AccountPagesHttpTests(unittest.TestCase):
         name, address = button
         found = re.findall(r'<a href="([^"]+)"[^>]*class="button[^"]*"[^>]*>([^<]*)</a>', page)
         self.assertEqual(1, len(found), page)
-        self.assertRegex(found[0][0], r'\A' + re.escape(escaped(address)) + r'(?:\?|&amp;)c=[0-9-]+\Z')
+        self.assertRegex(found[0][0], r'\A' + re.escape(escaped(address)) + (r'(?:\?|&amp;)c=[0-9-]+\Z' if signed_in else r'\Z'))
         self.assertEqual(name, found[0][1])
         self.assertNotIn('rz-wayout', body)
         self.assertNotIn('id="rz-nav"', body)
@@ -220,14 +220,14 @@ class AccountPagesHttpTests(unittest.TestCase):
         self.assertIn('<label for="rz-forgot-who">Character name or email address</label><input type="text" name="who" id="rz-forgot-who" '
                       'maxlength="128" autocomplete="username" required>', page)
         self.assertForm(page, 'account.php?op=forgot', 'Email Me a Link')
-        self.assertIn('<a href="petition.php"' + PETITION + '>Ask the staff</a>', page)
+        self.assertIn('<a href="petition.php">Ask the staff</a>', page)
         answer = client.request('account.php?op=forgot', {'csrf_token': CSRF.search(page).group(1), 'who': 'Nobody by that name'})
         page = self.assertShows(answer, 'Check Your Mail', signed_in, [ANSWER])
         self.assertNotIn('<form', main(page))
         self.assertNotIn('class="' + BUTTON, page)
         self.setting('account_mail', '0')
         page = self.assertShows(client.request('account.php?op=forgot'), 'Forgot Your Password?', signed_in, [OFF])
-        self.assertButton(page, 'petition.php', 'Petition for Help', PETITION)
+        self.assertButton(page, 'petition.php', 'Petition for Help')
         self.assertNotIn('<form', main(page))
         self.on()
 
@@ -372,7 +372,7 @@ class AccountPagesHttpTests(unittest.TestCase):
                 cases = ['account.php?op=open&t=' + 'A' * 43, 'account.php?op=open&t=abc', 'account.php?op=open&t=' + used,
                          'account.php?op=open&t=' + gone, 'account.php', 'account.php?op=nothing', 'account.php?op=reset',
                          'account.php?op=confirm', 'account.php?op=resend']
-                pages = {path: settled(self.assertSmall(client.request(path), 400, EXPIRED, way)) for path in cases}
+                pages = {path: settled(self.assertSmall(client.request(path), 400, EXPIRED, way, signed_in)) for path in cases}
                 self.assertEqual(1, len(set(pages.values())), {path: text(body)[:300] for path, body in pages.items()})
 
     def test_the_way_back_leads_to_the_page_left_and_adds_nowhere_to_go(self):
@@ -554,7 +554,7 @@ class AccountPagesHttpTests(unittest.TestCase):
                 answer = client.request('account.php?op=' + op, {**data, 'csrf_token': '0' * 64})
                 self.assertEqual(before, state(), 'nothing is done, counted or saved')
                 self.assertEqual(['no-store'], answer[1].get_all('Cache-Control'))
-                page = self.assertSmall(answer, 403, TOO_OLD, ('Try Again', 'account.php?op=' + op))
+                page = self.assertSmall(answer, 403, TOO_OLD, ('Try Again', 'account.php?op=' + op), signed_in=True)
                 for value in data.values():
                     self.assertNotIn(value, main(page))
                 self.assertEqual(200, client.request('account.php?op=' + op)[0], 'Try Again goes to the form')

@@ -114,7 +114,11 @@ supported bundled scope:
   `testCitiesTravelAllowanceTruancyTheNewDayAndTheOtherHooks`. The master's truant penalty is not taken from a character
   with no home city the game can reach (Jim's decision 4); `testCitiesMasterTruancyTakesNothingFromACharacterWithNoReachableHome`.
 - **The FAQ.** 1.0's text without answer 4's c) and question 6, re-lettered and renumbered (Jim's decision of
-  2026-12-20): `testCitiesFaqDropsOnlyTheLinesForSurfacesThisGameLacks` and the HTTP test above.
+  2026-12-20): `testCitiesFaqDropsOnlyTheLinesForSurfacesThisGameLacks` and the HTTP test above. A page of the game, in its
+  frame, since maintenance task 70 (a window until then): `test_papers_http.py::test_every_paper_is_in_the_games_frame`.
+  Since maintenance task 72 it is "Travel and the Other Villages", a topic of the help that `faq-toc` gives back rather than
+  prints; its questions open on the page without their numbers, and "Or press Travel on the village's map." names the map:
+  `test_help_and_about_http.py::test_every_string_of_the_old_help_is_there_in_order`.
 - **The uninstall.** Everyone not in the inn goes to the capital, with bound values, the signed-in staff member too;
   the uninstall question names the step and its count: `testCitiesUninstallMovesEveryoneButTheInnToTheCapital`.
 - Since maintenance task 44 its travel page and a refusal to set out show the travel scene (and, until maintenance task
@@ -186,7 +190,9 @@ and installed off by default, and certified in the supported bundled scope:
 - **What the kept page and the allowed links tell** (maintenance task 69). On each page and press, those of a player who
   follows or blocks somebody are those of one who does not, less tokens, counters and times; on Following the random words
   its names lead by follow what it lists, and name nobody:
-  `test_criersboard_http.py::test_the_kept_page_and_links_tell_nobody_whom_a_player_follows_or_blocks`.
+  `test_criersboard_http.py::test_the_kept_page_and_links_tell_nobody_whom_a_player_follows_or_blocks`. Since maintenance task
+  70 "Back to the Game" opens a page with a private part again by its own address, once, and the copy, the links and the
+  return page still tell nothing: `test_papers_http.py::test_nothing_tells_staff_whom_a_player_follows_or_blocks`.
 - **Block** (maintenance task 41). At once, at most 500, the follows both ways gone with it, nobody told:
   `testBlockAndUnblockAreAtOnceTakeTheFollowsAndEachRefusalChangesNothing`. Every query a player's page makes leaves out
   the other player, each way: `testABlockHidesEachPlayerFromTheOtherInEveryQuery`. What a blocked player gets is word for

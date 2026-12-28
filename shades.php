@@ -53,8 +53,8 @@ if ($talks) {
 // The mute module blocks players from speaking until they read the FAQs, and if they first try to speak when dead there is
 // no way for them to unmute themselves without this link: the help's is on the page, under the talk, with Log Out.
 rawoutput(resurrection_dead_quiet(array(
-	array("petition.php?op=faq", "?", "??F.A.Q. (Frequently Asked Questions)", "New Player Help", true),
-	array("login.php?op=logout", "", "Log out", "Log Out", false),
+	array("petition.php?op=faq", "?", "??F.A.Q. (Frequently Asked Questions)", "New Player Help"),
+	array("login.php?op=logout", "", "Log out", "Log Out"),
 )));
 
 tlschema("nav");
