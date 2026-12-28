@@ -42,10 +42,12 @@ function resurrection_invitation_address(string $page, ?string $login): string {
 	return $login === null ? $page : $page . '?r=' . rawurlencode($login);
 }
 
-/** The first lines of home and of the invitation. */
+/** The first lines of home and of the invitation, and what a search engine reads of home (lib/public_pages.php). */
+const RESURRECTION_FIRST_LINES = "A free fantasy game you play in your browser. Fight in the forest, train under the masters, and get strong enough to slay the Green Dragon.";
+
+/** Those lines, as the two pages show them. */
 function resurrection_getting_in_lead(): string {
-	return resurrection_getting_in_part('lead', array('text' => resurrection_getting_in_text(translate_inline(
-		"A free fantasy game you play in your browser. Fight in the forest, train under the masters, and get strong enough to slay the Green Dragon."))));
+	return resurrection_getting_in_part('lead', array('text' => resurrection_getting_in_text(translate_inline(RESURRECTION_FIRST_LINES))));
 }
 
 /** The wide gold Create a Character link. */

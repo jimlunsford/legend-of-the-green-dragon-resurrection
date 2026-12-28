@@ -2614,3 +2614,25 @@ short sentence works.", "The same again", "The language of the game", "Leave out
 December.", "Show long forms in tabs", "Long forms show in tabs", "Long forms show whole", the line on what each part saved, the reason of
 each refusal, and the question's words. The sentences of the address's answers and what its part says were in the code before, and go
 through the translator since this task.
+
+### Maintenance task 88: what search engines get
+
+What a visitor's page is called, where it leads, and what it says to a search engine and to whoever shows a shared link
+(`docs/history/maintenance/MAINT88-20261228.md`). What a visitor sees on each page, signing in and up, sessions, `robots.txt` and the
+server rules are unchanged but for what the table says. A signed-in player's page, the staff's, a window's and the operator's are
+the same, byte for byte. The version stays `1.2.0-dev`. No setting, table, hook, upgrade step or module.
+
+A host with a translation of its own has the pages' descriptions and the picture's words to translate, in `publicpages`; home's
+description is its first lines, looked up in `home`, and so is the game's name, which every visitor's tab has now. In `home` the
+menu's "Its Settings" is new, and "Game Setup Info" is gone.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A visitor's links | Each link of the menu ended with a counter and the time, `c=1-093015` | The same, the way out beside the title too | None has it; a signed-in player's have it as before | A search engine found every page at a new address each second, and never came to the end | `test_public_pages_http.py`, `NavigationTest` |
+| The game's folder, and `index.php` | Sent the visitor on to `home.php` | The same | The home page itself; for any other address a server hands to `index.php`, the redirect | The front address had no page | `test_public_pages_http.py`, `test_anonymous_sessions_http.py` |
+| A visitor's tab | The page's title | The same, and on home "Legend of the Green Dragon: Resurrection" | "Daily News \| Legend of the Green Dragon: Resurrection", the page's own first; home's as it was | A search result did not name the game | `test_public_pages_http.py`, `GettingInTest` |
+| The head of a public page | Nothing for a search engine | The same | A description, the page's one address, and what a shared link shows: the title, the description and a picture | The same | `test_public_pages_http.py` |
+| The head of any other visitor's page | Nothing | The same | It asks not to be listed (`noindex`) | An older day's news and a refused form are no way into the game | `test_public_pages_http.py` |
+| An invitation (`referral.php`) | Nothing | The same | The front's description and address, its own title, "Yeoman Rowan Invites You", and its own address for whoever shares it | A friend sees who asked | `test_public_pages_http.py` |
+| The sitemap | None | `home.php`, `about.php` and `list.php` | The public pages, the front as the folder itself, signing up only while characters can be made | Every page on it says itself that it is one | `test_public_pages_http.py`, `test_anonymous_sessions_http.py` |
+| Home's menu | "Game Setup Info" | The same | "Its Settings" | The page's name since maintenance task 72 | `GettingInTest`, `test_public_pages_http.py` |

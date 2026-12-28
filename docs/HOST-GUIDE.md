@@ -151,7 +151,9 @@ site; then that sub-folder is the game's folder.
 
 - `/robots.txt` and `/sitemap.xml`: the game serves these through `robots.php` and `sitemap.php` with the rules below.
   Crawling is allowed. With a valid Game address (section 6), robots.txt names the full sitemap address and the
-  sitemap lists the public pages there. Otherwise robots.txt omits that line and the sitemap answers 404.
+  sitemap lists the public pages there: the game's folder itself, signing up (only while **Allow new sign-ups** is
+  on), today's news, who is online, the four pages of About, and four pages of the help. Otherwise robots.txt omits
+  that line and the sitemap answers 404.
 - `*.php`: the pages in the game's folder (each one starts by marking itself as a page)
 - `assets/`: the style sheets, scripts, fonts and art
 - `images/`: the few 1.1.2 images still used
@@ -399,7 +401,11 @@ changes. The modules' settings are under **Module settings** in This page, close
   (`setup.php` over HTTPS: the right one, as PHP saw it; `scripts/install.php`: `http://localhost/`), so check it. The
   game puts it in its mail and in the web maintenance address, so it must be `https://`. A save refuses an address the
   game cannot build links from: it must be the whole address, starting with `https://` or `http://`, with a host name
-  or address and no query.
+  or address and no query. Since 1.2.0 it is also what search engines and shared links are told. Each public page gives
+  its one address there, and a link to the game that somebody shares shows its name, a sentence and a picture. With no
+  valid Game address the pages say neither an address nor a picture. `http://localhost/` is a valid one, so correct it
+  before you open the game: it would send search engines there. Pages that are not on the sitemap's list, an older day's
+  news for example, ask search engines not to list them.
 - **Sender address for game mail** (`gameadminemail`, under Server and mail): a real address you read. It is the
   sender of the game's mail and receives petition notices when **Mail each new petition to the sender address**
   (`emailpetitions`) is on.
@@ -626,7 +632,8 @@ New versions can change the database. Upgrades go one release at a time. Read th
    version (`?v=` and part of the file's hash) that changes when the file changes. So the server may let browsers
    cache `assets/ui/` and `assets/fonts/` for a long time. Since 1.2.0 the scenes, portraits, icons,
    the small pictures of the village's map and Crazy Audrey's baskets carry a version too, so it may let browsers cache
-   `assets/scenes/`, `assets/places/`, `assets/portraits/`, `assets/icons/` and `assets/events/` for a long time.
+   `assets/scenes/`, `assets/places/`, `assets/portraits/`, `assets/icons/` and `assets/events/` for a long time. So does
+   the picture of a shared link, `assets/brand/social-preview.png`.
    The other pictures carry none: let browsers check them again (the server's default), or keep their cache short.
    The scenes are drawings of 51 to 124 KB that shrink to about a third when the server compresses them, so compress
    `image/svg+xml` if the server doesn't already. The portraits are up to 38 KB each, and a page can show a couple of

@@ -666,9 +666,20 @@ function unblocknavcat($cat){
 	$blockednavs["blockcat"][$cat] = false;
 }
 
-function appendcount($link) {
+/**
+ * The counter a signed-in player's links carry ("c=12-093015"), so that no two pages' links are the same address: a page the
+ * browser kept is never shown for a new one, and an old link is told from a new one. A visitor's links carry none: there is
+ * nothing to tell apart, and a search engine finds each page at one address (Maintenance task 88).
+ */
+function resurrection_link_counter(): string {
 	global $session;
-	return appendlink($link, "c=" . $session['counter'] . "-" . date("His"));
+	return empty($session['loggedin']) ? "" : "c=" . $session['counter'] . "-" . date("His");
+}
+
+/** A link with the counter, for a visitor as it is. */
+function appendcount($link) {
+	$counter = resurrection_link_counter();
+	return $counter === "" ? $link : appendlink($link, $counter);
 }
 
 function appendlink($link, $new)
@@ -1236,14 +1247,9 @@ function private_addnav($text,$link=false,$priv=false,$pop=false,$popsize="500x3
 		$thisnav .= $text;
 	}else{
 		if ($text!=""){
-			$extra="";
-			if (strpos($link,"?")){
-				$extra="&c={$session['counter']}";
-			}else{
-				$extra="?c={$session['counter']}";
-			}
-
-			$extra.="-".date("His");
+			// None on a visitor's page (Maintenance task 88).
+			$extra=resurrection_link_counter();
+			if ($extra!="") $extra=(strpos($link,"?")?"&":"?").$extra;
 			// The template's navitem part shows the hotkey as a key badge before a plain label (Phase 5 task 6): no
 			// "(X) " prefix and no `H marking in the label. The key is decided below exactly as 1.1.2 decides it, on the
 			// same text. 1.1.2's marking, for a skin without {key}, went with the skins (Phase 5 task 15).

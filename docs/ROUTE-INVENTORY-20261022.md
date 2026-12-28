@@ -116,8 +116,8 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 | `hof.php?op=kills\|money\|gems\|charm\|tough\|resurrects\|days&subop=most\|least` | player | no | READ-ONLY | Same; the order and comparison come from the fixed `subop`. |
 | `home.php` | anonymous | no | READ-ONLY | The online count is cached from server values. Until Phase 5 task 15 a skin choice (POST + CSRF) set the visitor's own `template` cookie; the chooser is removed and a posted `template` field is ignored (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). |
 | `home.php?op=timeout` | anonymous | no | READ-ONLY | The timeout notice. |
-| `index.php` | anyone | no | READ-ONLY | Redirects to `home.php` with the same query. |
-| `index.php?op=timeout` | anyone | no | READ-ONLY | Same. |
+| `index.php` | anyone | no | READ-ONLY | Home itself, at the game's folder and at `index.php`: it runs `home.php` (maintenance task 88, `MAINT88-20261228.md`; `test_public_pages_http.py::test_the_front_is_home_with_its_hooks_and_what_it_saves`). For any other address a server hands to it, it redirects to `home.php` with the same query. |
+| `index.php?op=timeout` | anyone | no | READ-ONLY | Same: the timeout notice. |
 | `inn.php` | player | commentary, events | CLOSED | `INN-ECONOMY-AUTHORITY-20261015.md`; commentary through the shared helper; `test_inn_room_and_dragon_flee_authority_http`. |
 | `inn.php?op=bartender` | player | gold, gems, specialty | CLOSED | `INN-ECONOMY-AUTHORITY-20261015.md`; `test_inn_bartender_bribe_and_specialty_authority_http`. |
 | `inn.php?op=room\|fleedragon` | player | gold, logout, Dragon flee | CLOSED | `INN-ECONOMY-AUTHORITY-20261015.md`; `test_inn_room_and_dragon_flee_authority_http`. Since maintenance task 87 a night paid for at the lodge is a third way to pay (`pay=3`, only while The Lodge's Book is on): `test_lodge_shop_http.py`. |
@@ -167,7 +167,7 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 | `runmodule.php` | player | dispatch | CLOSED | Active install and dependency checks (`CRS`, runmodule row); `test_dispatcher_enforces_module_state`. Module routes are below. |
 | `setup.php` | anyone with file access to the site (the token file) and, for an upgrade, an `SU_MEGAUSER` login and password | a fresh install (the configuration file, the database), an upgrade, and web maintenance on the install's last screen | CLOSED | Answers only while the game is not installed (no configuration file, or one whose database is empty) or its database is behind; every other state is the empty 404 with no cookie. Every change is a POST with CSRF in its own session (`rzsetup`), after the token file `resurrection-setup.php` (guard line, 60 minutes, single use, `hash_equals()`, 10 failures in 15 minutes) and HTTPS (plain HTTP only from this machine; `X-Forwarded-Proto` only with the file's third line). The install and upgrade are the services the commands run (`PHASE6-TASK5B-SETUP-PAGE-20261106.md`); `tests/tooling/test_web_ops_http.py`. |
 | `shades.php` | player (dead) | commentary | CLOSED | Commentary through the shared helper. |
-| `sitemap.php` | anyone | no | READ-ONLY | `/sitemap.xml` lists public pages at the Game address or answers an empty 404 without one. `MAINT25-20261219.md`, `test_anonymous_sessions_http.py::test_robots_and_sitemap_read_only_the_game_address`. |
+| `sitemap.php` | anyone | no | READ-ONLY | `/sitemap.xml` lists the public pages (`lib/public_pages.php`, maintenance task 88) at the Game address or answers an empty 404 without one. `MAINT25-20261219.md`, `test_anonymous_sessions_http.py::test_robots_and_sitemap_read_only_the_game_address`. |
 | `stables.php` | player | no | READ-ONLY | Listing bound (`STABLES-AUTHORITY-20261016.md`). |
 | `stables.php?op=examine\|buymount\|confirmbuy\|feed\|sellmount\|confirmsell` | player | gold, gems, mount | CLOSED | `STABLES-AUTHORITY-20261016.md`; `test_stables_buy_feed_and_sell_authority_http`. |
 | `stats.php` | admin SU_EDIT_CONFIG | no | READ-ONLY | No query takes request input. Maintenance task 17 (`MAINT17-20261203.md`): the three views (`op=referers`, `op=graph`, the totals at `stats.php` and `op=stats`) are a filter on the page; the referers' players are read with the referrer's id bound; `test_records_admin_http.py`. |
@@ -676,3 +676,10 @@ and 0 OPEN entries, 195 in all.
 
 Maintenance task 71 (`MAINT71-20261227.md`) adds one row: `petition.php?op=sent` (READ-ONLY), the page a sent petition answers
 with. There are now 116 CLOSED, 3 DISABLED, 77 READ-ONLY and 0 OPEN entries, 196 in all.
+
+## The front address and the sitemap, 2026-12-28
+
+Maintenance task 88 (`MAINT88-20261228.md`) adds no entry. `index.php` answers with the home page itself for its own two
+addresses, the game's folder and `index.php`, and starts no session home does not start; the sitemap reads `allowcreation`
+beside `serverurl`, and still starts none. There are 116 CLOSED, 3 DISABLED, 77 READ-ONLY and 0 OPEN entries, 196 in all, as
+before.

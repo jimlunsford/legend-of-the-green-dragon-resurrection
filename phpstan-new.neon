@@ -23,6 +23,7 @@ parameters:
         - lib/village_map.php
         - lib/news_line.php
         - lib/help_view.php
+        - lib/public_pages.php
         - lib/player_row.php
         - lib/shop_view.php
         - lib/lodge_view.php

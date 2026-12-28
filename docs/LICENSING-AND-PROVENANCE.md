@@ -397,3 +397,13 @@ Phase 5 task 15 (`PHASE5-TASK15-REMOVE-SKINS-20261105.md`). An engineering recor
 | Assets and content | The lodge's scene, `assets/scenes/lodge.svg`, and what J. C. Petersen says of a purchase, Jim's own, as his brief gave it; no new art. The fourteen color marks it offers are the barman's (1.1.2's, `RESURRECTION_INN_COLORS`) |
 | Modifications | None: the first version |
 | Open question | None for this file |
+
+## 2026-12-28: the picture of a shared link (maintenance task 88)
+
+`MAINT88-20261228.md`. An engineering record, not a legal ruling.
+
+- **What.** `assets/brand/social-preview.png`, 1280 x 640, which a shared link to the game shows. `docs/images/social-preview.png`
+  is GitHub's and stays as it is.
+- **Source.** Jim Lunsford's own art, supplied and approved by him for this task.
+- **Files.** Committed byte for byte as supplied, with its SHA-256 checksum in `assets/README.md` and `tests/tooling/test_art.py`.
+- **License.** Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0, under `assets/LICENSE`, as the rest of `assets/brand/`.

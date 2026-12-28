@@ -284,7 +284,9 @@ own box.
 
 **Home** (approved by Jim on 2026-12-22, maintenance task 49). The heading is "Welcome to Resurrection" (before: the tab
 and the heading were both "Legend of the Green Dragon"); the tab is "Legend of the Green Dragon: Resurrection", named
-apart from the heading by `resurrection_tab_title()`, on this page only. Under the picture, in this order:
+apart from the heading by `resurrection_tab_title()`, on this page only. Every other page a visitor sees has its own title
+and then the game's name in the tab, "Daily News | Legend of the Green Dragon: Resurrection" (maintenance task 88; before:
+its own alone). The page is the game's front address too: the folder itself, and `index.php`. Under the picture, in this order:
 
 - **The first lines** (`.rz-lead`, `--size-body`, `--size-body-phone` on a phone), shared with the invitation: "A free
   fantasy game you play in your browser. Fight in the forest, train under the masters, and get strong enough to slay the
@@ -308,7 +310,13 @@ apart from the heading by `resurrection_tab_title()`, on this page only. Under t
 - **Right Now in** the village: the village's time, "Until next day" without seconds and the newest player with their
   portrait, the value 18px bold over what it is (`--muted`, 14px); two columns at 600 and below, an odd last one across.
   Each by its setting; with none, no section (before: three colored sentences above the form).
-- **The menu**: "New Here?" (before: "New to LoGD?") and "About Resurrection" (before: "About LoGD").
+- **The menu**: "New Here?" (before: "New to LoGD?") and "About Resurrection" (before: "About LoGD"), and "Its Settings",
+  as the page names itself (maintenance task 88; before: "Game Setup Info").
+
+**A shared link** (maintenance task 88): a link to one of the public pages shows the page's title, its sentence and one picture,
+`assets/brand/social-preview.png` (1280 x 640, "The Green Dragon on her hoard."). The pages and their sentences are in
+`lib/public_pages.php`. An invitation's shows its own title, "Yeoman Rowan Invites You", with home's sentence. No page of the game
+draws the picture.
 
 **The invitation** (approved by Jim on 2026-12-22, maintenance task 49): `referral.php?r=` signed out. The title is
 "Yeoman Rowan Invites You", or "Welcome to Resurrection" when `r` names nobody or a locked player; no picture; the first

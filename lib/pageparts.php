@@ -6,6 +6,7 @@ require_once __DIR__ . '/../src/Ui/AssetUrl.php';
 require_once __DIR__ . '/../src/Ui/WayOut.php';
 require_once __DIR__ . '/what_happened.php';
 require_once __DIR__ . '/web_security.php';
+require_once __DIR__ . '/public_pages.php';
 /**
  * Library (supporting) functions for page output
  *		addnews ready
@@ -68,7 +69,11 @@ function page_header(){
 	$header = $template['header'];
 	// A page may name its tab apart from its heading (Maintenance task 49, resurrection_tab_title()).
 	$tab = $GLOBALS['resurrection_tab_title'] ?? null;
-	if (is_string($tab) && $tab !== "") {
+	// A visitor's page has the game's name after its own title, for a search result (Maintenance task 88).
+	if (resurrection_visitor_page()) {
+		$own = $GLOBALS['resurrection_visitor_title'] = trim(full_sanitize(is_string($tab) && $tab !== "" ? $tab : $title));
+		$header=str_replace("<title>{title}</title>","<title>".resurrection_head_text(resurrection_visitor_title($own))."</title>",$header);
+	} elseif (is_string($tab) && $tab !== "") {
 		$header=str_replace("<title>{title}</title>","<title>".htmlspecialchars(full_sanitize($tab),ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8")."</title>",$header);
 	}
 	$header=str_replace("{title}",htmlspecialchars($title,ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8"),$header);
@@ -79,7 +84,8 @@ function page_header(){
 
 /**
  * The browser tab's title for the page page_header() is about to make, where it is not the heading (Maintenance task 49:
- * home). Plain text, already translated; color codes are dropped. Every other page's two are one.
+ * home). Plain text, already translated; color codes are dropped. Every other page's two are one, but that a visitor's tab has
+ * the game's name after it (Maintenance task 88).
  */
 function resurrection_tab_title(string $title): void {
 	$GLOBALS['resurrection_tab_title'] = $title;
@@ -400,7 +406,8 @@ function page_footer($saveuser=true){
 	// {headscript}: the icons (Phase 6 task 17; 1.1.2 wrote one shortcut icon link here) and the page behaviors (Phase 6
 	// task 3). 1.1.2 could also write an inline script here (its $headscript, which nothing in the game set after the MoTD
 	// popup went in Phase 5 task 4); no page prints one now.
-	$header = str_replace("{headscript}",resurrection_icon_links().resurrection_behaviors_script(),$header);
+	// Between them, on a visitor's page, what a search engine reads (Maintenance task 88, lib/public_pages.php).
+	$header = str_replace("{headscript}",resurrection_icon_links().resurrection_visitor_head().resurrection_behaviors_script(),$header);
 
 	$script = "";
 

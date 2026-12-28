@@ -666,6 +666,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT73-20261228.md](history/maintenance/MAINT73-20261228.md): maintenance task 73, Preferences: each preference with its name,
   its part and what reads it, each answer of each part, where a typed password was looked for, the one count of letters, every line
   that moved or changed, the numbers of the first screen, and the tests (2026-12-28).
+- [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
+  before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
+  differently, the hops of signing in and out, and the tests (2026-12-28).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

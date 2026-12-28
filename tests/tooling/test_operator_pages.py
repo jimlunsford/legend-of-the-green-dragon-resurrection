@@ -343,7 +343,8 @@ class OperatorPageTests(unittest.TestCase):
             self.assertEqual([], wrong)
             self.assertEqual('', error_log.read_text())
             self.assertEqual([], [p.name for p in (tree / '.sessions').iterdir()])
-            answers = {'installer.php': 403, 'index.php': 302, 'cron.php': 404, 'runmodule.php': 400, 'webcron.php': 404}
+            # index.php is home itself since maintenance task 88, not installed as home is.
+            answers = {'installer.php': 403, 'cron.php': 404, 'runmodule.php': 400, 'webcron.php': 404}
             wrong = []
             for path in entries:
                 status, headers, body = self.get(port, path)

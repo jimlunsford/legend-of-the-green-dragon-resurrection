@@ -8540,8 +8540,8 @@ function MODULE_dohook($hook,$args) {
                 def place(*placed):
                     q('DELETE FROM bans');put([{k:v for k,v in ban.items() if v is not None} for ban in placed]);q("UPDATE bans SET lasthit='2001-01-01 00:00:00'")
                 def shown(call,status,location,matching,other=()):
-                    self.assertEqual((302,'index.php'),(status,location));self.assertEqual((302,'home.php?'),call('index.php')[:2])
-                    status,_,body=call('home.php?');self.assertEqual(200,status,body[:2000]);self.assertNotRegex(body,r'(?i)(fatal error|warning:|deprecated:|notice:)')
+                    self.assertEqual((302,'index.php'),(status,location))
+                    status,location,body=call('index.php');self.assertEqual((200,None),(status,location),body[:2000]);self.assertNotRegex(body,r'(?i)(fatal error|warning:|deprecated:|notice:)')
                     text=re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
                     self.assertIn('You fall under a ban currently in place on this website:',text);self.assertIn('If you wish, you may appeal your ban with the petition link.',text)
                     for ban in matching:
@@ -10573,7 +10573,7 @@ function MODULE_dohook($hook,$args) {
                 status,path,body=b.post(action,self._security_fields(prefs,action))
                 self.assertEqual(200,status,body[:1500]); self.assertIn('Delete My Character',body); self.assertEqual(d['whole'],d['records']())
                 status,path,body=b.post(action,{**self._security_fields(body,action),'confirmed':'1'})
-                self.assertEqual(['index.php','home.php?'],b.chain[:2],body[:1500]); self.assertEqual(200,status,body[:1500])
+                self.assertEqual(['index.php'],b.chain,body[:1500]); self.assertEqual(200,status,body[:1500])
                 self.assertEqual(d['treated'],d['records']())
             finally:
                 self.query("DELETE FROM settings WHERE setting='selfdelete'")
@@ -10879,7 +10879,7 @@ function MODULE_run() {
             _,_,home=visitor('home.php')
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',home).group(1)
             status,path,page=visitor.post('login.php',{'csrf_token':csrf,'name':'M5BannedPlayer','password':password})
-            self.assertEqual((200,['index.php','home.php?']),(status,visitor.chain),page[:1500])
+            self.assertEqual((200,['index.php']),(status,visitor.chain),page[:1500])
             shown=self._shown(page)
             self.assertIn('You fall under a ban currently in place on this website:',shown); self.assertIn(text,shown)
             self.assertIn("<span class='colLtRed'>square</span>",page); self.assertIn(': &lt;b&gt;bold&lt;/b&gt; &lt;img src=x&gt; &amp; &quot;quoted&quot;',page)
@@ -10905,7 +10905,7 @@ function MODULE_run() {
         self.assertEqual([{'value':welcome}],self.query(setting),'the fresh install stores it')
         def shown():
             status,path,page=self._browser().get('index.php')
-            self.assertEqual(200,status,page[:1500]); self.assertTrue(path.startswith('home.php'),path)
+            self.assertEqual((200,'index.php'),(status,path),page[:1500])
             return page
         page=shown()
         self.assertNotIn(welcome,self._shown(page)); self.assertNotIn('BETA',self._shown(page)); self.assertNotIn('rz-login-banner',page)
@@ -11200,7 +11200,7 @@ function MODULE_run() {
         # Phase 6 task 3 (S1): src/Http/SecurityHeaders.php sends X-Frame-Options, X-Content-Type-Options and
         # Referrer-Policy on every response, and the Content Security Policy as csp_mode says: enforced (the default),
         # report-only, or off. A signed-out game page, a signed-in one, a paper (the mail, a popup until maintenance task 70), a window (the translator's tool), an
-        # operator's page, the installer's 403 and index.php's redirect. (The not-installed, configuration and safe-frame pages are in test_operator_pages.py,
+        # operator's page, the installer's 403 and index.php's redirect (for an address it was not asked for; index.php itself is home since maintenance task 88). (The not-installed, configuration and safe-frame pages are in test_operator_pages.py,
         # which runs them without a database; the last hit's sandbox is in the user editor test.)
         player = self.query("SELECT acctid FROM accounts WHERE login='WebPlayer'")[0]['acctid']
         admin = self.query("SELECT acctid FROM accounts WHERE login='FixtureAdmin'")[0]['acctid']
@@ -11218,7 +11218,7 @@ function MODULE_run() {
                 self.query('UPDATE accounts SET lastnewday=? WHERE acctid IN (?,?)', [day, player, admin])
                 self._security_allow(player, 'village.php')
                 self._security_allow(admin, 'configuration.php')
-                pages = [('home.php', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-place'),
+                pages = [('home.php', None, 200, '<form'), ('index.php', None, 200, '<form'), ('', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-place'),
                          ('mail.php', cookies(players), 200, 'Write a Letter'), ('translatortool.php?u=village.php&t=Village', cookies(admins), 200, 'rz-popup'), ('configuration.php', cookies(admins), 200, 'csp_mode')]
                 for path, client, status, needle in pages:
                     code, headers, body = self._headers(self.port, path, client)
@@ -11233,7 +11233,7 @@ function MODULE_run() {
                                  '<link rel="apple-touch-icon" href="apple-touch-icon.png">']:
                         self.assertEqual(1, head.count(link), f'{mode} {path}: {link}')
                 # No settings before these answer: the policy is always enforced.
-                for path, status in [('installer.php', 403), ('index.php', 302)]:
+                for path, status in [('installer.php', 403), ('nowhere', 302)]:
                     code, headers, _ = self._headers(self.port, path)
                     self.assertEqual(status, code, path)
                     self.assertSecurityHeaders(headers, 'enforce', f'{mode} {path}')

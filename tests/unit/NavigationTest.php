@@ -361,6 +361,36 @@ final class NavigationTest extends TestCase
         self::assertSame($navs['column'], $this->render([], false, '<div>ad</div>')['column']);
     }
 
+    /** Maintenance task 88: a visitor's navs are the same rows with the same keys, and no address has the counter. */
+    public function testAVisitorsNavsAreTheSameWithNoCounterInAnyAddress(): void
+    {
+        $player = $this->render();
+        $visitor = $this->render(null, false, '', ['visitor' => true]);
+        $counter = '/(?:\?|&amp;|&|\\\\u0026)c=7-\d{6}/';
+        $bare = static function (mixed $value) use (&$bare, $counter): mixed {
+            if (is_string($value)) return preg_replace($counter, '', $value);
+            if (!is_array($value)) return $value;
+            $out = [];
+            foreach ($value as $key => $one) $out[$key] = $bare($one);
+            return $out;
+        };
+        self::assertStringContainsString('href="village.php"', $visitor['html']);
+        self::assertStringContainsString('href="inn.php?op=bartender"', $visitor['html']);
+        self::assertDoesNotMatchRegularExpression('/[?&;]c=/', (string)json_encode($visitor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        self::assertMatchesRegularExpression($counter, $player['html']);
+        foreach (['html', 'accesskeys', 'keys', 'script', 'column'] as $part) self::assertSame($bare($player[$part]), $visitor[$part], $part);
+        self::assertSame(array_values(array_unique($bare($player['allowednavs']))), $visitor['allowednavs']);
+        // appendcount(), whose links a page prints itself.
+        foreach ([[true, 'motd.php?refresh=1&c=7-T', 'list.php?c=7-T'], [false, 'motd.php?refresh=1', 'list.php']] as [$loggedin, $refresh, $list]) {
+            $code = 'function modulehook($n, $a = []) { return $a; } $session = ["loggedin" => ' . var_export($loggedin, true) . ', "counter" => 7]; require "lib/output.php";'
+                . ' echo json_encode([appendcount("motd.php?refresh=1"), appendcount("list.php")], JSON_UNESCAPED_SLASHES);';
+            exec('cd ' . escapeshellarg((string)realpath(self::ROOT)) . ' && ' . escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -r ' . escapeshellarg($code) . ' 2>&1', $out, $status);
+            self::assertSame(0, $status, implode("\n", $out));
+            self::assertSame([$refresh, $list], preg_replace('/-\d{6}\z/', '-T', json_decode((string)array_pop($out), true)));
+            $out = [];
+        }
+    }
+
     /**
      * Renders navs through tests/fixtures/nav-render.php from the tree's root.
      *

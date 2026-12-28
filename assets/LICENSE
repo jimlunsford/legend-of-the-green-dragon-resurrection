@@ -12,7 +12,8 @@ https://creativecommons.org/licenses/by-sa/4.0/ :
     assets/portraits/
     assets/icons/
     assets/events/      Crazy Audrey's six baskets
-    assets/brand/       the icon's source, the dragon eye
+    assets/brand/       the icon's source, the dragon eye, and the picture
+                        a shared link to the game shows
     favicon.ico, favicon.png, favicon.svg, apple-touch-icon.png
                         the icon, built from assets/brand/resurrection-eye.svg
 

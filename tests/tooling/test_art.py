@@ -25,6 +25,8 @@ SIZE_LIMIT = 16 * 1024
 SCENE_SIZE_LIMIT = 128 * 1024
 # So is a portrait (maintenance task 45).
 PORTRAIT_SIZE_LIMIT = 40 * 1024
+# The picture of a shared link (Jim's own, approved 2026-12-28; maintenance task 88).
+SOCIAL_PREVIEW = 'd500153e8c6d9cc2777bcfb1303244a5048a9d12d7ba442af174344d0648b95e'
 ICON_FILES = ('favicon.ico', 'favicon.png', 'favicon.svg', 'apple-touch-icon.png')
 
 # The five race portraits (batch 6, Jim, approved 2026-12-22; maintenance task 45), then batches 5 and 7 (the rest of
@@ -262,6 +264,16 @@ class ArtTests(unittest.TestCase):
         names = re.findall(r"'([a-z]+)'", re.search(r'public const array EVENTS = \[(.*?)\];', art).group(1))
         self.assertEqual(sorted(Path(name).stem for name in EVENTS), sorted(names))
         self.assertIn('public const int EVENT_SIZE = 72;', art)
+
+    def test_the_picture_of_a_shared_link(self):
+        """Maintenance task 88: Jim's own, the one supplied, 1280 by 640, with its sum; brand/ holds it and the icon's source."""
+        self.assertEqual(['resurrection-eye.svg', 'social-preview.png'], sorted(p.name for p in (ASSETS / 'brand').iterdir()))
+        data = (ASSETS / 'brand' / 'social-preview.png').read_bytes()
+        self.assertEqual(SOCIAL_PREVIEW, hashlib.sha256(data).hexdigest())
+        self.assertEqual((b'\x89PNG\r\n\x1a\n', 1280, 640), (data[:8], int.from_bytes(data[16:20]), int.from_bytes(data[20:24])))
+        self.assertIn(f'| `brand/social-preview.png` | `{SOCIAL_PREVIEW}` |', (ASSETS / 'README.md').read_text())
+        pages = (ROOT / 'lib' / 'public_pages.php').read_text()
+        self.assertIn("['file' => 'assets/brand/social-preview.png', 'width' => 1280, 'height' => 640,", pages)
 
     def test_every_icon_the_code_names_exists(self):
         # Phase 5 task 13: the names in Art::ICONS, and every label the panel and the phone header pass to

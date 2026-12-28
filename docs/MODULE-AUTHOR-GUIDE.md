@@ -138,6 +138,14 @@ Since maintenance task 86:
 - **No session for a visitor without its cookie.** 1.1.2 started a session for every request. Since maintenance task
   2 a request without the session cookie keeps nothing between pages unless something calls
   `resurrection_session_keep()` (section 5).
+- **No counter in a visitor's links.** 1.1.2 ended every link of the menu with `c=` and a number and the time, so that no
+  two pages had the same link. Since maintenance task 88 only a signed-in player's have it, and the links stored for them.
+  A visitor's are the address you gave `addnav()`, and `appendcount()` gives a visitor's link back as it is: never read
+  `c` from a request, and never expect it there.
+- **No redirect from the front address.** 1.1.2's `index.php` sent every visitor on to `home.php`. Since maintenance task
+  88 the game's folder and `index.php` answer with the home page itself. It runs as `home.php` there: `header-home`,
+  `index` and `footer-home` fire as before, `everyheader` and `everyfooter` say `home`, and `$SCRIPT_NAME` and
+  `$REQUEST_URI` are `home.php`'s. There is no `header-index` or `footer-index`.
 - **No PHP in a buff, and no `<word>` in its text.** 1.1.2 ran any buff field holding `<word>` as PHP code.
   Now `calculate_buff_fields()` reads such a field only through `\Resurrection\Game\Expression`, which knows the
   expressions the bundled game ships and nothing else. So a buff's text (its name, its messages and every other text
@@ -274,6 +282,10 @@ A signed-out page (one that allows anonymous visitors) shows a way out only when
 `resurrection_way_out()` and has no other link (maintenance task 49): the control then stands beside the title at every
 width and the page has no menu. With any other link, or without the call, a signed-out page is as it was. The words are
 never picked for you there, so name both.
+
+A signed-out page of yours tells search engines not to list it (`noindex`, maintenance task 88): only the game's own public
+pages are listed (`lib/public_pages.php`). Its tab has the game's name after your title, "The Lantern Shop | Legend of the Green
+Dragon: Resurrection". Your page needs no code for either, and a signed-in player's page has neither.
 
 ### What just happened
 

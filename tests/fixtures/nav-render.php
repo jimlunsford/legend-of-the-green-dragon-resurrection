@@ -21,13 +21,15 @@
  * does: "map" then prints what buildnavs() handed over.
  *
  * With "presses": [[link, scope, context], ...] (maintenance task 64) those links are presses (resurrection_nav_press()): the
- * session is a visitor's with nothing in it, and "actions" prints the tokens it then holds. With "navitem" the template's part
+ * session has nothing in it, and "actions" prints the tokens it then holds. With "navitem" the template's part
  * for a nav is that one, as a host's older template or the safe frame has it, and with "waypart" the part for the way out
  * beside the title (maintenance task 65).
+ *
+ * The navs are a signed-in player's, whose links carry the counter; with "visitor": true (maintenance task 88) a visitor's.
  */
 $input = json_decode((string)stream_get_contents(STDIN), true);
 
-$session = ['loggedin' => false, 'counter' => 7, 'allowednavs' => [], 'user' => ['superuser' => 0, 'location' => (string)($input['location'] ?? '')]];
+$session = ['loggedin' => !($input['visitor'] ?? false), 'counter' => 7, 'allowednavs' => [], 'user' => ['superuser' => 0, 'location' => (string)($input['location'] ?? '')]];
 $translations = $input['translations'] ?? [];
 $translator = (bool)($input['translator'] ?? false);
 

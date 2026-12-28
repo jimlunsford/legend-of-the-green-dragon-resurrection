@@ -42,6 +42,8 @@ import test_players_admin_http as players  # noqa: E402
 import test_staff_home_http as home  # noqa: E402
 import test_staff_shell_http as shell  # noqa: E402
 
+GAME = ' | Legend of the Green Dragon: Resurrection'  # after a visitor's title, in the tab
+
 WRITER, READER = 'HappenedWriter', 'HappenedReader'
 # The reader's name has colors: a sentence says it as plain text.
 READER_NAME, READER_PLAIN = '`#Page `^Maren <b>', 'Page Maren <b>'
@@ -190,7 +192,8 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
         said, headers, body = answer
         self.assertEqual(status, said, text(body)[:600])
         self.assertIn('no-store', headers['Cache-Control'])
-        self.assertIn(f'<title>{html.escape(title)}</title>', body)
+        # A visitor's tab has the game's name after the title (maintenance task 88).
+        self.assertIn(f'<title>{html.escape(title)}{"" if signed else GAME}</title>', body)
         self.assertIn('<body class="rz-page">', body)
         if paper:
             beside = re.search(r'<a class="rz-wayout" href="(\w+\.php)[^"]*"[^>]*>.*?<span class="rz-wayout-label">(.*?)</span></a>', body, re.S)
@@ -459,7 +462,7 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
             status, headers, body = browser.request('petition.php?op=submit', {**form, 'description': description})
             self.assertEqual(400, status, text(body)[:600])
             self.assertIn('no-store', headers['Cache-Control'])
-            self.assertIn('<title>Ask for Help</title>', body)
+            self.assertIn('<title>Ask for Help' + ('' if browser.cookies.get('PHPSESSID') else GAME) + '</title>', body)
             self.assertEqual([html.escape(sentence).replace('&#x27;', '&#039;')], re.findall(r'<div class="rz-refused" role="alert">(.*?)</div>', body, re.S))
             again = self.form(body, lambda target: target == 'petition.php?op=submit')[1]
             self.assertEqual(words, html.unescape(re.search(r'<textarea name="description"[^>]*>\n(.*?)</textarea>', body, re.S)[1]))
@@ -689,7 +692,7 @@ class WhatJustHappenedHttpTests(unittest.TestCase):
             self.assertEqual('0', str(self.row(writer)[0][0]['loggedin']))
         with self.subTest('signed out, the page is as it was'):
             body = Browser(self.port).request('login.php?op=logout')[2]
-            self.assertIn('<title>Log out</title>', body)
+            self.assertIn('<title>Log out' + GAME + '</title>', body)
             self.assertIn('<input class="button" type="submit" value="Log out"></form>', body)
             self.assertNotIn('rz-small', body)
 
