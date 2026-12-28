@@ -249,8 +249,9 @@ function resurrection_moderation_talk(string $area, int $page, ?array $refused):
             addnav('', $item['link']);
             $controls = "<input type='checkbox' name='comment[$id]' id='comment-$id' value='1' aria-label='" . resurrection_moderation_label((string)$row['name'], (string)$row['comment']) . "'"
                 . (in_array($id, $refused['ticked'] ?? [], true) ? ' checked' : '') . '>';
-            if ($bans) {
-                // The reason is the line as plain text, its colour codes taken out (maintenance task 15); the game's own has none.
+            // The game's own line is nobody's, so there is nobody to ban (maintenance task 77; until then "Ban" led to an empty form).
+            if ($bans && (int)$row['author'] !== 0) {
+                // The reason is the line as plain text, its colour codes taken out (maintenance task 15).
                 $ban = 'user.php?op=setupban&userid=' . (int)$row['author'] . '&reason=' . rawurlencode(trim((string)full_sanitize((string)$item['ban'])));
                 addnav('', $ban);
                 $label = (string)translate_inline('Ban');

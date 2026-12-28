@@ -618,10 +618,11 @@ final class BattleCommentaryRenderTest extends TestCase
                     self::assertNotNull($box);
                     self::assertSame($box->getAttribute('id'), $label->getAttribute('for'));
                     self::assertSame(['The game: The wind howls.', 'Farmboy RzModerator: Order in the square.'][$n], $box->getAttribute('aria-label'));
-                    self::assertSame('Ban', trim((string)$mod->querySelector('a.rz-comment-ban')?->textContent));
+                    // Nobody owns the game's own line, so there is nobody to ban beside it (maintenance task 77).
+                    self::assertSame([null, 'Ban'][$n], $mod->querySelector('a.rz-comment-ban')?->textContent);
                     self::assertMatchesRegularExpression('/\A[^(].+ Square\z/', (string)$item->querySelector('.rz-comment-head > .rz-comment-section')?->textContent);
                 }
-                self::assertStringEndsWith('&reason=', (string)$items[0]->querySelector('a.rz-comment-ban')?->getAttribute('href'));
+                self::assertStringNotContainsString('userid=0', (string)$document->saveHTML(), 'no link leads to a ban of nobody');
                 self::assertStringContainsString('&reason=Farmboy%20RzModerator%20says%2C%20%22Order%20in%20the%20square.%22', (string)$items[1]->querySelector('a.rz-comment-ban')?->getAttribute('href'));
                 self::assertNotNull($document->querySelector('.rz-content select[name="area"] optgroup[label="The Game"] > option[value="village"]'));
             });

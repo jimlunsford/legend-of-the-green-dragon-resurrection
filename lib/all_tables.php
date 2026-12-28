@@ -503,7 +503,7 @@ return array(
 		),
 	'bans'=>array(
 		'ipfilter'=>array(
-			'name'=>'ipfilter', 'type'=>'varchar(15)'
+			'name'=>'ipfilter', 'type'=>'varchar(40)'
 			),
 		'uniqueid'=>array(
 			'name'=>'uniqueid', 'type'=>'varchar(32)'

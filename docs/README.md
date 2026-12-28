@@ -675,6 +675,10 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT76-20261228.md](history/maintenance/MAINT76-20261228.md): maintenance task 76, moderation: what the parts gained, where each link and
   button of these pages is now, the places each flag is offered, what each press answers in each case, each address that answers
   differently, the pages' heights before and after, what a player's page loads, and the tests (2026-12-28).
+- [MAINT77-20261228.md](history/maintenance/MAINT77-20261228.md): maintenance task 77, petitions, bans and contributor points: what the
+  parts gained, where each link and button of these pages is now, what each press answers in each case, how an answer goes through the
+  mail's own code, upgrade step 0016, each address that is new or answers differently, the pages' heights before and after, and the
+  tests (2026-12-28).
 - [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
   before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
   differently, the hops of signing in and out, and the tests (2026-12-28).

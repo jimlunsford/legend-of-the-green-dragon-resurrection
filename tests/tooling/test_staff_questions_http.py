@@ -12,7 +12,7 @@ asks in the browser. The actions: Delete (an account), Grant New Day, Fix Broken
 confirmation, Lift ban, Block (a bio), Save & Block public description (a clan), web maintenance's new address and Turn
 off, every content editor's Delete, the Message of the day's and the Daily News' Del, and Dag's Close and Clean up.
 TESTS 2 (a petition's Close acts at once and can be set back) is test_players_admin_http.py's
-test_every_status_can_be_set_from_the_list_by_name; TESTS 3 (no staff page asks in the browser) is
+test_every_status_can_be_set_by_name; TESTS 3 (no staff page asks in the browser) is
 test_staff_shell_http.py's crawl, with each page these tests press from.
 
 Then DO 2 to DO 5: the moderation pages name a clan hall by its clan (TESTS 4); Dag's lists and Referring sites' order
@@ -285,8 +285,8 @@ class StaffQuestionsHttpTests(unittest.TestCase):
 
     def test_the_account_actions_ask_on_a_page_from_the_server(self):
         """Delete (with docs/HOST-GUIDE.md section 7's account of what is deleted and kept), Grant New Day, Fix Broken
-        Navs and Allow sign-in without confirmation, from the account's edit page, and Lift ban, naming the accounts it
-        matches. At 5386b90 the first three acted on the press, and the others asked in the browser."""
+        Navs and Allow sign-in without confirmation, from the account's edit page, and Lift (a ban), naming the accounts it
+        stops. At 5386b90 the first three acted on the press, and the others asked in the browser."""
         doomed, special = self.synthetic_accounts(2)
         browser, page = self.found(MEGA, doomed)
         login = self.query('SELECT login,name FROM accounts WHERE acctid=?', [doomed])[0]
@@ -320,7 +320,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         browser, page = self.staff_page(['user.php?op=removeban'])
         bans = lambda: self.count("SELECT COUNT(*) AS n FROM bans WHERE ipfilter='198.18.20.'")
         self.asks(browser, page, 'user.php?op=delban', 'Lift this ban?', bans, fields=lambda f: f.get('ipfilter') == '198.18.20.', intent=False,
-                  thing='IP starting 198.18.20.', lines=[f'Reason: {MARKER} lift', 'It is permanent.', 'It matches 1 account, which can sign in again at once.'])
+                  thing='The address 198.18.20.', lines=[f'Reason: {MARKER} lift', 'It is permanent.', 'It stops 1 account, which can sign in again at once.'])
         self.assertEqual(0, bans())
 
     def test_the_moderation_blocks_ask_on_a_page_from_the_server(self):

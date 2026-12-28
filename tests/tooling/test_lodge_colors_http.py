@@ -621,7 +621,7 @@ class LodgeColorsHttpTests(unittest.TestCase):
             forms.feed(body)
             address, fields = next((action, fields) for action, fields in forms.forms if any(key == 'name' for key, _ in fields))
             self.allow(seeker.acctid, address)
-            body = self.page(seeker.request(address, [(key, 'Quillon' if key == 'name' else value) for key, value in fields]))
+            body = self.page(seeker.request(address, [(key, {'name': 'Quillon', 'amt': '1'}.get(key, value)) for key, value in fields]))
             found['the donation search'] = 'Quillon' in plain(body[body.index('<h1'):body.index('</main>')])
             return found
 

@@ -648,20 +648,21 @@ class WorldAdminHttpTests(unittest.TestCase):
         self.assertNotIn('darkhorse', text(rows[0]))
 
     def test_plain_names_on_staff_home_the_account_page_and_add_a_ban(self):
-        """TESTS 9 (4e, 4f, 4g, 4h): Staff Home's petitions line says "1 in progress." (the status's name; "Marked In progress." until
-        maintenance task 74); an account's
+        """TESTS 9 (4e, 4f, 4g, 4h): Staff Home's petitions line says "1 being worked on." (the status's name; "1 in progress." until
+        maintenance task 77, "Marked In progress." until task 74); an account's
         page names its third press for what it does, "Let them in without confirming" ("Allow sign-in without confirmation" until
         maintenance task 75; its field kept; its question, a browser dialog at 5386b90, is on a page from the server since maintenance
         task 20);
-        Add a ban for an account with no browser ID says it has none instead of listing every such account (c9c1152's "same
-        browser ID ()" list), and its IP heading is "Accounts with a similar IP address" (c9c1152: "Similar IP's")."""
+        Add a Ban for an account with no browser ID says there is none on record instead of listing every such account (c9c1152's "same
+        browser ID ()" list), and its addresses are named by what they are (maintenance task 77; "Accounts with a similar IP address"
+        until then, c9c1152: "Similar IP's")."""
         self.query("INSERT INTO petitions (author,date,status,body,pageinfo,ip,id) VALUES (0,NOW(),1,?,'','192.0.2.16',?)", [f'[description] {MARKER}', MARKER[:32]])
         try:
             browser, staff = self.staff_page([])
             progress = self.count('SELECT COUNT(*) AS n FROM petitions WHERE status=1')
         finally:
             self.query('DELETE FROM petitions WHERE id=?', [MARKER[:32]])
-        self.assertIn(f'{progress} in progress.', text(staff))
+        self.assertIn(f'{progress} being worked on.', text(staff))
         self.assertNotIn('In-Progress', staff)
         none, other = self.synthetic_accounts(2, uniqueid='')
         path, status, page = self.press(browser, staff, 'user.php')
@@ -674,10 +675,10 @@ class WorldAdminHttpTests(unittest.TestCase):
         path, status, page = self.press(browser, page, f'user.php?op=setupban&userid={none}')
         self.assertEqual(200, status)
         words = text(content(page))
-        self.assertIn('This account has no browser ID, so no other account can share it.', words)
-        self.assertNotIn('same browser ID', words)
-        self.assertNotIn(f'{MARKER}-001', words.split('Accounts with a similar IP address')[0])
-        self.assertIn('Accounts with a similar IP address', words)
+        self.assertIn('There is no browser on record for them, so nobody else can have the same one.', words)
+        self.assertNotIn('The Same Browser', words)
+        self.assertNotIn(f'{MARKER}-001', words.split('The Address ')[0])
+        self.assertIn('The Address ', words)
         self.assertNotIn("Similar IP's", words)
 
     def test_the_message_of_the_day_has_a_plain_title_and_named_buttons(self):

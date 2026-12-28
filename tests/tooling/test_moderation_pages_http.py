@@ -403,7 +403,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
 
     def test_the_list_is_the_talk_in_the_order_it_was_said(self):
         """Every place in one list, the newest last, but the clan halls and the petitions; each row its box, whose it is, when, where and the words, and
-        "Ban" for who holds the Accounts flag; the line where the new ones begin; what nobody has said; no link under This page."""
+        "Ban" for who holds the Accounts flag, but beside the game's own, which is nobody's; the line where the new ones begin; what nobody has said; no link under This page."""
         author, quiet = self.someone('ModeCorwin', name='`2Page `&Corwin`0'), self.someone('ModeQuiet', name='<i>Quiet</i> `4Q`0', race='')
         hall = self.clan()
         locked = self.someone('ModeLocked', locked=1)
@@ -421,7 +421,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
         self.assertTrue(all(line['for'] for line in found), 'the whole row is its box\'s label')
         self.assertEqual([f'bio.php?char={author}&ret=moderate.php', f'bio.php?char={quiet}&ret=moderate.php', None, f'bio.php?char={author}&ret=moderate.php'], [line['bio'] for line in found])
         self.assertEqual([f'user.php?op=setupban&userid={author}&reason=' + urllib.parse.quote('Page Corwin sits by the hedge.', safe=''), f'user.php?op=setupban&userid={quiet}&reason=' + urllib.parse.quote('<i>Quiet</i> Q says, "<b>Bold</b> & "loud""', safe=''),
-                          'user.php?op=setupban&userid=0&reason=', f'user.php?op=setupban&userid={author}&reason=' + urllib.parse.quote('Page Corwin growls, "Mine."', safe='')], [line['ban'] for line in found])
+                          None, f'user.php?op=setupban&userid={author}&reason=' + urllib.parse.quote('Page Corwin growls, "Mine."', safe='')], [line['ban'] for line in found])
         self.assertEqual([1, 0, 0, 1], [line['part'].count("<img class='rz-comment-portrait' src=\"assets/portraits/race/elf.svg") for line in found])
         self.assertNotIn('<b>Bold', body)
         self.assertNotIn('Never shown.', body)

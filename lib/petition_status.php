@@ -3,17 +3,18 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 /*
  * A petition's statuses, in the order the petition list groups them (maintenance task 15): each named in words, with a
  * plain line on what it is for. The numbers are 1.1.2's, stored in petitions.status; none changes. 1.1.2 named them with
- * colour codes and single letters (T, E, U, P, B, A, I) decoded by a key under the list.
+ * colour codes and single letters (T, E, U, P, B, A, I) decoded by a key under the list. Maintenance task 77 named 0 "New" (before:
+ * "Unhandled") and 1 "Being Worked On" ("In progress"), and wrote the others in title case.
  */
 
 /** Status number => its name. */
 const RESURRECTION_PETITION_STATUSES = [
-    5 => 'Top level',
+    5 => 'Top Level',
     4 => 'Escalated',
-    0 => 'Unhandled',
-    1 => 'In progress',
-    6 => 'Bug or suggestion',
-    7 => 'Awaiting points',
+    0 => 'New',
+    1 => 'Being Worked On',
+    6 => 'Bug or Suggestion',
+    7 => 'Awaiting Points',
     3 => 'Informational',
     2 => 'Closed',
 ];
@@ -30,7 +31,11 @@ const RESURRECTION_PETITION_STATUS_MEANINGS = [
     2 => 'Dealt with. Daily maintenance deletes it, with its staff notes, 7 days after it was closed.',
 ];
 
-/** The status that closes a petition (daily maintenance deletes it 7 days later); setting it asks first. */
+/** A petition nobody has taken, and one that somebody works on: the two groups the list always has. */
+const RESURRECTION_PETITION_NEW = 0;
+const RESURRECTION_PETITION_WORKED_ON = 1;
+
+/** The status that closes a petition (daily maintenance deletes it 7 days later). Another status opens it again, so it asks nothing. */
 const RESURRECTION_PETITION_CLOSED = 2;
 
 /**

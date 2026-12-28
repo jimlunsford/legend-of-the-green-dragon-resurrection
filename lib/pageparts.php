@@ -873,10 +873,9 @@ function resurrection_big_link($href, $text, $attributes = ""){
 
 /**
  * The staff's petition counts in the Resurrection template's header (Phase 5 task 11): the Accounts and Petitions links
- * (Accounts was the User Editor until Maintenance task 13 renamed the page), then one compact badge a status, in 1.1.2's
- * order (Top Level, Escalated, Unhandled, In-Progress, Informational, Awaiting Points, Bug, Closed). Unhandled
- * petitions, the ones nobody has read, are an --accent badge; the others are outlined. Each badge names its status to a
- * screen reader and on hover. 1.1.2 printed the counts as coloured text separated by bars. A staff page in the staff
+ * (Accounts was the User Editor until Maintenance task 13 renamed the page), then one compact badge a status, in the
+ * petition list's order (lib/petition_status.php). New petitions, the ones nobody has taken, are an --accent badge; the
+ * others are outlined. Each badge names its status in words. 1.1.2 printed the counts as coloured text separated by bars. A staff page in the staff
  * shell shows none of them: the shell's Petitions entry says the waiting count in words (lib/staff_shell.php).
  *
  * @param array<int, int|string> $petitions the count of each status

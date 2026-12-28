@@ -18,15 +18,13 @@
     own words again with none (the staff's lists of rows, maintenance task 76). Without this file it keeps its own words.
   - data-rz-uncheck-other="id": a checkbox disables the other one while it is ticked and unticks it (the companion
     editor's fighter and defender).
-  - data-rz-fill="id", data-rz-fill-value, data-rz-fill-check="id": a link writes the value into a field and ticks a
-    radio button (the ban form's "Use this filter").
+  - data-rz-fill="id", data-rz-fill-value, data-rz-fill-check="id": a button writes the value into a field and ticks a
+    radio button (the ban form's "Use This").
   - data-rz-append="id", data-rz-append-html: a link adds the markup to the end of an element (the MoTD poll's
     Add Poll Item).
-  - data-rz-userinfo="id": a link loads its own XML list of names and writes them into the element (the ban list's
-    and the mount editor's owners).
   - data-rz-close-window (a hidden marker): the popup closes itself (the translator tool after a save).
   - data-rz-scripted: a part that needs a script, hidden in the markup and shown when the page loads (Check All where
-    letters are picked to be deleted; maintenance task 70). Until then a list of players to warn of, data-rz-mail-warnings,
+    letters are picked to be deleted, maintenance task 70, and the ban form's "Use This", task 77). Until then a list of players to warn of, data-rz-mail-warnings,
     was read here; the server says it now.
   - data-rz-points-left="N" on the dragon point form: how many are left to place, said in the element of
     data-rz-points-target (data-rz-points-text while some are left, -done when all N are placed, -over past N; %s is the
@@ -112,28 +110,6 @@
       var into = byId(append.getAttribute('data-rz-append'));
       if (into) { into.insertAdjacentHTML('beforeend', append.getAttribute('data-rz-append-html') || ''); }
       e.preventDefault();
-      return;
-    }
-
-    var info = closest(target, 'a[data-rz-userinfo]');
-    if (info) {
-      var box = byId(info.getAttribute('data-rz-userinfo'));
-      if (!box) { return; }
-      e.preventDefault();
-      var request = new XMLHttpRequest();
-      request.onload = function () {
-        var xml = request.responseXML;
-        if (!xml || !xml.documentElement) { return; }
-        var names = '';
-        for (var x = 0; x < xml.documentElement.childNodes.length; x++) {
-          var node = xml.documentElement.childNodes[x];
-          if (node.nodeType !== 1) { continue; }
-          names += unescape(String(node.getAttribute('name')).replace(/\+/g, ' ')) + '<br>';
-        }
-        box.innerHTML = names;
-      };
-      request.open('GET', info.href);
-      request.send();
       return;
     }
 

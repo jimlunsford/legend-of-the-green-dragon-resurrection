@@ -8,6 +8,8 @@ require_once __DIR__ . '/bank_authority.php';
 const RESURRECTION_ADMIN_MAX_ID = 4294967295;
 /** accounts.donation is int(11) unsigned. */
 const RESURRECTION_DONATION_MAX_BALANCE = 4294967295;
+/** How many of the accounts a name fits the page shows. */
+const RESURRECTION_DONATION_MATCHES = 100;
 /** debuglog.value is float(9,2): every logged points value must fit it. */
 const RESURRECTION_DONATION_MAX_POINTS = 9999999;
 /** The 1.1.2 block marker and its far-future biotime sentinel. */
@@ -184,38 +186,19 @@ function resurrection_donation_balance_fits(array $row, int $points): bool {
 }
 
 /**
- * The 1.1.2 confirmation link for one search match, now a protected POST form carrying its values.
- * @param array<string, mixed> $row
- * @param array<string, mixed>|null $payment
- */
-function resurrection_donation_form(array $row, int $amt, string $reason, string $txnid, ?array $payment, string $ret): void {
-    $url = 'donators.php?op=add2&id=' . (int)$row['acctid'] . ($ret !== '' ? '&ret=' . rawurlencode($ret) : '');
-    addnav('', $url);
-    $hidden = '';
-    foreach (['amt' => (string)$amt, 'reason' => $reason, 'txnid' => $txnid] as $key => $value) {
-        $hidden .= "<input type='hidden' name='$key' value='" . htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>";
-    }
-    rawoutput("<form method='POST' action='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "'" . resurrection_presentation('inline-form') . ">" .
-        resurrection_action_fields('donation-add-' . (int)$row['acctid'], resurrection_donation_context($row, $amt, $reason, $txnid, $payment)) .
-        $hidden . "<button type='submit' class='button'>");
-    output_notl('%s (%s/%s)', $row['name'], $row['donation'], $row['donationspent']);
-    rawoutput('</button></form>');
-}
-
-/**
  * The search for the account to credit: login or name, with 1.1.2's "%" between characters, through the
- * bank's recipient pattern (UTF-8 characters; typed % and _ match only themselves).
+ * bank's recipient pattern (UTF-8 characters; typed % and _ match only themselves). A login typed whole comes first.
  * @return list<array<string, mixed>>
  */
 function resurrection_donation_search(string $name): array {
     $pattern = resurrection_bank_search_pattern($name);
-    return db_query('SELECT name,acctid,donation,donationspent FROM ' . db_prefix('accounts') . " WHERE login LIKE ? ESCAPE '|' OR name LIKE ? ESCAPE '|' LIMIT 100", true, [$pattern, $pattern]);
+    return db_query('SELECT name,login,race,acctid,donation,donationspent FROM ' . db_prefix('accounts') . " WHERE login LIKE ? ESCAPE '|' OR name LIKE ? ESCAPE '|' ORDER BY login=? DESC, login LIMIT ?", true, [$pattern, $pattern, $name, RESURRECTION_DONATION_MATCHES]);
 }
 
 /**
- * 1.1.2's "Return whence you came": the referring page's REQUEST_URI, its `c=` counter removed and cut
- * after the last slash. Only the two pages that link here are accepted, in their display forms (the user
- * editor and the petition viewer, with no second `op`); anything else is the historical empty return.
+ * The page this one was opened from, for its way out (1.1.2's "Return whence you came"): that page's address, its `c=` counter
+ * removed and cut after the last slash. Only the two pages that link here are accepted, in their display forms (an account and a
+ * petition, with no second `op`); anything else is none.
  */
 function resurrection_donation_return(string $ret): string {
     $return = cmd_sanitize($ret);
@@ -224,14 +207,33 @@ function resurrection_donation_return(string $ret): string {
 }
 
 /**
+ * What the player's letter says of points given or taken, and what for when the staff wrote it: the subject and the letter, each a
+ * text and its values, translated for whoever reads it (systemmail()).
+ * @return array{0: list<string>, 1: list<string>}
+ */
+function resurrection_donation_letter(int $points, string $reason): array {
+    $one = abs($points) === 1;
+    [$subject, $body] = $points > 0
+        ? ($one ? ['A Contributor Point for You', '`2You have 1 more contributor point.'] : ['Contributor Points for You', '`2You have %s more contributor points.'])
+        : ($one ? ['A Contributor Point Taken Away', '`21 contributor point was taken away.'] : ['Contributor Points Taken Away', '`2%s contributor points were taken away.']);
+    $values = $one ? [] : [number_format(abs($points))];
+    if (trim($reason) !== '') {
+        $body .= '`n`nWhat for: %s';
+        $values[] = $reason;
+    }
+    return [[$subject], [$body, ...$values]];
+}
+
+/**
  * Credit (or, with a negative amount, remove) donation points. The account write, the hooks and their
- * writes, the debug log, the payment log row and the notice commit together.
+ * writes, the debug log, the payment log row and the notice commit together. Without a reason the debug log has "manual entry".
  * @param array<string, mixed> $row
  * @param array<string, mixed>|null $payment
- * @return array{name: mixed, points: int}
+ * @return array{name: mixed, points: int, balance: int}
  */
 function resurrection_donation_credit(array $row, int $amt, string $reason, string $txnid, ?array $payment): array {
-    return resurrection_admin_mutation(function () use ($row, $amt, $reason, $txnid, $payment) {
+    $logged = trim($reason) === '' ? (string)translate_inline('manual entry') : $reason;
+    return resurrection_admin_mutation(function () use ($row, $amt, $reason, $logged, $txnid, $payment) {
         global $session;
         $id = (int)$row['acctid'];
         $locked = db_query('SELECT acctid,name,donation FROM ' . db_prefix('accounts') . ' WHERE acctid=? FOR UPDATE', true, [$id]);
@@ -260,17 +262,12 @@ function resurrection_donation_credit(array $row, int $amt, string $reason, stri
         modulehook("donation", array("id"=>$id, "amt"=>$points, "manual"=>($txnid>""?false:true)));
         if ($txnid > "") {
             db_query('UPDATE ' . db_prefix('paylog') . ' SET acctid=?, processed=1 WHERE payid=?', true, [$id, (int)$payment['payid']]);
-            debuglog("Received donator points for donating -- Credited manually [$reason]", false, $id, "donation", $points, false);
+            debuglog("Received donator points for donating -- Credited manually [$logged]", false, $id, "donation", $points, false);
         } else {
-            debuglog("Received donator points -- Manually assigned, not based on a known dollar donation [$reason]", false, $id, "donation", $amt, false);
+            debuglog("Received donator points -- Manually assigned, not based on a known dollar donation [$logged]", false, $id, "donation", $amt, false);
             // 1.1.2 redirected a transaction credit to the payment log before this notice; only manual entries mail.
-            if ($points == 1) {
-                $sent = systemmail($id, array("Donation Point Added"), array("`2You have received a donation point for %s.", $reason));
-            } else {
-                $sent = systemmail($id, array("Donation Points Added"), array("`2You have received %d donation points for %s.", $points, $reason));
-            }
-            if (!$sent) throw new DomainException('Account no longer exists.');
+            if (!systemmail($id, ...resurrection_donation_letter($points, $reason))) throw new DomainException('Account no longer exists.');
         }
-        return ['name' => $locked[0]['name'], 'points' => $points];
+        return ['name' => $locked[0]['name'], 'points' => $points, 'balance' => $balance];
     }, (int)$row['acctid']);
 }

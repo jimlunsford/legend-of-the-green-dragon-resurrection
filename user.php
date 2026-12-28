@@ -13,18 +13,14 @@ require_once("lib/account_list.php");
 require_once("lib/staff_shell.php");
 require_once("lib/user_editor.php");
 require_once("lib/account_page.php");
+require_once("lib/admin_authority.php");
 require_once("lib/superusernav.php");
 
 tlschema("user");
 check_su_access(SU_EDIT_USERS);
 
 $op = httpget('op');
-// The ban pages go through this file too. They are what they were before maintenance task 75, a plain refusal of an address too.
-$banpage = is_string($op) && resurrection_staff_shell_ban_op($op);
-$refuse = static function (string $plain, string $said) use ($banpage): never {
-	if ($banpage) { http_response_code(400); exit($plain); }
-	resurrection_account_refuse(400, $plain, $said);
-};
+$refuse = static fn (string $plain, string $said): never => resurrection_account_refuse(400, $plain, $said);
 try { $userid = \Resurrection\Http\Input::integer($_GET, 'userid'); }
 catch (InvalidArgumentException $error) { $refuse('Invalid account ID.', "That isn't an account's number."); }
 if (in_array($op, ['savemodule', 'special', 'save', 'del', 'saveban', 'delban'], true)) {
@@ -38,7 +34,7 @@ if ($op == "lasthit") {
 
 // The list's order comes with its form, a POST, or in the address; what is sought too.
 $sort = httpget('sort');
-if (!$banpage && httppost('sort') !== false) $sort = httppost('sort');
+if (httppost('sort') !== false) $sort = httppost('sort');
 // Only a petition ID is carried into the editor's links; anything else is dropped.
 $petition=resurrection_user_editor_petition(httpget("returnpetition"));
 $returnpetition="";
@@ -64,19 +60,6 @@ $done = "";
 $modulerefused = "";
 $refused = null;
 
-if ($banpage) {
-	// Titled as its entry in the staff shell's navigation (maintenance task 13).
-	page_header("Bans");
-	resurrection_account_back_link();
-	superusernav();
-	addnav("Bans");
-	addnav("Add a ban","user.php?op=setupban");
-	addnav("List/Remove bans","user.php?op=removeban");
-	resurrection_user_editor_userinfo((int)$userid, (int)$session['user']['superuser']);
-	require("lib/user/user_$op.php");
-	page_footer();
-}
-
 superusernav();
 switch ($op) {
 	case "lasthit":
@@ -101,7 +84,12 @@ switch ($op) {
 		require("lib/user/user_.php");
 		break;
 	case "debuglog":
-		require("lib/user/user_debuglog.php");
+	case "setupban":
+	case "saveban":
+	case "removeban":
+	case "delban":
+		// The account's record, and the ban pages (lib/ban_pages.php, maintenance task 77).
+		require("lib/user/user_$op.php");
 		break;
 	case "repair":
 		// Stored state that fails its schema: each failing value and its one fixed repair (lib/stored_state_repair.php).

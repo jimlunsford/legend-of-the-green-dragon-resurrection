@@ -58,6 +58,9 @@ parameters:
         - lib/restore_authority.php
         - lib/user_editor.php
         - lib/ban_admin.php
+        - lib/ban_pages.php
+        - lib/petition_pages.php
+        - lib/points_page.php
         - lib/content_editor.php
         - lib/mount_companion_editor.php
         - lib/module_manager.php
@@ -140,6 +143,7 @@ parameters:
         - modules/cities.php
         - modules/lodgebook.php
         - lib/su_access.php
+        - lib/checkban.php
         - lib/gamelog.php
         - lib/buffs.php
         - lib/http.php

@@ -448,7 +448,7 @@ class StaffHomeHttpTests(unittest.TestCase):
         self.assertEqual((waiting, before['Petitions'][0] + 2), (after['Petitions'][0], after['Petitions'][0]))
         oldest = self.query('SELECT body FROM petitions WHERE status=0 ORDER BY date LIMIT 1')[0]['body']
         self.assertEqual(f'[description] {MARKER} the oldest', oldest)
-        self.assertEqual(f'The oldest came 3000 days 5 hours ago. {progress} in progress.', after['Petitions'][1])
+        self.assertEqual(f'The oldest came 3000 days 5 hours ago. {progress} being worked on.', after['Petitions'][1])
         # Sign-in's rule (maintenance task 15): the 3-day ban and the one whose end date is today, not the others.
         self.assertEqual(before['Bans Ending This Week'][0] + 2, after['Bans Ending This Week'][0], 'the 3-day ban and the one ending today, not the others')
         in_force = self.count("SELECT COUNT(*) AS n FROM bans WHERE (banexpire IS NULL OR banexpire>=?) AND banexpire IS NOT NULL AND banexpire<=?",
@@ -632,7 +632,7 @@ class StaffHomeHttpTests(unittest.TestCase):
             'configuration.php#rz-group-accounts': ('Settings', 'id="rz-group-accounts"'),
             'user.php': ('Accounts', None),
             'viewpetition.php': (f'Petitions, {waiting} waiting', None),
-            'user.php?op=removeban&duration=1+week': ('Bans', 'within 1 week. A ban holds through the whole of its end date'),
+            'user.php?op=removeban&duration=1+week': ('Bans', 'Every Ban Ending within 1 week'),
             'moderate.php': ('Moderation', None),
             'gamelog.php': ('Game Log', None),
             'superuser.php?op=chat': ('Staff Home', None),
@@ -653,7 +653,9 @@ class StaffHomeHttpTests(unittest.TestCase):
                 entry, holds = expected[href]
                 self.assertEqual([entry], [item[2] for item in shell.staff_nav(page) if item[5]])
                 if holds:
-                    self.assertIn(holds, page if holds.startswith('id=') else text(page))
+                    self.assertIn(holds, page if holds.startswith('id=') else re.sub(r'\s+', ' ', text(page)))
+                    if entry == 'Bans':
+                        self.assertIn('<option value="1 week" selected>', page)
                 self.assertIsNotNone(shell.footer(page))
                 self.assertEqual(shell.footer(village), shell.footer(page))
                 home = self.again(browser, page)

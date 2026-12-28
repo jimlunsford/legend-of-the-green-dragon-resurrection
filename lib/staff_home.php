@@ -81,7 +81,7 @@ function resurrection_staff_home_queue(int $now): array {
             if ((int)$found['status'] === 0) $oldest = strtotime((string)$found['oldest']);
         }
         $line = $counts[0] === 0 ? translate_inline('None waiting.') : (empty($oldest) ? '' : sprintf(translate_inline('The oldest came %s ago.'), resurrection_staff_home_duration($now - $oldest)));
-        if ($counts[1] > 0) $line = ltrim($line . ' ' . sprintf(translate_inline('%s in progress.'), number_format($counts[1])));
+        if ($counts[1] > 0) $line = ltrim($line . ' ' . sprintf(translate_inline('%s being worked on.'), number_format($counts[1])));
         $row(translate_inline('Petitions'), $line, $counts[0], translate_inline('Open'), 'viewpetition.php');
     }
     if (resurrection_staff_home_can(SU_EDIT_COMMENTS)) {

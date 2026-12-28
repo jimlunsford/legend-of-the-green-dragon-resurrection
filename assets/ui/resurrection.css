@@ -136,7 +136,7 @@ pre { max-width: 100%; overflow-x: auto; }
 .rz-header-staff, .rz-header-ad { flex: 1 1 100%; }
 .rz-petitioncount { color: var(--muted); font-size: var(--size-small); text-align: right; }
 /*
-  Staff petition counts (Phase 5 task 11): the editor links, then one compact badge a status. Unhandled (unread) is an
+  Staff petition counts (Phase 5 task 11): the editor links, then one compact badge a status. New is an
   --accent badge; the others are outlined in --input-border with a --text count.
 */
 .rz-petitioncount { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; }
@@ -461,8 +461,6 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-admin-table > thead th { text-align: left; white-space: nowrap; }
 .rz-admin-table > tbody > tr > td { overflow-wrap: break-word; }
 .rz-admin-table td.rz-cell-wrap { min-width: 9ch; }
-/* A browser ID (32 characters with no break) may break anywhere, so a list of them still fits a desktop. */
-.rz-admin-table td.rz-cell-id { min-width: 12ch; overflow-wrap: anywhere; }
 .rz-admin-table > tbody > tr.rz-admin-group > th {
   text-align: left; background: var(--raised); color: var(--text); font-weight: var(--weight-ui-bold);
   border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
@@ -476,13 +474,7 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 }
 .rz-admin-table .rz-actions > a:hover, .rz-admin-table .rz-actions > form > button:hover { border-color: var(--accent); }
 .rz-admin-table .rz-actions > form { display: inline-flex; margin: 0; }
-/* A petition's status: a choice of statuses with Set status, then Close (on the list and on a petition's page). */
-.rz-actions > form.rz-petition-status { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.rz-admin-table .rz-actions > form > select { min-height: 32px; width: auto; margin: 0; padding: 2px 8px; font-size: var(--size-small); }
-.rz-petition-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 16px; }
-.rz-petition-actions > form { display: inline-flex; margin: 0; }
 .rz-petition-badge-name { font-weight: var(--weight-ui-medium); }
-.rz-petition-visitor { color: var(--damage); }
 .rz-admin-table ul.rz-affects { margin: 0; padding: 0; list-style: none; }
 .rz-admin-summary { color: var(--muted); margin: 8px 0; }
 .rz-admin-back { margin: 0 0 12px; }
@@ -516,7 +508,7 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-untranslated-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 12px; }
 .rz-untranslated-meta dd { margin: 0; overflow-wrap: anywhere; }
 .rz-untranslated-pair textarea { width: 100%; max-width: 40rem; box-sizing: border-box; }
-/* A list's filter (the bans' spans): a row of links, the chosen one marked in words for screen readers by aria-current. */
+/* A list's filter: a row of links, the chosen one marked in words for screen readers by aria-current. */
 .rz-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; }
 .rz-filter-label { color: var(--muted); margin-right: 4px; }
 .rz-filter-chip {
@@ -545,15 +537,7 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-word-list { margin: 0 0 16px; border: 1px solid var(--border); border-radius: var(--radius-control); }
 .rz-word-list > summary { cursor: pointer; padding: 12px; line-height: 20px; }
 .rz-word-list-body { padding: 0 12px 12px; overflow-wrap: anywhere; }
-/* A labelled value list (a petition's fields). */
-.rz-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 8px 0 16px; }
-.rz-fields dt { color: var(--muted); font-weight: var(--weight-ui-bold); }
-.rz-fields dd { margin: 0; overflow-wrap: anywhere; }
 .rz-empty { color: var(--muted); }
-/* A refused staff form (the ban form's blank reason): the line says so in words; the field is marked with a --damage border. */
-.rz-form-refused { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--damage); border-radius: var(--radius-control); color: var(--text); }
-.rz-content input.rz-input-refused { border-color: var(--damage); }
-span.rz-set-refused { display: inline-block; }
 
 /*
   Inputs (Phase 5 task 9): 44px tall (a textarea taller), a --panel fill, never --raised, an --input-border outline
@@ -2834,17 +2818,14 @@ a.hotmotd { color: var(--accent); }
   .rz-filter-chip, .rz-admin-table ul.rz-affects a {
     min-height: var(--touch-target); min-width: var(--touch-target);
   }
-  .rz-admin-table ul.rz-affects a, .rz-admin-back > a, .rz-fields dd > a { display: inline-flex; align-items: center; }
-  .rz-admin-back > a, .rz-fields dd > a { min-height: var(--touch-target); }
-  .rz-admin-table .rz-actions > form > select { min-height: var(--touch-target); }
+  .rz-admin-table ul.rz-affects a, .rz-admin-back > a { display: inline-flex; align-items: center; }
+  .rz-admin-back > a { min-height: var(--touch-target); }
   .rz-admin-search-row { flex-basis: 100%; max-width: none; }
   .rz-admin-table td.rz-row-actions { min-width: 0; }
   .rz-badword-setting > a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
   .rz-module-confirm-form .button, .rz-module-mass .button, .rz-translator-switch .button { min-height: var(--touch-target); }
   .rz-untranslated-meta { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .rz-untranslated-meta dd { margin-bottom: 8px; }
-  .rz-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .rz-fields dd { margin-bottom: 8px; }
 
   /*
     A showform() form (preferences, Phase 5 task 9) stacks on a phone: each label sits above its control, which takes

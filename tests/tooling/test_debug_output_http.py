@@ -325,8 +325,8 @@ class DebugOutputHttpTests(unittest.TestCase):
     def test_accounts_and_bans_open_with_the_flag_and_show_the_null_argument(self):
         """TESTS 2: the staff member with the flag presses Staff home, Accounts, an account and Bans; each answers 200 with nothing in
         the PHP error log, and the hook comment writes the clanranks hook's null argument as null, on the account's page (the list asks for no
-        clan ranks since maintenance task 75, which shows none) and on Bans. At e9faf7c Accounts and Bans answered 500 (substr(null)
-        refused)."""
+        clan ranks since maintenance task 75, nor do the bans since task 77: neither shows one). At e9faf7c Accounts and Bans answered 500
+        (substr(null) refused)."""
         browser, village = self.sign_in(STAFFER)
         home = [href for href, popup in offered(village) if href.split('?')[0] == 'superuser.php']
         self.assertTrue(home)
@@ -344,6 +344,10 @@ class DebugOutputHttpTests(unittest.TestCase):
                     self.assertRegex(body, r'<!--Module Hook: playerportrait;')
                     continue
                 comment = re.search(r'<!--Module Hook: clanranks;.*?-->', body, re.S)
+                if address == 'user.php?op=removeban':
+                    self.assertIsNone(comment)
+                    self.assertIn('<h1 class="rz-title">Bans</h1>', body)
+                    continue
                 self.assertIsNotNone(comment)
                 self.assertIn('  arg: clanid = null\n', comment.group(0))
                 self.assertIn('  arg: ranks = array(5)\n', comment.group(0))

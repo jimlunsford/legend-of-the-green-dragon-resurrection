@@ -54,7 +54,7 @@ const RESURRECTION_STAFF_ENTRIES = [
     'bans' => ['Players', 'Bans', 'user.php?op=removeban', SU_EDIT_USERS],
     'petitions' => ['Players', 'Petitions', 'viewpetition.php', SU_EDIT_PETITIONS],
     'moderation' => ['Players', 'Moderation', 'moderate.php', SU_EDIT_COMMENTS],
-    'donators' => ['Players', 'Contributor points', 'donators.php', SU_EDIT_DONATIONS],
+    'donators' => ['Players', 'Contributor Points', 'donators.php', SU_EDIT_DONATIONS],
     'bios' => ['Players', 'Bios', 'bios.php', SU_EDIT_COMMENTS],
     'motd' => ['Players', 'Message of the day', 'motd.php', SU_POST_MOTD],
     'creatures' => ['World', 'Creatures', 'creatures.php', SU_EDIT_CREATURES],
@@ -405,7 +405,7 @@ function resurrection_staff_shell_ban_op(string $op): bool {
     return in_array($op, ['setupban', 'saveban', 'removeban', 'delban'], true);
 }
 
-/** How many petitions wait for staff: the unhandled ones (status 0), from the staff's cached petition counts. */
+/** How many petitions wait for staff: the new ones (status 0), from the staff's cached petition counts. */
 function resurrection_staff_shell_waiting(): int {
     $result = db_query_cached("SELECT count(petitionid) AS c,status FROM " . db_prefix("petitions") . " GROUP BY status", "petition_counts");
     $waiting = 0;
@@ -552,6 +552,22 @@ function resurrection_staff_way_out(string $link, string $label): void {
     $text = strtr(htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), ['{' => '&#123;', '}' => '&#125;']);
     $header = str_replace(['{mainclass}', '{wayout}'], [' rz-main-way', resurrection_staff_shell_part('wayout',
         ['link' => htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), 'accesskey' => '', 'name' => $text, 'label' => $text])], $header);
+}
+
+/**
+ * The page's own first press, a gold button beside its title (maintenance task 77: "Add a Ban"). Call it after page_header(), for a
+ * page that has no way out of its own. $label is plain text, already translated. With a template that has no place for it, a host's
+ * own copy of an older one, the button is the first thing on the page.
+ */
+function resurrection_staff_title_act(string $link, string $label): void {
+    global $header;
+    addnav('', $link);
+    $button = '<a class="button rz-button-primary%s" href="' . htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">' . htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a>';
+    if (!resurrection_staff_shell_active() || !is_string($header) || !str_contains($header, '{wayout}')) {
+        rawoutput("<div class='rz-letteracts'>" . sprintf($button, '') . '</div>');
+        return;
+    }
+    $header = str_replace(['{mainclass}', '{wayout}'], [' rz-main-way', sprintf($button, ' rz-titleact')], $header);
 }
 
 /**

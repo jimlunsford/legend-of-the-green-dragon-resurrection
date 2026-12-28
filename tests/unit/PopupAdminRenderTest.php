@@ -396,7 +396,7 @@ final class PopupAdminRenderTest extends TestCase
         $counts = json_decode(self::php('$c = array_fill(0, 8, 0); foreach (db_query("SELECT status, COUNT(*) AS c FROM petitions GROUP BY status") as $r) $c[(int)$r["status"]] = (int)$r["c"]; echo json_encode($c);'), true);
         // Maintenance task 15: each count shows its status's name in words, in the petition list's order (until then the
         // name was for screen readers only, and the screen showed eight bare numbers).
-        $names = [5 => 'Top level', 4 => 'Escalated', 0 => 'Unhandled', 1 => 'In progress', 6 => 'Bug or suggestion', 7 => 'Awaiting points', 3 => 'Informational', 2 => 'Closed'];
+        $names = [5 => 'Top Level', 4 => 'Escalated', 0 => 'New', 1 => 'Being Worked On', 6 => 'Bug or Suggestion', 7 => 'Awaiting Points', 3 => 'Informational', 2 => 'Closed'];
         $badges = $village->querySelectorAll('.rz-petitioncount .rz-petition-badges .rz-badge.rz-petition-badge');
         self::assertSame(8, $badges->length);
         $n = 0;

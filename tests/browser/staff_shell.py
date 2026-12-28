@@ -21,6 +21,12 @@ Mottos and Links and the Crier's Board's two pages, each with rows, with the wor
 of 50) and with nothing, and after each press: a tap anywhere on a row ticks it, but on its links; "Delete 2" says how many; the bar
 stays on the screen and covers nothing that has the focus; a ban without a reason keeps the ticks; "Take It Down" opens with no script.
 
+And of maintenance task 77: Petitions, one from a player, from a visitor with an address and without, with a reported letter and closed,
+Bans, adding one, by itself, for a player and for a staff member, and Contributor Points, each with rows, with the worst (a word of 200
+letters in a petition, a ban's reason of 255, a name of 25 wide letters, an address of 39, markup) and with nothing, and after each press
+and each refusal: "Take It", "Close", "Set", an answer that is empty, too long and sent, the box of the card that is chosen, a refused ban,
+"Use This", "Lift" with two bans on one address, and points refused, given and past the last one.
+
 CI has no browser, so this is a local check, not a test (CLAUDE.md, "No test may skip in CI"); the result goes in the
 task's evidence doc. It needs what tests/browser/tap_targets.py needs (Node with Playwright and its Chromium on
 NODE_PATH, `php` on PATH, an empty disposable database named by RESURRECTION_TEST_DB_HOST, _USER, _PASSWORD and _NAME)
@@ -71,6 +77,23 @@ foreach ([[1,2,'Selling gold.'],[1,1,''],[3,2,'Rude.']] as [$item,$who,$why]) db
 db_query("INSERT INTO criersboard (noticeid,author,parent,notice,postdate,removed) VALUES (4,3,0,'Gold! Gold!',?,1)", true, [$ago(200)]);
 foreach ([[1,4,3,'Gold! Gold!',1,'Shouting.',0],[2,90,2,'I take that back.',0,'',0],[3,91,3,'Long gone.',1,'Again.',0],[4,92,3,'All is well.',1,'Hasty.',1]] as [$id,$item,$author,$line,$who,$why,$back])
   db_query("INSERT INTO criersboard_audit (auditid,item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby,restoredate) VALUES (?,?,?,0,?,?,1,?,?,?,?,?)", true, [$id,$item,$author,$line,$ago(200),$who,$why,$ago(100),$back,$back ? $now : null]);
+// Maintenance task 77: petitions of every kind, bans on an address and on a browser, and points. What the presses take is put back by crawl-again.php.
+db_query("UPDATE accounts SET lastip='198.51.100.7',uniqueid='0123456789abcdef0123456789abcdef' WHERE acctid=2"); db_query("UPDATE accounts SET lastip='198.51.100.9',uniqueid='0123456789abcdef0123456789abcdef',donation=3 WHERE acctid=3");
+file_put_contents('crawl-again.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$worst = is_file("crawl-worst"); $ago = static fn (int $minutes): string => date("Y-m-d H:i:s", time() - 60 * $minutes); $day = static fn (int $days): string => date("Y-m-d", strtotime("+$days days")); $w = static fn (int $n, string $else): string => $worst ? str_repeat("W", $n) : $else;
+$pdo->exec("DELETE FROM petitions"); $pdo->exec("DELETE FROM bans"); $pdo->exec("DELETE FROM mail WHERE subject LIKE \'%Petition%\'"); $pdo->exec("DELETE FROM commentary WHERE section LIKE \'pet-%\'"); $pdo->exec("UPDATE accounts SET donation=50,donationspent=20 WHERE acctid=2");
+if ($worst) $pdo->exec("UPDATE accounts SET lastip=\'2001:0db8:1234:5678:9abc:def0:1234:5678\' WHERE acctid=2");
+$put = $pdo->prepare("INSERT INTO petitions (petitionid,author,date,status,body,pageinfo,ip,id,closeuserid,closedate) VALUES (?,?,?,?,?,?,?,\'\',?,?)");
+foreach ([[1, 2, 0, "[charname] = CrawlPlayer\n[email] = " . $w(110, "crawl") . "@example.org\n[description] = " . $w(200, "I bought a hat and it disappeared after the dragon.") . " <b>`4bold`0</b>\nCan I have it back?\n[abuse] = \n[house] = " . $w(200, "Number 4, by the well") . "\n", 0],
+  [2, 0, 0, "[charname] = " . $w(60, "Tilda") . "\n[email] = " . $w(100, "tilda") . "@example.org\n[description] = I cannot log in.\n[abuse] = \n[unverified] = Character is not logged in.\n", 0], [3, 0, 5, "[charname] = Nobody\n[email] = \n[description] = Help.\n", 0],
+  [4, 3, 1, "[charname] = CrawlDead\n[email] = dead@example.org\n[description] = He writes me this.\n[abuse] = Abusive Email Report:\nFrom: Farmboy Oswin\nBody:\n" . $w(255, "You smell of the marsh.") . "\n", 1], [5, 3, 2, "[charname] = CrawlDead\n[email] = \n[description] = Done.\n", 1]] as [$id, $who, $status, $body, $by])
+  $put->execute([$id, $who, $ago(5000 - $id), $status, $body, "At " . $w(300, "the inn"), $w(40, "192.0.2.1"), $by, $by ? $ago(65) : null]);
+$pdo->prepare("INSERT INTO commentary (section,author,comment,postdate) VALUES (\'pet-4\',1,?,?)")->execute([$w(200, "I asked him."), $ago(60)]);
+$ban = $pdo->prepare("INSERT INTO bans (ipfilter,uniqueid,banexpire,banreason,banner,lasthit) VALUES (?,?,?,?,?,?)");
+foreach ([["192.0.2.7", "", $day(0), "Spam.", null], ["192.0.2.7", "", $day(400), "More spam.", null], ["198.51.100.", "", $day(2), $w(240, "Broke the rules in the square.") . "<b>`4&", $ago(100)], ["", "0123456789abcdef0123456789abcdef", null, "Again.", null], [$worst ? "2001:0db8:1234:5678:9abc:def0:1234:5678" : "203.0.113.", "", $day(5), "", null]] as [$ip, $browser, $end, $why, $hit])
+  $ban->execute([$ip, $browser, $end, $why, $w(50, "CrawlAdmin"), $hit]);
+echo "ok";');
+passthru(PHP_BINARY . ' crawl-again.php');
 // In the temporary copy alone: the parts no page shows yet, and the worst rows, put in after the crawl of every page.
 file_put_contents('crawl-parts.php', '<?php define("RESURRECTION_ENTRY", true); require_once __DIR__ . "/src/autoload.php"; require_once "common.php"; check_su_access(SU_EDIT_CONFIG); require_once "lib/superusernav.php";
 superusernav(); require_once "lib/staff_parts.php"; page_header("Rows"); $post = resurrection_admin_post("Turn Off", "crawl-parts.php", resurrection_csrf_field());
@@ -78,7 +101,7 @@ $more = [resurrection_admin_link("Delete", "crawl-parts.php"), $post]; $rows = [
 foreach ([["Black Gelding", "One line", ["On", true]], [str_repeat("W", 25), str_repeat("w", 200), ["Turned Off", false]]] as [$name, $line, $state])
   $rows[] = resurrection_staff_row(["name" => $name, "line" => $line, "state" => $state, "number" => 1234567, "act" => $post, "more" => $more]);
 rawoutput(resurrection_staff_heading("Rows of Every Kind", ["Add One", "crawl-parts.php"]) . resurrection_staff_rows($rows)); page_footer();');
-file_put_contents('crawl-set.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306");
+file_put_contents('crawl-set.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); touch("crawl-worst"); $again = file_get_contents("http://" . $_SERVER["HTTP_HOST"] . "/crawl-again.php"); if ($again !== "ok") exit("again: " . $again);
 $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]); $now = date("Y-m-d H:i:s"); $wide = str_repeat("W", 25);
 $pdo->prepare("UPDATE accounts SET name=? WHERE acctid IN (1,2)")->execute([$wide]); $pdo->exec("UPDATE accounts SET gentimecount=1234567890,gentime=123456789,gensize=4000000000 WHERE acctid=2");
 foreach ([["https://example.com/" . str_repeat("w", 2000), "example.com", str_repeat("d", 255)], ["https://" . str_repeat("w", 50) . "/", str_repeat("W", 50), ""]] as [$uri, $site, $dest])
@@ -101,7 +124,8 @@ foreach ([1, 3] as $who) $pdo->prepare("REPLACE INTO criersboard_reports (item,r
 $pdo->prepare("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby) VALUES (93,2,0,?,?,1234567,1,?,?,0)")->execute([str_repeat("W", 280), $now, str_repeat("W", 255), $now]); echo "ok";');
 // And with nothing on any of them.
 file_put_contents('crawl-none.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-foreach (["commentary", "moderatedcomments", "criersboard", "criersboard_reports", "criersboard_audit"] as $table) $pdo->exec("DELETE FROM $table"); $pdo->exec("DELETE FROM module_userprefs WHERE modulename=\'gallery\'"); $pdo->exec("UPDATE accounts SET bio=\'\',biotime=NULL"); echo "ok";');
+$pdo->exec("UPDATE accounts SET donation=0,donationspent=0,lastip=\'\',uniqueid=\'\'");
+foreach (["commentary", "moderatedcomments", "criersboard", "criersboard_reports", "criersboard_audit", "petitions", "bans"] as $table) $pdo->exec("DELETE FROM $table"); $pdo->exec("DELETE FROM module_userprefs WHERE modulename=\'gallery\'"); $pdo->exec("UPDATE accounts SET bio=\'\',biotime=NULL"); echo "ok";');
 """
 # Pages of the staff scripts that are not in the shell by design: none. (Popups, the MoTD window and the translator
 # tool, are not staff scripts here.)
@@ -136,7 +160,7 @@ def check(result):
         print(f"  {'ok ' if step['ok'] else 'FAIL'} {step['step']}")
         if not step['ok']:
             failures.append(f"{step['step']}: {json.dumps(step['found'])[:1500]}")
-    if len(result['parts']) < 180:
+    if len(result['parts']) < 330:
         failures.append(f"the parts: {len(result['parts'])} checks ran")
     print('  at 390 x 844, in pixels from the top: ' + '; '.join(result['first']))
     for line in failures:

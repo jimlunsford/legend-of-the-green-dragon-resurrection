@@ -79,7 +79,7 @@ ENTRIES = [
     ('bans', 'Players', 'Bans', 'user.php?op=removeban', 'SU_EDIT_USERS'),
     ('petitions', 'Players', 'Petitions, {waiting} waiting', 'viewpetition.php', 'SU_EDIT_PETITIONS'),
     ('moderation', 'Players', 'Moderation', 'moderate.php', 'SU_EDIT_COMMENTS'),
-    ('donators', 'Players', 'Contributor points', 'donators.php', 'SU_EDIT_DONATIONS'),
+    ('donators', 'Players', 'Contributor Points', 'donators.php', 'SU_EDIT_DONATIONS'),
     ('bios', 'Players', 'Bios', 'bios.php', 'SU_EDIT_COMMENTS'),
     ('motd', 'Players', 'Message of the day', 'motd.php', 'SU_POST_MOTD'),
     ('creatures', 'World', 'Creatures', 'creatures.php', 'SU_EDIT_CREATURES'),
@@ -132,11 +132,6 @@ ADMITTED = re.compile(r'[?&]module=(?:haberdasher|cities|gallery|criersboard|lod
 # the creature levels' counts, the module categories' counts, the petition list's pages, Dag's bounty lists.
 DATA = re.compile(r'\A(?:gamelog\.php\?(?:cat|start)=|creatures\.php\?level=|modules\.php(?:\?cat=|\Z)|viewpetition\.php\?page=|'
                   r'runmodule\.php\?module=dag&manage=true&op=viewbounties)')
-# Links maintenance task 15 moved from This page into the page as its one filter (Jim's brief: the bans list's spans,
-# 1.1.2's "Will Expire Within" links): each is a chip of the filter at the same address with the same name, and 1.1.2's
-# Forever ("Showing all bans") is the filter's All, the list's own address and its default.
-FILTERED = re.compile(r'\Auser\.php\?op=removeban&duration=')
-FILTER_ALL = {'user.php?op=removeban&duration=forever': ('user.php?op=removeban', 'All')}
 # Pages the record reached at an address no link offers any more, reached at the address that shows them now (the old address
 # still opens the same page): the Game Log's first page (maintenance task 17); Numbers' totals and who brings players, both on
 # the page itself, and Referring Sites in its own order (task 74).
@@ -185,6 +180,38 @@ MODERATION_LINKS = {link: ('entry', link) for link in ('moderate.php', 'bios.php
     'moderate.php?area=' + area: ('place', area, name) for area, name in (
         ('village', 'Degolburg Square'), ('superuser', 'Staff Chat'), ('shade', 'Land of the Shades'), ('grassyfield', 'Grassy Field'), ('inn', "The Boar's Head Inn"), ('motd', 'MotD'),
         ('veterans', 'Veterans Club'), ('hunterlodge', "Hunter's Lodge"), ('gardens', 'Gardens'), ('waiting', 'Clan Hall Waiting Area'))}
+# The links that left This page on the petitions' pages, the bans' and Contributor Points' (maintenance task 77; none of them has any left),
+# each with what does its work now: an entry of the staff's menu, which opens the page anew; a link of the page's own, its address and
+# what it says; a span of the bans' choice, by its value and its name there; the way out beside the title; or the page itself.
+CASE_PAGES = re.compile(r'\A(?:viewpetition|donators)\.php(?:\Z|\?)|\Auser\.php\?op=(?:setupban|removeban)')
+BANNED = 'user.php?op=setupban&userid={player}'
+FROM_PETITION = f'donators.php?op=add1&name={PLAYER}&ret=' + urllib.parse.quote('/' + PETITION, safe='')
+CASE_LINKS = {
+    'viewpetition.php': {'viewpetition.php': ('entry', 'viewpetition.php')},
+    'donators.php': {},
+    PETITION: {
+        PETITION + '&viewpageinfo=1': ('link', PETITION + '&viewpageinfo=1', 'Show It'),
+        PETITION: ('link', PETITION, 'Hide It'),
+        'viewpetition.php': ('way',),
+        'bio.php?char={player}&ret=' + urllib.parse.quote('/' + PETITION, safe=''): ('link', 'bio.php?char={player}&ret=' + urllib.parse.quote('/' + PETITION, safe=''), 'Their Page'),
+        ACCOUNT: ('link', ACCOUNT, 'Their Account'),
+        FROM_PETITION: ('link', FROM_PETITION, 'Contributor Points'),
+        # From the page with the details the address had them too; it leads back to the petition now.
+        FROM_PETITION + urllib.parse.quote('&viewpageinfo=1', safe=''): ('link', FROM_PETITION, 'Contributor Points'),
+    },
+    FROM_PETITION: {PETITION: ('way',)},
+    'user.php?op=removeban': {
+        'user.php?op=setupban': ('act', 'user.php?op=setupban', 'Add a Ban'),
+        'user.php?op=removeban': ('entry', 'user.php?op=removeban'),
+        'user.php?op=removeban&duration=forever': ('span', '', 'Every Ban'),
+        **{f'user.php?op=removeban&duration={span.replace(" ", "+")}': ('span', span, f'Ending within {span}') for span in ('1 week', '2 weeks', '3 weeks', '4 weeks', '2 months', '3 months', '4 months', '5 months', '6 months', '1 year', '2 years', '4 years')},
+    },
+    'user.php?op=setupban': {'user.php?op=setupban': ('itself',), 'user.php?op=removeban': ('way',)},
+    # From an account the way out is that account; the list, whose title has "Add a Ban" beside it, is the menu's.
+    BANNED: {'user.php?op=setupban': ('entry', 'user.php?op=removeban'), 'user.php?op=removeban': ('entry', 'user.php?op=removeban')},
+}
+CASE_LINKS[PETITION + '&viewpageinfo=1'] = CASE_LINKS[PETITION]
+CASE_LINKS['user.php?op=removeban&duration=1+week'] = CASE_LINKS['user.php?op=removeban']
 CHIP = re.compile(r"<a class='rz-filter-chip' href=\"([^\"]*)\"[^>]*>([^<]*)</a>")
 # Links maintenance task 16 moved from This page into the page as its filter (Jim's brief: the weapon and armor editors'
 # "Weapons for N DKs" and "Armor for N DKs" links): each is a chip of the filter at the same address, named by its number
@@ -578,6 +605,13 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertEqual(step, normal(hops[-1][0], self.ids))
                 body = hops[-1][3]
                 continue
+            if step.startswith('user.php?op=removeban&duration='):
+                # A span of the bans', since maintenance task 77 chosen under "Show", the same way.
+                hops = self.follow(browser, 'user.php?op=removeban', {**self.form(body, 'user.php?op=removeban'), 'duration': step.rpartition('=')[2].replace('+', ' ')})
+                self.assertEqual([303, 200], [hop[1] for hop in hops], step)
+                self.assertEqual(step, normal(hops[-1][0], self.ids))
+                body = hops[-1][3]
+                continue
             _, status, body = self.press(browser, body, step)
             self.assertEqual(200, status, step)
         return path, body
@@ -606,15 +640,19 @@ class StaffShellHttpTests(unittest.TestCase):
 
     def ways(self):
         """Each page's way out, (address, label): an account's, opened from a petition, is the petition by its number, and its record's is
-        the account by the player's name (maintenance task 75; this one has no title to leave out)."""
+        the account by the player's name (maintenance task 75; this one has no title to leave out); a petition's is the list, a ban's the
+        list or the account, and Contributor Points' the petition it was opened from (task 77)."""
         record = 'user.php?op=debuglog&userid={player}%s&returnpetition={petition}'
         name = self.query('SELECT name FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['name']
-        return {**WAYS, ACCOUNT: (PETITION, f'Petition {self.petition}'), record % '': (ACCOUNT, name), record % '&start=0': (ACCOUNT, name)}
+        return {**WAYS, ACCOUNT: (PETITION, f'Petition {self.petition}'), record % '': (ACCOUNT, name), record % '&start=0': (ACCOUNT, name),
+                PETITION: ('viewpetition.php', 'Petitions'), PETITION + '&viewpageinfo=1': ('viewpetition.php', 'Petitions'), FROM_PETITION: (PETITION, f'Petition {self.petition}'),
+                'user.php?op=setupban': ('user.php?op=removeban', 'Bans'), BANNED: ('user.php?op=edit&userid={player}', 'Their Account')}
 
     def titles(self):
         record = 'user.php?op=debuglog&userid={player}%s&returnpetition={petition}'
         name = self.query('SELECT name FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['name']
-        return {ACCOUNT: name, record % '': name + "'s Record", record % '&start=0': name + "'s Record"}
+        return {ACCOUNT: name, record % '': name + "'s Record", record % '&start=0': name + "'s Record", PETITION: name + ' Asks', PETITION + '&viewpageinfo=1': name + ' Asks',
+                'user.php?op=setupban': 'Add a Ban', BANNED: 'Ban ' + name}
 
     def way_out(self, body):
         return [(normal(href, self.ids), html.unescape(label)) for href, label in WAYOUT.findall(body)]
@@ -812,10 +850,10 @@ class StaffShellHttpTests(unittest.TestCase):
 
     def test_every_link_a_staff_page_offered_at_b2780d0_stays_on_it(self):
         """TESTS 5: on every page of the record, for an administrator and a moderator, every link b2780d0 offered is there at
-        the same address: the page's own in its This page section (the bans list's spans in its filter since maintenance task
-        15, the weapon and armor editors' dragon kill links in theirs since task 16; the
+        the same address: the page's own in its This page section (the weapon and armor editors' dragon kill links in their filter since
+        maintenance task 16; the
         records' pages have what does each one's work since task 74, REPLACED, Accounts' pages since task 75, ACCOUNT_LINKS, and
-        moderation's and Bios since task 76, MODERATION_LINKS),
+        moderation's and Bios since task 76, MODERATION_LINKS, the petitions', the bans' and Contributor Points since task 77, CASE_LINKS),
         Return to the Grotto and Return to the Mundane as Staff home and Back to the game, the Grotto's as the shell's
         entries. Each keeps its hotkey wherever the page's links are those of the record (the same rows behind them, less
         the links moved into its filter, and but for a key a module admitted since has taken); Return to the Grotto's G goes to Staff home where no entry uses it."""
@@ -845,12 +883,13 @@ class StaffShellHttpTests(unittest.TestCase):
                 # Links moved into the page's filter (below) are compared as its chips, not as This page's.
                 accounts = ACCOUNT_PAGES.match(address) is not None
                 moderation = MODERATION_PAGES.match(address) is not None
-                mine = [] if accounts or moderation else [[n[0], '' if n[1].lower() in taken else n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
-                        if (n[0], n[2]) not in FOLDED and n[0] not in REPLACED and not FILTERED.match(n[0]) and not DK_FILTERED.match(n[2]) and address != 'superuser.php']
+                cases = CASE_PAGES.match(address) is not None
+                mine = [] if accounts or moderation or cases else [[n[0], '' if n[1].lower() in taken else n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
+                        if (n[0], n[2]) not in FOLDED and n[0] not in REPLACED and not DK_FILTERED.match(n[2]) and address != 'superuser.php']
                 same = [[n['address'], n['key'].lower(), n['label']] for n in own] == mine
-                # A page of Accounts, of moderation's or Bios has no link of its own to compare a key of.
-                having += not accounts and not moderation
-                compared += same and not accounts and not moderation
+                # A page of Accounts, of moderation's, Bios, the petitions', the bans' or Contributor Points has no link of its own to compare a key of.
+                having += not accounts and not moderation and not cases
+                compared += same and not accounts and not moderation and not cases
                 with self.subTest(role=role, page=address):
                     for link, key, label in page['navs']:
                         if address == 'superuser.php' or (link, label) in FOLDED:
@@ -885,6 +924,24 @@ class StaffShellHttpTests(unittest.TestCase):
                             else:
                                 self.assertIn('moderate.php' if does == 'place' else what[0], entries, label)
                             continue
+                        if cases:
+                            self.assertEqual([], own, address)
+                            does, *what = CASE_LINKS[address][link]
+                            if does == 'entry':
+                                self.assertIn(what[0], entries, label)
+                            elif does == 'span':
+                                choice = re.search(r'<select name="duration" id="rz-find-duration">(.*?)</select>', body)[1]
+                                self.assertIn(tuple(what), re.findall(r'<option value="([^"]*)"(?: selected)?>([^<]*)</option>', choice), label)
+                            elif does == 'way':
+                                self.assertEqual([self.ways()[address]], self.way_out(body), label)
+                                self.assertEqual(link, self.ways()[address][0], label)
+                            elif does == 'act':
+                                self.assertIn('<a class="button rz-button-primary rz-titleact" href="' + html.escape(what[0]) + '">' + what[1] + '</a>', body, label)
+                            elif does == 'link':
+                                self.assertIn(tuple(what), [(normal(href, self.ids), text(words).strip()) for href, words in re.findall(r'<a (?:class="[^"]*" )?href="([^"]*)"[^>]*>([^<]*)</a>', body)], label)
+                            else:
+                                self.assertEqual('itself', does, label)
+                            continue
                         if link in REPLACED:
                             self.assertEqual([], own, address)
                             does, *what = REPLACED[link]
@@ -901,10 +958,6 @@ class StaffShellHttpTests(unittest.TestCase):
                                 self.assertIn(tuple(what), [(normal(href), text(words).strip()) for href, words in re.findall(r'<a (?:class="button" )?href="([^"]*)"[^>]*>([^<]*)</a>', body)], label)
                             continue
                         if DATA.match(link):
-                            continue
-                        if FILTERED.match(link):
-                            chips = [(html.unescape(href), html.unescape(name)) for href, name in CHIP.findall(body)]
-                            self.assertIn(FILTER_ALL.get(link, (link, RENAMED.get((link, label), label))), chips, f'{label} ({link}) is not in the page\'s filter')
                             continue
                         if DK_FILTERED.match(label):
                             chips = [(html.unescape(href), html.unescape(name).split(' ')[0]) for href, name in CHIP.findall(body)]

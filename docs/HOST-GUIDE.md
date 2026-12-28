@@ -374,7 +374,7 @@ The PHP error log has one line for a web install that failed: `Resurrection: web
 
 Sign in as the administrator and open Settings (`configuration.php`). Every staff page has the staff navigation: a
 column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff Home (`superuser.php`,
-1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor points, Bios, Message of the day),
+1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor Points, Bios, Message of the day),
 World (the content editors, Nasty words and the modules' editors), Game (Settings, Modules, Web maintenance, Account
 mail, Untranslated texts) and Records (Game Log, Numbers, Referring Sites, Moderation Record), each only for staff
 whose flags allow it; and last Back to the game. An account's flags are on its page in Accounts, under Staff Powers, each
@@ -1097,7 +1097,7 @@ days), shows no privacy notice and has no export of a player's data.
 | Account mail links: a hash of each link's token, with the address it was sent to | `account_tokens` | 7 days after it is used or expires | daily maintenance; deleting the character |
 | Referring sites: the address a visitor came from, its site, the page, and the network address of the last visitor from it | `referers` | until not seen for a month, or for `expirecontent` days when that is shorter | daily maintenance; sorting them again keeps the rows |
 | Daily News lines that name players | `news` | `expirecontent` days (180) | daily maintenance; deleting the character deletes its own lines |
-| Bans: a network address prefix or a browser ID, the reason, the end date and who entered it | `bans` | until the ban ends; a permanent ban until staff lift it | daily maintenance (ended bans); Lift ban |
+| Bans: a network address or the start of one, or a browser ID, the reason, the end date and who entered it | `bans` | until the ban ends; a ban for good until staff lift it | daily maintenance (ended bans); Lift, on Bans |
 | Poll votes | `pollresults` | until the poll or the character is deleted | deleting the character; deleting the poll |
 | The modules' data about a player (a module's own preferences) | `module_userprefs` | as the account | deleting the character; daily maintenance deletes the preferences of modules no longer installed |
 | The Crier's Board (off after the install): notices and replies; who follows and who blocks whom; what a player reported, with the reason typed | the module's own tables, with the times its limit counts | until the player takes the line down, unfollows or unblocks, or the character is deleted; a pin's time at most a day | deleting the character; the player's own Take Down, Unfollow and Unblock; uninstalling the module |
@@ -1135,10 +1135,10 @@ on, what players reported there), what the server needs (the Settings flag) and 
 |---|---|---|---|
 | Players | Accounts (`user.php`) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | A debug log line for each change to an account: a new password, the flags, the name and every other field. Deleting an account: a Daily News line and a debug log line |
 | Players | Bans (`user.php?op=removeban`) | the same | Entering a ban: a debug log line with the address or ID, the end and the reason. Lifting a ban: nothing |
-| Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's discussion are kept with it; a status change writes no log line |
+| Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's notes are kept with it, and that it was answered by mail; a status change writes no log line. An answer is a letter in the player's mail |
 | Players | Moderation (`moderate.php`) | Moderation and bios and nasty words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well |
 | Players | Crier's Board Reports (`runmodule.php?module=criersboard&op=staff`), a row on Moderation, while the board is on | the same | Take It Down: a row in the board's record, with the text, the reason and who did it. Take It Down and Keep It: a debug log line |
-| Players | Contributor points (`donators.php`) | Contributor points | A debug log line for each grant, with its reason |
+| Players | Contributor Points (`donators.php`) | Contributor points | A debug log line each time points are given or taken, with the reason; the player gets a letter |
 | Players | Bios (`bios.php`) | Moderation and bios and nasty words; delete any comment | Nothing |
 | Players | Message of the day (`motd.php`) | Message of the day | The item itself, with its author and date |
 | World | Creatures, Masters, Taunts | Creatures and masters and taunts | Nothing |
@@ -1156,6 +1156,15 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record |
 | Records | Crier's Board Record (`runmodule.php?module=criersboard&op=staffaudit`), under Show on the Moderation Record, while the board is on | the same | Putting a line back: who and when, in its row, which stays, and a debug log line |
 
+**Petitions.** A petition's page has a box to answer it: the answer is a letter in the game's mail, under the mail's own limits, with the petition
+under it. A visitor who left an email address is answered from your own mail program. Take It marks a petition Being Worked On for the other staff,
+and a closed one is deleted after 7 days.
+
+**Bans.** A ban stops a network address, or everything that starts the same, or one browser. Add a Ban, on Bans or on an account's page, takes an
+address of up to 40 letters, so a whole IPv6 address fits (1.1.0 took 15). An IPv6 address changes from day to day behind the same line, so from an
+account the form offers its first four groups, which one home shares. A ban stops nobody who is in the game until they log out, and never staff or an
+account whose settings let it in; Bans doesn't count them.
+
 **The Crier's Board's reports.** If you turn the board on, someone has to read what players report. A report hides
 nothing by itself: the line stays up until staff decide. The staff navigation says how many wait ("Moderation, 3
 reported"), and Staff Home counts them under Waiting for You. On the board's page, Take It Down takes the line down with a
@@ -1167,7 +1176,7 @@ a question that names what it acts on and says what is lost, with the button tha
 same with JavaScript off. This covers every Delete (an account's, with the list of what deleting a character removes
 and keeps from section 7; a creature, master, weapon, piece of armor, mount, companion, title, taunt, drink, Message
 of the day item or news line), the three things under Help Them on an account's page (a new day, getting a player
-unstuck, letting them in without confirming), Lift ban, Block on
+unstuck, letting them in without confirming), Lift on a ban, Block on
 a bio or a clan's description, Close and Clean up in the bounty editor, a new web maintenance address and Turn off,
 and, as before, Modules' Deactivate and Uninstall, sorting the referring addresses again, the title reset and the settings marked Asks first.
 What can be set back asks nothing: a petition's Close (set its status again), deleting comments in Moderation, with

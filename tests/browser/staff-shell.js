@@ -52,7 +52,7 @@ const follow = async (page, el) => page.goto(new URL(await el.getAttribute('href
 const link = (page, prefix) => page.$(`a[href^="${prefix}"]`);
 // The five pages of maintenance task 74 and their own (docs/UI-DESIGN-SPEC.md, "Staff screens: the parts"), and a page the harness
 // makes of the parts none of them shows yet (crawl-parts.php, in the temporary copy alone). Then those of maintenance task 75, and of
-// 76; an address that ends in a ! is looked at with every line of its form, or every row's, open.
+// 76, and of 77; an address that ends in a ! is looked at with every line of its form, or every row's, open.
 const SIZES = [[320, 640], [390, 844], [600, 900], [601, 900], [768, 1024], [900, 800], [901, 800], [1024, 768], [1280, 800], [1440, 900], [844, 390]];
 const PARTS = { home: 'superuser.php', chat: 'superuser.php?op=chat', log: 'gamelog.php', dates: 'gamelog.php?from=2026-01-01&cat=crawl', numbers: 'stats.php', days: 'stats.php?op=graph', sites: 'referers.php',
   site: 'referers.php?site=example.com', sort: 'referers.php?op=rebuild', gone: 'referers.php?site=nowhere', rows: 'crawl-parts.php',
@@ -61,6 +61,9 @@ const PARTS = { home: 'superuser.php', chat: 'superuser.php?op=chat', log: 'game
 const BOARD = 'runmodule.php?module=criersboard&op=staff', MOTTOS = 'runmodule.php?module=gallery&op=profiles&admin=true';
 const MODERATES = { moderation: 'moderate.php', older: 'moderate.php?area=&comscroll=1', place: 'moderate.php?area=inn', hall: 'moderate.php?area=clan-1', silent: 'moderate.php?area=veterans', refused: 'moderate.php?area=nowhere',
   deletions: 'moderate.php?op=audit', mine: 'moderate.php?op=audit&moderator=1', bios: 'bios.php', mottos: MOTTOS, board: BOARD, opened: BOARD + '!', boards: BOARD + 'audit' };
+const BANS = 'user.php?op=removeban', ADD = 'user.php?op=setupban', PETITION = 'viewpetition.php?op=view&id=';
+const CASES = { petitions: 'viewpetition.php!', petition: PETITION + '1', details: PETITION + '1&viewpageinfo=1', visitor: PETITION + '2', unreachable: PETITION + '3', reported: PETITION + '4!', closed: PETITION + '5', unknown: PETITION + '999',
+  bans: BANS, stopped: BANS + '!', soon: BANS + '&duration=1+week', ban: ADD, 'ban-player': ADD + '&userid=2!', 'ban-staff': ADD + '&userid=1!', points: 'donators.php', 'points-for': 'donators.php?op=add1&name=CrawlPlayer&ret=%2Fuser.php%3Fop%3Dedit%26userid%3D2' };
 // What is wrong with the page at this size: too wide, something cut, a target too small, text too faint, a box with no label.
 const wrong = (page) => page.evaluate(() => {
   const found = [];
@@ -95,14 +98,14 @@ const parts = async (browser) => {
   const open = async (options = {}) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
     const page = await context.newPage();
-    page.on('console', (m) => { if ((m.type() === 'error' && !/status of 40[034]/.test(m.text())) || /Content Security|Refused to/i.test(m.text())) messages.push(page.url() + ' ' + m.text()); });
+    page.on('console', (m) => { if ((m.type() === 'error' && !/status of 40[0349]/.test(m.text())) || /Content Security|Refused to/i.test(m.text())) messages.push(page.url() + ' ' + m.text()); });
     page.on('pageerror', (e) => messages.push(String(e)));
     await signIn(page);
     await context.setExtraHTTPHeaders({ 'X-Crawl-Acct': '1' });
     return page;
   };
   const page = await open();
-  const openLines = (page) => page.$$eval('.rz-sfolds > details, .rz-sopens', (all) => all.forEach((e) => { e.open = true; }));
+  const openLines = (page) => page.$$eval('.rz-sfolds > details, .rz-sopens, .rz-sline, .rz-srow:first-child .rz-smore:has(.rz-smore-line, form[action*="setstat"])', (all) => all.forEach((e) => { e.open = true; }));
   const measured = async (page, kind, name, sizes) => {
     await page.evaluate(() => document.fonts.ready.then(() => true));
     const found = (await page.$('.rz-staffnav')) ? [] : [`not a page of the staff's: ${page.url().replace(base, '')}`];
@@ -113,7 +116,7 @@ const parts = async (browser) => {
     }
     check(`${kind}: ${name} at ${sizes.length} sizes`, found, []);
   };
-  const look = async (page, kind, sizes, all = { ...PARTS, ...MODERATES }) => {
+  const look = async (page, kind, sizes, all = { ...PARTS, ...MODERATES, ...CASES }) => {
     for (const [name, path] of Object.entries(all)) {
       await page.goto(base + path.replace(/!$/, ''));
       if (path.endsWith('!')) await openLines(page);
@@ -244,6 +247,95 @@ const parts = async (browser) => {
       check(`the bar at ${width} x ${height}: over 120 steps`, [steps > 120, under], [true, []]);
     }
   };
+  // The petitions', the bans' and the points' presses (maintenance task 77), each page looked at after it. What a press takes, the seed gives
+  // back: crawl-again.php.
+  const cases = async (page, kind, sizes, scripts) => {
+    const said = () => page.$$eval('.rz-donenote', (all) => all.map((e) => e.textContent.trim()));
+    const phone = async (path) => { await page.setViewportSize({ width: 390, height: 844 }); if (path) await page.goto(base + path); };
+    const why = (id) => page.$eval(`#${id}-wrong`, (e) => e.textContent.trim());
+    check(`${kind}: the cases, once more`, await (await page.request.post(base + 'crawl-again.php')).text(), 'ok');
+    // From the list, back on it.
+    for (const [name, button, is] of [['taken-on', 'Take It', /now Being Worked On\.$/], ['closed-now', 'Close', /is closed\. It is deleted after 7 days\.$/]]) {
+      await phone('viewpetition.php');
+      await page.click('.rz-srow:has(form[action*="id=1&"]) .rz-smore > summary');
+      if (button === 'Take It') await measured(page, kind, 'petition-more', sizes);
+      await phone();
+      check(`${kind}: ${button}`, [await pressed(page, `form[action*="id=1&"] button:text-is("${button}")`), page.url().replace(base, ''), (await said()).length, is.test((await said())[0])], [200, 'viewpetition.php?page=1', 1, true]);
+      await measured(page, kind, name, sizes);
+    }
+    await phone(PETITION + '1');
+    await page.selectOption('#rz-find-setstat', '4');
+    check(`${kind}: Set`, [await pressed(page, 'form[action*="setstat"] button'), page.url().replace(base, ''), /now Escalated\.$/.test((await said())[0]), await page.inputValue('#rz-find-setstat')], [200, PETITION + '1', true, '4']);
+    await measured(page, kind, 'set', sizes);
+    // An answer: with nothing in it, too long, and sent. What was typed stays, an empty line before it too.
+    const long = '\n' + 'W'.repeat(1100);
+    for (const [name, words, status, line] of [['answer-empty', ' ', 400, 'Write something first.'], ['answer-long', long, 409, 'Your letter is 77 letters too long. Shorten it and send it again. Nothing was sent.']]) {
+      await phone(PETITION + '1');
+      await page.fill('#petition-answer', words);
+      check(`${kind}: ${name}`, [await pressed(page, '.rz-sanswer button'), await why('petition-answer'), await page.inputValue('#petition-answer') === words], [status, line, true]);
+      await measured(page, kind, name, sizes);
+      await phone();
+      await page.click('.rz-srefused a[href="#petition-answer"]');
+      check(`${kind}: ${name}, the line at the top leads to the box`, await page.$eval('#petition-answer', (e) => e.matches(':target')), true);
+    }
+    await page.fill('#petition-answer', 'It is on its peg.');
+    check(`${kind}: Send`, [await pressed(page, '.rz-sanswer button'), page.url().replace(base, ''), /^Your letter to .* is on its way\.$/.test((await said())[0]), await page.inputValue('#petition-answer'), await page.$$eval('.rz-comment-text', (all) => all.at(-1).textContent.trim())],
+      [200, PETITION + '1', true, '', 'answered by mail.']);
+    await measured(page, kind, 'answered', sizes);
+    // The ban form: the box of the card that is chosen, and no other, with no script; what a refusal keeps; "Use This".
+    const boxes = async () => [await page.isVisible('#ip'), await page.isVisible('#ban-id')];
+    await phone(ADD);
+    const first = await boxes();
+    await page.click('label:has(#ban-type-id)');
+    check(`${kind}: the box of the card that is chosen`, [first, await boxes()], [[true, false], [false, true]]);
+    await page.fill('#duration', 'many');
+    check(`${kind}: a refused ban`, [await pressed(page, '.rz-sban .rz-ssave button'), await why('ban-id'), await why('duration'), await why('ban-reason'), await boxes(), await page.inputValue('#duration')],
+      [400, "Write a browser's number.", 'Use a whole number from 0 to 36500, with no commas.', 'Write a reason. A ban needs one.', [false, true], 'many']);
+    await measured(page, kind, 'ban-refused', sizes);
+    await phone(ADD + '&userid=2');
+    await page.click('.rz-sline > summary');
+    if (scripts) {
+      const use = page.locator('[data-rz-fill="ban-id"]');
+      await use.click();
+      const browserBox = [await boxes(), await page.inputValue('#ban-id') === await use.getAttribute('data-rz-fill-value')];
+      await page.locator('[data-rz-fill="ip"]').last().click();
+      check(`${kind}: Use This`, [browserBox, await boxes(), await page.inputValue('#ip') === await page.locator('[data-rz-fill="ip"]').last().getAttribute('data-rz-fill-value')], [[[false, true], true], [true, false], true]);
+    } else check(`${kind}: no Use This without a script`, await page.isVisible('[data-rz-fill]'), false);
+    await page.check('#ipradio');
+    await page.fill('#ip', '203.0.113.');
+    await page.fill('#duration', '0');
+    await page.fill('#ban-reason', 'By the crawl.');
+    check(`${kind}: Ban`, [await pressed(page, '.rz-sban .rz-ssave button'), page.url().replace(base, ''), await said()], [200, BANS, ['The ban is set for good. It stops nobody yet.']]);
+    await measured(page, kind, 'ban-saved', sizes);
+    // "Lift" asks; two bans on one address go together.
+    await phone(BANS);
+    await pressed(page, 'form:has([name=ipfilter][value="192.0.2.7"]) button');
+    check(`${kind}: Lift asks`, await page.$eval('.rz-ask', (e) => [e.querySelector('h2').textContent.trim(), /2 bans stand on it, and both go\./.test(e.textContent)]), ['Lift these bans?', true]);
+    await measured(page, kind, 'lift', sizes);
+    await phone();
+    check(`${kind}: lifted`, [await pressed(page, '.rz-ask button'), await said()], [200, ['2 bans are lifted: The address 192.0.2.7']]);
+    await measured(page, kind, 'lifted', sizes);
+    // Points: refused, who a name fits, and given.
+    await phone('donators.php');
+    await page.fill('#donation-name', 'Nobody has this');
+    check(`${kind}: refused points`, [await pressed(page, '.rz-ssave button'), await why('donation-name'), await page.inputValue('#donation-name')], [400, 'Nobody has that name.', 'Nobody has this']);
+    await measured(page, kind, 'points-refused', sizes);
+    await phone();
+    await page.fill('#donation-name', 'CrawlPlayer');
+    await page.fill('#donation-amt', '5');
+    await page.fill('#donation-reason', kind === 'worst' ? 'W'.repeat(255) : 'Kind.');
+    check(`${kind}: Next`, [await pressed(page, '.rz-ssave button'), await page.$$eval('.rz-srow button', (all) => all.map((e) => e.textContent.trim()))], [200, ['Give 5 Points']]);
+    await measured(page, kind, 'points-who', sizes);
+    await phone();
+    check(`${kind}: given`, [await pressed(page, '.rz-srow button'), page.url().replace(base, ''), /has 5 more contributor points, \d+ in all\.$/.test((await said())[0])], [200, 'donators.php', true]);
+    await measured(page, kind, 'points-given', sizes);
+    await phone('donators.php');
+    await page.fill('#donation-name', 'Crawl');
+    await page.fill('#donation-amt', '-9999999');
+    await pressed(page, '.rz-ssave button');
+    check(`${kind}: past the last one`, [await page.$$eval('.rz-srow button', (all) => all.length), await page.$$eval('.rz-srow .rz-state', (all) => [...new Set(all.map((e) => e.textContent.trim()))])], [0, ["They don't have that many."]]);
+    await measured(page, kind, 'points-past', sizes);
+  };
   await look(page, 'ordinary', SIZES);
   // The first screen of a phone: Staff Home's first three rows; the log's find and its first three entries.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -258,14 +350,20 @@ const parts = async (browser) => {
   result_first.push(`Moderation, its choice: ${where.join(', ')}`, `Moderation, the board: ${reported.join(', ')}`, `Moderation, three lines: ${talk.join(', ')}, over the bar at ${under}`);
   check('Moderation\'s first screen at 390 x 844', [where.length, reported.length, talk.length, [...where, ...reported, ...talk].every((at) => at <= under), under < 844], [1, 1, 3, true, true]);
   check('the first screen at 390 x 844', [rows.length, lines.length, people.length, account.length, [...rows, ...find, ...lines, ...sought, ...people, ...account].every((at) => at <= 844)], [3, 3, 3, 2, true]);
+  const petition = await lows('viewpetition.php', '.rz-srow'), asks = [...(await lows(PETITION + '1', '.rz-swords')), ...(await lows(PETITION + '1', 'form[action*="setstat"]'))], ban = await lows(BANS, '.rz-srow');
+  const form = [...(await lows(ADD, '.rz-kinds')), ...(await lows(ADD, '#ip'))], points = await lows('donators.php', '#donation-name, #donation-amt');
+  result_first.push(...[['Petitions, its first row', petition.slice(0, 1)], ["a petition's words and its status", asks], ['Bans, its first row', ban.slice(0, 1)], ["Add a Ban's cards and its first box", form], ['Contributor Points, "Who" and "How many"', points]].map(([what, at]) => `${what}: ${at.join(', ')}`));
+  check('the first screens of maintenance task 77 at 390 x 844', [petition.length > 0, asks.length, ban.length > 0, form.length, points.length, [petition[0], ...asks, ban[0], ...form, ...points].every((at) => at <= 844)], [true, 2, true, 2, 2, true]);
   await answers(page, 'ordinary', SIZES, true);
   await moderates(page, 'ordinary', SIZES, true);
+  await cases(page, 'ordinary', SIZES, true);
   // The worst: an address of 2,000 letters, an entry with no space in it, names of 25 wide letters, numbers of seven figures.
   const answer = await (await page.request.post(base + 'crawl-set.php')).text();
   check('the worst rows', answer, 'ok');
   await look(page, 'worst', SIZES);
   await answers(page, 'worst', SIZES, false);
   await moderates(page, 'worst', SIZES, true);
+  await cases(page, 'worst', SIZES, true);
   // With scripts off: the same, and each line opens with a press.
   const plain = await open({ javaScriptEnabled: false });
   // What the presses took off is there again.
@@ -273,6 +371,7 @@ const parts = async (browser) => {
   await look(plain, 'no script', [[390, 844], [1280, 800]]);
   await answers(plain, 'no script', [[390, 844], [1280, 800]], false);
   await moderates(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
+  await cases(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
   for (const width of [320, 390, 1280]) {
     await plain.setViewportSize({ width, height: 800 });
     await plain.goto(base + PARTS.rows);
@@ -288,11 +387,11 @@ const parts = async (browser) => {
   await Promise.all([plain.waitForNavigation(), plain.click('.rz-sfind button')]);
   check('the log\'s find with no script', [plain.url().replace(base, ''), await plain.$eval('.rz-sfind-more', (e) => e.open), await plain.$eval('#rz-find-cat', (e) => e.value)],
     ['gamelog.php?q=&cat=crawl&from=2026-12-31&to=2026-01-01', true, 'crawl']);
-  // With nothing on any of the moderator's pages.
+  // With nothing on any of the moderator's pages, the petitions, the bans or the points.
   check('nothing left', await (await page.request.post(base + 'crawl-none.php')).text(), 'ok');
   // Signed in again: the session with scripts off took this one's place.
   const last = await open({});
-  await look(last, 'nothing', SIZES, MODERATES);
+  await look(last, 'nothing', SIZES, { ...MODERATES, petitions: 'viewpetition.php!', bans: BANS, soon: BANS + '&duration=1+week', 'ban-player': ADD + '&userid=2!', points: 'donators.php' });
   check('no message in the console', messages, []);
   return steps;
 };

@@ -51,25 +51,21 @@ EXCEPTIONS = {
     'companions.php': (2, GROUP_THREE),
     'configuration.php': (2, GROUP_THREE),
     'creatures.php': (2, GROUP_THREE),
-    'donators.php': (3, GROUP_THREE),
     'gamelog.php': (1, GROUP_THREE),
     # Five until maintenance task 76, which framed the bios' one: what is left is resurrection_admin_failure() for a caller that names no
-    # way back (Contributor Points and others, whose pages later tasks make).
+    # way back (the pages later tasks make).
     'lib/admin_authority.php': (4, GROUP_THREE),
     'lib/admin_tools.php': (5, GROUP_THREE),
     'lib/content_editor.php': (5, GROUP_THREE),
     'lib/module_manager.php': (3, GROUP_THREE),
     'lib/su_access.php': (2, GROUP_THREE + ': check_su_access(), the staff gate'),
-    'lib/user/user_delban.php': (1, GROUP_THREE),
-    'lib/user/user_removeban.php': (1, GROUP_THREE),
+    # The list of a ban's accounts as XML, which is no page: the page itself is framed since maintenance task 77.
+    'lib/user/user_removeban.php': (1, GROUP_THREE + ': its XML address'),
     'modules.php': (2, GROUP_THREE),
     'mounts.php': (2, GROUP_THREE),
     'referers.php': (1, GROUP_THREE),
     'translatortool.php': (2, GROUP_THREE),
     'untranslated.php': (2, GROUP_THREE),
-    # Accounts and the pages under it are framed since maintenance task 75; the ban pages, which go through this file too, are as they were.
-    'user.php': (1, GROUP_THREE + ': an address a ban page does not take'),
-    'viewpetition.php': (7, GROUP_THREE),
     # The plain refusals kept on player pages (task 27, DO 2).
     'battle.php': (1, 'include-only 404 ("Not an application endpoint"): never a page a player is sent to'),
     'lib/training_outcomes.php': (1, 'include-only 404 ("Not an application endpoint"): never a page a player is sent to'),

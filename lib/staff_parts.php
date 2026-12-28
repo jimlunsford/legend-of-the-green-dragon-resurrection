@@ -7,7 +7,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * lib/admin_table.php: a heading with room for a link, a list of rows, a find, log lines under their day, tiles and a bar
  * for each day; since maintenance task 75 also who a page is about, a warning, a refusal, a row of buttons and a save that
  * stays in sight; since maintenance task 76 a choice in groups, a count at a heading's end, a button that opens in its row and
- * two buttons on the save's bar. Each returns markup, which the page prints with rawoutput(). Every text given is plain and already
+ * two buttons on the save's bar; since maintenance task 77 a line that opens, a choice of cards, a form's box with its help, quiet
+ * links side by side, a list of names and values, and how long ago. Each returns markup, which the page prints with rawoutput(). Every text given is plain and already
  * translated, and is escaped here; every address of the game's own is offered to the navigation check. The styles are in
  * assets/ui/staff.css, which only a staff page links.
  */
@@ -56,9 +57,9 @@ function resurrection_staff_acts(array $buttons): string {
     return $buttons === [] ? '' : "<div class='rz-letteracts rz-sacts'>" . implode('', $buttons) . '</div>';
 }
 
-/** Who a page is about: their picture (markup), what they are, and a quiet line. */
-function resurrection_staff_who(string $picture, string $what, string $line): string {
-    return "<div class='rz-from rz-swho'>" . $picture . '<p><b>' . resurrection_admin_text($what) . '</b><span>' . resurrection_admin_text($line) . '</span></p></div>';
+/** Who a page is about: their picture (markup), what they are, and a quiet line; then $links, resurrection_staff_links()'s, beside them, under them on a phone. */
+function resurrection_staff_who(string $picture, string $what, string $line, string $links = ''): string {
+    return "<div class='rz-from rz-swho'>" . $picture . '<p><b>' . resurrection_admin_text($what) . '</b><span>' . resurrection_admin_text($line) . '</span></p>' . $links . '</div>';
 }
 
 /** Something to know before anything is changed here: what is so, in bold, and what follows from it. */
@@ -108,17 +109,20 @@ function resurrection_staff_rows(array $rows): string {
  * - 'name': what it is; with 'href' the name is a link, with 'away' to another site, in a tab of its own;
  * - 'in': the row is the way in: its words are the link, whole, and on a phone 'act' is not shown beside "More";
  * - 'line': what there is to say about it, one line or several;
- * - 'state': its state in words, and whether it is a good one; of a row that is the way in, at the end of its first line;
+ * - 'state': its state in words, and whether it is a good one; of a row that is the way in, at the end of its first line, and
+ *   of any other when its third value is true;
  * - 'number': a number, quiet when it is 0, with 'said', the same in words for a screen reader;
  * - 'act': the one button for what is done most: [label, address], or a form's markup (resurrection_admin_post()). A
  *   screen reader hears the row's name after the label;
  * - 'opens': a button that opens on something to fill in first, [label, markup]: a line in the row that opens with no script,
  *   under the words and as wide as they are (maintenance task 76: "Take It Down", on its reason);
- * - 'more': what else is done, each a link's or a form's markup, under "More", a line that opens with no script.
- * @param array{name: string, picture?: string, in?: bool, line?: string|list<string>, href?: string, away?: bool, state?: array{0: string, 1: bool}, number?: int, said?: string, act?: array{0: string, 1: string}|string, opens?: array{0: string, 1: string}, more?: list<string>} $row
+ * - 'more': what else is done, each a link's or a form's markup, under "More", a line that opens with no script;
+ * - 'about': whose row it is, for a screen reader, where the name does not say it.
+ * @param array{name: string, about?: string, picture?: string, in?: bool, line?: string|list<string>, href?: string, away?: bool, state?: array{0: string, 1: bool, 2?: bool}, number?: int, said?: string, act?: array{0: string, 1: string}|string, opens?: array{0: string, 1: string}, more?: list<string>} $row
  */
 function resurrection_staff_row(array $row): string {
     $name = resurrection_admin_text($row['name']);
+    $about = $row['about'] ?? $row['name'];
     $in = !empty($row['in']) && isset($row['href']);
     if (isset($row['href'])) {
         if (empty($row['away'])) addnav('', $row['href']);
@@ -126,22 +130,23 @@ function resurrection_staff_row(array $row): string {
     }
     $state = isset($row['state']) ? "<span class='rz-state" . ($row['state'][1] ? '' : ' rz-state-bad') . "'>" . resurrection_admin_text($row['state'][0]) . '</span>' : '';
     $out = "<li class='rz-srow" . ($in ? ' rz-srow-in' : '') . "'>" . ($row['picture'] ?? '') . ($in ? "<a class='rz-srow-text' href=\"" . resurrection_admin_text((string)$row['href']) . '">' : "<div class='rz-srow-text'>") . '<b>' . $name . '</b>';
-    foreach ((array)($row['line'] ?? []) as $place => $line) $out .= '<small>' . resurrection_admin_text($line) . ($in && $place === 0 && $state !== '' ? ' ' . $state : '') . '</small>';
-    $out .= $in ? '</a>' : '</div>' . $state;
+    $inline = $in || !empty($row['state'][2]);
+    foreach ((array)($row['line'] ?? []) as $place => $line) $out .= '<small>' . resurrection_admin_text($line) . ($inline && $place === 0 && $state !== '' ? ' ' . $state : '') . '</small>';
+    $out .= $in ? '</a>' : '</div>' . ($inline ? '' : $state);
     if (isset($row['number'])) $out .= "<b class='rz-count" . ($row['number'] === 0 ? ' rz-count-none' : '') . "'" . (isset($row['said']) ? " aria-hidden='true'" : '') . '>' . number_format($row['number']) . '</b>'
         . (isset($row['said']) ? "<span class='rz-sr'>" . resurrection_admin_text($row['said']) . '</span>' : '');
     $acts = '';
     if (is_array($row['act'] ?? null)) {
         [$label, $href] = $row['act'];
         addnav('', $href);
-        $acts = '<a class="button" href="' . resurrection_admin_text($href) . '" aria-label="' . resurrection_admin_text($label . ': ' . $row['name']) . '">' . resurrection_admin_text($label) . '</a>';
+        $acts = '<a class="button" href="' . resurrection_admin_text($href) . '" aria-label="' . resurrection_admin_text($label . ': ' . $about) . '">' . resurrection_admin_text($label) . '</a>';
     } elseif (isset($row['act'])) $acts = $row['act'];
     if (isset($row['opens'])) {
-        $acts .= "<details class='rz-sopens'><summary class='button' aria-label=\"" . resurrection_admin_text($row['opens'][0] . ': ' . $row['name']) . '">' . resurrection_admin_text($row['opens'][0]) . '</summary><div>' . $row['opens'][1] . '</div></details>';
+        $acts .= "<details class='rz-sopens'><summary class='button' aria-label=\"" . resurrection_admin_text($row['opens'][0] . ': ' . $about) . '">' . resurrection_admin_text($row['opens'][0]) . '</summary><div>' . $row['opens'][1] . '</div></details>';
     }
     if (($row['more'] ?? []) !== []) {
         $more = translate_inline('More');
-        $acts .= "<details class='rz-smore'><summary class='button' aria-label=\"" . resurrection_admin_text($more . ': ' . $row['name']) . '">' . resurrection_admin_text($more) . '</summary><div>'
+        $acts .= "<details class='rz-smore'><summary class='button' aria-label=\"" . resurrection_admin_text($more . ': ' . $about) . '">' . resurrection_admin_text($more) . '</summary><div>'
             . implode('', $row['more']) . '</div></details>';
     }
     return $out . ($acts === '' ? '' : "<div class='rz-srow-acts'>" . $acts . '</div>') . '</li>';
@@ -253,4 +258,86 @@ function resurrection_staff_bars(array $bars): string {
             . (isset($bar['last']) ? '<small>' . resurrection_admin_text($bar['last']) . '</small>' : '') . '</li>';
     }
     return "<ul class='rz-bars" . (isset($bars[0]['last']) ? ' rz-bars-last' : '') . "'>" . $out . '</ul>';
+}
+
+/** A line that opens with no script: its name and a few words on what is in it, then $inside, markup. */
+function resurrection_staff_fold(string $name, string $said, string $inside, bool $open = false): string {
+    return "<details class='rz-fold rz-sline'" . ($open ? ' open' : '') . '><summary><b>' . resurrection_admin_text($name) . '</b>' . ($said === '' ? '' : ' <span>' . resurrection_admin_text($said) . '</span>') . "</summary><div class='rz-sline-in'>" . $inside . '</div></details>';
+}
+
+/**
+ * Quiet links side by side.
+ * @param list<array{0: string, 1: string}> $links [label, address]
+ */
+function resurrection_staff_links(array $links): string {
+    $out = '';
+    foreach ($links as [$label, $href]) {
+        addnav('', $href);
+        $out .= '<a class="rz-quietlink" href="' . resurrection_admin_text($href) . '">' . resurrection_admin_text($label) . '</a>';
+    }
+    return $out === '' ? '' : "<p class='rz-slinks'>" . $out . '</p>';
+}
+
+/**
+ * Names and their values, each value markup.
+ * @param list<array{0: string, 1: string}> $fields
+ */
+function resurrection_staff_fields(array $fields): string {
+    $out = '';
+    foreach ($fields as [$name, $value]) $out .= '<dt>' . resurrection_admin_text($name) . '</dt><dd>' . $value . '</dd>';
+    return $out === '' ? '' : "<dl class='rz-fields'>" . $out . '</dl>';
+}
+
+/**
+ * One box of a form, as a form in lines has its fields (showform()'s $folds): the label and its help, and the box beside them,
+ * under them on a phone. $wrong is what is wrong with what was typed. 'more' is the box's own attributes, markup, and 'class' the
+ * line's.
+ * @param array{id: string, name: string, label: string, help?: string, value: string, wrong?: string, more?: string, class?: string} $box
+ */
+function resurrection_staff_box(array $box): string {
+    $id = resurrection_admin_text($box['id']);
+    $wrong = $box['wrong'] ?? '';
+    $said = array_keys(array_filter([$id . '-help' => ($box['help'] ?? '') !== '', $id . '-wrong' => $wrong !== '']));
+    return "<div class='rz-sfield" . ($wrong === '' ? '' : ' rz-badfield') . (isset($box['class']) ? ' ' . resurrection_admin_text($box['class']) : '') . "'><div class='rz-sfield-name'><label for='$id'>" . resurrection_admin_text($box['label']) . '</label>'
+        . (($box['help'] ?? '') === '' ? '' : "<span class='rz-form-help' id='$id-help'>" . resurrection_admin_text($box['help']) . '</span>') . "</div><div class='rz-sfield-set'><input type='text' name='" . resurrection_admin_text($box['name']) . "' id='$id'"
+        . ' value="' . resurrection_admin_text($box['value']) . '"' . ($said === [] ? '' : " aria-describedby='" . implode(' ', $said) . "'") . ($wrong === '' ? '' : " aria-invalid='true'") . (isset($box['more']) ? ' ' . $box['more'] : '') . '>'
+        . ($wrong === '' ? '' : "<p class='rz-set-refused' id='$id-wrong'>" . resurrection_admin_text($wrong) . '</p>') . '</div></div>';
+}
+
+/**
+ * A choice of a few, each a card that is its radio button's label, whole: its name and a line about it.
+ * @param list<array{0: string, 1: string, 2: string, 3: string}> $cards [value, the button's id, name, line]
+ */
+function resurrection_staff_kinds(string $legend, string $name, array $cards, string $chosen): string {
+    $out = '';
+    foreach ($cards as [$value, $id, $words, $line]) {
+        $out .= "<label><input type='radio' name='" . resurrection_admin_text($name) . "' id='" . resurrection_admin_text($id) . "' value='" . resurrection_admin_text($value) . "'" . ($value === $chosen ? ' checked' : '') . '><span><b>'
+            . resurrection_admin_text($words) . '</b><small>' . resurrection_admin_text($line) . '</small></span></label>';
+    }
+    return "<fieldset class='rz-kinds'><legend>" . resurrection_admin_text($legend) . '</legend>' . $out . '</fieldset>';
+}
+
+/** How long ago something was, in one unit, to stand in a line: "just now", "a minute ago", "3 hours ago", "2 days ago"; '' for a time that is none. */
+function resurrection_staff_ago(?string $stored, int $now): string {
+    $when = $stored === null || $stored === '' || str_starts_with($stored, '0000') ? false : strtotime($stored);
+    if ($when === false) return '';
+    foreach ([[86400, 'a day ago', '%s days ago'], [3600, 'an hour ago', '%s hours ago'], [60, 'a minute ago', '%s minutes ago']] as [$length, $one, $many]) {
+        $count = intdiv($now - $when, $length);
+        if ($count > 0) return $count === 1 ? (string)translate_inline($one) : (string)sprintf_translate($many, number_format($count));
+    }
+    return (string)translate_inline('just now');
+}
+
+/** A text with a capital at its beginning, where it begins a sentence. */
+function resurrection_staff_begins(string $text): string {
+    return mb_strtoupper(mb_substr($text, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($text, 1, null, 'UTF-8');
+}
+
+/** The first words of a text, on one line and without color codes: cut between two words, or inside one that is too long, with "..." after. */
+function resurrection_staff_first_words(string $text, int $most = 40): string {
+    $text = trim((string)preg_replace('/\s+/u', ' ', mb_scrub((string)full_sanitize(str_replace('`n', ' ', $text)), 'UTF-8')));
+    if (mb_strlen($text, 'UTF-8') <= $most) return $text;
+    $cut = mb_substr($text, 0, $most + 1, 'UTF-8');
+    $space = mb_strrpos($cut, ' ', 0, 'UTF-8');
+    return rtrim(mb_substr($cut, 0, $space === false || $space < intdiv($most, 2) ? $most : $space, 'UTF-8'), ' .,;:') . '...';
 }

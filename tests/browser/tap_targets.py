@@ -42,8 +42,8 @@ TOUCH = 44
 # Running text only: a link inside a sentence of game prose. A link alone in a table cell or a nav row is never one.
 # (page, selector pattern, href pattern, reason); the patterns are regular expressions searched in the crawl's values.
 EXEMPT = [
-    ('viewpetition.php', r'span\.rz-typed > a$', r'^mailto:',
-     "an address inside the petition's own text, which the page turns into a mailto link where it stands"),
+    ('viewpetition.php', r'div\.rz-spage > a$', r'^mailto:',
+     "an address inside the page a petition came from, as it was stored, which the petition's page turns into a mailto link where it stands"),
 ]
 
 PREPEND = r"""<?php
