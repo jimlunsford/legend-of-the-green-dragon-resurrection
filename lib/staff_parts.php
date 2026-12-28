@@ -5,7 +5,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 /*
  * What a staff page is made of (maintenance task 74; docs/UI-DESIGN-SPEC.md, "Staff screens: the parts"), beside
  * lib/admin_table.php: a heading with room for a link, a list of rows, a find, log lines under their day, tiles and a bar
- * for each day. Each returns markup, which the page prints with rawoutput(). Every text given is plain and already
+ * for each day; since maintenance task 75 also who a page is about, a warning, a refusal, a row of buttons and a save that
+ * stays in sight. Each returns markup, which the page prints with rawoutput(). Every text given is plain and already
  * translated, and is escaped here; every address of the game's own is offered to the navigation check. The styles are in
  * assets/ui/staff.css, which only a staff page links.
  */
@@ -14,12 +15,67 @@ require_once __DIR__ . '/admin_table.php';
 require_once __DIR__ . '/sanitize.php';
 
 /**
- * A part's heading, with room for a link at its end.
- * @param array{0: string, 1: string}|null $link [label, address]
+ * A part's heading, with room for a link at its end, in a tab of its own when its third value is true.
+ * @param array{0: string, 1: string, 2?: bool}|null $link [label, address, away]
  */
 function resurrection_staff_heading(string $text, ?array $link = null, string $id = ''): string {
     return "<div class='rz-shead'><h2" . ($id !== '' ? ' id="' . resurrection_admin_text($id) . '"' : '') . '>' . resurrection_admin_text($text) . '</h2>'
-        . ($link === null ? '' : resurrection_admin_link($link[0], $link[1])) . '</div>';
+        . ($link === null ? '' : (empty($link[2]) ? resurrection_admin_link($link[0], $link[1]) : resurrection_staff_away($link[0], $link[1], ''))) . '</div>';
+}
+
+/** A link of the game's own that opens in a tab of its own. */
+function resurrection_staff_away(string $label, string $href, string $class = 'button'): string {
+    addnav('', $href);
+    return '<a' . ($class === '' ? '' : ' class="' . resurrection_admin_text($class) . '"') . ' href="' . resurrection_admin_text($href) . '" target="_blank" rel="noopener noreferrer">' . resurrection_admin_text($label) . '</a>';
+}
+
+/** A link drawn as a button. $about, what it is for, follows the label for a screen reader where many have the same one. */
+function resurrection_staff_button(string $label, string $href, string $about = ''): string {
+    addnav('', $href);
+    return '<a class="button" href="' . resurrection_admin_text($href) . '"' . ($about === '' ? '' : ' aria-label="' . resurrection_admin_text($label . ': ' . $about) . '"') . '>' . resurrection_admin_text($label) . '</a>';
+}
+
+/**
+ * A button that posts, a form of its own: $fields are the CSRF and intent fields its write checks. $name is the field the
+ * button itself sends, as 1; $danger draws it in the damage color, for what cannot be undone (it still asks on a page first).
+ */
+function resurrection_staff_press(string $label, string $url, string $fields, string $about = '', string $name = '', bool $danger = false): string {
+    addnav('', $url);
+    return '<form method="POST" action="' . resurrection_admin_text($url) . '">' . $fields . '<button type="submit" class="button' . ($danger ? ' rz-button-danger' : '') . '"'
+        . ($name === '' ? '' : ' name="' . resurrection_admin_text($name) . '" value="1"') . ($about === '' ? '' : ' aria-label="' . resurrection_admin_text($label . ': ' . $about) . '"') . '>'
+        . resurrection_admin_text($label) . '</button></form>';
+}
+
+/**
+ * Buttons side by side under a part (resurrection_staff_button(), resurrection_staff_press()).
+ * @param list<string> $buttons
+ */
+function resurrection_staff_acts(array $buttons): string {
+    return $buttons === [] ? '' : "<div class='rz-letteracts rz-sacts'>" . implode('', $buttons) . '</div>';
+}
+
+/** Who a page is about: their picture (markup), what they are, and a quiet line. */
+function resurrection_staff_who(string $picture, string $what, string $line): string {
+    return "<div class='rz-from rz-swho'>" . $picture . '<p><b>' . resurrection_admin_text($what) . '</b><span>' . resurrection_admin_text($line) . '</span></p></div>';
+}
+
+/** Something to know before anything is changed here: what is so, in bold, and what follows from it. */
+function resurrection_staff_warning(string $so, string $then): string {
+    return "<p class='rz-warnline'><b>" . resurrection_admin_text($so) . '</b> ' . resurrection_admin_text($then) . '</p>';
+}
+
+/**
+ * Why nothing was saved, at the top of the page, with a link to each box it is about.
+ * @param list<array{0: string, 1: string}> $boxes [the box's label, its id]
+ */
+function resurrection_staff_refused(string $why, array $boxes = []): string {
+    $links = array_map(static fn (array $box): string => '<a href="#' . resurrection_admin_text($box[1]) . '">' . resurrection_admin_text($box[0]) . '</a>', $boxes);
+    return "<p class='rz-form-refused rz-srefused' role='alert'>" . resurrection_admin_text($why) . ($links === [] ? '' : ' ' . implode(', ', $links) . '.') . '</p>';
+}
+
+/** A long form's one save, which stays in sight at the foot of the screen while the form is: the form's last part. */
+function resurrection_staff_save(string $label): string {
+    return "<div class='rz-ssave'><button type='submit' class='" . resurrection_button_class(true) . "'>" . resurrection_admin_text($label) . '</button></div>';
 }
 
 /** A quiet line of plain text under a part. */
@@ -37,25 +93,28 @@ function resurrection_staff_rows(array $rows): string {
 
 /**
  * One row of a list:
+ * - 'picture': markup before the name, a player's portrait (lib/account_list.php);
  * - 'name': what it is; with 'href' the name is a link, with 'away' to another site, in a tab of its own;
+ * - 'in': the row is the way in: its words are the link, whole, and on a phone 'act' is not shown beside "More";
  * - 'line': what there is to say about it, one line or several;
- * - 'state': its state in words, and whether it is a good one;
+ * - 'state': its state in words, and whether it is a good one; of a row that is the way in, at the end of its first line;
  * - 'number': a number, quiet when it is 0, with 'said', the same in words for a screen reader;
  * - 'act': the one button for what is done most: [label, address], or a form's markup (resurrection_admin_post()). A
  *   screen reader hears the row's name after the label;
  * - 'more': what else is done, each a link's or a form's markup, under "More", a line that opens with no script.
- * @param array{name: string, line?: string|list<string>, href?: string, away?: bool, state?: array{0: string, 1: bool}, number?: int, said?: string, act?: array{0: string, 1: string}|string, more?: list<string>} $row
+ * @param array{name: string, picture?: string, in?: bool, line?: string|list<string>, href?: string, away?: bool, state?: array{0: string, 1: bool}, number?: int, said?: string, act?: array{0: string, 1: string}|string, more?: list<string>} $row
  */
 function resurrection_staff_row(array $row): string {
     $name = resurrection_admin_text($row['name']);
+    $in = !empty($row['in']) && isset($row['href']);
     if (isset($row['href'])) {
         if (empty($row['away'])) addnav('', $row['href']);
-        $name = '<a href="' . resurrection_admin_text($row['href']) . '"' . (empty($row['away']) ? '' : ' target="_blank" rel="noopener noreferrer"') . '>' . $name . '</a>';
+        if (!$in) $name = '<a href="' . resurrection_admin_text($row['href']) . '"' . (empty($row['away']) ? '' : ' target="_blank" rel="noopener noreferrer"') . '>' . $name . '</a>';
     }
-    $out = "<li class='rz-srow'><div class='rz-srow-text'><b>" . $name . '</b>';
-    foreach ((array)($row['line'] ?? []) as $line) $out .= '<small>' . resurrection_admin_text($line) . '</small>';
-    $out .= '</div>';
-    if (isset($row['state'])) $out .= "<span class='rz-state" . ($row['state'][1] ? '' : ' rz-state-bad') . "'>" . resurrection_admin_text($row['state'][0]) . '</span>';
+    $state = isset($row['state']) ? "<span class='rz-state" . ($row['state'][1] ? '' : ' rz-state-bad') . "'>" . resurrection_admin_text($row['state'][0]) . '</span>' : '';
+    $out = "<li class='rz-srow" . ($in ? ' rz-srow-in' : '') . "'>" . ($row['picture'] ?? '') . ($in ? "<a class='rz-srow-text' href=\"" . resurrection_admin_text((string)$row['href']) . '">' : "<div class='rz-srow-text'>") . '<b>' . $name . '</b>';
+    foreach ((array)($row['line'] ?? []) as $place => $line) $out .= '<small>' . resurrection_admin_text($line) . ($in && $place === 0 && $state !== '' ? ' ' . $state : '') . '</small>';
+    $out .= $in ? '</a>' : '</div>' . $state;
     if (isset($row['number'])) $out .= "<b class='rz-count" . ($row['number'] === 0 ? ' rz-count-none' : '') . "'" . (isset($row['said']) ? " aria-hidden='true'" : '') . '>' . number_format($row['number']) . '</b>'
         . (isset($row['said']) ? "<span class='rz-sr'>" . resurrection_admin_text($row['said']) . '</span>' : '');
     $acts = '';
@@ -73,13 +132,14 @@ function resurrection_staff_row(array $row): string {
 }
 
 /**
- * A find, a GET form: a box, a choice and a button, with 'clear', a link that takes the find away, and 'under', markup
+ * A find, a GET form (a POST with 'post', where what is typed may be somebody's: it stays out of the address): a box, a choice
+ * and a button, with 'clear', a link that takes the find away, and 'under', markup
  * under them that is part of the form (a line that opens). A find may have the box or the choice alone.
- * @param array{box?: array{name: string, label: string, value: string, most?: int}, choice?: array{name: string, label: string, options: list<array{0: string, 1: string}>, chosen: string}, button: string, clear?: array{0: string, 1: string}|null, under?: string} $find
+ * @param array{box?: array{name: string, label: string, value: string, most?: int}, choice?: array{name: string, label: string, options: list<array{0: string, 1: string}>, chosen: string}, button: string, clear?: array{0: string, 1: string}|null, under?: string, post?: bool} $find
  */
 function resurrection_staff_find(string $action, array $find): string {
     addnav('', $action);
-    $out = '<form class="rz-sfind" action="' . resurrection_admin_text($action) . '" method="GET"' . (isset($find['box']) ? ' role="search"' : '') . '><div class="rz-sfind-row">';
+    $out = '<form class="rz-sfind" action="' . resurrection_admin_text($action) . '" method="' . (empty($find['post']) ? 'GET' : 'POST') . '"' . (isset($find['box']) ? ' role="search"' : '') . '><div class="rz-sfind-row">';
     if (isset($find['box'])) {
         $box = $find['box'];
         $id = resurrection_admin_text('rz-find-' . $box['name']);

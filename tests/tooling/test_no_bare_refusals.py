@@ -57,11 +57,8 @@ EXCEPTIONS = {
     'lib/admin_tools.php': (5, GROUP_THREE),
     'lib/content_editor.php': (5, GROUP_THREE),
     'lib/module_manager.php': (3, GROUP_THREE),
-    'lib/stored_state_repair.php': (1, GROUP_THREE + ': the user editor stored-state repair'),
     'lib/su_access.php': (2, GROUP_THREE + ': check_su_access(), the staff gate'),
-    'lib/user/user_debuglog.php': (1, GROUP_THREE),
     'lib/user/user_delban.php': (1, GROUP_THREE),
-    'lib/user/user_edit.php': (1, GROUP_THREE),
     'lib/user/user_removeban.php': (1, GROUP_THREE),
     'moderate.php': (3, GROUP_THREE),
     'modules.php': (2, GROUP_THREE),
@@ -69,7 +66,8 @@ EXCEPTIONS = {
     'referers.php': (1, GROUP_THREE),
     'translatortool.php': (2, GROUP_THREE),
     'untranslated.php': (2, GROUP_THREE),
-    'user.php': (4, GROUP_THREE),
+    # Accounts and the pages under it are framed since maintenance task 75; the ban pages, which go through this file too, are as they were.
+    'user.php': (1, GROUP_THREE + ': an address a ban page does not take'),
     'viewpetition.php': (7, GROUP_THREE),
     # The plain refusals kept on player pages (task 27, DO 2).
     'battle.php': (1, 'include-only 404 ("Not an application endpoint"): never a page a player is sent to'),

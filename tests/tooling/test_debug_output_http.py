@@ -323,26 +323,30 @@ class DebugOutputHttpTests(unittest.TestCase):
     # Tests ----------------------------------------------------------------------------------------------------------
 
     def test_accounts_and_bans_open_with_the_flag_and_show_the_null_argument(self):
-        """TESTS 2: the staff member with the flag presses Staff home, Accounts and Bans; each answers 200 with nothing in
-        the PHP error log, and the hook comment writes the clanranks hook's null argument as null. At e9faf7c both
-        answered 500 (substr(null) refused)."""
+        """TESTS 2: the staff member with the flag presses Staff home, Accounts, an account and Bans; each answers 200 with nothing in
+        the PHP error log, and the hook comment writes the clanranks hook's null argument as null, on the account's page (the list asks for no
+        clan ranks since maintenance task 75, which shows none) and on Bans. At e9faf7c Accounts and Bans answered 500 (substr(null)
+        refused)."""
         browser, village = self.sign_in(STAFFER)
         home = [href for href, popup in offered(village) if href.split('?')[0] == 'superuser.php']
         self.assertTrue(home)
         path, status, body, errors = self.press(browser, home[0])
         self.assertEqual((200, []), (status, errors))
         shown = body
-        for address in ('user.php', 'user.php?op=removeban'):
+        for address in ('user.php', 'user.php?op=edit&userid=', 'user.php?op=removeban'):
             with self.subTest(page=address):
-                href = next((h for h, _ in offered(shown) if kind(h) == kind(address)), None)
+                href = next((h for h, _ in offered(shown) if (h.startswith(address) if address.endswith('=') else kind(h) == kind(address))), None)
                 self.assertIsNotNone(href, address)
                 path, status, body, errors = self.press(browser, href)
                 self.assertEqual((200, []), (status, errors), text(body)[:300])
+                shown = body
+                if address == 'user.php':
+                    self.assertRegex(body, r'<!--Module Hook: playerportrait;')
+                    continue
                 comment = re.search(r'<!--Module Hook: clanranks;.*?-->', body, re.S)
                 self.assertIsNotNone(comment)
                 self.assertIn('  arg: clanid = null\n', comment.group(0))
                 self.assertIn('  arg: ranks = array(5)\n', comment.group(0))
-                shown = body
 
     def test_every_staff_page_opens_with_the_flag(self):
         """TESTS 3: every staff page a staff member with every flag reaches by links from Staff home opens with the flag

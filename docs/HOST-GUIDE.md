@@ -377,7 +377,7 @@ column at the left on a computer, and on a phone the Menu at the top of the page
 1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor points, Bios, Message of the day),
 World (the content editors, Nasty words and the modules' editors), Game (Settings, Modules, Web maintenance, Account
 mail, Untranslated texts) and Records (Game Log, Numbers, Referring Sites, Moderation audit), each only for staff
-whose flags allow it; and last Back to the game. An account's flags are on its Staff flags tab in Accounts, each
+whose flags allow it; and last Back to the game. An account's flags are on its page in Accounts, under Staff Powers, each
 named by what it opens (since 1.1.0: the Settings flag is 1.1.2's Edit Game Configurations, the Accounts flag its Edit
 Users, the Moderation flag its Moderate Comments; the full list, with the flags that open nothing and are not offered,
 is in `docs/history/maintenance/MAINT15-20261203.md`). Settings is under Game. Its settings are in ten groups, listed at the
@@ -861,7 +861,7 @@ While account mail is on:
   an address and confirm it by mail before they can sign in; after the right password, the sign-in page offers to send
   the link again. Unconfirmed sign-ups are removed by daily maintenance after
   **Delete accounts never signed in to after this many days** (`expiretrashacct`) days, 1 by default; at 0 they stay
-  until you delete them, and their names stay taken. In Accounts, clearing an account's email validation lets
+  until you delete them, and their names stay taken. On an account's page in Accounts, "Let them in without confirming" lets
   it sign in at once.
 - **Limits.** Each account gets at most 3 recovery or verification mails an hour and 6 a day and 3 address change
   requests a day, each address at most 5 mails a day, and each network address at most 10 recovery requests and 30
@@ -910,8 +910,9 @@ and statistics behind the panel login, as for the setup token.
   nothing was changed, with one link onward; it never asks the player to repair anything or to contact you. A 5xx writes the `Resurrection: <page> failed` line above. A 409 that comes back on every try means a
   value stored on the account (the preferences, the buff list, the companions, the Dragon Point history, the return
   page or a stored fight) is not one the game accepts: open the player in Accounts (`user.php`, the Accounts
-  flag) and use **Repair stored state** (`user.php?op=repair`). It shows only the values that fail, each with one fixed
-  repair, and writes a debug log line naming the field and the administrator.
+  flag) and press **Repair** under Stored Records (`user.php?op=repair`), which stands open and says how many values can't be read. The page
+  shows only the values that fail, each with what is stored, why it fails and one **Fix It**, which writes a debug log line naming the
+  field and the administrator.
 - **`cron.php`'s error output**: the scheduler's mail or log (section 7).
 - **In the game**, for administrators: the game log (Records, Game Log: `gamelog.php`) for game events such as
   maintenance, settings changes and petitions, with a filter by category, a find in the entries' text and a date range
@@ -1109,7 +1110,7 @@ at 0 those are kept until someone deletes them. Daily maintenance must run for a
 
 **Deleting a player's data.** The game removes a player's data by deleting the character: the player does it in
 Preferences while **Players may delete their own character** (`selfdelete`) is on (off after the install), or staff
-do it in Accounts (Del, with the Accounts flag). What that deletes, what it keeps without the player and what it keeps
+do it in Accounts (Delete, under More on the player's row, with the Accounts flag). What that deletes, what it keeps without the player and what it keeps
 as it is, is section 7, "What deleting a character removes". The rest goes at the times above. There is no tool that
 removes a person's data while keeping the character.
 
@@ -1120,17 +1121,17 @@ if you turned that cache on. How long these are kept, and who can read them, is 
 ## 16. What staff find where
 
 Every staff page is in the staff navigation, under one of four headings, and each opens only for an account whose
-flags allow it. You grant flags in Accounts: open the account, then its Staff flags tab, where each flag is named
-by what it opens (below, as the tab names them). Only a megauser can grant every flag. Grant each to someone who will
+flags allow it. You grant flags in Accounts: open the account, then Staff Powers, where each flag is named
+by what it opens (below, as that line names them). Only a megauser can grant every flag. Grant each to someone who will
 use it: a flag opens everything its line names.
 
-**Staff Home** (`superuser.php`) opens for any flag on the tab but three, which give no staff page: "Debug output at
+**Staff Home** (`superuser.php`) opens for any flag there but three, which give no staff page: "Debug output at
 the foot of every page", "A New Day link in the village and the Shades and the news" and "The account never expires". It shows what needs attention, each part only to staff whose
 flags open its page: what waits for staff (petitions, bans ending this week, what was said today and, while The Crier's Board is
 on, what players reported there), what the server needs (the Settings flag) and the game log's last ten entries (the same flag).
 **Staff Chat**, the staff's own comment section, is a row there. **Back to the game** returns to the village.
 
-| Heading | Page | The flag that opens it (as the Staff flags tab names it) | What it records |
+| Heading | Page | The flag that opens it (as Staff Powers names it) | What it records |
 |---|---|---|---|
 | Players | Accounts (`user.php`) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | A debug log line for each change to an account: a new password, the flags, the name and every other field. Deleting an account: a Daily News line and a debug log line |
 | Players | Bans (`user.php?op=removeban`) | the same | Entering a ban: a debug log line with the address or ID, the end and the reason. Lifting a ban: nothing |
@@ -1165,7 +1166,8 @@ A staff action that cannot be undone asks first, on a page from the server: the 
 a question that names what it acts on and says what is lost, with the button that does it and Cancel. It asks the
 same with JavaScript off. This covers every Delete (an account's, with the list of what deleting a character removes
 and keeps from section 7; a creature, master, weapon, piece of armor, mount, companion, title, taunt, drink, Message
-of the day item or news line), Grant New Day, Fix Broken Navs, Allow sign-in without confirmation, Lift ban, Block on
+of the day item or news line), the three things under Help Them on an account's page (a new day, getting a player
+unstuck, letting them in without confirming), Lift ban, Block on
 a bio or a clan's description, Close and Clean up in the bounty editor, a new web maintenance address and Turn off,
 and, as before, Modules' Deactivate and Uninstall, sorting the referring addresses again, the title reset and the settings marked Asks first.
 What can be set back asks nothing: a petition's Close (set its status again), deleting comments in Moderation, with
@@ -1182,14 +1184,24 @@ founder's Step down (the question gives the new rank and says whether another fo
 again), and leaving a clan (the question says the rank that is lost, who becomes leader, or that the clan is deleted and
 what another would cost). No page of the game asks in the browser.
 
-An account's page in Accounts has ten tabs: Account, Character, Stats, While dead, Gold and gear, Daily and personal,
-Clan, Staff flags, Records and stored values, and Companions and fight. Each field is named in plain words, with a line
-of help under the name where what it does is not plain, and a yes or no field is a Yes and a No to choose. The values
+Accounts opens on a find, with the order beside it, and a row for each account: press the name for the account's page, or More to
+ban, read the debug log or delete. A name is found by its letters in order, accents and all.
+
+An account's page has ten lines that open, each with what is in it now: Account, Character, Numbers, Gold and Gear, Today,
+While Dead, Clan, Staff Powers, Modules and Stored Records. Each field is named in plain words, with a line
+of help under the name where what it does is not plain, and a yes or no field is a Yes and a No to choose. Under Modules is a
+link to each module with something to set for that player. Under Stored Records are the values
 the game keeps in a stored form (the links the player may follow, dragon points spent, buffs, preferences, contributor
-point purchases, companions and the fight in progress) show as lines of text and cannot be changed there; a value that
-cannot be read shows as "Unreadable" with its size. Beside the email address, a line says whether the player has
-confirmed it. A save stores only the fields you changed, with a debug log line for each; a save with nothing changed
-stores and logs nothing.
+point purchases, companions and the fight in progress), as lines of text that cannot be changed there; a value that
+cannot be read shows as "Unreadable" with its size. After the email address, a line says whether the player has
+confirmed it. **Save the Account** stores only the fields you changed, with a debug log line for each, and says at the top what
+it saved; a save with nothing changed stores and logs nothing. A value it cannot take saves nothing: the page comes back with
+all you typed but a password, and says what is wrong beside the field. If something you changed has changed for the player
+since you opened the page, nothing is saved, and the page names it.
+
+Under the form, **Help Them** gives a player a new day, gets one unstuck who is on a page with no way out, and lets one in who
+never confirmed their email. The debug log is the player's record: what they did and what was done to them, a hundred entries a
+page, with who did it and to whom, and the last page they saw.
 
 Two flags reach further than a page. "Megauser: may set and clear every flag here and always has Accounts; runs the
 web upgrade; sees the update notice and fight scripts" is for the server's owner. "Creatures' fight scripts (the A.I.
@@ -1198,7 +1210,7 @@ force an event; abort a fight; god mode and restart in the dragon fight" and "A 
 Shades and the news" change play for that account, so a game open to the public gives them to nobody who plays.
 
 The debug log keeps 18 days and the game log a month by default (section 15), so the record of what staff did is
-short: keep your own notes of what matters. A staff member reads the debug log from an account's page in Accounts and
+short: keep your own notes of what matters. A staff member reads the debug log from an account's page or its row in Accounts and
 the game log in Records.
 
 ## Where these facts come from

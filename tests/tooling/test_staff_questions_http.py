@@ -228,7 +228,8 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         forms.feed(page)
         found = [(target, dict(values)) for target, values in forms.forms
                  if (action(target) if callable(action) else target == action) and (fields is None or fields(dict(values)))]
-        assert len(found) == 1, (action, [target for target, _ in forms.forms])
+        # Maintenance task 75: an account's three presses are three forms at one address, with the same fields but the button's.
+        assert len(found) == 1 or (found and 'op=special&' in found[0][0] and found == found[:1] * 3), (action, [target for target, _ in forms.forms])
         return found[0]
 
     def asks(self, browser, page, action, question, state, *, fields=None, extra=(), intent=True, lines=(), thing=None, card=QUESTION):
@@ -294,7 +295,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
                             thing=f"{login['name']} (login {login['login']}, account {doomed}, level 1, 0 dragon kills)",
                             lines=['This cannot be undone.', 'Kept as they are: bans, so a ban outlives the account it was made for; and the lines '
                                    'that record the deletion and name the player: the Daily News line and your debug log line.'])
-        self.assertIn('1 user deleted.', text(page))
+        self.assertIn(f'<p class="rz-donenote" role="status">{login["name"]} is deleted.</p>', page)
         self.assertEqual(0, self.count('SELECT COUNT(*) AS n FROM accounts WHERE acctid=?', [doomed]))
 
         self.query("UPDATE accounts SET lasthit='2026-12-01 01:02:03',allowednavs='a:1:{s:10:\"forest.php\";b:1;}',restorepage='forest.php',"

@@ -1,6 +1,6 @@
 /*
-  The staff's pages (maintenance task 74, as Jim approved them on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Staff screens: the
-  parts"). Only a page in the staff shell links this file, after resurrection.css (lib/staff_shell.php); a player's page never
+  The staff's pages (maintenance tasks 74 and 75, as Jim approved them on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Staff screens:
+  the parts"). Only a page in the staff shell links this file, after resurrection.css (lib/staff_shell.php); a player's page never
   loads it. Every color and size is a token (tokens.css) or the drawings'. The parts are lib/staff_parts.php's.
 */
 
@@ -11,7 +11,7 @@
 .rz-shead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 28px 0 4px; }
 .rz-shead:first-child { margin-top: 0; }
 .rz-content .rz-shead > h2 { min-width: 0; margin: 0; font-size: 20px; overflow-wrap: anywhere; }
-.rz-shead > a { display: inline-flex; align-items: center; min-height: var(--touch-target); font-family: var(--font-ui); font-size: 15px; }
+.rz-shead > a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); font-family: var(--font-ui); font-size: 15px; }
 /* A quiet line under a part. */
 .rz-snote { margin: 8px 0 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 .rz-snote:first-child { margin-top: 0; }
@@ -70,6 +70,7 @@ input[type="date"] {
 
 /* Log lines under their day: the time, the entry as it was written, and under it who and what about. */
 .rz-content .rz-slog-day { margin: 20px 0 4px; font-size: 20px; }
+.rz-content .rz-slog-day:first-child { margin-top: 0; }
 .rz-content h3.rz-slog-day { margin: 12px 0 4px; font-family: var(--font-ui); font-size: 17px; }
 .rz-slog { margin: 0; padding: 0; list-style: none; font-family: var(--font-ui); }
 .rz-slog > li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 0 14px; padding: 10px 0; border-top: 1px solid var(--border); font-size: var(--size-ui); line-height: 1.4; }
@@ -99,6 +100,68 @@ input[type="date"] {
 .rz-staffhome-opens li { margin: 4px 0; }
 .rz-staffhome-translator .rz-translator-switch { margin: 0; padding: 0; background: none; border: 0; }
 
+/* A way out named for a player leaves the title its room. */
+.rz-staff .rz-main-way { grid-template-columns: minmax(0, 1fr) fit-content(45%); }
+
+/* A row with a picture, and one that is the way in: its words are the link, whole. */
+.rz-srow > img, .rz-srow > .rz-who-none { flex: none; width: 40px; height: 48px; box-sizing: border-box; object-fit: contain; }
+.rz-content a.rz-srow-text { display: grid; align-content: center; min-height: 48px; color: var(--text); text-decoration: none; }
+.rz-content a.rz-srow-text:hover > b { color: var(--accent-hover); text-decoration: underline; }
+.rz-srow-in .rz-state { white-space: nowrap; }
+.rz-smore .button { width: 100%; }
+
+/* Who a page is about, something to know first, and buttons side by side. */
+.rz-swho { margin: 0 0 16px; }
+.rz-warnline { margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--damage); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.rz-sacts { margin: 20px 0 0; }
+.rz-srefused { font-family: var(--font-ui); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+
+/*
+  A form in lines that open with no script (showform()'s $folds): a line's name and what is in it, then its fields, each a
+  label and its help with the control beside it, under it on a phone.
+*/
+.rz-sfolds > .rz-fold > summary { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 0 16px; min-height: 60px; }
+.rz-sfolds > .rz-fold > summary > span { min-width: 0; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.rz-sfolds > .rz-fold > summary::after { grid-column: 3; }
+.rz-sfold { padding: 0 0 16px; font-family: var(--font-ui); }
+.rz-sfield { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); align-items: center; gap: 4px 24px; padding: 14px 0; border-top: 1px solid var(--border); }
+.rz-sfield:first-child { border-top: 0; }
+.rz-sfield-wide { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.rz-sfield-name { min-width: 0; overflow-wrap: anywhere; }
+.rz-content .rz-sfield-name > label, .rz-sfield-name > b { display: block; font-size: 17px; font-weight: var(--weight-ui-bold); line-height: 1.35; }
+.rz-sfield-set { min-width: 0; overflow-wrap: anywhere; }
+.rz-content .rz-sfield-set :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="button"]), select, textarea) { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; }
+.rz-form-help { display: block; max-width: 60ch; margin: 2px 0 0; color: var(--muted); font-size: 15px; font-weight: normal; line-height: 1.45; }
+.rz-badfield { padding-left: 14px; border-left: 3px solid var(--damage); }
+.rz-content .rz-badfield :is(input, select) { border-color: var(--damage); }
+/* The link at the top of the page leads to the box: its label stays in sight over it. */
+.rz-badfield :is(input, select) { scroll-margin-top: 140px; }
+.rz-badfield .rz-set-refused { font-size: 15px; line-height: 1.45; }
+/* The staff's powers: a heading for each group (a 0 entry in a showform() bitfield), a box to a line. */
+.rz-bitfield-group { display: block; margin: 14px 0 4px; color: var(--accent); font-weight: var(--weight-ui-bold); }
+.rz-bitfield-group:first-of-type { margin-top: 4px; }
+.rz-content .rz-sfield-wide .rz-sfield-set > label:has(> input[type="checkbox"]) { display: flex; box-sizing: border-box; margin: 0; padding: 4px 0; line-height: 1.35; }
+.rz-sfold > .rz-sacts { margin: 12px 0; }
+.rz-sfield-wide .rz-sfield-set > label + br { display: none; }
+/* A Yes and a No to choose from, each a full target. */
+.rz-yesno { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; }
+.rz-yesno > label { display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch-target); }
+/* A stored value: text that wraps anywhere. */
+.rz-stored-value { margin: 0; font-size: 17px; line-height: 1.45; overflow-wrap: anywhere; }
+ul.rz-stored-value { padding-left: 20px; }
+
+/* The long form's one save stays at the foot of the screen while the form is on it. What gets the focus scrolls clear of it. */
+.rz-ssave { position: sticky; bottom: 0; z-index: 2; padding: 12px 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--border); }
+.rz-content .rz-ssave .button { min-width: 160px; min-height: 48px; margin: 0; font-size: 17px; }
+html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
+
+/* The repair: an asking card for each broken value, with what is stored. */
+.rz-snote + .rz-srepair, .rz-srepair + .rz-snote { margin-top: 16px; }
+.rz-srepair > .rz-hint { margin: 0 0 12px; }
+.rz-sstored { margin: 0 0 12px; padding: 14px 16px; background: var(--ground); border: 1px solid var(--input-border); border-radius: var(--radius-control); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rz-content .rz-askbar .rz-button-primary { background: var(--accent); }
+.rz-content .rz-askbar .rz-button-primary:hover { background: var(--accent-hover); }
+
 @media (max-width: 600px) {
   /* Beside a number of seven figures the words keep a column to be read in, and the button goes under them. */
   .rz-srow { flex-wrap: wrap; gap: 8px 12px; }
@@ -114,4 +177,15 @@ input[type="date"] {
   /* A link in a line of words, and in the update notice, is a full target. */
   .rz-snote-links > a, .rz-content > .rz-update-notice a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
   .rz-staffhome-opens a, .rz-srow-text > b > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+  /* A row that is the way in: its button goes, More stays beside the words. */
+  .rz-srow.rz-srow-in { flex-wrap: nowrap; padding: 8px 0; }
+  .rz-content a.rz-srow-text > b { color: var(--accent); }
+  .rz-srow.rz-srow-in > .rz-srow-text { flex: 1 1 auto; }
+  .rz-srow-in > .rz-srow-acts:has(> .rz-smore) > .button { display: none; }
+  .rz-sfolds > .rz-fold > summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .rz-sfolds > .rz-fold > summary > b, .rz-sfolds > .rz-fold > summary > span { grid-column: 1; }
+  .rz-sfolds > .rz-fold > summary > span { font-size: 15px; }
+  .rz-sfolds > .rz-fold > summary::after { grid-column: 2; grid-row: 1 / span 2; }
+  .rz-sfield { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .rz-srefused > a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); }
 }

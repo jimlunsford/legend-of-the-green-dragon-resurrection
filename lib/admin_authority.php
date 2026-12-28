@@ -29,7 +29,23 @@ function resurrection_admin_mutation(callable $action, int $target): mixed {
     return $result;
 }
 
-function resurrection_admin_failure(Throwable $error, string $page): never {
+/**
+ * The answer to a staff action that failed: its status by the kind of error, and nothing changed. With $way, [label, address],
+ * it is the small page in the game's frame with that way on (maintenance task 75: Accounts and its repair); without one, plain
+ * text, as before.
+ * @param array{0: string, 1: string}|null $way
+ */
+function resurrection_admin_failure(Throwable $error, string $page, ?array $way = null): never {
+    if ($way !== null) {
+        [$status, $plain, $said] = match (true) {
+            $error instanceof InvalidArgumentException => [400, 'Invalid request.', 'That form holds something this page does not take. Nothing was changed.'],
+            $error instanceof OutOfBoundsException => [404, 'Account not found.', "That account isn't here any more. Nothing was changed."],
+            $error instanceof DomainException => [409, "This changed. Reload $page before acting.", 'Something here changed since you opened the page. Nothing was changed.'],
+            default => [500, "Nothing was changed. Reload $page and try again.", 'Something went wrong. Nothing was changed. The PHP error log says why.'],
+        };
+        if ($status === 500) \Resurrection\Http\FailureLog::record($error);
+        resurrection_refuse_page($status, $plain, 'Not Now', $said, $way);
+    }
     if ($error instanceof InvalidArgumentException) { http_response_code(400); exit('Invalid request.'); }
     if ($error instanceof OutOfBoundsException) { http_response_code(404); exit('Account not found.'); }
     if ($error instanceof DomainException) { http_response_code(409); exit("This changed. Reload $page before acting."); }

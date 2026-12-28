@@ -481,17 +481,20 @@ class PhoneTablesTest(unittest.TestCase):
         self.assertIn('<div class="rz-set rz-set-locked" id="rz-row-', source)
 
     def test_staff_and_translator_links_are_tap_targets_on_a_phone(self):
-        """Phase 6 task 18 (N3, N8): the staff tables' sort headers and Edit, Ban and Log links, and translator mode's T
-        links, are at least 44 x 44 on a phone. The browser check measures them at 390 (docs/history/phase-6/PHASE6-TASK18-20261114.md);
+        """Phase 6 task 18 (N3, N8): the staff tables' sort headers and translator mode's T links are at least 44 x 44 on a phone; so
+        are what stands in a row of Accounts, which had a class of its own for it (rz-tap-phone) until maintenance task 75. The browser check measures them at 390 (docs/history/phase-6/PHASE6-TASK18-20261114.md);
         the about pages' own markup stays 1.1.2's (test_license_text)."""
-        rule = self.phone_rule('.rz-content tr.trhead a, .rz-content a.rz-tap-phone, a.t, a.thot')
+        rule = self.phone_rule('.rz-content tr.trhead a, a.t, a.thot')
         for value in ('display: inline-flex;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
             self.assertIn(value, rule, value)
-        self.assertNotRegex(self.outside, r'\.rz-tap-phone\b')
+        self.assertNotIn('rz-tap-phone', (ROOT / 'assets/ui/resurrection.css').read_text().replace('took out a.rz-tap-phone', ''))
+        staff = (ROOT / 'assets/ui/staff.css').read_text()
+        self.assertRegex(staff, r'\.rz-content \.rz-srow-acts \.button, \.rz-content \.rz-srow-acts button \{[^}]*min-height: var\(--touch-target\); min-width: var\(--touch-target\);')
+        self.assertRegex(staff, r'\.rz-content a\.rz-srow-text \{[^}]*min-height: 48px;')
         self.assertNotRegex(self.outside, r'(?m)^\s*a\.t\b')
-        links = {'lib/user/user_.php': ("<a class='rz-tap-phone' href='user.php?op=edit&userid=",
-                                        "<a class='rz-tap-phone' href='user.php?op=setupban&userid=",
-                                        "<a class='rz-tap-phone' href='user.php?op=debuglog&userid="),
+        links = {'lib/account_list.php': ("$edit = \"user.php?op=edit&userid=$id$module\";", "['act' => [translate_inline('Edit'), $edit], 'more' => [",
+                                          "resurrection_staff_button(translate_inline('Ban'), \"user.php?op=setupban&userid=$id\", $name)",
+                                          "resurrection_staff_button(translate_inline('Debug Log'), \"user.php?op=debuglog&userid=$id\", $name)"),
                  # Maintenance task 16: the titles and creatures are staff lists (lib/admin_table.php), whose Edit link and
                  # Delete button sit in the Actions cell, 44 x 44 on a phone by the staff list's own rule (below).
                  'titleedit.php': ("resurrection_admin_actions($actions) . resurrection_admin_link($edit, \"titleedit.php?op=edit&id=$id\")",
@@ -517,12 +520,11 @@ class PhoneTablesTest(unittest.TestCase):
         self.assertGreater(len(tracked), 300)
         self.assertEqual([], [path for path in tracked if (ROOT / path).is_file() and
                               'content_delete_form' in (ROOT / path).read_text(encoding='utf-8', errors='replace')])
-        # Maintenance task 23b (task 23's "found, not changed" item 1): with that form gone no code puts the class on a
-        # button, so the rule names only the links that carry it. No selector of the stylesheet, outside its comments,
-        # names a button with the class, and no PHP file puts it on one.
+        # Maintenance task 23b (task 23's "found, not changed" item 1): with that form gone no code put the class on a
+        # button. Since maintenance task 75 none puts it on a link either: no selector of the stylesheet, outside its
+        # comments, names the class, and no PHP file has it on a button.
         css = re.sub(r'/\*.*?\*/', '', (ROOT / 'assets' / 'ui' / 'resurrection.css').read_text(), flags=re.S)
-        self.assertIn('a.rz-tap-phone', css)
-        self.assertNotRegex(css, r'button\.rz-tap-phone\b')
+        self.assertNotIn('rz-tap-phone', css)
         self.assertEqual([], [path for path in tracked if (ROOT / path).is_file() and
                               re.search(r'<button[^>]*rz-tap-phone',
                                         (ROOT / path).read_text(encoding='utf-8', errors='replace'))])

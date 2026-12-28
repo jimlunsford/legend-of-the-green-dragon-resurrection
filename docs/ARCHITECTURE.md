@@ -79,7 +79,8 @@ The rules that govern changes are in [CLAUDE.md](../CLAUDE.md); what changed fro
 changes: 1.1.2's required parts, the copyright and license checks, and the attribution line with both its links. A
 template that is missing or fails a check is replaced by the safe frame in `src/Ui/SafeFrame.php`, which passes the same
 checks. The interface's styles and scripts are in `assets/ui/`: `assets/ui/tokens.css` (colours, type, spacing),
-`assets/ui/resurrection.css` (layout and components), `assets/ui/fonts.css`, `assets/ui/safeframe.css`, and the scripts
+`assets/ui/resurrection.css` (layout and components), `assets/ui/staff.css` (the staff's pages alone, after it),
+`assets/ui/fonts.css`, `assets/ui/safeframe.css`, and the scripts
 `assets/ui/keys.js` (navigation keys), `assets/ui/showform.js` (form tabs and the settings search),
 `assets/ui/tabs.js` (the phone's tab bar) and `assets/ui/behaviors.js`. The pages run no inline script or style, so
 they pass the Content Security Policy. The art is SVG in `assets/scenes/`, `assets/portraits/`, `assets/icons/` and

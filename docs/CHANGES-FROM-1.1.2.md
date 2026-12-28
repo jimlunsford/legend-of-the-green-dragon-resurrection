@@ -2698,3 +2698,59 @@ Them Right", "Sort the Addresses Again", "Works out each one's site from scratch
 addresses were sorted again.", "The one stored address was sorted again.", "%s address. %s.", "%s addresses. %s.", "The first 25 of its %s addresses.
 %s.", "Led to %s", "no page that is known", "The last visit was %s.", "The last visit was %s, from %s.", "No address", the two lines on addresses not
 seen for a week, and the refusal of a site that is not there.
+
+### Maintenance task 75: accounts
+
+The list of accounts, one account, its record and its repair as Jim approved them on 2026-12-22 (`docs/history/maintenance/MAINT75-20261228.md`).
+What these pages write and log is what it was, word for word, and so is what each flag may see and change. The ban pages, `op=lasthit`,
+every other staff page and every player's page are unchanged, but for the name of one link. The version stays `1.2.0-dev`. No setting,
+table, hook, upgrade step or module.
+
+A host with a translation of its own has new texts to translate in `user` (named under the table), and "Staff Home" in `nav`, where the village,
+the news and the Shades look their link up. The fields' labels and help lines are looked up as they were.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The list of accounts | A table of up to 100, by number, with "Edit", "Del", "Ban" and "Log" in brackets | A table of nine columns, 50 a page, each heading a sort | A row for each account: the portrait, the name, "Level 14, hespera, today", "Playing now"; "Edit", and "Ban", "Debug Log" and "Delete" under "More" | Jim's decision of 2026-12-22 | `test_accounts_pages_http.py`, `test_players_admin_http.py` |
+| The search and the order | A box and "Search"; the headings were links | The same, a POST, the order in the address alone | One find with the box, "Order" and "Find", and "Clear"; still a POST | The same | `test_accounts_pages_http.py` |
+| A name with an accent, sought by its letters | Split by byte, so that neither "Éowyn" nor "Éwn" found her by her name | The same | Split by letter: both do | A letter of two bytes was no letter | `test_accounts_pages_http.py` |
+| The list with an account that never was on | "Never" | 500, on PHP 8, as soon as one stood on the page | "never on" | A fault | `test_accounts_pages_http.py` |
+| Pages seen, network address, browser and email on the list | Three of them, always | All four, always | Each when the list is ordered by it; an account's page has them | What is not looked for is in the way | `test_accounts_pages_http.py` |
+| The three totals under the list | Hits, CPU time and the average for the accounts shown | The same | Not there: Numbers has them for every account | A page's sum says nothing | `test_accounts_pages_http.py` |
+| After an account is deleted | "1 user deleted.", "0 user deleted." | The same | "Rowan is deleted.", or that nothing was, and why | Nobody could tell why nothing was | `test_accounts_pages_http.py`, `test_web_application.py` |
+| An account's page | Eleven tabs, all under each other without a script | Ten | Ten lines that open with no script, each with what is in it now; Race and Specialty with the character, the turns and player fights left with today | Jim's decision | `test_accounts_pages_http.py`, `test_account_editor_http.py`, `FormsRenderTest` |
+| Its title and its way out | "User Editor", a menu | "Accounts", "Back to Accounts", and "Return to the petition" under "This page" | The player's name; "Accounts", or the petition by its number | The page says whose it is | `test_accounts_pages_http.py`, `test_staff_shell_http.py` |
+| While the player is on | "Warning: This user is probably logged in at the moment!" | The same | "Rowan is playing right now. If something you change here has changed for them since you opened this page, nothing is saved, and the page says so." | It says what the save does | `test_accounts_pages_http.py` |
+| Saving | "Save", above the form and under it | The same | "Save the Account", in sight for as long as the form is | On a phone the two stood 1,700 pixels apart | `tests/browser/staff_shell.py` |
+| What a save says | "gems has changed to 7.", a line for each, "1 fields in the user's record were updated." | The same | One line: "Saved. Gems: 7." | One line at the top is read | `test_accounts_pages_http.py` |
+| A value the editor refuses | Written as it could be | 400, "Invalid request." and nothing else, all that was typed lost | 400, the page with all that was typed but a password, what is wrong beside the field and a link to it at the top | A dead end | `test_accounts_pages_http.py` |
+| A field that changed underneath | Written over | 409, plain text that named nothing | 409, the small page, which names it | The same | `test_accounts_pages_http.py` |
+| Every other refusal on these pages | None, or a blank page | Plain text with no way back | The small page with a way back, at the status it had | The same | `test_accounts_pages_http.py`, `test_no_bare_refusals.py` |
+| "Grant New Day", "Fix Broken Navs", "Mark Email As Valid" | Three buttons, at once | Three buttons, each with a line, which ask; nothing said it was done | "Give a new day", "Get them unstuck", "Let them in without confirming", which ask in the same words; then one line says it is done | Named for what a staff member wants | `test_accounts_pages_http.py`, `test_players_admin_http.py` |
+| The player's last page | A frame at the foot, whatever was in it | The same, only when a page is kept | "Last Page They Saw", in a tab of its own | A page in a page is hard to read on a phone | `test_accounts_pages_http.py` |
+| Each module's preferences | Links in the menu, one that is off in gray | Under "This page" | The line "Modules", by name; "Turned off" in words | Not everyone sees the gray | `test_accounts_pages_http.py` |
+| The debug log | 500 entries, the names of an entry somebody else made about the account swapped | The same | "Rowan's Record": log lines under their day, 100 a page, the names the right way round, an entry about oneself counted once | It said Rowan changed the password and the keeper received it | `test_accounts_pages_http.py` |
+| The debug log of an account that isn't there | An empty log | The same, 200 | The small page, 404 | It looked like an account that never did anything | `test_accounts_pages_http.py` |
+| The repair of a stored value | None: a megauser wrote SQL | "Stored state repair", with each value's own name and "Repair" | "Repair Oswin's Record", an asking card for each, in plain words, with "Fix It" | Jim's decision | `test_accounts_pages_http.py`, `test_web_application.py` |
+| The staff's link in the village, the news and the Shades | "Superuser Grotto" | "Staff home" | "Staff Home" | The page's name since maintenance task 74 | `test_village_page_http.py`, `test_staff_shell_http.py` |
+| What a player's page loads | A skin | `resurrection.css` with the account editor's styles in it | Without them | They are nothing of a player's | `test_ui_forms.py` |
+
+Gone, being said by what stands in its place: "Find accounts by name, login, account ID, email, IP or browser ID", "Search", "%s accounts, most
+recently on first. Showing %s.", "%s accounts match "%s". Showing %s.", "%s to %s", "No results found", the table's caption and heads, "Total hits on
+this page", "Total CPU time on this page", "Average page gen time is %s seconds", "Back to Accounts" but on the ban pages, "Return to the petition",
+"Operations", "View last page hit", "Display debug log", "Repair stored state", "View user bio", "Add contributor points", "Set up ban", "Edit user", "Edit
+user info", "Refresh", "Next page", "Previous page", "Grant New Day", "Fix Broken Navs" and "Allow sign-in without confirmation" as buttons of the page (the
+questions keep them) with their three lines, "Last Page Viewed:", "Save", the ten tabs' names but "Account", "Character" and "Clan", what each save printed,
+"Recipient", and the repair's title, its two lines, its labels, "Fails its check:", "Repair" as each value's button, its six sentences and "The stored %s was
+repaired.".
+
+New, in `user`: "Name, login, email or number", "Order", the ten orders and "Another Order", "Find", "Clear", the lines on how many accounts there are, "Level %s, %s.",
+"Level %s, %s, %s", "today", "yesterday", "%s days ago", "never on", "Playing now", "%s page seen", "%s pages seen", "No network address", "No browser", "No email", "More", "Edit", "Ban", "Debug
+Log", "Delete", "Nothing was deleted: that account is gone already.", "Nothing was deleted: a module here keeps %s.", "%s is deleted.", "Accounts", "Petition %s", "Number %s, last on
+now", "Number %s, last on %s", "Number %s, never on", the warning's two sentences, the ten lines' names, what each says is in it, "Turned off", "No module here has
+anything to set for a player.", "Nothing here can be changed. A value that can't be read has one fix, on a page of its own.", "Repair", "Save the Account", "Help
+Them" and its three rows, "Their Page", "Last Page They Saw", "Contributor Points", what a save says of each field, "Saved.", "Nothing had changed, so nothing was
+saved.", "Nothing was saved. Look at:", what is wrong with each kind of field, "%s changed since you opened the page, and you changed it too. Nothing was saved.", the
+three presses' "Done." lines, "What is set here is %s's alone.", "This module has nothing to set for %s.", "Saved: %s.", "Nothing was saved. %s", "%s's Record", "by %s", "to %s", the
+record's lines on how many entries there are, "See It", "%s, %s. For when someone is stuck.", "No page is kept for them.", "A page with no title", "Repair %s's
+Record", the repair's lines, its six names and its six sentences, "Fix It", ""%s" is fixed.", and the refusals' sentences.

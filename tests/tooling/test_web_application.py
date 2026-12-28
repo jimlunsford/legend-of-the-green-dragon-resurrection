@@ -7816,6 +7816,12 @@ function MODULE_dohook($hook,$args) {
             edit=lambda who=target,extra='':f'user.php?op=edit&userid={who}{extra}'
             def form(op='save',who=target,extra=''):
                 status,body=request(edit(who,extra));self.assertEqual(200,status,body[:2000])
+                if op=='special':
+                    # Maintenance task 75: each of the three presses is a form of its own, all three with the same tokens.
+                    forms=re.findall(r'<form method="POST" action="user\.php\?op=special&amp;userid=\d+[^"]*">(.*?)</form>',body,re.S);self.assertEqual(3,len(forms),body[:2000])
+                    self.assertEqual(['newday','fixnavs','clearvalidation'],[re.search(r'<button type="submit" class="button" name="(\w+)" value="1"',part)[1] for part in forms])
+                    fields=[re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)">',part) for part in forms];self.assertEqual([fields[0]]*3,fields)
+                    return fields[0]
                 return self._user_editor_form(body,f'user.php?op={op}&userid={who}{extra}')
             def change(fields,**values):
                 text=lambda v:v if isinstance(v,bytes) else str(v)
@@ -7858,17 +7864,18 @@ function MODULE_dohook($hook,$args) {
             # Output: names, contact fields and viewonly values are escaped; search text never becomes markup.
             status,body=request(f['edit']());self.assertEqual(200,status)
             for raw in ['<img src=x>','<b>mail</b>','<svg onload=1>','"><img src=y>']: self.assertNotIn(raw,body)
-            # The name matches the search text, so the result row and the sort links carrying the text are shown.
+            # The name matches the search text, so the result row and the find carrying the text are shown (maintenance task 75: the order is
+            # in the find; until then the sort links carried the text).
             status,body=request('user.php?op=search',{'q':'<img src=x>'});self.assertEqual(200,status);self.assertNotIn('<img src=x>',body)
-            self.assertIn(f'user.php?op=edit&userid={target}',html.unescape(body));self.assertIn('q=%3Cimg%20src%3Dx%3E',body)
+            self.assertIn(f'user.php?op=edit&userid={target}',html.unescape(body));self.assertIn('value="&lt;img src=x&gt;"',body)
             for url in ['user.php?sort=login;DROP','user.php?op=search&sort[]=x',f'user.php?op=edit&userid={target}&module=<b>']: self.assertEqual(400,request(url)[0],url)
             # An unchanged form writes nothing: 1.1.2 rewrote the titled name on every save.
             fields=form();self.assertIn(('name',"O'Reilly \\ 雪 <img src=x>"),fields)
-            status,body=request(save,fields);self.assertEqual(200,status,body[:2000]);self.assertIn("No fields were changed",body)
+            status,body=request(save,fields);self.assertEqual(200,status,body[:2000]);self.assertIn("Nothing had changed, so nothing was saved.",body)
             self.assertEqual(before,row());self.assertEqual(0,logs())
             # Stale form: the player's later changes survive a save of an older form; only the edited field is written.
             fields=form();q('UPDATE accounts SET gold=150,hitpoints=7 WHERE acctid=?',[target])
-            status,body=request(save,change(fields,turns=12));self.assertEqual(200,status,body[:2000]);self.assertIn('turns has changed to 12',body)
+            status,body=request(save,change(fields,turns=12));self.assertEqual(200,status,body[:2000]);self.assertIn('Saved. Turns left today: 12.',body)
             after=row();self.assertEqual(('150','7','12'),(after['gold'],after['hitpoints'],after['turns']));self.assertEqual(1,logs())
             self.assertEqual(409,request(save,change(fields,turns=12))[0])
             # A field the admin changed that changed underneath refuses the whole save.
@@ -7899,7 +7906,7 @@ function MODULE_dohook($hook,$args) {
             target_client=self._security_client(login='EditorTarget',password='Synthetic administrator password')
             q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[self._current_game_day(),target]);self._security_allow(target,'list.php')
             self.assertEqual(200,target_client('list.php')[0])
-            fields=form();self.assertIn("This user is probably logged in",request(f['edit']())[1]);before=row();count=logs()
+            fields=form();self.assertIn("is playing right now.</b>",request(f['edit']())[1]);before=row();count=logs()
             status,body=request(save,change(fields,newpassword='Replacement editor password'));self.assertEqual(200,status,body[:2000])
             after=row();self.assertEqual(int(before['authversion'])+1,int(after['authversion']));self.assertNotEqual(before['password'],after['password'])
             self.assertTrue(after['password'].startswith('$2y$'))
@@ -7963,7 +7970,7 @@ function MODULE_dohook($hook,$args) {
                 self.assertIn("fight scripts (the A.I. field in the creature editor)",body)  # its label since maintenance task 15 (1.1.2's Execute Raw SQL)
                 # Unchanged, the form writes nothing; checking another flag keeps the hidden bits.
                 fields=form();self.assertNotIn(('superuser[1024]','1'),fields)
-                status,body=request(save,fields);self.assertEqual(200,status,body[:2000]);self.assertIn('No fields were changed',body)
+                status,body=request(save,fields);self.assertEqual(200,status,body[:2000]);self.assertIn('Nothing had changed, so nothing was saved.',body)
                 self.assertEqual(str(kept|8192),row()['superuser'])
                 status,body=request(save,form()+[('superuser[256]','1')]);self.assertEqual(200,status,body[:2000]);self.assertEqual(str(kept|8192|256),row()['superuser'])
                 # Clearing every shown flag clears only those.
@@ -7972,7 +7979,7 @@ function MODULE_dohook($hook,$args) {
                 # A forged box grants nothing, and a forged clear removes nothing.
                 q('UPDATE accounts SET superuser=0 WHERE acctid=?',[target])
                 status,body=request(save,form()+[('superuser[1024]','1'),('superuser[1048576]','1')]);self.assertEqual(200,status,body[:2000])
-                self.assertIn('No fields were changed',body);self.assertEqual('0',row()['superuser'])
+                self.assertIn('Nothing had changed, so nothing was saved.',body);self.assertEqual('0',row()['superuser'])
                 # The settings editor: no PayPal or LoGDnet field and no hidden flag; the server URL is still there.
                 login(128)
                 for name,value in old_settings.items():
@@ -8311,7 +8318,7 @@ function MODULE_dohook($hook,$args) {
                 login(role)
                 for url,data in [(page(),None),(repair('prefs'),{'x':'1'})]: self.assertEqual(403,request(url,data)[0],(role,url))
             for role in [1,64]:
-                login(role);status,body=request(page());self.assertEqual(200,status,body[:2000]);self.assertIn('nothing to repair',body);self.assertEqual([],offered(body))
+                login(role);status,body=request(page());self.assertEqual(200,status,body[:2000]);self.assertIn('Nothing in this record is broken, so there is nothing to fix.',body);self.assertEqual([],offered(body))
             login(64)
             self.assertEqual(404,request(page(target+100000))[0]);self.assertIn('op=repair&userid='+str(target),html.unescape(request(f['edit']())[1]))
             # The target plays while its stored state is valid; login itself checks most of these values.
@@ -8346,7 +8353,7 @@ function MODULE_dohook($hook,$args) {
                     self.assertEqual(409,request(repair('companions' if field!='companions' else 'prefs'),form)[0])
                     self.assertEqual(400,request(repair('gold'),form)[0])
                     self.assertEqual(before,row());self.assertEqual(count,len(log()))
-                    status,body=request(repair(field),form);self.assertEqual(200,status,body[:2000]);self.assertIn('was repaired',body)
+                    status,body=request(repair(field),form);self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'role="status">&quot;[^<]+&quot; is fixed\.</p>')
                     after=row();self.assertEqual(repaired,after[field] or '')
                     self.assertEqual({k:v for k,v in before.items() if k!=field},{k:v for k,v in after.items() if k!=field})
                     self.assertEqual(count+1,len(log()));self.assertIn('Administrator WebPlayer repaired the stored '+field,log()[-1])
@@ -10054,7 +10061,7 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
                             time.sleep(.025)
                         self.assertTrue(waiting,'The second request did not wait at a row lock')
                         first.join(timeout=30);second.join(timeout=30);self.assertFalse(first.is_alive() or second.is_alive())
-                        self.assertEqual(200,results['delete'][0],results['delete'][1][:2000]);self.assertIn('1 user deleted.',results['delete'][1])
+                        self.assertEqual(200,results['delete'][0],results['delete'][1][:2000]);self.assertRegex(results['delete'][1],r'role="status">[^<]+ is deleted\.</p>')
                         self.assertEqual(200,results['withdraw'][0],results['withdraw'][1][:2000]);self.assertIn('You have withdrawn from your clan.',results['withdraw'][1])
                         self.assertEqual(d['gone'],d['traces'](lead));self.assertEqual(count+2,d['count']())
                         ranks={int(r['acctid']):(int(r['clanid']),int(r['clanrank']),r['clanjoindate']) for r in q('SELECT acctid,clanid,clanrank,clanjoindate FROM accounts WHERE acctid IN (?,?)',[member,officer])}
@@ -10221,42 +10228,42 @@ function MODULE_dohook($hook,$args) {
             status,body=request(delete(one),[(k,v) for k,v in fields.items() if k!='confirmed']);self.assertEqual(200,status,body[:2000]);self.assertIn('Delete this account?',body)
             self.assertEqual(whole,traces(one));self.assertEqual(0,count());self.assertEqual(409,request(delete(one),list(fields.items()))[0])
             fields={**self._security_fields(body,delete(one)),'confirmed':'1'}
-            status,body=request(delete(one),list(fields.items()));self.assertEqual(200,status,body[:2000]);self.assertIn('1 user deleted.',body)
+            status,body=request(delete(one),list(fields.items()));self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>')
             self.assertEqual(gone,traces(one));self.assertEqual(1,count())
             self.assertEqual([{'accountid':'0'}],news(one))
             self.assertEqual(1,len(q("SELECT * FROM debuglog WHERE actor=? AND message=?",[player,f"deleted userDelFixtureOne{one}'0"])))
             closed=q('SELECT status,winner,windate FROM bounty WHERE target=?',[one])[0];self.assertEqual(('1','0'),(closed['status'],closed['winner']));self.assertIsNotNone(closed['windate'])
-            # A repeated form, or an account that is already gone, is 1.1.2's "0 user deleted." and changes nothing.
-            status,body=request(delete(one),list(fields.items()));self.assertEqual(200,status);self.assertIn('0 user deleted.',body);self.assertEqual(1,count())
-            status,body=request(delete(4294967294),list(fields.items()));self.assertEqual(200,status);self.assertIn('0 user deleted.',body)
+            # A repeated form, or an account that is already gone, is said to be gone already (1.1.2: "0 user deleted.") and changes nothing.
+            status,body=request(delete(one),list(fields.items()));self.assertEqual(200,status);self.assertIn('Nothing was deleted: that account is gone already.',body);self.assertEqual(1,count())
+            status,body=request(delete(4294967294),list(fields.items()));self.assertEqual(200,status);self.assertIn('Nothing was deleted: that account is gone already.',body)
             # A form shown for a different account state is refused.
             two=make('DelFixtureTwo');fields=listed(two,'DelFixtureTwo');q("UPDATE accounts SET login='DelFixtureTwoX' WHERE acctid=?",[two])
             self.assertEqual(409,request(delete(two),list(fields.items()))[0]);self.assertEqual(whole,traces(two));q("UPDATE accounts SET login='DelFixtureTwo' WHERE acctid=?",[two])
             # A hook veto deletes nothing, and its own writes (and dag's bounty closing) are rolled back with the rest.
             d['setting']('fixture_delete_mode','veto');fields=listed(two,'DelFixtureTwo')
-            status,body=request(delete(two),list(fields.items()));self.assertEqual(200,status);self.assertIn('0 user deleted.',body)
+            status,body=request(delete(two),list(fields.items()));self.assertEqual(200,status);self.assertIn('Nothing was deleted: a module here keeps ',body)
             self.assertEqual(whole,traces(two));self.assertEqual(1,count());d['setting']('fixture_delete_mode','ok')
             # A failure at the last step (the account row) leaves everything intact; a fresh form then completes.
             block(two);fields=listed(two,'DelFixtureTwo')
             status,body=request(delete(two),list(fields.items()));self.assertEqual(500,status);self.assertIn('Nothing was changed',body)
             self.assertEqual(whole,traces(two));self.assertEqual(1,count())
             block();fields=listed(two,'DelFixtureTwo');status,body=request(delete(two),list(fields.items()))
-            self.assertEqual(200,status);self.assertIn('1 user deleted.',body);self.assertEqual(gone,traces(two));self.assertEqual(2,count())
+            self.assertEqual(200,status);self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>');self.assertEqual(gone,traces(two));self.assertEqual(2,count())
             # Clan leader: the highest-ranked remaining member, earliest join date first, becomes leader.
             lead,m,o1,o2,app=(make(n) for n in ['DelFixtureLead','DelFixtureMember','DelFixtureOfficerA','DelFixtureOfficerB','DelFixtureApplicant'])
             cid=clan('DelFixture Clan','DFCa',(lead,30,'2026-01-01 00:00:00'),(m,10,'2026-01-01 00:00:00'),(o1,20,'2026-01-03 00:00:00'),(o2,20,'2026-01-02 00:00:00'),(app,0,'2026-01-01 00:00:00'))
-            fields=listed(lead,'DelFixtureLead');self.assertIn('1 user deleted.',request(delete(lead),list(fields.items()))[1])
+            fields=listed(lead,'DelFixtureLead');self.assertRegex(request(delete(lead),list(fields.items()))[1],r'role="status">[^<]+ is deleted\.</p>')
             ranks={int(r['acctid']):(int(r['clanid']),int(r['clanrank'])) for r in q('SELECT acctid,clanid,clanrank FROM accounts WHERE acctid IN (?,?,?,?)',[m,o1,o2,app])}
             self.assertEqual({m:(cid,10),o1:(cid,20),o2:(cid,30),app:(cid,0)},ranks);self.assertEqual(1,len(q('SELECT * FROM clans WHERE clanid=?',[cid])))
             # A leader with nobody above applicant left: the clan is deleted and its applicants leave it with no join date.
             solo,app2=make('DelFixtureSolo'),make('DelFixtureApplicantB')
             cid2=clan('DelFixture Solo','DFCb',(solo,30,'2026-01-01 00:00:00'),(app2,0,'2026-01-02 00:00:00'))
-            fields=listed(solo,'DelFixtureSolo');status,body=request(delete(solo),list(fields.items()));self.assertEqual(200,status,body[:2000]);self.assertIn('1 user deleted.',body)
+            fields=listed(solo,'DelFixtureSolo');status,body=request(delete(solo),list(fields.items()));self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>')
             self.assertEqual([],q('SELECT * FROM clans WHERE clanid=?',[cid2]))
             self.assertEqual([{'clanid':'0','clanrank':'0','clanjoindate':None}],q('SELECT clanid,clanrank,clanjoindate FROM accounts WHERE acctid=?',[app2]))
             # 1.1.2 let any user editor delete a megauser, and their own account; the next request then ends the session.
             mega=make('DelFixtureMega',superuser=1);fields=listed(mega,'DelFixtureMega')
-            self.assertIn('1 user deleted.',request(delete(mega),list(fields.items()))[1]);self.assertEqual(gone,traces(mega))
+            self.assertRegex(request(delete(mega),list(fields.items()))[1],r'role="status">[^<]+ is deleted\.</p>');self.assertEqual(gone,traces(mega))
             me=make('DelFixtureSelf',superuser=64);client=self._security_client(login='DelFixtureSelf',password='Synthetic administrator password')
             def mine(url,data=None):
                 q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[self._current_game_day(),me]);self._security_allow(me,url);return client(url,data)
@@ -10264,7 +10271,7 @@ function MODULE_dohook($hook,$args) {
             # Its question says so (maintenance task 20); the answer deletes.
             kept=traces(me);status,body=mine(delete(me),fields);self.assertEqual(200,status,body[:2000]);self.assertIn('This is your own account: you are signed out on your next page.',body)
             self.assertEqual(kept,traces(me));fields={**self._security_fields(body,delete(me)),'confirmed':'1'}
-            status,body=mine(delete(me),fields);self.assertEqual(200,status,body[:2000]);self.assertIn('1 user deleted.',body)
+            status,body=mine(delete(me),fields);self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>')
             self.assertEqual(gone,traces(me))
             self.assertIn(client('village.php')[0],[302,303])
 
@@ -10607,7 +10614,7 @@ function MODULE_dohook($hook,$args) {
                     status,path,body=b.post(action,self._security_fields(found,action))
                     self.assertEqual(200,status,body[:1500]); self.assertIn('Delete this account?',body)
                     status,path,body=b.post(action,dict(self._user_editor_form(body,action)))
-                    self.assertEqual(200,status,body[:1500]); self.assertIn('1 user deleted.',body)
+                    self.assertEqual(200,status,body[:1500]); self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>')
                     return body
                 self.assertEqual(d['whole'],d['records']())
                 page=delete(editor,d['login'],d['who'])

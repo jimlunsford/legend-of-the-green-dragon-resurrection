@@ -51,10 +51,13 @@ const signIn = async (page) => {
 const follow = async (page, el) => page.goto(new URL(await el.getAttribute('href'), page.url()).href);
 const link = (page, prefix) => page.$(`a[href^="${prefix}"]`);
 // The five pages of maintenance task 74 and their own (docs/UI-DESIGN-SPEC.md, "Staff screens: the parts"), and a page the harness
-// makes of the parts none of them shows yet (crawl-parts.php, in the temporary copy alone).
+// makes of the parts none of them shows yet (crawl-parts.php, in the temporary copy alone). Then those of maintenance task 75; an
+// address that ends in a ! is looked at with every line of its form open.
 const SIZES = [[320, 640], [390, 844], [600, 900], [601, 900], [768, 1024], [900, 800], [901, 800], [1024, 768], [1280, 800], [1440, 900], [844, 390]];
 const PARTS = { home: 'superuser.php', chat: 'superuser.php?op=chat', log: 'gamelog.php', dates: 'gamelog.php?from=2026-01-01&cat=crawl', numbers: 'stats.php', days: 'stats.php?op=graph', sites: 'referers.php',
-  site: 'referers.php?site=example.com', sort: 'referers.php?op=rebuild', gone: 'referers.php?site=nowhere', rows: 'crawl-parts.php' };
+  site: 'referers.php?site=example.com', sort: 'referers.php?op=rebuild', gone: 'referers.php?site=nowhere', rows: 'crawl-parts.php',
+  accounts: 'user.php', sought: 'user.php?sort=emailaddress&q=Crawl', account: 'user.php?op=edit&userid=2', lines: 'user.php?op=edit&userid=2!', module: 'user.php?op=edit&subop=module&userid=2&module=outhouse',
+  record: 'user.php?op=debuglog&userid=2', repair: 'user.php?op=repair&userid=3', nobody: 'user.php?op=edit&userid=999', nothing: 'user.php?q=nobody-has-this' };
 // What is wrong with the page at this size: too wide, something cut, a target too small, text too faint, a box with no label.
 const wrong = (page) => page.evaluate(() => {
   const found = [];
@@ -65,7 +68,8 @@ const wrong = (page) => page.evaluate(() => {
     if (shown(e) && !e.closest('select, svg, input, textarea, .rz-sr') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') found.push('cut ' + (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 40));
   }
   if (innerWidth <= 600) for (const e of main.querySelectorAll('a, button, summary, input:not([type=hidden]), select, textarea')) {
-    const rects = [...e.getClientRects()], w = Math.max(...rects.map((r) => r.width)), h = Math.max(...rects.map((r) => r.height));
+    // A box or a choice in its label: the whole label is the target.
+    const rects = [...(e.matches('[type=checkbox], [type=radio]') && e.closest('label') || e).getClientRects()], w = Math.max(...rects.map((r) => r.width)), h = Math.max(...rects.map((r) => r.height));
     if (shown(e) && (w < 43.9 || h < 43.9)) found.push(`small ${(e.textContent || e.name || e.value).trim().slice(0, 30)} ${Math.round(w)}x${Math.round(h)}`);
   }
   for (const e of main.querySelectorAll('input:not([type=hidden], [type=submit]), select, textarea')) if (!e.labels.length) found.push('no label ' + e.name);
@@ -88,40 +92,110 @@ const parts = async (browser) => {
   const open = async (options = {}) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
     const page = await context.newPage();
-    page.on('console', (m) => { if ((m.type() === 'error' && !/status of 404/.test(m.text())) || /Content Security|Refused to/i.test(m.text())) messages.push(page.url() + ' ' + m.text()); });
+    page.on('console', (m) => { if ((m.type() === 'error' && !/status of 40[04]/.test(m.text())) || /Content Security|Refused to/i.test(m.text())) messages.push(page.url() + ' ' + m.text()); });
     page.on('pageerror', (e) => messages.push(String(e)));
     await signIn(page);
     await context.setExtraHTTPHeaders({ 'X-Crawl-Acct': '1' });
     return page;
   };
   const page = await open();
+  const openLines = (page) => page.$$eval('.rz-sfolds > details', (all) => all.forEach((e) => { e.open = true; }));
+  const measured = async (page, kind, name, sizes) => {
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const found = [];
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      for (const line of await wrong(page)) found.push(`${width}: ${line}`);
+      if (pictures) await page.screenshot({ path: `${pictures}/${kind}-${name}-${width}.png`, fullPage: true });
+    }
+    check(`${kind}: ${name} at ${sizes.length} sizes`, found, []);
+  };
   const look = async (page, kind, sizes) => {
     for (const [name, path] of Object.entries(PARTS)) {
-      await page.goto(base + path);
-      await page.evaluate(() => document.fonts.ready.then(() => true));
-      const found = [];
-      for (const [width, height] of sizes) {
-        await page.setViewportSize({ width, height });
-        for (const line of await wrong(page)) found.push(`${width}: ${line}`);
-        if (pictures) await page.screenshot({ path: `${pictures}/${kind}-${name}-${width}.png`, fullPage: true });
+      await page.goto(base + path.replace(/!$/, ''));
+      if (path.endsWith('!')) await openLines(page);
+      await measured(page, kind, name, sizes);
+    }
+  };
+  // One account's answers: a refused save, the same form put right, the three questions, a deletion's, and a repair's.
+  const pressed = async (page, selector) => (await Promise.all([page.waitForNavigation(), page.click(selector)]))[0].status();
+  const answers = async (page, kind, sizes, scripts) => {
+    // Values of its own each time, so that there is something to save.
+    const gems = String(7 + ['ordinary', 'worst', 'no script'].indexOf(kind)), stick = `A <b>stick</b> ${gems}`;
+    const line = (name) => `.rz-sfolds > details:has(#showformaccount-${name}) > summary`;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(base + PARTS.account);
+    await page.click(line('gems'));
+    await page.fill('#showformaccount-gems', 'many');
+    await page.fill('#showformaccount-weapon', stick);
+    await page.fill('#showformaccount-newpassword', 'Synthetic typed password');
+    check(`${kind}: a refused save`, [await pressed(page, '.rz-ssave button'), await page.$eval('#showformaccount-gems', (e) => [e.value, e.closest('details').open, e.getAttribute('aria-invalid')]),
+      await page.inputValue('#showformaccount-weapon'), await page.inputValue('#showformaccount-newpassword'), (await page.content()).includes('Synthetic typed')], [400, ['many', true, 'true'], stick, '', false]);
+    await page.click('.rz-srefused a[href="#showformaccount-gems"]');
+    // The browser scrolls to it in its own time.
+    let there = false;
+    for (let n = 0; n < 20 && !there; n++) {
+      there = await page.$eval('#showformaccount-gems', (e) => { const r = e.getBoundingClientRect(), bar = document.querySelector('.rz-ssave').getBoundingClientRect(); return r.top >= 0 && r.bottom <= bar.top; });
+      if (!there) await new Promise((done) => setTimeout(done, 50));
+    }
+    check(`${kind}: the line at the top leads to the box`, there, true);
+    await measured(page, kind, 'refused', sizes);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.fill('#showformaccount-gems', gems);
+    check(`${kind}: the same form put right`, [await pressed(page, '.rz-ssave button'), await page.$eval('.rz-donenote', (e) => e.textContent.trim())], [200, `Saved. Gems: ${gems}. Weapon: ${stick}.`]);
+    await measured(page, kind, 'saved', sizes);
+    for (const name of ['newday', 'fixnavs', 'clearvalidation']) {
+      await page.goto(base + PARTS.account);
+      await pressed(page, `button[name=${name}]`);
+      check(`${kind}: ${name} asks`, await page.$$eval('.rz-ask h2, .rz-ask button, .rz-ask a', (all) => all.length), 3);
+      await measured(page, kind, name, sizes);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(base + PARTS.accounts);
+    await page.click('.rz-srow:last-child .rz-smore > summary');
+    await measured(page, kind, 'more', sizes.filter(([width]) => width <= 601 || width >= 1280));
+    await pressed(page, '.rz-srow:last-child .rz-button-danger');
+    await measured(page, kind, 'delete', sizes);
+    if (!scripts) return;
+    // The save stays on the screen, and what gets the focus, going down with Tab and up again, is never under it.
+    for (const [width, height] of [[390, 844], [844, 390], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(base + PARTS.account);
+      await openLines(page);
+      await page.focus('.rz-sfolds summary');
+      const under = [];
+      let steps = 0;
+      for (const key of ['Tab', 'Shift+Tab']) for (let n = 0; n < 150; n++) {
+        await page.keyboard.press(key);
+        const at = await page.evaluate(() => { const e = document.activeElement, bar = document.querySelector('.rz-ssave'), r = e.getBoundingClientRect(), b = bar.getBoundingClientRect();
+          return { inside: !!e.closest('.rz-sform'), bar: bar.contains(e), over: r.top < b.bottom && r.bottom > b.top + 1, seen: b.bottom <= innerHeight + 1 && b.top < innerHeight, name: e.name || e.textContent.trim().slice(0, 20) }; });
+        if (!at.inside || at.bar) break;
+        steps++;
+        if (at.over || !at.seen) under.push(`${key} ${at.name}`);
       }
-      check(`${kind}: ${name} at ${sizes.length} sizes`, found, []);
+      check(`the save at ${width} x ${height}: over 150 steps`, [steps > 150, under], [true, []]);
     }
   };
   await look(page, 'ordinary', SIZES);
   // The first screen of a phone: Staff Home's first three rows; the log's find and its first three entries.
   await page.setViewportSize({ width: 390, height: 844 });
   const lows = async (path, selector) => { await page.goto(base + path); return page.$$eval(selector, (es) => es.slice(0, 3).map((e) => Math.round(e.getBoundingClientRect().bottom))); };
+  const people = await lows(PARTS.accounts, '.rz-srow'), sought = await lows(PARTS.accounts, '.rz-sfind');
+  const account = [...(await lows(PARTS.account, '#showformaccount-login')), ...(await lows(PARTS.account, '.rz-ssave button'))];
   const rows = await lows('superuser.php', '.rz-srow'), lines = await lows('gamelog.php', '.rz-slog > li'), find = await lows('gamelog.php', '.rz-sfind');
-  result_first.push(...[['Staff Home, three rows', rows], ['the log, its find', find], ['the log, three entries', lines]].map(([what, at]) => `${what}: ${at.join(', ')}`));
-  check('the first screen at 390 x 844', [rows.length, lines.length, [...rows, ...find, ...lines].every((at) => at <= 844)], [3, 3, true]);
+  result_first.push(...[['Staff Home, three rows', rows], ['the log, its find', find], ['the log, three entries', lines], ['Accounts, its find', sought], ['Accounts, three of them', people],
+    ['an account, its first field and its save', account]].map(([what, at]) => `${what}: ${at.join(', ')}`));
+  check('the first screen at 390 x 844', [rows.length, lines.length, people.length, account.length, [...rows, ...find, ...lines, ...sought, ...people, ...account].every((at) => at <= 844)], [3, 3, 3, 2, true]);
+  await answers(page, 'ordinary', SIZES, true);
   // The worst: an address of 2,000 letters, an entry with no space in it, names of 25 wide letters, numbers of seven figures.
   const answer = await (await page.request.post(base + 'crawl-set.php')).text();
   check('the worst rows', answer, 'ok');
   await look(page, 'worst', SIZES);
+  await answers(page, 'worst', SIZES, false);
   // With scripts off: the same, and each line opens with a press.
   const plain = await open({ javaScriptEnabled: false });
   await look(plain, 'no script', [[390, 844], [1280, 800]]);
+  await answers(plain, 'no script', [[390, 844], [1280, 800]], false);
   for (const width of [320, 390, 1280]) {
     await plain.setViewportSize({ width, height: 800 });
     await plain.goto(base + PARTS.rows);

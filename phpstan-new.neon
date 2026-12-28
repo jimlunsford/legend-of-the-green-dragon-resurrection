@@ -89,6 +89,8 @@ parameters:
         - lib/staff_shell.php
         - lib/staff_home.php
         - lib/staff_parts.php
+        - lib/account_page.php
+        - lib/account_stored_values.php
         - lib/admin_table.php
         - lib/gamelog_view.php
         - lib/translator_switch.php
@@ -158,6 +160,8 @@ parameters:
         - lib/dhms.php
         - lib/game_settings.php
         - user.php
+        - lib/stored_state_repair.php
+        - lib/superusernav.php
     tmpDir: .phpstan-cache/new
     parallel:
         maximumNumberOfProcesses: 1

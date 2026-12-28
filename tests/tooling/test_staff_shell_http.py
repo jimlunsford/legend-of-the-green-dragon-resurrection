@@ -138,7 +138,9 @@ FILTER_ALL = {'user.php?op=removeban&duration=forever': ('user.php?op=removeban'
 # Pages the record reached at an address no link offers any more, reached at the address that shows them now (the old address
 # still opens the same page): the Game Log's first page (maintenance task 17); Numbers' totals and who brings players, both on
 # the page itself, and Referring Sites in its own order (task 74).
-MOVED = {'stats.php?op=stats': 'stats.php', 'stats.php?op=referers': 'stats.php', 'gamelog.php?start=0': 'gamelog.php', 'referers.php?sort=': 'referers.php'}
+MOVED = {'stats.php?op=stats': 'stats.php', 'stats.php?op=referers': 'stats.php', 'gamelog.php?start=0': 'gamelog.php', 'referers.php?sort=': 'referers.php',
+         # The record's first page, which its Refresh had with start=0 (task 75).
+         'user.php?op=debuglog&userid={player}&start=0&returnpetition={petition}': 'user.php?op=debuglog&userid={player}&returnpetition={petition}'}
 # Links that left This page on the records' pages (maintenance task 74; none of them has any left), each with what does its work
 # now: an entry of the staff's menu, which opens the page anew; a link of the page's own, and what it says; an order of
 # Referring Sites' choice; or a part of the page itself, by its heading.
@@ -152,6 +154,25 @@ REPLACED = {
     'stats.php?op=stats': ('entry', 'stats.php'),
     'stats.php?op=referers': ('part', 'Who Brings Players'),
     'stats.php?op=graph': ('link', 'stats.php?op=graph', 'Every Day'),
+}
+# The links that left This page on Accounts' pages (maintenance task 75; none of them has any left), each with what does its work now:
+# an entry of the staff's menu; a link in the page, and what it says; the way out beside the title; or the way out of the page that
+# is this one's way out. The bans' two are where the menu's Bans leads, on This page there, and the record's Refresh is the
+# browser's own: its address still opens the page.
+ACCOUNT_PAGES = re.compile(r'\Auser\.php(?:\Z|\?op=(?:edit|debuglog)&)')
+ACCOUNT = 'user.php?op=edit&userid={player}&returnpetition={petition}'
+PETITION = 'viewpetition.php?op=view&id={petition}'
+ACCOUNT_LINKS = {
+    'user.php?op=setupban': ('entry', 'user.php?op=removeban'),
+    'user.php?op=removeban': ('entry', 'user.php?op=removeban'),
+    'user.php?op=setupban&userid={player}': ('link', 'Ban'),
+    'user.php?op=debuglog&userid={player}&returnpetition={petition}': ('link', 'Debug Log'),
+    'user.php?op=debuglog&userid={player}&start=0&returnpetition={petition}': ('itself',),
+    'user.php?op=repair&userid={player}&returnpetition={petition}': ('link', 'Repair'),
+    'bio.php?char={player}&ret=' + urllib.parse.quote('/' + ACCOUNT, safe=''): ('link', 'Their Page'),
+    f'donators.php?op=add1&name={PLAYER}&ret=' + urllib.parse.quote('/' + ACCOUNT, safe=''): ('link', 'Contributor Points'),
+    ACCOUNT: ('way',),
+    PETITION: ('way',),
 }
 CHIP = re.compile(r"<a class='rz-filter-chip' href=\"([^\"]*)\"[^>]*>([^<]*)</a>")
 # Links maintenance task 16 moved from This page into the page as its filter (Jim's brief: the weapon and armor editors'
@@ -524,7 +545,10 @@ class StaffShellHttpTests(unittest.TestCase):
         page offers is pressed, then the rest; with none, Staff home first. (path, body) of the page reached."""
         shown_path, body = shown
         moved = []
-        for step in path:
+        for place, step in enumerate(path):
+            # The page the bans are on, since maintenance task 75 the menu's own, where Accounts was the way to "Add a ban".
+            if step == 'user.php' and path[place + 1:place + 2] == ['user.php?op=setupban']:
+                step = 'user.php?op=removeban'
             step = MOVED.get(step, step)
             if not moved or moved[-1] != step:
                 moved.append(step)
@@ -564,6 +588,21 @@ class StaffShellHttpTests(unittest.TestCase):
 
     # Checks ---------------------------------------------------------------------------------------------------------
 
+    def ways(self):
+        """Each page's way out, (address, label): an account's, opened from a petition, is the petition by its number, and its record's is
+        the account by the player's name (maintenance task 75; this one has no title to leave out)."""
+        record = 'user.php?op=debuglog&userid={player}%s&returnpetition={petition}'
+        name = self.query('SELECT name FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['name']
+        return {**WAYS, ACCOUNT: (PETITION, f'Petition {self.petition}'), record % '': (ACCOUNT, name), record % '&start=0': (ACCOUNT, name)}
+
+    def titles(self):
+        record = 'user.php?op=debuglog&userid={player}%s&returnpetition={petition}'
+        name = self.query('SELECT name FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['name']
+        return {ACCOUNT: name, record % '': name + "'s Record", record % '&start=0': name + "'s Record"}
+
+    def way_out(self, body):
+        return [(normal(href, self.ids), html.unescape(label)) for href, label in WAYOUT.findall(body)]
+
     def assertShell(self, body, login, address, village):
         """A staff page in the shell: the frame's marks, the account's entries with the page's own marked, the page titled as
         its entry, no character panel and no game navigation, and the footer a player page has."""
@@ -574,8 +613,9 @@ class StaffShellHttpTests(unittest.TestCase):
         for absent in ('rz-control-motd', 'rz-control-petition', 'rz-petition-badges', 'rz-statsection', 'rz-statcard', 'rz-tabbar',
                        '<nav class="rz-nav"', 'rz-phonehead', 'rz-strip', 'rz-navout', 'rz-main-player'):
             self.assertNotIn(absent, body, f'{where}: {absent}')
-        self.assertEqual([WAYS[address]] if address in WAYS else [], WAYOUT.findall(body), where)
-        self.assertEqual(1 if address in WAYS else 0, body.count('rz-wayout"'), where)
+        ways, titles = self.ways(), {**TITLES, **self.titles()}
+        self.assertEqual([ways[address]] if address in ways else [], self.way_out(body), where)
+        self.assertEqual(1 if address in ways else 0, body.count('rz-wayout"'), where)
         self.assertRegex(body, r'<aside class="rz-character" id="rz-character" aria-label="Character">\s*<div class="rz-character-inner"></div>\s*</aside>', where)
         nav = staff_nav(body, self.ids)
         self.assertEqual(self.expected_nav(login), [entry[:4] for entry in nav], where)
@@ -583,7 +623,7 @@ class StaffShellHttpTests(unittest.TestCase):
         self.assertEqual([self.current(address)], current, where)
         expected_title = 'Petitions' if current[0].startswith('Petitions, ') else current[0]
         # Maintenance task 14: Staff chat, Staff home's own page, is titled as itself.
-        self.assertEqual(TITLES.get(address, expected_title), title(body), where)
+        self.assertEqual(titles.get(address, expected_title), title(body), where)
         self.assertEqual(1, body.count('<details class="rz-staffmenu">'), where)
         self.assertNotIn('<details class="rz-staffmenu" open', body, where)
         self.assertIsNotNone(footer(village), 'the village has no footer')
@@ -646,7 +686,7 @@ class StaffShellHttpTests(unittest.TestCase):
         self.assertEqual([], [n['address'] for n in all_links(village, self.ids)
                               if n['address'].split('?')[0] in STAFF and n['address'] != 'runmodule.php?module=gallery'])
         ways_in = [(n['address'], n['key'], n['label']) for n in all_links(staff_village, self.ids) if n['address'] in ('superuser.php', 'moderate.php')]
-        self.assertEqual([('moderate.php', ',', 'Moderation'), ('superuser.php', 'X', 'Staff home')], ways_in)
+        self.assertEqual([('moderate.php', ',', 'Moderation'), ('superuser.php', 'X', 'Staff Home')], ways_in)
         # Staff home, one press away, is the shell.
         path, status, home = self.press(staff, staff_village, 'superuser.php')
         self.assertShell(home, MODERATOR, 'superuser.php', staff_village)
@@ -758,7 +798,7 @@ class StaffShellHttpTests(unittest.TestCase):
         """TESTS 5: on every page of the record, for an administrator and a moderator, every link b2780d0 offered is there at
         the same address: the page's own in its This page section (the bans list's spans in its filter since maintenance task
         15, the weapon and armor editors' dragon kill links in theirs since task 16, and moderation's Grotto as Staff chat; the
-        records' pages have what does each one's work since task 74, REPLACED),
+        records' pages have what does each one's work since task 74, REPLACED, and Accounts' pages since task 75, ACCOUNT_LINKS),
         Return to the Grotto and Return to the Mundane as Staff home and Back to the game, the Grotto's as the shell's
         entries. Each keeps its hotkey wherever the page's links are those of the record (the same rows behind them, less
         the links moved into its filter, and but for a key a module admitted since has taken); Return to the Grotto's G goes to Staff home where no entry uses it."""
@@ -786,10 +826,12 @@ class StaffShellHttpTests(unittest.TestCase):
                 taken = {n['key'].lower() for n in own if ADMITTED.search(n['address'])} - {''}
                 own = [n for n in own if not ADMITTED.search(n['address'])]
                 # Links moved into the page's filter (below) are compared as its chips, not as This page's.
-                mine = [[n[0], '' if n[1].lower() in taken else n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
+                accounts = ACCOUNT_PAGES.match(address) is not None
+                mine = [] if accounts else [[n[0], '' if n[1].lower() in taken else n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
                         if (n[0], n[2]) not in FOLDED and n[0] not in REPLACED and not FILTERED.match(n[0]) and not DK_FILTERED.match(n[2]) and address != 'superuser.php']
                 same = [[n['address'], n['key'].lower(), n['label']] for n in own] == mine
-                compared += same
+                # A page of Accounts has no link of its own to compare a key of.
+                compared += same and not accounts
                 with self.subTest(role=role, page=address):
                     for link, key, label in page['navs']:
                         if address == 'superuser.php' or (link, label) in FOLDED:
@@ -799,6 +841,21 @@ class StaffShellHttpTests(unittest.TestCase):
                                 self.assertEqual(key.lower(), entries[link], label)
                             elif 'modules.php' not in entries:
                                 self.assertEqual('g', entries[link])
+                            continue
+                        if accounts:
+                            self.assertEqual([], own, address)
+                            does, *what = ACCOUNT_LINKS.get(link, ('link', label) if '&subop=module&' in link else ('none',))
+                            links = [(normal(href, self.ids), text(re.sub(r'<small>.*', '', words)).strip()) for href, words in re.findall(r'<a class=["\'](?:button|rz-srow-text)["\'] href="([^"]*)"[^>]*>(.*?)</a>', body, re.S)]
+                            if does == 'entry':
+                                self.assertIn(what[0], entries, label)
+                            elif does == 'link':
+                                self.assertIn((link, *what), links, label)
+                            elif does == 'way':
+                                # The record's way out is the account, whose own is the petition.
+                                self.assertIn((link, self.ways()[address][1] if link == self.ways()[address][0] else self.ways()[ACCOUNT][1]),
+                                              [*self.way_out(body), *([self.ways()[ACCOUNT]] if self.way_out(body)[0][0] == ACCOUNT else [])], label)
+                            else:
+                                self.assertEqual('itself', does, label)
                             continue
                         if link in REPLACED:
                             self.assertEqual([], own, address)

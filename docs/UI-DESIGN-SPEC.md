@@ -2240,7 +2240,7 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   part above the content card: `<nav class="rz-pagenav">` labelled by its `h2` "This page", a `--panel` card holding
   the links as outlined chips in a wrapping row, each section's heading in `--size-small` above its links. A page with
   no links of its own has no panel: Staff Home, the staff chat, the Game Log, Numbers and Referring Sites have none since maintenance
-  task 74, and a link a module adds there brings it back. A template without the `{pagenav}` tag shows them after the navigation's entries.
+  task 74, nor have Accounts and the pages under it since task 75, and a link a module adds there brings it back. A template without the `{pagenav}` tag shows them after the navigation's entries.
 - **Desktop (above 900px).** The navigation is the left column, `--width-nav-min` to `--width-nav-max` wide, always
   shown: the Menu control is hidden and the `details` element's content shows while it is closed (`::details-content`,
   in a browser that has it; one that lacks it shows the Menu control, which opens the navigation, at every width). The
@@ -2289,7 +2289,31 @@ loads it.
   the largest; a number that is not 0 always has a bar.
 - **A way out** (`resurrection_staff_way_out()`, `lib/staff_shell.php`): a page that belongs to another of the staff's has that one's name beside
   its title, as a player's page has its own way out (`.rz-wayout`), at every width. A template without the place for it has the link
-  under "This page".
+  under "This page". It takes 45% of the line at most, so that a long name leaves the title its room.
+
+Maintenance task 75 added these, approved by Jim on 2026-12-22 with the pages they are on:
+
+- **A row that is the way in** (`'in'`, `.rz-srow-in`): its words are the link, whole, in the text color with no line under them; at
+  `--breakpoint-phone` and below the name is in `--accent`, its one button is not shown, and "More" stays beside the words (before: a row
+  with "More" had its buttons under its words, as every other row still has). It can have a picture, 40 x 48, and its state stands at the
+  end of its first line.
+- **What "More" holds** is links drawn as buttons and forms with one button, each as wide as the panel; what cannot be undone is in
+  `--damage`, and still asks on a page first. A button many rows have says whose it is to a screen reader ("Ban: Yeoman Rowan").
+- **A find that posts** (`'post'`), where what is typed may be somebody's: it stays out of the address.
+- **A heading's link** can open in a tab of its own.
+- **Who a page is about** (`resurrection_staff_who()`, `.rz-swho`): a picture beside what they are in bold and a quiet line.
+- **Something to know first** (`resurrection_staff_warning()`, `.rz-warnline`): on `--raised` with a 3px `--damage` edge, what is so in bold.
+- **Buttons side by side** under a part (`resurrection_staff_acts()`, `.rz-sacts`).
+- **A form in lines** (`showform()`'s sixth argument, `.rz-sfolds`): a line for each section, 60px tall, its name in bold and what is in
+  it now in `--muted` beside it, under it on a phone; it opens with no script. A field is a row with a 1px `--border` line over it: its
+  label, 17px bold, with its help under it, 15px `--muted`, and its control beside them, 320px wide at most and 48px tall, under them on a
+  phone. What has many boxes takes the width of the line. Every other form keeps `showform()`'s tabs.
+- **What is wrong with a field** (`.rz-badfield`): a 3px `--damage` edge, the box outlined in it, and the reason under the box in words. The
+  line it stands in is open, and one line at the top (`resurrection_staff_refused()`, `role="alert"`) links to each such box.
+- **A long form's save** (`resurrection_staff_save()`, `.rz-ssave`): one gold button, 48px tall, on a bar at the foot of the screen for as long
+  as the form is on it. What gets the focus scrolls clear of it (`scroll-padding-bottom`).
+- **The asking card's gold button** (`.rz-askbar .rz-button-primary`), for a press that puts something right (before: every button there was
+  on `--panel`).
 
 ### Staff Home (Maintenance tasks 14 and 74)
 
@@ -2333,33 +2357,8 @@ The Players section's pages (`MAINT15-20261203.md`), each in the staff shell, ea
 tables"). Every address, op, field name, token and flag check is as before; the old links (`sort=`, `duration=`,
 `page=`, `area=`) still work.
 
-- **Accounts** (`user.php`). The search box is on the list only (`form.rz-admin-search`, `role="search"`): its label,
-  "Find accounts by name, login, account ID, email, IP or browser ID", beside or above the box and never over it, the
-  box and Search in one row (full width on a phone). An account's other pages (edit, ban, debug log) have a "Back to
-  Accounts" link in its place. The list opens on every account, most recently on first, 50 a page; a search pages
-  through every match. Columns: Account ID, Login, Name, Level, Last on, Page hits, Last IP, Browser ID, Email (each
-  heading a sort that keeps the search and the page), then Actions: Edit, Ban, Debug log, Delete (asks first, on a
-  page from the server since maintenance task 20, below).
-- **An account's page.** Grant New Day, Fix Broken Navs and Allow sign-in without confirmation (Mark Email As Valid
-  until maintenance task 16) each have one `--muted` line under them saying what they do; each asks first on a page
-  from the server (task 15: the third only, in the browser). Last Page Viewed shows only when the account has a page. The
-  Superuser Flags tab (Staff flags since maintenance task 21) offers only the flags that guard something, in the
-  navigation's groups (Every flag, Players, World, Game and Records, Staff and testing), each named by what it opens; a
-  group heading is a row of its own. Its help states the rule the save applies; a flag the editor cannot change is
-  greyed out.
-- **The account editor** (`user.php?op=edit`, maintenance task 21; the field table, with 1.1.2's labels, is in
-  `MAINT21-20261204.md`). Ten tabs in plain words: Account, Character, Stats, While dead, Gold and gear, Daily and
-  personal, Clan, Staff flags, Records and stored values, Companions and fight (1.1.2's eleven, its one-field Specialty
-  tab on Stats beside Race). Each label is plain words, and a field that is not obvious has one `--muted` line of help
-  under its label (`.rz-form-help`, outside the `label`, so the control is named by the label alone). A yes/no field is
-  a Yes and a No to choose from (`span.rz-yesno`, `role="radiogroup"`, each choice `--touch-target` tall), posting 1 or
-  0 as the select did. The stored values (allowed links, dragon points, buffs, preferences, contributor purchases,
-  companions, the fight in progress) are shown decoded, as text (`.rz-stored-value`, a line or a list that wraps
-  anywhere): "5 links", each buff by name with its rounds left, each preference as name and value, each companion by
-  name with its hitpoints, the foe by name and level; a value that does not decode says "Unreadable" with its size,
-  never its text. None of them, and none of the other read-only rows (the account ID, the dates, the IP and computer
-  ID, whether the address is confirmed, the referral reward), is a field that posts. Every field that posts keeps its
-  1.1.2 name and values; 1.1.2's beta field is gone. At 390px the tabs wrap and each row stacks, label over control.
+- **Accounts** (`user.php`), an account's page and what is under it are below, "Accounts" and the three sections after it, since
+  maintenance task 75.
 - **Bans** (`user.php?op=removeban`). The span filter (All, then 1 week to 4 years) over the list; the list opens on
   All: every ban in force by sign-in's rule, soonest ending first and permanent last. Columns: Banned (the IP prefix
   or browser ID, named), Reason, Ends ("Through Dec 05, 2026 (in 2 days)", "Never (permanent)"), Affects (the matched
@@ -2386,6 +2385,68 @@ tables"). Every address, op, field name, token and flag check is as before; the 
   that no longer exists (clan 3)".
 - **Bios** (`bios.php`). Two plain headings ("Player bios, latest first", "Blocked bios"), each list a list
   (`ul.rz-bios`) with Block or Unblock as a named button, and a `--muted` line in words when a list is empty.
+
+### Accounts (Maintenance task 75)
+
+As approved by Jim on 2026-12-22 (`user.php`, `lib/account_list.php`; `MAINT75-20261228.md`). The list of accounts, made of the staff's
+parts. Before: an admin table of nine columns, each heading a sort, with a card a row on a phone.
+
+- **The find**: "Name, login, email or number", "Order" and "Find", with "Clear" while something is sought, in one POST (before: the box
+  alone, "Find accounts by name, login, account ID, email, IP or browser ID" and "Search"). The orders are "Last On", which the list opens
+  with, "Number", "Login", "Name", "Level", "Longest Away", "Pages Seen", "Network Address", "Browser" and "Email", each sorting as
+  the table's heading did. A name is found by its letters in order, an accented one among them (before: by its bytes).
+- **One line** says how many there are, or match what, and which are shown: "101 accounts. These are 51 to 100." (before: "101 accounts,
+  most recently on first. Showing 51 to 100."). The pages are under the list, 50 accounts each.
+- **A row** is the way in: the portrait as mail shows it, the name, and "Level 14, hespera, today", or "Level 8, rowan. Playing now" while
+  the player is on. Then "Edit", and under "More" "Ban", "Debug Log" and "Delete" (before: four in an Actions column). Ordered by pages seen,
+  network address, browser or email, the row ends with that value on a line of its own; the list shows none of them otherwise.
+- **After "Delete"** the list says who was deleted, or that nothing was, and why (before: "1 user deleted." or "0 user deleted.").
+- Gone: the three totals under the table, which Numbers has for every account.
+
+### One account (Maintenance task 75)
+
+As approved by Jim on 2026-12-22 (`user.php?op=edit`, `lib/account_page.php`, `lib/user_editor.php`; the fields, with 1.1.2's labels, are in
+`MAINT21-20261204.md`). Before: "Accounts", ten tabs, two buttons "Save", three buttons at the top, the player's last page in a frame at the
+foot, and everything else under "This page".
+
+- **Its title** is the player's name, title and all, its color codes out; the way out is "Accounts", or "Petition 12" when a petition led
+  here, whose number every page under the account keeps. Under it the portrait beside "Level 8 Human" and "Number 2, last on today".
+- **While the player is on**, a warning: "Rowan is playing right now. If something you change here has changed for them since you opened this
+  page, nothing is saved, and the page says so." (before: "Warning: This user is probably logged in at the moment!").
+- **One form in ten lines**, the first open: Account, Character, Numbers, Gold and Gear, Today, While Dead, Clan, Staff Powers, Modules and
+  Stored Records (before, as tabs: Account, Character, Stats, While dead, Gold and gear, Daily and personal, Clan, Staff flags, Records and
+  stored values, Companions and fight). Race and Specialty are under Character, and the turns and player fights left under Today (before:
+  Stats). Every label, help line, name and value is what it was. What each line says is in it: "1,457 gold, 6 gems, Broadsword".
+- **Staff Powers** offers only the flags that guard something, in the navigation's groups, each named by what it opens; one the staff
+  member cannot change is greyed out (maintenance task 15).
+- **Modules** lists each module with something to set for a player, by name, a link to its page; one that is off says "Turned off" (before:
+  links under "This page").
+- **Stored Records** says "For repairs only" and leads to the repair. When a stored value can't be read it says how many instead, and
+  stands open. The values are text, a line or a list, never a field: "5 links", each buff with its rounds left, "Unreadable" with its size.
+- **A title a module adds** (`modifyuserview`) is a line of its own after these, its fields under it.
+- **"Save the Account"** is the long form's save. A done save gives the page again with one line at its top on what was saved; a refused one
+  has what is wrong beside each field, everything that was typed but a password, and a link to each at the top.
+- **"Help Them"**: "Give a new day", "Get them unstuck" and "Let them in without confirming", a row each with "Give", "Unstick" and "Allow"
+  (before: "Grant New Day", "Fix Broken Navs" and "Allow sign-in without confirmation"). Each asks first, as before.
+- **Then** "Their Page", "Debug Log", "Last Page They Saw" when one is kept, in a tab of its own, "Contributor Points" for its flag, and "Ban".
+
+**A module's preferences** (`subop=module`): the module's name is the title, the player's the way out, and one line says whose they are. The
+form is `showform()`'s, as it was. A module with nothing to set says so.
+
+### An account's record (Maintenance task 75)
+
+As approved by Jim on 2026-12-22 (`user.php?op=debuglog`). "Rowan's Record", with "Rowan" the way out: the account's debug log as log lines under
+their day, an entry's words as they were written. Under one, when there are any, its field and value ("gems, 1"), "by" whoever did it when that
+isn't this account, and "to" whom; an account that is gone is named as the Game Log names it. 100 a page with "Newer" and "Older" (before: 500,
+the field and value first, the two names of an entry somebody else made the wrong way round). Then "Last Page They Saw": the kept page's own
+title, when they were last on, and "See It", in a tab of its own.
+
+### The repair (Maintenance task 75)
+
+As approved by Jim on 2026-12-22 (`user.php?op=repair`, `lib/stored_state_repair.php`). "Repair Oswin's Record", with "Oswin" the way out, and an
+asking card for each value that fails: its name in plain words ("What Helps Them in Fights"), what is stored in a box in the ground's color, why
+it fails in a quiet line, what the fix does, and "Fix It" in gold (before: "Stored state repair", a box each with "Buff list", "Fails its
+check:" and "Repair"). Then one line that everything else is sound, or, with nothing broken, one that says so.
 
 ### Staff screens: the World pages (Maintenance task 16)
 
@@ -2503,7 +2564,7 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   what a staff page is made of as each is redrawn. The admin table below stays for the pages that still are one.
 - **Staff Home** ("Staff Home", tasks 14 and 74). What waits for staff, what the server needs and what changed lately, each part
   only for the flags that open its page. Staff Chat is its own page.
-- **The admin table** ("Admin tables", task 15; `lib/admin_table.php`). Every staff list is a table with a caption
+- **The admin table** ("Admin tables", task 15; `lib/admin_table.php`). Every staff list that is not yet a list of rows is a table with a caption
   (what it holds and in what order), header cells with their scope, a line over it with the count in words, cells
   named for their columns, and an empty state in words. A grouped list has one `tbody` a group.
 - **Filters on the page** ("Admin tables", "Filters and pages"; tasks 15 to 17). A row of chips (`nav.rz-filter`), All
@@ -2721,7 +2782,7 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   anything positioned inside it (`position: relative`), so a screen-reader-only label never widens the page. No admin
   page scrolls sideways on a 390px phone.
 - **A staff list is a table with a caption and header cells** (maintenance task 15, `lib/admin_table.php`; the players'
-  pages: Accounts, Bans, Petitions, the moderation audit). The table (`table.rz-admin-table`) sits in a box
+  pages: Bans, Petitions, the moderation audit; Accounts until task 75). The table (`table.rz-admin-table`) sits in a box
   (`div.rz-admin-scroll`, a 1px `--border`, `--radius-control`) that scrolls sideways if the list must be wider than the
   screen; the table takes the box's width. A cell wraps between words, and breaks a word only when it is too long for
   any column the screen can give it (`overflow-wrap: break-word`, so a login, an address or an email stays whole on a
@@ -2757,7 +2818,8 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   the value (`td[data-label]::before`, `--muted`, `--size-small`), so every value is labelled. The actions, the filter
   chips, the page links and the linked names in a cell are `--touch-target` (44px) tall. Nothing is wider than the
   screen at 390px (checked in a browser, `MAINT15-20261203.md`).
-- `showform()` forms (the creature, user, mount and other editors) use task 9's tabs. The module settings editor drawn
+- `showform()` forms (the creature, mount and other editors) use task 9's tabs; an account's page has lines that open in their place
+  since maintenance task 75. The module settings editor drawn
   by `lib/typed_editor.php` (`configuration.php?op=modulesettings`) uses the same tabs, one panel a section, each panel
   headed by its section's name, each setting's label above its control; its tab list carries `data-rz-tabs-noindex`, so
   the script adds no `showFormTabIndex` field (that form takes only the settings it declares). Save stays secondary.

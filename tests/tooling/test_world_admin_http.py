@@ -648,8 +648,9 @@ class WorldAdminHttpTests(unittest.TestCase):
     def test_plain_names_on_staff_home_the_account_page_and_add_a_ban(self):
         """TESTS 9 (4e, 4f, 4g, 4h): Staff Home's petitions line says "1 in progress." (the status's name; "Marked In progress." until
         maintenance task 74); an account's
-        page names its third button for what it does, "Allow sign-in without confirmation" (its field kept; its question,
-        a browser dialog at 5386b90, is on a page from the server since maintenance task 20);
+        page names its third press for what it does, "Let them in without confirming" ("Allow sign-in without confirmation" until
+        maintenance task 75; its field kept; its question, a browser dialog at 5386b90, is on a page from the server since maintenance
+        task 20);
         Add a ban for an account with no browser ID says it has none instead of listing every such account (c9c1152's "same
         browser ID ()" list), and its IP heading is "Accounts with a similar IP address" (c9c1152: "Similar IP's")."""
         self.query("INSERT INTO petitions (author,date,status,body,pageinfo,ip,id) VALUES (0,NOW(),1,?,'','192.0.2.16',?)", [f'[description] {MARKER}', MARKER[:32]])
@@ -665,8 +666,8 @@ class WorldAdminHttpTests(unittest.TestCase):
         path, status, page = self.submit(browser, page, lambda a: a.startswith('user.php?op=search'), {'q': f'{MARKER}-000'})
         path, status, page = self.press(browser, page, f'user.php?op=edit&userid={none}')
         self.assertEqual(200, status)
-        self.assertIn("<button type='submit' class='button' name='clearvalidation' value='Allow sign-in without confirmation'>"
-                      "Allow sign-in without confirmation</button>", page)
+        self.assertIn('<b>Let them in without confirming</b><small>Their email stays unconfirmed.</small>', page)
+        self.assertIn('<button type="submit" class="button" name="clearvalidation" value="1" aria-label="Allow: Let them in without confirming">Allow</button>', page)
         self.assertNotIn('Mark Email As Valid', page)
         path, status, page = self.press(browser, page, f'user.php?op=setupban&userid={none}')
         self.assertEqual(200, status)

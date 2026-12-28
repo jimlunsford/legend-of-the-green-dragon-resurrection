@@ -41,6 +41,19 @@ const RESURRECTION_REPAIR_FIELDS = [
 ];
 
 /**
+ * What the page calls each of them and says its fix does (maintenance task 75). The words above stay as they are: they are the
+ * debug log's.
+ */
+const RESURRECTION_REPAIR_WORDS = [
+    'prefs' => ['What They Prefer', 'The fix sets it back to what a new account has.'],
+    'bufflist' => ['What Helps Them in Fights', 'The fix empties it. They lose the help they had today.'],
+    'companions' => ['Their Companions', 'The fix empties it. They lose the companions they had.'],
+    'restorepage' => ['The Page They Come Back To', 'The fix makes it the village.'],
+    'badguy' => ['The Fight They Were In', 'The fix clears it.'],
+    'dragonpoints' => ['Their Dragon Points', 'The fix keeps every point spent. What can still be read stays, and the rest counts as hit points, which gives them nothing new.'],
+];
+
+/**
  * Whether a stored value fails its schema, by the check the game applies. Null when it passes, else the reason.
  * @param array<string,mixed> $row The account row as stored.
  */
@@ -182,53 +195,56 @@ function resurrection_repair_context(array $row, string $field): string {
     return hash('sha256', json_encode(['repair', (string)$row['acctid'], $field, $value], JSON_THROW_ON_ERROR));
 }
 
-/** The repair page: each failing value with its reason and its one repair. */
-function resurrection_repair_page(int $userid, string $returnpetition): void {
-    $row = resurrection_repair_account($userid);
-    if ($row === null) { http_response_code(404); exit('Account not found.'); }
-    addnav('Operations');
-    addnav('Edit user', "user.php?op=edit&userid=$userid$returnpetition");
-    $escape = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    output('`bStored state repair`b`n');
-    output('Only the stored values this account fails to load are listed. Each has one fixed repair, which changes nothing else.`n`n');
+/** The repair page: an asking card for each value that fails, with what is stored, why it fails and its one fix. $done is what a fix just did. */
+function resurrection_repair_page(int $userid, string $returnpetition, string $done = ''): void {
+    require_once __DIR__ . '/account_page.php';
+    require_once __DIR__ . '/what_happened.php';
+    $row = resurrection_account_row_or_refuse($userid);
+    resurrection_account_under($row, "Repair %s's Record", $returnpetition);
+    if ($done !== '') resurrection_done_note($done);
     $failures = resurrection_repair_failures($row);
     if ($failures === []) {
-        output('Every stored value this account loads passes its check. There is nothing to repair.`n');
+        rawoutput(resurrection_staff_note(translate_inline('Nothing in this record is broken, so there is nothing to fix.')));
         return;
     }
+    rawoutput(resurrection_staff_note(translate_inline("For an account that can't load. Each broken part has one fix, and it changes nothing else.")));
+    $text = static fn (string $words): string => '<p>' . resurrection_admin_text(translate_inline($words)) . '</p>';
     foreach ($failures as $field => $reason) {
-        [$label, $repair] = RESURRECTION_REPAIR_FIELDS[$field];
+        [$label, $repair] = RESURRECTION_REPAIR_WORDS[$field];
         $url = "user.php?op=repair&userid=$userid&field=$field$returnpetition";
-        addnav('', $url);
         $stored = (string)$row[$field];
         $shown = strlen($stored) > 4096 ? mb_strcut($stored, 0, 4096, 'UTF-8') . ' ...' : $stored;
-        rawoutput('<div class="repair" id="repair-' . $field . '"><h3>' . $escape(translate_inline($label)) . '</h3>' .
-            '<p>' . $escape(translate_inline('Fails its check:')) . ' ' . $escape($reason) . '</p>' .
-            resurrection_presentation('pre-wrap') . $escape($shown) . '</pre>');
+        $card = "<section class='rz-ask rz-srepair' id='repair-$field' aria-labelledby='repair-$field-name'><h2 id='repair-$field-name'>" . resurrection_admin_text(translate_inline($label)) . '</h2>'
+            . $text("It can't be read. This is what is stored:") . "<pre class='rz-sstored'>" . resurrection_admin_text($shown) . '</pre>'
+            . "<p class='rz-hint'>" . resurrection_admin_text($reason) . '</p>';
         try { resurrection_repair_value($field, $row); }
         catch (DomainException $error) {
-            rawoutput('<p>' . $escape(translate_inline('There is no automatic repair: the repaired value would not fit its column.')) . '</p></div>');
+            rawoutput($card . $text("There is no fix for this one here: what it would be mended to doesn't fit where it is stored.") . '</section>');
             continue;
         }
-        rawoutput('<form method="POST" action="' . $escape($url) . '">' .
-            resurrection_action_fields('user-repair-' . $userid . '-' . $field, resurrection_repair_context($row, $field)) .
-            '<p>' . $escape(translate_inline($repair)) . '</p><button type="submit" class="button">' . $escape(translate_inline('Repair')) . '</button></form></div>');
+        addnav('', $url);
+        rawoutput($card . $text($repair) . '<form method="POST" action="' . resurrection_admin_text($url) . '" class="rz-askbar">'
+            . resurrection_action_fields('user-repair-' . $userid . '-' . $field, resurrection_repair_context($row, $field))
+            . '<button type="submit" class="' . resurrection_button_class(true) . '" aria-label="' . resurrection_admin_text(translate_inline('Fix It') . ': ' . translate_inline($label)) . '">' . resurrection_admin_text(translate_inline('Fix It')) . '</button></form></section>');
     }
+    rawoutput(resurrection_staff_note(translate_inline('Everything else in the record is sound.')));
 }
 
 /**
  * Repair one failing value: POST with CSRF and the one-use intent for that account and value; locked, rechecked
- * (the value must be unchanged and still failing), written alone, and logged.
+ * (the value must be unchanged and still failing), written alone, and logged. The line that says so comes back.
  */
-function resurrection_repair_field(int $userid, string $field): void {
+function resurrection_repair_field(int $userid, string $field, string $returnpetition = ''): string {
     global $session;
+    require_once __DIR__ . '/user_editor.php';
+    $way = ['Back to the Repair', "user.php?op=repair&userid=$userid$returnpetition"];
     try {
         if (!array_key_exists($field, RESURRECTION_REPAIR_FIELDS)) throw new InvalidArgumentException('Unknown field.');
         resurrection_admin_fields();
         $row = resurrection_repair_account($userid);
         if ($row === null) throw new OutOfBoundsException('Account not found.');
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the repair page'); }
-    resurrection_consume_action('user-repair-' . $userid . '-' . $field, resurrection_repair_context($row, $field));
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the repair page', $error instanceof OutOfBoundsException ? RESURRECTION_ACCOUNTS_WAY : $way); }
+    resurrection_user_editor_spend('user-repair-' . $userid . '-' . $field, resurrection_repair_context($row, $field), $way);
     try {
         resurrection_admin_mutation(function () use ($userid, $field, $row): void {
             global $session, $companions;
@@ -248,6 +264,6 @@ function resurrection_repair_field(int $userid, string $field): void {
                 else $session['user'][$field] = $value;
             }
         }, $userid);
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the repair page'); }
-    output('`@The stored %s was repaired.`0`n`n', translate_inline(RESURRECTION_REPAIR_FIELDS[$field][0]));
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the repair page', $way); }
+    return sprintf_translate('"%s" is fixed.', translate_inline(RESURRECTION_REPAIR_WORDS[$field][0]));
 }

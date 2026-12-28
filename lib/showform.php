@@ -42,7 +42,41 @@ function showform_tabs($form, $sections, $active){
 	return $tabs . "</div>";
 }
 
-function showform($layout,$row,$nosave=false,$keypref=false,$primary=false){
+/**
+ * A section's line, printed (showform()'s $folds): its name, what is in it in a few words, and whether it stands open. What
+ * closes it is returned.
+ *
+ * @param array-key $key the title's key in the layout
+ * @param array<array-key, mixed> $layout
+ * @param array{form: string, sections: array<array-key, array{said?: string, open?: bool, before?: string}>, wrong: array<string, string>} $folds
+ */
+function showform_line(string $title, $key, array $layout, array $folds): string {
+	$section = $folds['sections'][$key] ?? array();
+	$open = !empty($section['open']);
+	// A field that was refused stands in an open line.
+	$inside = false;
+	foreach ($layout as $name=>$field) {
+		$parts = explode(",", (string)(is_array($field) ? $field[0] : $field));
+		if (trim($parts[1] ?? "") == "title") $inside = $name === $key;
+		elseif ($inside && isset($folds['wrong'][$name])) $open = true;
+	}
+	rawoutput("<details class='rz-fold'".($open ? " open" : "")."><summary><b>".appoencode(full_sanitize($title))."</b>"
+		.(($section['said'] ?? "") === "" ? "" : "<span>".htmlspecialchars($section['said'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</span>")."</summary><div class='rz-sfold'>".($section['before'] ?? ""));
+	return "</div></details>";
+}
+
+/**
+ * $folds, null for every form but the account editor's (maintenance task 75), draws the sections as lines that open with no
+ * script, in place of tabs, each row a label with its help and its control beside it:
+ * - 'sections': by a title's key in $layout, 'said', what is in the section in a few words, 'open', whether it stands open,
+ *   and 'before', markup over its rows;
+ * - 'wrong': by a field's name, what is wrong with it, said beside the control; its section stands open;
+ * - 'form': the form's name in its ids: showform_control_id() of it and a field is the control's, or the row's of a field with
+ *   more than one.
+ *
+ * @param array{form: string, sections: array<array-key, array{said?: string, open?: bool, before?: string}>, wrong: array<string, string>}|null $folds
+ */
+function showform($layout,$row,$nosave=false,$keypref=false,$primary=false,$folds=null){
 	global $session, $output;
  	static $showform_id=0;
  	static $title_id=0;
@@ -57,11 +91,18 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false){
 	$tabbed = !(isset($session['user']['prefs']['tabconfig']) && $session['user']['prefs']['tabconfig'] == 0);
 	$startIndex = (int)httppost("showFormTabIndex");
 	if ($startIndex == 0) $startIndex = 1;
-	rawoutput("<table width='100%' cellpadding='0' cellspacing='0' class='rz-showform'><tr><td>");
-	// The tab list goes here once the sections are known.
-	$tabsAt = strlen((string)$output);
-	rawoutput("</td></tr><tr><td>&nbsp;</td></tr><tr><td>");
-	rawoutput("<table cellpadding='2' cellspacing='0' class='rz-form-section'>");
+	$drawn = is_array($folds);
+	$lineOpen = null;
+	if ($drawn) {
+		$tabbed = false;
+		rawoutput("<div class='rz-folds rz-sfolds'>");
+	} else {
+		rawoutput("<table width='100%' cellpadding='0' cellspacing='0' class='rz-showform'><tr><td>");
+		// The tab list goes here once the sections are known.
+		$tabsAt = strlen((string)$output);
+		rawoutput("</td></tr><tr><td>&nbsp;</td></tr><tr><td>");
+		rawoutput("<table cellpadding='2' cellspacing='0' class='rz-form-section'>");
+	}
 	$i = 0;
 	while(list($key,$val)=resurrection_array_next($layout)){
 		$pretrans = 0;
@@ -86,20 +127,31 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false){
 		else $info[1] = "";
 
 		if ($info[1]=="title"){
-		 	$title_id++;
-		 	rawoutput("</table>");
-		 	$formSections[$title_id] = $info[0];
+			$title_id++;
+			if ($drawn) {
+				if ($lineOpen !== null) rawoutput($lineOpen);
+				$lineOpen = showform_line($info[0], $key, $layout, $folds);
+				continue;
+			}
+			rawoutput("</table>");
+			$formSections[$title_id] = $info[0];
 			rawoutput("<table id='showFormTable$title_id' cellpadding='2' cellspacing='0' class='rz-form-section'".($tabbed ? " role='tabpanel' aria-labelledby='showFormButton$title_id'" : "").">");
 			rawoutput("<tr><td colspan='2' class='trhead'>");
 			output_notl("`b%s`b", $info[0], true);
 			rawoutput("</td></tr>",true);
 			$i=0;
+		}elseif ($info[1]=="note" && $drawn){
+			rawoutput("<p class='rz-snote'>");
+			output_notl("%s", $info[0], true);
+			rawoutput("</p>");
+			continue;
 		}elseif ($info[1]=="note"){
 			rawoutput("<tr class='".($i%2?'trlight':'trdark')."'><td colspan='2'>");
 			output_notl("`i%s`i", $info[0], true);
 			$i++;
 		}elseif($info[1]=="invisible"){
 			// Don't show
+			if ($drawn) continue;
 		}else{
 			if (isset($row[$key]))
 				$returnvalues[$key] = $row[$key];
@@ -107,7 +159,7 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false){
 			$single = !in_array($info[1], array("checklist", "checkpretrans", "radio", "radiopretrans", "bitfield", "bitfieldpretrans", "hidden", "viewonly", "viewlist"), true)
 				&& !($info[1] == "bool" && trim((string)($info[2] ?? "")) == "radio")
 				&& !array_key_exists($info[1], $extensions);
-			$id = $info[1] == "textarearesizeable" ? "textarea$key" : showform_control_id($showform_id, $keyout);
+			$id = $info[1] == "textarearesizeable" ? "textarea$key" : showform_control_id($drawn ? $folds['form'] : $showform_id, $keyout);
 			// Maintenance task 21: a label may end in its line of help (<span class='rz-form-help'>, escaped text, the account
 			// editor's labels), shown under the label and outside it, so the control is named by the label alone.
 			$help = "";
@@ -115,9 +167,18 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false){
 				$info[0] = $parts[1];
 				$help = $parts[2];
 			}
-			rawoutput("<tr class='".($i%2?'trlight':'trdark')."'><td valign='top'>".($single ? "<label for='$id'>" : ""));
+			$wrong = $drawn ? ($folds['wrong'][$keyout] ?? null) : null;
+			if ($drawn) {
+				// What has many boxes, or a list, has the width of the line.
+				$wide = in_array($info[1], array("bitfield", "bitfieldpretrans", "checklist", "checkpretrans", "textarea", "textarearesizeable"), true);
+				rawoutput("<div class='rz-sfield".($wide ? " rz-sfield-wide" : "").($wrong !== null ? " rz-badfield" : "")."'".($single ? "" : sprintf(" id='%s'", $id))."><div class='rz-sfield-name'>".($single ? "<label for='$id'>" : "<b>"));
+			} else {
+				rawoutput("<tr class='".($i%2?'trlight':'trdark')."'><td valign='top'>".($single ? "<label for='$id'>" : ""));
+			}
 			output_notl("%s", $info[0],true);
-			rawoutput(($single ? "</label>" : "").$help."</td><td valign='top'>");
+			if ($drawn) rawoutput(($single ? "</label>" : "</b>").$help."</div><div class='rz-sfield-set'>");
+			else rawoutput(($single ? "</label>" : "").$help."</td><td valign='top'>");
+			$controlAt = strlen((string)$output);
 			$i++;
 		}
 		switch ($info[1]){
@@ -429,7 +490,24 @@ function showform($layout,$row,$nosave=false,$keypref=false,$primary=false){
 				rawoutput("<input size='50' name='$keyout' id='$id' value=\"".HTMLEntities($val, ENT_COMPAT, getsetting("charset", "ISO-8859-1"))."\">");
 			}
 		}
+		if ($drawn) {
+			if ($wrong !== null) {
+				// A screen reader hears what is wrong with the control: one box, or the group a Yes and a No stand in.
+				$control = substr((string)$output, $controlAt);
+				$mark = $single ? sprintf(" id='%s'", $id) : " role='radiogroup'";
+				$control = str_replace($mark, $mark . sprintf(" aria-invalid='true' aria-describedby='%s-wrong'", $id), $control);
+				$output = substr((string)$output, 0, $controlAt) . $control;
+				rawoutput("<p class='rz-set-refused' id='$id-wrong'>" . htmlspecialchars($wrong, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</p>");
+			}
+			rawoutput("</div></div>");
+			continue;
+		}
 		rawoutput("</td></tr>",true);
+	}
+	if ($drawn) {
+		if ($lineOpen !== null) rawoutput($lineOpen);
+		rawoutput("</div>" . resurrection_form_script());
+		return $returnvalues;
 	}
 	rawoutput("</table><br>",true);
 	$sections = array();

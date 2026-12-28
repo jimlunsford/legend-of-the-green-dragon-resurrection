@@ -65,7 +65,7 @@ if ($session['user']['superuser'] & SU_EDIT_COMMENTS){
 }
 if ($session['user']['superuser']&~SU_DOESNT_GIVE_GROTTO){
 	addnav("Superuser");
-  addnav("X?Staff home","superuser.php");
+  addnav("X?Staff Home","superuser.php");
 }
 if ($session['user']['superuser'] & SU_INFINITE_DAYS){
 	addnav("Superuser");

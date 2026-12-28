@@ -65,7 +65,7 @@ OFFERED = {
     128: 'Settings and web maintenance and account mail; game log and stats and referring sites *',
     65536: 'Modules',
     262144: 'Translation tool and untranslated texts (T links while turned on)',
-    8388608: 'Staff home and Staff chat for an account with no other staff flag',
+    8388608: 'Staff Home and Staff chat for an account with no other staff flag',
     256: 'A New Day link in the village and the Shades and the news *',
     2048: 'Developer tools in play: force an event; abort a fight; god mode and restart in the dragon fight *',
     8192: 'Debug output at the foot of every page',
@@ -109,6 +109,16 @@ def one_table(test, body):
     found = tables(body)
     test.assertEqual(1, len(found), [t['caption'] for t in found])
     return found[0]
+
+
+def account_rows(body):
+    """The account list's rows (maintenance task 75: lines, not a table): [{'id', 'name', 'line', 'value', 'acts'}]."""
+    found = []
+    for part in re.findall(r"<li class='rz-srow rz-srow-in'>(.*?)</li>", body, re.S):
+        smalls = [text(small).strip() for small in re.findall(r'<small>(.*?)</small>', part, re.S)]
+        found.append({'id': int(re.search(r"<a class='rz-srow-text' href=\"user\.php\?op=edit&amp;userid=(\d+)", part)[1]), 'name': text(re.search(r'<b>(.*?)</b>', part, re.S)[1]).strip(),
+                      'line': smalls[0], 'value': smalls[1] if len(smalls) > 1 else '', 'acts': re.findall(r'>([^<>]+)</(?:a|button)>', part.split("<div class='rz-srow-acts'>")[1])})
+    return found
 
 
 def content(body):
@@ -329,21 +339,20 @@ class PlayersAdminHttpTests(unittest.TestCase):
         for n, acctid in enumerate(ids):
             self.query('UPDATE accounts SET laston=DATE_ADD(NOW(), INTERVAL ? HOUR) WHERE acctid=?', [n + 1, acctid])
         browser, page = self.staff_page(MEGA, 'user.php')
-        table = one_table(self, page)
-        self.assertEqual('Accounts', table['caption'])
-        self.assertEqual(['Account ID', 'Login', 'Name', 'Level', 'Last on', 'Page hits', 'Last IP', 'Browser ID', 'Email', 'Actions'],
-                         [label for label, _ in table['heads']])
+        found = account_rows(page)
+        self.assertEqual(['Last On', 'Number', 'Login', 'Name', 'Level', 'Longest Away', 'Pages Seen', 'Network Address', 'Browser', 'Email'],
+                         re.findall(r'<option value="[^"]*"(?: selected)?>([^<]*)</option>', page))
         total = self.count('SELECT COUNT(*) AS n FROM accounts')
-        shown = [int(cell_text(row['Account ID'])) for row in table['rows']]
+        shown = [row['id'] for row in found]
         self.assertEqual(min(50, total), len(shown))
         self.assertEqual(list(reversed(ids)), shown[:5])
         stamps = {int(r['acctid']): r['laston'] for r in self.query('SELECT acctid,laston FROM accounts WHERE acctid IN (' + ','.join('?' * len(shown)) + ')', shown)}
         others = [stamps[a] for a in shown[5:] if a != self.accounts[MEGA]]
         self.assertEqual(sorted(others, reverse=True), others)
-        self.assertIn(f'{total} accounts, most recently on first. Showing 1 to {len(shown)}.', text(page))
-        # Each row's actions, named, in one Actions column.
-        for row, acctid in zip(table['rows'], shown):
-            self.assertEqual(['Edit', 'Ban', 'Debug log', 'Delete'], re.findall(r'>([^<>]+)</(?:a|button)>', row['Actions']))
+        self.assertIn(f'{total} accounts, all shown here.' if total == len(shown) else f'{total} accounts. These are 1 to {len(shown)}.', text(page))
+        # What each row can do, named: the way in, and the rest under More.
+        for row in found:
+            self.assertEqual(['Edit', 'Ban', 'Debug Log', 'Delete'], row['acts'])
 
     def test_a_search_pages_through_every_match(self):
         """TESTS 1: a search with more than 100 matches (1.1.2 and affade2 answered "Too many results") pages through every
@@ -355,9 +364,8 @@ class PlayersAdminHttpTests(unittest.TestCase):
         seen, pages = [], 0
         while True:
             pages += 1
-            table = one_table(self, page)
-            seen += [int(cell_text(row['Account ID'])) for row in table['rows']]
-            self.assertIn(f'120 accounts match "{MARKER}". Showing {(pages - 1) * 50 + 1} to {len(seen)}.', text(page))
+            seen += [row['id'] for row in account_rows(page)]
+            self.assertIn(f'120 accounts match "{MARKER}". These are {(pages - 1) * 50 + 1} to {len(seen)}.', text(page))
             following = re.search(r'<a class=\'rz-tap button\' href="([^"]*)">Next</a>', page)
             if not following:
                 break
@@ -368,23 +376,23 @@ class PlayersAdminHttpTests(unittest.TestCase):
         self.assertEqual(sorted(ids), sorted(seen))
         self.assertEqual(len(seen), len(set(seen)))
 
-    def test_sort_links_keep_the_search_and_the_page(self):
-        """TESTS 1: on a search's second page, each column's sort link keeps the search and the page; pressed, Login sorts
-        the matches by login and shows their second page, and the page links keep the sort and the search."""
+    def test_the_order_keeps_the_search_and_the_pages_keep_both(self):
+        """TESTS 1: on a search's second page the find still has the search in it; Login chosen as the order sorts the matches by login,
+        from their first page, and the page links keep the order and the search (until maintenance task 75 each column's heading
+        was a link that kept the page too: those addresses still open that page)."""
         self.synthetic_accounts(120)
         logins = [r['login'] for r in self.query('SELECT login FROM accounts WHERE login LIKE ? ORDER BY login, acctid', [MARKER + '-%'])]
         browser, page = self.staff_page(MEGA, 'user.php')
         path, status, page = self.submit(browser, page, lambda action: action.startswith('user.php?op=search'), {'q': MARKER})
         second = f'user.php?q={MARKER}&page=2'
         path, status, page = self.press(browser, page, second)
-        heads = one_table(self, page)['heads']
-        sorts = {'Account ID': 'acctid', 'Login': 'login', 'Name': 'name', 'Level': 'level', 'Last on': 'laston', 'Page hits': 'gentimecount',
-                 'Last IP': 'lastip', 'Browser ID': 'uniqueid', 'Email': 'emailaddress'}
-        self.assertEqual({label: f'user.php?sort={column}&q={MARKER}&page=2' for label, column in sorts.items()},
-                         {label: href for label, href in heads if href})
+        self.assertEqual({'q': MARKER, 'sort': ''}, self.form(page, lambda action: action.startswith('user.php?op=search'))[1])
+        self.assertEqual(['', 'acctid', 'login', 'name', 'level', 'laston', 'gentimecount', 'lastip', 'uniqueid', 'emailaddress'], re.findall(r'<option value="([^"]*)"', page))
+        of = lambda page: [re.sub(r'.*, (' + re.escape(MARKER) + r'-\d+)\b.*', r'\1', row['line']) for row in account_rows(page)]
+        path, status, page = self.submit(browser, page, lambda action: action.startswith('user.php?op=search'), {'sort': 'login'})
+        self.assertEqual((200, logins[:50]), (status, of(page)))
         path, status, page = self.press(browser, page, f'user.php?sort=login&q={MARKER}&page=2')
-        self.assertEqual(200, status)
-        self.assertEqual(logins[50:100], [cell_text(row['Login']) for row in one_table(self, page)['rows']])
+        self.assertEqual((200, logins[50:100]), (status, of(page)))
         pager = {html.unescape(h) for h in re.findall(r'<nav class=\'rz-pager rz-admin-pager\'[^>]*>(.*?)</nav>', page, re.S)[0:1] for h in re.findall(r'href="([^"]*)"', h)}
         self.assertEqual({f'user.php?sort=login&q={MARKER}', f'user.php?sort=login&q={MARKER}&page=2', f'user.php?sort=login&q={MARKER}&page=3'},
                          {shell.normal(h) for h in pager})
@@ -465,22 +473,23 @@ class PlayersAdminHttpTests(unittest.TestCase):
 
     def test_the_three_buttons_say_what_they_do_and_mark_email_as_valid_asks_first(self):
         """TESTS 3: Grant New Day, Fix Broken Navs and Mark Email As Valid each have one line saying what they do; Mark
-        Email As Valid asks first (it lets the account in without the confirmation mail); the other two do not.
+        Email As Valid asks first (it lets the account in without the confirmation mail); the other two do not. Maintenance task 75 named the
+        three for what a staff member wants, "Give a new day", "Get them unstuck" and "Let them in without confirming", each a row with its button.
         Maintenance task 16 (4g) named the third for what it does, "Allow sign-in without confirmation"; its line and its
         field (clearvalidation) are unchanged. Maintenance task 20: none of the three asks in the browser; each asks on a
         page from the server (test_staff_questions_http.py)."""
         target = self.synthetic_accounts(1)[0]
         browser, page = self.edit_page(MEGA, target)
-        found = re.findall(r"<li><button type='submit' class='button' name='(\w+)' value='[^']*'(?: data-rz-confirm=\"([^\"]*)\")?>([^<]*)</button> "
-                           r"<span class='rz-user-special-what'>([^<]*)</span></li>", page)
+        found = re.findall(r'<b>([^<]*)</b><small>([^<]*)</small></div><div class=\'rz-srow-acts\'><form method="POST" action="user\.php\?op=special&amp;userid=' + str(target)
+                           + r'">.*?<button type="submit" class="button" name="(\w+)" value="1" aria-label="[^"]*">([^<]*)</button></form>', page, re.S)
         self.assertEqual([
-            ('newday', '', 'Grant New Day', 'Starts a new game day for this account on its next page: its turns and daily events reset.'),
-            ('fixnavs', '', 'Fix Broken Navs', "Clears the account's saved navigation and the page it was on, for a player stuck on a page with no way out."),
-            ('clearvalidation', '', 'Allow sign-in without confirmation',
-             'Lets the account sign in without following its confirmation mail. The address is not marked confirmed, so notices are still not sent to it.'),
+            ('Give a new day', 'Their turns and daily events start over on their next page.', 'newday', 'Give'),
+            ('Get them unstuck', 'For a player on a page with no way out.', 'fixnavs', 'Unstick'),
+            ('Let them in without confirming', 'Their email stays unconfirmed.', 'clearvalidation', 'Allow'),
         ], [tuple(html.unescape(v) for v in row) for row in found])
+        self.assertNotIn('data-rz-confirm', page)
         # The account has never been seen on a page: no empty "Last Page Viewed" frame.
-        self.assertNotIn('Last Page Viewed', text(page))
+        self.assertNotIn('Last Page They Saw', text(page))
         self.assertNotIn("<iframe src='user.php?op=lasthit", page)
 
     # TESTS 4 and 5: the bans list -----------------------------------------------------------------------------------

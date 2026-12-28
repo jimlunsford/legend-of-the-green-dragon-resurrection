@@ -5,15 +5,18 @@ require_once("lib/admin_authority.php");
 require_once("lib/user_editor.php");
 // The list's Del button: POST, CSRF and a one-use intent bound to the account it was shown for. The cleanup, the
 // account row, the news line and the debug log commit together or not at all. An account that is already gone
-// (deleted since the list was shown, or a repeated form) reports 1.1.2's "0 user deleted." and changes nothing.
+// (deleted since the list was shown, or a repeated form) changes nothing, and the list says so (maintenance task 75; 1.1.2:
+// "0 user deleted.").
 // Maintenance task 20: the first press asks on a page from the server, saying what deleting a character removes
 // (docs/HOST-GUIDE.md, section 7); only the answer (confirmed=1, with the intent issued again) deletes.
 try { resurrection_admin_fields(['confirmed']); }
-catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor'); }
+catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor', RESURRECTION_ACCOUNTS_WAY); }
 $row = resurrection_admin_account($userid, 'acctid,login,name,level,dragonkills');
 $deleted = 0;
+$done = translate_inline("Nothing was deleted: that account is gone already.");
 if ($row !== null) {
-	resurrection_consume_action('user-delete-' . $userid, resurrection_user_delete_context($row));
+	resurrection_user_editor_spend('user-delete-' . $userid, resurrection_user_delete_context($row), RESURRECTION_ACCOUNTS_WAY);
+	page_header("Accounts");
 	require_once("lib/admin_table.php");
 	$lines = [
 		translate_inline("Deleted: the account and what exists only about the player: its saved page, comments, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, its petitions with the staff's discussion of them, and its account mail log rows older than a day."),
@@ -35,10 +38,10 @@ if ($row !== null) {
 		}, $userid);
 	} catch (ResurrectionCharacterDeletionVetoed $error) {
 		// A module kept the account: nothing was deleted, and the page says so.
-		$deleted = 0;
-	} catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor'); }
+		$done = sprintf_translate("Nothing was deleted: a module here keeps %s.", full_sanitize((string)$row['name']));
+	} catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor', RESURRECTION_ACCOUNTS_WAY); }
+	if ($deleted) $done = sprintf_translate("%s is deleted.", full_sanitize((string)$row['name']));
 	// An editor who deleted their own account keeps 1.1.2's result page; the next request ends the session.
 	// The page save must not write output for the deleted account.
 	if ($deleted && $userid === (int)$session['user']['acctid'] && !defined('NO_SAVE_USER')) define('NO_SAVE_USER', true);
 }
-output($deleted." user deleted.");

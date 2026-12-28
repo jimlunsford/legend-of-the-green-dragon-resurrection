@@ -22,7 +22,9 @@ TESTS 1 to 6:
 
 Maintenance task 22 (docs/history/maintenance/MAINT22-20261204.md; Jim's brief, DO 8, task 21's "found, not changed" item 7 and one more)
 changed two rows: the Staff flags row's help is the one help line every other row has, and the page build time shows in
-readable units, as Stats shows its totals. TESTS 3 reads task 21's table with the rows task 22's evidence doc lists as
+readable units, as Stats shows its totals. Maintenance task 75 drew the ten tabs as ten lines that open with no script: a row is a label, its
+help and its control in a line, no longer a table's row, and the race, the specialty and the turns and player fights left stand in
+another line than their tab was (LINES, below). Every label, every line of help, every name and every value is what it was. TESTS 3 reads task 21's table with the rows task 22's evidence doc lists as
 changed in their places; two tests of their own fail at 8750686.
 
 The tests take the staff member's path: they sign in through the home page's form, press the page's own links (Staff
@@ -63,7 +65,11 @@ CHANGED = ROOT / 'docs' / 'history' / 'maintenance' / 'MAINT22-20261204.md'
 STAFF_FLAGS_HELP = ('You can turn a flag on or off only if you hold it yourself, or if it is one that anyone with this page may set (the New '
                     'Day link, debug output and the staff warning in mail). A megauser can set every flag. The others are greyed out, and a '
                     'save leaves them as they are. * An account that holds a flag marked * is left out of the Hall of Fame and never expires.')
-CSS = ROOT / 'assets' / 'ui' / 'resurrection.css'
+CSS = ROOT / 'assets' / 'ui' / 'staff.css'
+# Maintenance task 75: the line each tab became, and the fields that stand in another line than their tab's.
+LINES = {'Account': 'Account', 'Character': 'Character', 'Stats': 'Numbers', 'Gold and gear': 'Gold and Gear', 'Daily and personal': 'Today', 'While dead': 'While Dead', 'Clan': 'Clan',
+         'Staff flags': 'Staff Powers', 'Records and stored values': 'Stored Records', 'Companions and fight': 'Stored Records'}
+MOVED = {'race': 'Character', 'specialty': 'Character', 'turns': 'Today', 'playerfights': 'Today'}
 # The fields the edit form posted at cc15216 for a staff member with every flag (the bitfield's superuser[N] boxes counted
 # as superuser), and the form's own two. beta is the one this task takes away.
 POSTED_AT_CC15216 = {
@@ -79,36 +85,41 @@ STORED = ('allowednavs', 'dragonpoints', 'bufflist', 'prefs', 'donationconfig', 
 
 
 class EditorRows(HTMLParser):
-    """The edit form's tabs and rows: tabs [names], rows [{tab, label, help, names, values}], each row's label its first
-    cell's text before any line break or help, its help the rz-form-help line, its names the fields it posts (superuser[N]
+    """The edit form's lines and rows: tabs [names], rows [{tab, label, help, names, values}], each row's label its first
+    part's text before any help, its help the rz-form-help line, its names the fields it posts (superuser[N]
     as superuser), its values the lines of an rz-stored-value."""
 
     def __init__(self):
         super().__init__()
-        self.tabs, self.rows, self.section, self.row, self.cell = [], [], 0, None, 0
-        self.in_tab = self.in_help = self.after_break = False
+        self.tabs, self.rows, self.row, self.cell = [], [], None, 0
+        self.in_tab = self.in_summary = self.in_help = self.in_form = False
         self.value = None
-        self.depth = []
+        self.depth = 0
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         classes = (a.get('class') or '').split()
-        if tag == 'button' and 'rz-tab-button' in classes:
+        if tag == 'div' and 'rz-sfolds' in classes:
+            self.in_form = True
+        if not self.in_form:
+            return
+        if tag == 'summary':
+            self.in_summary = True
+        elif tag == 'b' and self.in_summary:
             self.in_tab = True
             self.tabs.append('')
-        if tag == 'table' and (a.get('id') or '').startswith('showFormTable'):
-            self.section = int(a['id'][len('showFormTable'):])
-        if tag == 'tr' and ('trlight' in classes or 'trdark' in classes) and self.section:
-            self.row = {'tab': self.section, 'label': '', 'help': '', 'names': set(), 'values': [], 'markup': []}
+        if tag == 'div' and 'rz-ssave' in classes:
+            self.in_form = False
+        if tag == 'div' and self.row is not None:
+            self.depth += 1
+            self.cell += 1
+        if tag == 'div' and 'rz-sfield' in classes:
+            self.row = {'tab': len(self.tabs), 'label': '', 'help': '', 'names': set(), 'values': [], 'markup': []}
             self.rows.append(self.row)
-            self.cell, self.after_break = 0, False
+            self.cell, self.depth = 0, 1
         if self.row is None:
             return
-        if tag == 'td':
-            self.cell += 1
-        elif tag == 'br' and self.cell == 1:
-            self.after_break = True
-        elif tag == 'span' and 'rz-form-help' in classes:
+        if tag == 'span' and 'rz-form-help' in classes:
             self.in_help = True
         elif tag in ('p', 'ul') and 'rz-stored-value' in classes:
             self.row['markup'].append(tag)
@@ -120,15 +131,19 @@ class EditorRows(HTMLParser):
             self.row['names'].add(re.sub(r'\[.*\]\Z', '', a['name']))
 
     def handle_endtag(self, tag):
-        if tag == 'button':
+        if tag == 'summary':
+            self.in_summary = False
+        if tag == 'b':
             self.in_tab = False
         if tag == 'span' and self.in_help:
             self.in_help = False
         if tag in ('p', 'li') and self.value is not None and self.row is not None:
             self.row['values'].append(re.sub(r'\s+', ' ', self.value).strip())
             self.value = None
-        if tag == 'tr':
-            self.row = None
+        if tag == 'div' and self.row is not None:
+            self.depth -= 1
+            if self.depth == 0:
+                self.row = None
 
     def handle_data(self, data):
         if self.in_tab:
@@ -139,7 +154,7 @@ class EditorRows(HTMLParser):
             self.value += data
         elif self.cell == 1 and self.in_help:
             self.row['help'] += data
-        elif self.cell == 1 and not self.after_break:
+        elif self.cell == 1:
             self.row['label'] += data
 
     @classmethod
@@ -341,21 +356,21 @@ class AccountEditorHttpTests(unittest.TestCase):
     # TESTS 2: saving ------------------------------------------------------------------------------------------------
 
     def test_an_unchanged_save_changes_nothing_and_a_one_field_change_stores_and_logs_it_alone(self):
-        """TESTS 2: the form saved as shown leaves the account's row byte-identical and writes no change line ("No fields
-        were changed"); then Yes chosen for "Has attacked another player" (pk, a yes/no choice) stores pk=1 and logs that
+        """TESTS 2: the form saved as shown leaves the account's row byte-identical and writes no change line ("Nothing had
+        changed"); then Yes chosen for "Has attacked another player" (pk, a yes/no choice) stores pk=1 and logs that
         change alone, every other column as it was. At cc15216 the yes/no fields were selects, with no Yes to choose."""
         acctid = self.target(gold=123, goldinbank=-40, marriedto=4294967295, clanjoindate=None, pk=0)
         before, logged = self.row(acctid), self.logged(acctid)
         browser, page = self.edit_page(acctid)
         path, status, page = self.save(browser, page, acctid)
         self.assertEqual(200, status)
-        self.assertIn("No fields were changed in the user's record.", text(page))
+        self.assertIn('Nothing had changed, so nothing was saved.', text(page))
         self.assertEqual(before, self.row(acctid))
         self.assertEqual(logged, self.logged(acctid))
         self.assertRegex(page, r"<input type='radio' name='pk' value='1'>")
         path, status, page = self.save(browser, page, acctid, {'pk': '1'})
         self.assertEqual(200, status)
-        self.assertIn('1 fields in the user\'s record were updated.', text(page))
+        self.assertIn('Saved. Has attacked another player: Yes.', text(page))
         after = self.row(acctid)
         self.assertEqual({'pk': '1'}, {k: v for k, v in after.items() if v != before[k]})
         new = self.logged(acctid)[len(logged):]
@@ -364,22 +379,32 @@ class AccountEditorHttpTests(unittest.TestCase):
 
     # TESTS 3: tabs, labels and help ---------------------------------------------------------------------------------
 
-    def test_each_tab_label_and_help_matches_the_evidence_table(self):
-        """TESTS 3: the tabs, in order, are the evidence doc's; each row of each tab, in order, has the table's label and
-        help, posts its field when the table says it can be edited and posts nothing when it says not. At cc15216 the tabs
+    def test_each_line_label_and_help_matches_the_evidence_table(self):
+        """TESTS 3: the lines are what the evidence doc's tabs became (LINES and MOVED); each row of each line has the table's label and
+        help, those that stayed in their group in the table's order, posts its field when the table says it can be edited and posts nothing when it says not. At cc15216 the tabs
         and labels were 1.1.2's ("Account info", "Character Name (Do NOT include ANY title information)")."""
         table = evidence_table()
         self.assertGreater(len(table), 60)
         acctid = self.target()
         browser, page = self.edit_page(acctid)
         tabs, rows = EditorRows.read(page)
-        expected_tabs = list(dict.fromkeys(row['tab'] for row in table if row['tab'] != '(gone)'))
-        self.assertEqual(expected_tabs, tabs)
+        self.assertEqual(['Account', 'Character', 'Numbers', 'Gold and Gear', 'Today', 'While Dead', 'Clan', 'Staff Powers', 'Modules', 'Stored Records'], tabs)
         shown = [row for row in table if row['tab'] != '(gone)']
+        self.assertEqual(set(LINES), {row['tab'] for row in shown})
         self.assertEqual(len(shown), len(rows), [r['label'] for r in rows])
-        for want, got in zip(shown, rows):
+        line = lambda row: MOVED.get(row['field'], LINES[row['tab']])
+        # Every label is one row's, so a row is found by it.
+        by_label = {row['label']: row for row in rows}
+        self.assertEqual(len(rows), len(by_label))
+        order = [got['label'] for got in rows]
+        for name in tabs:
+            stayed = [row['label'] for row in shown if line(row) == name and row['field'] not in MOVED]
+            self.assertEqual(stayed, [label for label in order if label in stayed], name)
+        for want in shown:
             with self.subTest(field=want['field']):
-                self.assertEqual(want['tab'], tabs[got['tab'] - 1])
+                self.assertIn(want['label'], by_label)
+                got = by_label[want['label']]
+                self.assertEqual(line(want), tabs[got['tab'] - 1])
                 self.assertEqual(want['label'], got['label'])
                 self.assertEqual(want['help'], got['help'])
                 if want['editable'] == 'No':
@@ -400,9 +425,9 @@ class AccountEditorHttpTests(unittest.TestCase):
         flags = [row for row in rows if row['names'] == {'superuser'}]
         self.assertEqual(1, len(flags))
         self.assertEqual(('Staff flags', STAFF_FLAGS_HELP), (flags[0]['label'], flags[0]['help']))
-        cell = re.search(r"<td[^>]*>\s*(Staff flags.*?)</td>", page, re.S)
+        cell = re.search(r"<div class='rz-sfield-name'>\s*(<b>\s*Staff flags.*?)</div>", page, re.S)
         self.assertIsNotNone(cell)
-        self.assertRegex(cell.group(1).strip(), r"\AStaff flags\s*<span class='rz-form-help'>[^<]+</span>\Z")
+        self.assertRegex(cell.group(1).strip(), r"\A<b>\s*Staff flags\s*</b><span class='rz-form-help'>[^<]+</span>\Z")
         self.assertNotIn('<i>', cell.group(1))
 
     def test_the_page_build_time_shows_in_readable_units(self):
@@ -416,7 +441,7 @@ class AccountEditorHttpTests(unittest.TestCase):
                 browser, page = self.edit_page(acctid)
                 tabs, rows = EditorRows.read(page)
                 row = next(row for row in rows if row['label'] == 'Page build time')
-                cell = re.search(r"<td[^>]*>\s*Page build time\s*<span class='rz-form-help'>[^<]*</span>\s*</td>\s*<td[^>]*>(.*?)</td>", page, re.S)
+                cell = re.search(r"<b>\s*Page build time\s*</b><span class='rz-form-help'>[^<]*</span>\s*</div><div class='rz-sfield-set'>(.*?)</div>", page, re.S)
                 self.assertIsNotNone(cell, row)
                 self.assertEqual(shown, text(cell.group(1)).strip())
                 self.assertEqual(set(), row['names'])
@@ -509,14 +534,15 @@ class AccountEditorHttpTests(unittest.TestCase):
 
     def test_at_390_every_row_stacks_and_long_values_wrap(self):
         """TESTS 6: what "no sideways scroll at 390" rests on: on a phone (the 600px breakpoint) each row of the form
-        stacks, label over a full-width control; the stored values wrap anywhere, so a long link, buff name or preference
+        stacks, label over a full-width control (in the staff's own stylesheet since maintenance task 75); the stored values wrap anywhere, so a long link, buff name or preference
         never widens the page; the help is at most 60 characters wide; the yes/no choices wrap; and the editor's rows carry those classes. The
         browser check at 390 (each tab's scroll width) is in docs/history/maintenance/MAINT21-20261204.md. At cc15216 none of the classes
         existed."""
         css = CSS.read_text()
         start = css.index('@media (max-width: 600px) {')
         phone = css[start:]
-        self.assertIn('.rz-content table.rz-form-section, .rz-form-section > tbody, .rz-form-section > tbody > tr, .rz-form-section > tbody > tr > td {', phone)
+        self.assertIn('.rz-sfield { grid-template-columns: minmax(0, 1fr); gap: 8px; }', phone)
+        self.assertRegex(css[:start], r'\.rz-sfield-set :is\([^{]*\) \{ box-sizing: border-box; width: 100%; ')
         rules = dict(re.findall(r'(?m)^(\.rz-[\w-]+(?: > label)?|ul\.rz-stored-value) \{([^}]*)\}', css[:start]))
         self.assertIn('overflow-wrap: anywhere;', rules['.rz-stored-value'])
         self.assertIn('flex-wrap: wrap;', rules['.rz-yesno'])

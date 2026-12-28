@@ -545,23 +545,6 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-word-list { margin: 0 0 16px; border: 1px solid var(--border); border-radius: var(--radius-control); }
 .rz-word-list > summary { cursor: pointer; padding: 12px; line-height: 20px; }
 .rz-word-list-body { padding: 0 12px 12px; overflow-wrap: anywhere; }
-/* The user editor's three buttons, each with its line. */
-.rz-user-special-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
-.rz-user-special-list li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
-.rz-user-special-what { color: var(--muted); font-size: var(--size-small); flex: 1 1 240px; }
-/* The flag editor's group headings (a 0 entry in a showform() bitfield). */
-.rz-bitfield-group { display: block; margin: 14px 0 4px; color: var(--accent); font-weight: var(--weight-ui-bold); }
-.rz-bitfield-group:first-of-type { margin-top: 4px; }
-/*
-  Maintenance task 21, the account editor: a label's line of help under it; a yes/no field's two choices, each a
-  44 px tap target, wrapping on a phone; a stored value, as text that wraps anywhere, so a long link or value never
-  makes the page wider than the screen.
-*/
-.rz-form-help { display: block; max-width: 60ch; margin: 2px 0 0; color: var(--muted); font-size: var(--size-small); font-weight: normal; }
-.rz-yesno { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; }
-.rz-yesno > label { display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch-target); }
-.rz-stored-value { margin: 0; overflow-wrap: anywhere; }
-ul.rz-stored-value { padding-left: 20px; }
 /* A labelled value list (a petition's fields). */
 .rz-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 8px 0 16px; }
 .rz-fields dt { color: var(--muted); font-weight: var(--weight-ui-bold); }
@@ -2793,15 +2776,12 @@ a.hotmotd { color: var(--accent); }
   /* The mail popup's Inbox and Write links (task 11 restyles the mail pages). */
   .rz-popup .rz-content td > a.motd { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); }
   /*
-    Phase 6 task 18 (N3, N8): the staff tables' sort headers (modules.php, user.php) and their Edit, Ban and Log links
-    (rz-tap-phone: user.php, titleedit.php, creatures.php), and translator mode's T link after each text (a.t, a.thot,
-    lib/translator.php), are tap targets on a phone. The about pages' own markup is unchanged; their T links are the
-    translator's, not theirs. Since maintenance task 16 the Title and Creature Editors' lists are staff lists, whose
-    Edit links and Delete buttons are tap targets by the staff list's rule (.rz-admin-table .rz-actions); user.php's
-    links keep this class. Maintenance task 23b took out button.rz-tap-phone: task 23 removed the delete form that was
-    the one code to put the class on a button, so it matched nothing.
+    Phase 6 task 18 (N3, N8): the staff tables' sort headers (modules.php) and translator mode's T link after each text
+    (a.t, a.thot, lib/translator.php) are tap targets on a phone. The about pages' own markup is unchanged; their T links
+    are the translator's, not theirs. A staff list's Edit links and Delete buttons are tap targets by the staff list's rule
+    (.rz-admin-table .rz-actions). Maintenance task 75 took out a.rz-tap-phone with Accounts' table, the last to have it.
   */
-  .rz-content tr.trhead a, .rz-content a.rz-tap-phone, a.t, a.thot {
+  .rz-content tr.trhead a, a.t, a.thot {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: var(--touch-target); min-height: var(--touch-target); vertical-align: middle;
   }

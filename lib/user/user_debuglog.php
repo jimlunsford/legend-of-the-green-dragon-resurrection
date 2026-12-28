@@ -1,74 +1,34 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
-if ($petition !=""){
-	addnav("Navigation");
-	addnav("Return to the petition","viewpetition.php?op=view&id=$petition");
-}
+// The account's record (maintenance task 75; lib/account_page.php). start is the first entry shown, from 0.
+try { $start = \Resurrection\Http\Input::integer($_GET, 'start'); }
+catch (InvalidArgumentException $error) { resurrection_account_refuse(400, 'Invalid page.', "That isn't a page of a record.", resurrection_user_editor_way((int)$userid, $returnpetition)); }
+$account = resurrection_account_row_or_refuse((int)$userid);
 $debuglog = db_prefix('debuglog');
 $accounts = db_prefix('accounts');
 
-
-// As mySQL cannot use two different indexes in a single query this query can take up to 25s on its own!
-// This happens solely on larger debuglogs (where full table scans take quite long), smaller servers
-// should not recognize a change.
-// It may seem strange, but in this case two single queries are better!
-// $sql = "SELECT count(id) AS c FROM $debuglog WHERE actor=$userid OR target=$userid";
-
-$sql = "SELECT COUNT(id) AS c FROM $debuglog WHERE target=?";
-$result = db_query($sql, true, [$userid]);
-$row = db_fetch_assoc($result);
-$max = $row['c'];
-
-$sql = "SELECT COUNT(id) AS c FROM $debuglog WHERE actor=?";
-$result = db_query($sql, true, [$userid]);
-$row = db_fetch_assoc($result);
-$max += $row['c'];
-
-try { $start = \Resurrection\Http\Input::integer($_GET, 'start'); }
-catch (InvalidArgumentException $error) { http_response_code(400); exit('Invalid page.'); }
-
-$sql = "(
-			SELECT $debuglog. * , a1.name AS actorname, a2.name AS targetname
+// The entries the account made, and those somebody else made about it: one it made about itself is one entry. MySQL uses one
+// index a query, so each side is read by its own, no further than the page's end. An entry nobody made has no actor.
+$total = (int)db_query("SELECT COUNT(id) AS c FROM $debuglog WHERE actor=?", true, [$userid])[0]['c']
+	+ (int)db_query("SELECT COUNT(id) AS c FROM $debuglog WHERE target=? AND (actor IS NULL OR actor<>?)", true, [$userid, $userid])[0]['c'];
+$end = $start + RESURRECTION_ACCOUNT_RECORD_PAGE;
+// A union pairs its columns by place, not by name: both sides name who did it first (until maintenance task 75 the second had
+// the two names the other way round).
+$entries = db_query("(
+			SELECT $debuglog.*, a1.name AS actorname, a2.name AS targetname
 				FROM $debuglog
 				LEFT JOIN $accounts AS a1 ON a1.acctid = $debuglog.actor
 				LEFT JOIN $accounts AS a2 ON a2.acctid = $debuglog.target
 				WHERE $debuglog.actor = ?
-		) UNION (
-			SELECT $debuglog. * , a2.name AS targetname, a1.name AS actorname
+				ORDER BY date DESC, id DESC LIMIT ?
+		) UNION ALL (
+			SELECT $debuglog.*, a1.name AS actorname, a2.name AS targetname
 				FROM $debuglog
 				LEFT JOIN $accounts AS a1 ON a1.acctid = $debuglog.actor
 				LEFT JOIN $accounts AS a2 ON a2.acctid = $debuglog.target
-				WHERE $debuglog.target = ?
+				WHERE $debuglog.target = ? AND (actor IS NULL OR actor <> ?)
+				ORDER BY date DESC, id DESC LIMIT ?
 		)
-		ORDER BY date DESC
-		LIMIT ?,500";
-
-$next = $start+500;
-$prev = max(0, $start-500);
-addnav("Operations");
-addnav("Edit user info","user.php?op=edit&userid=$userid$returnpetition");
-addnav("Refresh", "user.php?op=debuglog&userid=$userid&start=$start$returnpetition");
-addnav("Debug Log");
-if ($next < $max) {
-	addnav("Next page","user.php?op=debuglog&userid=$userid&start=$next$returnpetition");
-}
-if ($start > 0) {
-	addnav("Previous page",
-			"user.php?op=debuglog&userid=$userid&start=$prev$returnpetition");
-}
-$result = db_query($sql, true, [$userid, $userid, $start]);
-$odate = "";
-while ($row = db_fetch_assoc($result)) {
-	$dom = date("D, M d",strtotime($row['date']));
-	if ($odate != $dom){
-		output_notl("`n`b`@%s`0`b`n", $dom);
-		$odate = $dom;
-	}
-	$time = date("H:i:s", strtotime($row['date']))." (".reltime(strtotime($row['date'])).")";
-	output_notl("`#%s (%s) `^%s - `&%s`7 %s`0", $row['field'], $row['value'], $time, $row['actorname'], $row['message']);
-	if ($row['target']) {
-		output(" \\-- Recipient = `\$%s`0", $row['targetname']);
-	}
-	output_notl("`n");
-}
-?>
+		ORDER BY date DESC, id DESC
+		LIMIT ?,?", true, [$userid, $end, $userid, $userid, $end, $start, RESURRECTION_ACCOUNT_RECORD_PAGE]);
+resurrection_account_record_page($account, $start, $total, $entries, $returnpetition);

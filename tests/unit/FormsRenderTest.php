@@ -12,8 +12,9 @@ require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
  * armor shops none, each affordable item's row holding its one Buy button (maintenance task 58; until then a link, task 10,
  * docs/history/phase-5/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md); every
  * control a player fills in has a bound label; showform()'s sections are server-drawn tabs, one aria-selected, each
- * controlling its section, with no inline event handler or inline script in the page's content: the account editor's, since
- * preferences' sections are lines that open (maintenance task 73), each a form with one primary.
+ * controlling its section, with no inline event handler or inline script in the page's content: a page's of this test's own, since
+ * preferences' sections are lines that open (maintenance task 73), each a form with one primary, and so are the account
+ * editor's (maintenance task 75), one form with one primary.
  * Preferences has no Skin control (Phase 5 task 15: the skins and skin selection are gone).
  *
  * Until Phase 5 task 15 each page was also rendered in a 1.1.2 skin (jade.htm, by its cookie), every button's markup
@@ -119,9 +120,15 @@ final class FormsRenderTest extends TestCase
                     self::assertStringNotContainsString('function prepare_form(id){', $page);
                 }
             }
-            // The account editor, for a player with that flag: showform() with several sections.
+            // The account editor, for a player with that flag: showform() with its sections as lines; then a form with tabs, on a page in this test's own tree.
             $this->php($tree, 'db_query("UPDATE accounts SET superuser=? WHERE acctid=?", true, [SU_EDIT_USERS, ' . $player . ']);');
             $page = $this->visit($tree, $work, 'user.php?op=edit&userid=' . $player, $session, $player);
+            $this->assertLines(\Dom\HTMLDocument::createFromString($page, LIBXML_NOERROR), $page);
+            file_put_contents($tree . '/forms-render.php', "<?php\ndefine('RESURRECTION_ENTRY', true); require_once __DIR__ . '/src/autoload.php'; require_once 'common.php'; require_once 'lib/showform.php';\n"
+                . "page_header('Tabs'); rawoutput('<form action=\"forms-render.php\" method=\"POST\">');\n"
+                . "showform(['One,title', 'a' => 'A text', 'b' => 'A number,int', 'Two,title', 'c' => 'Yes or no,bool', 'Three,title', 'd' => 'A choice,enum,0,Nothing,1,Something'], ['a' => 'x', 'b' => 1, 'c' => 1, 'd' => 0]);\n"
+                . "rawoutput('</form>'); page_footer();\n");
+            $page = $this->visit($tree, $work, 'forms-render.php', $session, $player);
             $this->assertTabs(\Dom\HTMLDocument::createFromString($page, LIBXML_NOERROR), $page);
         } finally {
             $cleanup = [];
@@ -255,6 +262,32 @@ final class FormsRenderTest extends TestCase
         // Maintenance task 21: the delete button asks nothing in the browser; the press asks on a page from the server.
         self::assertNotNull($document->querySelector('.rz-content button.rz-button-danger'));
         self::assertNull($document->querySelector('[data-rz-confirm]'));
+    }
+
+    /**
+     * The account editor's sections (maintenance task 75): ten lines that open with no script, the first open, each control labelled, one
+     * primary at the form's end, no tab and nothing the browser would stop a save for; no inline handler or script.
+     */
+    private function assertLines(\Dom\HTMLDocument $document, string $page): void
+    {
+        $form = $document->querySelector('.rz-content form[action^="user.php?op=save"]');
+        self::assertNotNull($form);
+        self::assertTrue($form->hasAttribute('novalidate'));
+        $lines = $form->querySelectorAll('.rz-sfolds > details.rz-fold');
+        self::assertSame(10, $lines->length);
+        self::assertSame(1, $form->querySelectorAll('.rz-sfolds > details[open]')->length);
+        self::assertTrue($lines->item(0)?->hasAttribute('open') ?? false);
+        foreach ($lines as $line) {
+            self::assertNotSame('', trim((string)$line->querySelector('summary > b')?->textContent));
+            self::assertNotSame('', trim((string)$line->querySelector('summary > span')?->textContent));
+        }
+        self::assertNull($document->querySelector('.rz-content [role="tab"], .rz-content [role="tabpanel"], .rz-content table'));
+        self::assertNull($form->querySelector('[required], [pattern], [min], [max]'));
+        self::assertSame(1, $form->querySelectorAll('.rz-button-primary')->length);
+        self::assertNotNull($form->querySelector('.rz-ssave:last-child > button.rz-button-primary[type="submit"]'));
+        $this->assertLabelled($document, 'user.php?op=edit');
+        $this->assertNoInline($document);
+        self::assertSame(1, substr_count($page, '<script src="' . \Resurrection\Ui\AssetUrl::versioned('assets/ui/showform.js') . '" defer></script>'));
     }
 
     /** showform()'s sections: server-drawn tabs, one selected, each controlling its section; no inline handler or script. */

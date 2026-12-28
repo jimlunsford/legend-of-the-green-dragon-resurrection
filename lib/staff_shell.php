@@ -548,9 +548,22 @@ function resurrection_staff_way_out(string $link, string $label): void {
         return;
     }
     addnav('', $link);
-    $text = htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    // A brace in a player's name is no part of the template (maintenance task 75).
+    $text = strtr(htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), ['{' => '&#123;', '}' => '&#125;']);
     $header = str_replace(['{mainclass}', '{wayout}'], [' rz-main-way', resurrection_staff_shell_part('wayout',
         ['link' => htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), 'accesskey' => '', 'name' => $text, 'label' => $text])], $header);
+}
+
+/**
+ * page_header() for a page named for a player (maintenance task 75): the name goes in as text, its color codes out, never
+ * translated, and a brace in it is no part of the template. $title is the page's title with a %s for the name.
+ */
+function resurrection_staff_name_header(string $title, string $name): void {
+    global $header;
+    $name = trim((string)full_sanitize($name));
+    page_header($title, $name);
+    $shown = htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    if (strpbrk($shown, '{}') !== false) $header = str_replace($shown, strtr($shown, ['{' => '&#123;', '}' => '&#125;']), (string)$header);
 }
 
 /** The header's Staff mark ({staffmark}). */

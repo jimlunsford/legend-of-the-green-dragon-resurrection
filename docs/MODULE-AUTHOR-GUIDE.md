@@ -850,7 +850,9 @@ hook that fires (above):
   `enabled` to false to refuse the page (403).
 - The `changesetting` hook: when Settings, or a module's settings page, saves a setting that changed, with `module`,
   `setting`, `old` and `new`; the save logs the change in the game log first.
-- The `modifyuserview` hook: Accounts' edit form, with the form's fields and the account, before it is drawn.
+- The `modifyuserview` hook: an account's page in Accounts, with the form's fields and the account, before it is drawn. A title
+  you add is a line of its own that opens, after the page's ten, with your fields under it; add read-only fields alone
+  (`viewonly`, `viewlist`), since the save refuses a field it does not know.
 - The `validateprefs` hook: when staff save a module's preferences for a player in Accounts; set `validation_error` to
   refuse the save with that text.
 - The `delete_character` hook: when an account is deleted, by staff in Accounts, by the player or by expiry, inside
