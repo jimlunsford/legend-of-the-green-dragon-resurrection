@@ -55,7 +55,7 @@ ADMIN, MODERATOR, PLAYER = 'StaffShellAdmin', 'StaffShellModerator', 'StaffShell
 TRANSLATOR = 'StaffShellTranslator'
 FIXTURE = ROOT / 'tests' / 'fixtures' / 'staff-links-b2780d0.json'
 # Turned on for the class (the fresh install leaves them off): their superuser hook gives the Module editors entries
-# (maintenance task 32: Thornquill's Gallery's Profiles; maintenance task 87: The Lodge's Book's Lodge Names).
+# (maintenance task 32: Thornquill's Gallery's Mottos and Links, "Profiles" until maintenance task 76; maintenance task 87: The Lodge's Book's Lodge Names).
 MODULES = ('dag', 'drinks', 'gallery', 'lodgebook')
 # Every script only staff can open (MAINT8A's inventory); runmodule.php only for a module's admin pages.
 STAFF = {'superuser.php', 'user.php', 'viewpetition.php', 'moderate.php', 'bios.php', 'donators.php', 'untranslated.php',
@@ -100,19 +100,21 @@ ENTRIES = [
     ('gamelog', 'Records', 'Game Log', 'gamelog.php', 'SU_EDIT_CONFIG'),
     ('stats', 'Records', 'Numbers', 'stats.php', 'SU_EDIT_CONFIG'),
     ('referers', 'Records', 'Referring Sites', 'referers.php', 'SU_EDIT_CONFIG'),
-    ('audit', 'Records', 'Moderation audit', 'moderate.php?op=audit', 'SU_AUDIT_MODERATION'),
+    ('audit', 'Records', 'Moderation Record', 'moderate.php?op=audit', 'SU_AUDIT_MODERATION'),
     ('back', None, 'Back to the game', 'village.php', None),
 ]
 # Pages titled other than their entry: Staff Chat, Staff Home's own page since maintenance task 14 (Staff Home is marked).
 TITLES = {'superuser.php?op=chat': 'Staff Chat'}
 # Pages that belong to another of the staff's, with their way out beside the title (maintenance task 74): (address, label).
-WAYS = {'superuser.php?op=chat': ('superuser.php', 'Staff Home'), 'stats.php?op=graph': ('stats.php', 'Numbers')}
+WAYS = {'superuser.php?op=chat': ('superuser.php', 'Staff Home'), 'stats.php?op=graph': ('stats.php', 'Numbers'),
+        # Maintenance task 76: the gallery's page belongs to Bios.
+        'runmodule.php?module=gallery&op=profiles&admin=true': ('bios.php', 'Bios')}
 WAYOUT = re.compile(r'<a class="rz-wayout" href="([^"]*)"[^>]*>.*?<span class="rz-wayout-label">([^<]*)</span></a>', re.S)
 # The two module admin pages, as their modules' superuser hooks add them (SU_EDIT_USERS), and their pages' titles.
 MODULE_EDITORS = [("Dag's Bounty Lists", 'runmodule.php?module=dag&manage=true&admin=true'),
                   ('Drink Editor', 'runmodule.php?module=drinks&act=editor&admin=true'),
-                  # Maintenance task 32: Thornquill's Gallery (on by default) lists its staff Profiles page.
-                  ('Profiles', 'runmodule.php?module=gallery&op=profiles&admin=true'),
+                  # Maintenance task 32: Thornquill's Gallery (on by default) lists its staff page, "Profiles" until task 76.
+                  ('Mottos and Links', 'runmodule.php?module=gallery&op=profiles&admin=true'),
                   # Maintenance task 87: The Lodge's Book (on by default) lists its staff Lodge Names page.
                   ('Lodge Names', 'runmodule.php?module=lodgebook&op=names&admin=true')]
 # The flag each Module editors entry needs: the superuser hook's own check (Dag's and the drink editor's, SU_EDIT_USERS).
@@ -174,17 +176,24 @@ ACCOUNT_LINKS = {
     ACCOUNT: ('way',),
     PETITION: ('way',),
 }
+# The links that left This page on moderation's pages (maintenance task 76; none of them has any left), each with what does its work
+# now: an entry of the staff's menu, or a place of the choice "Where" on Moderation, and its name there. The record has no such
+# choice: its places are where the menu's Moderation leads. A link whose own page it is is that page's entry, or the browser's own
+# reload.
+MODERATION_PAGES = re.compile(r'\A(?:moderate|bios)\.php(?:\Z|\?)')
+MODERATION_LINKS = {link: ('entry', link) for link in ('moderate.php', 'bios.php', 'moderate.php?op=audit')} | {
+    'moderate.php?area=' + area: ('place', area, name) for area, name in (
+        ('village', 'Degolburg Square'), ('superuser', 'Staff Chat'), ('shade', 'Land of the Shades'), ('grassyfield', 'Grassy Field'), ('inn', "The Boar's Head Inn"), ('motd', 'MotD'),
+        ('veterans', 'Veterans Club'), ('hunterlodge', "Hunter's Lodge"), ('gardens', 'Gardens'), ('waiting', 'Clan Hall Waiting Area'))}
 CHIP = re.compile(r"<a class='rz-filter-chip' href=\"([^\"]*)\"[^>]*>([^<]*)</a>")
 # Links maintenance task 16 moved from This page into the page as its filter (Jim's brief: the weapon and armor editors'
 # "Weapons for N DKs" and "Armor for N DKs" links): each is a chip of the filter at the same address, named by its number
 # of dragon kills and how many the list holds there. (The creature levels' links, under DATA, became their filter the
 # same way.) The editors' Home links at the same address stay in This page.
 DK_FILTERED = re.compile(r'\A(?:Weapons|Armor) for ([0-9]+) DKs?\Z')
-# Links maintenance task 15 renamed in place, at the same address and with the same key (Jim's brief: the staff's own
-# section in moderation is named Staff chat, the page it is on since task 14).
-RENAMED = {('moderate.php?area=superuser', 'Grotto'): 'Staff chat',
-           # Maintenance task 17 (Jim's brief: the title editor's "Reset Users Titles" in plain words; it asks first).
-           ('titleedit.php?op=reset', 'Reset Users Titles'): 'Give players the titles of their dragon kills'}
+# Links renamed in place, at the same address and with the same key: maintenance task 17 (Jim's brief: the title editor's
+# "Reset Users Titles" in plain words; it asks first).
+RENAMED = {('titleedit.php?op=reset', 'Reset Users Titles'): 'Give players the titles of their dragon kills'}
 # Maintenance task 20 (Jim's brief: Dag's view links become a control on the page): View All, View Open and View Closed
 # Bounties, at the addresses b2780d0's links had, are the chips of the bounty lists' Show control on every page of Dag's
 # Bounty Lists.
@@ -467,7 +476,7 @@ class StaffShellHttpTests(unittest.TestCase):
         if script == 'user.php':
             return 'Bans' if op in ('setupban', 'saveban', 'removeban', 'delban') else 'Accounts'
         if script == 'moderate.php':
-            return 'Moderation audit' if op == 'audit' else 'Moderation'
+            return 'Moderation Record' if op == 'audit' else 'Moderation'
         if script == 'configuration.php':
             return 'Web maintenance' if op.startswith('webcron') else 'Account mail' if op.startswith('accountmail') else 'Settings'
         label = next(label for _, _, label, link, _ in ENTRIES if link == script)
@@ -562,6 +571,13 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertEqual(200, status)
             start = 0
         for step in path[start:]:
+            if step.startswith('moderate.php?area='):
+                # A place of moderation's, since maintenance task 76 chosen under "Where": a POST whose answer is its address.
+                hops = self.follow(browser, 'moderate.php', {**self.form(body, 'moderate.php'), 'area': step.partition('=')[2]})
+                self.assertEqual([303, 200], [hop[1] for hop in hops], step)
+                self.assertEqual(step, normal(hops[-1][0], self.ids))
+                body = hops[-1][3]
+                continue
             _, status, body = self.press(browser, body, step)
             self.assertEqual(200, status, step)
         return path, body
@@ -706,13 +722,13 @@ class StaffShellHttpTests(unittest.TestCase):
         staff page, its address allowed past the navigation check."""
         browser, village, home = self.staff_home(MODERATOR)
         nav = staff_nav(home, self.ids)
-        # Maintenance task 32: Thornquill's Gallery (turned on for the class) gives the comment moderation flag its Profiles page.
+        # Maintenance task 32: Thornquill's Gallery (turned on for the class) gives the comment moderation flag its Mottos and Links.
         profiles = 'runmodule.php?module=gallery&op=profiles&admin=true'
         # Maintenance task 87: The Lodge's Book (turned on for the class) gives the same flag its Lodge Names page.
         names = 'runmodule.php?module=lodgebook&op=names&admin=true'
         self.assertEqual([(None, None, 'Staff Home', 'superuser.php'), ('Players', None, 'Moderation', 'moderate.php'),
                           ('Players', None, 'Bios', 'bios.php'), ('World', None, 'Nasty words', 'badword.php'),
-                          ('World', 'Module editors', 'Profiles', profiles), ('World', 'Module editors', 'Lodge Names', names),
+                          ('World', 'Module editors', 'Mottos and Links', profiles), ('World', 'Module editors', 'Lodge Names', names),
                           (None, None, 'Back to the game', 'village.php')], [entry[:4] for entry in nav])
         # The Grotto's hotkeys at b2780d0, for the same addresses (Return to the Mundane is Back to the game, M); Staff home
         # takes G, the key of b2780d0's Return to the Grotto, which no entry here uses.
@@ -797,15 +813,16 @@ class StaffShellHttpTests(unittest.TestCase):
     def test_every_link_a_staff_page_offered_at_b2780d0_stays_on_it(self):
         """TESTS 5: on every page of the record, for an administrator and a moderator, every link b2780d0 offered is there at
         the same address: the page's own in its This page section (the bans list's spans in its filter since maintenance task
-        15, the weapon and armor editors' dragon kill links in theirs since task 16, and moderation's Grotto as Staff chat; the
-        records' pages have what does each one's work since task 74, REPLACED, and Accounts' pages since task 75, ACCOUNT_LINKS),
+        15, the weapon and armor editors' dragon kill links in theirs since task 16; the
+        records' pages have what does each one's work since task 74, REPLACED, Accounts' pages since task 75, ACCOUNT_LINKS, and
+        moderation's and Bios since task 76, MODERATION_LINKS),
         Return to the Grotto and Return to the Mundane as Staff home and Back to the game, the Grotto's as the shell's
         entries. Each keeps its hotkey wherever the page's links are those of the record (the same rows behind them, less
         the links moved into its filter, and but for a key a module admitted since has taken); Return to the Grotto's G goes to Staff home where no entry uses it."""
         for login, role in ((ADMIN, 'admin'), (MODERATOR, 'moderator')):
             browser, village, home = self.staff_home(login)
             pages = self.fixture(role)
-            compared = 0
+            compared = having = 0
             shown = ([], home)
             for address, page in pages.items():
                 shown = self.reach(browser, shown, page['path'])
@@ -827,11 +844,13 @@ class StaffShellHttpTests(unittest.TestCase):
                 own = [n for n in own if not ADMITTED.search(n['address'])]
                 # Links moved into the page's filter (below) are compared as its chips, not as This page's.
                 accounts = ACCOUNT_PAGES.match(address) is not None
-                mine = [] if accounts else [[n[0], '' if n[1].lower() in taken else n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
+                moderation = MODERATION_PAGES.match(address) is not None
+                mine = [] if accounts or moderation else [[n[0], '' if n[1].lower() in taken else n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
                         if (n[0], n[2]) not in FOLDED and n[0] not in REPLACED and not FILTERED.match(n[0]) and not DK_FILTERED.match(n[2]) and address != 'superuser.php']
                 same = [[n['address'], n['key'].lower(), n['label']] for n in own] == mine
-                # A page of Accounts has no link of its own to compare a key of.
-                compared += same and not accounts
+                # A page of Accounts, of moderation's or Bios has no link of its own to compare a key of.
+                having += not accounts and not moderation
+                compared += same and not accounts and not moderation
                 with self.subTest(role=role, page=address):
                     for link, key, label in page['navs']:
                         if address == 'superuser.php' or (link, label) in FOLDED:
@@ -856,6 +875,15 @@ class StaffShellHttpTests(unittest.TestCase):
                                               [*self.way_out(body), *([self.ways()[ACCOUNT]] if self.way_out(body)[0][0] == ACCOUNT else [])], label)
                             else:
                                 self.assertEqual('itself', does, label)
+                            continue
+                        if moderation:
+                            self.assertEqual([], own, address)
+                            does, *what = MODERATION_LINKS[link]
+                            if does == 'place' and 'op=audit' not in address:
+                                choice = re.search(r'<select name="area" id="rz-find-area">(.*?)</select>', body, re.S)[1]
+                                self.assertIn(tuple(what), [(html.unescape(value), html.unescape(words)) for value, words in re.findall(r'<option value="([^"]*)"(?: selected)?>([^<]*)</option>', choice)], label)
+                            else:
+                                self.assertIn('moderate.php' if does == 'place' else what[0], entries, label)
                             continue
                         if link in REPLACED:
                             self.assertEqual([], own, address)
@@ -888,14 +916,16 @@ class StaffShellHttpTests(unittest.TestCase):
                         self.assertTrue(found, f'{label} ({link}) is not in This page')
                         if same:
                             self.assertEqual('' if key.lower() in taken else key.lower(), found[0]['key'].lower(), label)
-            # The record's pages hold the same rows nearly everywhere: on most of them every hotkey was compared.
-            self.assertGreater(compared, 0.75 * len(pages), role)
+            # The record's pages hold the same rows nearly everywhere: on most of those with links of their own every hotkey was
+            # compared.
+            self.assertGreater(having, 1, role)
+            self.assertGreater(compared, 0.75 * having, role)
 
     def test_module_admin_pages_render_in_the_shell_with_their_own_links(self):
         """TESTS 7: Dag's bounty lists and the drink editor, the module admin pages that call superusernav(), are entries
         under World's Module editors and render in the shell, their own links in This page with b2780d0's hotkeys. Since
         maintenance task 20 Dag's three view links are its Show control's chips, at the same addresses. Since maintenance
-        task 32 Thornquill's Gallery's staff Profiles page is a third entry."""
+        task 32 Thornquill's Gallery's staff page (Mottos and Links since task 76) is a third entry."""
         browser, village, home = self.staff_home(ADMIN)
         recorded = self.fixture('admin')
         body = home
@@ -906,13 +936,13 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertEqual(200, status)
                 self.assertShell(body, ADMIN, link, village)
                 own = [[n['address'], n['key'], n['label']] for n in page_links(body, self.ids)]
-                self.assertTrue(own)
                 if link in recorded:
+                    self.assertTrue(own)
                     self.assertEqual([n for n in recorded[link]['navs'] if (n[0], n[2]) not in FOLDED and not DAG_VIEWS.match(n[0])], own)
                 else:
-                    # A module admitted after b2780d0 has no record: the gallery's Profiles page and the lodge's Lodge Names have their one
-                    # Refresh link (R).
-                    self.assertEqual([[link, 'R', 'Refresh']], own)
+                    # A module admitted after b2780d0 has no record: the lodge's Lodge Names has its one Refresh link (R); the gallery's
+                    # Mottos and Links had one until maintenance task 76, whose work the entry itself does.
+                    self.assertEqual([] if 'module=gallery' in link else [[link, 'R', 'Refresh']], own)
                 chips = [html.unescape(href) for href, _ in CHIP.findall(body)]
                 for address, key, label in recorded.get(link, {'navs': []})['navs']:
                     if DAG_VIEWS.match(address):
@@ -921,8 +951,8 @@ class StaffShellHttpTests(unittest.TestCase):
     def test_moderation_says_how_many_reports_wait_while_a_module_offers_a_page(self):
         """Maintenance task 41: while a module offers a moderation page (the moderatepages hook; The Crier's Board, turned on
         here), the Moderation entry says how many reported items wait, on every staff page, and nothing else in the
-        navigation changes; its staff page marks Moderation and its audit marks Moderation audit, each reached by a link of
-        moderation's page; the audit's link needs its own flag; and with the board off the navigation is as it was."""
+        navigation changes; its staff page marks Moderation and its record marks Moderation Record, the one reached by its row
+        on moderation's page, the other by its name in the record's choice, which needs its own flag (maintenance task 76); and with the board off the navigation is as it was."""
         offered = 'runmodule.php?module=criersboard&op=staff'
         audit = 'runmodule.php?module=criersboard&op=staffaudit'
         me = self.accounts[ADMIN]
@@ -945,11 +975,21 @@ class StaffShellHttpTests(unittest.TestCase):
             nav = staff_nav(body, self.ids)
             self.assertEqual([entry[:4] for entry in renamed(1)], [entry[:4] for entry in nav], 'one item with two reports')
             self.assertEqual(['Moderation, 1 reported'], [entry[2] for entry in nav if entry[5]])
-            links = {entry['address']: entry['label'] for entry in page_links(body, self.ids)}
-            self.assertEqual(("The Crier's Board", "The Crier's Board audit"), (links[offered], links[audit]))
-            for address, marked, heading in ((offered, 'Moderation, 1 reported', "The Crier's Board: reports"), (audit, 'Moderation audit', "The Crier's Board: audit")):
-                path, status, page = self.press(browser, body, address)
+            self.assertEqual([], page_links(body, self.ids))
+            self.assertRegex(body, r"<li class='rz-srow'><div class='rz-srow-text'><b>The Crier&#039;s Board</b><small>Reported by players\.</small></div><b class='rz-count' aria-hidden='true'>1</b>"
+                                   r"<span class='rz-sr'>1 waiting</span><div class='rz-srow-acts'><a class=\"button\" href=\"runmodule\.php\?module=criersboard&amp;op=staff\"")
+            for address, marked, heading, way in ((offered, 'Moderation, 1 reported', "Crier's Board Reports", ('moderate.php', 'Moderation')),
+                                                  (audit, 'Moderation Record', "Crier's Board Record", ('moderate.php?op=audit', 'Moderation Record'))):
+                if address == audit:
+                    path, status, record = self.press(browser, body, 'moderate.php?op=audit')
+                    self.assertIn('<optgroup label="Modules"><option value="runmodule.php?module=criersboard&amp;op=staffaudit">The Crier&#039;s Board</option></optgroup>', record)
+                    hops = self.follow(browser, 'moderate.php?op=audit', {**self.form(record, 'moderate.php?op=audit'), 'show': audit})
+                    self.assertEqual([303, 200], [hop[1] for hop in hops])
+                    path, status, page = hops[-1][0], hops[-1][1], hops[-1][3]
+                else:
+                    path, status, page = self.press(browser, body, address)
                 self.assertEqual(200, status)
+                self.assertEqual([way], self.way_out(page))
                 nav = staff_nav(page, self.ids)
                 self.assertEqual([entry[:4] for entry in renamed(1)], [entry[:4] for entry in nav], address)
                 self.assertEqual([marked], [entry[2] for entry in nav if entry[5]], address)
@@ -964,13 +1004,13 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertEqual(200, status)
             # Another module's page marks its own entry still.
             path, status, page = self.press(browser, body, 'runmodule.php?module=gallery&op=profiles&admin=true')
-            self.assertEqual(['Profiles'], [entry[2] for entry in staff_nav(page, self.ids) if entry[5]])
-            # The comment moderation flag alone: the page, not the audit.
+            self.assertEqual(['Mottos and Links'], [entry[2] for entry in staff_nav(page, self.ids) if entry[5]])
+            # The comment moderation flag alone: the page, not the record.
             moderator, _, body = self.staff_home(MODERATOR)
             path, status, body = self.press(moderator, body, 'moderate.php')
-            links = [entry['address'] for entry in page_links(body, self.ids)]
-            self.assertIn(offered, links)
-            self.assertNotIn(audit, links)
+            self.assertIsNotNone(self.link(body, offered))
+            self.assertNotIn('staffaudit', body)
+            self.assertNotIn('op=audit', body)
         finally:
             self.query('DELETE FROM criersboard_reports')
             self.query('DELETE FROM criersboard')

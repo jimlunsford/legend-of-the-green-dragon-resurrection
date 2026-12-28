@@ -78,7 +78,7 @@ function NAME_runevent($type,$link){
 def lists(body):
     """The talk's lists, each as what its items say, in the page's order: a comment's words, or LINE."""
     found = []
-    for markup in re.findall(r"<ul class='rz-comments'[^>]*>(.*?)</ul>", body, re.S):
+    for markup in re.findall(r"<ul class='rz-comments(?: rz-mrows)?'[^>]*>(.*?)</ul>", body, re.S):
         items = re.findall(r"<li class='([^']*)'>(.*?)</li>", markup, re.S)
         assert ''.join(f"<li class='{kind}'>{inside}</li>" for kind, inside in items) == re.sub(r'\s*\n\s*(?=<li|\Z)', '', markup).strip(), 'something in the list is no item: ' + markup[:900]
         found.append([])
@@ -238,15 +238,16 @@ class TalkHttpTests(unittest.TestCase):
         self.assertEqual(['a', LINE, 'b'], self.talk(me, 'motd.php'))
         self.assertEqual([['a', 'b']], lists(self.page(Client(self.port).request('motd.php'))))
 
-    def test_each_list_of_the_moderation_pages_has_its_own_line(self):
+    def test_the_moderators_list_has_one_line(self):
+        """Every place is in one list since maintenance task 76, in the order it was said, with one line over the first that is new and
+        after the moderator's own last one; until then each place had a list, and a line, of its own."""
         staff, you = self.player('LineStaff', laston=self.at(60), superuser=SU_EDIT_COMMENTS), self.account('LineSaid')
         self.said('gardens', (you, 'g1', 90), (you, 'g2', 30))
         self.says('inn', (you, 'i1', 20))
         self.says('veterans', (you, 'v1', 40), (staff.acctid, 'v2', 30), (you, 'v3', 10))
         self.says('village', (you, 'w1', 90))
         body = self.show(staff, 'moderate.php')
-        found = dict(zip(re.findall(r"<hr><a href='moderate\.php\?area=([a-z]+)'>", body), lists(body)))
-        self.assertEqual({'gardens': ['g1', LINE, 'g2'], 'inn': [LINE, 'i1'], 'veterans': ['v1', 'v2', LINE, 'v3'], 'village': ['w1']}, found)
+        self.assertEqual([['g1', 'g2', 'i1', 'v1', 'v2', LINE, 'v3', 'w1']], [[words for words in items if words == LINE or re.fullmatch('[givw][123]', words)] for items in lists(body)])
         self.assertEqual(['g1', LINE, 'g2'], self.talk(staff, 'moderate.php?area=gardens'))
 
     def test_a_new_character_has_no_line_over_what_was_said_before(self):

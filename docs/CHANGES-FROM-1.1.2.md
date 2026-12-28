@@ -2754,3 +2754,60 @@ saved.", "Nothing was saved. Look at:", what is wrong with each kind of field, "
 three presses' "Done." lines, "What is set here is %s's alone.", "This module has nothing to set for %s.", "Saved: %s.", "Nothing was saved. %s", "%s's Record", "by %s", "to %s", the
 record's lines on how many entries there are, "See It", "%s, %s. For when someone is stuck.", "No page is kept for them.", "A page with no title", "Repair %s's
 Record", the repair's lines, its six names and its six sentences, "Fix It", ""%s" is fixed.", and the refusals' sentences.
+
+### Maintenance task 76: moderation
+
+Moderation, its record, the bios, the gallery's mottos and links, the Crier's Board's two staff pages and the moderator's part of a clan's
+page as Jim approved them on 2026-12-22 (`docs/history/maintenance/MAINT76-20261228.md`). What these pages write, in which transaction, and what
+they log is what it was, and so is what each flag may see and do. Every place to talk prints what it printed, byte for byte. Every other
+page is unchanged, but for the new names in the staff's menu and "Staff Chat" in the staff power's own line. The version stays
+`1.2.0-dev`. No setting, table, hook, upgrade step or module.
+
+A host with a translation of its own has new texts to translate, in `moderate`, `commentary`, `bio`, `clans`, `module-gallery`, `module-criersboard`,
+`user` and `nav` (named under the table).
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The moderator's list | 100 lines in a part for each place, places by their letters, each part's name a link | The same, 25 lines a page | One list in the order it was said, the newest last, 25 a page, the place beside the time | Jim's decision of 2026-12-22 | `test_moderation_pages_http.py` |
+| Choosing a place | A link for each in the menu | The same, under "This page" | "Where", one choice in groups, and "Show" | Jim's decision | `test_moderation_pages_http.py`, `test_staff_shell_http.py` |
+| The places the page shows | Those its links led to | The same | Those it offers under "Where"; any other, chosen or by an address, is the small page, 403 | The page holds to its own choice | `test_moderation_pages_http.py` |
+| A comment's box | A box before the line | A box and "Ban" at the end of its row | The whole row ticks it; the name is a link to the bio, "Ban" stands at the end of the first line | A box of 22 pixels is hard to hit | `test_moderation_pages_http.py`, `tests/browser/staff_shell.py` |
+| Deleting | "Delete Checked Comments" and "Delete Checked & Ban (3 days)", over the list and under it, a browser's question for the second | "Delete checked comments", "Delete checked and ban (3 days)", twice, asking nothing | "Delete" and "Delete and Ban" on one bar in sight; with a script the first says how many are ticked | Jim's decision | `test_moderation_pages_http.py`, `test_staff_questions_http.py` |
+| The reason of a ban | Two boxes, "Reason:"; the one that was changed counted | The same, and a script copied the first to the second | One box: "A ban lasts 3 days. The player reads this reason:" | Which of the two counted could not be told | `test_moderation_pages_http.py`, `test_players_admin_http.py` |
+| After a deletion | The page it was on, nothing said | The newest page of every place, nothing said | The same page of the same place, with one line: how many lines were deleted, who is banned, and who isn't and why | Nobody could tell who was banned | `test_moderation_pages_http.py`, `test_web_application.py` |
+| Nothing ticked | Nothing, and nothing said | The same | It says so | The same | `test_moderation_pages_http.py` |
+| A ban with its reason emptied | The default reason | 400, a line at the top; the ticks lost | 400, the ticks and the page as they were, and why beside the box | What was ticked had to be found again | `test_moderation_pages_http.py`, `test_world_admin_http.py` |
+| "New since you were here" | A mark on each new comment | One in each place's part | One in the list | One list | `test_moderation_pages_http.py` |
+| A bio opened from the list | Its way back led to the list as it was | It led to the first page of every place | It leads to the place and the page it was opened from | The place was lost | `test_moderation_pages_http.py` |
+| "Their Page" of an account that a petition opened | Its way back led to the account as it was | Its way back led to the list of accounts | It leads to that account with the petition's number | The same | `test_moderation_pages_http.py` |
+| The record of deleted comments | "Comment Auditing", a table, "Unmoderate" | "Moderation audit", an admin table, "Restore" | "Moderation Record", the list's rows, "Deleted by Farmboy Keeper, 1h", "Put Back" | Jim's decision | `test_moderation_pages_http.py` |
+| Its moderators, and the modules' own records | A link for each moderator | The same, and "The Crier's Board audit" | "Show", one choice | Jim's decision | `test_moderation_pages_http.py` |
+| One that can't be put back, among others | Written as it could be | 400, plain text, nothing put back | The others are put back, and a line says how many weren't and why | One broken line stopped all | `test_moderation_pages_http.py`, `test_web_application.py` |
+| The bios | "Player Bios:" and "Blocked Bios:", a line each | "Player bios, latest first" and "Blocked bios", lists with the button before the name | A row each with the portrait, "Block"; then "Blocked", with "Unblock" | Jim's decision | `test_moderation_pages_http.py`, `test_players_admin_http.py` |
+| A bio that is new | A mark, by `recentcomments`, the start of an earlier game day | The same, a drawn mark | "New", by the last page before this sign-in, as the talk has it | The talk's own time since maintenance task 55 | `test_moderation_pages_http.py`, `test_web_application.py` |
+| What the word filter tells a moderator of a bio | A line at the page's top | The same | A line in the bio's row | Nobody could tell whose it was | `test_moderation_pages_http.py` |
+| After Block or Unblock, a bio's or a motto's | The list, nothing said | The same | The page by a 303, with one line on what was done | A reload sent the press again | `test_moderation_pages_http.py`, `test_web_application.py` |
+| The gallery's staff page | Not in 1.1.2 | "Profiles", with "Block", "Clear" | "Mottos and Links", the bios' rows, "Block Motto", "Clear Links" | Jim's decision | `test_moderation_pages_http.py`, `ModuleCertificationTest` |
+| The board's staff pages | Not in 1.1.2 | "The Crier's Board: reports" and ": audit", three tables; "Remove", "Keep", "Restore" | "Crier's Board Reports" and "Crier's Board Record", rows; "Take It Down", which opens on its reason, "Keep It", "Put It Back" | Jim's decision | `test_moderation_pages_http.py`, `test_criersboard_http.py`, `ModuleCriersBoardTest` |
+| The moderator's part of a clan's page | "Edit Clan Info", a link that a script made show the form | The same | A line that opens with no script; "Clan Name", "Short Name", "Save", "Block the Description", "Unblock It" | With no script it stood open | `test_clan_pages_http.py`, `tests/browser/clans.py` |
+| A refusal on these pages | None, or a blank page | Plain text with no way back on most | The small page with a way back, at the status it had | A dead end | `test_no_bare_refusals.py`, `test_moderation_pages_http.py` |
+| The staff's own place to talk, as a place's name | "Grotto" | "Staff chat" | "Staff Chat" | The page's name since maintenance task 74 | `test_moderation_pages_http.py`, `GameSettingsDeadTest` |
+
+Gone, being said by what stands in its place: "Commentary Overview", "Player Bios", "Audit Moderation", "%s audit", "Review by Moderator", "Refresh", "Return to Comment
+Moderation" and every heading of these pages' links; "Post as staff", "Reason:", "Select this comment", "Delete checked comments", "Delete checked and ban (3 days)", "Nothing was
+deleted and nobody was banned: a ban needs a reason. Write the reason in the Reason box, then press Delete checked and ban again.", the line on the clan halls'
+comments; "Moderation audit" as the page's name, "Comment Auditing", "Deleted comments, latest first (the last 75)", "Restore", "Moderator", "When", "Comment", "No deleted comments.";
+"Player bios, latest first", "Blocked bios" and their two lines when empty; "Profiles", "Player profiles, latest first", "Blocked mottos" and the lines under them; the board's
+two titles, its summaries, its tables' captions and heads, "Reports and recent lines", "Audit of the board", "Remove", "Keep", "Restore" and what each said when it was done; "Superuser /
+Moderator renaming:", "Long Name: ", "Short Name: ", "Save & Block public description" and "Save & UNblock public description". For a module of a host's own: the attributes
+`data-rz-copy-to`, `data-rz-reveal` and `data-rz-reveal-area` do nothing any more.
+
+New, in `moderate` and `commentary`: "Where", "Every Place", "The Game", "Modules", "Clan Halls", "Show", "Reported by players.", "Nothing reported.", "1 waiting", "%s waiting", "Open", "Nobody has said
+anything here.", "A ban lasts 3 days. The player reads this reason:", "Delete", "Delete %s", "Delete and Ban", "Say Something as Staff", the line on the clan halls' and the petitions' talk, what a
+deletion says of the lines, of who is banned, of who isn't and why, "%s and %s", "Nothing was ticked, so nothing was deleted.", "Nothing was deleted and nobody was banned. Look at:", "Reason",
+"Write a reason. A ban needs one.", "Too long. Use fewer letters.", "Moderation Record", "Deleted Talk, Last 75", "By Moderator", "Deleted by %s, %s", "This line can't be read, so it can't be put back.", "No
+deleted talk is kept.", "Put Back", "Put %s Back", what putting back says, "Nothing was ticked, so nothing was put back.", "Staff Chat". In `bio`: the line under the title, "Nobody has written
+one.", "Blocked", "Nobody.", "%s's bio is blocked. A letter tells them so.", "%s can write a bio again. A letter tells them so.". In `module-gallery`: the page's name and its line, "Block Motto", "Clear
+Links", and what each press says. In `module-criersboard`: the two names, "Reported", "Newest on the Board", "A notice, pinned %s.", "A reply, pinned %s.", "%s reports:", "no reason given", "Take It
+Down", "Keep It", "Their Account", "Put It Back", the ages, what the record says of each line, and what each press says. In `clans`: "Clan Name", "Short Name", "Block the Description" and "Unblock It". In
+`nav`: "Moderation Record" and "Mottos and Links". The refusals' sentences and their ways back.

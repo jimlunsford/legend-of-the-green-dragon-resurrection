@@ -12,9 +12,14 @@ Numbers and Referring Sites, and of maintenance task 75 on Accounts, one account
 preferences, the record and the repair, with ordinary rows and with the worst (an address of 2,000 letters, an entry with no space in it,
 a name of 25 wide letters, an email of 128, a stored value of 4,096, markup), at eleven sizes from 320 to 1440 wide and, with scripts off, at 390 and 1280: nothing scrolls sideways, nothing
 is cut, every target to 600 wide is 44px or more, text is 4.5:1 or better, every box has its label, and the console says nothing. The
-first screen at 390 x 844 holds Staff Home's first three rows, the log's find with its first three entries, Accounts' find with its first
+first screen at 390 x 844 holds Moderation's choice, the board's row and the first three lines of talk, Staff Home's first three rows, the log's find with its first three entries, Accounts' find with its first
 three accounts, and an account's first field with "Save the Account". That button stays on the screen, and nothing that has the focus is
 under it. A refused save, a done one and the questions are looked at too, with scripts and without.
+
+And of maintenance task 76: Moderation, a place of it, a clan hall, one where nobody spoke and one that is refused, its record, Bios,
+Mottos and Links and the Crier's Board's two pages, each with rows, with the worst (a line of 200 letters without a space, a clan's name
+of 50) and with nothing, and after each press: a tap anywhere on a row ticks it, but on its links; "Delete 2" says how many; the bar
+stays on the screen and covers nothing that has the focus; a ban without a reason keeps the ticks; "Take It Down" opens with no script.
 
 CI has no browser, so this is a local check, not a test (CLAUDE.md, "No test may skip in CI"); the result goes in the
 task's evidence doc. It needs what tests/browser/tap_targets.py needs (Node with Playwright and its Chromium on
@@ -49,6 +54,23 @@ db_query("UPDATE accounts SET prefs='broken',bufflist='broken' WHERE login='Craw
 foreach ([[2,0,'found a gem in the dirt','gems',1],[2,3,'gave 50 gold','gold',50],[1,2,'Administrator changed account password','',0]] as [$actor,$target,$message,$field,$value])
   db_query("INSERT INTO debuglog (date,actor,target,message,field,value) VALUES (?,?,?,?,?,?)", true, [$now,$actor,$target,$message,$field,$value]);
 db_query("INSERT INTO accounts_output (acctid,output) VALUES (2,?) ON DUPLICATE KEY UPDATE output=VALUES(output)", true, ['<html><head><title>Degolburg Square</title></head></html>']);
+// Maintenance task 76: something on each of the moderator's pages.
+db_query("UPDATE modules SET active=1 WHERE modulename IN ('gallery','criersboard')");
+db_query("INSERT INTO clans (clanid,clanname,clanshort,clanmotd,clandesc,motdauthor,descauthor,customsay) VALUES (1,'Order of the Crawl','CRL','','We keep the fire.',0,0,'')");
+db_query("UPDATE accounts SET clanid=1,clanrank=20,clanjoindate=? WHERE acctid=2", true, [$now]);
+$ago = static fn (int $minutes): string => date('Y-m-d H:i:s', time() - 60 * $minutes);
+for ($n = 0; $n < 40; $n++) db_query("INSERT INTO commentary (section,author,comment,postdate) VALUES (?,?,?,?)", true, [['inn','gardens'][$n % 2], 2 + $n % 2, "Line $n of the crawl.", $ago(400 - $n)]);
+foreach ([['clan-1',2,'Only for the hall.'],['inn',0,'/gameA bell rings over the bar.'],['inn',3,':drops a boot on the table.']] as [$section,$author,$line]) db_query("INSERT INTO commentary (section,author,comment,postdate) VALUES (?,?,?,?)", true, [$section,$author,$line,$now]);
+$kept = static fn (int $id, string $line): string => serialize(['commentid' => $id, 'section' => 'inn', 'author' => '3', 'comment' => $line, 'postdate' => $now, 'name' => 'CrawlDead', 'login' => 'CrawlDead', 'clanrank' => '0', 'clanshort' => '']);
+foreach ([$kept(900001, 'Buy gold cheap.'), 'broken', $kept(900002, ':waves a purse')] as $n => $comment) db_query("INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (1,?,?)", true, [$ago(60 + $n), $comment]);
+db_query("UPDATE accounts SET bio='Keeps the forest road clear.',biotime=? WHERE acctid=2", true, [$now]);
+db_query("UPDATE accounts SET bio='`iBlocked for inappropriate usage`i',biotime='9999-12-31 23:59:59' WHERE acctid=3");
+foreach ([[2,'motto','Slow to anger.'],[2,'link1','https://example.com/crawl'],[2,'profiletime',$now],[3,'motto','`iBlocked for inappropriate usage`i'],[3,'mottoblocked','1'],[3,'profiletime',$now]] as [$who,$name,$value]) db_query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery',?,?,?)", true, [$name,$who,$value]);
+foreach ([[1,3,0,'Buy gold cheap at my place.'],[2,2,0,'Looking for a clan.'],[3,3,2,'Mine is good.']] as [$id,$author,$parent,$line]) db_query("INSERT INTO criersboard (noticeid,author,parent,notice,postdate,removed) VALUES (?,?,?,?,?,0)", true, [$id,$author,$parent,$line,$ago(90 - $id)]);
+foreach ([[1,2,'Selling gold.'],[1,1,''],[3,2,'Rude.']] as [$item,$who,$why]) db_query("INSERT INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (?,?,?,?,0)", true, [$item,$who,$why,$now]);
+db_query("INSERT INTO criersboard (noticeid,author,parent,notice,postdate,removed) VALUES (4,3,0,'Gold! Gold!',?,1)", true, [$ago(200)]);
+foreach ([[1,4,3,'Gold! Gold!',1,'Shouting.',0],[2,90,2,'I take that back.',0,'',0],[3,91,3,'Long gone.',1,'Again.',0],[4,92,3,'All is well.',1,'Hasty.',1]] as [$id,$item,$author,$line,$who,$why,$back])
+  db_query("INSERT INTO criersboard_audit (auditid,item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby,restoredate) VALUES (?,?,?,0,?,?,1,?,?,?,?,?)", true, [$id,$item,$author,$line,$ago(200),$who,$why,$ago(100),$back,$back ? $now : null]);
 // In the temporary copy alone: the parts no page shows yet, and the worst rows, put in after the crawl of every page.
 file_put_contents('crawl-parts.php', '<?php define("RESURRECTION_ENTRY", true); require_once __DIR__ . "/src/autoload.php"; require_once "common.php"; check_su_access(SU_EDIT_CONFIG); require_once "lib/superusernav.php";
 superusernav(); require_once "lib/staff_parts.php"; page_header("Rows"); $post = resurrection_admin_post("Turn Off", "crawl-parts.php", resurrection_csrf_field());
@@ -65,7 +87,21 @@ $pdo->prepare("INSERT INTO gamelog (message,category,filed,date,who) VALUES (?,?
 $pdo->prepare("UPDATE accounts SET emailaddress=?,uniqueid=?,weapon=?,title=? WHERE acctid=2")->execute([str_repeat("W", 116) . "@example.org", str_repeat("W", 32), str_repeat("W", 25), "<b>W</b>"]);
 $pdo->prepare("UPDATE accounts SET name=?,prefs=?,bufflist=? WHERE acctid=3")->execute(["<i>" . str_repeat("W", 21), str_repeat("W", 4096), "<b>" . str_repeat("W", 5000)]);
 $pdo->prepare("INSERT INTO debuglog (date,actor,target,message,field,value) VALUES (?,3,2,?,?,1234567.89)")->execute([$now, "<b>" . str_repeat("W", 250), str_repeat("W", 20)]);
-$pdo->prepare("INSERT INTO commentary (section,author,comment,postdate) VALUES (?,1,?,?)")->execute(["superuser", str_repeat("W", 200), $now]); echo "ok";');
+$pdo->prepare("INSERT INTO commentary (section,author,comment,postdate) VALUES (?,1,?,?)")->execute(["superuser", str_repeat("W", 200), $now]);
+// The moderator\'s pages at their worst.
+$pdo->prepare("UPDATE clans SET clanname=?,clanshort=? WHERE clanid=1")->execute([str_repeat("W", 50), "WWWWW"]);
+$say = $pdo->prepare("INSERT INTO commentary (section,author,comment,postdate) VALUES (?,?,?,?)");
+foreach (["inn", "clan-1", "rzwwwwwwwwwwwwwwwwww"] as $section) foreach ([[2, str_repeat("W", 200)], [3, "`4<b>" . str_repeat("w", 190)], [0, "/game" . str_repeat("W", 195)]] as [$who, $line]) $say->execute([$section, $who, $line, $now]);
+$pdo->prepare("INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (1,?,?)")->execute([$now, serialize(["commentid" => 900009, "section" => "clan-1", "author" => "2", "comment" => str_repeat("W", 200), "postdate" => $now, "name" => $wide, "login" => "CrawlPlayer", "clanrank" => "20", "clanshort" => "WWWWW"])]);
+$pdo->prepare("UPDATE accounts SET bio=?,biotime=? WHERE acctid=2")->execute([str_repeat("W", 200) . " `4<b>bold</b>", $now]);
+$pref = $pdo->prepare("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES (\'gallery\',?,2,?) ON DUPLICATE KEY UPDATE value=VALUES(value)");
+$pref->execute(["motto", str_repeat("W", 60)]); foreach ([1, 2, 3, 4, 5] as $n) $pref->execute(["link$n", "https://example.com/" . str_repeat("w", 180)]);
+$pdo->prepare("REPLACE INTO criersboard (noticeid,author,parent,notice,postdate,removed) VALUES (5,2,0,?,?,0)")->execute([str_repeat("W", 280), $now]);
+foreach ([1, 3] as $who) $pdo->prepare("REPLACE INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (5,?,?,?,0)")->execute([$who, str_repeat("W", 100), $now]);
+$pdo->prepare("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby) VALUES (93,2,0,?,?,1234567,1,?,?,0)")->execute([str_repeat("W", 280), $now, str_repeat("W", 255), $now]); echo "ok";');
+// And with nothing on any of them.
+file_put_contents('crawl-none.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+foreach (["commentary", "moderatedcomments", "criersboard", "criersboard_reports", "criersboard_audit"] as $table) $pdo->exec("DELETE FROM $table"); $pdo->exec("DELETE FROM module_userprefs WHERE modulename=\'gallery\'"); $pdo->exec("UPDATE accounts SET bio=\'\',biotime=NULL"); echo "ok";');
 """
 # Pages of the staff scripts that are not in the shell by design: none. (Popups, the MoTD window and the translator
 # tool, are not staff scripts here.)
@@ -100,7 +136,7 @@ def check(result):
         print(f"  {'ok ' if step['ok'] else 'FAIL'} {step['step']}")
         if not step['ok']:
             failures.append(f"{step['step']}: {json.dumps(step['found'])[:1500]}")
-    if len(result['parts']) < 80:
+    if len(result['parts']) < 180:
         failures.append(f"the parts: {len(result['parts'])} checks ran")
     print('  at 390 x 844, in pixels from the top: ' + '; '.join(result['first']))
     for line in failures:

@@ -6,7 +6,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * What a staff page is made of (maintenance task 74; docs/UI-DESIGN-SPEC.md, "Staff screens: the parts"), beside
  * lib/admin_table.php: a heading with room for a link, a list of rows, a find, log lines under their day, tiles and a bar
  * for each day; since maintenance task 75 also who a page is about, a warning, a refusal, a row of buttons and a save that
- * stays in sight. Each returns markup, which the page prints with rawoutput(). Every text given is plain and already
+ * stays in sight; since maintenance task 76 a choice in groups, a count at a heading's end, a button that opens in its row and
+ * two buttons on the save's bar. Each returns markup, which the page prints with rawoutput(). Every text given is plain and already
  * translated, and is escaped here; every address of the game's own is offered to the navigation check. The styles are in
  * assets/ui/staff.css, which only a staff page links.
  */
@@ -15,11 +16,12 @@ require_once __DIR__ . '/admin_table.php';
 require_once __DIR__ . '/sanitize.php';
 
 /**
- * A part's heading, with room for a link at its end, in a tab of its own when its third value is true.
+ * A part's heading, with room for a link at its end, in a tab of its own when its third value is true, or for a few words
+ * ($aside: "1 waiting").
  * @param array{0: string, 1: string, 2?: bool}|null $link [label, address, away]
  */
-function resurrection_staff_heading(string $text, ?array $link = null, string $id = ''): string {
-    return "<div class='rz-shead'><h2" . ($id !== '' ? ' id="' . resurrection_admin_text($id) . '"' : '') . '>' . resurrection_admin_text($text) . '</h2>'
+function resurrection_staff_heading(string $text, ?array $link = null, string $id = '', string $aside = ''): string {
+    return "<div class='rz-shead'><h2" . ($id !== '' ? ' id="' . resurrection_admin_text($id) . '"' : '') . '>' . resurrection_admin_text($text) . '</h2>' . ($aside === '' ? '' : '<span>' . resurrection_admin_text($aside) . '</span>')
         . ($link === null ? '' : (empty($link[2]) ? resurrection_admin_link($link[0], $link[1]) : resurrection_staff_away($link[0], $link[1], ''))) . '</div>';
 }
 
@@ -73,9 +75,18 @@ function resurrection_staff_refused(string $why, array $boxes = []): string {
     return "<p class='rz-form-refused rz-srefused' role='alert'>" . resurrection_admin_text($why) . ($links === [] ? '' : ' ' . implode(', ', $links) . '.') . '</p>';
 }
 
-/** A long form's one save, which stays in sight at the foot of the screen while the form is: the form's last part. */
-function resurrection_staff_save(string $label): string {
-    return "<div class='rz-ssave'><button type='submit' class='" . resurrection_button_class(true) . "'>" . resurrection_admin_text($label) . '</button></div>';
+/**
+ * A long form's one save, which stays in sight at the foot of the screen while the form is: the form's last part.
+ *
+ * On a form of ticked rows (maintenance task 76) $ticked is the button's words with a %s for how many boxes are ticked, which a
+ * script puts in ("Delete 2"; data-rz-ticked in assets/ui/behaviors.js), and $beside is the bar's other button, [label, the
+ * field it sends, as 1]. Such a form is sent once (data-rz-once).
+ * @param array{0: string, 1: string}|null $beside
+ */
+function resurrection_staff_save(string $label, string $ticked = '', ?array $beside = null): string {
+    $once = $ticked === '' ? '' : resurrection_button_once();
+    return "<div class='rz-ssave" . ($beside === null ? '' : ' rz-ssave-two') . "'><button type='submit' class='" . resurrection_button_class(true) . "'" . ($ticked === '' ? '' : ' data-rz-ticked="' . resurrection_admin_text($ticked) . '"') . $once . '>'
+        . resurrection_admin_text($label) . '</button>' . ($beside === null ? '' : "<button type='submit' class='button' name=\"" . resurrection_admin_text($beside[1]) . '" value="1"' . $once . '>' . resurrection_admin_text($beside[0]) . '</button>') . '</div>';
 }
 
 /** A quiet line of plain text under a part. */
@@ -101,8 +112,10 @@ function resurrection_staff_rows(array $rows): string {
  * - 'number': a number, quiet when it is 0, with 'said', the same in words for a screen reader;
  * - 'act': the one button for what is done most: [label, address], or a form's markup (resurrection_admin_post()). A
  *   screen reader hears the row's name after the label;
+ * - 'opens': a button that opens on something to fill in first, [label, markup]: a line in the row that opens with no script,
+ *   under the words and as wide as they are (maintenance task 76: "Take It Down", on its reason);
  * - 'more': what else is done, each a link's or a form's markup, under "More", a line that opens with no script.
- * @param array{name: string, picture?: string, in?: bool, line?: string|list<string>, href?: string, away?: bool, state?: array{0: string, 1: bool}, number?: int, said?: string, act?: array{0: string, 1: string}|string, more?: list<string>} $row
+ * @param array{name: string, picture?: string, in?: bool, line?: string|list<string>, href?: string, away?: bool, state?: array{0: string, 1: bool}, number?: int, said?: string, act?: array{0: string, 1: string}|string, opens?: array{0: string, 1: string}, more?: list<string>} $row
  */
 function resurrection_staff_row(array $row): string {
     $name = resurrection_admin_text($row['name']);
@@ -123,6 +136,9 @@ function resurrection_staff_row(array $row): string {
         addnav('', $href);
         $acts = '<a class="button" href="' . resurrection_admin_text($href) . '" aria-label="' . resurrection_admin_text($label . ': ' . $row['name']) . '">' . resurrection_admin_text($label) . '</a>';
     } elseif (isset($row['act'])) $acts = $row['act'];
+    if (isset($row['opens'])) {
+        $acts .= "<details class='rz-sopens'><summary class='button' aria-label=\"" . resurrection_admin_text($row['opens'][0] . ': ' . $row['name']) . '">' . resurrection_admin_text($row['opens'][0]) . '</summary><div>' . $row['opens'][1] . '</div></details>';
+    }
     if (($row['more'] ?? []) !== []) {
         $more = translate_inline('More');
         $acts .= "<details class='rz-smore'><summary class='button' aria-label=\"" . resurrection_admin_text($more . ': ' . $row['name']) . '">' . resurrection_admin_text($more) . '</summary><div>'
@@ -134,8 +150,9 @@ function resurrection_staff_row(array $row): string {
 /**
  * A find, a GET form (a POST with 'post', where what is typed may be somebody's: it stays out of the address): a box, a choice
  * and a button, with 'clear', a link that takes the find away, and 'under', markup
- * under them that is part of the form (a line that opens). A find may have the box or the choice alone.
- * @param array{box?: array{name: string, label: string, value: string, most?: int}, choice?: array{name: string, label: string, options: list<array{0: string, 1: string}>, chosen: string}, button: string, clear?: array{0: string, 1: string}|null, under?: string, post?: bool} $find
+ * under them that is part of the form (a line that opens). A find may have the box or the choice alone. An option whose second
+ * value is a list is a group: its name, then its own options (maintenance task 76).
+ * @param array{box?: array{name: string, label: string, value: string, most?: int}, choice?: array{name: string, label: string, options: list<array{0: string, 1: string|list<array{0: string, 1: string}>}>, chosen: string}, button: string, clear?: array{0: string, 1: string}|null, under?: string, post?: bool} $find
  */
 function resurrection_staff_find(string $action, array $find): string {
     addnav('', $action);
@@ -150,8 +167,12 @@ function resurrection_staff_find(string $action, array $find): string {
         $choice = $find['choice'];
         $id = resurrection_admin_text('rz-find-' . $choice['name']);
         $out .= '<div class="rz-field rz-sfind-choice"><label for="' . $id . '">' . resurrection_admin_text($choice['label']) . '</label><select name="' . resurrection_admin_text($choice['name']) . '" id="' . $id . '">';
+        $option = static fn (string $value, string $words): string => '<option value="' . resurrection_admin_text($value) . '"' . ($value === $choice['chosen'] ? ' selected' : '') . '>' . resurrection_admin_text($words) . '</option>';
         foreach ($choice['options'] as [$value, $words]) {
-            $out .= '<option value="' . resurrection_admin_text($value) . '"' . ($value === $choice['chosen'] ? ' selected' : '') . '>' . resurrection_admin_text($words) . '</option>';
+            if (is_string($words)) { $out .= $option($value, $words); continue; }
+            $out .= '<optgroup label="' . resurrection_admin_text($value) . '">';
+            foreach ($words as [$inner, $said]) $out .= $option($inner, $said);
+            $out .= '</optgroup>';
         }
         $out .= '</select></div>';
     }

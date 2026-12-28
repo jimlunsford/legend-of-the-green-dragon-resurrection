@@ -324,7 +324,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         self.assertEqual(0, bans())
 
     def test_the_moderation_blocks_ask_on_a_page_from_the_server(self):
-        """Block (a bio) and Save & Block public description (a clan): each replaces the text and does not keep it. At
+        """Block (a bio) and Block the Description (a clan; "Save & Block public description" until maintenance task 76): each replaces the text and does not keep it. At
         5386b90 both acted on the press."""
         player = self.accounts[PLAYER]
         self.query("UPDATE accounts SET bio=?,biotime='2026-12-01 02:03:04' WHERE acctid=?", [f'A bio {MARKER}', player])
@@ -346,7 +346,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
             path, status, page = self.press(browser, page, address)
             self.assertEqual(200, status)
         self.asks(browser, page, f'clan.php?detail={clan}', "Block this clan's public description?", described,
-                  extra=[('block', 'Save & Block public description')], thing=f'Hall {MARKER} <QBLK>',
+                  extra=[('block', '1')], thing=f'Hall {MARKER} <QBLK>',
                   lines=['Its description is replaced by "Description blocked for inappropriate usage." and is not kept: unblocking leaves it empty.'])
         self.assertEqual(('Description blocked for inappropriate usage.', '4294967295'), described())
 
@@ -472,8 +472,9 @@ class StaffQuestionsHttpTests(unittest.TestCase):
     # TESTS 4: clan halls by name ------------------------------------------------------------------------------------
 
     def test_moderation_names_each_clan_hall_by_its_clan(self):
-        """A clan hall's comments are named "Clan hall: " and the clan's name, as text (a name holding markup shows it,
-        escaped), on its moderation page and in the deleted comments; once the clan is gone, "Clan hall of a clan that no
+        """A clan hall is offered under "Where" by its clan's tag and name, as text (a name holding markup shows it, escaped), and
+        its own page does not say the place again (maintenance task 76; until then each row did); its deleted comments are named
+        "Clan hall: " and the clan's name; once the clan is gone, "Clan hall of a clan that no
         longer exists (clan N)". At 5386b90 the key showed ("clan-3")."""
         member = self.synthetic_accounts(1)[0]
         name = f'<b>Bold</b> & Co {MARKER}'
@@ -482,24 +483,29 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         self.query('UPDATE accounts SET clanid=?,clanrank=30,clanjoindate=NOW() WHERE acctid=?', [clan, member])
         self.query('INSERT INTO commentary (section,author,comment,postdate) VALUES (?,?,?,NOW())', [f'clan-{clan}', member, f'Hello {MARKER}'])
         comment = int(self.query('SELECT commentid FROM commentary WHERE comment=?', [f'Hello {MARKER}'])[0]['commentid'])
-        browser, page = self.staff_page(['moderate.php', f'moderate.php?area=clan-{clan}'])
+        browser, page = self.staff_page(['moderate.php'])
+        self.assertIn(f'<option value="clan-{clan}">' + html.escape(f'<QMOD> {name}') + '</option>', page)
+        path, status, page = self.submit(browser, page, lambda a: a == 'moderate.php', {'area': f'clan-{clan}'})
+        self.assertEqual((f'moderate.php?area=clan-{clan}', 200), (path, status))
         self.assertNotIn('<b>Bold</b>', page)
-        self.assertIn(f'(Clan hall: {name})', text(page))
-        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), extra=[(f'comment[{comment}]', 'on')])
-        self.assertEqual(200, status)
+        self.assertIn(f'Hello {MARKER}', text(page))
+        self.assertNotIn('rz-comment-section', page)
+        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), extra=[(f'comment[{comment}]', '1')])
+        self.assertEqual((f'moderate.php?area=clan-{clan}', 200), (path, status))
+        self.assertIn('1 line is deleted.', text(page))
         self.assertEqual(0, self.count('SELECT COUNT(*) AS n FROM commentary WHERE commentid=?', [comment]))
         path, status, page = self.press(browser, page, 'moderate.php?op=audit')
         self.assertEqual(200, status)
         self.assertNotIn('<b>Bold</b>', page)
-        self.assertIn(f'(Clan hall: {name})', text(page))
+        self.assertIn(f'Clan hall: {name}. Deleted by ', text(page))
         self.query('UPDATE accounts SET clanid=0,clanrank=0 WHERE acctid=?', [member])
         self.query('DELETE FROM clans WHERE clanid=?', [clan])
         # The audit again, by its links (an address typed on the page itself would only replay the page kept).
         path, status, page = self.press(browser, page, 'moderate.php')
         path, status, page = self.press(browser, page, 'moderate.php?op=audit')
         self.assertEqual(200, status)
-        self.assertIn(f'(Clan hall of a clan that no longer exists (clan {clan}))', text(page))
-        self.assertNotIn(f'(clan-{clan})', text(page))
+        self.assertIn(f'Clan hall of a clan that no longer exists (clan {clan}). Deleted by ', text(page))
+        self.assertNotIn(f'clan-{clan}', text(page))
 
     # TESTS 5: the order and view are controls on the page -----------------------------------------------------------
 

@@ -550,10 +550,6 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-fields dt { color: var(--muted); font-weight: var(--weight-ui-bold); }
 .rz-fields dd { margin: 0; overflow-wrap: anywhere; }
 .rz-empty { color: var(--muted); }
-/* Bios (bios.php): each bio a line with its Block or Unblock button. */
-.rz-bios { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
-.rz-bios > li { overflow-wrap: anywhere; }
-.rz-bios form.rz-inline { margin-right: 8px; }
 /* A refused staff form (the ban form's blank reason): the line says so in words; the field is marked with a --damage border. */
 .rz-form-refused { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--damage); border-radius: var(--radius-control); color: var(--text); }
 .rz-content input.rz-input-refused { border-color: var(--damage); }
@@ -1413,13 +1409,6 @@ a.hotmotd { color: var(--accent); }
 .rz-comment-since::before, .rz-comment-since::after { content: ""; flex: 1 1 0; height: 1px; background: var(--accent); opacity: .5; }
 .rz-comment form.rz-inline { flex: 0 0 auto; margin: 0; }
 .rz-comment form.rz-inline .button { margin: 0; }
-/* A moderated comment's checkbox and Ban link (maintenance task 15: no brackets around them). */
-.rz-comment-mod { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; vertical-align: middle; }
-.rz-comment-mod > a.rz-comment-ban {
-  display: inline-flex; align-items: center; padding: 0 8px; min-height: 28px; border: 1px solid var(--input-border);
-  border-radius: var(--radius-control); color: var(--text); text-decoration: none; font-family: var(--font-ui); font-size: var(--size-small);
-}
-.rz-comment-mod > a.rz-comment-ban:hover { border-color: var(--accent); }
 .rz-pager { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .rz-pager .button { margin: 0; }
 .rz-pager .rz-pager-off, .rz-pager .rz-pager-off:hover { color: var(--muted); border-color: var(--border); cursor: default; }
@@ -2481,9 +2470,12 @@ a.hotmotd { color: var(--accent); }
 #rz-clan-why { scroll-margin-top: 112px; }
 /* A refused text opens with its box and label over its reason still in view. */
 .rz-content .rz-clanwords #rz-clan-why { scroll-margin-top: 184px; }
-/* The moderator's form keeps its fields and its link; they fit a phone, and the link is a thumb high. */
-.rz-content:has(> .rz-clan-mark) #hidearea input { max-width: 100%; box-sizing: border-box; white-space: normal; }
-.rz-content:has(> .rz-clan-mark) > a[data-rz-reveal] { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+/* The moderator's part of a clan's page: a line that opens on the two names and what can be done (maintenance task 76). */
+.rz-clanedit { margin: 20px 0 0; }
+.rz-clanedit form { display: grid; gap: 12px; max-width: 420px; margin: 0; padding: 4px 0 20px; }
+.rz-clanedit .rz-field > input { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; }
+.rz-clanedit-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.rz-content .rz-clanedit-acts .button { min-height: 48px; margin: 0; }
 .rz-manage { display: contents; }
 .rz-content .rz-manage > summary { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); margin: 0 0 0 auto; list-style: none; cursor: pointer; }
 .rz-manage > summary::-webkit-details-marker { display: none; }
@@ -2789,12 +2781,12 @@ a.hotmotd { color: var(--accent); }
     Phase 6 task 19 (N3, N8 site-wide; docs/UI-DESIGN-SPEC.md, "Tap targets"): every other target the tap-target crawl
     found under 44 x 44 at 390 (tests/browser/tap_targets.py), by selector, so no page's markup changes: a link alone in
     a table cell (every editor's Edit links, the Module Manager's actions, the Warriors list, the petition list's View),
-    a comment's speaker and its Ban link, the moderation pages' area links, the MoTD's Add, Add Poll Item and Return
+    a comment's speaker, the MoTD's Add, Add Poll Item and Return
     links, the FAQ's contents and Return to Contents links (not the petition form's sentence), and the petition's
-    write-a-mail icon. The mail list's subjects and the moderation checkbox's label are below. Running text stays as it
+    write-a-mail icon. The mail list's subjects are below. Running text stays as it
     is (the exemptions in the spec).
   */
-  .rz-content td > a, .rz-content li.rz-comment > a, .rz-content a[href^="moderate.php?area="],
+  .rz-content td > a, .rz-content li.rz-comment > a,
   .rz-content a[href^="motd.php"], .rz-content a[data-rz-append],
   .rz-content a[href^="petition.php?op="]:not(form a), .rz-content a[href^="mail.php?op=write"]:has(> img) {
     display: inline-flex; align-items: center; justify-content: center;
@@ -2804,27 +2796,6 @@ a.hotmotd { color: var(--accent); }
   .rz-content a[href^="petition.php?op="]:not(form a) { max-width: calc(100% - 1em); }
   /* Mail (Maintenance task 70): its first button is the page's width, as every page's is. */
   .rz-content .rz-mailbar .button { width: 100%; }
-  /*
-    The moderation pages' "Select this comment" label (task 19): read by screen readers only on the desktop, it shows on
-    a phone beside its checkbox, a 44 px tall tap target.
-  */
-  .rz-content li.rz-comment > input[type="checkbox"] + label.rz-sr {
-    position: static; width: auto; height: auto; margin: 0 4px 0 0; overflow: visible; clip: auto; white-space: normal;
-    display: inline-flex; align-items: center; min-height: var(--touch-target); vertical-align: middle;
-  }
-  /*
-    Maintenance task 15: a moderated comment's checkbox, its label and its Ban link sit in one span (no brackets), so
-    the two rules above reach them there too.
-  */
-  .rz-content .rz-comment-mod > a.rz-comment-ban { min-width: var(--touch-target); min-height: var(--touch-target); justify-content: center; }
-  .rz-content .rz-comment-mod > input[type="checkbox"] + label.rz-sr {
-    position: static; width: auto; height: auto; margin: 0 4px 0 0; overflow: visible; clip: auto; white-space: normal;
-    display: inline-flex; align-items: center; min-height: var(--touch-target); vertical-align: middle;
-  }
-  /* Placed, as the name's target below is (maintenance task 55), so that a tap on the controls is theirs where a narrow row has both. */
-  .rz-content .rz-comment-mod { position: relative; flex-wrap: wrap; }
-  /* Maintenance task 55: "Delete checked and ban (3 days)" is wider than the card on a phone 320 wide; its words wrap there. */
-  .rz-content input[name="delnban"] { max-width: 100%; height: auto; white-space: normal; }
   /*
     Maintenance task 36: a comment's speaker, in its row's head line, is a tap target as it was at the line's start; since
     task 55 it reaches from the top of its row to 13px under its line, on top of the words there, so the row is no taller

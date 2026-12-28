@@ -570,8 +570,8 @@ Since maintenance task 55 a page may put its talk first, and a comment's row has
   the comment's date from the `<time>` element's `datetime`, never from its text.
 - **The `gardens` and `rock` hooks** run after the talk now: what they print stands under the page's story, the last thing on
   the page. Until this task they ran before the talk.
-- **`recentcomments`** keeps its meaning, the time a new day gives it, for your module and for the staff's list of bios. The talk
-  no longer reads it.
+- **`recentcomments`** keeps its meaning, the time a new day gives it, for your module. The talk no longer reads it, nor does the
+  staff's list of bios since maintenance task 76.
 
 ```php
 require_once "lib/commentary.php";
@@ -858,7 +858,8 @@ hook that fires (above):
 - The `delete_character` hook: when an account is deleted, by staff in Accounts, by the player or by expiry, inside
   the deletion's transaction; set `dodel` to false to stop it, and nothing is deleted.
 - The `specialtynames` hook and the `clanranks` hook: Accounts' edit form, for the names it shows.
-- The `moderate` hook: Moderation's list of places, to add a module's own comment sections.
+- The `moderate` hook: Moderation's list of places, to add a module's own comment sections. They stand under "Modules" in its choice
+  "Where", and the page shows no section that isn't in the choice (maintenance task 76).
 - The `moderatepages` hook (maintenance task 41): a staff page of the module's own for moderation, with how many reports
   wait on it. Add one entry under your module's own name:
 
@@ -876,10 +877,10 @@ hook that fires (above):
   `link` and `audit` count only as that module's own `runmodule.php?module=mymodule` address: a page with another link is
   left out, and another audit address is dropped. `audit` may be left out; `open` is a whole number. The game calls the
   hook once a page, through `resurrection_moderate_pages()`, and drops what it prints or adds to the navigation; a hook
-  that throws is logged and offers nothing. The page shows under Modules in Moderation's own links and its audit beside
-  Audit Moderation (for staff with the Moderation audit flag); the staff navigation's Moderation entry reads "Moderation,
+  that throws is logged and offers nothing. The page is a row on Moderation and its audit one of the choices under "Show" on the
+  Moderation Record (for staff with the Moderation audit flag); the staff navigation's Moderation entry reads "Moderation,
   3 reported", the total of every module's `open`; the module's page marks Moderation there and its audit Moderation
-  audit; and Staff Home counts it under Waiting for You. The hook only offers the addresses: the page itself checks the flag
+  Record; and Staff Home counts it under Waiting for You. The hook only offers the addresses: the page itself checks the flag
   on every request, a form's POST included, and calls `superusernav()` for the staff shell
   (`modules/criersboard.php` is the example):
 
@@ -920,8 +921,6 @@ modules included, for each of these.
 | Open a link as a popup window | `data-rz-popup` | `resurrection_popup_attributes()` |
 | Give a field the focus when the page loads | `data-rz-focus` | `resurrection_focus_marker()` |
 | Send a form when its select changes | `data-rz-autosubmit` | |
-| Copy a field's value to another field | `data-rz-copy-to` | |
-| Show a hidden part when a link is clicked | `data-rz-reveal`, `data-rz-reveal-area` | |
 
 `assets/ui/behaviors.js` documents the others at its top. Every behavior is an enhancement: the page must still work
 without it.

@@ -1,5 +1,5 @@
 /*
-  The staff's pages (maintenance tasks 74 and 75, as Jim approved them on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Staff screens:
+  The staff's pages (maintenance tasks 74 to 76, as Jim approved them on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Staff screens:
   the parts"). Only a page in the staff shell links this file, after resurrection.css (lib/staff_shell.php); a player's page never
   loads it. Every color and size is a token (tokens.css) or the drawings'. The parts are lib/staff_parts.php's.
 */
@@ -11,6 +11,7 @@
 .rz-shead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 28px 0 4px; }
 .rz-shead:first-child { margin-top: 0; }
 .rz-content .rz-shead > h2 { min-width: 0; margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.rz-shead > span { font-family: var(--font-ui); font-size: 15px; }
 .rz-shead > a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); font-family: var(--font-ui); font-size: 15px; }
 /* A quiet line under a part. */
 .rz-snote { margin: 8px 0 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
@@ -38,6 +39,16 @@
 .rz-smore > div > a, .rz-smore > div > form > button { width: 100%; }
 .rz-smore > div > a { display: inline-flex; align-items: center; min-height: var(--touch-target); box-sizing: border-box; padding: 0 12px; }
 .rz-smore > div > form { margin: 0; }
+/* A button that opens on something to fill in first: open, the row's buttons go under its words, as wide as they are. */
+.rz-sopens > summary { list-style: none; cursor: pointer; }
+.rz-sopens > summary::-webkit-details-marker { display: none; }
+.rz-srow:has(.rz-sopens[open]) { flex-wrap: wrap; }
+.rz-srow:has(.rz-sopens[open]) > .rz-srow-text { flex: 1 1 160px; }
+.rz-srow-acts:has(.rz-sopens[open]) { flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.rz-sopens > div { padding: 12px 0 8px; }
+.rz-sopens form { display: grid; gap: 8px; justify-items: start; max-width: 560px; margin: 0; }
+.rz-sopens form > label { color: var(--muted); font-size: 15px; }
+.rz-content .rz-sopens form > input { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; }
 
 /* A find: a box, a choice, a button, and a line that opens under them. */
 .rz-sfind { margin: 0 0 12px; font-family: var(--font-ui); }
@@ -102,6 +113,7 @@ input[type="date"] {
 
 /* A way out named for a player leaves the title its room. */
 .rz-staff .rz-main-way { grid-template-columns: minmax(0, 1fr) fit-content(45%); }
+.rz-wayout[href^="moderate.php"] .rz-wayout-label { overflow-wrap: break-word; }
 
 /* A row with a picture, and one that is the way in: its words are the link, whole. */
 .rz-srow > img, .rz-srow > .rz-who-none { flex: none; width: 40px; height: 48px; box-sizing: border-box; object-fit: contain; }
@@ -155,6 +167,35 @@ ul.rz-stored-value { padding-left: 20px; }
 .rz-content .rz-ssave .button { min-width: 160px; min-height: 48px; margin: 0; font-size: 17px; }
 html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
 
+/* Two buttons on the bar, the second outlined; on a phone they share its width. */
+.rz-ssave-two { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/*
+  The moderator's rows (lib/moderation_list.php): the talk's own row, all of it the label of its box. The box and the portrait
+  stand at its start, "Ban" at the end of its first line, and the words get the width.
+*/
+.rz-mrows { margin: 0 0 16px; }
+.rz-sfind + form > .rz-mrows { border-top: 1px solid var(--border); }
+.rz-mrow { position: relative; display: block; padding: 0; }
+.rz-mrow > label { display: block; box-sizing: border-box; min-height: 68px; padding: 12px 8px 12px 90px; cursor: pointer; }
+.rz-mrow:has(:checked) { background: var(--raised); }
+.rz-mrow .rz-comment-portrait { position: absolute; top: 12px; left: 42px; }
+.rz-mrow input[type="checkbox"] { position: absolute; top: 22px; left: 8px; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.rz-mrow .rz-comment-head { color: var(--muted); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.rz-mrow .rz-comment-head .rz-comment-time { margin: 0; }
+.rz-mrow :is(.rz-comment-time, .rz-comment-section) { font-size: 15px; }
+.rz-mrow .rz-comment-text { font-size: 17px; }
+.rz-mrow.rz-comment-own .rz-comment-name { color: var(--accent); }
+.rz-mrow:has(.rz-comment-ban) .rz-comment-head { min-height: 32px; padding-right: 60px; }
+.rz-content .rz-mrow .rz-comment-ban {
+  position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: var(--touch-target); min-height: 32px;
+  padding: 0 8px; border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); font-family: var(--font-ui); font-size: 15px; text-decoration: none;
+}
+.rz-content .rz-mrow .rz-comment-ban:hover { border-color: var(--accent); }
+.rz-mrow-broken > .rz-comment-body { padding: 12px 8px 12px 90px; }
+.rz-mreason { max-width: 640px; margin: 0 0 8px; font-family: var(--font-ui); }
+.rz-content .rz-mreason > input { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; }
+
 /* The repair: an asking card for each broken value, with what is stored. */
 .rz-snote + .rz-srepair, .rz-srepair + .rz-snote { margin-top: 16px; }
 .rz-srepair > .rz-hint { margin: 0 0 12px; }
@@ -170,6 +211,18 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
   /* A row with more than one button has them under its words. */
   .rz-srow:has(.rz-smore) { padding: 12px 0; }
   .rz-srow:has(.rz-smore) > .rz-srow-text { flex: 1 1 100%; }
+  /* With a picture, the words stay beside it and more than one button goes under them. */
+  .rz-srow:has(> :is(img, .rz-who-none)):has(.rz-smore, .rz-srow-acts > form + form) > .rz-srow-text { flex: 1 1 160px; }
+  .rz-srow:not(.rz-srow-in):has(> :is(img, .rz-who-none)):has(.rz-smore, .rz-srow-acts > form + form) > .rz-srow-acts { flex: 1 1 100%; flex-wrap: wrap; margin-left: 52px; }
+  /* The staff's own choice of place, on a line of its own under its name. */
+  .rz-talkform > label[for="commentary-section"] { flex: 1 1 100%; }
+  .rz-talkform > #commentary-section { flex: 1 1 0; min-width: 0; margin: 0; }
+  .rz-content .rz-ssave-two .button { flex: 1 1 0; min-width: 0; padding: 0 12px; }
+  .rz-content .rz-ssave > [data-rz-ticked]:only-child { width: 100%; }
+  /* What opens in a row has the row's width; "More" goes under it. */
+  .rz-srow-acts:has(.rz-sopens[open]) { grid-template-columns: minmax(0, 1fr); }
+  .rz-srow-acts:has(.rz-sopens[open]) > .rz-smore { justify-self: end; }
+  .rz-content .rz-mrow .rz-comment-ban { top: 4px; right: 0; min-height: var(--touch-target); }
   .rz-sfind-row:has(.rz-sfind-box) { flex-wrap: wrap; }
   .rz-content .rz-sfind .rz-sfind-box { flex: 1 1 100%; }
   .rz-content .rz-sfind .rz-sfind-choice { flex: 1 1 0; }
@@ -188,4 +241,10 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
   .rz-sfolds > .rz-fold > summary::after { grid-column: 2; grid-row: 1 / span 2; }
   .rz-sfield { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .rz-srefused > a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+}
+
+@media (max-width: 360px) {
+  /* "Moderation" stands whole beside the board's title at 320 wide. */
+  .rz-wayout[href^="moderate.php"] { padding: 0 8px 0 2px; }
+  .rz-srow:not(.rz-srow-in):has(> :is(img, .rz-who-none)):has(.rz-smore, .rz-srow-acts > form + form) > .rz-srow-acts { margin-left: 0; }
 }

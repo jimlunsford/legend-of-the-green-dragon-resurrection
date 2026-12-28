@@ -6,6 +6,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		$detail = \Resurrection\Http\Input::integer($_GET, 'detail', 0, 1);
 	} catch (InvalidArgumentException $error) { resurrection_clan_failure($error); }
 	$moderator = ($session['user']['superuser'] & SU_EDIT_COMMENTS) == SU_EDIT_COMMENTS;
+	$namerefused = false;
 	$row1 = resurrection_clan_text_row($detail);
 	if ($row1 === null) resurrection_clan_refuse(404, 'No such clan.', ['Return to the clan list', 'clan.php?op=list']);
 	// One clan's page (maintenance task 68): its name for a title, the clans beside it, and the moderator's form under it.
@@ -33,6 +34,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		$changed = $rename && ($clanname !== (string)$row1['clanname'] || $clanshort !== (string)$row1['clanshort']);
 		$rule = $changed ? resurrection_clan_name_rule($clanname, $clanshort) : null;
 		if ($rule !== null){
+			$namerefused = true;
 			output_notl($e[$rule], $registrar);
 			output_notl("`n");
 		}else{
@@ -76,6 +78,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 			} catch (Throwable $error) { resurrection_clan_failure($error); }
 			invalidatedatacache("clandata-$detail");
 			if (isset($result['error'])){
+				$namerefused = true;
 				output_notl($e[$result['error']], $registrar, $result['error'] === 3 ? $clanname : $clanshort);
 				output_notl("`n");
 			}else{
@@ -128,35 +131,18 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 	foreach ($asking as $row) $html .= $person($row, true);
 	if ($html !== '') rawoutput('<ul class="rz-people rz-people-one">' . $html . '</ul>');
 	if ($moderator){
+		// Maintenance task 76, approved by Jim on 2026-12-22: a line that opens with no script, open by itself after a name that was
+		// refused (until then a link that a script made show the form).
 		$url = "clan.php?detail=$detail";
-		rawoutput("<div id='hidearea' data-rz-reveal-area>");
-		rawoutput("<form action='$url' method='POST'>".resurrection_action_fields('clan-detail', resurrection_clan_text_context($row1, $session['user'])));
 		addnav("",$url);
-		output("Superuser / Moderator renaming:`n");
-		resurrection_label_open('clan-rename-clanname');
-		output("Long Name: ");
-		resurrection_label_close();
-		rawoutput("<input name='clanname'".resurrection_control_id('clan-rename-clanname')." value=\"".resurrection_clan_attribute($row1['clanname'])."\" maxlength=50 size=50>");
-		resurrection_label_open('clan-rename-clanshort');
-		output("`nShort Name: ");
-		resurrection_label_close();
-		rawoutput("<input name='clanshort'".resurrection_control_id('clan-rename-clanshort')." value=\"".resurrection_clan_attribute($row1['clanshort'])."\" maxlength=5 size=5>");
-		output_notl("`n");
-		$save = resurrection_clan_attribute(translate_inline("Save"));
-		rawoutput("<input type='submit' class='button' value=\"$save\">");
-		$snu = resurrection_clan_attribute(translate_inline("Save & UNblock public description"));
-		$snb = resurrection_clan_attribute(translate_inline("Save & Block public description"));
-		if ((int)$row1['descauthor']===RESURRECTION_CLAN_DESC_BLOCKED)
-			rawoutput("<input type='submit' name='unblock' value=\"$snu\" class='button'>");
-		else
-			rawoutput("<input type='submit' name='block' value=\"$snb\" class='button'>");
-		rawoutput("</form>");
-		rawoutput("</div>");
-		// The form starts hidden and the link shows it (assets/ui/behaviors.js: data-rz-reveal-area on the form's div;
-		// 1.1.2 used an inline script and onClick).
-		$e = translate_inline("Edit Clan Info");
-		rawoutput("<a href='#' data-rz-reveal='hidearea'>$e</a>",true);
-		output_notl("`n");
+		$say = static fn (string $text): string => resurrection_plain_text(translate_inline($text));
+		$blocked = (int)$row1['descauthor'] === RESURRECTION_CLAN_DESC_BLOCKED;
+		rawoutput('<div class="rz-folds rz-clanedit"><details class="rz-fold"' . ($namerefused ? ' open' : '') . '><summary><b>' . $say('Edit Clan Info') . '</b></summary>'
+			. "<form action='$url' method='POST'>" . resurrection_action_fields('clan-detail', resurrection_clan_text_context($row1, $session['user']))
+			. '<div class="rz-field"><label for="clan-rename-clanname">' . $say('Clan Name') . '</label><input type="text" name="clanname" id="clan-rename-clanname" value="' . resurrection_clan_attribute($row1['clanname']) . '" maxlength="50"></div>'
+			. '<div class="rz-field"><label for="clan-rename-clanshort">' . $say('Short Name') . '</label><input type="text" name="clanshort" id="clan-rename-clanshort" value="' . resurrection_clan_attribute($row1['clanshort']) . '" maxlength="5"></div>'
+			. '<div class="rz-clanedit-acts"><button type="submit" class="' . resurrection_button_class(true) . '">' . $say('Save') . '</button>'
+			. '<button type="submit" class="button" name="' . ($blocked ? 'unblock' : 'block') . '" value="1">' . $say($blocked ? 'Unblock It' : 'Block the Description') . '</button></div></form></details></div>');
 	}
 
 ?>

@@ -376,7 +376,7 @@ Sign in as the administrator and open Settings (`configuration.php`). Every staf
 column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff Home (`superuser.php`,
 1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor points, Bios, Message of the day),
 World (the content editors, Nasty words and the modules' editors), Game (Settings, Modules, Web maintenance, Account
-mail, Untranslated texts) and Records (Game Log, Numbers, Referring Sites, Moderation audit), each only for staff
+mail, Untranslated texts) and Records (Game Log, Numbers, Referring Sites, Moderation Record), each only for staff
 whose flags allow it; and last Back to the game. An account's flags are on its page in Accounts, under Staff Powers, each
 named by what it opens (since 1.1.0: the Settings flag is 1.1.2's Edit Game Configurations, the Accounts flag its Edit
 Users, the Moderation flag its Moderate Comments; the full list, with the flags that open nothing and are not offered,
@@ -1137,7 +1137,7 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Players | Bans (`user.php?op=removeban`) | the same | Entering a ban: a debug log line with the address or ID, the end and the reason. Lifting a ban: nothing |
 | Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's discussion are kept with it; a status change writes no log line |
 | Players | Moderation (`moderate.php`) | Moderation and bios and nasty words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well |
-| Players | The Crier's Board's reports (`runmodule.php?module=criersboard&op=staff`), linked under Modules on Moderation, while the board is on | the same | A removal: a row in the board's audit, with the text, the reason and who did it. Remove and Keep: a debug log line |
+| Players | Crier's Board Reports (`runmodule.php?module=criersboard&op=staff`), a row on Moderation, while the board is on | the same | Take It Down: a row in the board's record, with the text, the reason and who did it. Take It Down and Keep It: a debug log line |
 | Players | Contributor points (`donators.php`) | Contributor points | A debug log line for each grant, with its reason |
 | Players | Bios (`bios.php`) | Moderation and bios and nasty words; delete any comment | Nothing |
 | Players | Message of the day (`motd.php`) | Message of the day | The item itself, with its author and date |
@@ -1153,14 +1153,14 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Game | Account mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
 | Game | Untranslated texts (`untranslated.php`) | Translation tool and untranslated texts (T links while turned on) | Each translation keeps its author |
 | Records | Game Log (`gamelog.php`), Numbers (`stats.php`), Referring Sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
-| Records | Moderation audit (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Restoring a comment takes it out of the audit |
-| Records | The Crier's Board's audit (`runmodule.php?module=criersboard&op=staffaudit`), linked beside Audit Moderation on Moderation, while the board is on | the same | Restoring a line: who and when, in its audit row, which stays, and a debug log line |
+| Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record |
+| Records | Crier's Board Record (`runmodule.php?module=criersboard&op=staffaudit`), under Show on the Moderation Record, while the board is on | the same | Putting a line back: who and when, in its row, which stays, and a debug log line |
 
 **The Crier's Board's reports.** If you turn the board on, someone has to read what players report. A report hides
 nothing by itself: the line stays up until staff decide. The staff navigation says how many wait ("Moderation, 3
-reported"), and Staff Home counts them under Waiting for You. On the board's page, Remove takes the line down with a
-reason you type (its author sees only that staff removed it) and Keep closes its reports and leaves it up. A removal can
-be set back from the board's audit. A player holds at most 20 open reports, so unread ones stop further ones.
+reported"), and Staff Home counts them under Waiting for You. On the board's page, Take It Down takes the line down with a
+reason you type (its author sees only that staff removed it) and Keep It, under More, closes its reports and leaves it up. What
+was taken down can be put back from the board's record. A player holds at most 20 open reports, so unread ones stop further ones.
 
 A staff action that cannot be undone asks first, on a page from the server: the first press changes nothing and shows
 a question that names what it acts on and says what is lost, with the button that does it and Cancel. It asks the
@@ -1171,10 +1171,10 @@ unstuck, letting them in without confirming), Lift ban, Block on
 a bio or a clan's description, Close and Clean up in the bounty editor, a new web maintenance address and Turn off,
 and, as before, Modules' Deactivate and Uninstall, sorting the referring addresses again, the title reset and the settings marked Asks first.
 What can be set back asks nothing: a petition's Close (set its status again), deleting comments in Moderation, with
-or without a ban (restore them from the Moderation audit; lift the ban), entering a ban, Unblock, and turning web
-maintenance on. On the moderation pages a clan hall's comments are named by the clan ("Clan hall: " and its name).
-The overview leaves the clan halls' and the petitions' comments out, and says so: each clan hall has its own page, and
-a petition's comments are on the petition.
+or without a ban (put them back from the Moderation Record; lift the ban), entering a ban, Unblock, and turning web
+maintenance on. In Moderation and its record a clan hall's comments are named by the clan ("Clan hall: " and its name).
+Every Place leaves the clan halls' and the petitions' comments out, and says so: each clan hall is one of the places
+under Where, for the staff who moderate it, and a petition's comments are on the petition.
 
 A player's own actions that cannot be undone ask the same way: deleting their character in Preferences (while
 **Players may delete their own character** is on; the question says what goes and what stays, and a line under it opens what is

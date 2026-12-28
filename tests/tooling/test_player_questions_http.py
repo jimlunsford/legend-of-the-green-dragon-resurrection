@@ -364,10 +364,10 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
         listed = re.findall(r"name='comment\[([0-9]+)\]'", page)
         self.assertEqual(sorted(newest), sorted(listed))
         self.assertNotIn('Hall 0 ' + MARKER, text(page))
-        self.assertIn("Clan hall comments are not in this list: each clan hall has its own page (Clan Halls, in this page's navigation, for staff "
-                      "who moderate them). Petition comments are on each petition.", text(page))
-        path, status, hall = self.press(browser, page, f'moderate.php?area=clan-{clan}')
-        self.assertEqual(200, status)
+        self.assertIn("The clan halls' talk isn't in this list: each hall is under Where, for the staff who moderate it. A petition's talk is on the petition.", text(page))
+        # The hall is one of the places under Where (a link in the page's navigation until maintenance task 76), and choosing it is a POST.
+        path, status, hall = self.submit(browser, page, lambda action: action == 'moderate.php', {'area': f'clan-{clan}'})
+        self.assertEqual((f'moderate.php?area=clan-{clan}', 200), (path, status))
         self.assertEqual(10, len(re.findall(r"name='comment\[([0-9]+)\]'", hall)))
 
     def test_untranslated_texts_reads_the_default_language_for_an_account_without_one(self):

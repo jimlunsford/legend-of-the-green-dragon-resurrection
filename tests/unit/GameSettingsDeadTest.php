@@ -26,7 +26,7 @@ final class GameSettingsDeadTest extends TestCase
         'betaperplayer' => [
             'common.php' => 'getsetting("betaperplayer", 1)',
             'village.php' => 'getsetting("betaperplayer", 1) == 1 && @file_exists("pavilion.php")',
-            'moderate.php' => 'getsetting("betaperplayer", 1) == 1 && @file_exists("pavilion.php")',
+            // moderate.php's list of places is this one since maintenance task 76.
             'lib/commentary.php' => 'getsetting("betaperplayer", 1) == 1 && @file_exists("pavilion.php")',
         ],
         // Maintenance task 11: off the form, because the game is UTF-8 throughout; a missing row would read as 1.1.2's

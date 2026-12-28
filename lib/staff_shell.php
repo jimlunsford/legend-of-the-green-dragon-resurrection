@@ -75,7 +75,7 @@ const RESURRECTION_STAFF_ENTRIES = [
     'gamelog' => ['Records', 'Game Log', 'gamelog.php', SU_EDIT_CONFIG],
     'stats' => ['Records', 'Numbers', 'stats.php', SU_EDIT_CONFIG],
     'referers' => ['Records', 'Referring Sites', 'referers.php', SU_EDIT_CONFIG],
-    'audit' => ['Records', 'Moderation audit', 'moderate.php?op=audit', SU_AUDIT_MODERATION],
+    'audit' => ['Records', 'Moderation Record', 'moderate.php?op=audit', SU_AUDIT_MODERATION],
     'back' => ['', 'Back to the game', 'village.php', 0],
 ];
 
@@ -367,7 +367,7 @@ function resurrection_staff_shell_label(string $text, string $schema = 'nav'): s
 /**
  * The entry the current page belongs to: every staff page and op maps to exactly one (docs/history/maintenance/MAINT13-20261202.md, the
  * map). A module page is its module link's entry ("module:N"), or, for a page the moderatepages hook offers, Moderation,
- * and for its audit Moderation audit (maintenance task 41); '' when none matches.
+ * and for its record Moderation Record (maintenance task 41); '' when none matches.
  *
  * @param array<string, mixed> $get
  */

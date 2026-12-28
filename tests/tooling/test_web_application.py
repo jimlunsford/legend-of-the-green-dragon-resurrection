@@ -7553,6 +7553,10 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             act=lambda op,who=target:f'bios.php?op={op}&userid={who}'
             def form(op,who=target):
                 status,body=request('bios.php');self.assertEqual(200,status,body[:1500]);return self._security_fields(body,act(op,who))
+            def done(answered,line):
+                # Maintenance task 76: a press is answered by the bios again, by a 303, with one line on what was done.
+                self.assertEqual(303,answered[0],answered[1][:1500]);status,body=request('bios.php');self.assertEqual(200,status,body[:1500])
+                self.assertIn(line,html.unescape(re.sub(r'<[^>]+>','',body)));return body
             anonymous=self._security_client(login=None)
             for url,data in [('bios.php',None),(act('block'),{'x':'1'})]: self.assertIn(anonymous(url,data)[0],[302,303,403])
             # Every bit except SU_EDIT_COMMENTS is insufficient.
@@ -7560,15 +7564,15 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 login(role)
                 for url,data in [('bios.php',None),(act('block'),None),(act('block'),{'x':'1'})]: self.assertEqual(403,request(url,data)[0],(role,url))
             login(16);before=state()
-            # Maintenance task 46: the new mark beside a bio newer than the viewer's last look, and none beside an older one.
-            mark="<img src='assets/icons/new.svg?v="+hashlib.sha256((ROOT/'assets/icons/new.svg').read_bytes()).hexdigest()[:12]+"' width='16' height='16' alt='New'> "
+            # Maintenance task 46: a mark beside a bio newer than the viewer's last look, and none beside an older one. The word "New"
+            # in the staff's row since maintenance task 76, by the time the talk goes by (the last page before this sign-in, which the
+            # sign-in puts in the session), not by recentcomments, which stays what it was in both.
             for seen,shown in [('2026-01-01 00:00:00',True),('2026-01-03 00:00:00',False)]:
-                q('UPDATE accounts SET recentcomments=? WHERE acctid=?',[seen,player])
+                q("UPDATE accounts SET laston=?,recentcomments=? WHERE acctid=?",[seen,'2026-01-02 12:00:00' if shown else '2026-01-01 00:00:00',player]);login(16)
                 status,body=request('bios.php');self.assertEqual(200,status,body[:1500])
-                row=next(part for part in (p.split('</li>')[0] for p in body.split('<li>')[1:]) if f"userid={target}'" in part).lstrip()
-                self.assertEqual(shown,row.startswith(mark),(seen,row[:400]))
-                self.assertEqual(shown,'assets/icons/new.svg' in row,(seen,row[:400]))
-                self.assertNotIn('new.gif',body)
+                row=next(part for part in (p.split('</li>')[0] for p in re.split(r'<li\b[^>]*>',body)[1:]) if f'userid={target}"' in part)
+                self.assertEqual(shown,re.search(r'>New<',row) is not None,(seen,row[:900]))
+                self.assertNotIn('new.gif',body);self.assertNotIn('assets/icons/new.svg',body)
             # GET only displays: the 1.1.2 block link changes nothing and mails no one.
             status,body=request('bios.php');self.assertEqual(200,status);self.assertNotIn('<img src=x>',body);self.assertNotIn('<b>bio</b>',body)
             self.assertNotRegex(body,r"href=['\"]bios\.php\?op=");self.assertEqual(before,state())
@@ -7584,18 +7588,19 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             self.assertEqual(409,request(act('block'),{**fields,'confirmed':'1'})[0]);self.assertEqual(before,state())
             # The answer: the 1.1.2 marker, sentinel and notice together. A replay neither rewrites nor mails again.
             fields=self._security_fields(body,act('block'))
-            status,body=request(act('block'),{**fields,'confirmed':'1'});self.assertEqual(200,status,body[:1500]);self.assertEqual((*blocked,1),state())
+            name=q('SELECT name FROM accounts WHERE acctid=?',[target])[0]['name'].removeprefix('`2')
+            done(request(act('block'),{**fields,'confirmed':'1'}),f"{name}'s bio is blocked. A letter tells them so.");self.assertEqual((*blocked,1),state())
             mail=q('SELECT msgfrom,subject,body FROM mail WHERE msgto=?',[target]);self.assertEqual('0',mail[0]['msgfrom'])
             self.assertIn('Your bio has been blocked',mail[0]['subject']);self.assertIn('you may do so with the petition link.',mail[0]['body'])
             self.assertEqual(409,request(act('block'),fields)[0]);self.assertEqual((*blocked,1),state())
             # A blocked bio is offered only Unblock; the block form is spent, and an unblock form issued before a change is stale.
-            status,body=request('bios.php');self._security_fields(body,act('unblock'));self.assertNotIn(html.escape(act('block'))+"'",body)
+            status,body=request('bios.php');self._security_fields(body,act('unblock'));self.assertNotIn(html.escape(act('block'))+'"',body);self.assertIn(html.escape(act('unblock'))+'"',body)
             fields=form('unblock');q("UPDATE accounts SET biotime='9999-12-31 23:59:58' WHERE acctid=?",[target])
             self.assertEqual(409,request(act('unblock'),fields)[0]);self.assertEqual(('`iBlocked for inappropriate usage`i','9999-12-31 23:59:58',1),state())
             q('UPDATE accounts SET biotime=? WHERE acctid=?',[blocked[1],target])
             # Unblock: 1.1.2 wrote the zero date, which strict SQL refuses on MySQL 8.4 and MariaDB 11.4; NULL now.
             fields=form('unblock');self.assertEqual(409,request(act('block'),fields)[0]);fields=form('unblock')
-            status,body=request(act('unblock'),fields);self.assertEqual(200,status,body[:1500]);self.assertEqual(('',None,2),state())
+            done(request(act('unblock'),fields),f'{name} can write a bio again. A letter tells them so.');self.assertEqual(('',None,2),state())
             self.assertIn('Your bio has been unblocked',q('SELECT subject FROM mail WHERE msgto=? ORDER BY messageid DESC LIMIT 1',[target])[0]['subject'])
             self.assertEqual(409,request(act('unblock'),fields)[0]);self.assertEqual(('',None,2),state())
             # A moderator's own bio: prefs.php honors the block, and after unblock (NULL biotime) the bio can be set again.
@@ -7607,9 +7612,9 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             # The page's own form for the words (maintenance task 73); where there is none, one with the session's token alone.
             def prefs(bio):
                 return request('prefs.php?op=save',{**(self._prefs_form(request('prefs.php')[1],'about') or {'csrf_token':csrf,'part':'about'}),'bio':bio})
-            fields=form('block',player);self.assertEqual(200,request(act('block',player),{**fields,'confirmed':'1'})[0]);self.assertEqual((*blocked,m+1),state(player))
+            fields=form('block',player);self.assertEqual(303,request(act('block',player),{**fields,'confirmed':'1'})[0]);self.assertEqual((*blocked,m+1),state(player))
             status,body=prefs('Changed');self.assertEqual(409,status);self.assertIn('You cannot modify your bio',body);self.assertEqual((*blocked,m+1),state(player))
-            fields=form('unblock',player);self.assertEqual(200,request(act('unblock',player),fields)[0]);self.assertEqual(('',None,m+2),state(player))
+            fields=form('unblock',player);self.assertEqual(303,request(act('unblock',player),fields)[0]);self.assertEqual(('',None,m+2),state(player))
             status,body=prefs('Fresh bio');self.assertEqual(303,status);after=state(player);self.assertEqual(('Fresh bio',m+2),(after[0],after[2]));self.assertIsNotNone(after[1])
         finally:
             q('DELETE FROM mail WHERE msgto=?',[player])
@@ -10096,8 +10101,12 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
             comments=[comment(ids[n][0],f'Ban fixture {n}') for n in ['Longer','Shorter','Permanent','Unbanned','Unbanned']]
             login(16|64);status,body=request('moderate.php');self.assertEqual(200,status,body[:2000])
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
-            data={'csrf_token':csrf,'delnban':'Delete Checked & Ban (3 days)','reason':'Fixture reason',**{f'comment[{c}]':'on' for c in comments}}
-            self.assertIn(request('moderate.php?op=commentdelete',data)[0],[302,303])
+            data={'csrf_token':csrf,'delnban':'1','reason':'Fixture reason',**{f'comment[{c}]':'1' for c in comments}}
+            self.assertEqual(303,request('moderate.php?op=commentdelete&area=&comscroll=0',data)[0])
+            # Maintenance task 76: who was banned and who was not, and why, in one line on the page after it.
+            names={n:q('SELECT name FROM accounts WHERE acctid=?',[ids[n][0]])[0]['name'].removeprefix('`2') for n in ids}
+            said=re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',request('moderate.php')[1])))
+            self.assertIn(f"5 lines are deleted. {names['Shorter']} and {names['Unbanned']} are banned for 3 days. {names['Longer']} and {names['Permanent']} aren't banned again: a ban as long or longer is there already.",said)
             loggedin=lambda name:q('SELECT loggedin FROM accounts WHERE acctid=?',[ids[name][0]])[0]['loggedin']
             self.assertEqual(longer,bans('a'*32));self.assertEqual('1',loggedin('Longer'))
             self.assertEqual(permanent,bans('c'*32));self.assertEqual('1',loggedin('Permanent'))
@@ -10109,7 +10118,7 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
             # Delete without ban: no ban, author stays logged in.
             q('UPDATE accounts SET loggedin=1 WHERE acctid=?',[ids['Unbanned'][0]]);extra=comment(ids['Unbanned'][0],'Ban fixture plain')
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',request('moderate.php')[1]).group(1)
-            self.assertIn(request('moderate.php?op=commentdelete',{'csrf_token':csrf,f'comment[{extra}]':'on'})[0],[302,303])
+            self.assertEqual(303,request('moderate.php?op=commentdelete&area=&comscroll=0',{'csrf_token':csrf,f'comment[{extra}]':'1'})[0])
             self.assertEqual(1,len(bans('d'*32)));self.assertEqual('1',loggedin('Unbanned'))
             # The audit: a founder's comment (rank 31) and a malformed snapshot list safely; the malformed one cannot be restored.
             founder={'commentid':str(extra+100),'section':'village','author':str(ids['Longer'][0]),'comment':'Founder fixture','postdate':'2026-10-22 10:00:00',
@@ -10118,13 +10127,17 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
                 q('INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (?,NOW(),?)',[player,value])
             bad=int(q('SELECT MAX(modid) AS m FROM moderatedcomments')[0]['m'])
             login(16|131072);status,body=request('moderate.php?op=audit');self.assertEqual(200,status,body[:2000])
-            self.assertIn('Founder fixture',body);self.assertIn('&lt;ABC',body);self.assertNotIn(f"name='mod[{bad}]'",body);self.assertIn(f"name='mod[{bad-1}]'",body)
+            self.assertIn('Founder fixture',body);self.assertIn("<span class='rz-comment-tag'>ABC</span>",body);self.assertNotIn(f"name='mod[{bad}]'",body);self.assertIn(f"name='mod[{bad-1}]'",body)
+            self.assertEqual(1,html.unescape(body).count("This line can't be read, so it can't be put back."))
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
-            self.assertEqual(400,request('moderate.php?op=audit&subop=undelete',{'csrf_token':csrf,f'mod[{bad}]':'1'})[0])
+            # It says so on the record (maintenance task 76; a bare 400 until then), and stays in it.
+            self.assertEqual(303,request('moderate.php?op=audit&subop=undelete',{'csrf_token':csrf,f'mod[{bad}]':'1'})[0])
+            self.assertIn("Nothing was put back. 1 can't be read, so it can't be put back.",html.unescape(re.sub(r'<[^>]+>','',request('moderate.php?op=audit')[1])))
             self.assertEqual(1,len(q('SELECT modid FROM moderatedcomments WHERE modid=?',[bad])))
             # A valid snapshot restores the comment.
             restore=int(q('SELECT MIN(modid) AS m FROM moderatedcomments WHERE modid>?',[audit])[0]['m'])
-            self.assertEqual(200,request('moderate.php?op=audit&subop=undelete',{'csrf_token':csrf,f'mod[{restore}]':'1'})[0])
+            self.assertEqual(303,request('moderate.php?op=audit&subop=undelete',{'csrf_token':csrf,f'mod[{restore}]':'1'})[0])
+            self.assertIn('1 line is back in its place.',html.unescape(re.sub(r'<[^>]+>','',request('moderate.php?op=audit')[1])))
             self.assertEqual(['Ban fixture Longer'],[r['comment'] for r in q('SELECT comment FROM commentary WHERE commentid=?',[comments[0]])])
         finally:
             q('UPDATE accounts SET superuser=? WHERE acctid=?',[original,player])
@@ -13079,10 +13092,16 @@ function MODULE_run() {
             # The bios, a moderator's page: an address it never links, allowed as a tampered link would be.
             self.query('UPDATE accounts SET superuser=16 WHERE acctid=?',[f['player']])
             self._security_allow(f['player'],'bios.php?op=block&userid=99999999999'); status,_,body=f['request']('bios.php?op=block&userid=99999999999')
-            # Maintenance task 13: the bios page is titled Bios, as its entry in the staff navigation (1.1.2: User Bios), the
-            # refusal and the page its way out leads to.
-            page=self._one_way_out(f,status,body,400,'Bios','Invalid bio request.','bios.php','Bios')
-            self.assertEqual(['Bios','Bios'],[html.unescape(re.search(r'<title>([^<]*)',shown).group(1)) for shown in (body,page)])
+            # Maintenance task 13: the bios page is titled Bios, as its entry in the staff navigation (1.1.2: User Bios). Its refusal is
+            # the staff's small page since maintenance task 76: in the staff's own frame, whose menu is its other links, with one way
+            # back in the page, to the bios.
+            shown=re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
+            self.assertEqual((400,'Not Now'),(status,html.unescape(re.search(r'<title>([^<]*)',body).group(1))))
+            self.assertIn("That isn't a bio this page can change. Nothing was changed.",shown)
+            for credit in self.REFUSAL_CREDITS: self.assertIn(credit,body)
+            ways=re.findall(r'<div class="rz-next"><a href="([^"]+)"[^>]*>([^<]*)</a></div>',body)
+            self.assertEqual([('bios.php','Back to Bios')],[(re.sub(r'[?&]c=[0-9a-z-]+$','',html.unescape(link)),name) for link,name in ways],body[-4000:])
+            _,page,_=f['get'](html.unescape(ways[0][0])); self.assertEqual('Bios',html.unescape(re.search(r'<title>([^<]*)',page).group(1)))
 
     def test_the_graveyard_haunting_and_ramius_refuse_with_the_way_back_for_the_dead_http(self):
         """Phase 6 task 27, no dead ends: the graveyard's torment, the Mausoleum's haunting and Ramius's resurrection
@@ -14162,7 +14181,7 @@ function MODULE_run() {
             q('UPDATE accounts SET dragonkills=3,bestdragonage=41 WHERE acctid=?',[target])
             # An empty motto and no links clears the profile, and its stamp.
             q('UPDATE accounts SET level=5 WHERE acctid=?',[player]); send({'motto':'','link1':''},200); self.assertEqual({},prefs())
-            # The staff's Profiles page. Every bit but SU_EDIT_COMMENTS is insufficient; GET only displays.
+            # The staff's Mottos and Links ("Profiles" until maintenance task 76). Every bit but SU_EDIT_COMMENTS is insufficient; GET only displays.
             q("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','motto',?,'Mine'),('gallery','link1',?,'https://example.net/m'),('gallery','profiletime',?,'2026-02-01 00:00:00')",[player,player,player])
             q("DELETE FROM module_userprefs WHERE modulename='gallery' AND userid=? AND setting IN ('motto','link1')",[target])
             q("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','link2',?,'https://example.org/t'),('gallery','motto',?,'Target motto')",[target,target])
@@ -14172,11 +14191,15 @@ function MODULE_run() {
                 login(role)
                 for url,data in [(list_url,None),(act('block'),None),(act('block'),{'x':'1'})]: self.assertEqual(403,request(url,data)[0],(role,url))
             login(16); body=page(list_url); shown=text(body)
-            self.assertIn('Player profiles, latest first',shown); self.assertIn('Blocked mottos',shown); self.assertIn('No motto is blocked.',shown); self.assertNotIn('<img src=x>',body)
+            self.assertIn('The mottos and links players put on their page, newest first.',shown); self.assertRegex(shown,r'Blocked\s+Nobody\.'); self.assertNotIn('<img src=x>',body)
             self.assertLess(shown.index('Mine'),shown.index('Target motto'),'latest first')
-            self.assertRegex(page('superuser.php'),r'module=gallery&amp;op=profiles'); self.assertIn('Profiles',text(page('superuser.php')))
+            self.assertRegex(page('superuser.php'),r'module=gallery&amp;op=profiles'); self.assertIn('Mottos and Links',text(page('superuser.php'))); self.assertNotIn('Profiles',text(page('superuser.php')))
+            name=q('SELECT name FROM accounts WHERE acctid=?',[target])[0]['name'].removeprefix('`2')
             def form(op,who=target):
                 return self._security_fields(page(list_url),act(op,who))
+            def done(answered,line):
+                # Maintenance task 76: a press is answered by the list again, by a 303, with one line on what was done.
+                self.assertEqual(303,answered[0],answered[1][-1500:]); self.assertIn(line,text(page(list_url)))
             before=(prefs(target),mails(target),logs(target))
             for op in ['block','unblock','clearlinks']: self.assertEqual(405,request(act(op))[0]); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
             for url in ['runmodule.php?module=gallery&op=block&admin=true','runmodule.php?module=gallery&op=block&userid=abc&admin=true','runmodule.php?module=gallery&op=block&userid=0&admin=true','runmodule.php?module=gallery&op=block&userid=4294967296&admin=true']:
@@ -14189,39 +14212,39 @@ function MODULE_run() {
             self.assertEqual(before,(prefs(target),mails(target),logs(target)))
             self.assertEqual(409,request(act('block'),{**fields,'confirmed':'1'})[0],'the press token is spent'); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
             fields=self._security_fields(body,act('block')); status,body=request(act('block'),{**fields,'confirmed':'x'}); self.assertEqual(400,status); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
-            status,body=request(act('block'),{**self._security_fields(request(act('block'),form('block'))[1],act('block')),'confirmed':'1'}); self.assertEqual(200,status,body[-1500:])
+            done(request(act('block'),{**self._security_fields(request(act('block'),form('block'))[1],act('block')),'confirmed':'1'}),f"{name}'s motto is blocked. A letter tells them so.")
             now=prefs(target); self.assertEqual((marker,'1','https://example.org/t'),(now['motto'],now['mottoblocked'],now['link2']))
             sent=mails(target); self.assertEqual(1,len(sent)); self.assertIn('Your motto has been blocked',sent[0][0])
             self.assertIn('The system administrators have decided that your motto is inappropriate, so it has been blocked.',sent[0][1]); self.assertIn('If you wish to appeal this decision, you may do so with the petition link.',sent[0][1])
             self.assertEqual([(str(player),)],[(a,) for a,_ in logs(target)]); self.assertIn('blocked the motto',logs(target)[0][1])
             self.assertEqual(409,request(act('block'),{**fields,'confirmed':'1'})[0],'a replay'); self.assertEqual(now,prefs(target)); self.assertEqual(1,len(mails(target)))
             # A blocked motto is listed below and offered only Unblock; a form made before a change is stale.
-            body=page(list_url); self.assertIn('Unblock',text(body)); self.assertNotIn(html.escape(act('block'))+"'",body)
+            body=page(list_url); self.assertIn('Unblock',text(body)); self.assertNotIn(html.escape(act('block'))+'"',body); self.assertIn(html.escape(act('unblock'))+'"',body)
             fields=form('unblock'); q("UPDATE module_userprefs SET value='x' WHERE modulename='gallery' AND userid=? AND setting='motto'",[target])
             self.assertEqual(409,request(act('unblock'),fields)[0]); self.assertEqual(1,len(mails(target)))
             q("UPDATE module_userprefs SET value=? WHERE modulename='gallery' AND userid=? AND setting='motto'",[marker,target])
             # Unblock asks nothing: the motto is left empty, the player can set one again, and is mailed.
             fields=form('unblock'); self.assertEqual(409,request(act('block'),fields)[0]); fields=form('unblock')
-            status,body=request(act('unblock'),fields); self.assertEqual(200,status,body[-1500:]); self.assertNotIn('Unblock this',text(body))
+            done(request(act('unblock'),fields),f'{name} can set a motto again. A letter tells them so.')
             now=prefs(target); self.assertNotIn('motto',now); self.assertNotIn('mottoblocked',now); self.assertEqual('https://example.org/t',now['link2'])
             self.assertIn('Your motto has been unblocked',mails(target)[1][0]); self.assertIn('The system administrators have decided to unblock your motto.  You can once again enter a motto.',mails(target)[1][1])
             self.assertEqual(2,len(logs(target))); self.assertIn('unblocked the motto',logs(target)[1][1]); self.assertEqual(409,request(act('unblock'),fields)[0],'a replay'); self.assertEqual(2,len(mails(target)))
             # Clear asks first, naming the links, because they are not kept: then all are removed, the player is mailed.
             fields=form('clearlinks'); status,body=request(act('clearlinks'),fields); self.assertEqual(200,status,body[-1500:]); self.assertIn('Clear these links?',text(body)); self.assertIn('https://example.org/t',text(body))
             self.assertEqual(now,prefs(target)); self.assertEqual(2,len(mails(target)))
-            status,body=request(act('clearlinks'),{**self._security_fields(body,act('clearlinks')),'confirmed':'1'}); self.assertEqual(200,status,body[-1500:])
+            done(request(act('clearlinks'),{**self._security_fields(body,act('clearlinks')),'confirmed':'1'}),f"{name}'s links are cleared. A letter tells them so.")
             now=prefs(target); self.assertEqual([],[k for k in now if k.startswith('link')]); self.assertNotIn('profiletime',now,'an empty profile leaves the list')
             self.assertIn('Your profile links have been cleared',mails(target)[2][0]); self.assertIn('The system administrators have removed the links on your profile.',mails(target)[2][1])
             self.assertEqual(3,len(logs(target))); self.assertIn('cleared the profile links',logs(target)[2][1])
             self.assertEqual(409,request(act('clearlinks'),fields)[0],'a replay'); self.assertEqual(3,len(mails(target)))
             # A moderator's own profile is a player's too: blocked, the page says so and saves nothing; unblocked, it saves again.
             fields=form('block',player); fields=self._security_fields(request(act('block',player),fields)[1],act('block',player))
-            self.assertEqual(200,request(act('block',player),{**fields,'confirmed':'1'})[0]); self.assertEqual((marker,'1'),(prefs()['motto'],prefs()['mottoblocked']))
+            self.assertEqual(303,request(act('block',player),{**fields,'confirmed':'1'})[0]); self.assertEqual((marker,'1'),(prefs()['motto'],prefs()['mottoblocked']))
             body=page(edit); self.assertIn('Your motto has been blocked by the administrators, so you cannot change it.',text(body)); self.assertNotIn('name="motto"',body); self.assertIn('name="link1"',body)
             kept=prefs(); fields=self._security_fields(body,posted)
             status,body=request(save,{**fields,'motto':'Free at last'}); self.assertEqual(409,status); self.assertIn('You cannot modify your motto. It has been blocked by the administrators! Nothing was changed.',text(body)); self.assertEqual(kept,prefs())
             send({'link1':'https://example.net/n'},200); self.assertEqual('https://example.net/n',prefs()['link1']); self.assertEqual(marker,prefs()['motto'])
-            fields=form('unblock',player); self.assertEqual(200,request(act('unblock',player),fields)[0]); self.assertNotIn('mottoblocked',prefs()); self.assertNotIn('motto',prefs())
+            fields=form('unblock',player); self.assertEqual(303,request(act('unblock',player),fields)[0]); self.assertNotIn('mottoblocked',prefs()); self.assertNotIn('motto',prefs())
             _,body=send({'motto':'Fresh'},200); self.assertEqual('Fresh',prefs()['motto'])
         finally:
             for who in (player,target):

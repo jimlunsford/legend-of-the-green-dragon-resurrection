@@ -480,20 +480,26 @@ final class PopupAdminRenderTest extends TestCase
         $moderate = $this->document($this->page('moderate.php'));
         $comments = [];
         foreach ($moderate->querySelectorAll('.rz-content ul.rz-comments > li.rz-comment') as $item) {
-            if (str_contains((string)$item->textContent, '(rzrender)')) { $comments[] = $item; }
+            if (str_ends_with(trim((string)$item->querySelector('.rz-comment-section')?->textContent), 'rzrender')) { $comments[] = $item; }
         }
         self::assertCount(3, $comments);
         foreach ($comments as $item) {
-            // Maintenance task 36: each a row, its section in the head line and its controls at its end.
-            self::assertSame('(rzrender)', trim((string)$item->querySelector('.rz-comment-body > .rz-comment-head > .rz-comment-section')?->textContent));
-            self::assertSame('rz-comment-mod', $item->lastElementChild?->getAttribute('class'));
-            $box = $item->querySelector('.rz-comment-mod > input[type="checkbox"][name^="comment["]');
+            // Maintenance task 36: each a row, its section in the head line and its controls at its end. Maintenance task 76: the whole
+            // row is its box's label, and the box says whose line it ticks.
+            $label = $item->firstElementChild;
+            self::assertSame(['LABEL', 1], [$label?->tagName, $item->childElementCount]);
+            self::assertSame('rzrender', trim((string)$label->querySelector('.rz-comment-body > .rz-comment-head > .rz-comment-section')?->textContent));
+            self::assertSame('rz-comment-mod', $label->lastElementChild?->getAttribute('class'));
+            $box = $label->querySelector('.rz-comment-mod > input[type="checkbox"][name^="comment["]');
             self::assertNotNull($box);
-            self::assertSame('Select this comment', trim((string)$moderate->querySelector('label[for="' . $box->getAttribute('id') . '"]')?->textContent));
+            self::assertSame($box->getAttribute('id'), $label->getAttribute('for'));
+            $name = $label->querySelector('.rz-comment-name');
+            self::assertStringStartsWith($name === null ? 'The game: ' : trim((string)$name->textContent) . ': ', (string)$box->getAttribute('aria-label'));
             self::assertNotNull($item->querySelector('.rz-comment-mod > a[href^="user.php?op=setupban&userid="]'));
         }
-        self::assertNotNull($moderate->querySelector('.rz-content a[href="moderate.php?area=rzrender"]'));
-        self::assertNotNull($moderate->querySelector('label[for="reason0"]'));
+        self::assertNull($moderate->querySelector('.rz-pagenav'));
+        self::assertNotNull($moderate->querySelector('.rz-content form.rz-sfind[action="moderate.php"][method="POST"] select[name="area"]'));
+        self::assertNotNull($moderate->querySelector('label[for="reason"]'));
     }
 
     // The fixture.

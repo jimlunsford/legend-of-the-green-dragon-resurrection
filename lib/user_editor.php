@@ -212,7 +212,7 @@ function resurrection_user_editor_flag_groups(): array {
             SU_IS_TRANSLATOR => 'Translation tool and untranslated texts (T links while turned on)',
         ],
         'Staff and testing' => [
-            SU_GIVE_GROTTO => 'Staff Home and Staff chat for an account with no other staff flag',
+            SU_GIVE_GROTTO => 'Staff Home and Staff Chat for an account with no other staff flag',
             SU_INFINITE_DAYS => 'A New Day link in the village and the Shades and the news',
             SU_DEVELOPER => 'Developer tools in play: force an event; abort a fight; god mode and restart in the dragon fight',
             SU_DEBUG_OUTPUT => 'Debug output at the foot of every page',

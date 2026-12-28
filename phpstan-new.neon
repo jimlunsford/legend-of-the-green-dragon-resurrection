@@ -31,6 +31,7 @@ parameters:
         - lib/bank_page.php
         - lib/inn_view.php
         - lib/mail_view.php
+        - lib/moderation_list.php
         - lib/typed_editor.php
         - lib/darkhorse_game.php
         - lib/darkhorse_entry.php

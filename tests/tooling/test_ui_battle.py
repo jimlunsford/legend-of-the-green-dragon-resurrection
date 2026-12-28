@@ -270,11 +270,15 @@ class BattleScreenStyleTests(unittest.TestCase):
         for value in ('display: inline-block;', 'position: relative;', 'min-width: var(--touch-target);', 'padding: 10px 0 13px;', 'margin-top: -10px;', 'margin-bottom: -13px;'):
             self.assertIn(value, target, value)
         self.assertNotIn('min-height', target)
-        # A moderator's controls stay on top of it: they come after it and are placed as it is.
-        self.assertIn('\n  .rz-content .rz-comment-mod { position: relative; flex-wrap: wrap; }\n', phone)
-        # The moderation page's longest button is wider than the card on a phone 320 wide: its words wrap there, so that the
-        # page does not scroll sideways (maintenance task 55).
-        self.assertIn('\n  .rz-content input[name="delnban"] { max-width: 100%; height: auto; white-space: normal; }\n', phone)
+        # The moderator's rows and their controls are the staff's own stylesheet's since maintenance task 76, which no player's page
+        # loads: Ban stays clear of the name's target, at the end of the row, and is a full target itself; the bar's two buttons
+        # share a phone's width.
+        self.assertNotRegex(self.css, r'rz-comment-(?:mod|ban)|rz-mrow|delnban')
+        staff = (ROOT / 'assets' / 'ui' / 'staff.css').read_text()
+        self.assertIn('.rz-mrow:has(.rz-comment-ban) .rz-comment-head { min-height: 32px; padding-right: 60px; }', staff)
+        small = staff[staff.index('@media (max-width: 600px)'):]
+        self.assertIn('.rz-content .rz-mrow .rz-comment-ban { top: 4px; right: 0; min-height: var(--touch-target); }', small)
+        self.assertIn('.rz-content .rz-ssave-two .button { flex: 1 1 0; min-width: 0; padding: 0 12px; }', small)
         pager = self.rule('.rz-pager')
         self.assertIn('display: flex;', pager)
         self.assertIn('flex-wrap: wrap;', pager)

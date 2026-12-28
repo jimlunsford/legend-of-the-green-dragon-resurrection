@@ -14,10 +14,10 @@
     windows open so; since maintenance task 70 the mail, the Message of the day, the petition and the help do not.
   - data-rz-focus="id" (a hidden marker): the field with that id gets the focus.
   - data-rz-autosubmit: a select sends its form when it changes.
-  - data-rz-copy-to="id": a field copies its value to another when it changes.
+  - data-rz-ticked="Delete %s" on a form's button: how many of the form's boxes are ticked, put in the button's words, and its
+    own words again with none (the staff's lists of rows, maintenance task 76). Without this file it keeps its own words.
   - data-rz-uncheck-other="id": a checkbox disables the other one while it is ticked and unticks it (the companion
     editor's fighter and defender).
-  - data-rz-reveal-area: hidden when the page loads; data-rz-reveal="id" shows it again (the clan's Edit Clan Info).
   - data-rz-fill="id", data-rz-fill-value, data-rz-fill-check="id": a link writes the value into a field and ticks a
     radio button (the ban form's "Use this filter").
   - data-rz-append="id", data-rz-append-html: a link adds the markup to the end of an element (the MoTD poll's
@@ -94,17 +94,6 @@
       var media = link.getAttribute('data-rz-popup-media');
       if (media === 'desktop' && !(window.matchMedia && window.matchMedia(DESKTOP).matches)) { return; }
       if (openPopup(link)) { e.preventDefault(); }
-      return;
-    }
-
-    var reveal = closest(target, '[data-rz-reveal]');
-    if (reveal) {
-      var area = byId(reveal.getAttribute('data-rz-reveal'));
-      if (area) {
-        area.style.visibility = 'visible';
-        area.style.display = 'inline';
-      }
-      e.preventDefault();
       return;
     }
 
@@ -204,8 +193,19 @@
     }
   });
 
+  // How many boxes of its form are ticked, in a button's own words (data-rz-ticked).
+  function countTicked(form) {
+    var button = form && form.querySelector('button[data-rz-ticked]');
+    if (!button) { return; }
+    if (!button.hasAttribute('data-rz-label')) { button.setAttribute('data-rz-label', button.textContent); }
+    var count = form.querySelectorAll('input[type="checkbox"]:checked').length;
+    button.textContent = button.getAttribute(count > 0 ? 'data-rz-ticked' : 'data-rz-label').replace('%s', String(count));
+  }
+
   // A page restored from the back/forward cache gets its busy forms back, and its form that goes once.
   window.addEventListener('pageshow', function (e) {
+    // The browser may have ticked again what was ticked before.
+    each('button[data-rz-ticked]', function (button) { countTicked(button.form); });
     if (!e.persisted) { return; }
     sentOnce = false;
     each('form[data-rz-busy-sent]', function (form) {
@@ -220,8 +220,7 @@
     var target = e.target;
     if (!target || target.nodeType !== 1) { return; }
     if (target.hasAttribute('data-rz-autosubmit') && target.form) { target.form.submit(); }
-    var copy = byId(target.getAttribute('data-rz-copy-to'));
-    if (copy) { copy.value = target.value; }
+    if (target.type === 'checkbox') { countTicked(target.form); }
   });
 
   // previewfield() in lib/forms.php: 1.1.2's previewtext<name>() for each field, the same output.
@@ -449,11 +448,6 @@
 
   function ready() {
     each('ul.rz-comments[data-rz-feed]', startFeed);
-
-    each('[data-rz-reveal-area]', function (area) {
-      area.style.visibility = 'hidden';
-      area.style.display = 'none';
-    });
 
     each('[data-rz-scripted]', function (part) { part.hidden = false; });
 

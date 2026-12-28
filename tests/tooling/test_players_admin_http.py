@@ -65,7 +65,7 @@ OFFERED = {
     128: 'Settings and web maintenance and account mail; game log and stats and referring sites *',
     65536: 'Modules',
     262144: 'Translation tool and untranslated texts (T links while turned on)',
-    8388608: 'Staff Home and Staff chat for an account with no other staff flag',
+    8388608: 'Staff Home and Staff Chat for an account with no other staff flag',
     256: 'A New Day link in the village and the Shades and the news *',
     2048: 'Developer tools in play: force an event; abort a fight; god mode and restart in the dragon fight *',
     8192: 'Debug output at the foot of every page',
@@ -688,9 +688,9 @@ class PlayersAdminHttpTests(unittest.TestCase):
         self.comment(words)
         browser, page = self.staff_page(MEGA, 'moderate.php')
         player = self.accounts[PLAYER]
-        bans = [h for h in re.findall(r"<a class='rz-comment-ban' href='([^']*)'>Ban</a>", page) if h.startswith(f'user.php?op=setupban&userid={player}&')]
+        bans = [h for h, who in re.findall(r"<a class='rz-comment-ban' href='([^']*)' aria-label='Ban: ([^']*)'>Ban</a>", page) if h.startswith(f'user.php?op=setupban&amp;userid={player}&amp;') and who == f'Farmboy {PLAYER}']
         self.assertTrue(bans)
-        path, status, form = self.press(browser, page, shell.normal(bans[0]))
+        path, status, form = self.press(browser, page, shell.normal(html.unescape(bans[0])))
         self.assertEqual(200, status)
         expected = f"""Farmboy {PLAYER} says, "Tom & Jerry <b>bold</b> > "q" 'single' red end {MARKER}\""""
         self.assertEqual(expected, self.form(form, lambda a: a == 'user.php?op=saveban')[1]['reason'])
@@ -699,18 +699,20 @@ class PlayersAdminHttpTests(unittest.TestCase):
         self.assertNotIn('&amp;lt;', form)
 
     def test_the_quick_ban_gives_jims_reason_and_asks_a_plain_question(self):
-        """TESTS 8: "Delete checked and ban (3 days)" shows Jim's reason in both reason fields; sent with no reason at all,
+        """TESTS 8: "Delete and Ban" ("Delete checked and ban (3 days)", with two reason boxes, until maintenance task 76) shows
+        Jim's reason in the one reason box, which says what it is for; sent with no reason at all,
         moderate.php's own fallback is the same reason. Maintenance task 20 (Jim's decision of 2026-12-04): it asks
         nothing, as a ban can be lifted and the comments restored (5386b90 asked a plain question in the browser)."""
         cid = self.comment(f'Rude words {MARKER}')
         browser, page = self.staff_page(MEGA, 'moderate.php')
         action, fields = self.form(page, lambda a: a.startswith('moderate.php?op=commentdelete'))
-        self.assertEqual((QUICK_BAN, QUICK_BAN), (fields['reason0'], fields['reason']))
-        buttons = re.findall(r"<input type='submit' class='button' name='delnban' value=\"([^\"]*)\">", page)
-        self.assertEqual(['Delete checked and ban (3 days)'] * 2, [html.unescape(b) for b in buttons])
+        self.assertEqual(QUICK_BAN, fields['reason'])
+        self.assertNotIn('reason0', fields)
+        self.assertEqual(['A ban lasts 3 days. The player reads this reason:'], re.findall(r"<label for='reason'>([^<]*)</label>", page))
+        self.assertEqual([('delnban', 'Delete and Ban')], re.findall(r"<button type='submit' class='button' name=\"([a-z]+)\" value=\"1\" data-rz-once>([^<]*)</button>", page))
         self.assertNotIn('data-rz-confirm', page)
-        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), drop=('reason', 'reason0'),
-                                         extra=[(f'comment[{cid}]', 'on'), ('delnban', 'Delete checked and ban (3 days)')])
+        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), drop=('reason',),
+                                         extra=[(f'comment[{cid}]', '1'), ('delnban', '1')])
         self.assertEqual(200, status)
         uniqueid = self.query('SELECT uniqueid FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['uniqueid']
         self.assertEqual([QUICK_BAN], [r['banreason'] for r in self.query('SELECT banreason FROM bans WHERE uniqueid=?', [uniqueid])])
@@ -718,48 +720,49 @@ class PlayersAdminHttpTests(unittest.TestCase):
 
     def test_the_overview_pages_with_its_post_form_after_the_comments(self):
         """TESTS 8: the moderation overview shows the newest 25 comments (affade2: 100), oldest first within the page as
-        everywhere in the game, the "Post as staff" form after them; its Older link (1.1.2's Previous; maintenance task 36)
-        shows the older ones; the section list names the staff's section "Staff chat", with the Grotto link's key."""
+        everywhere in the game, "Say Something as Staff" after them; its Older link (1.1.2's Previous; maintenance task 36)
+        shows the older ones; the choice of places names the staff's section "Staff Chat" (maintenance task 76; a link until then)."""
         made = [self.comment(f'Paged {n:02d} {MARKER}', when=-60 + n) for n in range(30)]
         browser, page = self.staff_page(MEGA, 'moderate.php')
-        items = re.findall(r"<li class='rz-comment'>(.*?)</li>", content(page), re.S)
+        items = re.findall(r"<li class='rz-comment rz-mrow'>(.*?)</li>", content(page), re.S)
         self.assertEqual(25, len(items))
         # A section's comments read oldest first, as in the game.
         self.assertEqual([f'Paged {n:02d} {MARKER}' for n in range(5, 30)], [re.search(r'Paged [0-9]{2} ' + MARKER, i).group(0) for i in items])
-        self.assertLess(page.rindex("<li class='rz-comment'>"), page.index('class=\'rz-talkform\''))
-        self.assertLess(page.index('<h3 class=\'rz-moderate-post\'>Post as staff</h3>'), page.index('class=\'rz-talkform\''))
-        self.assertIn(('Staff chat', 'moderate.php?area=superuser', 'r'), [(item['label'], item['address'], item['key'].lower()) for item in shell.page_links(page)])
+        self.assertLess(page.rindex("<li class='rz-comment rz-mrow'>"), page.index('class=\'rz-talkform\''))
+        self.assertLess(page.index("<div class='rz-shead'><h2>Say Something as Staff</h2></div>"), page.index('class=\'rz-talkform\''))
+        self.assertIn('<option value="superuser">Staff Chat</option>', page)
+        self.assertEqual([], shell.page_links(page))
         self.assertNotIn('Grotto', text(content(page)))
         older = re.search(r'<a class=\'button\' href="([^"]*)">Older</a>', page)
         path, status, page = self.press(browser, page, shell.normal(older.group(1)))
         self.assertEqual(200, status)
-        self.assertEqual(['00', '01', '02', '03', '04'], re.findall(r'Paged ([0-9]{2}) ' + MARKER, content(page)))
-        self.assertLessEqual(len(re.findall(r"<li class='rz-comment'>", content(page))), 25)
+        self.assertEqual(['00', '01', '02', '03', '04'], re.findall(r'Paged ([0-9]{2}) ' + MARKER, text(content(page))))
+        self.assertLessEqual(len(re.findall(r"<li class='rz-comment rz-mrow'>", content(page))), 25)
         self.assertEqual(30, len(made))
 
     # TESTS 9: Bios --------------------------------------------------------------------------------------------------
 
     def test_bios_say_when_a_list_is_empty(self):
-        """TESTS 9: Bios has a plain heading over each list, and a line in words when a list is empty (affade2 printed
-        "Player Bios:" and "Blocked Bios:" over nothing); a bio and a blocked one show with named buttons, no brackets."""
+        """TESTS 9: Bios says in words when a list is empty (affade2 printed
+        "Player Bios:" and "Blocked Bios:" over nothing); a bio and a blocked one show with named buttons, no brackets. As
+        maintenance task 76 has the page: a line on what it is, the rows, then "Blocked"."""
         held = self.query("SELECT acctid,bio,biotime FROM accounts WHERE bio>''")
         try:
             self.query("UPDATE accounts SET bio='' WHERE bio>''")
             browser, page = self.staff_page(MEGA, 'bios.php')
             words = text(content(page))
-            self.assertIn('Player bios, latest first No player has a bio showing. Blocked bios No bio is blocked.', words)
+            self.assertIn('What players write about themselves, newest first. Block takes it off their page and stops a new one. Nobody has written one. Blocked Nobody.', words)
             self.assertNotIn('Player Bios:', words)
             one, two = self.synthetic_accounts(2)
             self.query("UPDATE accounts SET bio=?, biotime=NOW() WHERE acctid=?", [f'My bio {MARKER}', one])
             self.query("UPDATE accounts SET bio=?, biotime='9999-12-31 23:59:59' WHERE acctid=?", [f'Blocked {MARKER}', two])
             path, status, page = self.press(browser, page, 'bios.php')
             words = text(content(page))
-            self.assertNotIn('No player has a bio showing.', words)
-            self.assertNotIn('No bio is blocked.', words)
+            self.assertNotIn('Nobody', words)
             self.assertNotIn('[', words)
             for op, acctid, label in (('block', one, 'Block'), ('unblock', two, 'Unblock')):
-                self.assertRegex(page, r"<li>\s*(?:<img[^>]*>\s*)?<form method='POST' action='bios\.php\?op=" + op + r"&amp;userid=" + str(acctid)
-                                 + r"'[^>]*>(?:(?!</form>).)*<button type='submit' class='button'>" + label + r'</button></form>')
+                self.assertRegex(page, r'<li class=\'rz-srow\'>(?:(?!</li>).)*<form method="POST" action="bios\.php\?op=' + op + r'&amp;userid=' + str(acctid)
+                                 + r'">(?:(?!</form>).)*<button type="submit" class="button" aria-label="' + label + r': [^"]+">' + label + r'</button></form></div></li>')
         finally:
             for row in held:
                 self.query('UPDATE accounts SET bio=?, biotime=? WHERE acctid=?', [row['bio'], row['biotime'], row['acctid']])
@@ -791,6 +794,10 @@ class PlayersAdminHttpTests(unittest.TestCase):
             for step in route:
                 if isinstance(step, tuple):
                     path, status, page = self.submit(browser, page, lambda a: a.startswith('user.php?op=search'), {'q': step[1]})
+                elif step == 'moderate.php?area=village':
+                    # Chosen under "Where" since maintenance task 76.
+                    path, status, page = self.submit(browser, page, lambda a: a == 'moderate.php', {'area': 'village'})
+                    self.assertEqual(step, path)
                 else:
                     path, status, page = self.press(browser, page, step)
                 self.assertEqual(200, status, step)

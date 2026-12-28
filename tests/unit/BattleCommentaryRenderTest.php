@@ -590,9 +590,11 @@ final class BattleCommentaryRenderTest extends TestCase
     }
 
     /**
-     * Maintenance task 36: the moderation page uses the same rows, each with its checkbox, its label and its Ban link at
-     * its end and the section's name in its head line, and each section its heading link. A game master's /game line is
+     * Maintenance task 36: the moderation page uses the same rows, each with its checkbox and its Ban link at
+     * its end and the section's name in its head line. A game master's /game line is
      * listed there too, with an empty ban reason: until this task the page failed on it (its reason was never set).
+     * Maintenance task 76: the whole row is its box's label, the box says whose line it is, and every place is in one list,
+     * each a choice under "Where" (until then a heading link for each).
      */
     public function testModerationRowsKeepTheirControlsAndListAGameMastersLine(): void
     {
@@ -604,21 +606,24 @@ final class BattleCommentaryRenderTest extends TestCase
                     if (preg_match('/The wind howls\.|Order in the square\./', (string)$item->textContent) === 1) { $items[] = $item; }
                 }
                 self::assertCount(2, $items);
-                self::assertSame('rz-comment rz-comment-game', $items[0]->getAttribute('class'));
-                self::assertSame('rz-comment rz-comment-own', $items[1]->getAttribute('class'));
-                foreach ($items as $item) {
-                    $parts = $this->elements($item);
+                self::assertSame('rz-comment rz-comment-game rz-mrow', $items[0]->getAttribute('class'));
+                self::assertSame('rz-comment rz-comment-own rz-mrow', $items[1]->getAttribute('class'));
+                foreach ($items as $n => $item) {
+                    [$label] = $this->elements($item);
+                    self::assertSame('LABEL', $label->tagName);
+                    $parts = $this->elements($label);
                     $mod = end($parts);
                     self::assertSame('rz-comment-mod', $mod->getAttribute('class'), 'the controls at the row\'s end');
                     $box = $mod->querySelector('input[type="checkbox"][name^="comment["]');
                     self::assertNotNull($box);
-                    self::assertSame('Select this comment', trim((string)$document->querySelector('label[for="' . $box->getAttribute('id') . '"]')?->textContent));
+                    self::assertSame($box->getAttribute('id'), $label->getAttribute('for'));
+                    self::assertSame(['The game: The wind howls.', 'Farmboy RzModerator: Order in the square.'][$n], $box->getAttribute('aria-label'));
                     self::assertSame('Ban', trim((string)$mod->querySelector('a.rz-comment-ban')?->textContent));
-                    self::assertMatchesRegularExpression('/\A\(.+ Square\)\z/', (string)$item->querySelector('.rz-comment-head > .rz-comment-section')?->textContent);
+                    self::assertMatchesRegularExpression('/\A[^(].+ Square\z/', (string)$item->querySelector('.rz-comment-head > .rz-comment-section')?->textContent);
                 }
                 self::assertStringEndsWith('&reason=', (string)$items[0]->querySelector('a.rz-comment-ban')?->getAttribute('href'));
                 self::assertStringContainsString('&reason=Farmboy%20RzModerator%20says%2C%20%22Order%20in%20the%20square.%22', (string)$items[1]->querySelector('a.rz-comment-ban')?->getAttribute('href'));
-                self::assertNotNull($document->querySelector('.rz-content a[href="moderate.php?area=village"]'));
+                self::assertNotNull($document->querySelector('.rz-content select[name="area"] optgroup[label="The Game"] > option[value="village"]'));
             });
         });
     }

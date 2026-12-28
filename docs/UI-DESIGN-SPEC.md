@@ -29,7 +29,9 @@ by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 
 Tavern, the old man and his three games, the barman and a way out that is a press are approved by Jim on 2026-12-22
 (maintenance task 65), marked the same way. Preferences, a refused password there and the question before a character is deleted
 are approved by Jim on 2026-12-22 (maintenance task 73), marked the same way. The parts of the staff's pages, Staff Home, the staff chat,
-the Game Log, Numbers and Referring Sites are approved by Jim on 2026-12-22 (maintenance task 74), marked the same way.
+the Game Log, Numbers and Referring Sites are approved by Jim on 2026-12-22 (maintenance task 74), marked the same way. Moderation, the
+moderation record, the bios, the mottos and links, the Crier's Board's two pages and the moderator's part of a clan's page are approved by
+Jim on 2026-12-22 (maintenance task 76), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -914,8 +916,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **The two marks** (maintenance task 46; `Art::MARKS`, `resurrection_mark_html()`), 16px (`Art::MARK_SIZE`), each with its alt text.
     No label gets one (`Art::iconName()` keeps to the 18). `mail` ("Write Mail") was the link that writes to a player,
     beside their name on the warrior list and on their bio page, until maintenance task 57 (approved by Jim on 2026-12-22): a row
-    has an envelope in the header controls' line style, and a player's page a button. `new` ("New") stands beside a bio newer than the
-    viewer's last look on the staff's bios page.
+    has an envelope in the header controls' line style, and a player's page a button. `new` ("New") stood beside a bio newer than the
+    viewer's last look on the staff's bios page until maintenance task 76 (approved by Jim on 2026-12-22): the row says "New" in words.
 - **HP and XP bars.** Fully rounded (`--radius-bar`), `--bar-height` in the character panel and `--bar-height-fight` in
   a fight. `--track` behind, the fill in `--health` for the player and `--foe` for enemies; the two fills
   also differ in lightness (relative luminance 0.366 and 0.193), so they read apart without color. XP uses `--accent`.
@@ -1208,13 +1210,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
   escaped on its own (HTMLEntities, then `appoencode()` for the color codes, its colors closed inside the part); no
   attribute holds a player's value, and a portrait's address comes only from `\Resurrection\Ui\Art`. The moderator's
   Del button (`SU_EDIT_COMMENTS`) is the same POST form, at the row's end. The `viewcommentary` module hook still runs
-  once per comment with the row as `commentline`, before it is printed, and what it returns is printed. The moderation
-  screen (`moderate.php`, all sections) uses the same rows: each keeps its checkbox, its label and its Ban link at its
-  end, the section's name in the head line, and each section its heading link. On a phone the name is a target of 44px that
-  reaches from the top of its row to 13px under its line, on top of the words there, so the row is no taller (before: a line
-  44px tall); a moderator's checkbox and Ban lie on top of it, where a narrow row has both. On a phone
-  320px wide the words of "Delete checked and ban (3 days)" wrap (before: the button was wider than its card, and the
-  moderation page scrolled sideways).
+  once per comment with the row as `commentline`, before it is printed, and what it returns is printed. The moderator's list and
+  the moderation record are made of the same rows ("Moderation" and "The moderation record", below; before maintenance task 76
+  each kept its checkbox and its Ban link at its end, the section's name in the head line, and each section its heading link). On a
+  phone the name is a target of 44px that reaches from the top of its row to 13px under its line, on top of the words there, so
+  the row is no taller (before: a line 44px tall); the moderator's checkbox and Ban lie on top of it, where a narrow row has both.
 
   The talk form (the composer): its label (the page's message, for example "Speak" in the village) on its own line, in
   `--muted` 500 at `--size-ui` (before: 1.1.2's green, 16px over it and 8px under), then the 44px input and Send (primary) in
@@ -1230,7 +1230,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   stands over the first comment on the page that came after the player's last page before this sign-in
   (`resurrection_comment_since()`; the sign-in keeps that time in the session, `lib/sign_in.php`) and stands after the
   player's own last comment on that page, so nobody's own words have it over them. There is none where nothing is new, for a
-  visitor and for a session from before an upgrade; a moderation page has one in each place's list; the Crier's Board has
+  visitor and for a session from before an upgrade; the moderator's list has one, over all its places (before maintenance task 76:
+  one in each place's list); the Crier's Board has
   none. A new day during the visit does not move it, the next sign-in does. It is no comment: the `viewcommentary` hook does
   not get it.
 
@@ -2044,7 +2045,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
   to Join". One clan: its name for a title, "The Clans" beside it, "WATCH. 1 member, 12 dragon kills in all.", its own words
   or "They have written nothing about themselves yet.", "Ask to Join" for a player in no clan, then its members as rows
   with rank, dragon kills and when they joined, then who asked, as "Applicant" (before: counted among the members, their
-  kills in the total). The moderator's form stays as it was, under the page.
+  kills in the total). The moderator's form is under the page: "Edit Clan Info", a line that opens with no script, in this page's own
+  style (approved by Jim on 2026-12-22, maintenance task 76; before: a link at the page's foot that a script made show the form). In
+  it "Clan Name" and "Short Name", each over its box, "Save" in gold, and "Block the Description" or "Unblock It" (before: "Long
+  Name:", "Short Name:", "Save & Block public description", "Save & UNblock public description"). It stands open after a name that
+  was refused, with what was wrong over the page as before.
 - **Leaving a clan** (approved by Jim on 2026-12-22, maintenance task 68; before: "Are you sure you want to withdraw from
   your clan?" with No in the menu and Yes, then "You have withdrawn from your clan." on a page titled with the old clan).
   The question that asks before anything that cannot be undone, with what will happen, read from the clan as it is: the
@@ -2219,15 +2224,15 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
     Titles, Taunts, Nasty words, then **Module editors**: one entry for each link a module adds in the `superuser` hook,
     named as the module named it;
   - **Game:** Settings, Modules, Web maintenance, Account mail, Untranslated texts;
-  - **Records:** Game Log, Numbers, Referring Sites, Moderation audit (before maintenance task 74: "Game log", "Stats" and
-    "Referring sites"; each keeps its key);
+  - **Records:** Game Log, Numbers, Referring Sites, Moderation Record (before maintenance task 74: "Game log", "Stats" and
+    "Referring sites"; before task 76: "Moderation audit"; each keeps its key);
   - **Back to the game** (`village.php`), last, set apart by a 1px `--border` line and outlined.
 
   A section the account has no entry in has no heading. Section headings are `h2.rz-staffnav-head`: `--font-ui`, 15px, bold,
   `--muted`, no capitals (approved by Jim on 2026-12-22, maintenance task 74; before: Manrope 700, `--size-label`, caps); Module editors is `h3.rz-staffnav-sub`. Each entry is a nav row (the `navitem`
   part, 44px, the key badge and the label), and a page's title is its entry's label. The current page's entry has
   `aria-current="page"`: the row's `--ground` hover fill, a 3px `--accent` bar at its start and bold text. A page the
-  `moderatepages` hook offers marks Moderation, and its audit marks Moderation audit.
+  `moderatepages` hook offers marks Moderation, and its record marks Moderation Record.
 - **Keys and forced navigation.** Each entry is offered through `private_addnav()`, so every page in the shell allows
   every entry it shows, and nothing else changes in what a page allows. Each entry keeps the key the Grotto gave its
   link at `b2780d0` for the same flags; the entries the Grotto did not have take keys after them, and Staff home takes
@@ -2240,7 +2245,8 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   part above the content card: `<nav class="rz-pagenav">` labelled by its `h2` "This page", a `--panel` card holding
   the links as outlined chips in a wrapping row, each section's heading in `--size-small` above its links. A page with
   no links of its own has no panel: Staff Home, the staff chat, the Game Log, Numbers and Referring Sites have none since maintenance
-  task 74, nor have Accounts and the pages under it since task 75, and a link a module adds there brings it back. A template without the `{pagenav}` tag shows them after the navigation's entries.
+  task 74, nor have Accounts and the pages under it since task 75, nor the moderator's pages since task 76, and a link a module adds
+  there brings it back. A template without the `{pagenav}` tag shows them after the navigation's entries.
 - **Desktop (above 900px).** The navigation is the left column, `--width-nav-min` to `--width-nav-max` wide, always
   shown: the Menu control is hidden and the `details` element's content shows while it is closed (`::details-content`,
   in a browser that has it; one that lacks it shows the Menu control, which opens the navigation, at every width). The
@@ -2315,6 +2321,19 @@ Maintenance task 75 added these, approved by Jim on 2026-12-22 with the pages th
 - **The asking card's gold button** (`.rz-askbar .rz-button-primary`), for a press that puts something right (before: every button there was
   on `--panel`).
 
+Maintenance task 76 added these, approved by Jim on 2026-12-22 with the pages they are on:
+
+- **A find's choice in groups**: an option whose words are a list is a group, its name over its own options (`optgroup`).
+- **A heading's few words** at its end ("5 waiting"), 15px, in the text color, where a link may stand.
+- **A row's button that opens** (`'opens'`, `details.rz-sopens`): drawn as the row's other buttons are, it opens with no script on something
+  to fill in first, under the row's words and as wide as they are: a label over its box, 48px tall, and the button that does it. Its name for a
+  screen reader ends with the row's. While it is open "More" stands at the end of its line, and under it on a phone.
+- **A row with a picture** and more than one button has the buttons under its words at `--breakpoint-phone` and below, in line with the
+  words, and at 360px and below under the picture too.
+- **The save of ticked rows** (`resurrection_staff_save()`'s second and third): with a script the button says how many are ticked, "Delete 2"
+  (`data-rz-ticked`), and may have one outlined button beside it, the two sharing the bar's width on a phone (`.rz-ssave-two`). With no
+  script it has its words alone. Both are sent once (`data-rz-once`).
+
 ### Staff Home (Maintenance tasks 14 and 74)
 
 As approved by Jim on 2026-12-22 (`superuser.php`, `lib/staff_home.php`; `MAINT14-20261203.md` and `MAINT74-20261228.md`). What needs
@@ -2376,15 +2395,8 @@ tables"). Every address, op, field name, token and flag check is as before; the 
   "What each status means": a definition list of each status and a plain line. A petition's page: its record (number,
   from, sent, status, last updated) as a definition list, the status controls, then "What was sent", each stored field
   under its plain label, escaped once, then the staff notes as before.
-- **Moderation** (`moderate.php`). The overview shows 25 comments a page, older pages behind Previous, then "Post as
-  staff" and the post form after them. The staff section is named Staff chat. The quick ban's reason box starts with
-  "Banned for 3 days for comments that broke the game's rules." and its button asked first in the browser until
-  maintenance task 20 (the comments can be restored from the audit and the ban lifted, so it asks nothing). The audit is
-  an admin table (Restore, Moderator, When, Comment). Since maintenance task 20 a clan hall's comments are named by the
-  clan, as text, on every moderation page and in the audit: "Clan hall: Order of the Ember", or "Clan hall of a clan
-  that no longer exists (clan 3)".
-- **Bios** (`bios.php`). Two plain headings ("Player bios, latest first", "Blocked bios"), each list a list
-  (`ul.rz-bios`) with Block or Unblock as a named button, and a `--muted` line in words when a list is empty.
+- **Moderation** (`moderate.php`) and **Bios** (`bios.php`) are below, "Moderation" and the five sections after it, since maintenance
+  task 76.
 
 ### Accounts (Maintenance task 75)
 
@@ -2448,6 +2460,77 @@ asking card for each value that fails: its name in plain words ("What Helps Them
 it fails in a quiet line, what the fix does, and "Fix It" in gold (before: "Stored state repair", a box each with "Buff list", "Fails its
 check:" and "Repair"). Then one line that everything else is sound, or, with nothing broken, one that says so.
 
+### Moderation (Maintenance task 76)
+
+As approved by Jim on 2026-12-22 (`moderate.php`, `lib/moderation_list.php`; `MAINT76-20261228.md`). Before: the talk of 25 lines in a part for
+each place, a link for each place under "This page", "Delete checked comments" and "Delete checked and ban (3 days)" over the talk and under
+it, each with a reason box of its own, then "Post as staff".
+
+- **"Where"**, a choice, and "Show": "Every Place", then the places in three groups, "The Game", "Modules" and "Clan Halls", each only the
+  places this staff member may moderate (before: a link for each). It posts, and the answer is the place's address. A place the page does
+  not offer them, asked for by the choice or by an address, is the small page.
+- **A row for each page a module offers** (the `moderatepages` hook): its name, "Reported by players." or "Nothing reported.", how many wait,
+  and "Open" (before: under "Modules" in the page's links, "The Crier's Board (3 reported)").
+- **The talk** is one list in the order it was said, the newest last, 25 lines a page, "Older" and "Newer" under it (before: "Refresh"
+  between them). A row is the talk's own, all of it the label of its box, 68px tall or more, on `--raised` while it is ticked: the box, 22px, then
+  the portrait, the name in `--accent` for one's own, the time and the place, `--muted`, 15px, and under them the words, 17px. On one place's
+  page the place isn't said. The name leads to the bio, which comes back to this place and this page of it. "Ban", for the Accounts
+  flag, at the end of the first line, leads to the ban form with the line as its reason (before: the box and "Ban" at the end of the row).
+- **The reason of a ban**, one box, for the Accounts flag: "A ban lasts 3 days. The player reads this reason:", with "Banned for 3 days for
+  comments that broke the game's rules." in it (before: two boxes, "Reason:").
+- **The bar** is the save of ticked rows: "Delete", and "Delete and Ban" for the Accounts flag.
+- **After a press** the same place and the same page of it, with one line at the top: how many lines were deleted, who is banned for 3 days,
+  and who isn't and why (before: the list from its newest page, and nothing said). Nothing ticked: it says so. A ban with no reason, or
+  one over 255 bytes: 400, the ticks and the reason as they were, what is wrong under the box and a link to it at the top.
+- **"Say Something as Staff"**: the talk's own form, with a choice of place on "Every Place" (before: "Post as staff"). Then, there, one line
+  on where the clan halls' and the petitions' talk is.
+- **Its first screen** at 390 x 844 has the choice, the board's row and the first three lines of talk over the bar
+  (`tests/browser/staff_shell.py`).
+- A clan hall is named by its clan, as text (maintenance task 20): "Clan hall: Order of the Ember", or "Clan hall of a clan that no longer
+  exists (clan 3)"; in the choice, "<EMBER> Order of the Ember".
+
+### The moderation record (Maintenance task 76)
+
+As approved by Jim on 2026-12-22 (`moderate.php?op=audit`, `lib/moderation_list.php`). "Moderation Record", in the navigation too (before:
+"Moderation audit", an admin table with "Restore" boxes, and a link for each moderator under "This page").
+
+- **"Show"**: "Deleted Talk, Last 75", then a group "By Moderator" with one for each, and a group "Modules" with each module's own record,
+  which leads to its page. The addresses are what they were.
+- **A row** as in Moderation, with "Degolburg Square. Deleted by Farmboy Keeper, 1h" beside the name, the exact time its title. Its name is no
+  link. One that can't be read says so and has no box.
+- **The bar** is "Put Back", with a script "Put 2 Back". Afterwards the record again, with one line on how many are back in their places and how
+  many aren't, and why (before: one that couldn't be put back stopped them all, on a bare page).
+
+### Bios (Maintenance task 76)
+
+As approved by Jim on 2026-12-22 (`bios.php`). Under the title "What players write about themselves, newest first. Block takes it off their page
+and stops a new one." A row each: the portrait, the name, the words whole, and "Block", which asks first; "New" beside the name in words when
+it was written after the viewer's last page before this sign-in, the time the talk goes by (before: the `new` mark, by `recentcomments`, the
+start of an earlier game day). What the word filter says of it to a moderator is a line in the row (before: at the page's top). Then
+"Blocked", with "Unblock", which asks nothing. Each list says so when nobody is there. After a press the page again with one line on what was
+done (before: "Player bios, latest first" and "Blocked bios", each a list with the button before the name, and nothing said).
+
+### Mottos and Links (Maintenance task 76)
+
+As approved by Jim on 2026-12-22 (Thornquill's Gallery, `op=profiles`). "Mottos and Links", in the navigation too (before: "Profiles"), with "Bios"
+the way out: the same rows, a motto and links under the name, "Block Motto" and "Clear Links", which ask first, then "Blocked" with
+"Unblock".
+
+### The Crier's Board's two pages (Maintenance task 76)
+
+As approved by Jim on 2026-12-22 (`modules/criersboard.php`, `op=staff` and `op=staffaudit`). Before: "The Crier's Board: reports" and "The Crier's
+Board: audit", three admin tables with a reason box and "Remove" in every row, "Keep", "Restore", and links to each other under "This page".
+
+- **"Crier's Board Reports"**, with "Moderation" the way out. "Reported", with how many wait at the heading's end, the most reports first, 25 a
+  page: a row with the portrait, the name, the words in quotes, "A notice, pinned 2 hours ago." or "A reply, pinned 1 day ago.", "3 reports:" and
+  a line for each with who made it and why, or "no reason given". "Take It Down" opens on "Reason", which is needed, and its button; under
+  "More" are "Keep It" and, for the Accounts flag, "Their Account". Then "Newest on the Board", the same rows with "Take It Down" alone, and
+  "What you take down goes in the moderation record, and you can put it back."
+- **"Crier's Board Record"**, with "Moderation Record" the way out: a row for each line that was taken down, or that its author deleted while it
+  was reported, with who did it, why, when and how many reports it had, and "Put It Back" where it can be. One that is back already says who
+  put it back; one that is gone says so.
+- After a press the page it was made on, with one line on what was done.
+
 ### Staff screens: the World pages (Maintenance task 16)
 
 The World section's pages (`MAINT16-20261203.md`), each in the staff shell, titled as its entry, each list an admin
@@ -2487,7 +2570,7 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
   `--radius-control`, opening without script. A find opens both lists with only the words that hold it ("3 of the 62
   words hold "ass""), or says none does.
 - **Players follow-ups.** A quick ban with its reason emptied is refused above the comments in a `p.rz-form-refused`
-  (`role="alert"`) and nothing is deleted. A section's own moderation page shows 25 comments a page, as the overview.
+  (`role="alert"`) and nothing is deleted. A section's own moderation page showed 25 comments a page, as the overview; since maintenance task 76 "Moderation", above.
   A comment's section is named as the place names it ("(Dark Horse Tavern)"). The Message of the day window is titled
   "Message of the day", and its staff actions are the named buttons Add a message and Add a poll.
 
@@ -2600,8 +2683,8 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   Jim on 2026-12-22), deleting a letter (before: it asked nothing), and picking several, whose page is the question. A question
   names every thing it acts on: the bulk question lists each module chosen (`ul.rz-module-mass-names` for Deactivate;
   one `section.rz-module-mass-item` a module, its name an `h3`, for Uninstall, each with its own losses). An action
-  that can be set back asks nothing: a petition's Close (Set status opens it again), Moderation's Delete checked comments
-  and Delete checked and ban (Restore in the audit; Lift ban), a ban of any length, Unblock, a mount's or companion's
+  that can be set back asks nothing: a petition's Close (Set status opens it again), Moderation's Delete and Delete and Ban
+  (Put Back in the Moderation Record; Lift ban), a ban of any length, Unblock, a mount's or companion's
   Activate and Deactivate, web maintenance's Turn on; a clan's Promote and Demote. No page asks in the browser:
   maintenance task 21 removed the browser question (data-rz-confirm, in `assets/ui/behaviors.js`).
 - **The asking card** (approved by Jim on 2026-12-22, maintenance task 48; before: the `--accent` box, its button
@@ -2782,7 +2865,7 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   anything positioned inside it (`position: relative`), so a screen-reader-only label never widens the page. No admin
   page scrolls sideways on a 390px phone.
 - **A staff list is a table with a caption and header cells** (maintenance task 15, `lib/admin_table.php`; the players'
-  pages: Bans, Petitions, the moderation audit; Accounts until task 75). The table (`table.rz-admin-table`) sits in a box
+  pages: Bans, Petitions; Accounts until task 75, the moderation audit until task 76). The table (`table.rz-admin-table`) sits in a box
   (`div.rz-admin-scroll`, a 1px `--border`, `--radius-control`) that scrolls sideways if the list must be wider than the
   screen; the table takes the box's width. A cell wraps between words, and breaks a word only when it is too long for
   any column the screen can give it (`overflow-wrap: break-word`, so a login, an address or an email stays whole on a
@@ -2841,10 +2924,9 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   it prints none (a row's checkbox, the second box of a pair). The helpers in `lib/output.php`
   (`resurrection_control_id()`, `resurrection_label_open()`, `resurrection_label_close()`, `resurrection_label_for()`)
   print their label or id on every page (until task 15 they printed nothing in a 1.1.2 skin).
-- The moderation page (`moderate.php`) uses the commentary list (task 10) with each comment's checkbox labelled ("Select
-  this comment") and its Ban link and section links as before. Since maintenance task 15 the Ban link is a named
-  outlined control (`a.rz-comment-ban`, no brackets) beside the checkbox (`span.rz-comment-mod`), 44px on a phone.
-  Since maintenance task 36 the span sits at the end of the comment's row ("Commentary", above).
+- The moderation page (`moderate.php`) used the commentary list (task 10) with each comment's checkbox labelled ("Select this comment") and
+  at the row's end (task 36); since maintenance task 76 its rows are in "Moderation", above, and a box is named with whose line it ticks and
+  what they said.
 
 ### Petition badges
 

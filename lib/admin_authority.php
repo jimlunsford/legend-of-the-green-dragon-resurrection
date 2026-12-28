@@ -83,31 +83,31 @@ function resurrection_bio_context(string $op, array $row): string {
 }
 
 /**
- * The 1.1.2 "[Block]" / "[Unblock]" link, now a protected POST form.
+ * The 1.1.2 "[Block]" / "[Unblock]" link, now a protected POST form: a row's button (resurrection_staff_press()).
  * @param array<string, mixed> $row
  */
-function resurrection_bio_form(string $op, array $row, string $label): void {
-    $url = 'bios.php?op=' . $op . '&userid=' . (int)$row['acctid'];
-    addnav('', $url);
-    // A named button, not bracketed text (maintenance task 15; 1.1.2 printed "[Block]").
-    rawoutput("<form method='POST' action='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "'" . resurrection_presentation('inline-form') . ">" .
-        resurrection_action_fields('bio-moderation-' . (int)$row['acctid'], resurrection_bio_context($op, $row)) .
-        "<button type='submit' class='button'>" . htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button></form>');
+function resurrection_bio_press(string $op, array $row, string $label): string {
+    require_once __DIR__ . '/staff_parts.php';
+    return resurrection_staff_press($label, 'bios.php?op=' . $op . '&userid=' . (int)$row['acctid'],
+        resurrection_action_fields('bio-moderation-' . (int)$row['acctid'], resurrection_bio_context($op, $row)), trim((string)full_sanitize((string)$row['name'])));
 }
 
 /**
- * Block or unblock a bio. The notice and the account write commit together. A repeated or stale form is
- * refused, so a replay neither rewrites nor mails again; block applies only to an unblocked bio and
- * unblock only to a blocked one.
+ * Block or unblock a bio, and say what was done, in one line. The notice and the account write commit together. A repeated or
+ * stale form is refused, so a replay neither rewrites nor mails again; block applies only to an unblocked bio and unblock only
+ * to a blocked one. Every refusal is the small page with the way back to the bios (maintenance task 76).
  */
-function resurrection_bio_moderate(string $op, int $id): void {
-    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { http_response_code(405); exit('Use the bio moderation form.'); }
+function resurrection_bio_moderate(string $op, int $id): string {
+    $way = ['Back to Bios', 'bios.php'];
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') resurrection_refuse_page(405, 'Use the bio moderation form.', 'Not Now', 'Use the buttons on the page. Nothing was changed.', $way);
     try {
         resurrection_admin_fields($op === 'block' ? ['confirmed'] : []);
         $row = resurrection_admin_account($id, 'acctid,name,bio,biotime');
         if ($row === null) throw new OutOfBoundsException('Account not found.');
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the bio list'); }
-    resurrection_consume_action('bio-moderation-' . $id, resurrection_bio_context($op, $row));
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the bio list', $way); }
+    resurrection_require_post();
+    try { \Resurrection\Security\ActionToken::consume($_SESSION, 'bio-moderation-' . $id, resurrection_bio_context($op, $row), $_POST['action_token'] ?? null); }
+    catch (DomainException) { resurrection_refuse_action(409, 'Expired or repeated action.', $way); }
     if ($op === 'block') {
         // Maintenance task 20: Block asks on a page from the server first, because the bio's text is replaced and the
         // player is mailed; Unblock (which only lets the player write a bio again) does not ask.
@@ -140,7 +140,8 @@ function resurrection_bio_moderate(string $op, int $id): void {
             // A moderator acting on their own bio: the locked session write must carry the same values.
             if ($id === (int)$session['user']['acctid']) { $session['user']['bio'] = $bio; $session['user']['biotime'] = $time; }
         }, $id);
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the bio list'); }
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the bio list', $way); }
+    return (string)sprintf_translate($op === 'block' ? "%s's bio is blocked. A letter tells them so." : '%s can write a bio again. A letter tells them so.', full_sanitize((string)$row['name']));
 }
 
 /**

@@ -30,7 +30,7 @@ owned portrait, and "shown" for the portrait shown (a key: "r:<race>", "c:<creat
 
 Version 1.1 (maintenance task 32, docs/history/maintenance/MAINT32-20261220.md) adds the profile page: honors on the bio page
 from what the game already records, and a motto and up to five links the player writes, the module's own, with the staff's
-Profiles page to block a motto and clear links. Its preferences: "motto" (the text, or the blocked marker while staff have
+Mottos and Links to block a motto and clear links. Its preferences: "motto" (the text, or the blocked marker while staff have
 blocked it), "mottoblocked" ("1"), "link1" to "link5" (https addresses) and "profiletime" (when the profile last changed,
 for the staff list's order).
 
@@ -150,7 +150,7 @@ function gallery_dohook($hookname, $args){
 		if (($session['user']['superuser'] & SU_EDIT_COMMENTS) && is_module_active('gallery')) {
 			addnav("Module Configurations");
 			// admin=true lets runmodule.php run the page while the module is off. Named as its page is (page_header).
-			addnav("Profiles", "runmodule.php?module=gallery&op=profiles&admin=true");
+			addnav("Mottos and Links", "runmodule.php?module=gallery&op=profiles&admin=true");
 		}
 		break;
 	}
@@ -1259,18 +1259,18 @@ function gallery_staff_context(string $op, int $id, array $profile): string {
 	return hash('sha256', json_encode([$op, (string)$id, $profile['motto'], $profile['blocked'], $profile['links']], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
 }
 
+/** The way back to the staff's page of mottos and links from a refusal of its own (maintenance task 76). */
+const GALLERY_STAFF_WAY = ['Back to Mottos and Links', 'runmodule.php?module=gallery&op=profiles&admin=true'];
+
 /**
- * One staff button: a POST with the form token and an action token for this account, op and profile state.
+ * One staff button of a row (resurrection_staff_press()): a POST with the form token and an action token for this account, op
+ * and profile state.
  *
  * @param array{motto:string, blocked:bool, links: array<int, string>, time:string} $profile
  */
-function gallery_staff_form(string $op, int $id, array $profile, string $label, string $aria): void {
-	$url = 'runmodule.php?module=gallery&op=' . $op . '&userid=' . $id . '&admin=true';
-	addnav('', $url);
-	rawoutput("<form method='POST' action='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "'" . resurrection_presentation('inline-form') . ">"
-		. resurrection_action_fields('gallery-profile-' . $op . '-' . $id, gallery_staff_context($op, $id, $profile))
-		. "<button type='submit' class='button' aria-label='" . htmlspecialchars($aria, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>"
-		. htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button></form>');
+function gallery_staff_press(string $op, int $id, array $profile, string $label, string $name): string {
+	return resurrection_staff_press($label, 'runmodule.php?module=gallery&op=' . $op . '&userid=' . $id . '&admin=true',
+		resurrection_action_fields('gallery-profile-' . $op . '-' . $id, gallery_staff_context($op, $id, $profile)), $name);
 }
 
 /**
@@ -1301,36 +1301,36 @@ function gallery_staff_plan(string $op, array $profile): array {
 }
 
 /**
- * Block, unblock or clear for one account: a POST with the form token and an action token bound to the profile shown. Block
- * and Clear ask first on a page from the server, because the motto is replaced and the links are not kept. The notice and
- * the preferences commit together (resurrection_admin_mutation()); a repeated or stale form is refused.
+ * Block, unblock or clear for one account, and what was done, in one line: a POST with the form token and an action token bound
+ * to the profile shown. Block and Clear ask first on a page from the server, because the motto is replaced and the links are
+ * not kept. The notice and the preferences commit together (resurrection_admin_mutation()); a repeated or stale form is
+ * refused, on the small page with the way back to the list.
  */
-function gallery_staff_act(string $op, int $id): void {
-	require_once 'lib/admin_authority.php';
-	require_once 'lib/admin_table.php';
-	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') resurrection_refuse_page(405, 'Use the profile moderation form.', 'Profiles', 'Use the profile moderation form.', ['Return to the profiles', 'runmodule.php?module=gallery&op=profiles&admin=true']);
+function gallery_staff_act(string $op, int $id): string {
+	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') resurrection_refuse_page(405, 'Use the profile moderation form.', 'Not Now', 'Use the buttons on the page. Nothing was changed.', GALLERY_STAFF_WAY);
 	try {
 		resurrection_admin_fields($op === 'unblock' ? [] : ['confirmed']);
 		$account = resurrection_admin_account($id, 'acctid,name');
 		if ($account === null) throw new OutOfBoundsException('Account not found.');
 		$profile = gallery_profile(gallery_prefs($id));
-	} catch (Throwable $error) { resurrection_admin_failure($error, 'the profile list'); }
-	resurrection_consume_action('gallery-profile-' . $op . '-' . $id, gallery_staff_context($op, $id, $profile));
+	} catch (Throwable $error) { resurrection_admin_failure($error, 'the profile list', GALLERY_STAFF_WAY); }
+	resurrection_require_post();
+	try { \Resurrection\Security\ActionToken::consume($_SESSION, 'gallery-profile-' . $op . '-' . $id, gallery_staff_context($op, $id, $profile), $_POST['action_token'] ?? null); }
+	catch (DomainException) { resurrection_refuse_action(409, 'Expired or repeated action.', GALLERY_STAFF_WAY); }
 	try {
 		gallery_staff_plan($op, $profile);
-	} catch (Throwable $error) { resurrection_admin_failure($error, 'the profile list'); }
+	} catch (Throwable $error) { resurrection_admin_failure($error, 'the profile list', GALLERY_STAFF_WAY); }
 	if ($op !== 'unblock') {
 		if (!array_key_exists('confirmed', $_POST)) {
-			page_header('Profiles');
-			require_once 'lib/superusernav.php';
-			superusernav();
+			page_header('Mottos and Links');
+			resurrection_staff_way_out('bios.php', (string)translate_inline('Bios'));
 		}
 		$lines = $op === 'block'
 			? [sprintf_translate('Its text, "%s", is replaced by "Blocked for inappropriate usage" and is not kept: unblocking leaves the motto empty.', full_sanitize($profile['motto'])),
 				translate_inline('The player is sent a mail saying so, and cannot set a motto until it is unblocked.')]
 			: [sprintf_translate('Their links, %s, are removed and are not kept.', implode(', ', array_filter($profile['links']))),
 				translate_inline('The player is sent a mail saying so, and can add new links.')];
-		resurrection_staff_question('runmodule.php?module=gallery&op=' . $op . '&userid=' . $id . '&admin=true', 'Profiles',
+		resurrection_staff_question('runmodule.php?module=gallery&op=' . $op . '&userid=' . $id . '&admin=true', 'Mottos and Links',
 			translate_inline($op === 'block' ? 'Block this motto?' : 'Clear these links?'), full_sanitize((string)$account['name']), $lines,
 			translate_inline($op === 'block' ? 'Block the motto' : 'Clear the links'), 'runmodule.php?module=gallery&op=profiles&admin=true',
 			['gallery-profile-' . $op . '-' . $id, gallery_staff_context($op, $id, $profile)]);
@@ -1347,41 +1347,37 @@ function gallery_staff_act(string $op, int $id): void {
 			// The staff action's record, in the debug log with the notice and the preferences (as the user editor logs its changes).
 			debuglog($session['user']['name'] . "`0 " . ['block'=>'blocked the motto', 'unblock'=>'unblocked the motto', 'clearlinks'=>'cleared the profile links'][$op], $id);
 		}, $id);
-	} catch (Throwable $error) { resurrection_admin_failure($error, 'the profile list'); }
+	} catch (Throwable $error) { resurrection_admin_failure($error, 'the profile list', GALLERY_STAFF_WAY); }
+	return (string)sprintf_translate(['block'=>"%s's motto is blocked. A letter tells them so.", 'unblock'=>'%s can set a motto again. A letter tells them so.', 'clearlinks'=>"%s's links are cleared. A letter tells them so."][$op],
+		full_sanitize((string)$account['name']));
 }
 
 /**
- * The staff's Profiles page and its actions (SU_EDIT_COMMENTS): the players with a motto or links, latest first (at most
- * 100), and the blocked mottos below, as bios.php lists bios.
+ * The staff's Mottos and Links (op=profiles; "Profiles" until maintenance task 76, approved by Jim on 2026-12-22) and its
+ * actions (SU_EDIT_COMMENTS): the players with a motto or links, latest first (at most 100), and the blocked mottos below, in
+ * the rows of Bios, which is its way out. An action's answer is the page again, by a 303, with one line on what was done.
  */
 function gallery_staff_page(string $op): void {
 	check_su_access(SU_EDIT_COMMENTS);
-	require_once 'lib/admin_authority.php';
+	foreach (['admin_authority', 'account_list', 'superusernav', 'what_happened'] as $file) require_once 'lib/' . $file . '.php';
+	superusernav();
 	if ($op !== 'profiles') {
 		try {
 			$id = \Resurrection\Http\Input::integer($_GET, 'userid', 0, 1);
 			if ($id < 1 || $id > RESURRECTION_ADMIN_MAX_ID) throw new InvalidArgumentException('Invalid account.');
 		} catch (InvalidArgumentException $error) {
-			resurrection_refuse_page(400, 'Invalid profile request.', 'Profiles', 'Invalid profile request.', ['Return to the profiles', 'runmodule.php?module=gallery&op=profiles&admin=true']);
+			resurrection_refuse_page(400, 'Invalid profile request.', 'Not Now', "That isn't a profile this page can change. Nothing was changed.", GALLERY_STAFF_WAY);
 		}
-		gallery_staff_act($op, $id);
+		resurrection_done_note_keep(gallery_staff_act($op, $id));
+		resurrection_done_go(GALLERY_STAFF_WAY[1]);
 	}
-	page_header("Profiles");
-	require_once 'lib/superusernav.php';
-	superusernav();
-	addnav("Moderation");
-	addnav("Refresh", "runmodule.php?module=gallery&op=profiles&admin=true");
-	$heading = static function (string $text): void {
-		rawoutput("<h3 class='rz-bios-heading'>" . htmlspecialchars(translate_inline($text), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h3>");
-	};
-	$empty = static function (string $text): void {
-		rawoutput("<p class='rz-empty'>" . htmlspecialchars(translate_inline($text), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</p>");
-	};
-	$showing = db_query('SELECT a.acctid,a.name FROM ' . db_prefix('accounts') . ' AS a LEFT JOIN ' . db_prefix('module_userprefs') . ' AS t ON t.userid=a.acctid AND t.modulename=? AND t.setting=? '
+	page_header("Mottos and Links");
+	resurrection_staff_way_out('bios.php', (string)translate_inline('Bios'));
+	$showing = db_query('SELECT a.acctid,a.name,a.race FROM ' . db_prefix('accounts') . ' AS a LEFT JOIN ' . db_prefix('module_userprefs') . ' AS t ON t.userid=a.acctid AND t.modulename=? AND t.setting=? '
 		. 'WHERE EXISTS (SELECT 1 FROM ' . db_prefix('module_userprefs') . ' AS c WHERE c.userid=a.acctid AND c.modulename=? AND c.value<>? AND (c.setting IN (?,?,?,?,?) OR (c.setting=? AND NOT EXISTS (SELECT 1 FROM ' . db_prefix('module_userprefs') . ' AS b WHERE b.userid=a.acctid AND b.modulename=? AND b.setting=? AND b.value=?)))) '
 		. 'ORDER BY COALESCE(t.value,?) DESC, a.acctid DESC LIMIT 100', true,
 		['gallery', 'profiletime', 'gallery', '', 'link1', 'link2', 'link3', 'link4', 'link5', 'motto', 'gallery', 'mottoblocked', '1', '']);
-	$blocked = db_query('SELECT a.acctid,a.name FROM ' . db_prefix('accounts') . ' AS a JOIN ' . db_prefix('module_userprefs') . ' AS k ON k.userid=a.acctid AND k.modulename=? AND k.setting=? AND k.value=? LEFT JOIN ' . db_prefix('module_userprefs') . ' AS t ON t.userid=a.acctid AND t.modulename=? AND t.setting=? '
+	$blocked = db_query('SELECT a.acctid,a.name,a.race FROM ' . db_prefix('accounts') . ' AS a JOIN ' . db_prefix('module_userprefs') . ' AS k ON k.userid=a.acctid AND k.modulename=? AND k.setting=? AND k.value=? LEFT JOIN ' . db_prefix('module_userprefs') . ' AS t ON t.userid=a.acctid AND t.modulename=? AND t.setting=? '
 		. 'ORDER BY COALESCE(t.value,?) DESC, a.acctid DESC LIMIT 100', true,
 		['gallery', 'mottoblocked', '1', 'gallery', 'profiletime', '']);
 	$all = array_values(array_unique(array_map('intval', array_merge(array_column($showing, 'acctid'), array_column($blocked, 'acctid')))));
@@ -1392,34 +1388,24 @@ function gallery_staff_page(string $op): void {
 		foreach ($rows as $row) $prefs[(int)$row['userid']][(string)$row['setting']] = (string)$row['value'];
 		foreach ($all as $id) $profiles[$id] = gallery_profile($prefs[$id] ?? []);
 	}
-	$heading("Player profiles, latest first");
-	if ($showing === []) $empty("No player has a motto or links on their profile.");
-	else rawoutput("<ul class='rz-bios'>");
-	foreach ($showing as $row) {
-		$id = (int)$row['acctid'];
-		$profile = $profiles[$id];
-		$links = array_filter($profile['links']);
-		$motto = $profile['motto'] !== '' && !$profile['blocked'];
-		rawoutput("<li>");
-		if ($motto) gallery_staff_form('block', $id, $profile, translate_inline("Block"), translate_inline("Block the motto"));
-		if ($links !== []) gallery_staff_form('clearlinks', $id, $profile, translate_inline("Clear"), translate_inline("Clear the links"));
-		output_notl(" `&%s`0", $row['name']);
-		if ($motto) output_notl(": `^%s`0", $profile['motto']);
-		if ($links !== []) output_notl(" `7(%s)`0", implode(", ", $links));
-		rawoutput("</li>");
-	}
-	if ($showing !== []) rawoutput("</ul>");
-	$heading("Blocked mottos");
-	if ($blocked === []) $empty("No motto is blocked.");
-	else rawoutput("<ul class='rz-bios'>");
-	foreach ($blocked as $row) {
-		$id = (int)$row['acctid'];
-		rawoutput("<li>");
-		gallery_staff_form('unblock', $id, $profiles[$id], translate_inline("Unblock"), translate_inline("Unblock the motto"));
-		output_notl(" `&%s`0: `^%s`0", $row['name'], $profiles[$id]['motto']);
-		rawoutput("</li>");
-	}
-	if ($blocked !== []) rawoutput("</ul>");
+	$t = static fn (string $text): string => (string)translate_inline($text);
+	$portraits = resurrection_account_portraits(array_values(array_column(array_merge($showing, $blocked), null, 'acctid')));
+	$rows = static function (array $players, bool $off) use ($profiles, $portraits, $t): string {
+		return resurrection_staff_rows(array_map(static function (array $row) use ($profiles, $portraits, $off, $t): string {
+			$id = (int)$row['acctid'];
+			$name = trim((string)full_sanitize((string)$row['name']));
+			$profile = $profiles[$id];
+			$links = array_values(array_filter($profile['links']));
+			$motto = $off || ($profile['motto'] !== '' && !$profile['blocked']);
+			$acts = $off ? gallery_staff_press('unblock', $id, $profile, $t("Unblock"), $name)
+				: ($motto ? gallery_staff_press('block', $id, $profile, $t("Block Motto"), $name) : '') . ($links !== [] ? gallery_staff_press('clearlinks', $id, $profile, $t("Clear Links"), $name) : '');
+			return resurrection_staff_row(['picture' => $portraits[$id] ?? '', 'name' => $name, 'line' => [...($motto ? [trim((string)full_sanitize($profile['motto']))] : []), ...($off ? [] : $links)], 'act' => $acts]);
+		}, $players));
+	};
+	rawoutput(resurrection_staff_note($t("The mottos and links players put on their page, newest first. Block Motto takes a motto off it and stops a new one. Clear Links takes the links off, and they can add new ones."))
+		. ($showing === [] ? resurrection_staff_note($t("Nobody has written one.")) : $rows($showing, false))
+		. resurrection_staff_heading($t("Blocked"))
+		. ($blocked === [] ? resurrection_staff_note($t("Nobody.")) : $rows($blocked, true)));
 	page_footer();
 }
 

@@ -41,7 +41,7 @@ HAND_FIXED = [('create.php', None), ('bank.php', None), ('lib/bank_page.php', No
               ('lib/mail/case_write.php', None), ('lib/mail/case_address.php', None), ('lib/petition/petition_default.php', None),
               ('lib/inn/inn_room.php', None), ('healer.php', None), ('lib/equipment_authority.php', None)]
 # Operator controls inside a hand-fixed page, left for task 11 (admin and editor forms) with the others it lists. Task 11
-# labelled the last one (talkform()'s section chooser, in moderate.php's all-sections view); the admin pages are checked
+# labelled the last one (talkform()'s section chooser, in moderate.php's list of every place); the admin pages are checked
 # in test_ui_popups_admin.py.
 OPERATOR = {}
 # Controls that need no label of their own: buttons say what they do, hidden inputs show nothing.
@@ -536,19 +536,17 @@ class PhoneTablesTest(unittest.TestCase):
         selector, under the phone breakpoint only, with running text the one exemption. The crawl itself
         (tests/browser/tap_targets.py) needs a browser, which CI does not have: it is a local check, and its results are
         in docs/history/phase-6/PHASE6-TASK19-20261115.md."""
-        rule = self.phone_rule('.rz-content td > a, .rz-content li.rz-comment > a, .rz-content a[href^="moderate.php?area="],\n'
+        rule = self.phone_rule('.rz-content td > a, .rz-content li.rz-comment > a,\n'
                                '  .rz-content a[href^="motd.php"], .rz-content a[data-rz-append],\n'
                                '  .rz-content a[href^="petition.php?op="]:not(form a), .rz-content a[href^="mail.php?op=write"]:has(> img)')
         for value in ('display: inline-flex;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
             self.assertIn(value, rule, value)
-        label = self.phone_rule('.rz-content li.rz-comment > input[type="checkbox"] + label.rz-sr')
-        for value in ('position: static;', 'clip: auto;', 'min-height: var(--touch-target);'):
-            self.assertIn(value, label, value)
-        for selector in ('td > a', 'li.rz-comment > a', 'moderate.php?area=', 'a[data-rz-append]',
-                         'petition.php?op=', 'mail.php?op=write', 'label.rz-sr'):
+        for selector in ('td > a', 'li.rz-comment > a', 'a[data-rz-append]', 'petition.php?op=', 'mail.php?op=write'):
             self.assertNotIn(selector, self.outside, selector)
-        # The moderation label is the screen readers' one (lib/output.php), shown only here.
-        self.assertIn('resurrection_label_for("comment-{$commentids[$i]}", "Select this comment")', (ROOT / 'lib' / 'commentary.php').read_text())
+        # A moderator's box has its whole row for a target, the label round it, at every width (maintenance task 76; until then a
+        # label that only a phone showed).
+        self.assertIn("""rawoutput("<li class='$class rz-mrow'><label for='$box'>");""", (ROOT / 'lib' / 'moderation_list.php').read_text())
+        self.assertRegex((ROOT / 'assets' / 'ui' / 'staff.css').read_text(), r'(?m)^\.rz-mrow > label \{ display: block; box-sizing: border-box; min-height: 68px;')
         # The exemptions: running text only, each with its reason, the same in the check and in the spec.
         spec = importlib.util.spec_from_file_location('tap_targets', ROOT / 'tests' / 'browser' / 'tap_targets.py')
         check = importlib.util.module_from_spec(spec)
