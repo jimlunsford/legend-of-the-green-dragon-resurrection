@@ -29,8 +29,14 @@ require_once __DIR__ . '/configuration_descriptors.php';
 const RESURRECTION_CONFIRM_SETTINGS = ['csp_mode', 'villagename', 'daysperday', 'gameoffsetseconds', 'oldmail', 'expirecontent',
     'expiretrashacct', 'expirenewacct', 'expireoldacct'];
 
-/** A day of maintenance counts as recent for the checklist while its last run is younger than this. */
-const RESURRECTION_GAME_SETTINGS_MAINTENANCE_RECENT = 86400;
+/**
+ * Daily maintenance counts as late once its last attempt is older than a game day plus this margin (maintenance task 14 on
+ * Staff home; on the checklist too since task 74, where it was a day). The game day (24 hours / daysperday, 6 hours by
+ * default) is how often maintenance has new work, and it records every attempt. The host guide asks for cron.php every 15
+ * minutes, but some hosting panels allow a schedule no more often than hourly, and web maintenance runs as often as the
+ * host's outside scheduler asks; an hour covers an hourly schedule and a run that starts late.
+ */
+const RESURRECTION_GAME_SETTINGS_MAINTENANCE_MARGIN = 3600;
 
 /**
  * The most characters a stored location holds (Maintenance task 12): accounts.location, companions.companionlocation and
@@ -282,7 +288,9 @@ function resurrection_game_settings_viewonly(string $key): string {
 /**
  * The setup checklist (Maintenance task 11): each line read only from what the game already stores, with no outgoing
  * connection and no secret shown. Each says passing or needs attention, why in one line, and links its setting or page.
- * @return list<array{title: string, ok: bool, reason: string, label: string, href: string}>
+ * Staff home asks it too (maintenance task 74): 'need' is what a line that needs attention is called there and why, 'works'
+ * what one that passes says there ('' for one that says nothing); both are plain English, [format, values], to translate.
+ * @return list<array{title: string, ok: bool, reason: string, label: string, href: string, need: array{0: string, 1: list<string>}, works: list<string>}>
  */
 function resurrection_game_settings_checklist(?int $now = null): array {
     require_once __DIR__ . '/server_url.php';
@@ -302,7 +310,13 @@ function resurrection_game_settings_checklist(?int $now = null): array {
             $url === null => 'The game address is not a valid address, so mail can hold no link to the game.',
             strncasecmp($url, 'https://', 8) !== 0 => 'It is ' . $url . ': account mail needs an https:// address, and every link in mail would use this one.',
             default => 'It is ' . $url . ', and every link in mail uses it.',
-        }, 'label' => 'Set the game address', 'href' => '#rz-set-serverurl'];
+        }, 'label' => 'Set the game address', 'href' => '#rz-set-serverurl',
+        'need' => [match (true) {
+            $raw === '' => "The game address isn't set",
+            $url === null => "The game address isn't valid",
+            default => "The game address isn't https",
+        }, ['Links in mail are built from it.']],
+        'works' => ['the game address is https']];
 
     $sender = (string)($stored['gameadminemail'] ?? '');
     $default = in_array(strtolower($sender), RESURRECTION_ACCOUNT_MAIL_DEFAULT_SENDERS, true);
@@ -313,7 +327,12 @@ function resurrection_game_settings_checklist(?int $now = null): array {
             $default => 'It is still the shipped default, ' . $sender . ': account mail refuses it, and mail from it is likely refused or lost.',
             !$valid => 'It is not a valid address, so account mail refuses it.',
             default => 'Mail from the game is sent from ' . $sender . '.',
-        }, 'label' => 'Set the sender address', 'href' => '#rz-set-gameadminemail'];
+        }, 'label' => 'Set the sender address', 'href' => '#rz-set-gameadminemail',
+        'need' => match (true) {
+            $sender === '' => ["The sender address isn't set", ['Mail from the game comes from nowhere.']],
+            $default => ["The sender address isn't yours", ['Mail from the default one is refused or lost.']],
+            default => ["The sender address isn't valid", ['Mail from it is refused or lost.']],
+        }, 'works' => ['mail comes from your own address']];
 
     // The last maintenance attempt as daily maintenance records it (time in UTC, path, result), checked as
     // resurrection_maintenance_last_run() checks it, from the stored row: reading it writes nothing, and this page
@@ -323,13 +342,23 @@ function resurrection_game_settings_checklist(?int $now = null): array {
     $run = is_array($run) && is_string($run['time'] ?? null) && in_array($run['path'] ?? null, ['cli', 'web'], true)
         && is_string($run['result'] ?? null) && isset($words[$run['result']]) ? $run : null;
     $when = $run === null ? false : strtotime($run['time'] . ' UTC');
-    $lines[] = ['title' => 'Daily maintenance ran recently', 'ok' => $run !== null && $when !== false && $run['result'] !== 'failed' && $now - $when < RESURRECTION_GAME_SETTINGS_MAINTENANCE_RECENT,
+    if ($when === false) $run = null;
+    $perday = filter_var($stored['daysperday'] ?? 4, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 6]]) ?: 4;
+    $day = resurrection_game_settings_duration(intdiv(86400, $perday));
+    $late = $when !== false && $now - $when > intdiv(86400, $perday) + RESURRECTION_GAME_SETTINGS_MAINTENANCE_MARGIN;
+    $ago = resurrection_game_settings_duration($now - (int)$when);
+    $lines[] = ['title' => 'Daily maintenance ran recently', 'ok' => $run !== null && $run['result'] !== 'failed' && !$late,
         'reason' => match (true) {
-            $run === null || $when === false => 'Daily maintenance has not run yet: run cron.php on a schedule, or turn on web maintenance.',
+            $run === null => 'Daily maintenance has not run yet: run cron.php on a schedule, or turn on web maintenance.',
             $run['result'] === 'failed' => 'The last run, at ' . $run['time'] . ' UTC, failed (see the PHP error log).',
-            $now - $when >= RESURRECTION_GAME_SETTINGS_MAINTENANCE_RECENT => 'The last run was at ' . $run['time'] . ' UTC, more than a day ago: check its schedule.',
+            $late => 'The last run was at ' . $run['time'] . ' UTC, more than a game day (' . $day . ') and an hour ago: check its schedule.',
             default => 'The last run, at ' . $run['time'] . ' UTC, was ' . $words[$run['result']] . '.',
-        }, 'label' => 'Open Web maintenance', 'href' => 'configuration.php?op=webcron'];
+        }, 'label' => 'Open Web maintenance', 'href' => 'configuration.php?op=webcron',
+        'need' => match (true) {
+            $run === null => ['Daily maintenance has never run', ['Run cron.php on a schedule, or turn on web maintenance.']],
+            $run['result'] === 'failed' => ['Daily maintenance failed', ['The last run was %s ago. The PHP error log says why.', $ago]],
+            default => ['Daily maintenance is late', ['The last run was %s ago, and a game day is %s. Check its schedule.', $ago, $day]],
+        }, 'works' => ['daily maintenance ran %s ago', $ago]];
 
     $mode = \Resurrection\Http\SecurityHeaders::mode($stored['csp_mode'] ?? \Resurrection\Http\SecurityHeaders::DEFAULT_MODE);
     $lines[] = ['title' => 'The Content Security Policy is enforced', 'ok' => $mode === 'enforce',
@@ -337,7 +366,10 @@ function resurrection_game_settings_checklist(?int $now = null): array {
             'enforce' => 'Browsers run only the game\'s own script and style files.',
             'report-only' => 'It is Report only: browsers block nothing and only report what Enforce would block.',
             default => 'It is Off: pages send no policy.',
-        }, 'label' => 'Change the policy', 'href' => '#rz-set-csp_mode'];
+        }, 'label' => 'Change the policy', 'href' => '#rz-set-csp_mode',
+        'need' => $mode === 'report-only' ? ['The Content Security Policy only reports', ["Browsers run files that aren't the game's, and only say so."]]
+            : ['The Content Security Policy is off', ["Browsers run files that aren't the game's."]],
+        'works' => ["browsers run only the game's own files"]];
 
     $source = isset($stored['sourceurl']) ? resurrection_valid_source_url((string)$stored['sourceurl']) : null;
     $lines[] = ['title' => 'The source code address is set', 'ok' => $source !== null,
@@ -345,31 +377,43 @@ function resurrection_game_settings_checklist(?int $now = null): array {
             $source === null => 'It is not set, or not an http or https address, so View PHP Source opens the project\'s own source.',
             $source === RESURRECTION_SOURCE_URL => 'View PHP Source opens the project\'s own source: right while you run the game unchanged.',
             default => 'View PHP Source opens ' . $source . '.',
-        }, 'label' => 'Set the source code address', 'href' => '#rz-set-sourceurl'];
+        }, 'label' => 'Set the source code address', 'href' => '#rz-set-sourceurl',
+        'need' => ["The source code address isn't set", ["View PHP Source opens the project's own source."]],
+        'works' => ['the source code address is set']];
 
     $switch = resurrection_account_mail_switch();
     $blockers = $switch ? resurrection_account_mail_blockers() : [];
     $why = ['serverurl' => 'the game address is not https', 'sender' => 'the sender address is the default or not valid',
         'no-proof' => 'no test mail has been confirmed', 'stale-proof' => 'the test mail was confirmed for another game or sender address'];
     $proof = $switch ? resurrection_account_mail_proof() : null;
+    $stopped = implode('; ', array_map(static fn (string $b): string => $why[$b] ?? $b, $blockers));
     $lines[] = ['title' => 'Account mail is off, or on with a confirmed test mail', 'ok' => $blockers === [],
         'reason' => match (true) {
             !$switch => 'Off: password recovery and address checks by mail are not offered.',
-            $blockers !== [] => 'Switched on but stopped: ' . implode('; ', array_map(static fn (string $b): string => $why[$b] ?? $b, $blockers)) . '.',
+            $blockers !== [] => 'Switched on but stopped: ' . $stopped . '.',
             default => 'On, with a test mail confirmed' . ($proof !== null ? ' on ' . $proof['time'] . ' UTC' : '') . '.',
-        }, 'label' => 'Open Account mail', 'href' => 'configuration.php?op=accountmail'];
+        }, 'label' => 'Open Account mail', 'href' => 'configuration.php?op=accountmail',
+        'need' => ['Account mail is on, but sends nothing', ['What stops it: %s.', $stopped]],
+        'works' => $switch ? ['account mail is on'] : []];
 
+    // Maintenance task 74: a newer release needs attention too, as Staff home's tile said until then; its line leads to the
+    // Updates section beside the checklist, which says how to upgrade.
     $enabled = resurrection_update_check_enabled();
     $last = resurrection_update_check_last();
-    $newer = $last !== null && $last['result'] === 'ok' && $last['latest'] !== null && \Resurrection\Version::compare((string)$last['latest'], \Resurrection\Version::CURRENT) > 0;
-    $lines[] = ['title' => 'The update check is on', 'ok' => $enabled && ($last === null || $last['result'] === 'ok'),
+    $newer = $enabled && $last !== null && $last['result'] === 'ok' && $last['latest'] !== null && \Resurrection\Version::compare((string)$last['latest'], \Resurrection\Version::CURRENT) > 0;
+    $lines[] = ['title' => $newer ? 'This server runs the latest release' : 'The update check is on', 'ok' => $enabled && !$newer && ($last === null || $last['result'] === 'ok'),
         'reason' => match (true) {
             !$enabled => 'It is off: this server does not ask for new releases, so a fix can go unnoticed.',
             $last === null => 'No check has run yet: the first comes with daily maintenance.',
             $last['result'] !== 'ok' => 'The last check, at ' . $last['time'] . ' UTC, failed: ' . $last['reason'] . '.',
             $newer => 'The last check, at ' . $last['time'] . ' UTC, found Resurrection ' . $last['latest'] . ', newer than this server (see Updates).',
             default => 'The last check, at ' . $last['time'] . ' UTC, found this server up to date.',
-        }, 'label' => 'Change the update check', 'href' => '#rz-set-update_check'];
+        }, 'label' => $newer ? 'See Updates' : 'Change the update check', 'href' => $newer ? '#rz-update-title' : '#rz-set-update_check',
+        'need' => match (true) {
+            !$enabled => ['The update check is off', ['A fix can go unnoticed.']],
+            $newer => ['A newer release is out', ['Resurrection %s. This server runs %s.', (string)$last['latest'], \Resurrection\Version::CURRENT]],
+            default => ['The last update check failed', ['It said: %s.', (string)($last['reason'] ?? '')]],
+        }, 'works' => ['the update check is on']];
     return $lines;
 }
 

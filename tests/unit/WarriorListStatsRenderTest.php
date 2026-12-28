@@ -108,38 +108,38 @@ final class WarriorListStatsRenderTest extends TestCase
         self::assertSame($expected, array_intersect_key($this->states($this->page('RzListGhost', 'list.php')), self::$ids));
     }
 
-    /** The top referers render, on MySQL 8.4 as on MariaDB, in the order their ORDER BY sets. */
+    /** Who brings players renders, on MySQL 8.4 as on MariaDB, in the order its ORDER BY sets, at stats.php and at op=referers. */
     public function testStatsReferersRender(): void
     {
-        $referers = $this->document($this->page('RzListStaff', 'stats.php?op=referers'));
-        $rows = [];
-        foreach ($referers->querySelectorAll('.rz-content table tr.trlight, .rz-content table tr.trdark') as $row) {
-            $cells = $row->querySelectorAll('td');
-            $rows[] = [trim((string)$cells->item(0)?->textContent), trim((string)$cells->item(1)?->textContent),
-                preg_replace('/\s+/', ' ', trim((string)$cells->item(2)?->textContent))];
+        foreach (['stats.php', 'stats.php?op=referers'] as $url) {
+            $page = $this->document($this->page('RzListStaff', $url));
+            $rows = [];
+            foreach ($page->querySelectorAll('.rz-content .rz-srow') as $row) {
+                $rows[] = [trim((string)$row->querySelector('.rz-srow-text > b')?->textContent), trim((string)$row->querySelector('.rz-count')?->textContent),
+                    trim((string)$row->querySelector('.rz-srow-text > small')?->textContent)];
+            }
+            // Most players first; each one's players in account order (maintenance task 74: rows; task 17's were a table's).
+            self::assertSame([['RzListStaff', '2', 'Not yet: RzListGhost, RzListFaint'], ['RzListGhost', '1', 'Not yet: RzListAway']], $rows, $url);
         }
-        // Most referrals first; each referer's players in account order. Maintenance task 17: the count and the players
-        // are their own columns of a staff list (1.1.2 printed "2:" before the names in one cell).
-        self::assertSame([['RzListStaff', '2', 'RzListGhost, RzListFaint'], ['RzListGhost', '1', 'RzListAway']], $rows);
     }
 
-    /** The logon graph renders, on MySQL 8.4 as on MariaDB, newest day first. */
+    /** Every day renders, on MySQL 8.4 as on MariaDB, newest day first, days nobody was last here on among them, with the running total. */
     public function testStatsGraphRenders(): void
     {
         $graph = $this->document($this->page('RzListStaff', 'stats.php?op=graph'));
-        $content = (string)$graph->querySelector('.rz-content')?->textContent;
-        // Maintenance task 17: the heading 1.1.2 printed ("Date accounts last logged on:") is the staff list's caption.
-        self::assertStringContainsString('Accounts by the day they last signed in, newest first, with the running total', (string)$graph->querySelector('.rz-content table caption')?->textContent);
-        self::assertNotSame('', $content);
-        $dates = [];
-        foreach ($graph->querySelectorAll('.rz-content table tr') as $row) {
-            $first = trim((string)$row->querySelector('td')?->textContent);
-            if (preg_match('/\A\d{4}-\d\d-\d\d\z/', $first)) { $dates[] = $first; }
+        self::assertSame('Last Here, Every Day', trim((string)$graph->querySelector('.rz-content h2')?->textContent));
+        $dates = $totals = [];
+        $sum = 0;
+        foreach ($graph->querySelectorAll('.rz-content .rz-bars > li') as $row) {
+            $dates[] = trim((string)$row->querySelector('span')?->textContent);
+            $sum += (int)$row->querySelector('b')?->textContent;
+            $totals[] = (int)$row->querySelector('small')?->textContent;
+            self::assertSame($sum, end($totals), (string)end($dates));
         }
-        self::assertContains('2026-10-20', $dates, 'the offline player\'s day is on the graph');
-        $sorted = $dates;
-        rsort($sorted);
-        self::assertSame($sorted, $dates, 'newest day first');
+        self::assertContains('2026-10-20', $dates, 'the offline player\'s day is on the list');
+        self::assertSame(date('Y-m-d'), $dates[0]);
+        // Each day follows the one after it.
+        foreach ($dates as $n => $date) { if ($n > 0) self::assertSame(date('Y-m-d', (int)strtotime($dates[$n - 1] . ' -1 day')), $date); }
     }
 
     // Fixture.

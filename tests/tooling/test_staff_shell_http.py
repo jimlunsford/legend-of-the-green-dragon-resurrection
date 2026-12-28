@@ -74,7 +74,7 @@ KEEP = {'op', 'act', 'manage', 'admin'}
 # The shell's entries, in its order (lib/staff_shell.php): (id, group, label, address, flag). No flag: every staff
 # account. The Module editors (World) follow World's entries; Loot is listed only where looteditor.php exists.
 ENTRIES = [
-    ('home', None, 'Staff home', 'superuser.php', None),
+    ('home', None, 'Staff Home', 'superuser.php', None),
     ('accounts', 'Players', 'Accounts', 'user.php', 'SU_EDIT_USERS'),
     ('bans', 'Players', 'Bans', 'user.php?op=removeban', 'SU_EDIT_USERS'),
     ('petitions', 'Players', 'Petitions, {waiting} waiting', 'viewpetition.php', 'SU_EDIT_PETITIONS'),
@@ -97,14 +97,17 @@ ENTRIES = [
     ('webcron', 'Game', 'Web maintenance', 'configuration.php?op=webcron', 'SU_EDIT_CONFIG'),
     ('accountmail', 'Game', 'Account mail', 'configuration.php?op=accountmail', 'SU_EDIT_CONFIG'),
     ('untranslated', 'Game', 'Untranslated texts', 'untranslated.php', 'SU_IS_TRANSLATOR'),
-    ('gamelog', 'Records', 'Game log', 'gamelog.php', 'SU_EDIT_CONFIG'),
-    ('stats', 'Records', 'Stats', 'stats.php', 'SU_EDIT_CONFIG'),
-    ('referers', 'Records', 'Referring sites', 'referers.php', 'SU_EDIT_CONFIG'),
+    ('gamelog', 'Records', 'Game Log', 'gamelog.php', 'SU_EDIT_CONFIG'),
+    ('stats', 'Records', 'Numbers', 'stats.php', 'SU_EDIT_CONFIG'),
+    ('referers', 'Records', 'Referring Sites', 'referers.php', 'SU_EDIT_CONFIG'),
     ('audit', 'Records', 'Moderation audit', 'moderate.php?op=audit', 'SU_AUDIT_MODERATION'),
     ('back', None, 'Back to the game', 'village.php', None),
 ]
-# Pages titled other than their entry: Staff chat, Staff home's own page since maintenance task 14 (Staff home is marked).
-TITLES = {'superuser.php?op=chat': 'Staff chat'}
+# Pages titled other than their entry: Staff Chat, Staff Home's own page since maintenance task 14 (Staff Home is marked).
+TITLES = {'superuser.php?op=chat': 'Staff Chat'}
+# Pages that belong to another of the staff's, with their way out beside the title (maintenance task 74): (address, label).
+WAYS = {'superuser.php?op=chat': ('superuser.php', 'Staff Home'), 'stats.php?op=graph': ('stats.php', 'Numbers')}
+WAYOUT = re.compile(r'<a class="rz-wayout" href="([^"]*)"[^>]*>.*?<span class="rz-wayout-label">([^<]*)</span></a>', re.S)
 # The two module admin pages, as their modules' superuser hooks add them (SU_EDIT_USERS), and their pages' titles.
 MODULE_EDITORS = [("Dag's Bounty Lists", 'runmodule.php?module=dag&manage=true&admin=true'),
                   ('Drink Editor', 'runmodule.php?module=drinks&act=editor&admin=true'),
@@ -130,19 +133,26 @@ DATA = re.compile(r'\A(?:gamelog\.php\?(?:cat|start)=|creatures\.php\?level=|mod
 # Links maintenance task 15 moved from This page into the page as its one filter (Jim's brief: the bans list's spans,
 # 1.1.2's "Will Expire Within" links): each is a chip of the filter at the same address with the same name, and 1.1.2's
 # Forever ("Showing all bans") is the filter's All, the list's own address and its default.
-# Maintenance task 17 moved Stats' three views ("Stats Types": Totals & Averages, Top Referers, Logon Graph) into the page
-# the same way (Jim's brief: the landing page and Totals & Averages are not two entries for one page): each is a chip with
-# the same name, Top Referers and Logon Graph at the same address, Totals & Averages at the landing page's own address,
-# stats.php (stats.php?op=stats still opens it).
-# Maintenance task 20 moved Referring sites' three sort links ("Sort by Count", "Sort by URL", "Sort by Time"; Jim's brief:
-# the order is a control on the page) into the page the same way: each is a chip at the same address, named for the order
-# it shows (RENAMED); the Refresh link, referers.php?sort=, stays in This page.
-FILTERED = re.compile(r'\A(?:user\.php\?op=removeban&duration=|stats\.php\?op=|referers\.php\?sort=.)')
-FILTER_ALL = {'user.php?op=removeban&duration=forever': ('user.php?op=removeban', 'All'), 'stats.php?op=stats': ('stats.php', 'Totals and averages')}
-# Pages the record reached at an address no link offers since maintenance task 17, reached at the address that shows them
-# now (the old address still opens the same page): Stats' totals, the landing page, and the Game log's first page, whose
-# Refresh link is the page's own address without the start=0 1.1.2 put on it.
-MOVED = {'stats.php?op=stats': 'stats.php', 'gamelog.php?start=0': 'gamelog.php'}
+FILTERED = re.compile(r'\Auser\.php\?op=removeban&duration=')
+FILTER_ALL = {'user.php?op=removeban&duration=forever': ('user.php?op=removeban', 'All')}
+# Pages the record reached at an address no link offers any more, reached at the address that shows them now (the old address
+# still opens the same page): the Game Log's first page (maintenance task 17); Numbers' totals and who brings players, both on
+# the page itself, and Referring Sites in its own order (task 74).
+MOVED = {'stats.php?op=stats': 'stats.php', 'stats.php?op=referers': 'stats.php', 'gamelog.php?start=0': 'gamelog.php', 'referers.php?sort=': 'referers.php'}
+# Links that left This page on the records' pages (maintenance task 74; none of them has any left), each with what does its work
+# now: an entry of the staff's menu, which opens the page anew; a link of the page's own, and what it says; an order of
+# Referring Sites' choice; or a part of the page itself, by its heading.
+REPLACED = {
+    'gamelog.php?start=0': ('entry', 'gamelog.php'),
+    'referers.php?sort=': ('entry', 'referers.php'),
+    'referers.php?sort=count+DESC': ('order', 'count DESC', 'Most visits first'),
+    'referers.php?sort=uri': ('order', 'uri', 'By site and address'),
+    'referers.php?sort=last+DESC': ('order', 'last DESC', 'Most recently seen first'),
+    'referers.php?op=rebuild': ('link', 'referers.php?op=rebuild', 'Sort'),
+    'stats.php?op=stats': ('entry', 'stats.php'),
+    'stats.php?op=referers': ('part', 'Who Brings Players'),
+    'stats.php?op=graph': ('link', 'stats.php?op=graph', 'Every Day'),
+}
 CHIP = re.compile(r"<a class='rz-filter-chip' href=\"([^\"]*)\"[^>]*>([^<]*)</a>")
 # Links maintenance task 16 moved from This page into the page as its filter (Jim's brief: the weapon and armor editors'
 # "Weapons for N DKs" and "Armor for N DKs" links): each is a chip of the filter at the same address, named by its number
@@ -153,16 +163,7 @@ DK_FILTERED = re.compile(r'\A(?:Weapons|Armor) for ([0-9]+) DKs?\Z')
 # section in moderation is named Staff chat, the page it is on since task 14).
 RENAMED = {('moderate.php?area=superuser', 'Grotto'): 'Staff chat',
            # Maintenance task 17 (Jim's brief: the title editor's "Reset Users Titles" in plain words; it asks first).
-           ('titleedit.php?op=reset', 'Reset Users Titles'): 'Give players the titles of their dragon kills',
-           # Maintenance task 18 (Jim's brief: Stats' choices named as the rest of the game names them; Jim chose "Top
-           # referring players" on 2026-12-04, as that view lists the players who referred others). Same addresses.
-           ('stats.php?op=referers', 'Top Referers'): 'Top referring players',
-           ('stats.php?op=graph', 'Logon Graph'): 'Last sign-ins by day',
-           # Maintenance task 20 (Jim's brief: Referring sites' sort links become a control on the page): the chips at
-           # the addresses the links had, named for the order each shows.
-           ('referers.php?sort=count+DESC', 'Sort by Count'): 'Most visits first',
-           ('referers.php?sort=uri', 'Sort by URL'): 'By site and address',
-           ('referers.php?sort=last+DESC', 'Sort by Time'): 'Most recently seen first'}
+           ('titleedit.php?op=reset', 'Reset Users Titles'): 'Give players the titles of their dragon kills'}
 # Maintenance task 20 (Jim's brief: Dag's view links become a control on the page): View All, View Open and View Closed
 # Bounties, at the addresses b2780d0's links had, are the chips of the bounty lists' Show control on every page of Dag's
 # Bounty Lists.
@@ -554,7 +555,7 @@ class StaffShellHttpTests(unittest.TestCase):
             body = shown[1]
             found = all_links(body, self.ids)
             pages[address] = {'path': path, 'title': title(body), 'navs': [[n['address'], n['key'], n['label']] for n in found if not n['popup']]}
-            content = [normal(h, self.ids) for h in re.findall(r"<a [^>]*href=['\"](viewpetition\.php\?op=view&(?:amp;)?id=[0-9]+)['\"]", body)]
+            content = [normal(h, self.ids) for h in re.findall(r"<a [^>]*href=['\"](viewpetition\.php\?op=view&(?:amp;)?id=[0-9]+|superuser\.php\?op=chat)['\"]", body)]
             for link in [n['address'] for n in found if not n['popup']] + content:
                 if follows(link) and kind(link) not in kinds:
                     kinds.add(kind(link))
@@ -571,8 +572,10 @@ class StaffShellHttpTests(unittest.TestCase):
         self.assertEqual(1, body.count('<span class="rz-staffmark">Staff</span>'), where)
         self.assertIn('rz-control-mail', body, where)
         for absent in ('rz-control-motd', 'rz-control-petition', 'rz-petition-badges', 'rz-statsection', 'rz-statcard', 'rz-tabbar',
-                       '<nav class="rz-nav"', 'rz-phonehead', 'rz-strip', 'rz-wayout', 'rz-navout', 'rz-main-player'):
+                       '<nav class="rz-nav"', 'rz-phonehead', 'rz-strip', 'rz-navout', 'rz-main-player'):
             self.assertNotIn(absent, body, f'{where}: {absent}')
+        self.assertEqual([WAYS[address]] if address in WAYS else [], WAYOUT.findall(body), where)
+        self.assertEqual(1 if address in WAYS else 0, body.count('rz-wayout"'), where)
         self.assertRegex(body, r'<aside class="rz-character" id="rz-character" aria-label="Character">\s*<div class="rz-character-inner"></div>\s*</aside>', where)
         nav = staff_nav(body, self.ids)
         self.assertEqual(self.expected_nav(login), [entry[:4] for entry in nav], where)
@@ -667,7 +670,7 @@ class StaffShellHttpTests(unittest.TestCase):
         profiles = 'runmodule.php?module=gallery&op=profiles&admin=true'
         # Maintenance task 87: The Lodge's Book (turned on for the class) gives the same flag its Lodge Names page.
         names = 'runmodule.php?module=lodgebook&op=names&admin=true'
-        self.assertEqual([(None, None, 'Staff home', 'superuser.php'), ('Players', None, 'Moderation', 'moderate.php'),
+        self.assertEqual([(None, None, 'Staff Home', 'superuser.php'), ('Players', None, 'Moderation', 'moderate.php'),
                           ('Players', None, 'Bios', 'bios.php'), ('World', None, 'Nasty words', 'badword.php'),
                           ('World', 'Module editors', 'Profiles', profiles), ('World', 'Module editors', 'Lodge Names', names),
                           (None, None, 'Back to the game', 'village.php')], [entry[:4] for entry in nav])
@@ -754,7 +757,8 @@ class StaffShellHttpTests(unittest.TestCase):
     def test_every_link_a_staff_page_offered_at_b2780d0_stays_on_it(self):
         """TESTS 5: on every page of the record, for an administrator and a moderator, every link b2780d0 offered is there at
         the same address: the page's own in its This page section (the bans list's spans in its filter since maintenance task
-        15, the weapon and armor editors' dragon kill links in theirs since task 16, and moderation's Grotto as Staff chat),
+        15, the weapon and armor editors' dragon kill links in theirs since task 16, and moderation's Grotto as Staff chat; the
+        records' pages have what does each one's work since task 74, REPLACED),
         Return to the Grotto and Return to the Mundane as Staff home and Back to the game, the Grotto's as the shell's
         entries. Each keeps its hotkey wherever the page's links are those of the record (the same rows behind them, less
         the links moved into its filter, and but for a key a module admitted since has taken); Return to the Grotto's G goes to Staff home where no entry uses it."""
@@ -783,7 +787,7 @@ class StaffShellHttpTests(unittest.TestCase):
                 own = [n for n in own if not ADMITTED.search(n['address'])]
                 # Links moved into the page's filter (below) are compared as its chips, not as This page's.
                 mine = [[n[0], '' if n[1].lower() in taken else n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
-                        if (n[0], n[2]) not in FOLDED and not FILTERED.match(n[0]) and not DK_FILTERED.match(n[2]) and address != 'superuser.php']
+                        if (n[0], n[2]) not in FOLDED and n[0] not in REPLACED and not FILTERED.match(n[0]) and not DK_FILTERED.match(n[2]) and address != 'superuser.php']
                 same = [[n['address'], n['key'].lower(), n['label']] for n in own] == mine
                 compared += same
                 with self.subTest(role=role, page=address):
@@ -795,6 +799,21 @@ class StaffShellHttpTests(unittest.TestCase):
                                 self.assertEqual(key.lower(), entries[link], label)
                             elif 'modules.php' not in entries:
                                 self.assertEqual('g', entries[link])
+                            continue
+                        if link in REPLACED:
+                            self.assertEqual([], own, address)
+                            does, *what = REPLACED[link]
+                            # Every day has a page of its own, whose way out leads to the page with the others.
+                            if address == 'stats.php?op=graph':
+                                self.assertEqual([WAYS[address]], WAYOUT.findall(body), label)
+                            elif does == 'entry':
+                                self.assertIn(what[0], entries, label)
+                            elif does == 'order':
+                                self.assertIn(tuple(what), [(html.unescape(value), words) for value, words in re.findall(r'<option value="([^"]*)"(?: selected)?>([^<]*)</option>', body)], label)
+                            elif does == 'part':
+                                self.assertIn(f"<div class='rz-shead'><h2>{what[0]}</h2>", body, label)
+                            else:
+                                self.assertIn(tuple(what), [(normal(href), text(words).strip()) for href, words in re.findall(r'<a (?:class="button" )?href="([^"]*)"[^>]*>([^<]*)</a>', body)], label)
                             continue
                         if DATA.match(link):
                             continue

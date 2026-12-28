@@ -10,10 +10,11 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  *
  * - the header: a Staff mark ({staffmark}) and the Mail control; no character panel, no race portrait, no MoTD or
  *   Petition for Help control and no petition badges (Petitions in the navigation says its count in words);
- * - the side navigation ({navstart}{nav}{navend}, from the staffnavstart and staffnavend parts): Staff home, then
+ * - the side navigation ({navstart}{nav}{navend}, from the staffnavstart and staffnavend parts): Staff Home, then
  *   Players, World, Game and Records, then Back to the game, only the entries the account's flags allow, the current
  *   page's entry marked aria-current; on a phone it is a Menu at the top that opens with no script (details/summary);
- * - the page's own links (its addnav() links) under "This page" ({pagenav}), above the content.
+ * - the page's own links (its addnav() links) under "This page" ({pagenav}), above the content, where it has any;
+ * - the staff's own stylesheet, assets/ui/staff.css, in the head, which no other page links (maintenance task 74).
  *
  * A page is in the shell when it calls superusernav() for an account with a flag that gives the Grotto (as
  * superusernav() and village.php decide it). Every staff page calls superusernav(), so it is the one helper that turns
@@ -48,7 +49,7 @@ const RESURRECTION_STAFF_GROTTO = [
  * as "Module editors" (resurrection_staff_shell_module_links()).
  */
 const RESURRECTION_STAFF_ENTRIES = [
-    'home' => ['', 'Staff home', 'superuser.php', 0],
+    'home' => ['', 'Staff Home', 'superuser.php', 0],
     'accounts' => ['Players', 'Accounts', 'user.php', SU_EDIT_USERS],
     'bans' => ['Players', 'Bans', 'user.php?op=removeban', SU_EDIT_USERS],
     'petitions' => ['Players', 'Petitions', 'viewpetition.php', SU_EDIT_PETITIONS],
@@ -71,9 +72,9 @@ const RESURRECTION_STAFF_ENTRIES = [
     'webcron' => ['Game', 'Web maintenance', 'configuration.php?op=webcron', SU_EDIT_CONFIG],
     'accountmail' => ['Game', 'Account mail', 'configuration.php?op=accountmail', SU_EDIT_CONFIG],
     'untranslated' => ['Game', 'Untranslated texts', 'untranslated.php', SU_IS_TRANSLATOR],
-    'gamelog' => ['Records', 'Game log', 'gamelog.php', SU_EDIT_CONFIG],
-    'stats' => ['Records', 'Stats', 'stats.php', SU_EDIT_CONFIG],
-    'referers' => ['Records', 'Referring sites', 'referers.php', SU_EDIT_CONFIG],
+    'gamelog' => ['Records', 'Game Log', 'gamelog.php', SU_EDIT_CONFIG],
+    'stats' => ['Records', 'Numbers', 'stats.php', SU_EDIT_CONFIG],
+    'referers' => ['Records', 'Referring Sites', 'referers.php', SU_EDIT_CONFIG],
     'audit' => ['Records', 'Moderation audit', 'moderate.php?op=audit', SU_AUDIT_MODERATION],
     'back' => ['', 'Back to the game', 'village.php', 0],
 ];
@@ -85,7 +86,7 @@ const RESURRECTION_STAFF_ENTRIES = [
 const RESURRECTION_STAFF_NEW_KEYS = ['home' => 'GH', 'bans' => '', 'motd' => '', 'webcron' => '', 'accountmail' => '', 'audit' => ''];
 
 /** The template parts the shell uses: a template that lacks one gets the safe frame's (src/Ui/SafeFrame.php). */
-const RESURRECTION_STAFF_PARTS = ['staffmark', 'staffnavstart', 'staffnavend', 'staffnavhead', 'staffnavsub', 'staffback', 'pagenav'];
+const RESURRECTION_STAFF_PARTS = ['staffmark', 'staffnavstart', 'staffnavend', 'staffnavhead', 'staffnavsub', 'staffback', 'pagenav', 'wayout'];
 
 /**
  * The shell's state for this request: null until superusernav() turns it on. With $set, it is first set to $state: a
@@ -525,6 +526,31 @@ function resurrection_staff_shell_column(): array {
         ]) . $tl,
         resurrection_staff_shell_part('staffnavend'),
     ];
+}
+
+/**
+ * The staff's stylesheet, for the head of a page in the shell alone (maintenance task 74): page_footer() puts it where the head's
+ * scripts go, a tag every template must have, so a host's older template and the safe frame have it too.
+ */
+function resurrection_staff_shell_style(): string {
+    return "\n" . '<link rel="stylesheet" href="' . \Resurrection\Ui\AssetUrl::versioned('assets/ui/staff.css') . "\">\n";
+}
+
+/**
+ * This page's way out, beside its title (maintenance task 74): a page that belongs to another of the staff's. Call it after
+ * page_header(). $label is plain text, already translated. A template without the place for it (a host's own copy of an older
+ * one) has the link under "This page".
+ */
+function resurrection_staff_way_out(string $link, string $label): void {
+    global $header;
+    if (!resurrection_staff_shell_active() || !is_string($header) || !str_contains($header, '{wayout}')) {
+        addnav_notl(' ?' . $label, $link);
+        return;
+    }
+    addnav('', $link);
+    $text = htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $header = str_replace(['{mainclass}', '{wayout}'], [' rz-main-way', resurrection_staff_shell_part('wayout',
+        ['link' => htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), 'accesskey' => '', 'name' => $text, 'label' => $text])], $header);
 }
 
 /** The header's Staff mark ({staffmark}). */

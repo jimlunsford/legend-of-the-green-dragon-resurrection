@@ -9767,18 +9767,21 @@ function MODULE_dohook($hook,$args) {
                     for bits in [0,16|64]:
                         login(bits);self.assertEqual(403,request(url)[0],(url,bits));self.assertEqual(403,request(url,{'x':'1'})[0],(url,bits))
                 login(128);status,body=request('gamelog.php');self.assertEqual(200,status,body[:2000])
-                self.assertIn('Fixture gamelog quoted',body);self.assertNotIn('Fixture gamelog plain <i>',body);self.assertIn('gamelog.php?cat='+urllib.parse.quote(quoted,safe=''),body)
+                self.assertIn('Fixture gamelog quoted',body);self.assertNotIn('Fixture gamelog plain <i>',body);self.assertIn('<option value="fixture&#039; OR &#039;1">fixture&#039; OR &#039;1 (1)</option>',body)
                 status,body=request('gamelog.php?cat='+urllib.parse.quote(quoted,safe=''));self.assertEqual(200,status,body[:2000])
                 self.assertIn('Fixture gamelog quoted',body);self.assertNotIn('Fixture gamelog plain',body)
                 for bad in ['start=-1','start=abc','start=1e3','cat[]=x','start[]=1','cat=%FF']: self.assertEqual(400,request('gamelog.php?'+bad)[0],bad)
                 self.assertEqual(200,request('gamelog.php?start=999999')[0])
                 # referers.php: the expired referer is removed on view, as in 1.1.2; the current ones are escaped.
                 status,body=request('referers.php');self.assertEqual(200,status,body[:2000]);self.assertNotIn("path'<x>",body)
-                self.assertIn("href='http://ref.fixture.example/path&#039;&lt;x&gt;'",body)
+                # The addresses are on their site's own page (maintenance task 74).
+                site=lambda name:request('referers.php?site='+urllib.parse.quote(name,safe=''))[1]
+                shown=site('ref.fixture.example');self.assertIn('href="http://ref.fixture.example/path&#039;&lt;x&gt;"',shown);self.assertNotIn("path'<x>",shown)
                 # Every current site is listed. 1.1.2 reused the site loop's counter for each site's URL count, so with one
                 # URL per site only the first site showed, and which one came first among equal counts differs between
                 # MariaDB and MySQL (Modern core 39868186035).
-                for uri in ['http://other.fixture.example/a','http://'+'a'*60+'.fixture.example/x']: self.assertIn("href='"+uri+"'",body,uri)
+                for name,uri in [('stale','http://other.fixture.example/a'),('x','http://'+'a'*60+'.fixture.example/x')]:
+                    self.assertIn('href="referers.php?site='+name+'"',body,name);self.assertIn('href="'+uri+'"',site(name),uri)
                 self.assertEqual(3,len(refs()));before=refs()
                 for sort in ['count','count+DESC','uri','uri+DESC','last','last+DESC','']:
                     status,body=request('referers.php?sort='+sort);self.assertEqual(200,status,(sort,body[:2000]))

@@ -2637,3 +2637,64 @@ menu's "Its Settings" is new, and "Game Setup Info" is gone.
 | The sitemap | None | `home.php`, `about.php` and `list.php` | The public pages, the front as the folder itself, signing up only while characters can be made | Every page on it says itself that it is one | `test_public_pages_http.py`, `test_anonymous_sessions_http.py` |
 | Home's menu | "Game Setup Info" | The same | "Its Settings" | The page's name since maintenance task 72 | `GettingInTest`, `test_public_pages_http.py` |
 | The clan's notices, on MySQL while a letter the staff sent under a name (`` `^Ramius ``) stands in the mail | Clearing the old notice compared each letter's sender, which can be a name, with the number 0 | The same, which MySQL refuses in a DELETE: asking to join a clan, taking it back, turning a player down or out and leaving answered 500, "Nothing was changed."; MariaDB let it pass | The sender is compared as text, and each works on both | A letter in somebody's mail closed the clans (found by CI's MySQL leg, in a test's own cleanup) | `test_clan_pages_http.py` |
+
+### Maintenance task 74: Staff Home and the records
+
+Staff Home, the staff chat, the Game Log, Numbers and Referring Sites as Jim approved them on 2026-12-22, and the parts every other staff
+page will be made of (`docs/history/maintenance/MAINT74-20261228.md`). Every number, count and state is what it was, but for when the
+checklist in Settings calls maintenance late and for a newer release, which needs attention there now. Which flag opens what, what the
+log is told, what tracking stores, every other staff page and every player's page are unchanged. The version stays `1.2.0-dev`. No
+setting, table, hook, upgrade step or module.
+
+A host with a translation of its own has new texts to translate, in `superuser`, `gamelog`, `stats` and `referers`, and in `nav` the four
+new names of the staff's menu (all named under the table). The cave's story and the chat's own line are looked up as they were, and so
+are the names of the days and months, in `datetime`.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The staff's menu | None: the Grotto's links | "Staff home", "Game log", "Stats", "Referring sites"; the groups in small capitals | "Staff Home", "Game Log", "Numbers", "Referring Sites", each with its key; the groups "Players", "World", "Game" and "Records" in the interface face, 15px, no capitals | Jim's decision of 2026-12-22 | `test_staff_shell_http.py` |
+| "This page" on these five pages | The Grotto's own links | Staff chat; the log's Refresh; the sites' Refresh and Rebuild Sites | Not there, since nothing is left in it; a link a module adds brings it back | What a page does stands on the page | `test_staff_records_http.py`, `test_staff_shell_http.py` |
+| Staff Home | The Grotto: a story, a chat and links | Four "Server health" tiles, "Waiting for staff", "Recent changes" | "Waiting for You", "The Server Needs These", "Changed Lately" | What needs somebody comes first | `test_staff_home_http.py`, `test_staff_records_http.py` |
+| What waits | A line of counts in the header | Petitions waiting and in progress in two rows, bans "in the next 7 days", comments today "in 3 sections", "Reported on The Crier's Board", each row a link | One row for petitions; "Bans Ending This Week"; "Said Today", in how many places; the board by its own name; "Staff Chat", with when its last line was said. A button where there is something to open; a 0 is quiet | A number that is 0 asks for nothing | `test_staff_records_http.py` |
+| What the server needs | Nothing said so | A tile each for maintenance, account mail, the update check and sign-ups, whatever their state | A row for each thing the checklist in Settings finds wrong, with why and "Fix"; one line on what works, one on what is off by choice | Staff Home and Settings could disagree | `test_staff_records_http.py`, `StaffHomeNeedsTest` |
+| Late maintenance on the checklist in Settings | No checklist | Late a day after the last run, while Staff home said a game day and an hour | A game day and an hour after the last attempt, on both | With 4 game days a day, a night without maintenance passed there | `StaffHomeNeedsTest`, `test_game_settings_http.py` |
+| A newer release on that checklist | None | "Passing" | "Needs attention", "This server runs the latest release", with a link to Updates | It is one | `test_game_settings_http.py` |
+| The game log | A list in chunks, by category | A table with a row of categories, a find and two dates | A find with a box, "About" and "Find"; "Between Two Dates" opens; each entry a line under its day, "Today" and "Yesterday" among them, with the time, the words, who and what about; "Newer" and "Older" | Jim's decision | `test_records_admin_http.py`, `test_staff_records_http.py` |
+| An entry's color codes | Shown as colors | The same | Taken out; the words stay as they were written, in the text color | The same | `test_records_admin_http.py` |
+| An entry's time | The date, and "(1d6h)" | "14:02:11 (3 hours 5 minutes ago)" | "2:02 pm"; the exact time and how long ago for whoever points at it | The same | `test_staff_records_http.py` |
+| "Clear the find and dates" | None | Kept the category | "Clear", which takes the category away too | One word for all of it | `test_records_admin_http.py` |
+| Stats | Three pages from a menu; the averages divided by zero with no hits | Three views behind a filter; "None yet" | One page, "Numbers": four tiles, the last 7 days, who brings players; every day a link away | The same | `test_staff_records_http.py` |
+| Players who brought others | A list, the names in white or red | The same, with a line that says what white and red mean | "Earned the reward:" and "Not yet:" | Not everyone sees the difference | `test_staff_records_http.py`, `WarriorListStatsRenderTest` |
+| The days accounts were last here | A graph, a bar at most 300 pixels wide | A table with a bar | A bar for each day, as long as its number beside the largest, and the running total | A bar of 300 was as long as one of 3,000 | `test_staff_records_http.py`, `StaffHomeNeedsTest` |
+| Referring sites | Every address under its site; the list stopped after the first site whose addresses were not more than its place on it | The same in one table, whole | A row for each site, its addresses on a page of their own | A site with many addresses hid the others | `test_staff_records_http.py` |
+| "Rebuild Sites" | At once, on a link | Asked on a page of its own | "Sort the Addresses Again", which asks on the asking card | Nobody knew what it rebuilt | `test_records_admin_http.py`, `test_staff_records_http.py` |
+| The staff chat | On the Grotto, after the story | A page of its own, the story first, in its color | The talk first, then the story, every word, in the text color, then "Only staff read this."; "Staff Home" is the way out | Staff come to read and write | `test_staff_home_http.py` |
+| The question before a line of news is deleted | None: at once, on a link | Asked; a line that is gone, or no number of one, got plain text with no way back | The way out is the Daily News, at the day it came from, on the question and on both refusals, each at the status it had | A dead end | `test_staff_records_http.py` |
+| What a player's page loads | A skin | `resurrection.css` with the staff's styles in it | Without what only these pages used; the staff's pages link `staff.css` too | It is nothing of a player's | `test_public_pages_http.py` |
+
+Gone, being said by what stands in its place: on Staff Home "What needs attention on this server.", "Server health", "Needs attention", the
+tiles' names, states and lines, "Waiting for staff", "Petitions waiting", "Petitions in progress", "Unhandled; the oldest came in ...",
+"Marked In progress.", "Bans ending in the next 7 days", "None ends this week.", "Comments today", "In ... sections, since midnight server
+time.", "Reported on ...", "Reported by players; staff remove or keep each.", "Recent changes" and "Open the Game log"; "At most ...
+accounts an hour from one address." is in Settings alone. In the log "Category", "All", "Find in entries", "Show entries", "Clear the find
+and dates", "Refresh", the table's caption and its heads. In Numbers "Totals and averages", "Top referring players", "Last sign-ins by
+day", "Total hits" and the other measures' names, the captions and the line on white and red. In Referring Sites the chips' "Order:", the
+caption, "Count", "Last seen", "Address", "Destination", "IP", "Not set", "Rebuild Sites" and its line.
+
+New, in `nav`: "Staff Home", "Game Log", "Numbers", "Referring Sites". In `superuser`: "Staff Home", "Waiting for You", "Petitions", "Open", "The
+oldest came %s ago.", "None waiting.", "%s in progress.", "Nothing reported.", "Reported by players.", "Bans Ending This Week", "The first ends
+in %s.", "None.", "Said Today", "Nothing yet.", "In 1 place.", "In %s places.", "Read", "Staff Chat", "Nobody has said anything yet.", "The last
+line was said %s ago.", "The Server Needs These", "Nothing right now.", "Fix", what each need is called and why, "Working: %s.", what works,
+"Off by choice: %s.", "account mail", "web maintenance", "sign-ups", "%s account", "%s accounts", "Changed Lately", "Game Log", "The game log is
+empty.", "Today", "Yesterday", "Translation", "Only staff read this." and "Daily News"; the line for staff with nothing there goes through
+the translator now. In `gamelog`: "Game Log", "Find in the log", "About", "Everything (%s)", "Find", "Clear", "Between Two Dates", "Today",
+"Yesterday", "Newer" and "Older". In `stats`: "Numbers", "Accounts", "Pages shown", "To make a page", "Size of a page", "In all, %s to make them, and
+%s.", "No page has been shown yet.", "Last Here, by Day", "Every Day", "Last Here, Every Day", "Today", "%s account", "%s accounts", "Each account
+counts once, on the day it was last here.", "The last number on a line is the running total, the newest day first.", "No account has been here
+yet.", "Who Brings Players", "Earned the reward: %s", "Not yet: %s", "%s player", "%s players" and "Nobody has brought anyone yet.". In
+`referers`: "Referring Sites", "Order", "Show", the six orders with a capital, "%s address. The last visit was %s.", "%s addresses. The last visit was
+%s.", "%s visit", "%s visits", "See", "An address nobody has come from in a week is counted, not listed.", "The first 100 sites in this order.", "Put
+Them Right", "Sort the Addresses Again", "Works out each one's site from scratch. No count changes.", "Sort", the question's words, "The %s stored
+addresses were sorted again.", "The one stored address was sorted again.", "%s address. %s.", "%s addresses. %s.", "The first 25 of its %s addresses.
+%s.", "Led to %s", "no page that is known", "The last visit was %s.", "The last visit was %s, from %s.", "No address", the two lines on addresses not
+seen for a week, and the refusal of a site that is not there.

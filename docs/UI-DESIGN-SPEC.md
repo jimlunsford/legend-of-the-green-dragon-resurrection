@@ -28,7 +28,8 @@ the gold on 2026-12-23 (maintenance task 59), marked the same way. The inn, the 
 by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 60), marked the same way. The Dark Horse
 Tavern, the old man and his three games, the barman and a way out that is a press are approved by Jim on 2026-12-22
 (maintenance task 65), marked the same way. Preferences, a refused password there and the question before a character is deleted
-are approved by Jim on 2026-12-22 (maintenance task 73), marked the same way.
+are approved by Jim on 2026-12-22 (maintenance task 73), marked the same way. The parts of the staff's pages, Staff Home, the staff chat,
+the Game Log, Numbers and Referring Sites are approved by Jim on 2026-12-22 (maintenance task 74), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -2209,7 +2210,7 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   element (`.rz-staffmenu`) whose `summary` is the **Menu** control (`.rz-staffmenu-toggle`, 44px tall) and whose
   content is `<nav class="rz-staffnav" aria-label="Staff">`, a `--panel` card. The entries, in this order, each only
   where the account's flags allow it:
-  - **Staff home** (`superuser.php`), alone at the top;
+  - **Staff Home** (`superuser.php`), alone at the top (before maintenance task 74: "Staff home");
   - **Players:** Accounts, Bans, Petitions ("Petitions, 3 waiting": the unhandled petitions, in words), Moderation
     ("Moderation, 3 reported" while a module offers a moderation page, the `moderatepages` hook, maintenance task 41: what
     players reported and staff have not answered, at 0 too), Contributor points, Bios, Message of the
@@ -2218,11 +2219,12 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
     Titles, Taunts, Nasty words, then **Module editors**: one entry for each link a module adds in the `superuser` hook,
     named as the module named it;
   - **Game:** Settings, Modules, Web maintenance, Account mail, Untranslated texts;
-  - **Records:** Game log, Stats, Referring sites, Moderation audit;
+  - **Records:** Game Log, Numbers, Referring Sites, Moderation audit (before maintenance task 74: "Game log", "Stats" and
+    "Referring sites"; each keeps its key);
   - **Back to the game** (`village.php`), last, set apart by a 1px `--border` line and outlined.
 
-  A section the account has no entry in has no heading. Section headings are `h2.rz-staffnav-head` (Manrope 700,
-  `--size-label`, caps, `--muted`); Module editors is `h3.rz-staffnav-sub`. Each entry is a nav row (the `navitem`
+  A section the account has no entry in has no heading. Section headings are `h2.rz-staffnav-head`: `--font-ui`, 15px, bold,
+  `--muted`, no capitals (approved by Jim on 2026-12-22, maintenance task 74; before: Manrope 700, `--size-label`, caps); Module editors is `h3.rz-staffnav-sub`. Each entry is a nav row (the `navitem`
   part, 44px, the key badge and the label), and a page's title is its entry's label. The current page's entry has
   `aria-current="page"`: the row's `--ground` hover fill, a 3px `--accent` bar at its start and bold text. A page the
   `moderatepages` hook offers marks Moderation, and its audit marks Moderation audit.
@@ -2237,7 +2239,8 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
 - **This page.** The page's own links (its `addnav()` links, with their keys and section headings) go in the `pagenav`
   part above the content card: `<nav class="rz-pagenav">` labelled by its `h2` "This page", a `--panel` card holding
   the links as outlined chips in a wrapping row, each section's heading in `--size-small` above its links. A page with
-  no links of its own has no panel. A template without the `{pagenav}` tag shows them after the navigation's entries.
+  no links of its own has no panel: Staff Home, the staff chat, the Game Log, Numbers and Referring Sites have none since maintenance
+  task 74, and a link a module adds there brings it back. A template without the `{pagenav}` tag shows them after the navigation's entries.
 - **Desktop (above 900px).** The navigation is the left column, `--width-nav-min` to `--width-nav-max` wide, always
   shown: the Menu control is hidden and the `details` element's content shows while it is closed (`::details-content`,
   in a browser that has it; one that lacks it shows the Menu control, which opens the navigation, at every width). The
@@ -2255,42 +2258,65 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   parts.
 - **Skip link.** The same "Skip to content" link as every page, to `#rz-content`, before the navigation.
 
-### Staff home (Maintenance task 14)
+### Staff screens: the parts (Maintenance task 74)
 
-Staff home (`superuser.php`, `lib/staff_home.php`; `MAINT14-20261203.md`) is a dashboard in the staff shell, mockup B's
-`index.html`: what needs attention on the server, in place of 1.1.2's Grotto flavour text. Every part shows only to staff
-whose flags open the page it comes from, and a part with nothing to show has no heading.
+Approved by Jim on 2026-12-22. What a staff page is made of, each one function in `lib/staff_parts.php` that returns markup. Every
+text it is given is plain and translated already, and is escaped there; every address of the game's own is offered to the navigation
+check. The styles are in `assets/ui/staff.css`, which only a page in the shell links, after the game's own: `page_footer()` puts the link
+in `{headscript}`, a tag every template must have, so a host's older template and the safe frame have it too. A player's page never
+loads it.
 
-- **Order.** The page title "Staff home"; This page with one link, **Staff chat** (no key); the update notice, as
-  before (`.rz-update-notice`); then `.rz-staffhome`: a lead line ("What needs attention on this server.", `--muted`),
-  **Server health**, and then **Waiting for staff** and **Recent changes** side by side. Each section heading is an
-  `h2.rz-staffhome-head` (Manrope 700, `--size-heading`).
-- **Health tiles** (`ul.rz-tiles`, the Settings flag): Daily maintenance, Account mail, Update check, Sign-ups, a
-  grid of `--ground` cards with a 1px `--border` (`li.rz-tile`), at least 200px each, as many to a row as fit. A tile
-  has its name (`h3.rz-tile-title`, Manrope caps, `--size-label`, `--muted`), its state in words (`.rz-tile-state`,
-  `--size-tile-value`, bold: `--health` when all is well, `--damage` when it needs attention, `--text` when it is off),
-  a line or two saying why (`.rz-tile-line`, `--size-small`, `--muted`), and the link to where it is fixed, named for
-  that page ("Open Web maintenance"). A tile that needs attention also says **Needs attention** above its state
-  (`.rz-tile-flag`, `--damage` caps) and has a `--damage` border, so its state is never told by colour alone.
-- **Waiting for staff** (`ul.rz-queue` in a `--ground` card): one row a count, each row a link to its page, at least
-  `--touch-target` tall: the name (underlined in `--accent`) and a detail line (`--size-small`, `--muted`) at the
-  start, the number (`--size-tile-value`, bold, `--accent`) at the end. Petitions waiting and in progress (the
-  Petitions flag), Bans ending in the next 7 days (the Accounts flag), Comments today (the Moderation flag),
-  and, for the same flag, one row for each page the `moderatepages` hook offers, "Reported on The Crier's Board", at 0 too
-  (maintenance task 41).
-- **Recent changes** (the Settings flag): the game log's last ten lines, newest first (`ol.rz-recent`): the
-  time (`--muted`), the category as an outlined badge, the line as text (colour codes taken out, everything escaped)
-  and who made it, in `--size-small`; then "Open the Game log".
-- **Links.** Each tile link and "Open the Game log" is at least `--touch-target` tall. Every link is offered with
-  `addnav('', ...)`, so each opens its page through the game's navigation check.
-- **Nothing to show.** An account whose flags open none of these pages sees one `--muted` line saying so; the
-  navigation lists the pages it can open.
-- **One of the two.** Staff who see only Waiting for staff (a comment moderator) get it across the width.
-- **Below 900px.** Waiting for staff and Recent changes stack. **At 390px** the tiles are one column and nothing is
-  wider than the screen (checked in a browser, `MAINT14-20261203.md`).
+- **A heading** (`resurrection_staff_heading()`, `.rz-shead`): an `h2`, 20px, 28px under what stands before it, with room at its end
+  for one link, 15px and `--touch-target` tall.
+- **A quiet line** (`resurrection_staff_note()`, `.rz-snote`): `--muted`, 15px.
+- **A list of rows** (`resurrection_staff_rows()`, `resurrection_staff_row()`, `.rz-srow`): a 1px `--border` line over each and under the
+  last, 64px tall or more. The name in bold, 17px, a link where the row leads somewhere; a line or more about it, `--muted`, 15px; a
+  state in words, `--health` or `--damage`; a number, 22px in `--accent`, or `--muted` and not bold when it is 0, which a screen reader
+  can hear in words; one outlined button for what is done most, 44px, whose name for a screen reader ends with the row's; and "More", a
+  button that opens a small panel under it with no script (`details.rz-smore`). At `--breakpoint-phone` and below the words keep 110px or more,
+  a button that does not fit beside them goes under them, and so do the buttons of a row with "More".
+- **A find** (`resurrection_staff_find()`, `form.rz-sfind`): a GET form of a box, a choice and a button, 48px tall on one line, each label
+  over its field; the box takes a line of its own at `--breakpoint-phone` and below. It may have the box or the choice alone, "Clear"
+  beside the button, and a line that opens under them (`.rz-sfind-more`).
+- **Log lines under their day** (`resurrection_staff_log()`, `.rz-slog`): the days "Today", "Yesterday" and "Monday, December 21", with the
+  year when it is another. A line is the time ("6:09 pm", `--muted`), the entry in the text color, and under it who and what about,
+  `--muted`, 15px. An entry's words are as they were written, its color codes taken out, the end of a line kept, everything else shown as
+  text and a long word broken. The `time` element holds the exact time, and its title that and how long ago it was.
+- **Tiles** (`resurrection_staff_tiles()`): the tiles of a player's page (`.rz-facts`), a number over its name, four to a line and two to 720px
+  wide.
+- **A bar for each day** (`resurrection_staff_bars()`, `.rz-bars`): the name, the bar (`.rz-need`), the number, which a screen reader hears
+  in words ("8 accounts"), and a last number where there is one. A bar's length is a class (`rz-fill-0` to `rz-fill-100`), its number beside
+  the largest; a number that is not 0 always has a bar.
+- **A way out** (`resurrection_staff_way_out()`, `lib/staff_shell.php`): a page that belongs to another of the staff's has that one's name beside
+  its title, as a player's page has its own way out (`.rz-wayout`), at every width. A template without the place for it has the link
+  under "This page".
 
-**Staff chat** (`superuser.php?op=chat`) is the Grotto's flavour text and its chat (the `superuser` section, posted as
-before), on its own page in the shell, titled "Staff chat", with Staff home marked in the navigation.
+### Staff Home (Maintenance tasks 14 and 74)
+
+As approved by Jim on 2026-12-22 (`superuser.php`, `lib/staff_home.php`; `MAINT14-20261203.md` and `MAINT74-20261228.md`). What needs
+staff, in place of 1.1.2's Grotto flavour text. Every part shows only to staff whose flags open the page it comes from. Before task 74 it
+had a lead line, four "Server health" tiles (Daily maintenance, Account mail, Update check, Sign-ups), "Waiting for staff" beside "Recent
+changes", and Staff chat under This page.
+
+- **Order.** The update notice, as before (`.rz-update-notice`); "Waiting for You"; "The Server Needs These"; "Changed Lately"; the
+  translator's part; what a module's `superuser` hook prints.
+- **"Waiting for You"**: a row each for "Petitions" (how many wait, when the oldest came, how many are in progress; the Petitions flag),
+  every page the `moderatepages` hook offers, by its name (the Moderation flag), "Bans Ending This Week" (the Accounts flag), "Said
+  Today" (in how many places; the Moderation flag) and "Staff Chat" (when its last line was said, or that nobody has said anything; everyone
+  here). A number that is 0 is quiet and has no button, but for the page a module offers, which can always be opened. Before: petitions
+  waiting and in progress were two rows, a row was a link, and the module's was "Reported on The Crier's Board".
+- **"The Server Needs These"** (the Settings flag): a row for each thing the checklist in Settings finds wrong
+  (`resurrection_game_settings_checklist()`, the one place that decides it), what is wrong and why, with "Fix", which leads where the
+  checklist's own link leads. With none, one line: "Nothing right now." Under them one line on what works, and one on what is off by choice
+  (account mail, web maintenance, sign-ups, each a link), with the number of accounts, a link to them, for the Accounts flag.
+- **"Changed Lately"** (the Settings flag): the game log's last ten entries, as the log shows them, the days one heading lower, with "Game Log"
+  at the heading's end.
+- **Nothing here.** An account whose flags open none of these pages sees the staff chat's row and one line saying so; the navigation lists the
+  pages it can open.
+
+**Staff Chat** (`superuser.php?op=chat`): the talk first, with its own line over the box, then the cave's story, every word, in the text
+color, then "Only staff read this." Staff Home is its way out and stays marked in the navigation (before: "Staff chat", the story in its
+color first, no way out). Where a module closes the talk, neither it nor the last line shows.
 
 **This page's disclosure.** A page can put a run of its link sections in one disclosure (`resurrection_nav_disclose()`,
 `lib/output.php`): a `details` element (`.rz-navmore`), closed, after the page's other links, whose `summary`
@@ -2424,25 +2450,7 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
   side, 44px on a phone.
 - **A module's settings** (`configuration.php?op=modulesettings`). A `--muted` line names the module ("Settings of the
   module Dag Durnick Bounties.") and, for staff who manage modules, a Back to Modules button opens its category.
-- **Game log** (`gamelog.php`). The category filter (All first, each category with its count under the find and the
-  dates), then the find and the date range, a GET form (`form.rz-admin-search.rz-gamelog-find`: "Find in entries", From
-  and To date fields, Show entries, and "Clear the find and dates" when one is set), a `--muted` line ("34 entries
-  match; showing 1 to 34 (page 1 of 1)."), the list (Time, Category, Entry, By; the time with its age in words, "14:02:11
-  (3 hours 5 minutes ago)", since maintenance task 18; a group heading a day, "Thursday,
-  December 3, 2026"), and the pager, 50 a page. An entry no account wrote is by "The game"; one by an account deleted
-  since says "Account 12 (deleted)". Markup in an entry shows as text; its colour codes and lines are kept.
-- **Stats** (`stats.php`). A filter, "Show": Totals and averages (the landing page), Top referring players, Last
-  sign-ins by day (maintenance task 18; task 17 kept 1.1.2's "Totals & Averages", "Top Referers" and "Logon Graph").
-  Totals are a two-column list (Measure, Value) in units ("28.1 seconds", "66 ms", "6.28 MB"; "None yet" with no
-  hits). Top referring players: Name, Referrals, Players referred, with a `--muted` line on what white and red mean. The sign-in list: Date,
-  Accounts (an `--accent` bar, at most 300px, and the number), Running total.
-- **Referring sites** (`referers.php`). A `--muted` line says what the list holds and what Rebuild Sites does (the site
-  is the part after `http://` or `https://` up to the first slash; both schemes since maintenance task 18); the list
-  (Count, Last seen, Address, Destination, IP) is grouped by site ("example.org: 7 visits, last seen 2 days 7 hours
-  ago"), each age in words. Rebuild Sites opens a question page in the same box ("Rebuild the sites of 3 stored
-  addresses?"), its button and Cancel. Since maintenance task 20 "Order:" over the list holds the six orders by name
-  (Most visits first, chosen by default; Fewest visits first; Most recently seen first; Least recently seen first; By
-  site and address; By site and address, Z to A), at the addresses of 1.1.2's three Sort links.
+- **Game Log**, **Numbers** and **Referring Sites**: rows, lines and bars since maintenance task 74, below ("The records").
 - **Untranslated texts** (`untranslated.php`). The T links switch first (below); a namespace's texts are a list (Text,
   Actions: Translate); the text and its translation sit one above the other with no layout table (`dl.rz-untranslated-
   meta`, `div.rz-untranslated-pair`). With nothing waiting, a panel (`div.rz-untranslated-empty`) says so in the
@@ -2451,7 +2459,7 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
   default)" for an account that never chose one.
 - **The T links switch** (`form.rz-translator-switch`, `lib/translator_switch.php`). A panel with the state in words
   ("T links are off." / "T links are on.") and one button, "Turn T links on" or "Turn T links off", 44px on a phone. It
-  is on Untranslated texts and, in a "Translation" section, on a translator's Staff home, which names what the flag
+  is on Untranslated texts and, in a "Translation" section, on a translator's Staff Home, which names what the flag
   opens (Untranslated texts, with how many wait, and the translation tool) in place of "Nothing here".
 - **Text.** The drink editor says "Drunkenness"; the Message of the day's add forms end with "Back to the Message of
   the day" (`p.rz-admin-back`); the title editor's reset is "Give players the titles of their dragon kills" and asks
@@ -2460,6 +2468,26 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
   bar, `--damage`, and the 12px indent), so a setting refused only because of its pair lines up with the edited one.
   On a phone the setup checklist's links and the links in a locked setting's help are 44px tall.
 
+### Staff screens: the records (Maintenance task 74)
+
+As approved by Jim on 2026-12-22 (`MAINT74-20261228.md`), made of the parts above. Until then each was an admin table (task 17).
+
+- **Game Log** (`gamelog.php`, `lib/gamelog_view.php`). The find: "Find in the log", "About", a choice of "Everything" and every category, each
+  with its number under the find and the dates, and "Find" (before: a row of chips, and a form with "Show entries"). "Between Two Dates" is a
+  line that opens, and stands open while a date is set. "Clear" when anything is; it takes the category away too (before: "Clear the find
+  and dates"). One line says how many match and which are shown; then the entries under their days, 50 a page, and the pager, whose ends
+  are "Newer" and "Older" (before: "Previous" and "Next"; every other staff pager keeps those).
+- **Numbers** (`stats.php`; before: "Stats", three views behind a filter). Four tiles, "Accounts", "Pages shown", "To make a page" and "Size
+  of a page", with "None yet" while no page has been shown, and one line with the total time and size. "Last Here, by Day": a bar for each of
+  the last 7 days, "Today" and the days' names, a day nobody came among them, and "Each account counts once, on the day it was last here."
+  "Every Day", at the heading's end, leads to the whole list (`op=graph`) with the running total. "Who Brings Players": a row for each
+  player who brought others, how many, and who they are, "Earned the reward:" and "Not yet:" apart in words (before: by color).
+- **Referring Sites** (`referers.php`). "Order", a choice of the six orders, with "Show" (before: chips). A row for each site: its name,
+  how many addresses, when the last visit was, its visits, and "See", which leads to the site's own page (`site=`): its addresses, up to 25
+  in that order, each with where it led, when the last visit was and from which network address, and its visits; those not seen for a week
+  counted, not listed; "Referring Sites" is the way out (before: every address of every site in one table). "Put Them Right" has one row,
+  "Sort the Addresses Again" with "Sort", which asks on the asking card (before: "Rebuild Sites" under This page, on the `--accent` box).
+
 ### Staff screens: the pattern (Maintenance task 18)
 
 What every staff screen is built from, in one place (the survey's eighth step, the admin docs; `MAINT18-20261204.md`).
@@ -2467,13 +2495,14 @@ The sections above give each part in full and each page as built; this is the co
 module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
 
 - **The shell** ("Staff screens", task 13). Every page only staff can open calls `superusernav()` and renders in the
-  shell: the header with the Staff mark, the side navigation (Staff home; Players, World, Game and Records; Back to the
+  shell: the header with the Staff mark, the side navigation (Staff Home; Players, World, Game and Records; Back to the
   game; only the entries the account's flags allow; the current one marked), This page above the content, and the
   game's own footer with the credits, the license block and the attribution line. The page's title is its entry's
   label. Below 900px the navigation is the Menu at the top, closed, opening with no script.
-- **Staff home** ("Staff home", task 14). The dashboard: health tiles (state in words, why, the link to fix it, Needs
-  attention never by colour alone), Waiting for staff (counts, each a link) and Recent changes, each part only for the
-  flags that open its page. Staff chat is its own page.
+- **The parts** ("Staff screens: the parts", task 74; `lib/staff_parts.php`). A heading, rows, a find, log lines, tiles and bars:
+  what a staff page is made of as each is redrawn. The admin table below stays for the pages that still are one.
+- **Staff Home** ("Staff Home", tasks 14 and 74). What waits for staff, what the server needs and what changed lately, each part
+  only for the flags that open its page. Staff Chat is its own page.
 - **The admin table** ("Admin tables", task 15; `lib/admin_table.php`). Every staff list is a table with a caption
   (what it holds and in what order), header cells with their scope, a line over it with the count in words, cells
   named for their columns, and an empty state in words. A grouped list has one `tbody` a group.
@@ -2499,7 +2528,7 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   Del (on its own page), the Daily News' Del, an account's Delete (with `HOST-GUIDE.md`, section 7's account of what is
   deleted and kept), Grant New Day, Fix Broken Navs and Allow sign-in without confirmation, Lift ban, Dag's Close and
   Clean up, Block on a bio and on a clan's description, web maintenance's new address and Turn off; and, from earlier
-  tasks, Modules' Deactivate and Uninstall (from a row or the list's bulk buttons), Rebuild Sites, the title reset, and
+  tasks, Modules' Deactivate and Uninstall (from a row or the list's bulk buttons), sorting the referring addresses again, the title reset, and
   Game Settings' dangerous settings (its confirmation page, each change old to new). The player's own (maintenance task
   21): deleting one's character in Preferences (while `selfdelete` is on; the question says what goes and what stays, and what
   is deleted and kept, as `HOST-GUIDE.md`, section 7 has it, under a line that opens since maintenance task 73), and a clan leader's Remove From Clan (naming the member); since maintenance
@@ -2713,8 +2742,8 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   label, then `a.rz-filter-chip`: 32px tall, fully rounded, `--input-border`; the chosen one `--accent` filled with
   `--ground` text and `aria-current`), All first and the default; each chip is an address the list always answered
   (Bans' `duration=`). A filter takes the place of a row of navigation links that chose rows (maintenance task 16: the
-  creature levels, the weapon and armor editors' dragon kills; task 17: Modules' categories, the Game log's categories
-  and Stats' views), each chip at that link's address; where the list has
+  creature levels, the weapon and armor editors' dragon kills; task 17: Modules' categories; the Game Log's and Numbers' until task
+  74), each chip at that link's address; where the list has
   no All, its first value is the default and chosen. A chip may name how many rows it holds after its value ("5 (26)").
   A search over the list (`form.rz-admin-search`, `role="search"`) has its label beside or above the box, never over it. A long list comes in pages (`nav.rz-pager.rz-admin-pager`): Previous, the page numbers around
   this one (the first and last with a gap between), Next; the current page outlined in `--accent` with

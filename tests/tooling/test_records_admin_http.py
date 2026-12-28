@@ -62,10 +62,11 @@ MODULES = ('dag', 'drinks')
 # Every Game and Records page this task made over, by the entry it is under: (entry, account, the links pressed from Staff
 # home). Settings, Web maintenance and Account mail are test_game_settings_http.py's.
 PAGES = [('Modules', MEGA, ['modules.php']), ('Modules', MEGA, ['modules.php', 'modules.php?cat=Inn']),
-         ('Modules', MEGA, ['modules.php', 'modules.php?show=uninstalled']), ('Game log', MEGA, ['gamelog.php']),
-         ('Stats', MEGA, ['stats.php']), ('Stats', MEGA, ['stats.php', 'stats.php?op=referers']),
-         ('Stats', MEGA, ['stats.php', 'stats.php?op=graph']), ('Referring sites', MEGA, ['referers.php']),
+         ('Modules', MEGA, ['modules.php', 'modules.php?show=uninstalled']), ('Game Log', MEGA, ['gamelog.php']),
+         ('Numbers', MEGA, ['stats.php']), ('Numbers', MEGA, ['stats.php', 'stats.php?op=graph']), ('Referring Sites', MEGA, ['referers.php']),
          ('Untranslated texts', TRANSLATOR, ['untranslated.php']), ('Untranslated texts', TRANSLATOR, ['untranslated.php', 'untranslated.php?op=list'])]
+# Those made of the staff's parts since maintenance task 74, with no table (test_staff_records_http.py).
+PARTS = ('Game Log', 'Numbers', 'Referring Sites')
 LIST = re.compile(r"\A<caption>[^<]+</caption><thead><tr class='trhead'>(?:<th scope='col'>.*?</th>)+</tr></thead>", re.S)
 GAMELOG_DAYS = ('2025-03-01', '2025-03-02', '2025-03-03')
 
@@ -257,7 +258,8 @@ class RecordsAdminHttpTests(unittest.TestCase):
                     self.assertRegex(t['inner'], LIST)
                     lists += 1
                 # Untranslated texts' landing page is one text and its translation, a form with no list.
-                self.assertEqual(0 if chain[-1] == 'untranslated.php' else 1, min(lists, 1), chain[-1])
+                self.assertEqual(0 if chain[-1] == 'untranslated.php' or entry in PARTS else 1, min(lists, 1), chain[-1])
+                self.assertEqual(entry in PARTS, "class='rz-shead'" in part or "class='rz-slog'" in part, chain[-1])
                 for found in tables(page):
                     heads = [label for label, _ in found['heads']]
                     if 'Actions' in heads:
@@ -396,159 +398,152 @@ class RecordsAdminHttpTests(unittest.TestCase):
         return made
 
     def entries(self, page):
-        """The listed entries holding MARKER: [(time, category, entry, by)]."""
-        return [(cell_text(row['Time']), cell_text(row['Category']), cell_text(row['Entry']), cell_text(row['By']))
-                for row in one_table(self, page)['rows'] if MARKER in cell_text(row['Entry'])]
+        """The listed entries holding MARKER, as home.log_lines() reads them."""
+        return [line for line in home.log_lines(home.content(page)) if MARKER in line['words']]
+
+    def note(self, page):
+        """The line that says how many match and which are shown."""
+        return home.notes(home.content(page))[0]
 
     def test_the_game_log_filters_by_category_find_and_dates_alone_and_together_paged(self):
-        """TESTS 3: the Game log's categories are a filter on the page, each chip naming its count; the find and the date
-        range are a GET form; each works alone and together with the others, paged by 50 with the filters kept; the
-        old addresses (cat=, start=) still work."""
+        """TESTS 3: the Game Log's find is one GET form: a box, a choice of every category with its count, and two dates; each
+        works alone and together with the others, paged by 50 with all of them kept; the old addresses (cat=, start=) still work."""
         made = self.gamelog_rows()
         category = f'records-{MARKER}'
+        address = f'gamelog.php?cat={urllib.parse.quote(category)}'
+        log = lambda target: target == 'gamelog.php'
         browser, page = self.staff_page(['gamelog.php'])
-        chip = (f'gamelog.php?cat={urllib.parse.quote(category)}', f'{category} (180)', False)
-        self.assertIn(chip, self.chips(page))
-        self.assertEqual(('gamelog.php', True), self.chips(page)[0][::2])
-        self.assertEqual('All (', self.chips(page)[0][1][:5])
+        self.assertIn((category, f'{category} (180)', False), home.options(page, 'cat'))
+        self.assertEqual(('', True), home.options(page, 'cat')[0][::2])
+        self.assertRegex(home.options(page, 'cat')[0][1], r'\AEverything \([0-9,]+\)\Z')
+        self.assertNotIn('>Clear</a>', page)
         # The category alone, paged.
-        path, status, page = self.press(browser, page, chip[0])
+        path, status, page = self.get_form(browser, page, log, {'cat': category})
         self.assertEqual(200, status)
-        self.assertEqual(f'Game log entries in {category}, newest first', one_table(self, page)['caption'])
-        self.assertIn('180 entries match; showing 1 to 50 (page 1 of 4).', self.summary(page))
+        self.assertEqual([category], [value for value, _, chosen in home.options(page, 'cat') if chosen])
+        self.assertEqual('180 entries match; showing 1 to 50 (page 1 of 4).', self.note(page))
         listed = self.entries(page)
-        self.assertEqual([made[i][1] for i in sorted(made, key=lambda i: (made[i][0], i), reverse=True)][:50], [e[2] for e in listed])
-        path, status, page2 = self.press(browser, page, f'gamelog.php?cat={urllib.parse.quote(category)}&start=50')
-        self.assertIn('180 entries match; showing 51 to 100 (page 2 of 4).', self.summary(page2))
-        # The find alone (the category cleared by its chip), then the dates alone.
+        self.assertEqual([made[i][1] for i in sorted(made, key=lambda i: (made[i][0], i), reverse=True)][:50], [e['words'] for e in listed])
+        path, status, page2 = self.press(browser, page, address + '&start=50')
+        self.assertEqual('180 entries match; showing 51 to 100 (page 2 of 4).', self.note(page2))
+        # The find alone (the category cleared), then the dates alone.
         path, status, page = self.press(browser, page2, 'gamelog.php')
-        path, status, found = self.get_form(browser, page, lambda target: target == 'gamelog.php', {'q': f'needle-{MARKER}'})
+        path, status, found = self.get_form(browser, page, log, {'q': f'needle-{MARKER}'})
         self.assertEqual(200, status)
-        self.assertEqual(f'Game log entries, containing "needle-{MARKER}", newest first', one_table(self, found)['caption'])
-        self.assertIn('90 entries match; showing 1 to 50 (page 1 of 2).', self.summary(found))
-        self.assertTrue(all('needle-' + MARKER in e[2] for e in self.entries(found)))
-        self.assertIn((f'gamelog.php?cat={urllib.parse.quote(category)}&q={urllib.parse.quote("needle-" + MARKER)}', f'{category} (90)', False), self.chips(found))
-        path, status, dated = self.get_form(browser, found, lambda target: target == 'gamelog.php', {'q': '', 'from': '2025-03-02', 'to': '2025-03-02'})
-        self.assertEqual('Game log entries, from 2025-03-02 to 2025-03-02, newest first', one_table(self, dated)['caption'])
-        days = {e[0] for e in self.entries(dated)}
+        self.assertEqual('90 entries match; showing 1 to 50 (page 1 of 2).', self.note(found))
+        self.assertTrue(all('needle-' + MARKER in e['words'] for e in self.entries(found)))
+        self.assertIn((category, f'{category} (90)', False), home.options(found, 'cat'))
+        self.assertNotIn('sfind-more" open', found)
+        path, status, dated = self.get_form(browser, found, log, {'q': '', 'from': '2025-03-02', 'to': '2025-03-02'})
+        self.assertIn('<details class="rz-fold rz-sfind-more" open>', dated)
+        self.assertEqual({'Sunday, March 2, 2025'}, {e['day'] for e in self.entries(dated)})
         self.assertEqual(50, len(self.entries(dated)))
-        self.assertTrue(all(row.startswith('Sunday, March 2, 2025') for row in one_table(self, dated)['groups']), one_table(self, dated)['groups'][:3])
-        self.assertTrue(days)
         # All three together, paged, each kept on the next page.
-        path, status, page = self.press(browser, dated, chip[0] + '&from=2025-03-02&to=2025-03-02')
-        path, status, together = self.get_form(browser, page, lambda target: target == 'gamelog.php',
-                                               {'q': f'needle-{MARKER}', 'from': '2025-03-02', 'to': '2025-03-01'})
+        path, status, together = self.get_form(browser, dated, log, {'cat': category, 'q': f'needle-{MARKER}', 'from': '2025-03-02', 'to': '2025-03-01'})
         expected = [i for i in made if i % 2 == 0 and i % 3 in (0, 1)]
-        self.assertEqual(f'Game log entries in {category}, containing "needle-{MARKER}", from 2025-03-01 to 2025-03-02, newest first', one_table(self, together)['caption'])
-        self.assertIn(f'{len(expected)} entries match; showing 1 to 50 (page 1 of 2).', self.summary(together))
-        address = f'gamelog.php?cat={urllib.parse.quote(category)}&q={urllib.parse.quote("needle-" + MARKER)}&from=2025-03-01&to=2025-03-02&start=50'
-        path, status, last = self.press(browser, together, address)
-        self.assertIn(f'{len(expected)} entries match; showing 51 to {len(expected)} (page 2 of 2).', self.summary(last))
-        shown = [e[2] for e in self.entries(together) + self.entries(last)]
+        self.assertEqual(f'{len(expected)} entries match; showing 1 to 50 (page 1 of 2).', self.note(together))
+        path, status, last = self.press(browser, together, f'{address}&q={urllib.parse.quote("needle-" + MARKER)}&from=2025-03-01&to=2025-03-02&start=50')
+        self.assertEqual(f'{len(expected)} entries match; showing 51 to {len(expected)} (page 2 of 2).', self.note(last))
+        shown = [e['words'] for e in self.entries(together) + self.entries(last)]
         self.assertEqual(sorted(made[i][1] for i in expected), sorted(shown))
-        # Clear the find and dates keeps the category.
-        path, status, cleared = self.press(browser, last, f'gamelog.php?cat={urllib.parse.quote(category)}')
-        self.assertIn('180 entries match; showing 1 to 50 (page 1 of 4).', self.summary(cleared))
+        self.assertEqual({'2025-03-01', '2025-03-02'}, {re.search(r'name="' + name + r'"[^>]*value="([^"]*)"', last)[1] for name in ('from', 'to')})
+        # Clear takes all of it away.
+        self.assertIn('<a class="button" href="gamelog.php">Clear</a>', last)
+        path, status, cleared = self.press(browser, last, 'gamelog.php')
+        self.assertEqual([''], [value for value, _, chosen in home.options(cleared, 'cat') if chosen])
         # 1.1.2's addresses, typed or bookmarked: the category, the first entry shown, the Refresh link's start=0.
-        for old, line in ((f'gamelog.php?cat={urllib.parse.quote(category)}', '180 entries match; showing 1 to 50 (page 1 of 4).'),
-                          (f'gamelog.php?cat={urllib.parse.quote(category)}&start=150', '180 entries match; showing 151 to 180 (page 4 of 4).'),
+        for old, line in ((address, '180 entries match; showing 1 to 50 (page 1 of 4).'), (address + '&start=150', '180 entries match; showing 151 to 180 (page 4 of 4).'),
                           ('gamelog.php?start=0', None)):
             status, _, body = browser.request(old)
             self.assertEqual(200, status, old)
             if line:
-                self.assertIn(line, self.summary(body))
+                self.assertEqual(line, self.note(body))
         # Values the page does not take are refused.
         for bad in ('gamelog.php?from=2025-02-30', 'gamelog.php?start=-1', 'gamelog.php?q=' + 'x' * 101, 'gamelog.php?to=yesterday'):
             self.assertEqual(400, browser.request(bad)[0], bad)
 
     def test_the_game_log_names_every_actor_and_shows_markup_as_text(self):
         """TESTS 3: an entry no account wrote says "The game" and one by an account deleted since says so with its
-        number, never 1.1.2's "( )"; an entry holding markup shows it as text, its colour codes kept."""
+        number, never 1.1.2's "( )"; an entry holding markup shows it as text, its colour codes taken out (maintenance task 74)."""
         self.gamelog_rows()
         browser, page = self.staff_page(['gamelog.php'])
-        path, status, page = self.press(browser, page, f'gamelog.php?cat={urllib.parse.quote("other-" + MARKER)}')
-        path, status, page = self.press(browser, page, 'gamelog.php?cat=' + urllib.parse.quote(f'records-{MARKER}'))
-        path, status, page = self.press(browser, page, 'gamelog.php?cat=' + urllib.parse.quote(f'records-{MARKER}') + '&start=150')
-        by = {e[2].split(' ')[1]: e[3] for e in self.entries(page)}
-        self.assertEqual('The game', by['003'])
-        self.assertEqual('Account 2147480000 (deleted)', by['006'])
-        self.assertEqual(f'Farmboy {MEGA}', by['000'])
+        category = 'gamelog.php?cat=' + urllib.parse.quote(f'records-{MARKER}')
+        page = self.follow(browser, category + '&start=150')[-1][3]
+        by = {e['words'].split(' ')[1]: e['who'] for e in self.entries(page)}
+        self.assertEqual(f'The game · records-{MARKER}', by['003'])
+        self.assertEqual(f'Account 2147480000 (deleted) · records-{MARKER}', by['006'])
+        self.assertEqual(f'Farmboy {MEGA} · records-{MARKER}', by['000'])
         self.assertNotIn('( )', text(content(page)))
-        path, status, page = self.press(browser, page, f'gamelog.php?cat={urllib.parse.quote("other-" + MARKER)}')
+        page = self.follow(browser, f'gamelog.php?cat={urllib.parse.quote("other-" + MARKER)}')[-1][3]
         self.assertNotIn('<b>Bold</b>', page)
-        self.assertIn("&lt;b&gt;Bold&lt;/b&gt; &amp; <span class='colDkRed'>red</span>", page)
+        self.assertIn(f"&lt;b&gt;Bold&lt;/b&gt; &amp; red {MARKER}</p>", page)
         self.assertNotIn('( )', text(content(page)))
 
-    # TESTS 4: Stats -----------------------------------------------------------------------------------------------
+    # TESTS 4: Numbers ---------------------------------------------------------------------------------------------
 
-    def test_stats_reads_in_units_with_one_entry_for_its_totals_and_a_sign_in_table(self):
-        """TESTS 4: Stats' totals read in units (a time in seconds or minutes, a size in KB or MB), not 1.1.2's
-        "0d0h0m0.06s" and bytes; its three views are one filter on the page, the totals the landing page itself, so no
-        link opens the same page twice (stats.php?op=stats still opens it); the sign-in table has a caption and header
-        cells."""
+    def test_stats_reads_in_units_with_one_page_for_its_totals_and_every_day_a_link_away(self):
+        """TESTS 4: Numbers' totals read in units (a time in seconds or minutes, a size in KB or MB), not 1.1.2's
+        "0d0h0m0.06s" and bytes; stats.php?op=stats still opens the same page; every day is a link away, its running total ending
+        at the number of accounts."""
         browser, page = self.staff_page([])
-        # The totals as they stand before Stats is opened: each request adds its own time and size when it ends.
-        row = self.query('SELECT SUM(gentimecount) AS c, SUM(gentime) AS t, SUM(gensize) AS s FROM accounts')[0]
+        # The totals as they stand before Numbers is opened: each request adds its own time and size when it ends.
+        row = self.query('SELECT COUNT(*) AS a, SUM(gentimecount) AS c, SUM(gentime) AS t, SUM(gensize) AS s FROM accounts')[0]
         path, status, page = self.press(browser, page, 'stats.php')
         self.assertEqual(200, status)
-        # Maintenance task 18: the views named in plain words, as the rest of the game names them (1.1.2's "Totals &
-        # Averages", "Top Referers" and "Logon Graph"), at the same addresses.
-        self.assertEqual([('stats.php', 'Totals and averages', True), ('stats.php?op=referers', 'Top referring players', False),
-                          ('stats.php?op=graph', 'Last sign-ins by day', False)], self.chips(page))
-        self.assertFalse([n for n in shell.page_links(page) if n['address'].startswith('stats.php')])
-        found = one_table(self, page)
-        self.assertEqual('Totals and averages for the accounts that exist now', found['caption'])
-        values = {cell_text(line['Measure']): cell_text(line['Value']) for line in found['rows']}
+        self.assertEqual([], shell.page_links(page))
         expected = json.loads(self.php_eval("require getenv('ROOT') . '/lib/dhms.php'; $c=" + str(int(row['c'])) + "; $t=" + str(float(row['t'])) + "; $s=" + str(float(row['s']))
                                             + "; echo json_encode([resurrection_readable_duration($t), resurrection_readable_size($s), resurrection_readable_duration($t/$c), resurrection_readable_size($s/$c)]);"))
-        self.assertEqual(expected, [values['Total page generation time'], values['Total page generation size'],
-                                    values['Average page generation time'], values['Average page generation size']])
+        tiles = dict(re.findall(r'<div><dt>([^<]*)</dt><dd>([^<]*)</dd></div>', page))
+        self.assertEqual({'Accounts': f"{int(row['a']):,}", 'Pages shown': f"{int(row['c']):,}", 'To make a page': expected[2], 'Size of a page': expected[3]}, tiles)
+        self.assertEqual(f'In all, {expected[0]} to make them, and {expected[1]}.', home.notes(home.content(page))[0])
         for value in expected[::2]:
             self.assertRegex(value, r'\A[0-9.,]+ (?:ms|seconds?|minutes?|hours?|days?)(?: [0-9,]+ (?:seconds?|minutes?|hours?))?\Z')
             self.assertNotRegex(value, r'[0-9]d[0-9]+h')
         for value in expected[1::2]:
             self.assertRegex(value, r'\A[0-9.,]+ (?:bytes?|KB|MB|GB|TB)\Z')
         # 1.1.2's address for the totals, from a link a module or a saved page may still carry: the navigation filter
-        # opened for it, as the project's other tests of a typed address do, it opens the same totals.
+        # opened for it, as the project's other tests of a typed address do, it opens the same page.
         address = 'stats.php?op=stats'
         self.query('UPDATE accounts SET allowednavs=? WHERE acctid=?', ['a:1:{s:' + str(len(address)) + ':"' + address + '";b:1;}', self.accounts[MEGA]])
         status, _, old = browser.request(address)
         self.assertEqual(200, status)
-        self.assertEqual(found['caption'], one_table(self, old)['caption'])
+        self.assertEqual(list(home.parts(page)), list(home.parts(old)))
         path, status, graph = self.press(browser, old, 'stats.php?op=graph')
-        found = one_table(self, graph)
-        self.assertEqual('Accounts by the day they last signed in, newest first, with the running total', found['caption'])
-        self.assertEqual(['Date', 'Accounts', 'Running total'], [label for label, _ in found['heads']])
+        self.assertEqual((200, 'Numbers', [('stats.php', 'Numbers')]), (status, shell.title(graph), shell.WAYOUT.findall(graph)))
+        totals = re.findall(r'<small>([0-9,]+)</small></li>', graph)
+        self.assertEqual(self.count('SELECT COUNT(*) AS n FROM accounts'), int(totals[-1].replace(',', '')))
         self.assertNotIn('Date accounts last logged on', text(graph))
 
-    # TESTS 5: Referring sites ---------------------------------------------------------------------------------------
+    # TESTS 5: Referring Sites ---------------------------------------------------------------------------------------
 
-    def test_referring_sites_reads_ages_and_rebuild_explains_itself_and_asks_first(self):
-        """TESTS 5: Referring sites shows each address's age in words ("3 hours 2 minutes ago"), its site's line the same;
-        a line says what Rebuild Sites does; Rebuild Sites, which rewrites every row's site, opens a question that changes
-        nothing, and its button rebuilds."""
-        self.query("INSERT INTO referers (uri,count,last,site,dest,ip) VALUES (?,4,?,?,'home.php','192.0.2.17')",
-                   [f'http://{MARKER}.example/forum', self.server_time(-(3 * 3600 + 150)), f'stale-{MARKER}'])
+    def test_referring_sites_reads_ages_and_sorting_again_explains_itself_and_asks_first(self):
+        """TESTS 5: Referring Sites shows each site's age in words ("3 hours 2 minutes ago"), and so does the page of its
+        addresses; Sort the Addresses Again, which rewrites every row's site, says what it does, opens a question that changes
+        nothing, and its button does it."""
+        uri = f'http://{MARKER}.example/forum'
+        self.query("INSERT INTO referers (uri,count,last,site,dest,ip) VALUES (?,4,?,?,'home.php','192.0.2.17')", [uri, self.server_time(-(3 * 3600 + 150)), f'stale-{MARKER}'])
         browser, page = self.staff_page(['referers.php'])
-        line = ("Rebuild Sites works out each stored address's site again (the part after http:// or https:// up to the first slash, as this "
-                "list groups them) and writes it to every row. No count, address, destination or date changes.")
-        self.assertIn(line, text(page))
-        found = [t for t in tables(page) if t['caption'].startswith('Referring sites, up to 100')]
-        self.assertEqual(1, len(found))
-        rows = [(group, row) for group, row in zip(found[0]['groups'], found[0]['rows']) if MARKER in cell_text(row['Address'])]
-        self.assertEqual(1, len(rows))
-        group, row = rows[0]
-        self.assertEqual('3 hours 2 minutes ago', cell_text(row['Last seen']))
-        self.assertEqual(f'stale-{MARKER}: 4 visits, last seen 3 hours 2 minutes ago', group)
+        self.assertIn("Works out each one's site from scratch. No count changes.", text(page))
+        row = [row for row in home.rows(home.content(page)) if MARKER in row['name']]
+        see = f'referers.php?site=stale-{MARKER}'
+        self.assertEqual([{'name': f'stale-{MARKER}', 'href': None, 'lines': ['1 address. The last visit was 3 hours 2 minutes ago.'], 'number': 4, 'quiet': False, 'said': '4 visits',
+                           'act': ('See', see, f'See: stale-{MARKER}')}], row)
+        path, status, site = self.press(browser, page, see)
+        self.assertEqual([{'name': uri, 'href': uri, 'lines': ['Led to home.php', 'The last visit was 3 hours 2 minutes ago, from 192.0.2.17.'], 'number': 4, 'quiet': False, 'said': '4 visits', 'act': None}],
+                         home.rows(home.content(site)))
+        path, status, page = self.press(browser, site, 'referers.php')
         path, status, question = self.press(browser, page, 'referers.php?op=rebuild')
         self.assertEqual(200, status)
         stored = self.count('SELECT COUNT(*) AS n FROM referers')
-        self.assertIn(f"Rebuild the sites of {stored:,} stored addresses?" if stored != 1 else 'Rebuild the site of 1 stored address?', text(question))
-        self.assertIn(line, text(question))
-        self.assertEqual(f'stale-{MARKER}', self.query('SELECT site FROM referers WHERE uri=?', [f'http://{MARKER}.example/forum'])[0]['site'])
+        self.assertIn('Sort the Addresses Again?' if stored != 1 else 'Sort the Address Again?', text(question))
+        self.assertIn(f"{stored:,} stored address{'' if stored == 1 else 'es'}", text(question))
+        self.assertIn('the part after http:// or https:// up to the first slash', text(question))
+        self.assertIn('No count, address, destination or date changes.', text(question))
+        self.assertEqual([('referers.php', 'Referring Sites')], shell.WAYOUT.findall(question))
+        self.assertEqual(f'stale-{MARKER}', self.query('SELECT site FROM referers WHERE uri=?', [uri])[0]['site'])
         path, status, done = self.submit(browser, question, lambda target: target == 'referers.php?op=rebuild')
         self.assertEqual(200, status)
-        self.assertEqual(f'{MARKER}.example', self.query('SELECT site FROM referers WHERE uri=?', [f'http://{MARKER}.example/forum'])[0]['site'])
+        self.assertEqual(f'{MARKER}.example', self.query('SELECT site FROM referers WHERE uri=?', [uri])[0]['site'])
 
     # TESTS 6: the translator ----------------------------------------------------------------------------------------
 
@@ -804,12 +799,11 @@ class RecordsAdminHttpTests(unittest.TestCase):
         rows = {row['uri']: row for row in self.query('SELECT uri,site,count FROM referers WHERE uri LIKE ?', ['%' + MARKER + '%'])}
         self.assertEqual({new: (f'{MARKER}.example', 2), old: (f'{MARKER}-old.example', 1)}, {uri: (row['site'], int(row['count'])) for uri, row in rows.items()})
         browser, page = self.staff_page(['referers.php'])
-        found = [t for t in tables(page) if t['caption'].startswith('Referring sites, up to 100')][0]
-        listed = {cell_text(row['Address']): group for group, row in zip(found['groups'], found['rows']) if MARKER in cell_text(row['Address'])}
-        self.assertEqual({new, old}, set(listed))
-        self.assertTrue(listed[new].startswith(f'{MARKER}.example: 2 visits, last seen '), listed[new])
-        self.assertTrue(listed[old].startswith(f'{MARKER}-old.example: 1 visits, last seen '), listed[old])
-        self.assertIn('the part after http:// or https:// up to the first slash', text(page))
+        listed = {row['name']: (row['number'], row['lines'][0].split('.')[0]) for row in home.rows(home.content(page)) if MARKER in row['name']}
+        self.assertEqual({f'{MARKER}.example': (2, '1 address'), f'{MARKER}-old.example': (1, '1 address')}, listed)
+        path, status, site = self.press(browser, page, f'referers.php?site={MARKER}.example')
+        self.assertEqual([(new, new)], [(row['name'], row['href']) for row in home.rows(home.content(site))])
+        path, status, page = self.press(browser, site, 'referers.php')
         # Rebuild Sites reads both schemes.
         self.query('UPDATE referers SET site=? WHERE uri LIKE ?', [f'stale-{MARKER}', '%' + MARKER + '%'])
         path, status, question = self.press(browser, page, 'referers.php?op=rebuild')
@@ -818,24 +812,20 @@ class RecordsAdminHttpTests(unittest.TestCase):
         self.assertEqual({new: f'{MARKER}.example', old: f'{MARKER}-old.example'},
                          {row['uri']: row['site'] for row in self.query('SELECT uri,site FROM referers WHERE uri LIKE ?', ['%' + MARKER + '%'])})
 
-    def test_stats_views_game_log_ages_and_the_drinks_label_read_in_plain_words(self):
-        """TESTS 3: Stats' views are named as the rest of the game names them (Totals and averages, Top referring players,
-        Last sign-ins by day), each opening its view; the Game log's ages read as Referring sites' do ("2 days 7 hours
-        ago"), not 1.1.2's "(2d7h)"; the drinks module's preference in the user editor is "Drunkenness"."""
+    def test_game_log_ages_and_the_drinks_label_read_in_plain_words(self):
+        """TESTS 3: the Game Log's ages read as Referring Sites' do ("2 days 7 hours ago"), not 1.1.2's "(2d7h)", for whoever asks
+        the time (maintenance task 74); the drinks module's preference in the user editor is "Drunkenness"."""
         browser, page = self.staff_page(['stats.php'])
-        self.assertEqual(['Totals and averages', 'Top referring players', 'Last sign-ins by day'], [name for _, name, _ in self.chips(page)])
-        path, status, referrers = self.press(browser, page, 'stats.php?op=referers')
-        self.assertEqual('Players who referred others, most referrals first', one_table(self, referrers)['caption'])
-        path, status, graph = self.press(browser, referrers, 'stats.php?op=graph')
-        self.assertTrue(one_table(self, graph)['caption'].startswith('Accounts by the day they last signed in'))
+        self.assertEqual(['', 'Last Here, by Day', 'Who Brings Players'], list(home.parts(page)))
         # The game log's ages.
         category = f'ages-{MARKER}'
         for message, ago in ((f'Older {MARKER}', 2 * 86400 + 7 * 3600 + 120), (f'Newer {MARKER}', 3 * 3600 + 5 * 60 + 30)):
             self.query('INSERT INTO gamelog (message,category,filed,date,who) VALUES (?,?,0,?,0)', [message, category, self.server_time(-ago)])
-        page = self.again(browser, graph, ['gamelog.php', 'gamelog.php?cat=' + urllib.parse.quote(category)])
-        times = {cell_text(row['Entry']): cell_text(row['Time']) for row in one_table(self, page)['rows']}
-        self.assertRegex(times[f'Older {MARKER}'], r'\A[0-9]{2}:[0-9]{2}:[0-9]{2} \(2 days 7 hours ago\)\Z')
-        self.assertRegex(times[f'Newer {MARKER}'], r'\A[0-9]{2}:[0-9]{2}:[0-9]{2} \(3 hours 5 minutes ago\)\Z')
+        page = self.again(browser, page, ['gamelog.php'])
+        page = self.follow(browser, 'gamelog.php?cat=' + urllib.parse.quote(category))[-1][3]
+        times = {line['words']: line['ago'] for line in home.log_lines(home.content(page))}
+        self.assertRegex(times[f'Older {MARKER}'], r'\A[0-9-]{10} [0-9]{2}:[0-9]{2}:[0-9]{2}, 2 days 7 hours ago\Z')
+        self.assertRegex(times[f'Newer {MARKER}'], r'\A[0-9-]{10} [0-9]{2}:[0-9]{2}:[0-9]{2}, 3 hours 5 minutes ago\Z')
         # The drinks module's preference, in the user editor of an account (Accounts, a search, its Edit, the module). The
         # account is one not signed in now, so its page carries no "Warning: This user is probably logged in" line.
         self.query("UPDATE modules SET active=1 WHERE modulename='drinks'")

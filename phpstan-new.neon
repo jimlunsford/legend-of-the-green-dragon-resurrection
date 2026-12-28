@@ -88,6 +88,7 @@ parameters:
         - lib/update_check.php
         - lib/staff_shell.php
         - lib/staff_home.php
+        - lib/staff_parts.php
         - lib/admin_table.php
         - lib/gamelog_view.php
         - lib/translator_switch.php
@@ -154,6 +155,8 @@ parameters:
         - lib/censor.php
         - lib/showform.php
         - lib/configuration_descriptors.php
+        - lib/dhms.php
+        - lib/game_settings.php
         - user.php
     tmpDir: .phpstan-cache/new
     parallel:

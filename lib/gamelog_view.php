@@ -7,8 +7,11 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * in the entries' text and a date range, each a GET parameter, all of them together, paged. 1.1.2's addresses keep
  * working: cat= (a category) and start= (the first entry shown, now counted in pages of RESURRECTION_GAME_LOG_PAGE).
  * Every value is checked before use and bound in the SQL. The evidence doc gives each query's cost against the table's
- * indexes (PRIMARY on logid, `date` on category and date).
+ * indexes (PRIMARY on logid, `date` on category and date). Since maintenance task 74 the find is one form and the entries
+ * are lines under their day (lib/staff_parts.php), on Staff Home too.
  */
+
+require_once __DIR__ . '/staff_parts.php';
 
 /** Entries a page. */
 const RESURRECTION_GAME_LOG_PAGE = 50;
@@ -95,37 +98,38 @@ function resurrection_game_log_url(array $filters, array $change): string {
 }
 
 /**
- * The find and the date range: a GET form (it works without script), the chosen category carried along.
+ * The find: the box, "About", every category with how many entries the find and the dates leave in it, and the dates under
+ * a line that opens, open while one is set. "Clear" takes all of it away.
  * @param array{cat: string, q: string, from: string, to: string, start: int} $filters
  */
 function resurrection_game_log_form(array $filters): string {
-    $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $clear = resurrection_game_log_url(['cat' => $filters['cat'], 'q' => '', 'from' => '', 'to' => '', 'start' => 0], []);
-    addnav('', 'gamelog.php');
-    return "<form action='gamelog.php' method='GET' class='rz-admin-search rz-gamelog-find' role='search'>"
-        . ($filters['cat'] !== '' ? "<input type='hidden' name='cat' value=\"" . $h($filters['cat']) . "\">" : '')
-        . "<span class='rz-admin-search-row'><label for='rz-gamelog-q'>" . $h(translate_inline('Find in entries')) . "</label>"
-        . "<input type='search' name='q' id='rz-gamelog-q' maxlength='100' value=\"" . $h($filters['q']) . "\"></span>"
-        . "<span class='rz-gamelog-dates'><label for='rz-gamelog-from'>" . $h(translate_inline('From')) . "</label>"
-        . "<input type='date' name='from' id='rz-gamelog-from' value=\"" . $h($filters['from']) . "\">"
-        . "<label for='rz-gamelog-to'>" . $h(translate_inline('To')) . "</label>"
-        . "<input type='date' name='to' id='rz-gamelog-to' value=\"" . $h($filters['to']) . "\"></span>"
-        . "<button type='submit' class='button'>" . $h(translate_inline('Show entries')) . "</button>"
-        . ($filters['q'] !== '' || $filters['from'] !== '' || $filters['to'] !== '' ? " <a class='button' href=\"" . $h($clear) . "\">" . $h(translate_inline('Clear the find and dates')) . "</a>" : '')
-        . "</form>";
+    $counts = resurrection_game_log_categories($filters);
+    $options = [['', sprintf(translate_inline('Everything (%s)'), number_format(array_sum($counts)))]];
+    if ($filters['cat'] !== '' && !isset($counts[$filters['cat']])) $counts[$filters['cat']] = 0;
+    ksort($counts, SORT_STRING);
+    foreach ($counts as $category => $count) $options[] = [(string)$category, $category . ' (' . number_format($count) . ')'];
+    $dates = '';
+    foreach (['from' => translate_inline('From'), 'to' => translate_inline('To')] as $name => $label) {
+        $dates .= '<div class="rz-field"><label for="rz-find-' . $name . '">' . resurrection_admin_text($label) . '</label><input type="date" name="' . $name . '" id="rz-find-' . $name . '" value="' . resurrection_admin_text($filters[$name]) . '"></div>';
+    }
+    $dated = $filters['from'] !== '' || $filters['to'] !== '';
+    return resurrection_staff_find('gamelog.php', [
+        'box' => ['name' => 'q', 'label' => translate_inline('Find in the log'), 'value' => $filters['q'], 'most' => 100],
+        'choice' => ['name' => 'cat', 'label' => translate_inline('About'), 'options' => $options, 'chosen' => $filters['cat']],
+        'button' => translate_inline('Find'),
+        'clear' => $dated || $filters['q'] !== '' || $filters['cat'] !== '' ? [translate_inline('Clear'), 'gamelog.php'] : null,
+        'under' => '<details class="rz-fold rz-sfind-more"' . ($dated ? ' open' : '') . '><summary><b>' . resurrection_admin_text(translate_inline('Between Two Dates')) . '</b></summary><div class="rz-sfind-dates">' . $dates . '</div></details>',
+    ]);
 }
 
 /**
- * The list's caption: what it holds, in words.
- * @param array{cat: string, q: string, from: string, to: string, start: int} $filters
+ * The log's rows (date, category, message, who and the account's name) as resurrection_staff_log() takes them.
+ * @param list<array<string, mixed>> $rows
+ * @return list<array{date: string, words: string, who: string, about: string}>
  */
-function resurrection_game_log_caption(array $filters): string {
-    $parts = [$filters['cat'] !== '' ? sprintf(translate_inline('Game log entries in %s'), $filters['cat']) : translate_inline('Game log entries')];
-    if ($filters['q'] !== '') $parts[] = sprintf(translate_inline('containing "%s"'), $filters['q']);
-    if ($filters['from'] !== '' && $filters['to'] !== '') $parts[] = sprintf(translate_inline('from %s to %s'), $filters['from'], $filters['to']);
-    elseif ($filters['from'] !== '') $parts[] = sprintf(translate_inline('from %s on'), $filters['from']);
-    elseif ($filters['to'] !== '') $parts[] = sprintf(translate_inline('up to %s'), $filters['to']);
-    return implode(', ', $parts) . ', ' . translate_inline('newest first');
+function resurrection_game_log_entries(array $rows): array {
+    return array_map(static fn (array $row): array => ['date' => (string)$row['date'], 'words' => (string)$row['message'],
+        'who' => resurrection_game_log_actor((int)$row['who'], $row['name'] === null ? null : (string)$row['name']), 'about' => (string)$row['category']], $rows);
 }
 
 /**

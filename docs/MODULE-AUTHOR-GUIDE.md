@@ -716,7 +716,7 @@ and the page adds the card, the button and its form.
 
 Since maintenance task 13 every page only staff can open renders in the staff shell (`lib/staff_shell.php`; the design
 is in `docs/UI-DESIGN-SPEC.md`, "Staff screens"): the game's header with a Staff mark and the Mail control, a side
-navigation in place of the nav column (Staff home; Players, World, Game and Records; Back to the game), the page's own
+navigation in place of the nav column (Staff Home; Players, World, Game and Records; Back to the game), the page's own
 links under "This page" above its content, no character panel, and the game's own footer. 1.1.2's Grotto is gone: its
 links are that navigation, on every staff page. A module's admin page gets the shell as the game's own staff pages do:
 
@@ -730,13 +730,13 @@ links are that navigation, on every staff page. A module's admin page gets the s
   with the key the Grotto gave it, marked as the current entry on any page of the module it names. Name the link as
   the page's title (the text you give `page_header()`), so the entry and the page match, as Dag's Bounty Lists and the
   Drink Editor do. Put `admin=true` in its address when the page must open while the module is inactive (`runmodule.php`
-  then runs it). What the hook prints shows only on Staff home.
+  then runs it). What the hook prints shows only on Staff Home.
 - **Check the account's flag on the page itself**, with `check_su_access()` or your own check, as before. The shell
   only chooses which entries to show; it guards no page.
-- **Print no frame of your own and no Return link.** Staff home (`superuser.php`) and Back to the game (`village.php`)
+- **Print no frame of your own and no Return link.** Staff Home (`superuser.php`) and Back to the game (`village.php`)
   are in the shell on every staff page, at the addresses `superusernav()` gave. The `grottonav` and `mundanenav` hooks
   still run: a module that handles the `mundanenav` hook replaces Back to the game, as it replaced Return to the
-  Mundane; one that handles the `grottonav` hook adds its own link, which goes under "This page", and Staff home stays.
+  Mundane; one that handles the `grottonav` hook adds its own link, which goes under "This page", and Staff Home stays.
 - Papers (`paper_header()`) and popups (`popup_header()`) never use the shell.
 
 ```php
@@ -763,7 +763,7 @@ function mymodule_run(){
 
 ### A staff list: the admin table
 
-Since maintenance task 15 every staff list is built with `lib/admin_table.php` (the design is in
+From maintenance task 15 on the game's staff lists are built with `lib/admin_table.php` (the design is in
 `docs/UI-DESIGN-SPEC.md`, "Admin tables"), and a module's admin page uses the same helpers, so its list reads as the
 game's do: a caption, header cells, one Actions column of named buttons and links, and a card a row on a phone. Each
 helper returns markup for `rawoutput()`; a value from the database goes through `output_notl()` (colour codes) or
@@ -815,7 +815,7 @@ before it changes anything, calls `resurrection_staff_question()`. The first pre
 page, having changed nothing: the question names the thing and what is lost, its button posts the same address again
 with `confirmed=1`, a fresh token and a fresh one-use intent bound to what the question showed, and Cancel is a link
 back. Only that answer returns from the call, and the handler goes on to do the work. It asks with JavaScript off, and a
-stale or replayed answer is refused (409), as the Modules page, Rebuild Sites, the title reset, the dangerous Game
+stale or replayed answer is refused (409), as the Modules page, Referring Sites, the title reset, the dangerous Game
 Settings and every Delete on the game's own staff lists do.
 
 ```php
@@ -844,7 +844,7 @@ Besides `header-{script}` and `footer-{script}` on every page, the staff pages c
 hook that fires (above):
 
 - The `superuser` hook: on every staff page, as the shell builds the navigation's Module editors; what a module prints
-  in it shows only on Staff home.
+  in it shows only on Staff Home.
 - The `grottonav` hook and the `mundanenav` hook: from `superusernav()` (above).
 - The `check_su_access` hook: from `check_su_access()`, after the flag check passed, with `enabled` and `level`; set
   `enabled` to false to refuse the page (403).
@@ -877,7 +877,7 @@ hook that fires (above):
   that throws is logged and offers nothing. The page shows under Modules in Moderation's own links and its audit beside
   Audit Moderation (for staff with the Moderation audit flag); the staff navigation's Moderation entry reads "Moderation,
   3 reported", the total of every module's `open`; the module's page marks Moderation there and its audit Moderation
-  audit; and Staff home counts it under Waiting for staff. The hook only offers the addresses: the page itself checks the flag
+  audit; and Staff Home counts it under Waiting for You. The hook only offers the addresses: the page itself checks the flag
   on every request, a form's POST included, and calls `superusernav()` for the staff shell
   (`modules/criersboard.php` is the example):
 

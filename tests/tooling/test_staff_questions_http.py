@@ -36,6 +36,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -548,26 +549,30 @@ class StaffQuestionsHttpTests(unittest.TestCase):
 
     def test_referring_sites_order_is_a_control_at_the_old_addresses(self):
         """Referring sites' Sort by Count, URL and Time links (1.1.2's navigation, each switching its direction) are one
-        control on the page holding the six orders by name, at the old addresses; each sorts as its link did."""
+        control on the page holding the six orders by name, at the old addresses; each sorts as its link did. Since maintenance
+        task 74 the control is a choice with Show."""
         sites = {'a': (5, 3600), 'b': (50, 3 * 3600), 'c': (20, 2 * 3600)}
         for name, (visits, age) in sites.items():
             self.query('INSERT INTO referers (uri,count,last,site,dest,ip) VALUES (?,?,?,?,?,?)',
                        [f'https://{name}-{MARKER}.example/page', visits, self.server_time(-age), f'{name}-{MARKER}.example', 'village.php', '198.18.20.1'])
         browser, page = self.staff_page(['referers.php'])
-        order = lambda page: [m for m in re.findall(r'([abc])-' + re.escape(MARKER) + r'\.example: ', text(page))]
-        self.assertEqual([('Most visits first', 'referers.php?sort=count+DESC', True), ('Fewest visits first', 'referers.php?sort=count', False),
-                          ('Most recently seen first', 'referers.php?sort=last+DESC', False), ('Least recently seen first', 'referers.php?sort=last', False),
-                          ('By site and address', 'referers.php?sort=uri', False), ('By site and address, Z to A', 'referers.php?sort=uri+DESC', False)],
-                         self.chips(page, 'Order of the referring sites'))
+        order = lambda page: [row['name'][0] for row in home.rows(home.content(page)) if MARKER in row['name']]
+        self.assertEqual([('count DESC', 'Most visits first', True), ('count', 'Fewest visits first', False), ('last DESC', 'Most recently seen first', False),
+                          ('last', 'Least recently seen first', False), ('uri', 'By site and address', False), ('uri DESC', 'By site and address, Z to A', False)], home.options(page, 'sort'))
         self.assertEqual(['b', 'c', 'a'], order(page))
         for address, expected in (('referers.php?sort=count', ['a', 'c', 'b']), ('referers.php?sort=last+DESC', ['a', 'c', 'b']),
                                   ('referers.php?sort=last', ['b', 'c', 'a']), ('referers.php?sort=uri', ['a', 'b', 'c']),
                                   ('referers.php?sort=uri+DESC', ['c', 'b', 'a']), ('referers.php?sort=count+DESC', ['b', 'c', 'a'])):
             with self.subTest(order=address):
-                path, status, page = self.press(browser, page, address)
+                # Show, as a browser sends the form.
+                value = urllib.parse.unquote_plus(address.split('=')[1])
+                action, fields = self.form(page, lambda target: target == 'referers.php')
+                self.assertEqual({'sort'}, set(fields))
+                self.assertEqual(address, action + '?' + urllib.parse.urlencode({'sort': value}))
+                status, _, page = browser.request(address)
                 self.assertEqual(200, status)
                 self.assertEqual(expected, order(page))
-                self.assertEqual([address], [chip[1] for chip in self.chips(page, 'Order of the referring sites') if chip[2]])
+                self.assertEqual([value], [option[0] for option in home.options(page, 'sort') if option[2]])
 
     # TESTS 6: Untranslated texts names the language -----------------------------------------------------------------
 

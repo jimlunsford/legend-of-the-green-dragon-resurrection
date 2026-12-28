@@ -375,8 +375,8 @@ class UpdateCheckHttpTests(unittest.TestCase):
             pages = [village, news]
             if acctid == self.staff:
                 _, _, grotto = self.click(client, self.click(client, news, 'village.php')[2], 'superuser.php')
-                # Maintenance task 13: the Grotto is Staff home, titled as its staff navigation entry.
-                self.assertIn('<h1 class="rz-title">Staff home</h1>', grotto)
+                # Maintenance task 13: the Grotto is Staff Home, titled as its staff navigation entry.
+                self.assertIn('<h1 class="rz-title">Staff Home</h1>', grotto)
                 self.assertNotRegex(grotto, r'href="configuration\.php')
                 pages.append(grotto)
             for body in pages:

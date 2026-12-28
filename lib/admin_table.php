@@ -166,10 +166,12 @@ function resurrection_admin_table_close(): string {
 /**
  * Page links for a staff list: Previous, the page numbers around this one, and Next, each a link offered to the
  * navigation check. $link builds a page's address from its number. Each link carries the stylesheet's tap-target class
- * (maintenance task 42): a one-digit page number alone is narrower than 44px on a phone.
+ * (maintenance task 42): a one-digit page number alone is narrower than 44px on a phone. $ends names the two ends, already
+ * translated (the game log's Newer and Older, maintenance task 74).
  * @param callable(int): string $link
+ * @param array{0: string, 1: string}|null $ends
  */
-function resurrection_admin_pager(int $page, int $pages, callable $link, string $label): string {
+function resurrection_admin_pager(int $page, int $pages, callable $link, string $label, ?array $ends = null): string {
     if ($pages <= 1) return '';
     $out = "<nav class='rz-pager rz-admin-pager' aria-label=\"" . resurrection_admin_text($label) . "\">";
     $item = static function (string $text, ?string $href, bool $current = false): string {
@@ -177,12 +179,12 @@ function resurrection_admin_pager(int $page, int $pages, callable $link, string 
         addnav('', $href);
         return "<a class='rz-tap button" . ($current ? " rz-pager-current" : '') . "' href=\"" . resurrection_admin_text($href) . "\"" . ($current ? " aria-current='page'" : '') . ">" . resurrection_admin_text($text) . "</a>";
     };
-    $out .= $item(translate_inline('Previous'), $page > 1 ? $link($page - 1) : null);
+    $out .= $item($ends[0] ?? translate_inline('Previous'), $page > 1 ? $link($page - 1) : null);
     $first = max(1, $page - 3);
     $last = min($pages, $page + 3);
     if ($first > 1) $out .= $item('1', $link(1)) . ($first > 2 ? "<span class='rz-pager-gap' aria-hidden='true'>&hellip;</span>" : '');
     for ($n = $first; $n <= $last; $n++) $out .= $item((string)$n, $link($n), $n === $page);
     if ($last < $pages) $out .= ($last < $pages - 1 ? "<span class='rz-pager-gap' aria-hidden='true'>&hellip;</span>" : '') . $item((string)$pages, $link($pages));
-    $out .= $item(translate_inline('Next'), $page < $pages ? $link($page + 1) : null);
+    $out .= $item($ends[1] ?? translate_inline('Next'), $page < $pages ? $link($page + 1) : null);
     return $out . "</nav>";
 }

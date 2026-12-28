@@ -1,0 +1,117 @@
+/*
+  The staff's pages (maintenance task 74, as Jim approved them on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Staff screens: the
+  parts"). Only a page in the staff shell links this file, after resurrection.css (lib/staff_shell.php); a player's page never
+  loads it. Every color and size is a token (tokens.css) or the drawings'. The parts are lib/staff_parts.php's.
+*/
+
+/* The groups in the staff's menu, named in the interface face, with no capitals. */
+.rz-staffnav-head { margin: 18px 12px 6px; font-family: var(--font-ui); font-size: 15px; font-weight: var(--weight-ui-bold); line-height: 1.3; color: var(--muted); }
+
+/* A part's heading, with room for a link at its end. */
+.rz-shead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 28px 0 4px; }
+.rz-shead:first-child { margin-top: 0; }
+.rz-content .rz-shead > h2 { min-width: 0; margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.rz-shead > a { display: inline-flex; align-items: center; min-height: var(--touch-target); font-family: var(--font-ui); font-size: 15px; }
+/* A quiet line under a part. */
+.rz-snote { margin: 8px 0 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.rz-snote:first-child { margin-top: 0; }
+.rz-snote + .rz-srows { margin-top: 16px; }
+
+/* A row in every staff list: what it is, a line about it, its state, its number, what is done most, and the rest under More. */
+.rz-srows { margin: 0; padding: 0; list-style: none; font-family: var(--font-ui); }
+.rz-srow { display: flex; align-items: center; gap: 14px; min-height: 64px; box-sizing: border-box; padding: 8px 0; border-top: 1px solid var(--border); }
+.rz-srow:last-child { border-bottom: 1px solid var(--border); }
+.rz-srow-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rz-srow-text > b { display: block; font-size: 17px; line-height: 1.35; }
+.rz-srow-text > small { display: block; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.rz-state { flex: none; color: var(--health); font-size: 15px; }
+.rz-state-bad { color: var(--damage); }
+.rz-count { flex: none; min-width: 32px; color: var(--accent); font-size: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+.rz-count-none { color: var(--muted); font-weight: var(--weight-ui); }
+.rz-srow-acts { flex: none; display: flex; gap: 8px; }
+.rz-srow-acts > form { margin: 0; }
+.rz-content .rz-srow-acts .button, .rz-content .rz-srow-acts button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); min-width: var(--touch-target); margin: 0; padding: 0 16px; font-size: 15px; }
+.rz-smore { position: relative; }
+.rz-smore > summary { list-style: none; cursor: pointer; }
+.rz-smore > summary::-webkit-details-marker { display: none; }
+.rz-smore > div { position: absolute; right: 0; top: calc(var(--touch-target) + 4px); z-index: 3; display: grid; gap: 6px; min-width: 170px; max-width: 70vw; padding: 8px; background: var(--panel); border: 1px solid var(--input-border); border-radius: var(--radius-control); }
+.rz-smore > div > a, .rz-smore > div > form > button { width: 100%; }
+.rz-smore > div > a { display: inline-flex; align-items: center; min-height: var(--touch-target); box-sizing: border-box; padding: 0 12px; }
+.rz-smore > div > form { margin: 0; }
+
+/* A find: a box, a choice, a button, and a line that opens under them. */
+.rz-sfind { margin: 0 0 12px; font-family: var(--font-ui); }
+.rz-sfind-row { display: flex; align-items: flex-end; gap: 8px; }
+.rz-content .rz-sfind .rz-field { min-width: 0; }
+.rz-content .rz-sfind-box { flex: 1 1 0; }
+.rz-content .rz-sfind-choice { flex: 0 1 220px; }
+.rz-sfind-choice:first-child { flex-basis: 440px; }
+.rz-content .rz-sfind input, .rz-content .rz-sfind select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; margin: 0; }
+.rz-content .rz-sfind .button { flex: none; display: inline-flex; align-items: center; box-sizing: border-box; min-height: 48px; margin: 0; padding: 0 16px; text-decoration: none; }
+.rz-sfind-more { border-top: 0; }
+.rz-sfind-more > summary { justify-content: flex-start; gap: 12px; min-height: var(--touch-target); padding: 0; font-size: var(--size-ui); }
+.rz-sfind-more > summary > b { font-weight: var(--weight-ui-medium); }
+.rz-sfind-dates { display: flex; gap: 8px; max-width: 440px; padding: 0 0 8px; }
+.rz-content .rz-sfind-dates .rz-field { flex: 1 1 0; }
+/* The browser draws a date's calendar button for a dark field. */
+input[type="date"] {
+  max-width: 100%;
+  min-height: var(--touch-target);
+  padding: 8px 12px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-control);
+  font-family: var(--font-ui);
+  font-size: var(--size-ui);
+  vertical-align: middle;
+  color-scheme: dark;
+}
+
+/* Log lines under their day: the time, the entry as it was written, and under it who and what about. */
+.rz-content .rz-slog-day { margin: 20px 0 4px; font-size: 20px; }
+.rz-content h3.rz-slog-day { margin: 12px 0 4px; font-family: var(--font-ui); font-size: 17px; }
+.rz-slog { margin: 0; padding: 0; list-style: none; font-family: var(--font-ui); }
+.rz-slog > li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 0 14px; padding: 10px 0; border-top: 1px solid var(--border); font-size: var(--size-ui); line-height: 1.4; }
+.rz-slog time { color: var(--muted); font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rz-slog p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.rz-slog small { display: block; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+
+/* Tiles, and a bar for each day. */
+.rz-sfacts { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 0; }
+@media (max-width: 720px) { .rz-sfacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rz-bars { margin: 0; padding: 0; list-style: none; font-family: var(--font-ui); }
+.rz-snote + .rz-bars { margin-top: 12px; }
+.rz-bars > li { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(32px, max-content); align-items: center; gap: 12px; min-height: 40px; font-size: var(--size-ui); line-height: 1.4; }
+.rz-bars > li > span:first-child { white-space: nowrap; }
+.rz-bars b, .rz-bars small { text-align: right; font-variant-numeric: tabular-nums; }
+.rz-bars small { color: var(--muted); font-size: 15px; }
+.rz-bars .rz-need { max-width: none; }
+.rz-bars-last > li { grid-template-columns: 92px minmax(0, 1fr) minmax(32px, max-content) minmax(48px, max-content); min-height: 32px; }
+
+/* The staff chat's cave, and the translator's part of Staff Home. */
+.rz-scave { margin: 24px 0 0; }
+.rz-scave:first-child { margin-top: 0; }
+.rz-content .rz-talkplace { margin-bottom: 0; }
+.rz-staffhome-translator { margin-top: 28px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.5; }
+.rz-staffhome-translator > p { margin: 4px 0 0; }
+.rz-staffhome-opens { margin: 4px 0 12px; padding-left: 20px; }
+.rz-staffhome-opens li { margin: 4px 0; }
+.rz-staffhome-translator .rz-translator-switch { margin: 0; padding: 0; background: none; border: 0; }
+
+@media (max-width: 600px) {
+  /* Beside a number of seven figures the words keep a column to be read in, and the button goes under them. */
+  .rz-srow { flex-wrap: wrap; gap: 8px 12px; }
+  .rz-srow-text { flex-basis: 110px; }
+  .rz-srow-acts { margin-left: auto; }
+  /* A row with more than one button has them under its words. */
+  .rz-srow:has(.rz-smore) { padding: 12px 0; }
+  .rz-srow:has(.rz-smore) > .rz-srow-text { flex: 1 1 100%; }
+  .rz-sfind-row:has(.rz-sfind-box) { flex-wrap: wrap; }
+  .rz-content .rz-sfind .rz-sfind-box { flex: 1 1 100%; }
+  .rz-content .rz-sfind .rz-sfind-choice { flex: 1 1 0; }
+  .rz-slog > li { grid-template-columns: 70px minmax(0, 1fr); gap: 0 10px; }
+  /* A link in a line of words, and in the update notice, is a full target. */
+  .rz-snote-links > a, .rz-content > .rz-update-notice a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+  .rz-staffhome-opens a, .rz-srow-text > b > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+}

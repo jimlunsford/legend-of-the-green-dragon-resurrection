@@ -67,7 +67,6 @@ EXCEPTIONS = {
     'modules.php': (2, GROUP_THREE),
     'mounts.php': (2, GROUP_THREE),
     'referers.php': (1, GROUP_THREE),
-    'superuser.php': (2, GROUP_THREE),
     'translatortool.php': (2, GROUP_THREE),
     'untranslated.php': (2, GROUP_THREE),
     'user.php': (4, GROUP_THREE),

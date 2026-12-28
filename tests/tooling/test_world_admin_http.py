@@ -646,13 +646,19 @@ class WorldAdminHttpTests(unittest.TestCase):
         self.assertNotIn('(darkhorse)', cell_text(rows[0]['Comment']))
 
     def test_plain_names_on_staff_home_the_account_page_and_add_a_ban(self):
-        """TESTS 9 (4e, 4f, 4g, 4h): Staff home's petitions line says "Marked In progress." (the status's name); an account's
+        """TESTS 9 (4e, 4f, 4g, 4h): Staff Home's petitions line says "1 in progress." (the status's name; "Marked In progress." until
+        maintenance task 74); an account's
         page names its third button for what it does, "Allow sign-in without confirmation" (its field kept; its question,
         a browser dialog at 5386b90, is on a page from the server since maintenance task 20);
         Add a ban for an account with no browser ID says it has none instead of listing every such account (c9c1152's "same
         browser ID ()" list), and its IP heading is "Accounts with a similar IP address" (c9c1152: "Similar IP's")."""
-        browser, staff = self.staff_page([])
-        self.assertIn('Marked In progress.', text(staff))
+        self.query("INSERT INTO petitions (author,date,status,body,pageinfo,ip,id) VALUES (0,NOW(),1,?,'','192.0.2.16',?)", [f'[description] {MARKER}', MARKER[:32]])
+        try:
+            browser, staff = self.staff_page([])
+            progress = self.count('SELECT COUNT(*) AS n FROM petitions WHERE status=1')
+        finally:
+            self.query('DELETE FROM petitions WHERE id=?', [MARKER[:32]])
+        self.assertIn(f'{progress} in progress.', text(staff))
         self.assertNotIn('In-Progress', staff)
         none, other = self.synthetic_accounts(2, uniqueid='')
         path, status, page = self.press(browser, staff, 'user.php')

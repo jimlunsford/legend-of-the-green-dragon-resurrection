@@ -373,10 +373,10 @@ The PHP error log has one line for a web install that failed: `Resurrection: web
 ## 6. Settings to check after the install
 
 Sign in as the administrator and open Settings (`configuration.php`). Every staff page has the staff navigation: a
-column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff home (`superuser.php`,
+column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff Home (`superuser.php`,
 1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor points, Bios, Message of the day),
 World (the content editors, Nasty words and the modules' editors), Game (Settings, Modules, Web maintenance, Account
-mail, Untranslated texts) and Records (Game log, Stats, Referring sites, Moderation audit), each only for staff
+mail, Untranslated texts) and Records (Game Log, Numbers, Referring Sites, Moderation audit), each only for staff
 whose flags allow it; and last Back to the game. An account's flags are on its Staff flags tab in Accounts, each
 named by what it opens (since 1.1.0: the Settings flag is 1.1.2's Edit Game Configurations, the Accounts flag its Edit
 Users, the Moderation flag its Moderate Comments; the full list, with the flags that open nothing and are not offered,
@@ -478,7 +478,7 @@ changes. The modules' settings are under **Module settings** in This page, close
   may file at most 5 petitions a day. Anything beyond these, such as a CAPTCHA or limits at the web server, is yours:
   the host checklist's "Abuse control: your part" ([section 14](#14-the-host-checklist)).
 - **Check for new releases once a day** (`update_check`, under Server and mail): on by default. Once a day, daily
-  maintenance asks the project's GitHub releases whether a newer release is out, and Staff home and Settings tell you
+  maintenance asks the project's GitHub releases whether a newer release is out, and Staff Home and Settings tell you
   (section 9, "The update check"). Set it to No and the game makes no connection for it.
 - **Sign-ups confirm their address by mail** (`requirevalidemail`, under Sign-ups and accounts): shown locked off,
   with "Turn on account mail first" and a link to the Account mail page, until account mail is on (section 11). Then
@@ -493,17 +493,18 @@ once per game day, and the other requests do nothing.
 
 Among the cleanups: referers not seen for a month (or for `expirecontent` days, when that is shorter), news older than
 `expirecontent` days (180 by default) and petitions closed for 7 days, each with a line in the game log (Records, Game
-log) when it deleted something. Until 1.1.0 these three went only when someone opened their pages. Open petitions and
+Log) when it deleted something. Until 1.1.0 these three went only when someone opened their pages. Open petitions and
 permanent bans are kept.
 
 Daily maintenance also runs the update check, at most once a day, while **Check for updates** is on (section 9, "The
 update check"). It is the only thing that runs it: no page a player or a staff member opens ever does.
 
-Staff home's **Daily maintenance** tile (Edit Game Configurations) says when maintenance last ran and how (the
-scheduler, `cron.php`, or web maintenance, `webcron.php`), with its result. It says **Needs attention** when it has
-never run, when its last run failed, or when the last run is more than a game day and an hour old ("Late"): a
-schedule every 15 minutes, or even hourly, never gets there, so "Late" means a game day's maintenance can have been
-missed. It links the Web maintenance page.
+The setup checklist in Settings and Staff Home (Edit Game Configurations) agree on whether maintenance runs. Both say so when it
+has never run, when its last run failed, or when the last run is more than a game day and an hour old ("Daily maintenance is
+late" on Staff Home, under **The Server Needs These**): a schedule every 15 minutes, or even hourly, never gets there, so late
+means a game day's maintenance can have been missed. With the default 4 game days a day that is 7 hours. "Fix" leads to the Web
+maintenance page, whose status line says how it last ran (the scheduler, `cron.php`, or web maintenance, `webcron.php`). While all is
+well Staff Home says how long ago it ran, among what works.
 
 ### With a scheduler that runs PHP (best)
 
@@ -600,10 +601,10 @@ Make these checks once the game is installed, and after every upgrade:
    first is `Content-Security-Policy-Report-Only`. The game sends these itself. Strict-Transport-Security comes from
    your server, once you have added it (section 14).
 4. The day after: the Web maintenance page shows a maintenance run in its status line (section 7), and the setup
-   checklist at the top of Settings says "Passing" for "Daily maintenance ran recently". Staff home shows the same at
-   a glance: its health tiles (daily maintenance, account mail, the update check and sign-ups) each give their state
-   in words and link the page where it is fixed; what waits for staff (petitions, bans ending this week, today's
-   comments); and the game log's last ten lines. Each part shows only to staff whose flags open its page.
+   checklist at the top of Settings says "Passing" for "Daily maintenance ran recently". Staff Home shows the same at
+   a glance: what waits for staff (petitions, bans ending this week, what was said today); under **The Server Needs These** every
+   line of the checklist that needs attention, each with "Fix", then what works and what is off by choice; and the game log's
+   last ten entries. Each part shows only to staff whose flags open its page.
 5. Sign in as the administrator, and create a player account in a private window, to see the game play.
 
 ## 9. Upgrade
@@ -671,9 +672,10 @@ stays the steps above, done by hand.
   name a release whose tag is `vMAJOR.MINOR.PATCH` and whose page is on the project's GitHub releases. Anything else is
   a failed check, never a notice, and nothing else in the answer is kept or shown. TLS needs PHP's `openssl`
   extension, as SMTP does; without it every check fails at the configuration stage.
-- **What you see.** Signed in with the Settings flag, or as a megauser, at the top of Staff home and of
+- **What you see.** Signed in with the Settings flag, or as a megauser, at the top of Staff Home and of
   Settings: "Resurrection X.Y.Z is available. This server runs A.B.C.", with a link to that release's notes and
-  one to this section of the host guide as it reads in that release. Players and other staff never see it. Settings'
+  one to this section of the host guide as it reads in that release. The setup checklist and Staff Home's
+  list of what the server needs name it too. Players and other staff never see it. Settings'
   Updates section also says whether the check is on, what it asks, and the last check's time and outcome:
   the latest release, or the stage a failed check stopped at (configuration, connect, TLS, response or version) with
   its reason. A failed check writes one line to the PHP error log (section 12), and the next check is a day later.
@@ -681,7 +683,7 @@ stays the steps above, done by hand.
   the same three numbers: a server on `1.1.0-dev` is told about `1.1.0`, not about `1.0.0`.
 - **Turning it off.** Settings, Server and mail, **Check for new releases once a day** (`update_check`): Yes,
   the default, or No. With No,
-  the game makes no connection for it at all, and Staff home and Settings say the check is off. On a server that
+  the game makes no connection for it at all, and Staff Home and Settings say the check is off. On a server that
   allows no outgoing connections, every check fails at the connect stage: turn it off there.
 - **A fork's releases.** A fork that publishes its own releases on GitHub names its repository with `UPDATE_CHECK_URL`
   in the configuration file (section 4), in GitHub's form: https://HOST/repos/OWNER/REPO/releases/latest, always
@@ -741,7 +743,7 @@ address and its domain, never the name.
 Mail is best effort. When a message cannot be handed to the transport, the game goes on:
 
 - An in-game mail is still delivered in the game; the PHP error log gets `Mail notification failed after game mail commit.`
-- A petition is still filed; the game log (Records, Game log, petition) says its email notice could not be sent.
+- A petition is still filed; the game log (Records, Game Log, petition) says its email notice could not be sent.
 - An expiration warning that could not be sent is tried again at the next maintenance; the game log (char expiration)
   counts them.
 - With SMTP, each message that was not sent also writes one line to the PHP error log, saying which stage failed
@@ -911,7 +913,7 @@ and statistics behind the panel login, as for the setup token.
   flag) and use **Repair stored state** (`user.php?op=repair`). It shows only the values that fail, each with one fixed
   repair, and writes a debug log line naming the field and the administrator.
 - **`cron.php`'s error output**: the scheduler's mail or log (section 7).
-- **In the game**, for administrators: the game log (Records, Game log: `gamelog.php`) for game events such as
+- **In the game**, for administrators: the game log (Records, Game Log: `gamelog.php`) for game events such as
   maintenance, settings changes and petitions, with a filter by category, a find in the entries' text and a date range
   that work together; each player's debug log in Accounts; failed sign-ins
   (`invalid_credentials`), sign-ins refused by the limits (`signin_throttled`) and the setup page's failed upgrade
@@ -1050,8 +1052,8 @@ move the game or change the server.
   private and away from the server, and one restore done into an empty database and played, before you need it
   (section 10).
 - [ ] **Monitoring.** Something that tells you when the site is down; a look at the PHP error log (section 12), the
-  disk and the session folder's size; and Staff home's health tiles, which say in words when daily maintenance is late
-  or has failed, when account mail is held back and when a newer release is out. The project ships no monitoring.
+  disk and the session folder's size; and Staff Home's list of what the server needs, which says in words when daily maintenance is
+  late or has failed, when account mail is held back and when a newer release is out. The project ships no monitoring.
 - [ ] **Daily maintenance.** A scheduler runs `cron.php` every 15 minutes, or fetches the web maintenance address
   (section 7), and the status line says it ran.
 - [ ] **Abuse control: your part.** The game limits sign-ins, sign-ups, comments and player mail itself (section 6,
@@ -1092,7 +1094,7 @@ days), shows no privacy notice and has no export of a player's data.
 | Failed and throttled sign-ins, a wrong current password in Preferences among them: the network address (an IPv6 address as its /64) and a hash of the name typed; `setup.php`'s failures with the address | `faillog` | 30 days | daily maintenance |
 | Account mail events: the account, the network address (IPv6 as its /64) and a hash of the email address | `account_mail_log` | 30 days | daily maintenance; deleting the character deletes its rows older than a day and unlinks the last day's |
 | Account mail links: a hash of each link's token, with the address it was sent to | `account_tokens` | 7 days after it is used or expires | daily maintenance; deleting the character |
-| Referring sites: the address a visitor came from, its site, the page, and the network address of the last visitor from it | `referers` | until not seen for a month, or for `expirecontent` days when that is shorter | daily maintenance; Rebuild Sites keeps the rows |
+| Referring sites: the address a visitor came from, its site, the page, and the network address of the last visitor from it | `referers` | until not seen for a month, or for `expirecontent` days when that is shorter | daily maintenance; sorting them again keeps the rows |
 | Daily News lines that name players | `news` | `expirecontent` days (180) | daily maintenance; deleting the character deletes its own lines |
 | Bans: a network address prefix or a browser ID, the reason, the end date and who entered it | `bans` | until the ban ends; a permanent ban until staff lift it | daily maintenance (ended bans); Lift ban |
 | Poll votes | `pollresults` | until the poll or the character is deleted | deleting the character; deleting the poll |
@@ -1122,11 +1124,11 @@ flags allow it. You grant flags in Accounts: open the account, then its Staff fl
 by what it opens (below, as the tab names them). Only a megauser can grant every flag. Grant each to someone who will
 use it: a flag opens everything its line names.
 
-**Staff home** (`superuser.php`) opens for any flag on the tab but three, which give no staff page: "Debug output at
+**Staff Home** (`superuser.php`) opens for any flag on the tab but three, which give no staff page: "Debug output at
 the foot of every page", "A New Day link in the village and the Shades and the news" and "The account never expires". It shows what needs attention, each part only to staff whose
-flags open its page: the health tiles (the Settings flag), what waits for staff (petitions, bans ending this week,
-today's comments and, while The Crier's Board is on, what players reported there) and the game log's last ten lines.
-Its This page has **Staff chat**, the staff's own comment section. **Back to the game** returns to the village.
+flags open its page: what waits for staff (petitions, bans ending this week, what was said today and, while The Crier's Board is
+on, what players reported there), what the server needs (the Settings flag) and the game log's last ten entries (the same flag).
+**Staff Chat**, the staff's own comment section, is a row there. **Back to the game** returns to the village.
 
 | Heading | Page | The flag that opens it (as the Staff flags tab names it) | What it records |
 |---|---|---|---|
@@ -1149,13 +1151,13 @@ Its This page has **Staff chat**, the staff's own comment section. **Back to the
 | Game | Web maintenance | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for turning it on or off and for a new address |
 | Game | Account mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
 | Game | Untranslated texts (`untranslated.php`) | Translation tool and untranslated texts (T links while turned on) | Each translation keeps its author |
-| Records | Game log (`gamelog.php`), Stats (`stats.php`), Referring sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
+| Records | Game Log (`gamelog.php`), Numbers (`stats.php`), Referring Sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
 | Records | Moderation audit (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Restoring a comment takes it out of the audit |
 | Records | The Crier's Board's audit (`runmodule.php?module=criersboard&op=staffaudit`), linked beside Audit Moderation on Moderation, while the board is on | the same | Restoring a line: who and when, in its audit row, which stays, and a debug log line |
 
 **The Crier's Board's reports.** If you turn the board on, someone has to read what players report. A report hides
 nothing by itself: the line stays up until staff decide. The staff navigation says how many wait ("Moderation, 3
-reported"), and Staff home counts them under Waiting for staff. On the board's page, Remove takes the line down with a
+reported"), and Staff Home counts them under Waiting for You. On the board's page, Remove takes the line down with a
 reason you type (its author sees only that staff removed it) and Keep closes its reports and leaves it up. A removal can
 be set back from the board's audit. A player holds at most 20 open reports, so unread ones stop further ones.
 
@@ -1165,7 +1167,7 @@ same with JavaScript off. This covers every Delete (an account's, with the list 
 and keeps from section 7; a creature, master, weapon, piece of armor, mount, companion, title, taunt, drink, Message
 of the day item or news line), Grant New Day, Fix Broken Navs, Allow sign-in without confirmation, Lift ban, Block on
 a bio or a clan's description, Close and Clean up in the bounty editor, a new web maintenance address and Turn off,
-and, as before, Modules' Deactivate and Uninstall, Rebuild Sites, the title reset and the settings marked Asks first.
+and, as before, Modules' Deactivate and Uninstall, sorting the referring addresses again, the title reset and the settings marked Asks first.
 What can be set back asks nothing: a petition's Close (set its status again), deleting comments in Moderation, with
 or without a ban (restore them from the Moderation audit; lift the ban), entering a ban, Unblock, and turning web
 maintenance on. On the moderation pages a clan hall's comments are named by the clan ("Clan hall: " and its name).

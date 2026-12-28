@@ -502,15 +502,15 @@ class PlayersAdminHttpTests(unittest.TestCase):
         self.assertIn('aria-current=\'true\'>All</a>', page)
 
     def test_a_ban_ending_earlier_today_counts_on_the_list_and_on_staff_home(self):
-        """TESTS 4: a ban whose end date is today holds until midnight, as sign-in treats it: Staff home's "Bans ending in
-        the next 7 days" counts it, and its link opens the list's 1 week span, which shows the same bans."""
+        """TESTS 4: a ban whose end date is today holds until midnight, as sign-in treats it: Staff Home's "Bans Ending
+        This Week" counts it, and its link opens the list's 1 week span, which shows the same bans."""
         self.bans()
         browser, village = self.sign_in(MEGA)
         path, status, staff = self.press(browser, village, 'superuser.php')
-        queue = {html.unescape(m['name']): (int(m['count'].replace(',', '')), html.unescape(m['href'])) for m in home.QUEUE.finditer(staff)}
+        waiting = {row['name']: (row['number'], row['act'] and row['act'][1]) for row in home.rows(home.content(staff))}
         week = self.in_force('1 week')
         self.assertIn('IP starting 198.18.16.7', week)
-        self.assertEqual((len(week), 'user.php?op=removeban&duration=1+week'), queue['Bans ending in the next 7 days'])
+        self.assertEqual((len(week), 'user.php?op=removeban&duration=1+week'), waiting['Bans Ending This Week'])
         path, status, page = self.press(browser, staff, 'user.php?op=removeban&duration=1+week')
         table = one_table(self, page)
         self.assertEqual(week, self.banned(table))

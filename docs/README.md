@@ -666,6 +666,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT73-20261228.md](history/maintenance/MAINT73-20261228.md): maintenance task 73, Preferences: each preference with its name,
   its part and what reads it, each answer of each part, where a typed password was looked for, the one count of letters, every line
   that moved or changed, the numbers of the first screen, and the tests (2026-12-28).
+- [MAINT74-20261228.md](history/maintenance/MAINT74-20261228.md): maintenance task 74, Staff Home and the records: the parts of a staff
+  page, each link and button the five pages had with what does its work now, each need of the checklist, each address, the pages'
+  heights before and after, what a player's page loads, and the tests (2026-12-28).
 - [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
   before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
   differently, the hops of signing in and out, and the tests (2026-12-28).

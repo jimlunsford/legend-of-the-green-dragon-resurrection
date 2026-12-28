@@ -1639,9 +1639,9 @@ final class ModuleCriersBoardTest extends TestCase
             self::assertSame($expected, criersboard_open_items());
             self::assertSame($offered($expected), resurrection_moderate_pages());
             $home = array_column(resurrection_staff_home_queue(time()), null, 'name');
-            self::assertSame(['Comments today', "Reported on The Crier's Board"], array_keys($home));
-            self::assertSame(['name' => "Reported on The Crier's Board", 'count' => $expected, 'href' => 'runmodule.php?module=criersboard&op=staff',
-                'detail' => $expected > 0 ? 'Reported by players; staff remove or keep each.' : 'Reported by players: none.'], $home["Reported on The Crier's Board"]);
+            self::assertSame(["The Crier's Board", 'Said Today', 'Staff Chat'], array_keys($home));
+            self::assertSame(['name' => "The Crier's Board", 'line' => $expected > 0 ? 'Reported by players.' : 'Nothing reported.', 'number' => $expected,
+                'act' => ['Open', 'runmodule.php?module=criersboard&op=staff']], $home["The Crier's Board"]);
         };
         $count(0);
         // Two reports on one item count once; an item counts while it is on the board, its notice too.
@@ -1675,7 +1675,7 @@ final class ModuleCriersBoardTest extends TestCase
         $count(0);
         // Without the flag Staff home offers nothing.
         self::signIn($staff, 5, 0, SU_EDIT_USERS);
-        self::assertNotContains("Reported on The Crier's Board", array_column(resurrection_staff_home_queue(time()), 'name'));
+        self::assertNotContains("The Crier's Board", array_column(resurrection_staff_home_queue(time()), 'name'));
         // The hook failing: logged, and the pages are whole.
         self::signIn($staff, 5, 0, SU_EDIT_COMMENTS);
         $log = tempnam(sys_get_temp_dir(), 'crier');
@@ -1685,7 +1685,7 @@ final class ModuleCriersBoardTest extends TestCase
         try {
             self::assertSame([], resurrection_moderate_pages());
             self::assertSame('before', $GLOBALS['output']);
-            self::assertSame(['Comments today'], array_column(resurrection_staff_home_queue(time()), 'name'));
+            self::assertSame(['Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
         } finally {
             db_query('RENAME TABLE criersboard_reports_away TO criersboard_reports');
             ini_set('error_log', (string)$before);
@@ -1726,7 +1726,7 @@ final class ModuleCriersBoardTest extends TestCase
         try {
             $GLOBALS['session']['user']['superuser'] = SU_EDIT_COMMENTS;
             self::assertSame([], resurrection_moderate_pages());
-            self::assertSame(['Comments today'], array_column(resurrection_staff_home_queue(time()), 'name'));
+            self::assertSame(['Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
         } finally { self::manager(); self::assertTrue(activate_module('criersboard')); }
     }
 

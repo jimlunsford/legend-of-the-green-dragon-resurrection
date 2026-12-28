@@ -711,6 +711,7 @@ class GameSettingsHttpTests(unittest.TestCase):
         stamp = (lambda seconds_ago: time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(now - seconds_ago)))
         release = 'https://github.com/jimlunsford/legend-of-the-green-dragon-resurrection/releases/tag/v'
         fingerprint = hashlib.sha256((SERVER_URL + '\n' + SENDER.lower()).encode()).hexdigest()
+        NEWER = 'This server runs the latest release'
         cases = [
             ('everything needs attention', {
                 'serverurl': 'http://game.example.org/', 'gameadminemail': 'postmaster@localhost.com', 'maintenance_last_run': None,
@@ -741,7 +742,7 @@ class GameSettingsHttpTests(unittest.TestCase):
                 'update_check_last': json.dumps({'time': stamp(600), 'result': 'failed', 'stage': 'connect', 'reason': 'The release server could not be reached'})}, [
                 ('The game address is https', 'Needs attention', 'No game address is set, so mail can hold no link to the game.'),
                 ('The sender address is your own', 'Needs attention', 'It is not a valid address, so account mail refuses it.'),
-                ('Daily maintenance ran recently', 'Needs attention', f'The last run was at {stamp(2 * 86400)} UTC, more than a day ago: check its schedule.'),
+                ('Daily maintenance ran recently', 'Needs attention', f'The last run was at {stamp(2 * 86400)} UTC, more than a game day (6 hours) and an hour ago: check its schedule.'),
                 ('The Content Security Policy is enforced', 'Needs attention', 'It is Off: pages send no policy.'),
                 ('The source code address is set', 'Passing', "View PHP Source opens the project's own source: right while you run the game unchanged."),
                 ('Account mail is off, or on with a confirmed test mail', 'Passing', 'Off: password recovery and address checks by mail are not offered.'),
@@ -752,7 +753,8 @@ class GameSettingsHttpTests(unittest.TestCase):
                 'update_check': '1', 'update_check_last': json.dumps({'time': stamp(900), 'result': 'ok', 'latest': '9.9.9', 'url': release + '9.9.9'})}, [
                 ('Daily maintenance ran recently', 'Needs attention', f'The last run, at {stamp(300)} UTC, failed (see the PHP error log).'),
                 ('Account mail is off, or on with a confirmed test mail', 'Passing', 'On, with a test mail confirmed on 2026-11-12 10:00:00 UTC.'),
-                ('The update check is on', 'Passing', f'The last check, at {stamp(900)} UTC, found Resurrection 9.9.9, newer than this server (see Updates).')]),
+                # Maintenance task 74: a newer release needs attention, and its line leads to the Updates section beside it.
+                (NEWER, 'Needs attention', f'The last check, at {stamp(900)} UTC, found Resurrection 9.9.9, newer than this server (see Updates).')]),
             ('no check yet, a run already done', {
                 'maintenance_last_run': json.dumps({'time': stamp(60), 'path': 'web', 'result': 'already-complete'}), 'update_check': '1', 'update_check_last': None}, [
                 ('Daily maintenance ran recently', 'Passing', f'The last run, at {stamp(60)} UTC, was already done for that game day.'),
@@ -770,13 +772,16 @@ class GameSettingsHttpTests(unittest.TestCase):
                 self.settings(values)
                 body = self.reload(browser, body)
                 lines = self.checklist(body)
-                self.assertEqual(list(links), [line[0] for line in lines])
+                newer = '9.9.9' in (values.get('update_check_last') or '')
+                self.assertEqual(list(links)[:-1] + [NEWER if newer else 'The update check is on'], [line[0] for line in lines])
                 found = {title: (word, reason) for title, word, reason, _, _ in lines}
                 for title, word, reason in expected:
                     self.assertEqual((word, reason), found[title], title)
                 for title, word, _, href, label in lines:
-                    self.assertEqual(links[title], (href, label))
-                    if href.startswith('#'):
+                    self.assertEqual(links[title] if title != NEWER else ('#rz-update-title', 'See Updates'), (href, label))
+                    if title == NEWER:
+                        self.assertIn('id="rz-update-title"', body)
+                    elif href.startswith('#'):
                         # The line's setting is on the page, and says in words, beside its label, that it needs attention.
                         anchor, match = self.rows(body)[href[len('#rz-set-'):]]
                         self.assertEqual(word == 'Needs attention', '<span class="rz-set-attention">Needs attention</span>' in match.group(4), title)

@@ -445,7 +445,7 @@ class PublicPagesHttpTests(unittest.TestCase):
         staff = self.account('FrontStaff', superuser=self.staff_flags | 262144)  # and a translator, whose tool opens in a window
         for login, addresses in [('FrontPlayer', {'news.php': 'Daily News', 'list.php': 'List Warriors', 'about.php': 'About Resurrection', 'petition.php?op=primer': 'New Player Primer',
                                                   'motd.php': 'Message of the Day', 'referral.php': 'Invite Friends'}),
-                                 ('FrontStaff', {'superuser.php': 'Staff home', 'configuration.php': 'Settings', 'about.php': 'About Resurrection',
+                                 ('FrontStaff', {'superuser.php': 'Staff Home', 'configuration.php': 'Settings', 'about.php': 'About Resurrection',
                                                  'translatortool.php?u=home&t=x': 'Translator Tool'})]:
             browser = Browser(self.port)
             hops = self.sign_in(browser, login)
@@ -455,7 +455,9 @@ class PublicPagesHttpTests(unittest.TestCase):
                     self.query('UPDATE accounts SET allowednavs=? WHERE acctid=?', ['a:1:{s:' + str(len(address)) + ':"' + address + '";b:1;}', self.made[0] if login == 'FrontPlayer' else staff])
                     status, _, body = browser.request(address)
                     self.assertEqual(200, status, text(body)[:500])
-                    self.assertHead(body, own, '', address)
+                    # A page in the staff shell links the staff's stylesheet too (maintenance task 74), and no other does.
+                    sheet = f'<link rel="stylesheet" href="{asset_url("assets/ui/staff.css")}">\n'
+                    self.assertHead(body, own, sheet if address in ('superuser.php', 'configuration.php') else '', address)
                     if address in ('news.php', 'configuration.php'):
                         # The links of a signed-in player's page keep their counter.
                         self.assertRegex(body, r'href="[a-z]+\.php\?c=[0-9]+-[0-9]{6}"')

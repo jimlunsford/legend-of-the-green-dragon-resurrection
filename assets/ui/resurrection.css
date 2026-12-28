@@ -494,9 +494,9 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-admin-search-row input { flex: 1 1 auto; min-width: 0; }
 .rz-admin-search-row .button, .rz-admin-search-row button { margin: 0; }
 /*
-  Maintenance task 17: a staff question page (Modules' Deactivate and Uninstall, Referring sites' Rebuild Sites) in the
-  --accent box of the settings confirmation, its button and Cancel side by side; Modules' mass buttons under the table;
-  the game log's dates beside its find; Stats' bars; the translator's T links switch and the empty Untranslated texts.
+  Maintenance task 17: a staff question page (Modules' Deactivate and Uninstall) in the --accent box of the settings
+  confirmation, its button and Cancel side by side; Modules' mass buttons under the table; the translator's T links switch
+  and the empty Untranslated texts. What only Staff Home and the records use is in staff.css (maintenance task 74).
 */
 .rz-module-confirm { max-width: 46rem; margin: 0 0 16px; padding: 4px 16px 12px; background: var(--header); border: 1px solid var(--accent); border-radius: var(--radius-control); overflow-wrap: anywhere; }
 .rz-content .rz-module-confirm h2 { margin: 8px 0; }
@@ -509,34 +509,10 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-module-confirm-form, .rz-module-mass { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px 0 4px; }
 .rz-content .rz-module-confirm-form .button, .rz-content .rz-module-mass .button { margin: 0; }
 .rz-module-confirm-form a.button { display: inline-flex; align-items: center; }
-.rz-gamelog-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-/* Maintenance task 17: the game log's date fields, drawn as the other fields (the rule above), in the dark scheme so the
-   browser draws their calendar button for a dark field. */
-input[type="date"] {
-  max-width: 100%;
-  min-height: var(--touch-target);
-  padding: 8px 12px;
-  background: var(--panel);
-  color: var(--text);
-  border: 1px solid var(--input-border);
-  border-radius: var(--radius-control);
-  font-family: var(--font-ui);
-  font-size: var(--size-ui);
-  vertical-align: middle;
-  color-scheme: dark;
-}
-.rz-gamelog-time { white-space: nowrap; }
-img.rz-stats-bar { display: inline-block; vertical-align: middle; height: 8px; max-width: 60%; background: var(--accent); border-radius: 2px; }
-.rz-admin-table tr.rz-week-odd > td:first-child { box-shadow: inset 3px 0 0 var(--border); }
 .rz-translator-switch, .rz-untranslated-empty { max-width: 46rem; margin: 0 0 16px; padding: 4px 16px; background: var(--ground); border: 1px solid var(--border); border-radius: var(--radius-panel); }
 .rz-translator-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; }
 .rz-translator-state { flex: 1 1 20rem; margin: 0; }
 .rz-content .rz-translator-switch .button { margin: 0; }
-.rz-staffhome-translator { margin: 0 0 var(--space-gutter); padding: 16px; background: var(--ground); border: 1px solid var(--border); border-radius: var(--radius-panel); }
-.rz-staffhome-opens { margin: 4px 0 12px; padding-left: 20px; }
-.rz-staffhome-opens li { margin: 4px 0; }
-.rz-staffhome-opens a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
-.rz-staffhome-translator .rz-translator-switch { margin: 0; padding: 0; background: none; border: 0; }
 .rz-untranslated-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 12px; }
 .rz-untranslated-meta dd { margin: 0; overflow-wrap: anywhere; }
 .rz-untranslated-pair textarea { width: 100%; max-width: 40rem; box-sizing: border-box; }
@@ -2156,7 +2132,7 @@ a.hotmotd { color: var(--accent); }
   the body class rz-staff. The header has the Staff mark and the Mail control, and no character panel. The side
   navigation is a details element: on a desktop its contents always show and its summary is hidden; below
   --breakpoint-stack (900px) it is a Menu at the top that opens with no script. The page's own links ("This page") are a
-  panel above the content.
+  panel above the content. The headings of its groups are in staff.css (maintenance task 74).
 */
 .rz-staffmark {
   display: inline-flex;
@@ -2210,16 +2186,6 @@ a.hotmotd { color: var(--accent); }
   border-radius: var(--radius-panel);
 }
 .rz-staffmenu[open] > .rz-staffnav { margin-top: 8px; }
-.rz-staffnav-head {
-  margin: 16px 12px 6px;
-  font-family: var(--font-display);
-  font-weight: var(--weight-display-bold);
-  font-size: var(--size-label);
-  letter-spacing: var(--tracking-nav-heading);
-  text-transform: uppercase;
-  line-height: 1.3;
-  color: var(--muted);
-}
 .rz-staffnav-sub { margin: 10px 12px 4px; font-size: var(--size-small); font-weight: var(--weight-ui-medium); line-height: 1.3; color: var(--muted); }
 /* The current page's entry: the row's hover fill and an --accent bar at its start. */
 .rz-staffnav .rz-navitem[aria-current="page"] { background: var(--ground); box-shadow: inset 3px 0 0 var(--accent); font-weight: var(--weight-ui-bold); }
@@ -2248,72 +2214,6 @@ a.hotmotd { color: var(--accent); }
 .rz-pagenav .rz-navhead, .rz-pagenav .rz-navhelp { flex: 1 1 100%; margin: 6px 0 0; padding: 0; letter-spacing: normal; text-transform: none; font-family: var(--font-ui); font-size: var(--size-small); }
 .rz-pagenav .rz-navitem { width: auto; max-width: 100%; padding: 6px 14px 6px 8px; border: 1px solid var(--input-border); }
 .rz-pagenav .rz-navitem:hover { border-color: var(--accent); }
-
-/*
-  Staff home (Maintenance task 14, lib/staff_home.php): the dashboard. Health tiles in a wrapping grid, each state in
-  words (a tile that needs attention also says so), then Waiting for staff and Recent changes side by side; one column
-  below 900px. Nothing is wider than the screen at 390px.
-*/
-.rz-staffhome { font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
-.rz-staffhome-lead { margin: 0 0 16px; color: var(--muted); }
-.rz-content .rz-staffhome-head {
-  margin: 0 0 12px;
-  font-family: var(--font-display);
-  font-weight: var(--weight-display-bold);
-  font-size: var(--size-heading);
-  letter-spacing: var(--tracking-title);
-  line-height: 1.3;
-  color: var(--text);
-}
-.rz-staffhome-health { margin: 0 0 var(--space-gutter); }
-.rz-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.rz-tile { min-width: 0; margin: 0; padding: 16px; background: var(--ground); border: 1px solid var(--border); border-radius: var(--radius-panel); overflow-wrap: anywhere; }
-.rz-tile-attention { border-color: var(--damage); }
-.rz-content .rz-tile-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--weight-display-bold);
-  font-size: var(--size-label);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  line-height: 1.3;
-  color: var(--muted);
-}
-.rz-tile-flag {
-  display: inline-block;
-  margin: 8px 0 0;
-  font-size: var(--size-label);
-  font-weight: var(--weight-ui-bold);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  color: var(--damage);
-}
-.rz-tile-state { margin: 6px 0 4px; font-size: var(--size-tile-value); font-weight: var(--weight-ui-bold); color: var(--text); }
-.rz-tile-ok .rz-tile-state { color: var(--health); }
-.rz-tile-attention .rz-tile-state { color: var(--damage); }
-.rz-tile-line { margin: 0 0 4px; font-size: var(--size-small); color: var(--muted); }
-.rz-tile-links { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 4px 0 0; font-size: 15px; }
-/* Each link a tap target at least 44px tall (Phase 6 task 18's rule for staff links on a phone). */
-.rz-tile-links a, .rz-staffhome-more a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
-.rz-staffhome-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-gutter); align-items: start; }
-/* A staff member who sees only one of the two (a moderator: Waiting for staff) gets it across the width. */
-.rz-staffhome-two > :only-child { grid-column: 1 / -1; }
-.rz-staffhome-queue, .rz-staffhome-log { min-width: 0; padding: 16px; background: var(--ground); border: 1px solid var(--border); border-radius: var(--radius-panel); }
-.rz-queue { margin: 0; padding: 0; list-style: none; }
-.rz-queue li + li { border-top: 1px solid var(--border); }
-.rz-queue-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--touch-target); padding: 8px 0; color: var(--text); text-decoration: none; }
-.rz-queue-text { min-width: 0; overflow-wrap: anywhere; }
-.rz-queue-name { display: block; font-weight: var(--weight-ui-medium); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
-.rz-queue-item:hover .rz-queue-name { color: var(--accent-hover); }
-.rz-queue-detail { display: block; font-size: var(--size-small); color: var(--muted); }
-.rz-queue-count { flex: none; font-size: var(--size-tile-value); font-weight: var(--weight-ui-bold); color: var(--accent); }
-.rz-recent { margin: 0; padding: 0; list-style: none; }
-.rz-recent li { margin: 0 0 8px; font-size: var(--size-small); overflow-wrap: anywhere; }
-.rz-recent-when { color: var(--muted); }
-.rz-recent-cat { display: inline-block; padding: 0 6px; border: 1px solid var(--input-border); border-radius: var(--radius-badge); color: var(--muted); }
-.rz-recent-who { color: var(--muted); }
-.rz-staffhome-more { margin: 4px 0 0; }
-.rz-staffhome-none { margin: 0; color: var(--muted); }
 
 /* Maintenance task 14: sections of This page's links inside a disclosure (the module settings on the Settings pages). */
 .rz-navmore { flex: 1 1 100%; min-width: 0; }
@@ -2672,8 +2572,6 @@ a.hotmotd { color: var(--accent); }
   .rz-settings-top { grid-template-columns: minmax(0, 1fr); }
   /* The staff shell (Maintenance task 13): the Menu, at the top, above the content. */
   .rz-staffside { flex: 1 1 100%; max-width: none; order: 0; }
-  /* Staff home (Maintenance task 14): Waiting for staff above Recent changes. */
-  .rz-staffhome-two { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Below --breakpoint-phone (600px): phone spacing and type, and the phone chrome (task 8). */
@@ -2992,9 +2890,6 @@ a.hotmotd { color: var(--accent); }
   .rz-admin-table td.rz-row-actions { min-width: 0; }
   .rz-badword-setting > a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
   .rz-module-confirm-form .button, .rz-module-mass .button, .rz-translator-switch .button { min-height: var(--touch-target); }
-  .rz-gamelog-dates { display: flex; width: 100%; }
-  .rz-gamelog-dates input { flex: 1 1 8rem; min-width: 0; min-height: var(--touch-target); }
-  .rz-gamelog-time { white-space: normal; }
   .rz-untranslated-meta { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .rz-untranslated-meta dd { margin-bottom: 8px; }
   .rz-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
