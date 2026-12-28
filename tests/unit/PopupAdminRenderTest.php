@@ -252,7 +252,8 @@ final class PopupAdminRenderTest extends TestCase
             self::assertNotNull($form->querySelector('input[name="csrf_token"]'));
             self::assertSame($label, trim((string)$form->querySelector('button[type="submit"]')?->textContent));
         }
-        $report = $read->querySelector('.rz-letteracts a[href^="petition.php?problem="]');
+        // Its number alone since maintenance task 71: until then the address held the whole letter.
+        $report = $read->querySelector('.rz-letteracts a[href="petition.php?letter=' . $ids['unread'] . '"]');
         self::assertNotNull($report);
         self::assertSame('Report', trim((string)$report->textContent));
         self::assertSame('Older Letter', trim((string)$read->querySelector('.rz-also a[href="mail.php?op=read&id=' . $ids['read'] . '"]')?->textContent));
@@ -288,8 +289,8 @@ final class PopupAdminRenderTest extends TestCase
     }
 
     /**
-     * The petition (a labelled form, Submit the primary action), its FAQ pages, the MoTD (title, author and date, body;
-     * the poll as a labelled form with Vote primary and bars, not rule.gif; reading it clears the unread mark as 1.1.2
+     * The petition (a labelled form, Send to the Staff the primary action), its FAQ pages, the Message of the Day (title, author
+     * and date, body; the poll as a labelled form with Vote primary and bars, not rule.gif; reading it clears the unread mark as 1.1.2
      * did) and the translator tool (staff only, labelled, Save & Close primary).
      */
     public function testPetitionMotdAndTranslator(): void
@@ -298,7 +299,7 @@ final class PopupAdminRenderTest extends TestCase
         $this->assertLabelled($petition, 'petition');
         $primary = $petition->querySelectorAll('.rz-content .rz-button-primary');
         self::assertSame(1, $primary->length);
-        self::assertSame('Submit', $primary->item(0)?->getAttribute('value'));
+        self::assertSame('Send to the Staff', trim((string)$primary->item(0)?->textContent));
         self::assertSame('petition.php?op=submit', $primary->item(0)?->closest('form')?->getAttribute('action'));
         foreach (['petition faq' => 'petition.php?op=faq', 'petition faq1' => 'petition.php?op=faq1', 'petition faq2' => 'petition.php?op=faq2',
                   'petition faq3' => 'petition.php?op=faq3', 'petition primer' => 'petition.php?op=primer'] as $label => $url) {
@@ -309,6 +310,7 @@ final class PopupAdminRenderTest extends TestCase
 
         $motd = $this->document($this->page('motd.php'));
         $items = [];
+        $inWords = static fn (string $date): string => date(date('Y', (int)strtotime($date)) === date('Y') ? 'F j' : 'F j, Y', (int)strtotime($date));
         foreach ($motd->querySelectorAll('.rz-content article.rz-motd') as $article) {
             $items[preg_replace('/\s+/', ' ', trim((string)$article->querySelector('h2.rz-motd-title')?->textContent))] = $article;
         }
@@ -316,7 +318,9 @@ final class PopupAdminRenderTest extends TestCase
                   'Popup render fixture: harvest fair' => ['2026-10-30 12:00:00', 'The harvest fair opens in the village square at noon.']] as $title => [$date, $text]) {
             self::assertArrayHasKey($title, $items);
             $article = $items[$title];
-            self::assertSame($date, trim((string)$article->querySelector('.rz-motd-meta .rz-motd-date')?->textContent), $title);
+            // In words since maintenance task 71, with the exact time beside them for a program.
+            self::assertSame($inWords($date), trim((string)$article->querySelector('.rz-motd-meta time.rz-motd-date')?->textContent), $title);
+            self::assertStringStartsWith(str_replace(' ', 'T', $date), (string)$article->querySelector('.rz-motd-date')?->getAttribute('datetime'), $title);
             self::assertStringContainsString('RzStaff', (string)$article->querySelector('.rz-motd-meta .rz-motd-author')?->textContent, $title);
             self::assertStringContainsString($text, (string)$article->querySelector('.rz-motd-body')?->textContent, $title);
             self::assertNotNull($article->querySelector('.rz-motd-admin a.button[href^="motd.php?op=add&id="]'), $title);
@@ -325,25 +329,26 @@ final class PopupAdminRenderTest extends TestCase
             self::assertNull($article->querySelector('[data-rz-confirm]'), $title);
         }
         self::assertNotNull($items['Popup render fixture: the bridge is open']->querySelector('.rz-motd-body br'), 'the body keeps its line breaks');
-        self::assertArrayHasKey('Poll: Popup render fixture: the caravan', $items);
-        $poll = $items['Poll: Popup render fixture: the caravan'];
-        self::assertSame('Poll:', trim((string)$poll->querySelector('.rz-motd-kind')?->textContent));
-        self::assertSame('2026-10-31 08:00:00', trim((string)$poll->querySelector('.rz-motd-date')?->textContent));
+        self::assertArrayHasKey('Popup render fixture: the caravan', $items);
+        $poll = $items['Popup render fixture: the caravan'];
+        self::assertSame($inWords('2026-10-31 08:00:00'), trim((string)$poll->querySelector('.rz-motd-date')?->textContent));
         self::assertSame('Which road should the caravan take?', trim((string)$poll->querySelector('fieldset.rz-poll > legend.rz-poll-question')?->textContent));
-        $options = $poll->querySelectorAll('fieldset.rz-poll .rz-poll-option');
+        // Each row is its answer's label, whole, with the votes in words and a bar as long as its share of all of them.
+        $options = $poll->querySelectorAll('fieldset.rz-poll > label.rz-poll-row');
         self::assertSame(2, $options->length);
-        foreach ([['The river road (0 - 0%)', '1'], ['The mountain pass (1 - 100%)', '400']] as $n => [$text, $bar]) {
+        foreach ([['The river road', '0 votes', '0'], ['The mountain pass', '1 vote', '100']] as $n => [$text, $count, $bar]) {
             $option = $options->item($n);
             self::assertNotNull($option);
             $radio = $option->querySelector('input[type="radio"][name="choice"]');
             self::assertSame((string)$n, $radio?->getAttribute('value'));
-            self::assertNotNull($motd->querySelector('label[for="' . $radio?->getAttribute('id') . '"]'), $text);
+            self::assertSame($count, trim((string)$option->querySelector('.rz-poll-votes')?->textContent));
             self::assertSame($text, trim((string)$option->querySelector('.rz-poll-text')?->textContent));
-            self::assertSame($bar, $option->querySelector('progress.rz-poll-bar')?->getAttribute('value'));
+            self::assertNotNull($option->querySelector('.rz-need[aria-hidden="true"] > .rz-need-fill.rz-fill-' . $bar), $text);
         }
         $vote = $poll->querySelectorAll('.rz-button-primary');
         self::assertSame(1, $vote->length);
-        self::assertSame('Vote', $vote->item(0)?->getAttribute('value'));
+        self::assertSame('Vote', trim((string)$vote->item(0)?->textContent));
+        self::assertSame('Vote: Popup render fixture: the caravan', $vote->item(0)?->getAttribute('aria-label'));
         self::assertSame('motd.php?op=vote', $vote->item(0)?->closest('form')?->getAttribute('action'));
         self::assertStringNotContainsString('rule.gif', $motd->saveHtml());
         $this->assertLabelled($motd, 'motd');

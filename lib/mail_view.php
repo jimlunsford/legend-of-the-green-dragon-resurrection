@@ -273,9 +273,7 @@ function resurrection_mail_read(array $row, array $near): void {
 	}
 	// The game's own letters cannot be reported.
 	if (!$sender['game']) {
-		$name = ctype_digit((string)$row['msgfrom']) ? (string)$row['name'] : (string)$row['msgfrom'];
-		$problem = "Abusive Email Report:\nFrom: $name\nSubject: {$row['subject']}\nSent: {$row['sent']}\nID: {$row['messageid']}\nBody:\n{$row['body']}";
-		$html .= '<a href="petition.php?problem=' . rawurlencode($problem) . '&amp;abuse=yes" class="' . resurrection_button_class() . '"' . $named('Report: %s', $subject) . '>' . resurrection_mail_text('Report') . '</a>';
+		$html .= '<a href="petition.php?letter=' . $id . '" class="' . resurrection_button_class() . '"' . $named('Report: %s', $subject) . '>' . resurrection_mail_text('Report') . '</a>';
 	}
 	rawoutput('<div class="rz-letteracts">' . $html . '</div>');
 	$html = '';
@@ -284,6 +282,18 @@ function resurrection_mail_read(array $row, array $near): void {
 	}
 	if ($html !== '') rawoutput('<ul class="rz-also rz-also-two">' . $html . '</ul>');
 	paper_footer();
+}
+
+/**
+ * What a report of this letter tells the staff (Maintenance task 71): the letter with who wrote it, when and its number, line for
+ * line what the page of a letter put in the report's address until then, its lines ended as a browser's form ended them.
+ *
+ * @param array<string, mixed> $row resurrection_mail_one()'s
+ */
+function resurrection_mail_report(array $row): string {
+	$name = ctype_digit((string)$row['msgfrom']) ? (string)$row['name'] : (string)$row['msgfrom'];
+	return str_replace("\n", "\r\n", str_replace(["\r\n", "\r"], "\n",
+		"Abusive Email Report:\nFrom: $name\nSubject: {$row['subject']}\nSent: {$row['sent']}\nID: {$row['messageid']}\nBody:\n{$row['body']}"));
 }
 
 /** A letter's words with their own color codes, closed in it, on the page's text color. */

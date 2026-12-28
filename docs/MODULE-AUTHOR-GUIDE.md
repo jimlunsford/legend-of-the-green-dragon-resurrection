@@ -185,6 +185,18 @@ A hook not in this list never fires, and a module that registers it is never cal
 `village-{location}`, `villagenav`, `villagetext`, `villagetext-{location}`, `weaponstext`, `}collapse`,
 `}collapse-nav`
 
+### The petition's two hooks
+
+`petitionform` runs inside the petition's form, after its box and before "Send to the Staff":
+print a field or a line there with `output()` and `rawoutput()`. A petition that is refused shows its form again, so the hook
+runs again and your field is empty unless you fill it from `$_POST`. `addpetition` gets what will be stored, by name
+(`charname`, `email`, `description`, `abuse`, and `unverified` for a visitor), and returns it: what you add is stored after
+these. To refuse one, set `cancelpetition` to `true` and `cancelreason` to why, as text `output()` takes. Since maintenance
+task 71 the player gets the small page: the game's two sentences, your reason, whole, and what they wrote, to copy (before: the
+same sentences, the words lost). What your hook prints there is not shown: a sent petition answers with a redirect. A link to
+`petition.php?problem=` with a text fills the box, and with `&abuse=yes` the text stands quoted over it and is stored as
+`abuse`, as before.
+
 ## 3. Presentation
 
 Resurrection has one UI (`templates/resurrection.htm`, styled by `assets/ui/resurrection.css`). A module prints
@@ -213,6 +225,14 @@ classes the stylesheet styles, never inline style: no `style` attribute, no `<st
 | `resurrection_presentation('typed')`, `resurrection_presentation('pre-wrap')` | `.rz-typed`: text shown as the player typed it |
 | `resurrection_presentation('indent')` | `.rz-indent` |
 | `resurrection_presentation('plain-link')` | `.rz-plain-link`: a link without its underline |
+
+**A line of news.** `addnews()` stores your line as before, a text with `%s` places and its values, and since maintenance task
+71 the Daily News and a player's page draw it the same way (`lib/news_line.php`). Its words are yours, letter for letter; its
+colors only say what it names. The line stands in the page's text color, and what you color apart from the sentence is bold when
+it has a letter in it: in ``addnews("`4%s`3 found a lantern in `^%s`3.", $name, $place)`` the name and the place. The sentence's
+color is the one that most of your own words that begin with a small letter have. A number is never bold, and a value keeps the
+colors it brings along, which end with it. After a `` `n `` stands what somebody said: a paragraph of its own under the line, in
+italics, without any color.
 
 A label-and-field table that should stack on a phone (each label above its field) takes `.rz-stack`.
 `tests/unit/PresentationTest.php` lists every key.
@@ -885,7 +905,7 @@ changes nothing. A game action also carries a one-use action token, so a repeate
 | Helper | What it does |
 | --- | --- |
 | `resurrection_csrf_field()` | the hidden CSRF field for a form: the session's token for a signed-in player, else a visitor's token for the form it names, as in `resurrection_csrf_field('mymodule-form')` (with no name, `AnonymousForm::DEFAULT_PURPOSE`). A name is 1 to 64 lower-case letters, digits and hyphens, starting with a letter |
-| `resurrection_require_post()` | stops the request with 403 unless it is a POST with a valid token: the session's while a player is signed in, and a visitor's token never passes for a signed-in player; else a visitor's token for the form named, the name the form gave, as in `resurrection_require_post('mymodule-form')`, whose cookie matches. Refused: on a game page, the small page (see "How a module refuses") titled "Not Now", with "That action has expired. Nothing was changed." and one wide button back to the player's own page, saving nothing; elsewhere the plain text "Invalid form submission." (`resurrection_refuse_action()`), but for the game's own forms outside a game page, which say so in a frame (maintenance task 50, `resurrection_refuse_form()`). A paper of yours, or a page in a popup, may do the same: name its refusal with `resurrection_form_refusal()`, given a function that ends with `resurrection_refuse_paper()`, or in a popup `resurrection_refuse_popup()`, and status 403, before the check |
+| `resurrection_require_post()` | stops the request with 403 unless it is a POST with a valid token: the session's while a player is signed in, and a visitor's token never passes for a signed-in player; else a visitor's token for the form named, the name the form gave, as in `resurrection_require_post('mymodule-form')`, whose cookie matches. Refused: on a game page, the small page (see "How a module refuses") titled "Not Now", with "That action has expired. Nothing was changed." and one wide button back to the player's own page, saving nothing; elsewhere the plain text "Invalid form submission." (`resurrection_refuse_action()`), but for the game's own forms outside a game page, which say so in a frame (maintenance task 50, `resurrection_refuse_form()`), to a GET of the form's address too since maintenance task 71. A paper of yours, or a page in a popup, may do the same: name its refusal with `resurrection_form_refusal()`, given a function that ends with `resurrection_refuse_paper()`, or in a popup `resurrection_refuse_popup()`, and status 403, before the check |
 | `resurrection_action_fields()` | the CSRF field and a one-use action token for a scope and a context |
 | `resurrection_content_form()` | the opening `<form method='POST'>` tag with both, the action allowed as a navigation target (`addnav('', $url)`) |
 | `resurrection_consume_action()` | checks both and uses the token up; 409 if it is gone or does not match: on a game page, the same small page with a button to the village (or the Shades), kept as the player's last page; elsewhere the plain text "Expired or repeated action." While a fight is stored that its route can continue, the button leads back to that fight (maintenance task 52). A third argument, `true`, is for a form that starts, fights or leaves a fight: sent again, it gets the page its first press gave ("A module's fight" below) |

@@ -52,8 +52,6 @@ EXEMPT = [
      "task 27: \"Its source is public, ...\", \"Its other work includes Free Country, ...\", \"See the company's work at "
      "phoenix233.com. ...\"), \"Read them in full ...: LICENSE.txt, NOTICE and assets/LICENSE.\" on the License page, and "
      "\"Phoenix 2:33 LLC\" and \"Jim Lunsford\" in the Module Info page's paragraph (maintenance task 27)"),
-    ('petition.php', r'form > a$', r'^petition\.php\?op=faq$',
-     "the petition form's sentence \"please check out the FAQ.\""),
     ('viewpetition.php', r'span\.rz-typed > a$', r'^mailto:',
      "an address inside the petition's own text, which the page turns into a mailto link where it stands"),
 ]

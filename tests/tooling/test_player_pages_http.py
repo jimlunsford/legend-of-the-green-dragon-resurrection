@@ -768,10 +768,11 @@ class PlayerPagesHttpTests(unittest.TestCase):
         self.assertRegex(body, r"<a href='mail\.php\?op=write&amp;to=ReadMaren' class='button rz-button-primary'>Send Mail</a>")
         self.assertEqual([('Dragon kills', '2'), ('Fastest dragon kill', '14 days'), ('Creatures beaten', '0 of 288'), ('Portraits owned', '1 of 307'), ('Titles reached', '3'), ('Resurrections', '1,234'), ('Mount', re.sub('`.', '', mount)), ('Gender', 'Female')], facts(body))
         self.assertIn('<h2>Recent Accomplishments (and Defeats) of Page Maren</h2>', body)
-        lately = re.findall(r"<li><span class='rz-lately-day'>([^<]*)</span><span>(.*?)</span></li>", body, re.S)
+        lately = re.findall(r"<li><span class='rz-lately-day'>([^<]*)</span><div class='rz-newswords'>(.*?)</div></li>", body, re.S)
         old = self.game('echo date("D, M d", strtotime("-9 days"));')
         self.assertEqual([('Today', 'Page Maren defeated <i>Grimbold.'), ('', 'A second line.'), ('Yesterday', 'One of yesterday.'), (old, 'An old one.')], [(day, plain(line)) for day, line in lately])
-        self.assertIn("<span class='colDkRed'>Page Maren</span>", lately[0][1])
+        # The Daily News' own line (maintenance task 71): who it names is bold, in the text color, as there.
+        self.assertIn('<b>Page Maren</b> defeated <b>&lt;i&gt;Grimbold</b>.', lately[0][1])
         self.assertLess(body.index("<ol class='rz-lately'>"), body.index("Notices on the Crier&#039;s Board"))
         self.assertIn('Following 0, Followers 0', said(body))
         self.assertNotIn('id="rz-nav"', body)

@@ -1779,26 +1779,74 @@ a.hotmotd { color: var(--accent); }
 .rz-verify-prompt form { margin: 0; }
 
 /*
-  The MoTD (Phase 5 task 11, lib/motd.php): each item's title in --font-display, its author and date in --muted, its body in
-  --font-story. A poll's question is its ballot's legend; each choice has its label, its count and a bar in --accent.
+  The Daily News (Maintenance task 71, news.php, lib/news_line.php): one row, the day before by its weekday, the day itself,
+  the day after; then the lines, a rule under each. A line stands in the text color, with what it names in bold; what the
+  winner or the loser said stands under it in --muted italics. A player's page lists the same lines.
 */
-.rz-motd { padding: 0 0 16px; margin: 0 0 16px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.rz-motd:last-of-type { border-bottom: 0; }
-.rz-content .rz-motd-title { margin: 0 0 4px; font-family: var(--font-display); font-weight: var(--weight-display-bold); font-size: var(--size-heading); }
-.rz-motd-kind { color: var(--accent); }
-.rz-motd-meta { margin: 0 0 8px; color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); }
-.rz-motd-meta .rz-motd-author + .rz-motd-date::before { content: "\00b7\00a0"; }
+.rz-newsdead { margin: 0 0 12px; font-weight: var(--weight-ui-bold); }
+.rz-daynav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 0 8px; border-bottom: 1px solid var(--border); font-family: var(--font-ui); }
+.rz-content .rz-daynav h2 { margin: 0; font-size: 18px; line-height: 1.3; text-align: center; text-wrap: balance; }
+.rz-daynav > span { display: flex; min-width: 0; }
+.rz-daynav > span:last-child { justify-content: flex-end; }
+.rz-content .rz-daynav .button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); min-width: var(--touch-target); margin: 0; padding: 0 14px; border-color: var(--border); font-size: 15px; font-weight: 400; }
+.rz-content .rz-daynav .button:hover { border-color: var(--accent); }
+.rz-content .rz-newslist { margin: 0 0 20px; padding: 0; list-style: none; font-size: 17px; line-height: 1.5; }
+.rz-newslist > li { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--border); }
+.rz-newswords { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rz-newssaid { margin: 4px 0 0; color: var(--muted); font-style: italic; }
+.rz-newsunread { color: var(--muted); }
+.rz-newsdelete { flex: none; margin: 0; }
+.rz-content .rz-newsdelete .button { margin: -8px 0; min-height: var(--touch-target); padding: 0 12px; border-color: var(--border); color: var(--muted); font-size: 14px; font-weight: 400; }
+.rz-content .rz-newsdelete .button:hover { border-color: var(--accent); color: var(--accent-hover); }
+.rz-daynav ~ .rz-people-note { margin-top: 16px; }
+.rz-motdline { margin: 0 0 16px; font-family: var(--font-ui); font-size: var(--size-ui); overflow-wrap: anywhere; }
+.rz-newsfoot > .rz-also { margin-bottom: 0; }
+@media (max-width: 360px) {
+  .rz-daynav { grid-template-columns: auto auto; justify-content: space-between; }
+  .rz-daynav > h2 { grid-row: 1; grid-column: 1 / -1; }
+}
+
+/*
+  The Message of the Day (Maintenance task 71, lib/motd.php): each item's title in --font-display, who wrote it and when in
+  --muted, its body in --font-story, the staff's Edit and Del at its end. A poll's question is its ballot's legend; each answer
+  is a row, the whole of it the answer's label, with its votes and a bar as long as its share of all of them.
+*/
+.rz-motd { padding: 0 0 20px; margin: 0 0 20px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.rz-content .rz-motd-title { margin: 0 0 2px; font-family: var(--font-display); font-weight: var(--weight-display-bold); font-size: 22px; line-height: 1.3; }
+.rz-motd-meta { margin: 0 0 12px; color: var(--muted); font-family: var(--font-ui); font-size: 15px; }
 .rz-motd-body { font-family: var(--font-story); }
-.rz-motd-admin { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
-.rz-motd-admin .button, .rz-motd-admin form.rz-inline { margin: 0; }
-.rz-poll { max-width: 480px; margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
-.rz-poll-question { padding: 0; margin: 0 0 8px; font-family: var(--font-story); }
-.rz-poll-option { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0 0 8px; font-family: var(--font-ui); }
-.rz-poll-option > label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-height: var(--touch-target); }
-.rz-poll-bar { flex: 1 1 100%; width: 100%; height: 6px; border: 0; border-radius: var(--radius-bar); background: var(--raised); appearance: none; -webkit-appearance: none; }
-.rz-poll-bar::-webkit-progress-bar { background: var(--raised); border-radius: var(--radius-bar); }
-.rz-poll-bar::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-bar); }
-.rz-poll-bar::-moz-progress-bar { background: var(--accent); border-radius: var(--radius-bar); }
+.rz-motd-admin { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.rz-motd-add { margin: 0 0 16px; }
+.rz-motd-admin form.rz-inline { margin: 0; }
+.rz-content .rz-motd-admin .button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); min-width: var(--touch-target); margin: 0; border-color: var(--border); font-size: 15px; font-weight: 400; }
+.rz-content .rz-motd-admin .button:hover { border-color: var(--accent); }
+.rz-poll { max-width: 520px; margin: 0 0 16px; padding: 0; border: 0; min-width: 0; list-style: none; }
+.rz-poll-question { max-width: 100%; padding: 0; margin: 0 0 8px; font-family: var(--font-story); overflow-wrap: anywhere; }
+.rz-poll-row, .rz-content label.rz-poll-row:has(> input[type="radio"]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 54px; margin: 0; font-family: var(--font-ui); font-size: 17px; line-height: 1.35; }
+.rz-content label.rz-poll-row:has(> input[type="radio"]) { grid-template-columns: 22px minmax(0, 1fr) auto; }
+.rz-poll-row > input { width: 22px; height: 22px; margin: 0; }
+.rz-poll-text { overflow-wrap: anywhere; padding: 6px 0; }
+.rz-poll-votes { color: var(--muted); font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rz-poll-row > .rz-need { display: block; grid-column: 1 / -1; max-width: none; }
+.rz-poll-row > .rz-need > .rz-need-fill { display: block; }
+.rz-motd-poll form .button { margin: 0; }
+.rz-motd-months { max-width: 520px; }
+.rz-content .rz-motd-months select, .rz-content .rz-motd-months .button { min-height: 48px; }
+
+/*
+  Asking for help (Maintenance task 71, lib/petition/petition_default.php): the two lines over the form, who it is from, a
+  reported letter as the board's reports show theirs, and the one box.
+*/
+.rz-before { margin: 0 0 16px; padding: 0 0 0 20px; }
+.rz-before li { margin: 0 0 6px; }
+.rz-petition .rz-from { margin: 0 0 16px; }
+.rz-petition .rz-field { margin: 0 0 14px; }
+.rz-petition textarea { box-sizing: border-box; width: 100%; height: 176px; margin: 0; }
+.rz-petition .rz-daybar { margin: 0; }
+@media (min-width: 601px) and (max-height: 700px) { .rz-petition textarea { height: 156px; } }
+.rz-petition pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-ui); font-size: var(--size-ui); }
+.rz-petition .rz-reported .rz-hint { margin: 0; }
+.rz-petition .rz-reported > p { margin: 0; }
 
 /* Popups: one column. */
 .rz-popup .rz-frame { padding-top: 16px; padding-bottom: 16px; }
@@ -2619,6 +2667,12 @@ a.hotmotd { color: var(--accent); }
   .rz-content .rz-also .rz-navpress > button { justify-content: center; width: 100%; padding: 0 6px; text-align: center; }
   .rz-lately > li { grid-template-columns: minmax(0, 1fr); }
   .rz-lately-day:empty { display: none; }
+  /* The news (Maintenance task 71): the day has a row of its own where three do not fit; a link in a line is as tall as a tap target. */
+  .rz-daynav { gap: 6px; }
+  .rz-content .rz-daynav h2 { font-size: 17px; }
+  .rz-content .rz-daynav .button { padding: 0 10px; }
+  .rz-motdline > a, .rz-before a { display: inline-flex; align-items: center; min-height: var(--touch-target); margin: -9px 0; }
+  .rz-before li + li { margin-top: 14px; }
   /* A page with much above what there is to press (Maintenance task 62). */
   .rz-main-player:has(.rz-tight) > .rz-scene { height: var(--scene-height-fight-phone); }
   /* Several ways on (Maintenance task 53): no key badges, the words in the middle. */

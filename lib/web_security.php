@@ -58,17 +58,18 @@ function resurrection_form_refusal(?callable $refuse = null): ?callable {
 /**
  * Refuse a posted form whose token is missing, changed or too old: 403, with nothing done, counted or saved, and no
  * session started for a visitor. A page that named its own refusal (resurrection_form_refusal()) gives it, signed in or
- * not. A visitor's form on login.php, create.php or account.php gets the small page in the game's frame, with one wide
- * button to that form's own page (RESURRECTION_FORM_PAGES). Everything else, a GET included, is refused as before
- * (resurrection_refuse_action()).
+ * not, and to a GET of the form's address too (Maintenance task 71: Enter in the address bar over a refused letter asks for
+ * it). A visitor's form on login.php, create.php or account.php gets the small page in the game's frame, with one wide
+ * button to that form's own page (RESURRECTION_FORM_PAGES). Everything else, any other page's GET included, is refused as
+ * before (resurrection_refuse_action()).
  */
 function resurrection_refuse_form(string $purpose): never {
     global $output, $navbysection, $navsection;
     $plain = 'Invalid form submission.';
-    if (PHP_SAPI !== 'cli' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !headers_sent()) {
+    if (PHP_SAPI !== 'cli' && !headers_sent()) {
         $own = resurrection_form_refusal();
         if ($own !== null) $own();
-        $page = resurrection_csrf_anonymous() ? (RESURRECTION_FORM_PAGES[$purpose] ?? null) : null;
+        $page = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && resurrection_csrf_anonymous() ? (RESURRECTION_FORM_PAGES[$purpose] ?? null) : null;
         if ($page !== null) {
             http_response_code(403);
             header('Cache-Control: no-store');

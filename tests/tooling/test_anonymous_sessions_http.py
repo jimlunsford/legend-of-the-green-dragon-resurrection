@@ -673,9 +673,14 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         _, _, page = petitioner.request(self.link(home, 'petition.php'))
         fields = {**self.form(page, 'petition.php?op=submit'), 'charname': 'Anon Petitioner', 'email': 'anonpetitioner@example.org',
                   'description': 'Synthetic petition from a visitor with no cookies.'}
-        status, _, sent = petitioner.request('petition.php?op=submit', fields)
-        self.assertEqual(200, status, text(sent)[:800])
-        self.assertIn('Your petition has been sent to the server admin.', text(sent))
+        status, headers, sent = petitioner.request('petition.php?op=submit', fields)
+        # The answer is a page of its own (maintenance task 71), which a reload shows again: no session remembers it.
+        self.assertEqual(303, status, text(sent)[:800])
+        for _ in range(2):
+            status, _, sent = petitioner.request(headers['Location'])
+            self.assertEqual(200, status)
+            self.assertIn('Your petition has been sent to the server admin.', text(sent))
+        self.assertNotIn('Your petition has been sent', text(Browser(self.port).request(headers['Location'])[2]))
         self.assertEqual(1, len(self.query("SELECT petitionid FROM petitions WHERE petitionid>? AND body LIKE ?",
                                            [self.first['petitions'], '%Synthetic petition from a visitor with no cookies.%'])))
         self.assertNoSessionCookie(petitioner)
@@ -777,9 +782,9 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         # The petition.
         _, _, page = browser.request('petition.php')
         petition = {**self.form(page, 'petition.php?op=submit'), 'charname': 'Anon Refused', 'email': 'anonrefused@example.org', 'description': 'Synthetic refused petition.'}
-        status, _, body = self.assertRefusesEveryBadToken(browser, 'petition.php?op=submit', petition, 'petition', petition['csrf_token'], signin['csrf_token'])
-        self.assertEqual(200, status)
-        self.assertIn('Your petition has been sent to the server admin.', text(body))
+        status, headers, _ = self.assertRefusesEveryBadToken(browser, 'petition.php?op=submit', petition, 'petition', petition['csrf_token'], signin['csrf_token'])
+        self.assertEqual(303, status)
+        self.assertIn('Your petition has been sent to the server admin.', text(browser.request(headers['Location'])[2]))
         # Forgot-password. (The petition may have mailed its notice to the admin address.)
         self.mail.clear()
         _, _, page = browser.request('account.php?op=forgot')

@@ -728,7 +728,7 @@ class StaffShellHttpTests(unittest.TestCase):
                     elif link == 'motd.php':
                         # A paper (maintenance task 70; a window until then), in the same tab, with the way back to the staff's page.
                         self.assertIn('<body class="rz-page">', body)
-                        self.assertRegex(body, r'<h1 class="rz-title">Message of the day</h1><a class="rz-wayout" href="badnav\.php\?c=[0-9-]+"[^>]* aria-label="Back to the Game">')
+                        self.assertRegex(body, r'<h1 class="rz-title">Message of the Day</h1><a class="rz-wayout" href="badnav\.php\?c=[0-9-]+"[^>]* aria-label="Back to the Game">')
                         self.assertNotIn('target=', next(tag for tag in re.findall(r'<a [^>]*>', shown) if 'href="motd.php"' in tag))
                     else:
                         self.assertEqual(link.split('?')[0], opened.split('?')[0])

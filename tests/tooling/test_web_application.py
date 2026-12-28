@@ -8224,11 +8224,12 @@ function MODULE_dohook($hook,$args) {
         try:
             q("UPDATE accounts SET lastnewday=?,alive=1,hitpoints=500,maxhitpoints=1000,turns=10,badguy='',specialinc='',companions='a:0:{}',bufflist='a:0:{}' WHERE acctid=?",
               [self._current_game_day(),player])
-            # News allows about.php: the Credits link is that exact nav, and following it is allowed.
+            # News allows about.php: the Credits link is that exact nav, and following it is allowed. It is a link of the page's own
+            # since maintenance task 71, whose address takes no counter, as every such link's (a row of the menu until then).
             self._security_allow(player,'news.php');status,body=client('news.php')
             self.assertEqual(200,status,body[:2000]);footer(body);controls(body,True)
             # In the footer and (Phase 5 task 8) again in the More section: the same nav.
-            links=credits(body);self.assertEqual(2,len(links),body[-3000:]);self.assertEqual(links[0],links[1]);self.assertRegex(links[0],r'^about\.php\?c=\d+-\d{6}$')
+            links=credits(body);self.assertEqual(2,len(links),body[-3000:]);self.assertEqual(links[0],links[1]);self.assertEqual('about.php',links[0])
             status,body=client(links[0]);self.assertEqual(200,status,body[:2000]);self.assertNotIn('Your Navs Are Corrupted',body);footer(body)
             # The village allows no about.php nav: no Credits link, and no link to about.php at all.
             self._security_allow(player,'village.php');status,body=client('village.php')
@@ -9518,7 +9519,10 @@ function MODULE_dohook($hook,$args) {
             fields=self._security_fields(request('motd.php')[1],'motd.php?op=vote');self.assertIn(vote(fields,choice='4')[0],[302,303])
             self.assertEqual([(str(player),'4')],votes(poll))
             body=request('motd.php')[1];self.assertIn("name='choice' value='4' checked",body)
-            self.assertIn("it's &lt;b&gt;fun&lt;/b&gt;",body);self.assertIn("O'Reilly (0 - 0%)",body);self.assertIn('Blue (1 - 100%)',body)
+            self.assertIn("it's &lt;b&gt;fun&lt;/b&gt;",body)
+            # Each answer's row since maintenance task 71: its votes in words, and a bar as long as its share of all of them.
+            row=lambda body,answer:re.sub(r'\s+',' ',re.sub(r'<[^>]*>','',html.unescape(next(part for part in re.findall(r"<label class='rz-poll-row'>(.*?)</label>",body,re.S) if answer in html.unescape(part))))).strip()
+            self.assertEqual(["O'Reilly 0 votes",'Blue 1 vote'],[row(body,"O'Reilly"),row(body,'Blue')]);self.assertRegex(body,r"Blue</span>.*rz-fill-100")
             # The MoTD flag: GET never writes (1.1.2 deleted on GET).
             login(4096);status,body=request('motd.php');self.assertEqual(200,status)
             self.assertIn(f'motd.php?op=add&id={item}',body);self.assertNotIn(f'motd.php?op=add&id={poll}',body)
@@ -9553,7 +9557,7 @@ function MODULE_dohook($hook,$args) {
             status,_=request(url,data);self.assertIn(status,[302,303]);created=motds()[-1]
             self.assertEqual(('Fixture MoTD new poll',serialize({'body':"Vote O\\'Reilly",'opt':['Yes',"It\\'s",'']}),'1',str(player)),created[1:])
             self.assertEqual(409,request(url,data)[0]);self.assertEqual(count+1,len(motds()))
-            body=request('motd.php')[1];self.assertIn("Vote O'Reilly",html.unescape(body));self.assertIn("It's (0 - 0%)",html.unescape(body))
+            body=request('motd.php')[1];self.assertIn("Vote O'Reilly",html.unescape(body));self.assertEqual("It's 0 votes",row(body,"It's"))
             # Delete: a protected POST bound to the item.
             fields=self._security_fields(body,f'motd.php?op=del&id={broken}');stale=self._security_fields(body,f'motd.php?op=del&id={poll}')
             # It asks in the popup, on a page from the server, first (maintenance task 20): the press deletes nothing; the answer deletes.
@@ -11012,6 +11016,8 @@ function MODULE_run() {
                     token=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
                     status,body=request('petition.php?op=submit',{'csrf_token':token,'charname':'Petitioner','email':'p@example.invalid','description':description},
                                         host=host,fixture='forged-host' if host else None)
+                    # The answer is a page of its own (maintenance task 71).
+                    self.assertEqual(303,status,body[:3000]);status,body=request(request.headers['Location'],host=host,fixture='forged-host' if host else None)
                     self.assertEqual(200,status,body[:3000]);self.assertIn('Your petition has been sent to the server admin.',text(body))
                     rows=q('SELECT petitionid,body FROM petitions WHERE body LIKE ? ORDER BY petitionid',['%'+description+'%']);self.assertEqual(1,len(rows),rows)
                     created.append(rows[0]['petitionid']);return int(rows[0]['petitionid'])
@@ -15298,13 +15304,17 @@ function MODULE_run() {
         status, _, body = request('petition.php')
         self.assertEqual(200, status)
         petition_token = token(body)
+        petition_form = self._security_fields(body, 'petition.php?op=submit')
         status, _, _ = request('petition.php?op=submit')
         self.assertEqual(403, status)
         status, _, _ = request('petition.php?op=submit', {'description':'missing token'})
         self.assertEqual(403, status)
         description = "Petition O'Reilly \\ <script>synthetic</script>"
-        status, _, body = request('petition.php?op=submit', {'csrf_token':petition_token, 'description':description,
+        status, headers, _ = request('petition.php?op=submit', {**petition_form, 'description':description,
             'password':'SYNTHETIC-UNEXPECTED-FIELD', 'charname':'Forged identity'})
+        # The form is used once and the answer is a page of its own (maintenance task 71).
+        self.assertEqual((303, 'petition.php?op=sent'), (status, headers['Location']))
+        status, _, body = request('petition.php?op=sent')
         self.assertEqual(200, status)
         self.assertIn('Your petition has been sent', body)
         saved = self.query('SELECT body,pageinfo,id FROM petitions WHERE author=? ORDER BY petitionid DESC LIMIT 1', [player_id])[0]
@@ -15312,7 +15322,7 @@ function MODULE_run() {
         self.assertNotIn('Forged identity', saved['body'])
         self.assertEqual('Session diagnostics intentionally omitted.', saved['pageinfo'])
         self.assertEqual('', saved['id'])
-        for secret in [password, stored_hash, session_id(), petition_token, 'SYNTHETIC-UNEXPECTED-FIELD']:
+        for secret in [password, stored_hash, session_id(), petition_token, petition_form['action_token'], 'SYNTHETIC-UNEXPECTED-FIELD']:
             self.assertNotIn(secret, json.dumps(saved))
 
         status, _, body = request('login.php?op=logout')

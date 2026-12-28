@@ -30,7 +30,7 @@ ROOT = fights.ROOT
 FIXTURE = 'resurrectionpapersfixture'
 BOARD = 'runmodule.php?module=criersboard'
 HELP = 'runmodule.php?module=cities&op=faq'
-PAPERS = {'mail.php': 'Your Mail', 'mail.php?op=address': 'Write a Letter', 'mail.php?op=pick': 'Pick Letters to Delete', 'motd.php': 'Message of the day', 'petition.php': 'Petition for Help',
+PAPERS = {'mail.php': 'Your Mail', 'mail.php?op=address': 'Write a Letter', 'mail.php?op=pick': 'Pick Letters to Delete', 'motd.php': 'Message of the Day', 'petition.php': 'Ask for Help',
           'petition.php?op=faq': 'Frequently Asked Questions (FAQ)', 'petition.php?op=faq1': 'General Questions', 'petition.php?op=faq2': 'General Questions with Spoilers',
           'petition.php?op=faq3': 'Specific and Technical Questions', 'petition.php?op=primer': 'New Player Primer', HELP: 'Multi-Village Questions'}
 BACK = ('Back to the Game', 'badnav.php')
@@ -357,7 +357,11 @@ class PapersHttpTests(unittest.TestCase):
         same('no such month', client.request('motd.php?month=x'), 400)
         petition = self.form(self.open(client, 'petition.php'), 'petition.php?op=submit')
         same('an empty petition', client.request('petition.php?op=submit', {**petition, 'description': ''}), 400)
-        same('a petition', client.request('petition.php?op=submit', {**petition, 'description': 'Help.'}), 200)
+        # The refused form was used once; the page has another, and what it sent is a page of its own (maintenance task 71).
+        petition = self.form(self.open(client, 'petition.php'), 'petition.php?op=submit')
+        same('a petition', client.request('petition.php?op=submit', {**petition, 'description': 'Help.'}), 303)
+        same('a petition that is sent', client.request('petition.php?op=sent'), 200)
+        same("a form's address with no form", client.request('petition.php?op=submit'), 403)
         self.assertEqual(bare(village), bare(self.back(client)))
 
     # The marks ----------------------------------------------------------------------------------------------------------
@@ -713,7 +717,8 @@ class PapersHttpTests(unittest.TestCase):
         ways = {words(inner): (attribute(tag, 'href'), attribute(tag, 'aria-label')) for tag, inner in re.findall(r'(?s)(<(?:a|button)\b[^>]*>)(.*?)</(?:a|button)>', main(body))}
         self.assertEqual((f'mail.php?op=write&replyto={number}', 'Reply to Page Maren'), ways['Reply'])
         self.assertEqual([(None, "Delete: Tonight's hunt"), (None, "Mark Unread: Tonight's hunt")], [ways['Delete'], ways['Mark Unread']])
-        self.assertTrue(ways['Report'][0].startswith('petition.php?problem=Abusive%20Email%20Report%3A%0AFrom%3A%20Page%20Maren%0ASubject'))
+        # Its number alone since maintenance task 71: until then the address held the whole letter.
+        self.assertEqual((f'petition.php?letter={number}', "Report: Tonight's hunt"), ways['Report'])
         self.assertEqual([(f'mail.php?op=read&id={game}', None), (f'mail.php?op=read&id={old}', None)], [ways['Newer Letter'], ways['Older Letter']])
         # The game's own: no Reply, no Report; the newest has no Newer.
         body = self.open(client, f'mail.php?op=read&id={game}', 'Notice')

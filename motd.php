@@ -20,9 +20,9 @@ $id = httpget('id');
 // A form here that is too old, a comment's included (Maintenance task 50): refused in this page's own frame.
 resurrection_form_refusal(static fn (): never => resurrection_motd_refuse(403, 'Invalid form submission.', RESURRECTION_OLD_FORM));
 addcommentary();
-// Maintenance task 16: a plain title, the staff navigation's name for this page (1.1.2: "LoGD Message of the Day
-// (MoTD)"). A page of the game, in its frame, since maintenance task 70 (paper_header()); a window until then.
-paper_header("Message of the day");
+// A page of the game, in its frame, since maintenance task 70 (paper_header()); a window until then. (1.1.2: "LoGD Message of
+// the Day (MoTD)"; "Message of the day" from maintenance task 16 to 71.)
+paper_header("Message of the Day");
 
 if ($session['user']['superuser'] & SU_POST_MOTD) {
 	// The two links as named buttons, at the same addresses (1.1.2: " [ Add MoTD | Add Poll ]").
@@ -45,36 +45,28 @@ if ($op == "add" || $op == "addpoll" || $op == "del")  {
 	}
 }
 if ($op=="") {
-	$count = getsetting("motditems", 5);
-	$newcount = httpget("newcount");
-	if (!$newcount || !httppost('proceed')) $newcount=0;
-	/*
-	motditem("Beta!","Please see the beta message below.","","", "");
-	*/
+	$count = max(0, (int)getsetting("motditems", 5));
 	$m = httpget("month");
-	if ($m !== false && $m !== '' && (!is_string($m) || !preg_match('/\A[0-9]{4}-(?:0[1-9]|1[0-2])\z/', $m))) {
-		resurrection_motd_refuse(400, 'Invalid month.', "That isn't a month of the archives.");
-	}
-	$newcount = (int)$newcount; $count = (int)$count;
-	if ($m > ""){
+	if ($m === false) $m = '';
+	if ($m !== '' && !resurrection_motd_month($m)) resurrection_motd_refuse(400, 'Invalid month.', "That isn't a month of the archives.");
+	$result = array();
+	if ($m === ''){
+		$sql = "SELECT " . db_prefix("motd") . ".*,name AS motdauthorname FROM " . db_prefix("motd") . " LEFT JOIN " . db_prefix("accounts") . " ON " . db_prefix("accounts") . ".acctid = " . db_prefix("motd") . ".motdauthor ORDER BY motddate DESC limit 0,?";
+		$result = db_query($sql, true, array($count));
+	} elseif ($m >= '1000-01' && $m < '9999-12') {
 		// The whole month, as the archive list counts it. 1.1.2 compared with "{$m}-31", which strict SQL
-		// refuses for a 30-day month (error 1525) and which left out the 31st after midnight.
+		// refuses for a 30-day month (error 1525) and which left out the 31st after midnight. A year the
+		// database has no dates for has no message.
 		$sql = "SELECT " . db_prefix("motd") . ".*,name AS motdauthorname FROM " . db_prefix("motd") . " LEFT JOIN " . db_prefix("accounts") . " ON " . db_prefix("accounts") . ".acctid = " . db_prefix("motd") . ".motdauthor WHERE motddate >= ? AND motddate < ? ORDER BY motddate DESC";
 		$result = db_query_cached($sql,"motd-$m", 900, ["{$m}-01 00:00:00", date("Y-m-d H:i:s", strtotime("+1 month", strtotime("{$m}-01 00:00:00")))]);
-	}else{
-		$sql = "SELECT " . db_prefix("motd") . ".*,name AS motdauthorname FROM " . db_prefix("motd") . " LEFT JOIN " . db_prefix("accounts") . " ON " . db_prefix("accounts") . ".acctid = " . db_prefix("motd") . ".motdauthor ORDER BY motddate DESC limit ?,?";
-		// Bound: `newcount` is a request value. 1.1.2 pasted it in (a negative one, or one whose sum with the item
-		// count passed PHP's integer range, was a database error); the offset and 1.1.2's row count are kept.
-		$newcount = max(0, $newcount); $count = max(0, $count);
-		$limitparams = [$newcount, $newcount > PHP_INT_MAX - $count ? PHP_INT_MAX : $newcount + $count];
-		if ($newcount=0) //cache only the last x items
-			$result = db_query_cached($sql,"motd", 900, $limitparams);
-			else
-			$result = db_query($sql, true, $limitparams);
 	}
+	// Every month that has a message, the newest one too (maintenance task 71): 1.1.2 left that one out, and what it had beyond the
+	// newest few could not be opened.
+	$months = array_values(array_filter(array_column(db_query("SELECT DISTINCT mid(motddate,1,7) AS d FROM ".db_prefix("motd")." ORDER BY d DESC"), 'd'), 'resurrection_motd_month'));
+	if ($m !== '' && $months !== array()) resurrection_motd_months($months, $m);
+	$shown = 0;
 	while ($row = db_fetch_assoc($result)) {
-		if (!isset($session['user']['lastmotd']))
-			$session['user']['lastmotd']=0;
+		$shown++;
 		if ($row['motdauthorname']=="")
 			$row['motdauthorname']="`@Green Dragon Staff`0";
 		if ($row['motdtype']==0){
@@ -84,33 +76,17 @@ if ($op=="") {
 		}else{
 			pollitem($row['motditem'], $row['motdtitle'], $row['motdbody'],
 					$row['motdauthorname'],$row['motddate'],
-					$row['motditem']);
+					true, $m);
 		}
 	}
-	/*
-	motditem("Beta!","For those who might be unaware, this website is still in beta mode.  I'm working on it when I have time, which generally means a couple of changes a week.  Feel free to drop suggestions, I'm open to anything :-)","","", "");
-	*/
-
-	$result = db_query("SELECT mid(motddate,1,7) AS d, count(*) AS c FROM ".db_prefix("motd")." GROUP BY d ORDER BY d DESC");
-	$row = db_fetch_assoc($result);
-	rawoutput("<form action='motd.php' method='GET'>");
-	resurrection_label_open('motd-month');
-	output("MoTD Archives:");
-	resurrection_label_close();
-	rawoutput("<select name='month'".resurrection_control_id('motd-month')." data-rz-autosubmit>");
-	rawoutput("<option value=''>--Current--</option>");
-	while ($row = db_fetch_assoc($result)){
-		$time = strtotime("{$row['d']}-01");
-		$m = translate_inline(date("M",$time));
-		rawoutput ("<option value='{$row['d']}'".(httpget("month")==$row['d']?" selected":"").">$m".date(", Y",$time)." ({$row['c']})</option>");
+	if ($months === array()) rawoutput("<p class='rz-people-note'>".resurrection_plain_text(translate_inline("The staff haven't written a message yet."))."</p>");
+	elseif ($m === '') resurrection_motd_months($months, '');
+	else {
+		if ($shown === 0) rawoutput("<p class='rz-people-note'>".resurrection_plain_text(translate_inline("No message from that month."))."</p>");
+		rawoutput("<ul class='rz-also rz-people-links'><li><a href='motd.php'>".resurrection_plain_text(translate_inline("The Newest Messages"))."</a></li></ul>");
 	}
-	rawoutput("</select>".tlbutton_clear());
-	rawoutput("<input type='hidden' name='newcount' value='".($count+$newcount)."'>");
-	rawoutput("<input type='submit' value='&gt;' name='proceed'  class='button'>");
-	rawoutput(" <input type='submit' value='".translate_inline("Submit")."' class='button'>");
-	rawoutput("</form>");
 
-	commentdisplay("`n`@Commentary:`0`n", "motd");
+	resurrection_talk_place("Commentary", "motd", "Interject your own commentary?");
 }
 
 $session['needtoviewmotd']=false;

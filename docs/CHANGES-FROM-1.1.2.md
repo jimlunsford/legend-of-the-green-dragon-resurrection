@@ -2457,3 +2457,57 @@ deleted.", "Nothing was deleted: the letters were gone already.", "Who is it for
 "Change who it is for", "Before sending:", "Subject", "Letter", "Up to about %s letters.", "Up to about 1 letter.", "Send to
 %s", "The letter you're answering", the two sentences of a letter too long and "Something about this letter changed while you
 were writing. Nothing was sent. Read it over and send it again."
+
+### Maintenance task 71: the news, the Message of the Day and the petition
+
+The Daily News (`news.php`), the lines of news on a player's page (`bio.php`), the Message of the Day (`motd.php`), asking for
+help (`petition.php`) and a letter's "Report" (`docs/history/maintenance/MAINT71-20261227.md`). Who may vote and how often, which
+staff may do what, five petitions a day and the staff's exemption, the email to the administrator, how long news is kept, the wand
+of forgetfulness, and what is stored of a petition, a vote and a line of news are unchanged. The version stays `1.2.0-dev`. No
+setting, table, hook, upgrade step or module. A host with a translation of its own has new texts to translate, in `news`, `motd`
+and `petition` (named under the table); the days' and the months' whole names and "today" are looked up in `datetime`; "You're
+dead, Jane!", "You're dead, Jim!", "G?The Graveyard" and "Log out" are still looked up in `nav`, and a stored line in its own
+namespace, as they were.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The news' title and ways | "LoGD News"; "Login Screen", the village, "You're dead, Jane!" as a menu heading, Previous News, Next News, Preferences, About this game and the pages in the menu | The same, the Shades beside the title for the dead, with the fallback picture | "Daily News", the board's picture, no menu but the staff's and a module's; "Home" for a visitor; what else the page leads to in quiet links at its foot; "You're dead, Jane!" as a line over the news | Jim's decision of 2026-12-22 | `test_news_and_help_http.py`, `ArtTest`, `tests/browser/news_and_help.py` |
+| The day | "News for Tue, Dec 22, 2026" | The same | "Tuesday, December 22" between the day before and the day after, each by its weekday, only where there is one | The same | `test_news_and_help_http.py` |
+| An offset past the oldest line, below 0, or no number | An empty day, however long ago; a day to come; today, or the number it begins with | The same | The oldest day; today; today | A way that never ended led nowhere | `test_news_and_help_http.py` |
+| More than 50 lines | "(Items 1 - 50 of 120)" and "Page 1" in the menu; a page past the end was empty | The same | "Previous 50", "Page 1 of 3", "Next 50" under the lines; a page past the end is the last | As the list of warriors | `test_news_and_help_http.py` |
+| The newest message | Whole over the news, a poll with its results | The same | "From the staff:" and its title, a link | The news begin on the first screen | `test_news_and_help_http.py` |
+| A line of news | In its colors, rules of green dashes between | The same | In the text color, what it names in bold, what was said after it in a paragraph of its own in quiet italics; a name's own colors stay. The words are the same, letter for letter; a player's page draws it the same | Most of a line was hard to read, and its colors ran on into the next | `test_news_and_help_http.py` |
+| Deleting a line | "[ Del ]" before it | The same | "Delete" at its end, named for the line; a line that can't be read says so to the moderator who can delete it (before: nothing beside "Del") | The same | `test_news_and_help_http.py` |
+| The Message of the Day's title | "LoGD Message of the Day (MoTD)" | "Message of the day" | "Message of the Day", over its refusals too, whose button is "Back to the Message of the Day" | Titles are in title case | `test_news_and_help_http.py`, `test_world_admin_http.py` |
+| Who wrote an item and when | "by" and the date as stored | The name, a dot and the date as stored | "Farmboy Keeper, December 19", "today", the year when it is another one | Jim's decision of 2026-12-22 | `test_news_and_help_http.py`, `PopupAdminRenderTest` |
+| A poll | "Poll:", "Friday (1 - 20%)", a bar against the most votes | The same | Its title alone, each answer a row with "1 vote" and a bar as long as its share of all votes, the whole row its label | A phone's thumb | `test_news_and_help_http.py`, `PopupAdminRenderTest` |
+| The ballot of a player who has not voted | The first answer picked | The same | Nothing picked | A press on "Vote" voted for the first | `test_news_and_help_http.py` |
+| After a vote | The page | The same | "Your vote is in: Saturday." over it, on the month's page when the vote was made there; the answer picked and "Change Your Vote" | Nothing said that it counted | `test_news_and_help_http.py` |
+| The archives | "MoTD Archives:", "Nov, 2026 (3)" without the newest month, opened when picked, "--Current--", and two buttons | The same | "Older messages", every month that has one, "November 2026", and "Show"; a month's page has the list first, then "The Newest Messages" | More than five in the newest month could not all be read, and with a keyboard a list that opens by itself cannot be looked through | `test_news_and_help_http.py`, `tests/browser/news_and_help.py` |
+| No message, or none from a month | An empty page | The same | "The staff haven't written a message yet.", "No message from that month." | An empty page says nothing | `test_news_and_help_http.py` |
+| Asking for help | "Petition for Help", two red lines, "Your Character's Name:", "Description of the problem:", "Submit", four sentences under it | The same | "Ask for Help", two lines with links, "From" with the portrait, "What's wrong?", "Send to the Staff" | Jim's decision of 2026-12-22 | `test_news_and_help_http.py` |
+| A player with a name over 64 bytes | Sent | "That's too long to send." whatever they wrote | Sent: the name and the address are the account's and are not in the form | Its owner could ask for nothing | `test_news_and_help_http.py` |
+| A petition that is sent | The answer to the form; a reload sent it again | The same | Once a form; a page of its own, which a reload shows again; pressed twice, 409 with "This petition was sent already, or its page is too old. This press sent nothing." and the words in their box | A reload used up the day's five | `test_news_and_help_http.py` |
+| A petition refused for what was written | None | The small page with the words to copy | The form again, the words in their boxes, and why: "Your petition is 12 letters too long. Shorten it and send it again. Nothing was sent." (before: "That's too long to send. Shorten it and send it again."); a visitor's name and address say their own | Nothing has to be copied | `test_news_and_help_http.py`, `test_what_just_happened_http.py` |
+| Past the day's five, and one a module refuses | The game's sentences, the words lost | The same, 200 | The same sentences on the small page, with the words to copy; 429 past the five | The words were lost | `test_news_and_help_http.py` |
+| "Report" on a letter | None | An address that held the whole letter, over 4,096 bytes refused | `petition.php?letter=` and its number; the letter quoted over the box; the staff read the same, letter for letter, and a long letter too | A player's letter stood in addresses, logs and the browser's history | `test_news_and_help_http.py` |
+| The address of a letter's, a petition's or a vote's form, opened with no form | None | A line of plain text with no way back | The page's own refusal, "That form is too old to use. Nothing was sent.", at the same 403 | Enter in the address bar over a refused letter asks for it | `test_news_and_help_http.py`, `test_what_just_happened_http.py` |
+
+Gone, being said by what stands in its place: "LoGD News", "News for %s %s", "(Items %s - %s of %s)", "Login Screen", "Previous
+News", "Next News", "Today's news", "Page %s", "News" and "Del" on the news; "Poll:", "MoTD Archives:", "--Current--", "Submit",
+"%s (%s - %s%%)" and the line "Commentary:" on the Message of the Day; "Before sending a petition, please make sure you have
+read the motd.", "Petitions about problems we already know about just take up time we could be using to fix those problems.",
+"Your Character's Name:", "Your email address:", "Description of the problem:", "Submit", "Please be as descriptive as possible in
+your petition.", "If you have questions about how the game works, please check out the FAQ.", "Petitions about game mechanics will
+more than likely not be answered unless they have something to do with a bug." and "Remember, if you are not signed in, and do
+not provide an email address, we have no way to contact you." over and under the petition. No line of story, talk or joke is
+gone. New, through the translator: in `news` "Daily News", "Day", "Delete: %s", "Delete", "This line can't be read. Only the
+staff see it.", "Previous %s", "Page %s of %s", "Next %s", "From the staff:", "Message of the Day", "About This Game" and "Home",
+in `nav` "The Graveyard" and "Log Out"; in `motd` "Message of the Day", "Back to the Message of the Day", "1 vote", "%s votes",
+"Change Your Vote", "Your vote is in: %s.", "Older messages", "Messages from", "Show", "Show that month's messages", "The Newest
+Messages", "The staff haven't written a message yet.", "No message from that month." and "Commentary"; in `petition` "Ask for
+Help", the two lines over the form with "New Player Help" and "Message of the Day", "From", "No email address", "Your
+character's name", "Your email address", "Without an address the staff can't answer you.", "What's wrong?", "Say where you were,
+what you pressed and what happened.", "Send to the Staff", "Your Mail", "That letter isn't in your mail any more.", the six
+sentences of a text that is too long, "This petition was sent already, or its page is too old. This press sent nothing." and
+"Your petition could not be sent. Nothing was sent. Try it again in a moment."

@@ -39,9 +39,9 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 |---|---|
 | CLOSED | 116 |
 | DISABLED | 3 |
-| READ-ONLY | 76 |
+| READ-ONLY | 77 |
 | OPEN | 0 |
-| Total | 195 |
+| Total | 196 |
 
 ## Top-level pages
 
@@ -140,14 +140,15 @@ with `check_su_access()`. Short names in the evidence column: `CRS` is `CORE-ROU
 | `modules.php` | admin SU_MANAGE_MODULES | no | READ-ONLY | `MODULE-MANAGER-AUTHORITY-20261017.md`. Maintenance task 17 (`MAINT17-20261203.md`): opens on the installed modules; a category (`cat`) and the modules not installed (`show=uninstalled`) are a filter on the page; `test_records_admin_http.py`. |
 | `modules.php?op=uninstall` | admin SU_MANAGE_MODULES | module lifecycle | CLOSED | `MODULE-MANAGER-AUTHORITY-20261017.md`: as each single-module op (`install`, `activate`, `deactivate`, `reinstall`), GET shows only the question and the POST carries CSRF and a one-use intent bound to the module's state. Maintenance task 17 (`MAINT17-20261203.md`): the question says what uninstalling deletes, with counts, and what the module's own uninstall step does; `test_module_manager_authority_http`, `test_records_admin_http.py`. |
 | `modules.php?op=mass` | admin SU_MANAGE_MODULES | module lifecycle | CLOSED | `MODULE-MANAGER-AUTHORITY-20261017.md`; `test_module_manager_authority_http`. |
-| `motd.php` | anyone | no | READ-ONLY | `SERIALIZED-SCHEMAS-PART5-20261022.md` (C). Maintenance task 16 (`MAINT16-20261203.md`): titled "Message of the day"; Add a message and Add a poll are named buttons at the same addresses; `test_world_admin_http.py::test_the_message_of_the_day_has_a_plain_title_and_named_buttons`. |
+| `motd.php` | anyone | no | READ-ONLY | `SERIALIZED-SCHEMAS-PART5-20261022.md` (C). Maintenance task 16 (`MAINT16-20261203.md`): titled "Message of the day" ("Message of the Day" since maintenance task 71, `MAINT71-20261227.md`); Add a message and Add a poll are named buttons at the same addresses; `test_world_admin_http.py::test_the_message_of_the_day_has_a_plain_title_and_named_buttons`. |
 | `motd.php?op=vote\|add\|addpoll\|del` | player / admin SU_POST_MOTD | votes, MOTD | CLOSED | `SERIALIZED-SCHEMAS-PART5-20261022.md` (C); `test_motd_route_authority_http`. Maintenance task 20 (`MAINT20-20261204.md`): Del, on its own page: the first press (the same POST, its CSRF and intent checked and spent) changes nothing and shows the question on a page from the server (`resurrection_staff_question()`), which issues a fresh intent; only its answer (`confirmed=1`, any other value 400) acts; `test_staff_questions_http.py::test_the_message_of_the_day_and_news_deletes_ask`. |
 | `mounts.php` | admin SU_EDIT_MOUNTS | no | READ-ONLY | `CONTENT-EDITORS-PART3-AUTHORITY-20261017.md`. Maintenance task 16 (`MAINT16-20261203.md`): a staff list naming each mount's first five owners (a link to the account for SU_EDIT_USERS), then how many more; `op=xml` still answers; the active row says to deactivate first; `test_world_admin_http.py::test_the_mount_list_names_its_owners_and_says_deactivate_first`. |
 | `mounts.php?op=add\|edit\|save\|del\|give\|activate\|deactivate\|xml&subop=module` | admin SU_EDIT_MOUNTS | mount rows, owners, module preferences | CLOSED | `CONTENT-EDITORS-PART3-AUTHORITY-20261017.md`; `test_mount_and_companion_editor_authority_http`, `test_mount_owner_lookup_and_bio_page_http`, `test_shared_mount_preferences_http`. Maintenance task 16 (`MAINT16-20261203.md`): the form is grouped under headings; "Player is invulnerable" is a Yes or No choice posting the stored values, so an unchanged save stores the same; Availability as the companions'; `test_world_admin_http.py::test_yes_or_no_fields_are_choices_and_an_unchanged_save_stores_the_same`. |
 | `newday.php` | player | New Day, race, specialty, Dragon Points, resurrection | CLOSED | `NEWDAY-DAILY-RESET-AUTHORITY-20261003.md`, `DRAGON-POINT-AUTHORITY-20261003.md`, `RAMIUS-EARLY-RESURRECTION-AUTHORITY-20261004.md`; `test_normal_newday_stale_replay_transport_and_corruption`, `test_race_onboarding_http_authority`, `test_specialty_onboarding_http_authority`, `test_dragon_points_single_bulk_replay_and_handoffs`. |
 | `news.php` | anyone | expired news | READ-ONLY | This task binds the day and paging and treats a page below 1 as page 1; the 1.1.2 expiry of old news on view uses server values only; `test_list_hall_of_fame_and_news_bound_requests_http`. |
-| `petition.php` | anyone | petition | CLOSED | Intake (`CRS`, petition intake; `COMPLETION-REPORTING-20261017.md`); `test_petition_notice_email_and_server_url_http`. |
-| `petition.php?op=submit` | anyone | petition | CLOSED | The intake form's target, handled by the default file; same evidence. |
+| `petition.php` | anyone | petition | CLOSED | Intake (`CRS`, petition intake; `COMPLETION-REPORTING-20261017.md`); `test_petition_notice_email_and_server_url_http`. Maintenance task 71 (`MAINT71-20261227.md`): `letter=N` reports a letter of the player's own mail, read there and again when it is sent; any other number is 404, the same for each; `test_news_and_help_http.py::test_a_letter_is_reported`. |
+| `petition.php?op=submit` | anyone | petition | CLOSED | The intake form's target, handled by the default file; same evidence. Maintenance task 71 (`MAINT71-20261227.md`): used once (a signed-in player's action token; a visitor's, the same petition stored already), under a lock; a good one answers with a 303; `test_news_and_help_http.py`. |
+| `petition.php?op=sent` | anyone | no | READ-ONLY | What a sent petition answers with (maintenance task 71), for the session or the visitor's cookie that sent one; anybody else gets the form. `test_news_and_help_http.py`. |
 | `petition.php?op=faq\|faq1\|faq2\|faq3\|primer` | anyone | no | READ-ONLY | Help text, one file per op. |
 | `prefs.php` | player | no | READ-ONLY | `RESTORE-PREFS-AUTHORITY-20261016.md`. |
 | `prefs.php?op=save` | player | preferences, password | CLOSED | `CRS` (player preference namespace), `RESTORE-PREFS-AUTHORITY-20261016.md`; `test_navigation_and_preference_state_http`. Since task 13c it never changes the address (`saveuser()` never writes it; `MailVerificationTest::testAnyAddressChangeLeavesTheAccountUnverified`). |
@@ -670,3 +671,8 @@ module, on by default, and two rows: `runmodule.php?module=lodgebook` with `op=n
 are bought by POSTs with CSRF and a one-use action token, in one transaction; `name` only shows), and with `op=names|clear` for
 the staff (CLOSED). `inn.php?op=room` takes `pay=3`, a night paid for ahead. There are now 116 CLOSED, 3 DISABLED, 76 READ-ONLY
 and 0 OPEN entries, 195 in all.
+
+## The petition's answer, 2026-12-27
+
+Maintenance task 71 (`MAINT71-20261227.md`) adds one row: `petition.php?op=sent` (READ-ONLY), the page a sent petition answers
+with. There are now 116 CLOSED, 3 DISABLED, 77 READ-ONLY and 0 OPEN entries, 196 in all.

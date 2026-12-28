@@ -64,9 +64,10 @@ final class ArtTest extends TestCase
 
     public function testAnUnmappedPlayerPageShowsTheFallback(): void
     {
-        // bank.php was the example until Phase 5 task 12 gave the bank its scene; news.php has none.
+        // bank.php was the example until Phase 5 task 12 gave the bank its scene, and news.php until maintenance task 71 hung the
+        // news on the board; prefs.php has none.
         self::assertSame(['src' => self::v('assets/scenes/fallback.svg'), 'alt' => 'Ye Olde Bank', 'width' => 1200, 'height' => 320],
-            Art::scene('news.php', Art::PLAYER, self::NAMES));
+            Art::scene('prefs.php', Art::PLAYER, self::NAMES));
         self::assertSame(self::v('assets/scenes/fallback.svg'), Art::scene('runmodule.php', Art::PLAYER, self::NAMES)['src'] ?? null);
     }
 
@@ -87,7 +88,7 @@ final class ArtTest extends TestCase
 
     public function testNoAltTextNoImage(): void
     {
-        self::assertNull(Art::scene('news.php', Art::PLAYER, ['fallback' => '  ']));
+        self::assertNull(Art::scene('prefs.php', Art::PLAYER, ['fallback' => '  ']));
         self::assertNull(Art::portrait('Elf', ''));
     }
 
@@ -164,6 +165,8 @@ final class ArtTest extends TestCase
         'home.php' => ['village', 'Degolburg'], 'village.php' => ['village', 'Degolburg'], 'forest.php' => ['forest', 'The Forest'],
         // The warriors are the village's (maintenance task 57; the fallback until then).
         'list.php' => ['village', 'Degolburg'],
+        // The news hang on the board (maintenance task 71; the fallback until then).
+        'news.php' => ['board', "The Crier's Board"],
         // Inviting friends is the lodge's (maintenance task 66; the fallback until then).
         'referral.php' => ['lodge', "JCP's Hunter Lodge"],
     ];
@@ -289,7 +292,7 @@ final class ArtTest extends TestCase
     public function testAnUnmappedPageOrModuleShowsTheFallbackNamedForThePage(): void
     {
         $fallback = ['src' => self::v('assets/scenes/fallback.svg'), 'alt' => 'Daily News', 'width' => 1200, 'height' => 320];
-        foreach (['news.php', 'hof.php', 'prefs.php', 'bio.php', 'newday.php'] as $script) {
+        foreach (['hof.php', 'prefs.php', 'bio.php', 'newday.php'] as $script) {
             self::assertSame($fallback, Art::scene($script, Art::PLAYER, self::names([], 'Daily News')), $script);
         }
         foreach (array_merge(self::FALLBACK_MODULES, ['', 'somethirdpartymodule', 'Lovers', 'Cities']) as $module) {

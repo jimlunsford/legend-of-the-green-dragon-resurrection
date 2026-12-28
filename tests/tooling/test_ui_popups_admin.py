@@ -141,8 +141,13 @@ class PopupAdminStyleTests(unittest.TestCase):
         self.assertIn('font-family: var(--font-display);', self.rule('.rz-content .rz-motd-title'))
         self.assertIn('font-family: var(--font-story);', self.rule('.rz-motd-body'))
         self.assertIn('color: var(--muted);', self.rule('.rz-motd-meta'))
-        self.assertIn('background: var(--accent);', self.rule('.rz-poll-bar::-webkit-progress-value'))
-        self.assertIn('min-height: var(--touch-target);', self.rule('.rz-poll-option > label'))
+        # Maintenance task 71: the whole row is its answer's label, and its bar is the accent's fill (a progress until then).
+        self.assertIn('background: var(--accent);', self.rule('.rz-need-fill'))
+        row = self.rule('.rz-poll-row, .rz-content label.rz-poll-row:has(> input[type="radio"])')
+        self.assertGreaterEqual(int(re.search(r'min-height: (\d+)px', row)[1]), 44)
+        self.assertIn('grid-column: 1 / -1;', self.rule('.rz-poll-row > .rz-need'))
+        for gone in ('.rz-poll-bar', '.rz-poll-option', '.rz-motd-kind'):
+            self.assertNotIn(gone, self.css)
 
     def test_petition_badges(self):
         outlined = self.rule('.rz-petition-badge')
@@ -163,7 +168,7 @@ class PopupAdminStyleTests(unittest.TestCase):
 class DocumentationTests(unittest.TestCase):
     def test_spec_and_changes(self):
         spec = SPEC.read_text()
-        for needle in ('### Papers', '### Your mail', '### MoTD items', '### Admin tables', '### Petition badges'):
+        for needle in ('### Papers', '### Your mail', '### The Daily News', '### The Message of the Day', '### Asking for help', '### Admin tables', '### Petition badges'):
             self.assertIn(needle, spec)
         changes = CHANGES.read_text()
         for needle in ('newscroll.GIF', 'italic', 'Phase 5 task 11'):
