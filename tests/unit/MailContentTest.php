@@ -108,6 +108,46 @@ final class MailContentTest extends TestCase
         MailContent::over("a\x01", 5);
     }
 
+    /**
+     * The one count of letters (maintenance task 73): a letter's, a petition's and the words on a player's page, each with its own
+     * limit, in bytes or in characters. A row of emoji is as many letters, with the PCRE2 10.42 of Debian 12 and Ubuntu 24.04 too,
+     * whose \X takes it for one.
+     */
+    public function testLettersOver(): void
+    {
+        $characters = static fn (string $text): int => mb_strlen($text, 'UTF-8');
+        $family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}"; // 18 bytes, 5 characters
+        $england = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"; // 28 bytes, 7 characters
+        $rows = [
+            // The text, a limit in bytes and the letters over it, a limit in characters and the letters over that.
+            'plain' => ['abcdef', 4, 2, 4, 2], 'accents' => ['éééé', 5, 2, 3, 1], 'an accent of its own' => ["ae\u{301}", 2, 1, 2, 1], 'line ends' => ["a\r\nb\r\nc", 4, 2, 4, 2],
+            'emoji' => ["\u{1F409}\u{1F600}\u{1F600}\u{1F600}", 8, 2, 2, 2], 'families' => [$family . $family, 35, 1, 9, 1], 'families, none fits' => [$family . $family, 17, 2, 4, 2],
+            'flags' => ["\u{1F1E9}\u{1F1EA}\u{1F1EB}\u{1F1F7}", 8, 1, 2, 1], 'skin tones' => ["\u{1F44D}\u{1F3FD}\u{1F44D}\u{1F3FD}", 8, 1, 3, 1], 'hearts' => ["\u{2764}\u{FE0F}\u{2764}\u{FE0F}", 6, 1, 2, 1],
+            'flags of tags' => [$england . $england, 28, 1, 13, 1], 'trade marks' => ["\u{2122}\u{2122}\u{2122}", 3, 2, 1, 2], 'exclamations' => ["\u{203C}\u{FE0F}\u{2049}\u{FE0F}", 6, 1, 2, 1],
+            'keycaps' => ["1\u{FE0F}\u{20E3}2\u{FE0F}\u{20E3}", 7, 1, 3, 1], 'words between' => ["ab\u{1F600}\u{1F600}cd", 6, 3, 3, 3], 'it fits' => ["\u{1F600}a", 5, 0, 2, 0],
+        ];
+        foreach ($rows as $name => [$text, $bytes, $overbytes, $most, $over]) {
+            self::assertSame([$overbytes, $over], [MailContent::lettersOver($text, $bytes), MailContent::lettersOver($text, $most, $characters)], $name);
+            // A letter's line ends are one byte each as it is stored.
+            self::assertSame($name === 'line ends' ? 1 : $overbytes, MailContent::over($text, $bytes), $name . ', a letter');
+        }
+        // A long one is counted whole, and fast: a letter of 60,000 emoji and a petition pressed full.
+        self::assertSame(60000 - 256, MailContent::over(str_repeat("\u{1F409}", 60000), 1024));
+        self::assertSame(300000 - 4096, MailContent::lettersOver(str_repeat('x', 300000), 4096));
+        self::assertSame(1, MailContent::lettersOver('a' . str_repeat("\u{301}", 5000), 255, $characters), 'one letter, however long');
+    }
+
+    /** Nothing else in the game counts the letters of a text that is too long. */
+    public function testThereIsOneCountOfLetters(): void
+    {
+        $counts = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveCallbackFilterIterator(new \RecursiveDirectoryIterator('.', \FilesystemIterator::SKIP_DOTS),
+            static fn (\SplFileInfo $file): bool => !in_array($file->getFilename(), ['vendor', 'tests', '.git', 'docs'], true))) as $file) {
+            if ($file->getExtension() === 'php' && preg_match('/\\\\X|1F1E5/', (string)file_get_contents($file->getPathname())) === 1) $counts[] = ltrim($file->getPathname(), './');
+        }
+        self::assertSame(['src/Security/MailContent.php'], $counts);
+    }
+
     public function testReadableAndAnswered(): void
     {
         self::assertSame("a\tb\nc", MailContent::readable("a\tb\n\x00c\x07"));

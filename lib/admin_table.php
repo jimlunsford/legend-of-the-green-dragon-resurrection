@@ -109,12 +109,16 @@ function resurrection_admin_post(string $label, string $url, string $fields): st
  *
  * $title is the page's title for the refusal; $popup draws the question on a page outside forced navigation: a paper (the
  * mail, the Message of the day; maintenance task 70), or a host's own window.
+ *
+ * $own is what a drawn question has of its own (maintenance task 73, a player deleting their character): 'said', HTML in place of
+ * $thing and $lines; 'cancel', the words of the link back; 'after', HTML under the card, a line that opens.
  * @param list<string> $lines
  * @param array{0: string, 1: string}|null $intent
  * @param array<string, string> $hidden
+ * @param array{said?: string, cancel?: string, after?: string} $own
  */
 function resurrection_staff_question(string $url, string $title, string $question, string $thing, array $lines, string $button, string $back,
-    ?array $intent = null, array $hidden = [], bool $popup = false): void {
+    ?array $intent = null, array $hidden = [], bool $popup = false, array $own = []): void {
     if (array_key_exists('confirmed', $_POST)) {
         if ($_POST['confirmed'] === '1') return;
         $way = [translate_inline('Go back'), $back];
@@ -128,11 +132,11 @@ function resurrection_staff_question(string $url, string $title, string $questio
         $fields .= "<input type='hidden' name=\"" . resurrection_admin_text($name) . "\" value=\"" . resurrection_admin_text($value) . "\">";
     }
     $out = "<section class='rz-ask rz-staff-question' aria-labelledby='rz-staff-question-title'><h2 id='rz-staff-question-title'>"
-        . resurrection_admin_text($question) . "</h2><p class='rz-ask-name'><strong>" . resurrection_admin_text($thing) . "</strong></p>";
-    foreach ($lines as $line) $out .= "<p>" . resurrection_admin_text($line) . "</p>";
+        . resurrection_admin_text($question) . "</h2>" . ($own['said'] ?? "<p class='rz-ask-name'><strong>" . resurrection_admin_text($thing) . "</strong></p>");
+    foreach (isset($own['said']) ? [] : $lines as $line) $out .= "<p>" . resurrection_admin_text($line) . "</p>";
     $out .= "<form action=\"" . resurrection_admin_text($url) . "\" method='POST' class='rz-askbar'>" . $fields
         . "<input type='hidden' name='confirmed' value='1'><button type='submit' class='button rz-button-danger'>" . resurrection_admin_text($button) . "</button> "
-        . "<a class='button' href=\"" . resurrection_admin_text($back) . "\">" . resurrection_admin_text(translate_inline('Cancel')) . "</a></form></section>";
+        . "<a class='button' href=\"" . resurrection_admin_text($back) . "\">" . resurrection_admin_text($own['cancel'] ?? translate_inline('Cancel')) . "</a></form></section>" . ($own['after'] ?? '');
     rawoutput($out);
     if ($popup && resurrection_paper_active()) paper_footer();
     if ($popup) popup_footer();

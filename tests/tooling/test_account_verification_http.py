@@ -47,9 +47,22 @@ def said(body):
     return re.sub(r'\s+([.,;:])', r'\1', text(body))
 
 
+def prefs_line(body):
+    """What the open part of Preferences says, and whether it is a refusal (maintenance task 73)."""
+    found = re.search(r'<div id="rz-prefs-said"><(?:p|div) class="(rz-donenote|rz-refused)" role="(?:status|alert)">(.*?)</(?:p|div)>', body, re.S)
+    assert found, 'no line: ' + said(body)[:800]
+    return html.unescape(found[2]), found[1] == 'rz-refused'
+
+
+def email_part(body):
+    """What Preferences says the address is set to (maintenance task 73)."""
+    return html.unescape(re.search(r'id="rz-prefs-email"(?: open)?><summary><b>Email Address</b> <span>(.*?)</span>', body)[1])
+
+
 def fields(body, action):
-    """The hidden fields of the form that posts to `action`: {name: value}."""
-    form = re.search(r'<form[^>]*action=[\'"]' + re.escape(action) + r'[\'"][^>]*>(.*?)</form>', body, re.S)
+    """The hidden fields of the form that posts to `action`: {name: value}. An address of Preferences ends in the place its page opens
+    at (maintenance task 73)."""
+    form = re.search(r'<form[^>]*action=[\'"]' + re.escape(action) + r'(?:#rz-prefs-said)?[\'"][^>]*>(.*?)</form>', body, re.S)
     assert form, 'no form posting to ' + action
     return dict(re.findall(r'<input type="hidden" name="([a-z_]+)" value="([^"]*)"', form.group(1)))
 
@@ -419,23 +432,24 @@ class AccountVerificationHttpTests(unittest.TestCase):
         status, headers, prefs = client.request(nav)
         self.assertPage(status, headers, prefs)
         self.assertIn(OFF, said(prefs))
-        self.assertNotIn('Verify my address', prefs)
+        self.assertNotIn('op=verifyemail', prefs)
+        self.assertNotIn('>Verify<', prefs)
         self.assertNotIn('name="email"', prefs)
         hidden = fields(prefs, 'prefs.php?op=changeemail')
         status, headers, page = client.request('prefs.php?op=changeemail', {**hidden, 'newemail': 'verifyoff-new@example.org', 'emailpassword': 'Not the synthetic password'})
-        self.assertPage(status, headers, page)
-        self.assertIn('Address change rejected. Check your current password.', said(page))
+        self.assertPage(status, headers, page, 400)
+        self.assertEqual(('Address change rejected. Check your current password.', True), prefs_line(page))
         self.assertEqual(('verifyoffpending@example.org', '', 'rz-pending'), self.address(pending))
-        # The old form's email field, posted as 1.1.2's form did, is never read (F2).
+        # The old form's email field, posted as 1.1.2's form did, is never read (F2); since maintenance task 73 the form is refused.
         _, _, prefs = self.page(client, pending, 'prefs.php')
         status, _, _ = client.request('prefs.php?op=save', {'csrf_token': CSRF.search(prefs).group(1), 'email': 'verifyoff-stolen@example.org'})
-        self.assertEqual(200, status)
+        self.assertEqual(409, status)
         self.assertEqual(('verifyoffpending@example.org', '', 'rz-pending'), self.address(pending))
         _, _, prefs = self.page(client, pending, 'prefs.php')
         hidden = fields(prefs, 'prefs.php?op=changeemail')
-        status, headers, page = client.request('prefs.php?op=changeemail', {**hidden, 'newemail': 'verifyoff-new@example.org', 'emailpassword': PASSWORD})
-        self.assertPage(status, headers, page)
-        self.assertIn('Your email address has been changed. It is not verified.', said(page))
+        page = self.done(client, client.request('prefs.php?op=changeemail', {**hidden, 'newemail': 'verifyoff-new@example.org', 'emailpassword': PASSWORD}))
+        self.assertEqual(('Your email address has been changed. It is not verified.', False), prefs_line(page))
+        self.assertEqual('verifyoff-new@example.org', email_part(page))
         self.assertEqual(('verifyoff-new@example.org', '', 'rz-pending'), self.address(pending))
         self.assertEqual([], self.mail.raw())
         self.assertEqual('', self.error_log.read_text(errors='replace').strip())
@@ -452,13 +466,12 @@ class AccountVerificationHttpTests(unittest.TestCase):
         # Preferences: the address, not verified, and the Verify button (POST, CSRF, action token).
         status, headers, prefs = client.request(nav)
         self.assertPage(status, headers, prefs)
-        self.assertIn('Your address is verifyprefs@example.org, not verified.', said(prefs))
+        self.assertEqual('verifyprefs@example.org, not verified', email_part(prefs))
         hidden = fields(prefs, 'prefs.php?op=verifyemail')
         self.assertEqual({'csrf_token', 'action_token'}, set(hidden))
         self.assertEqual(403, client.request('prefs.php?op=verifyemail', {'action_token': hidden['action_token']})[0])
-        status, headers, page = client.request('prefs.php?op=verifyemail', hidden)
-        self.assertPage(status, headers, page)
-        self.assertIn('A link to confirm your address is on its way to it.', said(page))
+        page = self.done(client, client.request('prefs.php?op=verifyemail', hidden))
+        self.assertEqual(('A link to confirm your address is on its way to it. It works for 24 hours. Check your spam folder too.', False), prefs_line(page))
         self.assertEqual(409, client.request('prefs.php?op=verifyemail', hidden)[0], 'the action token is used once')
         self.assertEqual(1, len(self.mail.raw()))
         token = LINK.search(self.mail.raw()[0]).group(1)
@@ -494,9 +507,8 @@ class AccountVerificationHttpTests(unittest.TestCase):
         self.assertEqual({'csrf_token'}, set(dismiss))
         self.assertEqual(403, client2.request('prefs.php?op=dismissverify', {})[0])
         self.assertEqual(403, client2.request('prefs.php?op=dismissverify')[0], 'GET')
-        status, headers, page = client2.request('prefs.php?op=dismissverify', dismiss)
-        self.assertPage(status, headers, page)
-        self.assertIn('The reminder is hidden until your address changes.', said(page))
+        page = self.done(client2, client2.request('prefs.php?op=dismissverify', dismiss))
+        self.assertEqual(('The reminder is hidden until your address changes.', False), prefs_line(page))
         for _ in range(2):
             status, headers, village = self.page(client2, other, 'village.php')
             self.assertPage(status, headers, village)
@@ -527,19 +539,18 @@ class AccountVerificationHttpTests(unittest.TestCase):
         self.assertEqual([], self.mail.raw())
         status, headers, prefs = self.page(client, acctid, 'prefs.php')
         self.assertPage(status, headers, prefs)
-        self.assertIn('Your address is verifychange@example.org, verified.', said(prefs))
-        self.assertNotIn('Verify my address', prefs)
+        self.assertEqual('verifychange@example.org, verified', email_part(prefs))
+        self.assertNotIn('op=verifyemail', prefs)
         hidden = fields(prefs, 'prefs.php?op=changeemail')
         # F2: without the current password, nothing is sent and nothing changes.
         for wrong in ['', 'Not the synthetic password']:
             status, headers, page = client.request('prefs.php?op=changeemail', {**hidden, 'newemail': 'verifychange-new@example.org', 'emailpassword': wrong})
-            self.assertPage(status, headers, page)
-            self.assertIn('Address change rejected. Check your current password.', said(page))
+            self.assertPage(status, headers, page, 400)
+            self.assertEqual(('Address change rejected. Check your current password.', True), prefs_line(page))
             hidden = fields(page, 'prefs.php?op=changeemail')
         self.assertEqual([], self.mail.raw())
-        status, headers, page = client.request('prefs.php?op=changeemail', {**hidden, 'newemail': 'verifychange-new@example.org', 'emailpassword': PASSWORD})
-        self.assertPage(status, headers, page)
-        self.assertIn('A link to confirm the new address is on its way to it. Your address changes only when you open the link and confirm it.', said(page))
+        page = self.done(client, client.request('prefs.php?op=changeemail', {**hidden, 'newemail': 'verifychange-new@example.org', 'emailpassword': PASSWORD}))
+        self.assertEqual(('A link to confirm the new address is on its way to it. Your address changes only when you open the link and confirm it.', False), prefs_line(page))
         self.assertIn('A change of address is waiting: open the link mailed to the new address to confirm it.', said(page))
         self.assertEqual(('verifychange@example.org', 'verifychange@example.org', ''), self.address(acctid), 'nothing changes before the confirmation')
         messages = {m['To']: m for m in self.mail.messages()}
@@ -583,13 +594,28 @@ class AccountVerificationHttpTests(unittest.TestCase):
 
     # A change of address: its limit, three a day for an account ---------------------------------------------------------
 
+    def done(self, client, answer):
+        """What is done goes back to Preferences (maintenance task 73), which says so: that page."""
+        status, headers, body = answer
+        self.assertEqual((303, 'prefs.php#rz-prefs-said', ''), (status, headers['Location'], body), text(body)[:800])
+        status, headers, page = client.request('prefs.php')
+        self.assertPage(status, headers, page)
+        return page
+
     def change(self, client, acctid, new, password=PASSWORD):
-        """Preferences' own form, opened and sent: (its status, its headers, its page, the line over the section)."""
+        """Preferences' own form, opened and sent: (its status, its headers, its page, the open part's line), the page after the
+        redirect where the change is done. A refused one has the address that was typed in its box."""
         status, headers, prefs = self.page(client, acctid, 'prefs.php')
         self.assertPage(status, headers, prefs)
         status, headers, page = client.request('prefs.php?op=changeemail', {**fields(prefs, 'prefs.php?op=changeemail'), 'newemail': new, 'emailpassword': password})
-        self.assertPage(status, headers, page)
-        return status, headers, page, html.unescape(re.search(r'<p class="rz-setting-refused" role="status">(.*?)</p>', page).group(1))
+        if status == 303:
+            page = self.done(client, (status, headers, page))
+        else:
+            self.assertPage(status, headers, page, 429 if self.OVER in said(page) else 400)
+            self.assertIn('<input type="email" value="' + html.escape(new) + '"', page)
+        line, refused = prefs_line(page)
+        self.assertEqual(status != 303, refused)
+        return status, headers, page, line
 
     def tries(self, acctid):
         """The rows an account's changes of address left, in their order."""
@@ -597,11 +623,13 @@ class AccountVerificationHttpTests(unittest.TestCase):
 
     def without_the_clock(self, page):
         """A page of Preferences without its tokens and its clocks: the count in a link's address holds the second it was made in, two
-        of the options show the time as the player has it written, and the footer has the time to the new day."""
+        lines show the time as the player has it written, one the server's hour and the player's, and the footer has the time to the
+        new day."""
         page = re.sub(r'(name=[\'"](?:csrf|action)_token[\'"] value=[\'"])[a-f0-9]+', r'\1', page)
         page, times = re.subn(r'\[[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}[ap]m\]', '[]', re.sub(r'c=[0-9]+-[0-9]{6}', 'c=', page))
+        page, hours = re.subn(r'\b[0-9]{1,2}:[0-9]{2} [ap]m\b', '', page)
         page, footers = re.subn(r'<span class="rz-newday">[^<]*</span>', '', page)
-        self.assertEqual((3, 1), (times, footers))
+        self.assertEqual((2, 2, 1), (times, hours, footers))
         return page
 
     USED, OVER = 'That address cannot be used.', 'Too many address changes were asked for this account. Try again later.'
@@ -641,13 +669,14 @@ class AccountVerificationHttpTests(unittest.TestCase):
                 self.mail.clear()
                 for _ in range(3):
                     self.assertEqual(self.USED, self.change(client, acctid, 'verifytries-used@example.org')[3])
-                # From then on the page, its status and its headers are one, but for the tokens and the clock, whether another account
-                # has the address or not; and nothing changes.
+                # From then on the page, its status and its headers are one, but for the tokens, the clock and the address as it was
+                # typed (maintenance task 73), whether another account has the address or not; and nothing changes.
                 answers = []
                 for address in ('verifytries-used@example.org', 'verifytries-free@example.org'):
                     status, headers, page, line = self.change(client, acctid, address)
                     self.assertEqual(self.OVER, line)
-                    answers.append((status, [(name, value) for name, value in headers.items() if name != 'Date'], self.without_the_clock(page)))
+                    self.assertEqual((429, 1), (status, page.count(address)))
+                    answers.append((status, [(name, value) for name, value in headers.items() if name != 'Date'], self.without_the_clock(page).replace(address, 'ADDRESS')))
                 self.assertEqual(answers[0], answers[1])
                 self.assertEqual(['counted'] * 3 + ['limited'] + ['counted'] * 3 + ['limited'] * 2, self.tries(acctid))
                 self.assertEqual((own, '', ''), self.address(acctid))

@@ -54,27 +54,6 @@ function resurrection_petition_letter(mixed $number): ?array {
     return $row;
 }
 
-/**
- * One letter as a reader sees it: an accent or an emoji of several parts too. \X alone takes a row of emoji for one letter in
- * PCRE2 10.42, which Debian 12 and Ubuntu 24.04 have, so an emoji and what is joined to it are spelled out.
- */
-const RESURRECTION_PETITION_LETTER = '/[\x{A9}\x{AE}\x{2190}-\x{2BFF}\x{3030}\x{303D}\x{3297}\x{3299}\x{1F000}-\x{1F1E5}\x{1F200}-\x{1F3FA}\x{1F400}-\x{1FAFF}][\p{M}\x{200C}\x{1F3FB}-\x{1F3FF}]*'
-    . '(?:\x{200D}[\x{A9}\x{AE}\x{2190}-\x{2BFF}\x{3030}\x{303D}\x{3297}\x{3299}\x{1F000}-\x{1F1E5}\x{1F200}-\x{1F3FA}\x{1F400}-\x{1FAFF}]?[\p{M}\x{200C}\x{1F3FB}-\x{1F3FF}]*)*|\X/u';
-
-/** By how many letters a text is over $limit bytes: how many have to go from its end. */
-function resurrection_petition_over(string $text, int $limit): int {
-    if (strlen($text) <= $limit) return 0;
-    $all = preg_match_all(RESURRECTION_PETITION_LETTER, $text);
-    if ($all === false || !preg_match_all(RESURRECTION_PETITION_LETTER, mb_strcut($text, 0, $limit + 256, 'UTF-8'), $first)) return mb_strlen($text, 'UTF-8') - mb_strlen(mb_strcut($text, 0, $limit, 'UTF-8'), 'UTF-8');
-    $size = $fits = 0;
-    foreach ($first[0] as $letter) {
-        $size += strlen($letter);
-        if ($size > $limit) break;
-        $fits++;
-    }
-    return $all - $fits;
-}
-
 /** "Your petition is 12 letters too long. ...", for each box a player types in. */
 function resurrection_petition_long(string $field, int $over): string {
     [$one, $many] = match ($field) {
@@ -235,7 +214,7 @@ function resurrection_petition_submit(): never {
         } elseif (strlen($typed[$key]) > $limit) {
             // What a module's link reports is not the player's to shorten.
             if ($key === 'abuse' && $letter === null) resurrection_petition_refuse("That's too long to send. Shorten it and send it again.");
-            $why = $why !== '' ? $why : resurrection_petition_long($key, resurrection_petition_over($typed[$key], $limit));
+            $why = $why !== '' ? $why : resurrection_petition_long($key, \Resurrection\Security\MailContent::lettersOver($typed[$key], $limit));
         }
     }
     $again = static fn (string $why, int $status = 400): never => resurrection_petition_form($typed, $letter, $letter === null ? $typed['abuse'] : '', $why, $status);

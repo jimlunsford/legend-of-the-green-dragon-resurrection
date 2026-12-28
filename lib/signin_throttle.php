@@ -1,6 +1,7 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 require_once __DIR__ . '/account_mail.php';
+require_once __DIR__ . '/../src/Security/Passwords.php';
 
 /*
  * Sign-in throttling (Phase 6 task 18, F4; docs/history/phase-6/PHASE6-TASK18-20261114.md). Failed sign-ins are faillog rows with the
@@ -16,6 +17,9 @@ require_once __DIR__ . '/account_mail.php';
  * The name's key is the same whether or not an account has the name, so the limits never show whether a login exists.
  * An attempt over any limit is refused with one message, checks no password and writes its own row (signin_throttled),
  * which no limit counts. A successful sign-in clears nothing. Daily maintenance deletes faillog rows older than 30 days.
+ *
+ * The current password that Preferences asks for, to change the password or the address, goes by the same limits and is
+ * recorded the same way, under the account's sign-in name (maintenance task 73, resurrection_current_password()).
  */
 
 /** Each limit: [its setting, its window in seconds, what it counts by]. */
@@ -104,6 +108,33 @@ function resurrection_signin_record(string $word, string $login, ?int $now = nul
     }
     db_query('INSERT INTO ' . db_prefix('faillog') . ' (date,post,ip,acctid,id) VALUES (?,?,?,?,?)', true,
         [date('Y-m-d H:i:s', $now ?? time()), $word, resurrection_account_mail_requester(), 0, resurrection_signin_login_key($login)]);
+}
+
+/** The current password was not checked: one of the sign-in limits holds the account's name or this address, for $minutes. */
+final class ResurrectionSignInHeld extends DomainException {
+    public function __construct(public readonly int $minutes) { parent::__construct('Too many attempts.'); }
+}
+
+/**
+ * Whether a signed-in player's current password is the one they typed (maintenance task 73): $account is their row, with login and
+ * password. The three sign-in limits are asked first, and over one of them the password is not checked (ResurrectionSignInHeld,
+ * with the row a held sign-in has). A wrong one is recorded as a failed sign-in is; a right one counts for nothing and clears
+ * nothing. One that was left empty is no try: nothing is checked and nothing recorded. The caller has no transaction open, or the
+ * row would go with it.
+ *
+ * @param array<string, mixed> $account
+ */
+function resurrection_current_password(array $account, #[\SensitiveParameter] mixed $password, ?int $now = null): bool {
+    if (!is_string($password) || $password === '') return false;
+    $login = (string)$account['login'];
+    $wait = resurrection_signin_throttled($login, $now);
+    if ($wait !== null) {
+        resurrection_signin_record(RESURRECTION_SIGNIN_THROTTLED, $login, $now);
+        throw new ResurrectionSignInHeld($wait);
+    }
+    if (\Resurrection\Security\Passwords::verify($password, (string)$account['password'])) return true;
+    resurrection_signin_record(RESURRECTION_SIGNIN_FAILED, $login, $now);
+    return false;
 }
 
 /** Daily maintenance: delete every faillog row older than 30 days (sign-in's and setup.php's). Returns how many. */

@@ -328,6 +328,9 @@ final class FreshInstallTest extends TestCase
             self::assertSame($firstVersion + 1, resurrection_begin_login($id, $player['password']));
             try { resurrection_change_password($id, 'wrong current password', 'Changed synthetic password'); self::fail('Wrong current password accepted.'); }
             catch (\DomainException $error) { self::assertSame('Password change rejected.', $error->getMessage()); }
+            // A failed sign-in's row, for the account's sign-in name (maintenance task 73), taken away again for the tests after this one.
+            self::assertSame([['post' => 'invalid_credentials', 'acctid' => '0', 'id' => resurrection_signin_login_key('FixturePlayer')]], db_query('SELECT post,acctid,id FROM faillog'));
+            db_query('DELETE FROM faillog');
             self::assertSame($firstVersion + 2, resurrection_change_password($id, "Synthetic O'Reilly \\ password", 'Changed synthetic password'));
             self::assertFalse(resurrection_authenticate('FixturePlayer', "Synthetic O'Reilly \\ password"));
             self::assertIsArray(resurrection_authenticate('FixturePlayer', 'Changed synthetic password'));

@@ -2560,3 +2560,57 @@ and what it costs."; in `about` "About Resurrection", "Its Settings", "Its Modul
 "Home", the paragraph over the modules, "See Their Source", "Download: %s", the settings' headings and names as the page shows
 them, "Filtered", "Not Filtered", "about %s letters", "about 1 letter", "%s unread", "For good", "1 day", "%s days", "%s
 minutes", "Other Settings", "The Clock" and its five names, "%s, in %s" and "less than a minute".
+
+### Maintenance task 73: Preferences
+
+Preferences (`prefs.php`), the question before a character is deleted, and the number a letter, a petition or a player's own words
+are too long by (`docs/history/maintenance/MAINT73-20261228.md`). What every preference is called where it is stored, its type, what it
+does and what reads it, account mail's rules, limits and letters, what deleting a character removes and keeps, and who may delete one
+are unchanged. The version stays `1.2.0-dev`. No setting, table, hook, upgrade step or module.
+
+A wrong current password, in the password's form and in the address's, counts as a failed sign-in does, for the account's name from
+that address, and sign-in's three limits hold there too: over one the answer is 429 with sign-in's sentence, and the password is not
+checked. A right one counts for nothing and clears nothing.
+
+A host with a translation of its own has new texts to translate, in `prefs` (named under the table); "Too short. Use at least 12
+characters. A short sentence works." and "Too long. Use a shorter one." are looked up in `create`, where signing up has them, and the
+letters of "1h, 42m" in `datetime`.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The page | One form of three tabs, "Account Preferences", "Display Preferences" and "Game Behavior Preferences", with one Save | The same form, the address in a section over it; the fallback picture; "View Bio" in the menu | Its parts, each a line that opens with no script, with its name and what it is set to, and a form of its own; no picture and no menu | Jim's decision of 2026-12-22 | `test_preferences_http.py`, `tests/browser/preferences.py` |
+| The way out of the dead | "Return to the news" | The same | "The Shades" | The same | `test_preferences_http.py` |
+| Saving | Every preference at once; "Settings Saved" over the page | The same, though the password was refused: "Your passwords do not match. Settings Saved" | One part and no other; back to the page with a redirect, the part open with a line on what was saved; a reload sends nothing | One wrong box said "saved" and "not" in one breath | `test_preferences_http.py`, `test_web_application.py` |
+| A refused save | A line over the page, or stored as it came | A page of its own with the way back, and what was typed gone | The page again, that part open, why at its top, and what was typed still in its boxes, never a password | The same | `test_preferences_http.py` |
+| A form of the page as it was, or with a field it has not | Stored, whatever its name | The same, but for a value of the wrong type | "That form is too old to use. Nothing was changed.", or "That form holds something this part does not take. Nothing was changed." | A part takes its own fields | `test_preferences_http.py` |
+| The same form sent twice | Stored twice | The same | One press counts; both show what was saved | The same | `test_preferences_http.py` |
+| Opening the page | Stored a time format for a player who had none | The same | Stores nothing | Looking changes nothing | `test_preferences_http.py` |
+| "Short Character Biography (255 chars max)" | A box of one line that cut a longer paste at 255 | The same; 256 sent all the same got the game's error page | "A few words", a box of three lines that cuts nothing; a line's end becomes a space; too long is refused with the number of letters | A paste was cut in silence | `test_preferences_http.py` |
+| A mark in those words that is no color's, a backtick before another letter | Stored twice, and twice that each time the words were changed | The same | Stored twice, once; the box shows it as it was typed | It grew | `test_preferences_http.py` |
+| "View Bio" | In the menu | The same | "See Your Page", in About You | It is where the words stand | `test_preferences_http.py` |
+| "Show timestamps in commentary?" | "None", "Real Time [12/25 1:27pm]", "Relative Time (1h35m)" | The same | "When something was said": "How long ago", "The time" and "Nothing", each with what it looks like now | Jim's decision | `test_preferences_http.py`, `BattleCommentaryRenderTest` |
+| "Timestamp format (currently displaying time as ...)" and "Hours to offset time displays (...)?" | Text | The same | "How the time is written" and "Hours to add to the server's time", with what each gives now, and that letters follow the hours too | The same | `test_preferences_http.py` |
+| "Don't jump to comment areas after refreshing or posting a comment?", "Send email when you get new Ye Olde Mail?", "Send email for system generated messages?", "Allow profanity in received Ye Olde Poste messages?", "Always disable all holiday related text replacements (...)" | Lists of No and Yes | The same | Boxes to tick: "Stay where you are after you post", "An email when a player writes to you", "And one for the game's own letters", "Show rude words in letters", "Leave out the holiday words" | The same | `test_preferences_http.py`, `test_web_application.py` |
+| "Language" | A list, however many there are | The same | A list where there is more than one; one the host does not offer is refused | One choice is none | `test_preferences_http.py` |
+| "Show config sections in tabs" | For everyone | The same | "Show long forms in tabs", for whoever has a staff page | Only they see such a form | `test_preferences_http.py` |
+| What a module adds | In the one form | The same, and since such a preference is refused when it is sent, nothing on the page could be saved while a host's module offered one | Parts of its own under the module's titles, refused as before; the game's parts are saved beside them | One module closed the page | `test_preferences_http.py` |
+| The password | "Your passwords do not match.", "Your password is too short." | "Your passwords do not match.", or one sentence for every other reason, "Password change rejected. Check your current password and use 12 to 72 bytes for the new password." | One reason: which of the boxes, and why; "Your password is changed. You're signed out everywhere else." | Nobody knows what 72 bytes are | `test_preferences_http.py` |
+| The address | A box in the form | A section of its own with "Verify my address" and "Change my address"; its answers over it, each with the status 200 | The part "Email Address": "Verify", "Change My Address"; the same sentences, a refusal with its own status and with the address that was typed | Jim's decision | `test_preferences_http.py`, `test_account_verification_http.py` |
+| The question before a character is deleted | Asked in the browser | "Delete your character?" with four paragraphs, "Delete Character" and "Cancel" | "Delete Yeoman Rowan?", the level and the dragon kills in words that count right, what goes and what stays in a line each, "Delete My Character" and "Keep Playing"; the four paragraphs under a line that opens | The same | `test_preferences_http.py`, `test_player_questions_http.py` |
+| "Your letter is %s letters too long." | None: it was cut | With the PCRE2 of Debian 12 and Ubuntu 24.04 a row of emoji counted as one letter | Each is one | The number was wrong there | `MailContentTest` |
+| "Your petition is %s letters too long." | None | Right but for a row of a few signs, the trade mark's among them, and the flags of England, Scotland and Wales | Right for them too: the letter, the petition and the page's words share one count | The same | `MailContentTest` |
+
+Gone, being said by what stands in its place: "Account Preferences", "Display Preferences", "Game Behavior Preferences", "New password
+(12 to 72 bytes)", "Retype", "Settings Saved" (but for a module's part), "Your passwords do not match.", "Your password has been
+changed.", "Password change rejected. ...", "Your account has no email address.", "Your address is ...", "View Bio", "Return to the
+news", "Delete your character?" and the names the table quotes. New, through the translator, in `prefs`: the parts' names, "What others
+read on your page", "At least 12 characters", "Gone for good", "None", "%s, verified", "%s, not verified", "A few words", "%s letters at
+most.", "See Your Page", "Save", "When something was said", "How long ago", "The time", "Nothing", "Times show as %s", "No times", "How the
+time is written", "Now it gives %s. The usual one is %s.", "nothing", "Hours to add to the server's time", "It's %s on the server and %s
+for you. The times of your letters follow it too.", "Stay where you are after you post", "No email when a letter comes", "An email when a
+player writes to you", "An email for every letter", "And one for the game's own letters", "Emails go to a verified address only.", "Show
+rude words in letters", "Verify", "Change My Address", "New email address", "Current password", "New password", "At least 12 characters. A
+short sentence works.", "The same again", "The language of the game", "Leave out the holiday words", "Such as "egg nog" for "ale" in
+December.", "Show long forms in tabs", "Long forms show in tabs", "Long forms show whole", the line on what each part saved, the reason of
+each refusal, and the question's words. The sentences of the address's answers and what its part says were in the code before, and go
+through the translator since this task.

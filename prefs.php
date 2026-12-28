@@ -18,7 +18,7 @@ require_once 'lib/charcleanup.php';
 require_once 'lib/player_mutation.php';
 // Every refusal here answers in the game's frame with the way back to the preferences (Phase 6 task 27, no dead ends).
 require_once 'lib/prefs_email.php';
-if ($_POST || httpget('op') === 'suicide') { resurrection_require_post(); }
+if ($_POST || httpget('op') === 'suicide' || ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') { resurrection_require_post(); }
 foreach ($_POST as $key => $value) {
     if (!is_string($value)) resurrection_prefs_refuse(400, 'Invalid preference.');
 }
@@ -42,17 +42,19 @@ foreach ($_POST as $field => $value) {
     resurrection_prefs_refuse(400, 'Unsupported user preference descriptor.');
 }
 // 1.1.2's Skin preference posted here and set the template cookie; the skins and the preference are gone (Phase 5
-// task 15). A page rendered before this change may still post the old field; it is never read (see below).
+// task 15). A page rendered before that change posts a form that names no part, which is refused as too old (below).
 
-require_once("lib/is_email.php");
-require_once("lib/showform.php");
 require_once("lib/sanitize.php");
-
-page_header("Preferences");
+require_once("lib/prefs_view.php");
 
 $op = httpget('op');
 
 if ($op=="suicide" && getsetting("selfdelete",0)!=0) {
+	page_header("Preferences");
+	resurrection_page_without_picture();
+	addnav(\Resurrection\Ui\WayOut::LEAVE);
+	addnav('Preferences', 'prefs.php');
+	resurrection_way_out('prefs.php', 'Preferences');
 	$userid = (int)$session['user']['acctid'];
 	require_once("lib/admin_authority.php");
 	// One-use intent bound to this account; the cleanup, the account row and the news line commit together.
@@ -60,15 +62,8 @@ if ($op=="suicide" && getsetting("selfdelete",0)!=0) {
 	resurrection_consume_action('prefs-suicide', resurrection_suicide_context($session['user']));
 	// Maintenance task 21: deleting one's own character cannot be undone, so it asks on a page from the server first (1.1.2
 	// asked in the browser). The question says what is deleted and what is kept, as docs/HOST-GUIDE.md section 7 ("What
-	// deleting a character removes") states it; its answer carries the same intent, issued again. Cancel returns here.
-	require_once("lib/admin_table.php");
-	resurrection_staff_question("prefs.php?op=suicide&userid=$userid", 'Preferences', translate_inline('Delete your character?'),
-		sprintf_translate('%s, level %s, %s dragon kills', full_sanitize((string)$session['user']['name']), (int)$session['user']['level'], (int)$session['user']['dragonkills']), [
-			translate_inline('Deleted: your account and what exists only about you: your saved page, comments, mail sent and received, news lines, module preferences, account mail links, debug log lines, poll votes, your petitions with the staff\'s discussion of them, and your account mail log rows older than a day.'),
-			translate_inline('Kept without you: what other players and staff rely on. A comment kept for the moderation history shows "Deleted character" as its author. Debug log lines about another account, petitions you closed, clan and Message of the day texts you wrote and game log lines stay, with your account taken out.'),
-			translate_inline('Kept as they are: bans, and the Daily News line that records the deletion and names you.'),
-			translate_inline('This cannot be undone: you are signed out, and the character cannot be brought back.'),
-		], translate_inline('Delete Character'), 'prefs.php', ['prefs-suicide', resurrection_suicide_context($session['user'])]);
+	// deleting a character removes") states it; its answer carries the same intent, issued again. "Keep Playing" returns here.
+	resurrection_prefs_ask("prefs.php?op=suicide&userid=$userid");
 	try {
 		resurrection_admin_mutation(function () use ($userid) {
 			global $session;
@@ -80,267 +75,45 @@ if ($op=="suicide" && getsetting("selfdelete",0)!=0) {
 	} catch (Throwable $error) {
 		\Resurrection\Http\FailureLog::record($error); resurrection_prefs_refuse(500, 'Nothing was changed. Return to your preferences and try again.');
 	}
-	output("Your character has been deleted!");
-	addnav("Login Page", "index.php");
 	invalidatedatacache("charlisthomepage");
 	invalidatedatacache("list.php-warsonline");
 	resurrection_end_session();
-    header('Location: index.php', true, 303);
-    exit();
-} else {
+	header('Location: index.php', true, 303);
+	exit();
+}
 
-	checkday();
-	if ($session['user']['alive']){
-		villagenav();
-	}else{
-		addnav("Return to the news","news.php");
+checkday();
+$languages = resurrection_prefs_languages(getsetting("serverlanguages","en,English,de,Deutsch,fr,Français,dk,Danish,es,Español,it,Italian"));
+// The address (Phase 6 task 13c, S11 section 4.2) has forms and ops of its own; every other part names itself. A part that is
+// saved ends the request with a redirect, before the page's header, so that nothing but its own fields changes.
+$refused = null;
+if (in_array($op, ['verifyemail', 'changeemail', 'dismissverify'], true)) $refused = resurrection_prefs_email_op($op);
+elseif (($_POST['part'] ?? '') === 'module' && preg_grep('/___/', array_keys($_POST)) !== []) {
+	// What a module's part sends, once it has passed the checks above.
+	foreach ($_POST as $field => $val) {
+		if (strpos($field, '___') === false) continue;
+		[$prefModule, $prefName] = explode('___', $field);
+		modulehook("notifyuserprefchange", array("name"=>$prefName, "old"=>(string)get_module_pref($prefName, $prefModule), "new"=>$val));
+		set_module_pref($prefName, $val, $prefModule);
 	}
+	resurrection_done_note_keep(translate_inline("Settings Saved"));
+	resurrection_prefs_back();
+} elseif ($_POST) $refused = resurrection_prefs_save($_POST, $languages);
 
-
-    $oldvalues = $session['user']['prefs'];
-
-	$post = httpallpost();
-	// The address (Phase 6 task 13c, S11 section 4.2): its own forms and ops, never the preferences form.
-	require_once 'lib/prefs_email.php';
-	$emailnotice = '';
-	if (in_array($op, ['verifyemail', 'changeemail', 'dismissverify'], true)) {
-		$emailnotice = resurrection_prefs_email_op($op);
-		$post = [];
-	}
-	// A page rendered before this release may still post the old hidden field; it is never read. Nor is the Skin
-	// field such a page posts (Phase 5 task 15).
-	unset($post['oldvalues'], $post['template']);
-
-	if (count($post)==0){
-	}else{
-		$nonsettings = array(
-			"csrf_token"=>1,
-            "currentpassword"=>1,
-            "pass1"=>1,
-			"pass2"=>1,
-			"email"=>1,
-			"emailpassword"=>1,
-			"newemail"=>1,
-			RESURRECTION_ACCOUNT_PROMPT_PREF=>1,
-			"bio"=>1
-		);
-		// Check the preferences this post would store before anything is changed.
-		$candidate = $session['user']['prefs'];
-		foreach ($post as $key => $val) {
-			if ((isset($nonsettings[$key]) && $nonsettings[$key]) || strstr((string)$key, "___")) continue;
-			$candidate[$key] = httppost((string)$key);
-		}
-		try {
-			$candidate = \Resurrection\Security\PreferenceState::map($candidate);
-			\Resurrection\Security\PreferenceState::encode($candidate);
-		} catch (DomainException $error) {
-			resurrection_prefs_refuse(400, 'Your preferences were not saved: a value is not valid. Nothing was changed.');
-		}
-        $pass1 = $_POST['pass1'] ?? '';
-        $pass2 = $_POST['pass2'] ?? '';
-        if ($pass1 !== $pass2) { output('Your passwords do not match.`n'); }
-        elseif ($pass1 !== '') {
-            try {
-                $_SESSION['auth_version'] = resurrection_change_password((int)$session['user']['acctid'], $_POST['currentpassword'] ?? '', $pass1);
-                resurrection_rotate_session();
-                output('Your password has been changed.`n');
-            } catch (InvalidArgumentException | DomainException $error) { output('Password change rejected. Check your current password and use 12 to 72 bytes for the new password.`n'); }
-        }
-        unset($_POST['currentpassword'], $_POST['pass1'], $_POST['pass2']);
-
-		reset($post);
-		foreach($post as $key=>$val){
-			// If this is one we don't save, skip
-			if (isset($nonsettings[$key]) && $nonsettings[$key]) continue;
-			if (isset($oldvalues[$key]) &&
-					$val == $oldvalues[$key]) continue;
-			// The posted name and value as text (maintenance task 22d): 1.1.2 wrote them into the debug line as they came,
-			// so a "<" typed in a value was read as markup there, and since debug() reads codes a backtick would start one.
-			debug("Setting " . prevent_colors(htmlspecialchars((string)$key, ENT_QUOTES, 'UTF-8')) . " to "
-				. prevent_colors(htmlspecialchars((string)$val, ENT_QUOTES, 'UTF-8')));
-			// If this is a module userpref handle and skip
-			if (strstr($key, "___")) {
-				if (strpos($key, 'user_') === false && strpos($key, 'check_') === false) {
-					continue;
-				}
-				$val = httppost($key);
-				$x = explode("___", $key);
-				$module = $x[0];
-				$key = $x[1];
-				modulehook("notifyuserprefchange",
-						array("name"=>$key,
-							"old"=>($oldvalues[$module."___".$key] ?? ''),
-							"new"=>$val));
-				set_module_pref($key, $val, $module);
-				continue;
-			}
-			$session['user']['prefs'][$key]=$candidate[$key];
-		}
-		$bio = ($_POST['bio'] ?? '');
-		$bio = comment_sanitize($bio);
-		if ($bio!=comment_sanitize($session['user']['bio'])){
-			if ($session['user']['biotime']>"9000-01-01") {
-				output("`\$You cannot modify your bio.");
-				output("It has been blocked by the administrators!`0`n");
-			}else{
-				$session['user']['bio']=$bio;
-				$session['user']['biotime']=date("Y-m-d H:i:s");
-			}
-		}
-		// 1.1.2 changed the address from this form with no password and no check (F2); a page rendered before this
-		// release may still post the field, which is never read. The address has its own form below (Phase 6 task 13c).
-		output("Settings Saved");
-	}
-
-	if (!isset($session['user']['prefs']['timeformat'])) $session['user']['prefs']['timeformat'] = "[m/d h:ia]";
-
-	$form=array(
-		"Account Preferences,title",
-		"currentpassword"=>"Current password,password",
-        "pass1"=>"New password (12 to 72 bytes),password",
-		"pass2"=>"Retype,password",
-		"Display Preferences,title",
-		"language"=>"Language,enum,".getsetting("serverlanguages","en,English,de,Deutsch,fr,Français,dk,Danish,es,Español,it,Italian"),
-		"tabconfig"=>"Show config sections in tabs,bool",
-		"Game Behavior Preferences,title",
-		"emailonmail"=>"Send email when you get new Ye Olde Mail?,bool",
-		"systemmail"=>"Send email for system generated messages?,bool",
-		"dirtyemail"=>"Allow profanity in received Ye Olde Poste messages?,bool",
-		"timestamp"=>"Show timestamps in commentary?,enum,0,None,1,Real Time [12/25 1:27pm],2,Relative Time (1h35m)",
-		"timeformat"=>array("Timestamp format (currently displaying time as %s whereas default format is \"[m/d h:ia]\"),string,20",
-			date($session['user']['prefs']['timeformat'],
-				strtotime("now") + (($session['user']['prefs']['timeoffset'] ?? 0) * 60 * 60))),
-		"timeoffset"=>array("Hours to offset time displays (%s currently displays as %s)?,int",
-			date($session['user']['prefs']['timeformat']),
-			date($session['user']['prefs']['timeformat'],
-				strtotime("now") + (($session['user']['prefs']['timeoffset'] ?? 0) * 60 * 60))),
-		"ihavenocheer"=>"`0Always disable all holiday related text replacements (such as a`1`0l`1`0e => e`1`0g`1`0g n`1`0o`1`0g for December),bool",
-		"bio"=>"Short Character Biography (255 chars max),string,255",
-		"nojump"=>"Don't jump to comment areas after refreshing or posting a comment?,bool",
-	);
-	$prefs = $session['user']['prefs'];
-	$prefs['bio'] = $session['user']['bio'];
-	// Default tabbed config to true
-	if (!isset($prefs['tabconfig'])) $prefs['tabconfig'] = 1;
-	// The commentary's time stamps default to Relative Time (maintenance task 36; 1.1.2: None), as lib/commentary.php shows them.
-	if (!isset($prefs['timestamp'])) $prefs['timestamp'] = 2;
-
-	// Okay, allow modules to add prefs one at a time.
-	// We are going to do it this way to *ensure* that modules don't conflict
-	// in namespace.
-	$sql = "SELECT modulename FROM " . db_prefix("modules") . " WHERE infokeys LIKE '%|prefs|%' AND active=1 ORDER BY modulename";
-	$result = db_query($sql);
-	$everfound = 0;
-	$foundmodules = array();
-	$msettings = array();
-	$mdata = array();
-	while ($row = db_fetch_assoc($result)) {
-		$module = $row['modulename'];
-		$info = get_module_info($module);
-		if (count($info['prefs']) <= 0) continue;
-		$tempsettings = array();
-		$tempdata = array();
-		$found = 0;
-		while (list($key, $val) = resurrection_array_next($info['prefs'])) {
-			$isuser = preg_match("/^user_/", $key);
-			$ischeck = preg_match("/^check_/", $key);
-
-			if (is_array($val)) {
-				$v = $val[0];
-				$x = explode("|", $v);
-				$val[0] = $x[0];
-				$x[0] = $val;
-			} else {
-				$x = explode("|", $val);
-			}
-			
-			if(is_array($x[0])) $x[0] = call_user_func_array('sprintf', $x[0]);
-			//$type = split(",", $x[0]);
-			$type = explode(",", $x[0]);
-			if (isset($type[1])) $type = trim($type[1]);
-			else $type = "string";
-
-			// Okay, if we have a title section, let's copy over the last
-			// title section
-			if (strstr($type, "title")) {
-				if ($found) {
-					$everfound = 1;
-					$found = 0;
-					$msettings = array_merge($msettings, $tempsettings);
-					$mdata = array_merge($mdata, $tempdata);
-				}
-				$tempsettings = array();
-				$tempdata = array();
-			}
-
-			if (!$isuser && !$ischeck && !strstr($type,"title") &&
-					!strstr($type, "note"))
-				continue;
-			if ($isuser) {
-				$found = 1;
-			}
-			// If this is a check preference, we need to call the modulehook
-			// checkuserpref  (requested by cortalUX)
-			if ($ischeck) {
-				$args = modulehook("checkuserpref",
-						array("name"=>$key, "pref"=>$x[0], "default"=>$x[1]),
-						false, $module);
-				if (isset($args['allow']) && !$args['allow']) continue;
-				$x[0] = $args['pref'];
-				$x[1] = $args['default'];
-				$found = 1;
-			}
-
-			$tempsettings[$module."___".$key] = $x[0];
-			if (array_key_exists(1, $x)) {
-				$tempdata[$module."___".$key] = $x[1];
-			}
-		}
-		if($found) {
-			$msettings = array_merge($msettings, $tempsettings);
-			$mdata = array_merge($mdata, $tempdata);
-			$everfound = 1;
-		}
-
-		// If we found a user editable one
-		if ($everfound) {
-			// Collect the values
-			$foundmodules[]=$module;
-		}
-	}
-	if ($foundmodules!=array()) {
-		$sql = "SELECT * FROM " . db_prefix("module_userprefs") . " WHERE modulename IN ('".implode("','",$foundmodules)."') AND (setting LIKE 'user_%' OR setting LIKE 'check_%') AND userid='".$session['user']['acctid']."'";
-		$result1 = db_query($sql);
-		while($row1 = db_fetch_assoc($result1)) {
-			$mdata[$row1['modulename']."___".$row1['setting']] = $row1['value'];
-		}
-	}
-	addnav('View Bio','bio.php?char='.$session['user']['acctid'].'&ret='.urlencode($_SERVER['REQUEST_URI']));
-	
-	$form = array_merge($form, $msettings);
-	$prefs = array_merge($prefs, $mdata);
-	resurrection_prefs_email_section($emailnotice);
-	rawoutput("<form action='prefs.php?op=save' method='POST'>" . resurrection_csrf_field());
-	// 1.1.2 posted the shown values back as a serialized `oldvalues` field; the stored preferences are compared instead.
-	// Save is the page's primary action (Phase 5 task 9).
-	showform($form,$prefs,false,false,true);
-
-	rawoutput("</form><br />");
-	addnav("","prefs.php?op=save");
-
-	// Stop clueless lusers from deleting their character just because a
-	// monster killed them.
-	if ($session['user']['alive'] && getsetting("selfdelete",0)!=0) {
-		rawoutput("<form action='prefs.php?op=suicide&userid={$session['user']['acctid']}' method='POST'>" . resurrection_action_fields('prefs-suicide', resurrection_suicide_context($session['user'])));
-		$deltext = translate_inline("Delete Character");
-		rawoutput("<table class='noborder' width='100%'><tr><td width='100%'></td><td".resurrection_presentation('danger-cell')." align='right'>");
-		// Maintenance task 21: the press asks on a page from the server (above), not in the browser (Phase 5 task 9 asked
-		// in assets/ui/behaviors.js; 1.1.2 with an onClick confirm).
-		rawoutput("<input type='submit' class='button rz-button-danger' value='$deltext'>".resurrection_form_script());
-		rawoutput("</td></tr></table>");
-		rawoutput("</form>");
-		addnav("","prefs.php?op=suicide&userid={$session['user']['acctid']}");
+page_header("Preferences");
+resurrection_page_without_picture();
+if ($refused !== null) resurrection_prefs_answer($refused['status']);
+villagenav();
+// What the modules add, with what the player has set of it.
+$modules = resurrection_prefs_modules();
+$foundmodules = array_values(array_unique(array_column($modules, 'module')));
+$mdata = array();
+if ($foundmodules!=array()) {
+	$sql = "SELECT * FROM " . db_prefix("module_userprefs") . " WHERE modulename IN ('".implode("','",$foundmodules)."') AND (setting LIKE 'user_%' OR setting LIKE 'check_%') AND userid='".$session['user']['acctid']."'";
+	$result1 = db_query($sql);
+	while($row1 = db_fetch_assoc($result1)) {
+		$mdata[$row1['modulename']."___".$row1['setting']] = $row1['value'];
 	}
 }
+resurrection_prefs_page($refused, $languages, $modules, $mdata, (bool)$session['user']['alive'] && getsetting("selfdelete",0)!=0);
 page_footer();
-?>

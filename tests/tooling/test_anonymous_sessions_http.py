@@ -846,7 +846,11 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         self.assertSignedIn(hops, acctid)
         session = browser.cookies[SESSION]
         _, _, prefs = browser.request(self.link(self.village(browser, hops[-1][3]), 'prefs.php'))
-        fields = self.form(prefs, 'prefs.php?op=save')
+        # Preferences' parts have a form each (maintenance task 73): the first is About You.
+        forms = Forms()
+        forms.feed(prefs)
+        fields = next(dict(found) for target, found in forms.forms if target == 'prefs.php?op=save#rz-prefs-said')
+        self.assertEqual('about', fields['part'])
         secret, later = self.secret(), int(time.time()) + 3600
         stored = lambda: self.query('SELECT prefs,emailaddress,loggedin FROM accounts WHERE acctid=?', [acctid])[0]  # noqa: E731
         before = stored()

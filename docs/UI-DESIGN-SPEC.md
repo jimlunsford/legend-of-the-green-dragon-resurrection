@@ -27,7 +27,8 @@ the same way. The bank, Send Gold, the loan and Dag are approved by Jim on 2026-
 the gold on 2026-12-23 (maintenance task 59), marked the same way. The inn, the barkeep, the elixirs and a room are approved
 by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 60), marked the same way. The Dark Horse
 Tavern, the old man and his three games, the barman and a way out that is a press are approved by Jim on 2026-12-22
-(maintenance task 65), marked the same way.
+(maintenance task 65), marked the same way. Preferences, a refused password there and the question before a character is deleted
+are approved by Jim on 2026-12-22 (maintenance task 73), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -2492,8 +2493,8 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   Clean up, Block on a bio and on a clan's description, web maintenance's new address and Turn off; and, from earlier
   tasks, Modules' Deactivate and Uninstall (from a row or the list's bulk buttons), Rebuild Sites, the title reset, and
   Game Settings' dangerous settings (its confirmation page, each change old to new). The player's own (maintenance task
-  21): deleting one's character in Preferences (while `selfdelete` is on; the question says what is deleted and kept,
-  as `HOST-GUIDE.md`, section 7 has it), and a clan leader's Remove From Clan (naming the member); since maintenance
+  21): deleting one's character in Preferences (while `selfdelete` is on; the question says what goes and what stays, and what
+  is deleted and kept, as `HOST-GUIDE.md`, section 7 has it, under a line that opens since maintenance task 73), and a clan leader's Remove From Clan (naming the member); since maintenance
   task 22, a founder's Step down (the new rank, and whether another founder can make them founder again); since
   maintenance task 68, turning down an application and leaving a clan (before: leaving asked "Are you sure you want to
   withdraw from your clan?" with No and Yes and nothing about what would happen); since maintenance task 69 (approved by
@@ -2641,6 +2642,36 @@ game's own frame, with no picture and no menu but for a link a module adds.
   "The Clock" last.
 - **A link in running text**, here and in the help, reaches 13px over and under its line on a phone, so that it is 44px tall
   where it stands and the line does not move (before: an exemption of the tap targets' check).
+
+### Preferences (Maintenance task 73)
+
+Approved by Jim on 2026-12-22 (`prefs.php`, `lib/prefs_view.php`, `lib/prefs_email.php`; before: the address in a section of its
+own over one long form of three tabs, "Account Preferences", "Display Preferences" and "Game Behavior Preferences", with one Save).
+A page of the game's own frame, with no picture and no menu but for a link a module adds (before: the fallback picture, and a menu
+of "View Bio" and the village). The way out is the village, or "The Shades" for the dead (before: "Return to the news").
+
+- **The parts** are the help's lines that open (`details.rz-fold`, here `.rz-prefs-part`), with no script: the name, 18px bold,
+  and beside it, from 200px on, what it is set to in `--muted`, 16px; the line is 60px tall or more. At `--breakpoint-phone` and
+  below what it is set to stands under the name, 15px. In their order: "About You", "Talk", "Mail", "Email Address", "Password",
+  "Language", "Staff Pages" for whoever has a staff page, a part for each title of a module's preferences, with the module's
+  name beside it, and "Delete Character" where the host allows it, for the living. "About You" stands open, or the part that was
+  just saved or refused.
+- **A part** is the narrow form (`.rz-paperform`, at most 640px) with its own gold "Save", 44px; the password's is the wide one,
+  52px and as wide as the form on a phone. The labels are bold over their boxes, the help under them in `--muted`, 15px.
+- **A choice** and **a box to tick** are rows (`.rz-prefs-row`), 48px tall and as wide as the form, the whole of which is the label
+  (before: lists of "No" and "Yes"). A choice shows what it looks like now at the row's end, in `--muted`, 15px: "How long ago" "1h,
+  42m", "The time" as the player has it written, "Nothing".
+- **What was saved** is the done note at the top of the open part (before: "Settings Saved" over the page). **Why nothing was** is
+  one line in the refusal's box there, which the box it is about is described by. The page opens at that line, 72px under the top,
+  so that the part's name stands over it.
+- **"Email Address"** has "Verify" as its gold button while there is something to verify, and the change's is outlined then
+  (before: "Verify my address" gold, and "Change my address" never).
+- **"Delete Character"** has one button, outlined in the damage color, which asks.
+- **The question** ("Delete Yeoman Rowan?") is the asking card with words of its own: the level and the dragon kills, "Goes:" and
+  "Stays:" in bold, "Delete My Character" and "Keep Playing" (before: "Delete your character?", the name, the level and the kills in
+  bold, four paragraphs, "Delete Character" and "Cancel"). Under the card, 640px wide, "Exactly what goes and what stays" opens the
+  four paragraphs. "Preferences" is beside the title, and there is no picture (before: the fallback picture, and no way out).
+- At 360px and below the title is 21px, so that it stays one word beside its way out, as About's does.
 
 ### The translator tool
 

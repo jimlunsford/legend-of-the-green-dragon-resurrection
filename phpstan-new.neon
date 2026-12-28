@@ -80,6 +80,7 @@ parameters:
         - lib/account_recovery.php
         - lib/account_verify.php
         - lib/prefs_email.php
+        - lib/prefs_view.php
         - lib/signin_throttle.php
         - lib/abuse_limits.php
         - lib/retention.php

@@ -435,6 +435,9 @@ changes. The modules' settings are under **Module settings** in This page, close
   - **Failed sign-ins for one name from all addresses per hour** (`signin_fail_account`): default 50, 20 to 1000. It
     is high on purpose: lower, anyone could keep a player out by failing on purpose.
 
+  A wrong current password in Preferences, where a player changes their password or their address, counts as a failed
+  sign-in of theirs does, and the same limits hold there.
+
   Over a limit, every attempt gets the same "Too many attempts. Try again in N minutes." and no password is checked.
   The waits end by themselves; there is nothing to reset. A wrong password and a name no account has get the same
   answer, so the sign-in form does not show which logins exist. The address is the one PHP sees (`REMOTE_ADDR`; for
@@ -838,7 +841,7 @@ While account mail is on:
   Staff accounts may recover too, and every other megauser gets a game mail after a staff reset; "Exclude staff
   accounts from recovery" on the Account mail page (`account_mail_staff`) turns that off, and you then reset staff
   passwords in Accounts.
-- **Verification.** A player verifies their address from Preferences ("Verify my address"); the link works for 24
+- **Verification.** A player verifies their address from Preferences ("Verify", under Email Address); the link works for 24
   hours. A signed-in player whose address is not verified sees a one-line reminder, which they can dismiss.
 - **Address changes.** A player changes their address in Preferences with their current password; the address changes
   only when the link mailed to the new address is confirmed, and a verified old address gets a notice of the request
@@ -1079,7 +1082,7 @@ days), shows no privacy notice and has no export of a player's data.
 | Petitions: the text, the name and email typed into the form, the account, the network address, the page the player was on, and the staff's discussion | `petitions`, and `commentary` for the discussion | an open petition until staff close it; a closed one 7 days | daily maintenance (closed for 7 days); deleting the character deletes the petitions it filed |
 | The debug log: a player's gold, gems, gear, staff edits to the account and bans entered | `debuglog` | a tenth of `expirecontent`: 18 days by default | daily maintenance; deleting the character deletes its own lines |
 | The game log: settings changes, maintenance, the sign-in names of characters that expired | `gamelog` | one month | daily maintenance |
-| Failed and throttled sign-ins: the network address (an IPv6 address as its /64) and a hash of the name typed; `setup.php`'s failures with the address | `faillog` | 30 days | daily maintenance |
+| Failed and throttled sign-ins, a wrong current password in Preferences among them: the network address (an IPv6 address as its /64) and a hash of the name typed; `setup.php`'s failures with the address | `faillog` | 30 days | daily maintenance |
 | Account mail events: the account, the network address (IPv6 as its /64) and a hash of the email address | `account_mail_log` | 30 days | daily maintenance; deleting the character deletes its rows older than a day and unlinks the last day's |
 | Account mail links: a hash of each link's token, with the address it was sent to | `account_tokens` | 7 days after it is used or expires | daily maintenance; deleting the character |
 | Referring sites: the address a visitor came from, its site, the page, and the network address of the last visitor from it | `referers` | until not seen for a month, or for `expirecontent` days when that is shorter | daily maintenance; Rebuild Sites keeps the rows |
@@ -1163,7 +1166,8 @@ The overview leaves the clan halls' and the petitions' comments out, and says so
 a petition's comments are on the petition.
 
 A player's own actions that cannot be undone ask the same way: deleting their character in Preferences (while
-**Players may delete their own character** is on; the question says what is deleted and kept, as section 7 does) and a
+**Players may delete their own character** is on; the question says what goes and what stays, and a line under it opens what is
+deleted and kept, as section 7 has it) and a
 clan leader's or officer's Remove From Clan (the question names the member) and Turn Down of an application, a
 founder's Step down (the question gives the new rank and says whether another founder of the clan could make them founder
 again), and leaving a clan (the question says the rank that is lost, who becomes leader, or that the clan is deleted and

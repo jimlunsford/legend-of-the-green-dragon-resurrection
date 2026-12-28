@@ -663,6 +663,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT72-20261227.md](history/maintenance/MAINT72-20261227.md): maintenance task 72, help and About: every sentence of the help
   that changed and what else in it the game no longer does, each setting's name with what the game does with it, the modules'
   credits and addresses, every line that moved or changed, the numbers of the first screen, and the tests (2026-12-27).
+- [MAINT73-20261228.md](history/maintenance/MAINT73-20261228.md): maintenance task 73, Preferences: each preference with its name,
+  its part and what reads it, each answer of each part, where a typed password was looked for, the one count of letters, every line
+  that moved or changed, the numbers of the first screen, and the tests (2026-12-28).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

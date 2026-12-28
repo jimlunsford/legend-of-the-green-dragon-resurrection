@@ -230,7 +230,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         assert len(found) == 1, (action, [target for target, _ in forms.forms])
         return found[0]
 
-    def asks(self, browser, page, action, question, state, *, fields=None, extra=(), intent=True, lines=(), thing=None):
+    def asks(self, browser, page, action, question, state, *, fields=None, extra=(), intent=True, lines=(), thing=None, card=QUESTION):
         """TESTS 1 for the action whose form on `page` posts to `action` (`fields` and `extra` as for pick() and submit()):
 
         - The page asks nothing in the browser.
@@ -239,7 +239,9 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         - Cancel, a link back where the staff member was, changes nothing, and that page offers the action again.
         - Pressed again: an answer without its CSRF token is refused (403), and, where the action has a one-use intent,
           an answer carrying the intent the press spent is refused (409); neither changes anything.
-        - The answer acts. Returns (state before, the page the answer leads to)."""
+        - The answer acts. Returns (state before, the page the answer leads to).
+
+        `card` finds a question that is drawn with words of its own (maintenance task 73), its groups QUESTION's."""
         before = state()
         for attempt in ('cancel', 'answer'):
             self.assertNotIn('data-rz-confirm', page)
@@ -247,7 +249,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
             hops = self.follow(browser, target, list(sent.items()) + list(extra))
             self.assertEqual(200, hops[-1][1], text(hops[-1][3])[:600])
             body = hops[-1][3]
-            asked = QUESTION.search(body)
+            asked = card.search(body)
             self.assertIsNotNone(asked, f'{target}: no question on a page from the server: ' + text(body)[:800])
             self.assertEqual(question, html.unescape(asked['question']))
             if thing is not None:

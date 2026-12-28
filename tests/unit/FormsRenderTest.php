@@ -11,8 +11,9 @@ require_once __DIR__ . '/../../src/Ui/AssetUrl.php';
  * withdraw, the inn's room, the healer's heal, commentary Add, preferences Save, mail Send) exactly one; the weapon and
  * armor shops none, each affordable item's row holding its one Buy button (maintenance task 58; until then a link, task 10,
  * docs/history/phase-5/PHASE5-TASK10-BATTLE-COMMENTARY-20261031.md); every
- * control a player fills in has a bound label; preferences' sections are server-drawn tabs, one aria-selected, each
- * controlling its section, with no inline event handler or inline script in the page's content.
+ * control a player fills in has a bound label; showform()'s sections are server-drawn tabs, one aria-selected, each
+ * controlling its section, with no inline event handler or inline script in the page's content: the account editor's, since
+ * preferences' sections are lines that open (maintenance task 73), each a form with one primary.
  * Preferences has no Skin control (Phase 5 task 15: the skins and skin selection are gone).
  *
  * Until Phase 5 task 15 each page was also rendered in a 1.1.2 skin (jade.htm, by its cookie), every button's markup
@@ -110,7 +111,7 @@ final class FormsRenderTest extends TestCase
                 if (in_array($url, ['weapons.php', 'armor.php'], true)) { $this->assertShopButtons($document, $url); }
                 if (in_array($url, ['bank.php', 'bank.php?op=deposit', 'bank.php?op=withdraw'], true)) { $this->assertBankBox($document, $url); }
                 if ($url === 'prefs.php') {
-                    $this->assertTabs($document, $page);
+                    $this->assertParts($document, $page);
                     // No Skin row (1.1.2's "Skin" select of templates/*.htm), and no other control named template.
                     self::assertSame(0, $document->querySelectorAll('[name="template"]')->length);
                     self::assertSame(0, $document->querySelectorAll('option[value$=".htm"]')->length);
@@ -118,6 +119,10 @@ final class FormsRenderTest extends TestCase
                     self::assertStringNotContainsString('function prepare_form(id){', $page);
                 }
             }
+            // The account editor, for a player with that flag: showform() with several sections.
+            $this->php($tree, 'db_query("UPDATE accounts SET superuser=? WHERE acctid=?", true, [SU_EDIT_USERS, ' . $player . ']);');
+            $page = $this->visit($tree, $work, 'user.php?op=edit&userid=' . $player, $session, $player);
+            $this->assertTabs(\Dom\HTMLDocument::createFromString($page, LIBXML_NOERROR), $page);
         } finally {
             $cleanup = [];
             if ($player > 0) {
@@ -232,7 +237,27 @@ final class FormsRenderTest extends TestCase
         }
     }
 
-    /** Preferences: server-drawn tabs, one selected, each controlling its section; no inline handler or script. */
+    /** Preferences: its parts, one open, each a form of its own with one primary and its own name; no tabs, no inline handler or script. */
+    private function assertParts(\Dom\HTMLDocument $document, string $page): void
+    {
+        $parts = $document->querySelectorAll('.rz-content details.rz-prefs-part');
+        self::assertSame(['rz-prefs-about', 'rz-prefs-talk', 'rz-prefs-mail', 'rz-prefs-email', 'rz-prefs-password', 'rz-prefs-language', 'rz-prefs-delete'],
+            array_map(static fn (\Dom\Element $part): string => (string)$part->getAttribute('id'), iterator_to_array($parts)));
+        foreach ($parts as $part) {
+            self::assertSame($part->getAttribute('id') === 'rz-prefs-about', $part->hasAttribute('open'));
+            self::assertSame('SUMMARY', $part->firstElementChild?->tagName);
+            self::assertSame(1, $part->querySelectorAll('form')->length);
+            self::assertSame($part->getAttribute('id') === 'rz-prefs-delete' ? 0 : 1, $part->querySelectorAll('button.rz-button-primary')->length);
+        }
+        self::assertNull($document->querySelector('[role="tablist"]'));
+        self::assertNull($document->querySelector('[name="showFormTabIndex"]'));
+        $this->assertNoInline($document);
+        // Maintenance task 21: the delete button asks nothing in the browser; the press asks on a page from the server.
+        self::assertNotNull($document->querySelector('.rz-content button.rz-button-danger'));
+        self::assertNull($document->querySelector('[data-rz-confirm]'));
+    }
+
+    /** showform()'s sections: server-drawn tabs, one selected, each controlling its section; no inline handler or script. */
     private function assertTabs(\Dom\HTMLDocument $document, string $page): void
     {
         $list = $document->querySelector('[role="tablist"]');
@@ -260,6 +285,13 @@ final class FormsRenderTest extends TestCase
         // showFormTabIndex is the script's to add, as 1.1.2's script added it: the form's fields are unchanged.
         self::assertNull($document->querySelector('[name="showFormTabIndex"]'));
         // No inline event handler and no inline script in the content; the static script once.
+        $this->assertNoInline($document);
+        self::assertSame(1, substr_count($page, '<script src="' . \Resurrection\Ui\AssetUrl::versioned('assets/ui/showform.js') . '" defer></script>'));
+        self::assertNull($document->querySelector('[data-rz-confirm]'));
+    }
+
+    private function assertNoInline(\Dom\HTMLDocument $document): void
+    {
         $content = $document->querySelector('.rz-content');
         self::assertNotNull($content);
         foreach ($content->querySelectorAll('*') as $element) {
@@ -270,10 +302,6 @@ final class FormsRenderTest extends TestCase
                 self::assertTrue($element->hasAttribute('src'), 'inline script in the content');
             }
         }
-        self::assertSame(1, substr_count($page, '<script src="' . \Resurrection\Ui\AssetUrl::versioned('assets/ui/showform.js') . '" defer></script>'));
-        // Maintenance task 21: the delete button asks nothing in the browser; the press asks on a page from the server.
-        self::assertNotNull($document->querySelector('.rz-content input.rz-button-danger'));
-        self::assertNull($document->querySelector('[data-rz-confirm]'));
     }
 
     /** One GET as the player (or signed out), the account's allowed navs and clock set so the page is the one asked for. */

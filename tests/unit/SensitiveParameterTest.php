@@ -48,11 +48,16 @@ final class SensitiveParameterTest extends TestCase
         'resurrection_account_recovery_reset' => ['password', 'repeat'],
         // Phase 6 task 13c: the current password an address change needs, and the sign-in check that tells a pending
         // sign-up apart.
-        'resurrection_account_email_change_refusal' => ['password'],
+        'resurrection_account_email_change_refusal' => ['password', 'checked'],
         'resurrection_account_email_change_now' => ['password'],
         'resurrection_account_email_change_request' => ['password'],
         'resurrection_authenticate' => ['password'],
         'resurrection_sign_in_check' => ['password'],
+        // Maintenance task 73: the current password both forms of Preferences ask for, the change itself, and what a part sends.
+        'resurrection_current_password' => ['password'],
+        'resurrection_change_password' => ['current', 'next'],
+        'resurrection_prefs_save' => ['post'],
+        'resurrection_prefs_save_password' => ['sent'],
     ];
 
     public static function setUpBeforeClass(): void
@@ -60,7 +65,7 @@ final class SensitiveParameterTest extends TestCase
         require_once 'lib/names.php';
         ob_start();
         foreach (['constants', 'datacache', 'settings', 'modules', 'output', 'sanitize', 'translator', 'installer/install_run', 'webcron',
-                'pageparts', 'upgrade', 'setup/run', 'account_mail', 'account_mail_admin', 'account_recovery', 'account_verify', 'accounts'] as $library) {
+                'pageparts', 'upgrade', 'setup/run', 'account_mail', 'account_mail_admin', 'account_recovery', 'account_verify', 'accounts', 'prefs_view'] as $library) {
             require_once 'lib/' . $library . '.php';
         }
         ob_end_clean();
