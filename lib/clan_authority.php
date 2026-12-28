@@ -112,7 +112,7 @@ function resurrection_clan_mutation(callable $action, array $participants = []):
  * @param list<mixed> $subject
  */
 function resurrection_clan_delete_notices(array $subject): void {
-    db_query('DELETE FROM ' . db_prefix('mail') . ' WHERE msgfrom=0 AND seen=0 AND subject=?', true, [serialize($subject)]);
+    db_query('DELETE FROM ' . db_prefix('mail') . " WHERE msgfrom='0' AND seen=0 AND subject=?", true, [serialize($subject)]);
 }
 
 /**

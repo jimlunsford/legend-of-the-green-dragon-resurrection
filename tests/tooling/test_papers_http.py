@@ -164,7 +164,9 @@ class PapersHttpTests(unittest.TestCase):
 
     def tearDown(self):
         ids = ','.join(str(i) for i in self.made) or '0'
-        self.query(f'DELETE FROM mail WHERE msgfrom IN ({ids}) OR originator IN ({ids})')
+        # A letter's sender can be a name, which MySQL refuses to compare with a number here (maintenance task 88's follow-up).
+        senders = ','.join(f"'{i}'" for i in self.made) or "'0'"
+        self.query(f'DELETE FROM mail WHERE msgfrom IN ({senders}) OR originator IN ({ids})')
         self.query(f'DELETE FROM petitions WHERE author IN ({ids})')
         self.query(f'DELETE FROM commentary WHERE author IN ({ids})')
         for table in ('criersboard', 'criersboard_follows', 'criersboard_pins', 'criersboard_blocks'):
@@ -198,9 +200,9 @@ class PapersHttpTests(unittest.TestCase):
         return {'kept': self.query('SELECT output FROM accounts_output WHERE acctid=?', [client.acctid])[0]['output'],
                 **{name: row[name] for name in ('allowednavs', 'restorepage', 'gentime', 'gentimecount', 'gensize', 'lastnewday', 'gold', 'gems', 'turns', 'hitpoints', 'badguy', 'specialinc')}}
 
-    def letter(self, to, sender, subject='A subject', body='Some words.', ago=0, seen=0):
-        """A letter in the mail table: its number."""
-        sent = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(time.time() - ago))
+    def letter(self, to, sender, subject='A subject', body='Some words.', ago=0, seen=0, now=None):
+        """A letter in the mail table, `ago` seconds old, by the clock or as of `now`: its number."""
+        sent = time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime((time.time() if now is None else now) - ago))
         self.query('INSERT INTO mail (msgfrom,msgto,subject,body,sent,seen,originator) VALUES (?,?,?,?,?,?,0)', [str(sender), to, subject, body, sent, seen])
         return int(self.query('SELECT MAX(messageid) AS n FROM mail')[0]['n'])
 
@@ -783,7 +785,9 @@ class PapersHttpTests(unittest.TestCase):
         elf = self.account('PapersPickElf')
         theirs = self.letter(elf, 0, 'Theirs')
         self.assertIn('Aww, you have no mail', said(self.open(client, 'mail.php?op=pick', 'Pick Letters to Delete')))
-        numbers = [self.letter(client.acctid, elf, f'Letter {n}', ago=n) for n in range(101)]
+        # The clock is read once: a second that ends while they are made would give two of them the same time.
+        now = time.time()
+        numbers = [self.letter(client.acctid, elf, f'Letter {n}', ago=n, now=now) for n in range(101)]
         body = self.open(client, 'mail.php?op=pick', 'Pick Letters to Delete')
         rows = letters(body)
         self.assertEqual(numbers[:100], [int(row[4]) for row in rows])
