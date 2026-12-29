@@ -9,8 +9,9 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * stays in sight; since maintenance task 76 a choice in groups, a count at a heading's end, a button that opens in its row and
  * two buttons on the save's bar; since maintenance task 77 a line that opens, a choice of cards, a form's box with its help, quiet
  * links side by side, a list of names and values, and how long ago; since maintenance task 78 a form's line around any control, and
- * a few words beside the save; since maintenance task 78b a numbered row, a command in a row's line and boxes to tick. Each returns markup, which the page prints with rawoutput(). Every text given is plain and already
- * translated, and is escaped here; every address of the game's own is offered to the navigation check. The styles are in
+ * a few words beside the save; since maintenance task 78b a numbered row, a command in a row's line and boxes to tick; since maintenance
+ * task 80 a list to choose from and a box of several lines in a form's line. Each returns markup, which the page prints with rawoutput(). Every
+ * text given is plain and already translated, and is escaped here; every address of the game's own is offered to the navigation check. The styles are in
  * assets/ui/staff.css, which only a staff page links.
  */
 
@@ -348,26 +349,52 @@ function resurrection_staff_field(array $field): string {
 }
 
 /**
- * One box of a form in such a line. $wrong is what is wrong with what was typed. 'more' is the box's own attributes, markup, and
- * 'class' the line's.
- * @param array{id: string, name: string, label: string, help?: string, value: string, wrong?: string, more?: string, class?: string} $box
+ * One box of a form in such a line. $wrong is what is wrong with what was typed, and 'why' what there is to know about it.
+ * 'more' is the box's own attributes, markup, and 'class' the line's.
+ * @param array{id: string, name: string, label: string, help?: string, value: string, wrong?: string, why?: string, more?: string, class?: string} $box
  */
 function resurrection_staff_box(array $box): string {
     return resurrection_staff_field(['control' => "<input type='text' name='" . resurrection_admin_text($box['name']) . "' id='" . resurrection_admin_text($box['id']) . "' value=\"" . resurrection_admin_text($box['value']) . '"'
-        . resurrection_staff_told($box['id'], ($box['help'] ?? '') !== '', false, ($box['wrong'] ?? '') !== '') . (isset($box['more']) ? ' ' . $box['more'] : '') . '>'] + array_intersect_key($box, array_flip(['id', 'label', 'help', 'wrong', 'class'])));
+        . resurrection_staff_told($box['id'], ($box['help'] ?? '') !== '', ($box['why'] ?? '') !== '', ($box['wrong'] ?? '') !== '') . (isset($box['more']) ? ' ' . $box['more'] : '') . '>'] + array_intersect_key($box, array_flip(['id', 'label', 'help', 'why', 'wrong', 'class'])));
 }
 
 /**
- * A choice of a few, each a card that is its radio button's label, whole: its name and a line about it.
+ * A box of several lines in a form's line, as resurrection_staff_box() has one of a single line. The first new line after the tag would be
+ * dropped by the browser, so one is added.
+ * @param array{id: string, name: string, label: string, help?: string, value: string, wrong?: string, why?: string, class?: string} $box
+ */
+function resurrection_staff_lines(array $box, int $rows = 3): string {
+    return resurrection_staff_field(['control' => "<textarea name='" . resurrection_admin_text($box['name']) . "' id='" . resurrection_admin_text($box['id']) . "' rows='" . $rows . "'"
+        . resurrection_staff_told($box['id'], ($box['help'] ?? '') !== '', ($box['why'] ?? '') !== '', ($box['wrong'] ?? '') !== '') . ">\n" . resurrection_admin_text($box['value']) . '</textarea>'] + array_intersect_key($box, array_flip(['id', 'label', 'help', 'why', 'wrong', 'class'])));
+}
+
+/**
+ * A list to choose from in a form's line. A value that is none of the options, one that was sent, stands first as it is.
+ * @param array{id: string, name: string, label: string, help?: string, value: string, options: list<array{0: string, 1: string}>, wrong?: string, why?: string, class?: string} $choice [value, words] each
+ */
+function resurrection_staff_choice(array $choice): string {
+    $options = $choice['options'];
+    if (!in_array($choice['value'], array_column($options, 0), true)) array_unshift($options, [$choice['value'], (string)sprintf_translate('%s (not a valid choice)', $choice['value'])]);
+    $out = "<select name='" . resurrection_admin_text($choice['name']) . "' id='" . resurrection_admin_text($choice['id']) . "'" . resurrection_staff_told($choice['id'], ($choice['help'] ?? '') !== '', ($choice['why'] ?? '') !== '', ($choice['wrong'] ?? '') !== '') . '>';
+    foreach ($options as [$value, $words]) $out .= '<option value="' . resurrection_admin_text($value) . '"' . ($value === $choice['value'] ? ' selected' : '') . '>' . resurrection_admin_text($words) . '</option>';
+    return resurrection_staff_field(['control' => $out . '</select>'] + array_intersect_key($choice, array_flip(['id', 'label', 'help', 'why', 'wrong', 'class'])));
+}
+
+/**
+ * A choice of a few, each a card that is its radio button's label, whole: its name and a line about it. $wrong is what is wrong with what was
+ * chosen, and $why what there is to know about it (maintenance task 80), as a box in a form's line has them.
  * @param list<array{0: string, 1: string, 2: string, 3: string}> $cards [value, the button's id, name, line]
  */
-function resurrection_staff_kinds(string $legend, string $name, array $cards, string $chosen): string {
+function resurrection_staff_kinds(string $legend, string $name, array $cards, string $chosen, string $wrong = '', string $why = ''): string {
     $out = '';
     foreach ($cards as [$value, $id, $words, $line]) {
         $out .= "<label><input type='radio' name='" . resurrection_admin_text($name) . "' id='" . resurrection_admin_text($id) . "' value='" . resurrection_admin_text($value) . "'" . ($value === $chosen ? ' checked' : '') . '><span><b>'
             . resurrection_admin_text($words) . '</b><small>' . resurrection_admin_text($line) . '</small></span></label>';
     }
-    return "<fieldset class='rz-kinds'><legend>" . resurrection_admin_text($legend) . '</legend>' . $out . '</fieldset>';
+    $said = array_keys(array_filter([$name . '-why' => $why !== '', $name . '-wrong' => $wrong !== '']));
+    return "<fieldset class='rz-kinds" . ($wrong === '' ? '' : ' rz-badfield') . "'" . ($said === [] ? '' : " aria-describedby='" . resurrection_admin_text(implode(' ', $said)) . "'") . '><legend>' . resurrection_admin_text($legend) . '</legend>'
+        . ($why === '' ? '' : "<p class='rz-form-help rz-swhy' id='" . resurrection_admin_text($name) . "-why'>" . resurrection_admin_text($why) . '</p>') . $out
+        . ($wrong === '' ? '' : "<p class='rz-set-refused' id='" . resurrection_admin_text($name) . "-wrong'>" . resurrection_admin_text($wrong) . '</p>') . '</fieldset>';
 }
 
 /**

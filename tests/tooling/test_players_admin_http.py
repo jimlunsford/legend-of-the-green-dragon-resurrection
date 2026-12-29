@@ -49,7 +49,7 @@ QUICK_BAN = "Banned for 3 days for comments that broke the game's rules."
 # The flags the editor offers, each with its label (docs/history/maintenance/MAINT15-20261203.md, the flag table); * marks the flags that
 # keep an account out of the Hall of Fame.
 OFFERED = {
-    1: 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice and fight scripts *',
+    1: 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice; sets how a creature fights *',
     64: 'Accounts and bans and titles; the ban from moderation; the bounty and drink editors *',
     8: 'Petitions',
     16: 'Moderation and bios and nasty words; delete any comment',
@@ -59,7 +59,7 @@ OFFERED = {
     4096: 'Message of the day',
     67108864: 'Post comments and send mail as the game master',
     4: 'Creatures and masters and taunts',
-    524288: "Creatures' fight scripts (the A.I. field in the creature editor) *",
+    524288: 'How a creature fights (its page in Creatures) *',
     512: 'Weapons and armor',
     2: 'Mounts and companions',
     128: 'Settings and web maintenance and account mail; game log and stats and referring sites *',

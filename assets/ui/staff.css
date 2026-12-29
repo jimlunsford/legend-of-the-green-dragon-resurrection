@@ -1,5 +1,5 @@
 /*
-  The staff's pages (maintenance tasks 74 to 78b, as Jim approved them on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Staff screens:
+  The staff's pages (maintenance tasks 74 to 80, as Jim approved them on 2026-12-22 and 2026-12-23; docs/UI-DESIGN-SPEC.md, "Staff screens:
   the parts"). Only a page in the staff shell links this file, after resurrection.css (lib/staff_shell.php); a player's page never
   loads it. Every color and size is a token (tokens.css) or the drawings'. The parts are lib/staff_parts.php's.
 */
@@ -261,6 +261,32 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
 .rz-ask-name:not(:first-of-type) { margin-top: 20px; }
 /* A little wider than a phone the words keep more than half of the line. */
 @media (min-width: 601px) and (max-width: 760px) { .rz-ssettings .rz-sfield:not(.rz-sfield-wide) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+
+/*
+  An editor of the game's world (lib/editor_pages.php; maintenance task 80): a creature's or a master's portrait, large, over the form; the form's
+  lines; what is stored now beside a box that somebody else changed meanwhile, in the color of what is changed; and the codes on a line that opens.
+*/
+.rz-swho > .rz-sfoe { width: 88px; height: 106px; }
+.rz-seditor { margin: 0; font-family: var(--font-ui); }
+.rz-seditor > input[type="hidden"] + .rz-sfield { padding-top: 0; border-top: 0; }
+:is(.rz-swho, .rz-snote) + .rz-seditor > input[type="hidden"] + .rz-sfield { padding-top: 14px; border-top: 1px solid var(--border); }
+.rz-snote + .rz-seditor { margin-top: 16px; }
+.rz-seditor > .rz-snote { margin: 0; padding: 14px 0; border-top: 1px solid var(--border); }
+.rz-seditor > .rz-sline { margin-top: 0; }
+.rz-seditor .rz-kinds { margin: 0; }
+.rz-seditor .rz-kinds > legend { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rz-seditor .rz-swhy { margin-bottom: 8px; color: var(--magic); }
+.rz-seditor .rz-sfield .rz-swhy { margin-bottom: 0; }
+.rz-seditor .rz-badfield textarea { scroll-margin-top: 140px; }
+.rz-seditor .rz-codes { margin: 0; font-size: 16px; line-height: 1.45; }
+.rz-seditor .rz-codes > p { margin: 0; }
+.rz-seditor + .rz-shead { margin-top: 28px; }
+/* Where a line is short, a little wider than a phone or beside the menu, the help keeps half of it and the find's box a line of its own. */
+@media (min-width: 601px) { .rz-seditor .rz-sfield:not(.rz-sfield-wide) { grid-template-columns: minmax(0, 1fr) minmax(0, min(320px, 50%)); } }
+@media (min-width: 601px) and (max-width: 760px), (min-width: 901px) and (max-width: 1000px) {
+  .rz-sfind[action^="creatures.php"] > .rz-sfind-row { flex-wrap: wrap; }
+  .rz-content .rz-sfind[action^="creatures.php"] .rz-sfind-box { flex: 1 1 100%; }
+}
 
 /* One petition (lib/petition_pages.php): their words, large; the answer; and the page they were on. */
 .rz-swords p { overflow-wrap: anywhere; }

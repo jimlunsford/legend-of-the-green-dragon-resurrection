@@ -73,6 +73,13 @@ const OF = 'configuration.php?op=modulesettings&module=', WEB = 'configuration.p
 const RUNS = { modules: 'modules.php!', 'modules-name': 'modules.php?sortby=formalname&order=1', 'modules-off': 'modules.php?sortby=active&order=1', 'modules-new': 'modules.php?sortby=installdate&order=0', 'modules-old-order': 'modules.php?sortby=moduleauthor&order=0',
   'modules-kind': FOREST + '!', 'modules-none': 'modules.php?show=uninstalled!', 'module-bad': 'modules.php?op=other', ...Object.fromEntries(['cedrikspotions', 'crazyaudrey', 'outhouse', 'gallery', 'cities', 'sethsong'].map((name) => ['module-' + name, OF + name + '&cat=Inn'])),
   'module-unknown': OF + 'nowhere', web: WEB, 'web-form': WEB + '_on', mail: LETTERS + '!' };
+// And of maintenance task 80: the lists of creatures, masters, weapons and armor, their finds, one of each and a new one, a copy, and what is
+// gone and not there. crawl-world.php makes a creature (901) and a weapon (901) of a host's without a name, which `worlds` below begins with.
+const WORLD = { creatures: 'creatures.php', 'creatures-all': 'creatures.php?level=all&page=2', 'creatures-found': 'creatures.php?level=1&q=hank', 'creatures-elsewhere': 'creatures.php?level=2&q=silence', 'creatures-none': 'creatures.php?level=all&q=' + 'W'.repeat(120),
+  'creatures-empty': 'creatures.php?level=40', creature: 'creatures.php?op=edit&creatureid=234!', loneliness: 'creatures.php?op=edit&creatureid=134', bandit: 'creatures.php?op=edit&creatureid=320!', nameless: 'creatures.php?op=edit&creatureid=901', 'creature-new': 'creatures.php?op=add&level=3!',
+  'creature-copy': 'creatures.php?op=add&from=320&level=14!', 'creature-gone': 'creatures.php?op=edit&creatureid=99999&level=1', 'creature-bad': 'creatures.php?op=other', 'creature-get': 'creatures.php?op=save&level=1', masters: 'masters.php', master: 'masters.php?op=edit&id=1!',
+  'master-new': 'masters.php?op=edit&id=0!', weapons: 'weaponeditor.php', 'weapons-none': 'weaponeditor.php?level=13', 'weapons-far': 'weaponeditor.php?level=2147483647', weapon: 'weaponeditor.php?op=edit&id=5&level=0', 'weapon-new': 'weaponeditor.php?op=add&level=13',
+  armor: 'armoreditor.php?level=12', 'one-armor': 'armoreditor.php?op=edit&id=5&level=0', 'armor-new': 'armoreditor.php?op=add&level=1' };
 // What is wrong with the page at this size: too wide, something cut, a target too small, text too faint, a box with no label.
 const wrong = (page) => page.evaluate(() => {
   const found = [];
@@ -126,7 +133,7 @@ const parts = async (browser) => {
     }
     check(`${kind}: ${name} at ${sizes.length} sizes`, found, []);
   };
-  const look = async (page, kind, sizes, all = { ...PARTS, ...MODERATES, ...CASES, ...SETTINGS, ...RUNS }) => {
+  const look = async (page, kind, sizes, all = { ...PARTS, ...MODERATES, ...CASES, ...SETTINGS, ...RUNS, ...WORLD }) => {
     for (const [name, path] of Object.entries(all)) {
       await page.goto(base + path.replace(/!$/, ''));
       if (path.endsWith('!')) await openLines(page);
@@ -533,6 +540,80 @@ const parts = async (browser) => {
     check(`${kind}: account mail's Turn Off`, [await pressed(page, 'form[action$="accountmail_off"] button'), (await said()).length, (await page.$eval('.rz-warnline', (e) => e.textContent)).startsWith('Off.')], [200, 1, true]);
     await put('mail-none');
   };
+  // Maintenance task 80: each list with "More" open, its find and its choice; and one of each kind refused, changed meanwhile, saved, added,
+  // copied and deleted. crawl-world.php puts the four tables back, at their worst after the ordinary ones, and changes them meanwhile.
+  const worlds = async (page, kind, sizes) => {
+    const phone = async (path) => { await page.setViewportSize({ width: 390, height: 844 }); if (path) await page.goto(base + path); };
+    const here = () => page.url().replace(base, ''), said = () => page.$$eval('.rz-donenote', (all) => all.map((e) => e.textContent.trim())), save = '.rz-ssave button';
+    const put = async (state) => check(`${kind}: put ${state}`, await (await page.request.post(base + 'crawl-world.php?state=' + state)).text(), 'ok');
+    const wrongs = () => page.$$eval('[aria-invalid=true], fieldset.rz-badfield input:first-of-type', (all) => all.map((e) => e.name)), stored = () => page.$$eval('.rz-swhy', (all) => all.length);
+    // A name of its own each time, and at the worst the longest: fifty wide letters.
+    const name = kind === 'ordinary' ? 'Ordinary <i>Thing</i>' : ('W'.repeat(47) + kind.slice(0, 3)).slice(0, 50), long = kind === 'ordinary' ? 'A line of its own.' : 'W'.repeat(120);
+    await put(kind === 'ordinary' ? 'again' : 'worst');
+    for (const [list, path] of [['creatures', 'creatures.php'], ['masters', 'masters.php'], ['weapons', 'weaponeditor.php'], ['armor', 'armoreditor.php']]) {
+      await phone(path);
+      await page.click('.rz-srow:first-child .rz-smore > summary');
+      const box = await page.$eval('.rz-smore > div', (e) => { const r = e.getBoundingClientRect(); return [e.checkVisibility(), r.left >= 0, r.right <= innerWidth]; });
+      check(`${kind}: "More" on ${list}`, box, [true, true, true]);
+      await measured(page, kind, list + '-more', sizes);
+    }
+    // The find, pressed.
+    await phone('creatures.php');
+    await page.fill('#rz-find-q', 'silence'); await page.selectOption('#rz-find-level', '1');
+    check(`${kind}: Find`, [await pressed(page, '.rz-sfind button'), here(), await page.$$eval('.rz-srow', (all) => all.length), await page.textContent('.rz-snote-links a')], [200, 'creatures.php?level=1&q=silence', 0, 'Show them all']);
+    check(`${kind}: Show them all`, [await pressed(page, '.rz-snote-links a'), await page.$$eval('.rz-srow', (all) => all.length)], [200, 2]);
+    await phone('weaponeditor.php');
+    await page.selectOption('#rz-find-level', '13');
+    check(`${kind}: Show`, [await pressed(page, '.rz-sfind button'), here()], [200, 'weaponeditor.php?level=13']);
+    // One of each: refused, then changed by somebody else, then saved.
+    for (const [what, path, list, boxes, wrong] of [
+      ['creature', 'creatures.php?op=edit&creatureid=234', 'creatures.php?level=5', { creaturename: ['', name], creatureweapon: ['W'.repeat(51), name], creaturelose: ['W'.repeat(121), long], creaturewin: ['W'.repeat(121), long] }, 4],
+      ['master', 'masters.php?op=edit&id=1', 'masters.php', { name: ['', name], weapon: ['W'.repeat(51), name], lose: ['%w 5%', long], win: ['W'.repeat(121), long] }, 4],
+      ['weapon', 'weaponeditor.php?op=edit&id=5&level=0', 'weaponeditor.php?level=0', { weaponname: ['', name] }, 1], ['armor', 'armoreditor.php?op=edit&id=5&level=0', 'armoreditor.php?level=0', { armorname: ['W'.repeat(51), name] }, 1]]) {
+      await phone(path);
+      const fill = async (n) => { for (const [box, values] of Object.entries(boxes)) await page.fill(`[name=${box}]`, values[n]); };
+      await fill(0);
+      check(`${kind}: a ${what} refused`, [await pressed(page, save), await wrongs(), await page.$$eval('.rz-srefused a', (all) => all.length)], [400, Object.keys(boxes), wrong]);
+      await measured(page, kind, what + '-refused', sizes);
+      await phone();
+      await fill(1);
+      if (what === 'creature') await page.selectOption('[name=creaturelevel]', '5');
+      await put('meanwhile&of=' + what);
+      check(`${kind}: a ${what} changed meanwhile`, [await pressed(page, save), await wrongs(), (await stored()) > 0, await page.inputValue(`[name=${Object.keys(boxes)[0]}]`)], [409, [], true, name]);
+      await measured(page, kind, what + '-meanwhile', sizes);
+      await phone();
+      check(`${kind}: a ${what} saved`, [await pressed(page, save), here(), (await said()).map((line) => line.startsWith('Saved: '))], [200, list, [true]]);
+      await measured(page, kind, what + '-saved', sizes);
+    }
+    // Both boxes of the bandit who is sent to the graveyard, the line of the second open.
+    await phone('creatures.php?op=edit&creatureid=320');
+    await page.selectOption('[name=lives]', 'graveyard');
+    check(`${kind}: the bandit in the graveyard`, [await pressed(page, save), await page.$$eval('.rz-srefused a span', (all) => all.map((e) => e.textContent)), await page.$eval('.rz-sline', (e) => e.open), await page.$$eval('.rz-set-refused', (all) => all.filter((e) => e.checkVisibility()).length)],
+      [400, ['Lives in', 'How it fights'], true, 2]);
+    await measured(page, kind, 'bandit-refused', sizes);
+    // The link at the top leads to its box, which stands in sight over the bar.
+    await phone();
+    await page.click('.rz-srefused a[href="#creature-lives"]');
+    const at = await page.$eval('#creature-lives', (e) => { const r = e.getBoundingClientRect(), bar = document.querySelector('.rz-ssave').getBoundingClientRect(); return [r.top > 0, r.bottom <= bar.top]; });
+    check(`${kind}: a refused box in sight`, at, [true, true]);
+    // A new one, and the first of a set.
+    await phone('weaponeditor.php?level=13');
+    check(`${kind}: Add One`, [await pressed(page, '.rz-titleact'), await page.textContent('.rz-title')], [200, 'A New Weapon']);
+    await page.fill('[name=weaponname]', name);
+    check(`${kind}: the first of a set`, [await pressed(page, save), here(), (await said()).map((line) => line.startsWith('Added: ') && line.endsWith("It's the only one players with 13 dragon kills or more are sold."))], [200, 'weaponeditor.php?level=13', [true]]);
+    await measured(page, kind, 'weapon-added', sizes);
+    // Deleted: the last of its set, and the only master of his level.
+    for (const [what, list, row] of [['weapon', 'weaponeditor.php?level=13', '.rz-srow'], ['master', 'masters.php', '.rz-srow:nth-child(2)'], ['creature', 'creatures.php?level=5', '.rz-srow']]) {
+      await phone(list);
+      await page.click(row + ' .rz-smore > summary');
+      check(`${kind}: Delete asks: ${what}`, [await pressed(page, row + ' .rz-smore form button'), /^Delete .+\?$/.test(await page.textContent('.rz-ask h2'))], [200, true]);
+      await measured(page, kind, what + '-ask', sizes);
+      await phone();
+      check(`${kind}: deleted: ${what}`, [await pressed(page, '.rz-ask button'), here(), (await said()).map((line) => line.startsWith('Deleted: '))], [200, list, [true]]);
+      if (what === 'master') { await phone('masters.php'); await measured(page, kind, 'masters-missing', sizes); }
+    }
+    await put('again');
+  };
   await look(page, 'ordinary', SIZES);
   // The first screen of a phone: Staff Home's first three rows; the log's find and its first three entries.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -559,11 +640,16 @@ const parts = async (browser) => {
   const kinds = [...(await lows('modules.php', '.rz-sfind')), ...(await lows('modules.php', '.rz-srow'))], bound = await lows(OF + 'crazyaudrey', '.rz-sset'), keeps = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top));
   result_first.push(...[['Modules, "Show" and three rows', kinds], ["a module's three settings", bound], ['over its bar at', [keeps]], ["Web Maintenance's two ways", ways], ["Account Mail's four steps", steps4]].map(([what, at]) => `${what}: ${at.join(', ')}`));
   check('the first screens of maintenance task 78b at 390 x 844', [kinds.length, bound.length, ways.length, steps4.length, [...kinds, ...ways, ...steps4.slice(0, 3)].every((at) => at <= 844), bound.every((at) => at <= keeps), keeps < 844], [4, 3, 2, 4, true, true, true]);
+  const beasts = [...(await lows('creatures.php', '.rz-sfind')), ...(await lows('creatures.php', '.rz-srow'))], sets3 = [...(await lows('weaponeditor.php', '.rz-sfind')), ...(await lows('weaponeditor.php', '.rz-srow'))], three = await lows('masters.php', '.rz-srow');
+  const first3 = await lows('creatures.php?op=edit&creatureid=234', '.rz-sfield'), stands = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top));
+  result_first.push(...[['Creatures, its find and three rows', beasts], ['Masters, three rows', three], ['Weapons, "Show" and three rows', sets3], ["a creature's three boxes", first3], ['over its bar at', [stands]]].map(([what, at]) => `${what}: ${at.join(', ')}`));
+  check('the first screens of maintenance task 80 at 390 x 844', [beasts.length, three.length, sets3.length, [...beasts, ...three, ...sets3].every((at) => at <= 844), first3.slice(0, 2).every((at) => at <= stands), stands < 844], [4, 3, 4, true, true, true]);
   await answers(page, 'ordinary', SIZES, true);
   await moderates(page, 'ordinary', SIZES, true);
   await cases(page, 'ordinary', SIZES, true);
   await sets(page, 'ordinary', SIZES, true);
   await runs(page, 'ordinary', SIZES, true);
+  await worlds(page, 'ordinary', SIZES);
   // The worst: an address of 2,000 letters, an entry with no space in it, names of 25 wide letters, numbers of seven figures.
   const answer = await (await page.request.post(base + 'crawl-set.php')).text();
   check('the worst rows', answer, 'ok');
@@ -573,6 +659,7 @@ const parts = async (browser) => {
   await cases(page, 'worst', SIZES, true);
   await sets(page, 'worst', SIZES, true);
   await runs(page, 'worst', SIZES, true);
+  await worlds(page, 'worst', SIZES);
   // With scripts off: the same, and each line opens with a press.
   const plain = await open({ javaScriptEnabled: false });
   // What the presses took off is there again.
@@ -583,6 +670,7 @@ const parts = async (browser) => {
   await cases(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
   await sets(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
   await runs(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
+  await worlds(plain, 'no script', [[320, 640], [390, 844], [1280, 800]]);
   for (const width of [320, 390, 1280]) {
     await plain.setViewportSize({ width, height: 800 });
     await plain.goto(base + PARTS.rows);

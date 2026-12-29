@@ -8023,7 +8023,7 @@ function MODULE_dohook($hook,$args) {
                 for bit,label in hidden.items():
                     self.assertNotIn(f'superuser[{bit}]',body);self.assertNotIn(label,body)
                 self.assertIn('superuser[8192]',body);self.assertIn('superuser[524288]',body)  # SU_RAW_SQL still grants the creature A.I. script
-                self.assertIn("fight scripts (the A.I. field in the creature editor)",body)  # its label since maintenance task 15 (1.1.2's Execute Raw SQL)
+                self.assertIn('How a creature fights (its page in Creatures)',body)  # its label since maintenance task 80 (task 15's: "Creatures' fight scripts ..."; 1.1.2's: Execute Raw SQL)
                 # Unchanged, the form writes nothing; checking another flag keeps the hidden bits.
                 fields=form();self.assertNotIn(('superuser[1024]','1'),fields)
                 status,body=request(save,fields);self.assertEqual(200,status,body[:2000]);self.assertIn('Nothing had changed, so nothing was saved.',body)
@@ -8707,26 +8707,29 @@ function MODULE_dohook($hook,$args) {
                         self.assertEqual(400,request(url)[0],url)
                     self.assertEqual(404,request(f'{page}?op=edit&id=4294967295&level=1')[0]);self.assertEqual(before,everything())
                     # Add: POST, CSRF and a one-use intent; every field validated before any write; the price from the table.
-                    fields=form(add,save);self.assertEqual(sorted(['action_token','csrf_token',namec,statc]),sorted(fields))
+                    # Maintenance task 80: the set (level) is a box of the form, and the ID its hidden field, 0 for a new one; a save ends in a 303
+                    # to the list, with one line.
+                    fields=form(add,save);self.assertEqual(sorted(['action_token','csrf_token',idc,'level',namec,statc]),sorted(fields));self.assertEqual(('0',str(level)),(fields[idc],fields['level']))
+                    done=lambda words:self.assertIn(f'<p class="rz-donenote" role="status">{words}',html.unescape(request(home)[1]))
                     post=lambda fields,url=save,**values:request(url,list({**fields,**values}.items()))
                     name="Edit O'Reilly \" \\ 雪 <b>x</b>"
                     self.assertEqual(403,post(fields,**{namec:name,statc:'7','csrf_token':'0'*64})[0])
                     self.assertEqual(409,request(save,[(k,v) for k,v in {**fields,namec:name,statc:'7'}.items() if k!='action_token'])[0])
                     for bad in [{statc:'16'},{statc:'0'},{statc:'-1'},{statc:'abc'},{statc:'7.5'},{statc:''},{namec:'雪'*51},{namec:b'\xff'},
-                                {statc+'[]':'7'},{'value':'1'},{'level':'1'},{idc:'-1'},{idc:'x'}]:
+                                {statc+'[]':'7'},{'value':'1'},{'level':'-1'},{'level':'x'},{'level':'2147483648'},{namec:''},{namec:' `$ '},{'showFormTabIndex':'1'},{idc:'-1'},{idc:'x'}]:
                         self.assertEqual(400,post(fields,**{namec:name,statc:'7',**bad})[0],bad)
                     self.assertEqual(404,post(fields,**{namec:name,statc:'7',idc:'4294967295'})[0]);self.assertEqual([],rows())
-                    status,body=post(fields,**{namec:name,statc:'7'});self.assertEqual(200,status,body[:2000])
+                    status,body=post(fields,**{namec:name,statc:'7'});self.assertEqual(303,status,body[:2000]);done(f"Added: {name}. It's the only one players with {level} dragon kills or more are sold.")
                     self.assertEqual([(name,'7','2790',str(level))],[(r[namec],r[statc],r['value'],r['level']) for r in rows()])
                     self.assertEqual(409,post(fields,**{namec:name,statc:'7'})[0]);self.assertEqual(1,len(rows()))
                     ident=rows()[0][idc];edit=f'{page}?op=edit&id={ident}&level={level}'
                     status,body=request(home);self.assertEqual(200,status);self.assertNotIn('<b>x</b>',body);self.assertIn('雪',body)
                     # Edit: the form shows the stored row; a row changed underneath refuses the save; a second copy of the form is spent.
-                    fields=form(edit,save);self.assertEqual((str(ident),name,'7'),(fields[idc],fields[namec],fields[statc]))
+                    fields=form(edit,save);self.assertEqual((str(ident),name,'7',str(level)),(fields[idc],fields[namec],fields[statc],fields['level']))
                     q(f'UPDATE {table} SET {namec}=? WHERE {idc}=?',['Changed underneath',ident])
                     self.assertEqual(409,post(fields,**{namec:'Stale',statc:'9'})[0]);self.assertEqual('Changed underneath',rows()[0][namec])
                     fields,second=form(edit,save),form(edit,save);self.assertEqual(fields['action_token'],second['action_token'])
-                    status,body=post(fields,**{namec:'雪'*50,statc:'15'});self.assertEqual(200,status,body[:2000])
+                    status,body=post(fields,**{namec:'雪'*50,statc:'15'});self.assertEqual(303,status,body[:2000]);done('Saved: '+'雪'*50+'.')
                     self.assertEqual([('雪'*50,'15','10350')],[(r[namec],r[statc],r['value']) for r in rows()])
                     self.assertEqual(409,post(second,**{namec:'Second',statc:'1'})[0]);self.assertEqual('雪'*50,rows()[0][namec])
                     self.assertEqual(before,[r for r in everything() if r[idc]!=ident])
@@ -8747,10 +8750,10 @@ function MODULE_dohook($hook,$args) {
                     for url,status in [(f'{page}?op=del&id=abc&level={level}',400),(f'{page}?op=del&id=4294967295&level={level}',404)]: self.assertEqual(status,request(url,fields)[0],url)
                     # It asks on a page from the server first (maintenance task 20): the press deletes nothing and spends the list's
                     # intent; the answer, with the question's own fields, deletes.
-                    status,body=request(remove,fields);self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'Delete this (weapon|piece of armor)\?');self.assertEqual(1,len(rows()))
+                    status,body=request(remove,fields);self.assertEqual(200,status,body[:2000]);self.assertIn('>Delete '+'雪'*50+'?</h2>',body);self.assertEqual(1,len(rows()))
                     self.assertEqual(409,request(remove,{**fields,'confirmed':'1'})[0]);self.assertEqual(1,len(rows()))
                     fields={**self._security_fields(body,remove),'confirmed':'1'}
-                    self.assertEqual(200,request(remove,fields)[0]);self.assertEqual([],rows());self.assertEqual(404,request(remove,fields)[0])
+                    self.assertEqual(303,request(remove,fields)[0]);self.assertEqual([],rows());done('Deleted: '+'雪'*50+'.');self.assertEqual(404,request(remove,fields)[0])
                     self.assertEqual(before,everything())
             finally:
                 for _,table,idc,*_ in editors: f['restore'](table,idc,saved[table])
@@ -8921,33 +8924,35 @@ function MODULE_dohook($hook,$args) {
                     self.assertEqual(400,request(url,data)[0],url)
                 self.assertEqual(before,(creatures(),masters(),prefs()))
                 # Add a creature: only the form's declared fields; the stats from 1.1.2's level table.
-                save='creatures.php?op=save';fields=form('creatures.php?op=add&level=3',save)
-                self.assertEqual(sorted(['action_token','csrf_token','creatureid','creaturename','creatureweapon','creaturewin','creaturelose','creaturelevel','forest','graveyard']),sorted(fields))
-                good=dict(creaturename="Probe O'Reilly \" \\ 雪 <b>x</b>",creatureweapon='Pun <i>雪</i>',creaturewin='Beaten 100% "flat"',creaturelose="It's 雪 <b>over</b>",creaturelevel='3',forest='1',graveyard='0')
+                # Maintenance task 80: where it lives is one choice for its two columns, and a save ends in a 303 to the list, with one line.
+                save='creatures.php?op=save&level=3';fields=form('creatures.php?op=add&level=3',save)
+                self.assertEqual(sorted(['action_token','csrf_token','creatureid','creaturename','creatureweapon','creaturewin','creaturelose','creaturelevel','lives']),sorted(fields))
+                good=dict(creaturename="Probe O'Reilly \" \\ 雪 <b>x</b>",creatureweapon='Pun <i>雪</i>',creaturewin='Beaten 100% "flat"',creaturelose="It's 雪 <b>over</b>",creaturelevel='3',lives='forest')
+                done=lambda url,words:self.assertIn(f'<p class="rz-donenote" role="status">{words}</p>',html.unescape(request(url)[1]))
                 self.assertEqual(('0','3'),(fields['creatureid'],fields['creaturelevel']))
                 self.assertEqual(403,post(save,fields,**good,csrf_token='0'*64)[0]);self.assertEqual(409,request(save,[(k,v) for k,v in {**fields,**good}.items() if k!='action_token'])[0])
                 # 1.1.2 wrote every posted key starting "creature": a forged ID or stat is refused, never written.
                 self.assertEqual(409,post(save,fields,**good,creatureid=str(seeded))[0])
-                for bad in [{'creaturehealth':'1'},{'creatureexp':'99999'},{'creatureaiscript':'bundled:gypsy-bandit'},{'createdby':'x'},{'creaturelevel':'0'},{'creaturelevel':'19'},
-                            {'creaturelevel':'-1'},{'creaturelevel':'abc'},{'forest':'2'},{'graveyard':''},{'creaturename':''},{'creaturename':'n'*51},{'creaturewin':'w'*121},
+                for bad in [{'creaturehealth':'1'},{'creatureexp':'99999'},{'creatureaiscript':'bundled:gypsy-bandit'},{'fights':'steals'},{'fights':'usual'},{'createdby':'x'},{'creaturelevel':'0'},{'creaturelevel':'19'},
+                            {'creaturelevel':'-1'},{'creaturelevel':'abc'},{'forest':'1'},{'graveyard':'1'},{'lives':'2'},{'lives':''},{'creaturename':''},{'creaturename':' `$ '},{'creaturename':'n'*51},{'creaturewin':'w'*121},
                             {'creaturelose':b'\xff'},{'creatureid':'x'},{'creatureid':'-1'}]:
                     self.assertEqual(400,post(save,fields,**{**good,**bad})[0],bad)
                 self.assertEqual(404,post(save,fields,**good,creatureid='4294967295')[0]);self.assertEqual(before,(creatures(),masters(),prefs()))
-                status,body=post(save,fields,**good);self.assertEqual(200,status,body[:2000]);self.assertIn('Creature saved!',body);self.assertNotIn('<b>x</b>',body)
+                status,body=post(save,fields,**good);self.assertEqual(303,status,body[:2000]);done('creatures.php?level=3','Added: '+good['creaturename']+'.');self.assertNotIn('<b>x</b>',request('creatures.php?level=3')[1])
                 added=[r for r in creatures() if r not in before[0]];self.assertEqual(1,len(added));ident=added[0]['creatureid'];level3=stats(3)
-                self.assertEqual({**{k:v for k,v in good.items()},'createdby':'WebPlayer','creatureaiscript':None,**{k:str(v) for k,v in level3.items()}},{k:added[0][k] for k in [*good,'createdby','creatureaiscript',*level3]})
+                self.assertEqual({**{k:v for k,v in good.items() if k!='lives'},'forest':'1','graveyard':'0','createdby':'WebPlayer','creatureaiscript':None,**{k:str(v) for k,v in level3.items()}},{k:added[0][k] for k in [*[k for k in good if k!='lives'],'forest','graveyard','createdby','creatureaiscript',*level3]})
                 self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual(len(before[0])+1,len(creatures()))
                 row=lambda:q('SELECT * FROM creatures WHERE creatureid=?',[ident])[0]
                 # Edit: the stored row in the form; a level change takes that level's stats; level 18 (not in 1.1.2's table) keeps them.
-                edit=f'creatures.php?op=edit&creatureid={ident}';fields,second=form(edit,save),form(edit,save)
-                self.assertEqual((str(ident),good['creaturename'],good['creaturewin']),(fields['creatureid'],fields['creaturename'],fields['creaturewin']));self.assertEqual(fields['action_token'],second['action_token'])
-                status,body=post(save,fields,**{**good,'creaturelevel':'17'});self.assertEqual(200,status,body[:2000])
+                edit=f'creatures.php?op=edit&creatureid={ident}&level=3';fields,second=form(edit,save),form(edit,save)
+                self.assertEqual((str(ident),good['creaturename'],good['creaturewin'],'forest'),(fields['creatureid'],fields['creaturename'],fields['creaturewin'],fields['lives']));self.assertEqual(fields['action_token'],second['action_token'])
+                status,body=post(save,fields,**{**good,'creaturelevel':'17'});self.assertEqual(303,status,body[:2000]);done('creatures.php?level=17','Saved: '+good['creaturename']+'.')
                 self.assertEqual({k:str(v) for k,v in stats(17).items()},{k:row()[k] for k in stats(17)});self.assertEqual(409,post(save,second,**good)[0])
                 q('UPDATE creatures SET creaturehealth=7 WHERE creatureid=?',[ident])
-                fields=form(edit,save);status,body=post(save,fields,**{**good,'creaturelevel':'18','forest':'0','graveyard':'1'});self.assertEqual(200,status,body[:2000])
+                fields=form(edit,save);status,body=post(save,fields,**{**good,'creaturelevel':'18','lives':'graveyard'});self.assertEqual(303,status,body[:2000])
                 self.assertEqual({**{k:str(v) for k,v in stats(17).items()},'creaturehealth':'7','creaturelevel':'18','forest':'0','graveyard':'1'},{k:row()[k] for k in [*stats(17),'forest','graveyard']})
-                # An unchanged save reports "not saved", as 1.1.2 did from the affected rows; a row changed underneath refuses the save.
-                fields=form(edit,save);status,body=post(save,fields,**{**good,'creaturelevel':'18','forest':'0','graveyard':'1'});self.assertIn('Creature not saved!',text(body))
+                # An unchanged save says so and writes nothing (1.1.2: "not saved", from the affected rows); a row changed underneath refuses the save.
+                kept=row();fields=form(edit,save);status,body=post(save,fields,**{**good,'creaturelevel':'18','lives':'graveyard'});self.assertEqual(303,status,body[:2000]);done('creatures.php?level=18','Nothing was changed.');self.assertEqual(kept,row())
                 fields=form(edit,save);q("UPDATE creatures SET creatureweapon='Underneath' WHERE creatureid=?",[ident]);self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual('Underneath',row()['creatureweapon'])
                 # A late write failure rolls the save back; the spent form stays spent and a fresh one saves.
                 fields=form(edit,save);q("ALTER TABLE creatures ADD CONSTRAINT fixture_creature_save CHECK (creaturename <> 'Late failure')")
@@ -8955,58 +8960,66 @@ function MODULE_dohook($hook,$args) {
                     unchanged=row();self.assertEqual(500,post(save,fields,**{**good,'creaturename':'Late failure'})[0]);self.assertEqual(unchanged,row())
                 finally: q('ALTER TABLE creatures DROP CONSTRAINT fixture_creature_save')
                 self.assertEqual(409,post(save,fields,**{**good,'creaturename':'Late failure'})[0])
-                fields=form(edit,save);self.assertEqual(200,post(save,fields,**good)[0]);self.assertEqual((good['creaturename'],'3',str(level3['creaturehealth'])),(row()['creaturename'],row()['creaturelevel'],row()['creaturehealth']))
-                # The A.I. script field is the form's only for SU_MEGAUSER or SU_RAW_SQL, and only the implemented behavior is accepted.
-                login(4|524288);fields=form(edit,save);self.assertIn('creatureaiscript',fields)
-                for script in ['arbitrary php','<?php echo 1; ?>']: self.assertEqual(400,post(save,fields,**good,creatureaiscript=script)[0],script)
-                self.assertEqual(200,post(save,fields,**good,creatureaiscript='bundled:gypsy-bandit')[0]);self.assertEqual('bundled:gypsy-bandit',row()['creatureaiscript'])
-                login(4);fields=form(edit,save);self.assertNotIn('creatureaiscript',fields);self.assertEqual(200,post(save,fields,**{**good,'creatureweapon':'Pun'})[0])
+                fields=form(edit,save);self.assertEqual(303,post(save,fields,**good)[0]);self.assertEqual((good['creaturename'],'3',str(level3['creaturehealth'])),(row()['creaturename'],row()['creaturelevel'],row()['creaturehealth']))
+                # How a creature fights is the form's only for SU_MEGAUSER or SU_RAW_SQL: a choice since maintenance task 80, which had been a box for
+                # the script. No script is taken by its name or as the choice, and only the implemented behavior is there to choose.
+                login(4|524288);fields=form(edit,save);self.assertEqual('usual',fields['fights']);self.assertNotIn('creatureaiscript',fields)
+                for script in ['arbitrary php','<?php echo 1; ?>','bundled:gypsy-bandit']:
+                    self.assertEqual(400,post(save,fields,**good,creatureaiscript=script)[0],script);self.assertEqual(400,post(save,fields,**{**good,'fights':script})[0],script)
+                self.assertEqual(303,post(save,fields,**good,fights='steals')[0]);self.assertEqual('bundled:gypsy-bandit',row()['creatureaiscript'])
+                login(4);fields=form(edit,save);self.assertNotIn('fights',fields);self.assertEqual(303,post(save,fields,**{**good,'creatureweapon':'Pun'})[0])
                 self.assertEqual(('bundled:gypsy-bandit','Pun'),(row()['creatureaiscript'],row()['creatureweapon']))
-                fields=form(edit,save);login(4|524288);fields=form(edit,save);self.assertEqual(200,post(save,fields,**good,creatureaiscript='')[0]);self.assertEqual('',row()['creatureaiscript']);login(4)
+                fields=form(edit,save);login(4|524288);fields=form(edit,save);self.assertEqual('steals',fields['fights']);self.assertEqual(303,post(save,fields,**good,fights='usual')[0]);self.assertEqual('',row()['creatureaiscript']);login(4)
                 # Search and list: bound, and escaped.
                 for probe in ["O'Reilly","雪 <b>","%' OR 1=1 -- "]:
-                    status,body=request('creatures.php?op=search',{'q':probe});self.assertEqual(200,status,body[:2000]);self.assertNotIn('<b>x</b>',body)
+                    # The find is posted and answers with the address of what it finds (maintenance task 80).
+                    status,body=request('creatures.php?op=search',{'q':probe});self.assertEqual(303,status,body[:2000])
+                    status,body=request('creatures.php?level=all&q='+urllib.parse.quote(probe.strip(),safe=''));self.assertEqual(200,status,body[:2000]);self.assertNotIn('<b>x</b>',body)
                     self.assertEqual(probe!="%' OR 1=1 -- ",f'creatures.php?op=edit&amp;creatureid={ident}' in body or f"creatures.php?op=edit&creatureid={ident}" in body,probe)
                 status,body=request('creatures.php?level=3');self.assertIn('Probe O\'Reilly',text(body));self.assertNotIn('<b>over</b>',body)
                 # Delete: the list's protected form, bound to the row it showed.
                 remove=f'creatures.php?op=del&creatureid={ident}&level=3';fields=self._security_fields(request('creatures.php?level=3')[1],remove)
                 self.assertEqual(403,request(remove,{'action_token':fields['action_token']})[0]);q("UPDATE creatures SET creaturegold=1 WHERE creatureid=?",[ident]);self.assertEqual(409,request(remove,fields)[0])
                 # The answer to its question (maintenance task 20), posted with the list's fields: it deletes.
-                fields={**self._security_fields(request('creatures.php?level=3')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(200,status);self.assertIn('Creature deleted',body)
+                fields={**self._security_fields(request('creatures.php?level=3')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(303,status);done('creatures.php?level=3','Deleted: '+good['creaturename']+'.')
                 self.assertEqual([],q('SELECT * FROM creatures WHERE creatureid=?',[ident]));self.assertEqual(404,request(remove,fields)[0])
-                # Masters: id 0 adds with 1.1.2's formulas; an edit keeps the stats, whatever the level.
+                # Masters: id 0 adds with 1.1.2's formulas; an edit keeps the stats while the level stays, and a new level sets them by the same
+                # formulas (Jim's decision of 2026-12-29, maintenance task 80; until then an edit kept them whatever the level, as in 1.1.2).
                 save='masters.php?op=save&id=0';fields=form('masters.php?op=edit&id=0',save);self.assertEqual(sorted(['action_token','csrf_token','level','name','weapon','win','lose']),sorted(fields))
                 good=dict(level='1',name="Sensei O'Reilly 雪 <b>x</b>",weapon='Stick "of" 雪',win='%W wins, %w`^. 100%% sure.',lose="You beat me, %w`&, with your %x!")
                 self.assertEqual(403,post(save,fields,**good,csrf_token='0'*64)[0])
-                for bad in [{'level':'0'},{'level':'-1'},{'level':'195225787'},{'level':'x'},{'name':'n'*51},{'win':'w'*121},{'lose':b'\xff'},
+                for bad in [{'level':'0'},{'level':'-1'},{'level':'15'},{'level':'195225787'},{'level':'x'},{'name':''},{'name':'n'*51},{'win':'w'*121},{'lose':b'\xff'},
                             {'win':'100% sure, %w'},{'lose':'%d of %w'},{'creaturehealth':'1'},{'creatureid':'5'}]:
                     self.assertEqual(400,post(save,fields,**{**good,**bad})[0],bad)
                 self.assertEqual(before[1],masters())
-                status,body=post(save,fields,**good);self.assertEqual(200,status,body[:2000]);self.assertIn('Master Sensei O\'Reilly 雪 <b>x</b> added.',text(body));self.assertNotIn('<b>x</b>',body)
+                status,body=post(save,fields,**good);self.assertEqual(303,status,body[:2000]);done('masters.php',"Added: Sensei O'Reilly 雪 <b>x</b>.");self.assertNotIn('<b>x</b>',request('masters.php')[1])
                 added=[r for r in masters() if r not in before[1]];self.assertEqual([('1',good['name'],good['weapon'],good['win'],good['lose'],'12','2','2',None,None)],
                     [tuple(r[k] for k in ['creaturelevel','creaturename','creatureweapon','creaturewin','creaturelose','creaturehealth','creatureattack','creaturedefense','creaturegold','creatureexp']) for r in added])
                 self.assertEqual(409,post(save,fields,**good)[0]);mid=added[0]['creatureid']
                 # A speech without a code is not formatted by training, so a lone % stays as 1.1.2 showed it.
-                fields=form('masters.php?op=edit&id=0',save);self.assertEqual(200,post(save,fields,**{**good,'level':'7','win':'Gave 100% and lost.'})[0])
+                fields=form('masters.php?op=edit&id=0',save);self.assertEqual(303,post(save,fields,**{**good,'level':'7','win':'Gave 100% and lost.'})[0])
                 seven=[r for r in masters() if r['creaturelevel']=='7' and r['creaturewin']=='Gave 100% and lost.'];self.assertEqual([('77','14','14')],[(r['creaturehealth'],r['creatureattack'],r['creaturedefense']) for r in seven])
                 edit,save=f'masters.php?op=edit&id={mid}',f'masters.php?op=save&id={mid}';fields,second=form(edit,save),form(edit,save)
                 self.assertEqual(('1',good['name'],good['lose']),(fields['level'],fields['name'],fields['lose']))
-                status,body=post(save,fields,**{**good,'level':'9'});self.assertIn('updated.',body);self.assertEqual(409,post(save,second,**good)[0])
-                self.assertEqual(('9','12','2','2'),tuple(q('SELECT creaturelevel,creaturehealth,creatureattack,creaturedefense FROM masters WHERE creatureid=?',[mid])[0].values()))
+                q('UPDATE masters SET creaturehealth=5,creatureattack=6,creaturedefense=7 WHERE creatureid=?',[mid]);fields=form(edit,save);self.assertEqual(303,post(save,fields,**{**good,'weapon':'Reed'})[0])
+                self.assertEqual(('1','5','6','7'),tuple(q('SELECT creaturelevel,creaturehealth,creatureattack,creaturedefense FROM masters WHERE creatureid=?',[mid])[0].values()))
+                fields,second=form(edit,save),form(edit,save)
+                status,body=post(save,fields,**{**good,'level':'9'});self.assertEqual(303,status,body[:2000]);done('masters.php',"Saved: Sensei O'Reilly 雪 <b>x</b>.");self.assertEqual(409,post(save,second,**good)[0])
+                self.assertEqual(('9','99','18','18'),tuple(q('SELECT creaturelevel,creaturehealth,creatureattack,creaturedefense FROM masters WHERE creatureid=?',[mid])[0].values()))
                 fields=form(edit,save);q("UPDATE masters SET creatureweapon='Underneath' WHERE creatureid=?",[mid]);self.assertEqual(409,post(save,fields,**good)[0])
                 for url,code in [('masters.php?op=save&id=4294967295',404),('masters.php?op=save&id=abc',400)]: self.assertEqual(code,post(url,fields,**good)[0],url)
                 remove=f'masters.php?op=del&id={mid}';fields=self._security_fields(request('masters.php')[1],remove)
                 q("UPDATE masters SET creaturegold=1 WHERE creatureid=?",[mid]);self.assertEqual(409,request(remove,fields)[0])
-                fields={**self._security_fields(request('masters.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertIn('Master deleted.',body);self.assertEqual([],q('SELECT * FROM masters WHERE creatureid=?',[mid]))
+                fields={**self._security_fields(request('masters.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(303,status);done('masters.php','Deleted: '+good['name']+'.');self.assertEqual([],q('SELECT * FROM masters WHERE creatureid=?',[mid]))
                 # The level 10 master as the training fight reads it.
                 edit,save=f'masters.php?op=edit&id={master}',f'masters.php?op=save&id={master}';fields=form(edit,save)
                 speech=dict(level='10',name="Sensei O'Reilly 雪",weapon='Stick "of" 雪',win='%W wins. 100%% sure.',lose="You beat me, %w`&, with your %x! 雪 <b>y</b>")
-                self.assertEqual(200,post(save,fields,**speech)[0])
+                self.assertEqual(303,post(save,fields,**speech)[0])
                 f['restore']('masters','creatureid',[r for r in saved['masters'] if r['creatureid']!=master]+q('SELECT * FROM masters WHERE creatureid=?',[master]))
                 # A saved creature as the forest search reads it: the only forest creature at the player's level.
-                fields=form('creatures.php?op=add&level=3','creatures.php?op=save')
-                self.assertEqual(200,post('creatures.php?op=save',fields,creaturename="Forest O'Reilly 雪",creatureweapon='Pun "雪"',creaturewin='Beaten 100% flat',
-                                          creaturelose="It's <b>over</b> 雪",creaturelevel='3',forest='1',graveyard='0')[0])
+                fields=form('creatures.php?op=add&level=3','creatures.php?op=save&level=3')
+                self.assertEqual(303,post('creatures.php?op=save&level=3',fields,creaturename="Forest O'Reilly 雪",creatureweapon='Pun "雪"',creaturewin='Beaten 100% flat',
+                                          creaturelose="It's <b>over</b> 雪",creaturelevel='3',lives='forest')[0])
                 forest=q("SELECT * FROM creatures WHERE creaturename=?",["Forest O'Reilly 雪"])[0];q('UPDATE creatures SET forest=0 WHERE creatureid<>?',[forest['creatureid']])
                 with self._ordinary_forest_fixture() as g:
                     g['prepare']('TS',badguy='',level=3,maxhitpoints=30,hitpoints=5000,attack=1000,defense=1000,turns=20,gold=0)

@@ -498,12 +498,14 @@ class PhoneTablesTest(unittest.TestCase):
         links = {'lib/account_list.php': ("$edit = \"user.php?op=edit&userid=$id$module\";", "['act' => [translate_inline('Edit'), $edit], 'more' => [",
                                           "resurrection_staff_button(translate_inline('Ban'), \"user.php?op=setupban&userid=$id\", $name)",
                                           "resurrection_staff_button(translate_inline('Debug Log'), \"user.php?op=debuglog&userid=$id\", $name)"),
-                 # Maintenance task 16: the titles and creatures are staff lists (lib/admin_table.php), whose Edit link and
-                 # Delete button sit in the Actions cell, 44 x 44 on a phone by the staff list's own rule (below).
+                 # Maintenance task 16: the titles are a staff list (lib/admin_table.php), whose Edit link and Delete button sit in the
+                 # Actions cell, 44 x 44 on a phone by the staff list's own rule (below); the creatures are rows since maintenance task 80, whose
+                 # words, "Copy" and "Delete" are targets by staff.css's rules above.
                  'titleedit.php': ("resurrection_admin_actions($actions) . resurrection_admin_link($edit, \"titleedit.php?op=edit&id=$id\")",
                                    ". resurrection_admin_post($del, \"titleedit.php?op=delete&id=$id\""),
-                 'creatures.php': ("resurrection_admin_actions($actions) . resurrection_admin_link($edit, \"creatures.php?op=edit&creatureid=$cid\")",
-                                   ". resurrection_admin_post($del, \"creatures.php?op=del&creatureid=$cid&level=$clevel\"")}
+                 'lib/creature_pages.php': ("'name' => $name, 'href' => $edit, 'in' => true,", "'act' => [(string)translate_inline('Edit'), $edit], 'more' => [",
+                                            "resurrection_staff_button((string)translate_inline('Copy'), resurrection_creature_address($list, ['op' => 'add', 'from' => $id]), $name)",
+                                            "resurrection_staff_press((string)translate_inline('Delete'), resurrection_creature_address($list, ['op' => 'del', 'creatureid' => $id])")}
         for path, needles in links.items():
             source = (ROOT / path).read_text()
             for needle in needles:

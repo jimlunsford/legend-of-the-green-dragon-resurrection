@@ -3,7 +3,7 @@
 Direction B's sixth step (docs/history/maintenance/MAINT8A-20261201.md, sections 3 and 5): every World list is a staff list (lib/admin_table.php)
 with header cells, a caption and one Actions column of named buttons, each page titled as its navigation entry; the
 creature levels and the weapon and armor editors' dragon kills are one filter on the page, at the addresses they always
-had; the Masters and Taunts help names each code by what lib/substitute.php gives; the mount and companion editors offer
+had (Creatures, Masters, Weapons and Armor are the staff's rows and their filter a choice since maintenance task 80, test_world_editors_http.py); the Masters and Taunts help names each code by what lib/substitute.php gives; the mount and companion editors offer
 only places this game has, show a stored place it lacks as available nowhere, ask yes or no as a choice, and the mount
 list names each mount's owners; the drink editor says "Hard alcohol" and asks before a delete; Nasty words keeps its
 lists closed with their counts and finds a word without script. Then task 15's follow-ups (4a to 4j): a quick ban with
@@ -283,8 +283,12 @@ class WorldAdminHttpTests(unittest.TestCase):
                     self.assertIn("class='rz-admin-table", t['attrs'], t.group(0)[:200])
                     self.assertRegex(t['inner'], r"\A<caption>[^<]+</caption><thead><tr class='trhead'>(?:<th scope='col'>.*?</th>)+</tr></thead>")
                     lists += 1
-                # Nasty words holds its two word lists, not a table (TESTS 8).
-                self.assertGreaterEqual(lists, 0 if entry == 'Nasty words' else 1)
+                # Creatures, Masters, Weapons and Armor are the staff's rows since maintenance task 80, each the way in to its page, its other presses
+                # named buttons under "More"; Nasty words holds its two word lists, not a table (TESTS 8).
+                rows = part.count("<li class='rz-srow rz-srow-in'>")
+                self.assertEqual(entry in ('Creatures', 'Masters', 'Weapons', 'Armor'), rows > 0)
+                self.assertEqual(rows, len(re.findall(r"<div class='rz-srow-acts'><a class=\"button\" href=\"[^\"]*\" aria-label=\"Edit: [^\"]*\">Edit</a><details class='rz-smore'>", part)))
+                self.assertGreaterEqual(lists, 0 if entry == 'Nasty words' or rows else 1)
                 for found in tables(page):
                     heads = [label for label, _ in found['heads']]
                     if 'Actions' in heads:
@@ -308,46 +312,54 @@ class WorldAdminHttpTests(unittest.TestCase):
     def chips(self, page):
         return [(html.unescape(href), html.unescape(name)) for href, name in shell.CHIP.findall(page)]
 
+    def choice(self, page):
+        """The levels or the sets of a list's find: [(value, words, chosen)]."""
+        inner = re.search(r'<select name="level" id="rz-find-level">(.*?)</select>', page, re.S)[1]
+        return [(html.unescape(value), html.unescape(words), bool(chosen)) for value, chosen, words in re.findall(r'<option value="([^"]*)"( selected)?>([^<]*)</option>', inner)]
+
+    def choose(self, browser, page, find, level, address):
+        """A level or a set chosen and pressed: a 303 to its address, and the list there."""
+        hops = self.follow(browser, find, {**dict(self.form(page, lambda action: action == find)[1]), 'level': level})
+        self.assertEqual([(find, 303), (address, 200)], [hop[:2] for hop in hops])
+        return hops[-1][3]
+
     def test_the_creature_level_filter_counts_and_filters_and_keeps_its_addresses(self):
-        """TESTS 2: Creatures has one level filter on the page, each level a chip at 1.1.2's address (creatures.php?level=N)
-        that names its count; the chosen level is marked, and pressing a chip lists exactly that level's creatures. The
-        Levels links are gone from This page."""
+        """TESTS 2: Creatures has one level filter on the page, a choice in its find since maintenance task 80 (chips until then), each level with its
+        count, at 1.1.2's address (creatures.php?level=N); the chosen level is marked, and pressing "Find" lists exactly that level's creatures.
+        The page has no links of its own."""
         counts = {int(r['level']): int(r['n']) for r in self.query('SELECT creaturelevel AS level, COUNT(*) AS n FROM creatures GROUP BY creaturelevel')}
         browser, page = self.staff_page(['creatures.php'])
-        self.assertEqual([(f'creatures.php?level={level}', f'{level} ({n})') for level, n in sorted(counts.items())], self.chips(page))
-        self.assertIn("aria-current='true'>1 (", page)
-        self.assertFalse([n for n in shell.page_links(page) if 'level=' in n['address'] and n['label'].startswith('Level')])
+        self.assertEqual([('all', f'Every level, with {sum(counts.values())}', False)] + [(str(level), f'{level}, with {n}', level == 1) for level, n in sorted(counts.items())], self.choice(page))
+        self.assertEqual([], self.chips(page))
+        self.assertFalse(shell.page_links(page))
         for level in (1, 5, max(counts)):
-            path, status, page = self.press(browser, page, f'creatures.php?level={level}')
-            self.assertEqual(200, status)
-            self.assertIn(f"href=\"creatures.php?level={level}\" aria-current='true'>", page)
-            found = one_table(self, page)
-            self.assertEqual(f'Creatures of level {level}, by name', found['caption'])
+            page = self.choose(browser, page, 'creatures.php?op=search', str(level), f'creatures.php?level={level}')
+            self.assertEqual([str(level)], [value for value, _, chosen in self.choice(page) if chosen])
             expected = sorted(int(r['creatureid']) for r in self.query('SELECT creatureid FROM creatures WHERE creaturelevel=?', [level]))
-            self.assertEqual(expected, sorted(int(cell_text(row['ID'])) for row in found['rows']))
-            self.assertEqual({str(level)}, {cell_text(row['Level']) for row in found['rows']})
+            found = re.findall(r"<a class='rz-srow-text' href=\"creatures\.php\?op=edit&amp;creatureid=([0-9]+)\"><b>[^<]*</b><small>Level ([0-9]+)[,.]", page)
+            self.assertEqual(expected, sorted(int(ident) for ident, _ in found))
+            self.assertEqual({str(level)}, {of for _, of in found})
 
     def test_the_weapon_and_armor_filters_by_dragon_kills_keep_their_addresses(self):
         """TESTS 2: the weapon and armor editors each have one dragon kill filter on the page in place of 1.1.2's "Weapons
-        for N DKs" and "Armor for N DKs" links, each chip at the old address (?level=N) naming its count, from 0 to one past
-        the highest; pressing one lists exactly that level's rows."""
+        for N DKs" and "Armor for N DKs" links, a choice since maintenance task 80 (chips until then), each set at the old address (?level=N) with
+        its count, from none to one past the highest; pressing "Show" lists exactly that set's rows."""
         for script, table, unit in (('weaponeditor.php', 'weapons', 'Weapons'), ('armoreditor.php', 'armor', 'Armor')):
             with self.subTest(editor=script):
                 counts = {int(r['level']): int(r['n']) for r in self.query(f'SELECT level, COUNT(*) AS n FROM {table} GROUP BY level')}
+                words = lambda n: 'No dragon kills' if n == 0 else '1 dragon kill' if n == 1 else f'{n} dragon kills'
                 browser, page = self.staff_page([script])
-                self.assertEqual([(f'{script}?level={level}', f'{level} ({counts.get(level, 0)})') for level in range(max(counts) + 2)], self.chips(page))
-                self.assertFalse([n for n in shell.page_links(page) if re.match(unit + r' for [0-9]+ DK', n['label'])])
+                self.assertEqual([(str(level), f"{words(level)} ({counts.get(level, 'none')})", level == 0) for level in range(max(counts) + 2)], self.choice(page))
+                self.assertEqual([], self.chips(page))
+                self.assertFalse(shell.page_links(page))
                 for level in (0, 3, max(counts) + 1):
-                    path, status, page = self.press(browser, page, f'{script}?level={level}')
-                    self.assertEqual(200, status)
-                    self.assertIn(f"href=\"{script}?level={level}\" aria-current='true'>", page)
-                    found = one_table(self, page)
-                    self.assertEqual(['Name', 'Cost', 'Damage' if table == 'weapons' else 'Defense', 'Dragon kills', 'Actions'], [h for h, _ in found['heads']])
-                    names = [r['weaponname' if table == 'weapons' else 'armorname'] for r in
-                             self.query(f"SELECT {'weaponname' if table == 'weapons' else 'armorname'} FROM {table} WHERE level=?", [level])]
-                    self.assertEqual(sorted(names), sorted(cell_text(row['Name']) for row in found['rows']))
-                    if not names:
-                        self.assertIn('None for these dragon kills.', text(content(page)))
+                    page = self.choose(browser, page, script, str(level), f'{script}?level={level}')
+                    self.assertEqual([str(level)], [value for value, _, chosen in self.choice(page) if chosen])
+                    stat, name = ('damage', 'weaponname') if table == 'weapons' else ('defense', 'armorname')
+                    stored = [(r[name], f"{r[stat]} {stat}, {int(r['value']):,} gold") for r in self.query(f"SELECT {name},{stat},value FROM {table} WHERE level=?", [level])]
+                    self.assertEqual(sorted(stored), sorted((html.unescape(n), html.unescape(line)) for n, line in re.findall(r"<a class='rz-srow-text' href=\"[^\"]*\"><b>([^<]*)</b><small>([^<]*)</small></a>", page)))
+                    if not stored:
+                        self.assertIn(f'There is nothing here yet. Players with {level} dragon kills or more are sold what those with {level - 1} dragon kills are, until there is.', text(content(page)))
 
     # TESTS 3: the substitution help ---------------------------------------------------------------------------------
 

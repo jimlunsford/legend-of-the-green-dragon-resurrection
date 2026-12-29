@@ -734,7 +734,8 @@ See [ban message and player ID cookie](history/phase-3/BAN-MESSAGE-AND-ID-COOKIE
 38942722221, Baseline integrity 38942722236).
 
 2026-10-16 content editors part 1 (`weaponeditor.php`, `armoreditor.php`, `taunt.php`,
-`titleedit.php`; shared helpers in `lib/content_editor.php`): candidate pending CI.
+`titleedit.php`; shared helpers in `lib/content_editor.php`): candidate pending CI. Since maintenance task 80 a weapon's and a piece of
+armor's forms are `lib/equipment_pages.php`'s and `lib/editor_pages.php`'s, and a refusal keeps what was typed (`MAINT80-20261229.md`).
 
 - Every write (save, delete, the title rebuild) is a POST with CSRF and a one-use intent
   bound to the row, or the title table, as shown. GET on a write op is 405; the lists'
@@ -770,10 +771,13 @@ progress, Baseline integrity 38958259926 success) and stays a candidate.
 - The creature save writes only the form's declared fields. 1.1.2 pasted every POST key
   starting `creature` into the SQL as a column, which let any `SU_EDIT_CREATURES` user set
   `creatureaiscript` (evaluated as PHP in 1.1.2). The A.I. field stays limited to
-  `SU_MEGAUSER` or `SU_RAW_SQL` and accepts only the supported bundled behaviour.
+  `SU_MEGAUSER` or `SU_RAW_SQL` and accepts only the supported bundled behaviour. Since maintenance task 80 it is a choice of two, "The usual
+  way" and "It steals gold", which no other staff can send, and a creature that steals can't be put in the graveyard, whose fight refused it
+  (`MAINT80-20261229.md`).
 - Creature stats come from `creature_stats()` exactly as before (levels 1-17); level 18
   keeps the stored stats, as in 1.1.2. Master formulas (`level*11`, 12 at level 1;
-  `level*2`) are unchanged and an edit keeps the stats.
+  `level*2`) are unchanged and an edit keeps the stats. Since maintenance task 80 a save writes a creature's or a master's numbers when it is
+  new or its level changed, and no other save does (`MAINT80-20261229.md`).
 - The creature object preference editor is the shared typed editor: installed module,
   declared `prefs-creatures`, typed values.
 - All SQL bound; no SQL or driver text printed; output escaped.

@@ -62,6 +62,10 @@ parameters:
         - lib/petition_pages.php
         - lib/points_page.php
         - lib/content_editor.php
+        - lib/editor_pages.php
+        - lib/creature_pages.php
+        - lib/master_pages.php
+        - lib/equipment_pages.php
         - lib/mount_companion_editor.php
         - lib/module_manager.php
         - lib/charcleanup.php
@@ -172,6 +176,7 @@ parameters:
         - lib/showform.php
         - lib/configuration_descriptors.php
         - lib/dhms.php
+        - lib/creatures.php
         - lib/game_settings.php
         - user.php
         - lib/stored_state_repair.php

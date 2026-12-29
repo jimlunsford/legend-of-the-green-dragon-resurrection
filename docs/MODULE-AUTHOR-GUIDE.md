@@ -904,6 +904,8 @@ hook that fires (above):
   ```
 - The `petitions-descriptions` hook: under the Petitions list's lines on what each status is for.
 - The `mountfeatures` hook: the mount editor's form, to add a module's own fields.
+- The `creatureportrait` hook (section 2): Creatures and Masters, since maintenance task 80, for each that has no portrait of its own, with
+  its stored row as `creature`.
 - The `stablelocs` hook and the `camplocs` hook: the mount and companion editors' places (section 2).
 - The `donation` hook and the `donation_adjustments` hook: when staff add contributor points.
 

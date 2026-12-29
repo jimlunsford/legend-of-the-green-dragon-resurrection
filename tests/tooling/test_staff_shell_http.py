@@ -129,15 +129,17 @@ FOLDED = {('superuser.php', 'Return to the Grotto'): 'home', ('village.php', 'Re
 # Each must be there; the page's other links are compared with the record's as before.
 ADMITTED = re.compile(r'[?&]module=(?:haberdasher|cities|gallery|criersboard|lodgebook)(?:&|\Z)')
 # Links whose number and labels follow the database's rows (other tests' rows too): the gamelog's pages and categories,
-# the creature levels' counts, the petition list's pages, Dag's bounty lists.
-DATA = re.compile(r'\A(?:gamelog\.php\?(?:cat|start)=|creatures\.php\?level=|viewpetition\.php\?page=|'
+# the petition list's pages, Dag's bounty lists.
+DATA = re.compile(r'\A(?:gamelog\.php\?(?:cat|start)=|viewpetition\.php\?page=|'
                   r'runmodule\.php\?module=dag&manage=true&op=viewbounties)')
 # Pages the record reached at an address no link offers any more, reached at the address that shows them now (the old address
 # still opens the same page): the Game Log's first page (maintenance task 17); Numbers' totals and who brings players, both on
 # the page itself, and Referring Sites in its own order (task 74).
 MOVED = {'stats.php?op=stats': 'stats.php', 'stats.php?op=referers': 'stats.php', 'gamelog.php?start=0': 'gamelog.php', 'referers.php?sort=': 'referers.php',
          # The record's first page, which its Refresh had with start=0 (task 75).
-         'user.php?op=debuglog&userid={player}&start=0&returnpetition={petition}': 'user.php?op=debuglog&userid={player}&returnpetition={petition}'}
+         'user.php?op=debuglog&userid={player}&start=0&returnpetition={petition}': 'user.php?op=debuglog&userid={player}&returnpetition={petition}',
+         # A new creature's page, which its own "Creature properties" had without a number (task 80); the old address still opens it.
+         'creatures.php?op=edit&creatureid=': 'creatures.php?op=add&level=1'}
 # Links that left This page on the records' pages (maintenance task 74; none of them has any left), each with what does its work
 # now: an entry of the staff's menu, which opens the page anew; a link of the page's own, and what it says; an order of
 # Referring Sites' choice; or a part of the page itself, by its heading.
@@ -225,11 +227,23 @@ MODULE_LINKS = {
 CASE_LINKS[PETITION + '&viewpageinfo=1'] = CASE_LINKS[PETITION]
 CASE_LINKS['user.php?op=removeban&duration=1+week'] = CASE_LINKS['user.php?op=removeban']
 CHIP = re.compile(r"<a class='rz-filter-chip' href=\"([^\"]*)\"[^>]*>([^<]*)</a>")
-# Links maintenance task 16 moved from This page into the page as its filter (Jim's brief: the weapon and armor editors'
-# "Weapons for N DKs" and "Armor for N DKs" links): each is a chip of the filter at the same address, named by its number
-# of dragon kills and how many the list holds there. (The creature levels' links, under DATA, became their filter the
-# same way.) The editors' Home links at the same address stay in This page.
-DK_FILTERED = re.compile(r'\A(?:Weapons|Armor) for ([0-9]+) DKs?\Z')
+# The links that left This page on Creatures, Masters, Weapons and Armor (maintenance task 80; none of them has any left; the levels' and the
+# dragon kills' links were chips of the page's filter from task 16 until then), each with what does its work now: the gold button beside
+# the list's title; a level or a set of the list's choice, by its value and its words there (a level's how many it has, which follow the
+# rows, left out); an entry of the staff's menu; the way out of a new thing's page; or that page itself.
+EDITOR_PAGES = re.compile(r'\A(?:creatures|masters|weaponeditor|armoreditor)\.php(?:\Z|\?)')
+SETS = {n: 'No dragon kills' if n == 0 else '1 dragon kill' if n == 1 else f'{n} dragon kills' for n in range(14)}
+EDITOR_LINKS = {}
+for _list in ('creatures.php', 'creatures.php?level=1'):
+    EDITOR_LINKS[_list] = {'creatures.php?op=add&level=1': ('act', 'Add One'), **{f'creatures.php?level={n}': ('choice', str(n), str(n)) for n in range(1, 19)}}
+for _new in ('creatures.php?op=add&level=1', 'creatures.php?op=edit&creatureid='):
+    EDITOR_LINKS[_new] = {'creatures.php?level=1': ('way',), 'creatures.php?op=edit&creatureid=': ('itself',), 'creatures.php?op=add&level=1': ('itself',)}
+EDITOR_LINKS['masters.php'] = {'masters.php': ('entry',), 'masters.php?op=edit&id=0': ('act', 'Add One')}
+EDITOR_LINKS['masters.php?op=edit&id=0'] = {'masters.php': ('way',)}
+for _editor in ('weaponeditor.php', 'armoreditor.php'):
+    for _list in (_editor, _editor + '?level=0'):
+        EDITOR_LINKS[_list] = {f'{_editor}?op=add&level=0': ('act', 'Add One'), **{f'{_editor}?level={n}': ('choice', str(n), words) for n, words in SETS.items()}}
+    EDITOR_LINKS[f'{_editor}?op=add&level=0'] = {f'{_editor}?level=0': ('way',), f'{_editor}?op=add&level=0': ('itself',)}
 # Links renamed in place, at the same address and with the same key: maintenance task 17 (Jim's brief: the title editor's
 # "Reset Users Titles" in plain words; it asks first).
 RENAMED = {('titleedit.php?op=reset', 'Reset Users Titles'): 'Give players the titles of their dragon kills'}
@@ -625,6 +639,14 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertEqual(step, normal(hops[-1][0], self.ids))
                 body = hops[-1][3]
                 continue
+            if re.match(r'(?:creatures|weaponeditor|armoreditor)\.php\?level=', step):
+                # A level of the creatures' or a set of the weapons' or armor's, since maintenance task 80 chosen in the list's find, the same way.
+                find = 'creatures.php?op=search' if step.startswith('creatures.php') else step.partition('?')[0]
+                hops = self.follow(browser, find, {**self.form(body, find), 'level': step.rpartition('=')[2]})
+                self.assertEqual([303, 200], [hop[1] for hop in hops], step)
+                self.assertEqual(step, normal(hops[-1][0], self.ids))
+                body = hops[-1][3]
+                continue
             if step.startswith('modules.php?cat='):
                 # A kind of module, since maintenance task 78b chosen under "Show", the same way.
                 hops = self.follow(browser, 'modules.php', {**self.form(body, 'modules.php'), 'list': step})
@@ -668,7 +690,10 @@ class StaffShellHttpTests(unittest.TestCase):
                 PETITION: ('viewpetition.php', 'Petitions'), PETITION + '&viewpageinfo=1': ('viewpetition.php', 'Petitions'), FROM_PETITION: (PETITION, f'Petition {self.petition}'),
                 'user.php?op=setupban': ('user.php?op=removeban', 'Bans'), BANNED: ('user.php?op=edit&userid={player}', 'Their Account'),
                 # A module's settings lead to Modules (maintenance task 78b).
-                FIVE_SIXES: ('modules.php', 'Modules')}
+                FIVE_SIXES: ('modules.php', 'Modules'),
+                # A new thing's page leads to the list it was opened from (maintenance task 80).
+                'creatures.php?op=add&level=1': ('creatures.php?level=1', 'Creatures'), 'creatures.php?op=edit&creatureid=': ('creatures.php?level=1', 'Creatures'), 'masters.php?op=edit&id=0': ('masters.php', 'Masters'),
+                'weaponeditor.php?op=add&level=0': ('weaponeditor.php?level=0', 'Weapons'), 'armoreditor.php?op=add&level=0': ('armoreditor.php?level=0', 'Armor')}
 
     def settings_rows(self, body):
         """[(address, name), ...] of the ways in to the modules' settings on Settings."""
@@ -679,7 +704,9 @@ class StaffShellHttpTests(unittest.TestCase):
         record = 'user.php?op=debuglog&userid={player}%s&returnpetition={petition}'
         name = self.query('SELECT name FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['name']
         return {ACCOUNT: name, record % '': name + "'s Record", record % '&start=0': name + "'s Record", PETITION: name + ' Asks', PETITION + '&viewpageinfo=1': name + ' Asks',
-                'user.php?op=setupban': 'Add a Ban', BANNED: 'Ban ' + name, FIVE_SIXES: 'Five Sixes Dice Game'}
+                'user.php?op=setupban': 'Add a Ban', BANNED: 'Ban ' + name, FIVE_SIXES: 'Five Sixes Dice Game',
+                'creatures.php?op=add&level=1': 'A New Creature', 'creatures.php?op=edit&creatureid=': 'A New Creature', 'masters.php?op=edit&id=0': 'A New Master',
+                'weaponeditor.php?op=add&level=0': 'A New Weapon', 'armoreditor.php?op=add&level=0': 'A New Piece of Armor'}
 
     def way_out(self, body):
         return [(normal(href, self.ids), html.unescape(label)) for href, label in WAYOUT.findall(body)]
@@ -877,15 +904,14 @@ class StaffShellHttpTests(unittest.TestCase):
 
     def test_every_link_a_staff_page_offered_at_b2780d0_stays_on_it(self):
         """TESTS 5: on every page of the record, for an administrator and a moderator, every link b2780d0 offered is there at
-        the same address: the page's own in its This page section (the weapon and armor editors' dragon kill links in their filter since
-        maintenance task 16; the
+        the same address: the page's own in its This page section (the
         records' pages have what does each one's work since task 74, REPLACED, Accounts' pages since task 75, ACCOUNT_LINKS, and
         moderation's and Bios since task 76, MODERATION_LINKS, the petitions', the bans' and Contributor Points since task 77, CASE_LINKS, and
         Settings since task 78: its two other pages are entries, and each module's settings a row in "The Modules' Settings"; Modules, Web
-        Maintenance, Account Mail and a module's settings since task 78b, MODULE_LINKS),
+        Maintenance, Account Mail and a module's settings since task 78b, MODULE_LINKS, and Creatures, Masters, Weapons and Armor since
+        task 80, EDITOR_LINKS),
         Return to the Grotto and Return to the Mundane as Staff home and Back to the game, the Grotto's as the shell's
-        entries. Each keeps its hotkey wherever the page's links are those of the record (the same rows behind them, less
-        the links moved into its filter); Return to the Grotto's G goes to Staff home where no entry uses it."""
+        entries. Each keeps its hotkey wherever the page's links are those of the record (the same rows behind them); Return to the Grotto's G goes to Staff home where no entry uses it."""
         for login, role in ((ADMIN, 'admin'), (MODERATOR, 'moderator')):
             browser, village, home = self.staff_home(login)
             pages = self.fixture(role)
@@ -909,18 +935,18 @@ class StaffShellHttpTests(unittest.TestCase):
                 if address == 'modules.php':
                     # A row there has its version after its name.
                     module_rows = [(normal(href, self.ids), text(name).strip().rpartition(' ')[0]) for href, name in re.findall(r"<a class='rz-srow-text' href=\"([^\"]*)\"><b>([^<]*)</b>", body)]
-                # Links moved into the page's filter (below) are compared as its chips, not as This page's.
                 accounts = ACCOUNT_PAGES.match(address) is not None
                 moderation = MODERATION_PAGES.match(address) is not None
                 cases = CASE_PAGES.match(address) is not None
                 settings = address == 'configuration.php'
                 modules = MODULE_PAGES.match(address) is not None
-                mine = [] if accounts or moderation or cases or settings or modules else [[n[0], n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
-                        if (n[0], n[2]) not in FOLDED and n[0] not in REPLACED and not DK_FILTERED.match(n[2]) and address != 'superuser.php']
+                editors = EDITOR_PAGES.match(address) is not None
+                mine = [] if accounts or moderation or cases or settings or modules or editors else [[n[0], n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
+                        if (n[0], n[2]) not in FOLDED and n[0] not in REPLACED and address != 'superuser.php']
                 same = [[n['address'], n['key'].lower(), n['label']] for n in own] == mine
-                # A page of Accounts, of moderation's, Bios, the petitions', the bans', Contributor Points or the modules' has no link of its own to compare a key of.
-                having += not accounts and not moderation and not cases and not settings and not modules
-                compared += same and not accounts and not moderation and not cases and not settings and not modules
+                # A page of Accounts, of moderation's, Bios, the petitions', the bans', Contributor Points, the modules' or the four editors' has no link of its own to compare a key of.
+                having += not accounts and not moderation and not cases and not settings and not modules and not editors
+                compared += same and not accounts and not moderation and not cases and not settings and not modules and not editors
                 with self.subTest(role=role, page=address):
                     for link, key, label in page['navs']:
                         if address == 'superuser.php' or (link, label) in FOLDED:
@@ -978,6 +1004,23 @@ class StaffShellHttpTests(unittest.TestCase):
                             else:
                                 self.assertIn(what[0], entries, label)
                             continue
+                        if editors:
+                            self.assertEqual([], own, address)
+                            does, *what = EDITOR_LINKS[address][link]
+                            if does == 'act':
+                                self.assertIn('<a class="button rz-button-primary rz-titleact" href="' + html.escape(link) + '">' + what[0] + '</a>', body, label)
+                            elif does == 'choice':
+                                choice = re.search(r'<select name="level" id="rz-find-level">(.*?)</select>', body, re.S)[1]
+                                self.assertIn(tuple(what), [(value, re.sub(r', with [0-9]+\Z| \((?:[0-9]+|none)\)\Z', '', words)) for value, words in re.findall(r'<option value="([^"]*)"(?: selected)?>([^<]*)</option>', choice)], label)
+                            elif does == 'entry':
+                                self.assertIn(link, entries, label)
+                            elif does == 'way':
+                                self.assertEqual([self.ways()[address]], self.way_out(body), label)
+                                self.assertEqual(link, self.ways()[address][0], label)
+                            else:
+                                # A new thing's page, whose old "Add another" opened it again.
+                                self.assertEqual(('itself', self.titles()[address]), (does, title(body)), label)
+                            continue
                         if cases:
                             self.assertEqual([], own, address)
                             does, *what = CASE_LINKS[address][link]
@@ -1013,11 +1056,7 @@ class StaffShellHttpTests(unittest.TestCase):
                             continue
                         if DATA.match(link):
                             continue
-                        if DK_FILTERED.match(label):
-                            chips = [(html.unescape(href), html.unescape(name).split(' ')[0]) for href, name in CHIP.findall(body)]
-                            self.assertIn((link, DK_FILTERED.match(label).group(1)), chips, f'{label} ({link}) is not in the page\'s filter')
-                            continue
-                        # Two links can share an address (Weapon Editor Home and Weapons for 0 DKs): the one with the label.
+                        # Two links can share an address: the one with the label.
                         label = RENAMED.get((link, label), label)
                         found = [n for n in own if n['address'] == link and n['label'] == label] or [n for n in own if n['address'] == link]
                         self.assertTrue(found, f'{label} ({link}) is not in This page')

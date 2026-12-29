@@ -189,7 +189,7 @@ function resurrection_user_editor_superuser(int $requested, int $old, int $edito
  */
 function resurrection_user_editor_flag_groups(): array {
     return [
-        'Every flag' => [SU_MEGAUSER => 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice and fight scripts'],
+        'Every flag' => [SU_MEGAUSER => 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice; sets how a creature fights'],
         'Players' => [
             SU_EDIT_USERS => 'Accounts and bans and titles; the ban from moderation; the bounty and drink editors',
             SU_EDIT_PETITIONS => 'Petitions',
@@ -202,7 +202,7 @@ function resurrection_user_editor_flag_groups(): array {
         ],
         'World' => [
             SU_EDIT_CREATURES => 'Creatures and masters and taunts',
-            SU_RAW_SQL => 'Creatures\' fight scripts (the A.I. field in the creature editor)',
+            SU_RAW_SQL => 'How a creature fights (its page in Creatures)',
             SU_EDIT_EQUIPMENT => 'Weapons and armor',
             SU_EDIT_MOUNTS => 'Mounts and companions',
         ],

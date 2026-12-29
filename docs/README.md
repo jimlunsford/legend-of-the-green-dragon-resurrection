@@ -691,6 +691,10 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   what the parts are, each screen of the setup page with its cases, each page of a game that is down before and after, a character that
   can't be opened, an error nobody caught, how the setup page's rules are known to hold, the pages' heights and bytes before and after,
   and the tests (2026-12-29).
+- [MAINT80-20261229.md](history/maintenance/MAINT80-20261229.md): maintenance task 80, the editors for creatures, masters, weapons and
+  armor: what the parts gained and how the next editors use them, where each link and button of the old pages is now, what each press
+  answers in each case, how a save is known to write only what it should and what players meet to be the same, each address that is new or
+  answers differently, the pages' heights and bytes before and after, and the tests (2026-12-29).
 - [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
   before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
   differently, the hops of signing in and out, and the tests (2026-12-28).

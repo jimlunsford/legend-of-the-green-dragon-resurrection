@@ -458,15 +458,18 @@ final class PopupAdminRenderTest extends TestCase
         self::assertSame(10, $configuration->querySelectorAll('script[src^="assets/ui/showform.js?v="]')->length);
 
         $creatures = $this->document($this->page('creatures.php'));
-        // Maintenance task 16: the creatures and titles are staff lists (lib/admin_table.php). The Edit link and the
-        // Delete button beside it sit in the row's Actions cell, where the staff list's phone rule makes each one a
-        // 44 x 44 tap target (Phase 6 task 18's fix, N3, kept; test_ui_forms checks the rule), and the Delete asks first:
-        // since maintenance task 20 on a page from the server, not in the browser.
-        $table = $creatures->querySelector('.rz-content table.rz-admin-table');
-        self::assertNotNull($table);
-        self::assertNotNull($table->querySelector('td.rz-row-actions > .rz-actions > a[href^="creatures.php?op=edit&creatureid="]'));
-        self::assertNotNull($table->querySelector('td.rz-row-actions > .rz-actions > form[action^="creatures.php?op=del&creatureid="] > button'));
-        self::assertNull($table->querySelector('[data-rz-confirm]'));
+        // Maintenance task 80: the creatures are the staff's rows, each the way in to its page, with "Edit" beside it and "Copy" and "Delete" under
+        // "More", each a 44 x 44 tap target (Phase 6 task 18's fix, N3, kept; test_ui_forms checks the rules); the Delete asks first, since
+        // maintenance task 20 on a page from the server, not in the browser.
+        $rows = $creatures->querySelector('.rz-content ul.rz-srows');
+        self::assertNotNull($rows);
+        self::assertNull($creatures->querySelector('.rz-content table'));
+        self::assertNotNull($rows->querySelector('li.rz-srow-in > a.rz-srow-text[href^="creatures.php?op=edit&creatureid="]'));
+        self::assertNotNull($rows->querySelector('.rz-srow-acts > a.button[href^="creatures.php?op=edit&creatureid="]'));
+        self::assertNotNull($rows->querySelector('details.rz-smore > div > a.button[href^="creatures.php?op=add&from="]'));
+        self::assertNotNull($rows->querySelector('details.rz-smore > div > form[action^="creatures.php?op=del&creatureid="] > button.rz-button-danger'));
+        self::assertNull($rows->querySelector('[data-rz-confirm]'));
+        // Maintenance task 16: the titles are a staff list (lib/admin_table.php), whose Edit link and Delete button sit in the row's Actions cell.
         $titles = $this->document($this->page('titleedit.php'));
         $table = $titles->querySelector('.rz-content table.rz-admin-table');
         self::assertNotNull($table);
@@ -474,7 +477,12 @@ final class PopupAdminRenderTest extends TestCase
         self::assertNotNull($table->querySelector('td.rz-row-actions > .rz-actions > form[action^="titleedit.php?op=delete&id="] > button'));
         self::assertNull($table->querySelector('[data-rz-confirm]'));
         $edit = $this->document($this->page('creatures.php?op=edit&creatureid={creature}'));
-        self::assertNotNull($edit->querySelector('.rz-content form[action="creatures.php?op=save"] table.rz-showform'));
+        // A box to a line, each named by its label and told by its help, and the browser checks nothing (maintenance task 80; before: showform()'s table).
+        $form = $edit->querySelector('.rz-content form.rz-seditor[action^="creatures.php?op=save&"][novalidate]');
+        self::assertNotNull($form);
+        self::assertSame(['creaturename', 'creatureweapon', 'creaturelevel', 'lives', 'creaturelose', 'creaturewin'],
+            array_map(static fn (\Dom\Element $box): string => (string)$box->getAttribute('name'), iterator_to_array($form->querySelectorAll('.rz-sfield :is(input, select, textarea)'))));
+        foreach ($form->querySelectorAll('.rz-sfield :is(input, select, textarea)') as $box) self::assertNotNull($form->querySelector('label[for="' . $box->getAttribute('id') . '"]'), (string)$box->getAttribute('name'));
 
         $moderate = $this->document($this->page('moderate.php'));
         $comments = [];

@@ -379,15 +379,16 @@ class StaffQuestionsHttpTests(unittest.TestCase):
 
     def test_every_content_editor_delete_asks(self):
         """World's content editors: Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions and the Drink
-        Editor. At 5386b90 each asked in the browser."""
+        Editor. At 5386b90 each asked in the browser. Since maintenance task 80 the first four are titled by the thing's name, and their answer is a
+        303 to the list."""
         editors = [
             ('creatures.php', 'creatures', 'creatureid', {'creaturename': f'Creature {MARKER}', 'creaturelevel': 1},
-             lambda i: f'creatures.php?op=del&creatureid={i}&level=1', 'Delete this creature?'),
-            ('masters.php', 'masters', 'creatureid', {'creaturename': f'Master {MARKER}'}, lambda i: f'masters.php?op=del&id={i}', 'Delete this master?'),
+             lambda i: f'creatures.php?op=del&creatureid={i}&level=1', f'Delete Creature {MARKER}?'),
+            ('masters.php', 'masters', 'creatureid', {'creaturename': f'Master {MARKER}'}, lambda i: f'masters.php?op=del&id={i}', f'Delete Master {MARKER}?'),
             ('weaponeditor.php', 'weapons', 'weaponid', {'weaponname': f'Weapon {MARKER}', 'level': 0},
-             lambda i: f'weaponeditor.php?op=del&id={i}&level=0', 'Delete this weapon?'),
+             lambda i: f'weaponeditor.php?op=del&id={i}&level=0', f'Delete Weapon {MARKER}?'),
             ('armoreditor.php', 'armor', 'armorid', {'armorname': f'Armor {MARKER}', 'level': 0},
-             lambda i: f'armoreditor.php?op=del&id={i}&level=0', 'Delete this piece of armor?'),
+             lambda i: f'armoreditor.php?op=del&id={i}&level=0', f'Delete Armor {MARKER}?'),
             ('titleedit.php', 'titles', 'titleid', {'male': f'Sir {MARKER}', 'female': f'Dame {MARKER}'},
              lambda i: f'titleedit.php?op=delete&id={i}', 'Delete this title?'),
             ('taunt.php', 'taunts', 'tauntid', {'taunt': f'Taunt {MARKER}', 'editor': MEGA}, lambda i: f'taunt.php?op=del&tauntid={i}', 'Delete this taunt?'),

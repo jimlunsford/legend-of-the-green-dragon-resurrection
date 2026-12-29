@@ -5,7 +5,6 @@ require_once __DIR__ . '/equipment_authority.php';
 require_once __DIR__ . '/substitute.php';
 require_once __DIR__ . '/titles.php';
 require_once __DIR__ . '/names.php';
-require_once __DIR__ . '/../src/Game/CreatureAi.php';
 
 /** The editors' unsigned int(11) IDs. */
 const RESURRECTION_CONTENT_MAX_ID = 4294967295;
@@ -23,8 +22,8 @@ const RESURRECTION_TITLE_REBUILD_BATCH = 50;
 const RESURRECTION_CREATURE_TEXT = ['creaturename' => 50, 'creatureweapon' => 50, 'creaturewin' => 120, 'creaturelose' => 120];
 /** The creature editor's level range: 1.1.2's form offers 1-18 (18: graveyard only). */
 const RESURRECTION_CREATURE_MAX_LEVEL = 18;
-/** A new master's health is level * 11 (int(11)), so its level is at most intdiv(2147483647, 11). */
-const RESURRECTION_MASTER_MAX_LEVEL = 195225786;
+/** The levels a master can have: players train up to level 14 (maintenance task 80; until then any level was taken). */
+const RESURRECTION_MASTER_MAX_LEVEL = 14;
 
 /**
  * A form's intent is bound to the operation and the row (or an add form's fixed state) it was shown with.
@@ -89,16 +88,39 @@ function resurrection_content_row(string $table, string $column, int $id, bool $
     return count($rows) === 1 ? $rows[0] : null;
 }
 
-function resurrection_content_failure(Throwable $error, string $page): never {
+/**
+ * The answer to an editor's request that failed: its status by the kind of error, and nothing changed. With $way, [label, address],
+ * it is the small page in the game's frame with that way on (maintenance task 80: creatures, masters, weapons and armor); without
+ * one, plain text, as before.
+ * @param array{0: string, 1: string}|null $way
+ */
+function resurrection_content_failure(Throwable $error, string $page, ?array $way = null): never {
+    if ($way !== null) {
+        [$status, $plain, $said] = match (true) {
+            $error instanceof InvalidArgumentException => [400, 'Invalid request.', ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? 'That form holds something this page does not take. Nothing was changed.'
+                : "That isn't an address this page has. Nothing was changed."],
+            $error instanceof OutOfBoundsException => [404, "Not found. Return to $page.", "That isn't here any more. Nothing was changed."],
+            $error instanceof DomainException => [409, "This changed. Reload $page before acting.", 'Something here changed since you opened the page. Nothing was changed.'],
+            default => [500, "Nothing was changed. Reload $page and try again.", 'Something went wrong. Nothing was changed. The PHP error log says why.'],
+        };
+        if ($status === 500) \Resurrection\Http\FailureLog::record($error);
+        resurrection_refuse_page($status, $plain, 'Not Now', $said, $way);
+    }
     if ($error instanceof InvalidArgumentException) { http_response_code(400); exit('Invalid request.'); }
     if ($error instanceof OutOfBoundsException) { http_response_code(404); exit("Not found. Return to $page."); }
     if ($error instanceof DomainException) { http_response_code(409); exit("This changed. Reload $page before acting."); }
     \Resurrection\Http\FailureLog::record($error); http_response_code(500); exit("Nothing was changed. Reload $page and try again.");
 }
 
-/** 1.1.2 changed rows on GET links. Those operations now act only on their protected POST forms. */
-function resurrection_content_require_form(string $page): void {
-    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { http_response_code(405); exit("Use the form on $page."); }
+/**
+ * 1.1.2 changed rows on GET links. Those operations now act only on their protected POST forms. $way frames the refusal, as
+ * resurrection_content_failure()'s does.
+ * @param array{0: string, 1: string}|null $way
+ */
+function resurrection_content_require_form(string $page, ?array $way = null): void {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') return;
+    if ($way !== null) resurrection_refuse_page(405, "Use the form on $page.", 'Not Now', 'Use the buttons on the page. Nothing was changed.', $way);
+    http_response_code(405); exit("Use the form on $page.");
 }
 
 /** The opening tag of a protected form, with its intent; the action is allowed as a navigation target. */
@@ -113,7 +135,7 @@ function resurrection_content_form(string $url, string $scope, string $context, 
  * possessive). 1.1.2's help named %s and %o the wrong way round; the codes, and every stored taunt and speech, stay as
  * they are. $other names who %W and %X are: the monster, or the master.
  */
-function resurrection_substitution_help(string $intro, string $other): void {
+function resurrection_substitution_codes(string $intro, string $other): string {
     $codes = [
         '%w' => translate_inline("the player's name (also written {goodguy})"),
         '%x' => translate_inline("the player's weapon (also written {weapon})"),
@@ -127,21 +149,28 @@ function resurrection_substitution_help(string $intro, string $other): void {
     $text = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $out = "<div class='rz-codes'><p>" . $text($intro) . "</p><dl>";
     foreach ($codes as $code => $meaning) $out .= "<dt><code>" . $text($code) . "</code></dt><dd>" . $text($meaning) . "</dd>";
-    rawoutput($out . "</dl></div>");
+    return $out . "</dl></div>";
+}
+
+/** Prints them where they stand (Taunts). */
+function resurrection_substitution_help(string $intro, string $other): void {
+    rawoutput(resurrection_substitution_codes($intro, $other));
 }
 
 /**
- * Delete one row through its protected form: the row (its ID in the URL's $key) must still be the one the form showed.
+ * Delete one row through its protected form: the row (its ID in the URL's $key) must still be the one the form showed. With $way,
+ * [label, address], every refusal is the small page with that way on, as resurrection_content_failure()'s is.
+ * @param array{0: string, 1: string}|null $way
  */
-function resurrection_content_delete(string $table, string $column, string $key, string $scope, string $page, callable $ask): void {
-    resurrection_content_require_form($page);
+function resurrection_content_delete(string $table, string $column, string $key, string $scope, string $page, callable $ask, ?array $way = null): void {
+    resurrection_content_require_form($page, $way);
     try {
         resurrection_content_fields(['confirmed']);
         $id = resurrection_content_id($_GET, $key);
         $row = resurrection_content_row($table, $column, $id);
         if ($row === null) throw new OutOfBoundsException('Row not found.');
-    } catch (Throwable $error) { resurrection_content_failure($error, $page); }
-    resurrection_consume_action($scope . '-del-' . $id, resurrection_content_context('del', $row));
+    } catch (Throwable $error) { resurrection_content_failure($error, $page, $way); }
+    resurrection_content_spend($scope . '-del-' . $id, resurrection_content_context('del', $row), $way);
     // Maintenance task 20: a delete asks on a page from the server first (resurrection_staff_question(), through the
     // page's $ask, given the row and the intent to issue again); only the answer goes on.
     $ask($row, [$scope . '-del-' . $id, resurrection_content_context('del', $row)]);
@@ -151,40 +180,89 @@ function resurrection_content_delete(string $table, string $column, string $key,
             if ($locked === null || resurrection_content_context('del', $locked) !== resurrection_content_context('del', $row)) throw new DomainException('Row changed.');
             db_query('DELETE FROM ' . db_prefix($table) . ' WHERE ' . db_identifier($column) . '=?', true, [$id]);
         });
-    } catch (Throwable $error) { resurrection_content_failure($error, $page); }
+    } catch (Throwable $error) { resurrection_content_failure($error, $page, $way); }
 }
 
 /**
- * The weapon or armor editor's save. 1.1.2's form: the hidden ID (0 adds), the name and the 1-15 damage or defense;
- * the price comes from the editor's fixed table, indexed by that value. An add uses the page's level.
- * @param array<string, string> $shop
- * @param array<int, int> $values
+ * Spend a form's one-use token, as resurrection_consume_action() does, with the way back to the editor it was for when one is given.
+ * @param array{0: string, 1: string}|null $way
  */
-function resurrection_equipment_editor_save(array $shop, int $level, array $values): void {
-    $page = 'the ' . $shop['kind'] . ' editor';
-    resurrection_content_require_form($page);
-    try {
-        resurrection_content_fields([$shop['id'], $shop['name'], $shop['stat']]);
-        $id = resurrection_content_id($_POST, $shop['id'], true);
-        $name = resurrection_content_text($shop['name'], RESURRECTION_EQUIPMENT_NAME_LENGTH);
-        $stat = resurrection_content_integer($shop['stat'], 1, 15);
-        if (!isset($values[$stat])) throw new InvalidArgumentException('No price for that value.');
-        $row = $id > 0 ? resurrection_content_row($shop['table'], $shop['id'], $id) : null;
-        if ($id > 0 && $row === null) throw new OutOfBoundsException('Item not found.');
-    } catch (Throwable $error) { resurrection_content_failure($error, $page); }
-    resurrection_consume_action($shop['kind'] . '-edit-' . $id, $row === null ? resurrection_content_context('add', [$level]) : resurrection_content_context('edit', $row));
-    try {
-        resurrection_player_mutation(function () use ($shop, $id, $row, $name, $stat, $values, $level) {
-            $table = db_prefix($shop['table']);
-            if ($row === null) {
-                db_query("INSERT INTO $table (level," . $shop['stat'] . ',' . $shop['name'] . ',value) VALUES (?,?,?,?)', true, [$level, $stat, $name, $values[$stat]]);
-                return;
-            }
-            $locked = resurrection_content_row($shop['table'], $shop['id'], $id, true);
-            if ($locked === null || resurrection_content_context('edit', $locked) !== resurrection_content_context('edit', $row)) throw new DomainException('Item changed.');
-            db_query("UPDATE $table SET " . $shop['name'] . '=?,' . $shop['stat'] . '=?,value=? WHERE ' . $shop['id'] . '=?', true, [$name, $stat, $values[$stat], $id]);
-        });
-    } catch (Throwable $error) { resurrection_content_failure($error, $page); }
+function resurrection_content_spend(string $scope, string $context, ?array $way = null): void {
+    if ($way === null) { resurrection_consume_action($scope, $context); return; }
+    resurrection_require_post();
+    try { \Resurrection\Security\ActionToken::consume($_SESSION, $scope, $context, $_POST['action_token'] ?? null); }
+    catch (DomainException) { resurrection_refuse_action(409, 'Expired or repeated action.', $way); }
+}
+
+/** The row was changed by somebody else since the form was made from it: what it holds now (maintenance task 80). */
+final class ResurrectionContentChanged extends DomainException {
+    /** @param array<string, mixed> $row */
+    public function __construct(public readonly array $row) { parent::__construct('Row changed.'); }
+}
+
+/**
+ * Store one thing's save in one transaction: $write gets the row as it is now, locked, or null for a new one, writes what the save
+ * changes of it (one of the three below, or an editor's own) and says what it wrote. $shown is the context the form was made with
+ * (resurrection_content_context()): a row that holds something else by now is not written, and comes back in the exception.
+ * @template T
+ * @param callable(array<string, mixed>|null): T $write
+ * @return T
+ * @throws ResurrectionContentChanged|OutOfBoundsException
+ */
+function resurrection_content_store(string $table, string $column, int $id, string $shown, callable $write): mixed {
+    return resurrection_player_mutation(static function () use ($table, $column, $id, $shown, $write): mixed {
+        if ($id === 0) return $write(null);
+        $row = resurrection_content_row($table, $column, $id, true);
+        if ($row === null) throw new OutOfBoundsException('Row not found.');
+        if (resurrection_content_context('edit', $row) !== $shown) throw new ResurrectionContentChanged($row);
+        return $write($row);
+    });
+}
+
+/**
+ * Write a weapon or a piece of armor: a new one, or what $changes, column => value, changes of the locked row. What it doesn't change is
+ * written as the locked row has it.
+ * @param array<string, string> $shop
+ * @param array<string, mixed>|null $row
+ * @param array<string, int|string> $changes
+ */
+function resurrection_equipment_write(array $shop, ?array $row, array $changes): void {
+    $table = db_prefix($shop['table']);
+    if ($row === null) {
+        db_query("INSERT INTO $table (level," . $shop['stat'] . ',' . $shop['name'] . ',value) VALUES (?,?,?,?)', true,
+            [$changes['level'], $changes[$shop['stat']], $changes[$shop['name']], $changes['value']]);
+        return;
+    }
+    $values = array_replace($row, $changes);
+    db_query("UPDATE $table SET " . $shop['name'] . '=?,' . $shop['stat'] . '=?,value=?,level=? WHERE ' . $shop['id'] . '=?', true,
+        [$values[$shop['name']], $values[$shop['stat']], $values['value'], $values['level'], $row[$shop['id']]]);
+}
+
+/**
+ * Write a creature: a new one with the columns it has, or the columns of the locked row that $values changes, and no other. The columns are the
+ * editor's own (RESURRECTION_CREATURE_TEXT and fixed names), never a request's.
+ * @param array<string, mixed>|null $row
+ * @param array<string, int|float|string> $values
+ */
+function resurrection_creature_write(?array $row, array $values): void {
+    $table = db_prefix('creatures');
+    if ($row === null) db_query("INSERT INTO $table (" . implode(',', array_keys($values)) . ') VALUES (' . implode(',', array_fill(0, count($values), '?')) . ')', true, array_values($values));
+    else db_query("UPDATE $table SET " . implode(',', array_map(static fn (string $key) => "$key=?", array_keys($values))) . ' WHERE creatureid=?', true, [...array_values($values), $row['creatureid']]);
+}
+
+/**
+ * Write a master: a new one, or what $changes, column => value, changes of the locked row. What it doesn't change is written as the locked
+ * row has it.
+ * @param array<string, mixed>|null $row
+ * @param array<string, int|string> $changes
+ */
+function resurrection_master_write(?array $row, array $changes): void {
+    $table = db_prefix('masters');
+    $columns = ['creaturelevel', 'creaturename', 'creatureweapon', 'creaturewin', 'creaturelose', 'creaturehealth', 'creatureattack', 'creaturedefense'];
+    $values = array_replace($row ?? [], $changes);
+    $bound = array_map(static fn (string $column): mixed => $values[$column], $columns);
+    if ($row === null) db_query("INSERT INTO $table (creaturelevel,creaturename,creatureweapon,creaturewin,creaturelose,creaturehealth,creatureattack,creaturedefense) VALUES (?,?,?,?,?,?,?,?)", true, $bound);
+    else db_query("UPDATE $table SET creaturelevel=?,creaturename=?,creatureweapon=?,creaturewin=?,creaturelose=?,creaturehealth=?,creatureattack=?,creaturedefense=? WHERE creatureid=?", true, [...$bound, $row['creatureid']]);
 }
 
 /**
@@ -348,100 +426,4 @@ function resurrection_title_rebuild(): array {
         array_push($result['skipped'], ...$batch['skipped']);
         $last = $batch['last'];
     }
-}
-
-/**
- * The creature editor's save. 1.1.2 wrote every posted key that started with "creature" (creatureid included) into
- * the UPDATE or INSERT; only the form's declared fields are written now. The health, attack, defense, experience and
- * gold come from 1.1.2's table for levels 1-17 ($stats, creature_stats()); at level 18, which that table does not
- * cover, 1.1.2 wrote no stats, so an edit keeps the stored ones and a new creature has none. The A.I. script field is
- * the form's only for SU_MEGAUSER or SU_RAW_SQL, and only the behavior the game implements (CreatureAi) is accepted.
- * @param array<int, array<string, int|float>> $stats
- * @return array{int, int} the creature's ID and the affected rows 1.1.2 reported on
- */
-function resurrection_creature_save(array $stats): array {
-    global $session;
-    $page = 'the creature editor';
-    resurrection_content_require_form($page);
-    $script = (bool)((int)$session['user']['superuser'] & (SU_MEGAUSER | SU_RAW_SQL));
-    try {
-        resurrection_content_fields(['creatureid', ...array_keys(RESURRECTION_CREATURE_TEXT), 'creaturelevel', 'forest', 'graveyard', ...($script ? ['creatureaiscript'] : [])]);
-        $id = resurrection_content_id($_POST, 'creatureid', true);
-        $values = [];
-        foreach (RESURRECTION_CREATURE_TEXT as $key => $limit) $values[$key] = resurrection_content_text($key, $limit);
-        // Forest combat refuses a creature without a name.
-        if ($values['creaturename'] === '') throw new InvalidArgumentException('A creature needs a name.');
-        $values['creaturelevel'] = resurrection_content_integer('creaturelevel', 1, RESURRECTION_CREATURE_MAX_LEVEL);
-        $values['forest'] = resurrection_content_integer('forest', 0, 1);
-        $values['graveyard'] = resurrection_content_integer('graveyard', 0, 1);
-        if ($script && isset($_POST['creatureaiscript'])) {
-            $values['creatureaiscript'] = resurrection_content_text('creatureaiscript', RESURRECTION_TAUNT_BYTES, true);
-            if ($values['creatureaiscript'] !== '' && !\Resurrection\Game\CreatureAi::supported($values['creatureaiscript'])) throw new InvalidArgumentException('Unsupported creature behavior.');
-        }
-        $row = $id > 0 ? resurrection_content_row('creatures', 'creatureid', $id) : null;
-        if ($id > 0 && $row === null) throw new OutOfBoundsException('Creature not found.');
-    } catch (Throwable $error) { resurrection_content_failure($error, $page); }
-    resurrection_consume_action('creature-edit-' . $id, $row === null ? resurrection_content_context('add', []) : resurrection_content_context('edit', $row));
-    foreach ($stats[$values['creaturelevel']] ?? [] as $key => $value) {
-        if ($key !== 'creaturelevel') $values[$key] = $value;
-    }
-    try {
-        return resurrection_player_mutation(function () use ($id, $row, $values) {
-            global $session;
-            $table = db_prefix('creatures');
-            if ($row === null) {
-                $values['createdby'] = $session['user']['login'];
-                db_query("INSERT INTO $table (" . implode(',', array_keys($values)) . ') VALUES (' . implode(',', array_fill(0, count($values), '?')) . ')', true, array_values($values));
-                $affected = db_affected_rows();
-                return [(int)db_insert_id(), $affected];
-            }
-            $locked = resurrection_content_row('creatures', 'creatureid', $id, true);
-            if ($locked === null || resurrection_content_context('edit', $locked) !== resurrection_content_context('edit', $row)) throw new DomainException('Creature changed.');
-            db_query("UPDATE $table SET " . implode(',', array_map(static fn (string $key) => "$key=?", array_keys($values))) . ' WHERE creatureid=?', true, [...array_values($values), $id]);
-            return [$id, db_affected_rows()];
-        });
-    } catch (Throwable $error) { resurrection_content_failure($error, $page); }
-}
-
-/**
- * The masters editor's save. As in 1.1.2, ID 0 adds a master with the stats of its level's fixed formulas (attack
- * and defense level * 2, health level * 11, 12 at level 1); an edit changes the level, name, weapon and speeches and
- * keeps the stats. A speech with one of the listed codes is formatted when training shows it, so a % that is not a
- * code must be doubled, as for taunts.
- * @return string the master's name, for 1.1.2's added/updated note
- */
-function resurrection_master_save(int $id): string {
-    $page = 'the masters editor';
-    resurrection_content_require_form($page);
-    try {
-        resurrection_content_fields(['level', 'name', 'weapon', 'win', 'lose']);
-        $level = resurrection_content_integer('level', 1, RESURRECTION_MASTER_MAX_LEVEL);
-        $values = [];
-        foreach (['name' => 'creaturename', 'weapon' => 'creatureweapon', 'win' => 'creaturewin', 'lose' => 'creaturelose'] as $field => $column) {
-            $values[$column] = resurrection_content_text($field, RESURRECTION_CREATURE_TEXT[$column]);
-        }
-        foreach (['creaturewin', 'creaturelose'] as $column) {
-            if (resurrection_taunt_sample($values[$column], false) === null) throw new InvalidArgumentException('Speech does not format.');
-        }
-        $row = $id > 0 ? resurrection_content_row('masters', 'creatureid', $id) : null;
-        if ($id > 0 && $row === null) throw new OutOfBoundsException('Master not found.');
-    } catch (Throwable $error) { resurrection_content_failure($error, $page); }
-    resurrection_consume_action('master-edit-' . $id, $row === null ? resurrection_content_context('add', []) : resurrection_content_context('edit', $row));
-    try {
-        resurrection_player_mutation(function () use ($id, $row, $level, $values) {
-            $table = db_prefix('masters');
-            if ($row === null) {
-                $hp = $level * 11;
-                if ($hp == 11) $hp++;
-                db_query("INSERT INTO $table (creaturelevel,creaturename,creatureweapon,creaturewin,creaturelose,creaturehealth,creatureattack,creaturedefense) VALUES (?,?,?,?,?,?,?,?)", true,
-                    [$level, $values['creaturename'], $values['creatureweapon'], $values['creaturewin'], $values['creaturelose'], $hp, $level * 2, $level * 2]);
-                return;
-            }
-            $locked = resurrection_content_row('masters', 'creatureid', $id, true);
-            if ($locked === null || resurrection_content_context('edit', $locked) !== resurrection_content_context('edit', $row)) throw new DomainException('Master changed.');
-            db_query("UPDATE $table SET creaturelevel=?,creaturename=?,creatureweapon=?,creaturewin=?,creaturelose=? WHERE creatureid=?", true,
-                [$level, $values['creaturename'], $values['creatureweapon'], $values['creaturewin'], $values['creaturelose'], $id]);
-        });
-    } catch (Throwable $error) { resurrection_content_failure($error, $page); }
-    return $values['creaturename'];
 }

@@ -36,6 +36,10 @@ And of maintenance task 78b: Modules in each choice of "Show", with a line of se
 Maintenance and Account Mail, in each way they stand; every question; a refused save and a done one; "Uninstall" and "Install"; the address shown
 once, "Copy It", and the same page read again, which makes no other. No mail is sent, and the pictures of an address are of the temporary copy's.
 
+And of maintenance task 80: Creatures, Masters, Weapons and Armor, each list with "More" open, found, empty and on its second page; one of each and a
+new one with every line open, refused in every box, changed meanwhile in every box, saved and asked about; the bandit sent to the graveyard; the
+first and the last of a set; a level without a master. At their worst: names and weapons of 50 wide letters, words of 120, markup and color codes.
+
 CI has no browser, so this is a local check, not a test (CLAUDE.md, "No test may skip in CI"); the result goes in the
 task's evidence doc. It needs what tests/browser/tap_targets.py needs (Node with Playwright and its Chromium on
 NODE_PATH, `php` on PATH, an empty disposable database named by RESURRECTION_TEST_DB_HOST, _USER, _PASSWORD and _NAME)
@@ -165,6 +169,26 @@ if (str_starts_with($state, "mail-")) {
   if ($state === "mail-ready") { $proof($right); foreach ([100, 2000, 5000] as $ago) $log("recovery", "sent", $ago); $log("recovery", "refused", 300); }
 }
 echo "ok";');
+// Maintenance task 80: the four tables as they are, at their worst, or changed by somebody else while a page is open.
+file_put_contents('crawl-world.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$state = (string)($_GET["state"] ?? ""); $w = str_repeat("W", 50); $l = str_repeat("W", 120); $kinds = ["creatures" => ["creatureid", "creaturename"], "masters" => ["creatureid", "creaturename"], "weapons" => ["weaponid", "weaponname"], "armor" => ["armorid", "armorname"]];
+if ($state === "again" || $state === "worst") foreach (array_keys($kinds) as $table) { $pdo->exec("DELETE FROM $table"); $pdo->exec("INSERT INTO $table SELECT * FROM crawl_$table"); }
+if ($state === "worst") {
+  foreach (["creatures" => 234, "masters" => 1, "weapons" => 1, "armor" => 1] as $table => $id) $pdo->prepare("UPDATE $table SET {$kinds[$table][1]}=? WHERE {$kinds[$table][0]}=?")->execute([$w, $id]);
+  $pdo->prepare("UPDATE creatures SET creatureweapon=?,creaturelose=?,creaturewin=?,createdby=?,creaturehealth=2147483647,creatureattack=2147483647,creaturedefense=2147483647,creatureexp=2147483647,creaturegold=2147483647 WHERE creatureid IN (3,234)")->execute([$w, $l, "`4<b>" . substr($l, 0, 115), $w]);
+  $pdo->prepare("UPDATE masters SET creatureweapon=?,creaturelose=?,creaturewin=?,creaturehealth=2147483647 WHERE creatureid=1")->execute([$w, $l, $l]); $pdo->exec("UPDATE weapons SET value=2147483647,damage=2147483647 WHERE weaponid=1");
+}
+$of = (string)($_GET["of"] ?? "");
+if ($state === "meanwhile") {
+  foreach (["creature" => ["creatures", 234], "master" => ["masters", 1], "weapon" => ["weapons", 5], "armor" => ["armor", 5]] as $what => [$table, $id]) if ($what === $of) $pdo->prepare("UPDATE $table SET {$kinds[$table][1]}=? WHERE {$kinds[$table][0]}=?")->execute(["Theirs " . bin2hex(random_bytes(4)) . str_repeat("w", 28), $id]);
+  if ($of === "creature") $pdo->prepare("UPDATE creatures SET creatureweapon=?,creaturelose=?,creaturewin=?,creaturelevel=9,graveyard=1 WHERE creatureid=234")->execute([strtolower($w), strtolower($l), "<i>`4" . strtolower(substr($l, 0, 115))]);
+  if ($of === "master") $pdo->prepare("UPDATE masters SET creatureweapon=?,creaturelose=?,creaturewin=? WHERE creatureid=1")->execute([strtolower($w), strtolower($l), strtolower($l)]);
+  if ($of === "weapon") $pdo->exec("UPDATE weapons SET damage=9,value=9,level=2 WHERE weaponid=5"); if ($of === "armor") $pdo->exec("UPDATE armor SET defense=9,value=9 WHERE armorid=5");
+}
+if ($state !== "meanwhile") { $pdo->exec("REPLACE INTO creatures (creatureid,creaturename,creatureweapon,creaturelevel,forest,graveyard) VALUES (901,NULL,NULL,1,1,0)"); $pdo->exec("REPLACE INTO weapons (weaponid,weaponname,damage,level) VALUES (901,NULL,3,0)"); }
+echo "ok";');
+foreach (['creatures','masters','weapons','armor'] as $table) db_query("CREATE TABLE crawl_$table AS SELECT * FROM $table");
+db_query("INSERT INTO creatures (creatureid,creaturename,creatureweapon,creaturelevel,forest,graveyard) VALUES (901,NULL,NULL,1,1,0)"); db_query("INSERT INTO weapons (weaponid,weaponname,damage,level) VALUES (901,NULL,3,0)");
 // And with nothing on any of them.
 file_put_contents('crawl-none.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec("UPDATE accounts SET donation=0,donationspent=0,lastip=\'\',uniqueid=\'\'");
@@ -203,7 +227,7 @@ def check(result):
         print(f"  {'ok ' if step['ok'] else 'FAIL'} {step['step']}")
         if not step['ok']:
             failures.append(f"{step['step']}: {json.dumps(step['found'])[:1500]}")
-    if len(result['parts']) < 760:
+    if len(result['parts']) < 960:
         failures.append(f"the parts: {len(result['parts'])} checks ran")
     print('  at 390 x 844, in pixels from the top: ' + '; '.join(result['first']))
     for line in failures:

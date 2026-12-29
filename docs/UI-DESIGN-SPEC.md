@@ -32,7 +32,9 @@ are approved by Jim on 2026-12-22 (maintenance task 73), marked the same way. Th
 the Game Log, Numbers and Referring Sites are approved by Jim on 2026-12-22 (maintenance task 74), marked the same way. Moderation, the
 moderation record, the bios, the mottos and links, the Crier's Board's two pages and the moderator's part of a clan's page are approved by
 Jim on 2026-12-22 (maintenance task 76), marked the same way. Modules, a module's settings, Web Maintenance, its address shown once and
-Account Mail are approved by Jim on 2026-12-22 (maintenance task 78b), marked the same way.
+Account Mail are approved by Jim on 2026-12-22 (maintenance task 78b), marked the same way. Creatures, one creature, Masters, one master,
+Weapons, one weapon and the question before a delete are approved by Jim on 2026-12-22, and a list after a save and a refused form on
+2026-12-23 (maintenance task 80), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -2383,6 +2385,14 @@ Maintenance task 78b added these, approved by Jim on 2026-12-22 with the pages t
 - **The line of a refused form** (`resurrection_staff_refused()`): the comma or the period after a name is in its link, in the text color and not underlined, at the end of its last line (before: after a long name
   on a phone it stood alone on a line of its own).
 
+Maintenance task 80 added these, for the pages Jim approved on 2026-12-22 and 2026-12-23:
+
+- **A list to choose from in a form's line** (`resurrection_staff_choice()`): a form in lines' field with a `select`. A value that isn't one of its
+  options, one that was sent, stands first as it is: "99 (not a valid choice)".
+- **A box of several lines in a form's line** (`resurrection_staff_lines()`), three tall.
+- **What there is to know about a box** (`'why'`, of the two and of `resurrection_staff_box()`; `.rz-swhy`): a line of its own under the help, tied to the box for a
+  screen reader. A choice of cards (`resurrection_staff_kinds()`) can have it too, and what is wrong with what was chosen under its cards.
+
 ### Staff Home (Maintenance tasks 14 and 74)
 
 As approved by Jim on 2026-12-22 (`superuser.php`, `lib/staff_home.php`; `MAINT14-20261203.md` and `MAINT74-20261228.md`). What needs
@@ -2660,22 +2670,23 @@ has none. Before: "Contributor points", "Character", "Points" and "Reason", with
 
 The World section's pages (`MAINT16-20261203.md`), each in the staff shell, titled as its entry, each list an admin
 table (below, "Admin tables"). Every address, op, field name, token and flag check is as before; the old links
-(`level=`, `id=`, `op=`) still work.
+(`level=`, `id=`, `op=`) still work. Creatures, Masters, Weapons and Armor are redrawn since maintenance task 80: "The editors' pages" and the
+sections after it, below.
 
-- **The lists.** Creatures (ID, Name, Level, Weapon, Win message, Death message, Author, Actions), Masters ("Training
+- **The lists.** Until maintenance task 80 Creatures (ID, Name, Level, Weapon, Win message, Death message, Author, Actions), Masters ("Training
   masters, by level"), Weapons and Armor ("Weapons for N dragon kills, by damage", "Armor for N dragon kills, by
-  defense"), Mounts ("Mounts by category, cheapest first": Name, Cost, Features, Owners, Actions), Companions, Titles
+  defense"); Mounts ("Mounts by category, cheapest first": Name, Cost, Features, Owners, Actions), Companions, Titles
   ("Titles, by dragon kills"), Taunts, Dag's bounty lists and the Drink Editor ("Drinks at the inn, by ID"). Actions
   are named: Edit, Delete, Activate, Deactivate, Give, Take, Close. Each Delete and Dag's Close ask first, on a page
   from the server since maintenance task 20 ("Staff screens: the pattern", "Asking first").
-- **Filters on the page.** Creatures has its search ("Find creatures by name, weapon, death message or author") and the
-  level filter ("Level (creatures):", a chip a level naming its count); Weapons and Armor have the dragon kill filter
+- **Filters on the page.** Until maintenance task 80 Creatures had its search ("Find creatures by name, weapon, death message or author") and the
+  level filter ("Level (creatures):", a chip a level naming its count); Weapons and Armor the dragon kill filter
   ("Dragon kills (weapons):", "Dragon kills (pieces of armor):"), 0 to one past the highest. A `--muted` line over each
   list gives its count. Since maintenance task 20 Dag's bounty lists have "Show:" (All bounties, Open bounties, Closed
   bounties) on every page of the lists and, on a list, "Order by:" (the columns the list shows) and "Direction:"
   (Descending, Ascending), each chip at 1.1.2's address; the list's caption names its order ("Open bounties, by amount,
   descending").
-- **The codes help** (Masters, Taunts; `lib/content_editor.php`, `div.rz-codes`). A plain line saying where the codes
+- **The codes help** (Taunts, and Masters on a line that opens since maintenance task 80; `lib/content_editor.php`, `div.rz-codes`). A plain line saying where the codes
   work and that case matters, then a definition list: each code in `code` (`--accent`), what it gives beside it; on a
   phone the meaning goes under its code. The pronouns are named by what `lib/substitute.php` gives (%s him or her, %o
   he or she, %p his or her).
@@ -2698,6 +2709,81 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
   (`role="alert"`) and nothing is deleted. A section's own moderation page showed 25 comments a page, as the overview; since maintenance task 76 "Moderation", above.
   A comment's section is named as the place names it ("(Dark Horse Tavern)"). The Message of the day window is titled
   "Message of the day", and its staff actions are the named buttons Add a message and Add a poll.
+
+### The editors' pages (Maintenance task 80)
+
+What Creatures, Masters, Weapons and Armor have in common (`lib/editor_pages.php`), as approved by Jim on 2026-12-22 and 2026-12-23. Before: each list was an admin table with its links under "This page", and each form `showform()`'s table, or,
+for a master, five boxes one under the other.
+
+- **A list**: titled as its entry, "Add One", gold, beside the title (before: "Add a creature" and the like, under "This page"), and a row for each thing, the whole row the way in. "Edit" beside
+  it where there's room, 601px and up; the rest under "More", with "Delete" in `--damage`. A name is shown without color codes, and one that is none is "No name".
+- **A thing's page**: titled by its name (before: "Creatures"), or "A New Creature", "A New Master", "A New Weapon", "A New Piece of Armor". Its way out is the list, at the level or the set it was
+  opened from. A form in lines' field for each box, its help under its label, "Save" in sight. From 601px on a box takes half the line at most, 320px at most, so that the help has room.
+- **A portrait over the form** (`.rz-sfoe`) is 88 x 106 in the parts' "Who a page is about", and in a list 40 x 48: the one the fight shows (`resurrection_editor_portrait()`, `Art::foe()`), by the row's number, else by the type a
+  module names through `creatureportrait`, else the unknown one.
+- **Saved**, the list at the level or the set the thing is in now, by a 303, with one line in the done note (z30, 2026-12-23): "Saved: Big Hairy Spider.", "Added: Big Hairy Spider.", "Nothing was changed." (before: the form or the list
+  again on the answer to the POST, with a bare line, "Creature saved!").
+- **Refused** (z31, 2026-12-23): 400, the page again with everything typed, "Nothing was saved. Look at:" with a link to each box in the refusal box at the top, and why beside each, all at once (before: "Invalid request." on a white page, and what
+  was typed was lost). Why is what to do: "Too long. It holds 50 letters, and this has 53.", "Give it a name.", "Choose a level from 1 to 18.", "Write a % twice, %%, when it is no part of a code: this speech has a
+  code in it.", "That couldn't be read. Type it again." The browser checks nothing (`novalidate`).
+- **Changed meanwhile by somebody else**: 409, the page again with everything typed, on the same box at the top "Somebody else changed this since you opened it. Nothing was saved. What's stored now stands beside each box that differs. Save again to
+  put yours in its place:" with a link to each, and under the help of each such box, in `--magic` like what is changed on Settings, "Stored now: Sticky webs", with the same 3px edge (before: "Expired or repeated action." on the small page or "This changed. Reload the creature editor before acting." on a white one, and what was typed was lost).
+- **Every other refusal** is the small page, "Not Now", with one button, the way back to the list (before: a bare line).
+- **"Delete"** asks on the asking card (y25, 2026-12-22), titled by the name, "Delete Big Hairy Spider?" (before: "Delete this creature?" over the name), with the lines it had, and what it means for the players where it's the last one of its kind. Answered, the list as it was with "Deleted: Big Hairy Spider."
+
+### Creatures (Maintenance task 80)
+
+As approved by Jim on 2026-12-22 (`creatures.php`, `lib/creature_pages.php`).
+
+- **The find**, in one form: "Name, weapon or author", "Level" and "Find" (before: a search of its own, and a chip for each level). The choice has "Every level, with 288" and each level with how many it has, "1, with 20". It posts, and the answer is the list's
+  own address by a 303. It opens on level 1. The box has a line of its own up to 760px and from 901 to 1,000, where the menu stands beside a narrow page.
+- **The line under it** (`--muted`) says how many fit, and how many more do on other levels, with "Show them all": `8 creatures at level 1 match "hank". 80 more do at other levels.`; `No creature at level 2 matches "silence". 2 do at other levels.` A level alone has none: the choice has its number.
+- **A row**: the portrait, the name, "Level 1, Blunt Horn. By Appleshiner", without the last part when nobody is named (before: eight columns, among them the ID and both messages). "More": "Copy" and "Delete".
+- **Fifty to a page**, with the shared page links and "These are 51 to 100." (before: a find was one page of up to 288).
+- **Its first screen** at 390 x 844 has the find and the first rows, from 420px (before: 830px; the page was 393px wide there).
+
+### One creature (Maintenance task 80)
+
+As approved by Jim on 2026-12-22.
+
+- **On top** its portrait, its level and its numbers as they are stored: "12 hit points, 2 attack, 1 defense, 14 experience, 36 gold. Set by its level.", or "Its own numbers. Level 17 has 178, 33 and 24." (before: neither was on the page).
+- **The boxes**: "Name", "Weapon", "Level" (1 to 18; a level of a host's own stands first until another is chosen), "Lives in", "When it dies" and "When it wins" (before: "Creature Name", "Weapon", "Win Message (Displayed when the creature kills the player)", "Death Message (...)", "Level", "Creature is in forest?" and "Creature is in graveyard?").
+- **"Lives in"** is one choice: "The forest", "The graveyard", "Both", "Nowhere" (before: two choices of "Yes" and "No", which it is still stored as).
+- **"How it fights"** is a line that opens, for staff whose flag sets it, with two cards: "The usual way" and "It steals gold" (before: "Creature's A.I.", a box for a script). A script the game doesn't know, which only a host's own hand can have
+  stored, is a third card, "A script of its own", until another is chosen. Staff without the flag have one quiet line where a creature steals.
+- **"Copy"** is a new creature's page with everything filled in from the other; a way of fighting that isn't copied is said in a quiet line on top.
+- **"The Modules' Settings"**, under the form, has a row for each module with something to set for a creature (before: links under "This page").
+
+### Masters (Maintenance task 80)
+
+As approved by Jim on 2026-12-22 (`masters.php`, `lib/master_pages.php`). A row each, by level: the portrait, the name, "Level 1, Small Dagger" (before: a table). "More" has "Delete".
+
+- **A level without a master** is named at the top in the line that warns: "There is no master for level 5. Players there challenge the nearest one below.", as training picks one, or, where there is none below, "Players there have nobody to challenge, so they can't go on." (before: nothing).
+- **Under the list** the two sentences that were under the table, in one quiet line.
+
+### One master (Maintenance task 80)
+
+As approved by Jim on 2026-12-22. The drawing has no portrait; the task's brief has.
+
+- **On top** the portrait, the level and the numbers as they are stored, "12 hit points, 2 attack, 2 defense" (before: none).
+- **The boxes**: "Name", "Level", a choice of 1 to 14 (before: a box for any number), "Weapon", and "When the player wins" and "When the player loses", three lines each (before: "Master's speech when player wins:" and "... loses:", five lines each).
+- **"Words That Stand for Others"** is a line that opens, with "%w is the player, %x their weapon" beside it, on the codes with their meanings whole (before: under the form, always open).
+
+### Weapons and Armor (Maintenance task 80)
+
+As approved by Jim on 2026-12-22 (`weaponeditor.php`, `armoreditor.php`, `lib/equipment_pages.php`). Armor looks as Weapons does.
+
+- **"For players with"**, a choice, and "Show": "No dragon kills (15)", "1 dragon kill (15)" and so on, and the next one after the last, "13 dragon kills (none)" (before: a chip for each).
+- **A row**: the name, "5 damage, 1,575 gold" or "5 defense, 1,575 gold" (before: a table). "More" has "Delete".
+- **A set with nothing in it** says who is sold what: "There is nothing here yet. Players with 13 dragon kills or more are sold what those with 12 dragon kills are, until there is."
+
+### One weapon (Maintenance task 80)
+
+As approved by Jim on 2026-12-22; one piece of armor has "Defense" for "Damage".
+
+- **"Damage"** is a choice of 1 to 15, each with its price, "5, 1,575 gold", so that it's right with no script (the drawing had the price in the help). A price of a host's own stands with its number as it's stored.
+- **"For players with"** is a choice of the sets there are, the next one and the one the address names, with what a set is in its help (before: "Weapons for 5 dragon kills." over the form, and no way to change it).
+- **The first of a set**, after a save: "Added: Dragon Tooth. It's the only one players with 13 dragon kills or more are sold."
 
 ### Staff screens: Game and Records (Maintenance task 17)
 
@@ -3174,8 +3260,8 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
 - **Filters and pages.** A list's filter is a row of chips (`nav.rz-filter` labelled for screen readers, a `--muted`
   label, then `a.rz-filter-chip`: 32px tall, fully rounded, `--input-border`; the chosen one `--accent` filled with
   `--ground` text and `aria-current`), All first and the default; each chip is an address the list always answered
-  (Bans' `duration=`, until maintenance task 77 made it one choice). A filter takes the place of a row of navigation links that chose rows (maintenance task 16: the
-  creature levels, the weapon and armor editors' dragon kills; task 17: Modules' categories; the Game Log's and Numbers' until task
+  (Bans' `duration=`, until maintenance task 77 made it one choice). A filter takes the place of a row of navigation links that chose rows (maintenance task 16, until task
+  80: the creature levels, the weapon and armor editors' dragon kills; task 17: Modules' categories; the Game Log's and Numbers' until task
   74), each chip at that link's address; where the list has
   no All, its first value is the default and chosen. A chip may name how many rows it holds after its value ("5 (26)").
   A search over the list (`form.rz-admin-search`, `role="search"`) has its label beside or above the box, never over it. A long list comes in pages (`nav.rz-pager.rz-admin-pager`): Previous, the page numbers around
@@ -3189,7 +3275,7 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   the value (`td[data-label]::before`, `--muted`, `--size-small`), so every value is labelled. The actions, the filter
   chips, the page links and the linked names in a cell are `--touch-target` (44px) tall. Nothing is wider than the
   screen at 390px (checked in a browser, `MAINT15-20261203.md`).
-- `showform()` forms (the creature, mount and other editors) use task 9's tabs; an account's page has lines that open in their place
+- `showform()` forms (the mount, companion and other editors; a creature's, a weapon's and a piece of armor's until maintenance task 80) use task 9's tabs; an account's page has lines that open in their place
   since maintenance task 75. The module settings editor drawn
   by `lib/typed_editor.php` (`configuration.php?op=modulesettings`) uses the same tabs, one panel a section, each panel
   headed by its section's name, each setting's label above its control; its tab list carries `data-rz-tabs-noindex`, so

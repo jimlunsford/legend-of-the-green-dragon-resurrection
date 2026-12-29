@@ -1259,8 +1259,8 @@ never confirmed their email. The debug log is the player's record: what they did
 page, with who did it and to whom, and the last page they saw.
 
 Two flags reach further than a page. "Megauser: may set and clear every flag here and always has Accounts; runs the
-web upgrade; sees the update notice and fight scripts" is for the server's owner. "Creatures' fight scripts (the A.I.
-field in the creature editor)" lets its holder write the scripts creatures run in fights. "Developer tools in play:
+web upgrade; sees the update notice; sets how a creature fights" is for the server's owner. "How a creature fights (its page
+in Creatures)" lets its holder choose whether a creature fights the usual way or steals gold, beside the flag for creatures. "Developer tools in play:
 force an event; abort a fight; god mode and restart in the dragon fight" and "A New Day link in the village and the
 Shades and the news" change play for that account, so a game open to the public gives them to nobody who plays.
 
