@@ -112,7 +112,8 @@ WAYS = {'superuser.php?op=chat': ('superuser.php', 'Staff Home'), 'stats.php?op=
 WAYOUT = re.compile(r'<a class="rz-wayout" href="([^"]*)"[^>]*>.*?<span class="rz-wayout-label">([^<]*)</span></a>', re.S)
 # The two module admin pages, as their modules' superuser hooks add them (SU_EDIT_USERS), and their pages' titles.
 MODULE_EDITORS = [("Dag's Bounty Lists", 'runmodule.php?module=dag&manage=true&admin=true'),
-                  ('Drink Editor', 'runmodule.php?module=drinks&act=editor&admin=true'),
+                  # "Drink Editor" until maintenance task 81.
+                  ('Drinks', 'runmodule.php?module=drinks&act=editor&admin=true'),
                   # Maintenance task 32: Thornquill's Gallery (on by default) lists its staff page, "Profiles" until task 76.
                   ('Mottos and Links', 'runmodule.php?module=gallery&op=profiles&admin=true'),
                   # Maintenance task 87: The Lodge's Book (on by default) lists its staff Lodge Names page.
@@ -227,11 +228,11 @@ MODULE_LINKS = {
 CASE_LINKS[PETITION + '&viewpageinfo=1'] = CASE_LINKS[PETITION]
 CASE_LINKS['user.php?op=removeban&duration=1+week'] = CASE_LINKS['user.php?op=removeban']
 CHIP = re.compile(r"<a class='rz-filter-chip' href=\"([^\"]*)\"[^>]*>([^<]*)</a>")
-# The links that left This page on Creatures, Masters, Weapons and Armor (maintenance task 80; none of them has any left; the levels' and the
+# The links that left This page on Creatures, Masters, Weapons and Armor (maintenance task 80) and on Mounts, Companions and Drinks (task 81; none of them has any left; the levels' and the
 # dragon kills' links were chips of the page's filter from task 16 until then), each with what does its work now: the gold button beside
 # the list's title; a level or a set of the list's choice, by its value and its words there (a level's how many it has, which follow the
 # rows, left out); an entry of the staff's menu; the way out of a new thing's page; or that page itself.
-EDITOR_PAGES = re.compile(r'\A(?:creatures|masters|weaponeditor|armoreditor)\.php(?:\Z|\?)')
+EDITOR_PAGES = re.compile(r'\A(?:creatures|masters|weaponeditor|armoreditor|mounts|companions)\.php(?:\Z|\?)|\Arunmodule\.php\?module=drinks&act=editor')
 SETS = {n: 'No dragon kills' if n == 0 else '1 dragon kill' if n == 1 else f'{n} dragon kills' for n in range(14)}
 EDITOR_LINKS = {}
 for _list in ('creatures.php', 'creatures.php?level=1'):
@@ -244,6 +245,10 @@ for _editor in ('weaponeditor.php', 'armoreditor.php'):
     for _list in (_editor, _editor + '?level=0'):
         EDITOR_LINKS[_list] = {f'{_editor}?op=add&level=0': ('act', 'Add One'), **{f'{_editor}?level={n}': ('choice', str(n), words) for n, words in SETS.items()}}
     EDITOR_LINKS[f'{_editor}?op=add&level=0'] = {f'{_editor}?level=0': ('way',), f'{_editor}?op=add&level=0': ('itself',)}
+# The new thing's page of these three had "Add a mount" and the like too, which opened it again.
+for _list, _add in (('mounts.php', 'mounts.php?op=add'), ('companions.php', 'companions.php?op=add'), ('runmodule.php?module=drinks&act=editor&admin=true', 'runmodule.php?module=drinks&act=editor&op=add&admin=true')):
+    EDITOR_LINKS[_list] = {_add: ('act', 'Add One')}
+    EDITOR_LINKS[_add] = {_list: ('way',), _add: ('itself',)}
 # Links renamed in place, at the same address and with the same key: maintenance task 17 (Jim's brief: the title editor's
 # "Reset Users Titles" in plain words; it asks first).
 RENAMED = {('titleedit.php?op=reset', 'Reset Users Titles'): 'Give players the titles of their dragon kills'}
@@ -693,7 +698,9 @@ class StaffShellHttpTests(unittest.TestCase):
                 FIVE_SIXES: ('modules.php', 'Modules'),
                 # A new thing's page leads to the list it was opened from (maintenance task 80).
                 'creatures.php?op=add&level=1': ('creatures.php?level=1', 'Creatures'), 'creatures.php?op=edit&creatureid=': ('creatures.php?level=1', 'Creatures'), 'masters.php?op=edit&id=0': ('masters.php', 'Masters'),
-                'weaponeditor.php?op=add&level=0': ('weaponeditor.php?level=0', 'Weapons'), 'armoreditor.php?op=add&level=0': ('armoreditor.php?level=0', 'Armor')}
+                'weaponeditor.php?op=add&level=0': ('weaponeditor.php?level=0', 'Weapons'), 'armoreditor.php?op=add&level=0': ('armoreditor.php?level=0', 'Armor'),
+                'mounts.php?op=add': ('mounts.php', 'Mounts'), 'companions.php?op=add': ('companions.php', 'Companions'),
+                'runmodule.php?module=drinks&act=editor&op=add&admin=true': ('runmodule.php?module=drinks&act=editor&admin=true', 'Drinks')}
 
     def settings_rows(self, body):
         """[(address, name), ...] of the ways in to the modules' settings on Settings."""
@@ -706,7 +713,8 @@ class StaffShellHttpTests(unittest.TestCase):
         return {ACCOUNT: name, record % '': name + "'s Record", record % '&start=0': name + "'s Record", PETITION: name + ' Asks', PETITION + '&viewpageinfo=1': name + ' Asks',
                 'user.php?op=setupban': 'Add a Ban', BANNED: 'Ban ' + name, FIVE_SIXES: 'Five Sixes Dice Game',
                 'creatures.php?op=add&level=1': 'A New Creature', 'creatures.php?op=edit&creatureid=': 'A New Creature', 'masters.php?op=edit&id=0': 'A New Master',
-                'weaponeditor.php?op=add&level=0': 'A New Weapon', 'armoreditor.php?op=add&level=0': 'A New Piece of Armor'}
+                'weaponeditor.php?op=add&level=0': 'A New Weapon', 'armoreditor.php?op=add&level=0': 'A New Piece of Armor',
+                'mounts.php?op=add': 'A New Mount', 'companions.php?op=add': 'A New Companion', 'runmodule.php?module=drinks&act=editor&op=add&admin=true': 'A New Drink'}
 
     def way_out(self, body):
         return [(normal(href, self.ids), html.unescape(label)) for href, label in WAYOUT.findall(body)]
@@ -909,7 +917,7 @@ class StaffShellHttpTests(unittest.TestCase):
         moderation's and Bios since task 76, MODERATION_LINKS, the petitions', the bans' and Contributor Points since task 77, CASE_LINKS, and
         Settings since task 78: its two other pages are entries, and each module's settings a row in "The Modules' Settings"; Modules, Web
         Maintenance, Account Mail and a module's settings since task 78b, MODULE_LINKS, and Creatures, Masters, Weapons and Armor since
-        task 80, EDITOR_LINKS),
+        task 80 and Mounts, Companions and Drinks since task 81, EDITOR_LINKS),
         Return to the Grotto and Return to the Mundane as Staff home and Back to the game, the Grotto's as the shell's
         entries. Each keeps its hotkey wherever the page's links are those of the record (the same rows behind them); Return to the Grotto's G goes to Staff home where no entry uses it."""
         for login, role in ((ADMIN, 'admin'), (MODERATOR, 'moderator')):
@@ -944,7 +952,7 @@ class StaffShellHttpTests(unittest.TestCase):
                 mine = [] if accounts or moderation or cases or settings or modules or editors else [[n[0], n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
                         if (n[0], n[2]) not in FOLDED and n[0] not in REPLACED and address != 'superuser.php']
                 same = [[n['address'], n['key'].lower(), n['label']] for n in own] == mine
-                # A page of Accounts, of moderation's, Bios, the petitions', the bans', Contributor Points, the modules' or the four editors' has no link of its own to compare a key of.
+                # A page of Accounts, of moderation's, Bios, the petitions', the bans', Contributor Points, the modules' or the seven editors' has no link of its own to compare a key of.
                 having += not accounts and not moderation and not cases and not settings and not modules and not editors
                 compared += same and not accounts and not moderation and not cases and not settings and not modules and not editors
                 with self.subTest(role=role, page=address):
@@ -1068,7 +1076,7 @@ class StaffShellHttpTests(unittest.TestCase):
             self.assertGreater(compared, 0.75 * having, role)
 
     def test_module_admin_pages_render_in_the_shell_with_their_own_links(self):
-        """TESTS 7: Dag's bounty lists and the drink editor, the module admin pages that call superusernav(), are entries
+        """TESTS 7: Dag's bounty lists and Drinks (the Drink Editor until maintenance task 81), the module admin pages that call superusernav(), are entries
         under World's Module editors and render in the shell, their own links in This page with b2780d0's hotkeys. Since
         maintenance task 20 Dag's three view links are its Show control's chips, at the same addresses. Since maintenance
         task 32 Thornquill's Gallery's staff page (Mottos and Links since task 76) is a third entry."""
@@ -1082,7 +1090,12 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertEqual(200, status)
                 self.assertShell(body, ADMIN, link, village)
                 own = [[n['address'], n['key'], n['label']] for n in page_links(body, self.ids)]
-                if link in recorded:
+                if EDITOR_PAGES.match(link):
+                    # Its one link is the gold button beside the title since maintenance task 81.
+                    self.assertEqual([], own)
+                    for address, key, label in (n for n in recorded[link]['navs'] if (n[0], n[2]) not in FOLDED):
+                        self.assertIn('<a class="button rz-button-primary rz-titleact" href="' + html.escape(address) + '">' + EDITOR_LINKS[link][address][1] + '</a>', body, label)
+                elif link in recorded:
                     self.assertTrue(own)
                     self.assertEqual([n for n in recorded[link]['navs'] if (n[0], n[2]) not in FOLDED and not DAG_VIEWS.match(n[0])], own)
                 else:

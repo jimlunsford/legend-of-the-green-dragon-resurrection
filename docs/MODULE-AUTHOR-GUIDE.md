@@ -108,11 +108,18 @@ function mymodule_dohook($hookname, $args){
 
 The `header-graveyard` hook fires as it did in 1.1.2 (where `page_header()` called it as the graveyard's
 `header-{script}`); the graveyard's code now names it itself. The hooks `camplocs` and `stablelocs` still fire, through
-`resurrection_object_locations()`: they give the places the companion and mount editors offer under Availability, each a
+`resurrection_object_locations()`: they give the places the pages of a companion and a mount offer under "For hire in" and "Sold in", each a
 place where the camps or stables offer it, keyed by the stored value. Since maintenance task 16 the bundled race modules
 answer them only while the Cities module is active, as they answer `validlocation`, because only Cities makes their
 villages places; a module that adds a place should do the same. A mount or companion stored with a place no hook gives
 shows in the editors as available nowhere, with the place named, and a save keeps it until staff choose another.
+
+A module's settings for one mount, one companion or one drink, declared as `prefs-mounts`, `prefs-companions` and `prefs-drinks` in its
+info, stand on that thing's own page (maintenance task 81): a line that opens, named as Modules names your module, with what it holds, for
+as long as your module is on. They are saved with the thing, in one press and one transaction, checked by the types you declare; a value
+nobody changed is not written, so your declared default stays what an untouched one is. Read one with `get_module_objpref()`. Drinks have
+them again, as in 1.1.2 (from the port until this task their address answered "No supported drink object preferences."): `modules/racedwarf.php`
+and `modules/cities.php` are the examples. A creature's (`prefs-creatures`) are a page of their own, which the creature's page leads to.
 
 ### Names in the character panel
 
@@ -742,7 +749,7 @@ links are that navigation, on every staff page. A module's admin page gets the s
   heading, as in 1.1.2. The shell runs the hook once a page and shows each link it adds under World, "Module editors",
   with the key the Grotto gave it, marked as the current entry on any page of the module it names. Name the link as
   the page's title (the text you give `page_header()`), so the entry and the page match, as Dag's Bounty Lists and the
-  Drink Editor do. Put `admin=true` in its address when the page must open while the module is inactive (`runmodule.php`
+  Drinks (the Drink Editor until maintenance task 81) do. Put `admin=true` in its address when the page must open while the module is inactive (`runmodule.php`
   then runs it). What the hook prints shows only on Staff Home.
 - **Check the account's flag on the page itself**, with `check_su_access()` or your own check, as before. The shell
   only chooses which entries to show; it guards no page.
@@ -903,10 +910,11 @@ hook that fires (above):
   superusernav();
   ```
 - The `petitions-descriptions` hook: under the Petitions list's lines on what each status is for.
-- The `mountfeatures` hook: the mount editor's form, to add a module's own fields.
+- The `mountfeatures` hook: Mounts, once for each row; what a module adds to `features` stands under the mount's "More" since maintenance
+  task 81 (in a Features column until then). To give a mount a setting of your module's, declare `prefs-mounts` (section 2).
 - The `creatureportrait` hook (section 2): Creatures and Masters, since maintenance task 80, for each that has no portrait of its own, with
   its stored row as `creature`.
-- The `stablelocs` hook and the `camplocs` hook: the mount and companion editors' places (section 2).
+- The `stablelocs` hook and the `camplocs` hook: the places on the pages of a mount and a companion (section 2).
 - The `donation` hook and the `donation_adjustments` hook: when staff add contributor points.
 
 ## 4. The Content Security Policy
@@ -1058,7 +1066,7 @@ would need a reason of its own. Their ways out show the order at work:
 - Dag's bounty office: Dag's table. Crazy Audrey: the village from the press on its map, her baskets from her game. The outhouses:
   their own page, whose GET shows the visit as it stands (until maintenance task 64 the forest).
 - For the dead, each of those passes `null`: the Shades.
-- The staff editors a module adds (Dag's bounty lists, the drink editor): their own list, dead or alive, as the game's
+- The staff editors a module adds (Dag's bounty lists, Drinks): their own list, dead or alive, as the game's
   own staff pages are.
 - Multiple Cities: the road's fight while one waits there; else the travel page, whose GET only shows the places to go
   (its form page for one place only shows that place's form); another route's fight (the forest's, the Dragon's) is that

@@ -1995,9 +1995,12 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                               ('runmodule.php?module=dag&manage=true&admin=true',{'setter','getter','target','s','d','contractname','amount'})]:
                 with self.subTest(url=url): self.assertTrue(names<={c['name'] for c in pages[url].controls},(url,pages[url].controls))
                 labelled(pages[url],url)
+            # Maintenance task 81: a companion's yes or no ones, boxes to tick until then, are choices, and every control of its page has its label.
+            self.assertTrue({'name','does','cannotdie','allowintrain'}<={c['name'] for c in pages['companions.php?op=add'].controls},pages['companions.php?op=add'].controls)
+            labelled(pages['companions.php?op=add'],'companions.php?op=add')
             # Radio buttons and checkboxes inside their labels (6.6).
             for url,kind in [('create.php','radio'),('runmodule.php?module=cedrikspotions&op=gems','radio'),
-                             ('runmodule.php?module=dag&manage=true&admin=true','radio'),('companions.php?op=add','checkbox'),
+                             ('runmodule.php?module=dag&manage=true&admin=true','radio'),
                              ('modules.php?cat='+urllib.parse.quote(category),'checkbox')]:
                 with self.subTest(url=url): self.assertTrue(any(c['type']==kind for c in pages[url].controls),url)
                 labelled(pages[url],url,choices_only=True)
@@ -2024,58 +2027,71 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             for row in active: self.query('UPDATE modules SET active=? WHERE modulename=?',[row['active'],row['modulename']])
 
     def test_shared_mount_preferences_http(self):
+        # Maintenance task 81: a module's settings for a mount stand in the mount's own form, a field named by the module, a hyphen and the setting, and are
+        # saved with the mount; the address they had for themselves leads there, and a form sent to it is refused.
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         original=self.query('SELECT superuser FROM accounts WHERE acctid=?',[player])[0]['superuser']
         self.query(ALL_MODULES_ON); ids=[]
         call=self._security_client()
         def request(url,fields=None): self._security_allow(player,url); return call(url,fields)
         def urls(ident,module='darkhorse'):
+            return f'mounts.php?op=edit&id={ident}',f'mounts.php?op=save&id={ident}'
+        def old(ident,module='darkhorse'):
             suffix=f'&subop=module&id={ident}&module={module}'
             return 'mounts.php?op=edit'+suffix,'mounts.php?op=save'+suffix
+        def whole(body,save): return dict(self._user_editor_form(body,save))
         def snapshot(): return self.query('SELECT * FROM module_objprefs WHERE objtype=? ORDER BY modulename,objid,setting',['mounts'])
         try:
             for name in ['Editor fixture one','Editor fixture two']:
-                self.query('INSERT INTO mounts(mountname,mountcategory) VALUES (?,?)',[name,'Fixture'])
+                self.query('INSERT INTO mounts(mountname,mountcategory,mountbuff) VALUES (?,?,?)',[name,'Fixture','a:1:{s:6:"rounds";s:1:"5";}'])
                 ids.append(self.query('SELECT mountid FROM mounts WHERE mountname=?',[name])[0]['mountid'])
             base,save=urls(ids[0]); before=snapshot()
-            self.assertIn(self._security_client(login=None)(base)[0],[302,303,403])
+            for url in [base,*old(ids[0])]: self.assertIn(self._security_client(login=None)(url)[0],[302,303,403])
             for role in [0,128]:
                 self.query('UPDATE accounts SET superuser=? WHERE acctid=?',[role,player]); call=self._security_client()
-                self.assertEqual(403,request(base)[0]); self.assertEqual(403,request(save,{'findtavern':'1'})[0])
+
+                for url in [base,old(ids[0])[0]]: self.assertEqual(403,request(url)[0])
+                self.assertEqual(403,request(save,{'darkhorse-findtavern':'1'})[0]); self.assertEqual(403,request(old(ids[0])[1],{'findtavern':'1'})[0])
             self.query('UPDATE accounts SET superuser=2 WHERE acctid=?',[player]); call=self._security_client()
-            _,body=request(base); form=self._security_fields(body,save)
+            _,body=request(base); form=whole(body,save)
             self.assertEqual(before,snapshot())
-            for data in [None,{},dict(form,csrf_token='bad',findtavern='1')]: self.assertEqual(403,request(save,data)[0])
-            for patch in [{'findtavern':'2'},{'findtavern':'2147483648'},{'findtavern[]':'1'},{'forged':'1'},{'objtype':'accounts'},{'objid':ids[1]},{'module':'goldmine'}]:
-                _,body=request(base); self.assertEqual(400,request(save,{**self._security_fields(body,save),**patch})[0]); self.assertEqual(before,snapshot())
-            _,body=request(base); form=dict(self._security_fields(body,save),findtavern='1')
-            self.assertEqual(409,request(urls(ids[1])[1],form)[0]); self.assertEqual(409,request(urls(ids[0],'goldmine')[1],form)[0])
+            for data in [{},dict(form,csrf_token='bad',**{'darkhorse-findtavern':'1'})]: self.assertEqual(403,request(save,data)[0])
+            self.assertEqual(405,request(save)[0])
+            for patch in [{'darkhorse-findtavern':'2'},{'darkhorse-findtavern':'2147483648'},{'darkhorse-findtavern[]':'1'},{'findtavern':'1'},{'darkhorse-forged':'1'},{'nosuchmodule-findtavern':'1'},{'forged':'1'},{'objtype':'accounts'},{'objid':ids[1]},{'module':'goldmine'}]:
+                _,body=request(base); self.assertEqual(400,request(save,{**whole(body,save),**patch})[0]); self.assertEqual(before,snapshot())
+            _,body=request(base); form={**whole(body,save),'darkhorse-findtavern':'1'}
+            self.assertEqual(409,request(urls(ids[1])[1],form)[0])
+            # The old address: to look leads to the mount's page, open at that module's line, and a form sent there is refused, whatever it holds.
+            for module in ['darkhorse','goldmine']:
+                self.assertEqual(303,request(old(ids[0],module)[0])[0]); self.assertEqual(f'{base}&open={module}#module-{module}',call.headers['Location'])
+                self.assertEqual(409,request(old(ids[0],module)[1],{**self._security_fields(body,save),'findtavern':'1'})[0])
+            self.assertEqual(before,snapshot())
             for ident in ['0','-1','999999999','1e2',str(ids[0])+'%20OR%201=1']:
-                self.assertEqual(400,request(urls(ident)[0])[0])
-            self.assertEqual(400,request(base+'&objtype=accounts')[0])
-            self.assertEqual(400,request(urls(ids[0],'cedrikspotions')[0])[0])
-            _,body=request(base); form=dict(self._security_fields(body,save),findtavern='1')
-            result=request(save,form); self.assertEqual(200,result[0],result[1]); self.assertEqual(409,request(save,form)[0])
+                self.assertEqual(404 if ident=='999999999' else 400,request(urls(ident)[0])[0])
+                self.assertEqual(303 if ident=='999999999' else 400,request(old(ident)[0])[0])
+            _,body=request(base); self.assertNotIn('cedrikspotions-',body); self.assertIn("name='darkhorse-findtavern'",body)
+            _,body=request(base); form={**whole(body,save),'darkhorse-findtavern':'1'}
+            result=request(save,form); self.assertEqual(303,result[0],result[1]); self.assertEqual(409,request(save,form)[0])
             self.assertEqual('1',self.query('SELECT value FROM module_objprefs WHERE modulename=? AND objid=? AND setting=?',['darkhorse',ids[0],'findtavern'])[0]['value'])
-            _,body=request(base); form=dict(self._security_fields(body,save),findtavern='0')
+            _,body=request(base); form={**whole(body,save),'darkhorse-findtavern':'0'}
             self.query('UPDATE mounts SET mountname=? WHERE mountid=?',['Changed fixture',ids[0]])
             self.assertEqual(409,request(save,form)[0])
             # Configured range/text consumer and actual multi-write rollback.
-            base,save=urls(ids[0],'goldmine'); before=snapshot()
+            before=snapshot(); row=self.query('SELECT * FROM mounts WHERE mountid=?',[ids[0]])
             audit_before=self.query('SELECT count(*) AS n FROM gamelog WHERE who=?',[player])
             player_before=self.query('SELECT gold,gems,bufflist FROM accounts WHERE acctid=?',[player])
-            _,body=request(base); form=dict(self._security_fields(body,save),entermine='100',dieinmine='0',tethermsg='<script>fixture</script>')
+            _,body=request(base); form={**whole(body,save),'mountcostgold':'5','goldmine-entermine':'100','goldmine-dieinmine':'1','goldmine-tethermsg':'<script>fixture</script>'}
             self.query("ALTER TABLE module_objprefs ADD CONSTRAINT fixture_object_log CHECK (value <> '<script>fixture</script>')")
             try:
-                self.assertEqual(500,request(save,form)[0]); self.assertEqual(before,snapshot()); self.assertEqual(409,request(save,form)[0])
+                self.assertEqual(500,request(save,form)[0]); self.assertEqual(before,snapshot()); self.assertEqual(row,self.query('SELECT * FROM mounts WHERE mountid=?',[ids[0]])); self.assertEqual(409,request(save,form)[0])
                 self.assertEqual(audit_before,self.query('SELECT count(*) AS n FROM gamelog WHERE who=?',[player]))
                 self.assertEqual(player_before,self.query('SELECT gold,gems,bufflist FROM accounts WHERE acctid=?',[player]))
             finally: self.query('ALTER TABLE module_objprefs DROP CONSTRAINT fixture_object_log')
-            _,body=request(base); form=dict(self._security_fields(body,save),entermine='100',dieinmine='0',tethermsg='<script>fixture</script>')
-            self.assertEqual(200,request(save,form)[0]); _,body=request(base); self.assertIn('&lt;script&gt;fixture&lt;/script&gt;',body)
-            _,body=request(base); form=dict(self._security_fields(body,save),entermine='101'); self.assertEqual(400,request(save,form)[0])
-            _,body=request(base); form=dict(self._security_fields(body,save),entermine='0'); self.query('DELETE FROM mounts WHERE mountid=?',[ids[0]])
-            self.assertEqual(400,request(save,form)[0])
+            _,body=request(base); form={**whole(body,save),'mountcostgold':'5','goldmine-entermine':'100','goldmine-dieinmine':'1','goldmine-tethermsg':'<script>fixture</script>'}
+            self.assertEqual(303,request(save,form)[0]); _,body=request(base); self.assertIn('&lt;script&gt;fixture&lt;/script&gt;',body)
+            _,body=request(base); form={**whole(body,save),'goldmine-entermine':'101'}; self.assertEqual(400,request(save,form)[0])
+            _,body=request(base); form={**whole(body,save),'goldmine-entermine':'0'}; self.query('DELETE FROM mounts WHERE mountid=?',[ids[0]])
+            self.assertEqual(404,request(save,form)[0])
         finally:
             for ident in ids:
                 self.query('DELETE FROM module_objprefs WHERE objtype=? AND objid=?',['mounts',ident]); self.query('DELETE FROM mounts WHERE mountid=?',[ident])
@@ -9094,7 +9110,10 @@ function MODULE_dohook($hook,$args) {
                         *[(f'mounts.php?op={op}&id={seed}',{'x':'1'}) for op in ['del','give','activate','deactivate']],
                         ('companions.php',None),('companions.php?op=add',None),(f'companions.php?op=edit&id={pal}',None),('companions.php?op=save&id=',{'x':'1'}),
                         *[(f'companions.php?op={op}&id={pal}',{'x':'1'}) for op in ['save','del','take','activate','deactivate']],
-                        (f'companions.php?op=save&subop=module&id={pal}&module=darkhorse',{'x':'1'})]
+                        (f'companions.php?op=save&subop=module&id={pal}&module=darkhorse',{'x':'1'}),(f'mounts.php?op=save&subop=module&id={seed}&module=darkhorse',{'x':'1'})]
+                # Maintenance task 81: the lists, the pages and the refusals are lib/editor_pages.php's (test_mounts_companions_drinks_http.py); a field is named by its
+                # column, a buff's by its key after "buff_", a save and every press end in a 303 with one line on the list, and "Fighter?" and "Defender?" are one choice.
+                said=lambda:text(re.search(r'<p class="rz-donenote" role="status">.*?</p>',request('mounts.php')[1])[0]).strip()
                 f['matrix'](2,editor);before=(mounts(),companions(),prefs(),me('hashorse','bufflist','companions'))
                 # GET only displays; malformed requests are 400 and unknown IDs 404, before anything is written.
                 for url,data in editor:
@@ -9105,40 +9124,43 @@ function MODULE_dohook($hook,$args) {
                 fields=self._security_fields(request('mounts.php')[1],f'mounts.php?op=give&id={seed}')
                 for url in [f'mounts.php?op={op}&id=4294967295' for op in ['del','give','activate','deactivate']]+[f'companions.php?op={op}&id=4294967295' for op in ['del','take','activate','deactivate']]:
                     self.assertEqual(404,request(url,fields)[0],url)
-                # Object preferences go through the shared typed editor: none of the shipped modules declares companion preferences.
+                # The settings of modules stand on the companion's own page: a form sent to the page they had is refused, and to look leads to the companion's.
                 module=f'companions.php?op=save&subop=module&id={pal}&module=darkhorse'
-                for url,data in [(module,{'evil':'1'}),(module.replace('darkhorse','nosuchmodule'),{'evil':'1'}),(module.replace('op=save','op=edit'),None),(module+'&objtype=mounts',{'evil':'1'})]:
-                    self.assertEqual(400,request(url,data)[0],url)
+                for url in [module,module.replace('darkhorse','nosuchmodule'),module+'&objtype=mounts']:
+                    self.assertEqual(403,request(url,{'evil':'1'})[0],url);self.assertEqual(409,request(url,{**fields,'evil':'1'})[0],url)
+                self.assertEqual(303,request(module.replace('op=save','op=edit'))[0])
                 self.assertEqual(before,(mounts(),companions(),prefs(),me('hashorse','bufflist','companions')))
 
                 # Mount add: only the form's declared fields, each checked; the buff built as 1.1.2 built it and checked as New Day reads it.
-                save='mounts.php?op=save&id=';fields=form('mounts.php?op=add',save)
+                save='mounts.php?op=save';fields=form('mounts.php?op=add',save)
                 buffkeys=['name','roundmsg','wearoff','effectmsg','effectnodmgmsg','effectfailmsg','rounds','atkmod','defmod','invulnerable','regen','minioncount','minbadguydamage','maxbadguydamage','mingoodguydamage','maxgoodguydamage','lifetap','damageshield','badguydmgmod','badguyatkmod','badguydefmod']
-                self.assertEqual(sorted(['action_token','csrf_token',*[f'mount[{k}]' for k in ['mountactive','mountname','mountdesc','mountcategory','mountlocation','mountdkcost','mountcostgems','mountcostgold','mountfeedcost','mountforestfights','newday','recharge','partrecharge']],*[f'mount[mountbuff][{k}]' for k in buffkeys]]),sorted(fields))
-                self.assertEqual(('0','all'),(fields['mount[mountactive]'],fields['mount[mountlocation]']))
-                good={'mount[mountname]':"Probe O'Reilly 雪 <b>x</b>",'mount[mountdesc]':'A "probe" \\ <i>雪</i>','mount[mountcategory]':'Probes','mount[mountlocation]':'all','mount[mountdkcost]':'1',
-                      'mount[mountcostgems]':'3','mount[mountcostgold]':'250','mount[mountfeedcost]':'7','mount[mountforestfights]':'-2','mount[newday]':'Off you go, {weapon}.','mount[recharge]':'Rested.','mount[partrecharge]':'Partly.',
-                      **{f'mount[mountbuff][{k}]':'' for k in buffkeys},'mount[mountbuff][name]':'`&Probe Attack','mount[mountbuff][roundmsg]':'Your probe fights 100% "hard" 雪','mount[mountbuff][rounds]':'15','mount[mountbuff][atkmod]':'1.3'}
+                self.assertEqual(sorted(['action_token','csrf_token',*['mountname','mountdesc','mountcategory','mountlocation','mountdkcost','mountcostgems','mountcostgold','mountfeedcost','mountforestfights','newday','recharge','partrecharge'],*[f'buff_{k}' for k in buffkeys],
+                    *(k for k in fields if '-' in k)]),sorted(fields))
+                self.assertEqual('all',fields['mountlocation'])
+                fields={k:v for k,v in fields.items()}
+                good={'mountname':"Probe O'Reilly 雪 <b>x</b>",'mountdesc':'A "probe" \\ <i>雪</i>','mountcategory':'Probes','mountlocation':'all','mountdkcost':'1',
+                      'mountcostgems':'3','mountcostgold':'250','mountfeedcost':'7','mountforestfights':'-2','newday':'Off you go, {weapon}.','recharge':'Rested.','partrecharge':'Partly.',
+                      **{f'buff_{k}':'' for k in buffkeys},'buff_name':'`&Probe Attack','buff_roundmsg':'Your probe fights 100% "hard" 雪','buff_rounds':'15','buff_atkmod':'1.3'}
                 self.assertEqual(403,post(save,fields,**good,csrf_token='0'*64)[0]);self.assertEqual(409,request(save,[(k,v) for k,v in {**fields,**good}.items() if k!='action_token'])[0])
-                for bad in [{'mount[mountid]':str(seed)},{'mount[hashorse]':'1'},{'hashorse':'1'},{'mount[mountbuff][evil]':'1'},{'mount[mountbuff][tempstat-attack]':'5'},{'mount[mountname]':'n'*51},
-                            {'mount[mountname]':b'\xff'},{'mount[mountcostgems]':'-1'},{'mount[mountcostgold]':'2147483648'},{'mount[mountfeedcost]':'x'},{'mount[mountactive]':'2'},{'mount[mountforestfights]':'1.5'},
-                            {'mount[mountlocation]':'Nowhere'},{'mount[mountbuff][rounds]':''},{'mount[mountbuff][rounds]':'0'},{'mount[mountbuff][atkmod]':'abc'},{'mount[mountbuff][atkmod]':'<charm>'},
-                            {'mount[mountbuff][invulnerable]':'2'},{'mount[mountbuff][name]':'n'*4097},
+                for bad in [{'mountid':str(seed)},{'hashorse':'1'},{'hashorse':'1'},{'buff_evil':'1'},{'buff_tempstat-attack':'5'},{'mountname':'n'*51},
+                            {'mountname':b'\xff'},{'mountcostgems':'-1'},{'mountcostgold':'2147483648'},{'mountfeedcost':'x'},{'mountactive':'1'},{'mountforestfights':'1.5'},
+                            {'mountlocation':'Nowhere'},{'buff_rounds':''},{'buff_rounds':'0'},{'buff_atkmod':'abc'},{'buff_atkmod':'<charm>'},
+                            {'buff_invulnerable':'2'},{'buff_name':'n'*4097},
                             # The mount buff schema reads 1.1.2's text minion count ("1") as a number, but not a part or negative minion.
-                            {'mount[mountbuff][minioncount]':'1.5'},{'mount[mountbuff][minioncount]':'-1'}]:
+                            {'buff_minioncount':'1.5'},{'buff_minioncount':'-1'}]:
                     self.assertEqual(400,post(save,fields,**{**good,**bad})[0],bad)
-                self.assertEqual(400,request(save,[(k,v) for k,v in {**fields,**good}.items() if k!='mount[mountname]'])[0]);self.assertEqual(before[0],mounts())
-                status,body=post(save,fields,**good);self.assertEqual(200,status,body[:2000]);self.assertIn('Mount saved!',body);self.assertNotIn('<b>x</b>',body);self.assertNotIn('INSERT',body)
+                self.assertEqual(400,request(save,[(k,v) for k,v in {**fields,**good}.items() if k!='mountname'])[0]);self.assertEqual(before[0],mounts())
+                status,body=post(save,fields,**good);self.assertEqual(303,status,body[:2000]);self.assertEqual("Added: Probe O'Reilly 雪 <b>x</b>. It isn't for sale yet.",said());self.assertNotIn('<b>x</b>',request('mounts.php')[1])
                 added=[r for r in mounts() if r not in before[0]];self.assertEqual(1,len(added));mount=int(added[0]['mountid'])
-                expected={k[6:-1]:v for k,v in good.items() if not k.startswith('mount[mountbuff]')}
+                expected={k:v for k,v in good.items() if not k.startswith('buff_')}
                 self.assertEqual({**expected,'mountactive':'0','mountbuff':ser({'name':'`&Probe Attack','roundmsg':'Your probe fights 100% "hard" 雪','rounds':'15','atkmod':'1.3','schema':'mounts'})},{k:added[0][k] for k in [*expected,'mountactive','mountbuff']})
                 self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual(len(before[0])+1,len(mounts()))
                 row=lambda:q('SELECT * FROM mounts WHERE mountid=?',[mount])[0]
                 # Edit: the stored mount in the form; a second copy, a changed row and a repeat do not write; no SQL on the page.
                 edit,save=f'mounts.php?op=edit&id={mount}',f'mounts.php?op=save&id={mount}';fields,second=form(edit,save),form(edit,save)
-                self.assertEqual((good['mount[mountname]'],good['mount[mountbuff][roundmsg]'],'15',''),(fields['mount[mountname]'],fields['mount[mountbuff][roundmsg]'],fields['mount[mountbuff][rounds]'],fields['mount[mountbuff][defmod]']))
-                status,body=post(save,fields,**{**good,'mount[mountcostgold]':'260'});self.assertEqual(200,status,body[:2000]);self.assertEqual('260',row()['mountcostgold']);self.assertEqual(409,post(save,second,**good)[0])
-                fields=form(edit,save);status,body=post(save,fields,**{**good,'mount[mountcostgold]':'260'});self.assertIn('Mount not saved!',text(body));self.assertNotIn('UPDATE',body)
+                self.assertEqual((good['mountname'],good['buff_roundmsg'],'15',''),(fields['mountname'],fields['buff_roundmsg'],fields['buff_rounds'],fields['buff_defmod']))
+                status,body=post(save,fields,**{**good,'mountcostgold':'260'});self.assertEqual(303,status,body[:2000]);self.assertEqual('260',row()['mountcostgold']);self.assertEqual(409,post(save,second,**good)[0])
+                fields=form(edit,save);status,body=post(save,fields,**{**good,'mountcostgold':'260'});self.assertEqual(303,status);self.assertEqual('Nothing was changed.',said())
                 fields=form(edit,save);q("UPDATE mounts SET mountfeedcost=8 WHERE mountid=?",[mount]);self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual(('8','260'),(row()['mountfeedcost'],row()['mountcostgold']))
                 self.assertEqual(404,post('mounts.php?op=save&id=4294967295',form(edit,save),**good)[0])
                 # A malformed stored buff is shown empty for repair rather than a fatal page.
@@ -9147,7 +9169,7 @@ function MODULE_dohook($hook,$args) {
                 # Activate, deactivate and give: the list's protected forms, bound to the mount as listed.
                 listed=lambda op,ident:self._security_fields(request('mounts.php')[1],f'mounts.php?op={op}&id={ident}')
                 fields=listed('activate',mount);q("UPDATE mounts SET mountfeedcost=9 WHERE mountid=?",[mount]);self.assertEqual(409,request(f'mounts.php?op=activate&id={mount}',fields)[0]);self.assertEqual('0',row()['mountactive'])
-                fields=listed('activate',mount);self.assertEqual(200,request(f'mounts.php?op=activate&id={mount}',fields)[0]);self.assertEqual('1',row()['mountactive']);self.assertEqual(409,request(f'mounts.php?op=activate&id={mount}',fields)[0])
+                fields=listed('activate',mount);self.assertEqual(303,request(f'mounts.php?op=activate&id={mount}',fields)[0]);self.assertEqual('1',row()['mountactive']);self.assertEqual(409,request(f'mounts.php?op=activate&id={mount}',fields)[0])
                 # A stables purchase of the saved mount: its price and its buff (atkmod 1.3, 15 rounds).
                 q("UPDATE accounts SET dragonkills=2,dragonpoints=?,race='Human',specialty='DA',alive=1,gold=1000,gems=10,goldinbank=0,hashorse=0,fedmount=0,level=5,location=?,bufflist='a:0:{}',companions='',lasthit=NOW() WHERE acctid=?",
                   ['a:2:{i:0;s:2:"ff";i:1;s:2:"ff";}',village,player])
@@ -9156,7 +9178,7 @@ function MODULE_dohook($hook,$args) {
                 self.assertEqual(('740','7',str(mount)),me('gold','gems','hashorse'));mine=unser(me('bufflist')[0])['mount'];self.assertEqual(('`&Probe Attack',1.3,15),(mine['name'],mine['atkmod'],mine['rounds']))
                 # Give: the acting superuser's own mount and buff; a malformed stored buff stops it before anything changes.
                 q("UPDATE accounts SET hashorse=0,bufflist='a:0:{}' WHERE acctid=?",[player]);fields=listed('give',mount)
-                status,body=request(f'mounts.php?op=give&id={mount}',fields);self.assertEqual(200,status,body[:2000]);self.assertEqual((str(mount),'740','7'),me('hashorse','gold','gems'))
+                status,body=request(f'mounts.php?op=give&id={mount}',fields);self.assertEqual(303,status,body[:2000]);self.assertEqual((str(mount),'740','7'),me('hashorse','gold','gems'))
                 self.assertEqual('`&Probe Attack',unser(me('bufflist')[0])['mount']['name']);self.assertEqual(409,request(f'mounts.php?op=give&id={mount}',fields)[0])
                 mine=me('hashorse','bufflist');fields=listed('give',broken);self.assertEqual(500,request(f'mounts.php?op=give&id={broken}',fields)[0]);self.assertEqual(mine,me('hashorse','bufflist'))
                 # The give form is bound to the acting superuser's mount and buffs as shown.
@@ -9175,9 +9197,9 @@ function MODULE_dohook($hook,$args) {
                     try:
                         entry=cache/f'datacache_mountdata-{mount}'
                         status,body=visit(f'bio.php?char={offline}');self.assertIn("Probe O'Reilly 雪 <b>x</b>",text(body));self.assertTrue(entry.exists())
-                        fields=form(f'mounts.php?op=edit&id={mount}',f'mounts.php?op=save&id={mount}');self.assertEqual(200,post(f'mounts.php?op=save&id={mount}',fields,**{**good,'mount[mountname]':'Renamed Probe','mount[mountcostgold]':'260','mount[mountactive]':'1'})[0])
+                        fields=form(f'mounts.php?op=edit&id={mount}',f'mounts.php?op=save&id={mount}');self.assertEqual(303,post(f'mounts.php?op=save&id={mount}',fields,**{**good,'mountname':'Renamed Probe','mountcostgold':'260'})[0]);self.assertEqual('1',row()['mountactive'])
                         self.assertIn('<dt>Mount</dt><dd>Renamed Probe</dd>',visit(f'bio.php?char={offline}')[1])
-                        fields=listed('deactivate',mount);self.assertTrue(entry.exists());self.assertEqual(200,request(f'mounts.php?op=deactivate&id={mount}',fields)[0]);self.assertFalse(entry.exists())
+                        fields=listed('deactivate',mount);self.assertTrue(entry.exists());self.assertEqual(303,request(f'mounts.php?op=deactivate&id={mount}',fields)[0]);self.assertFalse(entry.exists())
                     finally: state['call'],peer=calls
                 self.assertEqual('0',row()['mountactive'])
                 q("INSERT INTO module_objprefs (modulename,objtype,setting,objid,value) VALUES ('darkhorse','mounts','fixture',?,'1')",[mount])
@@ -9200,7 +9222,7 @@ function MODULE_dohook($hook,$args) {
                     self.assertEqual(1,len(q("SELECT * FROM module_objprefs WHERE objtype='mounts' AND objid=?",[mount])))
                 finally: q('ALTER TABLE accounts DROP CONSTRAINT fixture_mount_refund')
                 self.assertEqual(409,request(remove,fields)[0]);self.assertEqual(start,owners())
-                fields={**self._security_fields(request('mounts.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(200,status,body[:2000])
+                fields={**self._security_fields(request('mounts.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(303,status,body[:2000])
                 # 1.1.2's full refund at the time of deletion: gems + 3, bank gold + 260; the mount is gone, with its preferences.
                 self.assertEqual([('740','10','260','0'),('11','8','360','0'),('11','8','360','0')],owners())
                 self.assertEqual([],q('SELECT * FROM mounts WHERE mountid=?',[mount]));self.assertEqual([],q("SELECT * FROM module_objprefs WHERE objtype='mounts' AND objid=?",[mount]))
@@ -9210,21 +9232,22 @@ function MODULE_dohook($hook,$args) {
                 status,body=visit();self.assertEqual(200,status);self.assertEqual(('11','8','360','0'),owners()[1])
 
                 # Companion add: only the form's declared fields; abilities checked against their keys and types, stored as 1.1.2 stored them.
-                save='companions.php?op=save&id=';fields=form('companions.php?op=add',save)
-                self.assertEqual(sorted(['action_token','csrf_token',*[f'companion[{k}]' for k in ['companionactive','name','dyingtext','description','jointext','category','companionlocation','maxhitpoints','maxhitpointsperlevel',
-                    'attack','attackperlevel','defense','defenseperlevel','companioncostdks','companioncostgems','companioncostgold','cannotbehealed']],'companion[abilities][heal]','companion[abilities][magic]']),sorted(fields))
-                good={'companion[name]':"Pal O'Reilly 雪 <b>x</b>",'companion[dyingtext]':'Gone "now"','companion[description]':'A <i>pal</i> \\ 雪','companion[jointext]':'Hello','companion[category]':'Pals','companion[companionlocation]':'all',
-                      'companion[maxhitpoints]':'20','companion[maxhitpointsperlevel]':'3','companion[attack]':'4','companion[attackperlevel]':'2','companion[defense]':'5','companion[defenseperlevel]':'1',
-                      'companion[abilities][fight]':'1','companion[abilities][heal]':'3','companion[abilities][magic]':'0','companion[companioncostdks]':'0','companion[companioncostgems]':'2','companion[companioncostgold]':'90','companion[allowinpvp]':'1'}
+                save='companions.php?op=save';fields=form('companions.php?op=add',save)
+                self.assertEqual(sorted(['action_token','csrf_token',*['name','dyingtext','description','jointext','category','companionlocation','maxhitpoints','maxhitpointsperlevel',
+                    'attack','attackperlevel','defense','defenseperlevel','companioncostdks','companioncostgems','companioncostgold','cannotdie','cannotbehealed','allowinshades','allowinpvp','allowintrain'],'does','heal','magic']),sorted(fields))
+                self.assertEqual(('0','1','0','neither'),tuple(fields[k] for k in ['cannotdie','cannotbehealed','allowinpvp','does']))
+                good={'name':"Pal O'Reilly 雪 <b>x</b>",'dyingtext':'Gone "now"','description':'A <i>pal</i> \\ 雪','jointext':'Hello','category':'Pals','companionlocation':'all',
+                      'maxhitpoints':'20','maxhitpointsperlevel':'3','attack':'4','attackperlevel':'2','defense':'5','defenseperlevel':'1',
+                      'does':'fights','heal':'3','magic':'0','companioncostdks':'0','companioncostgems':'2','companioncostgold':'90','allowinpvp':'1'}
                 self.assertEqual(403,post(save,fields,**good,csrf_token='0'*64)[0])
-                for bad in [{'companion[companionid]':str(pal)},{'companion[hitpoints]':'99'},{'companion[abilities][evil]':'1'},{'companion[abilities][heal]':'31'},{'companion[abilities][magic]':'-1'},
-                            {'companion[abilities][fight]':'2'},{'companion[name]':''},{'companion[name]':'雪'*86},{'companion[description]':'d'*8193},{'companion[companioncostdks]':'128'},
-                            {'companion[companioncostgems]':'-1'},{'companion[attack]':''},{'companion[maxhitpoints]':'2147483648'},{'companion[cannotdie]':'yes'},{'companion[companionlocation]':'Nowhere'},{'abilities':'1'}]:
+                for bad in [{'companionid':str(pal)},{'hitpoints':'99'},{'evil':'1'},{'heal':'31'},{'magic':'-1'},
+                            {'does':'both'},{'name':''},{'name':'雪'*86},{'description':'d'*8193},{'companioncostdks':'128'},
+                            {'companioncostgems':'-1'},{'attack':''},{'maxhitpoints':'2147483648'},{'cannotdie':'yes'},{'companionlocation':'Nowhere'},{'abilities':'1'}]:
                     self.assertEqual(400,post(save,fields,**{**good,**bad})[0],bad)
                 self.assertEqual(before[1],companions())
-                status,body=post(save,fields,**good);self.assertEqual(200,status,body[:2000]);self.assertIn('Companion saved!',body);self.assertNotIn('<b>x</b>',body);self.assertNotIn('INSERT',body)
+                status,body=post(save,fields,**good);self.assertEqual(303,status,body[:2000]);self.assertEqual("Added: Pal O'Reilly 雪 <b>x</b>. It isn't for hire yet.",said());self.assertNotIn('<b>x</b>',request('companions.php')[1])
                 added=[r for r in companions() if r not in before[1]];self.assertEqual(1,len(added));pid=int(added[0]['companionid'])
-                expected={k[10:-1]:v for k,v in good.items() if '[abilities]' not in k}
+                expected={k:v for k,v in good.items() if k not in ('does','heal','magic')}
                 self.assertEqual({**expected,'companionactive':'0','cannotdie':'0','cannotbehealed':'1','allowinshades':'0','allowintrain':'0','abilities':ser({'fight':'1','heal':'3','magic':'0','defend':False})},
                                  {k:added[0][k] for k in [*expected,'companionactive','cannotdie','cannotbehealed','allowinshades','allowintrain','abilities']})
                 self.assertEqual(409,post(save,fields,**good)[0])
@@ -9233,12 +9256,12 @@ function MODULE_dohook($hook,$args) {
                 q("UPDATE accounts SET companions='a:0:{}' WHERE acctid=?",[player])
                 status,body=request('companions.php');self.assertEqual(200,status,body[:2000]);self.assertEqual(('a:0:{}',),me('companions'))
                 edit,save=f'companions.php?op=edit&id={pid}',f'companions.php?op=save&id={pid}';fields,second=form(edit,save),form(edit,save)
-                self.assertEqual(('1','3',"Pal O'Reilly 雪 <b>x</b>"),(fields['companion[abilities][fight]'],fields['companion[abilities][heal]'],fields['companion[name]']))
-                self.assertEqual(200,post(save,fields,**{**good,'companion[attack]':'6'})[0]);self.assertEqual('6',crow()['attack']);self.assertEqual(409,post(save,second,**good)[0])
+                self.assertEqual(('fights','3',"Pal O'Reilly 雪 <b>x</b>"),(fields['does'],fields['heal'],fields['name']))
+                self.assertEqual(303,post(save,fields,**{**good,'attack':'6'})[0]);self.assertEqual('6',crow()['attack']);self.assertEqual(409,post(save,second,**good)[0])
                 fields=form(edit,save);q('UPDATE companions SET jointext=? WHERE companionid=?',['Underneath',pid]);self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual('Underneath',crow()['jointext'])
                 listed=lambda op,ident:self._security_fields(request('companions.php')[1],f'companions.php?op={op}&id={ident}')
                 # Take: the acting superuser gets the companion scaled to level 5 by 1.1.2's formulas.
-                fields=listed('take',pid);status,body=request(f'companions.php?op=take&id={pid}',fields);self.assertEqual(200,status,body[:2000]);self.assertIn("Succesfully taken Pal O'Reilly 雪 <b>x</b> as companion.",text(body))
+                fields=listed('take',pid);status,body=request(f'companions.php?op=take&id={pid}',fields);self.assertEqual(303,status,body[:2000]);self.assertEqual("Pal O'Reilly 雪 <b>x</b> comes along with you now.",said())
                 pals=unser(me('companions')[0]);taken=pals["Pal O'Reilly 雪 <b>x</b>"]
                 # Stored in the companion list normalized by the companion schema (text abilities become int).
                 self.assertEqual((16,10,35,35,{'fight':1,'heal':3,'magic':0,'defend':False}),(taken['attack'],taken['defense'],taken['maxhitpoints'],taken['hitpoints'],taken['abilities']))
@@ -9248,22 +9271,23 @@ function MODULE_dohook($hook,$args) {
                 for bad in ['broken',ser({'fight':'2','heal':'0','magic':'0','defend':False}),ser({'fight':'1','heal':'31','magic':'0','defend':False}),ser({'evil':'1'})]:
                     q('UPDATE companions SET abilities=? WHERE companionid=?',[bad,pid]);fields=listed('take',pid)
                     status,body=request(f'companions.php?op=take&id={pid}',fields);self.assertEqual(500,status,body[:500]);self.assertEqual(pals,unser(me('companions')[0]))
-                    status,body=request(edit);self.assertEqual(200,status,body[:2000]);self.assertNotRegex(body,r"name='companion\[abilities\]\[fight\]' value='1' checked")
+                    status,body=request(edit);self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'<option value="[^"]*" selected>[^<]*\(not a valid choice\)</option>')
                 q('UPDATE companions SET abilities=? WHERE companionid=?',[stored_abilities,pid])
-                # Activate, then deactivate with the edit page's cache entry: 1.1.2 dropped "companionsdata-<id>", leaving the edit page stale.
-                fields=listed('activate',pid);self.assertEqual(200,request(f'companions.php?op=activate&id={pid}',fields)[0]);self.assertEqual('1',crow()['companionactive'])
+                # Activate, then deactivate with a kept copy of the row: 1.1.2 dropped "companionsdata-<id>", leaving the edit page stale. The edit page reads the row itself
+                # since maintenance task 81, so that no copy makes it show another; one that is there is dropped all the same.
+                fields=listed('activate',pid);self.assertEqual(303,request(f'companions.php?op=activate&id={pid}',fields)[0]);self.assertEqual('1',crow()['companionactive'])
                 calls=state['call']
                 with self._datacache_server(calls) as (cache,state['call']):
                     try:
-                        entry=cache/f'datacache_companiondata-{pid}';fields=listed('deactivate',pid);self.assertEqual(200,request(edit)[0]);self.assertTrue(entry.exists())
-                        self.assertEqual(200,request(f'companions.php?op=deactivate&id={pid}',fields)[0]);self.assertFalse(entry.exists());self.assertEqual('0',crow()['companionactive'])
-                        self.assertEqual('0',form(edit,save)['companion[companionactive]'])
+                        entry=cache/f'datacache_companiondata-{pid}';fields=listed('deactivate',pid);entry.write_text('stale');q('UPDATE companions SET jointext=? WHERE companionid=?',['Fresh',pid]);self.assertEqual('Fresh',form(edit,save)['jointext']);fields=listed('deactivate',pid);self.assertTrue(entry.exists())
+                        self.assertEqual(303,request(f'companions.php?op=deactivate&id={pid}',fields)[0]);self.assertFalse(entry.exists());self.assertEqual('0',crow()['companionactive'])
+                        self.assertIn(f'companions.php?op=activate&amp;id={pid}"',request('companions.php')[1])
                     finally: state['call']=calls
                 # Delete: inactive only, with the companion's preferences; a replay is 404.
                 q("INSERT INTO module_objprefs (modulename,objtype,setting,objid,value) VALUES ('darkhorse','companions','fixture',?,'1')",[pid])
                 remove=f'companions.php?op=del&id={pid}';fields=listed('del',pid);self.assertEqual(405,request(remove)[0])
                 q('UPDATE companions SET companionactive=1 WHERE companionid=?',[pid]);self.assertEqual(409,request(remove,fields)[0]);q('UPDATE companions SET companionactive=0 WHERE companionid=?',[pid])
-                fields={**listed('del',pid),'confirmed':'1'};self.assertEqual(200,request(remove,fields)[0])
+                fields={**listed('del',pid),'confirmed':'1'};self.assertEqual(303,request(remove,fields)[0])
                 self.assertEqual([],q('SELECT * FROM companions WHERE companionid=?',[pid]));self.assertEqual([],q("SELECT * FROM module_objprefs WHERE objtype='companions' AND objid=?",[pid]))
                 self.assertEqual(404,request(remove,fields)[0])
         finally:
@@ -11886,6 +11910,7 @@ function MODULE_run() {
         add='runmodule.php?module=drinks&act=editor&op=add&admin=true'
         save='runmodule.php?module=drinks&act=editor&op=save&admin=true'
         created=[]
+        # Maintenance task 81: a save and every press end in a 303 to the list, a GET of either is a 405, and a buff's modifier is never below zero and its rounds never none.
         def call(url,fields=None): self._security_allow(player,url); return request(url,fields)
         def grant(value):
             self.query('INSERT INTO module_userprefs(modulename,setting,userid,value) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['drinks','canedit',player,str(value)])
@@ -11901,34 +11926,34 @@ function MODULE_run() {
             for role,delegated in [(0,1),(64,0)]:
                 self.query('UPDATE accounts SET superuser=? WHERE acctid=?',[role,player]); grant(delegated)
                 status,body=call(add); self.assertEqual(200,status,body[:1800])
-                form=self._security_fields(body,save)
+                form=dict(self._user_editor_form(body,save))
                 values={**form,'drinkid':'0','name':"`2O'Reilly 🐉",'remarks':"UTF-8 雪 \\ <img src=x> apostrophe's",'costperlevel':'2147483647','drunkeness':'100','buffrounds':'127','hpmin':'-20','hpmax':'20','turnmin':'-5','turnmax':'5','hppercent':'25','buffatkmod':'999999.999999'}
-                self.assertEqual(403,call(save)[0]); self.assertEqual(403,call(save,{**values,'csrf_token':''})[0])
+                self.assertEqual(405,call(save)[0]); self.assertEqual(403,call(save,{**values,'csrf_token':''})[0])
                 count=self.query('SELECT COUNT(*) n FROM drinks')
-                self.assertEqual(200,call(save,values)[0]); self.assertEqual(409,call(save,values)[0])
+                self.assertEqual(303,call(save,values)[0]); self.assertEqual(409,call(save,values)[0])
                 self.assertEqual(int(count[0]['n'])+1,int(self.query('SELECT COUNT(*) n FROM drinks')[0]['n']))
                 drink=self.query('SELECT * FROM drinks ORDER BY drinkid DESC LIMIT 1')[0]; ident=drink['drinkid']; created.append(ident)
                 for key in ['name','remarks','costperlevel','drunkeness','buffrounds','hpmin','hpmax','turnmin','turnmax','hppercent','buffatkmod']:
                     self.assertEqual(values[key],drink[key])
                 edit=f'runmodule.php?module=drinks&act=editor&op=edit&drinkid={ident}&admin=true'
-                for invalid in [{'costperlevel':'2147483648'},{'drunkeness':'101'},{'buffrounds':'128'},{'hpmin':'-21'},{'turnmax':'6'},{'active':'1'},{'name[]':'array'},{'buffatkmod':'INF'}]:
-                    _,body=call(edit); bad={k:v for k,v in drink.items() if k!='active'}; bad.update(self._security_fields(body,save)); bad.update(invalid)
+                for invalid in [{'costperlevel':'2147483648'},{'drunkeness':'101'},{'buffrounds':'128'},{'hpmin':'-21'},{'turnmax':'6'},{'active':'1'},{'name[]':'array'},{'buffatkmod':'INF'},{'buffatkmod':'-1'},{'buffrounds':'0'},{'name':'`2 '}]:
+                    _,body=call(edit); bad=dict(self._user_editor_form(body,save)); self.assertEqual({k:v for k,v in drink.items() if k!='active'},{k:v for k,v in bad.items() if k in drink}); bad.update(invalid)
                     self.assertEqual(400,call(save,bad)[0]); self.assertEqual(drink,self.query('SELECT * FROM drinks WHERE drinkid=?',[ident])[0])
                 for op,active in [('activate','1'),('deactivate','0')]:
                     url=f'runmodule.php?module=drinks&act=editor&op={op}&drinkid={ident}&admin=true'
                     _,body=call(base); form=self._security_fields(body,url)
-                    self.assertEqual(403,call(url)[0]); self.assertEqual(403,call(url,{})[0])
-                    self.assertEqual(200,call(url,form)[0]); self.assertEqual(409,call(url,form)[0])
+                    self.assertEqual(405,call(url)[0]); self.assertEqual(403,call(url,{})[0])
+                    self.assertEqual(303,call(url,form)[0]); self.assertEqual(409,call(url,form)[0])
                     self.assertEqual(active,self.query('SELECT active FROM drinks WHERE drinkid=?',[ident])[0]['active'])
                 delete=f'runmodule.php?module=drinks&act=editor&op=del&drinkid={ident}&admin=true'
                 _,body=call(base); form=self._security_fields(body,delete)
-                self.assertEqual(403,call(delete)[0]); self.assertEqual(403,call(delete,{})[0])
+                self.assertEqual(405,call(delete)[0]); self.assertEqual(403,call(delete,{})[0])
                 if delegated:
                     grant(0); self.assertEqual(403,call(delete,form)[0]); self.assertEqual(drink,self.query('SELECT * FROM drinks WHERE drinkid=?',[ident])[0]); grant(1)
                 # Delete asks on a page from the server first (maintenance task 20): the press deletes nothing; the answer deletes.
-                kept=self.query('SELECT * FROM drinks WHERE drinkid=?',[ident]); status,body=call(delete,form); self.assertEqual(200,status,body[:2000]); self.assertIn('Delete this drink?',body)
+                kept=self.query('SELECT * FROM drinks WHERE drinkid=?',[ident]); status,body=call(delete,form); self.assertEqual(200,status,body[:2000]); self.assertIn("Delete O'Reilly 🐉?",html.unescape(body))
                 self.assertEqual(kept,self.query('SELECT * FROM drinks WHERE drinkid=?',[ident])); form={**self._security_fields(body,delete),'confirmed':'1'}
-                self.assertEqual(200,call(delete,form)[0]); self.assertEqual(409,call(delete,form)[0]); self.assertEqual([],self.query('SELECT * FROM drinks WHERE drinkid=?',[ident]))
+                self.assertEqual(303,call(delete,form)[0]); self.assertEqual(404,call(delete,form)[0]); self.assertEqual([],self.query('SELECT * FROM drinks WHERE drinkid=?',[ident]))
             for ident in ['0','-1','1e2','32768','1%20OR%201=1']:
                 self.assertEqual(400,call(f'runmodule.php?module=drinks&act=editor&op=edit&drinkid={ident}&admin=true')[0])
             self.assertEqual(404,call('runmodule.php?module=drinks&act=editor&op=edit&drinkid=32767&admin=true')[0])
@@ -14830,18 +14855,19 @@ function MODULE_run() {
             self.assertEqual(403,status)
             self.query('UPDATE accounts SET superuser=64 WHERE acctid=?',[player])
             allow(editor); status,body=request(editor)
-            self.assertEqual(200,status); post=fields(body)
-            original_drink=self.query('SELECT * FROM drinks WHERE drinkid=?',[drink['drinkid']])[0]
-            values={key:value for key,value in original_drink.items() if key!='active'}
-            values.update(post); values['name']="`2O'Reilly <img>"; values['remarks']="UTF-8 🐉 \\ apostrophe's"
             save='runmodule.php?module=drinks&act=editor&op=save&admin=true'
+            self.assertEqual(200,status)
+            original_drink=self.query('SELECT * FROM drinks WHERE drinkid=?',[drink['drinkid']])[0]
+            values=dict(self._user_editor_form(body,save)); values['name']="`2O'Reilly <img>"; values['remarks']="UTF-8 🐉 \\ apostrophe's"
             status,_=request(save)
-            self.assertEqual(403,status)
+            self.assertEqual(405,status)
+            allow(save)
             status,_=request(save,{**values,'csrf_token':''})
             self.assertEqual(403,status)
             status,body=request(save,values)
-            self.assertEqual(200,status)
-            self.assertNotIn("O'Reilly <img>",body)
+            self.assertEqual(303,status)
+            editor_list='runmodule.php?module=drinks&act=editor&admin=true'; allow(editor_list); status,body=request(editor_list)
+            self.assertNotIn("Reilly <img>",body); self.assertIn("Reilly &lt;img&gt;",body)
             saved=self.query('SELECT name,remarks FROM drinks WHERE drinkid=?',[drink['drinkid']])[0]
             self.assertEqual(values['name'],saved['name']); self.assertEqual(values['remarks'],saved['remarks'])
             allow(save); status,_=request(save,values)

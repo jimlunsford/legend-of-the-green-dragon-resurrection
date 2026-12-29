@@ -288,33 +288,113 @@ function resurrection_editor_fields(array $schema,array $values,?array $keys=nul
 }
 
 /**
- * The object types whose module preferences have an editor: the table's ID column, the editor's access flag and page.
- * @return array<string,array{id:string,access:int,url:string}> */
+ * The object types whose modules' settings staff can change: the table and its ID column, the flag that opens them and, for the drinks, the
+ * player's preference that does too, as in the drinks' own editor. 'page' is the thing's page, where they stand since maintenance task 81
+ * (lib/editor_pages.php), the thing's ID at its end; 'url' the address of a page of their own, which the creatures' alone still have.
+ * @return array<string,array{id:string,access:int,pref?:array{0:string,1:string},page?:string,url?:string}> */
 function resurrection_object_types(): array {
     return [
-        'mounts'=>['id'=>'mountid','access'=>SU_EDIT_MOUNTS,'url'=>'mounts.php?op=save&subop=module&id='],
+        'mounts'=>['id'=>'mountid','access'=>SU_EDIT_MOUNTS,'page'=>'mounts.php?op=edit&id='],
         'creatures'=>['id'=>'creatureid','access'=>SU_EDIT_CREATURES,'url'=>'creatures.php?op=save&subop=module&creatureid='],
-        'companions'=>['id'=>'companionid','access'=>SU_EDIT_MOUNTS,'url'=>'companions.php?op=save&subop=module&id='],
+        'companions'=>['id'=>'companionid','access'=>SU_EDIT_MOUNTS,'page'=>'companions.php?op=edit&id='],
+        'drinks'=>['id'=>'drinkid','access'=>SU_EDIT_USERS,'pref'=>['canedit','drinks'],'page'=>'runmodule.php?module=drinks&act=editor&admin=true&op=edit&drinkid='],
     ];
+}
+
+/** Stops whoever may not change this type's settings: they are for whoever may edit the thing itself, and nobody else. */
+function resurrection_object_access(string $type): void {
+    $object=resurrection_object_types()[$type] ?? null;
+    if ($object===null) throw new DomainException('Unsupported object.');
+    if (isset($object['pref']) && get_module_pref(...$object['pref'])) return;
+    check_su_access($object['access']);
 }
 
 /**
  * @return array{schema:array<string,array<string,mixed>>,object:array<string,mixed>,values:array<string,string>} */
 function resurrection_object_editor_state(string $type,string $module,int $id,bool $lock=false): array {
-    global $session;
-    // Drinks object editing remains disabled until its separate caller matrix is closed.
     $object=resurrection_object_types()[$type] ?? null;
     if ($object===null || $id<1 || $id>2147483647) throw new DomainException('Unsupported object.');
-    check_su_access($object['access']);
+    resurrection_object_access($type);
     if ($lock && !db_query('SELECT modulename FROM '.db_prefix('modules').' WHERE modulename=? FOR UPDATE',true,[$module])) throw new DomainException('Module removed.');
     $info=resurrection_editor_module($module);
     $schema=\Resurrection\Http\SettingDescriptor::declare($info['prefs-'.$type] ?? []);
     if (!$schema) throw new DomainException('Undeclared object preferences.');
     $rows=db_query('SELECT * FROM '.db_prefix($type).' WHERE '.$object['id'].'=?'.($lock?' FOR UPDATE':''),true,[$id]);
     if (count($rows)!==1) throw new DomainException('Object no longer exists.');
+    return ['schema'=>$schema,'object'=>$rows[0],'values'=>resurrection_object_values($type,$module,$id,$lock)];
+}
+
+/**
+ * What a module has stored for one thing, by the setting's name.
+ * @return array<string,string> */
+function resurrection_object_values(string $type,string $module,int $id,bool $lock=false): array {
     $values=[];
-    foreach (db_query('SELECT setting,value FROM '.db_prefix('module_objprefs').' WHERE objtype=? AND objid=? AND modulename=? ORDER BY setting'.($lock?' FOR UPDATE':''),true,[$type,$id,$module]) as $row) $values[$row['setting']]=$row['value'];
-    return ['schema'=>$schema,'object'=>$rows[0],'values'=>$values];
+    foreach (db_query('SELECT setting,value FROM '.db_prefix('module_objprefs').' WHERE objtype=? AND objid=? AND modulename=? ORDER BY setting'.($lock?' FOR UPDATE':''),true,[$type,$id,$module]) as $row) $values[$row['setting']]=(string)$row['value'];
+    return $values;
+}
+
+/**
+ * The modules that have something to set for a thing of this type (prefs-<type>), by the name the list of modules has for them, for a page that
+ * shows their settings with the thing (maintenance task 81): what the module declares, as its own settings' page has it, 'items' and 'schema'
+ * (resurrection_module_settings_items()), or 'closed', why there is nothing to change here. A module that can't run now, or has nothing to set,
+ * is left out, as is every one for whoever may not change these settings.
+ * @return array<string,array{name:string,on:bool,closed:string,items:list<array{kind:string,key:string,text:string}>,schema:array<string,array<string,mixed>>}> */
+function resurrection_object_modules(string $type): array {
+    global $mostrecentmodule;
+    require_once __DIR__.'/module_settings_page.php';
+    resurrection_object_access($type);
+    // Reading a module makes it the one that runs: the page's own is that again afterwards.
+    $running=$mostrecentmodule ?? null;
+    $found=[];
+    foreach (db_query('SELECT modulename,formalname,active FROM '.db_prefix('modules').' WHERE infokeys LIKE ? ORDER BY formalname,modulename',true,['%|prefs-'.$type.'|%']) as $row) {
+        $module=(string)$row['modulename'];
+        $on=(int)$row['active']===1;
+        $entry=['name'=>resurrection_module_named((string)$row['formalname'],$module),'on'=>$on,'closed'=>'','items'=>[],'schema'=>[]];
+        if (!injectmodule($module,true)) {
+            // Only staff who manage modules may look into one that is off (injectmodule()), as on its own settings' page.
+            if (!$on && !resurrection_module_manager()) $found[$module]=['closed'=>(string)translate_inline("This module is turned off. Until it's on, only staff who manage modules can change what it has here.")]+$entry;
+            continue;
+        }
+        $layout=get_module_info($module)['prefs-'.$type] ?? [];
+        try {
+            if (!is_array($layout)) throw new DomainException('Invalid declaration.');
+            $declared=resurrection_module_settings_items($layout,\Resurrection\Http\SettingDescriptor::declare($layout),$entry['name']);
+        } catch (DomainException $error) {
+            \Resurrection\Http\FailureLog::record($error);
+            $found[$module]=['closed'=>(string)translate_inline("This module declares a setting that this page can't show. The PHP error log says why.")]+$entry;
+            continue;
+        }
+        if ($declared['schema']!==[]) $found[$module]=$declared+$entry;
+    }
+    $mostrecentmodule=$running;
+    return $found;
+}
+
+/**
+ * Stores what was changed of a module's settings for one thing, inside the caller's transaction, with one line in the game log.
+ * @param array<string,string> $patch */
+function resurrection_object_settings_write(string $type,string $module,int $id,array $patch): void {
+    require_once 'lib/gamelog.php';
+    foreach ($patch as $key=>$value) set_module_objpref($type,$id,$key,$value,$module);
+    gamelog('Changed '.$module.' preferences for '.$type.' '.$id,'settings');
+}
+
+/** A thing's page, open at a module's line. */
+function resurrection_object_settings_page(string $type,int $id,string $module): string {
+    $page=(resurrection_object_types()[$type]['page'] ?? '').$id;
+    return preg_match('/\A[a-z][a-z0-9_]*\z/',$module)===1 ? $page.'&open='.$module.'#module-'.$module : $page;
+}
+
+/**
+ * An old address of a module's settings for a mount, a companion or a drink, which had a page of their own until maintenance task 81: to look, it
+ * leads to the thing's page, at that module's line, by a 303. A form that was open on the old page is refused, with the way back.
+ * @param array{0:string,1:string} $way [label, address] */
+function resurrection_object_settings_moved(string $type,int $id,string $module,array $way): never {
+    if (($_SERVER['REQUEST_METHOD'] ?? '')!=='GET') {
+        resurrection_require_post();
+        resurrection_refuse_action(409,'Expired or repeated action.',$way);
+    }
+    resurrection_done_go(resurrection_object_settings_page($type,$id,$module));
 }
 
 /**
@@ -324,6 +404,13 @@ function resurrection_object_context(array $state): string {
 }
 
 function resurrection_object_editor(string $type,string $module,int $id,bool $save): void {
+    $own=resurrection_object_types()[$type]['url'] ?? null;
+    if ($own===null && isset(resurrection_object_types()[$type])) {
+        // They stand on the thing's own page (maintenance task 81): whoever asks for the form by its old name gets the way there.
+        require_once __DIR__.'/staff_parts.php';
+        rawoutput(resurrection_staff_links([[(string)translate_inline('Change it on its own page'),resurrection_object_settings_page($type,$id,$module)]]));
+        return;
+    }
     $state=resurrection_object_editor_state($type,$module,$id);
     $scope='object-'.$type.'-'.$module.'-'.$id;
     $context=resurrection_object_context($state);
@@ -333,14 +420,12 @@ function resurrection_object_editor(string $type,string $module,int $id,bool $sa
         resurrection_player_mutation(function () use ($type,$module,$id,$context,$patch) {
             $locked=resurrection_object_editor_state($type,$module,$id,true);
             if (resurrection_object_context($locked)!==$context) throw new DomainException('Object changed.');
-            foreach ($patch as $key=>$value) set_module_objpref($type,$id,$key,$value,$module);
-            require_once 'lib/gamelog.php';
-            gamelog('Changed '.$module.' preferences for '.$type.' '.$id,'settings');
+            resurrection_object_settings_write($type,$module,$id,$patch);
         });
         output('Preferences saved.');
         $state=resurrection_object_editor_state($type,$module,$id);
     }
-    $url=resurrection_object_types()[$type]['url'].$id.'&module='.rawurlencode($module);
+    $url=$own.$id.'&module='.rawurlencode($module);
     addnav('',$url);
     resurrection_editor_form($url,$scope,resurrection_object_context($state),$state['schema'],$state['values']);
 }

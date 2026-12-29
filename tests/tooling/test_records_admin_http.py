@@ -622,15 +622,15 @@ class RecordsAdminHttpTests(unittest.TestCase):
     # TESTS 7: the text sweep ----------------------------------------------------------------------------------------
 
     def test_the_text_sweep(self):
-        """TESTS 7: the drink editor says "Drunkenness" in its column and its form; the Message of the day's add forms end
+        """TESTS 7: Drinks says how drunk each makes in its row and its form, in plain words since maintenance task 81 ("Drunkenness" until then, and never the misspelled word); the Message of the day's add forms end
         with a named link back, not "[ Return ]"; the title editor's reset is in plain words and asks first (its Cancel
         goes back); the mount form has no stray "Mount Editor:" line."""
         self.query("UPDATE modules SET active=1 WHERE modulename='drinks'")
         browser, page = self.staff_page(['runmodule.php?module=drinks&act=editor&admin=true'])
-        self.assertIn('Drunkenness', [label for label, _ in one_table(self, page)['heads']])
+        self.assertIn('33 of 100 drunk', text(page))
         self.assertNotIn('Drunkeness', page)
         path, status, form = self.press(browser, page, 'runmodule.php?module=drinks&act=editor&op=add&admin=true')
-        self.assertIn('Drunkenness', text(form))
+        self.assertRegex(form, r"<label for='drink-drunkeness'>How drunk it makes you</label>")
         self.assertNotIn('Drunkeness', form)
         # The Message of the day's two add forms.
         path, status, motd = self.press(browser, form, 'motd.php')
@@ -729,7 +729,7 @@ class RecordsAdminHttpTests(unittest.TestCase):
         plural = lambda n, one, many: f'{n:,} {one if n == 1 else many}'  # noqa: E731
         for line in ('Uninstalling deletes, for good, for each of them:', 'Dag Durnick Bounties (dag)',
                      f'Its own uninstall step deletes the bounty table: every bounty, open or closed ({bounties:,} now).',
-                     f"Its own uninstall step deletes the drinks table: every drink in the Drink Editor ({drinks:,} now), and every drink's preferences.",
+                     f"Its own uninstall step deletes the drinks table: every drink in Drinks ({drinks:,} now), and every drink's preferences.",
                      'This cannot be undone: installing them again starts each with its default settings. To take them out of the game for a while and keep all of this, turn them off instead.'):
             self.assertIn(line, words)
         for name, (settings, prefs) in counts.items():

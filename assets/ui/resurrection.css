@@ -475,7 +475,6 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-admin-table .rz-actions > a:hover, .rz-admin-table .rz-actions > form > button:hover { border-color: var(--accent); }
 .rz-admin-table .rz-actions > form { display: inline-flex; margin: 0; }
 .rz-petition-badge-name { font-weight: var(--weight-ui-medium); }
-.rz-admin-table ul.rz-affects { margin: 0; padding: 0; list-style: none; }
 .rz-admin-summary { color: var(--muted); margin: 8px 0; }
 .rz-admin-back { margin: 0 0 12px; }
 .rz-pager .rz-pager-current { border-color: var(--accent); color: var(--accent); }
@@ -506,7 +505,7 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-filter-chip[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--ground); font-weight: var(--weight-ui-bold); }
 /*
   Maintenance task 16 (the World editors): the Actions column keeps two short buttons side by side on a desktop; a row
-  that cannot be deleted yet says why in a muted note, and a stored place the game lacks shows as a note under the name.
+  that has no button for something says why in a muted note, and so does what there is to know under a name.
 */
 .rz-admin-table td.rz-row-actions { min-width: 16ch; }
 .rz-admin-table .rz-actions > .rz-action-note, .rz-cell-note { color: var(--muted); font-size: var(--size-small); }
@@ -516,9 +515,6 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-codes > dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 8px 0 0; }
 .rz-codes > dl > dt, .rz-codes > dl > dd { margin: 0; }
 .rz-codes > dl > dd { color: var(--muted); }
-/* A long editor form's groups (mounts, companions), and a form's notes. */
-.rz-form-group { margin: 20px 0 8px; }
-.rz-form-note { color: var(--muted); font-size: var(--size-small); margin: 4px 0 12px; }
 /* Nasty words: each list behind a disclosure that names its count (44px tall), open with a find. */
 .rz-badword-setting { margin: 0 0 12px; }
 .rz-badword-heading { margin: 20px 0 4px; }
@@ -2648,10 +2644,10 @@ a.hotmotd { color: var(--accent); }
   }
   .rz-admin-table .rz-actions { gap: 8px; }
   .rz-admin-table .rz-actions > a, .rz-admin-table .rz-actions > form > button, .rz-admin-table .rz-actions > button,
-  .rz-filter-chip, .rz-admin-table ul.rz-affects a {
+  .rz-filter-chip {
     min-height: var(--touch-target); min-width: var(--touch-target);
   }
-  .rz-admin-table ul.rz-affects a, .rz-admin-back > a { display: inline-flex; align-items: center; }
+  .rz-admin-back > a { display: inline-flex; align-items: center; }
   .rz-admin-back > a { min-height: var(--touch-target); }
   .rz-admin-search-row { flex-basis: 100%; max-width: none; }
   .rz-admin-table td.rz-row-actions { min-width: 0; }
@@ -2676,8 +2672,8 @@ a.hotmotd { color: var(--accent); }
   .rz-form-section select, .rz-form-section textarea { width: 100%; }
 
   /*
-    Phase 6 task 9: a label-and-field table (the companion and mount editors) stacks the same way, each label
-    above its field and the field the full width.
+    Phase 6 task 9: a label-and-field table of a module's (.rz-stack; until maintenance task 81 the companion and mount
+    editors' too) stacks the same way, each label above its field and the field the full width.
   */
   .rz-content table.rz-stack, .rz-stack > tbody, .rz-stack > tbody > tr, .rz-stack > tbody > tr > td { display: block; width: 100%; }
   .rz-stack > tbody > tr > td { padding: 4px 0; white-space: normal; }

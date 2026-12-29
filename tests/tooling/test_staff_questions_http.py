@@ -378,9 +378,8 @@ class StaffQuestionsHttpTests(unittest.TestCase):
                 self.query('INSERT INTO settings (setting,value) VALUES (?,?)', [row['setting'], row['value']])
 
     def test_every_content_editor_delete_asks(self):
-        """World's content editors: Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions and the Drink
-        Editor. At 5386b90 each asked in the browser. Since maintenance task 80 the first four are titled by the thing's name, and their answer is a
-        303 to the list."""
+        """World's content editors: Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions and Drinks. At 5386b90 each asked in the browser.
+        Since maintenance task 80 the first four are titled by the thing's name, and their answer is a 303 to the list; since task 81 so are the last three."""
         editors = [
             ('creatures.php', 'creatures', 'creatureid', {'creaturename': f'Creature {MARKER}', 'creaturelevel': 1},
              lambda i: f'creatures.php?op=del&creatureid={i}&level=1', f'Delete Creature {MARKER}?'),
@@ -393,9 +392,9 @@ class StaffQuestionsHttpTests(unittest.TestCase):
              lambda i: f'titleedit.php?op=delete&id={i}', 'Delete this title?'),
             ('taunt.php', 'taunts', 'tauntid', {'taunt': f'Taunt {MARKER}', 'editor': MEGA}, lambda i: f'taunt.php?op=del&tauntid={i}', 'Delete this taunt?'),
             ('companions.php', 'companions', 'companionid', {'name': f'Companion {MARKER}', 'companionactive': 0},
-             lambda i: f'companions.php?op=del&id={i}', 'Delete this companion?'),
+             lambda i: f'companions.php?op=del&id={i}', f'Delete Companion {MARKER}?'),
             ('runmodule.php?module=drinks&act=editor&admin=true', 'drinks', 'drinkid', {'name': f'Drink {MARKER}', 'active': 0},
-             lambda i: f'runmodule.php?module=drinks&act=editor&op=del&drinkid={i}&admin=true', 'Delete this drink?'),
+             lambda i: f'runmodule.php?module=drinks&act=editor&op=del&drinkid={i}&admin=true', f'Delete Drink {MARKER}?'),
         ]
         browser, page = self.staff_page([])
         for listing, table, key, changes, action, question in editors:
@@ -411,7 +410,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         try:
             page = self.again(browser, page, 'mounts.php')
             rows = lambda: self.count('SELECT COUNT(*) AS n FROM mounts WHERE mountid=?', [mount])
-            self.asks(browser, page, f'mounts.php?op=del&id={mount}', 'Delete this mount?', rows,
+            self.asks(browser, page, f'mounts.php?op=del&id={mount}', f'Delete Mount {MARKER}?', rows,
                       lines=['Its 1 owner loses it and gets its full price back: 1 gem and 100 gold to the bank.'])
             self.assertEqual(0, rows())
         finally:

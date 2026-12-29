@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const [base, out] = process.argv.slice(2);
 const pictures = process.env.RZ_STAFF_PICTURES;
-const ADMIN = ['CrawlAdmin', 'Synthetic crawl admin password'];
+const ADMIN = ['CrawlAdmin', 'Synthetic crawl admin password'], PLAYER = ['CrawlPlayer', 'Synthetic crawl player password'];
 // MAINT8A's inventory of scripts only staff can open, and a module's admin pages.
 const STAFF = /^(superuser|user|viewpetition|moderate|bios|donators|untranslated|titleedit|creatures|taunt|masters|mounts|companions|weaponeditor|armoreditor|badword|modules|configuration|referers|stats|gamelog|looteditor)\.php|^runmodule\.php\?(?=.*(?:admin=true|manage=true))/;
 // Every link that changes something, and pages that are not a staff page's own view.
@@ -39,10 +39,10 @@ const MEASURE = () => {
     entries: entries.length, entriesShown: entries.filter(a => box(a).shown).length,
     current: (document.querySelector('nav.rz-staffnav a[aria-current="page"] .rz-navlabel') || {}).textContent || null };
 };
-const signIn = async (page) => {
+const signIn = async (page, who = ADMIN) => {
   await page.goto(base + 'home.php');
-  await page.fill('input[name=name]', ADMIN[0]);
-  await page.fill('input[name=password]', ADMIN[1]);
+  await page.fill('input[name=name]', who[0]);
+  await page.fill('input[name=password]', who[1]);
   // Enter in the password field submits the form as the button does (on a phone the game's tab bar can cover the button).
   await Promise.all([page.waitForNavigation(), page.press('input[name=password]', 'Enter')]);
 };
@@ -80,12 +80,18 @@ const WORLD = { creatures: 'creatures.php', 'creatures-all': 'creatures.php?leve
   'creature-copy': 'creatures.php?op=add&from=320&level=14!', 'creature-gone': 'creatures.php?op=edit&creatureid=99999&level=1', 'creature-bad': 'creatures.php?op=other', 'creature-get': 'creatures.php?op=save&level=1', masters: 'masters.php', master: 'masters.php?op=edit&id=1!',
   'master-new': 'masters.php?op=edit&id=0!', weapons: 'weaponeditor.php', 'weapons-none': 'weaponeditor.php?level=13', 'weapons-far': 'weaponeditor.php?level=2147483647', weapon: 'weaponeditor.php?op=edit&id=5&level=0', 'weapon-new': 'weaponeditor.php?op=add&level=13',
   armor: 'armoreditor.php?level=12', 'one-armor': 'armoreditor.php?op=edit&id=5&level=0', 'armor-new': 'armoreditor.php?op=add&level=1' };
+// And of maintenance task 81: the lists of mounts, companions and drinks, one of each with every line open and with its first alone, a new one, and what is
+// gone and not there. crawl-things.php makes one of each of a host's without a name (91). Multiple Cities is on for them, for its line on each.
+const DRINKS = 'runmodule.php?module=drinks&act=editor', AT = '&admin=true';
+const THINGS = { mounts: 'mounts.php', mount: 'mounts.php?op=edit&id=1', 'mount-open': 'mounts.php?op=edit&id=1!', 'mount-nameless': 'mounts.php?op=edit&id=91!', 'mount-new': 'mounts.php?op=add!', 'mount-gone': 'mounts.php?op=edit&id=9999', 'mount-bad': 'mounts.php?op=other',
+  companions: 'companions.php', companion: 'companions.php?op=edit&id=1', 'companion-open': 'companions.php?op=edit&id=1!', 'companion-nameless': 'companions.php?op=edit&id=91!', 'companion-new': 'companions.php?op=add!', 'companion-gone': 'companions.php?op=edit&id=9999', 'companion-get': 'companions.php?op=save&id=1',
+  drinks: DRINKS + AT, drink: DRINKS + '&op=edit&drinkid=1' + AT, 'drink-open': DRINKS + '&op=edit&drinkid=1' + AT + '!', 'drink-nameless': DRINKS + '&op=edit&drinkid=91' + AT + '!', 'drink-new': DRINKS + '&op=add' + AT + '!', 'drink-gone': DRINKS + '&op=edit&drinkid=9999' + AT, 'drink-bad': DRINKS + '&op=other' + AT };
 // What is wrong with the page at this size: too wide, something cut, a target too small, text too faint, a box with no label.
-const wrong = (page) => page.evaluate(() => {
+const wrong = (page, inside = '.rz-main') => page.evaluate((inside) => {
   const found = [];
   if (document.documentElement.scrollWidth > innerWidth) found.push('sideways ' + document.documentElement.scrollWidth);
   const shown = (e) => e.checkVisibility() && e.getBoundingClientRect().width > 1;
-  const main = document.querySelector('.rz-main');
+  const main = document.querySelector(inside);
   for (const e of main.querySelectorAll('*')) {
     if (shown(e) && !e.closest('select, svg, input, textarea, .rz-sr') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') found.push('cut ' + (e.className || e.tagName) + ' ' + e.textContent.trim().slice(0, 40));
   }
@@ -107,28 +113,30 @@ const wrong = (page) => page.evaluate(() => {
     if ((a + 0.05) / (b + 0.05) < 4.5) found.push(`faint ${walk.currentNode.data.trim().slice(0, 30)}`);
   }
   return [...new Set(found)];
-});
+}, inside);
 const parts = async (browser) => {
   const steps = [], messages = [];
   const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(found) === JSON.stringify(wanted), found });
-  const open = async (options = {}) => {
+  const open = async (options = {}, who = ADMIN, acct = '1') => {
     // What "Copy It" puts on the clipboard is read back from it.
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'], ...options });
     const page = await context.newPage();
     page.on('console', (m) => { if ((m.type() === 'error' && !/status of 40[03459]/.test(m.text())) || /Content Security|Refused to/i.test(m.text())) messages.push(page.url() + ' ' + m.text()); });
     page.on('pageerror', (e) => messages.push(String(e)));
-    await signIn(page);
-    await context.setExtraHTTPHeaders({ 'X-Crawl-Acct': '1' });
+    await signIn(page, who);
+    await context.setExtraHTTPHeaders({ 'X-Crawl-Acct': acct });
     return page;
   };
   const page = await open();
   const openLines = (page) => page.$$eval('.rz-sfolds > details, .rz-sopens, .rz-sline, .rz-srow:first-child .rz-smore:has(.rz-smore-line, form[action*="setstat"])', (all) => all.forEach((e) => { e.open = true; }));
   const measured = async (page, kind, name, sizes) => {
     await page.evaluate(() => document.fonts.ready.then(() => true));
-    const found = (await page.$('.rz-staffnav')) ? [] : [`not a page of the staff's: ${page.url().replace(base, '')}`];
+    // The drinks' pages are looked at in the player's frame too, whose own parts other checks look at.
+    const player = kind.startsWith('player');
+    const found = (await page.$(player ? '.rz-main-player' : '.rz-staffnav')) ? [] : [`not in the frame it belongs in: ${page.url().replace(base, '')}`];
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
-      for (const line of await wrong(page)) found.push(`${width}: ${line}`);
+      for (const line of await wrong(page, player ? '.rz-content' : '.rz-main')) found.push(`${width}: ${line}`);
       if (pictures) await page.screenshot({ path: `${pictures}/${kind}-${name}-${width}.png`, fullPage: true });
     }
     check(`${kind}: ${name} at ${sizes.length} sizes`, found, []);
@@ -614,6 +622,77 @@ const parts = async (browser) => {
     }
     await put('again');
   };
+  // Maintenance task 81: mounts, companions and drinks. crawl-things.php puts the rows, what the modules keep for them and who owns what back as they were,
+  // at their worst, or changed by somebody else meanwhile.
+  const things = async (page, kind, sizes, frame = 'staff') => {
+    const player = frame === 'player', called = player ? 'player, ' + kind : kind;
+    const phone = async (path) => { await page.setViewportSize({ width: 390, height: 844 }); if (path) await page.goto(base + path); };
+    const here = () => page.url().replace(base, ''), said = () => page.$$eval('.rz-donenote', (all) => all.map((e) => e.textContent.trim())), save = '.rz-ssave button';
+    const put = async (state) => check(`${called}: put ${state}`, await (await page.request.post(base + 'crawl-things.php?state=' + state)).text(), 'ok');
+    const wrongs = () => page.$$eval('[aria-invalid=true]', (all) => all.map((e) => e.name)), bad = () => page.$$eval('.rz-sline:has([aria-invalid=true]), .rz-sline:has(.rz-swhy)', (all) => all.every((e) => e.open));
+    const name = kind === 'worst' ? 'W'.repeat(50) : `Ordinary <i>Thing</i> ${kind.slice(0, 2)}`, short = kind === 'worst' ? 'W'.repeat(25) : `<b>Ale</b> \`4${kind.slice(0, 2)}`, long = kind === 'worst' ? 'W'.repeat(120) : 'A line of its own.';
+    const kinds = [
+      ['mount', 'mounts.php', 'mounts.php?op=edit&id=1', { mountname: ['', name], mountcostgems: ['1,000', '7'], buff_rounds: ['0', '21'], buff_atkmod: ['much', '1.3'], buff_roundmsg: ['W'.repeat(4097), long], 'cities-extratravel': ['two', '2'] }, ['Give Me One', 'Stop Selling', 'Sell It']],
+      ['companion', 'companions.php', 'companions.php?op=edit&id=1', { name: ['', name], maxhitpoints: ['-40', '30'], dyingtext: ['W'.repeat(256), long] }, ['Take It Along', 'Stop Hiring It Out', 'Hire It Out']],
+      ['drink', DRINKS + AT, DRINKS + '&op=edit&drinkid=1' + AT, { name: ['W'.repeat(26), short], costperlevel: ['-1', '12'], buffrounds: ['0', '9'], buffatkmod: ['-1', '1.5'], buffroundmsg: ['W'.repeat(76), kind === 'worst' ? 'W'.repeat(75) : long] }, ['Stop Serving It', 'Serve It']],
+    ].filter(([what]) => !player || what === 'drink');
+    await put(kind === 'worst' ? 'worst' : 'again');
+    for (const [thing, path] of Object.entries(THINGS)) {
+      if (player && !thing.startsWith('drink')) continue;
+      await page.goto(base + path.replace(/!$/, ''));
+      if (path.endsWith('!')) await openLines(page);
+      await measured(page, called, thing, sizes);
+    }
+    for (const [what, list, one, boxes, presses] of kinds) {
+      // The list, with "More" open on that one's row, a mount's owners in it.
+      const stands = () => page.$$eval('.rz-srow', (all, one) => all.findIndex((e) => e.querySelector('a.rz-srow-text').getAttribute('href') === one), one);
+      await phone(list);
+      await page.click(`.rz-srow >> nth=${await stands()} >> .rz-smore > summary`);
+      check(`${called}: "More" on ${what}s`, await page.$eval('.rz-smore[open] > div', (e) => { const r = e.getBoundingClientRect(); return [e.checkVisibility(), r.left >= 0, r.right <= innerWidth]; }), [true, true, true]);
+      await measured(page, called, what + 's-more', sizes);
+      // Refused in a box of nearly every line, whose lines open and say so; then changed by somebody else; then saved.
+      await phone(one);
+      const fill = async (n) => { await openLines(page); for (const [box, values] of Object.entries(boxes)) await page.fill(`[name="${box}"]`, values[n]); };
+      await fill(0);
+      check(`${called}: a ${what} refused`, [await pressed(page, save), await wrongs(), await page.$$eval('.rz-srefused a', (all) => all.length), await bad()], [400, Object.keys(boxes), Object.keys(boxes).length, true]);
+      await measured(page, called, what + '-refused', sizes);
+      // The link at the top leads to its box, in sight over what stands at the foot of the page.
+      await phone();
+      await page.click('.rz-srefused a:last-of-type');
+      check(`${called}: a refused box of a ${what} in sight`, await page.$$eval('.rz-srefused a', (all) => { const e = document.querySelector(all[all.length - 1].getAttribute('href')), r = e.getBoundingClientRect(), bar = document.querySelector('.rz-ssave').getBoundingClientRect(); return [r.top >= 0, r.top < bar.top]; }), [true, true]);
+      await fill(1);
+      await put('meanwhile&of=' + what);
+      check(`${called}: a ${what} changed meanwhile`, [await pressed(page, save), await wrongs(), await page.$$eval('.rz-swhy', (all) => all.length) > 0, await bad(), await page.inputValue(`[name=${Object.keys(boxes)[0]}]`)], [409, [], true, true, Object.values(boxes)[0][1]]);
+      await measured(page, called, what + '-meanwhile', sizes);
+      await phone();
+      check(`${called}: a ${what} saved`, [await pressed(page, save), here(), (await said()).map((line) => line.startsWith('Saved: '))], [200, list, [true]]);
+      await measured(page, called, what + '-saved', sizes);
+      // Each press under "More", by its words.
+      for (const press of presses) {
+        await phone(list);
+        const at = await stands();
+        await page.click(`.rz-srow >> nth=${at} >> .rz-smore > summary`);
+        check(`${called}: "${press}"`, [await pressed(page, `.rz-srow >> nth=${at} >> .rz-smore form button:text-is("${press}")`), here(), (await said()).length], [200, list, 1]);
+        if (press === presses[0]) await measured(page, called, what + '-pressed', sizes);
+      }
+      // Turned off, asked about and deleted.
+      await phone(list);
+      const last = async (label) => { const n = await page.$$eval('.rz-srow', (all) => all.length); await page.click(`.rz-srow >> nth=${n - 1} >> .rz-smore > summary`); return pressed(page, `.rz-srow >> nth=${n - 1} >> .rz-smore form button:text-is("${label}")`); };
+      if (what !== 'drink') { await last(presses[1]); await phone(list); }
+      check(`${called}: Delete asks: ${what}`, [await last('Delete'), /^Delete .+\?$/.test(await page.textContent('.rz-ask h2'))], [200, true]);
+      await measured(page, called, what + '-ask', sizes);
+      await phone();
+      check(`${called}: deleted: ${what}`, [await pressed(page, '.rz-ask button'), here(), (await said()).map((line) => line.startsWith('Deleted: '))], [200, list, [true]]);
+      // A new one: nothing typed, and then its name alone. In the player's frame the way out stands beside the title, and "Add One" is the page's first thing.
+      await phone(list);
+      check(`${called}: Add One: ${what}`, [await pressed(page, player ? '.rz-letteracts .rz-button-primary' : '.rz-titleact'), await page.textContent('.rz-title')], [200, 'A New ' + what[0].toUpperCase() + what.slice(1)]);
+      check(`${called}: a new ${what} without a name`, [await pressed(page, save), await wrongs()], [400, [Object.keys(boxes)[0]]]);
+      await page.fill(`[name=${Object.keys(boxes)[0]}]`, Object.values(boxes)[0][1]);
+      check(`${called}: a new ${what}`, [await pressed(page, save), here(), (await said()).map((line) => /^Added: .+ It isn't (for sale|for hire|on tap) yet\.$/.test(line))], [200, list, [true]]);
+      await measured(page, called, what + '-added', sizes);
+    }
+    await put('off');
+  };
   await look(page, 'ordinary', SIZES);
   // The first screen of a phone: Staff Home's first three rows; the log's find and its first three entries.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -644,12 +723,17 @@ const parts = async (browser) => {
   const first3 = await lows('creatures.php?op=edit&creatureid=234', '.rz-sfield'), stands = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top));
   result_first.push(...[['Creatures, its find and three rows', beasts], ['Masters, three rows', three], ['Weapons, "Show" and three rows', sets3], ["a creature's three boxes", first3], ['over its bar at', [stands]]].map(([what, at]) => `${what}: ${at.join(', ')}`));
   check('the first screens of maintenance task 80 at 390 x 844', [beasts.length, three.length, sets3.length, [...beasts, ...three, ...sets3].every((at) => at <= 844), first3.slice(0, 2).every((at) => at <= stands), stands < 844], [4, 3, 4, true, true, true]);
+  await (await page.request.post(base + 'crawl-things.php?state=again')).text();
+  const steeds = await lows('mounts.php', '.rz-srow'), folds = await lows('mounts.php?op=edit&id=1', '.rz-sfield'), foot = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top)), ales = await lows(DRINKS + AT, '.rz-srow');
+  result_first.push(...[['Mounts, three rows', steeds], ["a mount's three boxes", folds], ['over its bar at', [foot]], ['Drinks, three rows', ales]].map(([what, at]) => `${what}: ${at.join(', ')}`));
+  check('the first screens of maintenance task 81 at 390 x 844', [steeds.length, ales.length, [...steeds, ...ales].every((at) => at <= 844), folds.slice(0, 2).every((at) => at <= foot), foot < 844], [3, 3, true, true, true]);
   await answers(page, 'ordinary', SIZES, true);
   await moderates(page, 'ordinary', SIZES, true);
   await cases(page, 'ordinary', SIZES, true);
   await sets(page, 'ordinary', SIZES, true);
   await runs(page, 'ordinary', SIZES, true);
   await worlds(page, 'ordinary', SIZES);
+  await things(page, 'ordinary', SIZES);
   // The worst: an address of 2,000 letters, an entry with no space in it, names of 25 wide letters, numbers of seven figures.
   const answer = await (await page.request.post(base + 'crawl-set.php')).text();
   check('the worst rows', answer, 'ok');
@@ -660,6 +744,7 @@ const parts = async (browser) => {
   await sets(page, 'worst', SIZES, true);
   await runs(page, 'worst', SIZES, true);
   await worlds(page, 'worst', SIZES);
+  await things(page, 'worst', SIZES);
   // With scripts off: the same, and each line opens with a press.
   const plain = await open({ javaScriptEnabled: false });
   // What the presses took off is there again.
@@ -671,6 +756,12 @@ const parts = async (browser) => {
   await sets(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
   await runs(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
   await worlds(plain, 'no script', [[320, 640], [390, 844], [1280, 800]]);
+  await things(plain, 'no script', [[320, 640], [390, 844], [1280, 800]]);
+  // The drinks for a player with the module's own "Has access to the drinks editor" and no staff flag: the same pages in the player's frame.
+  check('the preference', await (await page.request.post(base + 'crawl-things.php?state=player')).text(), 'ok');
+  await things(await open({}, PLAYER, '2'), 'ordinary', SIZES, 'player');
+  await things(await open({}, PLAYER, '2'), 'worst', SIZES, 'player');
+  await things(await open({ javaScriptEnabled: false }, PLAYER, '2'), 'no script', [[320, 640], [390, 844], [1280, 800]], 'player');
   for (const width of [320, 390, 1280]) {
     await plain.setViewportSize({ width, height: 800 });
     await plain.goto(base + PARTS.rows);

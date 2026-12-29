@@ -34,7 +34,8 @@ moderation record, the bios, the mottos and links, the Crier's Board's two pages
 Jim on 2026-12-22 (maintenance task 76), marked the same way. Modules, a module's settings, Web Maintenance, its address shown once and
 Account Mail are approved by Jim on 2026-12-22 (maintenance task 78b), marked the same way. Creatures, one creature, Masters, one master,
 Weapons, one weapon and the question before a delete are approved by Jim on 2026-12-22, and a list after a save and a refused form on
-2026-12-23 (maintenance task 80), marked the same way.
+2026-12-23 (maintenance task 80), marked the same way. Mounts, one mount and one drink, and by them Companions, one companion and Drinks,
+are approved by Jim on 2026-12-22 (maintenance task 81), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -2393,6 +2394,9 @@ Maintenance task 80 added these, for the pages Jim approved on 2026-12-22 and 20
 - **What there is to know about a box** (`'why'`, of the two and of `resurrection_staff_box()`; `.rz-swhy`): a line of its own under the help, tied to the box for a
   screen reader. A choice of cards (`resurrection_staff_kinds()`) can have it too, and what is wrong with what was chosen under its cards.
 
+Maintenance task 81 added no part to `lib/staff_parts.php`. A form in parts (`lib/editor_pages.php`, "An editor's form in lines that open", below) is made of the
+line that opens and the form in lines there were.
+
 ### Staff Home (Maintenance tasks 14 and 74)
 
 As approved by Jim on 2026-12-22 (`superuser.php`, `lib/staff_home.php`; `MAINT14-20261203.md` and `MAINT74-20261228.md`). What needs
@@ -2671,13 +2675,14 @@ has none. Before: "Contributor points", "Character", "Points" and "Reason", with
 The World section's pages (`MAINT16-20261203.md`), each in the staff shell, titled as its entry, each list an admin
 table (below, "Admin tables"). Every address, op, field name, token and flag check is as before; the old links
 (`level=`, `id=`, `op=`) still work. Creatures, Masters, Weapons and Armor are redrawn since maintenance task 80: "The editors' pages" and the
-sections after it, below.
+sections after it, below; Mounts, Companions and Drinks since maintenance task 81, in the sections after those.
 
 - **The lists.** Until maintenance task 80 Creatures (ID, Name, Level, Weapon, Win message, Death message, Author, Actions), Masters ("Training
   masters, by level"), Weapons and Armor ("Weapons for N dragon kills, by damage", "Armor for N dragon kills, by
-  defense"); Mounts ("Mounts by category, cheapest first": Name, Cost, Features, Owners, Actions), Companions, Titles
-  ("Titles, by dragon kills"), Taunts, Dag's bounty lists and the Drink Editor ("Drinks at the inn, by ID"). Actions
-  are named: Edit, Delete, Activate, Deactivate, Give, Take, Close. Each Delete and Dag's Close ask first, on a page
+  defense"); until maintenance task 81 Mounts ("Mounts by category, cheapest first": Name, Cost, Features, Owners, Actions), Companions
+  ("Companions by category, then name") and the Drink Editor ("Drinks at the inn, by ID"); Titles
+  ("Titles, by dragon kills"), Taunts and Dag's bounty lists. Actions
+  are named: Edit, Delete, Close (and, until task 81, Activate, Deactivate, Give, Take). Each Delete and Dag's Close ask first, on a page
   from the server since maintenance task 20 ("Staff screens: the pattern", "Asking first").
 - **Filters on the page.** Until maintenance task 80 Creatures had its search ("Find creatures by name, weapon, death message or author") and the
   level filter ("Level (creatures):", a chip a level naming its count); Weapons and Armor the dragon kill filter
@@ -2690,13 +2695,13 @@ sections after it, below.
   work and that case matters, then a definition list: each code in `code` (`--accent`), what it gives beside it; on a
   phone the meaning goes under its code. The pronouns are named by what `lib/substitute.php` gives (%s him or her, %o
   he or she, %p his or her).
-- **The mount and companion forms.** Grouped under plain headings (`h3.rz-form-group`, 20px above and 8px below),
+- **The mount and companion forms**, until maintenance task 81 ("One mount" and "One companion", below). Grouped under plain headings (`h3.rz-form-group`, 20px above and 8px below),
   each group a stacking label-and-field table as before. Availability is a
   select of the places the game has; a stored place it lacks is the first choice, chosen, "Available nowhere: Qexelcrag
   is not a place in this game", with a `--muted` note under the select (`p.rz-form-note`) saying that saving keeps it.
   The list names the same under the mount's or companion's name (`span.rz-cell-note`). A yes-or-no field is a Yes or No
   select (the mount's "Player is invulnerable:"), or a checkbox in its own label (the companion's, as before).
-- **A mount's owners.** The Owners cell is a list (`ul.rz-affects`, as Bans' Affects was until maintenance task 77): the first five owners by login,
+- **A mount's owners**, until maintenance task 81 (under "More" since, "Mounts", below). The Owners cell is a list (`ul.rz-affects`, as Bans' Affects was until maintenance task 77): the first five owners by login,
   each a link to the account for staff who may open Accounts, then "and N more" in `--muted`; "No owner" when none.
 - **Nasty words** (`badword.php`). A `--muted` note names the setting as Settings does ("These words are filtered only
   while Filter bad words is Yes in Settings (Talk and Player Mail)."; until maintenance task 78 "(Chat and player mail)") with a link to its place for staff who may open
@@ -2785,6 +2790,71 @@ As approved by Jim on 2026-12-22; one piece of armor has "Defense" for "Damage".
 - **"For players with"** is a choice of the sets there are, the next one and the one the address names, with what a set is in its help (before: "Weapons for 5 dragon kills." over the form, and no way to change it).
 - **The first of a set**, after a save: "Added: Dragon Tooth. It's the only one players with 13 dragon kills or more are sold."
 
+### An editor's form in lines that open (Maintenance task 81)
+
+What the pages of a mount, a companion and a drink have beside "The editors' pages" above, as approved by Jim on 2026-12-22 (`lib/editor_pages.php`, for the editors after them too). Before: a mount's form was 33 boxes in five tables, 5,438 pixels
+tall at 390 wide; a drink's one table of 25, with 26 lines of notes under it, 6,352.
+
+- **The parts** are lines that open (`resurrection_staff_fold()`, `.rz-sline`), the first one open: the part's name, and beside it, under it at 600px and below, what it holds now, in `--muted`: "6 gems, and 20 gold a level to feed", "Pony Attack: hits 1.2 times as hard, for 20
+  rounds", "2 of 5 written". Nobody has to open a line to see what's in it. Before the script and without it a line opens with a press; nothing is loaded for it.
+- **The save button has its own words**, "Save the Mount", and stands in sight over every line.
+- **A line with something wrong in it** is open and says so in place of what it holds: "1 thing to look at", "2 things to look at". A line with a box that somebody else changed meanwhile is open too. What is named at the top stands in the page's order.
+- **A module's settings** for this one thing are a line each, after the page's own, named as Modules names the module ("Dark Horse Tavern", "Gold Mine", "Race - Dwarf"). What it holds is up to two of the settings that aren't what the module declares, in its own words, or the
+  first when there is only one ("Can this mount find the tavern: No"), or "Nothing set". A module that is off says "Turned off", to staff who may not manage modules with why there is nothing to change. One press saves them with the thing (before: a link under "This page" to a page of
+  their own for each module, with a save of its own).
+- **A module that went meanwhile**: 409, "What Gold Mine had to set isn't all here any more, and what was typed for it isn't either. Nothing was saved. Save again to keep the rest."
+- **In the player's frame**, for a player whom a module lets open its editor, the page has the staff's styles, its way out is the list, "Add One" is the first thing on the list, and at 600px and below the save button stands over the tab bar.
+
+### Mounts (Maintenance task 81)
+
+As approved by Jim on 2026-12-22 (`mounts.php`, `lib/mount_pages.php`).
+
+- **A heading for each kind**, in `<h2>`, and "No Kind" (before: "Category: Horses", a row of the table). The kinds and the mounts stand in the order they had, by price.
+- **A row**: the name, "6 gems, 1 more forest fight a day. No owner.", and its state, "For sale" in the good color or "Not for sale" in the bad one (before: "Cost", "Features" with "FF: 1", "Owners" and four or five actions, a card of each at 600px and below). A price is "6 gems and 200 gold" or "Free". A
+  place the game doesn't have is a line of its own: "Available nowhere: Romar is not a place in this game."
+- **"More"**: "Give Me One" (before: "Give"); "Stop Selling" or "Sell It" ("Deactivate", "Activate"); "Delete" once it's off; its owners, "Its owner:" or "Its owners:", the first five by login, each a link of 44px for staff who may open Accounts, "and 2 more" (`.rz-sowners`; before: a cell of the table); and what
+  modules say of it, "Travel: 0, Darkhorse: 0." (before: in "Features").
+- **Under the list**, quiet: "To delete one, stop selling it first. Anyone who owns it then gets the whole price back." (before: two sentences, and "Deactivate first to delete" in each row).
+- **A press answers** with one line on the list: "You have the Stallion now. Your Pony is gone.", "Pony isn't for sale any more.", "Deleted: Pony."
+- **The question** is "Delete Pony?", its kind under it (before: "Delete this mount?" over the name).
+
+### One mount (Maintenance task 81)
+
+As approved by Jim on 2026-12-22. "The Mount", "Price", "Each New Day", "In a Fight", "What It Says", and a line for each module (before: "The mount", "Costs", "Each new day", "The buff in fights", "The buff's effects"). The drawing has no help under the boxes and no texts of the day in what a
+line holds; the task's brief has the first, and "3 of 3 written" is the task's own.
+
+- **"The Mount"**: "Name", "What the stables say" (three lines), "Kind", "Sold in" (before: "Mount Name:", "Mount Description:", "Mount Category:", "Mount Availability:").
+- **"Price"**: "Dragon kills", "Gems", "Gold", "Gold a level to feed". Under "Gems" stands what a delete does with the price.
+- **"Each New Day"**: "Forest fights", "When the day begins", "When it was tired and rests", "When it wasn't tired and rests" (before: "Delta Forest Fights:", "New Day:", "Full Recharge:", "Partial Recharge:").
+- **"In a Fight"**: the buff's name, its rounds and its numbers, each named for what it does: "The player's attack", "Extra blows a round", "Hit points for damage done", "Damage turned back" (before: "Player Atk mod:", "Minion Count:", "Lifetap:", "Damage shield:"). "The player can't be hurt" is Yes
+  or No, as "Player is invulnerable:" was.
+- **"What It Says"**: "Each round", "When it wears off", "When it does something", "When there is nothing to do", "When it comes to nothing", and over them what the words in braces stand for. Before: "Each round:", "Wear off:", "Effect:", "Effect No Damage:", "Effect Fail:".
+- **The text "On Dynamic Buffs" is gone**: a box takes a number. A stored formula of the game's own two stands in its box and stays until it's changed; its line says "hits (by a formula) times as hard".
+
+### Companions and one companion (Maintenance task 81)
+
+As Mounts and one mount (`companions.php`, `lib/companion_pages.php`).
+
+- **A row**: "3 gems and 1,000 gold." and "For hire" or "Not for hire". **"More"**: "Take It Along" (before: "Take"), "Stop Hiring It Out" or "Hire It Out", "Delete" once it's off.
+- **The page**: "The Companion", "Price", "Strength" ("20 hit points and 20 a level, 5 attack and 2 a level, 1 defense and 2 a level"), "What It Does", "Rules" ("Can die, can be healed, goes to the Shades, doesn't fight players, doesn't fight masters") and "What It Says".
+- **"Strength"** is six boxes with a name each (before: three rows of two boxes, "Maxhitpoints / Bonus per level:"). A new one starts with 10 hit points and 10 a level, 1 attack and 1 defense (before: empty).
+- **"Fights or defends"** is one choice: "Neither", "Fights", "Defends", and "Both" where that's stored (before: two boxes to tick, one of which the script took off again). "Heals" and "Casts" are choices of up to 30 hit points (before: "Healer level:" and "Magician?:", 0 to 30).
+- **"Rules"** are five choices of "No" and "Yes" (before: boxes to tick).
+
+### Drinks (Maintenance task 81)
+
+As Mounts, in one group (`runmodule.php?module=drinks&act=editor`, `lib/drink_pages.php`). The page and its entry in the menu are "Drinks" (before: "Drink Editor").
+
+- **A row**: "10 gold a level, 33 of 100 drunk. Hard drink." and "On tap" or "Off" (before: the ID, the name, "Drunkenness" and "Hard alcohol"; the price wasn't there). **"More"**: "Stop Serving It" or "Serve It" ("Deactivate", "Activate"), and "Delete", on tap or off.
+
+### One drink (Maintenance task 81)
+
+As approved by Jim on 2026-12-22: "The Drink", "Hit Points" ("2 times in 3, heals 10%"), "Forest Fights" ("1 time in 3, 1 more"), "In a Fight" ("Buzz: hits 1.25 times as hard, for 10 rounds"; the drawing's "hits harder" says less), "What It Says", and a line for each module.
+
+- **The 26 lines of notes are gone** from under the form: what of them is true stands under the box it's about.
+- **"How drunk it makes you"** is a choice of 0 to 100, "33 of 100"; "Hard drink" says how many a player gets a day, as the module's setting has it; the chances are choices of "None" to 10.
+- **The modules' lines**, "Multiple Cities" ("Is this drink served in the capital?") and "Race - Dwarf" ("Is this drink served in the dwarven inn?"), are there again (before: two links that answered "No supported drink object preferences. Nothing was changed.").
+
 ### Staff screens: Game and Records (Maintenance task 17)
 
 The Game and Records pages (`MAINT17-20261203.md`), each in the staff shell, titled as its entry, each list an admin
@@ -2816,9 +2886,9 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
   ("T links are off." / "T links are on.") and one button, "Turn T links on" or "Turn T links off", 44px on a phone. It
   is on Untranslated texts and, in a "Translation" section, on a translator's Staff Home, which names what the flag
   opens (Untranslated texts, with how many wait, and the translation tool) in place of "Nothing here".
-- **Text.** The drink editor says "Drunkenness"; the Message of the day's add forms end with "Back to the Message of
+- **Text.** The drink editor said "Drunkenness" until maintenance task 81 ("33 of 100 drunk" and "How drunk it makes you" since); the Message of the day's add forms end with "Back to the Message of
   the day" (`p.rz-admin-back`); the title editor's reset is "Give players the titles of their dragon kills" and asks
-  first on a page of its own; the mount form has no "Mount Editor:" line.
+  first on a page of its own.
 - **Game Settings follow-ups** (until maintenance task 78; "One group of settings", below). A setting marked Not saved had the Unsaved row's layout (`.rz-set-marked`: the inset
   bar, `--damage`, and the 12px indent), so a setting refused only because of its pair lines up with the edited one.
   On a phone the setup checklist's links and the links in a locked setting's help are 44px tall, as they still are.
@@ -3046,7 +3116,7 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   where the staff member was, side by side, 44px on a phone. The answer posts back to the same address with the
   action's own fields, a fresh CSRF token, a fresh one-use intent for the same action and state, and `confirmed=1`; a
   used intent is refused, and nothing changes until the answer. It is used for: every Delete on the content lists
-  (Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions, the Drink Editor), the Message of the day's
+  (Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions, Drinks), the Message of the day's
   Del (on its own page), the Daily News' Del, an account's Delete (with `HOST-GUIDE.md`, section 7's account of what is
   deleted and kept), Grant New Day, Fix Broken Navs and Allow sign-in without confirmation, Lift (a ban), Dag's Close and
   Clean up, Block on a bio and on a clan's description, Web Maintenance's Make a New One and Turn Off; and, from earlier
@@ -3275,7 +3345,7 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   the value (`td[data-label]::before`, `--muted`, `--size-small`), so every value is labelled. The actions, the filter
   chips, the page links and the linked names in a cell are `--touch-target` (44px) tall. Nothing is wider than the
   screen at 390px (checked in a browser, `MAINT15-20261203.md`).
-- `showform()` forms (the mount, companion and other editors; a creature's, a weapon's and a piece of armor's until maintenance task 80) use task 9's tabs; an account's page has lines that open in their place
+- `showform()` forms (a title's, and those of a host's own modules; a creature's, a weapon's and a piece of armor's until maintenance task 80, a drink's until task 81) use task 9's tabs; an account's page has lines that open in their place
   since maintenance task 75. The module settings editor drawn
   by `lib/typed_editor.php` (`configuration.php?op=modulesettings`) uses the same tabs, one panel a section, each panel
   headed by its section's name, each setting's label above its control; its tab list carries `data-rz-tabs-noindex`, so
@@ -3442,7 +3512,7 @@ The rules:
   The Crier's Board shows its own through its `scene` hook. Cities has two: the map gives its travel page's, and its
   `scene` hook gives the road's on a road page (not its FAQ, a paper, which shows none). A module's page reached from
   the road that runs as another module keeps that module's scene. The module is the one `runmodule.php` ran, recorded before its run function, so a hook that loads another
-  module does not change it. The drink editor (`act=editor`) is an editor page and shows none, also for a player with the module's own edit
+  module does not change it. Drinks (`act=editor`, the Drink Editor until maintenance task 81) is an editor page and shows none, also for a player with the module's own edit
   preference, who never passes `check_su_access()`. Every other module page shows the fallback, named by its title.
 - **Third-party modules** keep the `scene` hook: it is asked with the scene the static maps chose and may name another.
 - **Forest specials** (the fairy, the gem and gold finds, the foil wench, the glowing stream, the gold mine, Crazy

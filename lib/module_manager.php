@@ -309,7 +309,7 @@ function resurrection_module_uninstall_losses(string $module): array {
         $own[] = 'Its own uninstall step deletes the bounty table: every bounty, open or closed' . ($n === null ? '' : ' (' . number_format($n) . ' now)') . '.';
     } elseif ($step === 'drinks') {
         $n = resurrection_module_table_count('drinks');
-        $own[] = 'Its own uninstall step deletes the drinks table: every drink in the Drink Editor' . ($n === null ? '' : ' (' . number_format($n) . ' now)') . ', and every drink\'s preferences.';
+        $own[] = 'Its own uninstall step deletes the drinks table: every drink in Drinks' . ($n === null ? '' : ' (' . number_format($n) . ' now)') . ', and every drink\'s preferences.';
     } elseif ($step === 'criersboard') {
         // criersboard_uninstall() (modules/criersboard.php, maintenance tasks 39 to 41) drops the board's six tables.
         $n = resurrection_module_table_count('criersboard');

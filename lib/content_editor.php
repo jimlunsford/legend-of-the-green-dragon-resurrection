@@ -196,21 +196,24 @@ function resurrection_content_spend(string $scope, string $context, ?array $way 
 
 /** The row was changed by somebody else since the form was made from it: what it holds now (maintenance task 80). */
 final class ResurrectionContentChanged extends DomainException {
-    /** @param array<string, mixed> $row */
-    public function __construct(public readonly array $row) { parent::__construct('Row changed.'); }
+    /** @param array<string, mixed>|null $row null for a new thing, where only what stands beside it can have changed (maintenance task 81) */
+    public function __construct(public readonly ?array $row) { parent::__construct('Row changed.'); }
 }
 
 /**
  * Store one thing's save in one transaction: $write gets the row as it is now, locked, or null for a new one, writes what the save
  * changes of it (one of the three below, or an editor's own) and says what it wrote. $shown is the context the form was made with
- * (resurrection_content_context()): a row that holds something else by now is not written, and comes back in the exception.
+ * (resurrection_content_context()): a row that holds something else by now is not written, and comes back in the exception. $first runs in the
+ * transaction before the row is locked, for what has to be locked before it.
  * @template T
  * @param callable(array<string, mixed>|null): T $write
+ * @param (callable(): mixed)|null $first
  * @return T
  * @throws ResurrectionContentChanged|OutOfBoundsException
  */
-function resurrection_content_store(string $table, string $column, int $id, string $shown, callable $write): mixed {
-    return resurrection_player_mutation(static function () use ($table, $column, $id, $shown, $write): mixed {
+function resurrection_content_store(string $table, string $column, int $id, string $shown, callable $write, ?callable $first = null): mixed {
+    return resurrection_player_mutation(static function () use ($table, $column, $id, $shown, $write, $first): mixed {
+        if ($first !== null) $first();
         if ($id === 0) return $write(null);
         $row = resurrection_content_row($table, $column, $id, true);
         if ($row === null) throw new OutOfBoundsException('Row not found.');

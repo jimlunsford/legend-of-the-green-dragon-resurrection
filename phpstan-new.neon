@@ -66,6 +66,9 @@ parameters:
         - lib/creature_pages.php
         - lib/master_pages.php
         - lib/equipment_pages.php
+        - lib/mount_pages.php
+        - lib/companion_pages.php
+        - lib/drink_pages.php
         - lib/mount_companion_editor.php
         - lib/module_manager.php
         - lib/charcleanup.php
@@ -131,6 +134,7 @@ parameters:
         - lib/holiday_texts.php
         - lib/clan/func.php
         - lib/partner.php
+        - modules/drinks/misc_functions.php
         - lib/dragon_outcomes.php
         - lib/training_outcomes.php
         - lib/experience.php

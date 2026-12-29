@@ -1,5 +1,5 @@
 /*
-  The staff's pages (maintenance tasks 74 to 80, as Jim approved them on 2026-12-22 and 2026-12-23; docs/UI-DESIGN-SPEC.md, "Staff screens:
+  The staff's pages (maintenance tasks 74 to 81, as Jim approved them on 2026-12-22 and 2026-12-23; docs/UI-DESIGN-SPEC.md, "Staff screens:
   the parts"). Only a page in the staff shell links this file, after resurrection.css (lib/staff_shell.php); a player's page never
   loads it. Every color and size is a token (tokens.css) or the drawings'. The parts are lib/staff_parts.php's.
 */
@@ -124,6 +124,8 @@ input[type="date"] {
 /* What "More" says beside what it does. */
 .rz-smore > div:has(> .rz-smore-line) { box-sizing: border-box; width: 300px; }
 .rz-content .rz-smore .button { overflow-wrap: anywhere; }
+/* "Stop Hiring It Out" on one line. */
+.rz-smore > div:has(> form[action^="companions.php"]) { min-width: 200px; }
 .rz-smore-line { margin: 0; padding: 2px 4px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 
 /* A step's number at the beginning of its row, and something to type as it stands in a row's line. */
@@ -224,6 +226,13 @@ ul.rz-stored-value { padding-left: 20px; }
 .rz-content .rz-ssave .button { min-width: 160px; min-height: 48px; margin: 0; font-size: 17px; }
 html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
 
+/* In the player's frame, where a module lets a player open its editor (maintenance task 81: Drinks), a phone's own bar is at the foot of the screen: the save stands over it. */
+@media (max-width: 600px) {
+  .rz-page:has(.rz-tabbar) .rz-ssave { bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom)); padding-bottom: 12px; }
+  .rz-main-player > .rz-content:has(> :is(.rz-seditor, .rz-srows)) { overflow: visible; }
+  html:has(.rz-ssave):has(.rz-tabbar) { scroll-padding-bottom: calc(var(--tab-height) + 89px + env(safe-area-inset-bottom)); }
+}
+
 /* Two buttons on the bar, the second outlined; on a phone they share its width. */
 .rz-ssave-two { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -273,6 +282,15 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
 .rz-snote + .rz-seditor { margin-top: 16px; }
 .rz-seditor > .rz-snote { margin: 0; padding: 14px 0; border-top: 1px solid var(--border); }
 .rz-seditor > .rz-sline { margin-top: 0; }
+/* A form in parts that open (maintenance task 81: Mounts, Companions, Drinks), one line between two; a module's line is led to by its address. */
+.rz-seditor > .rz-sline + .rz-sline { border-top: 0; }
+.rz-seditor > .rz-sline { scroll-margin-top: 16px; }
+.rz-seditor .rz-sline-in > .rz-snote { margin: 0 0 8px; max-width: 72ch; }
+.rz-seditor .rz-sline-in > .rz-shead { margin: 16px 0 4px; }
+.rz-seditor .rz-sline-in > .rz-shead:first-child { margin-top: 0; }
+/* A mount's owners under "More". */
+.rz-sowners > ul { margin: 0; padding: 0; list-style: none; }
+.rz-sowners > p { margin: 0; }
 .rz-seditor .rz-kinds { margin: 0; }
 .rz-seditor .rz-kinds > legend { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .rz-seditor .rz-swhy { margin-bottom: 8px; color: var(--magic); }
@@ -388,7 +406,7 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
   .rz-slog > li { grid-template-columns: 70px minmax(0, 1fr); gap: 0 10px; }
   /* A link in a line of words, and in the update notice, is a full target. */
   .rz-snote-links > a, .rz-content > .rz-update-notice a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
-  .rz-staffhome-opens a, .rz-srow-text > b > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+  .rz-staffhome-opens a, .rz-srow-text > b > a, .rz-sowners li > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
   /* A row that is the way in: its button goes, More stays beside the words. */
   .rz-srow.rz-srow-in { flex-wrap: nowrap; padding: 8px 0; }
   .rz-content a.rz-srow-text > b { color: var(--accent); }

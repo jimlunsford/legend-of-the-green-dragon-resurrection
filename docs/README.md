@@ -695,6 +695,10 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   armor: what the parts gained and how the next editors use them, where each link and button of the old pages is now, what each press
   answers in each case, how a save is known to write only what it should and what players meet to be the same, each address that is new or
   answers differently, the pages' heights and bytes before and after, and the tests (2026-12-29).
+- [MAINT81-20261229.md](history/maintenance/MAINT81-20261229.md): maintenance task 81, the editors for mounts, companions and drinks: what
+  the shared editor gained and how the next editors use it, who reaches a drink's settings for modules, where each link and button of the old
+  pages is now, what each press answers in each case, how a save is known to write only what it should and that no gem or gold piece moves
+  otherwise, the two bars before and after, what of the old notes is true, the pages' heights and bytes, and the tests (2026-12-29).
 - [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
   before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
   differently, the hops of signing in and out, and the tests (2026-12-28).

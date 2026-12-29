@@ -20,7 +20,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * superusernav() and village.php decide it). Every staff page calls superusernav(), so it is the one helper that turns
  * the shell on; page_footer() then offers every entry through private_addnav(), so every link the shell shows is a nav
  * the page allows, and nothing else is. Popups (popup_header()) never use it, and nor does anyone else: a player, even
- * one a module lets open an editor (the Drink Editor's canedit preference), gets the player frame and the link
+ * one a module lets open an editor (the drinks' canedit preference), gets the player frame and the link
  * superusernav() gave such an account, Return to the Mundane, as before.
  *
  * Hotkeys: each entry keeps the key the Grotto gave its link at b2780d0, for this account's flags (the Grotto's links in

@@ -40,6 +40,11 @@ And of maintenance task 80: Creatures, Masters, Weapons and Armor, each list wit
 new one with every line open, refused in every box, changed meanwhile in every box, saved and asked about; the bandit sent to the graveyard; the
 first and the last of a set; a level without a master. At their worst: names and weapons of 50 wide letters, words of 120, markup and color codes.
 
+And of maintenance task 81: Mounts, Companions and Drinks, each list with "More" open and after each press; one of each and a new one with every line open
+and with its first alone, refused and changed meanwhile in nearly every line, a module's among them, saved, asked about and deleted; and the drinks' pages
+in the player's frame, for a player with the module's own preference. At their worst: names and kinds of 50 wide letters (a drink's 25), words of 120,
+markup, color codes, the highest prices and five owners with the longest names.
+
 CI has no browser, so this is a local check, not a test (CLAUDE.md, "No test may skip in CI"); the result goes in the
 task's evidence doc. It needs what tests/browser/tap_targets.py needs (Node with Playwright and its Chromium on
 NODE_PATH, `php` on PATH, an empty disposable database named by RESURRECTION_TEST_DB_HOST, _USER, _PASSWORD and _NAME)
@@ -189,6 +194,39 @@ if ($state !== "meanwhile") { $pdo->exec("REPLACE INTO creatures (creatureid,cre
 echo "ok";');
 foreach (['creatures','masters','weapons','armor'] as $table) db_query("CREATE TABLE crawl_$table AS SELECT * FROM $table");
 db_query("INSERT INTO creatures (creatureid,creaturename,creatureweapon,creaturelevel,forest,graveyard) VALUES (901,NULL,NULL,1,1,0)"); db_query("INSERT INTO weapons (weaponid,weaponname,damage,level) VALUES (901,NULL,3,0)");
+// Maintenance task 81: mounts, companions and drinks, what the modules keep for them and who owns what, as they are, at their worst, or changed meanwhile.
+file_put_contents('crawl-things.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$state = (string)($_GET["state"] ?? ""); $of = (string)($_GET["of"] ?? ""); $w = str_repeat("W", 50); $l = str_repeat("W", 120); $m = "`4<b>" . substr($l, 0, 115);
+$run = static fn (string $sql, array $with = []) => $pdo->prepare($sql)->execute($with);
+// The player is under the bans that the pages of maintenance task 77 show, which are off for this.
+if ($state === "player") { $run("DELETE FROM bans"); $run("REPLACE INTO module_userprefs (modulename,setting,userid,value) VALUES (\'drinks\',\'canedit\',2,\'1\')"); }
+if (in_array($state, ["again", "worst", "off"], true)) {
+  foreach (["mounts", "companions", "drinks", "module_objprefs"] as $table) { $run("DELETE FROM $table"); $run("INSERT INTO $table SELECT * FROM crawl_$table"); }
+  $run("UPDATE accounts a JOIN crawl_owners o ON a.acctid=o.acctid SET a.hashorse=o.hashorse,a.bufflist=o.bufflist,a.companions=o.companions,a.gems=o.gems,a.goldinbank=o.goldinbank"); $run("DELETE FROM accounts WHERE login LIKE \'crawlown%\'");
+  $run("UPDATE modules SET active=? WHERE modulename=\'cities\'", [$state === "off" ? 0 : 1]);
+}
+if ($state === "worst") {
+  $run("UPDATE mounts SET mountname=?,mountdesc=?,mountcategory=?,mountcostgems=2147483647,mountcostgold=2147483647,mountfeedcost=2147483647,mountdkcost=2147483647,mountforestfights=-2147483648,newday=?,recharge=?,partrecharge=?,mountlocation=? WHERE mountid=1", [$w, $l, $w, $l, $m, $l, str_repeat("W", 25)]);
+  $buff = ["name" => $w, "rounds" => "100000", "schema" => "mounts", "atkmod" => "123456789.123456789", "defmod" => "0.000001", "regen" => "-123456", "minioncount" => "1000", "minbadguydamage" => "1", "maxbadguydamage" => "123456789", "lifetap" => "12345", "damageshield" => "1234", "badguydmgmod" => "0.00001", "badguyatkmod" => "0.00001", "badguydefmod" => "0.00001", "roundmsg" => $l, "wearoff" => $m, "effectmsg" => $l, "effectnodmgmsg" => $l, "effectfailmsg" => $m];
+  $run("UPDATE mounts SET mountbuff=? WHERE mountid=1", [serialize($buff)]);
+  for ($n = 1; $n < 8; $n++) $run("INSERT INTO accounts (login,name,password,superuser,emailaddress,lastip,uniqueid,regdate,restorepage,badguy,companions,allowednavs,specialmisc,bufflist,dragonpoints,prefs,donationconfig,laston,lasthit,lastmotd,hashorse) VALUES (?,?,\'x\',0,\'\',\'\',?,NOW(),\'\',\'\',\'a:0:{}\',\'\',\'\',\'a:0:{}\',\'\',\'\',\'\',NOW(),NOW(),NOW(),1)", ["crawlown$n", str_repeat("W", 24) . $n, "crawlown$n"]);
+  $run("UPDATE companions SET name=?,category=?,description=?,companioncostgems=2147483647,companioncostgold=2147483647,companioncostdks=127,maxhitpoints=1000000,maxhitpointsperlevel=1000000,attack=1000000,defense=1000000,jointext=?,dyingtext=?,companionlocation=? WHERE companionid=1", [$w, $w, $l, $l, $m, str_repeat("W", 25)]);
+  $run("UPDATE drinks SET name=?,remarks=?,costperlevel=2147483647,buffname=?,buffroundmsg=?,buffwearoff=?,buffeffectmsg=?,buffeffectnodmgmsg=?,buffeffectfailmsg=?,buffatkmod=\'999999.999999\',buffdmgshield=\'999999.999999\',buffrounds=127 WHERE drinkid=1", [substr($w, 0, 25), $l, $w, str_repeat("W", 75), str_repeat("W", 75), $l, $l, $m]);
+}
+if ($state === "meanwhile") {
+  $t = "Theirs " . bin2hex(random_bytes(4)); $e = strtolower($l);
+  if ($of === "mount") { $buff = unserialize($pdo->query("SELECT mountbuff FROM mounts WHERE mountid=1")->fetchColumn()); $run("UPDATE mounts SET mountname=?,mountcostgems=99,newday=?,mountcategory=?,mountbuff=? WHERE mountid=1", [$t . str_repeat("w", 35), $e, strtolower($w), serialize(["rounds" => "77", "atkmod" => "1.7", "roundmsg" => "<i>`4" . substr($e, 0, 115)] + $buff)]); $run("REPLACE INTO module_objprefs (modulename,objtype,setting,objid,value) VALUES (\'cities\',\'mounts\',\'extratravel\',1,\'9\')"); }
+  if ($of === "companion") $run("UPDATE companions SET name=?,maxhitpoints=77,dyingtext=? WHERE companionid=1", [$t . str_repeat("w", 35), $e]);
+  if ($of === "drink") { $run("UPDATE drinks SET name=?,costperlevel=77,buffrounds=77,buffroundmsg=? WHERE drinkid=1", [$t . str_repeat("w", 10), substr($e, 0, 75)]); $run("REPLACE INTO module_objprefs (modulename,objtype,setting,objid,value) VALUES (\'cities\',\'drinks\',\'servedcapital\',1,\'0\')"); }
+}
+if (in_array($state, ["again", "worst"], true)) {
+  $run("INSERT INTO mounts (mountid,mountname,mountdesc,mountcategory,mountbuff,mountactive,newday,recharge,partrecharge,mountlocation) VALUES (91,\'\',NULL,\'\',\'broken\',1,\'\',\'\',\'\',\'all\')");
+  $run("INSERT INTO companions (companionid,name,category,description,abilities,companionactive,jointext,dyingtext) VALUES (91,\'`4 \',\'\',\'\',\'broken\',1,\'\',\'\')");
+  $run("INSERT INTO drinks (drinkid,name,active,costperlevel,hpchance,turnchance,alwayshp,alwaysturn,drunkeness,harddrink,hpmin,hpmax,hppercent,turnmin,turnmax,remarks,buffname,buffrounds,buffroundmsg,buffwearoff,buffatkmod,buffdefmod,buffdmgmod,buffdmgshield,buffeffectfailmsg,buffeffectnodmgmsg,buffeffectmsg) VALUES (91,\'\',1,0,0,0,0,0,0,0,0,0,0,0,0,\'\',\'\',0,\'\',\'\',\'-1\',\'\',\'\',\'\',\'\',\'\',\'\')");
+}
+echo "ok";');
+foreach (['mounts','companions','drinks','module_objprefs'] as $table) db_query("CREATE TABLE crawl_$table AS SELECT * FROM $table");
+db_query("CREATE TABLE crawl_owners AS SELECT acctid,hashorse,bufflist,companions,gems,goldinbank FROM accounts");
 // And with nothing on any of them.
 file_put_contents('crawl-none.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec("UPDATE accounts SET donation=0,donationspent=0,lastip=\'\',uniqueid=\'\'");
@@ -227,7 +265,7 @@ def check(result):
         print(f"  {'ok ' if step['ok'] else 'FAIL'} {step['step']}")
         if not step['ok']:
             failures.append(f"{step['step']}: {json.dumps(step['found'])[:1500]}")
-    if len(result['parts']) < 960:
+    if len(result['parts']) < 1300:
         failures.append(f"the parts: {len(result['parts'])} checks ran")
     print('  at 390 x 844, in pixels from the top: ' + '; '.join(result['first']))
     for line in failures:

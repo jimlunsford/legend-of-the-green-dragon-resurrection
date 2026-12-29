@@ -49,7 +49,6 @@ EXCEPTIONS = {
     # Group three. Until maintenance task 78b Modules (modules.php, lib/module_manager.php) and a module's settings (configuration.php) were
     # among them.
     'badword.php': (1, GROUP_THREE),
-    'companions.php': (2, GROUP_THREE),
     # A module's page for a creature: the editor's own refusals are framed since maintenance task 80.
     'creatures.php': (2, GROUP_THREE + ": a module's settings for a creature"),
     'gamelog.php': (1, GROUP_THREE),
@@ -57,13 +56,13 @@ EXCEPTIONS = {
     # way back (the pages later tasks make).
     'lib/admin_authority.php': (4, GROUP_THREE),
     'lib/admin_tools.php': (5, GROUP_THREE),
-    # What is left for a caller that names no way back: the editors tasks 81 and 82 make. Creatures, masters, weapons and armor name theirs since
-    # maintenance task 80, and are framed.
-    'lib/content_editor.php': (5, GROUP_THREE + ': the mounts, companions, titles and taunts'),
+    # What is left for a caller that names no way back: the editors task 82 makes, and the XML address of a mount's owners, which is no page. Creatures,
+    # masters, weapons and armor name theirs since maintenance task 80, and mounts, companions and drinks since task 81 (mounts.php and companions.php had
+    # two of their own each until then), and are framed.
+    'lib/content_editor.php': (5, GROUP_THREE + ": titles, taunts and the XML address of a mount's owners"),
     'lib/su_access.php': (2, GROUP_THREE + ': check_su_access(), the staff gate'),
     # The list of a ban's accounts as XML, which is no page: the page itself is framed since maintenance task 77.
     'lib/user/user_removeban.php': (1, GROUP_THREE + ': its XML address'),
-    'mounts.php': (2, GROUP_THREE),
     'referers.php': (1, GROUP_THREE),
     'translatortool.php': (2, GROUP_THREE),
     'untranslated.php': (2, GROUP_THREE),

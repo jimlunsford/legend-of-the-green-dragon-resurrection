@@ -1183,10 +1183,10 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Players | Message of the day (`motd.php`) | Message of the day | The item itself, with its author and date |
 | World | Creatures, Masters, Taunts | Creatures and masters and taunts | Nothing |
 | World | Weapons, Armor | Weapons and armor | Nothing |
-| World | Mounts, Companions | Mounts and companions | Nothing; a module's settings for a mount or companion: a game log line |
+| World | Mounts, Companions | Mounts and companions | Nothing; a module's settings for one that were changed: a game log line for each module |
 | World | Titles (`titleedit.php`) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | Nothing |
 | World | Nasty words (`badword.php`) | Moderation and bios and nasty words; delete any comment | Nothing |
-| World | Module editors (the bounty and drink editors) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | Nothing |
+| World | Module editors (Dag's Bounty Lists; Drinks, also for a player whose "Has access to the drinks editor" is Yes) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | Nothing; a module's settings for a drink that were changed: a game log line for each module |
 | Game | Settings (`configuration.php`) and each module's settings | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for each setting changed, old value to new |
 | Game | Modules (`modules.php`) | Modules | Nothing; the page says what each operation did |
 | Game | Web Maintenance | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for turning it on or off and for a new address |
@@ -1209,6 +1209,12 @@ account whose settings let it in; Bans doesn't count them.
 installed. The row of a module with settings leads to them. "More" has "Turn Off" or "Turn On", "Reinstall" and "Uninstall": turning off keeps
 its settings and its players' data, uninstalling deletes both. At the foot of one kind's list "Several at Once" does the same for those you tick. A
 module that needs another says so, and can't be turned on without it. A file in `modules/` that isn't one of the game's own can't be installed.
+
+**Mounts, companions and drinks.** Each has a row, and the row leads to its page, whose lines open: what it is, its price, what it does in a
+fight, what it says, and a line for each module that has something to set for it. One press saves them all. A new one is off until you press
+"Sell It", "Hire It Out" or "Serve It" under "More"; "Delete" is there too, for a mount or a companion once it's off. If you turn on Multiple Cities, say
+which drinks the dwarves' bar serves: it has none on tap until you do. On a drink's page, under "Race - Dwarf", choose Yes for "Is this drink
+served in the dwarven inn?". Under "Multiple Cities" the same page has whether the capital's inn serves it, which every drink begins with.
 
 **The Crier's Board's reports.** If you turn the board on, someone has to read what players report. A report hides
 nothing by itself: the line stays up until staff decide. The staff navigation says how many wait ("Moderation, 3
