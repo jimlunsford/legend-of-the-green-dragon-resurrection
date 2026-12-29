@@ -1,5 +1,5 @@
 /*
-  The staff's pages (maintenance tasks 74 to 77, as Jim approved them on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Staff screens:
+  The staff's pages (maintenance tasks 74 to 78, as Jim approved them on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Staff screens:
   the parts"). Only a page in the staff shell links this file, after resurrection.css (lib/staff_shell.php); a player's page never
   loads it. Every color and size is a token (tokens.css) or the drawings'. The parts are lib/staff_parts.php's.
 */
@@ -126,6 +126,9 @@ input[type="date"] {
 .rz-content .rz-smore .button { overflow-wrap: anywhere; }
 .rz-smore-line { margin: 0; padding: 2px 4px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 
+/* What was done, in a box (Referring Sites, sorted again), and what is wrong with something, under it. */
+.rz-settings-notice { padding: 8px 12px; border: 1px solid var(--health); border-radius: var(--radius-control); }
+.rz-set-refused { margin: 4px 0 0; font-size: var(--size-small); color: var(--damage); }
 /* A refused form: why, at the top of the page, with a link to each box. */
 .rz-form-refused { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--damage); border-radius: var(--radius-control); color: var(--text); }
 /* The page's own first press, gold, beside its title. */
@@ -188,6 +191,41 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
 
 /* Two buttons on the bar, the second outlined; on a phone they share its width. */
 .rz-ssave-two { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* What is changed and not saved, beside the save, by the script. */
+.rz-ssave:has(> .rz-ssave-said) { display: flex; align-items: center; gap: 16px; }
+.rz-ssave-said { min-width: 0; margin: 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.4; }
+
+/*
+  Settings (lib/settings_pages.php): the groups' rows, what needs somebody in the color of a warning; a setting's words beside its label;
+  and the lines that open, one under the other.
+*/
+.rz-ssettings > .rz-topics:last-child, .rz-ssettings .rz-topics:has(+ .rz-sline) { margin-bottom: 0; }
+.rz-ssettings .rz-topics small.rz-risk { color: var(--damage); }
+.rz-ssettings .rz-sline + .rz-sline { margin-top: 0; border-top: 0; }
+.rz-content .rz-skind { margin: 16px 0 4px; font-family: var(--font-ui); font-size: 17px; }
+.rz-content .rz-skind:first-child { margin-top: 0; }
+.rz-ssettings .rz-update-notice { margin: 0 0 12px; }
+.rz-ssettings .rz-fields { margin-bottom: 0; }
+.rz-sform.rz-ssettings { margin: 0; font-family: var(--font-ui); }
+.rz-ssettings > .rz-shead + .rz-sfield, .rz-ssettings .rz-sset-note:first-child + .rz-sfield { border-top: 1px solid var(--border); }
+.rz-ssettings > input[type="hidden"] + .rz-sfield { padding-top: 0; border-top: 0; }
+.rz-ssettings > input[type="hidden"] + .rz-shead, .rz-ssettings > input[type="hidden"] + .rz-sline, .rz-ssettings > input[type="hidden"] + .rz-sset-note { margin-top: 0; }
+.rz-sset-note { max-width: 72ch; margin: 12px 0; }
+.rz-ssettings .rz-sline-in > .rz-sset-note:first-child { margin-top: 0; }
+.rz-sset, .rz-ssettings .rz-sfield { scroll-margin-top: 16px; }
+.rz-sset > .rz-sfield-name { line-height: 1.35; }
+.rz-content .rz-sset > .rz-sfield-name > label { display: inline; }
+.rz-smark, .rz-sunsaved { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid var(--damage); border-radius: var(--radius-badge); color: var(--damage); font-size: var(--size-small); white-space: nowrap; vertical-align: 1px; }
+.rz-sunsaved { border-color: var(--magic); color: var(--magic); }
+.rz-slocked .rz-smark { border-color: var(--input-border); color: var(--muted); }
+.rz-swhy { color: var(--damage); }
+.rz-schanged { padding-left: 14px; border-left: 3px solid var(--magic); }
+.rz-schanged.rz-badfield { border-left-color: var(--damage); }
+.rz-sset select:disabled { opacity: 0.6; cursor: not-allowed; }
+.rz-ask-name:not(:first-of-type) { margin-top: 20px; }
+/* A little wider than a phone the words keep more than half of the line. */
+@media (min-width: 601px) and (max-width: 760px) { .rz-ssettings .rz-sfield:not(.rz-sfield-wide) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
 
 /* One petition (lib/petition_pages.php): their words, large; the answer; and the page they were on. */
 .rz-swords p { overflow-wrap: anywhere; }
@@ -303,6 +341,12 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
   .rz-sline > summary > b, .rz-sline > summary > span { grid-column: 1; }
   .rz-sline > summary > span { font-size: 15px; }
   .rz-sline > summary::after { grid-column: 2; grid-row: 1 / span 2; }
+  /* The find has a box and a button alone: they share one line. A setting's words have their own under its label. */
+  .rz-content .rz-ssettings .rz-sfind-box:nth-last-child(2) { flex: 1 1 0; }
+  .rz-ssettings .rz-form-help a, .rz-ssettings .rz-snote > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+  .rz-ssettings .rz-update-notice a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+  .rz-ssettings .rz-srow:not(.rz-srow-in) > .rz-srow-text { flex: 1 1 100%; }
+  .rz-ssettings .rz-srow-acts { margin-left: 0; }
   .rz-srefused > a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); }
 }
 

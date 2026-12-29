@@ -526,7 +526,7 @@ class SmtpMailHttpTests(unittest.TestCase):
         self.assertEqual(200, hops[-1][1], [hop[:2] for hop in hops])
         hops = self.follow(browser, self.link(hops[-1][3], 'configuration.php'))
         self.assertEqual((200, 'configuration.php'), (hops[-1][1], hops[-1][0].split('?')[0]))
-        self.assertIn('<h2 id="rz-settings-setup-title">Setup checklist</h2>', hops[-1][3])
+        self.assertIn('<summary><b>Setup Checklist</b>', hops[-1][3])
         return browser, hops[-1][3]
 
     def press_test_mail(self, browser, body):
@@ -565,19 +565,21 @@ class SmtpMailHttpTests(unittest.TestCase):
         self.assertEqual([], self.logged())
 
     def test_a_blank_sender_name_saved_sends_the_bare_address(self):
-        """TESTS 4: on Game Settings the sender name is in Server and mail, and a blank name saved there is stored and
+        """TESTS 4: on Settings the sender name is in Server and Mail, and a blank name saved there is stored and
         logged; the test mail sent after it carries the bare address in From, as before this task, and MAIL FROM is the
         same address. A UTF-8 name saved next arrives as encoded words that a mail program reads as the name. At 13a8da3
         Game Settings had no such setting."""
         with SmtpTestServer('starttls', self.certs / 'localhost.pem', self.certs / 'localhost.key', users={SMTP_USER: SMTP_PASSWORD}) as smtp:
             self.smtp_config('starttls', smtp.port)
             browser, body = self.staff_path()
-            fields = self.form(body, 'configuration.php?op=save')
+            save = 'configuration.php?op=save&group=server'
+            body = self.follow(browser, self.link(body, 'configuration.php?group=server'))[-1][3]
+            fields = self.form(body, save)
             self.assertEqual(SENDER_NAME, fields['mailfromname'])
             first = int(self.query('SELECT COALESCE(MAX(logid),0) AS n FROM gamelog')[0]['n'])
-            hops = self.follow(browser, 'configuration.php?op=save', {**fields, 'mailfromname': ''})
+            hops = self.follow(browser, save, {**fields, 'mailfromname': ''})
             self.assertPage(hops[-1][1], hops[-1][2], hops[-1][3])
-            self.assertIn('Settings saved.', text(hops[-1][3]))
+            self.assertIn('Saved: Sender name for game mail.', text(hops[-1][3]))
             self.assertEqual([{'value': ''}], self.query("SELECT value FROM settings WHERE setting='mailfromname'"))
             self.assertEqual(['`@Changed core setting `^mailfromname`@ from `#Legend of the Green Dragon`@ to `&`0'],
                              [row['message'] for row in self.query("SELECT message FROM gamelog WHERE logid>? AND category='settings' ORDER BY logid", [first])])
@@ -590,8 +592,9 @@ class SmtpMailHttpTests(unittest.TestCase):
             # A name outside ASCII, saved the same way: encoded words, read back as the name; the envelope unchanged.
             name = 'Légende du Dragon Vert · 緑の竜'
             hops = self.follow(browser, self.link(page, 'configuration.php'))
-            hops = self.follow(browser, 'configuration.php?op=save', {**self.form(hops[-1][3], 'configuration.php?op=save'), 'mailfromname': name})
-            self.assertIn('Settings saved.', text(hops[-1][3]))
+            hops = self.follow(browser, self.link(hops[-1][3], 'configuration.php?group=server'))
+            hops = self.follow(browser, save, {**self.form(hops[-1][3], save), 'mailfromname': name})
+            self.assertIn('Saved: Sender name for game mail.', text(hops[-1][3]))
             self.press_test_mail(browser, hops[-1][3])
             message = self.received(smtp, 2)[1]
             self.assertRegex(self.raw_from(message), r'\AFrom: =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=( =\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=)* <game@example\.org>\Z')

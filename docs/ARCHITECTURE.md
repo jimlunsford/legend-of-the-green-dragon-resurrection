@@ -53,7 +53,7 @@ The rules that govern changes are in [CLAUDE.md](../CLAUDE.md); what changed fro
   - `lib/admin_table.php`: the staff pages' tables, filters and pager, and `resurrection_staff_question()`, the
     question on a page from the server that every action that cannot be undone asks first.
   - `lib/staff_shell.php`: the staff area's side navigation and its entries.
-  - `lib/game_settings.php`, `lib/account_mail.php`, `lib/update_check.php`, `lib/abuse_limits.php`,
+  - `lib/game_settings.php` and `lib/settings_pages.php`, `lib/account_mail.php`, `lib/update_check.php`, `lib/abuse_limits.php`,
     `lib/signin_throttle.php`: described below.
 - **`src/`** holds classes under `Resurrection\`, one per file, loaded by `src/autoload.php` (the release package
   ships without the folder of Composer's packages, which the tests use):
@@ -104,10 +104,10 @@ Settings are rows in the `settings` table, read with `getsetting()` and written 
 (`lib/settings.php`). The core settings are declared with their defaults in `lib/configuration_descriptors.php`
 (`resurrection_core_layout()`, `resurrection_core_defaults()`), and the fresh install writes them
 (`lib/installer/installer_default_settings.php`). Some are held to bounds or locked by others
-(`resurrection_bounded_settings()`, `resurrection_locked_settings()`). The Game Settings page (`configuration.php`,
-`resurrection_game_settings_page()` in `lib/game_settings.php`) shows them in groups by task with help and a search
-that needs no script to show every group. A save stores only what changed; a change to one of the settings that ask
-first shows each change as old to new, with what it will do, on a page from the server before anything is saved
+(`resurrection_bounded_settings()`, `resurrection_locked_settings()`). Settings (`configuration.php`,
+`resurrection_settings_page()` in `lib/settings_pages.php`, over `lib/game_settings.php`) shows them in ten groups, a page and a form each,
+with help and a find that the server answers. A save stores only what changed in its group; a change to one of the settings that ask
+first shows each change, from what to what, with what it will do, on a page from the server before anything is saved
 (`resurrection_game_settings_asks()`). The setup checklist on the same page is `resurrection_game_settings_checklist()`.
 
 ## Upgrades

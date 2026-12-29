@@ -8,7 +8,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * for each day; since maintenance task 75 also who a page is about, a warning, a refusal, a row of buttons and a save that
  * stays in sight; since maintenance task 76 a choice in groups, a count at a heading's end, a button that opens in its row and
  * two buttons on the save's bar; since maintenance task 77 a line that opens, a choice of cards, a form's box with its help, quiet
- * links side by side, a list of names and values, and how long ago. Each returns markup, which the page prints with rawoutput(). Every text given is plain and already
+ * links side by side, a list of names and values, and how long ago; since maintenance task 78 a form's line around any control, and
+ * a few words beside the save. Each returns markup, which the page prints with rawoutput(). Every text given is plain and already
  * translated, and is escaped here; every address of the game's own is offered to the navigation check. The styles are in
  * assets/ui/staff.css, which only a staff page links.
  */
@@ -82,12 +83,17 @@ function resurrection_staff_refused(string $why, array $boxes = []): string {
  * On a form of ticked rows (maintenance task 76) $ticked is the button's words with a %s for how many boxes are ticked, which a
  * script puts in ("Delete 2"; data-rz-ticked in assets/ui/behaviors.js), and $beside is the bar's other button, [label, the
  * field it sends, as 1]. Such a form is sent once (data-rz-once).
+ *
+ * $counts (maintenance task 78) is what stands beside the button by the script while nothing, one thing and more is changed, the last
+ * with a %s for how many ("2 changes not saved"; data-rz-changes on the form, assets/ui/showform.js).
  * @param array{0: string, 1: string}|null $beside
+ * @param array{0: string, 1: string, 2: string}|null $counts
  */
-function resurrection_staff_save(string $label, string $ticked = '', ?array $beside = null): string {
+function resurrection_staff_save(string $label, string $ticked = '', ?array $beside = null, ?array $counts = null): string {
     $once = $ticked === '' ? '' : resurrection_button_once();
     return "<div class='rz-ssave" . ($beside === null ? '' : ' rz-ssave-two') . "'><button type='submit' class='" . resurrection_button_class(true) . "'" . ($ticked === '' ? '' : ' data-rz-ticked="' . resurrection_admin_text($ticked) . '"') . $once . '>'
-        . resurrection_admin_text($label) . '</button>' . ($beside === null ? '' : "<button type='submit' class='button' name=\"" . resurrection_admin_text($beside[1]) . '" value="1"' . $once . '>' . resurrection_admin_text($beside[0]) . '</button>') . '</div>';
+        . resurrection_admin_text($label) . '</button>' . ($beside === null ? '' : "<button type='submit' class='button' name=\"" . resurrection_admin_text($beside[1]) . '" value="1"' . $once . '>' . resurrection_admin_text($beside[0]) . '</button>')
+        . ($counts === null ? '' : '<p class="rz-ssave-said" data-rz-changes-said data-rz-none="' . resurrection_admin_text($counts[0]) . '" data-rz-one="' . resurrection_admin_text($counts[1]) . '" data-rz-many="' . resurrection_admin_text($counts[2]) . '" aria-live="polite" hidden></p>') . '</div>';
 }
 
 /** A quiet line of plain text under a part. */
@@ -260,9 +266,9 @@ function resurrection_staff_bars(array $bars): string {
     return "<ul class='rz-bars" . (isset($bars[0]['last']) ? ' rz-bars-last' : '') . "'>" . $out . '</ul>';
 }
 
-/** A line that opens with no script: its name and a few words on what is in it, then $inside, markup. */
-function resurrection_staff_fold(string $name, string $said, string $inside, bool $open = false): string {
-    return "<details class='rz-fold rz-sline'" . ($open ? ' open' : '') . '><summary><b>' . resurrection_admin_text($name) . '</b>' . ($said === '' ? '' : ' <span>' . resurrection_admin_text($said) . '</span>') . "</summary><div class='rz-sline-in'>" . $inside . '</div></details>';
+/** A line that opens with no script: its name and a few words on what is in it, then $inside, markup. $id is for a link that leads to it. */
+function resurrection_staff_fold(string $name, string $said, string $inside, bool $open = false, string $id = ''): string {
+    return "<details class='rz-fold rz-sline'" . ($id === '' ? '' : ' id="' . resurrection_admin_text($id) . '"') . ($open ? ' open' : '') . '><summary><b>' . resurrection_admin_text($name) . '</b>' . ($said === '' ? '' : ' <span>' . resurrection_admin_text($said) . '</span>') . "</summary><div class='rz-sline-in'>" . $inside . '</div></details>';
 }
 
 /**
@@ -289,19 +295,44 @@ function resurrection_staff_fields(array $fields): string {
 }
 
 /**
- * One box of a form, as a form in lines has its fields (showform()'s $folds): the label and its help, and the box beside them,
- * under them on a phone. $wrong is what is wrong with what was typed. 'more' is the box's own attributes, markup, and 'class' the
- * line's.
+ * What a control is told by, for a screen reader: its help, why it needs something, and what is wrong with it, those there are of
+ * resurrection_staff_field()'s, as attributes.
+ */
+function resurrection_staff_told(string $id, bool $help, bool $why, bool $wrong): string {
+    $id = resurrection_admin_text($id);
+    $said = array_keys(array_filter([$id . '-help' => $help, $id . '-why' => $why, $id . '-wrong' => $wrong]));
+    return ($said === [] ? '' : " aria-describedby='" . implode(' ', $said) . "'") . ($wrong ? " aria-invalid='true'" : '');
+}
+
+/**
+ * One line of a form around its control, as a form in lines has its fields (showform()'s $folds): the label and its help, and the
+ * control beside them, under them on a phone. 'control' is markup, with the 'id' and resurrection_staff_told()'s attributes in its tag.
+ * 'help' is plain text, or markup in 'link', a last sentence with a link in it, too. 'marks' stand beside the label in words, 'why' is a
+ * line under them on what needs doing, and 'wrong' what is wrong with what was typed. 'class' and 'row' are the line's own class and
+ * id. A line that is only read ('read') has a value in place of a control and no label to press.
+ * @param array{id: string, label: string, control: string, help?: string, link?: string, marks?: list<string>, why?: string, wrong?: string, class?: string, row?: string, read?: bool} $field
+ */
+function resurrection_staff_field(array $field): string {
+    $id = resurrection_admin_text($field['id']);
+    $wrong = $field['wrong'] ?? '';
+    $why = $field['why'] ?? '';
+    $help = resurrection_admin_text($field['help'] ?? '') . ($field['link'] ?? '');
+    $tag = empty($field['read']) ? ["<label for='$id'>", '</label>'] : ['<b>', '</b>'];
+    return "<div class='rz-sfield" . ($wrong === '' ? '' : ' rz-badfield') . (isset($field['class']) ? ' ' . resurrection_admin_text($field['class']) : '') . "'" . (isset($field['row']) ? sprintf(" id='%s'", resurrection_admin_text($field['row'])) : '')
+        . "><div class='rz-sfield-name'>" . $tag[0] . resurrection_admin_text($field['label']) . $tag[1]
+        . implode('', array_map(static fn (string $mark): string => " <span class='rz-smark'>" . resurrection_admin_text($mark) . '</span>', $field['marks'] ?? []))
+        . ($help === '' ? '' : "<span class='rz-form-help' id='$id-help'>" . $help . '</span>') . ($why === '' ? '' : "<span class='rz-form-help rz-swhy' id='$id-why'>" . resurrection_admin_text($why) . '</span>')
+        . "</div><div class='rz-sfield-set'>" . $field['control'] . ($wrong === '' ? '' : "<p class='rz-set-refused' id='$id-wrong'>" . resurrection_admin_text($wrong) . '</p>') . '</div></div>';
+}
+
+/**
+ * One box of a form in such a line. $wrong is what is wrong with what was typed. 'more' is the box's own attributes, markup, and
+ * 'class' the line's.
  * @param array{id: string, name: string, label: string, help?: string, value: string, wrong?: string, more?: string, class?: string} $box
  */
 function resurrection_staff_box(array $box): string {
-    $id = resurrection_admin_text($box['id']);
-    $wrong = $box['wrong'] ?? '';
-    $said = array_keys(array_filter([$id . '-help' => ($box['help'] ?? '') !== '', $id . '-wrong' => $wrong !== '']));
-    return "<div class='rz-sfield" . ($wrong === '' ? '' : ' rz-badfield') . (isset($box['class']) ? ' ' . resurrection_admin_text($box['class']) : '') . "'><div class='rz-sfield-name'><label for='$id'>" . resurrection_admin_text($box['label']) . '</label>'
-        . (($box['help'] ?? '') === '' ? '' : "<span class='rz-form-help' id='$id-help'>" . resurrection_admin_text($box['help']) . '</span>') . "</div><div class='rz-sfield-set'><input type='text' name='" . resurrection_admin_text($box['name']) . "' id='$id'"
-        . ' value="' . resurrection_admin_text($box['value']) . '"' . ($said === [] ? '' : " aria-describedby='" . implode(' ', $said) . "'") . ($wrong === '' ? '' : " aria-invalid='true'") . (isset($box['more']) ? ' ' . $box['more'] : '') . '>'
-        . ($wrong === '' ? '' : "<p class='rz-set-refused' id='$id-wrong'>" . resurrection_admin_text($wrong) . '</p>') . '</div></div>';
+    return resurrection_staff_field(['control' => "<input type='text' name='" . resurrection_admin_text($box['name']) . "' id='" . resurrection_admin_text($box['id']) . "' value=\"" . resurrection_admin_text($box['value']) . '"'
+        . resurrection_staff_told($box['id'], ($box['help'] ?? '') !== '', false, ($box['wrong'] ?? '') !== '') . (isset($box['more']) ? ' ' . $box['more'] : '') . '>'] + array_intersect_key($box, array_flip(['id', 'label', 'help', 'wrong', 'class'])));
 }
 
 /**
@@ -333,9 +364,9 @@ function resurrection_staff_begins(string $text): string {
     return mb_strtoupper(mb_substr($text, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($text, 1, null, 'UTF-8');
 }
 
-/** The first words of a text, on one line and without color codes: cut between two words, or inside one that is too long, with "..." after. */
-function resurrection_staff_first_words(string $text, int $most = 40): string {
-    $text = trim((string)preg_replace('/\s+/u', ' ', mb_scrub((string)full_sanitize(str_replace('`n', ' ', $text)), 'UTF-8')));
+/** The first words of a text, on one line and without color codes, or with them ($codes): cut between two words, or inside one that is too long, with "..." after. */
+function resurrection_staff_first_words(string $text, int $most = 40, bool $codes = false): string {
+    $text = trim((string)preg_replace('/\s+/u', ' ', mb_scrub($codes ? $text : (string)full_sanitize(str_replace('`n', ' ', $text)), 'UTF-8')));
     if (mb_strlen($text, 'UTF-8') <= $most) return $text;
     $cut = mb_substr($text, 0, $most + 1, 'UTF-8');
     $space = mb_strrpos($cut, ' ', 0, 'UTF-8');

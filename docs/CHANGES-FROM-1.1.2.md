@@ -2877,3 +2877,47 @@ good", "Lift", what "More" says, the lines under the list, the question's words 
 refusal's sentence, "Ban", "Who Else Is Near" and what it holds, "Use This". In `donation`: the page's name, "Who", "How many", "What for", their hints, "Next", "Who Has Points", "%s points", "%s spent", "none spent", "Give
 More", "Give %s Points", "Take %s Points", "They don't have that many.", "Change It", each refusal's sentence, what each press says; and the letters: "Contributor Points for You", "A Contributor Point for You", "Contributor
 Points Taken Away", "A Contributor Point Taken Away", their four sentences and "What for: %s". In `nav`: "Contributor Points". The refusals' sentences and their ways back.
+
+### Maintenance task 78: settings
+
+Settings as Jim approved it on 2026-12-22 (`docs/history/maintenance/MAINT78-20261228.md`). Every setting's key, type, range, default and stored form, what each does, what the
+game log is told, which nine ask first, the checklist's rules, the update check, and who may open and save are what they were. Web maintenance, Account mail, the modules'
+own settings and Modules are unchanged but for one link; every other page is unchanged but for where its links to a setting lead. The version stays `1.2.0-dev`. No setting,
+table, hook, upgrade step or module.
+
+A host with a translation of its own has new texts to translate, in `configuration` (named under the table). The settings' labels and help are
+English in the code, as before.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| Settings | "Game Settings", one form in tabs | One page of 127 settings in ten groups, the checklist, the updates and a find box over them | The find, ten rows that each lead to a group's own page, and three lines that open: "Setup Checklist", "Updates", "The Modules' Settings" | Jim's decision: on a phone the page with its groups open was 35,900 pixels tall | `test_game_settings_http.py`, `tests/browser/staff_shell.py` |
+| A group's row | None | A list of links to the groups | How many things need somebody, or one fact | Jim's decision | `test_game_settings_http.py` |
+| Finding a setting | None | A box that filtered the page with a script | The server finds, by the label, the help and the key, whatever the capitals; it works with no script, and its address can be gone back to | Jim's decision | `test_game_settings_http.py` |
+| The groups' names | Twenty-odd tabs | "Server and mail", "Sign-in and security", "Sign-ups and accounts", "Chat and player mail", "Home page and names", "Game day", "Housekeeping (deletes data)", "Languages and translation (advanced)" | "Server and Mail", "Sign-In and Security", "Sign-Ups and Accounts", "Talk and Player Mail", "Home Page and Names", "Game Day", "Housekeeping", "Languages"; the headings inside them in title case | Jim's decision | `test_game_settings_http.py`, `GameSettingsDefaultsTest` |
+| Two labels | "Game days per calendar day", "Real time to offset new day" | "Game days per real day", "Move the start of each game day by this many seconds" | "New days in a real day", "Start each day later by" | Jim's decision | `test_game_settings_http.py` |
+| The day's two controls | A list of numbers; a list of times | A box for a number; a box for seconds | A choice of 1 to 6; a choice of times, five minutes apart, up to the length of a game day; a stored one between them is a choice too | Jim's decision. What is stored is the same number | `test_game_settings_http.py` |
+| The other numbers | A list, or a box | The browser's number field | A plain box with the phone's number keys; the save checks the range | A number field can refuse to send a form, or send nothing for what was typed | `test_game_settings_http.py` |
+| The key of a setting | Not shown | Under its help | On the find's rows alone | Jim's decision | `test_game_settings_http.py` |
+| A setting that asks first | It didn't ask | "Asks first" beside its label | "Asks you first, and shows what changes." at the end of its help | Jim's decision | `test_game_settings_http.py` |
+| The times of the game day | On the tab with the day's settings | Before the day's two settings | After them, under "Right Now" | Jim's decision | `test_game_settings_http.py` |
+| Saving | Every setting of the page | What was changed on the page | What was changed in the group; two groups open in two tabs both save | One page of a group at a time | `test_game_settings_http.py` |
+| After a save | A line for each setting, answered to the POST | The page answered to the POST, "Settings saved." | The group by a 303, with "Saved: New days in a real day and 2 more.", or "Nothing was changed." | A reload sent it again | `test_game_settings_http.py`, `test_web_application.py` |
+| A save with something wrong | Stored | The page again with the first thing that was wrong in one line; a choice there is not, or a word for a number, a plain 400 page | The group again, 400, with everything that was typed, all that is wrong at once, each beside its box, and a line at the top that links to each | A person had to save again to learn of the next one | `test_game_settings_http.py`, `GameSettingsDefaultsTest` |
+| A text longer than the settings table holds (255 characters) | Cut by the database | 500, "Something went wrong" | Refused beside its box: "Too long. It holds 255 characters, and this has 300." | The database refused it, and the page didn't say why | `test_game_settings_http.py` |
+| The question before a save | None | "Confirm these changes", "Confirm and save", "Cancel" | "Save This Change?" or "Save These Changes?" on the asking card, "Save It", "Go Back" | Jim's decision | `test_game_settings_http.py` |
+| A form that is too old, one of another group, a failure | None | A page with a way back to Settings | The small page with the way back to the group | Jim's decision | `test_game_settings_http.py` |
+| A group, a setting or an address there is not | The page | The page | Refused on the small page | Jim's decision | `test_game_settings_http.py` |
+| What is not saved yet | Nothing said so | A floating bar with "Discard" and "Save" | Beside the save: "1 change not saved"; "Unsaved" at each | Jim's decision; the browser's reload does what "Discard" did | `test_ui_forms.py`, `tests/browser/staff_shell.py` |
+| The modules' settings | Links in the menu | A closed list under "This page" | A line that opens, a row for each by its kind, with "Turned off" | Jim's decision | `test_game_settings_http.py` |
+| A link to a setting from another page | None | An anchor on the one page | The group's address with the setting's name, its line open | There is a page for each group | `test_game_settings_http.py`, `test_staff_home_http.py`, `test_world_admin_http.py` |
+
+Gone, being said by what stands in its place: "Standard settings" on Settings alone, "Other settings pages", "%s settings in 10 groups, by what you want to do ...", each group's own line about itself, "Try mail, delete or day",
+"Searches every setting's label, help and key.", "No settings match.", "Asks first", "Not saved", "Discard", "No unsaved changes", "Settings saved.", "No setting was changed.", "Confirm these changes", "Nothing has been saved yet. ...", "Confirm and
+save", and each "Not saved: ..." line. For a module of a host's own: `resurrection_game_settings_page()`, `resurrection_game_settings_render()` and `resurrection_game_settings_confirm_render()` are gone, and `resurrection_update_status_render()`
+returns its markup, where it printed it.
+
+New, in `configuration`: "Find a setting, such as mail or day", "Find", "Show Every Group", "Nothing has those words."; the ten names and every heading inside them; "1 thing needs you", "%s things need you", "All good" and the rows' facts ("Open, %s an hour
+from one address", "Closed to new players", "Rude words filtered, mail kept %s days" and its three others, "%s new days a day", "%s forest fights a day", "Bank interest %s%% to %s%%", "What gets deleted, and when"); "Setup Checklist", "Passing",
+"Needs attention", "Updates", "The check is off", "Resurrection %s is out", "No check has run yet", "The last check failed", "Up to date", "The Modules' Settings", "%s Modules", "%s modules", "Turned off", "No module here has anything to set."; "Settings", "1
+setting", "%s settings", "Save", "Nothing changed yet", "1 change not saved", "%s changes not saved", "Unsaved", "Nothing was saved. Look at:"; "Saved: %s.", "Saved: %s and %s more.", "Nothing was changed."; "Save This Change?", "Save These Changes?", "%s,
+from %s to %s", "Nothing is saved yet.", "Save It", "Go Back", "Nothing was saved. What you typed is still here."; what each refusal says beside its box, the refusals' sentences and their ways back.

@@ -27,6 +27,11 @@ letters in a petition, a ban's reason of 255, a name of 25 wide letters, an addr
 and each refusal: "Take It", "Close", "Set", an answer that is empty, too long and sent, the box of the card that is chosen, a refused ban,
 "Use This", "Lift" with two bans on one address, and points refused, given and past the last one.
 
+And of maintenance task 78: Settings, a find with one setting, many and none, and each of the ten groups with every line open, with ordinary values
+and with the longest each setting holds, markup and color codes; the find's presses, a setting that is asked for in sight, what the script says is
+not saved and the browser's question before leaving, several refusals at once, a save, the question with two that ask and with long texts, "Go Back"
+and "Save It".
+
 CI has no browser, so this is a local check, not a test (CLAUDE.md, "No test may skip in CI"); the result goes in the
 task's evidence doc. It needs what tests/browser/tap_targets.py needs (Node with Playwright and its Chromium on
 NODE_PATH, `php` on PATH, an empty disposable database named by RESURRECTION_TEST_DB_HOST, _USER, _PASSWORD and _NAME)
@@ -121,7 +126,12 @@ $pref = $pdo->prepare("INSERT INTO module_userprefs (modulename,setting,userid,v
 $pref->execute(["motto", str_repeat("W", 60)]); foreach ([1, 2, 3, 4, 5] as $n) $pref->execute(["link$n", "https://example.com/" . str_repeat("w", 180)]);
 $pdo->prepare("REPLACE INTO criersboard (noticeid,author,parent,notice,postdate,removed) VALUES (5,2,0,?,?,0)")->execute([str_repeat("W", 280), $now]);
 foreach ([1, 3] as $who) $pdo->prepare("REPLACE INTO criersboard_reports (item,reporter,reason,reportdate,closed) VALUES (5,?,?,?,0)")->execute([$who, str_repeat("W", 100), $now]);
-$pdo->prepare("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby) VALUES (93,2,0,?,?,1234567,1,?,?,0)")->execute([str_repeat("W", 280), $now, str_repeat("W", 255), $now]); echo "ok";');
+$pdo->prepare("INSERT INTO criersboard_audit (item,author,parent,notice,postdate,reports,moderator,reason,auditdate,restoredby) VALUES (93,2,0,?,?,1234567,1,?,?,0)")->execute([str_repeat("W", 280), $now, str_repeat("W", 255), $now]);
+// Settings at their longest (maintenance task 78): one word, markup, color codes, and a stored value each kind can\'t take.
+$put = $pdo->prepare("INSERT INTO settings (setting,value) VALUES (?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)");
+foreach (["serverurl" => "http://" . str_repeat("w", 200) . ".example.org/", "gameadminemail" => str_repeat("W", 255), "mailfromname" => str_repeat("W", 64), "sourceurl" => "ftp://" . str_repeat("w", 249), "impressum" => "<b>`4" . str_repeat("W", 250), "loginbanner" => str_repeat("W", 255),
+  "superuseryommessage" => "</textarea><b>" . str_repeat("W", 200), "innname" => str_repeat("W", 25), "barkeep" => str_repeat("`4W", 85), "barmaid" => str_repeat("W", 255), "clanregistrar" => "<i>" . str_repeat("W", 200), "serverlanguages" => "en,English,xx," . str_repeat("W", 200),
+  "defaultlanguage" => str_repeat("W", 200), "csp_mode" => str_repeat("W", 200), "turns" => str_repeat("9", 200), "maxgoldforinterest" => "2147483647", "gameoffsetseconds" => "450", "update_check" => "0"] as $name => $value) $put->execute([$name, $value]); echo "ok";');
 // And with nothing on any of them.
 file_put_contents('crawl-none.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec("UPDATE accounts SET donation=0,donationspent=0,lastip=\'\',uniqueid=\'\'");

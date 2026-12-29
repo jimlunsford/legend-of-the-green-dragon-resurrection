@@ -45,7 +45,7 @@ VERSION = re.search(r"const string CURRENT = '([^']+)';", (ROOT / 'src/Version.p
 PASSWORD = 'Synthetic update check password'
 CSRF = re.compile(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})')
 NOTICE = re.compile(r'<div class="rz-update-notice" role="status">.*?</div>', re.S)
-STATUS = re.compile(r'<section class="rz-update" aria-labelledby="rz-update-title">.*?</section>', re.S)
+STATUS = re.compile(r'<details class=\'rz-fold rz-sline\' id="rz-update-title"(?: open)?><summary><b>Updates</b>.*?</details>', re.S)
 LOG_LINE = re.compile(r'\A\[[^\]]+\] (.*)\Z')
 # Markup in every field of an answer the game does not read; none of it, escaped or not, may reach a page.
 MARK = 'rzmark'
@@ -55,7 +55,7 @@ SETTINGS = ('update_check', 'update_check_last', 'maintenance_day', 'maintenance
 STAFF = 16  # SU_EDIT_COMMENTS: the Grotto, but not Game Settings
 # Maintenance task 13: Game Settings is the Settings page, its staff navigation entry.
 OFF_NOTICE = ('The update check is off: this server does not ask for new releases. The Settings page can turn it on (Check for new '
-              'releases once a day, under Server and mail).')
+              'releases once a day, under Server and Mail).')
 
 
 def said(body):
@@ -329,15 +329,23 @@ class UpdateCheckHttpTests(unittest.TestCase):
         section = STATUS.search(body)
         self.assertIsNotNone(section, 'no Updates section on Game Settings')
         terms = dict((said(term), said(value)) for term, value in re.findall(r'<dt>(.*?)</dt><dd>(.*?)</dd>', section.group(0), re.S))
-        # Above the game's own settings, and the setting itself below, under Server and mail.
-        self.assertLess(section.start(), body.index('<form method="POST" action="configuration.php?op=save">'))
+        # Under the groups (maintenance task 78; above the game's own settings before), with a link to the setting itself, under Server and Mail.
+        self.assertGreater(section.start(), body.index('<a href="configuration.php?group=server">'))
+        self.assertIn('<a href="configuration.php?group=server&amp;set=update_check#rz-row-update_check">Check for new releases once a day</a>', section.group(0))
         return terms, self.notice(section.group(0))
 
+    def server_group(self, admin, settings):
+        """The group with the setting, from Settings by its link."""
+        self.assertIn('<a href="configuration.php?group=server">', settings)
+        status, headers, page = admin.request('configuration.php?group=server')
+        self.assertPage(status, headers, page)
+        return page
+
     def save_settings(self, admin, settings, **changes):
-        """Game Settings' own form, saved as the browser sends it, with `changes`: the page after."""
-        form = re.search(r'<form method="POST" action="configuration\.php\?op=save">(.*?)</form>', settings, re.S).group(1)
+        """The group's own form, saved as the browser sends it, with `changes`: Settings after."""
+        form = re.search(r'<form method="POST" action="configuration\.php\?op=save&amp;group=server"[^>]*>(.*?)</form>', self.server_group(admin, settings), re.S).group(1)
         data = dict(re.findall(r'<input type="hidden" name="([a-z_]+)" value="([^"]*)"', form))
-        for name, value in re.findall(r'<input name="([^"]+)" value="([^"]*)"', form):
+        for name, value in re.findall(r'<input type="text" name="([^"]+)"[^>]* value="([^"]*)"', form):
             data[name] = html.unescape(value)
         for name, value in re.findall(r'<textarea name="([^"]+)"[^>]*>(.*?)</textarea>', form, re.S):
             # As a browser reads it: a new line just after the start tag is not part of the value.
@@ -347,9 +355,12 @@ class UpdateCheckHttpTests(unittest.TestCase):
             data[select.group(1)] = html.unescape(chosen.group(1))
         self.assertIn('update_check', data)
         data.update(changes)
-        status, headers, page = admin.request('configuration.php?op=save', data)
+        status, headers, _ = admin.request('configuration.php?op=save&group=server', data)
+        self.assertEqual((303, 'configuration.php?group=server'), (status, headers['Location']))
+        status, headers, page = admin.request(headers['Location'])
         self.assertPage(status, headers, page)
-        return page
+        self.assertIn('Saved: Check for new releases once a day.', page)
+        return self.click(admin, page, 'configuration.php')[2]
 
     def assertPage(self, status, headers, body, expected=200):
         """A game page: the status, the enforced policy, no inline script or style, no PHP error, the credits."""
@@ -423,7 +434,7 @@ class UpdateCheckHttpTests(unittest.TestCase):
         self.assertEqual(f'https://localhost:{server.port}{PATH} (named in the configuration file)', terms['Asks'])
         self.assertRegex(terms['Last check'], r'\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC: the latest release is 9\.9\.9, newer than this server\.\Z')
         self.assertEqual(VERSION, terms['This server runs'])
-        self.assertRegex(settings, r'<select name="update_check"[^>]*>\s*<option value="0">No</option>\s*<option value="1" selected>Yes</option>\s*</select>')
+        self.assertRegex(self.server_group(admin, settings), r'<select name="update_check"[^>]*>\s*<option value="0">No</option>\s*<option value="1" selected>Yes</option>\s*</select>')
         # Players never see it, nor staff who cannot edit the game's settings; nothing else of the answer reached a page.
         self.assertNoNoticeForOthers()
         self.assertNoMarkup()
@@ -569,7 +580,7 @@ class UpdateCheckHttpTests(unittest.TestCase):
         with self.release_server() as server:
             server.release = release('v9.9.9')
             self.point_at(server)
-            # The administrator turns the check off in Game Settings (Check for new releases once a day, under Server and mail).
+            # The administrator turns the check off in Game Settings (Check for new releases once a day, under Server and Mail).
             admin, grotto, settings = self.grotto_and_settings()
             before = {row['setting']: row['value'] for row in self.query('SELECT setting,value FROM settings')}
             page = self.save_settings(admin, settings, update_check='0')
@@ -586,13 +597,13 @@ class UpdateCheckHttpTests(unittest.TestCase):
             self.assertEqual(0, server.connections)
             self.assertIsNone(self.stored())
             # The notice and the status say the check is off.
-            _, grotto, settings = self.grotto_and_settings()
+            admin, grotto, settings = self.grotto_and_settings()
             self.assertEqual((OFF_NOTICE, []), self.notice(grotto))
             terms, notice = self.status(settings)
             self.assertEqual((OFF_NOTICE, []), notice)
             self.assertEqual({'Check for updates': 'Off. The game makes no connection to check for updates.', 'Last check': 'none yet',
                               'This server runs': VERSION}, terms)
-            self.assertRegex(settings, r'<select name="update_check"[^>]*>\s*<option value="0" selected>No</option>\s*<option value="1">Yes</option>\s*</select>')
+            self.assertRegex(self.server_group(admin, settings), r'<select name="update_check"[^>]*>\s*<option value="0" selected>No</option>\s*<option value="1">Yes</option>\s*</select>')
             self.assertNoNoticeForOthers()
             # Turned on again from the same form, the next daily maintenance asks.
             admin, _, settings = self.grotto_and_settings()

@@ -89,8 +89,10 @@ output("`7Here you can edit the words that the game filters.  Using * at the sta
 rawoutput("<p class='rz-badword-setting'>");
 output_notl("%s", sprintf_translate("These words are filtered only while %s is Yes in Settings (%s).", $settinglabel, $settinggroup));
 if ($session['user']['superuser'] & SU_EDIT_CONFIG) {
-	addnav("", "configuration.php#rz-row-soap");
-	rawoutput(" <a href='configuration.php#rz-row-soap'>" . htmlspecialchars(sprintf_translate("Open %s in Settings", $settinglabel), ENT_QUOTES, 'UTF-8') . "</a>");
+	require_once("lib/game_settings.php");
+	$settingplace = resurrection_game_settings_address('chat', 'soap');
+	addnav("", $settingplace);
+	rawoutput(" <a href='" . htmlspecialchars($settingplace, ENT_QUOTES, 'UTF-8') . "'>" . htmlspecialchars(sprintf_translate("Open %s in Settings", $settinglabel), ENT_QUOTES, 'UTF-8') . "</a>");
 }
 rawoutput("</p>");
 

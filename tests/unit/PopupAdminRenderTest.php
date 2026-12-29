@@ -374,7 +374,7 @@ final class PopupAdminRenderTest extends TestCase
      * The Grotto and the editors: every control labelled; the staff's petition counts as badges, each status's count as
      * the database holds it, Unhandled the one --accent badge, in the header of a game page (since Maintenance task 13 a
      * staff page is in the staff shell, whose Petitions entry says how many wait in words: "Petitions, 3 waiting"); the
-     * configuration page's sections as tabs without an index field (its form takes only declared settings); the
+     * settings a page for each of ten groups; the
      * creature list a table in the content's scroll box; the moderation page the commentary list with each comment's
      * checkbox labelled and its Ban link kept.
      */
@@ -414,21 +414,19 @@ final class PopupAdminRenderTest extends TestCase
         self::assertSame('user.php', $village->querySelector('.rz-petitioncount a.rz-staff-link')?->getAttribute('href'));
         self::assertNotNull($village->querySelector('.rz-petitioncount a.rz-staff-link[href="viewpetition.php"]'));
 
-        $configuration = $this->document($this->page('configuration.php'));
-        // Maintenance task 11: ten groups by task in place of 1.1.2's tabs. The group list links each group, and each
-        // group is open (every setting shows without a script) with a heading that matches its link.
-        $list = $configuration->querySelector('.rz-content nav.rz-settings-toc');
-        self::assertNotNull($list);
-        $links = $list->querySelectorAll('a[href^="#rz-group-"]');
-        self::assertSame(10, $links->length);
-        foreach ($links as $link) {
-            $group = $configuration->getElementById(substr((string)$link->getAttribute('href'), 1));
-            self::assertNotNull($group, (string)$link->textContent);
-            self::assertSame('details', strtolower($group->tagName));
-            self::assertTrue($group->hasAttribute('open'), (string)$link->textContent);
-            self::assertSame(str_replace("\u{A0}", ' ', trim((string)$link->textContent)), trim((string)$group->querySelector('summary h2')?->textContent));
+        // Maintenance task 78: Settings is a row for each of the ten groups, each the way to a page of its own, whose title is the row's name.
+        $rows = $this->document($this->page('configuration.php'))->querySelectorAll('.rz-content ul.rz-topics > li > a');
+        self::assertSame(10, $rows->length);
+        self::assertSame('Server and Mail', trim((string)$rows->item(0)?->querySelector('b')?->textContent));
+        $whole = '';
+        foreach ($rows as $row) {
+            $page = $this->document($this->page((string)$row->getAttribute('href')));
+            self::assertSame(trim((string)$row->querySelector('b')?->textContent), trim((string)$page->querySelector('h1')?->textContent));
+            self::assertSame('Save', trim((string)$page->querySelector('.rz-content form .rz-ssave > .rz-button-primary')?->textContent), 'one save, gold');
+            $this->assertLabelled($page, (string)$row->getAttribute('href'));
+            $whole .= $page->saveHtml($page->querySelector('.rz-content'));
         }
-        self::assertSame('Server and mail', trim((string)$links->item(0)?->textContent));
+        $configuration = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><html><body><div class="rz-content">' . $whole . '</div></body></html>', LIBXML_NOERROR);
         self::assertNull($configuration->querySelector('[role="tablist"]'));
         self::assertNull($configuration->querySelector('input[name="showFormTabIndex"]'));
         // Phase 6 task 18: the settings nothing reads are gone (N11), and so, since Maintenance task 11, are dictionary
@@ -451,12 +449,13 @@ final class PopupAdminRenderTest extends TestCase
                      'mailsizelimit' => ['1', '65535', '1024'], 'inboxlimit' => ['1', '10000', '50'], 'oldmail' => ['1', '3650', '14']] as $name => [$min, $max, $value]) {
             $field = $configuration->querySelector('input[name="' . $name . '"]');
             self::assertNotNull($field, $name);
-            self::assertSame(['number', $min, $max, $value], [$field->getAttribute('type'), $field->getAttribute('min'), $field->getAttribute('max'), $field->getAttribute('value')], $name);
+            // Maintenance task 78: a plain box, whose help says the range and which sends back whatever was typed (before: a number field with its ends).
+            self::assertSame(['text', 'numeric', $value], [$field->getAttribute('type'), $field->getAttribute('inputmode'), $field->getAttribute('value')], $name);
+            self::assertStringStartsWith('From ' . $min . ' to ' . $max . ' ', trim((string)$configuration->getElementById('rz-set-' . $name . '-help')?->textContent), $name);
         }
         // Maintenance task 12: the village's and the inn's names hold no more than a stored location's 25 characters.
         foreach (['villagename', 'innname'] as $name) self::assertSame('25', $configuration->querySelector('input[name="' . $name . '"]')?->getAttribute('maxlength'), $name);
-        self::assertNull($configuration->querySelector('.rz-content .rz-button-primary'), 'Save stays secondary');
-        self::assertNotNull($configuration->querySelector('script[src^="assets/ui/showform.js?v="]'));
+        self::assertSame(10, $configuration->querySelectorAll('script[src^="assets/ui/showform.js?v="]')->length);
 
         $creatures = $this->document($this->page('creatures.php'));
         // Maintenance task 16: the creatures and titles are staff lists (lib/admin_table.php). The Edit link and the

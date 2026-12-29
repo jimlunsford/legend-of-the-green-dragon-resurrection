@@ -79,7 +79,7 @@ project's gates, which its code and documents must meet, each marked met with it
       older than `session.gc_maxlifetime`, for example
       `find /home/you/sessions -name 'sess_*' -type f -mmin +24 -delete` every 30 minutes (24 minutes is 1440
       seconds).
-    - Keep `session.gc_maxlifetime` at or above the game's `LOGINTIMEOUT` (Settings, Sign-in and security, "Sign
+    - Keep `session.gc_maxlifetime` at or above the game's `LOGINTIMEOUT` (Settings, Sign-In and Security, "Sign
       players out after this many idle seconds": 900 seconds unless you change it), or idle players are signed out
       early. `setup.php`'s grant lasts 1,800 seconds and each setup step refreshes it, so a lower value matters only if
       setup sits idle between steps; then start setup again.
@@ -380,23 +380,29 @@ mail, Untranslated texts) and Records (Game Log, Numbers, Referring Sites, Moder
 whose flags allow it; and last Back to the game. An account's flags are on its page in Accounts, under Staff Powers, each
 named by what it opens (since 1.1.0: the Settings flag is 1.1.2's Edit Game Configurations, the Accounts flag its Edit
 Users, the Moderation flag its Moderate Comments; the full list, with the flags that open nothing and are not offered,
-is in `docs/history/maintenance/MAINT15-20261203.md`). Settings is under Game. Its settings are in ten groups, listed at the
-top of the page; each setting shows what it does, its default and its key, and the find box narrows the page to the
-settings whose name, help or key match. Above the groups, the setup checklist says, line by line, whether the
-game address, the sender address, daily maintenance, the Content Security Policy, the source code address, account
-mail and the update check look right, each with its reason and a link to the setting or page. Nine settings are
-marked "Asks first": the five that delete data, the game day's length and clock, the main village's name and the
-Content Security Policy. A save that changes one of them saves nothing until you confirm it on the page that follows,
-which shows each change from the old value to the new one and what it will do. A save stores only the settings you
-changed: one you did not touch keeps its stored value, even one another staff member changed while you had the page
-open. A stored value the page could not save, such as a choice that is not one of the options, is shown as it is and
-marked, and is kept until you change it. A change the game cannot take (a number outside its range, a smallest value
-above its largest, a village or inn name longer than 25 characters, a game address it cannot build links from) is
-refused with one line that says why, and nothing is saved: the page comes back with every value you sent, the refused
-setting marked "Not saved" with that line beside it, so you put it right and save again without losing your other
-changes. The modules' settings are under **Module settings** in This page, closed until you open it. Check these:
+is in `docs/history/maintenance/MAINT15-20261203.md`). Settings is under Game.
 
-- **Game address** (`serverurl`, under Server and mail): the game's own address with `https://` and a trailing
+**Finding a setting.** Settings is ten groups, a row each, which opens the group's page: Server and Mail, Sign-In and Security,
+Sign-Ups and Accounts, Talk and Player Mail, Home Page and Names, Game Day, Gameplay, Economy, Housekeeping and Languages. Under a
+group's name is what it is set to in a few words, or how many things in it need you. "Find a setting" at the top finds a setting by any words
+of its name, its help or its key, such as the ones named here, and each row it finds leads to the setting. On a group's page each setting has
+what it does and its default beside its box; Gameplay's settings are under ten lines that open.
+
+**The setup checklist**, under the groups, says line by line whether the game address, the sender address, daily maintenance, the Content
+Security Policy, the source code address, account mail and the update check look right, each with its reason and a link to the setting or
+page. It stands open while something in it needs you, and the setting says so too. **Updates** and **The Modules' Settings** are lines
+under it; Web maintenance and Account mail are in the staff navigation.
+
+**Saving.** Each group is saved by itself, with the one Save at the foot of its page, and then says what was saved. A save stores only the
+settings you changed: one you did not touch keeps its stored value, even one another staff member changed while you had the page open. A stored
+value the page could not save, such as a choice that is not one of the options, is shown as it is and marked, and is kept until you change
+it. A change the game cannot take (a number outside its range, a smallest value above its largest, a village or inn name longer than 25
+characters, a game address it cannot build links from, a text longer than 255 characters) is refused: nothing is saved, and the page comes back with everything you
+typed, what is wrong under each box, and a line at the top that links to each. Nine settings ask you first: the five that delete data, the two that
+move the game day, the main village's name and the Content Security Policy. A save that changes one of them saves nothing until you press "Save It" on the page
+that follows, which shows each change, from what to what, and what it will do; "Go Back" gives you the form again as you typed it. Check these:
+
+- **Game address** (`serverurl`, under Server and Mail): the game's own address with `https://` and a trailing
   slash, for example `https://game.example.org/`. The install stores the address of the request it ran in
   (`setup.php` over HTTPS: the right one, as PHP saw it; `scripts/install.php`: `http://localhost/`), so check it. The
   game puts it in its mail and in the web maintenance address, so it must be `https://`. A save refuses an address the
@@ -406,13 +412,13 @@ changes. The modules' settings are under **Module settings** in This page, close
   valid Game address the pages say neither an address nor a picture. `http://localhost/` is a valid one, so correct it
   before you open the game: it would send search engines there. Pages that are not on the sitemap's list, an older day's
   news for example, ask search engines not to list them.
-- **Sender address for game mail** (`gameadminemail`, under Server and mail): a real address you read. It is the
+- **Sender address for game mail** (`gameadminemail`, under Server and Mail): a real address you read. It is the
   sender of the game's mail and receives petition notices when **Mail each new petition to the sender address**
   (`emailpetitions`) is on.
-- **Sender name for game mail** (`mailfromname`, under Server and mail, since 1.1.0): the name a mail program shows
+- **Sender name for game mail** (`mailfromname`, under Server and Mail, since 1.1.0): the name a mail program shows
   beside the sender address, "Legend of the Green Dragon" by default. Set your game's own name, or leave it blank to
   send the address alone (section 11).
-- **Source code address** (`sourceurl`, under Server and mail): the "View PHP Source" link in every footer. The
+- **Source code address** (`sourceurl`, under Server and Mail): the "View PHP Source" link in every footer. The
   default points at the project's public repository, which holds this project's unchanged source. `LICENSE.txt` says,
   in its own words, that "if you put this game on a web server and allow people 'outside of a normal circle of family
   and its social acquaintances' to play there, then you are publically performing this work and MUST either a) make
@@ -429,12 +435,12 @@ changes. The modules' settings are under **Module settings** in This page, close
   line, "A Phoenix 2:33 LLC Project by Jim Lunsford", fails the game's check in the same way, and the game draws its
   built-in frame until the template carries the new line. You may change your copy of the code under the
   license.
-- **Content Security Policy** (`csp_mode`, under Sign-in and security): leave it at Enforce (`enforce`). Every page
+- **Content Security Policy** (`csp_mode`, under Sign-In and Security): leave it at Enforce (`enforce`). Every page
   the game ships works under it. Choose Report only (`report-only`) only for a third-party module that still prints
   inline script or inline style: its pages break under Enforce. Report only blocks nothing and makes the browser
   report what it would block in its console; Off (`off`) sends no policy. The other protections (frame, content type,
-  referrer) are sent whatever it says. It asks first: a change is saved only once you confirm it.
-- **Sign-in limits** (under Sign-in and security). The game refuses sign-ins for a while after too many failures,
+  referrer) are sent whatever it says. It asks you first: a change is saved only once you press "Save It".
+- **Sign-in limits** (under Sign-In and Security). The game refuses sign-ins for a while after too many failures,
   counted in the database's `faillog` table. Three limits, each a number Settings keeps inside its range:
   - **Failed sign-ins for one name from one address per 15 minutes** (`signin_fail_pair`): default 5, 3 to 100.
   - **Failed sign-ins from one address per 15 minutes** (`signin_fail_address`): default 20, 5 to 1000.
@@ -454,16 +460,16 @@ changes. The modules' settings are under **Module settings** in This page, close
   RemoteIPHeader and RemoteIPTrustedProxy), or raise `signin_fail_address`.
 - **Sign-up, comment and mail limits.** The game also limits floods of new accounts, comments and player mail, each
   with numbers Settings keeps inside their ranges:
-  - **Sign-ups one address can make per hour** (`signup_hourly`, under Sign-ups and accounts): default 5, 1 to
+  - **Sign-ups one address can make per hour** (`signup_hourly`, under Sign-Ups and Accounts): default 5, 1 to
     100. It holds whether or not new players must confirm their address. It counts the same address as the
     sign-in limits, so behind a proxy set the real address as above, or every visitor shares one count. A sign-up
     counts as soon as its form is in order, whether or not it makes an account.
   - **Comments one player can post in the time below** (`comment_post_limit`), within
-    **Seconds the comment limit counts back** (`comment_post_window`), under Chat and player mail: default 6 comments
+    **Seconds the comment limit counts back** (`comment_post_window`), under Talk and Player Mail: default 6 comments
     in 60 seconds, in every place with comments together; 1 to 100 comments, 10 to 3,600 seconds. Staff with the
     Moderation flag are not limited.
   - **Messages one player can send in the time below** (`mail_send_limit`), within
-    **Seconds the mail limit counts back** (`mail_send_window`), under Chat and player mail: default 10 messages in
+    **Seconds the mail limit counts back** (`mail_send_window`), under Talk and Player Mail: default 10 messages in
     600 seconds (10 minutes); 1 to 100 messages, 60 to 86,400 seconds. The game's own mail is never limited, and
     neither is a player's report of an abusive message.
 
@@ -477,10 +483,10 @@ changes. The modules' settings are under **Module settings** in This page, close
   **Longest player mail in bytes** (`mailsizelimit`, 1,024 by default, 1 to 65,535), and a network address or a player
   may file at most 5 petitions a day. Anything beyond these, such as a CAPTCHA or limits at the web server, is yours:
   the host checklist's "Abuse control: your part" ([section 14](#14-the-host-checklist)).
-- **Check for new releases once a day** (`update_check`, under Server and mail): on by default. Once a day, daily
+- **Check for new releases once a day** (`update_check`, under Server and Mail): on by default. Once a day, daily
   maintenance asks the project's GitHub releases whether a newer release is out, and Staff Home and Settings tell you
   (section 9, "The update check"). Set it to No and the game makes no connection for it.
-- **Sign-ups confirm their address by mail** (`requirevalidemail`, under Sign-ups and accounts): shown locked off,
+- **Sign-ups confirm their address by mail** (`requirevalidemail`, under Sign-Ups and Accounts): shown locked off,
   with "Turn on account mail first" and a link to the Account mail page, until account mail is on (section 11). Then
   you may turn it on: a new player must confirm their address by mail before they can sign in. If account mail goes off
   later, the game reads it as off again whatever is stored.
@@ -601,7 +607,7 @@ Make these checks once the game is installed, and after every upgrade:
    first is `Content-Security-Policy-Report-Only`. The game sends these itself. Strict-Transport-Security comes from
    your server, once you have added it (section 14).
 4. The day after: the Web maintenance page shows a maintenance run in its status line (section 7), and the setup
-   checklist at the top of Settings says "Passing" for "Daily maintenance ran recently". Staff Home shows the same at
+   checklist on Settings says "Passing" for "Daily maintenance ran recently". Staff Home shows the same at
    a glance: what waits for staff (petitions, bans ending this week, what was said today); under **The Server Needs These** every
    line of the checklist that needs attention, each with "Fix", then what works and what is off by choice; and the game log's
    last ten entries. Each part shows only to staff whose flags open its page.
@@ -672,16 +678,16 @@ stays the steps above, done by hand.
   name a release whose tag is `vMAJOR.MINOR.PATCH` and whose page is on the project's GitHub releases. Anything else is
   a failed check, never a notice, and nothing else in the answer is kept or shown. TLS needs PHP's `openssl`
   extension, as SMTP does; without it every check fails at the configuration stage.
-- **What you see.** Signed in with the Settings flag, or as a megauser, at the top of Staff Home and of
-  Settings: "Resurrection X.Y.Z is available. This server runs A.B.C.", with a link to that release's notes and
+- **What you see.** Signed in with the Settings flag, or as a megauser, at the top of Staff Home, and under
+  Updates on Settings: "Resurrection X.Y.Z is available. This server runs A.B.C.", with a link to that release's notes and
   one to this section of the host guide as it reads in that release. The setup checklist and Staff Home's
-  list of what the server needs name it too. Players and other staff never see it. Settings'
-  Updates section also says whether the check is on, what it asks, and the last check's time and outcome:
+  list of what the server needs name it too. Players and other staff never see it. Updates
+  also says whether the check is on, what it asks, and the last check's time and outcome:
   the latest release, or the stage a failed check stopped at (configuration, connect, TLS, response or version) with
   its reason. A failed check writes one line to the PHP error log (section 12), and the next check is a day later.
 - **Versions compare by their numbers.** A `-dev` build or a test build (`-rc.N`) counts as older than the release with
   the same three numbers: a server on `1.1.0-dev` is told about `1.1.0`, not about `1.0.0`.
-- **Turning it off.** Settings, Server and mail, **Check for new releases once a day** (`update_check`): Yes,
+- **Turning it off.** Settings, Server and Mail, **Check for new releases once a day** (`update_check`): Yes,
   the default, or No. With No,
   the game makes no connection for it at all, and Staff Home and Settings say the check is off. On a server that
   allows no outgoing connections, every check fails at the connect stage: turn it off there.
@@ -732,7 +738,7 @@ site's own domain, and with SMTP an address that the SMTP login may send from. M
 match the site's domain often lands in spam.
 
 Beside the address, every mail names its sender: Settings' **Sender name for game mail** (`mailfromname`, under Server
-and mail; since 1.1.0, maintenance task 19). A mail program shows that name in the inbox in place of the bare address:
+and Mail; since 1.1.0, maintenance task 19). A mail program shows that name in the inbox in place of the bare address:
 `From: "Legend of the Green Dragon" <game@example.org>` with the default. Set your game's own name; leave it blank and
 mail carries the address alone (`From: game@example.org`), as every version before 1.1.0 sent it. The name takes at
 most 64 characters on one line, and a save refuses a line break or any other control character. A name outside plain
@@ -830,10 +836,10 @@ editor.
 
 To turn it on:
 
-1. In Settings, Server and mail, set **Game address** (`serverurl`) to the game's `https://` address and
+1. In Settings, Server and Mail, set **Game address** (`serverurl`) to the game's `https://` address and
    **Sender address for game mail** (`gameadminemail`) to a real address on the site's own domain (not the default
    `postmaster@localhost.com`). Every link in a mail is built from the game address, never from the request, so a
-   wrong game address means dead links. The setup checklist at the top of Settings says whether each of the two is
+   wrong game address means dead links. The setup checklist on Settings says whether each of the two is
    usable. Add an email address to your own administrator account in Preferences.
 2. On the Account mail page (in the staff navigation, under Game), press "Send a test mail to my address". The page
    says whether the mail transport (PHP's `mail()` or the SMTP server) accepted it. Open the mail and press Confirm on
@@ -1178,7 +1184,7 @@ and keeps from section 7; a creature, master, weapon, piece of armor, mount, com
 of the day item or news line), the three things under Help Them on an account's page (a new day, getting a player
 unstuck, letting them in without confirming), Lift on a ban, Block on
 a bio or a clan's description, Close and Clean up in the bounty editor, a new web maintenance address and Turn off,
-and, as before, Modules' Deactivate and Uninstall, sorting the referring addresses again, the title reset and the settings marked Asks first.
+and, as before, Modules' Deactivate and Uninstall, sorting the referring addresses again, the title reset and the nine settings that ask you first, whose buttons are "Save It" and "Go Back".
 What can be set back asks nothing: a petition's Close (set its status again), deleting comments in Moderation, with
 or without a ban (put them back from the Moderation Record; lift the ban), entering a ban, Unblock, and turning web
 maintenance on. In Moderation and its record a clan hall's comments are named by the clan ("Clan hall: " and its name).

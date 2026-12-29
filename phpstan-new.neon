@@ -93,6 +93,7 @@ parameters:
         - lib/staff_shell.php
         - lib/staff_home.php
         - lib/staff_parts.php
+        - lib/settings_pages.php
         - lib/account_page.php
         - lib/account_stored_values.php
         - lib/admin_table.php

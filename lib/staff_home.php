@@ -133,7 +133,7 @@ function resurrection_staff_home_server(int $now): string {
             if ($line['works'] !== []) $works[] = $words($line['works']);
             continue;
         }
-        // On Settings' own page the address is only its anchor.
+        // The updates are a line on Settings itself, whose address there is only its anchor.
         $href = str_starts_with($line['href'], '#') ? 'configuration.php' . $line['href'] : $line['href'];
         $rows[] = resurrection_staff_row(['name' => $words([$line['need'][0]]), 'line' => $words($line['need'][1]), 'act' => [translate_inline('Fix'), $href]]);
     }
@@ -143,7 +143,7 @@ function resurrection_staff_home_server(int $now): string {
     else $off[] = resurrection_admin_link(translate_inline('web maintenance'), 'configuration.php?op=webcron');
     $signups = resurrection_staff_home_setting('allowcreation');
     if ($signups !== '0' && $signups !== '') array_unshift($works, translate_inline('sign-ups are open'));
-    else $off[] = resurrection_admin_link(translate_inline('sign-ups'), 'configuration.php#rz-group-accounts');
+    else $off[] = resurrection_admin_link(translate_inline('sign-ups'), resurrection_game_settings_address('accounts', 'allowcreation'));
     $line = $off === [] ? '' : sprintf(resurrection_admin_text(translate_inline('Off by choice: %s.')), implode(', ', $off));
     if (resurrection_staff_home_can(SU_EDIT_USERS)) {
         $accounts = (int)(db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('accounts'))[0]['n'] ?? 0);

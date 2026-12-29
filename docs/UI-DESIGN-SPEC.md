@@ -2197,7 +2197,7 @@ shell since maintenance task 13 (below, "Staff screens"); the popups do not chan
 ### Staff screens (Maintenance task 13)
 
 Every page only staff can open renders in the staff shell (`lib/staff_shell.php`; `MAINT13-20261202.md`, with the map of
-every staff page to its entry): the Grotto's pages, Game Settings with Account mail and Web maintenance, and the
+every staff page to its entry): the Grotto's pages, Settings with Account mail and Web maintenance, and the
 modules' admin pages. It is the survey's direction B (`MAINT8A-20261201.md`, mockup B). The shell is not a second
 template: it is `templates/resurrection.htm`, its `header` and `footer` parts checked by `prepare_template()` and
 replaced by the safe frame exactly as a player page's are, with the parts below filled in.
@@ -2354,6 +2354,18 @@ Maintenance task 77 added these, approved by Jim on 2026-12-22 with the pages th
   screen reader where its name does not (`'about'`).
 - **Lines in "More"** (`.rz-smore-line`), 15px, beside its buttons; the panel is 300px wide then.
 
+Maintenance task 78 added these, approved by Jim on 2026-12-22 with the pages they are on:
+
+- **One setting of a form** (`resurrection_staff_field()`, `.rz-sfield`): a form in lines' field with any control, or with a value that is only
+  read. A word or two can stand beside its label (`.rz-smark`, a 1px `--damage` border, `--size-small`), and why in a line of its own under its help, in
+  `--damage`. `resurrection_staff_told()` ties the help, that line and a refusal to the control for a screen reader. "One box of a form" is
+  made of it.
+- **What is not saved yet**, beside a long form's save (`resurrection_staff_save()`'s fourth, `.rz-ssave-said`): "Nothing changed yet", "1 change not saved", "2
+  changes not saved", 15px, `--muted`, there when there is a script. The form says so with `data-rz-changes`; a changed line has a 3px
+  `--magic` edge and "Unsaved" beside its label (`.rz-sunsaved`), and the browser asks before the page is left.
+- **A line that opens** can have an id, so that a link leads to it.
+- **The first words** of something can keep a color code's own letters, where the codes are what is set.
+
 ### Staff Home (Maintenance tasks 14 and 74)
 
 As approved by Jim on 2026-12-22 (`superuser.php`, `lib/staff_home.php`; `MAINT14-20261203.md` and `MAINT74-20261228.md`). What needs
@@ -2384,10 +2396,9 @@ color first, no way out). Where a module closes the talk, neither it nor the las
 **This page's disclosure.** A page can put a run of its link sections in one disclosure (`resurrection_nav_disclose()`,
 `lib/output.php`): a `details` element (`.rz-navmore`), closed, after the page's other links, whose `summary`
 (`.rz-navmore-summary`, an outlined control `--touch-target` tall with a chevron) names it and counts its links, and
-which opens with no script. Inside, the sections keep their headings, links and keys. Settings uses it for the modules'
-settings, "Module settings (N)", and since maintenance task 17 so do Web maintenance, Account mail and every module's
-settings page, after the same three links (Standard settings, Web maintenance, Account mail): it is the one list of the
-module settings, which Settings' body no longer repeats. Below 600px it spans the panel and its links are tiles in two
+which opens with no script. Inside, the sections keep their headings, links and keys. Web maintenance, Account mail and every module's
+settings page use it for the modules' settings, "Module settings (N)", after the same three links (Standard settings, Web maintenance,
+Account mail). Settings had it too until maintenance task 78; there it is a line that opens now. Below 600px it spans the panel and its links are tiles in two
 columns.
 
 ### Staff screens: the players' pages (Maintenance task 15)
@@ -2660,7 +2671,7 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
 - **A mount's owners.** The Owners cell is a list (`ul.rz-affects`, as Bans' Affects was until maintenance task 77): the first five owners by login,
   each a link to the account for staff who may open Accounts, then "and N more" in `--muted`; "No owner" when none.
 - **Nasty words** (`badword.php`). A `--muted` note names the setting as Settings does ("These words are filtered only
-  while Filter bad words is Yes in Settings (Chat and player mail).") with a link to its row for staff who may open
+  while Filter bad words is Yes in Settings (Talk and Player Mail)."; until maintenance task 78 "(Chat and player mail)") with a link to its place for staff who may open
   Settings (44px tall on a phone); Test a word; Find a word in the lists, a plain search form; then Good words and
   Nasty words, each a plain heading, its add and remove forms, and its list closed: a `details.rz-word-list` whose
   `summary` names the count ("62 words: show them"), 44px tall, the list in a 1px `--border` box with
@@ -2705,9 +2716,9 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
 - **Text.** The drink editor says "Drunkenness"; the Message of the day's add forms end with "Back to the Message of
   the day" (`p.rz-admin-back`); the title editor's reset is "Give players the titles of their dragon kills" and asks
   first on a page of its own; the mount form has no "Mount Editor:" line.
-- **Game Settings follow-ups.** A setting marked Not saved has the Unsaved row's layout (`.rz-set-marked`: the inset
+- **Game Settings follow-ups** (until maintenance task 78; "One group of settings", below). A setting marked Not saved had the Unsaved row's layout (`.rz-set-marked`: the inset
   bar, `--damage`, and the 12px indent), so a setting refused only because of its pair lines up with the edited one.
-  On a phone the setup checklist's links and the links in a locked setting's help are 44px tall.
+  On a phone the setup checklist's links and the links in a locked setting's help are 44px tall, as they still are.
 
 ### Staff screens: the records (Maintenance task 74)
 
@@ -2728,6 +2739,58 @@ As approved by Jim on 2026-12-22 (`MAINT74-20261228.md`), made of the parts abov
   in that order, each with where it led, when the last visit was and from which network address, and its visits; those not seen for a week
   counted, not listed; "Referring Sites" is the way out (before: every address of every site in one table). "Put Them Right" has one row,
   "Sort the Addresses Again" with "Sort", which asks on the asking card (before: "Rebuild Sites" under This page, on the `--accent` box).
+
+### Settings (Maintenance task 78)
+
+As approved by Jim on 2026-12-22 (`configuration.php`, `lib/settings_pages.php`, `lib/game_settings.php`; `MAINT78-20261228.md`). Before: one page with every setting of the core on
+it, 127 of them, under a lead line, the links to Account mail and Web maintenance, the setup checklist beside the updates, a find box that needed the script, and a list of the
+groups; "This page" held the other settings pages.
+
+- **The find** comes first: "Find a setting, such as mail or day" and "Find". The server finds, so it works with no script. A setting is found when every
+  word sought is in its label, its help or its key, whatever the capitals. A row each: the label, what it is set to, its group and its key; the row leads to the setting.
+  "Nothing has those words." when none has them, and "Show Every Group" beside the button. What is sought is in the address, so that it can be gone back to; a
+  setting's value never is.
+- **The ten groups**, a row each (`ul.rz-topics`, as the help's topics are): "Server and Mail", "Sign-In and Security", "Sign-Ups and Accounts", "Talk and Player Mail", "Home Page and Names", "Game
+  Day", "Gameplay", "Economy", "Housekeeping", "Languages" (before: "Server and mail", "Sign-in and security", "Sign-ups and accounts", "Chat and player mail", "Home page and
+  names", "Game day", "Gameplay", "Economy", "Housekeeping (deletes data)", "Languages and translation (advanced)"). Under the name "2 things need you" in `--damage`, when the checklist
+  finds that many wrong with settings of the group, or one fact in `--muted`: "4 new days a day", "Bank interest 1% to 10%", "All good".
+- **Three lines that open** under them: "Setup Checklist", a row for each check with "Passing" or "Needs attention", why, and the link that puts it right; "Updates"; and "The Modules'
+  Settings", a row for each module that has any, under its kind, with "Turned off" for one that is. The first stands open while something needs attention, the second
+  while a newer release is out, the last check failed or the check is off. What each says about the state is beside its name.
+- **There is no "This page".** Web maintenance and Account mail are in the staff's menu, and in the checklist.
+- **Its first screen** at 390 x 844 has the find and five groups.
+
+### One group of settings (Maintenance task 78)
+
+As approved by Jim on 2026-12-22 (`configuration.php?group=day`). The group's name is the title, "Settings" the way out. Before: a group was a `details` on the one page, with a "Save" at its
+end, a line about the group, each setting's key under its help, "Asks first" beside a label and a floating bar with "Discard" and "Save".
+
+- **A setting** is a form in lines' field: its label, its help, and its control beside them, under them on a phone. A setting that asks first says so at the end of its
+  help, "Asks you first, and shows what changes." The key is not on the page; the find shows it.
+- **Two labels are new**: "New days in a real day" (before: "Game days per real day") and "Start each day later by", a choice of times (before: "Move the start of each game day by this many
+  seconds"). Every other label and every other help are the words they were.
+- **Every number is a plain box** with the phone's number keys, so that whatever is typed comes back with the form; the range is in the help and is checked
+  by the save (before: the browser's number field, which can refuse to send the form).
+- **In Gameplay** each of the ten headings is a line that opens, with how many settings it has. Everywhere else the headings stand open. The one that holds a setting that was asked for, that
+  was refused or that is not valid stands open.
+- **Game Day** has its two settings first and, under "Right Now", the five times the game says.
+- **`set=`** in the address puts the page at a setting, its line open and its box in focus.
+- **Beside a label**: "Needs attention", with the checklist's reason under the help; "Locked", with why and where it can be changed; "Outside the range", "Too long", "Not a valid
+  choice" or "Not a valid value" for a stored value the setting can't take, which is shown as it is and kept until another is saved.
+- **"Save"** on the long form's bar, with how many changes are not saved. With no script it is the button alone. "Discard" is gone: the browser's own reload does it.
+- **Refused** (400), the form again with everything that was typed, everything that is wrong at once, each beside its box, and one line at the top that links to each (before: the first
+  thing that was wrong, in one line, and nothing beside the others). **Saved**, the group again by a 303 with "Saved: New days in a real day." or "Saved: New days in a real day and 2 more.";
+  "Nothing was changed." when nothing was.
+- **Its first screen** at 390 x 844 has Game Day's two settings, their help and the save.
+
+### The question before a save (Maintenance task 78)
+
+As approved by Jim on 2026-12-22 (`configuration.php?op=confirm`). Before: "Confirm these changes" with a list, "Confirm and save" and "Cancel", on the settings' own box.
+
+- The asking card: "Save This Change?" or "Save These Changes?"; each change that asks first in bold, "New days in a real day, from 4 to 2", with what it will do and its counts, in the words they had; the
+  save's other changes in a line each; "Nothing is saved yet."; "Save It" in gold and "Go Back".
+- "Go Back" is the group's form again with what was typed still in it and one line that says so.
+- Its title is "Settings" and its way out the group.
 
 ### Staff screens: the pattern (Maintenance task 18)
 
@@ -2770,7 +2833,7 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   deleted and kept), Grant New Day, Fix Broken Navs and Allow sign-in without confirmation, Lift (a ban), Dag's Close and
   Clean up, Block on a bio and on a clan's description, web maintenance's new address and Turn off; and, from earlier
   tasks, Modules' Deactivate and Uninstall (from a row or the list's bulk buttons), sorting the referring addresses again, the title reset, and
-  Game Settings' dangerous settings (its confirmation page, each change old to new). The player's own (maintenance task
+  the nine settings that ask first ("The question before a save", below). The player's own (maintenance task
   21): deleting one's character in Preferences (while `selfdelete` is on; the question says what goes and what stays, and what
   is deleted and kept, as `HOST-GUIDE.md`, section 7 has it, under a line that opens since maintenance task 73), and a clan leader's Remove From Clan (naming the member); since maintenance
   task 22, a founder's Step down (the new rank, and whether another founder can make them founder again); since
@@ -2788,8 +2851,8 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   outlined like any other). `resurrection_staff_question()`'s, for players and staff: at most 640px wide, on `--raised` with a 1px
   `--input-border` border, the question a 24px heading, what it acts on in bold, the lines, then the button that acts
   (`.rz-button-danger`: `--damage` text and outline) with Cancel beside it, both on `--panel`, 52px tall, and both as
-  wide as the card on a phone. Its words, fields, tokens and addresses are as before. The module manager's and Game
-  Settings' own confirmations keep theirs.
+  wide as the card on a phone. Its words, fields, tokens and addresses are as before. The module manager's own confirmation keeps its
+  look; Settings' is this card since maintenance task 78.
 - **Phone cards** ("Admin tables", "On a phone"). At 600px and below each row is a card, each value under its
   column's name; actions, chips, page links and linked names are `--touch-target` tall; nothing is wider than the
   screen at 390px.
@@ -3000,20 +3063,8 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   by `lib/typed_editor.php` (`configuration.php?op=modulesettings`) uses the same tabs, one panel a section, each panel
   headed by its section's name, each setting's label above its control; its tab list carries `data-rz-tabs-noindex`, so
   the script adds no `showFormTabIndex` field (that form takes only the settings it declares). Save stays secondary.
-- Game Settings (the Settings page, `configuration.php`; maintenance task 11, `lib/game_settings.php`) has no tabs. At
-  the top, the links
-  to Account mail and Web maintenance (the module settings are This page's disclosure since maintenance task 17); then
-  the setup checklist beside the Updates section (one
-  column below 900px), the find box, the list of the ten groups, and the groups: each a `<details open>` whose
-  `<summary>` holds the group's `<h2>`, with `<h3>` headings inside, the notes the layout declares, and one row a
-  setting: its label (`<label for>`), its help line (tied to the control by `aria-describedby`) and its key in small
-  type, the control to the right, under the text on a phone. Every state is a word, never a color alone: Passing,
-  Needs attention, Asks first, Locked, Unsaved, Not saved. A Save button ends each group and the form. `assets/ui/showform.js`
-  shows the find box (it filters by label, help and key, with a "No settings match." line), the save bar (the number of
-  unsaved changes, Discard and Save) and the browser's warning before leaving with unsaved changes; with no script
-  those stay hidden and every group is open. A save that changes a setting marked Asks first answers with the
-  confirmation page, each change old to new with what it will do, and Confirm and save and Cancel. Its buttons and
-  Save stay secondary.
+- Settings (`configuration.php`) was one form of ten groups, with a find box and a save bar that needed the script, from maintenance task 11 to
+  task 78; "Settings" and the two sections after it, above, are what it is now.
 - Every admin and editor control has a label: visible where the page prints label text, for screen readers only where
   it prints none (a row's checkbox, the second box of a pair). The helpers in `lib/output.php`
   (`resurrection_control_id()`, `resurrection_label_open()`, `resurrection_label_close()`, `resurrection_label_for()`)

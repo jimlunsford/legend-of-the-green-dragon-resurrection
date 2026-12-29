@@ -48,6 +48,8 @@ ASIDE = ('gamelog', 'referers', 'commentary', 'petitions', 'bans')
 COUNTED = ('laston', 'gentime', 'gentimecount', 'gensize', 'referer', 'refererawarded')
 PAGES = {'superuser.php': 'Staff Home', 'superuser.php?op=chat': 'Staff Chat', 'gamelog.php': 'Game Log', 'stats.php': 'Numbers', 'stats.php?op=graph': 'Numbers',
          'referers.php': 'Referring Sites', 'referers.php?site=one.example': 'Referring Sites', 'referers.php?op=rebuild': 'Referring Sites'}
+# A setting's own place.
+SETTING = 'configuration.php?group={0}&set={1}#rz-row-{1}'
 WHERE = {'petitions': 'viewpetition.php', 'bans': 'user.php?op=removeban&duration=1+week', 'said': 'moderate.php', 'wall': f'runmodule.php?module={HOST}&op=wall'}
 
 
@@ -218,7 +220,8 @@ class StaffRecordsHttpTests(unittest.TestCase):
 
     def checklist(self, body):
         """Settings' checklist: [(passing, its link)] in order."""
-        return [(word == 'Passing', html.unescape(href)) for word, href in re.findall(r'<span class="rz-settings-check-word">([^<]*)</span>.*?<a href="([^"]*)">', body, re.S)]
+        inside = body[body.index('<summary><b>Setup Checklist</b>'):body.index('id="rz-update-title"')]
+        return [(word == 'Passing', html.unescape(href)) for word, href in re.findall(r'''<span class='rz-state[^']*'>([^<]*)</span>.*?<a class="button" href="([^"]*)"''', inside, re.S)]
 
     def test_each_need_wrong_and_right_on_both_pages_at_once(self):
         """What the checklist in Settings finds wrong is what Staff Home lists, in its order, each Fix where its link leads; the rest works."""
@@ -230,21 +233,21 @@ class StaffRecordsHttpTests(unittest.TestCase):
                  'account_mail': '0', 'update_check': '1', 'update_check_last': checked('1.0.0'), 'allowcreation': '1'}
         version = self.php_eval("define('RESURRECTION_ENTRY', true); require " + json.dumps(str(ROOT)) + " . '/src/Version.php'; echo \\Resurrection\\Version::CURRENT;")
         needs = [
-            ({'serverurl': ''}, "The game address isn't set", 'Links in mail are built from it.', '#rz-set-serverurl'),
-            ({'serverurl': 'nowhere'}, "The game address isn't valid", 'Links in mail are built from it.', '#rz-set-serverurl'),
-            ({'serverurl': 'http://game.example.org/'}, "The game address isn't https", 'Links in mail are built from it.', '#rz-set-serverurl'),
-            ({'gameadminemail': ''}, "The sender address isn't set", 'Mail from the game comes from nowhere.', '#rz-set-gameadminemail'),
-            ({'gameadminemail': 'postmaster@localhost.com'}, "The sender address isn't yours", 'Mail from the default one is refused or lost.', '#rz-set-gameadminemail'),
-            ({'gameadminemail': 'nobody'}, "The sender address isn't valid", 'Mail from it is refused or lost.', '#rz-set-gameadminemail'),
+            ({'serverurl': ''}, "The game address isn't set", 'Links in mail are built from it.', SETTING.format('server', 'serverurl')),
+            ({'serverurl': 'nowhere'}, "The game address isn't valid", 'Links in mail are built from it.', SETTING.format('server', 'serverurl')),
+            ({'serverurl': 'http://game.example.org/'}, "The game address isn't https", 'Links in mail are built from it.', SETTING.format('server', 'serverurl')),
+            ({'gameadminemail': ''}, "The sender address isn't set", 'Mail from the game comes from nowhere.', SETTING.format('server', 'gameadminemail')),
+            ({'gameadminemail': 'postmaster@localhost.com'}, "The sender address isn't yours", 'Mail from the default one is refused or lost.', SETTING.format('server', 'gameadminemail')),
+            ({'gameadminemail': 'nobody'}, "The sender address isn't valid", 'Mail from it is refused or lost.', SETTING.format('server', 'gameadminemail')),
             ({'maintenance_last_run': None}, 'Daily maintenance has never run', 'Run cron.php on a schedule, or turn on web maintenance.', 'configuration.php?op=webcron'),
             ({'maintenance_last_run': json.dumps({'time': self.when(1890), 'path': 'web', 'result': 'failed'})}, 'Daily maintenance failed', 'The last run was 31 minutes ago. The PHP error log says why.',
              'configuration.php?op=webcron'),
-            ({'csp_mode': 'report-only'}, 'The Content Security Policy only reports', "Browsers run files that aren't the game's, and only say so.", '#rz-set-csp_mode'),
-            ({'csp_mode': 'off'}, 'The Content Security Policy is off', "Browsers run files that aren't the game's.", '#rz-set-csp_mode'),
-            ({'sourceurl': 'ftp://example.org/'}, "The source code address isn't set", "View PHP Source opens the project's own source.", '#rz-set-sourceurl'),
+            ({'csp_mode': 'report-only'}, 'The Content Security Policy only reports', "Browsers run files that aren't the game's, and only say so.", SETTING.format('security', 'csp_mode')),
+            ({'csp_mode': 'off'}, 'The Content Security Policy is off', "Browsers run files that aren't the game's.", SETTING.format('security', 'csp_mode')),
+            ({'sourceurl': 'ftp://example.org/'}, "The source code address isn't set", "View PHP Source opens the project's own source.", SETTING.format('server', 'sourceurl')),
             ({'account_mail': '1'}, 'Account mail is on, but sends nothing', 'What stops it: no test mail has been confirmed.', 'configuration.php?op=accountmail'),
-            ({'update_check': '0'}, 'The update check is off', 'A fix can go unnoticed.', '#rz-set-update_check'),
-            ({'update_check_last': checked('1.0.0', 'failed', 'The release server could not be reached')}, 'The last update check failed', 'It said: The release server could not be reached.', '#rz-set-update_check'),
+            ({'update_check': '0'}, 'The update check is off', 'A fix can go unnoticed.', SETTING.format('server', 'update_check')),
+            ({'update_check_last': checked('1.0.0', 'failed', 'The release server could not be reached')}, 'The last update check failed', 'It said: The release server could not be reached.', SETTING.format('server', 'update_check')),
             ({'update_check_last': checked('9.9.9')}, 'A newer release is out', f'Resurrection 9.9.9. This server runs {version}.', '#rz-update-title'),
         ]
         for wrong, name, why, href in [({}, None, None, None), *needs]:

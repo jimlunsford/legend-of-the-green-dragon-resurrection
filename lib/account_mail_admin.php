@@ -81,7 +81,11 @@ function resurrection_account_mail_admin_render(int $acctid, string $notice = ''
     rawoutput('<dt>Confirmed test mail</dt><dd>' . $h($status['proof'] === null ? 'none' : $status['proof']['time'] . ' UTC, by ' . ($status['proof_login'] === '' ? 'a removed account' : $status['proof_login'])
         . (in_array('stale-proof', $status['blockers'], true) ? ' (for an earlier game address or sender address)' : '')) . '</dd>');
     rawoutput('<dt>Last 24 hours</dt><dd>' . $h($status['sent'] . ' account mail(s) handed to the mail transport, ' . $status['refused'] . ' refused') . '</dd>');
-    rawoutput('<dt>Hourly limit</dt><dd>' . $h($status['hourly'] . ' account mails an hour (Settings, Server and mail)') . '</dd>');
+    // Maintenance task 78: the setting's own place.
+    require_once __DIR__ . '/game_settings.php';
+    $limit = resurrection_game_settings_address('server', 'account_mail_hourly');
+    addnav('', $limit);
+    rawoutput('<dt>Hourly limit</dt><dd>' . $h($status['hourly'] . ' account mails an hour') . ' (<a href="' . $h($limit) . '">Settings, Server and Mail</a>)</dd>');
     $staff = resurrection_account_mail_staff_allowed();
     rawoutput('<dt>Staff accounts</dt><dd>' . $h($staff ? 'May recover their password by mail; every other megauser gets a game mail after each staff reset' : 'Excluded from password recovery by mail; an administrator resets their passwords in the user editor') . '</dd>');
     rawoutput('</dl>');

@@ -64,6 +64,10 @@ const MODERATES = { moderation: 'moderate.php', older: 'moderate.php?area=&comsc
 const BANS = 'user.php?op=removeban', ADD = 'user.php?op=setupban', PETITION = 'viewpetition.php?op=view&id=';
 const CASES = { petitions: 'viewpetition.php!', petition: PETITION + '1', details: PETITION + '1&viewpageinfo=1', visitor: PETITION + '2', unreachable: PETITION + '3', reported: PETITION + '4!', closed: PETITION + '5', unknown: PETITION + '999',
   bans: BANS, stopped: BANS + '!', soon: BANS + '&duration=1+week', ban: ADD, 'ban-player': ADD + '&userid=2!', 'ban-staff': ADD + '&userid=1!', points: 'donators.php', 'points-for': 'donators.php?op=add1&name=CrawlPlayer&ret=%2Fuser.php%3Fop%3Dedit%26userid%3D2' };
+// And of maintenance task 78: Settings, a find with one, many and none, and each of the ten groups with every line open.
+const GROUP = 'configuration.php?group=', FOUND = 'configuration.php?find=';
+const SETTINGS = { settings: 'configuration.php', 'settings-open': 'configuration.php!', 'find-one': FOUND + 'innfee', 'find-many': FOUND + 'a', 'find-none': FOUND + 'W'.repeat(200), 'group-place': GROUP + 'play&set=innfee', 'group-none': GROUP + 'nowhere',
+  ...Object.fromEntries(['server', 'security', 'accounts', 'chat', 'names', 'day', 'play', 'economy', 'housekeeping', 'languages'].map((name) => ['group-' + name, GROUP + name + '!'])) };
 // What is wrong with the page at this size: too wide, something cut, a target too small, text too faint, a box with no label.
 const wrong = (page) => page.evaluate(() => {
   const found = [];
@@ -116,7 +120,7 @@ const parts = async (browser) => {
     }
     check(`${kind}: ${name} at ${sizes.length} sizes`, found, []);
   };
-  const look = async (page, kind, sizes, all = { ...PARTS, ...MODERATES, ...CASES }) => {
+  const look = async (page, kind, sizes, all = { ...PARTS, ...MODERATES, ...CASES, ...SETTINGS }) => {
     for (const [name, path] of Object.entries(all)) {
       await page.goto(base + path.replace(/!$/, ''));
       if (path.endsWith('!')) await openLines(page);
@@ -336,6 +340,86 @@ const parts = async (browser) => {
     check(`${kind}: past the last one`, [await page.$$eval('.rz-srow button', (all) => all.length), await page.$$eval('.rz-srow .rz-state', (all) => [...new Set(all.map((e) => e.textContent.trim()))])], [0, ["They don't have that many."]]);
     await measured(page, kind, 'points-past', sizes);
   };
+  // The presses of Settings (maintenance task 78), each page looked at after it.
+  const sets = async (page, kind, sizes, scripts) => {
+    const phone = async (path) => { await page.setViewportSize({ width: 390, height: 844 }); if (path) await page.goto(base + path); };
+    const said = () => page.$$eval('.rz-donenote', (all) => all.map((e) => e.textContent.trim())), why = (id) => page.$eval(`#rz-set-${id}-wrong`, (e) => e.textContent.trim());
+    const save = '.rz-ssave button', bar = () => page.$eval('.rz-ssave-said', (e) => e.checkVisibility() ? e.textContent.trim() : null);
+    // A line that holds a stored value it can't take stands open already.
+    const fold = async (id) => { if (!(await page.isVisible('#rz-set-' + id))) await page.click(`.rz-sline:has(#rz-set-${id}) > summary`); };
+    const at = (id) => page.waitForFunction((id) => { const e = document.getElementById(id), r = e.getBoundingClientRect(), b = document.querySelector('.rz-ssave').getBoundingClientRect(); return e.checkVisibility() && r.top >= 0 && r.top < b.top; }, id, { timeout: 3000 }).then(() => true, () => false);
+    // The find, by its button; a row leads to its setting, in sight, its line open.
+    await phone('configuration.php');
+    await page.fill('#rz-find-find', 'fee BANK');
+    check(`${kind}: the find`, [await pressed(page, '.rz-sfind button'), page.url().replace(base, ''), await page.$$eval('.rz-topics b', (all) => all.map((e) => e.textContent))], [200, FOUND + 'fee%20BANK', ['Fee for paying for a room from the bank']]);
+    await pressed(page, '.rz-topics a');
+    check(`${kind}: a row's setting, in sight`, [page.url().replace(base, ''), await page.$eval('#rz-set-innfee', (e) => e.closest('details').open), await at('rz-row-innfee')], [GROUP + 'play&set=innfee#rz-row-innfee', true, true]);
+    await page.goto('about:blank');
+    await page.goto(base + GROUP + 'play&set=innfee');
+    check(`${kind}: its address alone`, await at('rz-set-innfee'), true);
+    // What is not saved is counted, marked, and asked about by the browser.
+    await phone(GROUP + 'play');
+    if (scripts) {
+      await fold('pvpday');
+      const other = (await page.inputValue('#rz-set-pvpday')) === '4' ? '5' : '4', was = await page.inputValue('#rz-set-pvpday');
+      const counts = [await bar()];
+      await page.fill('#rz-set-pvpday', other); counts.push(await bar(), await page.$$eval('.rz-sunsaved', (all) => all.map((e) => e.textContent)));
+      await page.selectOption('#rz-set-pvp', (await page.inputValue('#rz-set-pvp')) === '1' ? '0' : '1'); counts.push(await bar());
+      const asked = []; page.once('dialog', (dialog) => { asked.push(dialog.type()); dialog.accept(); });
+      await page.evaluate(() => { location.href = 'configuration.php'; }); await page.waitForURL(base + 'configuration.php');
+      await phone(GROUP + 'play'); await fold('pvpday');
+      await page.fill('#rz-set-pvpday', other); await page.fill('#rz-set-pvpday', was); counts.push(await bar(), await page.$$eval('.rz-sunsaved, .rz-schanged', (all) => all.length));
+      check(`${kind}: what is not saved`, [counts, asked], [['Nothing changed yet', '1 change not saved', ['Unsaved'], '2 changes not saved', 'Nothing changed yet', 0], ['beforeunload']]);
+    } else check(`${kind}: no count without a script`, await bar(), null);
+    // Several refused at once, in lines that were closed.
+    await phone(GROUP + 'play');
+    await fold('turns'); await page.fill('#rz-set-turns', kind === 'worst' ? 'W'.repeat(200) : 'many');
+    await fold('innfee'); await page.fill('#rz-set-innfee', 'some');
+    await fold('pvpday'); await page.fill('#rz-set-pvpday', '11');
+    check(`${kind}: refused`, [await pressed(page, save), await why('turns'), await why('innfee'), await why('pvpday'), await page.inputValue('#rz-set-pvpday'), await page.$$eval('.rz-sline[open]', (all) => all.length), scripts ? await bar() : null],
+      [400, 'Use a whole number from 5 to 30, with no commas.', 'Use a whole number, or one with a percent sign after it, with no commas: -6 or 5%.', 'Use a whole number from 1 to 10, with no commas.', '11', 3, scripts ? '3 changes not saved' : null]);
+    await measured(page, kind, 'settings-refused', sizes);
+    await phone();
+    await page.click('.rz-srefused a[href="#rz-set-innfee"]');
+    check(`${kind}: the refusal's link leads to the box`, await at('rz-set-innfee'), true);
+    await page.fill('#rz-set-turns', { ordinary: '12', worst: '13' }[kind] || '14'); await page.fill('#rz-set-innfee', { ordinary: '6%', worst: '7%' }[kind] || '8%'); await page.fill('#rz-set-pvpday', { ordinary: '5', worst: '6' }[kind] || '7');
+    check(`${kind}: put right`, [await pressed(page, save), page.url().replace(base, ''), await said()], [200, GROUP + 'play', ['Saved: Forest fights per day and 2 more.']]);
+    await measured(page, kind, 'settings-saved', sizes);
+    // The question: two that ask, "Go Back", and "Save It"; one beside others, with the longest texts there are.
+    await phone(GROUP + 'housekeeping');
+    await page.fill('#rz-set-expirecontent', { ordinary: '170', worst: '171' }[kind] || '172'); await page.fill('#rz-set-expireoldacct', { ordinary: '40', worst: '41' }[kind] || '42');
+    check(`${kind}: two that ask`, [await pressed(page, save), await page.$eval('.rz-ask h2', (e) => e.textContent), await page.$$eval('.rz-ask-name', (all) => all.length), await page.$$eval('.rz-ask button', (all) => all.map((e) => e.textContent))], [200, 'Save These Changes?', 2, ['Save It', 'Go Back']]);
+    await measured(page, kind, 'settings-ask', sizes);
+    await phone();
+    check(`${kind}: Go Back`, [await pressed(page, '.rz-ask button[value=cancel]'), await said(), scripts ? await bar() : null], [200, ['Nothing was saved. What you typed is still here.'], scripts ? '2 changes not saved' : null]);
+    await measured(page, kind, 'settings-back', sizes);
+    await phone();
+    await pressed(page, save);
+    check(`${kind}: Save It`, [await pressed(page, '.rz-ask button[value=confirm]'), page.url().replace(base, ''), await said()], [200, GROUP + 'housekeeping', ['Saved: Delete comments and news older than this many days and 1 more.']]);
+    await phone(GROUP + 'names');
+    await page.fill('#rz-set-villagename', 'W'.repeat(25)); await page.fill('#rz-set-loginbanner', '<b>' + 'W'.repeat(240)); await page.fill('#rz-set-bard', '`4' + 'w'.repeat(200));
+    check(`${kind}: one that asks beside two`, [await pressed(page, save), await page.$$eval('.rz-ask-also', (all) => all.length)], [200, 2]);
+    await measured(page, kind, 'settings-ask-long', sizes);
+    if (!scripts) return;
+    // The save stays on the screen, and what gets the focus is never under it.
+    for (const [width, height] of [[390, 844], [844, 390], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(base + GROUP + 'play');
+      await openLines(page);
+      await page.focus('.rz-sline > summary');
+      const under = [];
+      let steps = 0;
+      for (const key of ['Tab', 'Shift+Tab']) for (let n = 0; n < 90; n++) {
+        await page.keyboard.press(key);
+        const on = await page.evaluate(() => { const e = document.activeElement, bar = document.querySelector('.rz-ssave'), r = e.getBoundingClientRect(), b = bar.getBoundingClientRect();
+          return { inside: !!e.closest('.rz-sform'), bar: bar.contains(e), over: r.top < b.bottom && r.bottom > b.top + 1, seen: b.bottom <= innerHeight + 1 && b.top < innerHeight, name: e.name || e.textContent.trim().slice(0, 20) }; });
+        if (!on.inside || on.bar) break;
+        steps++;
+        if (on.over || !on.seen) under.push(`${key} ${on.name}`);
+      }
+      check(`a group's save at ${width} x ${height}: over 100 steps`, [steps > 100, under], [true, []]);
+    }
+  };
   await look(page, 'ordinary', SIZES);
   // The first screen of a phone: Staff Home's first three rows; the log's find and its first three entries.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -354,9 +438,14 @@ const parts = async (browser) => {
   const form = [...(await lows(ADD, '.rz-kinds')), ...(await lows(ADD, '#ip'))], points = await lows('donators.php', '#donation-name, #donation-amt');
   result_first.push(...[['Petitions, its first row', petition.slice(0, 1)], ["a petition's words and its status", asks], ['Bans, its first row', ban.slice(0, 1)], ["Add a Ban's cards and its first box", form], ['Contributor Points, "Who" and "How many"', points]].map(([what, at]) => `${what}: ${at.join(', ')}`));
   check('the first screens of maintenance task 77 at 390 x 844', [petition.length > 0, asks.length, ban.length > 0, form.length, points.length, [petition[0], ...asks, ban[0], ...form, ...points].every((at) => at <= 844)], [true, 2, true, 2, 2, true]);
+  const groups = await page.goto(base + 'configuration.php') && await page.$$eval('.rz-topics > li', (all) => all.slice(0, 5).map((e) => Math.round(e.getBoundingClientRect().bottom))), setting = await lows('configuration.php', '.rz-sfind');
+  const two = await lows(GROUP + 'day', '.rz-sset'), saves = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top));
+  result_first.push(`Settings, its find: ${setting.join(', ')}`, `Settings, five groups: ${groups.join(', ')}`, `Game Day, its two settings: ${two.join(', ')}, over the bar at ${saves}`);
+  check('the first screens of maintenance task 78 at 390 x 844', [groups.length, two.length, [...setting, ...groups].every((at) => at <= 844), two.every((at) => at <= saves), saves < 844], [5, 2, true, true, true]);
   await answers(page, 'ordinary', SIZES, true);
   await moderates(page, 'ordinary', SIZES, true);
   await cases(page, 'ordinary', SIZES, true);
+  await sets(page, 'ordinary', SIZES, true);
   // The worst: an address of 2,000 letters, an entry with no space in it, names of 25 wide letters, numbers of seven figures.
   const answer = await (await page.request.post(base + 'crawl-set.php')).text();
   check('the worst rows', answer, 'ok');
@@ -364,6 +453,7 @@ const parts = async (browser) => {
   await answers(page, 'worst', SIZES, false);
   await moderates(page, 'worst', SIZES, true);
   await cases(page, 'worst', SIZES, true);
+  await sets(page, 'worst', SIZES, true);
   // With scripts off: the same, and each line opens with a press.
   const plain = await open({ javaScriptEnabled: false });
   // What the presses took off is there again.
@@ -372,6 +462,7 @@ const parts = async (browser) => {
   await answers(plain, 'no script', [[390, 844], [1280, 800]], false);
   await moderates(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
   await cases(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
+  await sets(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
   for (const width of [320, 390, 1280]) {
     await plain.setViewportSize({ width, height: 800 });
     await plain.goto(base + PARTS.rows);

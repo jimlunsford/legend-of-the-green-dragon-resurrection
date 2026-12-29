@@ -470,15 +470,18 @@ class PhoneTablesTest(unittest.TestCase):
         self.assertNotIn('anywhere', self.phone_rule('.rz-fit td, .rz-fit th'))
 
     def test_settings_checklist_and_locked_help_links_are_tap_targets_on_a_phone(self):
-        """Maintenance task 17 (Game Settings follow-ups): the setup checklist's links (seven at 390) and the links in a
-        locked setting's help ("Require valid email" holds two) are at least 44px tall on a phone. The browser's tap-target
-        crawl at 390 measures them (docs/history/maintenance/MAINT17-20261203.md); at 3ae7b2b they were text links of the line's height."""
-        rule = self.phone_rule('.rz-settings-check-text a, .rz-set-locked .rz-set-help a')
-        for value in ('display: inline-flex;', 'min-height: var(--touch-target);'):
+        """Maintenance task 17: the setup checklist's links and the links in a locked setting's help (two) are at least 44px tall on a phone. Since maintenance
+        task 78 a line of the checklist is a row of the staff's, its link a button 44px tall at every width, and the help's links have their rule in the staff's stylesheet. The browser's
+        checks measure them; at 3ae7b2b they were text links of the line's height."""
+        css = (ROOT / 'assets/ui/staff.css').read_text()
+        phone = css[css.index('@media (max-width: 600px) {\n  /* Beside a number'):]
+        rule = re.search(r'(?m)^  \.rz-ssettings \.rz-form-help a, \.rz-ssettings \.rz-snote > a \{([^}]*)\}', phone)[1]
+        for value in ('display: inline-flex;', 'min-height: var(--touch-target);', 'min-width: var(--touch-target);'):
             self.assertIn(value, rule, value)
-        source = (ROOT / 'lib' / 'game_settings.php').read_text()
-        self.assertIn('<span class="rz-settings-check-text">', source)
-        self.assertIn('<div class="rz-set rz-set-locked" id="rz-row-', source)
+        self.assertRegex(css, r'(?m)^\.rz-content \.rz-srow-acts \.button, \.rz-content \.rz-srow-acts button \{[^}]*min-height: var\(--touch-target\);')
+        source = (ROOT / 'lib' / 'settings_pages.php').read_text()
+        self.assertIn("$rows[] = resurrection_staff_row(['name' => $line['title']", source)
+        self.assertIn("'class' => 'rz-sset rz-slocked'", source)
 
     def test_staff_and_translator_links_are_tap_targets_on_a_phone(self):
         """Phase 6 task 18 (N3, N8): the staff tables' sort headers and translator mode's T links are at least 44 x 44 on a phone; so

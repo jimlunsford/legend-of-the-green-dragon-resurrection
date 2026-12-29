@@ -853,7 +853,8 @@ class StaffShellHttpTests(unittest.TestCase):
         the same address: the page's own in its This page section (the weapon and armor editors' dragon kill links in their filter since
         maintenance task 16; the
         records' pages have what does each one's work since task 74, REPLACED, Accounts' pages since task 75, ACCOUNT_LINKS, and
-        moderation's and Bios since task 76, MODERATION_LINKS, the petitions', the bans' and Contributor Points since task 77, CASE_LINKS),
+        moderation's and Bios since task 76, MODERATION_LINKS, the petitions', the bans' and Contributor Points since task 77, CASE_LINKS, and
+        Settings since task 78: its two other pages are entries, and each module's settings a row in "The Modules' Settings"),
         Return to the Grotto and Return to the Mundane as Staff home and Back to the game, the Grotto's as the shell's
         entries. Each keeps its hotkey wherever the page's links are those of the record (the same rows behind them, less
         the links moved into its filter, and but for a key a module admitted since has taken); Return to the Grotto's G goes to Staff home where no entry uses it."""
@@ -871,7 +872,7 @@ class StaffShellHttpTests(unittest.TestCase):
                 own = page_links(body, self.ids)
                 # The modules admitted after the record: their settings links are on every Settings page, last, and then left
                 # out.
-                if address.startswith('configuration.php'):
+                if address.startswith('configuration.php?'):
                     self.assertEqual(['configuration.php?op=modulesettings&module=lodgebook', 'configuration.php?op=modulesettings&module=haberdasher', 'configuration.php?op=modulesettings&module=cities',
                                       'configuration.php?op=modulesettings&module=criersboard', 'configuration.php?op=modulesettings&module=gallery'],
                                      [n['address'] for n in own if ADMITTED.search(n['address'])], address)
@@ -884,12 +885,13 @@ class StaffShellHttpTests(unittest.TestCase):
                 accounts = ACCOUNT_PAGES.match(address) is not None
                 moderation = MODERATION_PAGES.match(address) is not None
                 cases = CASE_PAGES.match(address) is not None
-                mine = [] if accounts or moderation or cases else [[n[0], '' if n[1].lower() in taken else n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
+                settings = address == 'configuration.php'
+                mine = [] if accounts or moderation or cases or settings else [[n[0], '' if n[1].lower() in taken else n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
                         if (n[0], n[2]) not in FOLDED and n[0] not in REPLACED and not DK_FILTERED.match(n[2]) and address != 'superuser.php']
                 same = [[n['address'], n['key'].lower(), n['label']] for n in own] == mine
                 # A page of Accounts, of moderation's, Bios, the petitions', the bans' or Contributor Points has no link of its own to compare a key of.
-                having += not accounts and not moderation and not cases
-                compared += same and not accounts and not moderation and not cases
+                having += not accounts and not moderation and not cases and not settings
+                compared += same and not accounts and not moderation and not cases and not settings
                 with self.subTest(role=role, page=address):
                     for link, key, label in page['navs']:
                         if address == 'superuser.php' or (link, label) in FOLDED:
@@ -923,6 +925,15 @@ class StaffShellHttpTests(unittest.TestCase):
                                 self.assertIn(tuple(what), [(html.unescape(value), html.unescape(words)) for value, words in re.findall(r'<option value="([^"]*)"(?: selected)?>([^<]*)</option>', choice)], label)
                             else:
                                 self.assertIn('moderate.php' if does == 'place' else what[0], entries, label)
+                            continue
+                        if settings:
+                            self.assertEqual([], page_links(body, self.ids), address)
+                            if 'op=modulesettings' in link:
+                                inside = body[body.index("<summary><b>The Modules&#039; Settings</b>"):]
+                                # A module that is off says so under its name, where the link's color did.
+                                self.assertIn((link, label), [(normal(href, self.ids), text(name).strip()) for href, name in re.findall(r"<a class='rz-srow-text' href=\"([^\"]*)\"><b>([^<]*)</b>", inside)])
+                            else:
+                                self.assertIn(link, entries, label)
                             continue
                         if cases:
                             self.assertEqual([], own, address)

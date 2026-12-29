@@ -568,9 +568,9 @@ class WorldAdminHttpTests(unittest.TestCase):
             self.assertNotIn('<script', content(page))
             setting = re.search(r"<p class='rz-badword-setting'>(.*?)</p>", page, re.S)
             self.assertIsNotNone(setting)
-            self.assertEqual('These words are filtered only while Filter bad words is Yes in Settings (Chat and player mail). Open Filter bad words in Settings',
+            self.assertEqual('These words are filtered only while Filter bad words is Yes in Settings (Talk and Player Mail). Open Filter bad words in Settings',
                              re.sub(r'\s+', ' ', text(setting.group(1))).strip())
-            self.assertIn("href='configuration.php#rz-row-soap'", setting.group(1))
+            self.assertIn("href='configuration.php?group=chat&amp;set=soap#rz-row-soap'", setting.group(1))
             path, status, found = self.submit(browser, page, lambda a: a == 'badword.php?op=find', {'find': f'{MARKER}al'})
             self.assertEqual(200, status)
             shown = re.findall(r"<details class='rz-word-list' id='rz-words-(good|nasty)'( open)?><summary>([^<]*)</summary><div class='rz-word-list-body'>(.*?)</div></details>",
@@ -581,10 +581,10 @@ class WorldAdminHttpTests(unittest.TestCase):
             self.assertNotIn(f'{MARKER}beta', text(shown[0][3]))
             self.assertEqual(f'0 of the {total} words hold "{MARKER}al"', html.unescape(shown[1][2]))
             self.assertIn('No word in this list holds that.', text(shown[1][3]))
-            # The note's link opens Settings at the setting's row.
-            path, status, settings = self.press(browser, found, 'configuration.php#rz-row-soap')
+            # The note's link opens the setting's group at its line.
+            path, status, settings = self.press(browser, found, 'configuration.php?group=chat&set=soap#rz-row-soap')
             self.assertEqual((200, 'configuration.php'), (status, path.split('?')[0]))
-            self.assertIn('id="rz-row-soap"', settings)
+            self.assertIn("id='rz-row-soap'", settings)
         finally:
             self.query("DELETE FROM nastywords WHERE type='good'")
             for row in held:

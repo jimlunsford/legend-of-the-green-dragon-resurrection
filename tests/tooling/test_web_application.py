@@ -1741,11 +1741,11 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             _,body=request(base); self.assertNotIn('<script>é</script>',body); self.assertIn('&lt;script&gt;é&lt;/script&gt;',body)
             self.assertEqual(text,{x['setting']:x['value'] for x in values('darkhorse')}['tavernname'])
             # Core uses the same declared namespace and enum contract.
-            base='configuration.php'; save=base+'?op=save'
+            base='configuration.php?group=play'; save='configuration.php?op=save&group=play'
             _,body=request(base); self.assertEqual(400,request(save,{**self._security_fields(body,save),'autofightfull':'99'})[0])
             _,body=request(base); self.assertEqual(400,request(save,{**self._security_fields(body,save),'resurrection_install':'0'})[0])
             _,body=request(base); form=dict(self._security_fields(body,save),autofightfull='1')
-            result=request(save,form); self.assertEqual(200,result[0],result[1][:1500]); self.assertEqual(409,request(save,form)[0])
+            result=request(save,form); self.assertEqual(303,result[0],result[1][:1500]); self.assertEqual(409,request(save,form)[0])
             self.assertEqual('1',self.query('SELECT value FROM settings WHERE setting=?',['autofightfull'])[0]['value'])
         finally:
             self.query('DELETE FROM settings WHERE setting=?',['autofightfull'])
@@ -1768,10 +1768,10 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         def logs(): return [row['message'] for row in self.query("SELECT message FROM gamelog WHERE who=? AND category='settings' ORDER BY logid",[player])]
         def save(base,action,patch):
             _,body=request(base); fields={**dict(self._user_editor_form(body,action)),**patch}
-            before=logs(); status,result=request(action,fields); self.assertEqual(200,status,result[:1500])
+            before=logs(); status,result=request(action,fields); self.assertEqual(200 if 'modulesettings' in action else 303,status,result[:1500])
             return logs()[len(before):]
         try:
-            for base,action,key,choices,stored in [('configuration.php','configuration.php?op=save','autofightfull',['1','2'],
+            for base,action,key,choices,stored in [('configuration.php?group=play','configuration.php?op=save&group=play','autofightfull',['1','2'],
                     lambda: self.query('SELECT value FROM settings WHERE setting=?',['autofightfull'])),
                     ('configuration.php?op=modulesettings&module=cedrikspotions','configuration.php?op=modulesettings&module=cedrikspotions&save=1','transcost',['7','8'],
                     lambda: self.query('SELECT value FROM module_settings WHERE modulename=? AND setting=?',['cedrikspotions','transcost']))]:
@@ -1780,7 +1780,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     self.assertEqual([],save(base,action,{}))
                     stored_before=stored()[0]['value']; new=next(value for value in choices if value!=stored_before)
                     changed=save(base,action,{key:new}); self.assertEqual([{'value':new}],stored())
-                    label='core' if base=='configuration.php' else 'module(`5cedrikspotions`@)'
+                    label='core' if 'modulesettings' not in base else 'module(`5cedrikspotions`@)'
                     self.assertEqual(['`@Changed '+label+' setting `^'+key+'`@ from `#'+stored_before+'`@ to `&'+new+'`0'],changed)
         finally:
             self.query('DELETE FROM settings')
@@ -1802,14 +1802,13 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         def request(url,fields=None): self._security_allow(player,url); return call(url,fields)
         settings=lambda: self.query('SELECT setting,value FROM settings ORDER BY setting')
         try:
-            base,save='configuration.php','configuration.php?op=save'
+            base,save='configuration.php?group=accounts','configuration.php?op=save&group=accounts'
             status,body=request(base); self.assertEqual(200,status,body[:2000])
-            # Maintenance task 11: a row of its group; the reason and a link to the Account mail page in its help, which
+            # Maintenance task 11: a line of its group; the reason and a link to the Account mail page in its help, which
             # describes the disabled control; the state in words.
-            locked=re.search(r'<div class="rz-set rz-set-locked" id="rz-row-requirevalidemail"><div class="rz-set-text"><label class="rz-set-label" for="rz-set-requirevalidemail">'
-                             r'Sign-ups confirm their address by mail</label><p class="rz-set-help" id="([^"]+)">(.+?)</p><p class="rz-set-key"><code>requirevalidemail</code></p></div>'
-                             r'<div class="rz-set-control"><select id="rz-set-requirevalidemail" disabled aria-describedby="([^"]+)"><option selected>No</option></select>'
-                             r'<span class="rz-set-state">Locked</span></div></div>',body)
+            locked=re.search(r"<div class='rz-sfield rz-sset rz-slocked' id='rz-row-requirevalidemail'><div class='rz-sfield-name'><label for='rz-set-requirevalidemail'>"
+                             r"Sign-ups confirm their address by mail</label> <span class='rz-smark'>Locked</span><span class='rz-form-help' id='([^']+)'>(.+?)</span></div>"
+                             r"<div class='rz-sfield-set'><select id=\"rz-set-requirevalidemail\" disabled aria-describedby='([^']+)'><option selected>No</option></select></div></div>",body)
             self.assertIsNotNone(locked,'requirevalidemail is not shown locked')
             self.assertEqual(locked.group(1),locked.group(3))
             self.assertIn('Locked off.',locked.group(2)); self.assertIn('Turn on account mail first',locked.group(2))
@@ -1825,7 +1824,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     status,_=request(save,{**dict(self._user_editor_form(body,save)),'requirevalidemail':value})
                     self.assertEqual(400,status); self.assertEqual(before,settings())
             # The form as shown still saves.
-            _,body=request(base); status,result=request(save,dict(self._user_editor_form(body,save))); self.assertEqual(200,status,result[:1500])
+            _,body=request(base); status,result=request(save,dict(self._user_editor_form(body,save))); self.assertEqual(303,status,result[:1500])
             # A row left at 1 does not block account creation.
             self.query("INSERT INTO settings(setting,value) VALUES ('requirevalidemail','1') ON DUPLICATE KEY UPDATE value='1'")
             self.query("INSERT INTO settings(setting,value) VALUES ('allowcreation','1') ON DUPLICATE KEY UPDATE value='1'")
@@ -1859,14 +1858,14 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         def request(url,fields=None): self._security_allow(player,url); return call(url,fields)
         settings=lambda: self.query('SELECT setting,value FROM settings ORDER BY setting')
         try:
-            base,save='configuration.php','configuration.php?op=save'
+            base,save='configuration.php?group=security','configuration.php?op=save&group=security'
             status,body=request(base); self.assertEqual(200,status,body[:2000])
             with self.subTest(check='the page shows the bounds'):
                 # Maintenance task 11: its label says what it does; the bounds lead its help, which describes the field.
-                field=re.search(r'<div class="rz-set" id="rz-row-LOGINTIMEOUT"><div class="rz-set-text"><label class="rz-set-label" for="rz-set-LOGINTIMEOUT">'
-                                r'Sign players out after this many idle seconds</label><p class="rz-set-help" id="([^"]+)">([^<]+)</p><p class="rz-set-key"><code>LOGINTIMEOUT</code></p></div>'
-                                r'<div class="rz-set-control"><input name="LOGINTIMEOUT" value="900" id="rz-set-LOGINTIMEOUT" aria-describedby="([^"]+)"'
-                                r' type="number" inputmode="numeric" step="1" min="300" max="86400"></div></div>',body)
+                field=re.search(r"<div class='rz-sfield rz-sset' id='rz-row-LOGINTIMEOUT'><div class='rz-sfield-name'><label for='rz-set-LOGINTIMEOUT'>"
+                                r"Sign players out after this many idle seconds</label><span class='rz-form-help' id='([^']+)'>([^<]+)</span></div>"
+                                r"<div class='rz-sfield-set'><input type=\"text\" name=\"LOGINTIMEOUT\" id=\"rz-set-LOGINTIMEOUT\" aria-describedby='([^']+)'"
+                                r' value="900" inputmode="numeric" autocomplete="off"></div></div>',body)
                 self.assertIsNotNone(field,'LOGINTIMEOUT does not show its bounds')
                 self.assertEqual(field.group(1),field.group(3))
                 self.assertTrue(field.group(2).startswith('From 300 to 86400 seconds (5 minutes to 1 day).'),field.group(2))
@@ -1876,16 +1875,16 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     _,body=request(base); before=settings()
                     status,result=request(save,{**dict(self._user_editor_form(body,save)),'LOGINTIMEOUT':value})
                     self.assertEqual(400,status,result[:1500]); self.assertEqual(before,settings())
-                    self.assertEqual(['Not saved: &quot;Sign players out after this many idle seconds&quot; must be a whole number from 300 to 86400.'],
-                                     re.findall(r'<p class="rz-setting-refused" role="alert">([^<]*)</p>',result))
+                    self.assertEqual([('LOGINTIMEOUT','Use a whole number from 300 to 86400, with no commas.')],re.findall(r"<p class='rz-set-refused' id='rz-set-(\w+)-wrong'>([^<]*)</p>",result))
+                    self.assertIn('Nothing was saved. Look at: <a href="#rz-set-LOGINTIMEOUT">Sign players out after this many idle seconds</a>.',result)
                     # Maintenance task 14: the form shows the value sent, so the operator's other edits are kept; the
                     # settings stay as they were (above).
-                    self.assertIn(f'name="LOGINTIMEOUT" value="{value}"',result)
+                    self.assertRegex(result,rf'name="LOGINTIMEOUT" [^>]*value="{value}"')
             # The ends of the range save.
             for value in ['300','86400','900']:
                 with self.subTest(saved=value):
                     _,body=request(base); status,result=request(save,{**dict(self._user_editor_form(body,save)),'LOGINTIMEOUT':value})
-                    self.assertEqual(200,status,result[:1500]); self.assertNotIn('rz-setting-refused',result)
+                    self.assertEqual(303,status,result[:1500])
                     self.assertEqual([{'value':value}],self.query("SELECT value FROM settings WHERE setting='LOGINTIMEOUT'"))
             # A row forced to 0 leaves a signed-in player signed in after a page load (1.1.2 signed everyone out).
             with self.subTest(check='a stored 0 is clamped'):
@@ -8001,11 +8000,15 @@ function MODULE_dohook($hook,$args) {
                 login(128)
                 for name,value in old_settings.items():
                     q('INSERT INTO settings(setting,value) VALUES (?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',[name,value])
-                status,body=request('configuration.php');self.assertEqual(200,status,body[:2000])
-                fields=dict(self._user_editor_form(body,'configuration.php?op=save'))
-                for name in [*old_settings,'paypaltext','paypalcountry-code','defaultsuperuser']: self.assertNotIn(name,fields)
-                self.assertIn('serverurl',fields);self.assertNotIn('View Source Code',body);self.assertNotIn('LoGDnet',body)
-                status,body=request('configuration.php?op=save',fields);self.assertEqual(200,status,body[:2000])
+                # Each group's page, saved as it is shown (maintenance task 78; one form before).
+                every={}
+                for group in ('server','security','accounts','chat','names','day','play','economy','housekeeping','languages'):
+                    status,body=request('configuration.php?group='+group);self.assertEqual(200,status,body[:2000])
+                    self.assertNotIn('View Source Code',body);self.assertNotIn('LoGDnet',body)
+                    fields=dict(self._user_editor_form(body,'configuration.php?op=save&group='+group));every.update(fields)
+                    status,body=request('configuration.php?op=save&group='+group,fields);self.assertEqual(303,status,body[:2000])
+                for name in [*old_settings,'paypaltext','paypalcountry-code','defaultsuperuser']: self.assertNotIn(name,every)
+                self.assertIn('serverurl',every)
                 self.assertEqual(old_settings,{r['setting']:r['value'] for r in q('SELECT setting,value FROM settings WHERE setting IN (?,?,?,?,?,?)',list(old_settings))})
             finally:
                 q('DELETE FROM settings')
@@ -9637,13 +9640,13 @@ function MODULE_dohook($hook,$args) {
                 for target in removed: self.assertNotIn(target,body,page)
                 self.assertNotIn('Payment Log',body);self.assertNotIn('Run Raw SQL',body)
             # The settings editor refuses a source URL that is not http or https; a valid one is stored as typed.
-            base,save='configuration.php','configuration.php?op=save'
+            base,save='configuration.php?group=server','configuration.php?op=save&group=server'
             for bad in ['javascript:alert(1)','ftp://example.org/src',"https://example.org/x'y",'']:
                 with self.subTest(saved=bad):
                     _,body=request(base);fields={**dict(self._user_editor_form(body,save)),'sourceurl':bad}
                     self.assertEqual(400,request(save,fields)[0]);self.assertEqual([{'value':default}],q("SELECT value FROM settings WHERE setting='sourceurl'"))
             _,body=request(base);self.assertIn('own complete modified source',body)
-            fields={**dict(self._user_editor_form(body,save)),'sourceurl':fork};status,result=request(save,fields);self.assertEqual(200,status,result[:1500])
+            fields={**dict(self._user_editor_form(body,save)),'sourceurl':fork};status,result=request(save,fields);self.assertEqual(303,status,result[:1500])
             self.assertEqual([{'value':fork}],q("SELECT value FROM settings WHERE setting='sourceurl'"));self.assertEqual([fork],links(anonymous('home.php')[1]))
         finally:
             q('DELETE FROM settings')
@@ -11262,7 +11265,7 @@ function MODULE_run() {
                 self._security_allow(player, 'village.php')
                 self._security_allow(admin, 'configuration.php')
                 pages = [('home.php', None, 200, '<form'), ('index.php', None, 200, '<form'), ('', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-place'),
-                         ('mail.php', cookies(players), 200, 'Write a Letter'), ('translatortool.php?u=village.php&t=Village', cookies(admins), 200, 'rz-popup'), ('configuration.php', cookies(admins), 200, 'csp_mode')]
+                         ('mail.php', cookies(players), 200, 'Write a Letter'), ('translatortool.php?u=village.php&t=Village', cookies(admins), 200, 'rz-popup'), ('configuration.php', cookies(admins), 200, 'Sign-In and Security')]
                 for path, client, status, needle in pages:
                     code, headers, body = self._headers(self.port, path, client)
                     self.assertEqual(status, code, f'{mode} {path}: {body[:1500]}')

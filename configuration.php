@@ -5,8 +5,15 @@ require_once 'common.php';
 require_once 'lib/typed_editor.php';
 require_once 'lib/configuration_descriptors.php';
 check_su_access(SU_EDIT_CONFIG);
+// Maintenance task 78: every other address is one of Settings' own pages, the find, the ten groups, a group's save and its question.
+// lib/settings_pages.php ends each of them, its refusals too.
+$op = $_GET['op'] ?? '';
+if (!is_string($op) || preg_match('/\A(?:modulesettings|webcron|accountmail)/', $op) !== 1) {
+    require_once 'lib/settings_pages.php';
+    resurrection_settings_page(is_string($op) ? $op : '-');
+}
 try {
-    $op = \Resurrection\Http\Input::choice($_GET, 'op', ['', 'save', 'confirm', 'modulesettings', 'webcron', 'webcron_on', 'webcron_off', 'webcron_new', 'accountmail', 'accountmail_test', 'accountmail_on', 'accountmail_off', 'accountmail_staff_on', 'accountmail_staff_off'], '');
+    $op = \Resurrection\Http\Input::choice($_GET, 'op', ['modulesettings', 'webcron', 'webcron_on', 'webcron_off', 'webcron_new', 'accountmail', 'accountmail_test', 'accountmail_on', 'accountmail_off', 'accountmail_staff_on', 'accountmail_staff_off'], '');
     if (str_starts_with($op, 'webcron')) {
         // Web maintenance (Phase 6 task 5a): every change is a POST with the CSRF token. Turning it on and making a new
         // address both make a new secret, which this page shows once.
@@ -63,12 +70,6 @@ try {
         resurrection_settings_pages_navs();
         resurrection_account_mail_admin_render($acctid, $notice);
         page_footer();
-    }
-    if ($op !== 'modulesettings') {
-        // Maintenance task 11: the game's own settings, in ten groups, with the setup checklist and a confirmation page
-        // for the settings that delete data (lib/game_settings.php). It ends the page, or throws to the refusals below.
-        require_once 'lib/game_settings.php';
-        resurrection_game_settings_page($op);
     }
     $namespace = \Resurrection\Http\Input::string($_GET, 'module');
     if ($namespace==='core') throw new InvalidArgumentException();

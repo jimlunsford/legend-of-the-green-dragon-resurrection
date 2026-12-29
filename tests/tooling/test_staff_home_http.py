@@ -507,7 +507,7 @@ class StaffHomeHttpTests(unittest.TestCase):
         self.setting('update_check_last', None)
         home = self.again(browser, home)
         board = self.dashboard(home)
-        self.assertEqual((['A fix can go unnoticed.'], 'configuration.php#rz-set-update_check'), board['needs']['The update check is off'])
+        self.assertEqual((['A fix can go unnoticed.'], 'configuration.php?group=server&set=update_check#rz-row-update_check'), board['needs']['The update check is off'])
         self.assertTrue(board['notice'].startswith('The update check is off'), board['notice'])
         self.setting('update_check', '1')
         home = self.again(browser, home)
@@ -532,7 +532,7 @@ class StaffHomeHttpTests(unittest.TestCase):
                 home = self.again(browser, home)
                 board = self.dashboard(home)
                 self.assertEqual(allowed == '1', 'sign-ups are open' in board['lines'][0])
-                self.assertEqual(allowed == '0', ('sign-ups', 'configuration.php#rz-group-accounts') in self.content_links(home))
+                self.assertEqual(allowed == '0', ('sign-ups', 'configuration.php?group=accounts&set=allowcreation#rz-row-allowcreation') in self.content_links(home))
                 accounts = self.count('SELECT COUNT(*) AS n FROM accounts')
                 self.assertIn((f'{accounts:,} accounts', 'user.php'), self.content_links(home))
                 self.assertTrue(board['lines'][1].endswith(f' {accounts:,} accounts.'), board['lines'])
@@ -628,8 +628,8 @@ class StaffHomeHttpTests(unittest.TestCase):
         expected = {
             'configuration.php?op=webcron': ('Web maintenance', None),
             'configuration.php?op=accountmail': ('Account mail', None),
-            'configuration.php#rz-set-update_check': ('Settings', 'id="rz-set-update_check"'),
-            'configuration.php#rz-group-accounts': ('Settings', 'id="rz-group-accounts"'),
+            'configuration.php?group=server&set=update_check#rz-row-update_check': ('Settings', "id='rz-row-update_check'"),
+            'configuration.php?group=accounts&set=allowcreation#rz-row-allowcreation': ('Settings', "id='rz-row-allowcreation'"),
             'user.php': ('Accounts', None),
             'viewpetition.php': (f'Petitions, {waiting} waiting', None),
             'user.php?op=removeban&duration=1+week': ('Bans', 'Every Ban Ending within 1 week'),
@@ -641,8 +641,8 @@ class StaffHomeHttpTests(unittest.TestCase):
         }
         # What else the checklist finds wrong with the shard's install: each leads to its setting, which Settings holds.
         for href in {href for _, href in self.dashboard(home)['needs'].values()} - set(expected):
-            self.assertRegex(href, r'\Aconfiguration\.php#rz-set-[a-z_]+\Z')
-            expected[href] = ('Settings', f'id="{href.split("#")[1]}"')
+            self.assertRegex(href, r'\Aconfiguration\.php\?group=[a-z]+&set=([a-z_]+)#rz-row-\1\Z')
+            expected[href] = ('Settings', f"id='{href.split('#')[1]}'")
         links = self.content_links(home)
         self.assertEqual(sorted(expected), sorted({href for _, href in links}))
         for label, href in links:
