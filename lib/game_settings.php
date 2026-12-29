@@ -4,7 +4,7 @@ require_once __DIR__ . '/typed_editor.php';
 require_once __DIR__ . '/configuration_descriptors.php';
 
 /*
- * What Settings is made of: the core settings in ten groups, each with a label and a help line from what the code does, the setup
+ * What Settings is made of (and, since maintenance task 78b, what a module's own settings page shares with it): the core settings in ten groups, each with a label and a help line from what the code does, the setup
  * checklist, what a save takes and why it refuses, what a change will do, and the save. Its pages are lib/settings_pages.php's since
  * maintenance task 78; until then this file drew them as one form (docs/history/maintenance/MAINT11-20261202.md).
  *
@@ -367,29 +367,21 @@ function resurrection_game_settings_checklist(?int $now = null): array {
             default => ["The sender address isn't valid", ['Mail from it is refused or lost.']],
         }, 'works' => ['mail comes from your own address']];
 
-    // The last maintenance attempt as daily maintenance records it (time in UTC, path, result), checked as
-    // resurrection_maintenance_last_run() checks it, from the stored row: reading it writes nothing, and this page
-    // includes nothing that runs maintenance or the update check.
+    // From the stored row: reading it writes nothing, and this page includes nothing that runs maintenance or the update check.
     $words = ['complete' => 'complete', 'already-complete' => 'already done for that game day', 'locked' => 'skipped, because another run or an upgrade held the lock', 'failed' => 'failed (see the PHP error log)'];
-    $run = json_decode((string)($stored['maintenance_last_run'] ?? ''), true);
-    $run = is_array($run) && is_string($run['time'] ?? null) && in_array($run['path'] ?? null, ['cli', 'web'], true)
-        && is_string($run['result'] ?? null) && isset($words[$run['result']]) ? $run : null;
-    $when = $run === null ? false : strtotime($run['time'] . ' UTC');
-    if ($when === false) $run = null;
-    $perday = filter_var($stored['daysperday'] ?? 4, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 6]]) ?: 4;
-    $day = resurrection_game_settings_duration(intdiv(86400, $perday));
-    $late = $when !== false && $now - $when > intdiv(86400, $perday) + RESURRECTION_GAME_SETTINGS_MAINTENANCE_MARGIN;
-    $ago = resurrection_game_settings_duration($now - (int)$when);
-    $lines[] = ['title' => 'Daily maintenance ran recently', 'ok' => $run !== null && $run['result'] !== 'failed' && !$late,
+    ['state' => $state, 'run' => $run, 'when' => $when, 'day' => $length] = resurrection_game_settings_maintenance($now);
+    $day = resurrection_game_settings_duration($length);
+    $ago = resurrection_game_settings_duration($now - $when);
+    $lines[] = ['title' => 'Daily maintenance ran recently', 'ok' => $state === 'fine',
         'reason' => match (true) {
             $run === null => 'Daily maintenance has not run yet: run cron.php on a schedule, or turn on web maintenance.',
-            $run['result'] === 'failed' => 'The last run, at ' . $run['time'] . ' UTC, failed (see the PHP error log).',
-            $late => 'The last run was at ' . $run['time'] . ' UTC, more than a game day (' . $day . ') and an hour ago: check its schedule.',
+            $state === 'failed' => 'The last run, at ' . $run['time'] . ' UTC, failed (see the PHP error log).',
+            $state === 'late' => 'The last run was at ' . $run['time'] . ' UTC, more than a game day (' . $day . ') and an hour ago: check its schedule.',
             default => 'The last run, at ' . $run['time'] . ' UTC, was ' . $words[$run['result']] . '.',
-        }, 'label' => 'Open Web maintenance', 'href' => 'configuration.php?op=webcron', 'set' => '',
+        }, 'label' => 'Open Web Maintenance', 'href' => 'configuration.php?op=webcron', 'set' => '',
         'need' => match (true) {
             $run === null => ['Daily maintenance has never run', ['Run cron.php on a schedule, or turn on web maintenance.']],
-            $run['result'] === 'failed' => ['Daily maintenance failed', ['The last run was %s ago. The PHP error log says why.', $ago]],
+            $state === 'failed' => ['Daily maintenance failed', ['The last run was %s ago. The PHP error log says why.', $ago]],
             default => ['Daily maintenance is late', ['The last run was %s ago, and a game day is %s. Check its schedule.', $ago, $day]],
         }, 'works' => ['daily maintenance ran %s ago', $ago]];
 
@@ -425,7 +417,7 @@ function resurrection_game_settings_checklist(?int $now = null): array {
             !$switch => 'Off: password recovery and address checks by mail are not offered.',
             $blockers !== [] => 'Switched on but stopped: ' . $stopped . '.',
             default => 'On, with a test mail confirmed' . ($proof !== null ? ' on ' . $proof['time'] . ' UTC' : '') . '.',
-        }, 'label' => 'Open Account mail', 'href' => 'configuration.php?op=accountmail', 'set' => '',
+        }, 'label' => 'Open Account Mail', 'href' => 'configuration.php?op=accountmail', 'set' => '',
         'need' => ['Account mail is on, but sends nothing', ['What stops it: %s.', $stopped]],
         'works' => $switch ? ['account mail is on'] : []];
 
@@ -448,6 +440,24 @@ function resurrection_game_settings_checklist(?int $now = null): array {
             default => ['The last update check failed', ['It said: %s.', (string)($last['reason'] ?? '')]],
         }, 'works' => ['the update check is on']];
     return $lines;
+}
+
+/**
+ * How daily maintenance stands, by the last attempt as it records it (time in UTC, path, result; checked as resurrection_maintenance_last_run()
+ * checks it, from the stored row): 'never', 'failed', 'late' or 'fine', the attempt, when it was, and a game day's length in seconds. The
+ * setup checklist, Staff Home and Web Maintenance ask it, so that the three never disagree. Reading it writes nothing.
+ * @return array{state: string, run: array{time: string, path: string, result: string}|null, when: int, day: int, late: bool}
+ */
+function resurrection_game_settings_maintenance(int $now): array {
+    $stored = resurrection_game_settings_stored();
+    $perday = filter_var($stored['daysperday'] ?? 4, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 6]]) ?: 4;
+    $day = intdiv(86400, $perday);
+    $run = json_decode((string)($stored['maintenance_last_run'] ?? ''), true);
+    $when = is_array($run) && is_string($run['time'] ?? null) && in_array($run['path'] ?? null, ['cli', 'web'], true)
+        && in_array($run['result'] ?? null, ['complete', 'already-complete', 'locked', 'failed'], true) ? strtotime($run['time'] . ' UTC') : false;
+    if ($when === false) return ['state' => 'never', 'run' => null, 'when' => 0, 'day' => $day, 'late' => false];
+    $late = $now - $when > $day + RESURRECTION_GAME_SETTINGS_MAINTENANCE_MARGIN;
+    return ['state' => $run['result'] === 'failed' ? 'failed' : ($late ? 'late' : 'fine'), 'run' => ['time' => $run['time'], 'path' => $run['path'], 'result' => $run['result']], 'when' => $when, 'day' => $day, 'late' => $late];
 }
 
 /** "Start each day later by" in words: "No later", "5 minutes", "1 hour 30 minutes", and to the second for a value between two steps. */
@@ -718,32 +728,61 @@ function resurrection_game_settings_why(string $key, array $descriptor, string $
 /**
  * Everything a save is refused for, all of it at once: setting => why, in the settings' order. Each change by itself
  * (resurrection_game_settings_why()); then the rules between settings, each only when one of its settings changes, so that a pair nobody
- * touched never stops a save: a lowest above a highest, beside both, and a day that starts later than a game day lasts.
+ * touched never stops a save: a lowest above a highest, beside both, and a day that starts later than a game day lasts. $namespace is the
+ * module whose settings they are (maintenance task 78b), with rules of its own.
  * @param array<string, array<string, mixed>> $schema
  * @param array<string, string> $values what the changes are made against: every setting as it is stored now
  * @param array<string, string> $changes
  * @return array<string, string>
  */
-function resurrection_game_settings_wrong(array $schema, array $values, array $changes): array {
+function resurrection_game_settings_wrong(array $schema, array $values, array $changes, string $namespace = 'core'): array {
     $wrong = [];
     foreach ($changes as $key => $value) {
-        $why = resurrection_game_settings_why($key, $schema[$key], $value);
+        // A module's setting has nothing to do with the core's of the same name.
+        $why = resurrection_game_settings_why($namespace === 'core' ? $key : '', $schema[$key], $value);
         if ($why !== null) $wrong[$key] = $why;
     }
     $state = array_replace($values, $changes);
-    foreach (resurrection_settings_pairs('core') as [$low, $high]) {
+    foreach (resurrection_settings_pairs($namespace) as [$low, $high]) {
         if (!isset($schema[$low], $schema[$high], $state[$low], $state[$high]) || isset($wrong[$low]) || isset($wrong[$high])) continue;
         if (!array_key_exists($low, $changes) && !array_key_exists($high, $changes)) continue;
         if ((float)$state[$low] <= (float)$state[$high]) continue;
         $wrong[$low] = (string)sprintf_translate('This can\'t be above "%s", which is %s.', $schema[$high]['label'], $state[$high]);
         $wrong[$high] = (string)sprintf_translate('This can\'t be below "%s", which is %s.', $schema[$low]['label'], $state[$low]);
     }
-    if (isset($schema['daysperday'], $schema['gameoffsetseconds']) && !isset($wrong['daysperday']) && !isset($wrong['gameoffsetseconds'])
+    if ($namespace === 'cedrikspotions') $wrong += resurrection_game_settings_wrong_potions($schema, $state, $changes, $wrong);
+    if ($namespace === 'core' && isset($schema['daysperday'], $schema['gameoffsetseconds']) && !isset($wrong['daysperday']) && !isset($wrong['gameoffsetseconds'])
         && (array_key_exists('daysperday', $changes) || array_key_exists('gameoffsetseconds', $changes))) {
         $length = intdiv(86400, max(1, (int)$state['daysperday']));
         if ((int)$state['gameoffsetseconds'] > $length) $wrong['gameoffsetseconds'] = (string)sprintf_translate("A game day lasts %s then, and this can't be longer.", resurrection_game_settings_later($length));
     }
     return array_intersect_key(array_replace($schema, $wrong), $wrong);
+}
+
+/**
+ * Cedrik's own rules (resurrection_settings_rules()), in words: no potion gives less than nothing, and while the cost is random the one it has
+ * now is from the lowest to the highest. That one is said beside the cost, beside the end it is past, and beside "random" where that is what was
+ * changed.
+ * @param array<string, array<string, mixed>> $schema
+ * @param array<string, string> $state
+ * @param array<string, string> $changes
+ * @param array<string, string> $wrong what is wrong already
+ * @return array<string, string>
+ */
+function resurrection_game_settings_wrong_potions(array $schema, array $state, array $changes, array $wrong): array {
+    $found = [];
+    foreach (RESURRECTION_CEDRIK_GAINS as $key) {
+        if (isset($changes[$key]) && !isset($wrong[$key]) && (int)$state[$key] < 0) $found[$key] = (string)translate_inline("This can't be below 0.");
+    }
+    $of = ['random', 'minrand', 'maxrand', 'randcost'];
+    if (array_intersect($of, array_keys($changes)) === [] || array_intersect($of, array_keys($wrong)) !== [] || $state['random'] !== '1') return $found;
+    $cost = (int)$state['randcost'];
+    if ($cost >= (int)$state['minrand'] && $cost <= (int)$state['maxrand']) return $found;
+    [$end, $itsown, $theother] = $cost < (int)$state['minrand'] ? ['minrand', 'This can\'t be below "%s", which is %s.', 'This can\'t be above "%s", which is %s.'] : ['maxrand', 'This can\'t be above "%s", which is %s.', 'This can\'t be below "%s", which is %s.'];
+    $found['randcost'] = (string)sprintf_translate($itsown, $schema[$end]['label'], $state[$end]);
+    $found[$end] = (string)sprintf_translate($theother, $schema['randcost']['label'], $state['randcost']);
+    if (isset($changes['random'])) $found['random'] = (string)sprintf_translate('With this on, "%s" has to be from the lowest to the highest.', $schema['randcost']['label']);
+    return $found;
 }
 
 /**
@@ -899,49 +938,35 @@ function resurrection_game_settings_effects(array $schema, array $before, array 
  * Saves a save's changes in one transaction (Maintenance task 12), against the stored rows, locked. The changes are
  * checked again against the other settings as they are now, as someone else may have changed one of them since the form
  * was drawn. Only the changed settings are stored, logged and told to modules (resurrection_settings_write()), each
- * logged from the value stored now; every other row stays as it is, whoever changed it.
+ * logged from the value stored now; every other row stays as it is, whoever changed it. $namespace is the module whose
+ * settings they are (maintenance task 78b), which has to be installed still: play itself changes some of them.
  *
  * @param array<string, array<string, mixed>> $schema every setting's
  * @param array<string, string> $changes
  * @return array{saved: list<string>, wrong: array<string, string>} the settings whose stored value is another now, or, with nothing
  *   saved, why the save was refused (resurrection_game_settings_wrong())
  */
-function resurrection_game_settings_save(array $schema, array $changes): array {
+function resurrection_game_settings_save(array $schema, array $changes, string $namespace = 'core'): array {
     $wrong = [];
     try {
-        return ['saved' => resurrection_player_mutation(function () use ($schema, $changes, &$wrong): array {
+        return ['saved' => resurrection_player_mutation(function () use ($schema, $changes, $namespace, &$wrong): array {
             check_su_access(SU_EDIT_CONFIG);
-            $stored = resurrection_settings_values('core', true);
+            if ($namespace !== 'core' && db_query('SELECT modulename FROM ' . db_prefix('modules') . ' WHERE modulename=? FOR UPDATE', true, [$namespace]) === []) throw new DomainException('Module removed.');
+            $stored = resurrection_settings_values($namespace, true);
             $current = resurrection_game_settings_shown($schema, $stored);
-            $wrong = resurrection_game_settings_wrong($schema, $current, $changes);
+            $wrong = resurrection_game_settings_wrong($schema, $current, $changes, $namespace);
             if ($wrong !== []) throw new DomainException('Refused settings.');
-            resurrection_settings_rules('core', $schema, array_replace($current, $changes), array_keys($changes));
-            resurrection_settings_write('core', $stored, $changes);
+            resurrection_settings_rules($namespace, $schema, array_replace($current, $changes), array_keys($changes));
+            resurrection_settings_write($namespace, $stored, $changes);
             return array_values(array_filter(array_keys($changes), static fn (string $key): bool => !array_key_exists($key, $stored) || (string)$stored[$key] !== $changes[$key]));
         }), 'wrong' => []];
     } catch (Throwable $error) {
         $GLOBALS['settings'] = null;
+        $GLOBALS['module_settings'] = [];
         invalidatedatacache('game-settings');
+        if ($namespace !== 'core') invalidatedatacache('modulesettings-' . $namespace);
         // $wrong is filled inside the transaction.
         if ($wrong !== [] && $error instanceof DomainException) return ['saved' => [], 'wrong' => $wrong];
         throw $error;
     }
-}
-
-/**
- * The links Web maintenance, Account mail and each module's settings page share in This page (Settings had them too until maintenance
- * task 78): the three pages, then the modules' settings links, a section a category, in one disclosure, "Module
- * settings (N)", closed, so the page's own content comes first (lib/output.php, resurrection_nav_disclose()). Maintenance
- * task 14 closed it on Settings; maintenance task 17 gave the other settings pages the same one.
- */
-function resurrection_settings_pages_navs(): void {
-    addnav('Standard settings', 'configuration.php');
-    addnav('Web maintenance', 'configuration.php?op=webcron');
-    addnav('Account mail', 'configuration.php?op=accountmail');
-    global $navbysection;
-    $before = array_map('strval', array_keys(is_array($navbysection) ? $navbysection : []));
-    module_editor_navs('settings', 'configuration.php?op=modulesettings&module=');
-    $added = array_values(array_filter(array_keys($navbysection), static fn ($section): bool => !in_array((string)$section, $before, true)));
-    $links = array_sum(array_map(static fn ($section): int => count($navbysection[$section]), $added));
-    if ($added !== []) resurrection_nav_disclose(array_map('strval', $added), translate_inline('Module settings') . ' (' . $links . ')');
 }

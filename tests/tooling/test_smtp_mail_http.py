@@ -7,10 +7,10 @@ this machine works without TLS or a login, and nothing else does; a server that 
 connect time and no more. The password is in no page, kept page, debug output, session, table or log line, on any of
 these paths.
 
-Maintenance task 19 (docs/history/maintenance/MAINT19-20261204.md) adds the sender name: the test mail from the Account mail page carries
+Maintenance task 19 (docs/history/maintenance/MAINT19-20261204.md) adds the sender name: the test mail from the Account Mail page carries
 Game Settings' mailfromname beside the From address while the envelope (MAIL FROM) stays the bare address, and a blank
 name saved on Game Settings sends the bare address again. Those two tests take the staff member's path: they sign in
-through the home page's form, press the Grotto's, Game Settings' and the Account mail page's links and the pages' own
+through the home page's form, press the Grotto's, Game Settings' and the Account Mail page's links and the pages' own
 buttons, and follow every redirect by its Location header. Each fails at 13a8da3 and passes with the task.
 
 Nothing leaves the machine: the SMTP servers listen on 127.0.0.1 (and on 127.0.0.2, which a plain connection may not
@@ -52,7 +52,7 @@ NEW_PASSWORD = 'Synthetic SMTP new password'
 CSRF = re.compile(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})')
 SETTINGS = ('serverurl', 'gameadminemail', 'mailfromname', 'account_mail', 'account_mail_proof', 'account_mail_pending', 'account_mail_hourly',
             'account_mail_staff', 'requirevalidemail', 'allowcreation', 'blockdupeemail', 'requireemail', 'signup_hourly')
-REFUSED = 'The mail transport refused the test mail. Nothing was sent.'
+REFUSED = 'The mail program refused the test. Nothing was sent.'
 LOG_LINE = re.compile(r'\A\[[^\]]+\] (.*)\Z')
 
 
@@ -229,16 +229,18 @@ class SmtpMailHttpTests(unittest.TestCase):
         return status, headers.get('Location')
 
     def section(self, client):
-        """Game Settings, Account mail: (status, headers, body)."""
+        """The staff's Account Mail page: (status, headers, body)."""
         self.allow('configuration.php?op=accountmail')
         return client.request('configuration.php?op=accountmail')
 
     def post(self, client, op, body):
-        """POST one of the section's forms with the tokens from `body`, the page that showed it."""
-        form = re.search(r'<form class="rz-inline" action="configuration\.php\?op=[a-z_]+" method="POST">(.*?)</form>', body, re.S).group(1)
+        """POST one of the page's forms with the tokens from `body`, the page that showed it: the page its 303 leads to (maintenance task 78b)."""
+        form = re.search(r'<form method="POST" action="configuration\.php\?op=accountmail_[a-z_]+">(.*?)</form>', body, re.S).group(1)
         data = {name: re.search(r'name="' + name + r'" value="([a-f0-9]{64})"', form).group(1) for name in ('csrf_token', 'action_token')}
         self.allow('configuration.php?op=' + op)
-        return client.request('configuration.php?op=' + op, data)
+        status, headers, _ = client.request('configuration.php?op=' + op, data)
+        self.assertEqual((303, 'configuration.php?op=accountmail'), (status, headers['Location']))
+        return client.request('configuration.php?op=accountmail')
 
     def send_test_mail(self, admin):
         """The test mail from the section's form: (status, headers, page, seconds the POST took)."""
@@ -323,14 +325,14 @@ class SmtpMailHttpTests(unittest.TestCase):
                 # Game Settings shows the transport the configuration file names, read-only, and nothing of the login.
                 status, headers, body = self.section(admin)
                 self.assertPage(status, headers, body)
-                self.assertIn(f'Mail transport SMTP to localhost, port {smtp.port}, {label}, with a login, trusting only the CA file the '
+                self.assertIn(f'How mail leaves the server SMTP to localhost, port {smtp.port}, {label}, with a login, trusting only the CA file the '
                               'configuration file names (set in the configuration file)', text(body))
                 self.assertIn('A confirmed test mail proves that the mail transport accepted a message from this sender', text(body))
                 self.assertNotIn(SMTP_USER, body)
                 # The admin test mail, from the section's form: the server has it, and its link confirms it.
                 status, headers, page = self.post(admin, 'accountmail_test', body)
                 self.assertPage(status, headers, page)
-                self.assertIn('The test mail was handed to the mail transport.', text(page))
+                self.assertIn('A test is on its way to you.', text(page))
                 token = self.opened(self.received(smtp, 1)[0], ADDRESS, 'Test mail from the game', security)
                 reader = self.client()
                 status, headers, _ = reader.request('account.php?op=open&t=' + token)
@@ -410,18 +412,18 @@ class SmtpMailHttpTests(unittest.TestCase):
         with SmtpTestServer('plain') as relay:
             self.write_config(MAIL_TRANSPORT='smtp', SMTP_HOST='localhost', SMTP_PORT=relay.port, SMTP_SECURITY='none')
             _, _, body = self.section(admin)
-            self.assertIn(f'Mail transport SMTP to localhost, port {relay.port}, no TLS (a relay on this machine), without a login (set in the configuration '
+            self.assertIn(f'How mail leaves the server SMTP to localhost, port {relay.port}, no TLS (a relay on this machine), without a login (set in the configuration '
                           'file)', text(body))
             status, headers, page, _ = self.send_test_mail(admin)
             self.assertPage(status, headers, page)
-            self.assertIn('The test mail was handed to the mail transport.', text(page))
+            self.assertIn('A test is on its way to you.', text(page))
             self.opened(self.received(relay, 1)[0], ADDRESS, 'Test mail from the game', 'none')
             self.assertEqual([], self.logged())
             # With a login, even to this machine: the settings cannot be used, and nothing connects.
             self.write_config(MAIL_TRANSPORT='smtp', SMTP_HOST='localhost', SMTP_PORT=relay.port, SMTP_SECURITY='none', SMTP_USER=SMTP_USER,
                               SMTP_PASS=SMTP_PASSWORD)
             _, _, body = self.section(admin)
-            self.assertIn("Mail transport SMTP, but the configuration file's mail settings cannot be used: a connection without TLS never sends a login. "
+            self.assertIn("How mail leaves the server SMTP, but the configuration file's mail settings cannot be used: a connection without TLS never sends a login. "
                           'No mail is sent until they are fixed.', text(body))
             status, headers, page, _ = self.send_test_mail(admin)
             self.assertPage(status, headers, page)
@@ -457,8 +459,7 @@ class SmtpMailHttpTests(unittest.TestCase):
         status, headers, body = self.section(admin)
         self.assertPage(status, headers, body)
         self.assertLess(time.monotonic() - started, 5)
-        self.assertIn('Last test mail ', text(body))
-        self.assertIn('refused by the mail transport', text(body))
+        self.assertRegex(text(body), r'Send yourself a test The mail program refused the last one, (?:just now|a minute ago)\. To do')
         self.assertEqual([], self.mail.raw())
         self.assertNoPassword()
 
@@ -530,13 +531,13 @@ class SmtpMailHttpTests(unittest.TestCase):
         return browser, hops[-1][3]
 
     def press_test_mail(self, browser, body):
-        """From Game Settings, the Account mail page's link, then its Send a test mail button: the page after it."""
+        """From Settings, the Account Mail page's link, then its Send button: the page after it."""
         hops = self.follow(browser, self.link(body, 'configuration.php?op=accountmail'))
         self.assertPage(hops[-1][1], hops[-1][2], hops[-1][3])
         self.assertEqual('configuration.php?op=accountmail', hops[-1][0].split('&c=')[0])
         hops = self.follow(browser, 'configuration.php?op=accountmail_test', self.form(hops[-1][3], 'configuration.php?op=accountmail_test'))
         self.assertPage(hops[-1][1], hops[-1][2], hops[-1][3])
-        self.assertIn('The test mail was handed to the mail transport.', text(hops[-1][3]))
+        self.assertIn('A test is on its way to you.', text(hops[-1][3]))
         return hops[-1][3]
 
     @staticmethod
@@ -548,7 +549,7 @@ class SmtpMailHttpTests(unittest.TestCase):
         return lines[0].replace(b'\r\n', b'').decode('ascii')
 
     def test_the_test_mail_carries_the_sender_name_and_mail_from_stays_the_address(self):
-        """TESTS 3: the Account mail page's test mail, through the stand-in SMTP server, arrives with the sender name in
+        """TESTS 3: the Account Mail page's test mail, through the stand-in SMTP server, arrives with the sender name in
         From ("Legend of the Green Dragon" <game@example.org>, the name a fresh install stores) while the envelope's MAIL
         FROM is the bare address. At 13a8da3 From was the bare address."""
         with SmtpTestServer('starttls', self.certs / 'localhost.pem', self.certs / 'localhost.key', users={SMTP_USER: SMTP_PASSWORD}) as smtp:

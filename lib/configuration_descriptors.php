@@ -37,8 +37,8 @@ function resurrection_core_layout(): array {
 		// Maintenance task 7: the daily update check (lib/update_check.php), on by default; its status is shown beside the
 		// setup checklist.
 		"update_check"=>"Check for new releases once a day,bool",
-		// Phase 6 task 13a (S11): account mail's limits. The switch, the test mail and the status are on the Account mail page.
-		"Password recovery and email verification by mail are turned on on the Account mail page, once a test mail has been confirmed. The two settings below apply while it is on.,note",
+		// Phase 6 task 13a (S11): account mail's limits. The switch, the test mail and the status are on the Account Mail page.
+		"Password recovery and email verification by mail are turned on on the Account Mail page, once a test mail has been confirmed. The two settings below apply while it is on.,note",
 		"account_mail_hourly"=>"Most account mail sent per hour,".$bounded('account_mail_hourly'),
 		"account_mail_staff"=>"Staff may recover their password by mail,bool",
 		// 1.1.2's High Load Optimization tab held only this note (its two settings moved to the configuration file).

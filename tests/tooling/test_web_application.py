@@ -607,25 +607,30 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
             q("UPDATE settings SET value='0' WHERE setting='webcron_enabled'")
             q("UPDATE settings SET value='' WHERE setting IN ('webcron_secret_hash','webcron_secret_made')")
             def shown(body):
-                match = re.search(r'id="rz-webcron-key" class="rz-webcron-value" value="([A-Za-z0-9_-]{43})"', body)
+                match = re.search(r'id="rz-webcron-key" value="([A-Za-z0-9_-]{43})"', body)
                 return match.group(1) if match else None
+            pressed = self._webcron_fields
+            state = lambda body: re.search(r"<b>A web address</b><small>[^<]* <span class='rz-state[^']*'>([^<]*)</span></small>", body).group(1)
             def stored():
                 return q("SELECT value FROM settings WHERE setting='webcron_secret_hash'")[0]['value']
             # Without the flag: refused, and nothing changes.
             login(0)
             status, body = request('configuration.php?op=webcron')
             self.assertNotIn('rz-webcron', body)
+            self.assertNotIn('A web address', body)
             login(128)
             status, body = request('configuration.php?op=webcron')
             self.assertEqual(200, status, body[:2000])
-            self.assertIn('<dt>Web maintenance</dt><dd>Off</dd>', body)
+            self.assertEqual('Off', state(body))
             self.assertIn('action="configuration.php?op=webcron_on"', body)
-            token = csrf(body)
+            turn_on = pressed(body, 'webcron_on')
             # A GET, or a POST without the token, changes nothing.
-            self.assertEqual(403, request('configuration.php?op=webcron_on')[0])
+            self.assertEqual(405, request('configuration.php?op=webcron_on')[0])
             self.assertEqual(403, request('configuration.php?op=webcron_on', {'x': '1'})[0])
+            # Nor does one without its one-use token, since maintenance task 78b.
+            self.assertEqual(409, request('configuration.php?op=webcron_on', {'csrf_token': turn_on['csrf_token']})[0])
             self.assertEqual('', stored())
-            status, body = request('configuration.php?op=webcron_on', {'csrf_token': token})
+            status, body = request('configuration.php?op=webcron_on', turn_on)
             self.assertEqual(200, status, body[:2000])
             first = shown(body)
             self.assertIsNotNone(first, body[:3000])
@@ -634,20 +639,28 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
             self.assertEqual(hashlib.sha256(first.encode()).hexdigest(), stored())
             self.assertEqual([], q('SELECT setting FROM settings WHERE value LIKE ?', ['%' + first + '%']))
             self.assertWebcronOk(self._webcron(first))
+            # The page that made it, read again, answers 409 and makes no other (maintenance task 78b: it made another one, and the address
+            # just copied was dead).
+            status, body = request('configuration.php?op=webcron_on', turn_on)
+            self.assertEqual(409, status, body[:2000])
+            self.assertIsNone(shown(body))
+            self.assertEqual(hashlib.sha256(first.encode()).hexdigest(), stored())
             # Afterwards: when it was made, last used and the last result, never the address.
             status, body = request('configuration.php?op=webcron')
             self.assertNotIn(first, body)
-            self.assertIn('<dt>Web maintenance</dt><dd>On</dd>', body)
-            self.assertRegex(body, r'<dt>Address last used</dt><dd>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC</dd>')
-            self.assertRegex(body, r'<dt>Last maintenance</dt><dd>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC, by the web address: complete</dd>')
+            self.assertEqual('On', state(body))
+            self.assertRegex(body, r'<small>Made [^<]+\. Last used (?:just now|\d+ minutes? ago)\. <span')
+            self.assertRegex(body, r"<p class='rz-snote'>Daily maintenance ran (?:just now|\d+ minutes? ago), by the web address\.</p>")
             # A new address: it asks on a page from the server first (maintenance task 20), and the press changes nothing;
             # the answer makes it, and the old one is the empty 404 at once, the new one works.
-            status, body = request('configuration.php?op=webcron_new', {'csrf_token': csrf(body)})
+            status, body = request('configuration.php?op=webcron_new', pressed(body, 'webcron_new'))
             self.assertEqual(200, status, body[:2000])
-            self.assertIn('Make a new maintenance address?', body)
+            self.assertIn('Make a New Address?', body)
             self.assertIsNone(shown(body))
             self.assertEqual(hashlib.sha256(first.encode()).hexdigest(), stored())
-            status, body = request('configuration.php?op=webcron_new', {'csrf_token': csrf(body), 'confirmed': '1'})
+            answer = pressed(body, 'webcron_new')
+            self.assertEqual('1', answer['confirmed'])
+            status, body = request('configuration.php?op=webcron_new', answer)
             second = shown(body)
             self.assertIsNotNone(second, body[:3000])
             self.assertNotEqual(first, second)
@@ -655,19 +668,28 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
             self.assertWebcronOk(self._webcron(second, 'query'))
             # Off: every address stops.
             status, body = request('configuration.php?op=webcron')
-            status, body = request('configuration.php?op=webcron_off', {'csrf_token': csrf(body)})
+            status, body = request('configuration.php?op=webcron_off', pressed(body, 'webcron_off'))
             self.assertEqual(200, status, body[:2000])
-            self.assertIn('Turn off web maintenance?', body)
+            self.assertIn('Turn Off Web Maintenance?', body)
             self.assertEqual(hashlib.sha256(second.encode()).hexdigest(), stored())
-            status, body = request('configuration.php?op=webcron_off', {'csrf_token': csrf(body), 'confirmed': '1'})
+            status, body = request('configuration.php?op=webcron_off', pressed(body, 'webcron_off'))
+            self.assertEqual(303, status, body[:2000])
+            status, body = request('configuration.php?op=webcron')
             self.assertEqual(200, status, body[:2000])
-            self.assertIn('<dt>Web maintenance</dt><dd>Off</dd>', body)
+            self.assertIn("Web maintenance is off. The address doesn&#039;t work any more.", body)
+            self.assertEqual('Off', state(body))
             self.assertIsNone(shown(body))
             self.assertEqual('', stored())
             for key in [first, second]:
                 self.assertEqual((404, b''), self._webcron(key)[::2])
             logged = [r['message'] for r in q("SELECT message FROM gamelog WHERE category='settings' AND message LIKE '%web maintenance%' ORDER BY logid DESC LIMIT 3")]
             self.assertEqual(['Turned off web maintenance', 'Made a new web maintenance address', 'Turned on web maintenance'], logged)
+
+    def _webcron_fields(self, body, op):
+        """The fields of the one form on Web Maintenance that posts `op`, as a browser sends them (maintenance task 78b: a one-use token among them)."""
+        forms = re.findall(r'<form[^>]* action="configuration\.php\?op=' + op + r'"[^>]*>(.*?)</form>', body, re.S)
+        self.assertEqual(1, len(forms), body[:2000])
+        return dict(re.findall(r"<input type=['\"]hidden['\"] name=['\"]([a-z_]+)['\"] value=['\"]([^'\"]*)['\"]", forms[0]))
 
     def _stored_anywhere(self, needles):
         """Where the needles are stored: every column of every table ('table.column'), the PHP session files and the
@@ -698,15 +720,20 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
             secrets = []
             status, body = request('configuration.php?op=webcron')
             for op in ['webcron_on', 'webcron_new']:
-                status, body = request('configuration.php?op=' + op, {'csrf_token': csrf(body)})
+                if op == 'webcron_new':
+                    # The page that shows an address has no form (maintenance task 78b): the next press is Web Maintenance's.
+                    status, body = request('configuration.php?op=webcron')
+                pressed = self._webcron_fields(body, op)
+                status, body = request('configuration.php?op=' + op, pressed)
                 self.assertEqual(200, status, body[:2000])
                 if op == 'webcron_new':
                     # Maintenance task 20: a new address asks on a page from the server first, and only the answer makes it.
-                    self.assertIn('Make a new maintenance address?', body)
+                    self.assertIn('Make a New Address?', body)
                     self.assertNotIn('rz-webcron-key', body)
-                    status, body = request('configuration.php?op=' + op, {'csrf_token': csrf(body), 'confirmed': '1'})
+                    pressed = self._webcron_fields(body, op)
+                    status, body = request('configuration.php?op=' + op, pressed)
                     self.assertEqual(200, status, body[:2000])
-                match = re.search(r'id="rz-webcron-key" class="rz-webcron-value" value="([A-Za-z0-9_-]{43})"', body)
+                match = re.search(r'id="rz-webcron-key" value="([A-Za-z0-9_-]{43})"', body)
                 self.assertIsNotNone(match, body[:3000])
                 secrets.append(match.group(1))
                 # The page itself shows the address once, and is never cached.
@@ -714,7 +741,7 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
                 self.assertEqual([], self._stored_anywhere(secrets), op)
                 kept = q('SELECT output FROM accounts_output WHERE acctid=?', [player])[0]['output']
                 self.assertIn('A secret was shown here once. It is not kept, so it cannot be shown again.', kept)
-                self.assertIn('Web maintenance', kept)
+                self.assertIn('Web Maintenance', kept)
             # The kept copy, shown again by badnav.php, holds the note and not the address.
             status, body = request('badnav.php')
             self.assertEqual(200, status, body[:2000])
@@ -1696,21 +1723,25 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             before=values('cedrikspotions')
             _,body=request(base); form=self._security_fields(body,save)
             for fields in [{},{**form,'csrf_token':'bad','transcost':'3'}]: self.assertEqual(403,request(save,fields)[0])
-            self.assertEqual(403,request(save)[0]); self.assertEqual(before,values('cedrikspotions'))
+            self.assertEqual(405,request(save)[0]); self.assertEqual(before,values('cedrikspotions'))
             for invalid in [{'namespace':'core'},{'undeclared':'1'},{'transcost[]':'2'},{'transcost':'0'},{'transcost':'11'},{'transcost':'1e1'},{'transmuteturns':'2147483648'},{'survive':'true'},{'atkmod':'nan'},{'minrand':'9','maxrand':'2'},{'charmgain':'-1'}]:
                 _,body=request(base); form=self._security_fields(body,save)
                 self.assertEqual(400,request(save,{**form,**invalid})[0]); self.assertEqual(before,values('cedrikspotions'))
             for module in ['missing','../darkhorse','core']:
-                self.assertIn(request(urls(module)[0])[0],[400,404])
+                self.assertEqual(404,request(urls(module)[0])[0])
             for patch in [{'transcost':'1','transmuteturns':'1','atkmod':'.1','defmod':'2','survive':'0'}, {'transcost':'10','transmuteturns':'20','atkmod':'2','defmod':'.1','survive':'1'}]:
                 _,body=request(base); form={**self._security_fields(body,save),**patch}
-                self.assertEqual(200,request(save,form)[0]); self.assertEqual(409,request(save,form)[0])
+                self.assertEqual(303,request(save,form)[0]); self.assertEqual(409,request(save,form)[0])
                 actual={x['setting']:x['value'] for x in values('cedrikspotions')}
                 for key,value in patch.items(): self.assertEqual(value,actual[key])
-            # A second tab cannot overwrite an intervening editor change.
+            # A second tab cannot overwrite an intervening editor change: since maintenance task 78b it saves what was changed there and nothing
+            # else, and says from what, where the whole save was refused with 409.
             _,body=request(base); stale={**self._security_fields(body,save),'transcost':'3'}
-            self.query('UPDATE module_settings SET value=4 WHERE modulename=? AND setting=?',['cedrikspotions','transcost'])
-            self.assertEqual(409,request(save,stale)[0])
+            for key,value in [('transcost','4'),('transmuteturns','7'),('survive','0')]: self.query('UPDATE module_settings SET value=? WHERE modulename=? AND setting=?',[value,'cedrikspotions',key])
+            before={x['setting']:x['value'] for x in values('cedrikspotions')}
+            self.assertEqual(303,request(save,stale)[0])
+            self.assertEqual({**before,'transcost':'3'},{x['setting']:x['value'] for x in values('cedrikspotions')})
+            self.assertEqual('`@Changed module(`5cedrikspotions`@) setting `^transcost`@ from `#4`@ to `&3`0',self.query('SELECT message FROM gamelog WHERE who=? ORDER BY logid DESC LIMIT 1',[player])[0]['message'])
             # Failure after the first setting and its audit but before the second setting rolls back the entire patch.
             before=values('cedrikspotions')
             audit_before=self.query('SELECT count(*) AS n FROM gamelog WHERE who=?',[player])
@@ -1723,7 +1754,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                 self.assertEqual(player_before,self.query('SELECT gold,gems,bufflist FROM accounts WHERE acctid=?',[player]))
                 self.assertEqual(409,request(save,form)[0])
             finally: self.query('ALTER TABLE module_settings DROP CONSTRAINT fixture_editor_log')
-            _,body=request(base); self.assertEqual(200,request(save,{**self._security_fields(body,save),'transcost':'5','transmuteturns':'5'})[0])
+            _,body=request(base); self.assertEqual(303,request(save,{**self._security_fields(body,save),'transcost':'5','transmuteturns':'5'})[0])
             # Consume the exact configuration written through HTTP, as an ordinary player.
             potion_before=self.query('SELECT gems,race,bufflist FROM accounts WHERE acctid=?',[player])[0]
             try:
@@ -1737,7 +1768,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             finally:
                 self.query('UPDATE accounts SET gems=?,race=?,bufflist=?,superuser=128 WHERE acctid=?',[potion_before['gems'],potion_before['race'],potion_before['bufflist'],player]); call=self._security_client()
             base,save=urls('darkhorse'); text='Tavern " onfocus="alert(1) <script>é</script> \\ O\'Reilly'
-            _,body=request(base); self.assertEqual(200,request(save,{**self._security_fields(body,save),'tavernname':text})[0])
+            _,body=request(base); self.assertEqual(303,request(save,{**self._security_fields(body,save),'tavernname':text})[0])
             _,body=request(base); self.assertNotIn('<script>é</script>',body); self.assertIn('&lt;script&gt;é&lt;/script&gt;',body)
             self.assertEqual(text,{x['setting']:x['value'] for x in values('darkhorse')}['tavernname'])
             # Core uses the same declared namespace and enum contract.
@@ -1768,7 +1799,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         def logs(): return [row['message'] for row in self.query("SELECT message FROM gamelog WHERE who=? AND category='settings' ORDER BY logid",[player])]
         def save(base,action,patch):
             _,body=request(base); fields={**dict(self._user_editor_form(body,action)),**patch}
-            before=logs(); status,result=request(action,fields); self.assertEqual(200 if 'modulesettings' in action else 303,status,result[:1500])
+            before=logs(); status,result=request(action,fields); self.assertEqual(303,status,result[:1500])
             return logs()[len(before):]
         try:
             for base,action,key,choices,stored in [('configuration.php?group=play','configuration.php?op=save&group=play','autofightfull',['1','2'],
@@ -1804,7 +1835,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         try:
             base,save='configuration.php?group=accounts','configuration.php?op=save&group=accounts'
             status,body=request(base); self.assertEqual(200,status,body[:2000])
-            # Maintenance task 11: a line of its group; the reason and a link to the Account mail page in its help, which
+            # Maintenance task 11: a line of its group; the reason and a link to the Account Mail page in its help, which
             # describes the disabled control; the state in words.
             locked=re.search(r"<div class='rz-sfield rz-sset rz-slocked' id='rz-row-requirevalidemail'><div class='rz-sfield-name'><label for='rz-set-requirevalidemail'>"
                              r"Sign-ups confirm their address by mail</label> <span class='rz-smark'>Locked</span><span class='rz-form-help' id='([^']+)'>(.+?)</span></div>"
@@ -1812,7 +1843,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             self.assertIsNotNone(locked,'requirevalidemail is not shown locked')
             self.assertEqual(locked.group(1),locked.group(3))
             self.assertIn('Locked off.',locked.group(2)); self.assertIn('Turn on account mail first',locked.group(2))
-            self.assertIn(' <a href="configuration.php?op=accountmail">Open the Account mail page</a>.',locked.group(2))
+            self.assertIn(' <a href="configuration.php?op=accountmail">Open the Account Mail page</a>.',locked.group(2))
             # Phase 6 task 16 (R2): "Mail" in the host guide, linked online at this version's tag (main for -dev), opening in place.
             guide=host_guide_url()
             self.assertIn(' See <a href="'+guide+'#11-mail">&quot;Mail&quot; in the host guide</a>.',locked.group(2)); self.assertNotIn('docs/HOST-GUIDE.md)',locked.group(2))
@@ -1876,7 +1907,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     status,result=request(save,{**dict(self._user_editor_form(body,save)),'LOGINTIMEOUT':value})
                     self.assertEqual(400,status,result[:1500]); self.assertEqual(before,settings())
                     self.assertEqual([('LOGINTIMEOUT','Use a whole number from 300 to 86400, with no commas.')],re.findall(r"<p class='rz-set-refused' id='rz-set-(\w+)-wrong'>([^<]*)</p>",result))
-                    self.assertIn('Nothing was saved. Look at: <a href="#rz-set-LOGINTIMEOUT">Sign players out after this many idle seconds</a>.',result)
+                    self.assertIn('Nothing was saved. Look at: <a href="#rz-set-LOGINTIMEOUT"><span>Sign players out after this many idle seconds</span>.</a>',result)
                     # Maintenance task 14: the form shows the value sent, so the operator's other edits are kept; the
                     # settings stay as they were (above).
                     self.assertRegex(result,rf'name="LOGINTIMEOUT" [^>]*value="{value}"')
@@ -5054,7 +5085,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                     _,body=request(base); form=self._security_fields(body,save)
                     self.assertEqual(400,request(save,{**form,**invalid})[0])
                 _,body=request(base); form={**self._security_fields(body,save),'carrydk':str(carry),'hptoaward':'5','fftoaward':'5'}
-                self.assertEqual(200,request(save,form)[0]); self.assertEqual(409,request(save,form)[0])
+                self.assertEqual(303,request(save,form)[0]); self.assertEqual(409,request(save,form)[0])
                 self.query('UPDATE accounts SET superuser=0 WHERE acctid=?',[player]); call=self._security_client()
                 enemy={'creaturename':'Synthetic Green Dragon','creatureweapon':'Padded stick','creaturelevel':18,'creatureattack':1,'creaturedefense':1,'creaturehealth':1,'diddamage':0,'type':'dragon'}
                 encoded=php_run('echo serialize(json_decode(stream_get_contents(STDIN),true));',stdin=json.dumps(enemy))
@@ -5152,7 +5183,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
             self.query('UPDATE accounts SET superuser=128 WHERE acctid=?',[player]); call=self._security_client()
             edit='configuration.php?op=modulesettings&module=darkhorse'; save=edit+'&save=1'
             _,body=request(edit); title='Configured Tavern <script>safe</script>'
-            self.assertEqual(200,request(save,dict(self._security_fields(body,save),tavernname=title))[0])
+            self.assertEqual(303,request(save,dict(self._security_fields(body,save),tavernname=title))[0])
             self.query('UPDATE accounts SET superuser=0 WHERE acctid=?',[player]); call=self._security_client()
             _,body=request(url); form=dict(self._security_fields(body,url),mountid='999',findtavern='0',gold='0')
             status,body=request(url,form); self.assertEqual(200,status,body[:2000]); self.assertIn('Configured Tavern',body); self.assertNotIn('<script>safe</script>',body)
@@ -9263,7 +9294,7 @@ function MODULE_dohook($hook,$args) {
                 q,player,request,login,form=(f[k] for k in ['q','player','request','login','form'])
                 post=lambda url,fields,**values:request(url,list({**fields,**values}.items()))
                 cat='Forest%20Specials';url=lambda op,module='crazyaudrey',c=cat:f'modules.php?op={op}&module={module}&cat={c}'
-                mass=f'modules.php?op=mass&cat={cat}';uninstalled='modules.php?op=mass&cat='
+                mass=f'modules.php?op=mass&cat={cat}';uninstalled='modules.php?op=mass&show=uninstalled'
                 row=lambda:(q("SELECT active FROM modules WHERE modulename='crazyaudrey'") or [None])[0]
                 settings=lambda:q("SELECT setting,value FROM module_settings WHERE modulename='crazyaudrey' ORDER BY setting")
                 prefs=lambda:(q("SELECT setting,userid,value FROM module_userprefs WHERE modulename='crazyaudrey' ORDER BY setting,userid"),
@@ -9284,22 +9315,27 @@ function MODULE_dohook($hook,$args) {
                 f['matrix'](65536,[('modules.php',None),(f'modules.php?cat={cat}',None),(url('activate'),None),*[(url(op),{'x':'1'}) for op in ops],(mass,{'x':'1'})])
                 self.assertEqual('0',row()['active']);self.assertEqual(start,(settings(),prefs(),hooks()))
                 login(65536)
-                # Every listed field is escaped; a module that is not bundled offers only Deactivate.
+                # Every listed field is escaped; a module that is not bundled offers only Turn Off, and says so.
                 status,body=request(f'modules.php?cat={fixturecaturl}');self.assertEqual(200,status,body[:2000])
                 for raw in ['<script>','<img src=x','<i>Cat</i>','<u>Admin</u>','<b>Fixture</b>']: self.assertNotIn(raw,body)
+                self.assertIn("Not one of the game's own modules: it can only be turned off.",text(body))
                 self.assertIn('Second Author',text(body));self.assertIn('<script>alert(1)</script>',text(body))
                 self.assertIn('op=deactivate&amp;module=resurrectionmanagerfixture',body)
                 for op in ['activate','uninstall','reinstall']: self.assertNotIn(f'op={op}&amp;module=resurrectionmanagerfixture',body)
                 # The uninstalled list names the stray file as not installable and never runs it. Maintenance task 17: Modules
                 # opens on the installed modules; the uninstalled ones are its "Not installed" filter.
                 status,body=request('modules.php?show=uninstalled');self.assertEqual(200,status);self.assertFalse(signal.exists())
-                self.assertIn(f'{stray}.php',body);self.assertIn('Not a bundled module',text(body));self.assertNotIn(f'value=\'{stray}\'',body)
+                self.assertIn(f'{stray}.php',body);self.assertIn("Not one of the game's own modules, so it can't be installed.",text(body));self.assertNotRegex(body,f'value=[\'"]{stray}[\'"]')
+                self.assertNotIn(f'module={stray}',body)
                 # GET shows only the confirmation, bound to the state; unknown, stray, wrong-state and extra-parameter requests are refused.
                 for bad in [url('activate','nosuchmodule'),url('install',stray),url('activate',stray),url('uninstall','resurrectionmanagerfixture'),url('activate','x.y'),
-                            url('activate',''),'modules.php?op=other&module=crazyaudrey',url('activate')+'&sortby=active',url('activate')+'&module[]=x']:
+                            url('activate',''),'modules.php?op=other&module=crazyaudrey',url('activate')+'&filter=active',url('activate')+'&sortby=other',url('activate')+'&module[]=x']:
                     self.assertEqual(400,request(bad)[0],bad)
+                # An order of the list rides along since maintenance task 78b: it is part of the way back.
+                status,body=request(url('activate')+'&sortby=active&order=1');self.assertEqual(200,status,body[:2000]);self.assertIn(f'href="modules.php?cat={cat}&amp;sortby=active&amp;order=1"',body)
                 self.assertEqual(409,request(url('install'))[0]);self.assertEqual(405,request(mass)[0])
-                fields=form(url('activate'),url('activate'));self.assertEqual(['action_token','csrf_token'],sorted(fields))
+                # The question's form says that it is the answer (maintenance task 78b: one card for all five).
+                fields=form(url('activate'),url('activate'));self.assertEqual(['action_token','confirmed','csrf_token'],sorted(fields));self.assertEqual('1',fields['confirmed'])
                 self.assertEqual('0',row()['active']);self.assertFalse(signal.exists())
                 self.assertEqual(403,post(url('activate'),fields,csrf_token='0'*64)[0])
                 self.assertEqual(409,request(url('activate'),[('csrf_token',fields['csrf_token'])])[0])
@@ -9313,15 +9349,20 @@ function MODULE_dohook($hook,$args) {
                             status,body=request('village.php');self.assertEqual(200,status,body[:2000]);return 'Crazy Audrey is here' in text(body)
                         def cached():
                             return {p.name:p.stat().st_mtime_ns for p in cache.iterdir() if re.match(r'datacache_(hook-|event-|moduleprepare)',p.name)}
-                        def act(op,target,fields,expect=200):
-                            # Each operation drops every cached hook, event and preload row the earlier pages read.
+                        pet="Crazy Audrey's Petting Zoo"
+                        def act(op,target,fields,says,back=f'modules.php?cat={cat}'):
+                            # Each operation drops every cached hook, event and preload row the earlier pages read. It answers with a 303 to its
+                            # list since maintenance task 78b, which says what happened, once, and nothing a module printed.
                             before=cached();self.assertTrue(before)
-                            time.sleep(.01);status,body=request(target,fields if isinstance(fields,list) else list(fields.items()));self.assertEqual(expect,status,body[:3000])
+                            time.sleep(.01);status,body=request(target,fields if isinstance(fields,list) else list(fields.items()));self.assertEqual(303,status,body[:3000])
                             after=cached()
                             for name,mtime in before.items(): self.assertNotEqual(mtime,after.get(name),(op,name))
-                            return body
+                            self.assertEqual(back,f['state']['call'].headers.get('Location'))
+                            for count in [1,0]:
+                                status,body=request(back);self.assertEqual(200,status,body[:2000]);self.assertEqual(count,text(body).count(says),says)
+                                for printed in ['Performing ','Running module','Deleting module','Module installed']: self.assertNotIn(printed,text(body))
                         self.assertFalse(village_shows())
-                        body=act('activate',url('activate'),fields);self.assertIn('Performing activate on crazyaudrey',text(body))
+                        act('activate',url('activate'),fields,f'{pet} is on.')
                         self.assertEqual('1',row()['active']);self.assertTrue(village_shows())
                         self.assertEqual(409,post(url('activate'),fields)[0])
                         # Mass: the list's own buttons only, every box a module the list showed, all checked before any change.
@@ -9341,32 +9382,31 @@ function MODULE_dohook($hook,$args) {
                         # Maintenance task 18: the list's Deactivate asks first, on a page from the server, and changes nothing
                         # until its question is answered; the answer is one use.
                         fields=form(f'modules.php?cat={cat}',mass);status,body=request(mass,[*fields.items(),('deactivate','Deactivate'),('module[]','crazyaudrey')])
-                        self.assertEqual(200,status,body[:3000]);self.assertIn('Deactivate this module?',text(body));self.assertNotIn('Performing deactivate',text(body))
+                        self.assertEqual(200,status,body[:3000]);self.assertIn(f'Turn Off {pet}?',text(body));self.assertNotIn(f'{pet} is off',text(body))
                         self.assertEqual('1',row()['active']);self.assertTrue(village_shows())
                         self.assertEqual(409,request(mass,[*fields.items(),('deactivate','Deactivate'),('module[]','crazyaudrey')])[0])
-                        answer=self._user_editor_form(body,mass);self.assertEqual(['action_token','confirmed','csrf_token','module[]'],sorted(n for n,_ in answer))
-                        body=act('deactivate',mass,[*answer,('deactivate','Deactivate')])
-                        self.assertIn('Performing deactivate on crazyaudrey',text(body));self.assertEqual('0',row()['active']);self.assertFalse(village_shows())
-                        self.assertEqual(409,request(mass,[*answer,('deactivate','Deactivate')])[0])
-                        fields=form(f'modules.php?cat={cat}',mass);act('activate',mass,[*fields.items(),('activate','Activate'),('module[]','crazyaudrey')]);self.assertTrue(village_shows())
+                        answer=self._user_editor_form(body,mass);self.assertEqual([('confirmed','1'),('deactivate','1'),('module[]','crazyaudrey')],sorted((n,v) for n,v in answer if not n.endswith('_token')))
+                        act('deactivate',mass,answer,f"{pet} is off. Its settings and every player's preferences for it are kept.")
+                        self.assertEqual('0',row()['active']);self.assertFalse(village_shows())
+                        self.assertEqual(409,request(mass,answer)[0])
+                        fields=form(f'modules.php?cat={cat}',mass);act('activate',mass,[*fields.items(),('activate','Activate'),('module[]','crazyaudrey')],f'{pet} is on.');self.assertTrue(village_shows())
                         # Reinstall keeps settings and preferences, re-registers the same hooks and leaves the module inactive.
-                        fields=form(f'modules.php?cat={cat}',mass);body=act('reinstall',mass,[*fields.items(),('reinstall','Reinstall'),('module[]','crazyaudrey')])
-                        self.assertIn('Performing reinstall on crazyaudrey',text(body));self.assertEqual('0',row()['active']);self.assertEqual(start,(settings(),prefs(),hooks()))
+                        fields=form(f'modules.php?cat={cat}',mass);act('reinstall',mass,[*fields.items(),('reinstall','Reinstall'),('module[]','crazyaudrey')],f"{pet} is installed again. It's off until you turn it on.")
+                        self.assertEqual('0',row()['active']);self.assertEqual(start,(settings(),prefs(),hooks()))
                         self.assertFalse(village_shows())
-                        fields=form(url('activate'),url('activate'));act('activate',url('activate'),fields);self.assertTrue(village_shows())
+                        fields=form(url('activate'),url('activate'));act('activate',url('activate'),fields,f'{pet} is on.');self.assertTrue(village_shows())
                         # Uninstall: the module's script, then its entry, hooks, settings and preferences together. A failure on the
                         # last delete keeps all of them, deactivates the module and says so; uninstalling again finishes.
                         fields=form(url('uninstall'),url('uninstall'))
                         q('RENAME TABLE module_objprefs TO module_objprefs_fixture');renamed=True
                         status,body=post(url('uninstall'),fields);self.assertEqual(500,status,body[:3000])
                         q('RENAME TABLE module_objprefs_fixture TO module_objprefs');renamed=False
-                        self.assertIn('Running module uninstall script',text(body));self.assertIn('none of them were deleted',text(body));self.assertIn('Uninstall it again to finish',text(body))
-                        self.assertNotIn('Deleting module entry',text(body))
+                        self.assertIn(f'{pet}: the module uninstall script ran, but deleting its entry, hooks, settings, user prefs and object prefs failed, so none of them were deleted. The module is still installed and is now off. Uninstall it again to finish.',text(body))
+                        self.assertNotIn('is uninstalled',text(body))
                         self.assertEqual('0',row()['active']);self.assertEqual(start,(settings(),prefs(),hooks()));self.assertFalse(village_shows())
                         self.assertEqual(409,post(url('uninstall'),fields)[0])
-                        fields=form(url('uninstall'),url('uninstall'));body=act('uninstall',url('uninstall'),fields);t=text(body)
-                        steps=['Running module uninstall script','Deleting module entry','Deleting module hooks','Deleting module settings','Deleting module user prefs','Deleting module object prefs']
-                        self.assertEqual(sorted(t.index(s) for s in steps),[t.index(s) for s in steps])
+                        # What it deletes, step by step, is what the rows below say; 1.1.2's lines about each step are gone (maintenance task 78b).
+                        fields=form(url('uninstall'),url('uninstall'));act('uninstall',url('uninstall'),fields,f'{pet} is uninstalled.')
                         self.assertIsNone(row());self.assertEqual(([],([],[]),([],[])),(settings(),prefs(),hooks()));self.assertFalse(village_shows())
                         self.assertEqual(409,post(url('uninstall'),fields)[0])
                         # Install: only from the uninstalled list's bundled modules; one stray name refuses the whole request.
@@ -9374,7 +9414,7 @@ function MODULE_dohook($hook,$args) {
                         self.assertEqual(400,request(uninstalled,[*fields.items(),('install','Install'),('module[]','crazyaudrey'),('module[]',stray)])[0]);self.assertIsNone(row())
                         self.assertFalse(signal.exists())
                         fields=form(url('install'),url('install'));self.assertEqual(400,post(url('install',stray),fields)[0])
-                        body=act('install',url('install'),fields);self.assertIn('Module installed. It is not yet active.',text(body))
+                        act('install',url('install'),fields,f"{pet} is installed. It's off until you turn it on.")
                         defaults=[{'setting':k,'value':v} for k,v in sorted({'cost':'5','animal':'Kitten','animals':'Kittens','lanimal':'kitten','lanimals':'kittens','sound':'mew',
                             'buffname':'Warm Fuzzies','gamedaysremaining':'-1','defaultanimal':'Kitten','defaultanimals':'Kittens','defaultsound':'mew','defaultbuffname':'Warm Fuzzies',
                             'profit':'5','villagepercent':'20'}.items())]

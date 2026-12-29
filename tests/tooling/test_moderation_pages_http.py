@@ -639,7 +639,7 @@ class ModerationPagesHttpTests(unittest.TestCase):
                 body = self.page(keeper.request(address, fields), 400, 'Moderation')
                 self.assertEqual(before, self.world())
                 self.assertEqual([(n, n in ticked) for n in shown], [(line['id'], line['ticked']) for line in lines(body)], 'the lines the form was made of')
-                self.assertRegex(content(body), r"<p class='rz-form-refused rz-srefused' role='alert'>Nothing was deleted and nobody was banned\. Look at: <a href=\"#reason\">Reason</a>\.</p>")
+                self.assertRegex(content(body), r"<p class='rz-form-refused rz-srefused' role='alert'>Nothing was deleted and nobody was banned\. Look at: <a href=\"#reason\"><span>Reason</span>\.</a></p>")
                 box = re.search(r"<div class='rz-field rz-mreason rz-badfield'>.*?</div>", body, re.S)[0]
                 self.assertIn("aria-invalid='true' aria-describedby='rz-reason-wrong'", box)
                 self.assertIn(f"<p id='rz-reason-wrong' class='rz-set-refused'>{why}</p>", box)

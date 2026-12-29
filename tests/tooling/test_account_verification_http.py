@@ -690,13 +690,13 @@ class AccountVerificationHttpTests(unittest.TestCase):
         self.assertEqual(303, status)
         status, headers, body = self.page(admin, self.admin, 'configuration.php?group=accounts')
         self.assertPage(status, headers, body)
-        # Maintenance task 11: a line of its group, with the reason and a link to the Account mail page in its help.
+        # Maintenance task 11: a line of its group, with the reason and a link to the Account Mail page in its help.
         locked = re.search(r"<div class='rz-sfield rz-sset rz-slocked' id='rz-row-requirevalidemail'><div class='rz-sfield-name'><label for='rz-set-requirevalidemail'>"
                            r"Sign-ups confirm their address by mail</label> <span class='rz-smark'>Locked</span><span class='rz-form-help' id='[^']+'>(.+?)</span></div>"
                            r'''<div class='rz-sfield-set'><select id="rz-set-requirevalidemail" disabled[^>]*><option selected>No</option></select></div></div>''', body)
         self.assertIsNotNone(locked, 'requirevalidemail is not shown locked while account mail is off')
         self.assertIn('Turn on account mail first', locked.group(1))
-        self.assertIn(' <a href="configuration.php?op=accountmail">Open the Account mail page</a>.', locked.group(1))
+        self.assertIn(' <a href="configuration.php?op=accountmail">Open the Account Mail page</a>.', locked.group(1))
         # Phase 6 task 16 (R2): the note links "Mail" in the host guide, online at this version's tag (main for a -dev
         # version, Phase 6 task 34).
         self.assertIn('See <a href="' + host_guide_url() + '#11-mail">', locked.group(1))

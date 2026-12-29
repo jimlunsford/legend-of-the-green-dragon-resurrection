@@ -138,9 +138,9 @@ function resurrection_staff_home_server(int $now): string {
         $rows[] = resurrection_staff_row(['name' => $words([$line['need'][0]]), 'line' => $words($line['need'][1]), 'act' => [translate_inline('Fix'), $href]]);
     }
     $off = [];
-    if (!resurrection_account_mail_switch()) $off[] = resurrection_admin_link(translate_inline('account mail'), 'configuration.php?op=accountmail');
+    if (!resurrection_account_mail_switch()) $off[] = resurrection_admin_link(translate_inline('Account Mail'), 'configuration.php?op=accountmail');
     if (resurrection_staff_home_setting('webcron_enabled') === '1' && strlen(resurrection_staff_home_setting('webcron_secret_hash')) === 64) $works[] = translate_inline('web maintenance is on');
-    else $off[] = resurrection_admin_link(translate_inline('web maintenance'), 'configuration.php?op=webcron');
+    else $off[] = resurrection_admin_link(translate_inline('Web Maintenance'), 'configuration.php?op=webcron');
     $signups = resurrection_staff_home_setting('allowcreation');
     if ($signups !== '0' && $signups !== '') array_unshift($works, translate_inline('sign-ups are open'));
     else $off[] = resurrection_admin_link(translate_inline('sign-ups'), resurrection_game_settings_address('accounts', 'allowcreation'));

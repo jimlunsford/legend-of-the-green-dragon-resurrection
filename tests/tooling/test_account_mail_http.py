@@ -1,5 +1,6 @@
 """Account mail over HTTP (Phase 6 task 13a, S11 part 1; docs/history/phase-6/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md, sections
-2.5, 3.3 and 10): Game Settings' Account mail section and account.php, the page a link in an account mail opens.
+2.5, 3.3 and 10): the staff's Account Mail page (as drawn since maintenance task 78b; test_modules_and_mail_http.py has its every state) and
+account.php, the page a link in an account mail opens.
 
 The server runs on a symlinked copy of the tree with its own configuration file (as test_web_ops_http.py does), on the
 installed test database the shard's install left, with mail going to a capture that accepts it (mail_capture.py):
@@ -172,17 +173,22 @@ class AccountMailHttpTests(unittest.TestCase):
         return client
 
     def section(self, client, notice_from=None):
-        """The Account mail section: (status, headers, body)."""
+        """The Account Mail page: (status, headers, body)."""
         self.allow('configuration.php?op=accountmail')
         return client.request('configuration.php?op=accountmail')
 
     def post(self, client, op, body, headers=None, fields=None):
-        """POST one of the section's forms with the tokens from `body`, the page that showed it."""
-        form = re.search(r'<form class="rz-inline" action="configuration\.php\?op=[a-z_]+" method="POST">(.*?)</form>', body, re.S).group(1)
+        """POST one of the page's forms with the tokens from `body`, the page that showed it. What is done answers with a 303 to the page, which
+        is opened as a browser does: its (status, headers, body); a refusal is its own answer."""
+        form = re.search(r'<form method="POST" action="configuration\.php\?op=accountmail_[a-z_]+">(.*?)</form>', body, re.S).group(1)
         data = {name: re.search(r'name="' + name + r'" value="([a-f0-9]{64})"', form).group(1) for name in ('csrf_token', 'action_token')}
         data.update(fields or {})
         self.allow('configuration.php?op=' + op)
-        return client.request('configuration.php?op=' + op, data, headers)
+        status, answered, page = client.request('configuration.php?op=' + op, data, headers)
+        if status != 303:
+            return status, answered, page
+        self.assertEqual('configuration.php?op=accountmail', answered['Location'])
+        return client.request('configuration.php?op=accountmail', headers=headers)
 
     def assertPage(self, status, headers, body, expected=200):
         """A game page: the status, the enforced policy, no inline script or style, no PHP error, the credits."""
@@ -215,7 +221,7 @@ class AccountMailHttpTests(unittest.TestCase):
         before = len(self.mail.raw())
         status, headers_, page = self.post(client, 'accountmail_test', body, headers)
         self.assertPage(status, headers_, page)
-        self.assertIn('The test mail was handed to the mail transport.', text(page))
+        self.assertIn('A test is on its way to you.', text(page))
         messages = self.mail.raw()
         self.assertEqual(before + 1, len(messages))
         return LINK.search(messages[-1]).group(1), page
@@ -228,14 +234,14 @@ class AccountMailHttpTests(unittest.TestCase):
         self.assertPage(status, headers, body)
         self.assertEqual(['no-store'], headers.get_all('Cache-Control'))
         page = text(body)
-        for line in ['Account mail Off', 'Game address https://game.example.org/ (usable for account mail)', 'Sender address game@example.org (usable)',
-                     'Your address ' + ADDRESS, 'Last test mail none', 'Confirmed test mail none', 'No test mail has been confirmed yet.']:
+        for line in ['Off. Nobody can get back in by email until these four are done.', 'Settings has https://game.example.org/. Done', 'Settings has game@example.org. Done',
+                     'Send yourself a test Open it and press Confirm. To do', 'Turn it on Opens when the first three are done.']:
             self.assertIn(line, page)
-        self.assertNotIn('Turn account mail on', page)
+        self.assertNotIn('>Turn On<', body)
         # The switch is refused until a test mail is confirmed, even posted by hand.
         status, headers, refused = self.post(admin, 'accountmail_on', body)
         self.assertPage(status, headers, refused)
-        self.assertIn('Account mail was not turned on: see the conditions below.', text(refused))
+        self.assertIn("Nothing was changed. Account mail can't be turned on until the first three are done.", text(refused))
         self.assertEqual([{'value': '0'}], self.query("SELECT value FROM settings WHERE setting='account_mail'"))
         # Without the CSRF token nothing is sent.
         _, _, body = self.section(admin)
@@ -253,8 +259,7 @@ class AccountMailHttpTests(unittest.TestCase):
         message = self.mail.messages()[-1]
         self.assertEqual((ADDRESS, (SENDER_NAME, SENDER), 'Test mail from the game', 'auto-generated'), (message['To'], sender(message['From']), message['Subject'], message['Auto-Submitted']))
         self.assertEqual(1, message.get_content().count('https://game.example.org/account.php?op=open&t=' + token))
-        self.assertIn('Last test mail ', text(sent))
-        self.assertIn('handed to the mail transport', text(sent))
+        self.assertRegex(text(sent), r'Send yourself a test Sent (?:just now|a minute ago)\. Open it and press Confirm\. To do')
         # The link, opened in another browser: a 303 to the clean address with no body, then the confirm page.
         reader = Client(self.port)
         status, headers, opened = reader.request('account.php?op=open&t=' + token)
@@ -280,17 +285,17 @@ class AccountMailHttpTests(unittest.TestCase):
         self.assertExpired(reader.request('account.php?op=confirm'), 'used grant')
         # Now the switch is offered and goes on; changing serverurl turns it off in effect; off is always allowed.
         _, _, body = self.section(admin)
-        self.assertIn('Confirmed test mail ', text(body))
-        self.assertIn('by ' + ADMIN, text(body))
-        self.assertIn('Turn account mail on', text(body))
+        self.assertRegex(text(body), r'Send yourself a test Confirmed (?:just now|a minute ago) by ' + ADMIN + r'\. Done')
+        self.assertIn('Off. Everything is ready.', text(body))
+        self.assertIn('>Turn On</button>', body)
         status, headers, on = self.post(admin, 'accountmail_on', body)
         self.assertPage(status, headers, on)
         self.assertIn('Account mail is on.', text(on))
-        self.assertIn('Account mail On', text(on))
+        self.assertIn('On. Players can get back in by email, and confirm the email of their account.', text(on))
         self.setting('serverurl', 'https://other.example.org/')
         _, _, body = self.section(admin)
-        self.assertIn('Switched on, but not in effect (see below)', text(body))
-        self.assertIn('The game address or the sender address changed since the last confirmed test mail.', text(body))
+        self.assertIn('Nothing is being sent. Account mail is turned on, but something it needs is missing.', text(body))
+        self.assertIn('but the address or the sender has changed since. To do', text(body))
         status, headers, off = self.post(admin, 'accountmail_off', body)
         self.assertIn('Account mail is off.', text(off))
         self.assertEqual([{'value': '0'}], self.query("SELECT value FROM settings WHERE setting='account_mail'"))
@@ -333,11 +338,11 @@ class AccountMailHttpTests(unittest.TestCase):
         # With serverurl plain http, nothing is sent at all.
         self.setting('serverurl', 'http://game.example.org/')
         _, _, body = self.section(admin)
-        self.assertIn('not usable: it must be a valid https:// address', text(body))
+        self.assertIn('Settings has http://game.example.org/. Links in mail need https. To do', text(body))
         before = len(self.mail.raw())
         status, headers, page = self.post(admin, 'accountmail_test', body, forged)
         self.assertPage(status, headers, page)
-        self.assertIn('No test mail was sent: the game address must be a valid https:// address', text(page))
+        self.assertIn('Nothing was sent. Give the game its address and mail a real sender first.', text(page))
         self.assertEqual(before, len(self.mail.raw()))
 
     def test_every_unusable_link_gets_the_same_page(self):

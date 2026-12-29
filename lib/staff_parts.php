@@ -9,7 +9,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * stays in sight; since maintenance task 76 a choice in groups, a count at a heading's end, a button that opens in its row and
  * two buttons on the save's bar; since maintenance task 77 a line that opens, a choice of cards, a form's box with its help, quiet
  * links side by side, a list of names and values, and how long ago; since maintenance task 78 a form's line around any control, and
- * a few words beside the save. Each returns markup, which the page prints with rawoutput(). Every text given is plain and already
+ * a few words beside the save; since maintenance task 78b a numbered row, a command in a row's line and boxes to tick. Each returns markup, which the page prints with rawoutput(). Every text given is plain and already
  * translated, and is escaped here; every address of the game's own is offered to the navigation check. The styles are in
  * assets/ui/staff.css, which only a staff page links.
  */
@@ -33,19 +33,23 @@ function resurrection_staff_away(string $label, string $href, string $class = 'b
     return '<a' . ($class === '' ? '' : ' class="' . resurrection_admin_text($class) . '"') . ' href="' . resurrection_admin_text($href) . '" target="_blank" rel="noopener noreferrer">' . resurrection_admin_text($label) . '</a>';
 }
 
-/** A link drawn as a button. $about, what it is for, follows the label for a screen reader where many have the same one. */
-function resurrection_staff_button(string $label, string $href, string $about = ''): string {
+/**
+ * A link drawn as a button. $about, what it is for, follows the label for a screen reader where many have the same one; $danger draws it in
+ * the damage color, for what cannot be undone (the page it leads to asks first).
+ */
+function resurrection_staff_button(string $label, string $href, string $about = '', bool $danger = false): string {
     addnav('', $href);
-    return '<a class="button" href="' . resurrection_admin_text($href) . '"' . ($about === '' ? '' : ' aria-label="' . resurrection_admin_text($label . ': ' . $about) . '"') . '>' . resurrection_admin_text($label) . '</a>';
+    return '<a class="button' . ($danger ? ' rz-button-danger' : '') . '" href="' . resurrection_admin_text($href) . '"' . ($about === '' ? '' : ' aria-label="' . resurrection_admin_text($label . ': ' . $about) . '"') . '>' . resurrection_admin_text($label) . '</a>';
 }
 
 /**
  * A button that posts, a form of its own: $fields are the CSRF and intent fields its write checks. $name is the field the
- * button itself sends, as 1; $danger draws it in the damage color, for what cannot be undone (it still asks on a page first).
+ * button itself sends, as 1; $danger draws it in the damage color, for what cannot be undone (it still asks on a page first); $once is for
+ * a form that is sent once from a page (resurrection_button_once()).
  */
-function resurrection_staff_press(string $label, string $url, string $fields, string $about = '', string $name = '', bool $danger = false): string {
+function resurrection_staff_press(string $label, string $url, string $fields, string $about = '', string $name = '', bool $danger = false, bool $once = false): string {
     addnav('', $url);
-    return '<form method="POST" action="' . resurrection_admin_text($url) . '">' . $fields . '<button type="submit" class="button' . ($danger ? ' rz-button-danger' : '') . '"'
+    return '<form method="POST" action="' . resurrection_admin_text($url) . '">' . $fields . '<button type="submit" class="button' . ($danger ? ' rz-button-danger' : '') . '"' . ($once ? resurrection_button_once() : '')
         . ($name === '' ? '' : ' name="' . resurrection_admin_text($name) . '" value="1"') . ($about === '' ? '' : ' aria-label="' . resurrection_admin_text($label . ': ' . $about) . '"') . '>'
         . resurrection_admin_text($label) . '</button></form>';
 }
@@ -63,18 +67,22 @@ function resurrection_staff_who(string $picture, string $what, string $line, str
     return "<div class='rz-from rz-swho'>" . $picture . '<p><b>' . resurrection_admin_text($what) . '</b><span>' . resurrection_admin_text($line) . '</span></p>' . $links . '</div>';
 }
 
-/** Something to know before anything is changed here: what is so, in bold, and what follows from it. */
-function resurrection_staff_warning(string $so, string $then): string {
-    return "<p class='rz-warnline'><b>" . resurrection_admin_text($so) . '</b> ' . resurrection_admin_text($then) . '</p>';
+/** Something to know before anything is changed here: what is so, in bold, and what follows from it. $good is for what is well as it is. */
+function resurrection_staff_warning(string $so, string $then, bool $good = false): string {
+    return "<p class='rz-warnline" . ($good ? ' rz-warnline-good' : '') . "'><b>" . resurrection_admin_text($so) . '</b> ' . resurrection_admin_text($then) . '</p>';
 }
 
 /**
- * Why nothing was saved, at the top of the page, with a link to each box it is about.
+ * Why nothing was saved, at the top of the page, with a link to each box it is about. The comma or the period after a name is in the
+ * link with it, so that it never stands on a line of its own (maintenance task 78b); only the name looks like the link.
  * @param list<array{0: string, 1: string}> $boxes [the box's label, its id]
  */
 function resurrection_staff_refused(string $why, array $boxes = []): string {
-    $links = array_map(static fn (array $box): string => '<a href="#' . resurrection_admin_text($box[1]) . '">' . resurrection_admin_text($box[0]) . '</a>', $boxes);
-    return "<p class='rz-form-refused rz-srefused' role='alert'>" . resurrection_admin_text($why) . ($links === [] ? '' : ' ' . implode(', ', $links) . '.') . '</p>';
+    $links = [];
+    foreach ($boxes as $place => $box) {
+        $links[] = '<a href="#' . resurrection_admin_text($box[1]) . '"><span>' . resurrection_admin_text($box[0]) . '</span>' . ($place === count($boxes) - 1 ? '.' : ',') . '</a>';
+    }
+    return "<p class='rz-form-refused rz-srefused' role='alert'>" . resurrection_admin_text($why) . ($links === [] ? '' : ' ' . implode(' ', $links)) . '</p>';
 }
 
 /**
@@ -102,19 +110,33 @@ function resurrection_staff_note(string $text): string {
 }
 
 /**
- * A list of rows (resurrection_staff_row()).
+ * A list of rows (resurrection_staff_row()), or of steps, one after the other, whose rows have a 'number' of their own ($numbered).
  * @param list<string> $rows
  */
-function resurrection_staff_rows(array $rows): string {
-    return $rows === [] ? '' : "<ul class='rz-srows'>" . implode('', $rows) . '</ul>';
+function resurrection_staff_rows(array $rows, bool $numbered = false): string {
+    $list = $numbered ? 'ol' : 'ul';
+    return $rows === [] ? '' : "<$list class='rz-srows'>" . implode('', $rows) . "</$list>";
+}
+
+/** The number at the beginning of a step's row, for its 'picture'; $done draws it in the color of what is well. A screen reader has the list's own. */
+function resurrection_staff_number(int $number, bool $done = false): string {
+    return "<span class='rz-stepn" . ($done ? ' rz-stepn-done' : '') . "' aria-hidden='true'>" . $number . '</span>';
+}
+
+/**
+ * A row's line, plain text, or one with something to type in it as it stands, [the line with a %s in its place, what to type].
+ * @param string|array{0: string, 1: string} $line
+ */
+function resurrection_staff_row_line(string|array $line): string {
+    return is_string($line) ? resurrection_admin_text($line) : str_replace('%s', '<code>' . resurrection_admin_text($line[1]) . '</code>', resurrection_admin_text($line[0]));
 }
 
 /**
  * One row of a list:
- * - 'picture': markup before the name, a player's portrait (lib/account_list.php);
+ * - 'picture': markup before the name, a player's portrait (lib/account_list.php), or a step's number (resurrection_staff_number());
  * - 'name': what it is; with 'href' the name is a link, with 'away' to another site, in a tab of its own;
  * - 'in': the row is the way in: its words are the link, whole, and on a phone 'act' is not shown beside "More";
- * - 'line': what there is to say about it, one line or several;
+ * - 'line': what there is to say about it, one line or several, each as resurrection_staff_row_line() takes it (one alone is text);
  * - 'state': its state in words, and whether it is a good one; of a row that is the way in, at the end of its first line, and
  *   of any other when its third value is true;
  * - 'number': a number, quiet when it is 0, with 'said', the same in words for a screen reader;
@@ -124,7 +146,7 @@ function resurrection_staff_rows(array $rows): string {
  *   under the words and as wide as they are (maintenance task 76: "Take It Down", on its reason);
  * - 'more': what else is done, each a link's or a form's markup, under "More", a line that opens with no script;
  * - 'about': whose row it is, for a screen reader, where the name does not say it.
- * @param array{name: string, about?: string, picture?: string, in?: bool, line?: string|list<string>, href?: string, away?: bool, state?: array{0: string, 1: bool, 2?: bool}, number?: int, said?: string, act?: array{0: string, 1: string}|string, opens?: array{0: string, 1: string}, more?: list<string>} $row
+ * @param array{name: string, about?: string, picture?: string, in?: bool, line?: string|list<string|array{0: string, 1: string}>, href?: string, away?: bool, state?: array{0: string, 1: bool, 2?: bool}, number?: int, said?: string, act?: array{0: string, 1: string}|string, opens?: array{0: string, 1: string}, more?: list<string>} $row
  */
 function resurrection_staff_row(array $row): string {
     $name = resurrection_admin_text($row['name']);
@@ -137,7 +159,7 @@ function resurrection_staff_row(array $row): string {
     $state = isset($row['state']) ? "<span class='rz-state" . ($row['state'][1] ? '' : ' rz-state-bad') . "'>" . resurrection_admin_text($row['state'][0]) . '</span>' : '';
     $out = "<li class='rz-srow" . ($in ? ' rz-srow-in' : '') . "'>" . ($row['picture'] ?? '') . ($in ? "<a class='rz-srow-text' href=\"" . resurrection_admin_text((string)$row['href']) . '">' : "<div class='rz-srow-text'>") . '<b>' . $name . '</b>';
     $inline = $in || !empty($row['state'][2]);
-    foreach ((array)($row['line'] ?? []) as $place => $line) $out .= '<small>' . resurrection_admin_text($line) . ($inline && $place === 0 && $state !== '' ? ' ' . $state : '') . '</small>';
+    foreach ((array)($row['line'] ?? []) as $place => $line) $out .= '<small>' . resurrection_staff_row_line($line) . ($inline && $place === 0 && $state !== '' ? ' ' . $state : '') . '</small>';
     $out .= $in ? '</a>' : '</div>' . ($inline ? '' : $state);
     if (isset($row['number'])) $out .= "<b class='rz-count" . ($row['number'] === 0 ? ' rz-count-none' : '') . "'" . (isset($row['said']) ? " aria-hidden='true'" : '') . '>' . number_format($row['number']) . '</b>'
         . (isset($row['said']) ? "<span class='rz-sr'>" . resurrection_admin_text($row['said']) . '</span>' : '');
@@ -346,6 +368,19 @@ function resurrection_staff_kinds(string $legend, string $name, array $cards, st
             . resurrection_admin_text($words) . '</b><small>' . resurrection_admin_text($line) . '</small></span></label>';
     }
     return "<fieldset class='rz-kinds'><legend>" . resurrection_admin_text($legend) . '</legend>' . $out . '</fieldset>';
+}
+
+/**
+ * Boxes to tick, a line each: what it is, and a quiet word or two about it. $legend names them for a screen reader.
+ * @param list<array{0: string, 1: string, 2: string}> $boxes [value, name, word]
+ */
+function resurrection_staff_ticks(string $legend, string $name, array $boxes): string {
+    $out = '';
+    foreach ($boxes as [$value, $words, $said]) {
+        $out .= "<label><input type='checkbox' name='" . resurrection_admin_text($name) . "' value=\"" . resurrection_admin_text($value) . '"><span>' . resurrection_admin_text($words)
+            . ($said === '' ? '' : ' <small>' . resurrection_admin_text($said) . '</small>') . '</span></label>';
+    }
+    return "<fieldset class='rz-sticks'><legend class='rz-sr'>" . resurrection_admin_text($legend) . '</legend>' . $out . '</fieldset>';
 }
 
 /** How long ago something was, in one unit, to stand in a line: "just now", "a minute ago", "3 hours ago", "2 days ago"; '' for a time that is none. */

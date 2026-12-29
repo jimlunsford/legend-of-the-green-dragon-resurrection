@@ -207,6 +207,7 @@ function resurrection_settings_found(string $find, array $layout, array $schema,
  * @param list<array{title: string, ok: bool, reason: string, label: string, href: string, set: string, need: array{0: string, 1: list<string>}, works: list<string>}> $lines
  */
 function resurrection_settings_foot(array $lines): string {
+    global $session;
     require_once __DIR__ . '/update_check.php';
     $needs = count(array_filter($lines, static fn (array $line): bool => !$line['ok']));
     $rows = [];
@@ -218,10 +219,13 @@ function resurrection_settings_foot(array $lines): string {
     [$said, $open] = resurrection_update_status_said();
     $modules = db_query('SELECT formalname,modulename,active,category FROM ' . db_prefix('modules') . ' WHERE infokeys LIKE ? ORDER BY category,formalname', true, ['%|settings|%']);
     $kinds = [];
+    // A module that is turned off is opened only by staff who manage modules (lib/module_settings_page.php): for others its row says so and leads nowhere.
+    $manager = ((int)$session['user']['superuser'] & SU_MANAGE_MODULES) !== 0;
     foreach ($modules as $module) {
         $name = trim((string)full_sanitize((string)$module['formalname']));
-        $kinds[(string)$module['category']][] = resurrection_staff_row(['name' => $name === '' ? (string)$module['modulename'] : $name, 'in' => true, 'href' => 'configuration.php?op=modulesettings&module=' . $module['modulename']]
-            + ((int)$module['active'] === 1 ? [] : ['line' => (string)translate_inline('Turned off')]));
+        $on = (int)$module['active'] === 1;
+        $kinds[(string)$module['category']][] = resurrection_staff_row(['name' => $name === '' ? (string)$module['modulename'] : $name]
+            + ($on || $manager ? ['in' => true, 'href' => 'configuration.php?op=modulesettings&module=' . $module['modulename']] : []) + ($on ? [] : ['line' => (string)translate_inline('Turned off')]));
     }
     $inside = '';
     foreach ($kinds as $kind => $its) $inside .= '<h3 class="rz-skind">' . resurrection_admin_text((string)sprintf_translate('%s Modules', $kind)) . '</h3>' . resurrection_staff_rows($its);
@@ -307,7 +311,7 @@ function resurrection_settings_line(string $key, array $descriptor, string $valu
 function resurrection_settings_locked_line(string $key, string $label): string {
     require_once __DIR__ . '/source_link.php';
     $link = '';
-    if ($key === 'requirevalidemail') $link .= ' ' . resurrection_admin_link('Open the Account mail page', 'configuration.php?op=accountmail') . '.';
+    if ($key === 'requirevalidemail') $link .= ' ' . resurrection_admin_link('Open the Account Mail page', 'configuration.php?op=accountmail') . '.';
     if (($doc = resurrection_editor_locked_doc($key)) !== null) $link .= ' See ' . resurrection_doc_link(...$doc) . '.';
     return resurrection_staff_field(['id' => 'rz-set-' . $key, 'row' => 'rz-row-' . $key, 'class' => 'rz-sset rz-slocked', 'label' => $label, 'help' => resurrection_editor_locked_reason($key), 'link' => $link,
         'marks' => ['Locked'], 'control' => '<select id="rz-set-' . resurrection_admin_text($key) . '" disabled' . resurrection_staff_told('rz-set-' . $key, true, false, false) . '><option selected>' . (resurrection_locked_settings()[$key] === '1' ? 'Yes' : 'No') . '</option></select>']);

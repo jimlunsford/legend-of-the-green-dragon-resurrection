@@ -26,6 +26,9 @@ and grouped under its site, Rebuild Sites reads both schemes, and a same-site re
 named in plain words; the Game log's ages in the words Referring sites uses; and the drinks module's "Drunkenness" in the
 user editor.
 
+Since maintenance task 78b Modules is made of the staff's parts (docs/UI-DESIGN-SPEC.md, "Modules"): what these tests held of it they hold of the
+rows, "Show", the asking card and the line that says what a press did; test_modules_and_mail_http.py has the rest.
+
 The pages at 1440 and 390 wide are checked in a browser locally (the evidence doc); CI runs no browser.
 """
 import hashlib
@@ -51,6 +54,7 @@ import mail_capture  # noqa: E402
 from test_account_mail_http import text  # noqa: E402
 from test_anonymous_sessions_http import Forms  # noqa: E402
 import test_players_admin_http as players  # noqa: E402
+import test_modules_and_mail_http as modules  # noqa: E402
 import test_staff_home_http as home  # noqa: E402
 import test_staff_shell_http as shell  # noqa: E402
 
@@ -60,13 +64,13 @@ MARKER = 'r17-' + hashlib.sha256(os.urandom(16)).hexdigest()[:10]
 # own uninstall step; the drinks, deactivated and activated again) and the one whose editor they open.
 MODULES = ('dag', 'drinks')
 # Every Game and Records page this task made over, by the entry it is under: (entry, account, the links pressed from Staff
-# home). Settings, Web maintenance and Account mail are test_game_settings_http.py's.
+# home). Settings is test_game_settings_http.py's, Web Maintenance and Account Mail test_modules_and_mail_http.py's.
 PAGES = [('Modules', MEGA, ['modules.php']), ('Modules', MEGA, ['modules.php', 'modules.php?cat=Inn']),
          ('Modules', MEGA, ['modules.php', 'modules.php?show=uninstalled']), ('Game Log', MEGA, ['gamelog.php']),
          ('Numbers', MEGA, ['stats.php']), ('Numbers', MEGA, ['stats.php', 'stats.php?op=graph']), ('Referring Sites', MEGA, ['referers.php']),
          ('Untranslated texts', TRANSLATOR, ['untranslated.php']), ('Untranslated texts', TRANSLATOR, ['untranslated.php', 'untranslated.php?op=list'])]
-# Those made of the staff's parts since maintenance task 74, with no table (test_staff_records_http.py).
-PARTS = ('Game Log', 'Numbers', 'Referring Sites')
+# Those made of the staff's parts since maintenance tasks 74 (test_staff_records_http.py) and 78b, with no table.
+PARTS = ('Modules', 'Game Log', 'Numbers', 'Referring Sites')
 LIST = re.compile(r"\A<caption>[^<]+</caption><thead><tr class='trhead'>(?:<th scope='col'>.*?</th>)+</tr></thead>", re.S)
 GAMELOG_DAYS = ('2025-03-01', '2025-03-02', '2025-03-03')
 
@@ -81,7 +85,6 @@ class RecordsAdminHttpTests(unittest.TestCase):
     make_account = home.StaffHomeHttpTests.__dict__['make_account']
     local, follow, form = home.StaffHomeHttpTests.local, home.StaffHomeHttpTests.follow, home.StaffHomeHttpTests.form
     sign_in, server_time, count = home.StaffHomeHttpTests.sign_in, home.StaffHomeHttpTests.server_time, home.StaffHomeHttpTests.count
-    press = players.PlayersAdminHttpTests.press
     submit = players.PlayersAdminHttpTests.submit
 
     @classmethod
@@ -204,6 +207,16 @@ class RecordsAdminHttpTests(unittest.TestCase):
             self.assertEqual(200, status, f'{address}: ' + text(page)[:300])
         return browser, page
 
+    def press(self, browser, page, address):
+        """Presses the page's link to `address`, or, for a list of Modules, chooses it in "Show"."""
+        if address.startswith('modules.php?') and 'op=' not in address and '<select name="list"' in page:
+            self.assertIn(address, [option[0] for option in modules.options(page)])
+            action, fields = self.form(page, lambda target: target == 'modules.php')
+            hops = self.follow(browser, action, {**fields, 'list': address})
+            self.assertEqual([303, 200], [hop[1] for hop in hops])
+            return hops[-1][0], hops[-1][1], hops[-1][3]
+        return players.PlayersAdminHttpTests.press(self, browser, page, address)
+
     def again(self, browser, page, chain):
         """Staff home by the shell's entry on `page`, then each link of `chain`: the last page."""
         path, status, page = self.press(browser, page, 'superuser.php')
@@ -211,11 +224,6 @@ class RecordsAdminHttpTests(unittest.TestCase):
             path, status, page = self.press(browser, page, address)
             self.assertEqual(200, status, address)
         return page
-
-    def chips(self, page):
-        """The filter's chips: [(address, name, chosen)]."""
-        return [(html.unescape(m[1]), html.unescape(m[3]), bool(m[2])) for m in
-                re.finditer(r"<a class='rz-filter-chip' href=\"([^\"]*)\"( aria-current='true')?>([^<]*)</a>", page)]
 
     def get_form(self, browser, page, match, changes=None):
         """Submits the page's one GET form whose action `match` accepts as a browser does, every field in the query:
@@ -225,10 +233,6 @@ class RecordsAdminHttpTests(unittest.TestCase):
         # A GET form's fields replace its action's query, as a browser sends them.
         hops = self.follow(browser, action.split('?')[0] + '?' + urllib.parse.urlencode(list(fields.items())))
         return hops[-1][0], hops[-1][1], hops[-1][3]
-
-    def summary(self, page):
-        found = re.findall(r"<p class='rz-admin-summary'>([^<]*)</p>", page)
-        return [html.unescape(line) for line in found]
 
     # TESTS 8: every Game and Records page ----------------------------------------------------------------------------
 
@@ -259,7 +263,7 @@ class RecordsAdminHttpTests(unittest.TestCase):
                     lists += 1
                 # Untranslated texts' landing page is one text and its translation, a form with no list.
                 self.assertEqual(0 if chain[-1] == 'untranslated.php' or entry in PARTS else 1, min(lists, 1), chain[-1])
-                self.assertEqual(entry in PARTS, "class='rz-shead'" in part or "class='rz-slog'" in part, chain[-1])
+                self.assertEqual(entry in PARTS, "class='rz-shead'" in part or "class='rz-slog'" in part or 'Every module is installed.' in part, chain[-1])
                 for found in tables(page):
                     heads = [label for label, _ in found['heads']]
                     if 'Actions' in heads:
@@ -277,10 +281,9 @@ class RecordsAdminHttpTests(unittest.TestCase):
 
     # TESTS 2: Modules ----------------------------------------------------------------------------------------------
 
-    def test_modules_opens_on_the_installed_modules_counting_one_module_in_the_singular(self):
-        """TESTS 2: Modules opens on every installed module, active and inactive, in one list grouped by category; the
-        filter's first chip, All installed, is chosen and names their number, each category's chip names its own, one as
-        "1 module"; the modules not installed are the last chip. A category with one module says so in the singular."""
+    def test_modules_opens_on_the_installed_modules_under_their_kinds(self):
+        """TESTS 2: Modules opens on every installed module, on and off, under its kind; "Show" has that choice first, with their number, and is on
+        it, each kind with its own, and the modules not installed last. Each choice is the list it says."""
         self.query("INSERT INTO modules (modulename,formalname,description,moduleauthor,active,filename,installdate,installedby,filemoddate,category,infokeys,version,download)"
                    " VALUES ('records17fixture',?,'','Records',0,'records17fixture.php',NOW(),'Records',NOW(),?,'||','1.0','')",
                    [f'Records {MARKER}', f'Records {MARKER}'])
@@ -289,48 +292,47 @@ class RecordsAdminHttpTests(unittest.TestCase):
         installed = self.count('SELECT COUNT(*) AS n FROM modules')
         active = self.count('SELECT COUNT(*) AS n FROM modules WHERE active=1')
         browser, page = self.staff_page(['modules.php'])
-        chips = self.chips(page)
-        self.assertEqual(('modules.php', f'All installed ({installed} modules)', True), chips[0])
-        self.assertIn((f'modules.php?cat={urllib.parse.quote("Records " + MARKER)}', f'Records {MARKER} (1 module)', False), chips)
-        self.assertRegex(chips[-1][1], r'\ANot installed \([0-9]+ modules?\)\Z')
-        self.assertEqual(('modules.php?show=uninstalled', False), (chips[-1][0], chips[-1][2]))
-        found = one_table(self, page)
-        self.assertEqual('Installed modules, by category and name', found['caption'])
-        self.assertEqual(installed, len(found['rows']))
-        self.assertEqual(['Module', 'Category', 'Status', 'Author', 'Installed', 'Actions'], [label for label, _ in found['heads']])
-        self.assertIn(f'{installed} modules installed: {active} active, {installed - active} inactive.', self.summary(page))
-        self.assertEqual({'Active', 'Inactive'}, {cell_text(row['Status']) for row in found['rows']})
-        self.assertIn(f'Records {MARKER}', found['groups'])
-        # The 1.1.2 lists' navigation links are gone: the categories and the modules not installed are the filter.
+        options = modules.options(page)
+        self.assertEqual(('modules.php', f'All {installed}, by kind', True, ''), options[0])
+        self.assertIn((f'modules.php?cat={urllib.parse.quote("Records " + MARKER)}', f'Records {MARKER} (1)', False, 'One Kind'), options)
+        self.assertRegex(options[-1][1], r'\ANot installed \([0-9]+\)\Z')
+        self.assertEqual(('modules.php?show=uninstalled', False), (options[-1][0], options[-1][2]))
+        found = modules.rows(content(page))
+        self.assertEqual(installed, len(found))
+        self.assertEqual({('On', True), ('Off', False)}, {row['state'] for row in found})
+        self.assertEqual(active, sum(row['state'][1] for row in found))
+        kinds = [row['category'] for row in self.query('SELECT DISTINCT category FROM modules ORDER BY category')]
+        self.assertEqual(kinds, [html.unescape(kind) for kind in re.findall(r"<div class='rz-shead'><h2>([^<]*)</h2>", content(page))])
+        self.assertIn(f'Records {MARKER}', kinds)
+        # The 1.1.2 lists' navigation links are gone: the kinds and the modules not installed are the choice.
         self.assertFalse([n for n in shell.page_links(page) if n['address'].startswith('modules.php')])
         path, status, page = self.press(browser, page, f'modules.php?cat={urllib.parse.quote("Records " + MARKER)}')
-        self.assertIn(f'1 module in Records {MARKER}: 0 active, 1 inactive.', self.summary(page))
+        self.assertEqual([f'Records {MARKER} 1.0'], [row['name'] for row in modules.rows(content(page))])
         path, status, page = self.press(browser, page, 'modules.php?show=uninstalled')
         self.assertEqual(200, status)
-        self.assertTrue(one_table(self, page)['caption'].startswith('Modules not installed, by file name'))
-        self.assertIn(('modules.php?show=uninstalled', chips[-1][1], True), self.chips(page))
+        self.assertEqual(('modules.php?show=uninstalled', options[-1][1], True, ''), modules.options(page)[-1])
 
-    def test_deactivate_and_uninstall_ask_first_and_uninstall_says_what_is_lost(self):
-        """TESTS 2: each installed module's actions are named buttons and links in its Actions cell. Deactivate opens a
+    def test_turn_off_and_uninstall_ask_first_and_uninstall_says_what_is_lost(self):
+        """TESTS 2: what can be done with an installed module is named buttons under its row's "More". Turn Off opens a
         question and changes nothing until its button is pressed; Uninstall opens a question that names, with counts,
         what uninstalling deletes (the settings, every player's preferences, its preferences on other things, its hooks)
         and what the module's own uninstall step does (Dag's: the bounty table), says it cannot be undone and offers
-        Deactivate instead; its Cancel goes back to the module's category and nothing was deleted."""
+        turning it off instead; its Cancel goes back to the module's kind and nothing was deleted."""
         self.query('UPDATE modules SET active=1 WHERE modulename IN (?,?)', list(MODULES))
         self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('dag',?,?,'1')", [MARKER[:20], self.accounts[MEGA]])
-        browser, page = self.staff_page(['modules.php'])
-        rows = {re.search(r"<span class='rz-cell-note'>([a-z0-9_]+)</span>", row['Module']).group(1): row for row in one_table(self, page)['rows']}
-        actions = text(rows['drinks']['Actions']).split()
-        self.assertEqual(['Deactivate', 'Reinstall', 'Uninstall', 'Settings'], actions)
-        self.assertRegex(rows['drinks']['Actions'], r"<form method='POST' action=\"modules\.php\?op=reinstall&amp;module=drinks&amp;cat=Inn\">.*<button type='submit'>Reinstall</button>")
-        # Deactivate asks first.
+        browser, page = self.staff_page(['modules.php', 'modules.php?cat=Inn'])
+        rows = {row['more'][-1][1].split('module=')[1].split('&')[0]: row for row in modules.rows(content(page))}
+        self.assertEqual((['Settings'], ['Turn Off', 'Reinstall', 'Uninstall']), ([act[0] for act in rows['drinks']['acts']], [act[0] for act in rows['drinks']['more']]))
+        self.assertIn(['Reinstall', 'modules.php?op=reinstall&module=drinks&cat=Inn', 'form', 'Reinstall: Exotic Drinks'], rows['drinks']['more'])
+        # Turn Off asks first.
         path, status, question = self.press(browser, page, 'modules.php?op=deactivate&module=drinks&cat=Inn')
         self.assertEqual(200, status)
-        self.assertIn('<h2 id=\'rz-module-confirm-title\'>Deactivate this module?</h2>', question)
+        self.assertIn('<h2 id=\'rz-staff-question-title\'>Turn Off Exotic Drinks?</h2>', question)
         self.assertIn('Players stop seeing it at once', text(question))
         self.assertEqual(1, self.count("SELECT active AS n FROM modules WHERE modulename='drinks'"))
         path, status, done = self.submit(browser, question, lambda target: target == 'modules.php?op=deactivate&module=drinks&cat=Inn')
-        self.assertEqual(200, status)
+        self.assertEqual((200, 'modules.php?cat=Inn'), (status, path))
+        self.assertIn("Exotic Drinks is off. Its settings and every player's preferences for it are kept.", text(done))
         self.assertEqual(0, self.count("SELECT active AS n FROM modules WHERE modulename='drinks'"))
         # Uninstall asks first, and says exactly what is lost.
         counts = {name: self.count(sql, ['dag']) for name, sql in (
@@ -340,41 +342,41 @@ class RecordsAdminHttpTests(unittest.TestCase):
             ('objprefs', 'SELECT COUNT(*) AS n FROM module_objprefs WHERE modulename=?'),
             ('hooks', 'SELECT (SELECT COUNT(*) FROM module_hooks WHERE modulename=?) + (SELECT COUNT(*) FROM module_event_hooks WHERE modulename=\'dag\') AS n'))}
         bounties = self.count('SELECT COUNT(*) AS n FROM bounty')
-        page = self.again(browser, done, ['modules.php'])
+        page = self.again(browser, done, ['modules.php', 'modules.php?cat=Inn'])
         path, status, question = self.press(browser, page, 'modules.php?op=uninstall&module=dag&cat=Inn')
         self.assertEqual(200, status)
         words = text(question)
         plural = lambda n, one, many: f'{n:,} {one if n == 1 else many}'  # noqa: E731
-        for line in ('Uninstall this module?', 'Dag Durnick Bounties (dag)', 'Uninstalling deletes, for good:',
+        for line in ('Uninstall Dag Durnick Bounties?', 'Dag Durnick Bounties (dag)', 'Uninstalling deletes, for good:',
                      f"Its settings: {plural(counts['settings'], 'stored value', 'stored values')}.",
                      f"Every player's preferences for it: {plural(counts['prefs'], 'value', 'values')} for {plural(counts['players'], 'account', 'accounts')}.",
                      f"Its preferences on mounts, creatures and other things: {plural(counts['objprefs'], 'value', 'values')}.",
                      f"Its {plural(counts['hooks'], 'hook', 'hooks')} and its entry in this list.",
                      f'Its own uninstall step deletes the bounty table: every bounty, open or closed ({bounties:,} now).',
-                     'This cannot be undone: installing it again starts it with its default settings. To take it out of the game for a while and keep all of this, deactivate it instead.'):
+                     'This cannot be undone: installing it again starts it with its default settings. To take it out of the game for a while and keep all of this, turn it off instead.'):
             self.assertIn(line, words)
         self.assertGreaterEqual(counts['prefs'], 1)
-        self.assertIn('<button type=\'submit\' class=\'button\'>Uninstall Dag Durnick Bounties</button>', question)
+        self.assertIn('<button type=\'submit\' class=\'button rz-button-danger\' data-rz-once>Uninstall</button>', question)
         before = (counts, bounties, self.count("SELECT COUNT(*) AS n FROM modules WHERE modulename='dag'"))
         path, status, back = self.press(browser, question, 'modules.php?cat=Inn')
         self.assertEqual(200, status)
-        self.assertIn(('modules.php?cat=Inn', 'Inn (' + str(self.count("SELECT COUNT(*) AS n FROM modules WHERE category='Inn'")) + ' modules)', True), self.chips(back))
+        self.assertIn(('modules.php?cat=Inn', 'Inn (' + str(self.count("SELECT COUNT(*) AS n FROM modules WHERE category='Inn'")) + ')', True, 'One Kind'), modules.options(back))
         self.assertEqual(before[2], 1)
         self.assertEqual(before[1], self.count('SELECT COUNT(*) AS n FROM bounty'))
         self.assertEqual(counts['settings'], self.count("SELECT COUNT(*) AS n FROM module_settings WHERE modulename='dag'"))
 
-    def test_a_modules_settings_open_its_settings_page_which_links_back_to_modules(self):
-        """TESTS 2: a module's Settings, pressed in its row, opens its settings page (titled Settings, under Settings),
-        which names the module and links back to the module's category on Modules."""
-        browser, page = self.staff_page(['modules.php'])
-        path, status, settings = self.press(browser, page, 'configuration.php?op=modulesettings&module=dag')
+    def test_a_modules_settings_open_its_settings_page_whose_way_out_is_modules(self):
+        """TESTS 2: a module's Settings, pressed in its row, opens its settings page, titled by the module's name, under Modules, whose way out
+        is the list it was opened from."""
+        browser, page = self.staff_page(['modules.php', 'modules.php?cat=Inn'])
+        path, status, settings = self.press(browser, page, 'configuration.php?op=modulesettings&module=dag&cat=Inn')
         self.assertEqual(200, status)
-        self.assertEqual('Settings', shell.title(settings))
-        self.assertIn('Settings of the module Dag Durnick Bounties.', text(settings))
-        self.assertIn('<a class="button" href="modules.php?cat=Inn">Back to Modules</a>', settings)
+        self.assertEqual('Dag Durnick Bounties', shell.title(settings))
+        self.assertEqual(['Modules'], [e[2] for e in shell.staff_nav(settings) if e[5]])
+        self.assertRegex(settings, r'<a class="rz-wayout" href="modules\.php\?cat=Inn')
         path, status, back = self.press(browser, settings, 'modules.php?cat=Inn')
         self.assertEqual((200, 'Modules'), (status, shell.title(back)))
-        self.assertIn(('modules.php?cat=Inn', True), [(href, chosen) for href, _, chosen in self.chips(back)])
+        self.assertIn(('modules.php?cat=Inn', True), [(address, chosen) for address, _, chosen, _ in modules.options(back)])
 
     # TESTS 3: the Game log ------------------------------------------------------------------------------------------
 
@@ -657,64 +659,62 @@ class RecordsAdminHttpTests(unittest.TestCase):
 
     # Maintenance task 18 -------------------------------------------------------------------------------------------
 
-    def bulk(self, browser, page, cat, modules, button):
-        """Ticks `modules`' boxes in a category's list (they belong to the list's form by their form attribute) and presses
-        the button under the list named `button`, as a browser sends them: the final hop's (path, status, body). The
-        boxes and the button are checked to be the page's own, with no browser dialog on the button."""
+    def bulk(self, browser, page, cat, names, button):
+        """Ticks `names`' boxes in the line that opens under a kind's list and presses the button named `button`, as a browser sends them: the final
+        hop's (path, status, body). The boxes and the button are checked to be the page's own, with no browser dialog on the button."""
         mass = f'modules.php?op=mass&cat={urllib.parse.quote(cat)}'
-        for name in modules:
-            self.assertRegex(page, r"<input type='checkbox' form='rz-module-mass' name='module\[\]'[^>]* value='" + re.escape(name) + "'>")
-        self.assertIn(f"<button type='submit' form='rz-module-mass' name='{button.lower()}' class='button' value='{button}'>{button}</button>", page)
+        op = {'Turn Off': 'deactivate', 'Uninstall': 'uninstall'}[button]
+        for name in names:
+            self.assertIn(f"<label><input type='checkbox' name='module[]' value=\"{name}\"><span>", page)
+        self.assertRegex(page, f'<button type="submit" class="button(?: rz-button-danger)?" name="{op}" value="1">{button}</button>')
         action, fields = self.form(page, lambda target: target == mass)
         self.assertEqual(['action_token', 'csrf_token'], sorted(fields))
-        hops = self.follow(browser, action, [*fields.items(), *[('module[]', name) for name in modules], (button.lower(), button)])
+        hops = self.follow(browser, action, [*fields.items(), *[('module[]', name) for name in names], (op, '1')])
         return hops[-1][0], hops[-1][1], hops[-1][3]
 
     def answer(self, question, cat):
-        """The bulk question's form, as a browser sends it when its button is pressed: (action, [(name, value)])."""
+        """The question's form for several modules, as a browser sends it when its button is pressed: (action, [(name, value)])."""
         mass = f'modules.php?op=mass&cat={urllib.parse.quote(cat)}'
         forms = Forms()
         forms.feed(question)
         found = [fields for target, fields in forms.forms if target == mass]
         self.assertEqual(1, len(found), [target for target, _ in forms.forms])
-        button = re.search(r"<form action='" + re.escape(mass.replace('&', '&amp;')) + r"' method='POST'[^>]*>.*?<button type='submit' class='button' name='([a-z]+)' value='([^']*)'>", question, re.S)
-        self.assertIsNotNone(button, 'the question has no button')
-        return mass, [*found[0], (button.group(1), html.unescape(button.group(2)))]
+        return mass, found[0]
 
     def module_rows(self, name):
         """Everything the game holds for one module, as uninstalling it would delete it."""
         return {table: self.query(f'SELECT * FROM {table} WHERE modulename=?', [name]) for table in
                 ('modules', 'module_settings', 'module_userprefs', 'module_objprefs', 'module_hooks', 'module_event_hooks')}
 
-    def test_bulk_deactivate_and_uninstall_ask_first_naming_every_chosen_module(self):
-        """TESTS 1: with two modules ticked in a category's list, Deactivate under the list answers with a question from
+    def test_bulk_turn_off_and_uninstall_ask_first_naming_every_chosen_module(self):
+        """TESTS 1: with two modules ticked in a category's list, Turn Off under the list answers with a question from
         the server (no browser dialog, so it asks with scripts off too) naming both, and nothing changes until its button
-        is pressed; then both are deactivated, and the answer cannot be sent twice. Uninstall under the list asks the same
+        is pressed; then both are off, and the answer cannot be sent twice. Uninstall under the list asks the same
         way and says, for each module, what is lost (its settings, every player's preferences, its preferences on other
         things and its hooks, with counts, and its own uninstall step: Dag's bounty table, the drinks table); an answer
         for other modules than the question named is refused; Cancel goes back to the category with nothing deleted."""
         self.query('UPDATE modules SET active=1 WHERE modulename IN (?,?)', list(MODULES))
         browser, page = self.staff_page(['modules.php', 'modules.php?cat=Inn'])
-        # Deactivate asks first.
-        path, status, question = self.bulk(browser, page, 'Inn', ['dag', 'drinks'], 'Deactivate')
+        # Turn Off asks first.
+        path, status, question = self.bulk(browser, page, 'Inn', ['dag', 'drinks'], 'Turn Off')
         self.assertEqual(200, status)
         self.assertEqual('Modules', shell.title(question))
         words = text(question)
-        self.assertIn("<h2 id='rz-module-confirm-title'>Deactivate these 2 modules?</h2>", question)
-        for line in ('Dag Durnick Bounties (dag)', 'drinks)', 'Players stop seeing them at once: their pages, their events and their links are gone until they are activated again.',
+        self.assertIn("<h2 id='rz-staff-question-title'>Turn Off These 2 Modules?</h2>", question)
+        for line in ('Dag Durnick Bounties (dag)', 'Exotic Drinks (drinks)', 'Players stop seeing them at once: their pages, their events and their links are gone until they are turned on again.',
                      "Their settings and every player's preferences for them are kept."):
             self.assertIn(line, words)
         self.assertNotIn('Performing', words)
         self.assertEqual(2, self.count('SELECT COUNT(*) AS n FROM modules WHERE active=1 AND modulename IN (?,?)', list(MODULES)))
-        self.assertIn("<a class='button' href='modules.php?cat=Inn'>Cancel</a>", question)
+        self.assertIn('<a class=\'button\' href="modules.php?cat=Inn">Cancel</a>', question)
         action, fields = self.answer(question, 'Inn')
         self.assertEqual(['action_token', 'confirmed', 'csrf_token', 'deactivate', 'module[]', 'module[]'], sorted(name for name, _ in fields))
         self.assertEqual(['dag', 'drinks'], sorted(value for name, value in fields if name == 'module[]'))
         hops = self.follow(browser, action, fields)
         self.assertEqual(200, hops[-1][1])
         done = hops[-1][3]
-        self.assertIn('Performing deactivate on dag', text(done))
-        self.assertIn('Performing deactivate on drinks', text(done))
+        self.assertIn("2 modules are off. Their settings and every player's preferences for them are kept.", text(done))
+        self.assertNotIn('Performing', text(done))
         self.assertEqual(0, self.count('SELECT COUNT(*) AS n FROM modules WHERE active=1 AND modulename IN (?,?)', list(MODULES)))
         self.assertEqual(409, browser.request(action, fields)[0])
         # Uninstall asks first, naming what each module loses.
@@ -725,21 +725,21 @@ class RecordsAdminHttpTests(unittest.TestCase):
         path, status, question = self.bulk(browser, page, 'Inn', ['dag', 'drinks'], 'Uninstall')
         self.assertEqual(200, status)
         words = text(question)
-        self.assertIn("<h2 id='rz-module-confirm-title'>Uninstall these 2 modules?</h2>", question)
+        self.assertIn("<h2 id='rz-staff-question-title'>Uninstall These 2 Modules?</h2>", question)
         plural = lambda n, one, many: f'{n:,} {one if n == 1 else many}'  # noqa: E731
         for line in ('Uninstalling deletes, for good, for each of them:', 'Dag Durnick Bounties (dag)',
                      f'Its own uninstall step deletes the bounty table: every bounty, open or closed ({bounties:,} now).',
                      f"Its own uninstall step deletes the drinks table: every drink in the Drink Editor ({drinks:,} now), and every drink's preferences.",
-                     'This cannot be undone: installing them again starts each with its default settings. To take them out of the game for a while and keep all of this, deactivate them instead.'):
+                     'This cannot be undone: installing them again starts each with its default settings. To take them out of the game for a while and keep all of this, turn them off instead.'):
             self.assertIn(line, words)
         for name, (settings, prefs) in counts.items():
             self.assertIn(f"Its settings: {plural(settings, 'stored value', 'stored values')}.", words, name)
-        self.assertEqual(2, len(re.findall(r"<section class=\"rz-module-mass-item\">", question)))
+        self.assertEqual(2, len(re.findall(r'<p class="rz-ask-name"><strong>', question)))
         self.assertNotIn('Performing', words)
         before = {name: self.module_rows(name) for name in MODULES}
         # An answer for other modules than the question named is stale: nothing changes.
         action, fields = self.answer(question, 'Inn')
-        self.assertIn(('uninstall', 'Uninstall'), fields)
+        self.assertIn(('uninstall', '1'), fields)
         forged = [(name, value) for name, value in fields if (name, value) != ('module[]', 'drinks')]
         self.assertEqual(409, browser.request(action, forged)[0])
         self.assertEqual(before, {name: self.module_rows(name) for name in MODULES})
@@ -756,7 +756,7 @@ class RecordsAdminHttpTests(unittest.TestCase):
             browser, page = self.staff_page(['modules.php', f'modules.php?cat={urllib.parse.quote(cat)}'])
             path, status, question = self.bulk(browser, page, cat, [name], 'Uninstall')
             self.assertEqual(200, status)
-            self.assertIn("<h2 id='rz-module-confirm-title'>Uninstall this module?</h2>", question)
+            self.assertIn("<h2 id='rz-staff-question-title'>Uninstall Crazy Audrey&#039;s Petting Zoo?</h2>", question)
             self.assertIn('Its own uninstall step changes nothing else.', text(question))
             self.assertEqual(saved, self.module_rows(name))
             action, fields = self.answer(question, cat)
@@ -771,7 +771,7 @@ class RecordsAdminHttpTests(unittest.TestCase):
             action, fields = self.answer(question, cat)
             hops = self.follow(browser, action, fields)
             self.assertEqual(200, hops[-1][1])
-            self.assertIn(f'Performing uninstall on {name}', text(hops[-1][3]))
+            self.assertIn("Crazy Audrey's Petting Zoo is uninstalled.", text(hops[-1][3]))
             self.assertEqual({table: [] for table in saved}, self.module_rows(name))
         finally:
             for table, rows in saved.items():

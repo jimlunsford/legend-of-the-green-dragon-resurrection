@@ -100,9 +100,11 @@ def refused(body):
     over = re.search(r"<p class='rz-form-refused rz-srefused' role='alert'>(.*?)</p>", content(body), re.S)
     beside = {box: words(why) for box, why in re.findall(r"<p class='rz-set-refused' id='([^']+)-wrong'>(.*?)</p>", content(body), re.S)}
     if over:
-        # Each link of the line leads to a box that says why.
-        assert sorted(beside) == sorted(re.findall(r'<a href="#([^"]+)">', over[1])), (over[1], beside)
-    return (words(re.sub(r'</?a\b[^>]*>', '', over[1])) if over else None, beside)
+        # Each link of the line leads to a box that says why, and has the comma or the period after its name (maintenance task 78b).
+        links = re.findall(r'<a href="#([^"]+)"><span>[^<]+</span>(.)</a>', over[1])
+        assert sorted(beside) == sorted(re.findall(r'<a href="#([^"]+)">', over[1])) == sorted(box for box, _ in links), (over[1], beside)
+        assert [after for _, after in links] == [','] * (len(links) - 1) + ['.'] * (len(links) > 0), over[1]
+    return (words(re.sub(r'</?(?:a|span)\b[^>]*>', '', over[1])) if over else None, beside)
 
 
 def box(body):

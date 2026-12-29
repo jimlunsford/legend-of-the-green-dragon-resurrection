@@ -497,10 +497,10 @@ class StaffHomeHttpTests(unittest.TestCase):
                 else:
                     self.assertRegex(board['lines'][0], words)
         self.assertEqual(web, 'web maintenance is on' in board['lines'][0])
-        self.assertEqual(not web, ('web maintenance', 'configuration.php?op=webcron') in self.content_links(home))
+        self.assertEqual(not web, ('Web Maintenance', 'configuration.php?op=webcron') in self.content_links(home))
         # Account mail: off, as the shard's install leaves it, by choice.
-        self.assertIn(('account mail', 'configuration.php?op=accountmail'), self.content_links(home))
-        self.assertTrue(board['lines'][1].startswith('Off by choice: account mail'), board['lines'])
+        self.assertIn(('Account Mail', 'configuration.php?op=accountmail'), self.content_links(home))
+        self.assertTrue(board['lines'][1].startswith('Off by choice: Account Mail'), board['lines'])
 
         # The update check: off, then on with no check yet, a newer release found, and this version up to date.
         self.setting('update_check', '0')
@@ -626,8 +626,8 @@ class StaffHomeHttpTests(unittest.TestCase):
         browser, village, home = self.staff_home(ALL)
         waiting = self.count('SELECT COUNT(*) AS n FROM petitions WHERE status=0')
         expected = {
-            'configuration.php?op=webcron': ('Web maintenance', None),
-            'configuration.php?op=accountmail': ('Account mail', None),
+            'configuration.php?op=webcron': ('Web Maintenance', None),
+            'configuration.php?op=accountmail': ('Account Mail', None),
             'configuration.php?group=server&set=update_check#rz-row-update_check': ('Settings', "id='rz-row-update_check'"),
             'configuration.php?group=accounts&set=allowcreation#rz-row-allowcreation': ('Settings', "id='rz-row-allowcreation'"),
             'user.php': ('Accounts', None),

@@ -94,8 +94,8 @@ ENTRIES = [
     ('badwords', 'World', 'Nasty words', 'badword.php', 'SU_EDIT_COMMENTS'),
     ('settings', 'Game', 'Settings', 'configuration.php', 'SU_EDIT_CONFIG'),
     ('modules', 'Game', 'Modules', 'modules.php', 'SU_MANAGE_MODULES'),
-    ('webcron', 'Game', 'Web maintenance', 'configuration.php?op=webcron', 'SU_EDIT_CONFIG'),
-    ('accountmail', 'Game', 'Account mail', 'configuration.php?op=accountmail', 'SU_EDIT_CONFIG'),
+    ('webcron', 'Game', 'Web Maintenance', 'configuration.php?op=webcron', 'SU_EDIT_CONFIG'),
+    ('accountmail', 'Game', 'Account Mail', 'configuration.php?op=accountmail', 'SU_EDIT_CONFIG'),
     ('untranslated', 'Game', 'Untranslated texts', 'untranslated.php', 'SU_IS_TRANSLATOR'),
     ('gamelog', 'Records', 'Game Log', 'gamelog.php', 'SU_EDIT_CONFIG'),
     ('stats', 'Records', 'Numbers', 'stats.php', 'SU_EDIT_CONFIG'),
@@ -129,8 +129,8 @@ FOLDED = {('superuser.php', 'Return to the Grotto'): 'home', ('village.php', 'Re
 # Each must be there; the page's other links are compared with the record's as before.
 ADMITTED = re.compile(r'[?&]module=(?:haberdasher|cities|gallery|criersboard|lodgebook)(?:&|\Z)')
 # Links whose number and labels follow the database's rows (other tests' rows too): the gamelog's pages and categories,
-# the creature levels' counts, the module categories' counts, the petition list's pages, Dag's bounty lists.
-DATA = re.compile(r'\A(?:gamelog\.php\?(?:cat|start)=|creatures\.php\?level=|modules\.php(?:\?cat=|\Z)|viewpetition\.php\?page=|'
+# the creature levels' counts, the petition list's pages, Dag's bounty lists.
+DATA = re.compile(r'\A(?:gamelog\.php\?(?:cat|start)=|creatures\.php\?level=|viewpetition\.php\?page=|'
                   r'runmodule\.php\?module=dag&manage=true&op=viewbounties)')
 # Pages the record reached at an address no link offers any more, reached at the address that shows them now (the old address
 # still opens the same page): the Game Log's first page (maintenance task 17); Numbers' totals and who brings players, both on
@@ -185,6 +185,8 @@ MODERATION_LINKS = {link: ('entry', link) for link in ('moderate.php', 'bios.php
 # what it says; a span of the bans' choice, by its value and its name there; the way out beside the title; or the page itself.
 CASE_PAGES = re.compile(r'\A(?:viewpetition|donators)\.php(?:\Z|\?)|\Auser\.php\?op=(?:setupban|removeban)')
 BANNED = 'user.php?op=setupban&userid={player}'
+# The one module's settings page the record has.
+FIVE_SIXES = 'configuration.php?op=modulesettings&module=game_fivesix'
 FROM_PETITION = f'donators.php?op=add1&name={PLAYER}&ret=' + urllib.parse.quote('/' + PETITION, safe='')
 CASE_LINKS = {
     'viewpetition.php': {'viewpetition.php': ('entry', 'viewpetition.php')},
@@ -209,6 +211,16 @@ CASE_LINKS = {
     'user.php?op=setupban': {'user.php?op=setupban': ('itself',), 'user.php?op=removeban': ('way',)},
     # From an account the way out is that account; the list, whose title has "Add a Ban" beside it, is the menu's.
     BANNED: {'user.php?op=setupban': ('entry', 'user.php?op=removeban'), 'user.php?op=removeban': ('entry', 'user.php?op=removeban')},
+}
+# The links that left This page on Modules, Web Maintenance, Account Mail and a module's settings (maintenance task 78b; none of them has any
+# left), each with what does its work now: a list of the choice "Show" on Modules, and its name there (how many it has is after it); an
+# entry of the staff's menu; or, for a module's settings, its row on Settings, and the way in to it on Modules' own list. On a module's own
+# page the way out leads to that list.
+MODULE_PAGES = re.compile(r'\A(?:modules\.php(?:\Z|\?)|configuration\.php\?)')
+MODULE_LINKS = {
+    'modules.php': ('list', 'modules.php?show=uninstalled', 'Not installed'),
+    **{'modules.php?cat=' + kind.replace(' ', '%20'): ('list', 'modules.php?cat=' + kind.replace(' ', '%20'), kind) for kind in ('Darkhorse Game', 'Forest', 'Forest Specials', 'Inn', 'Races', 'Specialties')},
+    **{address: ('entry', address) for address in ('configuration.php', 'configuration.php?op=webcron', 'configuration.php?op=accountmail')},
 }
 CASE_LINKS[PETITION + '&viewpageinfo=1'] = CASE_LINKS[PETITION]
 CASE_LINKS['user.php?op=removeban&duration=1+week'] = CASE_LINKS['user.php?op=removeban']
@@ -505,7 +517,8 @@ class StaffShellHttpTests(unittest.TestCase):
         if script == 'moderate.php':
             return 'Moderation Record' if op == 'audit' else 'Moderation'
         if script == 'configuration.php':
-            return 'Web maintenance' if op.startswith('webcron') else 'Account mail' if op.startswith('accountmail') else 'Settings'
+            # A module's settings belong to Modules since maintenance task 78b, for staff who may open it, as this file's administrator may.
+            return 'Web Maintenance' if op.startswith('webcron') else 'Account Mail' if op.startswith('accountmail') else 'Modules' if op == 'modulesettings' else 'Settings'
         label = next(label for _, _, label, link, _ in ENTRIES if link == script)
         return label.format(waiting=self.waiting())
 
@@ -612,6 +625,13 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertEqual(step, normal(hops[-1][0], self.ids))
                 body = hops[-1][3]
                 continue
+            if step.startswith('modules.php?cat='):
+                # A kind of module, since maintenance task 78b chosen under "Show", the same way.
+                hops = self.follow(browser, 'modules.php', {**self.form(body, 'modules.php'), 'list': step})
+                self.assertEqual([303, 200], [hop[1] for hop in hops], step)
+                self.assertEqual(step, normal(hops[-1][0], self.ids))
+                body = hops[-1][3]
+                continue
             _, status, body = self.press(browser, body, step)
             self.assertEqual(200, status, step)
         return path, body
@@ -646,13 +666,20 @@ class StaffShellHttpTests(unittest.TestCase):
         name = self.query('SELECT name FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['name']
         return {**WAYS, ACCOUNT: (PETITION, f'Petition {self.petition}'), record % '': (ACCOUNT, name), record % '&start=0': (ACCOUNT, name),
                 PETITION: ('viewpetition.php', 'Petitions'), PETITION + '&viewpageinfo=1': ('viewpetition.php', 'Petitions'), FROM_PETITION: (PETITION, f'Petition {self.petition}'),
-                'user.php?op=setupban': ('user.php?op=removeban', 'Bans'), BANNED: ('user.php?op=edit&userid={player}', 'Their Account')}
+                'user.php?op=setupban': ('user.php?op=removeban', 'Bans'), BANNED: ('user.php?op=edit&userid={player}', 'Their Account'),
+                # A module's settings lead to Modules (maintenance task 78b).
+                FIVE_SIXES: ('modules.php', 'Modules')}
+
+    def settings_rows(self, body):
+        """[(address, name), ...] of the ways in to the modules' settings on Settings."""
+        inside = body[body.index("<summary><b>The Modules&#039; Settings</b>"):]
+        return [(normal(href, self.ids), text(name).strip()) for href, name in re.findall(r"<a class='rz-srow-text' href=\"([^\"]*)\"><b>([^<]*)</b>", inside)]
 
     def titles(self):
         record = 'user.php?op=debuglog&userid={player}%s&returnpetition={petition}'
         name = self.query('SELECT name FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['name']
         return {ACCOUNT: name, record % '': name + "'s Record", record % '&start=0': name + "'s Record", PETITION: name + ' Asks', PETITION + '&viewpageinfo=1': name + ' Asks',
-                'user.php?op=setupban': 'Add a Ban', BANNED: 'Ban ' + name}
+                'user.php?op=setupban': 'Add a Ban', BANNED: 'Ban ' + name, FIVE_SIXES: 'Five Sixes Dice Game'}
 
     def way_out(self, body):
         return [(normal(href, self.ids), html.unescape(label)) for href, label in WAYOUT.findall(body)]
@@ -854,10 +881,11 @@ class StaffShellHttpTests(unittest.TestCase):
         maintenance task 16; the
         records' pages have what does each one's work since task 74, REPLACED, Accounts' pages since task 75, ACCOUNT_LINKS, and
         moderation's and Bios since task 76, MODERATION_LINKS, the petitions', the bans' and Contributor Points since task 77, CASE_LINKS, and
-        Settings since task 78: its two other pages are entries, and each module's settings a row in "The Modules' Settings"),
+        Settings since task 78: its two other pages are entries, and each module's settings a row in "The Modules' Settings"; Modules, Web
+        Maintenance, Account Mail and a module's settings since task 78b, MODULE_LINKS),
         Return to the Grotto and Return to the Mundane as Staff home and Back to the game, the Grotto's as the shell's
         entries. Each keeps its hotkey wherever the page's links are those of the record (the same rows behind them, less
-        the links moved into its filter, and but for a key a module admitted since has taken); Return to the Grotto's G goes to Staff home where no entry uses it."""
+        the links moved into its filter); Return to the Grotto's G goes to Staff home where no entry uses it."""
         for login, role in ((ADMIN, 'admin'), (MODERATOR, 'moderator')):
             browser, village, home = self.staff_home(login)
             pages = self.fixture(role)
@@ -870,28 +898,29 @@ class StaffShellHttpTests(unittest.TestCase):
                 # Grotto's key in capitals where its new name lacks the letter.
                 entries = {entry[3]: entry[4].lower() for entry in staff_nav(body, self.ids)}
                 own = page_links(body, self.ids)
-                # The modules admitted after the record: their settings links are on every Settings page, last, and then left
-                # out.
-                if address.startswith('configuration.php?'):
+                # The modules admitted after the record: their settings are rows on Settings, and since maintenance task 78b no other page
+                # has a list of them.
+                if address == 'configuration.php':
+                    settings_rows = self.settings_rows(body)
                     self.assertEqual(['configuration.php?op=modulesettings&module=lodgebook', 'configuration.php?op=modulesettings&module=haberdasher', 'configuration.php?op=modulesettings&module=cities',
                                       'configuration.php?op=modulesettings&module=criersboard', 'configuration.php?op=modulesettings&module=gallery'],
-                                     [n['address'] for n in own if ADMITTED.search(n['address'])], address)
-                    self.assertTrue(ADMITTED.search(own[-1]['address']), address)
-                # A key one of those links has took it from the record's link that had it, which stands after it in the list and
-                # has none now (maintenance task 87: The Lodge's Book has H, before Race - Human).
-                taken = {n['key'].lower() for n in own if ADMITTED.search(n['address'])} - {''}
-                own = [n for n in own if not ADMITTED.search(n['address'])]
+                                     [link for link, _ in settings_rows if ADMITTED.search(link)], address)
+                # Modules has the way in to every module's settings, the admitted ones' too.
+                if address == 'modules.php':
+                    # A row there has its version after its name.
+                    module_rows = [(normal(href, self.ids), text(name).strip().rpartition(' ')[0]) for href, name in re.findall(r"<a class='rz-srow-text' href=\"([^\"]*)\"><b>([^<]*)</b>", body)]
                 # Links moved into the page's filter (below) are compared as its chips, not as This page's.
                 accounts = ACCOUNT_PAGES.match(address) is not None
                 moderation = MODERATION_PAGES.match(address) is not None
                 cases = CASE_PAGES.match(address) is not None
                 settings = address == 'configuration.php'
-                mine = [] if accounts or moderation or cases or settings else [[n[0], '' if n[1].lower() in taken else n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
+                modules = MODULE_PAGES.match(address) is not None
+                mine = [] if accounts or moderation or cases or settings or modules else [[n[0], n[1].lower(), RENAMED.get((n[0], n[2]), n[2])] for n in page['navs']
                         if (n[0], n[2]) not in FOLDED and n[0] not in REPLACED and not DK_FILTERED.match(n[2]) and address != 'superuser.php']
                 same = [[n['address'], n['key'].lower(), n['label']] for n in own] == mine
-                # A page of Accounts, of moderation's, Bios, the petitions', the bans' or Contributor Points has no link of its own to compare a key of.
-                having += not accounts and not moderation and not cases and not settings
-                compared += same and not accounts and not moderation and not cases and not settings
+                # A page of Accounts, of moderation's, Bios, the petitions', the bans', Contributor Points or the modules' has no link of its own to compare a key of.
+                having += not accounts and not moderation and not cases and not settings and not modules
+                compared += same and not accounts and not moderation and not cases and not settings and not modules
                 with self.subTest(role=role, page=address):
                     for link, key, label in page['navs']:
                         if address == 'superuser.php' or (link, label) in FOLDED:
@@ -929,11 +958,25 @@ class StaffShellHttpTests(unittest.TestCase):
                         if settings:
                             self.assertEqual([], page_links(body, self.ids), address)
                             if 'op=modulesettings' in link:
-                                inside = body[body.index("<summary><b>The Modules&#039; Settings</b>"):]
                                 # A module that is off says so under its name, where the link's color did.
-                                self.assertIn((link, label), [(normal(href, self.ids), text(name).strip()) for href, name in re.findall(r"<a class='rz-srow-text' href=\"([^\"]*)\"><b>([^<]*)</b>", inside)])
+                                self.assertIn((link, label), settings_rows)
                             else:
                                 self.assertIn(link, entries, label)
+                            continue
+                        if modules:
+                            self.assertEqual([], own, address)
+                            if 'op=modulesettings' in link:
+                                # Both lists of them are one press away: Settings and Modules are entries of every one of these pages.
+                                self.assertLess({'configuration.php', 'modules.php'}, set(entries), label)
+                                self.assertIn((link, label), settings_rows, label)
+                                self.assertIn((link, label), module_rows, label)
+                                continue
+                            does, *what = MODULE_LINKS[link]
+                            if does == 'list':
+                                choice = re.search(r'<select name="list" id="rz-find-list">(.*?)</select>', body, re.S)[1]
+                                self.assertIn(tuple(what), [(html.unescape(value), re.sub(r' \([0-9]+\)\Z', '', html.unescape(words))) for value, words in re.findall(r'<option value="([^"]*)"(?: selected)?>([^<]*)</option>', choice)], label)
+                            else:
+                                self.assertIn(what[0], entries, label)
                             continue
                         if cases:
                             self.assertEqual([], own, address)
@@ -979,7 +1022,7 @@ class StaffShellHttpTests(unittest.TestCase):
                         found = [n for n in own if n['address'] == link and n['label'] == label] or [n for n in own if n['address'] == link]
                         self.assertTrue(found, f'{label} ({link}) is not in This page')
                         if same:
-                            self.assertEqual('' if key.lower() in taken else key.lower(), found[0]['key'].lower(), label)
+                            self.assertEqual(key.lower(), found[0]['key'].lower(), label)
             # The record's pages hold the same rows nearly everywhere: on most of those with links of their own every hotkey was
             # compared.
             self.assertGreater(having, 1, role)

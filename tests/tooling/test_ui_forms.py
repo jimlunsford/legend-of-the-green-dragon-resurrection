@@ -52,7 +52,7 @@ UNLABELLED_TYPES = {'hidden', 'submit', 'button', 'reset', 'image'}
 S5_LABELLED = ['list.php', 'modules/cedrikspotions.php', 'modules/dag/run.php', 'modules/dag/table.php',
                'modules/dag/misc_functions.php', 'modules/haberdasher.php']
 # Since maintenance task 50 sign-up's Female and Male are in the template's signuppick part.
-S5_CHOICES = ['templates/resurrection.htm', 'src/Ui/SafeFrame.php', 'modules/cedrikspotions.php', 'modules/dag/misc_functions.php', 'companions.php', 'modules.php']
+S5_CHOICES = ['templates/resurrection.htm', 'src/Ui/SafeFrame.php', 'modules/cedrikspotions.php', 'modules/dag/misc_functions.php', 'companions.php', 'lib/staff_parts.php']
 # The small links that are 44px tap targets: the envelope that writes to a player (maintenance task 57: in the row of every list
 # of players, and a button on a player's page; until then an icon with the class rz-tap on both), and the module list's links:
 # the one to the modules' source, and each "Download" on a module's row, with the class rz-tap (maintenance task 72; until then

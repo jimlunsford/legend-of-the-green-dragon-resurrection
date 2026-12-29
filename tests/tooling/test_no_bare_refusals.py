@@ -46,10 +46,10 @@ EXCEPTIONS = {
     'scripts/install.php': (1, GROUP_TWO + ': a command, 404 to the web'),
     'scripts/upgrade.php': (1, GROUP_TWO + ': a command, 404 to the web'),
     'local/update-check-off.php': (1, GROUP_TWO + ': local play\'s command (maintenance task 18), 404 to the web'),
-    # Group three.
+    # Group three. Until maintenance task 78b Modules (modules.php, lib/module_manager.php) and a module's settings (configuration.php) were
+    # among them.
     'badword.php': (1, GROUP_THREE),
     'companions.php': (2, GROUP_THREE),
-    'configuration.php': (2, GROUP_THREE),
     'creatures.php': (2, GROUP_THREE),
     'gamelog.php': (1, GROUP_THREE),
     # Five until maintenance task 76, which framed the bios' one: what is left is resurrection_admin_failure() for a caller that names no
@@ -57,11 +57,9 @@ EXCEPTIONS = {
     'lib/admin_authority.php': (4, GROUP_THREE),
     'lib/admin_tools.php': (5, GROUP_THREE),
     'lib/content_editor.php': (5, GROUP_THREE),
-    'lib/module_manager.php': (3, GROUP_THREE),
     'lib/su_access.php': (2, GROUP_THREE + ': check_su_access(), the staff gate'),
     # The list of a ban's accounts as XML, which is no page: the page itself is framed since maintenance task 77.
     'lib/user/user_removeban.php': (1, GROUP_THREE + ': its XML address'),
-    'modules.php': (2, GROUP_THREE),
     'mounts.php': (2, GROUP_THREE),
     'referers.php': (1, GROUP_THREE),
     'translatortool.php': (2, GROUP_THREE),

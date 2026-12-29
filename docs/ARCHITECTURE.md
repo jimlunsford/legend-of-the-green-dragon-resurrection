@@ -95,7 +95,8 @@ files. `lib/modules.php` runs them: `modulehook()` calls every active module hoo
 `module_addeventhook()` register hooks and events at install, and `get_module_setting()`, `set_module_setting()`,
 `get_module_pref()` and `set_module_pref()` keep a module's settings and each player's preferences. A module's own
 pages run through `runmodule.php`. Staff install, activate, deactivate and uninstall modules on the Modules page
-(`modules.php`, `lib/module_manager.php`). The rules for module authors are in
+(`modules.php`, over `lib/module_pages.php` and `lib/module_manager.php`), and set what one declares on its own page
+(`lib/module_settings_page.php`). The rules for module authors are in
 [MODULE-AUTHOR-GUIDE.md](MODULE-AUTHOR-GUIDE.md); which modules ship is in [MODULE-POLICY.md](MODULE-POLICY.md).
 
 ## Settings and Game Settings
@@ -145,7 +146,7 @@ Once a game day, `resurrection_maintenance_run()` (`lib/maintenance.php`) runs t
 `lib/newday/newday_runonce.php` (expired characters, old comments, news and logs, used tokens, expired bans), then the
 update check (`resurrection_update_check_maintenance()`, `lib/update_check.php`), which asks GitHub for the latest
 release at most once a day and tells staff when a newer one exists. A scheduler starts it with `cron.php`; a host
-without one calls `webcron.php` with its secret (`lib/webcron.php`). A player's own new day is `newday.php`.
+without one calls `webcron.php` with its secret (`lib/webcron.php`; the staff's page, which makes the address, is `lib/webcron_page.php`). A player's own new day is `newday.php`.
 
 ## Security
 

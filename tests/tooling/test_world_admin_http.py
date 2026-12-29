@@ -603,7 +603,7 @@ class WorldAdminHttpTests(unittest.TestCase):
                                          extra=[(f'comment[{cid}]', '1'), ('delnban', '1')])
         self.assertEqual(400, status)
         self.assertIn(QUICK_BAN_REFUSED, text(page))
-        self.assertIn('<a href="#reason">Reason</a>', page)
+        self.assertIn('Look at: <a href="#reason"><span>Reason</span>.</a>', page)
         self.assertRegex(page, rf"<input type='checkbox' name='comment\[{cid}\]'[^>]* checked>")
         self.assertEqual(1, self.count('SELECT COUNT(*) AS n FROM commentary WHERE commentid=?', [cid]))
         self.assertEqual(bans, self.count('SELECT COUNT(*) AS n FROM bans'))

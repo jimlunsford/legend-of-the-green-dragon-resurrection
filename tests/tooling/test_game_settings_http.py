@@ -351,7 +351,8 @@ class GameSettingsHttpTests(unittest.TestCase):
             hops.append((path, status, headers, body))
             if status not in (301, 302, 303, 307, 308):
                 browser.at = body
-                self.assertNotRegex(body, ERROR, path)
+                # Seth's own settings have a note that begins with the word (their page shows it since maintenance task 78b).
+                self.assertNotRegex(body.replace('Warning: If a player', ''), ERROR, path)
                 return hops
             self.assertLess(len(hops), 10, [hop[:2] for hop in hops])
             path, data = self.local(path, headers['Location']), None
@@ -446,7 +447,9 @@ class GameSettingsHttpTests(unittest.TestCase):
         wrong = {key: line['wrong'] for key, line in lines.items() if line['wrong'] is not None}
         [top] = TOP.findall(body)
         self.assertTrue(top.startswith('Nothing was saved. Look at: '), top)
-        self.assertEqual([(f'#rz-set-{key}', self.labels[key]) for key in wrong], [(html.unescape(href), html.unescape(label)) for href, label in re.findall(r'<a href="([^"]+)">([^<]*)</a>', top)])
+        # The comma or the period after a name is in its link, so that it stays with it (maintenance task 78b).
+        self.assertEqual([(f'#rz-set-{key}', self.labels[key], '.' if key == list(wrong)[-1] else ',') for key in wrong],
+                         [(html.unescape(href), html.unescape(label), after) for href, label, after in re.findall(r'<a href="([^"]+)"><span>([^<]*)</span>(.)</a>', top)])
         for key, line in lines.items():
             told = re.search(r"aria-describedby='([^']*)'", line['control'])[1].split()
             self.assertEqual(key in wrong, f'rz-set-{key}-wrong' in told, key)
@@ -756,10 +759,10 @@ class GameSettingsHttpTests(unittest.TestCase):
         ]
         links = {'The game address is https': ('serverurl', 'Set the game address'),
                  'The sender address is your own': ('gameadminemail', 'Set the sender address'),
-                 'Daily maintenance ran recently': ('configuration.php?op=webcron', 'Open Web maintenance'),
+                 'Daily maintenance ran recently': ('configuration.php?op=webcron', 'Open Web Maintenance'),
                  'The Content Security Policy is enforced': ('csp_mode', 'Change the policy'),
                  'The source code address is set': ('sourceurl', 'Set the source code address'),
-                 'Account mail is off, or on with a confirmed test mail': ('configuration.php?op=accountmail', 'Open Account mail'),
+                 'Account mail is off, or on with a confirmed test mail': ('configuration.php?op=accountmail', 'Open Account Mail'),
                  'The update check is on': ('update_check', 'Change the update check')}
         place = lambda key: f'configuration.php?group={self.where[key]}&set={key}#rz-row-{key}' if key in self.where else key
         for name, values, expected in cases:
@@ -815,7 +818,8 @@ class GameSettingsHttpTests(unittest.TestCase):
 
     def test_the_modules_settings_are_a_line_that_opens_by_kind(self):
         """"The Modules' Settings": closed, with how many there are, and in it, under their kinds, every module that has settings, one that is off too; for staff
-        with the settings' flag alone, and each that is on opens for them. Web maintenance, Account mail and a module's page keep their own list under "This page"."""
+        with the settings' flag alone, and each that is on opens for them. One that is off is a row that leads nowhere for them, and the way in for staff who
+        manage modules (maintenance task 78b; until then it led them to a refusal)."""
         flag = int(self.php_eval("require getenv('ROOT') . '/lib/constants.php'; echo SU_EDIT_CONFIG;"))
         self.account('GsConfigOnly', superuser=flag)
         # All of them on but one.
@@ -831,9 +835,11 @@ class GameSettingsHttpTests(unittest.TestCase):
                 browser, body = self.open_settings(login)
                 opened, few, inside = self.folds(body)["The Modules' Settings"]
                 self.assertEqual((False, f'{len(rows)} modules'), (opened, few))
-                found = {html.unescape(kind): [(html.unescape(name), html.unescape(href), bool(off)) for href, name, off in re.findall(r"<li class='rz-srow rz-srow-in'><a class='rz-srow-text' href=\"([^\"]+)\"><b>([^<]*)</b>(<small>Turned off</small>)?</a></li>", its)]
+                found = {html.unescape(kind): [(html.unescape(name), html.unescape(href), bool(off)) for href, name, off in re.findall(r"<li class='rz-srow(?: rz-srow-in)?'>(?:<a class='rz-srow-text' href=\"([^\"]+)\">|<div class='rz-srow-text'>)<b>([^<]*)</b>(<small>Turned off</small>)?</(?:a|div)></li>", its)]
                          for kind, its in re.findall(r'<h3 class="rz-skind">([^<]*)</h3>(.*?</ul>)', inside)}
-                self.assertEqual(kinds, found)
+                leads = lambda address, off: '' if off and login == 'GsConfigOnly' else address
+                self.assertEqual({kind: [(name, leads(address, off), off) for name, address, off in its] for kind, its in kinds.items()}, found)
+                self.assertEqual(sum(map(len, kinds.values())), inside.count("<li class='rz-srow"), 'every row was read')
         # The one that is off opens for staff who manage modules, as before.
         self.assertEqual([was[1]['modulename']], [row['modulename'] for row in rows if int(row['active']) == 0])
         for _, address, off in [row for its in kinds.values() for row in its]:
@@ -844,47 +850,39 @@ class GameSettingsHttpTests(unittest.TestCase):
             hops = self.follow(browser, self.link(body, address, exact=True))
             self.assertEqual((200, address), (hops[-1][1], hops[-1][0]))
             page = hops[-1][3]
+            # They may not open Modules, so the page belongs to Settings for them, whose way out it has.
             self.assertRegex(page, r'<a href="configuration\.php\?c=[0-9A-Za-z-]+"[^>]*aria-current="page"')
+            self.assertRegex(page, r'<a class="rz-wayout" href="configuration\.php"[^>]*>.*?<span class="rz-wayout-label">Settings</span></a>')
             self.assertIn(html.escape(address) + '&amp;save=1', page)
             body = self.to_settings(browser, page)
 
-    def disclosure(self, body):
-        """This page's one "Module settings (N)" disclosure: (attributes, summary, [links inside]); the page's own links
-        outside it."""
-        nav = body[body.index('<nav class="rz-pagenav"'):]
-        nav = nav[:nav.index('</nav>')]
-        found = re.findall(r'<details class="rz-navmore"(?P<attributes>[^>]*)><summary class="rz-navmore-summary">([^<]*)</summary>'
-                           r'<div class="rz-navmore-links">(.*?)</div></details>', nav, re.S)
-        self.assertEqual(1, len(found), nav[:1500])
-        attributes, summary, inside = found[0]
-        links = [html.unescape(href) for href in re.findall(r'<a href="([^"]+)"', inside)]
-        own = [re.sub(r'[?&]c=[0-9A-Za-z-]+', '', html.unescape(href)) for href in re.findall(r'<a href="([^"]+)"', nav[:nav.index('<details')])]
-        return attributes, summary, links, own
-
-    def test_the_other_settings_pages_keep_one_closed_module_list(self):
-        """Maintenance task 17: Web maintenance, Account mail and a module's settings page each carry the same closed "Module settings (N)" disclosure in
-        This page (a details element a browser opens with no script), after the same three links. Settings has no This page since task 78."""
+    def test_the_other_settings_pages_have_no_list_of_their_own(self):
+        """Web Maintenance, Account Mail and a module's settings had one closed "Module settings (N)" list each under "This page", after Settings, Web
+        maintenance and Account mail, from maintenance task 17 to 78b. The three are entries of the menu on each of them, and every module the list held is
+        a row in Settings' one line, and on Modules, both one press away."""
         browser, body = self.open_settings()
-        self.assertNotIn('rz-pagenav', body)
-        pages, expected = [], None
-        for path, title in (('configuration.php?op=webcron', 'Web maintenance'), ('configuration.php?op=accountmail', 'Account mail')):
-            hops = self.follow(browser, self.link(pages[-1][1] if pages else body, path + '&'))
+        inside = self.folds(body)["The Modules' Settings"][2]
+        expected = [html.unescape(href) for href in re.findall(r"<a class='rz-srow-text' href=\"(configuration\.php\?op=modulesettings&amp;module=[A-Za-z0-9_]+)\">", inside)]
+        self.assertEqual({row['modulename'] for row in self.query("SELECT modulename FROM modules WHERE infokeys LIKE '%|settings|%'")}, {address.rpartition('=')[2] for address in expected})
+        self.assertGreater(len(expected), 1)
+        module = expected[0].rpartition('=')[2]
+        name = self.query('SELECT formalname FROM modules WHERE modulename=?', [module])[0]['formalname']
+        pages = [('Settings', body)]
+        for path, title in ((expected[0], name), ('configuration.php?op=webcron&', 'Web Maintenance'), ('configuration.php?op=accountmail&', 'Account Mail'), ('modules.php?c=', 'Modules')):
+            hops = self.follow(browser, self.link(pages[-1][1], path, exact=path == expected[0]))
             self.assertEqual(200, hops[-1][1])
             pages.append((title, hops[-1][3]))
-        module = re.search(r'module=([A-Za-z0-9_]+)', self.disclosure(pages[-1][1])[2][0]).group(1)
-        hops = self.follow(browser, self.link(pages[-1][1], f'configuration.php?op=modulesettings&module={module}&'))
-        self.assertEqual(200, hops[-1][1])
-        pages.append(('Settings', hops[-1][3]))
         for title, page in pages:
             with self.subTest(page=title):
-                self.assertEqual([title], re.findall(r'<h1 class="rz-title">([^<]*)</h1>', page))
-                attributes, summary, links, own = self.disclosure(page)
-                self.assertEqual('', attributes, 'closed, with nothing a script needs')
-                self.assertEqual(f'Module settings ({len(links)})', summary)
-                self.assertTrue(len(links) > 1 and all(href.startswith('configuration.php?op=modulesettings&module=') for href in links), links)
-                self.assertEqual(['configuration.php', 'configuration.php?op=webcron', 'configuration.php?op=accountmail'], own)
-                expected = expected or links
-                self.assertEqual([re.sub(r'&c=[0-9A-Za-z-]+', '', h) for h in expected], [re.sub(r'&c=[0-9A-Za-z-]+', '', h) for h in links])
+                self.assertEqual([title], [html.unescape(found) for found in re.findall(r'<h1 class="rz-title">([^<]*)</h1>', page)])
+                self.assertNotIn('rz-pagenav', page)
+                self.assertNotIn('rz-navmore', page)
+                nav = page[page.index('<nav class="rz-staffnav"'):]
+                nav = nav[:nav.index('</nav>')]
+                entries = [re.sub(r'[?&]c=[0-9A-Za-z-]+', '', html.unescape(href)) for href in re.findall(r'<a href="([^"]+)"', nav)]
+                for address in ('configuration.php', 'configuration.php?op=webcron', 'configuration.php?op=accountmail', 'modules.php'):
+                    self.assertEqual(1, entries.count(address), address)
+        self.assertLessEqual(set(expected), {html.unescape(href) for href in re.findall(r"<a class='rz-srow-text' href=\"([^\"]*)\">", pages[-1][1])})
 
     def test_the_three_lines_for_staff_with_each_flag(self):
         """Settings opens for the settings' flag, whatever else an account has, with all three lines; for no other flag, a megauser's by itself among them."""
@@ -1402,7 +1400,7 @@ class GameSettingsHttpTests(unittest.TestCase):
         self.assertEqual(long[:64], self.stored()['mailfromname'])
 
     def test_requirevalidemail_says_why_it_is_locked_and_links_account_mail(self):
-        """Phase 6 task 7: while account mail is off, the setting is shown locked, says why, and links the Account mail page, which opens; while it is on, it is a setting like any other."""
+        """Phase 6 task 7: while account mail is off, the setting is shown locked, says why, and links the Account Mail page, which opens; while it is on, it is a setting like any other."""
         self.settings({'account_mail': '0', 'requirevalidemail': '1'})
         browser, body = self.open_settings()
         page = self.open_group(browser, body, 'accounts')
@@ -1412,7 +1410,7 @@ class GameSettingsHttpTests(unittest.TestCase):
         self.assertEqual("<select id=\"rz-set-requirevalidemail\" disabled aria-describedby='rz-set-requirevalidemail-help'><option selected>No</option></select>", line['control'])
         self.assertNotIn('name="requirevalidemail"', page)
         self.assertRegex(line['markup'], r'See <a href="[^"]+">&quot;Mail&quot; in the host guide</a>\.')
-        address = re.search(r'<a href="([^"]+)">Open the Account mail page</a>', line['markup']).group(1)
+        address = re.search(r'<a href="([^"]+)">Open the Account Mail page</a>', line['markup']).group(1)
         self.assertEqual('configuration.php?op=accountmail', address)
         hops = self.follow(browser, address)
         self.assertEqual((200, address), (hops[-1][1], hops[-1][0]))
@@ -1796,7 +1794,7 @@ class GameSettingsHttpTests(unittest.TestCase):
     # The links ---------------------------------------------------------------------------------------------------------
 
     def test_every_link_to_a_setting_leads_to_its_place(self):
-        """What led to a place on the old page leads to the setting's: Staff Home's "Fix" and sign-ups, Nasty words, Account mail and the update notice's; and no page of the staff's has an old address."""
+        """What led to a place on the old page leads to the setting's: Staff Home's "Fix" and sign-ups, Nasty words, Account Mail and the update notice's; and no page of the staff's has an old address."""
         self.settings({'serverurl': '', 'gameadminemail': 'postmaster@localhost.com', 'csp_mode': 'off', 'sourceurl': 'nowhere', 'update_check': '0', 'allowcreation': '0', 'account_mail': '0'})
         browser, body = self.open_settings()
         home = self.follow(browser, self.link(body, 'superuser.php'))[-1][3]

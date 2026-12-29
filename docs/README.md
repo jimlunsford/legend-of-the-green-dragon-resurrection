@@ -683,6 +683,10 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   and button of the page is now, what each press answers in each case, what a session keeps and what each token is bound to, how the 127
   settings are known to be the same, each address that is new or answers differently, the pages' heights and bytes before and after, and the
   tests (2026-12-28).
+- [MAINT78B-20261228.md](history/maintenance/MAINT78B-20261228.md): maintenance task 78b, modules, web maintenance and account mail: what
+  the parts gained, where each link and button of the old pages is now, what each press answers in each case, how each module's
+  operations and settings are known to do what they did, where the maintenance address is at every moment, each address that is new or
+  answers differently, the pages' heights and bytes before and after, and the tests (2026-12-28).
 - [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
   before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
   differently, the hops of signing in and out, and the tests (2026-12-28).

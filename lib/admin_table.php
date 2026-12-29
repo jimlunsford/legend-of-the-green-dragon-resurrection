@@ -111,11 +111,15 @@ function resurrection_admin_post(string $label, string $url, string $fields): st
  * mail, the Message of the day; maintenance task 70), or a host's own window.
  *
  * $own is what a drawn question has of its own (maintenance task 73, a player deleting their character): 'said', HTML in place of
- * $thing and $lines; 'cancel', the words of the link back; 'after', HTML under the card, a line that opens.
- * @param list<string> $lines
+ * $thing and $lines; 'cancel', the words of the link back; 'after', HTML under the card, a line that opens; 'once', its button is pressed
+ * once (resurrection_button_once()).
+ *
+ * Maintenance task 78b: a line that is a list is drawn as one, and a hidden field whose value is a list is sent as one, each value in a
+ * field of that name (Modules, several at once).
+ * @param list<string|list<string>> $lines
  * @param array{0: string, 1: string}|null $intent
- * @param array<string, string> $hidden
- * @param array{said?: string, cancel?: string, after?: string} $own
+ * @param array<string, string|list<string>> $hidden
+ * @param array{said?: string, cancel?: string, after?: string, once?: bool} $own
  */
 function resurrection_staff_question(string $url, string $title, string $question, string $thing, array $lines, string $button, string $back,
     ?array $intent = null, array $hidden = [], bool $popup = false, array $own = []): void {
@@ -128,19 +132,28 @@ function resurrection_staff_question(string $url, string $title, string $questio
     addnav('', $url);
     addnav('', $back);
     $fields = $intent === null ? resurrection_csrf_field() : resurrection_action_fields($intent[0], $intent[1]);
-    foreach ($hidden as $name => $value) {
-        $fields .= "<input type='hidden' name=\"" . resurrection_admin_text($name) . "\" value=\"" . resurrection_admin_text($value) . "\">";
+    foreach ($hidden as $name => $values) {
+        foreach ((array)$values as $value) $fields .= "<input type='hidden' name=\"" . resurrection_admin_text($name) . "\" value=\"" . resurrection_admin_text($value) . "\">";
     }
     $out = "<section class='rz-ask rz-staff-question' aria-labelledby='rz-staff-question-title'><h2 id='rz-staff-question-title'>"
         . resurrection_admin_text($question) . "</h2>" . ($own['said'] ?? "<p class='rz-ask-name'><strong>" . resurrection_admin_text($thing) . "</strong></p>");
-    foreach (isset($own['said']) ? [] : $lines as $line) $out .= "<p>" . resurrection_admin_text($line) . "</p>";
+    foreach (isset($own['said']) ? [] : $lines as $line) $out .= resurrection_staff_question_line($line);
     $out .= "<form action=\"" . resurrection_admin_text($url) . "\" method='POST' class='rz-askbar'>" . $fields
-        . "<input type='hidden' name='confirmed' value='1'><button type='submit' class='button rz-button-danger'>" . resurrection_admin_text($button) . "</button> "
+        . "<input type='hidden' name='confirmed' value='1'><button type='submit' class='button rz-button-danger'" . (empty($own['once']) ? '' : resurrection_button_once()) . ">" . resurrection_admin_text($button) . "</button> "
         . "<a class='button' href=\"" . resurrection_admin_text($back) . "\">" . resurrection_admin_text($own['cancel'] ?? translate_inline('Cancel')) . "</a></form></section>" . ($own['after'] ?? '');
     rawoutput($out);
     if ($popup && resurrection_paper_active()) paper_footer();
     if ($popup) popup_footer();
     page_footer();
+}
+
+/**
+ * A question's line, a paragraph, or a list.
+ * @param string|list<string> $line
+ */
+function resurrection_staff_question_line(string|array $line): string {
+    if (is_string($line)) return "<p>" . resurrection_admin_text($line) . "</p>";
+    return "<ul class='rz-ask-list'>" . implode('', array_map(static fn (string $item): string => '<li>' . resurrection_admin_text($item) . '</li>', $line)) . '</ul>';
 }
 
 /** Why a row has no button for an action (an active mount cannot be deleted): said in the row, in words. */

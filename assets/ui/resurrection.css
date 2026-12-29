@@ -486,21 +486,9 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-admin-search-row input { flex: 1 1 auto; min-width: 0; }
 .rz-admin-search-row .button, .rz-admin-search-row button { margin: 0; }
 /*
-  Maintenance task 17: a staff question page (Modules' Deactivate and Uninstall) in the --accent box of the settings
-  confirmation, its button and Cancel side by side; Modules' mass buttons under the table; the translator's T links switch
-  and the empty Untranslated texts. What only Staff Home and the records use is in staff.css (maintenance task 74).
+  Maintenance task 17: the translator's T links switch and the empty Untranslated texts. What only the staff's pages made of parts use is in
+  staff.css (maintenance task 74; the module manager's question since task 78b).
 */
-.rz-module-confirm { max-width: 46rem; margin: 0 0 16px; padding: 4px 16px 12px; background: var(--header); border: 1px solid var(--accent); border-radius: var(--radius-control); overflow-wrap: anywhere; }
-.rz-content .rz-module-confirm h2 { margin: 8px 0; }
-.rz-module-confirm p { margin: 8px 0; }
-.rz-module-losses { margin: 4px 0 8px; padding-left: 20px; }
-.rz-module-losses li { margin: 4px 0; }
-.rz-module-mass-names { margin: 4px 0 8px; padding-left: 20px; }
-.rz-module-mass-names li { margin: 4px 0; }
-.rz-content .rz-module-mass-item h3 { margin: 12px 0 4px; font-size: 1rem; }
-.rz-module-confirm-form, .rz-module-mass { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px 0 4px; }
-.rz-content .rz-module-confirm-form .button, .rz-content .rz-module-mass .button { margin: 0; }
-.rz-module-confirm-form a.button { display: inline-flex; align-items: center; }
 .rz-translator-switch, .rz-untranslated-empty { max-width: 46rem; margin: 0 0 16px; padding: 4px 16px; background: var(--ground); border: 1px solid var(--border); border-radius: var(--radius-panel); }
 .rz-translator-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; }
 .rz-translator-state { flex: 1 1 20rem; margin: 0; }
@@ -1698,13 +1686,9 @@ a.hotmotd { color: var(--accent); }
 /* A locked setting (Phase 6 task 7): its disabled control dimmed, and the line saying why under it. */
 .rz-setting-locked select:disabled { opacity: 0.6; cursor: not-allowed; }
 .rz-setting-locked-note { display: block; max-width: 60ch; margin-top: 4px; color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); }
-/*
-  A bounded setting (Phase 6 task 8): its number field as wide as a text field, the line with its range under it, and
-  the line saying why a value outside the range was refused above the form.
-*/
+/* A bounded setting (Phase 6 task 8): its number field as wide as a text field, and the line with its range under it. */
 .rz-form-section > p.rz-setting-bounded > label > input { width: min(100%, 480px); }
 .rz-setting-bounds { display: block; max-width: 60ch; margin-top: 4px; color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); }
-.rz-content .rz-setting-refused { padding: 8px 12px; border: 1px solid var(--accent); border-radius: var(--radius-control); font-family: var(--font-ui); font-weight: var(--weight-ui-medium); }
 /* The verify prompt (Phase 6 task 13c, S11): one line above a page's content, with its Dismiss button beside it. */
 .rz-verify-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; margin: 0 0 16px; border: 1px solid var(--accent); border-radius: var(--radius-control); font-family: var(--font-ui); }
 .rz-verify-prompt p { flex: 1 1 24ch; margin: 0; }
@@ -1918,21 +1902,14 @@ a.hotmotd { color: var(--accent); }
 .rz-answering > .rz-mail-body { margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--border); font-size: var(--size-ui); }
 
 /*
-  Game Settings' web maintenance (Phase 6 task 5a): the address shown once in an --accent outlined box, its field the
-  full width with the copy button beside it (wrapping under it on a phone), and the status as label and value rows.
+  The web maintenance address on the web setup page's last screen (Phase 6 task 5a, 5b): shown once in an --accent outlined box, its field the
+  full width with the copy button beside it (wrapping under it on a phone). The staff's page has its own in staff.css (maintenance task 78b).
 */
-.rz-webcron [hidden] { display: none; }
 .rz-webcron-once { margin: 16px 0; padding: 12px 16px; border: 1px solid var(--accent); border-radius: var(--radius-control); }
 .rz-webcron-once label { display: block; margin-top: 8px; color: var(--muted); font-family: var(--font-ui); font-weight: var(--weight-ui-medium); }
 .rz-webcron-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
 .rz-webcron-copy .button { margin: 0; }
 .rz-content .rz-webcron-value { flex: 1 1 240px; width: auto; min-width: 0; font-family: monospace; }
-.rz-webcron-status { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 16px 0; }
-.rz-webcron-status dt { color: var(--muted); font-family: var(--font-ui); font-weight: var(--weight-ui-medium); }
-.rz-webcron-status dd { margin: 0; overflow-wrap: anywhere; }
-.rz-webcron-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.rz-webcron-actions form.rz-inline, .rz-webcron-actions .button { margin: 0; }
-@media (max-width: 480px) { .rz-webcron-status { grid-template-columns: minmax(0, 1fr); } .rz-webcron-status dd { margin-bottom: 8px; } }
 
 /*
   The update notice (maintenance task 7, lib/update_check.php): an --accent outlined box at the top of Staff Home and under
@@ -2732,7 +2709,7 @@ a.hotmotd { color: var(--accent); }
   .rz-admin-search-row { flex-basis: 100%; max-width: none; }
   .rz-admin-table td.rz-row-actions { min-width: 0; }
   .rz-badword-setting > a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
-  .rz-module-confirm-form .button, .rz-module-mass .button, .rz-translator-switch .button { min-height: var(--touch-target); }
+  .rz-translator-switch .button { min-height: var(--touch-target); }
   .rz-untranslated-meta { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .rz-untranslated-meta dd { margin-bottom: 8px; }
 

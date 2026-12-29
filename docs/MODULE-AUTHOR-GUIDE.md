@@ -135,6 +135,19 @@ Since maintenance task 86:
   (`string`, `text`, `textarea`, `bool`, `int`, a bounded `int,LOW,HIGH`, `range`, `floatrange`, `amount`, `enum`,
   `enumpretrans`); `title`, `note`, `viewonly`, `invisible`, `hidden`, `bitfield` and `locked` are shown but never
   saved. Any other type is refused, so a module that declares one cannot be configured.
+- **What your settings come to on their page** (`configuration.php?op=modulesettings`, `lib/module_settings_page.php`; since maintenance task
+  78b). The page is titled by your module's name, and each setting is a line: your label, "From 1 to 10." under it for a type with a range, and
+  its box, or a choice for `bool`, `enum` and `enumpretrans`. A label is one line of plain text: color codes are taken out, and an array label's
+  values are filled in. With two `title`s or more each is a heading, without your module's name in front of it ("Lantern Fair - Costs" says
+  "Costs"); one alone is left out. A `note` is a quiet line where you wrote it (until then this page left notes out). Only the settings that staff
+  changed are stored, logged and told to `changesetting`, all in one save; a stored value your type can't take is shown as it is and kept until another
+  is saved. If a rule holds between two settings of yours, such as a lowest and a highest, read them so that your module still works when they are
+  stored the wrong way round: the page knows only the pairs of the game's own modules.
+- **What Modules shows of your module** (`modules.php`, since maintenance task 78b): its `name`, `version`, `author` and `category`, its `description` where it
+  has one, and, while it isn't installed, each module in `requires` and whether it's there. Each is plain text: a color code and a `<br>` leave no mark.
+- **Nothing your install or uninstall prints.** What `_install()` and `_uninstall()` print is shown to nobody since maintenance task 78b, nor are
+  `debug()`'s lines from them; staff read one line by your module's name, "Lantern Fair is installed. It's off until you turn it on.". To say why a step
+  failed, throw: the PHP error log gets a line, and staff the small page.
 - **No session for a visitor without its cookie.** 1.1.2 started a session for every request. Since maintenance task
   2 a request without the session cookie keeps nothing between pages unless something calls
   `resurrection_session_keep()` (section 5).

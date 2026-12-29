@@ -580,22 +580,26 @@ class AccountRecoveryHttpTests(unittest.TestCase):
         self.assertIn('The password of the staff account StaffRecover was reset through a recovery link', notices[0]['body'])
         self.assertEqual(['Staff account password reset through a recovery link (account ' + str(staff) + ')'],
                          [r['message'] for r in self.query("SELECT message FROM gamelog WHERE category='account mail' AND message LIKE 'Staff account%' AND logid>?", [self.first_log])])
-        # The switch, in Game Settings' Account mail section.
+        # The switch, on the staff's Account Mail page. What is done answers with a 303 to it (maintenance task 78b).
+        def switched(op, page):
+            form = re.search(r'<form method="POST" action="configuration\.php\?op=' + op + r'">(.*?)</form>', page, re.S).group(1)
+            data = {name: re.search(r'name="' + name + r'" value="([a-f0-9]{64})"', form).group(1) for name in ('csrf_token', 'action_token')}
+            self.allow(self.admin, 'configuration.php?op=' + op)
+            status, headers, _ = admin.request('configuration.php?op=' + op, data)
+            self.assertEqual((303, 'configuration.php?op=accountmail'), (status, headers['Location']))
+            return admin.request('configuration.php?op=accountmail')
         admin, status, _ = self.sign_in(ADMIN, ADMIN_PASSWORD)
         self.assertEqual(303, status)
         self.allow(self.admin, 'configuration.php?op=accountmail')
         status, headers, section = admin.request('configuration.php?op=accountmail')
         self.assertPage(status, headers, section)
-        self.assertIn('Staff accounts May recover their password by mail; every other megauser gets a game mail after each staff reset', text(section))
-        self.assertIn('Exclude staff accounts from recovery', text(section))
+        self.assertIn('Staff can get back in by mail Every other full administrator hears about it. On', text(section))
+        self.assertIn('>Stop That</button>', section)
         live = self.link('StaffRecover')
-        form = re.search(r'<form class="rz-inline" action="configuration\.php\?op=accountmail_staff_off" method="POST">(.*?)</form>', section, re.S).group(1)
-        data = {name: re.search(r'name="' + name + r'" value="([a-f0-9]{64})"', form).group(1) for name in ('csrf_token', 'action_token')}
-        self.allow(self.admin, 'configuration.php?op=accountmail_staff_off')
-        status, headers, page = admin.request('configuration.php?op=accountmail_staff_off', data)
+        status, headers, page = switched('accountmail_staff_off', section)
         self.assertPage(status, headers, page)
-        self.assertIn('Staff accounts are excluded from password recovery by mail.', text(page))
-        self.assertIn('Staff accounts Excluded from password recovery by mail', text(page))
+        self.assertIn("Staff can't get back in by mail any more.", text(page))
+        self.assertIn('Staff can get back in by mail An administrator resets their passwords, in Accounts. Off', text(page))
         self.assertEqual([{'value': '0'}], self.query("SELECT value FROM settings WHERE setting='account_mail_staff'"))
         # Excluded: the same answer and no mail; a link sent before the switch no longer changes the password.
         self.mail.clear()
@@ -611,10 +615,7 @@ class AccountRecoveryHttpTests(unittest.TestCase):
         self.assertExpired(client.request('account.php?op=reset', {'csrf_token': csrf, 'pass1': 'Second staff password', 'pass2': 'Second staff password'}), 'staff excluded')
         self.assertEqual(version, int(self.row(staff)['authversion']))
         # And back on, from the section.
-        form = re.search(r'<form class="rz-inline" action="configuration\.php\?op=accountmail_staff_on" method="POST">(.*?)</form>', page, re.S).group(1)
-        data = {name: re.search(r'name="' + name + r'" value="([a-f0-9]{64})"', form).group(1) for name in ('csrf_token', 'action_token')}
-        self.allow(self.admin, 'configuration.php?op=accountmail_staff_on')
-        self.assertIn('Staff accounts may recover their password by mail.', text(admin.request('configuration.php?op=accountmail_staff_on', data)[2]))
+        self.assertIn('Staff can get back in by mail. ', text(switched('accountmail_staff_on', page)[2]))
         self.assertEqual([{'value': '1'}], self.query("SELECT value FROM settings WHERE setting='account_mail_staff'"))
 
     def test_the_sign_in_page_links_to_recovery_only_while_account_mail_is_on(self):

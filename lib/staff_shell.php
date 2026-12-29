@@ -69,8 +69,8 @@ const RESURRECTION_STAFF_ENTRIES = [
     'badwords' => ['World', 'Nasty words', 'badword.php', SU_EDIT_COMMENTS],
     'settings' => ['Game', 'Settings', 'configuration.php', SU_EDIT_CONFIG],
     'modules' => ['Game', 'Modules', 'modules.php', SU_MANAGE_MODULES],
-    'webcron' => ['Game', 'Web maintenance', 'configuration.php?op=webcron', SU_EDIT_CONFIG],
-    'accountmail' => ['Game', 'Account mail', 'configuration.php?op=accountmail', SU_EDIT_CONFIG],
+    'webcron' => ['Game', 'Web Maintenance', 'configuration.php?op=webcron', SU_EDIT_CONFIG],
+    'accountmail' => ['Game', 'Account Mail', 'configuration.php?op=accountmail', SU_EDIT_CONFIG],
     'untranslated' => ['Game', 'Untranslated texts', 'untranslated.php', SU_IS_TRANSLATOR],
     'gamelog' => ['Records', 'Game Log', 'gamelog.php', SU_EDIT_CONFIG],
     'stats' => ['Records', 'Numbers', 'stats.php', SU_EDIT_CONFIG],
@@ -385,6 +385,8 @@ function resurrection_staff_shell_current(string $script, array $get): string {
     if ($script === 'configuration.php') {
         if (str_starts_with($op, 'webcron')) return 'webcron';
         if (str_starts_with($op, 'accountmail')) return 'accountmail';
+        // A module's settings are opened from Modules, where the account may open that (maintenance task 78b).
+        if ($op === 'modulesettings' && resurrection_staff_shell_allows('modules')) return 'modules';
         return 'settings';
     }
     if ($script === 'runmodule.php' && is_string($get['module'] ?? null)) {

@@ -609,7 +609,7 @@ class PlayersAdminHttpTests(unittest.TestCase):
         path, status, page = self.submit(browser, page, lambda a: a == 'user.php?op=saveban', {'ip': '198.18.17.1', 'duration': '9', 'reason': '  '})
         self.assertEqual(400, status)
         self.assertEqual(0, self.count("SELECT COUNT(*) AS n FROM bans WHERE ipfilter='198.18.17.1'"))
-        self.assertIn('<p class=\'rz-form-refused rz-srefused\' role=\'alert\'>Nobody was banned. Look at: <a href="#ban-reason">Why</a>.</p>', page)
+        self.assertIn('<p class=\'rz-form-refused rz-srefused\' role=\'alert\'>Nobody was banned. Look at: <a href="#ban-reason"><span>Why</span>.</a></p>', page)
         self.assertIn("<p class='rz-set-refused' id='ban-reason-wrong'>Write a reason. A ban needs one.</p>", page)
         action, fields = self.form(page, lambda a: a == 'user.php?op=saveban')
         self.assertEqual(('198.18.17.1', '9', 'ip'), (fields['ip'], fields['duration'], fields['type']))

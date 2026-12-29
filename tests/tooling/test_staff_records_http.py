@@ -266,7 +266,7 @@ class StaffRecordsHttpTests(unittest.TestCase):
                 if name is None:
                     self.assertEqual('Working: sign-ups are open, the game address is https, mail comes from your own address, daily maintenance ran 30 minutes ago, '
                                      "browsers run only the game's own files, the source code address is set, the update check is on.", lines[1])
-                    self.assertRegex(lines[2], r'\AOff by choice: account mail, web maintenance\. [0-9,]+ accounts?\.\Z')
+                    self.assertRegex(lines[2], r'\AOff by choice: Account Mail, Web Maintenance\. [0-9,]+ accounts?\.\Z')
         # What is off by choice is no need: sign-ups; and what is on is said to work.
         for key, value in {**right, 'allowcreation': '0', 'webcron_enabled': '1', 'webcron_secret_hash': 'a' * 64}.items():
             self.setting(key, value)
@@ -274,7 +274,7 @@ class StaffRecordsHttpTests(unittest.TestCase):
         self.assertEqual('Nothing right now.', lines[0])
         self.assertIn('web maintenance is on', lines[1])
         self.assertNotIn('sign-ups', lines[1])
-        self.assertTrue(lines[2].startswith('Off by choice: account mail, sign-ups. '), lines)
+        self.assertTrue(lines[2].startswith('Off by choice: Account Mail, sign-ups. '), lines)
 
     def test_maintenance_is_late_a_game_day_and_an_hour_after_the_last_attempt(self):
         """On both pages at once, with one, four and six game days a day, two minutes on either side (the second itself is

@@ -57,7 +57,7 @@ QUESTION = re.compile(r"<section class='rz-ask rz-staff-question' aria-labelledb
                       r"<h2 id='rz-staff-question-title'>(?P<question>[^<]*)</h2><p class='rz-ask-name'><strong>(?P<thing>[^<]*)</strong></p>"
                       r"(?P<lines>(?:<p>[^<]*</p>)*)<form action=\"(?P<action>[^\"]*)\" method='POST' class='rz-askbar'>.*?"
                       # The button that acts is outlined in the damage color, Cancel beside it (maintenance task 48).
-                      r"<button type='submit' class='button rz-button-danger'>[^<]*</button> "
+                      r"<button type='submit' class='button rz-button-danger'(?: data-rz-once)?>[^<]*</button> "
                       r"<a class='button' href=\"(?P<cancel>[^\"]*)\">Cancel</a></form></section>", re.S)
 # The tables whose synthetic rows these tests make, each by the column that carries MARKER.
 ROWS = (('creatures', 'creaturename'), ('masters', 'creaturename'), ('weapons', 'weaponname'), ('armor', 'armorname'),
@@ -351,8 +351,8 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         self.assertEqual(('Description blocked for inappropriate usage.', '4294967295'), described())
 
     def test_web_maintenance_new_address_and_turn_off_ask(self):
-        """Game Settings' web maintenance: a new address and Turn off each stop the address in use at once, so each asks;
-        Turn on does not. At 5386b90 both asked in the browser."""
+        """Web Maintenance: a new address and Turn Off each stop the address in use at once, so each asks;
+        Turn On does not. At 5386b90 both asked in the browser."""
         kept = self.query("SELECT setting,value FROM settings WHERE setting LIKE 'webcron%'")
         try:
             self.query("UPDATE settings SET value='0' WHERE setting='webcron_enabled'")
@@ -365,12 +365,12 @@ class StaffQuestionsHttpTests(unittest.TestCase):
             self.assertEqual('1', stored()[0])
             self.assertIn('rz-webcron-key', page)
             hops = self.follow(browser, 'configuration.php?op=webcron')
-            before, page = self.asks(browser, hops[-1][3], 'configuration.php?op=webcron_new', 'Make a new maintenance address?', stored, intent=False,
+            before, page = self.asks(browser, hops[-1][3], 'configuration.php?op=webcron_new', 'Make a New Address?', stored,
                                      lines=['The new address is shown once, on the next page. Put it in your scheduler.'])
             self.assertEqual('1', stored()[0])
             self.assertIn('rz-webcron-key', page)
             hops = self.follow(browser, 'configuration.php?op=webcron')
-            self.asks(browser, hops[-1][3], 'configuration.php?op=webcron_off', 'Turn off web maintenance?', stored, intent=False)
+            self.asks(browser, hops[-1][3], 'configuration.php?op=webcron_off', 'Turn Off Web Maintenance?', stored)
             self.assertEqual(('0', ''), stored())
         finally:
             self.query("DELETE FROM settings WHERE setting LIKE 'webcron%'")

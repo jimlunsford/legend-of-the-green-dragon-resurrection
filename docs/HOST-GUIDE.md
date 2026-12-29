@@ -375,8 +375,8 @@ The PHP error log has one line for a web install that failed: `Resurrection: web
 Sign in as the administrator and open Settings (`configuration.php`). Every staff page has the staff navigation: a
 column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff Home (`superuser.php`,
 1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor Points, Bios, Message of the day),
-World (the content editors, Nasty words and the modules' editors), Game (Settings, Modules, Web maintenance, Account
-mail, Untranslated texts) and Records (Game Log, Numbers, Referring Sites, Moderation Record), each only for staff
+World (the content editors, Nasty words and the modules' editors), Game (Settings, Modules, Web Maintenance, Account
+Mail, Untranslated texts) and Records (Game Log, Numbers, Referring Sites, Moderation Record), each only for staff
 whose flags allow it; and last Back to the game. An account's flags are on its page in Accounts, under Staff Powers, each
 named by what it opens (since 1.1.0: the Settings flag is 1.1.2's Edit Game Configurations, the Accounts flag its Edit
 Users, the Moderation flag its Moderate Comments; the full list, with the flags that open nothing and are not offered,
@@ -391,7 +391,9 @@ what it does and its default beside its box; Gameplay's settings are under ten l
 **The setup checklist**, under the groups, says line by line whether the game address, the sender address, daily maintenance, the Content
 Security Policy, the source code address, account mail and the update check look right, each with its reason and a link to the setting or
 page. It stands open while something in it needs you, and the setting says so too. **Updates** and **The Modules' Settings** are lines
-under it; Web maintenance and Account mail are in the staff navigation.
+under it; Web Maintenance and Account Mail are in the staff navigation. Each module that has settings has a page of its own for them, which its
+row under **The Modules' Settings** opens, and its row on Modules (section 16); it is saved as a group is. The settings of a module that is turned
+off open only for staff who manage modules.
 
 **Saving.** Each group is saved by itself, with the one Save at the foot of its page, and then says what was saved. A save stores only the
 settings you changed: one you did not touch keeps its stored value, even one another staff member changed while you had the page open. A stored
@@ -487,7 +489,7 @@ that follows, which shows each change, from what to what, and what it will do; "
   maintenance asks the project's GitHub releases whether a newer release is out, and Staff Home and Settings tell you
   (section 9, "The update check"). Set it to No and the game makes no connection for it.
 - **Sign-ups confirm their address by mail** (`requirevalidemail`, under Sign-Ups and Accounts): shown locked off,
-  with "Turn on account mail first" and a link to the Account mail page, until account mail is on (section 11). Then
+  with "Turn on account mail first" and a link to the Account Mail page, until account mail is on (section 11). Then
   you may turn it on: a new player must confirm their address by mail before they can sign in. If account mail goes off
   later, the game reads it as off again whatever is stored.
 
@@ -509,7 +511,7 @@ The setup checklist in Settings and Staff Home (Edit Game Configurations) agree 
 has never run, when its last run failed, or when the last run is more than a game day and an hour old ("Daily maintenance is
 late" on Staff Home, under **The Server Needs These**): a schedule every 15 minutes, or even hourly, never gets there, so late
 means a game day's maintenance can have been missed. With the default 4 game days a day that is 7 hours. "Fix" leads to the Web
-maintenance page, whose status line says how it last ran (the scheduler, `cron.php`, or web maintenance, `webcron.php`). While all is
+Maintenance page, which says at its top how it last ran (the scheduler, `cron.php`, or web maintenance, `webcron.php`). While all is
 well Staff Home says how long ago it ran, among what works.
 
 ### With a scheduler that runs PHP (best)
@@ -547,24 +549,27 @@ no configuration file, so the game is not installed. Nothing was run." It then e
 
 For schedulers such as Plesk's "Fetch a URL", cron-job.org or EasyCron:
 
-1. Open Web maintenance (in the staff navigation, under Game) and press "Turn on web maintenance" (or choose it on
-   `setup.php`'s last screen). The page shows the secret address and the key once. Copy them then: the game keeps only
-   a fingerprint.
+1. Open Web Maintenance (in the staff navigation, under Game) and, at "A web address", press "Turn On" (or choose it on
+   `setup.php`'s last screen). The page that answers shows the secret address and the key once. Copy them then: the game keeps only
+   a fingerprint. Reading that page again shows neither, and makes no other address.
 2. **Prefer the header.** If the scheduler can send a request header, ask for `https://your-site/webcron.php` and send
-   the key in the `X-Resurrection-Maintenance-Key` header. The key then stays out of address logs.
+   the key in the `X-Resurrection-Maintenance-Key` header. The key then stays out of address logs. The key is under "Your Scheduler
+   Can Send a Header" on that page.
 3. Otherwise use the whole address, `https://your-site/webcron.php?key=...`. It must start with `https://`. If the
    address shown starts with `http://` or names the wrong site, set the server URL (section 6), then press "Make a
-   new address".
+   New One".
 4. Every 15 minutes.
 
 A request with the right key answers `OK` whatever happened. Any other request is an empty 404. If the address leaks,
-press "Make a new address": the old one stops at once. "Turn off web maintenance" stops every address.
+press "Make a New One": the old one stops at once. "Turn Off" stops every address. Both ask first.
 
 ### The status line
 
-The Web maintenance page shows "Last maintenance": when it last ran, by which path ("the command (cron.php)"
-or "the web address") and how it went (complete, already done for this game day, skipped because another run held
-the lock, or failed: see the PHP error log). Check it the day after you set maintenance up.
+The Web Maintenance page says at its top how maintenance stands: how long ago it last ran and by which path ("by the command"
+or "by the web address"), that it was skipped because another run held the lock, or, as a warning, that it has never run, that the
+last run failed (the PHP error log says why) or that it is late, by the same rule as the setup checklist. "Pick One" under it has the
+two ways to start it, the scheduler and the web address; the one the last run came from says "Working" or when it was last used.
+Check it the day after you set maintenance up.
 
 ### With neither
 
@@ -606,7 +611,7 @@ Make these checks once the game is installed, and after every upgrade:
    `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy` are there. With `csp_mode` at `report-only` the
    first is `Content-Security-Policy-Report-Only`. The game sends these itself. Strict-Transport-Security comes from
    your server, once you have added it (section 14).
-4. The day after: the Web maintenance page shows a maintenance run in its status line (section 7), and the setup
+4. The day after: the Web Maintenance page says how long ago maintenance ran (section 7), and the setup
    checklist on Settings says "Passing" for "Daily maintenance ran recently". Staff Home shows the same at
    a glance: what waits for staff (petitions, bans ending this week, what was said today); under **The Server Needs These** every
    line of the checklist that needs attention, each with "Fix", then what works and what is off by choice; and the game log's
@@ -655,7 +660,7 @@ setting is valid.
 
 An upgrade to 1.2.0 from an earlier release installs the bundled modules new in it, as a fresh install has them:
 Deimos' Haberdashery, Thornquill's Gallery and The Lodge's Book turned on, Multiple Cities and The Crier's Board turned off, with the
-board's own tables. Turn a module on or off afterwards on the Modules page. With The Crier's Board on, players can
+board's own tables. Turn a module on or off afterwards on the Modules page, under "More" in its row. With The Crier's Board on, players can
 report what others post there, and someone has to read the reports: section 16, "The Crier's Board's reports", says where.
 
 ### The update check
@@ -803,14 +808,14 @@ and drops it from the page's variables as soon as the file is read.
 **Changing the transport** is an edit to the configuration file: change or remove the lines, and the next page uses
 them. There is nothing to change in Settings and nothing to run. Settings that cannot be used (a value the table
 above does not allow, a login without its password, a plain connection to another host) do not fall back to `mail()`:
-every message fails, each with a line in the PHP error log, until the file is fixed, and the Account mail page says
+every message fails, each with a line in the PHP error log, until the file is fixed, and the Account Mail page says
 why.
 
-**Confirm that it works.** On the Account mail page (in the staff navigation, under Game), the **Mail transport** line
+**Confirm that it works.** On the Account Mail page (in the staff navigation, under Game), **How mail leaves the server**
 says where mail goes and how:
-the server, the port, the security and whether a login is used, never the login itself. Press "Send a test mail to my
-address" (step 2 below). "The test mail was handed to the mail transport." means the SMTP server accepted it: open it,
-and press Confirm on the page its link shows. "The mail transport refused the test mail." means it did not: the PHP
+the server, the port, the security and whether a login is used, never the login itself. Press "Send" at "Send yourself a
+test" (step 2 below). "A test is on its way to you." means the SMTP server accepted it: open it,
+and press Confirm on the page its link shows. "The mail program refused the test." means it did not: the PHP
 error log's line says which stage failed (section 12). Changing the transport does not turn account mail off, so send
 a new test mail after every change to these lines.
 
@@ -834,27 +839,27 @@ off, the game works as 1.1.2 did without its recovery and validation mail: playe
 tells them to use Petition for Help to ask an administrator for a new password, and you reset passwords in the user
 editor.
 
-To turn it on:
+To turn it on, the Account Mail page (in the staff navigation, under Game) has four steps, each "Done" or "To do":
 
 1. In Settings, Server and Mail, set **Game address** (`serverurl`) to the game's `https://` address and
    **Sender address for game mail** (`gameadminemail`) to a real address on the site's own domain (not the default
    `postmaster@localhost.com`). Every link in a mail is built from the game address, never from the request, so a
-   wrong game address means dead links. The setup checklist on Settings says whether each of the two is
-   usable. Add an email address to your own administrator account in Preferences.
-2. On the Account mail page (in the staff navigation, under Game), press "Send a test mail to my address". The page
+   wrong game address means dead links. These are the page's first two steps, each with a link to its setting; the setup
+   checklist on Settings says whether each is usable too. Add an email address to your own administrator account in Preferences.
+2. At "Send yourself a test", press "Send". The page
    says whether the mail transport (PHP's `mail()` or the SMTP server) accepted it. Open the mail and press Confirm on
    the page its link shows. If it does not arrive within a few minutes, check the spam folder, then the panel's mail
    log; on a VPS, point PHP's `sendmail_path` at a working relay client, or send through SMTP (above).
-3. Press "Turn account mail on". The section lists anything still missing. Changing the game address or the sender
-   address later takes account mail out of effect until a new test mail is confirmed for them; turning it off is
-   always allowed.
+3. At "Turn it on", press "Turn On", which stands there once the first three steps are done. Changing the game address or the sender
+   address later takes account mail out of effect until a new test mail is confirmed for them, and the page says that nothing is
+   being sent; turning it off is always allowed.
 
 While account mail is on:
 
 - **Password recovery.** The sign-in page links to "Forgot your password?". A recovery link goes only to an address
   the player has verified, works for 30 minutes and once, and every request gets the same answer whatever it matched.
-  Staff accounts may recover too, and every other megauser gets a game mail after a staff reset; "Exclude staff
-  accounts from recovery" on the Account mail page (`account_mail_staff`) turns that off, and you then reset staff
+  Staff accounts may recover too, and every other megauser gets a game mail after a staff reset; "Stop That" at "Staff
+  can get back in by mail" on the Account Mail page (`account_mail_staff`) turns that off, and you then reset staff
   passwords in Accounts.
 - **Verification.** A player verifies their address from Preferences ("Verify", under Email Address); the link works for 24
   hours. A signed-in player whose address is not verified sees a one-line reminder, which they can dismiss.
@@ -877,7 +882,7 @@ While account mail is on:
   The limits count the connecting address only (`REMOTE_ADDR`), so behind a proxy every player shares one. The
   sign-up limit (section 6, 5 an hour from one network address by default) holds whether account mail is on or off.
 
-If mail stops working, the Account mail page shows the mails refused in the last 24 hours, and the game log
+If mail stops working, the Account Mail page shows the mails refused in the last 24 hours, under "How It's Doing", and the game log
 (account mail) has a line for each. Turn account mail off: new players can sign up without verification, and players
 waiting for a confirmation can sign in.
 
@@ -903,7 +908,7 @@ and statistics behind the panel login, as for the setup token.
   | `Resurrection: templates/resurrection.htm was refused; the safe frame is used: ...` | The page template was changed and fails its checks; the game draws its built-in frame. Restore `templates/` from the release |
   | `Resurrection: web install failed (...) at ...` | A `setup.php` install failed partway (section 5.3) |
   | `Resurrection: web upgrade failed (...) at ...` | A `setup.php` upgrade part failed; the page said what was applied |
-  | `Resurrection: web maintenance failed at ...` | A web maintenance run failed; the Web maintenance page's status line says failed |
+  | `Resurrection: web maintenance failed at ...` | A web maintenance run failed; the Web Maintenance page says so at its top |
   | `Resurrection: <page> failed: <class> at <file>:<line>` | A page caught a failure and told the player that nothing was changed (a 5xx): report it with the file and line |
   | `Mail notification failed after game mail commit.` | The mail transport refused a new-mail notice (section 11); the game mail itself was delivered |
   | `Resurrection: SMTP mail was not sent: the <stage> stage failed (reply <code>): <reason>.` | An SMTP send failed and nothing was sent (section 11). The stage is `config` (the configuration file's mail lines cannot be used: the reason says which rule), `connect`, `TLS` (the certificate is not trusted, does not name the host, or the handshake failed), `auth` (the login was refused) or `send` (the server refused the sender, the recipient or the message). The code is the server's three-digit reply, or `none`. The line never holds the password, the message or a link |
@@ -976,7 +981,7 @@ turned off. A player's new day then does what 1.1.2 did: it says no races (or no
 player Human (or a student of the mystical powers) and goes on with one Continue, so nobody is stuck, but nobody chooses
 either. A fresh install turns on all four races and all three specialties; to give players the choice again, turn at
 least one race module and one specialty module back on in Modules (`modules.php`; in the staff navigation, under Game;
-it opens on every installed module, and each row's Activate turns one on).
+it opens on every installed module, and "Turn On" under "More" in a row turns one on; "Turned off first" under "Show" puts those on top).
 The game writes nothing to the error log for this.
 
 **Every page answers 500 right after adding `.htaccess`.** The host does not allow a directive in it. Delete it
@@ -1155,8 +1160,8 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | World | Module editors (the bounty and drink editors) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | Nothing |
 | Game | Settings (`configuration.php`) and each module's settings | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for each setting changed, old value to new |
 | Game | Modules (`modules.php`) | Modules | Nothing; the page says what each operation did |
-| Game | Web maintenance | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for turning it on or off and for a new address |
-| Game | Account mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
+| Game | Web Maintenance | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for turning it on or off and for a new address |
+| Game | Account Mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
 | Game | Untranslated texts (`untranslated.php`) | Translation tool and untranslated texts (T links while turned on) | Each translation keeps its author |
 | Records | Game Log (`gamelog.php`), Numbers (`stats.php`), Referring Sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
 | Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record |
@@ -1171,6 +1176,11 @@ address of up to 40 letters, so a whole IPv6 address fits (1.1.0 took 15). An IP
 account the form offers its first four groups, which one home shares. A ban stops nobody who is in the game until they log out, and never staff or an
 account whose settings let it in; Bans doesn't count them.
 
+**Modules.** Each installed module has a row under its kind, with "On" or "Off"; "Show" gives other orders, one kind, or the ones not
+installed. The row of a module with settings leads to them. "More" has "Turn Off" or "Turn On", "Reinstall" and "Uninstall": turning off keeps
+its settings and its players' data, uninstalling deletes both. At the foot of one kind's list "Several at Once" does the same for those you tick. A
+module that needs another says so, and can't be turned on without it. A file in `modules/` that isn't one of the game's own can't be installed.
+
 **The Crier's Board's reports.** If you turn the board on, someone has to read what players report. A report hides
 nothing by itself: the line stays up until staff decide. The staff navigation says how many wait ("Moderation, 3
 reported"), and Staff Home counts them under Waiting for You. On the board's page, Take It Down takes the line down with a
@@ -1183,10 +1193,11 @@ same with JavaScript off. This covers every Delete (an account's, with the list 
 and keeps from section 7; a creature, master, weapon, piece of armor, mount, companion, title, taunt, drink, Message
 of the day item or news line), the three things under Help Them on an account's page (a new day, getting a player
 unstuck, letting them in without confirming), Lift on a ban, Block on
-a bio or a clan's description, Close and Clean up in the bounty editor, a new web maintenance address and Turn off,
-and, as before, Modules' Deactivate and Uninstall, sorting the referring addresses again, the title reset and the nine settings that ask you first, whose buttons are "Save It" and "Go Back".
+a bio or a clan's description, Close and Clean up in the bounty editor, Web Maintenance's "Make a New One" and "Turn Off",
+and, as before, Modules' "Turn Off" and "Uninstall", sorting the referring addresses again, the title reset and the nine settings that ask you first, whose buttons are "Save It" and "Go Back".
 What can be set back asks nothing: a petition's Close (set its status again), deleting comments in Moderation, with
-or without a ban (put them back from the Moderation Record; lift the ban), entering a ban, Unblock, and turning web
+or without a ban (put them back from the Moderation Record; lift the ban), entering a ban, Unblock, turning a module on or
+reinstalling it (it keeps its settings and its players' data, and is off afterwards), every button on Account Mail, and turning web
 maintenance on. In Moderation and its record a clan hall's comments are named by the clan ("Clan hall: " and its name).
 Every Place leaves the clan halls' and the petitions' comments out, and says so: each clan hall is one of the places
 under Where, for the staff who moderate it, and a petition's comments are on the petition.

@@ -31,7 +31,8 @@ Tavern, the old man and his three games, the barman and a way out that is a pres
 are approved by Jim on 2026-12-22 (maintenance task 73), marked the same way. The parts of the staff's pages, Staff Home, the staff chat,
 the Game Log, Numbers and Referring Sites are approved by Jim on 2026-12-22 (maintenance task 74), marked the same way. Moderation, the
 moderation record, the bios, the mottos and links, the Crier's Board's two pages and the moderator's part of a clan's page are approved by
-Jim on 2026-12-22 (maintenance task 76), marked the same way.
+Jim on 2026-12-22 (maintenance task 76), marked the same way. Modules, a module's settings, Web Maintenance, its address shown once and
+Account Mail are approved by Jim on 2026-12-22 (maintenance task 78b), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -2223,7 +2224,8 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   - **World:** Creatures, Masters, Weapons, Armor, Loot (only where `looteditor.php` exists), Mounts, Companions,
     Titles, Taunts, Nasty words, then **Module editors**: one entry for each link a module adds in the `superuser` hook,
     named as the module named it;
-  - **Game:** Settings, Modules, Web maintenance, Account mail, Untranslated texts;
+  - **Game:** Settings, Modules, Web Maintenance, Account Mail (before maintenance task 78b: "Web maintenance" and "Account mail"; each
+    keeps its key), Untranslated texts;
   - **Records:** Game Log, Numbers, Referring Sites, Moderation Record (before maintenance task 74: "Game log", "Stats" and
     "Referring sites"; before task 76: "Moderation audit"; each keeps its key);
   - **Back to the game** (`village.php`), last, set apart by a 1px `--border` line and outlined.
@@ -2366,6 +2368,21 @@ Maintenance task 78 added these, approved by Jim on 2026-12-22 with the pages th
 - **A line that opens** can have an id, so that a link leads to it.
 - **The first words** of something can keep a color code's own letters, where the codes are what is set.
 
+Maintenance task 78b added these, approved by Jim on 2026-12-22 with the pages they are on:
+
+- **Steps, one after the other** (`resurrection_staff_rows()`'s second, an `ol`; `resurrection_staff_number()`, `.rz-stepn`): a row whose picture is its
+  number, 17px in a circle of 36px, `--accent`, or `--health` once the step is done. On a phone two buttons of a step stand under its words, in line with them.
+- **Something to type**, such as a command, stands in a row's line in `code`, in the text color.
+- **Something good to know first**: the line that warns, with a `--health` edge (`resurrection_staff_warning()`'s third, `.rz-warnline-good`).
+- **A button that does something that cannot be undone** (`resurrection_staff_button()`'s and `resurrection_staff_press()`'s), in `--damage`, in "More" and among several;
+  and **a press that goes once** (`resurrection_staff_press()`'s last, `data-rz-once`).
+- **A box for each of several things** (`resurrection_staff_ticks()`, `.rz-sticks`): a line each, 44px tall, the whole of it the box's label: the box, 22px, the
+  name, and its state in `--muted`.
+- **The question for several** (`resurrection_staff_question()`): one of its lines may be a list (`.rz-ask-list`), one of its hidden fields may have several values, and its
+  button may go once.
+- **The line of a refused form** (`resurrection_staff_refused()`): the comma or the period after a name is in its link, in the text color and not underlined, at the end of its last line (before: after a long name
+  on a phone it stood alone on a line of its own).
+
 ### Staff Home (Maintenance tasks 14 and 74)
 
 As approved by Jim on 2026-12-22 (`superuser.php`, `lib/staff_home.php`; `MAINT14-20261203.md` and `MAINT74-20261228.md`). What needs
@@ -2383,7 +2400,7 @@ changes", and Staff chat under This page.
 - **"The Server Needs These"** (the Settings flag): a row for each thing the checklist in Settings finds wrong
   (`resurrection_game_settings_checklist()`, the one place that decides it), what is wrong and why, with "Fix", which leads where the
   checklist's own link leads. With none, one line: "Nothing right now." Under them one line on what works, and one on what is off by choice
-  (account mail, web maintenance, sign-ups, each a link), with the number of accounts, a link to them, for the Accounts flag.
+  (Account Mail, Web Maintenance, sign-ups, each a link; before maintenance task 78b: "account mail", "web maintenance"), with the number of accounts, a link to them, for the Accounts flag.
 - **"Changed Lately"** (the Settings flag): the game log's last ten entries, as the log shows them, the days one heading lower, with "Game Log"
   at the heading's end.
 - **Nothing here.** An account whose flags open none of these pages sees the staff chat's row and one line saying so; the navigation lists the
@@ -2396,10 +2413,10 @@ color first, no way out). Where a module closes the talk, neither it nor the las
 **This page's disclosure.** A page can put a run of its link sections in one disclosure (`resurrection_nav_disclose()`,
 `lib/output.php`): a `details` element (`.rz-navmore`), closed, after the page's other links, whose `summary`
 (`.rz-navmore-summary`, an outlined control `--touch-target` tall with a chevron) names it and counts its links, and
-which opens with no script. Inside, the sections keep their headings, links and keys. Web maintenance, Account mail and every module's
-settings page use it for the modules' settings, "Module settings (N)", after the same three links (Standard settings, Web maintenance,
-Account mail). Settings had it too until maintenance task 78; there it is a line that opens now. Below 600px it spans the panel and its links are tiles in two
-columns.
+which opens with no script. Inside, the sections keep their headings, links and keys. No page of the game's own uses it since maintenance task 78b:
+until then Web maintenance, Account mail and every module's settings page had it for the modules' settings, "Module settings (N)", after the same three
+links (Standard settings, Web maintenance, Account mail), and Settings had it until task 78, where it is a line that opens now. Below 600px it spans the
+panel and its links are tiles in two columns.
 
 ### Staff screens: the players' pages (Maintenance task 15)
 
@@ -2688,7 +2705,7 @@ The Game and Records pages (`MAINT17-20261203.md`), each in the staff shell, tit
 table (below, "Admin tables"). Every address, op, field name, token and flag check is as before; the old links (`cat=`,
 `start=`, `op=stats`, `op=referers`, `op=graph`, `op=rebuild`) still work.
 
-- **Modules** (`modules.php`). A filter, "Show": All installed (N modules) first and the default, then each category
+- **Modules** (`modules.php`), until maintenance task 78b ("Modules", below). A filter, "Show": All installed (N modules) first and the default, then each category
   with its count ("Forest (1 module)": one module in the singular), then Not installed (`show=uninstalled`). All
   installed is one list of every installed module, active and inactive, grouped by category (Module, Category, Status,
   Author, Installed, Actions; the headings sort). A category's list adds a Select column and, under the list, "With the
@@ -2700,7 +2717,7 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
   and a list with counts, then what the module's own uninstall step does, then that it cannot be undone and that
   Deactivate keeps everything), then the button that does it ("Uninstall Dag Durnick Bounties") and Cancel, side by
   side, 44px on a phone.
-- **A module's settings** (`configuration.php?op=modulesettings`). A `--muted` line names the module ("Settings of the
+- **A module's settings** (`configuration.php?op=modulesettings`), until maintenance task 78b ("One module's settings", below). A `--muted` line names the module ("Settings of the
   module Dag Durnick Bounties.") and, for staff who manage modules, a Back to Modules button opens its category.
 - **Game Log**, **Numbers** and **Referring Sites**: rows, lines and bars since maintenance task 74, below ("The records").
 - **Untranslated texts** (`untranslated.php`). The T links switch first (below); a namespace's texts are a list (Text,
@@ -2757,7 +2774,8 @@ groups; "This page" held the other settings pages.
 - **Three lines that open** under them: "Setup Checklist", a row for each check with "Passing" or "Needs attention", why, and the link that puts it right; "Updates"; and "The Modules'
   Settings", a row for each module that has any, under its kind, with "Turned off" for one that is. The first stands open while something needs attention, the second
   while a newer release is out, the last check failed or the check is off. What each says about the state is beside its name.
-- **There is no "This page".** Web maintenance and Account mail are in the staff's menu, and in the checklist.
+- **There is no "This page".** Web Maintenance and Account Mail are in the staff's menu, and in the checklist.
+- **A module that is turned off** leads staff who don't manage modules nowhere (maintenance task 78b; before: to a refusal).
 - **Its first screen** at 390 x 844 has the find and five groups.
 
 ### One group of settings (Maintenance task 78)
@@ -2792,6 +2810,80 @@ As approved by Jim on 2026-12-22 (`configuration.php?op=confirm`). Before: "Conf
 - "Go Back" is the group's form again with what was typed still in it and one line that says so.
 - Its title is "Settings" and its way out the group.
 
+### Modules (Maintenance task 78b)
+
+As approved by Jim on 2026-12-22 (`modules.php`, `lib/module_pages.php`, `lib/module_manager.php`). Before: a filter of chips over an admin table whose headings sorted, a box for each
+module of a category with four buttons under the table, the module manager's own question on the `--accent` box, and an answer that was a page of what the press printed ("Performing
+activate on goldmine", "Deleting module hooks").
+
+- **"Show"**, one choice: "All 29, by kind", "All, by name", "Turned off first", "Newest first"; under "One Kind" each kind with how many it has ("Forest Specials (8)"); and "Not installed (0)". It
+  posts, and the answer is the list's address, the one the chips and the headings had (`cat=`, `show=`, `sortby=`, `order=`, `sorting=`). An address with another order that a heading had still gives it, and
+  the choice names it ("All, by author"); no link leads there.
+- **A row**: the name and the version in bold ("Gold Mine 1.0"), who made it and "On" in `--health` or "Off" in `--damage` (before: "Active" and "Inactive"), and what it says of itself where it does, as text: a color code and a `<br>` leave
+  no mark. By kind the rows stand under their kinds' headings.
+- **A module with settings** is the way in to them, with "Settings" beside it to staff who may change settings (before: "Settings" among a row's actions, and the `--muted` note "No settings"). For
+  every other the row leads nowhere.
+- **"More"**: "Turn Off" or "Turn On", "Reinstall" and "Uninstall", in `--damage` (before: "Deactivate", "Activate", "Reinstall", "Uninstall" in a column), and one quiet line: "goldmine.php. Installed 3 days ago by
+  Admin." (before: columns). A module that isn't one of the game's own has "Turn Off" alone, and says "Not one of the game's own modules: it can only be turned off."
+- **Not Installed**: a row each with who made it, "Needs ..." for each module it needs with whether it's on, off or not there, and "Install". A file that can't be installed says why in its row
+  (before: "Not a bundled module: it cannot be installed" in a cell). "Every module is installed." when there is none.
+- **"Several at Once"**, a line that opens at the foot of one kind's list and of Not Installed: a box for each module and "Turn On", "Turn Off", "Reinstall" and "Uninstall", or "Install".
+- **"Turn Off" and "Uninstall" ask** on the asking card: "Turn Off Gold Mine?", "Uninstall Gold Mine?", "Uninstall These 3 Modules?" (before: "Deactivate this module?", "Uninstall these modules?"), with the lines
+  and the counts they had. For several each module is named, and an uninstall says of each what it deletes. The way back is the list as it was.
+- **What a press answers**: the list as it was, by a 303, with one line by the module's name: "Gold Mine is on.", "3 modules are on." What it needs and isn't there is in that line. What a module prints
+  is not shown. An uninstall that stopped halfway is the small page, 500, with what was kept and how the module is now.
+- **Its first screen** at 390 x 844 has "Show" and the first rows.
+
+### One module's settings (Maintenance task 78b)
+
+As approved by Jim on 2026-12-22 (`configuration.php?op=modulesettings&module=...`, `lib/module_settings_page.php`), made of the parts of "One group of settings". Before: titled "Settings", with "Settings of the module Gold Mine.",
+"Back to Modules" and the disclosure of every module's settings over the form; several sections were tabs, "Gold Mine - Costs" each; a range was the browser's number field; a note the module wrote was left out; the first
+thing that was wrong stood in one line over a form that had lost what was typed; "Settings saved." after a save.
+
+- **Its title** is the module's name and its way out the list of Modules it was opened from, or "Settings" for staff who can't open Modules, under whose entry it stands then.
+- **A setting** is a line: its label in the module's own words, "From 1 to 10." under it, and its box. "Yes" or "No" and a list are a choice.
+- **Several sections** are headings, each without the module's name in front of its own ("Costs"). A note stands where the module wrote it, `--muted`.
+- **"Save"** stays in sight, with how many changes aren't saved.
+- **Refused** (400), the form again with everything typed, everything that is wrong at once, each beside its box, and one line at the top that links to each. **Saved**, the page again by a 303: "Saved: Cost to pet.",
+  "Saved: Cost to pet and 2 more.", "Nothing was changed."
+- **A module that is turned off** says so in a line at the top, to staff who manage modules. Other staff get the small page, 403 (before: one bare line).
+
+### Web Maintenance (Maintenance task 78b)
+
+As approved by Jim on 2026-12-22 (`configuration.php?op=webcron`, `lib/webcron_page.php`). Before: "Web maintenance", three paragraphs, four names with their values ("Web maintenance", "Address made", "Address last used", "Last
+maintenance", each a date in UTC) and "Turn on web maintenance", or "Make a new address" and "Turn off".
+
+- **How daily maintenance stands** comes first, by the setup checklist's own rule: the line that warns when it has never run, when the last run failed or when it's late; else one quiet line, "Daily maintenance ran 2
+  hours ago, by the command."
+- **"Pick One"**, two numbered rows. "A schedule on your server", with the command: "Never seen" while nothing has ever run, "Working" while the last run came from it and isn't late, and nothing otherwise. "A web
+  address": "Off" with "Turn On", or "On" with when it was made, when it was last used, "Make a New One" and "Turn Off".
+- **"Make a New One" and "Turn Off" ask** on the asking card, "Make a New Address?" and "Turn Off Web Maintenance?" (before: "Make a new maintenance address?", "Turn off web maintenance?"). After "Turn Off" the page
+  again by a 303: "Web maintenance is off. The address doesn't work any more."
+
+### The maintenance address, shown once (Maintenance task 78b)
+
+As approved by Jim on 2026-12-22: the page that answers "Turn On" and "Make a New One", and nothing else. The setup page keeps its own (`.rz-webcron-once`). Before, that one stood here too, over the page's
+paragraphs, names and buttons.
+
+- **"Copy This Now"**, the asking card with an `--accent` border: that it's seen once, the address in a box as wide as the card allows, and under it "Copy It", gold, 52px, which says "Copied". Then when to ask for it.
+- **"Your Scheduler Can Send a Header"**, a line that opens: the header's name, the address without the key, and the key alone with a "Copy It" of its own.
+- **With no script** the boxes can be selected, and there is no button.
+- **Under it** the page says how daily maintenance stands. It has no form: read again it answers 409 on the small page, and makes no other address (before: it made another one, and the address just copied was dead).
+
+### Account Mail (Maintenance task 78b)
+
+As approved by Jim on 2026-12-22 (`configuration.php?op=accountmail`, `lib/account_mail_admin.php`). Before: "Account mail", paragraphs on what it is and what was missing, nine names with their values, and up to three buttons in a
+row.
+
+- **How it stands** comes first: "Off. Nobody can get back in by email until these four are done.", "Off. Everything is ready.", "On." with what players can do, or, switched on with something missing again, that nothing
+  is being sent.
+- **Four steps**, "Done" or "To do" each: "Give the game its address" and "Give mail a real sender", what Settings has and "Settings", which leads to that setting; "Send yourself a test" with "Send", or a link to
+  Preferences without an email of one's own; "Turn it on", "Opens when the first three are done.", then "Turn On", then "Turn Off".
+- **The test** says what became of the last one: when it was sent, and "Open it and press Confirm.", that the mail program refused it, when and by whom it was confirmed, or that the address or the sender has changed since.
+- **"How It's Doing"**: how many went out in the last day, of how many an hour, and how many were refused, with a link to the limit; how mail leaves the server; "Staff can get back in by mail" with "Stop That" or
+  "Allow It". What a confirmed test proves and doesn't is a line that opens.
+- **Every press** ends on the page, by a 303, with one line on what happened, or that nothing changed.
+
 ### Staff screens: the pattern (Maintenance task 18)
 
 What every staff screen is built from, in one place (the survey's eighth step, the admin docs; `MAINT18-20261204.md`).
@@ -2820,8 +2912,8 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
 - **Asking first** (maintenance task 20, Jim's rule of 2026-12-04; the whole game's since maintenance task 21). Every
   action that cannot be undone, a staff member's or a player's, asks first on a page from the server, never in a
   browser dialog: the press shows a question and changes nothing, so it asks with JavaScript off. An action that can be
-  undone does not ask. The question (`section.rz-module-confirm`, the module manager's own, on the `--accent` box; and
-  `section.rz-ask` from `resurrection_staff_question()` in `lib/admin_table.php`, the asking card below): a heading that
+  undone does not ask. The question (`section.rz-ask` from `resurrection_staff_question()` in `lib/admin_table.php`, the asking card below; until maintenance
+  task 78b the module manager had its own, `section.rz-module-confirm`, on the `--accent` box): a heading that
   asks ("Delete this
   account?"), the thing it acts on named in bold, what changes and what is lost in plain lines with counts where they
   are cheap, then the button that does it, named for what it does ("Delete the account"), and Cancel, a link back to
@@ -2831,8 +2923,8 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   (Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions, the Drink Editor), the Message of the day's
   Del (on its own page), the Daily News' Del, an account's Delete (with `HOST-GUIDE.md`, section 7's account of what is
   deleted and kept), Grant New Day, Fix Broken Navs and Allow sign-in without confirmation, Lift (a ban), Dag's Close and
-  Clean up, Block on a bio and on a clan's description, web maintenance's new address and Turn off; and, from earlier
-  tasks, Modules' Deactivate and Uninstall (from a row or the list's bulk buttons), sorting the referring addresses again, the title reset, and
+  Clean up, Block on a bio and on a clan's description, Web Maintenance's Make a New One and Turn Off; and, from earlier
+  tasks, Modules' Turn Off and Uninstall (from a row or among several; before maintenance task 78b: "Deactivate"), sorting the referring addresses again, the title reset, and
   the nine settings that ask first ("The question before a save", below). The player's own (maintenance task
   21): deleting one's character in Preferences (while `selfdelete` is on; the question says what goes and what stays, and what
   is deleted and kept, as `HOST-GUIDE.md`, section 7 has it, under a line that opens since maintenance task 73), and a clan leader's Remove From Clan (naming the member); since maintenance
@@ -2841,18 +2933,17 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   withdraw from your clan?" with No and Yes and nothing about what would happen); since maintenance task 69 (approved by
   Jim on 2026-12-22), Take Down on the Crier's Board (before: Delete asked nothing); since maintenance task 70 (approved by
   Jim on 2026-12-22), deleting a letter (before: it asked nothing), and picking several, whose page is the question. A question
-  names every thing it acts on: the bulk question lists each module chosen (`ul.rz-module-mass-names` for Deactivate;
-  one `section.rz-module-mass-item` a module, its name an `h3`, for Uninstall, each with its own losses). An action
+  names every thing it acts on: the question for several modules lists each (`.rz-ask-list` for Turn Off; its name in bold with its own losses under it for Uninstall). An action
   that can be set back asks nothing: a petition's Close (Set opens it again), Moderation's Delete and Delete and Ban
   (Put Back in the Moderation Record; Lift), a ban of any length, Unblock, a mount's or companion's
-  Activate and Deactivate, web maintenance's Turn on; a clan's Promote and Demote. No page asks in the browser:
+  Activate and Deactivate, a module's Turn On and Reinstall, Web Maintenance's Turn On, Account Mail's buttons; a clan's Promote and Demote. No page asks in the browser:
   maintenance task 21 removed the browser question (data-rz-confirm, in `assets/ui/behaviors.js`).
 - **The asking card** (approved by Jim on 2026-12-22, maintenance task 48; before: the `--accent` box, its button
   outlined like any other). `resurrection_staff_question()`'s, for players and staff: at most 640px wide, on `--raised` with a 1px
   `--input-border` border, the question a 24px heading, what it acts on in bold, the lines, then the button that acts
   (`.rz-button-danger`: `--damage` text and outline) with Cancel beside it, both on `--panel`, 52px tall, and both as
-  wide as the card on a phone. Its words, fields, tokens and addresses are as before. The module manager's own confirmation keeps its
-  look; Settings' is this card since maintenance task 78.
+  wide as the card on a phone. Its words, fields, tokens and addresses are as before. Settings' question is this card since maintenance task 78, and the
+  module manager's since task 78b.
 - **Phone cards** ("Admin tables", "On a phone"). At 600px and below each row is a card, each value under its
   column's name; actions, chips, page links and linked names are `--touch-target` tall; nothing is wider than the
   screen at 390px.

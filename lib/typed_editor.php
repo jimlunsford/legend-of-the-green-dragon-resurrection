@@ -36,6 +36,9 @@ function resurrection_editor_context(array $schema, array $values): string {
     return hash('sha256',json_encode([$contract,$state],JSON_THROW_ON_ERROR));
 }
 
+/** What a potion of Cedrik's gives, none of it below 0 (resurrection_settings_rules()). */
+const RESURRECTION_CEDRIK_GAINS = ['charmgain', 'vitalgain', 'tempgain'];
+
 /**
  * The pairs of settings whose first must not be above its second: [lowest, highest].
  * @return list<array{0:string,1:string}> */
@@ -50,15 +53,14 @@ function resurrection_settings_pairs(string $namespace): array {
 }
 
 /**
- * Checks the state a save results in. A module's settings form validates the whole state, unchanged fields and
- * defaults too. Game Settings (Maintenance task 12) passes the settings the operator changed: only those are validated,
- * and a rule between settings only when it involves one of them, so a stored value nobody touched never stops a save.
+ * Checks the state a save results in: the settings the operator changed ($changed; every one without it), and a rule between settings only when
+ * it involves one of them, so a stored value nobody touched never stops a save (the core's settings since maintenance task 12, a module's
+ * since task 78b). A page asks resurrection_game_settings_wrong() first, which says why beside each box; this is the guard under it.
  * @param array<string,array<string,mixed>> $schema
  * @param array<string,string> $values
  * @param list<string>|null $changed */
 function resurrection_settings_rules(string $namespace,array $schema,array $values,?array $changed=null): void {
     $checks = static fn (string ...$keys): bool => $changed===null || array_intersect($keys,$changed)!==[];
-    // Validate the resulting declared state, including unchanged fields and defaults.
     foreach ($schema as $key=>$descriptor) {
         if (!$checks($key)) continue;
         try {
@@ -81,51 +83,11 @@ function resurrection_settings_rules(string $namespace,array $schema,array $valu
         if ($checks('sourceurl') && resurrection_valid_source_url((string)($values['sourceurl'] ?? $schema['sourceurl']['default']))===null) throw new InvalidArgumentException('Invalid source URL.');
     }
     if ($namespace==='cedrikspotions') {
-        foreach (['charmgain','vitalgain','tempgain'] as $key) if ((int)($values[$key] ?? $schema[$key]['default'])<0) throw new DomainException('Negative effect.');
-        if (($values['random'] ?? $schema['random']['default'])==='1') {
+        foreach (RESURRECTION_CEDRIK_GAINS as $key) if ($checks($key) && (int)($values[$key] ?? $schema[$key]['default'])<0) throw new DomainException('Negative effect.');
+        if ($checks('random','randcost','minrand','maxrand') && ($values['random'] ?? $schema['random']['default'])==='1') {
             $cost=(int)($values['randcost'] ?? $schema['randcost']['default']);
             if ($cost<(int)($values['minrand'] ?? $schema['minrand']['default']) || $cost>(int)($values['maxrand'] ?? $schema['maxrand']['default'])) throw new DomainException('Invalid current random price.');
         }
-    }
-}
-
-/**
- * A module's settings form: checks the one-use action token, then saves the submission (resurrection_settings_apply()).
- * Game Settings' core settings save through lib/game_settings.php, which asks first about the settings that delete data.
- * @param array<string,array<string,mixed>> $schema */
-function resurrection_settings_save(string $namespace,array $schema): void {
-    check_su_access(SU_EDIT_CONFIG);
-    $before=resurrection_settings_values($namespace);
-    $context=resurrection_editor_context($schema,$before);
-    resurrection_consume_action('settings-'.$namespace,$context);
-    $patch=\Resurrection\Http\SettingDescriptor::patch($schema,$_POST);
-    resurrection_settings_apply($namespace,$schema,$context,$patch);
-    output('Settings saved.');
-}
-
-/**
- * Saves a module's checked submission in one transaction, against the state it was made from ($context): every value of
- * it, the resulting state validated whole, each change logged and the changesetting hook told. Game Settings saves the
- * core settings through lib/game_settings.php, which saves only what the operator changed (Maintenance task 12).
- * @param array<string,array<string,mixed>> $schema
- * @param array<string,string> $patch */
-function resurrection_settings_apply(string $namespace,array $schema,string $context,array $patch): void {
-    try {
-        resurrection_player_mutation(function () use ($namespace,$schema,$context,$patch) {
-            check_su_access(SU_EDIT_CONFIG);
-            if ($namespace!=='core') {
-                if (!db_query('SELECT modulename FROM '.db_prefix('modules').' WHERE modulename=? FOR UPDATE',true,[$namespace])) throw new DomainException('Module removed.');
-            }
-            $old=resurrection_settings_values($namespace,true);
-            if (resurrection_editor_context($schema,$old)!==$context) throw new DomainException('Settings changed.');
-            $values=array_replace($old,$patch);
-            resurrection_settings_rules($namespace,$schema,$values);
-            resurrection_settings_write($namespace,$old,$patch);
-        });
-    } catch (Throwable $error) {
-        $GLOBALS['settings']=null; $GLOBALS['module_settings']=[];
-        invalidatedatacache('game-settings'); invalidatedatacache('modulesettings-'.$namespace);
-        throw $error;
     }
 }
 

@@ -13,7 +13,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * - At most one attempt a minute gets past the secret check (webcron_last_attempt, claimed atomically). It loads the
  *   game only when today's maintenance is not written yet (maintenance_day); the maintenance lock is taken without
  *   waiting, and the maintenance runs once per game day.
- * - Game Settings turns it on (a new address, shown once), off (the hash is cleared), or makes a new address.
+ * - The staff's page, Web Maintenance (lib/webcron_page.php), turns it on (a new address, shown once), off (the hash is cleared), or makes a
+ *   new address.
  */
 
 /** The request header a scheduler can send the secret in. */
@@ -180,60 +181,10 @@ function resurrection_webcron_answer(): void {
     }
 }
 
-/** A stored time, shown in UTC; "never" for none. */
-function resurrection_webcron_when(string $time): string {
-    return $time === '' ? 'never' : $time . ' UTC';
-}
-
 /**
- * Game Settings' web maintenance section (configuration.php?op=webcron). $secret is set only on the page that made it
- * (turn on, or a new address): the address is shown there once, with a copy button. Afterwards the section shows only
- * when the address was made, when it was last used, and the last maintenance result.
- */
-function resurrection_webcron_render(#[\SensitiveParameter] ?string $secret): void {
-    require_once __DIR__ . '/server_url.php';
-    require_once __DIR__ . '/maintenance.php';
-    $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
-    $status = resurrection_webcron_status();
-    $last = resurrection_maintenance_last_run();
-    rawoutput('<section class="rz-webcron" aria-labelledby="rz-webcron-title"><h2 id="rz-webcron-title">Web maintenance</h2>');
-    rawoutput('<p>The game runs its daily maintenance once per game day. The best way is a PHP command in your hosting panel\'s scheduler: <code>php cron.php</code> in the game\'s directory. If your scheduler can only fetch an address, turn on web maintenance. The game makes a secret address, and a request to it runs the same maintenance, at most once per game day, whoever asks and however often.</p>');
-    if ($secret !== null && $status['enabled']) {
-        $base = resurrection_server_url() ?? resurrection_request_server_url();
-        $address = ($base ?? '') . 'webcron.php?key=' . $secret;
-        // Shown once, under the one rule for a page that shows a secret (resurrection_secret_output(), Phase 6 task 5b):
-        // sent no-store, and never in the copy of the page the game keeps.
-        resurrection_secret_output(resurrection_webcron_once_html($address, $secret, $base ?? ''), $secret, $address);
-    }
-    rawoutput('<dl class="rz-webcron-status">');
-    rawoutput('<dt>Web maintenance</dt><dd>' . ($status['enabled'] ? 'On' : 'Off') . '</dd>');
-    if ($status['enabled']) {
-        rawoutput('<dt>Address made</dt><dd>' . $h(resurrection_webcron_when($status['made'])) . '</dd>');
-        rawoutput('<dt>Address last used</dt><dd>' . $h($status['last_attempt'] > 0 ? resurrection_webcron_when(gmdate('Y-m-d H:i:s', $status['last_attempt'])) : 'never') . '</dd>');
-    }
-    $results = ['complete' => 'complete', 'already-complete' => 'already done for this game day', 'locked' => 'skipped, another run or an upgrade held the lock', 'failed' => 'failed (see the PHP error log)'];
-    $paths = ['cli' => 'the command (cron.php)', 'web' => 'the web address'];
-    rawoutput('<dt>Last maintenance</dt><dd>' . ($last === null ? 'none recorded' : $h(resurrection_webcron_when($last['time']) . ', by ' . $paths[$last['path']] . ': ' . $results[$last['result']])) . '</dd>');
-    rawoutput('</dl>');
-    // Maintenance task 20: a new address and Turn off ask on a page from the server (configuration.php), not in the browser.
-    $form = static function (string $op, string $label) use ($h): void {
-        $url = 'configuration.php?op=' . $op;
-        addnav('', $url);
-        rawoutput('<form class="rz-inline" action="' . $h($url) . '" method="POST">' . resurrection_csrf_field() . '<button type="submit" class="button">' . $h($label) . '</button></form> ');
-    };
-    rawoutput('<div class="rz-webcron-actions">');
-    if ($status['enabled']) {
-        $form('webcron_new', 'Make a new address');
-        $form('webcron_off', 'Turn off web maintenance');
-    } else {
-        $form('webcron_on', 'Turn on web maintenance');
-    }
-    rawoutput('</div></section>');
-}
-
-/**
- * The web maintenance address and key, shown once with copy buttons: Game Settings' page that made them, and the web
- * setup page's last screen (Phase 6 task 5b). The caller prints it through resurrection_secret_output().
+ * The web maintenance address and key, shown once with copy buttons: the web setup page's last screen (Phase 6 task 5b), and until
+ * maintenance task 78b the staff's page, which has a part of its own now (lib/webcron_page.php). The caller prints it through
+ * resurrection_secret_output().
  */
 function resurrection_webcron_once_html(#[\SensitiveParameter] string $address, #[\SensitiveParameter] string $secret, string $base): string {
     $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');

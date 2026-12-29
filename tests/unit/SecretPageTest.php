@@ -82,8 +82,16 @@ final class SecretPageTest extends TestCase
         self::assertSame(1, substr_count($source, "\$session['output']=resurrection_secret_kept_copy(\$output);\n\t// The setup page's frame has no session before a grant (Phase 6 task 5b): nothing to replace then.\n"
             . "\t// Nor Mail's count and the MoTD's dot, which are the moment's (Maintenance task 70): a marker stands for each.\n"
             . "\t\$session['output']=\\Resurrection\\Security\\KeptPage::keep(\$session['output'], \$_SESSION ?? [], resurrection_marks_shown());"));
-        // Both pages that show a secret use it: Game Settings' web maintenance and the setup page.
-        self::assertStringContainsString('resurrection_secret_output(resurrection_webcron_once_html(', (string)file_get_contents('lib/webcron.php'));
+        // Both pages that show a secret use it: Web Maintenance and the setup page.
+        self::assertStringContainsString('resurrection_secret_output(resurrection_webcron_once(', (string)file_get_contents('lib/webcron_page.php'));
+        // Nothing else prints the part that holds it (maintenance task 78b).
+        $calls = [];
+        foreach (['.', 'lib', 'lib/setup', 'modules'] as $folder) {
+            foreach (glob($folder . '/*.php') ?: [] as $file) {
+                if (preg_match('/(?<!function )\bresurrection_webcron_once\(/', (string)file_get_contents($file)) === 1) $calls[] = $file;
+            }
+        }
+        self::assertSame(['lib/webcron_page.php'], $calls);
         self::assertStringContainsString('resurrection_secret_output(', (string)file_get_contents('lib/setup/page.php'));
     }
 }

@@ -32,6 +32,10 @@ and with the longest each setting holds, markup and color codes; the find's pres
 not saved and the browser's question before leaving, several refusals at once, a save, the question with two that ask and with long texts, "Go Back"
 and "Save It".
 
+And of maintenance task 78b: Modules in each choice of "Show", with a line of several at once and one of each row's open, six modules' settings, Web
+Maintenance and Account Mail, in each way they stand; every question; a refused save and a done one; "Uninstall" and "Install"; the address shown
+once, "Copy It", and the same page read again, which makes no other. No mail is sent, and the pictures of an address are of the temporary copy's.
+
 CI has no browser, so this is a local check, not a test (CLAUDE.md, "No test may skip in CI"); the result goes in the
 task's evidence doc. It needs what tests/browser/tap_targets.py needs (Node with Playwright and its Chromium on
 NODE_PATH, `php` on PATH, an empty disposable database named by RESURRECTION_TEST_DB_HOST, _USER, _PASSWORD and _NAME)
@@ -131,7 +135,36 @@ $pdo->prepare("INSERT INTO criersboard_audit (item,author,parent,notice,postdate
 $put = $pdo->prepare("INSERT INTO settings (setting,value) VALUES (?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)");
 foreach (["serverurl" => "http://" . str_repeat("w", 200) . ".example.org/", "gameadminemail" => str_repeat("W", 255), "mailfromname" => str_repeat("W", 64), "sourceurl" => "ftp://" . str_repeat("w", 249), "impressum" => "<b>`4" . str_repeat("W", 250), "loginbanner" => str_repeat("W", 255),
   "superuseryommessage" => "</textarea><b>" . str_repeat("W", 200), "innname" => str_repeat("W", 25), "barkeep" => str_repeat("`4W", 85), "barmaid" => str_repeat("W", 255), "clanregistrar" => "<i>" . str_repeat("W", 200), "serverlanguages" => "en,English,xx," . str_repeat("W", 200),
-  "defaultlanguage" => str_repeat("W", 200), "csp_mode" => str_repeat("W", 200), "turns" => str_repeat("9", 200), "maxgoldforinterest" => "2147483647", "gameoffsetseconds" => "450", "update_check" => "0"] as $name => $value) $put->execute([$name, $value]); echo "ok";');
+  "defaultlanguage" => str_repeat("W", 200), "csp_mode" => str_repeat("W", 200), "turns" => str_repeat("9", 200), "maxgoldforinterest" => "2147483647", "gameoffsetseconds" => "450", "update_check" => "0"] as $name => $value) $put->execute([$name, $value]);
+// Modules at their worst (maintenance task 78b): one of the game\'s own, one that isn\'t, and what a few settings hold.
+if (!is_file("crawl-stands")) { $long = str_repeat("W", 50); $say = $pdo->prepare("UPDATE modules SET formalname=?,moduleauthor=?,description=?,installedby=? WHERE modulename=?");
+  $say->execute([$long, "`^" . $long . "<br>`4" . str_repeat("w", 190), "<b>" . str_repeat("W", 250), str_repeat("W", 50), "crazyaudrey"]);
+  $pdo->prepare("INSERT INTO modules (modulename,formalname,description,moduleauthor,active,filename,installdate,installedby,filemoddate,category,infokeys,version,download) VALUES (?,?,?,?,1,?,NOW(),?,NOW(),?,\'|settings|\',?,\'\')")->execute([$long, "<i>`4" . str_repeat("W", 200), str_repeat("w", 250), str_repeat("W", 250), $long . ".php", $long, str_repeat("W", 50), str_repeat("9", 10)]);
+  foreach ([["crazyaudrey", "animals"], ["cities", "villagename"], ["darkhorse", "tavernname"], ["crazyaudrey", "sound"]] as [$module, $name]) $pdo->prepare("UPDATE module_settings SET value=? WHERE modulename=? AND setting=?")->execute(["<b>`4" . str_repeat("W", 240), $module, $name]);
+  touch("crawl-stands"); }
+echo "ok";');
+// Maintenance task 78b: each way Web Maintenance and Account Mail stand. No mail is sent: what one left is put there.
+file_put_contents('crawl-run.php', '<?php define("RESURRECTION_ENTRY", true); require_once __DIR__ . "/src/autoload.php"; require_once "common.php"; check_su_access(SU_EDIT_CONFIG); require_once "lib/account_mail.php"; $state = (string)($_GET["state"] ?? ""); $worst = is_file("crawl-stands");
+$run = static fn (?int $ago, string $path = "cli", string $result = "complete") => savesetting("maintenance_last_run", $ago === null ? "" : json_encode(["time" => gmdate("Y-m-d H:i:s", time() - $ago), "path" => $path, "result" => $result]));
+$log = static fn (string $purpose, string $result, int $ago) => db_query("INSERT INTO account_mail_log (date,purpose,acctid,addresskey,requesterkey,result) VALUES (?,?,1,\'\',\'\',?)", true, [date("Y-m-d H:i:s", time() - $ago), $purpose, $result]);
+if ($state === "on") db_query("UPDATE modules SET active=1 WHERE modulename=\'crazyaudrey\'");
+if ($state === "module") { db_query("UPDATE modules SET active=1 WHERE modulename=\'crazyaudrey\'"); if ($worst) db_query("UPDATE modules SET formalname=?,moduleauthor=?,description=? WHERE modulename=\'crazyaudrey\'", true, [str_repeat("W", 50), "`^" . str_repeat("w", 200), "<b>" . str_repeat("W", 250)]); }
+if (in_array($state, ["never", "failed", "late", "schedule", "address", "off"], true)) {
+  foreach (["webcron_enabled" => $state === "address" ? "1" : "0", "webcron_secret_hash" => $state === "address" ? str_repeat("a", 64) : "", "webcron_secret_made" => $state === "address" ? gmdate("Y-m-d H:i:s", time() - 9 * 86400) : "", "webcron_last_attempt" => $state === "address" ? sprintf("%010d", time() - 400) : ""] as $name => $value) savesetting($name, $value);
+  match ($state) { "never", "off" => $run(null), "failed" => $run(300, "cli", "failed"), "late" => $run(4 * 86400, "web"), "schedule" => $run(7200), "address" => $run(400, "web") };
+}
+if (str_starts_with($state, "mail-")) {
+  $address = "https://" . ($worst ? str_repeat("w", 60) . "." . str_repeat("w", 60) . "." : "") . "game.example.org/"; $sender = ($worst ? str_repeat("W", 60) : "game") . "@example.org";
+  db_query("DELETE FROM account_mail_log"); db_query("DELETE FROM account_tokens"); foreach (["account_mail_proof", "account_mail_pending"] as $name) savesetting($name, "");
+  db_query("UPDATE accounts SET emailaddress=? WHERE acctid=1", true, [$state === "mail-none" ? "" : ($worst ? str_repeat("W", 60) : "keeper") . "@example.org"]);
+  savesetting("serverurl", $state === "mail-none" ? "" : $address); savesetting("gameadminemail", $state === "mail-none" ? "postmaster@localhost.com" : $sender); savesetting("account_mail", $state === "mail-stopped" ? "1" : "0"); savesetting("account_mail_staff", "1");
+  $right = resurrection_account_mail_fingerprint($address, $sender); $proof = static fn (string $print) => savesetting("account_mail_proof", json_encode(["time" => gmdate("Y-m-d H:i:s", time() - 90000), "acctid" => 1, "fp" => $print]));
+  if ($state === "mail-sent") { $log("mailtest", "sent", 120); db_query("INSERT INTO account_tokens (purpose,acctid,tokenhash,address,authversion,created,expires,opened) VALUES (\'mailtest\',1,?,\'\',0,?,?,0)", true, [str_repeat("b", 64), date("Y-m-d H:i:s", time() - 120), date("Y-m-d H:i:s", time() + 80000)]); savesetting("account_mail_pending", json_encode(["tokenid" => (int)db_query("SELECT MAX(tokenid) AS id FROM account_tokens")[0]["id"], "fp" => $right])); }
+  if ($state === "mail-refused") $log("mailtest", "refused", 120);
+  if ($state === "mail-changed" || $state === "mail-stopped") $proof(str_repeat("c", 64));
+  if ($state === "mail-ready") { $proof($right); foreach ([100, 2000, 5000] as $ago) $log("recovery", "sent", $ago); $log("recovery", "refused", 300); }
+}
+echo "ok";');
 // And with nothing on any of them.
 file_put_contents('crawl-none.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec("UPDATE accounts SET donation=0,donationspent=0,lastip=\'\',uniqueid=\'\'");
@@ -170,7 +203,7 @@ def check(result):
         print(f"  {'ok ' if step['ok'] else 'FAIL'} {step['step']}")
         if not step['ok']:
             failures.append(f"{step['step']}: {json.dumps(step['found'])[:1500]}")
-    if len(result['parts']) < 330:
+    if len(result['parts']) < 760:
         failures.append(f"the parts: {len(result['parts'])} checks ran")
     print('  at 390 x 844, in pixels from the top: ' + '; '.join(result['first']))
     for line in failures:

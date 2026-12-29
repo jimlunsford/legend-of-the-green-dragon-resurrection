@@ -1,5 +1,5 @@
 /*
-  The staff's pages (maintenance tasks 74 to 78, as Jim approved them on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Staff screens:
+  The staff's pages (maintenance tasks 74 to 78b, as Jim approved them on 2026-12-22; docs/UI-DESIGN-SPEC.md, "Staff screens:
   the parts"). Only a page in the staff shell links this file, after resurrection.css (lib/staff_shell.php); a player's page never
   loads it. Every color and size is a token (tokens.css) or the drawings'. The parts are lib/staff_parts.php's.
 */
@@ -126,6 +126,12 @@ input[type="date"] {
 .rz-content .rz-smore .button { overflow-wrap: anywhere; }
 .rz-smore-line { margin: 0; padding: 2px 4px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 
+/* A step's number at the beginning of its row, and something to type as it stands in a row's line. */
+.rz-stepn { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); font-size: 17px; font-weight: var(--weight-ui-bold); }
+.rz-stepn-done { border-color: var(--health); color: var(--health); }
+.rz-srow-text code { color: var(--text); overflow-wrap: anywhere; }
+.rz-srow:has(> .rz-stepn) .rz-state, .rz-smodules .rz-state { white-space: nowrap; }
+
 /* What was done, in a box (Referring Sites, sorted again), and what is wrong with something, under it. */
 .rz-settings-notice { padding: 8px 12px; border: 1px solid var(--health); border-radius: var(--radius-control); }
 .rz-set-refused { margin: 4px 0 0; font-size: var(--size-small); color: var(--damage); }
@@ -147,8 +153,37 @@ input[type="date"] {
 /* Who a page is about, something to know first, and buttons side by side. */
 .rz-swho { margin: 0 0 16px; }
 .rz-warnline { margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--damage); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.rz-warnline-good { border-left-color: var(--health); }
 .rz-sacts { margin: 20px 0 0; }
 .rz-srefused { font-family: var(--font-ui); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+
+/* The comma or the period after a name is with it, at the end of its last line, and doesn't look like the link it is in. */
+.rz-srefused > a { color: inherit; text-decoration: none; }
+.rz-srefused > a > span { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.rz-srefused > a:hover > span { color: var(--accent-hover); }
+
+/*
+  Modules (lib/module_pages.php): the boxes of several at once, a line each. A question's list, and what it says of each of several modules.
+*/
+.rz-smodules > .rz-sline { margin-top: 24px; border-top: 1px solid var(--border); }
+.rz-sticks { min-width: 0; margin: 0; padding: 0; border: 0; font-family: var(--font-ui); }
+.rz-content .rz-sticks > label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: var(--touch-target); margin: 0; padding: 4px 0; font-size: 16px; line-height: 1.35; cursor: pointer; }
+.rz-sticks > label > input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.rz-sticks > label > span { min-width: 0; overflow-wrap: anywhere; }
+.rz-sticks small { color: var(--muted); font-size: 15px; }
+.rz-ask-list { margin: 0 0 12px; padding-left: 20px; }
+.rz-ask-list > li { margin: 4px 0; }
+
+/* The maintenance address, on the page that makes it (lib/webcron_page.php): the asking card in gold, the box and its button under it. */
+.rz-once { border-color: var(--accent); }
+.rz-once-copy { font-family: var(--font-ui); }
+.rz-once-copy > label { display: block; margin: 0 0 4px; font-size: 16px; font-weight: var(--weight-ui-bold); }
+.rz-content .rz-once-copy > input { box-sizing: border-box; width: 100%; max-width: 560px; min-height: 48px; margin: 0; }
+.rz-content .rz-once-copy > .button { display: block; box-sizing: border-box; min-height: 52px; margin: 20px 0 0; padding: 0 24px; font-size: 17px; font-weight: var(--weight-ui-bold); }
+.rz-content .rz-once-copy > .button[hidden] { display: none; }
+.rz-once-header > .rz-sline { margin: 16px 0 24px; border-top: 1px solid var(--border); }
+.rz-once-header p { margin: 0 0 12px; font-family: var(--font-ui); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.rz-once-header code { overflow-wrap: anywhere; }
 
 /*
   A form in lines that open with no script (showform()'s $folds): a line's name and what is in it, then its fields, each a
@@ -305,6 +340,13 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
   /* With a picture, the words stay beside it and more than one button goes under them. */
   .rz-srow:has(> :is(img, .rz-who-none)):has(.rz-smore, .rz-srow-acts > form + form) > .rz-srow-text { flex: 1 1 160px; }
   .rz-srow:not(.rz-srow-in):has(> :is(img, .rz-who-none)):has(.rz-smore, .rz-srow-acts > form + form) > .rz-srow-acts { flex: 1 1 100%; flex-wrap: wrap; margin-left: 52px; }
+  /* A step's two buttons go under its words, in line with them. */
+  .rz-srow:has(> .rz-stepn):has(.rz-srow-acts > form + form) > .rz-srow-text { flex: 1 1 160px; }
+  .rz-srow:has(> .rz-stepn):has(.rz-srow-acts > form + form) > .rz-srow-acts { flex: 1 1 100%; flex-wrap: wrap; margin-left: 48px; }
+  /* A module's row that leads nowhere keeps "More" beside its words, as the ones that are the way in do. */
+  .rz-smodules .rz-srow:not(.rz-srow-in):has(.rz-smore) { flex-wrap: nowrap; padding: 8px 0; }
+  .rz-smodules .rz-srow:not(.rz-srow-in):has(.rz-smore) > .rz-srow-text { flex: 1 1 auto; }
+  .rz-content .rz-once-copy > .button { width: 100%; }
   /* The staff's own choice of place, on a line of its own under its name. */
   .rz-talkform > label[for="commentary-section"] { flex: 1 1 100%; }
   .rz-talkform > #commentary-section { flex: 1 1 0; min-width: 0; margin: 0; }
@@ -347,7 +389,7 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
   .rz-ssettings .rz-update-notice a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
   .rz-ssettings .rz-srow:not(.rz-srow-in) > .rz-srow-text { flex: 1 1 100%; }
   .rz-ssettings .rz-srow-acts { margin-left: 0; }
-  .rz-srefused > a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+  .rz-srefused > a { display: inline-block; box-sizing: border-box; max-width: 100%; min-width: var(--touch-target); min-height: var(--touch-target); padding: 10px 0; }
 }
 
 @media (max-width: 360px) {

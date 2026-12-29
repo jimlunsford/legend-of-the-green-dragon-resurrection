@@ -68,6 +68,11 @@ const CASES = { petitions: 'viewpetition.php!', petition: PETITION + '1', detail
 const GROUP = 'configuration.php?group=', FOUND = 'configuration.php?find=';
 const SETTINGS = { settings: 'configuration.php', 'settings-open': 'configuration.php!', 'find-one': FOUND + 'innfee', 'find-many': FOUND + 'a', 'find-none': FOUND + 'W'.repeat(200), 'group-place': GROUP + 'play&set=innfee', 'group-none': GROUP + 'nowhere',
   ...Object.fromEntries(['server', 'security', 'accounts', 'chat', 'names', 'day', 'play', 'economy', 'housekeeping', 'languages'].map((name) => ['group-' + name, GROUP + name + '!'])) };
+// And of maintenance task 78b: Modules in each choice of "Show", the settings of six modules, Web Maintenance and Account Mail.
+const OF = 'configuration.php?op=modulesettings&module=', WEB = 'configuration.php?op=webcron', LETTERS = 'configuration.php?op=accountmail', FOREST = 'modules.php?cat=Forest%20Specials';
+const RUNS = { modules: 'modules.php!', 'modules-name': 'modules.php?sortby=formalname&order=1', 'modules-off': 'modules.php?sortby=active&order=1', 'modules-new': 'modules.php?sortby=installdate&order=0', 'modules-old-order': 'modules.php?sortby=moduleauthor&order=0',
+  'modules-kind': FOREST + '!', 'modules-none': 'modules.php?show=uninstalled!', 'module-bad': 'modules.php?op=other', ...Object.fromEntries(['cedrikspotions', 'crazyaudrey', 'outhouse', 'gallery', 'cities', 'sethsong'].map((name) => ['module-' + name, OF + name + '&cat=Inn'])),
+  'module-unknown': OF + 'nowhere', web: WEB, 'web-form': WEB + '_on', mail: LETTERS + '!' };
 // What is wrong with the page at this size: too wide, something cut, a target too small, text too faint, a box with no label.
 const wrong = (page) => page.evaluate(() => {
   const found = [];
@@ -100,9 +105,10 @@ const parts = async (browser) => {
   const steps = [], messages = [];
   const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(found) === JSON.stringify(wanted), found });
   const open = async (options = {}) => {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
+    // What "Copy It" puts on the clipboard is read back from it.
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'], ...options });
     const page = await context.newPage();
-    page.on('console', (m) => { if ((m.type() === 'error' && !/status of 40[0349]/.test(m.text())) || /Content Security|Refused to/i.test(m.text())) messages.push(page.url() + ' ' + m.text()); });
+    page.on('console', (m) => { if ((m.type() === 'error' && !/status of 40[03459]/.test(m.text())) || /Content Security|Refused to/i.test(m.text())) messages.push(page.url() + ' ' + m.text()); });
     page.on('pageerror', (e) => messages.push(String(e)));
     await signIn(page);
     await context.setExtraHTTPHeaders({ 'X-Crawl-Acct': '1' });
@@ -120,7 +126,7 @@ const parts = async (browser) => {
     }
     check(`${kind}: ${name} at ${sizes.length} sizes`, found, []);
   };
-  const look = async (page, kind, sizes, all = { ...PARTS, ...MODERATES, ...CASES, ...SETTINGS }) => {
+  const look = async (page, kind, sizes, all = { ...PARTS, ...MODERATES, ...CASES, ...SETTINGS, ...RUNS }) => {
     for (const [name, path] of Object.entries(all)) {
       await page.goto(base + path.replace(/!$/, ''));
       if (path.endsWith('!')) await openLines(page);
@@ -420,6 +426,113 @@ const parts = async (browser) => {
       check(`a group's save at ${width} x ${height}: over 100 steps`, [steps > 100, under], [true, []]);
     }
   };
+  // Maintenance task 78b: "Show" and every press on Modules, a module's settings, web maintenance's presses with its address, and account
+  // mail's states. crawl-run.php puts a state there; no mail is sent. The module that comes and goes is Crazy Audrey's.
+  const runs = async (page, kind, sizes, scripts) => {
+    const phone = async (path) => { await page.setViewportSize({ width: 390, height: 844 }); if (path) await page.goto(base + path); };
+    const said = () => page.$$eval('.rz-donenote', (all) => all.map((e) => e.textContent.trim())), here = () => page.url().replace(base, ''), asked = () => page.$eval('.rz-ask h2', (e) => e.textContent);
+    const put = async (state) => check(`${kind}: put ${state}`, await (await page.request.post(base + 'crawl-run.php?state=' + state)).text(), 'ok');
+    const pet = kind === 'ordinary' ? "Crazy Audrey's Petting Zoo" : 'W'.repeat(50), row = `.rz-srow:has(a[href*="module=crazyaudrey"])`;
+    await put('on');
+    await phone('modules.php');
+    await page.selectOption('#rz-find-list', FOREST);
+    check(`${kind}: "Show" a kind`, [await pressed(page, '.rz-sfind button'), here(), await page.inputValue('#rz-find-list')], [200, FOREST, FOREST]);
+    // One of them: its question, the way back, and the answer.
+    const more = async () => { if (!(await page.$(row + ' .rz-smore[open]'))) await page.click(row + ' .rz-smore > summary'); };
+    await more();
+    check(`${kind}: Turn Off asks`, [await pressed(page, row + ' .rz-smore a[href*="op=deactivate"]'), await asked()], [200, `Turn Off ${pet}?`]);
+    await measured(page, kind, 'modules-ask-off', sizes);
+    await phone();
+    check(`${kind}: its way back`, [await pressed(page, '.rz-ask a.button'), here()], [200, FOREST]);
+    await more(); await pressed(page, row + ' .rz-smore a[href*="op=deactivate"]');
+    check(`${kind}: Turn Off`, [await pressed(page, '.rz-ask button'), here(), await said()], [200, FOREST, [`${pet} is off. Its settings and every player's preferences for it are kept.`]]);
+    await measured(page, kind, 'modules-said', sizes);
+    // Its settings, turned off; then a refusal, what was typed kept, and a save.
+    await phone(OF + 'crazyaudrey&cat=Forest%20Specials');
+    check(`${kind}: a module that is off says so`, await page.$$eval('.rz-warnline b', (all) => all.map((e) => e.textContent)), ['This module is turned off.']);
+    const save = '.rz-ssave button', bar = () => page.$eval('.rz-ssave-said', (e) => e.checkVisibility() ? e.textContent.trim() : null), cost = { ordinary: '6', worst: '7' }[kind] || '8';
+    await page.fill('#rz-set-cost', kind === 'worst' ? 'W'.repeat(200) : 'many'); await page.fill('#rz-set-gamedaysremaining', '1.5');
+    check(`${kind}: what a module's form has not saved`, await bar(), scripts ? '2 changes not saved' : null);
+    check(`${kind}: a module's refused save`, [await pressed(page, save), await page.$$eval('.rz-srefused a', (all) => all.length), await page.$$eval('[aria-invalid=true]', (all) => all.map((e) => e.name))], [400, 2, ['cost', 'gamedaysremaining']]);
+    await measured(page, kind, 'module-refused', sizes);
+    // The comma or the period stands right after the last letter of its name, however the name wraps.
+    const apart = [];
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      apart.push(...await page.$$eval('.rz-srefused a', (all, width) => all.map((a) => { const range = document.createRange(); range.selectNodeContents(a.lastChild); const after = range.getBoundingClientRect(), name = [...a.firstChild.getClientRects()].pop();
+        return Math.abs(after.left - name.right) < 2 && Math.abs(after.bottom - name.bottom) < 4 ? null : `${width}: ${a.textContent}`; }).filter(Boolean), width));
+    }
+    check(`${kind}: a name's comma or period is with it`, apart, []);
+    await phone();
+    await page.fill('#rz-set-cost', cost); await page.fill('#rz-set-gamedaysremaining', cost);
+    check(`${kind}: a module's save`, [await pressed(page, save), here(), (await said()).map((line) => /^Saved: .+ and 1 more\.$/.test(line))], [200, OF + 'crazyaudrey&cat=Forest%20Specials', [true]]);
+    await measured(page, kind, 'module-saved', sizes);
+    await phone();
+    check(`${kind}: its way out`, [await pressed(page, '.rz-wayout'), here()], [200, FOREST]);
+    await more();
+    check(`${kind}: Turn On`, [await pressed(page, row + ' .rz-smore form[action*="op=activate"] button'), await said()], [200, [`${pet} is on.`]]);
+    // Several at once: none ticked, then all of them asked about, and the way back.
+    const several = async () => { await phone(FOREST); await page.click('.rz-fold > summary'); };
+    await several();
+    check(`${kind}: none ticked`, [await pressed(page, '.rz-fold button[name=deactivate]'), await said()], [200, ['Nothing was ticked. Nothing was changed.']]);
+    await several();
+    const boxes = await page.$$('.rz-sticks label');
+    for (const box of boxes) await box.click();
+    await measured(page, kind, 'modules-ticked', sizes);
+    await phone();
+    check(`${kind}: Uninstall several asks`, [await pressed(page, '.rz-fold button[name=uninstall]'), await asked()], [200, `Uninstall These ${boxes.length} Modules?`]);
+    await measured(page, kind, 'modules-ask-several', sizes);
+    // Away, and back.
+    await phone(FOREST); await more();
+    check(`${kind}: Uninstall asks`, [await pressed(page, row + ' .rz-smore a[href*="op=uninstall"]'), await asked()], [200, `Uninstall ${pet}?`]);
+    await measured(page, kind, 'modules-ask-uninstall', sizes);
+    await phone();
+    check(`${kind}: Uninstall`, [await pressed(page, '.rz-ask button'), await said()], [200, [`${pet} is uninstalled.`]]);
+    await phone('modules.php?show=uninstalled');
+    await page.click('.rz-fold > summary');
+    await measured(page, kind, 'modules-out', sizes);
+    await phone();
+    check(`${kind}: Install`, [await pressed(page, '.rz-srow form[action*="module=crazyaudrey"] button'), here(), await said()], [200, 'modules.php?show=uninstalled', ["Crazy Audrey's Petting Zoo is installed. It's off until you turn it on."]]);
+    await put('module');
+    // Web maintenance: every way it stands, then its address, the page read again, and off.
+    for (const state of ['never', 'failed', 'late', 'schedule', 'address']) { await put(state); await phone(WEB); await measured(page, kind, 'web-' + state, sizes); }
+    await put('off'); await phone(WEB);
+    const once = async (what) => {
+      check(`${kind}: ${what}: the address once, its key and their labels`, await page.$$eval('.rz-once-copy', (all) => all.map((e) => [e.querySelector('label').textContent, /^(https?:.*webcron\.php\?key=)?[\w-]{43}$/.test(e.querySelector('input').value)])), [['The address', true], ['The key', true]]);
+      if (!(await page.$('.rz-once-header details[open]'))) await page.click('.rz-once-header summary');
+      check(`${kind}: ${what}: its buttons`, await page.$$eval('.rz-once-copy button', (all) => all.map((e) => e.checkVisibility())), [scripts, scripts]);
+      if (scripts) {
+        await page.click('.rz-once-copy button');
+        check(`${kind}: ${what}: Copy It`, [await page.waitForFunction(() => document.querySelector('.rz-once-copy button').textContent === 'Copied', null, { timeout: 3000 }).then(() => true, () => false), await page.evaluate(() => navigator.clipboard.readText()) === await page.inputValue('#rz-webcron-address')], [true, true]);
+      }
+      await measured(page, kind, 'web-once-' + what, sizes);
+    };
+    check(`${kind}: web maintenance's Turn On`, await pressed(page, 'form[action$="webcron_on"] button'), 200);
+    await once('turned on');
+    check(`${kind}: the page read again`, [(await page.reload()).status(), await page.$$eval('.rz-once', (all) => all.length)], [409, 0]);
+    await measured(page, kind, 'web-again', sizes);
+    await phone(WEB);
+    check(`${kind}: Make a New One asks`, [await pressed(page, 'form[action$="webcron_new"] button'), await asked()], [200, 'Make a New Address?']);
+    await measured(page, kind, 'web-ask-new', sizes);
+    await phone();
+    check(`${kind}: Make a New One`, await pressed(page, '.rz-ask button'), 200);
+    await once('made new');
+    await phone(WEB);
+    check(`${kind}: web maintenance's Turn Off asks`, [await pressed(page, 'form[action$="webcron_off"] button'), await asked()], [200, 'Turn Off Web Maintenance?']);
+    await measured(page, kind, 'web-ask-off', sizes);
+    await phone();
+    check(`${kind}: web maintenance's Turn Off`, [await pressed(page, '.rz-ask button'), here(), await said()], [200, WEB, ["Web maintenance is off. The address doesn't work any more."]]);
+    // Account mail: each way it stands; its switch and the staff's; a test that is not ready.
+    for (const state of ['mail-none', 'mail-sent', 'mail-refused', 'mail-changed', 'mail-stopped', 'mail-ready']) { await put(state); await phone(LETTERS); await page.click('.rz-fold > summary'); await measured(page, kind, state, sizes); }
+    await phone(LETTERS);
+    check(`${kind}: account mail's Turn On`, [await pressed(page, 'form[action$="accountmail_on"] button'), (await said()).length, (await page.$eval('.rz-warnline', (e) => e.textContent)).startsWith('On.')], [200, 1, true]);
+    await measured(page, kind, 'mail-on', sizes);
+    await phone();
+    check(`${kind}: Stop That`, [await pressed(page, 'form[action$="accountmail_staff_off"] button'), (await said()).length, await page.$$eval('form[action$="accountmail_staff_on"] button', (all) => all.map((e) => e.textContent))], [200, 1, ['Allow It']]);
+    await pressed(page, 'form[action$="accountmail_staff_on"] button');
+    check(`${kind}: account mail's Turn Off`, [await pressed(page, 'form[action$="accountmail_off"] button'), (await said()).length, (await page.$eval('.rz-warnline', (e) => e.textContent)).startsWith('Off.')], [200, 1, true]);
+    await put('mail-none');
+  };
   await look(page, 'ordinary', SIZES);
   // The first screen of a phone: Staff Home's first three rows; the log's find and its first three entries.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -442,10 +555,15 @@ const parts = async (browser) => {
   const two = await lows(GROUP + 'day', '.rz-sset'), saves = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top));
   result_first.push(`Settings, its find: ${setting.join(', ')}`, `Settings, five groups: ${groups.join(', ')}`, `Game Day, its two settings: ${two.join(', ')}, over the bar at ${saves}`);
   check('the first screens of maintenance task 78 at 390 x 844', [groups.length, two.length, [...setting, ...groups].every((at) => at <= 844), two.every((at) => at <= saves), saves < 844], [5, 2, true, true, true]);
+  const ways = await lows(WEB, '.rz-srow'), steps4 = await page.goto(base + LETTERS) && await page.$$eval('.rz-srow', (all) => all.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().bottom)));
+  const kinds = [...(await lows('modules.php', '.rz-sfind')), ...(await lows('modules.php', '.rz-srow'))], bound = await lows(OF + 'crazyaudrey', '.rz-sset'), keeps = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top));
+  result_first.push(...[['Modules, "Show" and three rows', kinds], ["a module's three settings", bound], ['over its bar at', [keeps]], ["Web Maintenance's two ways", ways], ["Account Mail's four steps", steps4]].map(([what, at]) => `${what}: ${at.join(', ')}`));
+  check('the first screens of maintenance task 78b at 390 x 844', [kinds.length, bound.length, ways.length, steps4.length, [...kinds, ...ways, ...steps4.slice(0, 3)].every((at) => at <= 844), bound.every((at) => at <= keeps), keeps < 844], [4, 3, 2, 4, true, true, true]);
   await answers(page, 'ordinary', SIZES, true);
   await moderates(page, 'ordinary', SIZES, true);
   await cases(page, 'ordinary', SIZES, true);
   await sets(page, 'ordinary', SIZES, true);
+  await runs(page, 'ordinary', SIZES, true);
   // The worst: an address of 2,000 letters, an entry with no space in it, names of 25 wide letters, numbers of seven figures.
   const answer = await (await page.request.post(base + 'crawl-set.php')).text();
   check('the worst rows', answer, 'ok');
@@ -454,6 +572,7 @@ const parts = async (browser) => {
   await moderates(page, 'worst', SIZES, true);
   await cases(page, 'worst', SIZES, true);
   await sets(page, 'worst', SIZES, true);
+  await runs(page, 'worst', SIZES, true);
   // With scripts off: the same, and each line opens with a press.
   const plain = await open({ javaScriptEnabled: false });
   // What the presses took off is there again.
@@ -463,6 +582,7 @@ const parts = async (browser) => {
   await moderates(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
   await cases(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
   await sets(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
+  await runs(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
   for (const width of [320, 390, 1280]) {
     await plain.setViewportSize({ width, height: 800 });
     await plain.goto(base + PARTS.rows);
