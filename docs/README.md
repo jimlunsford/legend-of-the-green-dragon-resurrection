@@ -687,6 +687,10 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   the parts gained, where each link and button of the old pages is now, what each press answers in each case, how each module's
   operations and settings are known to do what they did, where the maintenance address is at every moment, each address that is new or
   answers differently, the pages' heights and bytes before and after, and the tests (2026-12-28).
+- [MAINT79-20261229.md](history/maintenance/MAINT79-20261229.md): maintenance task 79, installing, upgrading and the game that is down:
+  what the parts are, each screen of the setup page with its cases, each page of a game that is down before and after, a character that
+  can't be opened, an error nobody caught, how the setup page's rules are known to hold, the pages' heights and bytes before and after,
+  and the tests (2026-12-29).
 - [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
   before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
   differently, the hops of signing in and out, and the tests (2026-12-28).

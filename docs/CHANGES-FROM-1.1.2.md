@@ -2975,3 +2975,37 @@ has never run.", "Daily maintenance failed.", "Daily maintenance is late.", "Dai
 "Copied", "Give it to your scheduler, ...", "Your Scheduler Can Send a Header", "Safer: the key stays out of address logs", "Send the key in the header %s, to %s.", "The key"; "Give the game its address", "Give mail a real sender", "Send yourself a test", "Send", "Turn it on", "Done", "To do" and the line of each
 in each case, "Nobody can get back in by email until these four are done.", "Everything is ready.", "Nothing is being sent.", "How It's Doing", "Sent in the last day", "Up to %s an hour. %s refused.", "How mail leaves the server", "Staff can get back in by mail", "Stop That", "Allow It", "What a Confirmed Test
 Proves", "And what it doesn't", and the line each press ends with; "Open Web Maintenance", "Open Account Mail", "Open the Account Mail page".
+
+### Maintenance task 79: installing, upgrading and the game that is down
+
+The setup page and the pages of a game that is down as Jim approved them on 2026-12-22 (`docs/history/maintenance/MAINT79-20261229.md`). When the setup page answers and when it is the empty 404, the setup file's rules, the limits, what an
+install and an upgrade check and in what order, and what they do to the database, from the page and from the commands, are what they were, and so is every page of a game that runs. The version stays `1.2.0-dev`. No setting, table, hook,
+upgrade step or module.
+
+A host with a translation of its own has new texts to translate, in `login` alone: "Your Character Can't Be Opened", "Something in your character's record is damaged. Nothing was changed.", "The damaged part: %s.", "the potion", "the
+buffs", "the companions", "the dragon points", "the preferences", "the pages allowed", "Tell the Staff" and "Front Page". The setup page, the pages of a game that is down and the page of an error are in English, since the translations are
+in the database.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The setup page | `installer.php`, ten stages | `setup.php`, long screens that began with how the page works | The same screens in the same order, each with the four steps at the top and only what it needs | Jim's decision: whoever installs reads it once, often on a phone | `test_setup_page_http.py`, `tests/browser/setup_and_down.py` |
+| Its words | "dbconnect.php" | "The token file", "the configuration file", each with its folder | "The setup file", "the settings file"; a folder only where the host needs it | A folder of the server's is nobody's to read who doesn't need it | `test_setup_page_http.py` |
+| The checks | On two stages | "OK", "Note", "Check" and "Fails"; `max_execution_time` and `set_time_limit()` a row each | "Good", "Look at this" and "Fix this"; the two are "Time for one page", the worse of them | The same | `SetupPreflightTest` |
+| A refused install form | The stage again | The first thing that was wrong, at the top | Everything that is wrong at once, why beside each box, and a link to each at the top. What needs no database is looked at first, by the service's own checks | One round, not five | `test_setup_page_http.py`, `SetupFirstLookTest` |
+| The modules at an install | A stage of its own | Two radio buttons; a form without them installed the recommended ones | One box, ticked; a form without it turns on none | A box that isn't ticked isn't sent | `test_setup_page_http.py` |
+| The maintenance address on the setup page | None | In its own words | As the staff's Web Maintenance page shows it, in the same words | It is the same address | `WebcronSecretTest` |
+| An upgrade's page | The installer's stages | How it works, the whole dry run, the backup, the token file, the form | How many things change, their lines, the backup, the setup file, the form | The same | `test_setup_page_http.py` |
+| A game that is down | A page for each, with 200 | The same, with 200, but for the configuration file (503) | One part draws them all, with 503, `Retry-After` and `no-store`: "Back Soon", "The Game Is Down", "Not Installed Yet" | A search engine took them for the game | `test_game_down_http.py`, `test_operator_pages.py` |
+| Who such a page speaks to | Whoever sees it | The host first | Whoever comes to play; "I Run This Game" opens with what failed, what to do and the host guide's place | Jim's decision | `test_game_down_http.py` |
+| A database server without the game's database | "I was able to connect to the database server, but ..." | A blank page, with 500 | "The Game Is Down" | The page asked the database that isn't there for a setting | `test_game_down_http.py` |
+| The files' names on such a page | None | The settings file's folder and why, on the page | In the PHP error log alone | A visitor has no use for them | `test_game_down_http.py` |
+| The session while the game is down | Changed by the page | The same; after 15 idle minutes the page signed the player out, and wrote that to the database | What it was; only its time is new. "Back Soon" looks every 30 seconds and goes back to where the player was, after a form too. A game that is back counts idle minutes as ever | A page of a game that is down never writes to its database | `test_game_down_http.py` |
+| The chat feed while the game is down | None | 302 for a visitor, 200 and a page for a player | The 503 of every page; the page that asks stops asking, as it did | One part draws them all | `test_game_down_http.py`, `test_live_chat_http.py` |
+| A damaged part of a character's record | Read as empty, and the loss was saved | One bare line on a white page, on every page and at the sign-in, and no way out | "Your Character Can't Be Opened", with which part, "Tell the Staff" and "Front Page"; the session ends. The status is what it was | The player couldn't even tell the staff | `test_game_down_http.py`, `test_web_application.py` |
+| Damaged companions, at the sign-in | The same | Found on the page after it, signed in | Found at the sign-in, which signs nobody in | The same for every part | `test_game_down_http.py` |
+| An error nobody caught | PHP's own words, or a blank page | A blank page, with 500 | "Something Went Wrong", with 500, what it means for what was just done, and "Back to the Game". The error log has what it had | A blank page says nothing | `test_game_down_http.py` |
+
+Gone from the setup page, being said by what stands in its place or by the host guide: what the page is and which command does the same; "Checks", "Prove you control the site's files", "What the upgrade changes", "Take a backup first", "First
+administrator", "Modules" and "Daily maintenance" as headings; that MySQL and MariaDB commit a table change at once; where the settings file was written. Gone from the pages of a game that is down: "Welcome to Legend of the Green Dragon, a
+game by Eric Stevens & JT Traub.", "Unable to connect to the database server.  Sorry it didn't work out.", the lines on the web installer that is no longer there, and "If you don't know what this all means, just sit tight". The credits are
+on every one of them, as they were.

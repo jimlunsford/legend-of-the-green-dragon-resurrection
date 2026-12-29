@@ -177,7 +177,7 @@ Each of these answers "not found" (404) or "forbidden" (403). Why, in one line e
 - `dbconnect.php`: the configuration file, with the database password. PHP reads it from the disk; nobody needs to
   request it.
 - `prefixes.php`: an optional table prefix map, read the same way.
-- `resurrection-setup.php` and `resurrection-setup-failures.php`: the setup token file and its failure counter
+- `resurrection-setup.php` and `resurrection-setup-failures.php`: the setup file and its failure counter
   (section 5). `setup.php` reads them from the disk; a request for them is refused.
 - `common.php`, `battle.php`: included by the pages, never opened directly. They answer 404 anyway.
 - `composer.json`, `composer.lock`, `project.json`, `phpunit.xml`, `phpstan.neon`, `phpstan-new.neon`,
@@ -232,7 +232,7 @@ If the site already has a robots.txt, keep its rules and add the game's full sit
 Ask the host to set up the routes if you cannot edit the site root or use mod_rewrite.
 
 A panel host that takes none of the three samples can still run the game: the internal code refuses direct requests
-itself, the configuration file and the token file show an empty page, and the files in "Do not upload" are not
+itself, the configuration file and the setup file show an empty page, and the files in "Do not upload" are not
 there. Keep the configuration file outside the folder when you can (section 4).
 
 ## 4. The configuration file
@@ -256,7 +256,7 @@ How to set it, depending on the server:
   `LOGD_DBCONNECT` there.
 - **The scheduler and the shell** need it too: the commands in sections 5 and 7 show how.
 
-The path must be absolute (start with `/`). If it is not, the game shows the configuration page (below).
+The path must be absolute (start with `/`). If it is not, the game is down until it is (below).
 
 **Owner and mode.** The file holds the database password, so only the site's own user, and the web server where it
 must, may read it:
@@ -270,15 +270,15 @@ The install writes the file `0600`, owned by whoever ran it: you, when you insta
 when you install through `setup.php`. If PHP runs as another user than the one who wrote it, change its group and
 mode as above, or PHP cannot read it.
 
-**The configuration page.** When the file exists but the game cannot use it, every page shows "The game cannot read
-its configuration" (status 503) and says which file and why:
+**When the game cannot use the file.** Every page then says "The Game Is Down" (status 503), and, under "I Run This Game",
+what failed and what to check:
 
-- "The file exists, but PHP cannot read it.": owner, mode, or a folder above it that PHP's user cannot enter.
-- "The file could not be loaded": the file is damaged, or was changed by hand. The page gives the line PHP stopped at.
-- "LOGD_DBCONNECT is set, but it is not an absolute path.": fix the variable.
+- The game can't read the file: owner, mode, or a folder above it that PHP's user cannot enter.
+- The game can't load it: the file is damaged, or was changed by hand. The page gives the line PHP stopped at.
+- `LOGD_DBCONNECT` is set, but it isn't an absolute path: fix the variable.
 
-The same reason goes to the PHP error log once. Nothing from the file is ever shown or logged. A file that does not
-exist is not this page: the game shows "The game has not yet been installed".
+The same reason goes to the PHP error log, with the file and its place, which the page doesn't name. Nothing from the file is
+ever shown or logged. A file that does not exist is another page: "Not Installed Yet".
 
 **Mail settings.** The same file holds the mail transport's settings when you send through SMTP (section 11): its
 password sits beside the database's, protected by the same owner and mode. The game reads them on every page; nothing
@@ -326,33 +326,41 @@ Choose one: with a shell (5.1) or without one (5.2). Both run the same install.
 2. Create the database and its user in the panel (section 1).
 3. Upload the files (section 2).
 4. Optional, if you can set `LOGD_DBCONNECT` (section 4): create the private folder now and set the variable. The
-   configuration file and the token file then live there.
-5. Open `https://your-site/setup.php`. It checks PHP's version and extensions, `memory_limit`, `max_execution_time`,
-   whether the configuration's folder can be written, and HTTPS. Fix anything that fails, then reload. A PHP newer
-   than 8.5 is not a failure but a warning: the project does not test it (section 1).
-6. The page shows a file of two lines and the folder to put it in: the game's folder, or the `LOGD_DBCONNECT` file's
-   folder when that is set. In the panel's file manager, create `resurrection-setup.php` there and paste the two lines.
+   configuration file and the setup file then live there.
+5. Open `https://your-site/setup.php`. Four steps stand at the top of every page: Checks, Prove It's Yours, Fill In and Done.
+   **Checks** looks at PHP's version and extensions, its memory, the time one page may take, whether the folder for the
+   settings (the configuration file) can be written, and HTTPS. Each says "Good", "Look at this" or "Fix this". Fix what says
+   so in the panel, then load the page again; you can go on with a "Look at this". A PHP newer than 8.5 is one: the project
+   does not test it (section 1). Press Continue.
+6. **Prove It's Yours**: the page gives a file of two lines, the setup file. In the panel's file manager, open the game's
+   folder, or the `LOGD_DBCONNECT` file's folder when that is set (the page names it then), make `resurrection-setup.php`
+   there and paste the two lines ("Copy Both Lines" copies them).
    - Line 1 makes the file show nothing if anyone requests it.
-   - Line 2 is the token: `rzsetup-` and 32 letters and digits. Use the one the page suggests.
+   - Line 2 is the value the page asks for: `rzsetup-` and 32 letters and digits. Use the one the page gives.
    - Set the file to `0600` if the file manager allows.
-   - It works once, for 60 minutes from when you save it. Create it in the panel's file manager: some FTP programs
+   - It works once, for 60 minutes from when you save it. Make it in the panel's file manager: some FTP programs
      keep your computer's file time, which can make it look too old.
    - **The optional third line.** If TLS ends at a proxy in front of the site and PHP sees plain HTTP, add a third
      line, exactly `https-terminated-upstream`. The page then trusts the proxy's `X-Forwarded-Proto` header for this
      one install. Without that line the header is never trusted.
-7. Back on the page, type the token. Then fill in the database values (they are skipped when the configuration file
-   already exists and its database is empty), the first administrator's login, password and email, and the modules
-   (recommended or none). Press Install and wait: it takes up to a minute.
-8. The last screen says what was done: where the configuration file was written, the tables and modules, and that the
-   token file was deleted. If it says PHP could not delete the token file, delete it now.
-9. On the same screen, choose how maintenance runs (section 7).
-10. Set the server URL (section 6), then sign in with the administrator account.
+
+   Then paste the second line in the box on the page and press Continue. If it is refused, the page says why, and "If It
+   Says No" has the rest of the help.
+7. **Fill In**: your database's server, name, user and password (not asked for when the configuration file already exists and
+   its database is empty); a prefix, under "The database is shared", only when something else uses the same database; the
+   first administrator's login, password and email; and whether to turn on the usual modules (without the tick every module
+   is installed turned off). Press Install and wait: it takes up to a minute. Anything wrong is said beside its box, all of it at
+   once, and nothing is changed.
+8. **Done** says what it did: the tables and modules, that it wrote the configuration file, and that it deleted the setup
+   file. If it says PHP couldn't delete that file, delete it now: the page names it.
+9. On the same page, pick what runs the daily maintenance (section 7) and press "Save the Choice".
+10. Set the server URL (section 6), then sign in with the administrator account ("Log in as" and its login).
 
 **Rules `setup.php` keeps.** It answers only while the game is not installed, or while its database is behind (an
 upgrade). Once the game is installed and current it is an empty 404. Plain HTTP is refused, except from the server
-itself. After 10 wrong attempts in 15 minutes against one token file it refuses that file for the rest of the 15
-minutes ("Too many attempts"); a new token file starts a new count. Install failures are counted in
-`resurrection-setup-failures.php` beside the token file, which the install deletes when it succeeds.
+itself. After 10 wrong attempts in 15 minutes against one setup file it refuses that file for the rest of the 15
+minutes ("Too Many Attempts"); a new file starts a new count. Install failures are counted in
+`resurrection-setup-failures.php` beside the setup file, which the install deletes when it succeeds.
 
 ### 5.3 If an install fails
 
@@ -360,9 +368,9 @@ Nothing is ever cleared automatically.
 
 - **Refused before it started** ("Installation refused", for example a database that is not empty, a wrong password
   or a weak administrator password): nothing was changed. Fix what it says and try again.
-- **Failed partway** ("Installation failed"): the database now holds part of a game, so `setup.php` and
-  `scripts/install.php` refuse it, and the game shows "Game Unavailable: its database is not a completed
-  installation". Empty the database in the panel (for example in phpMyAdmin: select every table, then Drop), then
+- **Failed partway** ("Installation Failed"): the database now holds part of a game, so `setup.php` and
+  `scripts/install.php` refuse it, and the game shows "The Game Is Down": the database isn't a completed
+  installation. Empty the database in the panel (for example in phpMyAdmin: select every table, then Drop), then
   run the install again. A configuration file the install already wrote is kept and used.
 - **The server stopped answering during the install** (a timeout): look at the database. Empty, try again. Holding
   tables, treat it as failed partway.
@@ -627,19 +635,20 @@ New versions can change the database. Upgrades go one release at a time. Read th
 2. **Upload the new version into a new folder** beside the old one. If the configuration file is `dbconnect.php` in
    the game's folder, copy it into the new folder. Copy any `.htaccess` too. Then swap the folders' names in the
    file manager (the old folder becomes, for example, public_html_old). If the new version changes the database, the
-   game now shows "Upgrade Needed" and no one can play until the upgrade is done.
+   game now shows "Back Soon" and no one can play until the upgrade is done.
 3. **Apply the upgrade**, one of:
    - **With a shell**, in the new folder, with `LOGD_DBCONNECT` set as for the install:
      `php scripts/upgrade.php --dry-run` lists what is pending and changes nothing;
      `php scripts/upgrade.php --backup-confirmed` applies it. If a step fails, the command stops, names the step and
      changes nothing after it: fix the cause and run it again (applied steps are skipped), or restore the backup.
-   - **Without a shell**, open `https://your-site/setup.php`. It shows what the upgrade changes. Create a new
-     `resurrection-setup.php` as for the install (section 5.2), type its value, an administrator's login and password
-     (an account with the top administrator flag, as the first administrator has), tick the backup box and press
-     Upgrade. The upgrade runs in parts, so no request runs longer than the host allows: press Continue each time the
-     page shows "Applied N of M". A part cut off by the host's time limit is not recorded and runs again on the next
-     Continue. When the page says the database is current, the token file is deleted.
-4. **Check**: the "Upgrade Needed" page is gone, the footer shows the new version, and the checks in section 8 pass.
+   - **Without a shell**, open `https://your-site/setup.php` and press Continue after the checks. One page then has it all:
+     what the new version changes in the database, "Back It Up First", and the setup file. Make a new `resurrection-setup.php`
+     as for the install (section 5.2), paste its second line in the box, type an administrator's login and password (an account
+     with the top administrator flag, as the first administrator has), tick "I took a backup just now" and press Upgrade. The
+     upgrade runs in parts, so no request runs longer than the host allows: "Upgrading" says how many are done of how many, and
+     you press Continue until it says "The Upgrade Is Done". A part cut off by the host's time limit is not recorded and runs
+     again on the next Continue. The setup file is deleted at the end.
+4. **Check**: the "Back Soon" page is gone, the footer shows the new version, and the checks in section 8 pass.
    Browsers fetch the new style sheets, scripts and fonts by themselves: every one of their addresses carries a
    version (`?v=` and part of the file's hash) that changes when the file changes. So the server may let browsers
    cache `assets/ui/` and `assets/fonts/` for a long time. Since 1.2.0 the scenes, portraits, icons,
@@ -725,7 +734,7 @@ To restore with phpMyAdmin: select the database, select every table and Drop the
 
 **Either way**, keep a copy of the configuration file (`dbconnect.php` or the `LOGD_DBCONNECT` file): without it the
 game cannot reach its database. Restore a backup with the version of the game it was taken with: a database from a
-newer version shows "Game Unavailable" in an older one.
+newer version shows "The Game Is Down" in an older one.
 
 ## 11. Mail
 
@@ -889,7 +898,7 @@ waiting for a confirmation can sign in.
 **Access logs.** A link in account mail carries its one-use token in the address. The game never logs or shows it,
 but your web server's access log records the address a player opens, with the token, and keeps it for the link's
 life: 30 minutes for a recovery link, 24 hours for a verification, address change or test mail link. Keep access logs
-and statistics behind the panel login, as for the setup token.
+and statistics behind the panel login, as for the setup file.
 
 ## 12. Logs
 
@@ -904,7 +913,8 @@ and statistics behind the panel login, as for the setup token.
 
   | Line | Means |
   |---|---|
-  | `Resurrection: the database configuration file cannot be used (...)` | The configuration page was shown; the reason and the file follow (section 4) |
+  | `Resurrection: the database configuration file cannot be used (...)` | The game is down: the reason and the file follow (section 4) |
+  | `Resurrection: the character of account <number> cannot be opened: a stored part is damaged (<part>). Nothing was changed.` | A player saw "Your Character Can't Be Opened". Find the number in Accounts and press **Repair** (below) |
   | `Resurrection: templates/resurrection.htm was refused; the safe frame is used: ...` | The page template was changed and fails its checks; the game draws its built-in frame. Restore `templates/` from the release |
   | `Resurrection: web install failed (...) at ...` | A `setup.php` install failed partway (section 5.3) |
   | `Resurrection: web upgrade failed (...) at ...` | A `setup.php` upgrade part failed; the page said what was applied |
@@ -915,12 +925,13 @@ and statistics behind the panel login, as for the setup token.
   | `Resurrection: the update check failed at the <stage> stage: <reason>.` | Daily maintenance's update check failed (section 9, "The update check"); the next one is a day later. The stage is `config` (the configuration file's `UPDATE_CHECK_URL` or `UPDATE_CHECK_CAFILE` cannot be used: the reason says which rule), `connect`, `TLS` (the certificate is not trusted, does not name the host, or the handshake failed or ran out of time), `response` (not HTTP 200, not JSON, more than 64 KB, cut short or out of time) or `version` (the tag is not `vMAJOR.MINOR.PATCH`, the page is elsewhere, or it is a draft or a pre-release). The line holds nothing the server sent but its HTTP status code |
   | `Resurrection: the update check stopped at <file>:<line>.` | Something other than a failed check stopped the update check, such as the database refusing to store its result. Daily maintenance itself had finished and is recorded. Report it with the file and line |
   | `Character expiration failed for one account; it was left unchanged.` | Maintenance could not delete one expired character; it tries again next time |
-  | `Runtime error in <file>:<line>` (inside a PHP "Uncaught" line) | A fault in the game or a module: report it with the file and line |
+  | `Runtime error in <file>:<line>` (inside a PHP "Uncaught" line) | A fault in the game or a module: report it with the file and line. The player saw "Something Went Wrong" (500) |
 
 - **A player who keeps meeting the same refusal**: a refusal on the game's own pages says what did not happen and that
-  nothing was changed, with one link onward; it never asks the player to repair anything or to contact you. A 5xx writes the `Resurrection: <page> failed` line above. A 409 that comes back on every try means a
-  value stored on the account (the preferences, the buff list, the companions, the Dragon Point history, the return
-  page or a stored fight) is not one the game accepts: open the player in Accounts (`user.php`, the Accounts
+  nothing was changed, with one link onward; it never asks the player to repair anything or to contact you. A 5xx writes the `Resurrection: <page> failed` line above. "Your Character Can't Be Opened", or a 409 that comes back on every
+  try, means a value stored on the account (the preferences, the buff list, the companions, the Dragon Point history, the return
+  page or a stored fight) is not one the game accepts. The first signs the player out, names the part and sends them to the
+  petition ("Tell the Staff"). Open the player in Accounts (`user.php`, the Accounts
   flag) and press **Repair** under Stored Records (`user.php?op=repair`), which stands open and says how many values can't be read. The page
   shows only the values that fail, each with what is stored, why it fails and one **Fix It**, which writes a debug log line naming the
   field and the administrator.
@@ -934,25 +945,24 @@ and statistics behind the panel login, as for the setup token.
 
 ## 13. Troubleshooting
 
-**"The game cannot read its configuration" (503).** The configuration file exists but cannot be used. The page says
-why (section 4): owner and mode, a folder PHP cannot enter, a damaged file, or a `LOGD_DBCONNECT` that is not an
-absolute path. Fix that and reload.
+A game that can't answer says so on every page, with status 503, so that no search engine takes the page for the game. The
+page says what whoever comes to play needs, and, under "I Run This Game", what failed and what to do. Nobody is signed out by
+it.
 
-**"The game has not yet been installed".** There is no configuration file where the game looks. A new game: install
+**"Not Installed Yet".** There is no configuration file where the game looks. A new game: install
 it (section 5). A game that ran before: the configuration file is gone, or `LOGD_DBCONNECT` points somewhere else
 than before. Put the file back from your backup; never install again over a game you want to keep.
 
-**"Database Connection Error".** The configuration file is read, but the database server or the database cannot be
-reached with its values. Check the database server's name, the database, the user and its password in the panel.
+**"Back Soon".** The files are newer than the database. Apply the upgrade (section 9, step 3). Players are
+sent back to where they were when it is done.
 
-**"Game Unavailable: its database is not a completed installation".** An install stopped partway. Empty the
-database and install again (section 5.3).
+**"The Game Is Down".** "What failed" says which:
 
-**"Upgrade Needed".** The files are newer than the database. Apply the upgrade (section 9, step 3). Players are
-sent back to the game when it is done.
-
-**"Game Unavailable" for another reason.** The page says which:
-
+- The game can't read, load or find its settings file, the configuration file (section 4): owner and mode, a folder PHP cannot
+  enter, a damaged file, or a `LOGD_DBCONNECT` that is not an absolute path. Fix that and reload.
+- The game can't connect to its database server, or the server answers but the game can't open its database there. Check the
+  database server's name, the database, the user and its password in the panel against the file.
+- The database isn't a completed installation: an install stopped partway. Empty the database and install again (section 5.3).
 - A newer version has upgraded this database (a downgrade): put the newer version's files back, or restore the backup
   taken before that upgrade.
 - The database's record of upgrade steps is out of order: `php scripts/upgrade.php --dry-run` names the missing step;
@@ -960,16 +970,22 @@ sent back to the game when it is done.
 - The database holds a 1.1.2 game: Resurrection does not upgrade or migrate a 1.1.2 database. Install fresh into an
   empty database.
 
+**"Your Character Can't Be Opened".** Something stored of that player's character is damaged, and nothing was changed: section
+12 says how to repair it.
+
+**"Something Went Wrong" (500).** A page stopped on an error. The PHP error log has it (section 12); what the player did last may
+not have been saved.
+
 **"This page needs HTTPS" (`setup.php`, 403).** Open it with `https://`. If HTTPS already ends at a proxy in front of
-the site and PHP sees plain HTTP, add the third line `https-terminated-upstream` to the token file (section 5.2). For
+the site and PHP sees plain HTTP, add the third line `https-terminated-upstream` to the setup file (section 5.2). For
 the game itself, make the server tell PHP `HTTPS=on` (the sample rules do), so the session and form cookies are marked
 Secure; never decide it from a header the visitor can send.
 
 **`setup.php` answers an empty page (404).** That is on purpose whenever the game is installed and current, or the
 configuration file or database cannot be used. Open the home page to see which.
 
-**The token is refused.** The page says why: no file yet, a file PHP cannot read, lines that are not exactly as shown,
-older than 60 minutes, more than 5 minutes ahead of the server's clock, or already used. Create a new file with a new
+**The setup file is refused.** The page says why: no file yet, a file PHP cannot read, lines that are not exactly as shown,
+older than 60 minutes, more than 5 minutes ahead of the server's clock, or already used. Make a new file with a new
 value.
 
 **"Too many attempts" on sign-in.** A sign-in limit holds (section 6): wait the minutes it
@@ -1244,7 +1260,7 @@ the game log in Records.
 This guide follows the code of the version it ships with: a task that changes what it describes updates it in the
 same commit. The evidence for each part: `docs/history/phase-6/PHASE6-RC-READINESS-20261106.md`
 (sections 1.3 to 1.7, 4.3 and 11), `docs/history/phase-6/PHASE6-TASK3-HARDENING-20261106.md` (headers, `csp_mode`, the internal-file
-guard, the configuration page, `LOGD_DBCONNECT`, `vendor/`), `docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md` (section 7
+guard, the page of a configuration file that cannot be used, `LOGD_DBCONNECT`, `vendor/`), `docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md` (section 7
 and its decisions), `docs/history/phase-6/PHASE6-TASK5A-SERVICES-WEBCRON-20261106.md` (maintenance, web maintenance),
 `docs/history/phase-6/PHASE6-TASK5B-SETUP-PAGE-20261106.md` (`setup.php`) and `docs/history/phase-6/PHASE6-TASK6-HOST-GUIDE-20261107.md` (this guide,
 the sample rules and their checks). Section 11's account mail follows `docs/history/phase-6/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md`

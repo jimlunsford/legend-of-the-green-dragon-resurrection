@@ -1,6 +1,7 @@
 """Real loopback application requests against the preceding clean CI install."""
 import base64
 from contextlib import contextmanager, nullcontext
+import copy
 import hashlib
 import html
 from html.parser import HTMLParser
@@ -818,10 +819,10 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
         q("DELETE FROM settings WHERE setting='resurrection_install'")
         try:
             status, body = anonymous('home.php')
-            self.assertEqual(200, status, body[:2000])
-            self.assertIn('<title>Game Unavailable', body)
-            self.assertIn('not a completed installation', body)
-            for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-petitioncount']:
+            self.assertEqual(503, status, body[:2000])
+            self.assertIn('<title>The Game Is Down</title>', body)
+            self.assertIn("the database isn't a completed installation.", html.unescape(body))
+            for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-petitioncount', 'rz-control']:
                 self.assertNotIn(panel, body, panel)
             for credit in [copyright, license_block, attribution]:
                 self.assertEqual(1, body.count(credit), body[-3000:])
@@ -1127,7 +1128,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
             # More points than kills is no broken history (maintenance task 84): test_new_day_http.py has it.
             for encoded in ['broken','b:0;',f['encode']([None]),f['encode']([1]),f['encode']([[]]),f['encode']({'bad':'hp'})]:
                 f['prepare'](dragonpoints=encoded);before=f['state']()
-                status,body=f['request']();self.assertEqual(409,status,body[:1000]);self.assertEqual(before,f['state']())
+                body=self._damaged(f['request'],'the dragon points');self.assertEqual(before,f['state']())
                 self.assertNotIn('name="setrace"',body)
             f['prepare'](2,['retired_module']);forms,body=f['forms']();self.assertIn('Unknown Spends',body);self.assertEqual({'hp','at','de','ff'},set(forms))
 
@@ -2148,7 +2149,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             self.assertEqual((303,''),call('newday.php?continue=1',raceform)); self.assertEqual(200,self._advance_normal_day(request,player)[0]); self.assertNotIn('transmute',buffs())
             for invalid in [None,{},dict(first,rounds=0),dict(first,rounds=-1),dict(first,rounds=2147483648),dict(first,atkmod='<attack>'),dict(first,defmod=[]),dict(first,forged=1)]:
                 stored({'transmute':invalid}); before=self.query('SELECT gems,race,bufflist FROM accounts WHERE acctid=?',[player])
-                self.assertEqual(400,request(base)[0]); self.assertEqual(before,self.query('SELECT gems,race,bufflist FROM accounts WHERE acctid=?',[player]))
+                self._damaged(lambda: request(base),'the potion',400); self.assertEqual(before,self.query('SELECT gems,race,bufflist FROM accounts WHERE acctid=?',[player]))
             stored({}); self.assertEqual(200,request(base)[0])
         finally:
             self.query('UPDATE accounts SET '+','.join(k+'=?' for k in original)+' WHERE acctid=?',[*original.values(),player])
@@ -2416,9 +2417,11 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
         def form(level):
             status,body=request(); self.assertEqual(200,status,body[:2000])
             return self._security_fields(self._first_form(body,url))|{'level':str(level)}
-        def rejected(data,expected=409):
-            before=snapshot(); status,body=request(data=data)
-            self.assertEqual(expected,status,body[:2000]); self.assertEqual(before,snapshot())
+        def rejected(data,expected=409,part=None):
+            before=snapshot()
+            if part: self._damaged(lambda: request(data=data),part)
+            else: status,body=request(data=data); self.assertEqual(expected,status,body[:2000])
+            self.assertEqual(before,snapshot())
         try:
             yield dict(player=player,modules=modules,enemy=enemy,prepare=prepare,request=request,encode=encode,decode=decode,snapshot=snapshot,form=form,rejected=rejected)
         finally:
@@ -2513,8 +2516,9 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                 return self.query('SELECT alive,hitpoints,soulpoints,gravefights,deathpower,attack,defense,level,gold,gems,experience,badguy,companions,bufflist,specialinc,specialmisc FROM accounts WHERE acctid=?',[f['player']])[0]
             def form(op='fight'):
                 url='graveyard.php?op='+op;code,body=request(url);self.assertEqual(200,code,body[:3000]);return self._security_fields(body,url)
-            def reject(data,op='fight',status=409):
-                before=snapshot();news=self.query('SELECT * FROM news'); code,body=request('graveyard.php?op='+op,data)
+            def reject(data,op='fight',status=409,part=None):
+                before=snapshot();news=self.query('SELECT * FROM news'); ask=lambda: request('graveyard.php?op='+op,data)
+                code,body=ask() if part is None else (409,self._damaged(ask,part))
                 self.assertEqual(status,code,body[:3000]);self.assertEqual(before,snapshot());self.assertEqual(news,self.query('SELECT * FROM news'))
                 self.assertNotIn('Stack trace',body);self.assertNotIn('SQLSTATE',body)
             def enter():
@@ -2588,7 +2592,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                 data=f['gform']();f['patch'](badguy=encoded);f['greject'](data);before=f['gsnapshot']();self.assertEqual(409,f['request']()[0]);self.assertEqual(before,f['gsnapshot']());f['patch'](badguy=good)
             for field in ['companions','bufflist']:
                 for encoded in ['b:0;','a:1:{s:3:"bad";a:0:{}}']:
-                    data=f['gform']();f['patch'](**{field:encoded});f['greject'](data);f['patch'](**{field:'a:0:{}'})
+                    data=f['gform']();f['patch'](**{field:encoded});f['greject'](data,part=self.DAMAGED[field]);f['patch'](**{field:'a:0:{}'})
             self.assertEqual(200,f['request'](data=f['gform']())[0])
 
     def test_graveyard_event_handoff_is_atomic_and_does_not_consume_fight(self):
@@ -2899,7 +2903,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                     code,body=f['request']('train.php?op=fight',data); self.assertEqual(409,code,body[:2500]); self.assertNotRegex(body,r'Warning:|Fatal error:|SQLSTATE'); self.assertEqual(before,f['training_snapshot']())
             self.query('UPDATE accounts SET badguy=? WHERE acctid=?',[base['badguy'],f['player']])
             for column,value in [('bufflist',encode(False)),('bufflist','broken'),('bufflist','O:8:"stdClass":0:{}'),('companions','O:8:"stdClass":0:{}'),('bufflist',encode({'bad':{'rounds':1,'atkmod':[]}})),('companions',encode({'bad':{'hitpoints':-1}}))]:
-                self.query('UPDATE accounts SET '+column+'=? WHERE acctid=?',[value,f['player']]); before=f['training_snapshot'](); code,body=f['request']('train.php?op=fight'); self.assertIn(code,[400,409]); self.assertEqual(before,f['training_snapshot']()); self.assertNotRegex(body,r'Warning:|Fatal error:|SQLSTATE')
+                self.query('UPDATE accounts SET '+column+'=? WHERE acctid=?',[value,f['player']]); before=f['training_snapshot'](); body=self._damaged(lambda: f['request']('train.php?op=fight'),self.DAMAGED[column]); self.assertEqual(before,f['training_snapshot']()); self.assertNotRegex(body,r'Warning:|Fatal error:|SQLSTATE')
                 self.query('UPDATE accounts SET '+column+'=? WHERE acctid=?',[base[column],f['player']])
             self.assertEqual(200,f['training_action'](f['training_form']())[0])
 
@@ -3222,8 +3226,8 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
             # Explicit operator repair restores the original valid encounter, never a silent reset.
             self.query('UPDATE accounts SET badguy=? WHERE acctid=?',[valid,f['player']]); self.assertEqual(200,f['action'](f['ordinary_form']())[0])
             for field,value in [('bufflist','a:1:{s:1:"x";i:2;}'),('bufflist',f['encode']({'unknown':{'rounds':1,'atkmod':[]}})),('companions','a:1:{s:1:"x";i:2;}'),('companions',f['encode']({'unknown':{'hitpoints':1,'attack':[]}}))]:
-                f['prepare']('TS',specialty='',**{field:value}); before=f['snapshot'](); code,body=f['request']('forest.php?op=fight')
-                self.assertEqual(409,code,body[:2000]); self.assertEqual(before,f['snapshot']())
+                f['prepare']('TS',specialty='',**{field:value}); before=f['snapshot']()
+                self._damaged(lambda: f['request']('forest.php?op=fight'),self.DAMAGED[field]); self.assertEqual(before,f['snapshot']())
 
     def test_shipped_buff_shapes_fight_and_malformed_buff_list_http(self):
         # Buffs as the 1.1.2 installer and the shipped modules write them: text numbers, legacy "activate", a message tuple.
@@ -3290,7 +3294,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                 with self.subTest(stored=stored):
                     q('UPDATE accounts SET bufflist=?,badguy=? WHERE acctid=?',[stored,encounter,player]); before=f['snapshot']()
                     for url in ['village.php','forest.php?op=fight']:
-                        status,body=request(url); self.assertEqual(409,status,(url,body[:500])); self.assertIn('Invalid stored buff state',body); self.assertEqual(before,f['snapshot']())
+                        self._damaged(lambda: request(url),'the buffs'); self.assertEqual(before,f['snapshot']())
             q("UPDATE accounts SET bufflist='',badguy='' WHERE acctid=?",[player]); status,body=request('village.php'); self.assertEqual(200,status,body[:2000])
             self.assertEqual([],d(f['snapshot']()[0]['bufflist']))
             # ... and stops a login before it is recorded.
@@ -3298,7 +3302,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
             fresh=self._security_client(login=None); _,body=fresh('home.php')
             token=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
             status,body=fresh('login.php',{'csrf_token':token,'name':'WebPlayer','password':"Synthetic web O'Reilly \\ password"})
-            self.assertEqual(409,status,body[:2000]); self.assertIn('Invalid stored buff state. You were not logged in.',body); self.assertEqual(before,f['snapshot']())
+            self._damaged_page(status,body,'the buffs'); self.assertEqual(before,f['snapshot']()); self.assertNotIn('PHPSESSID',[c.name for c in fresh.cookiejar])
 
     def test_suspended_specialty_buff_training_and_pvp_http(self):
         # suspend_buffs() and unsuspend_buffs() write `suspended` 1 or 0 on a specialty buff still active from the forest.
@@ -3422,7 +3426,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                     with self.subTest(stored=stored[:100]):
                         q('UPDATE accounts SET companions=?,badguy=? WHERE acctid=?',[stored,e({'enemies':[f['enemy']],'options':{'type':'forest','didsurprise':1}}),player]); before=snap()
                         for url in ['village.php','forest.php?op=fight','mercenarycamp.php']:
-                            status,body=request(url); self.assertEqual(409,status,(url,body[:500])); self.assertIn('Invalid stored companion state',body); self.assertEqual(before,snap())
+                            self._damaged(lambda: request(url),'the companions'); self.assertEqual(before,snap())
                 q("UPDATE accounts SET companions='',badguy='' WHERE acctid=?",[player]); status,body=request('village.php'); self.assertEqual(200,status,body[:2000])
                 self.assertEqual([],d(snap()[0]['companions']))
             finally:
@@ -3981,7 +3985,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                         # discard the companion, spend uses, or change either target.
                         valid=after['companions']; fresh=f['form'](2)
                         self.query('UPDATE accounts SET companions=? WHERE acctid=?',[encode({'skeleton_warrior':dict(skeleton,hitpoints=0)}),player])
-                        f['rejected'](fresh)
+                        f['rejected'](fresh,part='the companions')
                         self.query('UPDATE accounts SET companions=? WHERE acctid=?',[valid,player])
                         if outcome=='victory':
                             progressed['enemies'][1]['creaturehealth']=263-overkill
@@ -4360,12 +4364,12 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                     corrupt=dict(buffs); corrupt[key]=dict(buffs[key],**patch)
                     self.query('UPDATE accounts SET bufflist=? WHERE acctid=?',[f['encode'](corrupt),f['player']]); before=f['snapshot']()
                     for path,data in [('dragon.php?op=fight',None),('dragon.php?op=specialty',None),('dragon.php?op=specialty',{'level':str(level)})]:
-                        self.assertEqual(409,f['request'](path,data)[0]); self.assertEqual(before,f['snapshot']())
+                        self._damaged(lambda: f['request'](path,data),'the buffs'); self.assertEqual(before,f['snapshot']())
                 self.query('UPDATE accounts SET bufflist=? WHERE acctid=?',[f['encode'](buffs),f['player']])
             f['prepare']('DA'); self.assertEqual(200,f['request'](data=f['form'](1))[0])
             for encoded in ['broken',f['encode']({'skeleton_warrior':{'hitpoints':1}})]:
                 self.query('UPDATE accounts SET companions=? WHERE acctid=?',[encoded,f['player']]); before=f['snapshot']()
-                self.assertEqual(409,f['request']()[0]); self.assertEqual(before,f['snapshot']())
+                self._damaged(f['request'],'the companions'); self.assertEqual(before,f['snapshot']())
 
     def test_dragon_specialty_authority_signed_out(self):
         with self._specialty_accounting_fixture('dragon') as f:
@@ -4800,8 +4804,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                             self.query('UPDATE accounts SET bufflist=? WHERE acctid=?',[state,f['player']])
                             before=f['snapshot']()
                             for path,data in [('forest.php?op=specialty',None),('forest.php?op=specialty',old),('forest.php?op=fight',None)]:
-                                status,body=f['request'](path,data)
-                                self.assertEqual(409,status,body[:2000]); self.assertIn('Invalid stored buff state',body)
+                                self._damaged(lambda: f['request'](path,data),'the buffs')
                                 self.assertEqual(before,f['snapshot']())
                     self.query('UPDATE accounts SET bufflist=? WHERE acctid=?',[f['encode'](valid),f['player']])
                     self.assertEqual(200,f['request']()[0])
@@ -5038,8 +5041,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                 with self.subTest(payload=payload[:100]):
                     self.query('UPDATE accounts SET companions=? WHERE acctid=?',[payload,player]); before=snapshot()
                     for fields in [None,{'skill':'DA','l':'1','companions':'forged'}]:
-                        status,body=request('forest.php?op=specialty',fields)
-                        self.assertEqual(409,status,body[:1000]); self.assertEqual(before,snapshot())
+                        self._damaged(lambda: request('forest.php?op=specialty',fields),'the companions'); self.assertEqual(before,snapshot())
             # Recovery is explicit fixture/admin repair, never silent state deletion.
             self.query('UPDATE accounts SET companions=? WHERE acctid=?',[encode({'skeleton_warrior':skeleton}),player])
             self.assertEqual(200,request('village.php')[0]); self.assertEqual(skeleton,companions()['skeleton_warrior'])
@@ -5340,7 +5342,10 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                 f['prepare']();form=f['form']();before=f['state']();self.assertIn(f['request'](data=form|extra)[0],[400,403]);self.assertEqual(before,f['state']())
             for patch in [dict(dragonpoints='N;'),dict(bufflist='a:1:{s:3:"bad";a:0:{}}'),dict(companions='N;'),dict(hashorse=200),dict(level=0)]:
                 f['prepare']();self.query('UPDATE accounts SET '+','.join(k+'=?' for k in patch)+' WHERE acctid=?',[*patch.values(),f['player']]);before=f['state']()
-                self.assertEqual(409,f['request']()[0]);self.assertEqual(before,f['state']())
+                part=self.DAMAGED.get(next(iter(patch)))
+                if part: self._damaged(f['request'],part)
+                else: self.assertEqual(409,f['request']()[0])
+                self.assertEqual(before,f['state']())
             for bad in ['NaN','INF','1e999','garbage','-101']:
                 f['prepare']();f['setting']('maxinterest',bad);before=f['state']();self.assertEqual(409,f['request']()[0]);self.assertEqual(before,f['state']())
             f['setting']('maxinterest',10);f['prepare']();f['setting']('maxgoldforinterest',0)
@@ -5665,7 +5670,10 @@ echo json_encode(['day'=>gmdate('Y-m-d',$now),'headroom'=>intdiv(86400-$now%8640
                 if saved:f['setting'](key,saved[0]['value'])
             for patch in [dict(dragonpoints='N;'),dict(bufflist='a:1:{s:3:"bad";a:0:{}}'),dict(companions='N;'),dict(hashorse=200),dict(level=0),
                 dict(alive=1,hitpoints=0),dict(alive=0,hitpoints=-1),dict(age=4294967295),dict(resurrections=4294967295),dict(maxhitpoints=0),dict(maxhitpoints=2147483648)]:
-                f['prepare'](**patch);before=f['state']();self.assertEqual(409,f['request']()[0],patch);self.assertEqual(before,f['state']())
+                f['prepare'](**patch);before=f['state']();part=self.DAMAGED.get(next(iter(patch)))
+                if part: self._damaged(f['request'],part)
+                else: self.assertEqual(409,f['request']()[0],patch)
+                self.assertEqual(before,f['state']())
             for bad in ['NaN','1e2','10%%','-6oops','1.5', '4294967296']:
                 f['prepare']();f['setting']('resurrectionturns',bad);before=f['state']();self.assertEqual(409,f['request']()[0]);self.assertEqual(before,f['state']())
             f['setting']('resurrectionturns',-6)
@@ -8179,7 +8187,7 @@ function MODULE_dohook($hook,$args) {
             self.assertEqual(404,client(path,attack)[0],path)
 
     def test_upgrade_needed_page_and_copyright_footer_http(self):
-        # "Upgrade Needed" renders its text and the normal footer for an anonymous visitor and a signed-in player; it
+        # "Back Soon" ("Upgrade Needed" until maintenance task 79) renders its text and the normal footer for an anonymous visitor and a signed-in player; it
         # stopped with a runtime error until 2026-10-24, because the footer's copyright values were set after it. Every
         # signed-in page showed "0" in place of the copyright line: PHP 8 counts 0 > '' as true
         # (UNNECESSARY-FILES-20261024.md, "Installer pages"). Until Phase 4 task 2 the page showed when the stored
@@ -8204,31 +8212,28 @@ function MODULE_dohook($hook,$args) {
             q("UPDATE modules SET version='0.1' WHERE modulename='findgold'")
             for who,status,body in [('anonymous',*anonymous('home.php?a=1&b=2')),('player',*signed_in('village.php'))]:
                 with self.subTest(who=who):
-                    self.assertEqual(200,status,body[:2000]);self.assertIn('<title>Upgrade Needed',body);footer(body)
-                    shown=html.unescape(body)
-                    self.assertIn("An administrator applies the upgrade from the server's command line; the web installer is no longer available.",shown)
-                    # The operator is pointed to the upgrade command and its documentation.
-                    plain=re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',shown))
+                    self.assertEqual(503,status,body[:2000]);self.assertIn('<title>Back Soon</title>',body);footer(body)
+                    # What whoever plays needs, then, in a line that is closed, what the operator does and where it is written.
+                    plain=re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',html.unescape(body)))
+                    self.assertIn("We're putting in a new version. It takes a few minutes, and this page brings you back by itself.",plain)
+                    self.assertIn('Your character is safe. Nothing you did is lost.',plain)
+                    self.assertIn('<details class="rz-fold rz-setup-fold"><summary><b>I Run This Game</b></summary>',body)
+                    self.assertIn('Take a fresh backup of the database.',plain)
+                    # Phase 6 task 5b: both paths, the command and setup.php for a host without a shell, and the dry run.
+                    self.assertIn('Open setup.php, or run php scripts/upgrade.php --backup-confirmed on the server. php scripts/upgrade.php --dry-run says what waits.',plain)
                     # Phase 6 task 16 (R2): the host guide, linked online at this version's tag (main for -dev); no docs/ path on the page.
-                    self.assertIn('If you are the operator: take a fresh backup, see what is pending with php scripts/upgrade.php --dry-run, then apply it with '
-                                  'php scripts/upgrade.php --backup-confirmed (the host guide, "Upgrade").',plain)
-                    guide=host_guide_url()
-                    self.assertEqual(2,body.count('<a href="'+guide+'#9-upgrade">'),body[-4000:]);self.assertNotIn('docs/',plain)
+                    self.assertEqual(1,body.count('<a href="'+host_guide_url()+'#9-upgrade">'),body[-4000:]);self.assertNotIn('docs/',plain)
                     self.assertNotIn('installer.php',body)
-                    # Phase 6 task 5b: one operator line names both paths, the command and setup.php for a host without a shell.
-                    self.assertIn("The operator applies the upgrade with php scripts/upgrade.php --backup-confirmed on the server's command line, or, "
-                                  'on a host without a shell, opens setup.php in the browser and follows its steps, as the host guide describes.',plain)
-                    # The refresh returns to the page asked for, escaped; nothing else is linked.
-                    refresh=re.findall(r"<meta http-equiv='refresh' content='30; url=([^']*)'>",body)
-                    self.assertEqual(['home.php?a=1&amp;b=2' if who=='anonymous' else 'village.php'],refresh)
-            # Markup in the query stays percent-encoded, as the request sent it: the refresh never carries a quote or a tag.
-            status,body=anonymous("home.php?x=%27%22%3E%3Cb%3E");self.assertEqual(200,status,body[:2000])
-            self.assertEqual(['home.php?x=%27%22%3E%3Cb%3E'],re.findall(r"<meta http-equiv='refresh' content='30; url=([^']*)'>",body))
-            self.assertNotIn("<b>",body.split('<title>')[1].split('</title>')[0]);self.assertNotIn('\'"><b>',body)
+                    # The refresh returns to the page asked for; a visitor's is this address again.
+                    self.assertEqual(['30' if who=='anonymous' else '30; url=village.php'],re.findall(r'<meta http-equiv="refresh" content="([^"]*)">',body))
+            # An address is escaped, and markup in it stays percent-encoded: the refresh never carries a quote or a tag.
+            status,body=signed_in('village.php?x=%27%22%3E%3Cb%3E&y=1');self.assertEqual(503,status,body[:2000])
+            self.assertEqual(['30; url=village.php?x=%27%22%3E%3Cb%3E&amp;y=1'],re.findall(r'<meta http-equiv="refresh" content="([^"]*)">',body))
+            status,body=anonymous("home.php?x=%27%22%3E%3Cb%3E");self.assertEqual(503,status,body[:2000]);self.assertNotIn('%3E',body)
             # Maintenance task 38: chatfeed.php defines NO_SAVE_USER before common.php, which defined it again here and made PHP
             # warn that the constant was already defined; a feed request of a game that is behind gets this page and no message.
             status,body=signed_in('chatfeed.php?section=village&after=0')
-            self.assertEqual(200,status,body[:2000]);self.assertIn('<title>Upgrade Needed',body)
+            self.assertEqual(503,status,body[:2000]);self.assertIn('<title>Back Soon</title>',body)
             self.assertNotIn('already defined',body);self.assertNotRegex(body,r'(?i)\b(warning|notice|deprecated|fatal error)\b\s*:')
             # Maintenance refuses a database behind the code instead of printing the page.
             day=q("SELECT value FROM settings WHERE setting='maintenance_day'")
@@ -8245,7 +8250,7 @@ function MODULE_dohook($hook,$args) {
             self.assertEqual(saved,q("SELECT version FROM modules WHERE modulename='findgold'"))
         finally:
             q("UPDATE modules SET version=? WHERE modulename='findgold'",[saved[0]['version']])
-        status,body=anonymous('home.php');self.assertEqual(200,status);self.assertNotIn('Upgrade Needed',body)
+        status,body=anonymous('home.php');self.assertEqual(200,status);self.assertNotIn('Back Soon',body)
 
     def test_header_and_footer_links_never_cause_a_bad_nav_http(self):
         # Phase 5 task 4 (docs/history/phase-5/PHASE5-TASK4-HEADER-FOOTER-20261030.md). Mail, MoTD and Petition are ordinary links (a new
@@ -8315,27 +8320,27 @@ function MODULE_dohook($hook,$args) {
             q('UPDATE accounts SET '+','.join('`'+k+'`=?' for k in original)+' WHERE acctid=?',[*original.values(),player])
 
     def test_game_unavailable_pages_for_a_database_it_refuses_http(self):
-        # A database this version will not run on gets a refusal, not "Upgrade Needed": one a newer version upgraded
+        # A database this version will not run on gets a refusal, not "Back Soon": one a newer version upgraded
         # (a downgrade), a 1.1.2 game (still unsupported, as Phase 4 task 1B made the install command say), and one
         # whose install never completed. Each keeps the normal footer and never refreshes, since waiting changes nothing.
         copyright='Game Design and Code: Copyright &copy; 2002-2005, Eric Stevens & JT Traub, &copy; 2006-2007, Dragonprime Development Team'
         q=self.query;anonymous=self._security_client(login=None)
         marker=q("SELECT value FROM settings WHERE setting='resurrection_install'");self.assertEqual([{'value':'complete'}],marker)
         def page():
-            status,body=anonymous('home.php');self.assertEqual(200,status,body[:2000])
-            self.assertIn('<title>Game Unavailable',body);self.assertEqual(1,body.count(copyright),body[-3000:])
-            self.assertNotIn("http-equiv='refresh'",body);self.assertNotIn('Upgrade Needed',body)
+            status,body=anonymous('home.php');self.assertEqual(503,status,body[:2000])
+            self.assertIn('<title>The Game Is Down</title>',body);self.assertIn('<summary><b>I Run This Game</b></summary>',body);self.assertEqual(1,body.count(copyright),body[-3000:])
+            self.assertNotIn('http-equiv="refresh"',body);self.assertNotIn('Back Soon',body)
             return re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',html.unescape(body)))
         cases=[
             ('newer module',lambda:q("UPDATE modules SET version='99.0' WHERE modulename='findgold'"),lambda:q("UPDATE modules SET version='1.1' WHERE modulename='findgold'"),
-             'The game is unavailable: a newer version of Resurrection has upgraded this database, so this version will not run on it or change it. If you are the operator: install that newer version again, or restore the backup taken before it upgraded the database (the host guide, "Backups and restore").'),
+             "What failed: a newer version of Resurrection has upgraded this database, so this version won't run on it or change it.Put the newer version's files back, or restore the backup you took before it upgraded the database.The host guide, \"Backups and restore\""),
             ('newer step',lambda:q("INSERT INTO upgrade_steps (step,applied) VALUES ('9999-from-a-newer-version',UTC_TIMESTAMP())"),lambda:q("DELETE FROM upgrade_steps WHERE step='9999-from-a-newer-version'"),
-             'The game is unavailable: a newer version of Resurrection has upgraded this database'),
+             'What failed: a newer version of Resurrection has upgraded this database'),
             ('1.1.2 game',lambda:(q("DELETE FROM settings WHERE setting='resurrection_install'"),q("INSERT INTO settings (setting,value) VALUES ('installer_version','1.1.2 Dragonprime Edition')")),
              lambda:(q("DELETE FROM settings WHERE setting='installer_version'"),q("INSERT IGNORE INTO settings (setting,value) VALUES ('resurrection_install','complete')")),
-             'The game is unavailable: this database holds a Legend of the Green Dragon 1.1.2 game, which is unsupported. Resurrection does not upgrade or migrate a 1.1.2 database. If you are the operator: the only path is a fresh install into an empty database (the host guide, "Install").'),
+             "What failed: this database holds a Legend of the Green Dragon 1.1.2 game. Resurrection doesn't upgrade or move a 1.1.2 database.The only way is a fresh install into an empty database.The host guide, \"Install\""),
             ('incomplete install',lambda:q("DELETE FROM settings WHERE setting='resurrection_install'"),lambda:q("INSERT IGNORE INTO settings (setting,value) VALUES ('resurrection_install','complete')"),
-             'The game is unavailable: its database is not a completed installation. If you are the operator: diagnose the failed install, then recreate the disposable database and install again with php scripts/install.php or setup.php (the host guide, "If an install fails").'),
+             "What failed: the database isn't a completed installation.Find out why the install stopped. The PHP error log has a line for it.Empty the database, then install again with setup.php, or with php scripts/install.php on the server.The host guide, \"If an install fails\""),
         ]
         for name,change,restore,message in cases:
             with self.subTest(name):
@@ -8348,7 +8353,7 @@ function MODULE_dohook($hook,$args) {
                     restore()
         self.assertEqual(marker,q("SELECT value FROM settings WHERE setting='resurrection_install'"))
         self.assertEqual([],q("SELECT value FROM settings WHERE setting='installer_version'"))
-        status,body=anonymous('home.php');self.assertEqual(200,status);self.assertNotIn('Game Unavailable',body)
+        status,body=anonymous('home.php');self.assertEqual(200,status);self.assertNotIn('The Game Is Down',body)
 
     def test_user_editor_stored_state_repair_http(self):
         # Stored values that fail their schemas lock a player out; the repair page shows only those and repairs each alone.
@@ -8394,7 +8399,9 @@ function MODULE_dohook($hook,$args) {
             for field,value,extra,locked,repaired in cases:
                 with self.subTest(field=field,value=value):
                     reset(**extra);q('UPDATE accounts SET `'+field+'`=? WHERE acctid=?',[value,target])
-                    status,body=play(locked);self.assertEqual(409,status,body[:1500])
+                    # A fight that can't be read is refused by its own page; every other part stops the character.
+                    if field=='badguy': status,body=play(locked);self.assertEqual(409,status,body[:1500])
+                    else: self._damaged(lambda: play(locked),self.DAMAGED[field])
                     status,body=request(page());self.assertEqual(200,status,body[:2000]);self.assertEqual([field],offered(body))
                     form=self._user_editor_form(body,repair(field));before=row();count=len(log())
                     # CSRF, a missing intent, an extra field and a field the form was not for are refused, writing nothing.
@@ -9522,10 +9529,10 @@ function MODULE_dohook($hook,$args) {
             for value in ['a:1:{i:0;i:5;}','a:1:{i:0;s:3:"hp"','a:1:{s:1:"a";s:2:"hp";}','a:1:{i:0;s:8:"<script>";}','s:2:"hp";','b:0;']:
                 with self.subTest(value=value):
                     stored(value,3);before=row();_,(status,body)=login()
-                    self.assertEqual(409,status,body[:500]);self.assertIn('Invalid stored Dragon Point state. You were not logged in.',body);self.assertEqual(before,row())
+                    self._damaged_page(status,body,'the dragon points');self.assertEqual(before,row())
                     stored('a:0:{}',3);call,(status,body)=login();self.assertEqual(303,status)
                     stored(value,3);before=row();status,body=call('motd.php')
-                    self.assertEqual(409,status,body[:500]);self.assertIn('Invalid stored Dragon Point state. No game action was completed.',body);self.assertEqual(before,row())
+                    self._damaged_page(status,body,'the dragon points');self.assertEqual(before,row())
         finally:
             q('UPDATE accounts SET dragonpoints=?,dragonkills=? WHERE acctid=?',[saved['dragonpoints'],saved['dragonkills'],player])
 
@@ -11156,22 +11163,22 @@ function MODULE_run() {
         def reset():
             for column,value in valid.items(): stored(column,value)
         password="Synthetic web O'Reilly \\ password"
-        malformed=[('prefs','Invalid stored preference state',['garbage','O:8:"stdClass":0:{}','s:3:"abc";','a:1:{s:9:"tabconfig";s:3:"yes";}',
+        malformed=[('prefs','the preferences',['garbage','O:8:"stdClass":0:{}','s:3:"abc";','a:1:{s:9:"tabconfig";s:3:"yes";}',
                 'a:1:{i:5;s:1:"x";}','a:1:{s:8:"language";s:13:"en\' OR 1=1 --";}','a:1:{s:9:"timestamp";a:0:{}}']),
-            ('allowednavs','Invalid stored navigation state',['garbage','O:8:"stdClass":0:{}','s:11:"village.php";','a:1:{s:11:"village.php";i:1;}',
+            ('allowednavs','the pages allowed',['garbage','O:8:"stdClass":0:{}','s:11:"village.php";','a:1:{s:11:"village.php";i:1;}',
                 'a:1:{i:1;s:11:"village.php";}']),
-            ('restorepage','Invalid stored navigation state',["village.php?x='><script>",'javascript:alert(1)','village.php?a b','village.php?a="b"','/village.php'])]
+            ('restorepage','the pages allowed',["village.php?x='><script>",'javascript:alert(1)','village.php?a b','village.php?a="b"','/village.php'])]
         try:
             reset(); request=self._security_client()
             # Malformed stored state stops an ordinary page and writes nothing.
-            for column,message,values in malformed:
+            for column,part,values in malformed:
                 for value in values:
                     with self.subTest(page=column,value=value):
                         reset(); stored(column,value); before=snapshot()
-                        status,body=request('village.php'); self.assertEqual(409,status,body[:2000]); self.assertIn(message,body)
+                        self._damaged(lambda: request('village.php'),part)
                         self.assertEqual(before,snapshot())
             # ... and stops a login before it is recorded.
-            for column,message,values in malformed:
+            for column,part,values in malformed:
                 for value in values:
                     with self.subTest(login=column,value=value):
                         reset(); stored(column,value); before=snapshot()
@@ -11179,7 +11186,7 @@ function MODULE_run() {
                         _,body=fresh('home.php')
                         token=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
                         status,body=fresh('login.php',{'csrf_token':token,'name':'WebPlayer','password':password})
-                        self.assertEqual(409,status,body[:2000]); self.assertIn(message,body); self.assertIn('You were not logged in',body)
+                        self._damaged_page(status,body,part); self.assertNotIn('PHPSESSID',[c.name for c in fresh.cookiejar])
                         self.assertEqual(before,snapshot())
             with self.subTest('a blank time offset from 1.1.2 reads as 0'):
                 # 1.1.2 stored a cleared int field as ""; PHP 8 throws a TypeError on "" * 3600.
@@ -11345,7 +11352,7 @@ function MODULE_run() {
             with self._tree_server(env={'LOGD_DBCONNECT': str(config)}) as port:
                 status, body = self._security_client(login=None, port=port)('home.php')
                 self.assertEqual(200, status, body[:1500])
-                self.assertNotIn('has not yet been installed', body)
+                self.assertNotIn('Not Installed Yet', body)
                 call = self._security_client(port=port)
                 self.query('UPDATE accounts SET lastnewday=? WHERE acctid=?', [self._current_game_day(), player])
                 self._security_allow(player, 'village.php')
@@ -11362,16 +11369,18 @@ function MODULE_run() {
             with self._tree_server(env={'LOGD_DBCONNECT': str(config)}, files={'dbconnect.php': closed}) as port:
                 status, _, body = self._headers(port, 'home.php')
                 self.assertEqual(200, status, body[:1500])
-                self.assertNotIn('Database Connection Error', body)
+                self.assertNotIn('The Game Is Down', body)
                 self.assertNotIn('docroot-file-must-not-be-read', body)
             with self._tree_server(files={'dbconnect.php': closed}) as port:
                 status, _, body = self._headers(port, 'home.php')
-                self.assertIn('Database Connection Error', body)
+                self.assertEqual(503, status, body[:1500])
+                self.assertIn('The Game Is Down', body)
+                self.assertIn("the game can't connect to its database server", html.unescape(body))
             # Set, and the file is not there: the not-installed page, as for a missing dbconnect.php.
             with self._tree_server(env={'LOGD_DBCONNECT': str(Path(private) / 'missing.php')}) as port:
                 status, _, body = self._headers(port, 'home.php')
-                self.assertEqual(200, status, body[:1500])
-                self.assertIn('The game has not yet been installed', body)
+                self.assertEqual(503, status, body[:1500])
+                self.assertIn('Not Installed Yet', body)
 
     def _security_client(self, login='WebPlayer', password="Synthetic web O'Reilly \\ password", port=None):
         class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -11398,7 +11407,32 @@ function MODULE_run() {
             _,body=request('home.php')
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
             self.assertEqual(303,request('login.php',{'csrf_token':csrf,'name':login,'password':password})[0])
+            self.signed_jar=jar
         return request
+
+    # A column of the account that holds a part of the character, and the part's name on that page.
+    DAMAGED={'bufflist':'the buffs','companions':'the companions','dragonpoints':'the dragon points','prefs':'the preferences',
+        'allowednavs':'the pages allowed','restorepage':'the pages allowed'}
+
+    def _damaged(self, ask, part, status=409):
+        """ask() is one request of the browser that signed in last, whose character has a stored part that can't be read
+        (maintenance task 79; until then one bare line): the page that says so, and which part; the session is over. Then the
+        browser gets its session back as it was, for the caller's next request. Returns the page."""
+        session=Path(php_run('echo session_save_path();') or '/tmp')/('sess_'+next(c.value for c in self.signed_jar if c.name=='PHPSESSID'))
+        kept=session.read_bytes();cookies=[copy.copy(c) for c in self.signed_jar]
+        code,body=ask()
+        self._damaged_page(code,body,part,status)
+        self.assertFalse(session.exists());self.assertNotIn('PHPSESSID',[c.name for c in self.signed_jar])
+        session.write_bytes(kept)
+        for cookie in cookies: self.signed_jar.set_cookie(cookie)
+        return body
+
+    def _damaged_page(self, code, body, part, status=409):
+        self.assertEqual(status,code,body[:500])
+        self.assertIn('<h1 class="rz-title">Your Character Can&#039;t Be Opened</h1>',body,body[:500])
+        self.assertIn('Something in your character&#039;s record is damaged. Nothing was changed.',body)
+        self.assertIn('The damaged part: '+part+'.',body)
+        self.assertIn('href="petition.php">Tell the Staff</a>',body);self.assertIn('href="index.php">Front Page</a>',body)
 
     def _security_allow(self, player, url):
         value='a:1:{s:'+str(len(url))+':"'+url+'";b:1;}'
@@ -11592,9 +11626,10 @@ function MODULE_run() {
             state=f['decode'](good); state['enemies'].append(state['enemies'][0]); invalid.append(f['encode'](state))
             for encoded in invalid:
                 data=f['pvp_form'](); f['patch'](f['player'],badguy=encoded); f['pvp_reject'](data); f['patch'](f['player'],badguy=good)
-            for column,encoded,status in [('bufflist','s:4:"oops";',409),('bufflist','O:8:"stdClass":0:{}',409),('bufflist',f['encode']({'bad':{'rounds':2,'atkmod':[]}}),409),('companions','s:4:"oops";',409),('companions',f['encode']({'bad':{'hitpoints':1}}),409)]:
+            for column,encoded in [('bufflist','s:4:"oops";'),('bufflist','O:8:"stdClass":0:{}'),('bufflist',f['encode']({'bad':{'rounds':2,'atkmod':[]}})),('companions','s:4:"oops";'),('companions',f['encode']({'bad':{'hitpoints':1}}))]:
                 data=f['pvp_form'](); f['patch'](f['player'],**{column:encoded}); before=f['pvp_snapshot']()
-                code,body=f['request']('pvp.php?op=fight',data); self.assertEqual(status,code,body[:2000]); self.assertEqual(before,f['pvp_snapshot']()); self.assertEqual(409,f['request']('pvp.php?op=fight')[0]); self.assertEqual(before,f['pvp_snapshot']()); f['patch'](f['player'],**{column:'a:0:{}'})
+                for sent in (data,None): self._damaged(lambda: f['request']('pvp.php?op=fight',sent),self.DAMAGED[column]); self.assertEqual(before,f['pvp_snapshot']())
+                f['patch'](f['player'],**{column:'a:0:{}'})
             self.assertEqual(200,f['request']('pvp.php?op=fight',f['pvp_form']())[0])
 
     def test_pvp_buffs_companions_run_and_bodyguard_authority(self):

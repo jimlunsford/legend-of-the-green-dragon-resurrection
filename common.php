@@ -52,6 +52,8 @@ $logd_version = \Resurrection\Version::BASE;
 // Include some commonly needed and useful routines
 require_once("lib/local_config.php");
 require_once("lib/dbwrapper.php");
+// An error nobody catches from here on gets a page with a way back (Maintenance task 79, lib/errorhandling.php).
+resurrection_errors_get_a_page();
 require_once("lib/holiday_texts.php");
 require_once("lib/sanitize.php");
 require_once("lib/constants.php");
@@ -122,9 +124,9 @@ $session['user']['loggedin'] = (bool)($session['user']['loggedin'] ?? false);
 if (!is_array($session['user']['prefs'])) { $session['user']['prefs'] = []; }
 if (!$session['loggedin']) { $session['user']['superuser'] = 0; }
 
-// The copyright and license footer values that prepare_template() and page_footer() read, set before the first
-// page_header() that can run: the not-installed, database error and upgrade pages below. 1.1.2 set them only after
-// those pages, which then showed no copyright line; under the modern error handler they stopped with an error.
+// The copyright and license footer values that prepare_template() and page_footer() read, set before the first page
+// that can run: the ones of a game that is down, below (lib/game_down.php). 1.1.2 set them only after those pages, which
+// then showed no copyright line; under the modern error handler they stopped with an error.
 // Every page that gets past them recomputes $x and $lc below, exactly as before; until then the license is shown
 // as it stands.
 $cp = $copyright;
@@ -140,9 +142,9 @@ $lc = $l;
 // like LotGD.net experienced on 7/20/04.
 ob_start();
 // The configuration file (Phase 6 task 3, S12 and S4): LOGD_DBCONNECT's absolute path when it is set, else
-// dbconnect.php here (src/Configuration/ConfigLocation.php). A file that is there but cannot be read or loaded gets the
-// operator page in lib/config_failure.php (status 503) instead of a blank error; a missing file still goes to the
-// not-installed page below.
+// dbconnect.php here (src/Configuration/ConfigLocation.php). A file that is there but cannot be read or loaded is
+// lib/config_failure.php's; a missing one is a game not installed yet. Whatever keeps the game from running, from here to
+// the database's state below, is one page of the same part, with status 503 (Maintenance task 79, lib/game_down.php).
 require_once __DIR__ . '/src/Configuration/ConfigLocation.php';
 $resurrection_config_env = \Resurrection\Configuration\ConfigLocation::fromEnvironment();
 $resurrection_config = $resurrection_config_env ?? \Resurrection\Configuration\ConfigLocation::DEFAULT_FILE;
@@ -186,20 +188,10 @@ if (file_exists($resurrection_config)){
 	unset($UPDATE_CHECK_URL, $UPDATE_CHECK_CAFILE);
 }else{
 	if (!defined("IS_INSTALLER")){
-	 	if (!defined("DB_NODB")) define("DB_NODB",true);
-		// The operator frame: no MoTD, petition or online list, which cannot work before an install (Phase 6 task 5a).
-		resurrection_operator_frame();
-	 	page_header("The game has not yet been installed");
-		output("`#Welcome to `@Legend of the Green Dragon`#, a game by Eric Stevens & JT Traub.`n`n");
 		// 1.1.2 linked its web installer here. The install is the command, or setup.php for a host without a shell
-		// (Phase 6 task 5b); both run the same service. The host guide is linked online at this version's tag: the
-		// documents are not on the server (Phase 6 task 16, R2; lib/source_link.php).
-		require_once("lib/source_link.php");
-		output("The game must be installed before it can be played: the operator runs `^php scripts/install.php`# on the server's command line, or, on a host without a shell, opens `^setup.php`# in the browser and follows its steps, as %s describes.", resurrection_doc_link('docs/HOST-GUIDE.md', 'the host guide', '5-install'), true);
-		output("`n`nIf you're not sure why you're seeing this message, it's because this game is not properly configured right now. ");
-		output("If you've previously been running the game here, chances are that you lost a file called '`%dbconnect.php`#' from your site.");
-		output("If that's the case, restore that file from your backup: the installer only sets up an empty database and never changes an existing one.");
-		page_footer();
+		// (Phase 6 task 5b); both run the same service.
+		require_once("lib/game_down.php");
+		resurrection_game_down('missing');
 	}
 }
 
@@ -221,37 +213,35 @@ unset($DB_PASS);
 
 if ($link===false){
  	if (!defined("IS_INSTALLER")){
-		echo $out;
 		// Ignore this bit.  It's only really for Eric's server
 		if (file_exists("lib/smsnotify.php")) {
 			$smsmessage = "No DB Server: " . db_error();
 			require_once("lib/smsnotify.php");
 		}
-		// And tell the user it died.  No translation here, we need the DB for
-		// translation.
-	 	if (!defined("DB_NODB")) define("DB_NODB",true);
-		page_header("Database Connection Error");
-		output("Unable to connect to the database server.  Sorry it didn't work out.");
-		page_footer();
+		// And tell the user it died, with what dbconnect.php printed above it.
+		require_once("lib/game_down.php");
+		resurrection_game_down('unreachable', null, (string)$out);
 	}
 	define("DB_CONNECTED",false);
 }else{
 	define("DB_CONNECTED",true);
 }
 
-if (!DB_CONNECTED || !db_select_db ($DB_NAME)){
+// A name that no database can have is one the server doesn't have either.
+try { $resurrection_database_chosen = DB_CONNECTED && db_select_db($DB_NAME); }
+catch (InvalidArgumentException) { $resurrection_database_chosen = false; }
+if (!$resurrection_database_chosen){
 	if (!defined("IS_INSTALLER") && DB_CONNECTED){
 		// Ignore this bit.  It's only really for Eric's server
 		if (file_exists("lib/smsnotify.php")) {
 			$smsmessage = "Cant Attach to DB: " . db_error();
 			require_once("lib/smsnotify.php");
 		}
-		// And tell the user it died.  No translation here, we need the DB for
-		// translation.
-	 	if (!defined("DB_NODB")) define("DB_NODB",true);
-		page_header("Database Connection Error");
-		output("I was able to connect to the database server, but couldn't connect to the specified database.  Sorry it didn't work out.");
-		page_footer();
+		// A command says so itself; for a page, tell the user it died. Until Maintenance task 79 the page asked the open
+		// connection for a setting, and stopped with an error.
+		if (PHP_SAPI === 'cli') { throw new RuntimeException('The database cannot be used.'); }
+		require_once("lib/game_down.php");
+		resurrection_game_down('no-database');
 	}
 	define("DB_CHOSEN",false);
 }else{
@@ -262,7 +252,22 @@ if (!DB_CONNECTED || !db_select_db ($DB_NAME)){
 // install marker. Whether the game can run on this database is now its completion marker and its applied upgrade
 // steps (lib/upgrade.php); the version shown is src/Version.php.
 require_once 'lib/upgrade.php';
-$resurrection_database_state = defined("IS_INSTALLER") ? 'current' : resurrection_database_state();
+try {
+	$resurrection_database_state = defined("IS_INSTALLER") ? 'current' : resurrection_database_state();
+} catch (RuntimeException $resurrection_state_error) {
+	// The database's own error: a table every completed install has isn't there, or the server is gone since.
+	if (PHP_SAPI === 'cli' || defined('RESURRECTION_WEBCRON') || db_error() === '') { throw $resurrection_state_error; }
+	$resurrection_database_state = db_query('SELECT 1', false) === false ? 'unreachable' : 'not-installed';
+}
+if ($resurrection_database_state !== 'current'){
+	// A command (cron.php) and web maintenance (webcron.php) stop instead of printing a page, so maintenance never runs
+	// on a database it cannot use.
+	if (PHP_SAPI === 'cli' || defined('RESURRECTION_WEBCRON')) { throw new RuntimeException('The game cannot run on this database: ' . $resurrection_database_state . '.'); }
+	// Before anything of the player's or the game's is read or written (Maintenance task 79): until then this page came
+	// after the time-out, the forced navigation and a dozen settings, each of which can write to the database.
+	require_once("lib/game_down.php");
+	resurrection_game_down($resurrection_database_state);
+}
 
 header("Content-Type: text/html; charset=".getsetting('charset','ISO-8859-1'));
 \Resurrection\Http\SecurityHeaders::send(\Resurrection\Http\SecurityHeaders::mode(getsetting('csp_mode', \Resurrection\Http\SecurityHeaders::DEFAULT_MODE)));
@@ -315,52 +320,6 @@ if (!isset($nokeeprestore[$SCRIPT_NAME]) || !$nokeeprestore[$SCRIPT_NAME]) {
 }else{
 
 }
-if ($resurrection_database_state !== 'current'){
-	// A command (cron.php) and web maintenance (webcron.php) stop instead of printing a page, so maintenance never runs
-	// on a database it cannot use.
-	if (PHP_SAPI === 'cli' || defined('RESURRECTION_WEBCRON')) { throw new RuntimeException('The game cannot run on this database: ' . $resurrection_database_state . '.'); }
-	if ($resurrection_database_state === 'behind') {
-		page_header("Upgrade Needed");
-		output("`#The game is temporarily unavailable while a game upgrade is applied, please be patient, the upgrade will be completed soon.");
-		// 1.1.2 sent admins to its web installer here; the upgrade is now a command (docs/MODERN-INSTALLATION.md).
-		output("An administrator applies the upgrade from the server's command line; the web installer is no longer available.");
-		// Phase 6 task 5b: setup.php is the upgrade's path on a host without a shell. Phase 6 task 16 (R2): the host
-		// guide, online at this version's tag (lib/source_link.php).
-		require_once("lib/source_link.php");
-		output("The operator applies the upgrade with `^php scripts/upgrade.php --backup-confirmed`# on the server's command line, or, on a host without a shell, opens `^setup.php`# in the browser and follows its steps, as %s describes.", resurrection_doc_link('docs/HOST-GUIDE.md', 'the host guide', '9-upgrade'), true);
-		output("If you are the operator: take a fresh backup, see what is pending with `^php scripts/upgrade.php --dry-run`#, then apply it with `^php scripts/upgrade.php --backup-confirmed`# (%s).`n`n", resurrection_doc_link('docs/HOST-GUIDE.md', 'the host guide, "Upgrade"', '9-upgrade'), true);
-		output("`@If you don't know what this all means, just sit tight, we're doing an upgrade and will be done soon, you will be automatically returned to the game when the upgrade is complete.");
-		rawoutput("<meta http-equiv='refresh' content='30; url=" . htmlspecialchars((string)$session['user']['restorepage'], ENT_QUOTES) . "'>");
-	} else {
-		// Not an upgrade: this version refuses the database, and waiting does not change that.
-		page_header("Game Unavailable");
-		// Phase 6 task 16 (R2): the host guide, online at this version's tag (lib/source_link.php).
-		require_once("lib/source_link.php");
-		if ($resurrection_database_state === 'ahead') {
-			output("`#The game is unavailable: a newer version of Resurrection has upgraded this database, so this version will not run on it or change it.`n`n");
-			output("If you are the operator: install that newer version again, or restore the backup taken before it upgraded the database (%s).", resurrection_doc_link('docs/HOST-GUIDE.md', 'the host guide, "Backups and restore"', '10-backups-and-restore'), true);
-		} elseif ($resurrection_database_state === 'out-of-order') {
-			output("`#The game is unavailable: the database's record of applied upgrade steps is out of order, so this version will not run on it.`n`n");
-			output("If you are the operator: `^php scripts/upgrade.php --dry-run`# names the missing step; restore the backup taken before the last upgrade (%s).", resurrection_doc_link('docs/HOST-GUIDE.md', 'the host guide, "Backups and restore"', '10-backups-and-restore'), true);
-		} elseif ($resurrection_database_state === 'unsupported-1.1.2') {
-			output("`#The game is unavailable: this database holds a Legend of the Green Dragon 1.1.2 game, which is unsupported. Resurrection does not upgrade or migrate a 1.1.2 database.`n`n");
-			output("If you are the operator: the only path is a fresh install into an empty database (%s).", resurrection_doc_link('docs/HOST-GUIDE.md', 'the host guide, "Install"', '5-install'), true);
-		} else {
-			// The operator frame (Phase 6 task 5a): nothing of a running game can work on an incomplete install.
-			resurrection_operator_frame();
-			output("`#The game is unavailable: its database is not a completed installation.`n`n");
-			output("If you are the operator: diagnose the failed install, then recreate the disposable database and install again with `^php scripts/install.php`# or `^setup.php`# (%s).", resurrection_doc_link('docs/HOST-GUIDE.md', 'the host guide, "If an install fails"', '53-if-an-install-fails'), true);
-		}
-	}
-	if (!defined("NO_SAVE_USER")) define("NO_SAVE_USER",true);
-	// A signed-in player's stats panel reads the buff list and the companions, which are loaded below this page.
-	// 1.1.2 showed the buff list the session already held and no companions here; on PHP 8 the unloaded values stop
-	// the page instead.
-	if (!is_array($session['bufflist'] ?? null)) $session['bufflist'] = array();
-	$companions = array();
-	page_footer();
-}
-
 if ($session['user']['hitpoints']>0){
 	$session['user']['alive']=true;
 }else{
@@ -370,16 +329,9 @@ if ($session['user']['hitpoints']>0){
 // The buff list, checked and normalized (src/Game/BuffState.php). 1.1.2 turned any stored value that was not an array
 // into no buffs; its only such value was the empty column (create.php, newday.php), which still reads as none.
 // Anything else stops the page: a reset would silently drop a player's buffs.
-require_once 'src/Game/BuffState.php';
-$storedbuffs = $session['user']['bufflist'] ?? null;
-$session['bufflist'] = in_array($storedbuffs, [null, ''], true) ? [] : \Resurrection\Security\ScalarState::read($storedbuffs);
-if (is_array($session['bufflist']) && array_key_exists('transmute',$session['bufflist'])) {
-    require_once 'src/Game/TransmutationState.php';
-    try { \Resurrection\Game\TransmutationState::read($session['bufflist']['transmute']); }
-    catch (DomainException $error) { http_response_code(400); exit('Invalid stored potion state.'); }
-}
-try { $session['bufflist'] = \Resurrection\Game\BuffState::read($storedbuffs, $session['user']); }
-catch (DomainException $error) { http_response_code(409); exit('Invalid stored buff state. No game action was completed.'); }
+require_once 'lib/stored_record.php';
+try { $session['bufflist'] = resurrection_stored_buffs($session['user']['bufflist'] ?? null, $session['user']); }
+catch (ResurrectionDamagedRecord $error) { resurrection_damaged_page($error->part, (int)$session['user']['acctid']); }
 
 $session['user']['lastip']=$REMOTE_ADDR;
 [$session['user']['uniqueid'], $sendid] = resurrection_player_id($_COOKIE['lgi'] ?? null, $session['user']['uniqueid']);
@@ -426,13 +378,8 @@ $playermount = getmount($session['user']['hashorse']);
 // The companion list, checked and normalized (src/Game/CompanionState.php). 1.1.2 turned any stored value that was
 // not an array into no companions and dropped entries that were not arrays; its only such value was the empty column
 // (create.php), which still reads as none. Anything else stops the page: a reset would silently drop the companions.
-require_once __DIR__ . '/src/Game/CompanionState.php';
-try {
-    $companions = \Resurrection\Game\CompanionState::read($session['user']['companions'] ?? null);
-} catch (DomainException $error) {
-    http_response_code(409);
-    exit('Invalid stored companion state. No game action was completed.');
-}
+try { $companions = resurrection_stored_companions($session['user']['companions'] ?? null); }
+catch (ResurrectionDamagedRecord $error) { resurrection_damaged_page($error->part, (int)$session['user']['acctid']); }
 
 $beta = getsetting("beta", 0);
 if (!$beta && getsetting("betaperplayer", 1) == 1)

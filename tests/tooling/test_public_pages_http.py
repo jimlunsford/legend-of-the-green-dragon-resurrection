@@ -96,6 +96,10 @@ def listed(page, base=BASE, title=None, own=None, address=None, game=GAME, descr
     return ''.join(line + '\n' for line in lines + ['<meta name="twitter:card" content="summary_large_image">'])
 
 
+# The stylesheets of a game that is down (maintenance task 79).
+DOWN = ('assets/ui/resurrection.css', 'assets/ui/setup.css')
+
+
 class PublicPagesHttpTests(unittest.TestCase):
     maxDiff = None
     for _name in ('php_eval', 'batch', 'query', 'account', 'restore_settings', 'files', 'local', 'follow', 'form', 'link', 'cookies_set', 'sign_in', 'assertSignedIn', 'village',
@@ -539,17 +543,18 @@ class PublicPagesHttpTests(unittest.TestCase):
         self.settings({'serverurl': BASE})
         with self.subTest('not installed'), self.served({'dbconnect.php': None}):
             status, body = self.states()
-            self.assertEqual(200, status)
-            self.assertHead(body, 'The game has not yet been installed', '', 'not installed')
+            self.assertEqual(503, status)
+            self.assertHead(body, 'Not Installed Yet', '', 'not installed', DOWN)
         for label, config in [('damaged', '<?php $DB_HOST = ;'), ('empty', '<?php\n')]:
             with self.subTest(label), self.served(config=config):
                 status, body = self.states()
                 self.assertEqual(503, status)
-                self.assertHead(body, re.search(r'<h1 class="rz-title">(.*?)</h1>', body)[1], '', label)
+                self.assertHead(body, 'The Game Is Down', '', label, DOWN)
         self.forgive('configuration file')
         with self.subTest('no database server'), self.served(config=re.sub(r'\$DB_HOST = "[^"]*"', '$DB_HOST = "127.0.0.1:1"', self.config.read_text())):
             status, body = self.states()
-            self.assertHead(body, 'Database Connection Error', '', 'no database server')
+            self.assertEqual(503, status)
+            self.assertHead(body, 'The Game Is Down', '', 'no database server', DOWN)
         with self.error_log.open(errors='replace'):
             self.log_start = self.error_log.stat().st_size
         with self.subTest('behind'):
@@ -557,9 +562,12 @@ class PublicPagesHttpTests(unittest.TestCase):
             try:
                 self.query("UPDATE modules SET version='0.1' WHERE modulename='findgold'")
                 status, body = self.states()
-                self.assertEqual(200, status)
-                # As it was: an upgrade must not tell a search engine to forget the game.
-                self.assertHead(body, 'Upgrade Needed', '', 'behind')
+                # An upgrade must not tell a search engine to forget the game: 503 with Retry-After says to come back (maintenance task
+                # 79; until then the page was a 200, which it could take for the game).
+                self.assertEqual(503, status)
+                refresh = '<meta http-equiv="refresh" content="30">\n'
+                self.assertEqual(1, body.count(refresh))
+                self.assertHead(body.replace(refresh, ''), 'Back Soon', '', 'behind', DOWN)
             finally:
                 self.query("UPDATE modules SET version=? WHERE modulename='findgold'", [version])
         with self.subTest('full'):

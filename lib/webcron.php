@@ -182,16 +182,19 @@ function resurrection_webcron_answer(): void {
 }
 
 /**
- * The web maintenance address and key, shown once with copy buttons: the web setup page's last screen (Phase 6 task 5b), and until
- * maintenance task 78b the staff's page, which has a part of its own now (lib/webcron_page.php). The caller prints it through
- * resurrection_secret_output().
+ * The web maintenance address and key, shown once, on the web setup page's last screen (Phase 6 task 5b). It has the look and
+ * the words of the staff's page, which makes its own (resurrection_webcron_once in lib/webcron_page.php; the two are held
+ * together by WebcronSecretTest since maintenance task 79): that one is translated from the database and drawn with the
+ * staff's stylesheet, and the setup page has neither. The caller prints it through resurrection_secret_output(). With no
+ * script the boxes can be selected, and there is no button.
  */
 function resurrection_webcron_once_html(#[\SensitiveParameter] string $address, #[\SensitiveParameter] string $secret, string $base): string {
-    $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
-    $html = '<div class="rz-webcron-once" role="status"><p><strong>Copy this address now. It is shown only once.</strong> The game keeps only a fingerprint of it, so it cannot show it again. If you lose it, make a new address.</p>';
-    $html .= '<label for="rz-webcron-address">Maintenance address</label><div class="rz-webcron-copy"><input type="text" id="rz-webcron-address" class="rz-webcron-value" value="' . $h($address) . '" readonly autocomplete="off" spellcheck="false"><button type="button" class="button" data-rz-copy="rz-webcron-address" data-rz-copied="Copied" hidden>Copy</button></div>';
-    $html .= '<p>A scheduler that can send a request header (cron-job.org, EasyCron) should send the key in the <code>' . $h(RESURRECTION_WEBCRON_HEADER) . '</code> header instead, to <code>' . $h($base . 'webcron.php') . '</code>, so the key stays out of address logs.</p>';
-    $html .= '<label for="rz-webcron-key">Key alone</label><div class="rz-webcron-copy"><input type="text" id="rz-webcron-key" class="rz-webcron-value" value="' . $h($secret) . '" readonly autocomplete="off" spellcheck="false"><button type="button" class="button" data-rz-copy="rz-webcron-key" data-rz-copied="Copied" hidden>Copy</button></div>';
-    $html .= '<p>Ask for it every 5 to 15 minutes. It answers <code>OK</code> whatever happened; the result shows on the Web maintenance page.</p></div>';
-    return $html;
+    $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $copy = static fn (string $id, string $label, #[\SensitiveParameter] string $value, string $class): string => '<div class="rz-once-copy"><label for="' . $id . '">' . $h($label) . '</label><input type="text" id="' . $id . '" value="' . $h($value) . '" readonly autocomplete="off" spellcheck="false">'
+        . '<button type="button" class="' . $class . '" data-rz-copy="' . $id . '" data-rz-copied="Copied" hidden>Copy It</button></div>';
+    return '<section class="rz-ask rz-once" aria-labelledby="rz-once-title"><h2 id="rz-once-title">Copy This Now</h2><p>You see it <b>once</b>. The game keeps only a fingerprint of it. If you lose it, make a new one.</p>'
+        . $copy('rz-webcron-address', 'The address', $address, 'button rz-button-primary') . '</section>'
+        . '<p class="rz-hint rz-setup-after">Give it to your scheduler, every 5 to 15 minutes. It answers OK whatever happens. Web Maintenance, in the staff\'s menu, says how the last run went.</p>'
+        . '<details class="rz-fold rz-setup-fold"><summary><b>Your Scheduler Can Send a Header</b> <span>Safer: the key stays out of address logs</span></summary><div><p>Send the key in the header <code>' . $h(RESURRECTION_WEBCRON_HEADER) . '</code>, to <code>' . $h($base . 'webcron.php') . '</code>.</p>'
+        . $copy('rz-webcron-key', 'The key', $secret, 'button') . '</div></details>';
 }

@@ -76,6 +76,11 @@ parameters:
         - lib/database_config.php
         - lib/installer/install_run.php
         - lib/webcron.php
+        - lib/operator_page.php
+        - lib/game_down.php
+        - lib/config_failure.php
+        - lib/errorhandling.php
+        - lib/stored_record.php
         - lib/setup/token.php
         - lib/setup/guard.php
         - lib/setup/page.php

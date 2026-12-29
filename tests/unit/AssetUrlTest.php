@@ -34,7 +34,7 @@ final class AssetUrlTest extends TestCase
     {
         $root = dirname(__DIR__, 2);
         $files = array_merge(glob($root . '/assets/ui/*.css') ?: [], glob($root . '/assets/ui/*.js') ?: []);
-        self::assertCount(9, $files, 'five stylesheets and four scripts');
+        self::assertCount(10, $files, 'six stylesheets and four scripts');
         foreach ($files as $file) {
             $path = substr($file, strlen($root) + 1);
             self::assertSame($path . '?v=' . substr(hash_file('sha256', $file), 0, 12), AssetUrl::versioned($path), $path);

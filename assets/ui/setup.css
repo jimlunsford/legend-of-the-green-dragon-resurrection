@@ -1,0 +1,129 @@
+/*
+  The pages that stand without a running game (maintenance task 79, as Jim approved them on 2026-12-22; docs/UI-DESIGN-SPEC.md,
+  "Installing and upgrading" and "The game that is down"): the web setup page (lib/setup/page.php), the game that is down
+  (lib/game_down.php), a character that can't be opened (lib/stored_record.php) and an error nobody caught. Only these link
+  this file, after resurrection.css (lib/operator_page.php). Every color and size is a token (tokens.css) or the drawings'.
+*/
+
+/* One narrow column in the middle: nothing stands beside it. */
+.rz-frame { max-width: 860px; box-sizing: border-box; }
+.rz-main { flex-basis: 100%; }
+.rz-title { overflow-wrap: anywhere; }
+.rz-content { padding-top: 20px; overflow-wrap: anywhere; }
+.rz-content > .rz-lead, .rz-content > .rz-setup-text { max-width: 640px; }
+.rz-content code { color: var(--text); overflow-wrap: anywhere; }
+
+/* The four steps, always in sight: passed, here, to come. */
+.rz-setup-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 20px; padding: 0; list-style: none; font-family: var(--font-ui); font-size: 15px; }
+.rz-setup-steps > li { padding-top: 8px; border-top: 3px solid var(--border); color: var(--muted); line-height: 1.3; }
+.rz-setup-steps > .rz-setup-passed { border-color: var(--health); }
+.rz-setup-steps > [aria-current] { border-color: var(--accent); color: var(--text); font-weight: var(--weight-ui-bold); }
+
+/* The checks, a row each: what it is, what it found, and whether that will do. */
+.rz-setup-rows { margin: 0 0 20px; padding: 0; list-style: none; font-family: var(--font-ui); }
+.rz-setup-rows > li { display: flex; align-items: center; gap: 14px; min-height: 60px; box-sizing: border-box; padding: 8px 0; border-top: 1px solid var(--border); }
+.rz-setup-rows > li:last-child { border-bottom: 1px solid var(--border); }
+.rz-setup-rows > li > div { flex: 1 1 auto; min-width: 0; }
+.rz-setup-rows b { display: block; font-size: 17px; line-height: 1.35; }
+.rz-setup-rows small { display: block; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.rz-setup-rows span { flex: none; font-size: 17px; }
+.rz-setup-state-ok { color: var(--health); }
+.rz-setup-state-warning { color: var(--accent); }
+.rz-setup-state-fail { color: var(--damage); }
+
+/* What to do, in order; and what to look at, in none. */
+.rz-setup-howto, .rz-setup-list { margin: 0 0 16px; padding-left: 24px; }
+.rz-setup-howto > li, .rz-setup-list > li { margin: 0 0 8px; }
+.rz-setup-text { margin: 0 0 16px; }
+
+/* Lines to copy or to read as they stand: the setup file's, the upgrade's. */
+.rz-setup-paste, .rz-content .rz-setup-paste { display: block; width: 100%; box-sizing: border-box; margin: 0 0 16px; padding: 14px 16px; background: var(--ground); border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); font-family: monospace; font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+textarea.rz-setup-paste { min-height: 0; resize: none; field-sizing: content; }
+pre.rz-setup-paste { max-height: 340px; overflow: auto; }
+.rz-content .rz-setup-copy { margin: 0 0 24px; }
+.rz-setup-copy[hidden] { display: none; }
+
+/* A part's heading, with a few words at its end. */
+.rz-setup-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 28px 0 12px; font-family: var(--font-ui); }
+.rz-setup-steps + .rz-setup-head, .rz-paperform > input[type="hidden"] + .rz-setup-head { margin-top: 0; }
+.rz-content .rz-setup-head > h2 { min-width: 0; margin: 0; font-size: 20px; }
+.rz-setup-head > span { font-size: 15px; }
+
+/* The forms are the narrow form (.rz-paperform); a refused box has a --damage edge, as at sign-up. */
+.rz-paperform + .rz-fold, .rz-paperform + .rz-setup-head { margin-top: 24px; }
+.rz-paperform .rz-daybar { margin: 0 0 16px; }
+.rz-paperform .rz-why { margin: 2px 0 0; font-size: 15px; }
+.rz-content [aria-invalid="true"] { border-color: var(--damage); }
+.rz-paperform input[type="checkbox"], .rz-paperform input[type="radio"] { flex: none; width: 22px; height: 22px; margin: 0; }
+.rz-paperform > .rz-hint { margin: 0; }
+.rz-paperform:last-child > .rz-daybar:nth-last-child(1 of :not([hidden])) { margin-bottom: 0; }
+.rz-daybar button:disabled { opacity: 0.6; cursor: progress; }
+
+/* A box to tick, and the two ways of a choice: each a card that is its label, whole. */
+.rz-content .rz-setup-tick > label:has(> input), .rz-content .rz-setup-kinds > label:has(> input) { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; margin: 0 0 8px; padding: 12px 16px; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-control); line-height: 1.4; }
+.rz-content .rz-setup-kinds > label:has(> input:checked) { border-color: var(--accent); }
+.rz-content .rz-setup-tick > label:has(> [aria-invalid="true"]) { border-color: var(--damage); }
+.rz-setup-tick { margin: 24px 0 20px; }
+.rz-setup-tick > .rz-why { margin: 0 0 8px; }
+.rz-setup-kinds { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; font-family: var(--font-ui); }
+.rz-setup-kinds > legend { padding: 0 0 8px; font-size: 17px; font-weight: var(--weight-ui-bold); }
+.rz-setup-tick span, .rz-setup-kinds span { min-width: 0; }
+.rz-setup-tick b, .rz-setup-kinds b { display: block; }
+.rz-setup-tick small, .rz-setup-kinds small { display: block; color: var(--muted); font-size: 15px; }
+
+/* Why something was refused, at the top, with a link to each box; what to know first; and what goes on. */
+.rz-refused { max-width: 640px; }
+.rz-refused > a { color: inherit; text-decoration: none; }
+.rz-refused > a > span { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.rz-refused > a:hover > span { color: var(--accent-hover); }
+.rz-setup-notice { max-width: 640px; box-sizing: border-box; margin: 0 0 20px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--accent); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.5; }
+.rz-setup-warning { border-left-color: var(--damage); }
+.rz-setup-busy { margin: 0 0 16px; color: var(--accent); }
+.rz-setup-busy[hidden] { display: none; }
+.rz-setup-after { margin: 0 0 20px; }
+.rz-content > .rz-setup-after:last-child { margin-bottom: 0; }
+
+/* How far an upgrade is. */
+.rz-setup-bar { display: block; width: 100%; height: var(--bar-height-fight); margin: 0 0 16px; appearance: none; background: var(--track); border: 0; border-radius: var(--radius-bar); overflow: hidden; }
+.rz-setup-bar::-webkit-progress-bar { background: var(--track); }
+.rz-setup-bar::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-bar); }
+.rz-setup-bar::-moz-progress-bar { background: var(--accent); border-radius: var(--radius-bar); }
+
+/* A line that opens. */
+.rz-setup-fold { border-bottom: 1px solid var(--border); }
+.rz-setup-fold > summary { min-height: 60px; }
+.rz-setup-fold > summary > b { flex: 1 1 auto; }
+.rz-setup-fold > summary > span { flex: 0 1 auto; min-width: 0; color: var(--muted); font-size: 16px; }
+.rz-setup-fold > div { padding: 4px 0 16px; }
+.rz-setup-fold > div > p { margin: 0 0 12px; }
+.rz-setup-fold > div > :last-child { margin-bottom: 0; }
+.rz-setup-fold a { display: inline-block; padding: 8px 0; }
+.rz-paperform > .rz-setup-fold { margin: 0 0 8px; }
+.rz-hint + .rz-setup-fold, .rz-lead + .rz-setup-fold { margin-top: 20px; }
+.rz-lead:has(+ .rz-hint) { margin-bottom: 16px; }
+
+/* What the settings file printed, the host's own words, over a game that can't reach its database. */
+.rz-setup-said { margin: 0 0 20px; padding: 0 0 16px; border-bottom: 1px solid var(--border); }
+.rz-setup-which { margin: 0 0 20px; }
+
+/* The web address, shown once: as on the staff's Web Maintenance (staff.css). */
+.rz-once { border-color: var(--accent); }
+.rz-once-copy { font-family: var(--font-ui); }
+.rz-once-copy > label { display: block; margin: 0 0 4px; font-size: 16px; font-weight: var(--weight-ui-bold); }
+.rz-content .rz-once-copy > input { box-sizing: border-box; width: 100%; max-width: 560px; min-height: 48px; margin: 0; }
+.rz-content .rz-once-copy > .button { display: block; box-sizing: border-box; min-height: 52px; margin: 20px 0 0; padding: 0 24px; font-size: 17px; font-weight: var(--weight-ui-bold); }
+.rz-content .rz-once-copy > .button[hidden] { display: none; }
+.rz-setup-fold + .rz-daybar { margin-top: 24px; }
+
+@media (max-width: 600px) {
+  .rz-content { --card-side: var(--space-card-phone-player); }
+  .rz-refused, .rz-setup-notice { max-width: none; }
+  .rz-refused > a { display: inline-block; box-sizing: border-box; max-width: 100%; min-width: var(--touch-target); min-height: var(--touch-target); padding: 10px 0; }
+  .rz-setup-fold > summary:has(> span) { flex-wrap: wrap; gap: 0 12px; }
+  .rz-setup-fold > summary:has(> span) > b { flex: 1 1 calc(100% - 32px); }
+  .rz-setup-fold > summary:has(> span) > span { flex: 1 1 100%; order: 1; font-size: 15px; }
+  .rz-setup-fold a { padding: 12px 0; }
+  .rz-content .rz-once-copy > .button { width: 100%; }
+}
+/* The narrowest phones: "Upgrade" keeps its line. */
+@media (max-width: 360px) { .rz-setup-steps { gap: 4px; font-size: 14px; } }

@@ -21,12 +21,12 @@ final class SetupPreflightTest extends TestCase
     public static function versions(): array
     {
         return [
-            '8.3 fails' => ['8.3.30', 'fail', '8.3.30 (8.4 or 8.5 needed)'],
-            '8.4 is ok' => ['8.4.28', 'ok', '8.4.28 (8.4 or 8.5 needed)'],
-            '8.4.0 is ok' => ['8.4.0', 'ok', '8.4.0 (8.4 or 8.5 needed)'],
-            '8.5 is ok' => ['8.5.13', 'ok', '8.5.13 (8.4 or 8.5 needed)'],
-            '8.6 is a warning' => ['8.6.0', 'warning', '8.6.0 (untested; Resurrection supports PHP 8.4 and 8.5)'],
-            '9.0 is a warning' => ['9.0.1', 'warning', '9.0.1 (untested; Resurrection supports PHP 8.4 and 8.5)'],
+            '8.3 fails' => ['8.3.30', 'fail', '8.3.30. It needs 8.4 or 8.5.'],
+            '8.4 is ok' => ['8.4.28', 'ok', '8.4.28. It needs 8.4 or 8.5.'],
+            '8.4.0 is ok' => ['8.4.0', 'ok', '8.4.0. It needs 8.4 or 8.5.'],
+            '8.5 is ok' => ['8.5.13', 'ok', '8.5.13. It needs 8.4 or 8.5.'],
+            '8.6 is a warning' => ['8.6.0', 'warning', "8.6.0. Not tested: it's made for 8.4 and 8.5."],
+            '9.0 is a warning' => ['9.0.1', 'warning', "9.0.1. Not tested: it's made for 8.4 and 8.5."],
         ];
     }
 
@@ -50,14 +50,14 @@ final class SetupPreflightTest extends TestCase
     public function testTheWarningAsThePageShowsIt(): void
     {
         $html = resurrection_setup_checks_html([resurrection_setup_preflight('install', '/tmp/rz-preflight/dbconnect.php', '30', 'yes', '8.6.0')[0]]);
-        self::assertSame('<dl class="rz-setup-checks"><dt>PHP version</dt><dd class="rz-setup-check-warning"><span class="rz-setup-check-word">Check</span>'
-            . ' 8.6.0 (untested; Resurrection supports PHP 8.4 and 8.5)</dd></dl>', $html);
+        self::assertSame('<ul class="rz-setup-rows"><li><div><b>PHP version</b><small>8.6.0. Not tested: it&#039;s made for 8.4 and 8.5.</small></div>'
+            . '<span class="rz-setup-state-warning">Look at this</span></li></ul>', $html);
     }
 
     public function testThisPhpShowsAsBefore(): void
     {
-        // CI runs PHP 8.4 and 8.5: the page shows them exactly as it did before this check changed.
+        // CI runs PHP 8.4 and 8.5: neither is a warning.
         $check = resurrection_setup_preflight('install', '/tmp/rz-preflight/dbconnect.php', '30', 'yes')[0];
-        self::assertSame(['label' => 'PHP version', 'value' => PHP_VERSION . ' (8.4 or 8.5 needed)', 'state' => 'ok'], $check);
+        self::assertSame(['label' => 'PHP version', 'value' => PHP_VERSION . '. It needs 8.4 or 8.5.', 'state' => 'ok'], $check);
     }
 }

@@ -36,12 +36,12 @@ GROUP_THREE = 'group three: a superuser editor or tool (staff, not a player page
 # file: (bare refusals, reason). Every count is exact: a new refusal in a listed file fails as a new file does.
 EXCEPTIONS = {
     # Group two.
-    'common.php': (3, GROUP_TWO + ': stored-state checks while common.php loads, before any game page'),
     'cron.php': (1, GROUP_TWO + ': the command line, not a web page'),
     'installer.php': (1, GROUP_TWO + ': the removed web installer, 403 for every request'),
-    'lib/forcednavigation.php': (6, GROUP_TWO + ': stored-state checks inside forced navigation itself'),
-    # Maintenance task 50 moved the four stored-state checks to lib/sign_in.php, which throws; login.php answers them in one place.
-    'login.php': (2, GROUP_TWO + ': the sign-in, before a game page is drawn'),
+    # Maintenance task 79 gave a stored part that can't be read a page of its own, on every page and at the sign-in: common.php's
+    # three, lib/forcednavigation.php's six and one of login.php's two left this list. What stays is the chat feed's line.
+    'lib/stored_record.php': (1, "the chat feed's answer for a stored part that can't be read: no page, asked for by one that is open"),
+    'login.php': (1, GROUP_TWO + ': the sign-in, before a game page is drawn'),
     'runmodule.php': (1, GROUP_TWO + ': an unknown module, refused before the module page loads'),
     'scripts/install.php': (1, GROUP_TWO + ': a command, 404 to the web'),
     'scripts/upgrade.php': (1, GROUP_TWO + ': a command, 404 to the web'),

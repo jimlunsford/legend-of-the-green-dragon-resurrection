@@ -806,7 +806,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **More**: the More section (`#rz-more`), always.
 
   The page is padded at the bottom by the bar's height, its 1px border and the safe area, so the footer is never under
-  the bar. No tab bar in popups or on operator pages (not installed, database error, upgrade needed).
+  the bar. No tab bar in popups or on operator pages (the setup page, a game that is down; before: not installed, database error, upgrade needed).
 - **Buttons** (Phase 5 task 9). Two kinds, both `--touch-target` (44px) tall, 16px padding each side,
   `--radius-control` (8px), Inter `--size-ui`, the focus ring:
   - **Primary**: `--accent` fill and border, `--ground` label, weight 700; hover `--accent-hover` (`rz-button-primary`,
@@ -2862,7 +2862,7 @@ maintenance", each a date in UTC) and "Turn on web maintenance", or "Make a new 
 
 ### The maintenance address, shown once (Maintenance task 78b)
 
-As approved by Jim on 2026-12-22: the page that answers "Turn On" and "Make a New One", and nothing else. The setup page keeps its own (`.rz-webcron-once`). Before, that one stood here too, over the page's
+As approved by Jim on 2026-12-22: the page that answers "Turn On" and "Make a New One", and nothing else. The setup page's last screen has the same card and words since maintenance task 79 (before: its own, `.rz-webcron-once`). Before, that one stood here too, over the page's
 paragraphs, names and buttons.
 
 - **"Copy This Now"**, the asking card with an `--accent` border: that it's seen once, the address in a box as wide as the card allows, and under it "Copy It", gold, 52px, which says "Copied". Then when to ask for it.
@@ -2883,6 +2883,44 @@ row.
 - **"How It's Doing"**: how many went out in the last day, of how many an hour, and how many were refused, with a link to the limit; how mail leaves the server; "Staff can get back in by mail" with "Stop That" or
   "Allow It". What a confirmed test proves and doesn't is a line that opens.
 - **Every press** ends on the page, by a 303, with one line on what happened, or that nothing changed.
+
+### Installing and upgrading (Maintenance task 79)
+
+As approved by Jim on 2026-12-22, from the drawings y26 to y29 and z37 to z40 (`setup.php`; `lib/setup/page.php`, drawn by `lib/operator_page.php`). In the page's words the token file is "the setup file" and the configuration
+file "the settings file"; a folder of the server's is named only when the setup file goes beside the `LOGD_DBCONNECT` file, and when something can't be written, read or deleted (before: always).
+
+- **The frame**: one column of 860px at most in the middle, nothing beside it, no picture. Titles in title case: "Install the Game", "The Game Is Installed", "Upgrade the Game", "Upgrading", "The Upgrade Is Done", "Daily
+  Maintenance" (before: "Install the game" and the like). The styles are `assets/ui/setup.css`, which only these pages and the ones of the next section link, after `resurrection.css` (before: `.rz-setup` rules in
+  `resurrection.css`, on every page).
+- **Four steps** at the top of every screen: "Checks", "Prove It's Yours", "Fill In", "Done", and for an upgrade "Upgrade" in the third place. A 3px bar over each: `--health` when it's done, `--accent` where the host is
+  (`aria-current="step"`, the name bold), `--border` to come; a screen reader hears "(done)". Without HTTPS the host is on "Checks" (the drawing had it passed). Before: none.
+- **The checks** (y26) are a row each: the name, 17px, what was found under it in `--muted`, 15px, and "Good" (`--health`), "Look at this" (`--accent`) or "Fix this" (`--damage`) at the end. Before: names and values in two
+  columns with "OK", "Note", "Check" and "Fails" in capitals; `max_execution_time` and `set_time_limit()` were two and are "Time for one page", the worse of them. Over the rows "All good. Nothing is changed yet."; with a
+  warning, that one can go on and what to look at; with a failure "Fix what's marked in your hosting panel, then load this page again." and no button.
+- **The setup file** (y27): three numbered steps, its lines in a `--ground` box in the monospace face, 14px, that is as tall as they are, "Copy Both Lines", the box to paste the second line in, "Continue", and "If It Says No", a line
+  that opens, with the rest of the help. Refused, the reason stands in the refusal box at the top (`.rz-refused`) and beside the paste box, and that line is open. Before: the reason at the top alone, over the help in full.
+- **The form** (y28) is the narrow form, 640px: "Your Database" with "Made in your hosting panel, and empty" at the heading's end, "The database is shared", a line that opens, with the prefix, "You, the First Administrator", and one
+  box to tick, a `--raised` card, "Turn on the usual modules" (before: two radio buttons, "The recommended modules" and "None"). With a settings file there the first part says so and asks for nothing.
+- **A refused form** is as at sign-up and on the staff's pages: everything typed but the passwords, "Nothing was installed. Look at:" with a link to each box, the comma or the period inside the link, and why beside each, all at once
+  (before: the first thing that was wrong, at the top). The border of a refused box is `--damage`.
+- **Done** (y29): two cards, each its radio button's whole label, the picked one with an `--accent` border, "Save the Choice", "Log in as" with the login beside it, and "What It Did" in one quiet paragraph (before: a list first, then
+  the choice). A setup file PHP couldn't delete is a warning at the top, a 3px `--damage` edge, that names it. After the choice: the schedule in one line, or the address as the staff's page shows it ("The maintenance address, shown once").
+- **An upgrade** (z37) is one page in this order: what changes, in the dry run's own lines, "Back It Up First", "Prove It's Yours" with the setup file, then the form with "I took a backup just now" (the drawing left the setup file out).
+- **Under way** (z38): how many are done of how many, a `progress` element 10px tall in `--accent` on `--track`, this part's lines, "Continue". **Done** (z39): "Back to the Game" over the lines.
+- **Without HTTPS** (z40): the refusal, two steps, and "HTTPS Is Already On, in Front of This Site", a line that opens, with the file of three lines.
+- **Every other refusal**: its words in the refusal box, and "Start Again".
+
+### The game that is down (Maintenance task 79)
+
+As approved by Jim on 2026-12-22, from the drawings z25 and z26 (`lib/game_down.php`, drawn by `lib/operator_page.php`), in the frame and the styles of the section before. Every state has the same three parts: the title, a sentence or
+two for whoever comes to play, and "I Run This Game", a line that opens, with "What failed:", what to check or do, and a link to the host guide's place for it. No character, mail, Message of the day, petition or list of
+players, and nothing about the next new day in the footer: no setting is read (before: the default clock's time on the pages without a database).
+
+- **"Back Soon"** (z25; before: "Upgrade Needed"): the database is behind. The line is closed. The page looks again every 30 seconds and goes back to where the player was.
+- **"The Game Is Down"** (z26; before: "The game cannot read its configuration", "Database Connection Error", "Game Unavailable", and a blank page for a server without the database): the line is open.
+- **"Not Installed Yet"** (before: "The game has not yet been installed"): the line is open.
+- **"Your Character Can't Be Opened"** (`lib/stored_record.php`; before: one bare line on a white page): a stored part of the character's record is damaged. What is true, which part in `--muted`, "Tell the Staff", gold, and "Front Page".
+- **"Something Went Wrong"** (before: a blank page): an error nobody caught. What it means for what was just done, and "Back to the Game". When not even this can be drawn, its words alone, as plain text.
 
 ### Staff screens: the pattern (Maintenance task 18)
 
@@ -3212,7 +3250,7 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
 - **Which scene.** `src/Ui/Art.php`, by page script: `home.php` and `village.php` the village, `forest.php` the forest
   (its fights included), each place's own page its place and a bundled module's page the place it happens in or its own
   scene (task 12 and maintenance task 44, "Location scenes" below), every other player page the fallback. No scene on papers and popups, on superuser and editor pages (a
-  page that called `check_su_access()`), or on the operator pages (not installed, database error, upgrade needed,
+  page that called `check_su_access()`), or on the operator pages (the setup page, a game that is down; before: not installed, database error, upgrade needed,
   game unavailable). A module names its own scene for its pages through the `scene` hook: it gets `script`, `scene`
   and `alt`, and may set `scene` to another file in `assets/scenes/` (with `alt`) or to `''` for none; a name with no
   file is ignored.

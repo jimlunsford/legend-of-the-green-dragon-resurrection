@@ -94,7 +94,7 @@ The historical web installer returns 403 before bootstrap, even if an installati
 
 ### Without a shell: setup.php
 
-A host with only a hosting panel installs, or upgrades, from the browser with `setup.php`, which runs the same install and upgrade services as the commands above. The steps (the token file, HTTPS, the form, the maintenance choice, a failed install) are in the host guide, [`HOST-GUIDE.md`](HOST-GUIDE.md), sections 5.2, 5.3 and 9; the page's rules and tests are in `PHASE6-TASK5B-SETUP-PAGE-20261106.md`.
+A host with only a hosting panel installs, or upgrades, from the browser with `setup.php`, which runs the same install and upgrade services as the commands above. The steps (the setup file, HTTPS, the form, the maintenance choice, a failed install) are in the host guide, [`HOST-GUIDE.md`](HOST-GUIDE.md), sections 5.2, 5.3 and 9; the page's rules and tests are in `PHASE6-TASK5B-SETUP-PAGE-20261106.md`.
 
 ## Authentication and sessions
 
@@ -122,15 +122,15 @@ A database advisory lock serializes maintenance. A completed game-day marker mak
 
 A new version of Resurrection can change the database. Each change is a numbered upgrade step in `upgrades/`; a bundled module's change is a raised module version. A database records the steps it has applied in its `upgrade_steps` table. Once the new version's files are in place, the game compares that record and the bundled modules' versions with its own:
 
-- **Behind** (steps or module upgrades pending): every page shows 1.1.2's "Upgrade Needed" message, with a line for the operator that names the commands below, and returns players to the game once the upgrade is done. `cron.php` refuses to run maintenance.
-- **Ahead** (the database has a step this version does not have, or a newer bundled module): "Game Unavailable". This is a downgrade, and it is refused: run the newer version again, or restore the backup taken before it upgraded the database.
+- **Behind** (steps or module upgrades pending): every page says "Back Soon", with what the operator does and the commands below in a line that opens, and returns players to where they were once the upgrade is done. `cron.php` refuses to run maintenance.
+- **Ahead** (the database has a step this version does not have, or a newer bundled module): "The Game Is Down". This is a downgrade, and it is refused: run the newer version again, or restore the backup taken before it upgraded the database.
 - A 1.1.2 database stays unsupported, and an incomplete install stays refused. Neither is upgraded.
 
 Upgrades go one release at a time (`VERSIONING.md`). Without a shell, `setup.php` applies the same upgrade (see "Without a shell: setup.php" above). Run every command below as the same user, with the same private configuration file, as the install and `cron.php`. `scripts/upgrade.php` takes the same optional configuration path as `scripts/install.php` (default `dbconnect.php` in the repository root) and rejects HTTP with 404.
 
 ### 1. Back up
 
-Put the new version's files in place first: the game then shows "Upgrade Needed" and no one can play while you work. Take a fresh backup of the whole database and keep it private: it holds every account. A backup is required because MySQL and MariaDB commit a table change the moment it runs: if an upgrade stops partway, the changes it made cannot be rolled back. For local play, `python3 scripts/local-play.py backup` takes it (above); on a hosted game, the host guide gives the `mysqldump` command, the panel and phpMyAdmin ways, and the restore (`HOST-GUIDE.md`, "Upgrade" and "Backups and restore").
+Put the new version's files in place first: the game then shows "Back Soon" and no one can play while you work. Take a fresh backup of the whole database and keep it private: it holds every account. A backup is required because MySQL and MariaDB commit a table change the moment it runs: if an upgrade stops partway, the changes it made cannot be rolled back. For local play, `python3 scripts/local-play.py backup` takes it (above); on a hosted game, the host guide gives the `mysqldump` command, the panel and phpMyAdmin ways, and the restore (`HOST-GUIDE.md`, "Upgrade" and "Backups and restore").
 
 ### 2. Dry run
 
@@ -156,7 +156,7 @@ If a step fails, the command stops there with exit code 1. It names the failed s
 php scripts/upgrade.php --dry-run
 ```
 
-It should now say the database is current, with every step applied. Open the game: the "Upgrade Needed" page is gone, and the footer shows the new version. Run `php cron.php` once to confirm maintenance runs again.
+It should now say the database is current, with every step applied. Open the game: the "Back Soon" page is gone, and the footer shows the new version. Run `php cron.php` once to confirm maintenance runs again.
 
 ## Validation
 
