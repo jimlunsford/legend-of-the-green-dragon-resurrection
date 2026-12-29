@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from asset_urls import asset_url  # noqa: E402
 from doc_urls import host_guide_url  # noqa: E402
-from setup_fixture import ADMIN_PASSWORD, Client, GUARD, SetupFixture, text, token_value  # noqa: E402
+from setup_fixture import ADMIN_PASSWORD, Client, GUARD, STOPS_AT_ACCOUNTS, SetupFixture, text, token_value  # noqa: E402
 
 STYLES = '<link rel="stylesheet" href="' + asset_url('assets/ui/setup.css') + '">'
 
@@ -237,6 +237,33 @@ class SetupScreenTests(SetupFixture, unittest.TestCase):
             self.assertNotIn(str(served.path), body)
             self.assertIn('It takes up to a minute.', body)
 
+    def test_the_install_form_is_sent_with_empty_boxes_and_the_others_are_not(self):
+        # A browser that checks a form stops at its first empty box, says so in its own words, and sends nothing. The install's
+        # form is the page's to check, all at once; the upgrade's button waits for its box, which only the browser can do.
+        opening = lambda body: re.findall(r'<form class="rz-paperform"[^>]*>', body)
+        plain = '<form class="rz-paperform" action="setup.php" method="POST" autocomplete="off"'
+        self.empty_db()
+        for config in (None, self.db_config_text):
+            with self.subTest('install', config=config is not None), self.tree(config) as served:
+                client = Client(served.port)
+                self.assertEqual([plain + '>'], opening(client.request()[2]))
+                self.assertEqual([plain + '>'], opening(self.start(client)))
+                client, body = self.form(served)
+                self.assertEqual([plain + ' novalidate data-rz-busy="rz-setup-busy">'], opening(body))
+                # As it comes, but for the server's name, which is there: what the page can't do without, each named.
+                boxes = [] if config else ['Name', 'User']
+                body = self.screen(self.install_form(client, body, login='', password='', database=config is None, extra=None if config else {'db_host': 'localhost', 'db_name': '', 'db_user': '', 'db_pass': ''}),
+                                   self.INSTALL, 2, 'Install the Game', 400)
+                self.assertEqual('Nothing was installed. Look at: ' + ', '.join([*boxes, 'Login', 'Password']) + '.', refused(body))
+                self.assertEqual([plain + ' novalidate data-rz-busy="rz-setup-busy">'], opening(body))
+                self.assertEqual([], self.tables())
+        self.install_with_command()
+        self.fixture_step(9001, '')
+        with self.tree(self.db_config_text) as served:
+            body = self.start(Client(served.port))
+            self.assertEqual([plain + ' data-rz-busy="rz-setup-busy">'], opening(body))
+            self.assertRegex(body, r'<input type="checkbox" id="rz-setup-backup" name="backup" value="1" required>')
+
     def test_everything_wrong_is_said_at_once_and_nothing_is_opened(self):
         self.empty_db()
         with socket.socket() as listener, self.tree() as served:
@@ -250,7 +277,7 @@ class SetupScreenTests(SetupFixture, unittest.TestCase):
             answer = self.install_form(client, body, login='1 ' + markup, password='too short', extra={
                 'db_host': server, 'db_name': 'my-game', 'db_user': '', 'db_pass': 'Synthetic database password 4', 'db_prefix': 'a b', 'admin_password2': 'other', 'admin_email': 'me@'})
             body = self.screen(answer, self.INSTALL, 2, 'Install the Game', 400)
-            self.assertEqual({'db_name': 'The game can only use a name of letters, digits and underscores.', 'db_user': "This can't be empty.", 'db_prefix': 'Use letters, digits and underscores.',
+            self.assertEqual({'db_name': 'The game can only use a name of letters, digits and underscores.', 'db_user': "This can't be empty.", 'db_prefix': 'Use letters, digits and underscores, 20 at most.',
                               'admin_login': 'Use 3 to 25 letters and digits, starting with a letter.', 'admin_password': 'Too short. Use at least 12 characters. A short sentence works.',
                               'admin_password2': "This isn't the same as the one above.", 'admin_email': "That doesn't look like an email address."}, why(body))
             self.assertEqual('Nothing was installed. Look at: Name, User, Prefix, Login, Password, The same again, Email.', refused(body))
@@ -267,7 +294,7 @@ class SetupScreenTests(SetupFixture, unittest.TestCase):
             # One wrong, each alone; and every other wrong shape of the server's name.
             for extra, said in [({'db_host': ''}, {'db_host': "This can't be empty."}), ({'db_host': 'http://db/'}, {'db_host': 'Use a host name or an address, with a colon and the port after it if your panel gives one.'}),
                                 ({'db_host': server.split(':')[0] + ':0'}, {'db_host': 'Use a host name or an address, with a colon and the port after it if your panel gives one.'}),
-                                ({'db_name': ''}, {'db_name': "This can't be empty."}), ({'admin_password2': 'x'}, {'admin_password2': "This isn't the same as the one above."})]:
+                                ({'db_name': ''}, {'db_name': "This can't be empty."}), ({'db_prefix': 'p' * 21}, {'db_prefix': 'Use letters, digits and underscores, 20 at most.'}), ({'admin_password2': 'x'}, {'admin_password2': "This isn't the same as the one above."})]:
                 with self.subTest(extra):
                     body = self.screen(self.install_form(client, body, extra={'db_host': server, **extra}), self.INSTALL, 2, 'Install the Game', 400)
                     self.assertEqual(said, why(body))
@@ -550,9 +577,10 @@ class SetupScreenTests(SetupFixture, unittest.TestCase):
             body = self.screen(self.install_form(client, client.request()[2]), self.INSTALL, 0, 'Start Again', 403)
             self.assertEqual('The setup session ended: 30 minutes passed, or the setup file changed or is gone. Nothing was changed.', refused(body))
             self.assertIn('href="setup.php">Start Again</a>', body)
-            client, body = self.form(served)
-            # An install that fails on the way: which step, that nothing is cleared, and what to do.
-            body = self.screen(self.install_form(client, body, extra={'db_prefix': 'p' * 60}), self.INSTALL, 2, 'Installation Failed', 500)
+        # An install that fails on the way: which step, that nothing is cleared, and what to do.
+        with self.tree(changed=STOPS_AT_ACCOUNTS) as served:
+            client, body = self.form(served, 'stops')
+            body = self.screen(self.install_form(client, body), self.INSTALL, 2, 'Installation Failed', 500)
             self.assertEqual('Installation refused or failed (schema:accounts). Existing data is never automatically cleared.', refused(body))
             self.assertIn('A settings file this page wrote is kept', text(body))
             self.assertIn('Resurrection: web install failed (schema:accounts) at ', served.log.read_text())

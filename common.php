@@ -255,9 +255,13 @@ require_once 'lib/upgrade.php';
 try {
 	$resurrection_database_state = defined("IS_INSTALLER") ? 'current' : resurrection_database_state();
 } catch (RuntimeException $resurrection_state_error) {
-	// The database's own error: a table every completed install has isn't there, or the server is gone since.
+	// The database's own error: a table every completed install has is damaged or isn't there, or the server is gone since.
+	// It says nothing of whether people have played here, so it is a state of its own, never 'not-installed'.
 	if (PHP_SAPI === 'cli' || defined('RESURRECTION_WEBCRON') || db_error() === '') { throw $resurrection_state_error; }
-	$resurrection_database_state = db_query('SELECT 1', false) === false ? 'unreachable' : 'not-installed';
+	// The query that failed, before the next one is asked: its file and line and the database's error number (lib/dbwrapper_pdo.php).
+	$resurrection_state_context = (string)($GLOBALS['dbinfo']['error_context'] ?? '');
+	$resurrection_database_state = db_query('SELECT 1', false) === false ? 'unreachable' : 'tables-unreadable';
+	if ($resurrection_database_state === 'tables-unreadable') { error_log('Resurrection: the game cannot read its own tables (' . $resurrection_state_context . '). Nothing was changed.'); }
 }
 if ($resurrection_database_state !== 'current'){
 	// A command (cron.php) and web maintenance (webcron.php) stop instead of printing a page, so maintenance never runs

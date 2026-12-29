@@ -97,10 +97,14 @@ function resurrection_setup_notice(string $text, bool $warning = true): string {
     return '<p class="rz-setup-notice' . ($warning ? ' rz-setup-warning" role="alert"' : '" role="status"') . '>' . resurrection_setup_h($text) . '</p>';
 }
 
-/** The opening of a setup form: always a POST to plain setup.php (no query string), with the CSRF token and the step. */
+/**
+ * The opening of a setup form: always a POST to plain setup.php (no query string), with the CSRF token and the step. The
+ * install's is sent as it is, empty boxes too: the page says everything that is wrong at once, where a browser stops at the
+ * first box. The others keep the browser's own check, which the upgrade's box for the backup stands on.
+ */
 function resurrection_setup_form(string $step, bool $busy = false): string {
     return '<form class="rz-paperform" action="setup.php" method="POST" autocomplete="off"'
-        . ($busy ? ' data-rz-busy="rz-setup-busy"' : '') . '>' . resurrection_csrf_field()
+        . ($step === 'install' ? ' novalidate' : '') . ($busy ? ' data-rz-busy="rz-setup-busy"' : '') . '>' . resurrection_csrf_field()
         . '<input type="hidden" name="step" value="' . resurrection_setup_h($step) . '">';
 }
 

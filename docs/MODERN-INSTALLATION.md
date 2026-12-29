@@ -47,7 +47,7 @@ The database configuration file is PHP that sets these variables:
 
 - DB_HOST: hostname or IPv4 address, optionally followed by a TCP port.
 - DB_USER, DB_PASS, DB_NAME: the dedicated development database credentials.
-- DB_PREFIX: an optional ASCII table prefix (letters, digits and underscores); default empty.
+- DB_PREFIX: an optional ASCII table prefix (letters, digits and underscores, 20 at most); default empty.
 - DB_USEDATACACHE: use 0 for initial validation.
 - DB_DATACACHEPATH: empty when caching is disabled.
 

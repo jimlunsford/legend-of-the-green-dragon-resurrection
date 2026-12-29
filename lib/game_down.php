@@ -33,6 +33,9 @@ const RESURRECTION_DOWN_FILE = [
     '`LOGD_DBCONNECT`, when it\'s set, holds the file\'s absolute path.',
 ];
 
+/** First of all wherever the database may hold a game: no page tells a host to empty one without it. */
+const RESURRECTION_DOWN_PLAYED = 'If people have played here, don\'t empty the database: their characters are in it. Keep a copy of it as it is, then restore your last backup.';
+
 /**
  * Each state: what failed, what to check or do, a last line, and the host guide's place for it. Between backticks: something
  * to type, or a file's name.
@@ -70,8 +73,12 @@ const RESURRECTION_DOWN_STATES = [
     'unsupported-1.1.2' => ['failed' => 'this database holds a Legend of the Green Dragon 1.1.2 game. Resurrection doesn\'t upgrade or move a 1.1.2 database.',
         'do' => ['The only way is a fresh install into an empty database.'],
         'last' => '', 'guide' => ['docs/HOST-GUIDE.md', 'The host guide, "Install"', '5-install']],
+    'tables-unreadable' => ['failed' => 'the database answers, but the game can\'t read its own tables there. One is damaged or missing.',
+        'do' => [RESURRECTION_DOWN_PLAYED, 'The PHP error log has a line with the database\'s own error number. Your host can say what it means, and may be able to repair the table.',
+            'If an install stopped partway and nobody has played, the host guide has what to do under "If an install fails".'],
+        'last' => '', 'guide' => ['docs/HOST-GUIDE.md', 'The host guide, "Troubleshooting"', '13-troubleshooting']],
     'not-installed' => ['failed' => 'the database isn\'t a completed installation.',
-        'do' => ['Find out why the install stopped. The PHP error log has a line for it.', 'Empty the database, then install again with `setup.php`, or with `php scripts/install.php` on the server.'],
+        'do' => [RESURRECTION_DOWN_PLAYED, 'If an install stopped partway, find out why: the setup page puts a line in the PHP error log. Then empty the database, and install again with `setup.php`, or with `php scripts/install.php` on the server.'],
         'last' => '', 'guide' => ['docs/HOST-GUIDE.md', 'The host guide, "If an install fails"', '53-if-an-install-fails']],
 ];
 

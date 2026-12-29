@@ -2918,6 +2918,8 @@ players, and nothing about the next new day in the footer: no setting is read (b
 
 - **"Back Soon"** (z25; before: "Upgrade Needed"): the database is behind. The line is closed. The page looks again every 30 seconds and goes back to where the player was.
 - **"The Game Is Down"** (z26; before: "The game cannot read its configuration", "Database Connection Error", "Game Unavailable", and a blank page for a server without the database): the line is open.
+- **A table the game can't read** when it looks whether it can start (its settings, its modules), damaged or missing, is a state of its own there (before: a blank page, then the words of an unfinished install). **No page tells a host to empty a database without saying first what it may hold**: here and for an
+  unfinished install the first thing to do is "If people have played here, don't empty the database: their characters are in it. ...", and only the unfinished install's page names emptying it, after that (before: "Empty the database, then install again").
 - **"Not Installed Yet"** (before: "The game has not yet been installed"): the line is open.
 - **"Your Character Can't Be Opened"** (`lib/stored_record.php`; before: one bare line on a white page): a stored part of the character's record is damaged. What is true, which part in `--muted`, "Tell the Staff", gold, and "Front Page".
 - **"Something Went Wrong"** (before: a blank page): an error nobody caught. What it means for what was just done, and "Back to the Game". When not even this can be drawn, its words alone, as plain text.

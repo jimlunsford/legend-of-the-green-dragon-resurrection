@@ -822,6 +822,7 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
             self.assertEqual(503, status, body[:2000])
             self.assertIn('<title>The Game Is Down</title>', body)
             self.assertIn("the database isn't a completed installation.", html.unescape(body))
+            self.assertIn("If people have played here, don't empty the database: their characters are in it.", html.unescape(body))
             for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-petitioncount', 'rz-control']:
                 self.assertNotIn(panel, body, panel)
             for credit in [copyright, license_block, attribution]:
@@ -8340,7 +8341,7 @@ function MODULE_dohook($hook,$args) {
              lambda:(q("DELETE FROM settings WHERE setting='installer_version'"),q("INSERT IGNORE INTO settings (setting,value) VALUES ('resurrection_install','complete')")),
              "What failed: this database holds a Legend of the Green Dragon 1.1.2 game. Resurrection doesn't upgrade or move a 1.1.2 database.The only way is a fresh install into an empty database.The host guide, \"Install\""),
             ('incomplete install',lambda:q("DELETE FROM settings WHERE setting='resurrection_install'"),lambda:q("INSERT IGNORE INTO settings (setting,value) VALUES ('resurrection_install','complete')"),
-             "What failed: the database isn't a completed installation.Find out why the install stopped. The PHP error log has a line for it.Empty the database, then install again with setup.php, or with php scripts/install.php on the server.The host guide, \"If an install fails\""),
+             "What failed: the database isn't a completed installation.If people have played here, don't empty the database: their characters are in it. Keep a copy of it as it is, then restore your last backup.If an install stopped partway, find out why: the setup page puts a line in the PHP error log. Then empty the database, and install again with setup.php, or with php scripts/install.php on the server.The host guide, \"If an install fails\""),
         ]
         for name,change,restore,message in cases:
             with self.subTest(name):

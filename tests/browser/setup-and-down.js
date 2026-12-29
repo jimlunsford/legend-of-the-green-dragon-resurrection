@@ -126,6 +126,10 @@ async function install(page, javaScriptEnabled) {
   await press(page, 'Continue');
   await make(page, javaScriptEnabled);
   await press(page, 'Continue');
+  // As it comes: the browser says nothing of its own, and the page names every box it can't do without.
+  await press(page, 'Install');
+  check('the form as it comes names each box', [await page.locator('.rz-refused').innerText(), await page.locator('.rz-why').allInnerTexts()],
+    ['Nothing was installed. Look at: Name, User, Login, Password.', ["This can't be empty.", "This can't be empty.", 'Use 3 to 25 letters and digits, starting with a letter.', 'Too short. Use at least 12 characters. A short sentence works.']]);
   await page.getByLabel('Server').fill(db.DB_HOST);
   await page.locator('#rz-setup-db-name').fill('not-a-name');
   await page.getByLabel('User').fill(db.DB_USER);

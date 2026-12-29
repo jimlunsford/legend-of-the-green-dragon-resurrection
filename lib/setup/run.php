@@ -279,7 +279,7 @@ function resurrection_setup_first_look(string $mode, #[\SensitiveParameter] arra
         if ($value('DB_NAME', 'db_name')) $why['db_name'] = "This can't be empty.";
         elseif ($refused(static fn () => db_identifier($typed['db_name']))) $why['db_name'] = 'The game can only use a name of letters, digits and underscores.';
         if ($value('DB_USER', 'db_user')) $why['db_user'] = "This can't be empty.";
-        if ($value('DB_PREFIX', 'db_prefix')) $why['db_prefix'] = 'Use letters, digits and underscores.';
+        if ($value('DB_PREFIX', 'db_prefix')) $why['db_prefix'] = 'Use letters, digits and underscores, 20 at most.';
     }
     if ($refused(static fn () => resurrection_validate_account($typed['admin_login'], ''))) $why['admin_login'] = 'Use 3 to 25 letters and digits, starting with a letter.';
     $broken = Passwords::broken($password);

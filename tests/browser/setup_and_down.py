@@ -9,7 +9,7 @@
 - The same with the longest path, login, step and value, a word of 200 letters and markup in them; and with scripts off at
   320, 390 and 1280.
 - An install and an upgrade as a host makes them, from the first check to the last page, with scripts and without: Copy Both
-  Lines copies both, the note shows while a long step runs, a link in the line of a refused form leads to its box, and "Back
+  Lines copies both, "Install" on the form as it comes is answered by the page, the note shows while a long step runs, a link in the line of a refused form leads to its box, and "Back
   Soon" brings the player back by itself.
 
 CI has no browser, so this is a local check, not a test (CLAUDE.md, "No test may skip in CI"); the result goes in the task's
@@ -38,7 +38,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tests' / 'tooling'))
-from setup_fixture import CSP, Client, GUARD, SetupFixture, token_value  # noqa: E402
+from setup_fixture import CSP, Client, GUARD, STOPS_AT_ACCOUNTS, SetupFixture, token_value  # noqa: E402
 
 LONG = 'W' * 200
 MARKUP = '<b>"a" & \'b\'</b><img src=x>'
@@ -72,15 +72,19 @@ class Pages(SetupFixture, unittest.TestCase):
             self.query('CREATE TABLE fixture_not_empty (id int)')
             body = self.keep('form-not-empty', self.install_form(client, body))
             self.empty_db()
-            self.keep('failed', self.install_form(client, body, extra={'db_prefix': 'p' * 60}))
-            self.empty_db()
-            (served.path / 'dbconnect.php').unlink()
-            self.keep('start-again', self.install_form(client, body))
             self.keep('old-form', client.request(data={'step': 'verify'}))
             body = self.verify(client, self.start(client), value)
             body = self.keep('done', self.install_form(client, body, login='W' * 25, extra={'modules': 'recommended'}))
             self.keep('address', client.request(data={'csrf_token': client.csrf(body), 'step': 'maintenance', 'maintenance': 'web'}))
         self.empty_db()
+        with self.tree(changed=STOPS_AT_ACCOUNTS) as served:
+            self.token_file(served.path, value)
+            client = Client(served.port)
+            body = self.verify(client, self.start(client), value)
+            self.keep('failed', self.install_form(client, body))
+            self.empty_db()
+            (served.path / 'dbconnect.php').unlink()
+            self.keep('start-again', self.install_form(client, body))
         with self.tree(self.db_config_text, ini={'max_execution_time': 20, 'disable_functions': 'set_time_limit'}) as served:
             self.token_file(served.path, value)
             client = Client(served.port)
@@ -163,6 +167,11 @@ class Pages(SetupFixture, unittest.TestCase):
             self.query("INSERT INTO upgrade_steps VALUES ('9999-newer',NOW())")
             self.keep('ahead', Client(served.port).request('home.php'))
             self.query("DELETE FROM upgrade_steps WHERE step='9999-newer'")
+            for name, make, unmake in (('tables-unreadable', 'RENAME TABLE modules TO fixture_gone', 'RENAME TABLE fixture_gone TO modules'),
+                                       ('not-finished', "UPDATE settings SET value='' WHERE setting='resurrection_install'", "UPDATE settings SET value='complete' WHERE setting='resurrection_install'")):
+                self.query(make)
+                self.keep(name, Client(served.port).request('home.php'))
+                self.query(unmake)
             last = self.ledger()[-1]
             self.query('DELETE FROM upgrade_steps WHERE step=?', [last])
             self.keep('back-soon', Client(served.port).request('home.php'))

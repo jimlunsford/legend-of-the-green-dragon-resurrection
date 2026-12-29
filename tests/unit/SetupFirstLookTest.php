@@ -29,7 +29,7 @@ final class SetupFirstLookTest extends TestCase
             'db_host' => ['localhost' => false, 'db.example.org:3307' => false, '127.0.0.1:1' => false, '' => true, 'a b' => true, 'http://db' => true, 'db:0' => true, 'db:65536' => true, 'db:' => true, '[::1]' => true, "db\n" => true, "db\0" => true],
             'db_name' => ['game' => false, 'game_2' => false, '' => true, 'my-game' => true, 'game name' => true, "game\n" => true, '`game`' => true],
             'db_user' => ['keeper' => false, "o'brien" => false, '' => true],
-            'db_prefix' => ['' => false, 'rz_' => false, 'rz-' => true, 'r z' => true, 'é' => true],
+            'db_prefix' => ['' => false, 'rz_' => false, 'rz-' => true, 'r z' => true, 'é' => true, 'Lotgd_0123456789_abc' => false, 'Lotgd_0123456789_abcd' => true],
             'admin_login' => ['Keeper' => false, 'abc' => false, 'ab' => true, '1abc' => true, 'Keeper the First' => true, '' => true, 'Kéeper' => true],
             'admin_email' => ['' => false, 'keeper@example.org' => false, 'keeper' => true, 'keeper@' => true, 'keeper@example.org ' => true],
         ] as $box => $cases) {

@@ -50,6 +50,8 @@ GUARD = '<?php http_response_code(404); exit; ?>'
 ERROR = re.compile(r'(?i)fatal error|runtime error|warning:|notice:|deprecated:|uncaught')
 INLINE = re.compile(r'<script(?![^>]*\bsrc=)|<style|\sstyle=|\son[a-z]+=|javascript:', re.I)
 ADMIN_PASSWORD = 'Synthetic setup admin password 7'
+# For tree(changed=...): an install that stops on the way, at the first table it makes, which has a column of a type that no database knows.
+STOPS_AT_ACCOUNTS = {'lib/all_tables.php': ("'name'=>'acctid', 'type'=>'int(11) unsigned', 'extra'=>'auto_increment'", "'name'=>'acctid', 'type'=>'fixture_no_such_type'")}
 # Fixture-only: the test headers set REMOTE_ADDR and HTTPS before the page runs (see the module docstring).
 PREPEND = """<?php
 if (isset($_SERVER['HTTP_X_TEST_REMOTE_ADDR'])) $_SERVER['REMOTE_ADDR'] = $_SERVER['HTTP_X_TEST_REMOTE_ADDR'];

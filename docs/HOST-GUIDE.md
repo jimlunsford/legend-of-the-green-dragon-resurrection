@@ -309,7 +309,7 @@ Choose one: with a shell (5.1) or without one (5.2). Both run the same install.
    ```
 
    With `LOGD_DBCONNECT` set and no file there yet, the command writes the configuration file at that path (`0600`)
-   and installs. `DB_PREFIX` is optional (letters, digits and underscores). The administrator's password must be 12
+   and installs. `DB_PREFIX` is optional (letters, digits and underscores, 20 at most). The administrator's password must be 12
    to 72 bytes. The command prints a one-line summary (tables, modules, the administrator) and never a password.
 
    Without `LOGD_DBCONNECT` the game reads `dbconnect.php` in its own folder, so the command must write it there:
@@ -347,8 +347,8 @@ Choose one: with a shell (5.1) or without one (5.2). Both run the same install.
    Then paste the second line in the box on the page and press Continue. If it is refused, the page says why, and "If It
    Says No" has the rest of the help.
 7. **Fill In**: your database's server, name, user and password (not asked for when the configuration file already exists and
-   its database is empty); a prefix, under "The database is shared", only when something else uses the same database; the
-   first administrator's login, password and email; and whether to turn on the usual modules (without the tick every module
+   its database is empty); a prefix (letters, digits and underscores, 20 at most), under "The database is shared", only when
+   something else uses the same database; the first administrator's login, password and email; and whether to turn on the usual modules (without the tick every module
    is installed turned off). Press Install and wait: it takes up to a minute. Anything wrong is said beside its box, all of it at
    once, and nothing is changed.
 8. **Done** says what it did: the tables and modules, that it wrote the configuration file, and that it deleted the setup
@@ -366,11 +366,15 @@ minutes ("Too Many Attempts"); a new file starts a new count. Install failures a
 
 Nothing is ever cleared automatically.
 
+**Emptying the database is for an install nobody has played on yet.** If people have played here, never empty it: their
+characters are in it. Section 13, "The Game Is Down", says what to do instead.
+
 - **Refused before it started** ("Installation refused", for example a database that is not empty, a wrong password
   or a weak administrator password): nothing was changed. Fix what it says and try again.
 - **Failed partway** ("Installation Failed"): the database now holds part of a game, so `setup.php` and
   `scripts/install.php` refuse it, and the game shows "The Game Is Down": the database isn't a completed
-  installation. Empty the database in the panel (for example in phpMyAdmin: select every table, then Drop), then
+  installation, or, when the install stopped before its settings were in, the game can't read its own tables. Nobody has
+  played on it, so empty the database in the panel (for example in phpMyAdmin: select every table, then Drop), then
   run the install again. A configuration file the install already wrote is kept and used.
 - **The server stopped answering during the install** (a timeout): look at the database. Empty, try again. Holding
   tables, treat it as failed partway.
@@ -914,6 +918,7 @@ and statistics behind the panel login, as for the setup file.
   | Line | Means |
   |---|---|
   | `Resurrection: the database configuration file cannot be used (...)` | The game is down: the reason and the file follow (section 4) |
+  | `Resurrection: the game cannot read its own tables (<file>:<line> SQLSTATE <state> driver <number>). Nothing was changed.` | The game is down: one of its tables is damaged or missing (section 13). The last number is the database's own error number (1146: the table isn't there), and your host can say what it means. Don't empty the database: the characters are in it |
   | `Resurrection: the character of account <number> cannot be opened: a stored part is damaged (<part>). Nothing was changed.` | A player saw "Your Character Can't Be Opened". Find the number in Accounts and press **Repair** (below) |
   | `Resurrection: templates/resurrection.htm was refused; the safe frame is used: ...` | The page template was changed and fails its checks; the game draws its built-in frame. Restore `templates/` from the release |
   | `Resurrection: web install failed (...) at ...` | A `setup.php` install failed partway (section 5.3) |
@@ -962,7 +967,15 @@ sent back to where they were when it is done.
   enter, a damaged file, or a `LOGD_DBCONNECT` that is not an absolute path. Fix that and reload.
 - The game can't connect to its database server, or the server answers but the game can't open its database there. Check the
   database server's name, the database, the user and its password in the panel against the file.
-- The database isn't a completed installation: an install stopped partway. Empty the database and install again (section 5.3).
+- The database answers, but the game can't read its own tables there: one is damaged or missing. **Don't empty the database:**
+  the characters are in it. Keep a copy of it as it is (section 10; a dump can stop at the damaged table, and then your
+  host can copy the database's files). The PHP error log has a line with the database's own error number (section 12): your
+  host can say what it means, and may be able to repair the table. If not, restore your last backup (section 10). A database that an install stopped in partway, or one with
+  nothing in it yet, shows this too: when nobody has played there, section 5.3 has what to do.
+- The database isn't a completed installation. Two things look like this. **If people have played here**, the game's mark of a
+  finished install is gone, and the characters are still there: don't empty the database. Keep a copy of it as it is, then
+  restore your last backup (section 10). **If an install stopped partway and nobody has played**, find out why, empty the
+  database and install again (section 5.3).
 - A newer version has upgraded this database (a downgrade): put the newer version's files back, or restore the backup
   taken before that upgrade.
 - The database's record of upgrade steps is out of order: `php scripts/upgrade.php --dry-run` names the missing step;

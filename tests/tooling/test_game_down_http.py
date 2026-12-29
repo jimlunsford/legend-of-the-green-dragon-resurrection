@@ -31,6 +31,11 @@ STYLES = '<link rel="stylesheet" href="' + asset_url('assets/ui/setup.css') + '"
 # What a page of a running game has, and these have not.
 GAME = ['motd.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-tabbar', 'rz-strip', 'rz-control', 'rz-stats', 'rz-nav"', 'Next new day']
 DOWN = "The game can't start right now. Come back in a while."
+PLAYED = "If people have played here, don't empty the database: their characters are in it. Keep a copy of it as it is, then restore your last backup."
+# A game with a table gone: its place among the states, and what its page says to do.
+GONE = {'tables missing': 'settings', 'another table missing': 'modules'}
+TABLES = (PLAYED + " The PHP error log has a line with the database's own error number. Your host can say what it means, and may be able to repair the table."
+          ' If an install stopped partway and nobody has played, the host guide has what to do under "If an install fails".')
 SOON = "We're putting in a new version. It takes a few minutes, and this page brings you back by itself."
 
 
@@ -107,8 +112,10 @@ class GameDownTests(SetupFixture, unittest.TestCase):
             ('out of order', sql(lost(first)), sql(applied(first)), down, DOWN, "the database's record of its upgrade steps is out of order, so this version won't run on it.", 'Run php scripts/upgrade.php --dry-run on the server: it names the missing step.', '10-backups-and-restore'),
             ('1.1.2', sql((marker, ['']), ("INSERT INTO settings (setting,value) VALUES ('installer_version','1.1.2 Dragonprime Edition')",)), sql((marker, ['complete']), ("DELETE FROM settings WHERE setting='installer_version'",)),
              down, DOWN, "this database holds a Legend of the Green Dragon 1.1.2 game. Resurrection doesn't upgrade or move a 1.1.2 database.", 'The only way is a fresh install into an empty database.', '5-install'),
-            ('not finished', sql((marker, [''])), sql((marker, ['complete'])), down, DOWN, "the database isn't a completed installation.", 'Empty the database, then install again with setup.php', '53-if-an-install-fails'),
-            ('tables missing', sql(('RENAME TABLE settings TO fixture_settings',)), sql(('RENAME TABLE fixture_settings TO settings',)), down, DOWN, "the database isn't a completed installation.", 'Find out why the install stopped.', '53-if-an-install-fails'),
+            ('not finished', sql((marker, [''])), sql((marker, ['complete'])), down, DOWN, "the database isn't a completed installation.",
+             PLAYED + ' If an install stopped partway, find out why: the setup page puts a line in the PHP error log. Then empty the database, and install again with setup.php , or with php scripts/install.php on the server.', '53-if-an-install-fails'),
+            *[(name, sql((f'RENAME TABLE {table} TO fixture_gone',)), sql((f'RENAME TABLE fixture_gone TO {table}',)), down, DOWN, "the database answers, but the game can't read its own tables there. One is damaged or missing.", TABLES, '13-troubleshooting')
+              for name, table in GONE.items()],
         ]
 
     def test_every_state_on_every_kind_of_page(self):
@@ -140,6 +147,12 @@ class GameDownTests(SetupFixture, unittest.TestCase):
                                 self.assertIn(words, shown)
                                 self.assertIn('What failed: ' + failed, shown)
                                 self.assertIn(todo, shown)
+                                # No page tells a host to empty a database without saying first what it may hold.
+                                if name in GONE:
+                                    for said in ('Empty the database', 'Then empty', 'install again'):
+                                        self.assertNotIn(said, shown)
+                                elif name == 'not finished':
+                                    self.assertLess(shown.index("don't empty the database"), shown.index('Then empty the database'))
                                 self.assertEqual([guide + '#' + section], re.findall(r'<a href="([^"]*HOST-GUIDE[^"]*)"', body))
                                 self.assertEqual(name == 'behind', 'Your character is safe. Nothing you did is lost.' in shown)
                                 refresh = re.findall(r'<meta http-equiv="refresh" content="([^"]*)">', body)
@@ -151,9 +164,12 @@ class GameDownTests(SetupFixture, unittest.TestCase):
                         self.assertEqual(cookies, [(c.name, c.value) for c in client.jar])
                     self.assertEqual(before, self.rows(), name)
                     self.assertEqual(sessions, self.sessions(served), name)
-                    # Only a settings file has a line there, one a page, which never has what the file holds.
+                    # Only a settings file and a table that can't be read have a line there, one a page: never what the file holds, and for
+                    # a table the place of the query that failed and the database's own error number.
                     lines = served.log.read_text()[len(log):].splitlines()
-                    self.assertEqual(10 if name == 'damaged' else 0, len(lines), lines[:3])
+                    self.assertEqual(10 if name == 'damaged' or name in GONE else 0, len(lines), lines[:3])
+                    for line in lines if name in GONE else ():
+                        self.assertRegex(line, r'\A\[[^\]]+\] Resurrection: the game cannot read its own tables \((?:settings|upgrade)\.php:\d+ SQLSTATE 42S02 driver 1146\)\. Nothing was changed\.\Z')
                     self.assertNotIn('Synthetic-secret-in-the-file', ''.join(lines))
                 finally:
                     unmake()
@@ -215,6 +231,26 @@ class GameDownTests(SetupFixture, unittest.TestCase):
             status, headers, _ = player.request('village.php')
             self.assertEqual((303, 'index.php?op=timeout'), (status, headers['Location']))
 
+    def test_a_table_gone_and_a_server_gone_on_the_way(self):
+        # The query after the connection fails for either: the database is asked again which it is. A server that is gone has no
+        # line about the tables, which nobody could look at.
+        leaves = {'lib/upgrade.php': ('    loadsettings();\n', "    if (is_file(__DIR__ . '/../leaves')) db_query('KILL ' . (int)db_query('SELECT CONNECTION_ID() AS id')[0]['id']);\n    loadsettings();\n")}
+        with self.tree(self.db_config_text, changed=leaves) as served:
+            client = Client(served.port)
+            self.assertEqual(200, client.request('home.php')[0])
+            self.query('RENAME TABLE settings TO fixture_gone')
+            try:
+                body = self.assertFrame(client.request('home.php'), 503, 'The Game Is Down', True)
+                self.assertIn("What failed: the database answers, but the game can't read its own tables there.", text(body))
+                said = served.log.read_text()
+                self.assertEqual(1, said.count('Resurrection: the game cannot read its own tables (settings.php:'))
+                (served.path / 'leaves').touch()
+                body = self.assertFrame(client.request('home.php'), 503, 'The Game Is Down', True)
+                self.assertIn("What failed: the game can't connect to its database server.", text(body))
+                self.assertEqual(said, served.log.read_text())
+            finally:
+                self.query('RENAME TABLE fixture_gone TO settings')
+
     def test_what_the_settings_file_says_and_where_it_is(self):
         # 1.1.2's own: what dbconnect.php prints shows when the database can't be reached. A file named by LOGD_DBCONNECT is
         # never named on a page, nor is its folder: the PHP error log has them.
@@ -270,11 +306,14 @@ class GameDownTests(SetupFixture, unittest.TestCase):
                         before = self.rows()
                         result = run(served)
                         self.assertEqual((1, ''), (result.returncode, result.stdout))
-                        self.assertRegex(result.stderr, expected.get(name, refused if name != 'tables missing' else r'\AMaintenance refused or failed at dbwrapper_pdo\.php:\d+ [^\n]*\.\n\Z'))
+                        self.assertRegex(result.stderr, expected.get(name, refused if name not in GONE else r'\AMaintenance refused or failed at dbwrapper_pdo\.php:\d+ [^\n]*\.\n\Z'))
                         self.assertEqual(before, self.rows())
                         status, headers, body = Client(served.port).request('webcron.php', headers={'X-Resurrection-Maintenance-Key': key})
-                        runs = name in ('behind', 'ahead', 'out of order', '1.1.2', 'not finished')
+                        # The web address reads the settings alone before it answers, and says OK to its key whatever comes after.
+                        runs = name in ('behind', 'ahead', 'out of order', '1.1.2', 'not finished', 'another table missing')
                         self.assertEqual((200, 'OK\n') if runs else (404, ''), (status, body))
+                        # A page's line is a page's: each of these two says for itself what stopped it.
+                        self.assertNotIn('cannot read its own tables', served.log.read_text())
                     finally:
                         unmake()
                         self.query("DELETE FROM settings WHERE setting IN ('webcron_last_attempt','maintenance_last_run')")
