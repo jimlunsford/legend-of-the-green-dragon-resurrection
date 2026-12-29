@@ -1794,7 +1794,7 @@ class GameSettingsHttpTests(unittest.TestCase):
     # The links ---------------------------------------------------------------------------------------------------------
 
     def test_every_link_to_a_setting_leads_to_its_place(self):
-        """What led to a place on the old page leads to the setting's: Staff Home's "Fix" and sign-ups, Nasty words, Account Mail and the update notice's; and no page of the staff's has an old address."""
+        """What led to a place on the old page leads to the setting's: Staff Home's "Fix" and sign-ups, Rude Words, Account Mail and the update notice's; and no page of the staff's has an old address."""
         self.settings({'serverurl': '', 'gameadminemail': 'postmaster@localhost.com', 'csp_mode': 'off', 'sourceurl': 'nowhere', 'update_check': '0', 'allowcreation': '0', 'account_mail': '0'})
         browser, body = self.open_settings()
         home = self.follow(browser, self.link(body, 'superuser.php'))[-1][3]

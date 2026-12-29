@@ -643,13 +643,14 @@ class RecordsAdminHttpTests(unittest.TestCase):
             self.assertEqual(200, status)
         # The title editor's reset.
         page = self.again(browser, page, ['titleedit.php'])
-        reset = [n for n in shell.page_links(page) if n['address'] == 'titleedit.php?op=reset']
-        self.assertEqual([('e', 'Give players the titles of their dragon kills')], [(n['key'], n['label']) for n in reset])
+        # Maintenance task 82: a row of its own, where a link with a key of its own was.
+        self.assertEqual([], shell.page_links(page))
+        self.assertIn('<a class="button" href="titleedit.php?op=reset" aria-label="Give: Give every player their title again">Give</a>', page)
         self.assertNotIn('Reset Users Titles', page)
         titles = self.query('SELECT acctid,title,name FROM accounts ORDER BY acctid')
         path, status, question = self.press(browser, page, 'titleedit.php?op=reset')
-        self.assertIn('<h2>Give every player the title of their dragon kills?</h2>', question)
-        self.assertIn("<input type='submit' class='button' value='Give players the titles of their dragon kills'>", question)
+        self.assertIn("<h2 id='rz-staff-question-title'>Give every player the title of their dragon kills?</h2>", question)
+        self.assertRegex(question, r"<button type='submit' class='button rz-button-danger'>Give players the titles of their dragon kills</button>")
         self.assertEqual(titles, self.query('SELECT acctid,title,name FROM accounts ORDER BY acctid'))
         path, status, back = self.press(browser, question, 'titleedit.php')
         self.assertEqual((200, 'Titles'), (status, shell.title(back)))

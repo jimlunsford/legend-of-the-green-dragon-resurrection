@@ -149,20 +149,6 @@ function resurrection_mount_removed(int $id): never {
     resurrection_editor_done((string)sprintf_translate('Deleted: %s.', resurrection_editor_name($row['mountname'])), 'mounts.php');
 }
 
-/**
- * The question before a delete, titled by the thing's name, with its kind under it.
- * @param list<string> $lines
- * @param array{0: string, 1: string} $intent
- */
-function resurrection_object_asks(string $address, string $title, mixed $name, mixed $kind, array $lines, string $button, string $list, array $intent): void {
-    if (!array_key_exists('confirmed', $_POST)) {
-        page_header($title);
-        resurrection_editor_frame();
-        resurrection_editor_way_out($list, (string)translate_inline($title));
-    }
-    resurrection_staff_question($address, $title, (string)sprintf_translate('Delete %s?', resurrection_editor_name($name)), resurrection_editor_named((string)$kind) ? resurrection_editor_name($kind) : '', $lines, $button, $list, $intent);
-}
-
 // ---------------------------------------------------------------------------------------------------------------------
 // One mount.
 // ---------------------------------------------------------------------------------------------------------------------

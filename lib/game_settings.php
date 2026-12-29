@@ -139,7 +139,7 @@ function resurrection_game_settings_help(): array {
         'spaceinname' => 'When staff change a character\'s name in the user editor, spaces, underscores and hyphens are kept. Names chosen at sign-up are always letters and digits only, whatever this says. Default: No.',
         'allowoddadminrenames' => 'Yes: the user editor saves a name as typed, without the character check (letters, color codes and the setting above). Codes that center or break text, and HTML, are still taken out. Default: No.',
         // Talk and Player Mail
-        'soap' => 'Yes: words on the Nasty words list (World, Nasty words) are masked in comments, bios and player mail, and a sign-up name that holds one is refused. A player may choose in Preferences to read their mail unfiltered. Words of 45 or more letters are broken up in comments whatever this says. Default: Yes.',
+        'soap' => 'Yes: words on the Rude Words list (World, Rude Words) are masked in comments, bios and player mail, and a sign-up name that holds one is refused. A player may choose in Preferences to read their mail unfiltered. Words of 45 or more letters are broken up in comments whatever this says. Default: Yes.',
         'maxcolors' => 'When a comment reaches this many color codes, that code and the rest of the comment lose their colors; the text stays. From 5 to 40 (the default is 10).',
         'postinglimit' => 'Yes: in each comment section except clan halls, a player who wrote half of the comments the section shows from today waits until others post. Staff are not limited. Default: Yes.',
         'comment_post_limit' => 'Past this many, a comment is refused until the time below has passed.',

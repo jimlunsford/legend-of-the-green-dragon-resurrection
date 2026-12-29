@@ -469,13 +469,16 @@ final class PopupAdminRenderTest extends TestCase
         self::assertNotNull($rows->querySelector('details.rz-smore > div > a.button[href^="creatures.php?op=add&from="]'));
         self::assertNotNull($rows->querySelector('details.rz-smore > div > form[action^="creatures.php?op=del&creatureid="] > button.rz-button-danger'));
         self::assertNull($rows->querySelector('[data-rz-confirm]'));
-        // Maintenance task 16: the titles are a staff list (lib/admin_table.php), whose Edit link and Delete button sit in the row's Actions cell.
+        // Maintenance task 82: the titles are the same rows (before: maintenance task 16's table), each named by its words, with "Edit" beside it and
+        // "Delete" under "More"; the question about the delete comes from the server.
         $titles = $this->document($this->page('titleedit.php'));
-        $table = $titles->querySelector('.rz-content table.rz-admin-table');
-        self::assertNotNull($table);
-        self::assertNotNull($table->querySelector('td.rz-row-actions > .rz-actions > a[href^="titleedit.php?op=edit&id="]'));
-        self::assertNotNull($table->querySelector('td.rz-row-actions > .rz-actions > form[action^="titleedit.php?op=delete&id="] > button'));
-        self::assertNull($table->querySelector('[data-rz-confirm]'));
+        $rows = $titles->querySelector('.rz-content ul.rz-srows');
+        self::assertNotNull($rows);
+        self::assertNull($titles->querySelector('.rz-content table'));
+        self::assertNotNull($rows->querySelector('li.rz-srow-in > a.rz-srow-text[href^="titleedit.php?op=edit&id="]'));
+        self::assertNotNull($rows->querySelector('.rz-srow-acts > a.button[href^="titleedit.php?op=edit&id="]'));
+        self::assertNotNull($rows->querySelector('details.rz-smore > div > form[action^="titleedit.php?op=delete&id="] > button.rz-button-danger'));
+        self::assertNull($titles->querySelector('[data-rz-confirm]'));
         $edit = $this->document($this->page('creatures.php?op=edit&creatureid={creature}'));
         // A box to a line, each named by its label and told by its help, and the browser checks nothing (maintenance task 80; before: showform()'s table).
         $form = $edit->querySelector('.rz-content form.rz-seditor[action^="creatures.php?op=save&"][novalidate]');

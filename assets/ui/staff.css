@@ -1,5 +1,5 @@
 /*
-  The staff's pages (maintenance tasks 74 to 81, as Jim approved them on 2026-12-22 and 2026-12-23; docs/UI-DESIGN-SPEC.md, "Staff screens:
+  The staff's pages (maintenance tasks 74 to 82, as Jim approved them on 2026-12-22 and 2026-12-23; docs/UI-DESIGN-SPEC.md, "Staff screens:
   the parts"). Only a page in the staff shell links this file, after resurrection.css (lib/staff_shell.php); a player's page never
   loads it. Every color and size is a token (tokens.css) or the drawings'. The parts are lib/staff_parts.php's.
 */
@@ -306,6 +306,29 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
   .rz-content .rz-sfind[action^="creatures.php"] .rz-sfind-box { flex: 1 1 100%; }
 }
 
+/*
+  Taunts (lib/taunt_pages.php): a row is the words themselves, so they read as text; how one reads, under its box; and the codes under the list. Titles
+  (lib/title_pages.php) has nothing of its own.
+*/
+.rz-srow-in > a.rz-srow-text[href^="taunt.php"] > b { font-weight: var(--weight-ui); }
+.rz-snote + .rz-sfind { margin-top: 16px; }
+.rz-srows + .rz-sline { margin-top: 0; }
+.rz-seditor > .rz-sreads { margin: 0 0 16px; }
+
+/*
+  Rude Words (lib/word_pages.php): a box with one button or two, its help and what is wrong with it under them; what a try says; and the words of a list.
+*/
+.rz-swordform > .rz-snote { max-width: 72ch; }
+.rz-swordform > .rz-set-refused { font-size: 15px; line-height: 1.45; }
+.rz-swordform + .rz-sline { margin-top: 16px; border-top: 1px solid var(--border); }
+.rz-swordtried ul { margin: 8px 0 0; padding-left: 20px; }
+.rz-swordtried li { margin: 4px 0 0; }
+.rz-sunread { margin: 16px 0 20px; }
+.rz-sunread > .rz-warnline { margin: 0; }
+.rz-sunread .rz-srow:first-child { border-top: 0; }
+.rz-swordlist .rz-fields { margin: 0; gap: 8px 16px; }
+.rz-swordlist dd > span { display: inline-block; max-width: 100%; margin-right: 12px; }
+
 /* One petition (lib/petition_pages.php): their words, large; the answer; and the page they were on. */
 .rz-swords p { overflow-wrap: anywhere; }
 .rz-shead + .rz-reported { margin-top: 8px; }
@@ -429,6 +452,10 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
   .rz-sline > summary::after { grid-column: 2; grid-row: 1 / span 2; }
   /* The find has a box and a button alone: they share one line. A setting's words have their own under its label. */
   .rz-content .rz-ssettings .rz-sfind-box:nth-last-child(2) { flex: 1 1 0; }
+  /* So have the taunts' find and the words to try, with one button; the two of a word go under its box. */
+  .rz-content :is(.rz-sfind[action^="taunt.php"], .rz-swordform) .rz-sfind-box:nth-last-child(2) { flex: 1 1 0; }
+  .rz-content a.rz-srow-text[href^="taunt.php"] > b { color: var(--text); }
+  .rz-warnline > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
   .rz-ssettings .rz-form-help a, .rz-ssettings .rz-snote > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
   .rz-ssettings .rz-update-notice a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
   .rz-ssettings .rz-srow:not(.rz-srow-in) > .rz-srow-text { flex: 1 1 100%; }

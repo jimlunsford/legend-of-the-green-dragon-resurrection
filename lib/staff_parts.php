@@ -68,9 +68,12 @@ function resurrection_staff_who(string $picture, string $what, string $line, str
     return "<div class='rz-from rz-swho'>" . $picture . '<p><b>' . resurrection_admin_text($what) . '</b><span>' . resurrection_admin_text($line) . '</span></p>' . $links . '</div>';
 }
 
-/** Something to know before anything is changed here: what is so, in bold, and what follows from it. $good is for what is well as it is. */
-function resurrection_staff_warning(string $so, string $then, bool $good = false): string {
-    return "<p class='rz-warnline" . ($good ? ' rz-warnline-good' : '') . "'><b>" . resurrection_admin_text($so) . '</b> ' . resurrection_admin_text($then) . '</p>';
+/**
+ * Something to know before anything is changed here: what is so, in bold, and what follows from it. $good is for what is well as it is, and $link, markup,
+ * leads to where it can be changed (maintenance task 82).
+ */
+function resurrection_staff_warning(string $so, string $then, bool $good = false, string $link = ''): string {
+    return "<p class='rz-warnline" . ($good ? ' rz-warnline-good' : '') . "'><b>" . resurrection_admin_text($so) . '</b> ' . resurrection_admin_text($then) . ($link === '' ? '' : ' ' . $link) . '</p>';
 }
 
 /**

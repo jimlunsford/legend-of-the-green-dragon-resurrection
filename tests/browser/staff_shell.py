@@ -45,6 +45,11 @@ and with its first alone, refused and changed meanwhile in nearly every line, a 
 in the player's frame, for a player with the module's own preference. At their worst: names and kinds of 50 wide letters (a drink's 25), words of 120,
 markup, color codes, the highest prices and five owners with the longest names.
 
+And of maintenance task 82: Titles and Taunts, each list with "More" open, found, one of each and a new one filled, refused in every box, changed
+meanwhile, saved, asked about and deleted; no title for no dragon kills; "Give" with nobody, with some, with a name too long and stopped halfway; and
+Rude Words with its lines closed and open, the filter on and off, tried, each box refused, added to and taken from, the find, and words it can't use. At
+their worst: a title of 25 wide letters, a taunt of 2,000 with no space, words of 120, markup and color codes.
+
 CI has no browser, so this is a local check, not a test (CLAUDE.md, "No test may skip in CI"); the result goes in the
 task's evidence doc. It needs what tests/browser/tap_targets.py needs (Node with Playwright and its Chromium on
 NODE_PATH, `php` on PATH, an empty disposable database named by RESURRECTION_TEST_DB_HOST, _USER, _PASSWORD and _NAME)
@@ -227,6 +232,31 @@ if (in_array($state, ["again", "worst"], true)) {
 echo "ok";');
 foreach (['mounts','companions','drinks','module_objprefs'] as $table) db_query("CREATE TABLE crawl_$table AS SELECT * FROM $table");
 db_query("CREATE TABLE crawl_owners AS SELECT acctid,hashorse,bufflist,companions,gems,goldinbank FROM accounts");
+// Maintenance task 82: titles, taunts, the filter's two lists and the players' titles, as they are, at their worst, or changed meanwhile.
+file_put_contents('crawl-words.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$state = (string)($_GET["state"] ?? ""); $of = (string)($_GET["of"] ?? ""); $w = str_repeat("W", 25); $l = str_repeat("W", 120);
+$run = static fn (string $sql, array $with = []) => $pdo->prepare($sql)->execute($with);
+$list = static function (string $nasty, string $good) use ($run): void { $run("DELETE FROM nastywords"); $run("INSERT INTO nastywords (words,type) VALUES (?,\'nasty\'),(?,\'good\')", [$nasty, $good]); };
+if ($state === "again" || $state === "worst") {
+  foreach (["titles", "taunts"] as $table) { $run("DELETE FROM $table"); $run("INSERT INTO $table SELECT * FROM crawl_$table"); }
+  $run("INSERT INTO titles (titleid,dk,ref,male,female) VALUES (901,-5,\'\',\'`4 \',\'\')"); $run("INSERT INTO taunts (tauntid,taunt,editor) VALUES (901,\'100% <b>sure</b>, says %W.\',NULL)");
+  $list("*orc* gob* troll ogre", "torch force"); $run("UPDATE settings SET value=\'1\' WHERE setting=\'soap\'"); $run("DROP TRIGGER IF EXISTS crawl_stop");
+}
+if ($state === "worst") {
+  $run("UPDATE titles SET dk=2147483647 WHERE titleid=5"); $run("UPDATE titles SET male=?,female=? WHERE titleid IN (1,5)", [$w, "`4<b>" . substr($w, 0, 20)]);
+  $run("UPDATE taunts SET taunt=?,editor=? WHERE tauntid=1", ["`4<b>" . str_repeat("W", 2000) . " %W revenge", str_repeat("W", 50)]);
+  $list("*orc* " . $l . " *" . strtolower($l) . "* " . implode(" ", array_map(static fn (int $n): string => "word$n", range(1, 200))), "torch force " . strtolower($l));
+}
+if ($state === "meanwhile") { $t = bin2hex(random_bytes(4)); if ($of === "title") $run("UPDATE titles SET dk=dk+9,male=?,female=? WHERE titleid=1", [$t . str_repeat("w", 17), "<i>`4" . $t . str_repeat("w", 12)]); else $run("UPDATE taunts SET taunt=? WHERE tauntid=1", [$t . strtolower($l) . "<i>`4" . $l]); }
+if ($state === "missing") $run("DELETE FROM titles WHERE dk<=0");
+if ($state === "stop" || $state === "go") {
+  $run("DELETE FROM titles"); $run("INSERT INTO titles SELECT * FROM crawl_titles"); $run("DROP TRIGGER IF EXISTS crawl_stop"); $run("DELETE FROM accounts WHERE login=\'crawllong\'"); $run("UPDATE accounts SET dragonkills=1,title=\'Nobody\',ctitle=\'\' WHERE acctid<4");
+  $run("INSERT INTO accounts (login,name,title,dragonkills,password,superuser,emailaddress,lastip,uniqueid,regdate,restorepage,badguy,companions,allowednavs,specialmisc,bufflist,dragonpoints,prefs,donationconfig,laston,lasthit,lastmotd) VALUES (\'crawllong\',?,\'No\',1,\'x\',0,\'\',\'\',\'crawllong\',NOW(),\'\',\'\',\'a:0:{}\',\'\',\'\',\'a:0:{}\',\'\',\'\',\'\',NOW(),NOW(),NOW())", ["No " . str_repeat("W", 57)]);
+  if ($state === "stop") $run("CREATE TRIGGER crawl_stop BEFORE UPDATE ON accounts FOR EACH ROW IF NEW.title=\'Page\' THEN SIGNAL SQLSTATE \'45000\' SET MESSAGE_TEXT=\'stop\'; END IF");
+}
+if ($state === "broken") $list("*orc* ( bad[ + " . $l . ") x?", "torch"); if ($state === "off") $run("UPDATE settings SET value=\'0\' WHERE setting=\'soap\'");
+echo "ok";');
+foreach (['titles','taunts'] as $table) db_query("CREATE TABLE crawl_$table AS SELECT * FROM $table");
 // And with nothing on any of them.
 file_put_contents('crawl-none.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec("UPDATE accounts SET donation=0,donationspent=0,lastip=\'\',uniqueid=\'\'");
@@ -265,7 +295,7 @@ def check(result):
         print(f"  {'ok ' if step['ok'] else 'FAIL'} {step['step']}")
         if not step['ok']:
             failures.append(f"{step['step']}: {json.dumps(step['found'])[:1500]}")
-    if len(result['parts']) < 1300:
+    if len(result['parts']) < 1600:
         failures.append(f"the parts: {len(result['parts'])} checks ran")
     print('  at 390 x 844, in pixels from the top: ' + '; '.join(result['first']))
     for line in failures:

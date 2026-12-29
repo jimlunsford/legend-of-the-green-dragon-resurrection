@@ -66,7 +66,7 @@ const RESURRECTION_STAFF_ENTRIES = [
     'companions' => ['World', 'Companions', 'companions.php', SU_EDIT_MOUNTS],
     'titles' => ['World', 'Titles', 'titleedit.php', SU_EDIT_USERS],
     'taunts' => ['World', 'Taunts', 'taunt.php', SU_EDIT_CREATURES],
-    'badwords' => ['World', 'Nasty words', 'badword.php', SU_EDIT_COMMENTS],
+    'badwords' => ['World', 'Rude Words', 'badword.php', SU_EDIT_COMMENTS],
     'settings' => ['Game', 'Settings', 'configuration.php', SU_EDIT_CONFIG],
     'modules' => ['Game', 'Modules', 'modules.php', SU_MANAGE_MODULES],
     'webcron' => ['Game', 'Web Maintenance', 'configuration.php?op=webcron', SU_EDIT_CONFIG],

@@ -8780,6 +8780,8 @@ function MODULE_dohook($hook,$args) {
             saved={table:q(f'SELECT * FROM {table}') for table in ['taunts','titles']}
             accounts=q('SELECT acctid,name,title,ctitle FROM accounts');created=[]
             post=lambda url,fields,**values:request(url,list({**fields,**values}.items()))
+            # Maintenance task 82: a save and a delete end in a 303 to the list, with one line.
+            done=lambda url,words:self.assertIn(f'<p class="rz-donenote" role="status">{words}</p>',html.unescape(request(url)[1]))
             try:
                 # Taunts (SU_EDIT_CREATURES).
                 taunts=lambda:q('SELECT * FROM taunts ORDER BY tauntid');seeded=saved['taunts'][0]['tauntid'];before=taunts()
@@ -8787,33 +8789,37 @@ function MODULE_dohook($hook,$args) {
                 for url in [f'taunt.php?op=del&tauntid={seeded}','taunt.php?op=save&tauntid=']: self.assertEqual(405,request(url)[0],url)
                 for url in ['taunt.php?op=edit&tauntid=abc','taunt.php?op=edit&tauntid=-1','taunt.php?op=del','taunt.php?op=other']: self.assertEqual(400,request(url)[0],url)
                 self.assertEqual(404,request('taunt.php?op=edit&tauntid=4294967295')[0]);self.assertEqual(before,taunts())
-                save='taunt.php?op=save&tauntid=';fields=form('taunt.php?op=edit',save);self.assertEqual(['action_token','csrf_token','taunt'],sorted(fields))
+                # The ID is the form's hidden field, 0 for a new one.
+                save='taunt.php?op=save';fields=form('taunt.php?op=edit',save);self.assertEqual(['action_token','csrf_token','taunt','tauntid'],sorted(fields));self.assertEqual('0',fields['tauntid'])
                 text='`5"`6Quote" O\'Reilly \\ 雪 <b>x</b>, %w`6! 100%% sure, `%purple`5," %W says.'
                 self.assertEqual(403,post(save,fields,taunt=text,csrf_token='0'*64)[0])
                 self.assertEqual(409,request(save,[('csrf_token',fields['csrf_token']),('taunt',text)])[0])
                 # A % that is not one of the listed codes must be doubled: PHP 8's sprintf throws where 1.1.2's skipped it.
-                for bad in ['100% sure %w','50%!','end 100%','%d of %w','t'*65536,b'\xff']: self.assertEqual(400,post(save,fields,taunt=bad)[0],bad)
-                self.assertEqual(400,post(save,fields,taunt=text,editor='x')[0]);self.assertEqual(400,request(save,[(k,v) for k,v in fields.items() if k!='taunt']+[('taunt[]',text)])[0])
+                for bad in ['100% sure %w','50%!','end 100%','%d of %w','t'*65536,b'\xff','',' `5 ']: self.assertEqual(400,post(save,fields,taunt=bad)[0],bad)
+                for more in [{'editor':'x'},{'tauntid':'-1'},{'tauntid':'x'},{'showFormTabIndex':'1'}]: self.assertEqual(400,post(save,fields,**{'taunt':text,**more})[0],more)
+                self.assertEqual(404,post(save,fields,taunt=text,tauntid='4294967295')[0]);self.assertEqual(400,request(save,[(k,v) for k,v in fields.items() if k!='taunt']+[('taunt[]',text)])[0])
                 self.assertEqual(before,taunts())
-                status,body=post(save,fields,taunt=text);self.assertEqual(200,status,body[:2000]);self.assertNotIn('<b>x</b>',body)
+                status,body=post(save,fields,taunt=text);self.assertEqual(303,status,body[:2000]);done('taunt.php','Added: "Quote" O\'Reilly \\ 雪 <b>x</b>, %w! 100%%...');self.assertNotIn('<b>x</b>',request('taunt.php')[1])
                 added=[r for r in taunts() if r not in before];self.assertEqual([(text,'WebPlayer')],[(r['taunt'],r['editor']) for r in added])
                 self.assertEqual(409,post(save,fields,taunt=text)[0]);self.assertEqual(len(before)+1,len(taunts()))
-                ident=added[0]['tauntid'];edit=f'taunt.php?op=edit&tauntid={ident}';save=f'taunt.php?op=save&tauntid={ident}'
+                ident=added[0]['tauntid'];edit=f'taunt.php?op=edit&tauntid={ident}'
                 status,body=request(edit);self.assertEqual(200,status,body[:2000]);self.assertIn('Baron Munchausen',body);self.assertNotIn('<b>x</b>',body)
                 # A stored taunt with a stray % (a database from before) is shown for repair instead of failing the editor.
                 q("INSERT INTO taunts (taunt,editor) VALUES ('Legacy 100% sure, %w','legacy')");legacy=q("SELECT tauntid FROM taunts WHERE editor='legacy'")[0]['tauntid']
-                status,body=request(f'taunt.php?op=edit&tauntid={legacy}');self.assertEqual(200,status,body[:2000]);self.assertIn('cannot be previewed',body)
-                fields=form(edit,save);self.assertEqual(text,fields['taunt'])
+                status,body=request(f'taunt.php?op=edit&tauntid={legacy}');self.assertEqual(200,status,body[:2000]);self.assertIn("How it reads can't be shown.",html.unescape(body))
+                fields=form(edit,save);self.assertEqual((ident,text),(fields['tauntid'],fields['taunt'].removeprefix('\n')))
                 q('UPDATE taunts SET taunt=? WHERE tauntid=?',['Changed underneath',ident]);self.assertEqual(409,post(save,fields,taunt='Stale')[0])
                 self.assertEqual('Changed underneath',q('SELECT taunt FROM taunts WHERE tauntid=?',[ident])[0]['taunt'])
                 q("UPDATE taunts SET editor='someone' WHERE tauntid=?",[ident]);fields=form(edit,save)
-                self.assertEqual(200,post(save,fields,taunt='`%%x attacks %w with %X.')[0])
+                # Saved with nothing changed, who wrote it stays; new words are who saves them (until maintenance task 82 any save was).
+                self.assertEqual(303,post(save,{**fields,'taunt':fields['taunt'].removeprefix('\n')})[0]);done('taunt.php','Nothing was changed.');self.assertEqual('someone',q('SELECT editor FROM taunts WHERE tauntid=?',[ident])[0]['editor'])
+                fields=form(edit,save);self.assertEqual(303,post(save,fields,taunt='`%%x attacks %w with %X.')[0])
                 self.assertEqual(('`%%x attacks %w with %X.','WebPlayer'),tuple(q('SELECT taunt,editor FROM taunts WHERE tauntid=?',[ident])[0].values()))
                 remove=f'taunt.php?op=del&tauntid={ident}';fields=self._security_fields(request('taunt.php')[1],remove)
                 self.assertEqual(405,request(remove)[0]);self.assertEqual(403,request(remove,{'action_token':fields['action_token']})[0])
                 q("UPDATE taunts SET editor='late' WHERE tauntid=?",[ident]);self.assertEqual(409,request(remove,fields)[0])
                 # The answer to its question (maintenance task 20), posted with the list's fields: it deletes.
-                fields={**self._security_fields(request('taunt.php')[1],remove),'confirmed':'1'};self.assertEqual(200,request(remove,fields)[0])
+                fields={**self._security_fields(request('taunt.php')[1],remove),'confirmed':'1'};self.assertEqual(303,request(remove,fields)[0]);done('taunt.php','Deleted: %x attacks %w with %X.')
                 self.assertEqual([],q('SELECT * FROM taunts WHERE tauntid=?',[ident]));self.assertEqual(404,request(remove,fields)[0])
                 # Titles (SU_EDIT_USERS).
                 titles=lambda:q('SELECT * FROM titles ORDER BY titleid');seeded=saved['titles'][0]['titleid']
@@ -8828,24 +8834,24 @@ function MODULE_dohook($hook,$args) {
                 self.assertEqual(['action_token','csrf_token','dk','female','male'],sorted(fields));self.assertEqual('0',fields['dk'])
                 good=dict(dk='77',male='Sir Probe',female='Dame "Q" <i>雪</i>')
                 self.assertEqual(403,post(save,fields,**good,csrf_token='0'*64)[0])
-                for bad in [{'dk':'abc'},{'dk':'1.5'},{'dk':'2147483648'},{'dk':''},{'male':'m'*26},{'female':b'\xff'},{'ref':'x'},{'titleid':'5'}]:
+                for bad in [{'dk':'abc'},{'dk':'1.5'},{'dk':'2147483648'},{'dk':''},{'dk':'-5'},{'male':'m'*26},{'male':''},{'female':' `4 '},{'female':b'\xff'},{'ref':'x'},{'titleid':'5'}]:
                     self.assertEqual(400,post(save,fields,**{**good,**bad})[0],bad)
                 self.assertEqual(before,titles())
-                status,body=post(save,fields,**good);self.assertEqual(200,status,body[:2000]);self.assertIn('New title added.',body);self.assertNotIn('<i>雪',body)
+                status,body=post(save,fields,**good);self.assertEqual(303,status,body[:2000]);done('titleedit.php','Added: Sir Probe, Dame "Q" <i>雪</i>.');self.assertNotIn('<i>雪',request('titleedit.php')[1])
                 added=[r for r in titles() if r not in before];self.assertEqual([('77','','Sir Probe','Dame "Q" <i>雪</i>')],[(r['dk'],r['ref'],r['male'],r['female']) for r in added])
                 self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual(len(before)+1,len(titles()))
                 ident=added[0]['titleid'];edit,save=f'titleedit.php?op=edit&id={ident}',f'titleedit.php?op=save&id={ident}'
-                # 1.1.2 reported the affected rows, so an unchanged save says it could not modify the title.
+                # Until maintenance task 82 an unchanged save said it could not modify the title.
                 fields=form(edit,save);self.assertEqual(('77','Sir Probe'),(fields['dk'],fields['male']))
-                status,body=post(save,fields);self.assertEqual(200,status);self.assertIn('Unable to modify title.',body)
+                status,body=post(save,fields);self.assertEqual(303,status);done('titleedit.php','Nothing was changed.')
                 fields=form(edit,save);q("UPDATE titles SET female='Underneath' WHERE titleid=?",[ident]);self.assertEqual(409,post(save,fields,male='Stale')[0])
-                fields=form(edit,save);status,body=post(save,fields,male="Sir O'Reilly 雪",female='Dame 雪');self.assertIn('Title modified.',body)
+                fields=form(edit,save);status,body=post(save,fields,male="Sir O'Reilly 雪",female='Dame 雪');self.assertEqual(303,status,body[:2000]);done('titleedit.php',"Saved: Sir O'Reilly 雪, Dame 雪.")
                 self.assertEqual(('77',"Sir O'Reilly 雪",'Dame 雪'),tuple(q('SELECT dk,male,female FROM titles WHERE titleid=?',[ident])[0].values()))
                 q("INSERT INTO titles (dk,ref,male,female) VALUES (78,'','Doomed','Doomed')");doomed=q("SELECT titleid FROM titles WHERE male='Doomed'")[0]['titleid']
                 remove=f'titleedit.php?op=delete&id={doomed}';fields=self._security_fields(request('titleedit.php')[1],remove)
                 self.assertEqual(403,request(remove,{'action_token':fields['action_token']})[0])
                 q("UPDATE titles SET female='Changed' WHERE titleid=?",[doomed]);self.assertEqual(409,request(remove,fields)[0])
-                fields={**self._security_fields(request('titleedit.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertIn('Title deleted.',body)
+                fields={**self._security_fields(request('titleedit.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(303,status);done('titleedit.php','Deleted: Doomed, Changed.')
                 self.assertEqual([],q('SELECT * FROM titles WHERE titleid=?',[doomed]));self.assertEqual(404,request(remove,fields)[0])
                 # The title rebuild. The acting superuser and an online player (rank 0: Farmboy), a custom title, a name that would not fit,
                 # bulk accounts and one whose write fails late (rank 77: the title saved above), each holding a title of no rank. Since
@@ -8875,14 +8881,16 @@ function MODULE_dohook($hook,$args) {
                     return {**r,'name':name,'title':title}
                 start=snapshot()
                 # GET shows the form and changes nothing; a form issued before the titles changed is refused.
-                reset='titleedit.php?op=reset';fields=self._security_fields(request(reset)[1],reset);self.assertEqual(start,snapshot())
+                # The question is the staff's shared card since maintenance task 82, whose button sends its answer; a press without one asks again.
+                reset='titleedit.php?op=reset';fields=self._security_fields(request(reset)[1],reset);status,body=request(reset,fields);self.assertEqual(200,status);self.assertIn('rz-staff-question',body)
+                fields={**self._security_fields(body,reset),'confirmed':'1'};self.assertEqual(start,snapshot())
                 q("INSERT INTO titles (dk,ref,male,female) VALUES (9999,'','Later','Later')");self.assertEqual(409,request(reset,fields)[0]);q("DELETE FROM titles WHERE dk=9999")
                 self.assertEqual(start,snapshot())
                 # A late failure in the second batch of 50: the first batch commits whole, the failed batch and everything after it are
                 # untouched, and the page says so. The name that would not fit is listed and left alone.
                 q("ALTER TABLE accounts ADD CONSTRAINT fixture_title_rebuild CHECK (login <> 'TitleLate' OR title = 'Bogus')")
                 try:
-                    fields=self._security_fields(request(reset)[1],reset);status,body=request(reset,fields);self.assertEqual(200,status,body[:2000])
+                    fields={**self._security_fields(request(reset)[1],reset),'confirmed':'1'};status,body=request(reset,fields);self.assertEqual(200,status,body[:2000])
                     boundary=[r['acctid'] for r in start].index(str(late))//50*50;self.assertGreaterEqual(boundary,50)
                     after={r['acctid']:r for r in snapshot()}
                     for index,row in enumerate(start):
@@ -8891,13 +8899,13 @@ function MODULE_dohook($hook,$args) {
                     self.assertEqual(start[[r['acctid'] for r in start].index(str(toolong))],after[str(toolong)])
                     changed=sum(1 for r in start if after[r['acctid']]!=r);self.assertGreaterEqual(changed,40)
                     text=re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
-                    self.assertIn(f'The rebuild stopped on a failure. {boundary} of {len(start)} accounts were checked and {changed} changed; the rest were not changed.',text)
-                    self.assertIn('Not changing Bogus '+'L'*50,text);self.assertNotIn('Done.',text)
-                    retry=self._security_fields(body,reset)
+                    self.assertIn(f'It stopped before the end. {boundary} of {len(start)} players were looked at. The rest are as they were, and the PHP error log says why. Give the titles again to finish: whoever has theirs keeps it.',text)
+                    self.assertIn(f'{changed} Titles Changed',text);self.assertRegex(text,'Left as They Were ?With the new title the name would be too long\\. ?Bogus '+'L'*50)
+                    retry={**self._security_fields(body,reset),'confirmed':'1'}
                 finally: q('ALTER TABLE accounts DROP CONSTRAINT fixture_title_rebuild')
                 # The spent form stays spent; the fresh one finishes the rest.
                 self.assertEqual(409,request(reset,fields)[0])
-                status,body=request(reset,retry);self.assertEqual(200,status,body[:2000]);self.assertIn('Done.',body);self.assertEqual(409,request(reset,retry)[0])
+                status,body=request(reset,retry);self.assertEqual(200,status,body[:2000]);self.assertIn(' Titles Changed</h2>',body);self.assertNotIn('It stopped before the end.',body);self.assertEqual(409,request(reset,retry)[0])
                 final={r['acctid']:r for r in snapshot()}
                 for row in start:
                     if ours(row): self.assertEqual(rebuilt(row),final[row['acctid']])
@@ -9817,8 +9825,9 @@ function MODULE_dohook($hook,$args) {
 
     def test_badword_editor_authority_http(self):
         # 1.1.2 rewrote a word list on any request to an add or remove op, without CSRF, with addslashes() and as two
-        # statements. Each change is now a POST with CSRF and a one-use intent bound to the list, locked and committed
-        # once; the stored words and the censor's use of them are 1.1.2's.
+        # statements. Each change is now a POST with CSRF and a one-use intent, locked and committed once; the stored words are
+        # 1.1.2's. Since maintenance task 82 a list has one form with "Add" and "Remove", and a word goes into the list, or out of
+        # it, as it is by then: until that task the intent was bound to the list as it was shown.
         with self._admin_tool_session() as s:
             q,login,request,csrf=(s[k] for k in ['q','login','request','csrf'])
             saved=q('SELECT words,type FROM nastywords');ops=['add','remove','addgood','removegood']
@@ -9830,28 +9839,29 @@ function MODULE_dohook($hook,$args) {
                     login(bits);self.assertEqual(403,request('badword.php')[0])
                     for op in ops+['test']: self.assertEqual(403,request(f'badword.php?op={op}',{'word':'x'})[0],(bits,op))
                 login(16);status,body=request('badword.php');self.assertEqual(200,status,body[:2000])
-                form=lambda op,body=None:self._security_fields(body or request('badword.php')[1],f'badword.php?op={op}')
+                form=lambda op,body=None:self._security_fields(body or request('badword.php')[1],f"badword.php?op={op.replace('remove','add')}")
+                done=lambda words:self.assertIn(f'<p class="rz-donenote" role="status">{words}</p>',html.unescape(request('badword.php')[1]))
                 add=form('add',body)
                 for op in ops: self.assertEqual(405,request(f'badword.php?op={op}')[0],op)
                 self.assertEqual(403,request('badword.php?op=add',{'action_token':add['action_token'],'word':'x'})[0])
                 for bad in [{'word[]':'x'},{'word':b'\xff'},{'word':'x','extra':'1'}]: self.assertEqual(400,request('badword.php?op=add',{**add,**bad})[0],bad)
-                self.assertEqual(409,request('badword.php?op=remove',{**add,'word':'heck'})[0]);self.assertEqual(before,state())
+                self.assertEqual(409,request('badword.php?op=addgood',{**add,'word':'heck'})[0]);self.assertEqual(before,state())
                 # Quotes, a backslash and UTF-8: the nasty list escapes single quotes, as 1.1.2 stored them.
-                status,body=request('badword.php?op=add',{**add,'word':"o'reilly\\x 雪"});self.assertEqual(200,status,body[:2000])
-                self.assertEqual([('good','alpha beta'),('nasty',"*darn* heck o\\'reilly\\x 雪")],state());self.assertIn("o\\'reilly\\x",html.unescape(body));self.assertIn('雪',body)
-                self.assertEqual(409,request('badword.php?op=add',{**add,'word':'again'})[0])
-                # A form shown before the list changed is stale.
-                good=form('addgood');q("UPDATE nastywords SET words='alpha beta gamma' WHERE type='good'");self.assertEqual(409,request('badword.php?op=addgood',{**good,'word':'x'})[0])
-                self.assertIn(request('badword.php?op=addgood',{**form('addgood'),'word':"it's\r\n"})[0],[200])
-                self.assertIn(request('badword.php?op=removegood',{**form('removegood'),'word':'alpha'})[0],[200])
-                # Words are space separated: each is removed by its stored form.
-                for word in ["o\\'reilly\\x",'雪']: self.assertIn(request('badword.php?op=remove',{**form('remove'),'word':word})[0],[200])
+                self.assertEqual(400,request('badword.php?op=add',{**add,'word':"o'reilly\\x 雪"})[0]);self.assertEqual(before,state())
+                status,body=request('badword.php?op=add',{**add,'word':"o'reilly\\x"});self.assertEqual(303,status,body[:2000]);done("Added: o'reilly\\x.")
+                self.assertEqual(409,request('badword.php?op=add',{**add,'word':'again'})[0]);self.assertEqual(303,request('badword.php?op=add',{**form('add'),'word':'雪'})[0])
+                self.assertEqual([('good','alpha beta'),('nasty',"*darn* heck o\\'reilly\\x 雪")],state());body=html.unescape(request('badword.php')[1]);self.assertIn("<span>o'reilly\\x</span>",body);self.assertIn('<span>雪</span>',body)
+                # A list that changed since the form was shown is written as it is now, by the one word.
+                good=form('addgood');q("UPDATE nastywords SET words='alpha beta gamma' WHERE type='good'");self.assertEqual(303,request('badword.php?op=addgood',{**good,'word':"it's\r\n"})[0])
+                self.assertEqual(303,request('badword.php?op=removegood',{**form('removegood'),'word':'alpha'})[0])
+                # Words are space separated: each is removed by its stored form, or as it is typed.
+                for word in ["o\\'reilly\\x",'雪']: self.assertEqual(303,request('badword.php?op=remove',{**form('remove'),'word':word})[0])
                 self.assertEqual([('good',"beta gamma it's"),('nasty','*darn* heck')],state())
                 # The censor reads the changed list; the test op writes nothing and needs CSRF.
-                self.assertIn(request('badword.php?op=add',{**form('add'),'word':'fixtureword'})[0],[200]);changed=state()
+                self.assertEqual(303,request('badword.php?op=add',{**form('add'),'word':'fixtureword'})[0]);changed=state()
                 self.assertEqual(403,request('badword.php?op=test',{'word':'fixtureword'})[0])
                 body=request('badword.php')[1];status,body=request('badword.php?op=test',{'csrf_token':csrf(body),'word':'a fixtureword'})
-                self.assertEqual(200,status);self.assertIn('This word is not ok',html.unescape(body));self.assertEqual(changed,state())
+                self.assertEqual(200,status);self.assertIn('"fixtureword" is caught by "fixtureword".',html.unescape(body));self.assertEqual(changed,state())
                 # A late failure rolls back the delete with the insert (1.1.2 lost the list).
                 q("ALTER TABLE nastywords ADD CONSTRAINT fixture_badword_failure CHECK (words NOT LIKE '%fixturefail%')")
                 try:

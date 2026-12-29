@@ -6,8 +6,8 @@ creature levels and the weapon and armor editors' dragon kills are one filter on
 had (Creatures, Masters, Weapons and Armor are the staff's rows and their filter a choice since maintenance task 80, test_world_editors_http.py; Mounts,
 Companions and Drinks are rows since task 81, test_mounts_companions_drinks_http.py); the Masters and Taunts help names each code by what lib/substitute.php gives; the mount and companion editors offer
 only places this game has, show a stored place it lacks as available nowhere, ask yes or no as a choice, and the mount
-list names each mount's owners; Drinks says which is a hard drink and asks before a delete; Nasty words keeps its
-lists closed with their counts and finds a word without script. Then task 15's follow-ups (4a to 4j): a quick ban with
+list names each mount's owners; Drinks says which is a hard drink and asks before a delete; Rude Words keeps its
+lists closed with their counts and finds a word without script (test_words_editors_http.py has it and the rows of Titles and Taunts since task 82). Then task 15's follow-ups (4a to 4j): a quick ban with
 its reason emptied is refused, a section's moderation page shows 25, plain names for three buttons and two headings, a
 module's comment section by its place's name, and the Message of the day window's plain title and named buttons.
 
@@ -54,7 +54,7 @@ MODULES = ('dag', 'drinks', 'darkhorse', 'racehuman', 'racedwarf')
 # Every World page and module editor, by the entry it is under: (entry, the links pressed from Staff home).
 WORLD = [('Creatures', ['creatures.php']), ('Masters', ['masters.php']), ('Weapons', ['weaponeditor.php']), ('Armor', ['armoreditor.php']),
          ('Mounts', ['mounts.php']), ('Companions', ['companions.php']), ('Titles', ['titleedit.php']), ('Taunts', ['taunt.php']),
-         ('Nasty words', ['badword.php']), ("Dag's Bounty Lists", ['runmodule.php?module=dag&manage=true&admin=true']),
+         ('Rude Words', ['badword.php']), ("Dag's Bounty Lists", ['runmodule.php?module=dag&manage=true&admin=true']),
          ("Dag's Bounty Lists", ['runmodule.php?module=dag&manage=true&admin=true',
                                  'runmodule.php?module=dag&manage=true&op=viewbounties&type=1&sort=1&dir=1&admin=true']),
          # "Drink Editor" until maintenance task 81.
@@ -314,11 +314,12 @@ class WorldAdminHttpTests(unittest.TestCase):
                     self.assertRegex(t['inner'], r"\A<caption>[^<]+</caption><thead><tr class='trhead'>(?:<th scope='col'>.*?</th>)+</tr></thead>")
                     lists += 1
                 # Creatures, Masters, Weapons and Armor are the staff's rows since maintenance task 80, and Mounts, Companions and Drinks since task 81,
-                # each the way in to its page, its other presses named buttons under "More"; Nasty words holds its two word lists, not a table (TESTS 8).
+                # and Titles and Taunts since task 82, each the way in to its page, its other presses named buttons under "More"; Rude Words holds its two
+                # word lists, not a table (TESTS 8).
                 rows = part.count("<li class='rz-srow rz-srow-in'>")
-                self.assertEqual(entry in ('Creatures', 'Masters', 'Weapons', 'Armor', 'Mounts', 'Companions', 'Drinks'), rows > 0)
+                self.assertEqual(entry in ('Creatures', 'Masters', 'Weapons', 'Armor', 'Mounts', 'Companions', 'Drinks', 'Titles', 'Taunts'), rows > 0)
                 self.assertEqual(rows, len(re.findall(r"<div class='rz-srow-acts'><a class=\"button\" href=\"[^\"]*\" aria-label=\"Edit: [^\"]*\">Edit</a><details class='rz-smore'>", part)))
-                self.assertGreaterEqual(lists, 0 if entry == 'Nasty words' or rows else 1)
+                self.assertGreaterEqual(lists, 0 if entry == 'Rude Words' or rows else 1)
                 for found in tables(page):
                     heads = [label for label, _ in found['heads']]
                     if 'Actions' in heads:
@@ -604,10 +605,10 @@ class WorldAdminHttpTests(unittest.TestCase):
         self.assertRegex(form, r"<label for='drink-harddrink'>Hard drink</label>")
         self.assertNotIn('Alchohol', form)
 
-    # TESTS 8: Nasty words -------------------------------------------------------------------------------------------
+    # TESTS 8: Rude Words --------------------------------------------------------------------------------------------
 
-    def test_nasty_words_keeps_its_lists_closed_and_finds_a_word_without_script(self):
-        """TESTS 8: Nasty words (titled as its entry) shows each list closed, a disclosure that names its count and opens
+    def test_rude_words_keeps_its_lists_closed_and_finds_a_word_without_script(self):
+        """TESTS 8: Rude Words (titled as its entry; Nasty words until maintenance task 82) shows each list closed, a disclosure that names its count and opens
         without script; its note names the setting by its Settings label and links to it; Find, a plain form, opens the
         lists with only the words that hold what was typed (c9c1152 printed every word on the page)."""
         held = self.query("SELECT words FROM nastywords WHERE type='good'")
@@ -615,27 +616,27 @@ class WorldAdminHttpTests(unittest.TestCase):
         try:
             self.query("INSERT INTO nastywords (words,type) VALUES (?, 'good')", [f'{MARKER}alpha {MARKER}beta'])
             nasty = self.query("SELECT words FROM nastywords WHERE type='nasty'")
-            total = len([w for w in (nasty[0]['words'] if nasty else '').split(' ') if w.strip() != ''])
+            # A word stored twice counts once.
+            total = len({w for w in (nasty[0]['words'] if nasty else '').split(' ') if w.strip() != ''})
             browser, page = self.staff_page(['badword.php'])
-            self.assertEqual('Nasty words', shell.title(page))
-            lists = re.findall(r"<details class='rz-word-list' id='rz-words-(good|nasty)'( open)?><summary>([^<]*)</summary>", page)
-            self.assertEqual([('good', '', '2 words: show them'), ('nasty', '', f'{total} words: show them')], lists)
+            self.assertEqual('Rude Words', shell.title(page))
+            self.assertEqual([('Filtered', f'{total} words'), ('Always Allowed', '2 words')], re.findall(r"<div class='rz-shead'><h2>([^<]*)</h2><span>([^<]*)</span></div>", page))
+            words = re.compile(r"<details class='rz-fold rz-sline'( open)?><summary><b>(See [^<]*)</b> <span>([^<]*)</span></summary><div class='rz-sline-in'>(.*?)</div></details>", re.S)
+            self.assertEqual([('', f'See All {total}', 'Hidden, so nobody reads them by accident'), ('', 'See All 2', 'Hidden, so nobody reads them by accident')], [found[:3] for found in words.findall(page)])
             self.assertNotIn('<script', content(page))
-            setting = re.search(r"<p class='rz-badword-setting'>(.*?)</p>", page, re.S)
+            setting = re.search(r"<p class='rz-snote rz-snote-links'>(.*?)</p>", page, re.S)
             self.assertIsNotNone(setting)
-            self.assertEqual('These words are filtered only while Filter bad words is Yes in Settings (Talk and Player Mail). Open Filter bad words in Settings',
-                             re.sub(r'\s+', ' ', text(setting.group(1))).strip())
-            self.assertIn("href='configuration.php?group=chat&amp;set=soap#rz-row-soap'", setting.group(1))
+            self.assertEqual('The filter is on, for talk, bios, player mail and new names. Settings', re.sub(r'\s+', ' ', text(setting.group(1))).strip())
+            self.assertIn('href="configuration.php?group=chat&amp;set=soap#rz-row-soap"', setting.group(1))
             path, status, found = self.submit(browser, page, lambda a: a == 'badword.php?op=find', {'find': f'{MARKER}al'})
             self.assertEqual(200, status)
-            shown = re.findall(r"<details class='rz-word-list' id='rz-words-(good|nasty)'( open)?><summary>([^<]*)</summary><div class='rz-word-list-body'>(.*?)</div></details>",
-                               found, re.S)
-            self.assertEqual([('good', ' open'), ('nasty', ' open')], [f[:2] for f in shown])
-            self.assertEqual(f'1 of the 2 words hold "{MARKER}al"', html.unescape(shown[0][2]))
-            self.assertIn(f'{MARKER}alpha', text(shown[0][3]))
-            self.assertNotIn(f'{MARKER}beta', text(shown[0][3]))
-            self.assertEqual(f'0 of the {total} words hold "{MARKER}al"', html.unescape(shown[1][2]))
-            self.assertIn('No word in this list holds that.', text(shown[1][3]))
+            shown = words.findall(found)
+            self.assertEqual([(' open', f'See All {total}'), (' open', 'See All 2')], [f[:2] for f in shown])
+            self.assertEqual(f'1 has "{MARKER}al" in it', html.unescape(shown[1][2]))
+            self.assertIn(f'{MARKER}alpha', text(shown[1][3]))
+            self.assertNotIn(f'{MARKER}beta', text(shown[1][3]))
+            self.assertEqual(f'0 have "{MARKER}al" in them', html.unescape(shown[0][2]))
+            self.assertIn('No word in this list has that in it.', text(shown[0][3]))
             # The note's link opens the setting's group at its line.
             path, status, settings = self.press(browser, found, 'configuration.php?group=chat&set=soap#rz-row-soap')
             self.assertEqual((200, 'configuration.php'), (status, path.split('?')[0]))

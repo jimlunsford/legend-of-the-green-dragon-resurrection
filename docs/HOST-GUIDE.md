@@ -387,7 +387,7 @@ The PHP error log has one line for a web install that failed: `Resurrection: web
 Sign in as the administrator and open Settings (`configuration.php`). Every staff page has the staff navigation: a
 column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff Home (`superuser.php`,
 1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor Points, Bios, Message of the day),
-World (the content editors, Nasty words and the modules' editors), Game (Settings, Modules, Web Maintenance, Account
+World (the content editors, Rude Words and the modules' editors), Game (Settings, Modules, Web Maintenance, Account
 Mail, Untranslated texts) and Records (Game Log, Numbers, Referring Sites, Moderation Record), each only for staff
 whose flags allow it; and last Back to the game. An account's flags are on its page in Accounts, under Staff Powers, each
 named by what it opens (since 1.1.0: the Settings flag is 1.1.2's Edit Game Configurations, the Accounts flag its Edit
@@ -1176,16 +1176,16 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Players | Accounts (`user.php`) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | A debug log line for each change to an account: a new password, the flags, the name and every other field. Deleting an account: a Daily News line and a debug log line |
 | Players | Bans (`user.php?op=removeban`) | the same | Entering a ban: a debug log line with the address or ID, the end and the reason. Lifting a ban: nothing |
 | Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's notes are kept with it, and that it was answered by mail; a status change writes no log line. An answer is a letter in the player's mail |
-| Players | Moderation (`moderate.php`) | Moderation and bios and nasty words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well |
+| Players | Moderation (`moderate.php`) | Moderation and bios and rude words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well |
 | Players | Crier's Board Reports (`runmodule.php?module=criersboard&op=staff`), a row on Moderation, while the board is on | the same | Take It Down: a row in the board's record, with the text, the reason and who did it. Take It Down and Keep It: a debug log line |
 | Players | Contributor Points (`donators.php`) | Contributor points | A debug log line each time points are given or taken, with the reason; the player gets a letter |
-| Players | Bios (`bios.php`) | Moderation and bios and nasty words; delete any comment | Nothing |
+| Players | Bios (`bios.php`) | Moderation and bios and rude words; delete any comment | Nothing |
 | Players | Message of the day (`motd.php`) | Message of the day | The item itself, with its author and date |
 | World | Creatures, Masters, Taunts | Creatures and masters and taunts | Nothing |
 | World | Weapons, Armor | Weapons and armor | Nothing |
 | World | Mounts, Companions | Mounts and companions | Nothing; a module's settings for one that were changed: a game log line for each module |
 | World | Titles (`titleedit.php`) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | Nothing |
-| World | Nasty words (`badword.php`) | Moderation and bios and nasty words; delete any comment | Nothing |
+| World | Rude Words (`badword.php`) | Moderation and bios and rude words; delete any comment | Nothing |
 | World | Module editors (Dag's Bounty Lists; Drinks, also for a player whose "Has access to the drinks editor" is Yes) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | Nothing; a module's settings for a drink that were changed: a game log line for each module |
 | Game | Settings (`configuration.php`) and each module's settings | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for each setting changed, old value to new |
 | Game | Modules (`modules.php`) | Modules | Nothing; the page says what each operation did |
@@ -1216,6 +1216,23 @@ fight, what it says, and a line for each module that has something to set for it
 which drinks the dwarves' bar serves: it has none on tap until you do. On a drink's page, under "Race - Dwarf", choose Yes for "Is this drink
 served in the dwarven inn?". Under "Multiple Cities" the same page has whether the capital's inn serves it, which every drink begins with.
 
+**Titles.** A title is for a number of dragon kills, from 0, in words for a man and for a woman, 25 letters each at most with their color codes. Keep one for 0: without
+it a new player is called Farmboy, a woman too, and Titles warns you. "Give", under "Put Them Right", gives every player whose title doesn't fit their kills one that
+does, after you have changed the titles; it says who was changed and whose name would have been too long, and if it stops, "Give Them Again" goes on.
+
+**Rude words.** The filter masks the words under "Filtered" in talk, bios and player mail, refuses a new name that holds one, and passes those under "Always Allowed". It
+is on unless "Filter bad words" in Settings, under Talk and Player Mail, is No; the page says which. "Try some words" shows what a player would read, which word of the
+list caught it, and what an allowed word saved. "Add" and "Remove" take one word at a time, and no word is in sight until you open "See All" or look for one.
+
+- A `*` at the start or the end of a filtered word stands for anything: `orc*` also catches "orcs", and `*orc*` "torch". Without one, only the word by itself is caught.
+- The words are patterns. `.` is any one letter, `?` says that the letter before it may be missing, `+` that it may come again, and `|` stands between two words that are
+  both meant; `( ) [ ] { } ^ $` have a meaning too. A `\` before a mark makes it no more than that mark. Capitals make no difference, and some letters also catch what is
+  written for them, such as a 4 or an @ for an a.
+- "Add" refuses a word that can't be used, such as `(` alone, and says why. One that was stored before is passed over and named at the top of the page with "Remove": until
+  this version it stopped every line of talk, bio and letter with an error.
+- An allowed word is the whole word, letter by letter, in capitals or not: with `*orc*` filtered, allow "torch" and "torches" each. A `*` there is no more than a `*`.
+- A staff member with the flag for Rude Words isn't filtered: the game tells them what a player's text would have been.
+
 **The Crier's Board's reports.** If you turn the board on, someone has to read what players report. A report hides
 nothing by itself: the line stays up until staff decide. The staff navigation says how many wait ("Moderation, 3
 reported"), and Staff Home counts them under Waiting for You. On the board's page, Take It Down takes the line down with a
@@ -1229,7 +1246,7 @@ and keeps from section 7; a creature, master, weapon, piece of armor, mount, com
 of the day item or news line), the three things under Help Them on an account's page (a new day, getting a player
 unstuck, letting them in without confirming), Lift on a ban, Block on
 a bio or a clan's description, Close and Clean up in the bounty editor, Web Maintenance's "Make a New One" and "Turn Off",
-and, as before, Modules' "Turn Off" and "Uninstall", sorting the referring addresses again, the title reset and the nine settings that ask you first, whose buttons are "Save It" and "Go Back".
+and, as before, Modules' "Turn Off" and "Uninstall", sorting the referring addresses again, "Give" on Titles and the nine settings that ask you first, whose buttons are "Save It" and "Go Back".
 What can be set back asks nothing: a petition's Close (set its status again), deleting comments in Moderation, with
 or without a ban (put them back from the Moderation Record; lift the ban), entering a ban, Unblock, turning a module on or
 reinstalling it (it keeps its settings and its players' data, and is off afterwards), every button on Account Mail, and turning web

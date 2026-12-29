@@ -145,6 +145,31 @@ function resurrection_editor_frame(): void {
 }
 
 /**
+ * The question before a delete, titled by the thing's name, with its kind under it.
+ * @param list<string> $lines
+ * @param array{0: string, 1: string} $intent
+ */
+function resurrection_object_asks(string $address, string $title, mixed $name, mixed $kind, array $lines, string $button, string $list, array $intent): void {
+    if (!array_key_exists('confirmed', $_POST)) {
+        page_header($title);
+        resurrection_editor_frame();
+        resurrection_editor_way_out($list, (string)translate_inline($title));
+    }
+    resurrection_staff_question($address, $title, (string)sprintf_translate('Delete %s?', resurrection_editor_name($name)), resurrection_editor_named((string)$kind) ? resurrection_editor_name($kind) : '', $lines, $button, $list, $intent);
+}
+
+/**
+ * What the form that was sent was made with, when its token is this session's own and unused, which it stays; any other form gets the small page with $way.
+ * @param array{0: string, 1: string} $way
+ */
+function resurrection_editor_made(string $scope, array $way): string {
+    $entry = $_SESSION['actions'][$scope] ?? null;
+    $token = $_POST['action_token'] ?? null;
+    if (!is_array($entry) || !is_string($entry['context'] ?? null) || !is_string($token) || !hash_equals((string)($entry['token'] ?? ''), $token)) resurrection_refuse_action(409, 'Expired or repeated action.', $way);
+    return $entry['context'];
+}
+
+/**
  * One kind of thing its editor's form is for.
  *
  * A box is an array: 'id' and 'label'; 'kind', a box of one line ('text') or of several ('lines'), a list to choose from ('choice') or a few cards on a
@@ -254,7 +279,7 @@ abstract class ResurrectionEditor {
             $boxes = $this->all($row);
             $typed = $this->sent($boxes, $row, $left, $came);
         } catch (Throwable $error) { resurrection_content_failure($error, $this->page, $this->way); }
-        $shown = $this->made($scope);
+        $shown = resurrection_editor_made($scope, $this->way);
         $wrong = $this->wrong($boxes, $typed, $row);
         $wrong += $this->between($typed, $row, $wrong);
         if ($wrong === []) $wrong = $this->together($typed, $row);
@@ -425,14 +450,6 @@ abstract class ResurrectionEditor {
             $typed[$name] = $box['kind'] === 'lines' ? str_replace(["\r\n", "\r"], "\n", $value) : $value;
         }
         return $typed;
-    }
-
-    /** What the form was made with, when its token is this session's own and unused; any other form gets the small page. */
-    private function made(string $scope): string {
-        $entry = $_SESSION['actions'][$scope] ?? null;
-        $token = $_POST['action_token'] ?? null;
-        if (!is_array($entry) || !is_string($entry['context'] ?? null) || !is_string($token) || !hash_equals((string)($entry['token'] ?? ''), $token)) resurrection_refuse_action(409, 'Expired or repeated action.', $this->way);
-        return $entry['context'];
     }
 
     /**

@@ -52,7 +52,7 @@ OFFERED = {
     1: 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice; sets how a creature fights *',
     64: 'Accounts and bans and titles; the ban from moderation; the bounty and drink editors *',
     8: 'Petitions',
-    16: 'Moderation and bios and nasty words; delete any comment',
+    16: 'Moderation and bios and rude words; delete any comment',
     16384: "Moderate the clan halls' comments",
     131072: 'Moderation audit: see and restore deleted comments',
     32: 'Contributor points *',

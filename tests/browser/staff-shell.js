@@ -86,6 +86,11 @@ const DRINKS = 'runmodule.php?module=drinks&act=editor', AT = '&admin=true';
 const THINGS = { mounts: 'mounts.php', mount: 'mounts.php?op=edit&id=1', 'mount-open': 'mounts.php?op=edit&id=1!', 'mount-nameless': 'mounts.php?op=edit&id=91!', 'mount-new': 'mounts.php?op=add!', 'mount-gone': 'mounts.php?op=edit&id=9999', 'mount-bad': 'mounts.php?op=other',
   companions: 'companions.php', companion: 'companions.php?op=edit&id=1', 'companion-open': 'companions.php?op=edit&id=1!', 'companion-nameless': 'companions.php?op=edit&id=91!', 'companion-new': 'companions.php?op=add!', 'companion-gone': 'companions.php?op=edit&id=9999', 'companion-get': 'companions.php?op=save&id=1',
   drinks: DRINKS + AT, drink: DRINKS + '&op=edit&drinkid=1' + AT, 'drink-open': DRINKS + '&op=edit&drinkid=1' + AT + '!', 'drink-nameless': DRINKS + '&op=edit&drinkid=91' + AT + '!', 'drink-new': DRINKS + '&op=add' + AT + '!', 'drink-gone': DRINKS + '&op=edit&drinkid=9999' + AT, 'drink-bad': DRINKS + '&op=other' + AT };
+// And of maintenance task 82: the lists of titles and taunts, the taunts' find, one of each and a new one, "Give", what is gone and not there, and Rude Words, its
+// lines closed and open. crawl-words.php makes a title (901) and a taunt (901) of a host's own that no form would save.
+const WORDS = { titles: 'titleedit.php', title: 'titleedit.php?op=edit&id=1', 'title-wordless': 'titleedit.php?op=edit&id=901', 'title-new': 'titleedit.php?op=add', 'title-gone': 'titleedit.php?op=edit&id=99999', 'title-bad': 'titleedit.php?op=other', 'title-get': 'titleedit.php?op=save&id=1',
+  give: 'titleedit.php?op=reset', taunts: 'taunt.php', 'taunts-open': 'taunt.php!', 'taunts-found': 'taunt.php?q=revenge', 'taunts-none': 'taunt.php?q=' + 'W'.repeat(120), taunt: 'taunt.php?op=edit&tauntid=1!', 'taunt-stray': 'taunt.php?op=edit&tauntid=901', 'taunt-new': 'taunt.php?op=edit',
+  'taunt-gone': 'taunt.php?op=edit&tauntid=99999', words: 'badword.php', 'words-open': 'badword.php!', 'words-bad': 'badword.php?op=other', 'words-get': 'badword.php?op=add' };
 // What is wrong with the page at this size: too wide, something cut, a target too small, text too faint, a box with no label.
 const wrong = (page, inside = '.rz-main') => page.evaluate((inside) => {
   const found = [];
@@ -622,6 +627,112 @@ const parts = async (browser) => {
     }
     await put('again');
   };
+  // Maintenance task 82: titles, taunts and rude words. crawl-words.php puts the three tables back, at their worst after the ordinary ones, changes them
+  // meanwhile, turns the filter off, stores words it can't use, and gives players titles that aren't theirs.
+  const tongues = async (page, kind, sizes) => {
+    const phone = async (path) => { await page.setViewportSize({ width: 390, height: 844 }); if (path) await page.goto(base + path); };
+    const here = () => page.url().replace(base, ''), said = () => page.$$eval('.rz-donenote', (all) => all.map((e) => e.textContent.trim())), save = '.rz-ssave button';
+    const put = async (state) => check(`${kind}: put ${state}`, await (await page.request.post(base + 'crawl-words.php?state=' + state)).text(), 'ok');
+    const wrongs = () => page.$$eval('[aria-invalid=true]', (all) => all.map((e) => e.name)), plain = kind === 'ordinary';
+    // Words of its own each time, and at the worst the longest: a title of 25 wide letters, a taunt of 2,000 with no space, a word of 120.
+    const own = plain ? 'A <i>title</i>' : ('W'.repeat(22) + kind.slice(0, 3)), taunt = plain ? '`5"Mine," says `4%W`5.' : '`4<b>' + 'W'.repeat(2000) + kind, word = plain ? 'zyqqx*' : 'z' + 'W'.repeat(116) + kind.slice(0, 3);
+    await put(plain ? 'again' : 'worst');
+    await look(page, kind, sizes, WORDS);
+    for (const path of ['titleedit.php', 'taunt.php']) {
+      await phone(path);
+      await page.click('.rz-srow:first-child .rz-smore > summary');
+      const box = await page.$eval('.rz-smore > div', (e) => { const r = e.getBoundingClientRect(); return [e.checkVisibility(), r.left >= 0, r.right <= innerWidth]; });
+      check(`${kind}: "More" on ${path}`, box, [true, true, true]);
+      await measured(page, kind, path.replace('.php', '-more'), sizes);
+    }
+    await phone('taunt.php');
+    await page.fill('#rz-find-q', '%W');
+    check(`${kind}: Find in the words`, [await pressed(page, '.rz-sfind button'), here(), await page.$$eval('.rz-srow', (all) => all.length > 5)], [200, 'taunt.php?q=%25W', true]);
+    for (const [what, path, list, boxes, values] of [['title', 'titleedit.php?op=edit&id=1', 'titleedit.php', ['dk', 'male', 'female'], [['two', '', 'W'.repeat(26)], ['3', own, own]]], ['taunt', 'taunt.php?op=edit&tauntid=1', 'taunt.php', ['taunt'], [['5% off'], [taunt]]]]) {
+      const fill = async (n) => { for (const [place, box] of boxes.entries()) await page.fill(`[name=${box}]`, values[n][place]); };
+      for (const [name, at] of [[what, path], [what + '-new', what === 'title' ? 'titleedit.php?op=add' : 'taunt.php?op=edit']]) {
+        await phone(at);
+        await fill(0);
+        check(`${kind}: ${name} refused`, [await pressed(page, save), await wrongs(), await page.$$eval('.rz-srefused a', (all) => all.length)], [400, boxes, boxes.length]);
+        await measured(page, kind, name + '-refused', sizes);
+        await phone();
+        await fill(1);
+        if (name === what) {
+          await put('meanwhile&of=' + what);
+          check(`${kind}: ${name} changed meanwhile`, [await pressed(page, save), await wrongs(), await page.$$eval('.rz-swhy', (all) => all.length), await page.inputValue(`[name=${boxes.at(-1)}]`)], [409, [], boxes.length, values[1].at(-1)]);
+          await measured(page, kind, name + '-meanwhile', sizes);
+          await phone();
+        }
+        check(`${kind}: ${name} saved`, [await pressed(page, save), here(), (await said()).map((line) => line.split(':')[0])], [200, list, [name === what ? 'Saved' : 'Added']]);
+        await measured(page, kind, name + '-saved', sizes);
+      }
+      await phone(path);
+      await measured(page, kind, what + '-filled', sizes);
+      // The one that was added is the last of the taunts; the first of the titles is a host's own of -5 kills.
+      await phone(list);
+      const row = what === 'title' ? '.rz-srow:nth-child(2)' : '.rz-srow:last-child';
+      await page.click(row + ' .rz-smore > summary');
+      check(`${kind}: Delete asks: ${what}`, [await pressed(page, row + ' .rz-smore form button'), /^Delete .+\?$/.test(await page.textContent('.rz-ask h2'))], [200, true]);
+      await measured(page, kind, what + '-ask', sizes);
+      await phone();
+      check(`${kind}: deleted: ${what}`, [await pressed(page, '.rz-ask button'), here(), (await said()).map((line) => line.split(':')[0])], [200, list, ['Deleted']]);
+      await measured(page, kind, what + '-deleted', sizes);
+    }
+    await put('missing');
+    await phone('titleedit.php');
+    check(`${kind}: no title for no kills`, await page.$$eval('.rz-warnline', (all) => all.length), 1);
+    await measured(page, kind, 'titles-missing', sizes);
+    // "Give": stopped halfway, on from there, and with nobody left.
+    for (const [name, state, heads, warned] of [['stopped', 'stop', ['No Title Changed'], 1], ['given', 'go', ['3 Titles Changed', 'Left as They Were'], 0], ['nobody', '', ['No Title Changed', 'Left as They Were'], 0]]) {
+      if (state) await put(state);
+      await phone('titleedit.php?op=reset');
+      check(`${kind}: Give, ${name}`, [await pressed(page, '.rz-ask button'), await page.$$eval('.rz-shead h2', (all) => all.map((e) => e.textContent)), await page.$$eval('.rz-warnline', (all) => all.length)], [200, heads, warned]);
+      await measured(page, kind, 'give-' + name, sizes);
+    }
+    // Rude Words: a try that passes, one that is masked and one that is saved; each box refused, added to and taken from; the find; words it can't use; and off.
+    const box = (id) => `.rz-swordform:has(#${id})`;
+    for (const [name, typed, first] of [['passes', 'a fine day for ale', 'Passes.'], ['masked', plain ? 'An orc in a torch, orcs' : `orc ${'W'.repeat(120)}orc torch ${'orc'.repeat(40)}`, 'Masked.'], ['saved', 'a `4torch`0', 'Passes.']]) {
+      await phone('badword.php');
+      await page.fill('#badword-test', typed);
+      check(`${kind}: Try, ${name}`, [await pressed(page, box('badword-test') + ' button'), here(), await page.textContent('.rz-swordtried b'), await page.inputValue('#badword-test')], [200, 'badword.php?op=test', first, typed]);
+      await measured(page, kind, 'words-try-' + name, sizes);
+    }
+    for (const [id, bad] of [['badword-nasty', plain ? 'bad(' : 'W'.repeat(119) + '('], ['badword-good', plain ? 'two words' : 'W '.repeat(60)]]) {
+      const [add, remove] = [box(id) + ' button', box(id) + ' button[formaction]'];
+      await phone('badword.php');
+      await page.fill('#' + id, bad);
+      check(`${kind}: ${id} refused`, [await pressed(page, add), await wrongs(), await page.inputValue('#' + id)], [400, ['word'], bad]);
+      await measured(page, kind, id + '-refused', sizes);
+      await phone();
+      await page.click('.rz-srefused a');
+      await page.fill('#' + id, word);
+      check(`${kind}: ${id} added`, [await pressed(page, add), here(), (await said())[0].startsWith('Added: z')], [200, 'badword.php', true]);
+      await measured(page, kind, id + '-added', sizes);
+      await phone();
+      await page.fill('#' + id, word);
+      check(`${kind}: ${id} removed`, [await pressed(page, remove), here(), (await said())[0].startsWith('Removed: z')], [200, 'badword.php', true]);
+    }
+    for (const [name, q] of [['found', 'orc'], ['nothing', 'W'.repeat(119) + 'z']]) {
+      await phone('badword.php');
+      const line = '.rz-sline:has(#badword-find)', closed = await page.$eval(line, (e) => [e.open, !e.querySelector('.rz-swordlist').checkVisibility()]);
+      await page.click(line + ' > summary');
+      await page.fill('#badword-find', q);
+      check(`${kind}: Find a word, ${name}`, [closed, await pressed(page, box('badword-find') + ' button'), here(), await page.$$eval('.rz-sline', (all) => all.map((e) => e.open))], [[false, true], 200, 'badword.php?op=find', [true, true]]);
+      await measured(page, kind, 'words-' + name, sizes);
+    }
+    await put('broken');
+    await phone('badword.php');
+    check(`${kind}: words it can't use`, await page.$$eval('.rz-sunread .rz-srow', (all) => all.length), 5);
+    await measured(page, kind, 'words-broken', sizes);
+    await phone();
+    check(`${kind}: one of them removed`, [await pressed(page, '.rz-sunread button'), await page.$$eval('.rz-sunread .rz-srow', (all) => all.length), (await said()).length], [200, 4, 1]);
+    await put('off');
+    await phone('badword.php');
+    await page.fill('#badword-test', 'an orc');
+    check(`${kind}: the filter off`, [await pressed(page, box('badword-test') + ' button'), await page.$$eval('.rz-warnline', (all) => all.length)], [200, 2]);
+    await measured(page, kind, 'words-off', sizes);
+    await put('again');
+  };
   // Maintenance task 81: mounts, companions and drinks. crawl-things.php puts the rows, what the modules keep for them and who owns what back as they were,
   // at their worst, or changed by somebody else meanwhile.
   const things = async (page, kind, sizes, frame = 'staff') => {
@@ -727,6 +838,10 @@ const parts = async (browser) => {
   const steeds = await lows('mounts.php', '.rz-srow'), folds = await lows('mounts.php?op=edit&id=1', '.rz-sfield'), foot = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top)), ales = await lows(DRINKS + AT, '.rz-srow');
   result_first.push(...[['Mounts, three rows', steeds], ["a mount's three boxes", folds], ['over its bar at', [foot]], ['Drinks, three rows', ales]].map(([what, at]) => `${what}: ${at.join(', ')}`));
   check('the first screens of maintenance task 81 at 390 x 844', [steeds.length, ales.length, [...steeds, ...ales].every((at) => at <= 844), folds.slice(0, 2).every((at) => at <= foot), foot < 844], [3, 3, true, true, true]);
+  await (await page.request.post(base + 'crawl-words.php?state=again')).text();
+  const called = await lows('titleedit.php', '.rz-srow'), taunted = [...(await lows('taunt.php', '.rz-sfind')), ...(await lows('taunt.php', '.rz-srow'))], rude = await lows('badword.php', '.rz-swordform .rz-sfind-row');
+  result_first.push(...[['Titles, three rows', called], ['Taunts, their find and three rows', taunted], ['Rude Words, "Try" and its two boxes', rude.slice(0, 2)]].map(([what, at]) => `${what}: ${at.join(', ')}`));
+  check('the first screens of maintenance task 82 at 390 x 844', [called.length, taunted.length, rude.length > 1, [...called, ...taunted.slice(0, 3), ...rude.slice(0, 2)].every((at) => at <= 844)], [3, 4, true, true]);
   await answers(page, 'ordinary', SIZES, true);
   await moderates(page, 'ordinary', SIZES, true);
   await cases(page, 'ordinary', SIZES, true);
@@ -734,6 +849,7 @@ const parts = async (browser) => {
   await runs(page, 'ordinary', SIZES, true);
   await worlds(page, 'ordinary', SIZES);
   await things(page, 'ordinary', SIZES);
+  await tongues(page, 'ordinary', SIZES);
   // The worst: an address of 2,000 letters, an entry with no space in it, names of 25 wide letters, numbers of seven figures.
   const answer = await (await page.request.post(base + 'crawl-set.php')).text();
   check('the worst rows', answer, 'ok');
@@ -745,6 +861,7 @@ const parts = async (browser) => {
   await runs(page, 'worst', SIZES, true);
   await worlds(page, 'worst', SIZES);
   await things(page, 'worst', SIZES);
+  await tongues(page, 'worst', SIZES);
   // With scripts off: the same, and each line opens with a press.
   const plain = await open({ javaScriptEnabled: false });
   // What the presses took off is there again.
@@ -757,6 +874,7 @@ const parts = async (browser) => {
   await runs(plain, 'no script', [[320, 640], [390, 844], [1280, 800]], false);
   await worlds(plain, 'no script', [[320, 640], [390, 844], [1280, 800]]);
   await things(plain, 'no script', [[320, 640], [390, 844], [1280, 800]]);
+  await tongues(plain, 'no script', [[320, 640], [390, 844], [1280, 800]]);
   // The drinks for a player with the module's own "Has access to the drinks editor" and no staff flag: the same pages in the player's frame.
   check('the preference', await (await page.request.post(base + 'crawl-things.php?state=player')).text(), 'ok');
   await things(await open({}, PLAYER, '2'), 'ordinary', SIZES, 'player');

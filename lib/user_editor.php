@@ -193,7 +193,7 @@ function resurrection_user_editor_flag_groups(): array {
         'Players' => [
             SU_EDIT_USERS => 'Accounts and bans and titles; the ban from moderation; the bounty and drink editors',
             SU_EDIT_PETITIONS => 'Petitions',
-            SU_EDIT_COMMENTS => 'Moderation and bios and nasty words; delete any comment',
+            SU_EDIT_COMMENTS => 'Moderation and bios and rude words; delete any comment',
             SU_MODERATE_CLANS => 'Moderate the clan halls\' comments',
             SU_AUDIT_MODERATION => 'Moderation audit: see and restore deleted comments',
             SU_EDIT_DONATIONS => 'Contributor points',

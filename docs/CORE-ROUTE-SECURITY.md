@@ -735,7 +735,8 @@ See [ban message and player ID cookie](history/phase-3/BAN-MESSAGE-AND-ID-COOKIE
 
 2026-10-16 content editors part 1 (`weaponeditor.php`, `armoreditor.php`, `taunt.php`,
 `titleedit.php`; shared helpers in `lib/content_editor.php`): candidate pending CI. Since maintenance task 80 a weapon's and a piece of
-armor's forms are `lib/equipment_pages.php`'s and `lib/editor_pages.php`'s, and a refusal keeps what was typed (`MAINT80-20261229.md`).
+armor's forms are `lib/equipment_pages.php`'s and `lib/editor_pages.php`'s, and a refusal keeps what was typed (`MAINT80-20261229.md`). So are a
+title's and a taunt's since maintenance task 82 (`lib/title_pages.php`, `lib/taunt_pages.php`; `MAINT82-20261229.md`).
 
 - Every write (save, delete, the title rebuild) is a POST with CSRF and a one-use intent
   bound to the row, or the title table, as shown. GET on a write op is 405; the lists'
@@ -745,16 +746,17 @@ armor's forms are `lib/equipment_pages.php`'s and `lib/editor_pages.php`'s, and 
   field is checked against its form field and column before the intent is spent: damage
   or defense 1-15 (the price table's keys), equipment names up to 50 characters (the
   account column the shop copies them into), titles up to 25, taunts up to the TEXT
-  column, `dk` within `int(11)`.
+  column, `dk` within `int(11)`. Since maintenance task 82 `dk` is 0 or more, and a title and a
+  taunt need words.
 - All SQL bound; each write locks and rechecks its row in `resurrection_player_mutation()`.
 - A taunt with a `%` that is not one of the listed codes is refused: it is a fatal
   `ValueError` or `ArgumentCountError` in PHP 8's `sprintf`, which defeat news uses to
   format taunts. A stored one is shown in the editor for repair instead of its preview.
-- The title rebuild keeps 1.1.2's rule, texts and custom titles. It runs in transactions
+- The title rebuild keeps 1.1.2's rule and custom titles, and its texts until maintenance task 82. It runs in transactions
   of 50 accounts in ID order, so each account is fully rewritten or untouched, and the
   page reports how far it got. A name that would exceed `accounts.name` is listed and
   left unchanged. The acting superuser's own account is written through the session in
-  the same transaction.
+  the same transaction. A run that stopped leaves one entry in the PHP error log since maintenance task 82.
 - Price table, field lists, texts and defaults unchanged.
 
 See [content editors part 1](history/phase-3/CONTENT-EDITORS-PART1-AUTHORITY-20261016.md).
@@ -954,7 +956,9 @@ a one-use intent bound to the news row, locked and re-checked, and returns only 
 `news.php`. The word filter editor (`badword.php`), the referer rebuild, the
 translator tool's save and `untranslated.php`'s two saves follow the same pattern
 (`lib/admin_tools.php`): POST, CSRF, an intent bound to the state shown, one
-transaction, bound SQL, 1.1.2's stored formats. `gamelog.php`, the referer list (sort
+transaction, bound SQL, 1.1.2's stored formats. (Since maintenance task 82 the word lists' intent is one
+for each list and not bound to it as shown: one word goes in or out of the list as it is then, under its
+lock, and a word that is no pattern is refused; `lib/word_pages.php`, `MAINT82-20261229.md`.) `gamelog.php`, the referer list (sort
 from an allow-list), the translator form and list and the untranslated view bind
 their request values and escape stored text. Decisions: the keepalive stays a GET
 (it writes only the admin's own `laston`, as every page view does) but is bound and

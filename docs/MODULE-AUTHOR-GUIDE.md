@@ -208,7 +208,7 @@ A hook not in this list never fires, and a module that registers it is never cal
 `pvpmodifytargets`, `pvpstart`, `pvpwarning`, `pvpwin`, `raceminedeath`, `ramiusfavors`, `rock`, `runevent_{module}`,
 `scene`, `set-specialty`, `setrace`, `shades`, `showformextensions`, `showsettings`, `soberup`, `soldmount`,
 `specialtycolor`, `specialtynames`, `stable-mount`, `stablelocs`, `stables-desc`, `stables-nav`, `stabletext`,
-`superuser`, `template-{fieldname}`, `titleedit`, `training-defeat`, `training-victory`, `travel`, `validateprefs`,
+`superuser`, `template-{fieldname}`, `training-defeat`, `training-victory`, `travel`, `validateprefs`,
 `validforestloc`, `validlocation`, `viewcommentary`, `village`, `village-desc`, `village-desc-{location}`,
 `village-{location}`, `villagenav`, `villagetext`, `villagetext-{location}`, `weaponstext`, `}collapse`,
 `}collapse-nav`

@@ -479,11 +479,6 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-admin-back { margin: 0 0 12px; }
 .rz-pager .rz-pager-current { border-color: var(--accent); color: var(--accent); }
 .rz-pager .rz-pager-gap { align-self: center; color: var(--muted); }
-/* A list's search: its label beside the box (above it on a phone), never over it. */
-.rz-admin-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
-.rz-admin-search-row { display: inline-flex; gap: 8px; align-items: center; flex: 1 1 320px; max-width: 520px; }
-.rz-admin-search-row input { flex: 1 1 auto; min-width: 0; }
-.rz-admin-search-row .button, .rz-admin-search-row button { margin: 0; }
 /*
   Maintenance task 17: the translator's T links switch and the empty Untranslated texts. What only the staff's pages made of parts use is in
   staff.css (maintenance task 74; the module manager's question since task 78b).
@@ -510,17 +505,11 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-admin-table td.rz-row-actions { min-width: 16ch; }
 .rz-admin-table .rz-actions > .rz-action-note, .rz-cell-note { color: var(--muted); font-size: var(--size-small); }
 .rz-cell-note { display: block; margin-top: 2px; }
-/* The substitution codes of the Masters and Taunts forms: each code beside what it gives. */
+/* The substitution codes of Masters and Taunts: each code beside what it gives. */
 .rz-codes { margin: 0 0 16px; }
 .rz-codes > dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 8px 0 0; }
 .rz-codes > dl > dt, .rz-codes > dl > dd { margin: 0; }
 .rz-codes > dl > dd { color: var(--muted); }
-/* Nasty words: each list behind a disclosure that names its count (44px tall), open with a find. */
-.rz-badword-setting { margin: 0 0 12px; }
-.rz-badword-heading { margin: 20px 0 4px; }
-.rz-word-list { margin: 0 0 16px; border: 1px solid var(--border); border-radius: var(--radius-control); }
-.rz-word-list > summary { cursor: pointer; padding: 12px; line-height: 20px; }
-.rz-word-list-body { padding: 0 12px 12px; overflow-wrap: anywhere; }
 .rz-empty { color: var(--muted); }
 
 /*
@@ -2649,9 +2638,7 @@ a.hotmotd { color: var(--accent); }
   }
   .rz-admin-back > a { display: inline-flex; align-items: center; }
   .rz-admin-back > a { min-height: var(--touch-target); }
-  .rz-admin-search-row { flex-basis: 100%; max-width: none; }
   .rz-admin-table td.rz-row-actions { min-width: 0; }
-  .rz-badword-setting > a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
   .rz-translator-switch .button { min-height: var(--touch-target); }
   .rz-untranslated-meta { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .rz-untranslated-meta dd { margin-bottom: 8px; }

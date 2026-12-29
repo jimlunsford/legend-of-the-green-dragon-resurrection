@@ -35,7 +35,8 @@ Jim on 2026-12-22 (maintenance task 76), marked the same way. Modules, a module'
 Account Mail are approved by Jim on 2026-12-22 (maintenance task 78b), marked the same way. Creatures, one creature, Masters, one master,
 Weapons, one weapon and the question before a delete are approved by Jim on 2026-12-22, and a list after a save and a refused form on
 2026-12-23 (maintenance task 80), marked the same way. Mounts, one mount and one drink, and by them Companions, one companion and Drinks,
-are approved by Jim on 2026-12-22 (maintenance task 81), marked the same way.
+are approved by Jim on 2026-12-22 (maintenance task 81), marked the same way. Titles, Taunts and Rude Words, and by them one title and one
+taunt, are approved by Jim on 2026-12-22 (maintenance task 82), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -2225,7 +2226,7 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
     players reported and staff have not answered, at 0 too), Contributor Points (before maintenance task 77: "Contributor
     points"), Bios, Message of the day (a paper, in the same tab, maintenance task 70; before: the MoTD window);
   - **World:** Creatures, Masters, Weapons, Armor, Loot (only where `looteditor.php` exists), Mounts, Companions,
-    Titles, Taunts, Nasty words, then **Module editors**: one entry for each link a module adds in the `superuser` hook,
+    Titles, Taunts, Rude Words (before maintenance task 82: "Nasty words"), then **Module editors**: one entry for each link a module adds in the `superuser` hook,
     named as the module named it;
   - **Game:** Settings, Modules, Web Maintenance, Account Mail (before maintenance task 78b: "Web maintenance" and "Account mail"; each
     keeps its key), Untranslated texts;
@@ -2395,7 +2396,7 @@ Maintenance task 80 added these, for the pages Jim approved on 2026-12-22 and 20
   screen reader. A choice of cards (`resurrection_staff_kinds()`) can have it too, and what is wrong with what was chosen under its cards.
 
 Maintenance task 81 added no part to `lib/staff_parts.php`. A form in parts (`lib/editor_pages.php`, "An editor's form in lines that open", below) is made of the
-line that opens and the form in lines there were.
+line that opens and the form in lines there were. Task 82 gave the line that warns a link at its end (`resurrection_staff_warning()`'s fourth), to where what it warns of can be changed, 44px tall on a phone.
 
 ### Staff Home (Maintenance tasks 14 and 74)
 
@@ -2675,13 +2676,13 @@ has none. Before: "Contributor points", "Character", "Points" and "Reason", with
 The World section's pages (`MAINT16-20261203.md`), each in the staff shell, titled as its entry, each list an admin
 table (below, "Admin tables"). Every address, op, field name, token and flag check is as before; the old links
 (`level=`, `id=`, `op=`) still work. Creatures, Masters, Weapons and Armor are redrawn since maintenance task 80: "The editors' pages" and the
-sections after it, below; Mounts, Companions and Drinks since maintenance task 81, in the sections after those.
+sections after it, below; Mounts, Companions and Drinks since maintenance task 81, and Titles, Taunts and Rude Words since task 82, in the sections after those.
 
 - **The lists.** Until maintenance task 80 Creatures (ID, Name, Level, Weapon, Win message, Death message, Author, Actions), Masters ("Training
   masters, by level"), Weapons and Armor ("Weapons for N dragon kills, by damage", "Armor for N dragon kills, by
   defense"); until maintenance task 81 Mounts ("Mounts by category, cheapest first": Name, Cost, Features, Owners, Actions), Companions
-  ("Companions by category, then name") and the Drink Editor ("Drinks at the inn, by ID"); Titles
-  ("Titles, by dragon kills"), Taunts and Dag's bounty lists. Actions
+  ("Companions by category, then name") and the Drink Editor ("Drinks at the inn, by ID"); until maintenance task 82 Titles
+  ("Titles, by dragon kills") and Taunts ("Taunts the monsters say when they kill a player"); Dag's bounty lists. Actions
   are named: Edit, Delete, Close (and, until task 81, Activate, Deactivate, Give, Take). Each Delete and Dag's Close ask first, on a page
   from the server since maintenance task 20 ("Staff screens: the pattern", "Asking first").
 - **Filters on the page.** Until maintenance task 80 Creatures had its search ("Find creatures by name, weapon, death message or author") and the
@@ -2691,7 +2692,7 @@ sections after it, below; Mounts, Companions and Drinks since maintenance task 8
   bounties) on every page of the lists and, on a list, "Order by:" (the columns the list shows) and "Direction:"
   (Descending, Ascending), each chip at 1.1.2's address; the list's caption names its order ("Open bounties, by amount,
   descending").
-- **The codes help** (Taunts, and Masters on a line that opens since maintenance task 80; `lib/content_editor.php`, `div.rz-codes`). A plain line saying where the codes
+- **The codes help** (Masters on a line that opens since maintenance task 80, and Taunts, its list and one taunt, since task 82; `lib/content_editor.php`, `div.rz-codes`). A plain line saying where the codes
   work and that case matters, then a definition list: each code in `code` (`--accent`), what it gives beside it; on a
   phone the meaning goes under its code. The pronouns are named by what `lib/substitute.php` gives (%s him or her, %o
   he or she, %p his or her).
@@ -2703,13 +2704,9 @@ sections after it, below; Mounts, Companions and Drinks since maintenance task 8
   select (the mount's "Player is invulnerable:"), or a checkbox in its own label (the companion's, as before).
 - **A mount's owners**, until maintenance task 81 (under "More" since, "Mounts", below). The Owners cell is a list (`ul.rz-affects`, as Bans' Affects was until maintenance task 77): the first five owners by login,
   each a link to the account for staff who may open Accounts, then "and N more" in `--muted`; "No owner" when none.
-- **Nasty words** (`badword.php`). A `--muted` note names the setting as Settings does ("These words are filtered only
-  while Filter bad words is Yes in Settings (Talk and Player Mail)."; until maintenance task 78 "(Chat and player mail)") with a link to its place for staff who may open
-  Settings (44px tall on a phone); Test a word; Find a word in the lists, a plain search form; then Good words and
-  Nasty words, each a plain heading, its add and remove forms, and its list closed: a `details.rz-word-list` whose
-  `summary` names the count ("62 words: show them"), 44px tall, the list in a 1px `--border` box with
-  `--radius-control`, opening without script. A find opens both lists with only the words that hold it ("3 of the 62
-  words hold "ass""), or says none does.
+- **Nasty words** (`badword.php`), until maintenance task 82 ("Rude Words", below). A `--muted` note named the setting as Settings does, with a link to its place; Test a word; Find a word in the lists; then Good
+  words and Nasty words, each a plain heading, its add form and its remove form, and its list closed: a `details.rz-word-list` whose `summary` named the count ("62 words: show them"), opening without script. A find
+  opened both lists with only the words that held it.
 - **Players follow-ups.** A quick ban with its reason emptied is refused above the comments in a `p.rz-form-refused`
   (`role="alert"`) and nothing is deleted. A section's own moderation page showed 25 comments a page, as the overview; since maintenance task 76 "Moderation", above.
   A comment's section is named as the place names it ("(Dark Horse Tavern)"). The Message of the day window is titled
@@ -2855,6 +2852,57 @@ As approved by Jim on 2026-12-22: "The Drink", "Hit Points" ("2 times in 3, heal
 - **"How drunk it makes you"** is a choice of 0 to 100, "33 of 100"; "Hard drink" says how many a player gets a day, as the module's setting has it; the chances are choices of "None" to 10.
 - **The modules' lines**, "Multiple Cities" ("Is this drink served in the capital?") and "Race - Dwarf" ("Is this drink served in the dwarven inn?"), are there again (before: two links that answered "No supported drink object preferences. Nothing was changed.").
 
+### Titles (Maintenance task 82)
+
+As approved by Jim on 2026-12-22 (`titleedit.php`, `lib/title_pages.php`). An editor's page as the ones above. A row each, by dragon kills: "Farmboy, Farmgirl", or one word where both are the same, and under it "No dragon kills", "1 dragon
+kill" or "2 dragon kills" (before: a table of four columns). "More" has "Delete".
+
+- **Under the list** the two sentences of help, in one quiet line (before: two paragraphs in color, under the form too).
+- **No title for no dragon kills** is said at the top, in the line that warns: "There is no title for no dragon kills. Until there is one, a new player is called Farmboy, a woman too. "Give" calls everybody with no dragon kills God or Goddess." (before: nothing).
+- **"Put Them Right"** is a part under the list with one row, "Give every player their title again", and its button "Give" (before: a link under "This page", "Give players the titles of their dragon kills"). It leads to the asking card,
+  "Give every player the title of their dragon kills?", with its words whole and "Cancel" (before: a heading and a form with no card).
+- **What it did**: "3 Titles Changed" and a row for each player, "Squire Bob" over "Was Farmboy Bob. Now Squire, for a man with 2 dragon kills."; "Left as They Were" and a row for each whose name would be too long; "No Title Changed" and "Everybody's
+  title fits their dragon kills." A run that stopped has the line that warns, "It stopped before the end.", with how many players were looked at, and a button, "Give Them Again" (before: a line of text for each player, 395px wide at 390).
+- **"Delete Farmboy, Farmgirl?"** (before: "Delete this title?"). The only one for its number says what players with that many get from then on: the nearest one below by name, God or Goddess, or, for no dragon kills, what the line that warns says.
+- **Its first screen** at 390 x 844 has nine rows, from 252px (before: 514px).
+
+### One title (Maintenance task 82)
+
+By Titles' approval of 2026-12-22; it looks as one master does. "Dragon kills", a number from 0; "For a man"; "For a woman"; each with its help (before: "Dragon Kills", "Male Title", "Female Title" in `showform()`'s table under a tab, with no help).
+Titled by its words, or "A New Title". A box that needs words says so: "Give it words. Spaces and color codes alone are none." A number below 0, or none: "Use a whole number, 0 or more, with no commas." (before: a title without words and one for -5
+kills were saved).
+
+### Taunts (Maintenance task 82)
+
+As approved by Jim on 2026-12-22 (`taunt.php`, `lib/taunt_pages.php`).
+
+- **On top** the quiet line "What a monster says over a dead player. It goes in the news.", then the find, "Find in the words" and "Find", on one line on a phone too (before: neither).
+- **A row** is the words themselves, with their codes and without their colors, in the regular weight and `--text` at every width, and "By Bluspring" under them, without that when nobody is named (before: the words in their colors, in a table).
+  By their number. "More" has "Delete".
+- **A find** looks in the words as they stand in the rows, and says "3 taunts have "sure" in them.", with "Clear". A `%` and a `_` stand for themselves.
+- **"Words That Stand for Others"** is the line that opens under the list, as on a master's page.
+
+### One taunt (Maintenance task 82)
+
+By Taunts' approval of 2026-12-22; it looks as one weapon does. "The words", three lines tall, with its help (before: a box of one line, "Taunt:"); under it "How It Reads", the taunt in its colors against the made-up monster on a `--raised` box
+(`.rz-tried`; before: "Preview:" over the box); and the codes on their line. Titled "One Taunt" or "A New Taunt". A stored one with a stray `%` has the line that warns in place of how it reads. "Delete This Taunt?" has its words under it.
+
+### Rude Words (Maintenance task 82)
+
+As approved by Jim on 2026-12-22 (`badword.php`, `lib/word_pages.php`). "Nasty words" before, on the page and in the menu; the address is the same.
+
+- **On top** one quiet line, "The filter is on, for talk, bios, player mail and new names.", with "Settings" for staff who may open it; or the line that warns, "The filter is off, and nothing is masked." and how it's turned on (before: "These words are filtered
+  only while Filter bad words is Yes in Settings (Talk and Player Mail).", whether it was or not).
+- **Words the filter can't use** are named under it: the line that warns, "The filter can't use 2 of its words.", and a row for each with what is wrong with it and "Remove" (`.rz-sunread`; before: nothing, and no line of talk could be said).
+- **"Try some words"** and "Try", on one line on a phone too. The answer is on a `--raised` box under it (`.rz-tried`): "Passes. Nothing in it is filtered.", or "Masked. A player reads: ...", and a line for each word that was caught, by which word of the
+  list, and for each that an allowed word saved (before: "Test", which printed the pattern).
+- **"Filtered" and "Always Allowed"**, each with how many it holds at its heading's end, "181 words" or "None", one box, "A word", and "Add" and "Remove" beside it, under it on a phone (before: "Nasty words" and "Good words", a box for each of the two presses). A word stored twice counts once.
+  The help is under the box, 72ch wide at most: what a `*` does, and which other marks mean something.
+- **A press** ends in the done note, "Added: ..." or "Removed: ..."; what can't be done stands under its box in `--damage`, on a 3px `--damage` edge, with what was typed, and the refusal box at the top leads to it.
+- **"See All 181"** is a line that opens, "Hidden, so nobody reads them by accident", with "Find a word in both lists" and "Find" in the first of the two, and the words by their first letter (`.rz-swordlist`; before: two boxes that opened, a find over them, and `strtoupper()` letters with two empty lines before each).
+  With a find both lines are open and each has the words that hold it.
+- **Its first screen** at 390 x 844 has "Try some words" and the box of "Filtered". No word of a list is in sight on it (before: the page was 400px wide there).
+
 ### Staff screens: Game and Records (Maintenance task 17)
 
 The Game and Records pages (`MAINT17-20261203.md`), each in the staff shell, titled as its entry, each list an admin
@@ -2887,8 +2935,8 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
   is on Untranslated texts and, in a "Translation" section, on a translator's Staff Home, which names what the flag
   opens (Untranslated texts, with how many wait, and the translation tool) in place of "Nothing here".
 - **Text.** The drink editor said "Drunkenness" until maintenance task 81 ("33 of 100 drunk" and "How drunk it makes you" since); the Message of the day's add forms end with "Back to the Message of
-  the day" (`p.rz-admin-back`); the title editor's reset is "Give players the titles of their dragon kills" and asks
-  first on a page of its own.
+  the day" (`p.rz-admin-back`); the title editor's reset was "Give players the titles of their dragon kills", which asked
+  first on a page of its own, until maintenance task 82 ("Titles", below).
 - **Game Settings follow-ups** (until maintenance task 78; "One group of settings", below). A setting marked Not saved had the Unsaved row's layout (`.rz-set-marked`: the inset
   bar, `--damage`, and the 12px indent), so a setting refused only because of its pair lines up with the edited one.
   On a phone the setup checklist's links and the links in a locked setting's help are 44px tall, as they still are.
@@ -3120,7 +3168,7 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   Del (on its own page), the Daily News' Del, an account's Delete (with `HOST-GUIDE.md`, section 7's account of what is
   deleted and kept), Grant New Day, Fix Broken Navs and Allow sign-in without confirmation, Lift (a ban), Dag's Close and
   Clean up, Block on a bio and on a clan's description, Web Maintenance's Make a New One and Turn Off; and, from earlier
-  tasks, Modules' Turn Off and Uninstall (from a row or among several; before maintenance task 78b: "Deactivate"), sorting the referring addresses again, the title reset, and
+  tasks, Modules' Turn Off and Uninstall (from a row or among several; before maintenance task 78b: "Deactivate"), sorting the referring addresses again, "Give" on Titles (on the card itself since maintenance task 82; before, the title reset had a heading and a form of its own), and
   the nine settings that ask first ("The question before a save", below). The player's own (maintenance task
   21): deleting one's character in Preferences (while `selfdelete` is on; the question says what goes and what stays, and what
   is deleted and kept, as `HOST-GUIDE.md`, section 7 has it, under a line that opens since maintenance task 73), and a clan leader's Remove From Clan (naming the member); since maintenance
@@ -3334,7 +3382,7 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   80: the creature levels, the weapon and armor editors' dragon kills; task 17: Modules' categories; the Game Log's and Numbers' until task
   74), each chip at that link's address; where the list has
   no All, its first value is the default and chosen. A chip may name how many rows it holds after its value ("5 (26)").
-  A search over the list (`form.rz-admin-search`, `role="search"`) has its label beside or above the box, never over it. A long list comes in pages (`nav.rz-pager.rz-admin-pager`): Previous, the page numbers around
+  A search over the list has its label beside or above the box, never over it (`resurrection_staff_find()`; `form.rz-admin-search` until maintenance task 82, whose last user was Nasty words). A long list comes in pages (`nav.rz-pager.rz-admin-pager`): Previous, the page numbers around
   this one (the first and last with a gap between), Next; the current page outlined in `--accent` with
   `aria-current="page"`, an end with no page the same label marked unavailable. A staff pager's links are 44 px each
   way, at every width (`rz-tap`; maintenance task 42). Every chip and page link is offered
@@ -3345,7 +3393,7 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   the value (`td[data-label]::before`, `--muted`, `--size-small`), so every value is labelled. The actions, the filter
   chips, the page links and the linked names in a cell are `--touch-target` (44px) tall. Nothing is wider than the
   screen at 390px (checked in a browser, `MAINT15-20261203.md`).
-- `showform()` forms (a title's, and those of a host's own modules; a creature's, a weapon's and a piece of armor's until maintenance task 80, a drink's until task 81) use task 9's tabs; an account's page has lines that open in their place
+- `showform()` forms (those of a host's own modules; a creature's, a weapon's and a piece of armor's until maintenance task 80, a drink's until task 81, a title's until task 82) use task 9's tabs; an account's page has lines that open in their place
   since maintenance task 75. The module settings editor drawn
   by `lib/typed_editor.php` (`configuration.php?op=modulesettings`) uses the same tabs, one panel a section, each panel
   headed by its section's name, each setting's label above its control; its tab list carries `data-rz-tabs-noindex`, so
