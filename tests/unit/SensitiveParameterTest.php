@@ -16,7 +16,9 @@ final class SensitiveParameterTest extends TestCase
         'resurrection_webcron_hash' => ['secret'],
         'resurrection_webcron_matches' => ['presented'],
         'resurrection_webcron_gate' => ['presented'],
-        'resurrection_webcron_render' => ['secret'],
+        // Maintenance task 78b: the address and its key on the staff's own page, which resurrection_webcron_render() was until then.
+        'resurrection_webcron_once' => ['address', 'secret'],
+        'resurrection_webcron_copy' => ['secret'],
         'resurrection_install_run' => ['password', 'values'],
         'resurrection_database_open' => ['database'],
         // Phase 6 task 5b: the setup page's token, the administrator's password, and a page that shows a secret.
@@ -64,7 +66,7 @@ final class SensitiveParameterTest extends TestCase
     {
         require_once 'lib/names.php';
         ob_start();
-        foreach (['constants', 'datacache', 'settings', 'modules', 'output', 'sanitize', 'translator', 'installer/install_run', 'webcron',
+        foreach (['constants', 'datacache', 'settings', 'modules', 'output', 'sanitize', 'translator', 'installer/install_run', 'webcron', 'webcron_page',
                 'pageparts', 'upgrade', 'setup/run', 'account_mail', 'account_mail_admin', 'account_recovery', 'account_verify', 'accounts', 'prefs_view'] as $library) {
             require_once 'lib/' . $library . '.php';
         }

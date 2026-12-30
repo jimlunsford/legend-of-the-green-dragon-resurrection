@@ -37,6 +37,35 @@ final class WebcronSecretTest extends TestCase
         self::assertCount(50, $seen);
     }
 
+    /**
+     * Maintenance task 79: the setup page's last screen shows the address as the staff's page does, with a part of its own, since
+     * it has no database to translate from and not the staff's stylesheet. The two say the same, but for the page a line names.
+     */
+    public function testTheSetupPageShowsTheAddressAsTheStaffsPageDoes(): void
+    {
+        ob_start();
+        require_once 'lib/webcron_page.php';
+        ob_end_clean();
+        $secret = resurrection_webcron_new_secret();
+        $of = ['https://game.example.org/webcron.php?key=' . $secret, $secret, 'https://game.example.org/'];
+        $words = static fn (string $html): string => trim((string)preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <', $html))));
+        $settings = $GLOBALS['settings'] ?? null;
+        // In English, which the setup page is always in.
+        $GLOBALS['settings'] = ['enabletranslation' => '0'];
+        try { $staff = resurrection_webcron_once(...$of); } finally { $GLOBALS['settings'] = $settings; }
+        $setup = resurrection_webcron_once_html(...$of);
+        self::assertStringContainsString('This page says how the last run went.', $words($staff));
+        self::assertSame(str_replace('This page says', "Web Maintenance, in the staff's menu, says", $words($staff)), $words($setup));
+        // The same card, with the same boxes and buttons.
+        foreach (['staff' => $staff, 'setup' => $setup] as $page => $html) {
+            self::assertStringContainsString('<section class="rz-ask rz-once" aria-labelledby="rz-once-title"><h2 id="rz-once-title">Copy This Now</h2>', $html, $page);
+            preg_match_all('/<div class="rz-once-copy">.*?<\/div>/s', $html, $boxes);
+            $copies[$page] = $boxes[0];
+        }
+        self::assertSame($copies['staff'], $copies['setup']);
+        self::assertCount(2, $copies['setup']);
+    }
+
     public function testEverySettingNameFitsTheSettingsTable(): void
     {
         // settings.setting is varchar(20) (lib/all_tables.php): a longer name is refused by a strict database.

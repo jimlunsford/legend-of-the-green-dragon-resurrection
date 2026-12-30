@@ -31,6 +31,7 @@ parameters:
         - lib/bank_page.php
         - lib/inn_view.php
         - lib/mail_view.php
+        - lib/moderation_list.php
         - lib/typed_editor.php
         - lib/darkhorse_game.php
         - lib/darkhorse_entry.php
@@ -39,6 +40,7 @@ parameters:
         - lib/event_view.php
         - modules/dag/security.php
         - modules/dag/table.php
+        - modules/dag/bounty_pages.php
         - modules/drinks/security.php
         - lib/player_mail.php
         - lib/mail_security.php
@@ -57,7 +59,22 @@ parameters:
         - lib/restore_authority.php
         - lib/user_editor.php
         - lib/ban_admin.php
+        - lib/ban_pages.php
+        - lib/petition_pages.php
+        - lib/points_page.php
         - lib/content_editor.php
+        - lib/editor_pages.php
+        - lib/creature_pages.php
+        - lib/master_pages.php
+        - lib/equipment_pages.php
+        - lib/mount_pages.php
+        - lib/companion_pages.php
+        - lib/drink_pages.php
+        - lib/title_pages.php
+        - lib/taunt_pages.php
+        - lib/word_pages.php
+        - lib/motd_pages.php
+        - lib/translation_pages.php
         - lib/mount_companion_editor.php
         - lib/module_manager.php
         - lib/charcleanup.php
@@ -72,6 +89,11 @@ parameters:
         - lib/database_config.php
         - lib/installer/install_run.php
         - lib/webcron.php
+        - lib/operator_page.php
+        - lib/game_down.php
+        - lib/config_failure.php
+        - lib/errorhandling.php
+        - lib/stored_record.php
         - lib/setup/token.php
         - lib/setup/guard.php
         - lib/setup/page.php
@@ -88,6 +110,13 @@ parameters:
         - lib/update_check.php
         - lib/staff_shell.php
         - lib/staff_home.php
+        - lib/staff_parts.php
+        - lib/settings_pages.php
+        - lib/module_pages.php
+        - lib/module_settings_page.php
+        - lib/webcron_page.php
+        - lib/account_page.php
+        - lib/account_stored_values.php
         - lib/admin_table.php
         - lib/gamelog_view.php
         - lib/translator_switch.php
@@ -111,6 +140,7 @@ parameters:
         - lib/holiday_texts.php
         - lib/clan/func.php
         - lib/partner.php
+        - modules/drinks/misc_functions.php
         - lib/dragon_outcomes.php
         - lib/training_outcomes.php
         - lib/experience.php
@@ -129,6 +159,7 @@ parameters:
         - lib/debuglog.php
         - lib/addnews.php
         - lib/translator.php
+        - lib/motd.php
         - lib/pageparts.php
         - lib/arrayutil.php
         - lib/template.php
@@ -136,6 +167,7 @@ parameters:
         - modules/cities.php
         - modules/lodgebook.php
         - lib/su_access.php
+        - lib/checkban.php
         - lib/gamelog.php
         - lib/buffs.php
         - lib/http.php
@@ -154,7 +186,12 @@ parameters:
         - lib/censor.php
         - lib/showform.php
         - lib/configuration_descriptors.php
+        - lib/dhms.php
+        - lib/creatures.php
+        - lib/game_settings.php
         - user.php
+        - lib/stored_state_repair.php
+        - lib/superusernav.php
     tmpDir: .phpstan-cache/new
     parallel:
         maximumNumberOfProcesses: 1

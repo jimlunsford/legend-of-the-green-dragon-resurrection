@@ -108,11 +108,18 @@ function mymodule_dohook($hookname, $args){
 
 The `header-graveyard` hook fires as it did in 1.1.2 (where `page_header()` called it as the graveyard's
 `header-{script}`); the graveyard's code now names it itself. The hooks `camplocs` and `stablelocs` still fire, through
-`resurrection_object_locations()`: they give the places the companion and mount editors offer under Availability, each a
+`resurrection_object_locations()`: they give the places the pages of a companion and a mount offer under "For hire in" and "Sold in", each a
 place where the camps or stables offer it, keyed by the stored value. Since maintenance task 16 the bundled race modules
 answer them only while the Cities module is active, as they answer `validlocation`, because only Cities makes their
 villages places; a module that adds a place should do the same. A mount or companion stored with a place no hook gives
 shows in the editors as available nowhere, with the place named, and a save keeps it until staff choose another.
+
+A module's settings for one mount, one companion or one drink, declared as `prefs-mounts`, `prefs-companions` and `prefs-drinks` in its
+info, stand on that thing's own page (maintenance task 81): a line that opens, named as Modules names your module, with what it holds, for
+as long as your module is on. They are saved with the thing, in one press and one transaction, checked by the types you declare; a value
+nobody changed is not written, so your declared default stays what an untouched one is. Read one with `get_module_objpref()`. Drinks have
+them again, as in 1.1.2 (from the port until this task their address answered "No supported drink object preferences."): `modules/racedwarf.php`
+and `modules/cities.php` are the examples. A creature's (`prefs-creatures`) are a page of their own, which the creature's page leads to.
 
 ### Names in the character panel
 
@@ -135,6 +142,19 @@ Since maintenance task 86:
   (`string`, `text`, `textarea`, `bool`, `int`, a bounded `int,LOW,HIGH`, `range`, `floatrange`, `amount`, `enum`,
   `enumpretrans`); `title`, `note`, `viewonly`, `invisible`, `hidden`, `bitfield` and `locked` are shown but never
   saved. Any other type is refused, so a module that declares one cannot be configured.
+- **What your settings come to on their page** (`configuration.php?op=modulesettings`, `lib/module_settings_page.php`; since maintenance task
+  78b). The page is titled by your module's name, and each setting is a line: your label, "From 1 to 10." under it for a type with a range, and
+  its box, or a choice for `bool`, `enum` and `enumpretrans`. A label is one line of plain text: color codes are taken out, and an array label's
+  values are filled in. With two `title`s or more each is a heading, without your module's name in front of it ("Lantern Fair - Costs" says
+  "Costs"); one alone is left out. A `note` is a quiet line where you wrote it (until then this page left notes out). Only the settings that staff
+  changed are stored, logged and told to `changesetting`, all in one save; a stored value your type can't take is shown as it is and kept until another
+  is saved. If a rule holds between two settings of yours, such as a lowest and a highest, read them so that your module still works when they are
+  stored the wrong way round: the page knows only the pairs of the game's own modules.
+- **What Modules shows of your module** (`modules.php`, since maintenance task 78b): its `name`, `version`, `author` and `category`, its `description` where it
+  has one, and, while it isn't installed, each module in `requires` and whether it's there. Each is plain text: a color code and a `<br>` leave no mark.
+- **Nothing your install or uninstall prints.** What `_install()` and `_uninstall()` print is shown to nobody since maintenance task 78b, nor are
+  `debug()`'s lines from them; staff read one line by your module's name, "Lantern Fair is installed. It's off until you turn it on.". To say why a step
+  failed, throw: the PHP error log gets a line, and staff the small page.
 - **No session for a visitor without its cookie.** 1.1.2 started a session for every request. Since maintenance task
   2 a request without the session cookie keeps nothing between pages unless something calls
   `resurrection_session_keep()` (section 5).
@@ -188,7 +208,7 @@ A hook not in this list never fires, and a module that registers it is never cal
 `pvpmodifytargets`, `pvpstart`, `pvpwarning`, `pvpwin`, `raceminedeath`, `ramiusfavors`, `rock`, `runevent_{module}`,
 `scene`, `set-specialty`, `setrace`, `shades`, `showformextensions`, `showsettings`, `soberup`, `soldmount`,
 `specialtycolor`, `specialtynames`, `stable-mount`, `stablelocs`, `stables-desc`, `stables-nav`, `stabletext`,
-`superuser`, `template-{fieldname}`, `titleedit`, `training-defeat`, `training-victory`, `travel`, `validateprefs`,
+`superuser`, `template-{fieldname}`, `training-defeat`, `training-victory`, `travel`, `validateprefs`,
 `validforestloc`, `validlocation`, `viewcommentary`, `village`, `village-desc`, `village-desc-{location}`,
 `village-{location}`, `villagenav`, `villagetext`, `villagetext-{location}`, `weaponstext`, `}collapse`,
 `}collapse-nav`
@@ -360,9 +380,9 @@ function mymodule_run(){
 - **Changes** go as in section 5: a POST with a form token. Answer it with a redirect to a paper and
   `resurrection_done_note_keep()`. Refuse with `resurrection_refuse_paper()`.
 - `paper_footer(false)` writes nothing to the account.
-- **What still is a window**: a page that calls `popup_header()` and `popup_footer()`, which are as they were: the
-  translator's tool, and a page of your own that you open with `addnav()`'s fourth argument or
-  `resurrection_popup_attributes()`. A link with that fourth argument to one of the game's own papers is an ordinary link now,
+- **What still is a window**: a page of your own that calls `popup_header()` and `popup_footer()`, which are as they were, and that you
+  open with `addnav()`'s fourth argument or `resurrection_popup_attributes()`. The game has none of its own since maintenance task 82b, when the
+  page a translator's T opens became a paper. A link with that fourth argument to one of the game's own papers is an ordinary link now,
   with no window and its key on it; write such links without it. A paper's address takes no counter, so a link you print
   yourself needs no `addnav()` for it.
 
@@ -570,8 +590,8 @@ Since maintenance task 55 a page may put its talk first, and a comment's row has
   the comment's date from the `<time>` element's `datetime`, never from its text.
 - **The `gardens` and `rock` hooks** run after the talk now: what they print stands under the page's story, the last thing on
   the page. Until this task they ran before the talk.
-- **`recentcomments`** keeps its meaning, the time a new day gives it, for your module and for the staff's list of bios. The talk
-  no longer reads it.
+- **`recentcomments`** keeps its meaning, the time a new day gives it, for your module. The talk no longer reads it, nor does the
+  staff's list of bios since maintenance task 76.
 
 ```php
 require_once "lib/commentary.php";
@@ -716,7 +736,7 @@ and the page adds the card, the button and its form.
 
 Since maintenance task 13 every page only staff can open renders in the staff shell (`lib/staff_shell.php`; the design
 is in `docs/UI-DESIGN-SPEC.md`, "Staff screens"): the game's header with a Staff mark and the Mail control, a side
-navigation in place of the nav column (Staff home; Players, World, Game and Records; Back to the game), the page's own
+navigation in place of the nav column (Staff Home; Players, World, Game and Records; Back to the game), the page's own
 links under "This page" above its content, no character panel, and the game's own footer. 1.1.2's Grotto is gone: its
 links are that navigation, on every staff page. A module's admin page gets the shell as the game's own staff pages do:
 
@@ -728,15 +748,15 @@ links are that navigation, on every staff page. A module's admin page gets the s
 - **List the page in the navigation** by adding its link in the `superuser` hook under the "Module Configurations"
   heading, as in 1.1.2. The shell runs the hook once a page and shows each link it adds under World, "Module editors",
   with the key the Grotto gave it, marked as the current entry on any page of the module it names. Name the link as
-  the page's title (the text you give `page_header()`), so the entry and the page match, as Dag's Bounty Lists and the
-  Drink Editor do. Put `admin=true` in its address when the page must open while the module is inactive (`runmodule.php`
-  then runs it). What the hook prints shows only on Staff home.
+  the page's title (the text you give `page_header()`), so the entry and the page match, as Bounties (Dag's Bounty Lists until maintenance task 82b) and
+  Drinks (the Drink Editor until task 81) do. Put `admin=true` in its address when the page must open while the module is inactive (`runmodule.php`
+  then runs it). What the hook prints shows only on Staff Home.
 - **Check the account's flag on the page itself**, with `check_su_access()` or your own check, as before. The shell
   only chooses which entries to show; it guards no page.
-- **Print no frame of your own and no Return link.** Staff home (`superuser.php`) and Back to the game (`village.php`)
+- **Print no frame of your own and no Return link.** Staff Home (`superuser.php`) and Back to the game (`village.php`)
   are in the shell on every staff page, at the addresses `superusernav()` gave. The `grottonav` and `mundanenav` hooks
   still run: a module that handles the `mundanenav` hook replaces Back to the game, as it replaced Return to the
-  Mundane; one that handles the `grottonav` hook adds its own link, which goes under "This page", and Staff home stays.
+  Mundane; one that handles the `grottonav` hook adds its own link, which goes under "This page", and Staff Home stays.
 - Papers (`paper_header()`) and popups (`popup_header()`) never use the shell.
 
 ```php
@@ -763,7 +783,7 @@ function mymodule_run(){
 
 ### A staff list: the admin table
 
-Since maintenance task 15 every staff list is built with `lib/admin_table.php` (the design is in
+From maintenance task 15 on the game's staff lists are built with `lib/admin_table.php` (the design is in
 `docs/UI-DESIGN-SPEC.md`, "Admin tables"), and a module's admin page uses the same helpers, so its list reads as the
 game's do: a caption, header cells, one Actions column of named buttons and links, and a card a row on a phone. Each
 helper returns markup for `rawoutput()`; a value from the database goes through `output_notl()` (colour codes) or
@@ -815,7 +835,7 @@ before it changes anything, calls `resurrection_staff_question()`. The first pre
 page, having changed nothing: the question names the thing and what is lost, its button posts the same address again
 with `confirmed=1`, a fresh token and a fresh one-use intent bound to what the question showed, and Cancel is a link
 back. Only that answer returns from the call, and the handler goes on to do the work. It asks with JavaScript off, and a
-stale or replayed answer is refused (409), as the Modules page, Rebuild Sites, the title reset, the dangerous Game
+stale or replayed answer is refused (409), as the Modules page, Referring Sites, the title reset, the dangerous Game
 Settings and every Delete on the game's own staff lists do.
 
 ```php
@@ -844,19 +864,22 @@ Besides `header-{script}` and `footer-{script}` on every page, the staff pages c
 hook that fires (above):
 
 - The `superuser` hook: on every staff page, as the shell builds the navigation's Module editors; what a module prints
-  in it shows only on Staff home.
+  in it shows only on Staff Home.
 - The `grottonav` hook and the `mundanenav` hook: from `superusernav()` (above).
 - The `check_su_access` hook: from `check_su_access()`, after the flag check passed, with `enabled` and `level`; set
   `enabled` to false to refuse the page (403).
 - The `changesetting` hook: when Settings, or a module's settings page, saves a setting that changed, with `module`,
   `setting`, `old` and `new`; the save logs the change in the game log first.
-- The `modifyuserview` hook: Accounts' edit form, with the form's fields and the account, before it is drawn.
+- The `modifyuserview` hook: an account's page in Accounts, with the form's fields and the account, before it is drawn. A title
+  you add is a line of its own that opens, after the page's ten, with your fields under it; add read-only fields alone
+  (`viewonly`, `viewlist`), since the save refuses a field it does not know.
 - The `validateprefs` hook: when staff save a module's preferences for a player in Accounts; set `validation_error` to
   refuse the save with that text.
 - The `delete_character` hook: when an account is deleted, by staff in Accounts, by the player or by expiry, inside
   the deletion's transaction; set `dodel` to false to stop it, and nothing is deleted.
 - The `specialtynames` hook and the `clanranks` hook: Accounts' edit form, for the names it shows.
-- The `moderate` hook: Moderation's list of places, to add a module's own comment sections.
+- The `moderate` hook: Moderation's list of places, to add a module's own comment sections. They stand under "Modules" in its choice
+  "Where", and the page shows no section that isn't in the choice (maintenance task 76).
 - The `moderatepages` hook (maintenance task 41): a staff page of the module's own for moderation, with how many reports
   wait on it. Add one entry under your module's own name:
 
@@ -874,10 +897,10 @@ hook that fires (above):
   `link` and `audit` count only as that module's own `runmodule.php?module=mymodule` address: a page with another link is
   left out, and another audit address is dropped. `audit` may be left out; `open` is a whole number. The game calls the
   hook once a page, through `resurrection_moderate_pages()`, and drops what it prints or adds to the navigation; a hook
-  that throws is logged and offers nothing. The page shows under Modules in Moderation's own links and its audit beside
-  Audit Moderation (for staff with the Moderation audit flag); the staff navigation's Moderation entry reads "Moderation,
+  that throws is logged and offers nothing. The page is a row on Moderation and its audit one of the choices under "Show" on the
+  Moderation Record (for staff with the Moderation audit flag); the staff navigation's Moderation entry reads "Moderation,
   3 reported", the total of every module's `open`; the module's page marks Moderation there and its audit Moderation
-  audit; and Staff home counts it under Waiting for staff. The hook only offers the addresses: the page itself checks the flag
+  Record; and Staff Home counts it under Waiting for You. The hook only offers the addresses: the page itself checks the flag
   on every request, a form's POST included, and calls `superusernav()` for the staff shell
   (`modules/criersboard.php` is the example):
 
@@ -887,8 +910,11 @@ hook that fires (above):
   superusernav();
   ```
 - The `petitions-descriptions` hook: under the Petitions list's lines on what each status is for.
-- The `mountfeatures` hook: the mount editor's form, to add a module's own fields.
-- The `stablelocs` hook and the `camplocs` hook: the mount and companion editors' places (section 2).
+- The `mountfeatures` hook: Mounts, once for each row; what a module adds to `features` stands under the mount's "More" since maintenance
+  task 81 (in a Features column until then). To give a mount a setting of your module's, declare `prefs-mounts` (section 2).
+- The `creatureportrait` hook (section 2): Creatures and Masters, since maintenance task 80, for each that has no portrait of its own, with
+  its stored row as `creature`.
+- The `stablelocs` hook and the `camplocs` hook: the places on the pages of a mount and a companion (section 2).
 - The `donation` hook and the `donation_adjustments` hook: when staff add contributor points.
 
 ## 4. The Content Security Policy
@@ -918,8 +944,6 @@ modules included, for each of these.
 | Open a link as a popup window | `data-rz-popup` | `resurrection_popup_attributes()` |
 | Give a field the focus when the page loads | `data-rz-focus` | `resurrection_focus_marker()` |
 | Send a form when its select changes | `data-rz-autosubmit` | |
-| Copy a field's value to another field | `data-rz-copy-to` | |
-| Show a hidden part when a link is clicked | `data-rz-reveal`, `data-rz-reveal-area` | |
 
 `assets/ui/behaviors.js` documents the others at its top. Every behavior is an enhancement: the page must still work
 without it.
@@ -1042,7 +1066,7 @@ would need a reason of its own. Their ways out show the order at work:
 - Dag's bounty office: Dag's table. Crazy Audrey: the village from the press on its map, her baskets from her game. The outhouses:
   their own page, whose GET shows the visit as it stands (until maintenance task 64 the forest).
 - For the dead, each of those passes `null`: the Shades.
-- The staff editors a module adds (Dag's bounty lists, the drink editor): their own list, dead or alive, as the game's
+- The staff editors a module adds (Bounties, Drinks): their own list, dead or alive, as the game's
   own staff pages are.
 - Multiple Cities: the road's fight while one waits there; else the travel page, whose GET only shows the places to go
   (its form page for one place only shows that place's form); another route's fight (the forest's, the Dragon's) is that

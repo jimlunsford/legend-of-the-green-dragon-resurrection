@@ -202,50 +202,90 @@ final class GameSettingsDefaultsTest extends TestCase
         }
     }
 
-    public function testASaveIsRefusedWithOneLineThatSaysWhy(): void
+    /** Maintenance task 78: every kind of value is refused with a line to stand beside its box, all of them at once; none is a bare page. */
+    public function testASaveIsRefusedWithWhyBesideEach(): void
     {
-        $schema = self::schema();
+        $schema = self::schema(['enabletranslation' => '0']);
         $shown = resurrection_game_settings_shown($schema, ['villagename' => 'Degolburg', 'multibasemin' => '2', 'multibasemax' => '3', 'serverurl' => 'https://game.example.org/']);
-        $refusal = static fn (array $changes): ?string => resurrection_game_settings_refusal($schema, $changes);
-        $reversed = static fn (array $changes): ?string => resurrection_game_settings_reversed($schema, $shown, $changes);
-        // A bounded number outside its range (Phase 6 task 8), now player mail's limits and its age too.
-        self::assertSame('Not saved: "Longest player mail in bytes" must be a whole number from 1 to 65535.', $refusal(['mailsizelimit' => '65536']));
-        self::assertSame('Not saved: "Most messages in an inbox" must be a whole number from 1 to 10000.', $refusal(['inboxlimit' => '0']));
-        self::assertSame('Not saved: "Delete player mail older than this many days" must be a whole number from 1 to 3650.', $refusal(['oldmail' => '0']));
-        foreach (['mailsizelimit' => ['1', '65535'], 'inboxlimit' => ['1', '10000'], 'oldmail' => ['1', '3650']] as $key => $ends) {
-            foreach ($ends as $value) self::assertNull($refusal([$key => $value]), $key . ' ' . $value);
+        $why = static fn (string $key, string $value): ?string => resurrection_game_settings_why($key, $schema[$key], $value);
+        $wrong = static fn (array $changes): array => resurrection_game_settings_wrong($schema, $shown, $changes);
+        // A bounded number outside its range (Phase 6 task 8), player mail's limits and its age too.
+        foreach (['mailsizelimit' => ['1', '65535'], 'inboxlimit' => ['1', '10000'], 'oldmail' => ['1', '3650']] as $key => [$low, $high]) {
+            foreach (['0', (string)((int)$high + 1), '', 'many', '1,0'] as $value) self::assertSame("Use a whole number from $low to $high, with no commas.", $why($key, $value), $key . ' ' . $value);
+            self::assertNull($why($key, $low));
+            self::assertNull($why($key, $high));
         }
+        self::assertSame('Use a whole number, with no commas.', $why('suicidedk', 'many'));
+        self::assertSame('Use a whole number from -2147483647 to 2147483647, with no commas.', $why('suicidedk', '99999999999'));
+        self::assertSame('Use a number from 0.25 to 20, with no commas.', $why('pvpattgain', '21'));
+        self::assertSame('Use a whole number, or one with a percent sign after it, with no commas: -6 or 5%.', $why('innfee', 'x'));
+        foreach (['csp_mode' => 'bogus', 'pvp' => '2', 'daysperday' => '7', 'gameoffsetseconds' => '21601'] as $key => $value) self::assertSame('Choose from what stands here.', $why($key, $value), $key);
+        self::assertNull($why('gameoffsetseconds', '450'), 'between two steps is a value it takes');
         // A name longer than a stored location holds, counted in characters.
-        $long = str_repeat('a', RESURRECTION_LOCATION_LENGTH + 1);
-        self::assertSame('Not saved: "Name of the main village" can be at most 25 characters long, all a stored location holds, and "' . $long . '" has 26. Nothing was changed.', $refusal(['villagename' => $long]));
-        self::assertSame('Not saved: "Name of the inn" can be at most 25 characters long, all a stored location holds, and "' . $long . '" has 26. Nothing was changed.', $refusal(['innname' => $long]));
-        self::assertNull($refusal(['villagename' => str_repeat('a', 25)]));
-        self::assertNull($refusal(['innname' => str_repeat('é', 25)]), 'characters, not bytes');
-        // A game address mail links cannot be built from.
+        self::assertSame('Too long. It holds 25 characters, and this has 26.', $why('villagename', str_repeat('a', RESURRECTION_LOCATION_LENGTH + 1)));
+        self::assertNull($why('villagename', str_repeat('a', 25)));
+        self::assertNull($why('innname', str_repeat('é', 25)), 'characters, not bytes');
+        self::assertSame('Too long. It holds 255 bytes, and this has 256.', $why('loginbanner', str_repeat('é', 128)));
+        // What the table holds, where the declaration allows more.
+        self::assertSame('varchar(255)', get_all_tables()['settings']['value']['type']);
+        self::assertSame('Too long. It holds 255 characters, and this has 256.', $why('impressum', str_repeat('é', RESURRECTION_SETTING_LENGTH + 1)));
+        self::assertNull($why('impressum', str_repeat('é', 255)));
+        foreach (["a\0b", "a\xC3"] as $value) self::assertSame("That couldn't be read. Type it again.", $why('loginbanner', $value));
+        // A game address mail links cannot be built from, and a source address that is none.
         foreach (['', 'game.example.org', 'https://', 'ftp://game.example.org/', 'https://game example.org/', 'https://game.example.org/?x=1', 'https://user@game.example.org/'] as $url) {
-            self::assertSame('Not saved: "Game address" must be an address the game can build the links in its mail from: the full address players use, starting with https:// or http://, such as https://game.example.org/. Nothing was changed.',
-                $refusal(['serverurl' => $url]), $url);
+            self::assertSame('Use the full address players use, starting with https:// or http://, such as https://game.example.org/.', $why('serverurl', $url), $url);
         }
-        foreach (['https://game.example.org/', 'http://localhost:8080/game/', 'https://192.0.2.10'] as $url) self::assertNull($refusal(['serverurl' => $url]), $url);
-        // A smallest value above its largest: the pair named, with both values, whichever of the two changed.
-        self::assertSame('Not saved: "Smallest group" (5) must not be above "Largest group" (3). Nothing was changed.', $reversed(['multibasemin' => '5']));
-        self::assertSame('Not saved: "Smallest group" (2) must not be above "Largest group" (1). Nothing was changed.', $reversed(['multibasemax' => '1']));
-        self::assertNull($reversed(['multibasemin' => '3']));
-        self::assertNull($refusal(['multibasemin' => '5']), 'a pair is checked against the other settings, not alone');
+        foreach (['https://game.example.org/', 'http://localhost:8080/game/', 'https://192.0.2.10'] as $url) self::assertNull($why('serverurl', $url), $url);
+        self::assertSame('Use a full address that starts with https:// or http://.', $why('sourceurl', 'nowhere'));
+        // A smallest value above its largest: beside both, with the other's name and value, whichever of the two changed.
+        self::assertSame(['multibasemin' => 'This can\'t be above "Largest group", which is 3.', 'multibasemax' => 'This can\'t be below "Smallest group", which is 5.'], $wrong(['multibasemin' => '5']));
+        self::assertSame(['multibasemin' => 'This can\'t be above "Largest group", which is 1.', 'multibasemax' => 'This can\'t be below "Smallest group", which is 2.'], $wrong(['multibasemax' => '1']));
+        self::assertSame([], $wrong(['multibasemin' => '3']));
+        self::assertNull($why('multibasemin', '5'), 'a pair is checked against the other settings, not alone');
+        // Several at once, in the settings' order, and the pair not where one of its two is no number.
+        self::assertSame(['turns', 'multibasemin', 'pvpday'], array_keys($wrong(['pvpday' => 'x', 'multibasemin' => 'many', 'turns' => '99'])));
         // A pair nobody changed is not checked: a save of another setting goes on.
         $stored = resurrection_game_settings_shown($schema, ['multislummin' => '9', 'multislummax' => '1']);
-        self::assertNull(resurrection_game_settings_reversed($schema, $stored, ['turns' => '11']));
-        self::assertSame('Not saved: "Fewer foes when slumming: at least" (9) must not be above "Fewer foes when slumming: at most" (2). Nothing was changed.',
-            resurrection_game_settings_reversed($schema, $stored, ['multislummax' => '2']));
-        // Any other value the declaration refuses is a malformed save, as before.
-        foreach (['csp_mode' => 'bogus', 'turns' => 'many'] as $key => $value) {
-            try {
-                $refusal([$key => $value]);
-                self::fail('Accepted ' . $key);
-            } catch (\InvalidArgumentException $error) {
-                self::assertNotSame(SettingDescriptor::OUT_OF_BOUNDS, $error->getCode());
-            }
+        self::assertSame([], resurrection_game_settings_wrong($schema, $stored, ['turns' => '11']));
+        self::assertSame(['multislummin', 'multislummax'], array_keys(resurrection_game_settings_wrong($schema, $stored, ['multislummax' => '2'])));
+        // A day that starts later than it lasts, whichever of the two changed.
+        $late = resurrection_game_settings_shown($schema, ['daysperday' => '4', 'gameoffsetseconds' => '21600']);
+        self::assertSame(['gameoffsetseconds' => "A game day lasts 4 hours then, and this can't be longer."], resurrection_game_settings_wrong($schema, $late, ['daysperday' => '6']));
+        self::assertSame([], resurrection_game_settings_wrong($schema, $late, ['daysperday' => '3']));
+    }
+
+    /** Maintenance task 78: a length of time as "Start each day later by" says it. */
+    public function testLaterInWords(): void
+    {
+        foreach ([0 => 'No later', 300 => '5 minutes', 3600 => '1 hour', 3660 => '1 hour 1 minute', 5400 => '1 hour 30 minutes', 450 => '7 minutes 30 seconds', 1 => '1 second', 86400 => '24 hours', 90000 => '25 hours', -60 => '-1 minute'] as $seconds => $words) {
+            self::assertSame($words, resurrection_game_settings_later($seconds));
         }
+        // The steps the layout declares, up to a whole game day.
+        foreach ([1, 2, 3, 4, 5, 6] as $days) {
+            $GLOBALS['settings'] = ['daysperday' => (string)$days, 'serverlanguages' => 'en,English'];
+            $layout = resurrection_core_layout();
+            self::assertSame('Start each day later by,range,0,' . intdiv(86400, $days) . ',' . RESURRECTION_GAME_SETTINGS_LATER_STEP, $layout['gameoffsetseconds']);
+            self::assertSame(range(0, intdiv(86400, $days), 300), array_keys(resurrection_game_settings_schema($layout)['gameoffsetseconds']['choices']));
+        }
+    }
+
+    /** Maintenance task 78: every setting in one group, each group by the name the layout gives it, and the checklist's settings in theirs. */
+    public function testEverySettingIsInOneGroup(): void
+    {
+        $GLOBALS['settings'] = ['daysperday' => '4', 'serverlanguages' => 'en,English', 'enabletranslation' => '0'];
+        $layout = resurrection_core_layout();
+        self::assertSame(array_keys(resurrection_game_settings_groups()), array_keys(resurrection_game_settings_items($layout)));
+        $all = array_merge(...array_map(static fn (string $group): array => resurrection_game_settings_keys($layout, $group), array_keys(resurrection_game_settings_groups())));
+        self::assertCount(127, $all);
+        self::assertSame($all, array_unique($all));
+        self::assertEqualsCanonicalizing([...array_keys(resurrection_game_settings_schema($layout)), ...array_keys(resurrection_editor_locked($layout))], $all);
+        foreach (resurrection_settings_pairs('core') as [$low, $high]) {
+            $groups = array_filter(array_keys(resurrection_game_settings_groups()), static fn (string $group): bool => array_intersect([$low, $high], resurrection_game_settings_keys($layout, $group)) !== []);
+            self::assertCount(1, $groups, 'a pair is on one page');
+        }
+        preg_match_all("/resurrection_game_settings_address\('([a-z]+)', '([A-Za-z_]+)'\)/", implode('', array_map('file_get_contents', ['lib/game_settings.php', 'lib/update_check.php', 'lib/account_mail_admin.php', 'lib/staff_home.php', 'badword.php'])), $links, PREG_SET_ORDER);
+        self::assertGreaterThan(8, count($links));
+        foreach ($links as [, $group, $key]) self::assertContains($key, resurrection_game_settings_keys($layout, $group), $key);
     }
 
     public function testTheVillageAndInnNamesHoldNoMoreThanAStoredLocation(): void
@@ -266,7 +306,7 @@ final class GameSettingsDefaultsTest extends TestCase
         self::assertSame(['Too long', 'The stored name is longer than the 25 characters a stored location holds. It is kept until you save another.'],
             resurrection_game_settings_problem($schema['villagename'], str_repeat('a', 26)));
         self::assertNull(resurrection_game_settings_problem($schema['villagename'], str_repeat('a', 25)));
-        self::assertStringContainsString(' maxlength="25">', resurrection_game_settings_control('villagename', $schema['villagename'], 'Degolburg', 'rz-help-villagename', 'Degolburg'));
+        self::assertStringContainsString(' maxlength="25">', resurrection_game_settings_control('villagename', $schema['villagename'], 'Degolburg'));
     }
 
     public function testAFreshInstallIsShownExactlyAsItIsStored(): void

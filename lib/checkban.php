@@ -3,6 +3,17 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 // translator ready
 // addnews ready
 // mail ready
+
+/**
+ * Whom no ban stops, by this rule alone (maintenance task 77: the ban pages ask it too): an account its own setting lets in, and one
+ * with a staff flag that gives the Grotto. 'override' or 'staff'; '' for an account that a ban stops. $row has banoverride and
+ * superuser.
+ */
+function resurrection_ban_exempt(array $row): string {
+	if ((int)$row['superuser'] & ~SU_DOESNT_GIVE_GROTTO) return 'staff';
+	return $row['banoverride'] ? 'override' : '';
+}
+
 function checkban($login=false){
 	global $session;
 	if (isset($session['banoverride']) && $session['banoverride'])
@@ -15,7 +26,7 @@ function checkban($login=false){
 		$result = db_query($sql, true, [$login]);
         if (db_num_rows($result) === 0) { return false; }
 		$row = db_fetch_assoc($result);
-		if ($row['banoverride'] || ($row['superuser'] &~ SU_DOESNT_GIVE_GROTTO)){
+		if (resurrection_ban_exempt($row) !== ''){
 			$session['banoverride']=true;
 			return false;
 		}

@@ -666,6 +666,47 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT73-20261228.md](history/maintenance/MAINT73-20261228.md): maintenance task 73, Preferences: each preference with its name,
   its part and what reads it, each answer of each part, where a typed password was looked for, the one count of letters, every line
   that moved or changed, the numbers of the first screen, and the tests (2026-12-28).
+- [MAINT74-20261228.md](history/maintenance/MAINT74-20261228.md): maintenance task 74, Staff Home and the records: the parts of a staff
+  page, each link and button the five pages had with what does its work now, each need of the checklist, each address, the pages'
+  heights before and after, what a player's page loads, and the tests (2026-12-28).
+- [MAINT75-20261228.md](history/maintenance/MAINT75-20261228.md): maintenance task 75, accounts: what the parts gained, where each link and
+  button of these pages is now, each field's line, what a save answers in each case, each address that answers differently, the pages'
+  heights before and after, and the tests (2026-12-28).
+- [MAINT76-20261228.md](history/maintenance/MAINT76-20261228.md): maintenance task 76, moderation: what the parts gained, where each link and
+  button of these pages is now, the places each flag is offered, what each press answers in each case, each address that answers
+  differently, the pages' heights before and after, what a player's page loads, and the tests (2026-12-28).
+- [MAINT77-20261228.md](history/maintenance/MAINT77-20261228.md): maintenance task 77, petitions, bans and contributor points: what the
+  parts gained, where each link and button of these pages is now, what each press answers in each case, how an answer goes through the
+  mail's own code, upgrade step 0016, each address that is new or answers differently, the pages' heights before and after, and the
+  tests (2026-12-28).
+- [MAINT78-20261228.md](history/maintenance/MAINT78-20261228.md): maintenance task 78, settings: what the parts gained, where each link
+  and button of the page is now, what each press answers in each case, what a session keeps and what each token is bound to, how the 127
+  settings are known to be the same, each address that is new or answers differently, the pages' heights and bytes before and after, and the
+  tests (2026-12-28).
+- [MAINT78B-20261228.md](history/maintenance/MAINT78B-20261228.md): maintenance task 78b, modules, web maintenance and account mail: what
+  the parts gained, where each link and button of the old pages is now, what each press answers in each case, how each module's
+  operations and settings are known to do what they did, where the maintenance address is at every moment, each address that is new or
+  answers differently, the pages' heights and bytes before and after, and the tests (2026-12-28).
+- [MAINT79-20261229.md](history/maintenance/MAINT79-20261229.md): maintenance task 79, installing, upgrading and the game that is down:
+  what the parts are, each screen of the setup page with its cases, each page of a game that is down before and after, a character that
+  can't be opened, an error nobody caught, how the setup page's rules are known to hold, the pages' heights and bytes before and after,
+  and the tests (2026-12-29).
+- [MAINT80-20261229.md](history/maintenance/MAINT80-20261229.md): maintenance task 80, the editors for creatures, masters, weapons and
+  armor: what the parts gained and how the next editors use them, where each link and button of the old pages is now, what each press
+  answers in each case, how a save is known to write only what it should and what players meet to be the same, each address that is new or
+  answers differently, the pages' heights and bytes before and after, and the tests (2026-12-29).
+- [MAINT81-20261229.md](history/maintenance/MAINT81-20261229.md): maintenance task 81, the editors for mounts, companions and drinks: what
+  the shared editor gained and how the next editors use it, who reaches a drink's settings for modules, where each link and button of the old
+  pages is now, what each press answers in each case, how a save is known to write only what it should and that no gem or gold piece moves
+  otherwise, the two bars before and after, what of the old notes is true, the pages' heights and bytes, and the tests (2026-12-29).
+- [MAINT82-20261229.md](history/maintenance/MAINT82-20261229.md): maintenance task 82, titles, taunts and rude words: what the pages use of the
+  shared editor and what it gained, where each link and button of the old pages is now, what each press answers in each case, how a save is known
+  to write only what it should, the word filter's two rules with the lines that were compared, what a stored word it can't read does on each page,
+  what a new player is called without a title, the pages' heights and bytes, and the tests (2026-12-29).
+- [MAINT82B-20261230.md](history/maintenance/MAINT82B-20261230.md): maintenance task 82b, bounties, messages, polls and translating: what the pages
+  use of the shared editor and what it gained, where each link and button of the old pages is now, what each press answers in each case, how a page
+  opened over a fight is known to give it back, where a translation is stored from each of the two pages and where it was seen, the marks a
+  translation may have, each address that is new or answers differently, the pages' heights and bytes, and the tests (2026-12-30).
 - [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
   before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
   differently, the hops of signing in and out, and the tests (2026-12-28).

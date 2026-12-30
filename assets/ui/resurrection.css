@@ -136,7 +136,7 @@ pre { max-width: 100%; overflow-x: auto; }
 .rz-header-staff, .rz-header-ad { flex: 1 1 100%; }
 .rz-petitioncount { color: var(--muted); font-size: var(--size-small); text-align: right; }
 /*
-  Staff petition counts (Phase 5 task 11): the editor links, then one compact badge a status. Unhandled (unread) is an
+  Staff petition counts (Phase 5 task 11): the editor links, then one compact badge a status. New is an
   --accent badge; the others are outlined in --input-border with a --text count.
 */
 .rz-petitioncount { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; }
@@ -461,8 +461,6 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-admin-table > thead th { text-align: left; white-space: nowrap; }
 .rz-admin-table > tbody > tr > td { overflow-wrap: break-word; }
 .rz-admin-table td.rz-cell-wrap { min-width: 9ch; }
-/* A browser ID (32 characters with no break) may break anywhere, so a list of them still fits a desktop. */
-.rz-admin-table td.rz-cell-id { min-width: 12ch; overflow-wrap: anywhere; }
 .rz-admin-table > tbody > tr.rz-admin-group > th {
   text-align: left; background: var(--raised); color: var(--text); font-weight: var(--weight-ui-bold);
   border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
@@ -476,71 +474,12 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 }
 .rz-admin-table .rz-actions > a:hover, .rz-admin-table .rz-actions > form > button:hover { border-color: var(--accent); }
 .rz-admin-table .rz-actions > form { display: inline-flex; margin: 0; }
-/* A petition's status: a choice of statuses with Set status, then Close (on the list and on a petition's page). */
-.rz-actions > form.rz-petition-status { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.rz-admin-table .rz-actions > form > select { min-height: 32px; width: auto; margin: 0; padding: 2px 8px; font-size: var(--size-small); }
-.rz-petition-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 16px; }
-.rz-petition-actions > form { display: inline-flex; margin: 0; }
 .rz-petition-badge-name { font-weight: var(--weight-ui-medium); }
-.rz-petition-visitor { color: var(--damage); }
-.rz-admin-table ul.rz-affects { margin: 0; padding: 0; list-style: none; }
 .rz-admin-summary { color: var(--muted); margin: 8px 0; }
 .rz-admin-back { margin: 0 0 12px; }
 .rz-pager .rz-pager-current { border-color: var(--accent); color: var(--accent); }
 .rz-pager .rz-pager-gap { align-self: center; color: var(--muted); }
-/* A list's search: its label beside the box (above it on a phone), never over it. */
-.rz-admin-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
-.rz-admin-search-row { display: inline-flex; gap: 8px; align-items: center; flex: 1 1 320px; max-width: 520px; }
-.rz-admin-search-row input { flex: 1 1 auto; min-width: 0; }
-.rz-admin-search-row .button, .rz-admin-search-row button { margin: 0; }
-/*
-  Maintenance task 17: a staff question page (Modules' Deactivate and Uninstall, Referring sites' Rebuild Sites) in the
-  --accent box of the settings confirmation, its button and Cancel side by side; Modules' mass buttons under the table;
-  the game log's dates beside its find; Stats' bars; the translator's T links switch and the empty Untranslated texts.
-*/
-.rz-module-confirm { max-width: 46rem; margin: 0 0 16px; padding: 4px 16px 12px; background: var(--header); border: 1px solid var(--accent); border-radius: var(--radius-control); overflow-wrap: anywhere; }
-.rz-content .rz-module-confirm h2 { margin: 8px 0; }
-.rz-module-confirm p { margin: 8px 0; }
-.rz-module-losses { margin: 4px 0 8px; padding-left: 20px; }
-.rz-module-losses li { margin: 4px 0; }
-.rz-module-mass-names { margin: 4px 0 8px; padding-left: 20px; }
-.rz-module-mass-names li { margin: 4px 0; }
-.rz-content .rz-module-mass-item h3 { margin: 12px 0 4px; font-size: 1rem; }
-.rz-module-confirm-form, .rz-module-mass { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 16px 0 4px; }
-.rz-content .rz-module-confirm-form .button, .rz-content .rz-module-mass .button { margin: 0; }
-.rz-module-confirm-form a.button { display: inline-flex; align-items: center; }
-.rz-gamelog-dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-/* Maintenance task 17: the game log's date fields, drawn as the other fields (the rule above), in the dark scheme so the
-   browser draws their calendar button for a dark field. */
-input[type="date"] {
-  max-width: 100%;
-  min-height: var(--touch-target);
-  padding: 8px 12px;
-  background: var(--panel);
-  color: var(--text);
-  border: 1px solid var(--input-border);
-  border-radius: var(--radius-control);
-  font-family: var(--font-ui);
-  font-size: var(--size-ui);
-  vertical-align: middle;
-  color-scheme: dark;
-}
-.rz-gamelog-time { white-space: nowrap; }
-img.rz-stats-bar { display: inline-block; vertical-align: middle; height: 8px; max-width: 60%; background: var(--accent); border-radius: 2px; }
-.rz-admin-table tr.rz-week-odd > td:first-child { box-shadow: inset 3px 0 0 var(--border); }
-.rz-translator-switch, .rz-untranslated-empty { max-width: 46rem; margin: 0 0 16px; padding: 4px 16px; background: var(--ground); border: 1px solid var(--border); border-radius: var(--radius-panel); }
-.rz-translator-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; }
-.rz-translator-state { flex: 1 1 20rem; margin: 0; }
-.rz-content .rz-translator-switch .button { margin: 0; }
-.rz-staffhome-translator { margin: 0 0 var(--space-gutter); padding: 16px; background: var(--ground); border: 1px solid var(--border); border-radius: var(--radius-panel); }
-.rz-staffhome-opens { margin: 4px 0 12px; padding-left: 20px; }
-.rz-staffhome-opens li { margin: 4px 0; }
-.rz-staffhome-opens a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
-.rz-staffhome-translator .rz-translator-switch { margin: 0; padding: 0; background: none; border: 0; }
-.rz-untranslated-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 12px; }
-.rz-untranslated-meta dd { margin: 0; overflow-wrap: anywhere; }
-.rz-untranslated-pair textarea { width: 100%; max-width: 40rem; box-sizing: border-box; }
-/* A list's filter (the bans' spans): a row of links, the chosen one marked in words for screen readers by aria-current. */
+/* What only the staff's pages made of parts use is in staff.css (maintenance task 74). A list's filter: a row of links, the chosen one marked in words for screen readers by aria-current. */
 .rz-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; }
 .rz-filter-label { color: var(--muted); margin-right: 4px; }
 .rz-filter-chip {
@@ -550,55 +489,17 @@ img.rz-stats-bar { display: inline-block; vertical-align: middle; height: 8px; m
 .rz-filter-chip[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--ground); font-weight: var(--weight-ui-bold); }
 /*
   Maintenance task 16 (the World editors): the Actions column keeps two short buttons side by side on a desktop; a row
-  that cannot be deleted yet says why in a muted note, and a stored place the game lacks shows as a note under the name.
+  that has no button for something says why in a muted note, and so does what there is to know under a name.
 */
 .rz-admin-table td.rz-row-actions { min-width: 16ch; }
 .rz-admin-table .rz-actions > .rz-action-note, .rz-cell-note { color: var(--muted); font-size: var(--size-small); }
 .rz-cell-note { display: block; margin-top: 2px; }
-/* The substitution codes of the Masters and Taunts forms: each code beside what it gives. */
+/* The substitution codes of Masters and Taunts: each code beside what it gives. */
 .rz-codes { margin: 0 0 16px; }
 .rz-codes > dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 8px 0 0; }
 .rz-codes > dl > dt, .rz-codes > dl > dd { margin: 0; }
 .rz-codes > dl > dd { color: var(--muted); }
-/* A long editor form's groups (mounts, companions), and a form's notes. */
-.rz-form-group { margin: 20px 0 8px; }
-.rz-form-note { color: var(--muted); font-size: var(--size-small); margin: 4px 0 12px; }
-/* Nasty words: each list behind a disclosure that names its count (44px tall), open with a find. */
-.rz-badword-setting { margin: 0 0 12px; }
-.rz-badword-heading { margin: 20px 0 4px; }
-.rz-word-list { margin: 0 0 16px; border: 1px solid var(--border); border-radius: var(--radius-control); }
-.rz-word-list > summary { cursor: pointer; padding: 12px; line-height: 20px; }
-.rz-word-list-body { padding: 0 12px 12px; overflow-wrap: anywhere; }
-/* The user editor's three buttons, each with its line. */
-.rz-user-special-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
-.rz-user-special-list li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
-.rz-user-special-what { color: var(--muted); font-size: var(--size-small); flex: 1 1 240px; }
-/* The flag editor's group headings (a 0 entry in a showform() bitfield). */
-.rz-bitfield-group { display: block; margin: 14px 0 4px; color: var(--accent); font-weight: var(--weight-ui-bold); }
-.rz-bitfield-group:first-of-type { margin-top: 4px; }
-/*
-  Maintenance task 21, the account editor: a label's line of help under it; a yes/no field's two choices, each a
-  44 px tap target, wrapping on a phone; a stored value, as text that wraps anywhere, so a long link or value never
-  makes the page wider than the screen.
-*/
-.rz-form-help { display: block; max-width: 60ch; margin: 2px 0 0; color: var(--muted); font-size: var(--size-small); font-weight: normal; }
-.rz-yesno { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; }
-.rz-yesno > label { display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch-target); }
-.rz-stored-value { margin: 0; overflow-wrap: anywhere; }
-ul.rz-stored-value { padding-left: 20px; }
-/* A labelled value list (a petition's fields). */
-.rz-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 8px 0 16px; }
-.rz-fields dt { color: var(--muted); font-weight: var(--weight-ui-bold); }
-.rz-fields dd { margin: 0; overflow-wrap: anywhere; }
 .rz-empty { color: var(--muted); }
-/* Bios (bios.php): each bio a line with its Block or Unblock button. */
-.rz-bios { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
-.rz-bios > li { overflow-wrap: anywhere; }
-.rz-bios form.rz-inline { margin-right: 8px; }
-/* A refused staff form (the ban form's blank reason): the line says so in words; the field is marked with a --damage border. */
-.rz-form-refused { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--damage); border-radius: var(--radius-control); color: var(--text); }
-.rz-content input.rz-input-refused { border-color: var(--damage); }
-span.rz-set-refused { display: inline-block; }
 
 /*
   Inputs (Phase 5 task 9): 44px tall (a textarea taller), a --panel fill, never --raised, an --input-border outline
@@ -1454,13 +1355,6 @@ a.hotmotd { color: var(--accent); }
 .rz-comment-since::before, .rz-comment-since::after { content: ""; flex: 1 1 0; height: 1px; background: var(--accent); opacity: .5; }
 .rz-comment form.rz-inline { flex: 0 0 auto; margin: 0; }
 .rz-comment form.rz-inline .button { margin: 0; }
-/* A moderated comment's checkbox and Ban link (maintenance task 15: no brackets around them). */
-.rz-comment-mod { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; vertical-align: middle; }
-.rz-comment-mod > a.rz-comment-ban {
-  display: inline-flex; align-items: center; padding: 0 8px; min-height: 28px; border: 1px solid var(--input-border);
-  border-radius: var(--radius-control); color: var(--text); text-decoration: none; font-family: var(--font-ui); font-size: var(--size-small);
-}
-.rz-comment-mod > a.rz-comment-ban:hover { border-color: var(--accent); }
 .rz-pager { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .rz-pager .button { margin: 0; }
 .rz-pager .rz-pager-off, .rz-pager .rz-pager-off:hover { color: var(--muted); border-color: var(--border); cursor: default; }
@@ -1766,13 +1660,9 @@ a.hotmotd { color: var(--accent); }
 /* A locked setting (Phase 6 task 7): its disabled control dimmed, and the line saying why under it. */
 .rz-setting-locked select:disabled { opacity: 0.6; cursor: not-allowed; }
 .rz-setting-locked-note { display: block; max-width: 60ch; margin-top: 4px; color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); }
-/*
-  A bounded setting (Phase 6 task 8): its number field as wide as a text field, the line with its range under it, and
-  the line saying why a value outside the range was refused above the form.
-*/
+/* A bounded setting (Phase 6 task 8): its number field as wide as a text field, and the line with its range under it. */
 .rz-form-section > p.rz-setting-bounded > label > input { width: min(100%, 480px); }
 .rz-setting-bounds { display: block; max-width: 60ch; margin-top: 4px; color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); }
-.rz-content .rz-setting-refused { padding: 8px 12px; border: 1px solid var(--accent); border-radius: var(--radius-control); font-family: var(--font-ui); font-weight: var(--weight-ui-medium); }
 /* The verify prompt (Phase 6 task 13c, S11): one line above a page's content, with its Dismiss button beside it. */
 .rz-verify-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; margin: 0 0 16px; border: 1px solid var(--accent); border-radius: var(--radius-control); font-family: var(--font-ui); }
 .rz-verify-prompt p { flex: 1 1 24ch; margin: 0; }
@@ -1986,164 +1876,15 @@ a.hotmotd { color: var(--accent); }
 .rz-answering > .rz-mail-body { margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--border); font-size: var(--size-ui); }
 
 /*
-  Game Settings' web maintenance (Phase 6 task 5a): the address shown once in an --accent outlined box, its field the
-  full width with the copy button beside it (wrapping under it on a phone), and the status as label and value rows.
-*/
-.rz-webcron [hidden] { display: none; }
-.rz-webcron-once { margin: 16px 0; padding: 12px 16px; border: 1px solid var(--accent); border-radius: var(--radius-control); }
-.rz-webcron-once label { display: block; margin-top: 8px; color: var(--muted); font-family: var(--font-ui); font-weight: var(--weight-ui-medium); }
-.rz-webcron-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
-.rz-webcron-copy .button { margin: 0; }
-.rz-content .rz-webcron-value { flex: 1 1 240px; width: auto; min-width: 0; font-family: monospace; }
-.rz-webcron-status { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 16px 0; }
-.rz-webcron-status dt { color: var(--muted); font-family: var(--font-ui); font-weight: var(--weight-ui-medium); }
-.rz-webcron-status dd { margin: 0; overflow-wrap: anywhere; }
-.rz-webcron-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.rz-webcron-actions form.rz-inline, .rz-webcron-actions .button { margin: 0; }
-@media (max-width: 480px) { .rz-webcron-status { grid-template-columns: minmax(0, 1fr); } .rz-webcron-status dd { margin-bottom: 8px; } }
-
-/*
-  The update notice (maintenance task 7, lib/update_check.php): an --accent outlined box at the top of the Grotto and of
-  Game Settings, as the verify prompt; Game Settings' Updates status as label and value rows, as web maintenance's.
+  The update notice (maintenance task 7, lib/update_check.php): an --accent outlined box at the top of Staff Home and under
+  "Updates" on Settings, as the verify prompt.
 */
 .rz-update-notice { margin: 0 0 16px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: var(--radius-control); font-family: var(--font-ui); overflow-wrap: anywhere; }
 .rz-update-notice p { margin: 0; }
 .rz-update-notice p + p { margin-top: 4px; }
-.rz-update-status { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 16px 0; }
-.rz-update-status dt { color: var(--muted); font-family: var(--font-ui); font-weight: var(--weight-ui-medium); }
-.rz-update-status dd { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 480px) { .rz-update-status { grid-template-columns: minmax(0, 1fr); } .rz-update-status dd { margin-bottom: 8px; } }
 
-/*
-  Game Settings (Maintenance task 11, lib/game_settings.php): the links to the other settings pages, the setup checklist
-  beside the update check's status, the find box and the group list, then the ten groups. Each group is a details
-  element: its heading and what it is for, its notes, and each setting's label, help and key beside its control. A
-  state is a word (Passing, Needs attention, Asks first, Locked, Unsaved), never a color alone. The save bar stays at
-  the bottom of the screen while the form is in view. On a phone each row stacks and the group list is two short
-  columns; nothing is wider than the screen.
-*/
-.rz-settings { font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
-.rz-settings [hidden] { display: none !important; }
-.rz-settings-lead { margin: 0 0 12px; color: var(--muted); }
-.rz-settings-notice { padding: 8px 12px; border: 1px solid var(--health); border-radius: var(--radius-control); }
-.rz-settings-pages ul { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 20px; margin: 0 0 12px; padding: 0; list-style: none; }
-.rz-settings-pages a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
-.rz-settings-top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; margin: 0 0 16px; }
-.rz-settings-setup, .rz-settings-top .rz-update { min-width: 0; padding: 0 16px 8px; background: var(--header); border: 1px solid var(--border); border-radius: var(--radius-panel); }
-.rz-content .rz-settings-setup h2, .rz-content .rz-settings-top .rz-update h2 { margin: 12px 0 4px; }
-.rz-settings-top .rz-update-notice { margin: 8px 0; }
-.rz-settings-top .rz-update-status { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 8px 0; }
-.rz-settings-top .rz-update-status dd { margin: 0 0 8px; }
-.rz-settings-checks { margin: 0; padding: 0; list-style: none; }
-.rz-settings-check { display: flex; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
-.rz-settings-check:first-child { border-top: 0; }
-.rz-settings-check-word { flex: none; width: 8.5em; padding-top: 2px; font-size: var(--size-label); font-weight: var(--weight-ui-bold); letter-spacing: var(--tracking-label); text-transform: uppercase; }
-.rz-settings-check-ok .rz-settings-check-word { color: var(--health); }
-.rz-settings-check-attention .rz-settings-check-word { color: var(--damage); }
-.rz-settings-find { margin: 0 0 8px; }
-.rz-settings-find label { display: block; margin: 0 0 4px; font-weight: var(--weight-ui-medium); }
-.rz-content .rz-settings-find input { width: min(100%, 480px); }
-.rz-settings-find-help { margin: 4px 0 0; color: var(--muted); font-size: var(--size-small); }
-.rz-settings-nomatch { margin: 8px 0 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); }
-.rz-settings-toc ol { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 16px; padding: 0; list-style: none; }
-.rz-settings-toc a { display: inline-flex; align-items: center; min-height: var(--touch-target); padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-control); }
-.rz-settings-group { margin: 0 0 12px; background: var(--header); border: 1px solid var(--border); border-radius: var(--radius-panel); }
-.rz-settings-group > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-height: var(--touch-target); padding: 12px 16px; cursor: pointer; list-style: none; }
-.rz-settings-group > summary::-webkit-details-marker { display: none; }
-.rz-settings-group > summary::before { content: "\25B8"; color: var(--accent); }
-.rz-settings-group[open] > summary::before { content: "\25BE"; }
-.rz-content .rz-settings-group-title { margin: 0; }
-.rz-settings-group-summary { flex: 1 1 20em; color: var(--muted); font-size: var(--size-small); }
-.rz-settings-group-body { padding: 0 16px 12px; }
-.rz-content .rz-settings-subtitle { margin: 20px 0 0; color: var(--accent); font-family: var(--font-ui); font-size: var(--size-label); letter-spacing: var(--tracking-label); text-transform: uppercase; }
-.rz-settings-note { max-width: 72ch; margin: 12px 0; padding: 8px 12px; background: var(--panel); border-left: 3px solid var(--magic); border-radius: 0 var(--radius-control) var(--radius-control) 0; }
-.rz-set { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 8px 24px; padding: 12px 0; border-top: 1px solid var(--border); }
-.rz-settings-group-body > .rz-set:first-child, .rz-settings-sub > .rz-settings-subtitle + .rz-set { border-top: 0; }
-.rz-set-text { min-width: 0; overflow-wrap: anywhere; }
-.rz-content .rz-set-label { font-weight: var(--weight-ui-bold); }
-.rz-set-help { max-width: 72ch; margin: 4px 0 0; color: var(--muted); font-size: 15px; }
-.rz-set-key { margin: 4px 0 0; color: var(--muted); font-size: var(--size-small); }
-.rz-set-key code { font-family: ui-monospace, monospace; font-size: var(--size-small); }
-.rz-set-asks, .rz-set-attention, .rz-set-unsaved { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px solid var(--accent); border-radius: var(--radius-badge); color: var(--accent); font-size: var(--size-small); white-space: nowrap; vertical-align: 1px; }
-.rz-set-attention { border-color: var(--damage); color: var(--damage); }
-/* Maintenance task 14: a refused save's setting: its refusal's line under the help. */
-.rz-set-refused { margin: 4px 0 0; font-size: var(--size-small); color: var(--damage); }
-.rz-set-unsaved { border-color: var(--magic); color: var(--magic); }
-.rz-set-changed { box-shadow: inset 3px 0 0 var(--magic); padding-left: 12px; }
-/* A setting a refused save marked Not saved (maintenance task 17) has the Unsaved row's layout: the bar and the indent. */
-.rz-set-marked { box-shadow: inset 3px 0 0 var(--damage); padding-left: 12px; }
-.rz-set-marked.rz-set-changed { box-shadow: inset 3px 0 0 var(--magic); }
-.rz-set-control { min-width: 0; }
-.rz-content .rz-set-control input, .rz-content .rz-set-control select, .rz-content .rz-set-control textarea { width: 100%; }
-.rz-set-control select:disabled { opacity: 0.6; cursor: not-allowed; }
-.rz-set-state { display: block; margin-top: 4px; color: var(--muted); font-size: var(--size-label); font-weight: var(--weight-ui-bold); letter-spacing: var(--tracking-label); text-transform: uppercase; }
-.rz-set-value { display: block; padding: 10px 0; overflow-wrap: anywhere; }
-.rz-settings-group-save { margin: 12px 0 0; }
-.rz-settings-group-save .button, .rz-settings-save .button { margin: 0; }
-.rz-settings-save { margin: 16px 0 0; }
-.rz-savebar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin: 16px 0 0; padding: 10px 16px; background: var(--header); border: 1px solid var(--border); border-radius: var(--radius-control); }
-.rz-savebar-count { flex: 1 1 12em; margin: 0; }
-.rz-content .rz-savebar .button { margin: 0; }
-.rz-savebar button:disabled { opacity: 0.6; cursor: default; }
-/* The confirmation (Maintenance task 11): each change old to new in an --accent box, with what it will do. */
-.rz-confirm-list { margin: 0; padding: 0; list-style: none; }
-.rz-confirm-item { margin: 0 0 12px; padding: 4px 16px 8px; background: var(--header); border: 1px solid var(--accent); border-radius: var(--radius-control); overflow-wrap: anywhere; }
-.rz-content .rz-confirm-item h3 { margin: 8px 0 4px; }
-.rz-confirm-item h3 code { font-family: ui-monospace, monospace; font-size: var(--size-small); font-weight: var(--weight-ui); color: var(--muted); }
-.rz-confirm-item p { margin: 4px 0; }
-.rz-confirm-change { font-size: var(--size-heading); }
-.rz-confirm-total { padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); }
-.rz-confirm-others li { margin: 4px 0; overflow-wrap: anywhere; }
-.rz-confirm-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 16px 0 8px; }
-.rz-content .rz-confirm-actions .button { margin: 0; }
-.rz-settings-confirm-note { color: var(--muted); font-size: var(--size-small); }
-/* Game Settings below 900px and on a phone: in the 900px and the phone blocks below. */
-
-/*
-  The web setup page, setup.php (Phase 6 task 5b). Notices are outlined boxes: a refusal in --foe, a warning in
-  --accent, a note in --border. The checks are label and value rows with a one-word state; the token file sits in a
-  monospace box with the copy button beside it (under it on a phone); fields stack, each label above its input at the
-  full width of the column. The busy note shows while a long step runs (behaviors.js), and the pressed button dims.
-*/
-.rz-setup-notice { margin: 16px 0; padding: 12px 16px; border: 1px solid var(--border); border-left-width: 4px; border-radius: var(--radius-control); background: var(--panel); }
-.rz-setup-notice p { margin: 0; }
-.rz-setup-refusal { border-color: var(--foe); }
-.rz-setup-warning { border-color: var(--accent); }
-.rz-setup-lead { font-size: var(--size-heading); }
-.rz-setup-checks { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 16px 0; font-family: var(--font-ui); }
-.rz-setup-checks dt { color: var(--muted); font-weight: var(--weight-ui-medium); }
-.rz-setup-checks dd { margin: 0; overflow-wrap: anywhere; }
-.rz-setup-check-word { display: inline-block; min-width: 4.5em; margin-right: 8px; font-size: var(--size-label); font-weight: var(--weight-ui-bold); letter-spacing: var(--tracking-label); text-transform: uppercase; }
-.rz-setup-check-ok .rz-setup-check-word { color: var(--health); }
-.rz-setup-check-info .rz-setup-check-word { color: var(--magic); }
-.rz-setup-check-warning .rz-setup-check-word { color: var(--accent); }
-.rz-setup-check-fail .rz-setup-check-word { color: var(--damage); }
-.rz-setup-steps { padding-left: 1.4em; }
-.rz-setup-path { overflow-wrap: anywhere; }
-.rz-setup-copy { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 8px 0 12px; }
-.rz-setup-copy [hidden] { display: none; }
-.rz-setup-copy .button { margin: 0; }
-.rz-content .rz-setup-file { flex: 1 1 320px; width: auto; min-width: 0; min-height: 0; font-family: monospace; font-size: var(--size-small); resize: none; white-space: pre; overflow-x: auto; }
-.rz-setup-help { margin: 4px 0 8px; color: var(--muted); font-family: var(--font-ui); font-size: var(--size-small); }
-.rz-setup-form { margin: 16px 0; }
-.rz-setup-field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; max-width: 560px; }
-.rz-setup-field label { font-weight: var(--weight-ui-medium); }
-.rz-content .rz-setup-field input:not([type="checkbox"]) { width: 100%; }
-.rz-setup-field .rz-setup-help { margin: 0; }
-.rz-setup-box { flex-direction: row; align-items: center; gap: 8px; min-height: var(--touch-target); }
-.rz-setup-choice { margin: 0 0 12px; padding: 8px 16px 12px; border: 1px solid var(--border); border-radius: var(--radius-control); }
-.rz-setup-choice legend { padding: 0 4px; color: var(--muted); font-family: var(--font-ui); }
-.rz-setup-choice div { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; }
-.rz-setup-choice input { flex: none; margin-top: 2px; }
-.rz-setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 16px 0; }
-.rz-setup-actions .button { margin: 0; }
-.rz-setup-actions button:disabled { opacity: 0.6; cursor: progress; }
-.rz-setup-busy { margin: 0; color: var(--accent); font-family: var(--font-ui); }
-.rz-setup-busy[hidden] { display: none; }
-.rz-setup-report { max-height: 320px; padding: 12px 16px; overflow: auto; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-control); font-size: var(--size-small); white-space: pre-wrap; overflow-wrap: anywhere; }
-.rz-setup-done { padding-left: 1.4em; }
+/* The note that stands where a page showed a secret once, in the copy the game keeps (Phase 6 task 5b, lib/pageparts.php). */
 .rz-secret-note { color: var(--muted); font-style: italic; }
-@media (max-width: 480px) { .rz-setup-checks { grid-template-columns: minmax(0, 1fr); gap: 2px; } .rz-setup-checks dd { margin-bottom: 8px; } }
 
 /*
   The phone layout's pieces (Phase 5 task 8), hidden until the phone breakpoint: the compact character header, the More
@@ -2156,7 +1897,7 @@ a.hotmotd { color: var(--accent); }
   the body class rz-staff. The header has the Staff mark and the Mail control, and no character panel. The side
   navigation is a details element: on a desktop its contents always show and its summary is hidden; below
   --breakpoint-stack (900px) it is a Menu at the top that opens with no script. The page's own links ("This page") are a
-  panel above the content.
+  panel above the content. The headings of its groups are in staff.css (maintenance task 74).
 */
 .rz-staffmark {
   display: inline-flex;
@@ -2210,16 +1951,6 @@ a.hotmotd { color: var(--accent); }
   border-radius: var(--radius-panel);
 }
 .rz-staffmenu[open] > .rz-staffnav { margin-top: 8px; }
-.rz-staffnav-head {
-  margin: 16px 12px 6px;
-  font-family: var(--font-display);
-  font-weight: var(--weight-display-bold);
-  font-size: var(--size-label);
-  letter-spacing: var(--tracking-nav-heading);
-  text-transform: uppercase;
-  line-height: 1.3;
-  color: var(--muted);
-}
 .rz-staffnav-sub { margin: 10px 12px 4px; font-size: var(--size-small); font-weight: var(--weight-ui-medium); line-height: 1.3; color: var(--muted); }
 /* The current page's entry: the row's hover fill and an --accent bar at its start. */
 .rz-staffnav .rz-navitem[aria-current="page"] { background: var(--ground); box-shadow: inset 3px 0 0 var(--accent); font-weight: var(--weight-ui-bold); }
@@ -2248,72 +1979,6 @@ a.hotmotd { color: var(--accent); }
 .rz-pagenav .rz-navhead, .rz-pagenav .rz-navhelp { flex: 1 1 100%; margin: 6px 0 0; padding: 0; letter-spacing: normal; text-transform: none; font-family: var(--font-ui); font-size: var(--size-small); }
 .rz-pagenav .rz-navitem { width: auto; max-width: 100%; padding: 6px 14px 6px 8px; border: 1px solid var(--input-border); }
 .rz-pagenav .rz-navitem:hover { border-color: var(--accent); }
-
-/*
-  Staff home (Maintenance task 14, lib/staff_home.php): the dashboard. Health tiles in a wrapping grid, each state in
-  words (a tile that needs attention also says so), then Waiting for staff and Recent changes side by side; one column
-  below 900px. Nothing is wider than the screen at 390px.
-*/
-.rz-staffhome { font-family: var(--font-ui); font-size: var(--size-ui); line-height: var(--leading-ui); }
-.rz-staffhome-lead { margin: 0 0 16px; color: var(--muted); }
-.rz-content .rz-staffhome-head {
-  margin: 0 0 12px;
-  font-family: var(--font-display);
-  font-weight: var(--weight-display-bold);
-  font-size: var(--size-heading);
-  letter-spacing: var(--tracking-title);
-  line-height: 1.3;
-  color: var(--text);
-}
-.rz-staffhome-health { margin: 0 0 var(--space-gutter); }
-.rz-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.rz-tile { min-width: 0; margin: 0; padding: 16px; background: var(--ground); border: 1px solid var(--border); border-radius: var(--radius-panel); overflow-wrap: anywhere; }
-.rz-tile-attention { border-color: var(--damage); }
-.rz-content .rz-tile-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--weight-display-bold);
-  font-size: var(--size-label);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  line-height: 1.3;
-  color: var(--muted);
-}
-.rz-tile-flag {
-  display: inline-block;
-  margin: 8px 0 0;
-  font-size: var(--size-label);
-  font-weight: var(--weight-ui-bold);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  color: var(--damage);
-}
-.rz-tile-state { margin: 6px 0 4px; font-size: var(--size-tile-value); font-weight: var(--weight-ui-bold); color: var(--text); }
-.rz-tile-ok .rz-tile-state { color: var(--health); }
-.rz-tile-attention .rz-tile-state { color: var(--damage); }
-.rz-tile-line { margin: 0 0 4px; font-size: var(--size-small); color: var(--muted); }
-.rz-tile-links { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 4px 0 0; font-size: 15px; }
-/* Each link a tap target at least 44px tall (Phase 6 task 18's rule for staff links on a phone). */
-.rz-tile-links a, .rz-staffhome-more a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
-.rz-staffhome-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-gutter); align-items: start; }
-/* A staff member who sees only one of the two (a moderator: Waiting for staff) gets it across the width. */
-.rz-staffhome-two > :only-child { grid-column: 1 / -1; }
-.rz-staffhome-queue, .rz-staffhome-log { min-width: 0; padding: 16px; background: var(--ground); border: 1px solid var(--border); border-radius: var(--radius-panel); }
-.rz-queue { margin: 0; padding: 0; list-style: none; }
-.rz-queue li + li { border-top: 1px solid var(--border); }
-.rz-queue-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--touch-target); padding: 8px 0; color: var(--text); text-decoration: none; }
-.rz-queue-text { min-width: 0; overflow-wrap: anywhere; }
-.rz-queue-name { display: block; font-weight: var(--weight-ui-medium); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
-.rz-queue-item:hover .rz-queue-name { color: var(--accent-hover); }
-.rz-queue-detail { display: block; font-size: var(--size-small); color: var(--muted); }
-.rz-queue-count { flex: none; font-size: var(--size-tile-value); font-weight: var(--weight-ui-bold); color: var(--accent); }
-.rz-recent { margin: 0; padding: 0; list-style: none; }
-.rz-recent li { margin: 0 0 8px; font-size: var(--size-small); overflow-wrap: anywhere; }
-.rz-recent-when { color: var(--muted); }
-.rz-recent-cat { display: inline-block; padding: 0 6px; border: 1px solid var(--input-border); border-radius: var(--radius-badge); color: var(--muted); }
-.rz-recent-who { color: var(--muted); }
-.rz-staffhome-more { margin: 4px 0 0; }
-.rz-staffhome-none { margin: 0; color: var(--muted); }
 
 /* Maintenance task 14: sections of This page's links inside a disclosure (the module settings on the Settings pages). */
 .rz-navmore { flex: 1 1 100%; min-width: 0; }
@@ -2598,9 +2263,12 @@ a.hotmotd { color: var(--accent); }
 #rz-clan-why { scroll-margin-top: 112px; }
 /* A refused text opens with its box and label over its reason still in view. */
 .rz-content .rz-clanwords #rz-clan-why { scroll-margin-top: 184px; }
-/* The moderator's form keeps its fields and its link; they fit a phone, and the link is a thumb high. */
-.rz-content:has(> .rz-clan-mark) #hidearea input { max-width: 100%; box-sizing: border-box; white-space: normal; }
-.rz-content:has(> .rz-clan-mark) > a[data-rz-reveal] { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+/* The moderator's part of a clan's page: a line that opens on the two names and what can be done (maintenance task 76). */
+.rz-clanedit { margin: 20px 0 0; }
+.rz-clanedit form { display: grid; gap: 12px; max-width: 420px; margin: 0; padding: 4px 0 20px; }
+.rz-clanedit .rz-field > input { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; }
+.rz-clanedit-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.rz-content .rz-clanedit-acts .button { min-height: 48px; margin: 0; }
 .rz-manage { display: contents; }
 .rz-content .rz-manage > summary { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); margin: 0 0 0 auto; list-style: none; cursor: pointer; }
 .rz-manage > summary::-webkit-details-marker { display: none; }
@@ -2668,12 +2336,8 @@ a.hotmotd { color: var(--accent); }
   .rz-strip-bars { gap: 4px 14px; }
   .rz-strip-counts { gap: 10px; }
   .rz-strip-word { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  /* Game Settings (Maintenance task 11): the setup checklist above the update check's status. */
-  .rz-settings-top { grid-template-columns: minmax(0, 1fr); }
   /* The staff shell (Maintenance task 13): the Menu, at the top, above the content. */
   .rz-staffside { flex: 1 1 100%; max-width: none; order: 0; }
-  /* Staff home (Maintenance task 14): Waiting for staff above Recent changes. */
-  .rz-staffhome-two { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Below --breakpoint-phone (600px): phone spacing and type, and the phone chrome (task 8). */
@@ -2895,15 +2559,12 @@ a.hotmotd { color: var(--accent); }
   /* The mail popup's Inbox and Write links (task 11 restyles the mail pages). */
   .rz-popup .rz-content td > a.motd { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); }
   /*
-    Phase 6 task 18 (N3, N8): the staff tables' sort headers (modules.php, user.php) and their Edit, Ban and Log links
-    (rz-tap-phone: user.php, titleedit.php, creatures.php), and translator mode's T link after each text (a.t, a.thot,
-    lib/translator.php), are tap targets on a phone. The about pages' own markup is unchanged; their T links are the
-    translator's, not theirs. Since maintenance task 16 the Title and Creature Editors' lists are staff lists, whose
-    Edit links and Delete buttons are tap targets by the staff list's rule (.rz-admin-table .rz-actions); user.php's
-    links keep this class. Maintenance task 23b took out button.rz-tap-phone: task 23 removed the delete form that was
-    the one code to put the class on a button, so it matched nothing.
+    Phase 6 task 18 (N3, N8): the staff tables' sort headers (modules.php) and translator mode's T link after each text
+    (a.t, a.thot, lib/translator.php) are tap targets on a phone. The about pages' own markup is unchanged; their T links
+    are the translator's, not theirs. A staff list's Edit links and Delete buttons are tap targets by the staff list's rule
+    (.rz-admin-table .rz-actions). Maintenance task 75 took out a.rz-tap-phone with Accounts' table, the last to have it.
   */
-  .rz-content tr.trhead a, .rz-content a.rz-tap-phone, a.t, a.thot {
+  .rz-content tr.trhead a, a.t, a.thot {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: var(--touch-target); min-height: var(--touch-target); vertical-align: middle;
   }
@@ -2911,13 +2572,13 @@ a.hotmotd { color: var(--accent); }
     Phase 6 task 19 (N3, N8 site-wide; docs/UI-DESIGN-SPEC.md, "Tap targets"): every other target the tap-target crawl
     found under 44 x 44 at 390 (tests/browser/tap_targets.py), by selector, so no page's markup changes: a link alone in
     a table cell (every editor's Edit links, the Module Manager's actions, the Warriors list, the petition list's View),
-    a comment's speaker and its Ban link, the moderation pages' area links, the MoTD's Add, Add Poll Item and Return
+    a comment's speaker, the MoTD's Add and Return
     links, the FAQ's contents and Return to Contents links (not the petition form's sentence), and the petition's
-    write-a-mail icon. The mail list's subjects and the moderation checkbox's label are below. Running text stays as it
+    write-a-mail icon. The mail list's subjects are below. Running text stays as it
     is (the exemptions in the spec).
   */
-  .rz-content td > a, .rz-content li.rz-comment > a, .rz-content a[href^="moderate.php?area="],
-  .rz-content a[href^="motd.php"], .rz-content a[data-rz-append],
+  .rz-content td > a, .rz-content li.rz-comment > a,
+  .rz-content a[href^="motd.php"],
   .rz-content a[href^="petition.php?op="]:not(form a), .rz-content a[href^="mail.php?op=write"]:has(> img) {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: var(--touch-target); min-height: var(--touch-target); vertical-align: middle;
@@ -2926,27 +2587,6 @@ a.hotmotd { color: var(--accent); }
   .rz-content a[href^="petition.php?op="]:not(form a) { max-width: calc(100% - 1em); }
   /* Mail (Maintenance task 70): its first button is the page's width, as every page's is. */
   .rz-content .rz-mailbar .button { width: 100%; }
-  /*
-    The moderation pages' "Select this comment" label (task 19): read by screen readers only on the desktop, it shows on
-    a phone beside its checkbox, a 44 px tall tap target.
-  */
-  .rz-content li.rz-comment > input[type="checkbox"] + label.rz-sr {
-    position: static; width: auto; height: auto; margin: 0 4px 0 0; overflow: visible; clip: auto; white-space: normal;
-    display: inline-flex; align-items: center; min-height: var(--touch-target); vertical-align: middle;
-  }
-  /*
-    Maintenance task 15: a moderated comment's checkbox, its label and its Ban link sit in one span (no brackets), so
-    the two rules above reach them there too.
-  */
-  .rz-content .rz-comment-mod > a.rz-comment-ban { min-width: var(--touch-target); min-height: var(--touch-target); justify-content: center; }
-  .rz-content .rz-comment-mod > input[type="checkbox"] + label.rz-sr {
-    position: static; width: auto; height: auto; margin: 0 4px 0 0; overflow: visible; clip: auto; white-space: normal;
-    display: inline-flex; align-items: center; min-height: var(--touch-target); vertical-align: middle;
-  }
-  /* Placed, as the name's target below is (maintenance task 55), so that a tap on the controls is theirs where a narrow row has both. */
-  .rz-content .rz-comment-mod { position: relative; flex-wrap: wrap; }
-  /* Maintenance task 55: "Delete checked and ban (3 days)" is wider than the card on a phone 320 wide; its words wrap there. */
-  .rz-content input[name="delnban"] { max-width: 100%; height: auto; white-space: normal; }
   /*
     Maintenance task 36: a comment's speaker, in its row's head line, is a tap target as it was at the line's start; since
     task 55 it reaches from the top of its row to 13px under its line, on top of the words there, so the row is no taller
@@ -2982,23 +2622,12 @@ a.hotmotd { color: var(--accent); }
   }
   .rz-admin-table .rz-actions { gap: 8px; }
   .rz-admin-table .rz-actions > a, .rz-admin-table .rz-actions > form > button, .rz-admin-table .rz-actions > button,
-  .rz-filter-chip, .rz-admin-table ul.rz-affects a {
+  .rz-filter-chip {
     min-height: var(--touch-target); min-width: var(--touch-target);
   }
-  .rz-admin-table ul.rz-affects a, .rz-admin-back > a, .rz-fields dd > a { display: inline-flex; align-items: center; }
-  .rz-admin-back > a, .rz-fields dd > a { min-height: var(--touch-target); }
-  .rz-admin-table .rz-actions > form > select { min-height: var(--touch-target); }
-  .rz-admin-search-row { flex-basis: 100%; max-width: none; }
+  .rz-admin-back > a { display: inline-flex; align-items: center; }
+  .rz-admin-back > a { min-height: var(--touch-target); }
   .rz-admin-table td.rz-row-actions { min-width: 0; }
-  .rz-badword-setting > a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
-  .rz-module-confirm-form .button, .rz-module-mass .button, .rz-translator-switch .button { min-height: var(--touch-target); }
-  .rz-gamelog-dates { display: flex; width: 100%; }
-  .rz-gamelog-dates input { flex: 1 1 8rem; min-width: 0; min-height: var(--touch-target); }
-  .rz-gamelog-time { white-space: normal; }
-  .rz-untranslated-meta { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .rz-untranslated-meta dd { margin-bottom: 8px; }
-  .rz-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .rz-fields dd { margin-bottom: 8px; }
 
   /*
     A showform() form (preferences, Phase 5 task 9) stacks on a phone: each label sits above its control, which takes
@@ -3016,8 +2645,8 @@ a.hotmotd { color: var(--accent); }
   .rz-form-section select, .rz-form-section textarea { width: 100%; }
 
   /*
-    Phase 6 task 9: a label-and-field table (the companion and mount editors) stacks the same way, each label
-    above its field and the field the full width.
+    Phase 6 task 9: a label-and-field table of a module's (.rz-stack; until maintenance task 81 the companion and mount
+    editors' too) stacks the same way, each label above its field and the field the full width.
   */
   .rz-content table.rz-stack, .rz-stack > tbody, .rz-stack > tbody > tr, .rz-stack > tbody > tr > td { display: block; width: 100%; }
   .rz-stack > tbody > tr > td { padding: 4px 0; white-space: normal; }
@@ -3158,24 +2787,6 @@ a.hotmotd { color: var(--accent); }
   .rz-tab:hover, .rz-tab-current { color: var(--accent); }
   .rz-page:has(.rz-tabbar) { padding-bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom)); }
   #rz-nav, #rz-map, #rz-character, #rz-more, #rz-talk { scroll-margin-top: 12px; }
-  /*
-    Game Settings (Maintenance task 11): each setting's control under its text, the group list in two short columns
-    (its long names shortened), each checklist line's word above its reason, each group's mark beside its title (a long
-    title wraps beside it) and the group's summary under the title, and tighter padding.
-  */
-  .rz-set { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .rz-settings-toc ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .rz-settings-toc a { width: 100%; padding: 0 10px; }
-  .rz-settings-toc-extra { display: none; }
-  .rz-settings-check { flex-direction: column; }
-  .rz-settings-check-word { width: auto; }
-  /* Maintenance task 17: the links in the checklist's lines and in a locked setting's help are tap targets on a phone. */
-  .rz-settings-check-text a, .rz-set-locked .rz-set-help a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
-  .rz-settings-setup, .rz-settings-top .rz-update { padding: 0 12px 8px; }
-  .rz-settings-group > summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 10px 12px; }
-  .rz-settings-group-summary { grid-column: 2; }
-  .rz-settings-group-body { padding: 0 12px 12px; }
-  .rz-savebar { padding: 8px 12px; }
   /*
     The staff shell (Maintenance task 13). The header: the wordmark, then "Resurrection", the Staff mark and the Mail
     control on one row.

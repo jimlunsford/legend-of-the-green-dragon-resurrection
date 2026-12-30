@@ -53,8 +53,10 @@ final class ConfigFileTest extends TestCase
         foreach (['DB_HOST', 'DB_USER', 'DB_NAME'] as $name) {
             $this->refused(fn() => ConfigFile::fromEnvironment([$name => ''] + $environment), 'DB_HOST, DB_USER and DB_NAME must not be empty.');
         }
-        foreach (['a-b', 'a b', "a'b", 'é', "a\n"] as $prefix) {
-            $this->refused(fn() => ConfigFile::fromEnvironment($environment + ['DB_PREFIX' => $prefix]), 'DB_PREFIX may contain only letters, digits and underscores.');
+        // As long as it may be: with a bundled table's longest name, 19 letters, there is room for a module's own in 64.
+        self::assertSame('Lotgd_0123456789_abc', ConfigFile::fromEnvironment($environment + ['DB_PREFIX' => 'Lotgd_0123456789_abc'])['DB_PREFIX']);
+        foreach (['a-b', 'a b', "a'b", 'é', "a\n", 'Lotgd_0123456789_abcd'] as $prefix) {
+            $this->refused(fn() => ConfigFile::fromEnvironment($environment + ['DB_PREFIX' => $prefix]), 'DB_PREFIX may contain only letters, digits and underscores, 20 at most.');
         }
     }
 

@@ -3,10 +3,11 @@
 Direction B's sixth step (docs/history/maintenance/MAINT8A-20261201.md, sections 3 and 5): every World list is a staff list (lib/admin_table.php)
 with header cells, a caption and one Actions column of named buttons, each page titled as its navigation entry; the
 creature levels and the weapon and armor editors' dragon kills are one filter on the page, at the addresses they always
-had; the Masters and Taunts help names each code by what lib/substitute.php gives; the mount and companion editors offer
+had (Creatures, Masters, Weapons and Armor are the staff's rows and their filter a choice since maintenance task 80, test_world_editors_http.py; Mounts,
+Companions and Drinks are rows since task 81, test_mounts_companions_drinks_http.py); the Masters and Taunts help names each code by what lib/substitute.php gives; the mount and companion editors offer
 only places this game has, show a stored place it lacks as available nowhere, ask yes or no as a choice, and the mount
-list names each mount's owners; the drink editor says "Hard alcohol" and asks before a delete; Nasty words keeps its
-lists closed with their counts and finds a word without script. Then task 15's follow-ups (4a to 4j): a quick ban with
+list names each mount's owners; Drinks says which is a hard drink and asks before a delete; Rude Words keeps its
+lists closed with their counts and finds a word without script (test_words_editors_http.py has it and the rows of Titles and Taunts since task 82). Then task 15's follow-ups (4a to 4j): a quick ban with
 its reason emptied is refused, a section's moderation page shows 25, plain names for three buttons and two headings, a
 module's comment section by its place's name, and the Message of the day window's plain title and named buttons.
 
@@ -40,6 +41,7 @@ from php_runtime import supported_php  # noqa: E402
 from loopback_server import start_php_server  # noqa: E402
 import mail_capture  # noqa: E402
 from test_account_mail_http import text  # noqa: E402
+from test_game_settings_http import BrowserForms  # noqa: E402
 import test_players_admin_http as players  # noqa: E402
 import test_staff_home_http as home  # noqa: E402
 import test_staff_shell_http as shell  # noqa: E402
@@ -52,10 +54,11 @@ MODULES = ('dag', 'drinks', 'darkhorse', 'racehuman', 'racedwarf')
 # Every World page and module editor, by the entry it is under: (entry, the links pressed from Staff home).
 WORLD = [('Creatures', ['creatures.php']), ('Masters', ['masters.php']), ('Weapons', ['weaponeditor.php']), ('Armor', ['armoreditor.php']),
          ('Mounts', ['mounts.php']), ('Companions', ['companions.php']), ('Titles', ['titleedit.php']), ('Taunts', ['taunt.php']),
-         ('Nasty words', ['badword.php']), ("Dag's Bounty Lists", ['runmodule.php?module=dag&manage=true&admin=true']),
-         ("Dag's Bounty Lists", ['runmodule.php?module=dag&manage=true&admin=true',
-                                 'runmodule.php?module=dag&manage=true&op=viewbounties&type=1&sort=1&dir=1&admin=true']),
-         ('Drink Editor', ['runmodule.php?module=drinks&act=editor&admin=true'])]
+         ('Rude Words', ['badword.php']),
+         # "Dag's Bounty Lists", and a list by its address, until maintenance task 82b.
+         ('Bounties', ['runmodule.php?module=dag&manage=true&admin=true']),
+         # "Drink Editor" until maintenance task 81.
+         ('Drinks', ['runmodule.php?module=drinks&act=editor&admin=true'])]
 # The codes lib/substitute.php replaces, each with what the help must say it gives (maintenance task 16; 1.1.2 called %s
 # the subjective pronoun and %o the objective one, the other way round).
 CODES = {'%w': "the player's name (also written {goodguy})", '%x': "the player's weapon (also written {weapon})",
@@ -65,8 +68,9 @@ CODES = {'%w': "the player's name (also written {goodguy})", '%x': "the player's
          '%p': 'his or her: what belongs to the player (the possessive pronoun)'}
 CODE = re.compile(r'<dt><code>([^<]*)</code></dt><dd>([^<]*)</dd>')
 NOWHERE = '{} is not a place in this game'
-QUICK_BAN_REFUSED = ('Nothing was deleted and nobody was banned: a ban needs a reason. Write the reason in the Reason box, then press '
-                     'Delete checked and ban again.')
+# The one line that says what a press did (lib/done_note.php).
+DONE = re.compile(r'<p class="rz-donenote" role="status">([^<]*)</p>')
+QUICK_BAN_REFUSED = 'Nothing was deleted and nobody was banned. Look at:'
 
 tables, one_table, content, cell_text = players.tables, players.one_table, players.content, players.cell_text
 
@@ -77,7 +81,7 @@ class WorldAdminHttpTests(unittest.TestCase):
     php_eval = home.StaffHomeHttpTests.__dict__['php_eval']
     query = home.StaffHomeHttpTests.__dict__['query']
     make_account = home.StaffHomeHttpTests.__dict__['make_account']
-    local, follow, form = home.StaffHomeHttpTests.local, home.StaffHomeHttpTests.follow, home.StaffHomeHttpTests.form
+    local, follow = home.StaffHomeHttpTests.local, home.StaffHomeHttpTests.follow
     sign_in, server_time, count = home.StaffHomeHttpTests.sign_in, home.StaffHomeHttpTests.server_time, home.StaffHomeHttpTests.count
     press = players.PlayersAdminHttpTests.press
     submit = players.PlayersAdminHttpTests.submit
@@ -249,6 +253,15 @@ class WorldAdminHttpTests(unittest.TestCase):
     def row(self, table, column, ident):
         return self.query(f'SELECT * FROM {table} WHERE {column}=?', [ident])
 
+    def form(self, body, match):
+        """The fields of the one form whose action `match` accepts, as a browser sends them (without the line break that begins a text box, which a save
+        of nothing changed must not add): (action, {name: value})."""
+        forms = BrowserForms()
+        forms.feed(body)
+        found = [(target, fields) for target, fields in forms.forms if match(target)]
+        self.assertEqual(1, len(found), [target for target, _ in forms.forms])
+        return found[0][0], dict(found[0][1])
+
     @staticmethod
     def select(page, name):
         """A select's options: [(value, label, selected)]."""
@@ -256,6 +269,22 @@ class WorldAdminHttpTests(unittest.TestCase):
         assert found, name
         return [(html.unescape(m[1]), html.unescape(m[3]), bool(m[2])) for m in
                 re.finditer(r"<option value=['\"]([^'\"]*)['\"]( selected)?>([^<]*)</option>", found.group(1))]
+
+    # The staff's rows and the forms of Mounts, Companions and Drinks since maintenance task 81 (a table with an Actions column, and forms in tables, until then).
+
+    @staticmethod
+    def listed(page):
+        """The rows of a staff list whose name has the marker: [(name, the line under it, what "More" holds)]."""
+        return [(html.unescape(name), text(line), more) for name, line, more in re.findall(
+            r"<li class='rz-srow rz-srow-in'><a class='rz-srow-text' href=\"[^\"]*\"><b>([^<]*)</b><small>(.*?)</small></a>.*?<details class='rz-smore'>(.*?)</details></div></li>", page, re.S) if MARKER in name]
+
+    def saved(self, browser, page, address, said, **changes):
+        """A thing's page saved: a 303 to its list, whose one line is `said`. Returns the list."""
+        hops = self.follow(browser, address, {**dict(self.form(page, lambda action: action == address)[1]), **changes})
+        self.assertEqual([303, 200], [hop[1] for hop in hops], text(hops[-1][3])[:300])
+        self.assertEqual(address.split('?')[0], hops[-1][0])
+        self.assertEqual([said], [html.unescape(line) for line in DONE.findall(hops[-1][3])])
+        return hops[-1][3]
 
     def comment(self, words, section='village', author=None, when=0):
         self.query('INSERT INTO commentary (section,author,comment,postdate) VALUES (?,?,?,?)',
@@ -284,8 +313,15 @@ class WorldAdminHttpTests(unittest.TestCase):
                     self.assertIn("class='rz-admin-table", t['attrs'], t.group(0)[:200])
                     self.assertRegex(t['inner'], r"\A<caption>[^<]+</caption><thead><tr class='trhead'>(?:<th scope='col'>.*?</th>)+</tr></thead>")
                     lists += 1
-                # Nasty words holds its two word lists, not a table (TESTS 8).
-                self.assertGreaterEqual(lists, 0 if entry == 'Nasty words' else 1)
+                # Creatures, Masters, Weapons and Armor are the staff's rows since maintenance task 80, and Mounts, Companions and Drinks since task 81,
+                # and Titles and Taunts since task 82, each the way in to its page, its other presses named buttons under "More"; Rude Words holds its two
+                # word lists, not a table (TESTS 8).
+                rows = part.count("<li class='rz-srow rz-srow-in'>")
+                self.assertEqual(entry in ('Creatures', 'Masters', 'Weapons', 'Armor', 'Mounts', 'Companions', 'Drinks', 'Titles', 'Taunts'), rows > 0)
+                self.assertEqual(rows, len(re.findall(r"<div class='rz-srow-acts'><a class=\"button\" href=\"[^\"]*\" aria-label=\"Edit: [^\"]*\">Edit</a><details class='rz-smore'>", part)))
+                # Bounties has the staff's rows too since maintenance task 82b, none of them the way in to a page; with no bounty open it says so.
+                self.assertGreaterEqual(lists, 0 if entry in ('Rude Words', 'Bounties') or rows else 1)
+                self.assertEqual(entry == 'Bounties', 'No bounty is open.' in part or 'op=closebounty' in part)
                 for found in tables(page):
                     heads = [label for label, _ in found['heads']]
                     if 'Actions' in heads:
@@ -309,46 +345,54 @@ class WorldAdminHttpTests(unittest.TestCase):
     def chips(self, page):
         return [(html.unescape(href), html.unescape(name)) for href, name in shell.CHIP.findall(page)]
 
+    def choice(self, page):
+        """The levels or the sets of a list's find: [(value, words, chosen)]."""
+        inner = re.search(r'<select name="level" id="rz-find-level">(.*?)</select>', page, re.S)[1]
+        return [(html.unescape(value), html.unescape(words), bool(chosen)) for value, chosen, words in re.findall(r'<option value="([^"]*)"( selected)?>([^<]*)</option>', inner)]
+
+    def choose(self, browser, page, find, level, address):
+        """A level or a set chosen and pressed: a 303 to its address, and the list there."""
+        hops = self.follow(browser, find, {**dict(self.form(page, lambda action: action == find)[1]), 'level': level})
+        self.assertEqual([(find, 303), (address, 200)], [hop[:2] for hop in hops])
+        return hops[-1][3]
+
     def test_the_creature_level_filter_counts_and_filters_and_keeps_its_addresses(self):
-        """TESTS 2: Creatures has one level filter on the page, each level a chip at 1.1.2's address (creatures.php?level=N)
-        that names its count; the chosen level is marked, and pressing a chip lists exactly that level's creatures. The
-        Levels links are gone from This page."""
+        """TESTS 2: Creatures has one level filter on the page, a choice in its find since maintenance task 80 (chips until then), each level with its
+        count, at 1.1.2's address (creatures.php?level=N); the chosen level is marked, and pressing "Find" lists exactly that level's creatures.
+        The page has no links of its own."""
         counts = {int(r['level']): int(r['n']) for r in self.query('SELECT creaturelevel AS level, COUNT(*) AS n FROM creatures GROUP BY creaturelevel')}
         browser, page = self.staff_page(['creatures.php'])
-        self.assertEqual([(f'creatures.php?level={level}', f'{level} ({n})') for level, n in sorted(counts.items())], self.chips(page))
-        self.assertIn("aria-current='true'>1 (", page)
-        self.assertFalse([n for n in shell.page_links(page) if 'level=' in n['address'] and n['label'].startswith('Level')])
+        self.assertEqual([('all', f'Every level, with {sum(counts.values())}', False)] + [(str(level), f'{level}, with {n}', level == 1) for level, n in sorted(counts.items())], self.choice(page))
+        self.assertEqual([], self.chips(page))
+        self.assertFalse(shell.page_links(page))
         for level in (1, 5, max(counts)):
-            path, status, page = self.press(browser, page, f'creatures.php?level={level}')
-            self.assertEqual(200, status)
-            self.assertIn(f"href=\"creatures.php?level={level}\" aria-current='true'>", page)
-            found = one_table(self, page)
-            self.assertEqual(f'Creatures of level {level}, by name', found['caption'])
+            page = self.choose(browser, page, 'creatures.php?op=search', str(level), f'creatures.php?level={level}')
+            self.assertEqual([str(level)], [value for value, _, chosen in self.choice(page) if chosen])
             expected = sorted(int(r['creatureid']) for r in self.query('SELECT creatureid FROM creatures WHERE creaturelevel=?', [level]))
-            self.assertEqual(expected, sorted(int(cell_text(row['ID'])) for row in found['rows']))
-            self.assertEqual({str(level)}, {cell_text(row['Level']) for row in found['rows']})
+            found = re.findall(r"<a class='rz-srow-text' href=\"creatures\.php\?op=edit&amp;creatureid=([0-9]+)\"><b>[^<]*</b><small>Level ([0-9]+)[,.]", page)
+            self.assertEqual(expected, sorted(int(ident) for ident, _ in found))
+            self.assertEqual({str(level)}, {of for _, of in found})
 
     def test_the_weapon_and_armor_filters_by_dragon_kills_keep_their_addresses(self):
         """TESTS 2: the weapon and armor editors each have one dragon kill filter on the page in place of 1.1.2's "Weapons
-        for N DKs" and "Armor for N DKs" links, each chip at the old address (?level=N) naming its count, from 0 to one past
-        the highest; pressing one lists exactly that level's rows."""
+        for N DKs" and "Armor for N DKs" links, a choice since maintenance task 80 (chips until then), each set at the old address (?level=N) with
+        its count, from none to one past the highest; pressing "Show" lists exactly that set's rows."""
         for script, table, unit in (('weaponeditor.php', 'weapons', 'Weapons'), ('armoreditor.php', 'armor', 'Armor')):
             with self.subTest(editor=script):
                 counts = {int(r['level']): int(r['n']) for r in self.query(f'SELECT level, COUNT(*) AS n FROM {table} GROUP BY level')}
+                words = lambda n: 'No dragon kills' if n == 0 else '1 dragon kill' if n == 1 else f'{n} dragon kills'
                 browser, page = self.staff_page([script])
-                self.assertEqual([(f'{script}?level={level}', f'{level} ({counts.get(level, 0)})') for level in range(max(counts) + 2)], self.chips(page))
-                self.assertFalse([n for n in shell.page_links(page) if re.match(unit + r' for [0-9]+ DK', n['label'])])
+                self.assertEqual([(str(level), f"{words(level)} ({counts.get(level, 'none')})", level == 0) for level in range(max(counts) + 2)], self.choice(page))
+                self.assertEqual([], self.chips(page))
+                self.assertFalse(shell.page_links(page))
                 for level in (0, 3, max(counts) + 1):
-                    path, status, page = self.press(browser, page, f'{script}?level={level}')
-                    self.assertEqual(200, status)
-                    self.assertIn(f"href=\"{script}?level={level}\" aria-current='true'>", page)
-                    found = one_table(self, page)
-                    self.assertEqual(['Name', 'Cost', 'Damage' if table == 'weapons' else 'Defense', 'Dragon kills', 'Actions'], [h for h, _ in found['heads']])
-                    names = [r['weaponname' if table == 'weapons' else 'armorname'] for r in
-                             self.query(f"SELECT {'weaponname' if table == 'weapons' else 'armorname'} FROM {table} WHERE level=?", [level])]
-                    self.assertEqual(sorted(names), sorted(cell_text(row['Name']) for row in found['rows']))
-                    if not names:
-                        self.assertIn('None for these dragon kills.', text(content(page)))
+                    page = self.choose(browser, page, script, str(level), f'{script}?level={level}')
+                    self.assertEqual([str(level)], [value for value, _, chosen in self.choice(page) if chosen])
+                    stat, name = ('damage', 'weaponname') if table == 'weapons' else ('defense', 'armorname')
+                    stored = [(r[name], f"{r[stat]} {stat}, {int(r['value']):,} gold") for r in self.query(f"SELECT {name},{stat},value FROM {table} WHERE level=?", [level])]
+                    self.assertEqual(sorted(stored), sorted((html.unescape(n), html.unescape(line)) for n, line in re.findall(r"<a class='rz-srow-text' href=\"[^\"]*\"><b>([^<]*)</b><small>([^<]*)</small></a>", page)))
+                    if not stored:
+                        self.assertIn(f'There is nothing here yet. Players with {level} dragon kills or more are sold what those with {level - 1} dragon kills are, until there is.', text(content(page)))
 
     # TESTS 3: the substitution help ---------------------------------------------------------------------------------
 
@@ -387,7 +431,8 @@ class WorldAdminHttpTests(unittest.TestCase):
         """TESTS 4: with the race modules on (they answer the place hooks) and no Cities module, the mount and companion
         forms offer only the village and Everywhere (c9c1152 offered Romar and Qexelcrag, which no player can reach); a mount
         stored at Romar and a companion stored at Qexelcrag show as available nowhere with the place named, in the form and
-        in the list; viewing them stores nothing, and an unchanged save keeps the place."""
+        in the list; viewing them stores nothing, and an unchanged save keeps the place. A save of another box keeps it too (maintenance task 81:
+        an unchanged one writes nothing at all)."""
         self.turn_on('racehuman', 'racedwarf')
         village = self.query("SELECT value FROM settings WHERE setting='villagename'")
         village = village[0]['value'] if village else 'Degolburg'
@@ -396,8 +441,8 @@ class WorldAdminHttpTests(unittest.TestCase):
         mid = self.mount(f'Stored at Romar {MARKER}', 'Romar')
         cid = self.companion(f'Stored at Qexelcrag {MARKER}', 'Qexelcrag')
         before = (self.row('mounts', 'mountid', mid), self.row('companions', 'companionid', cid))
-        for script, add, field, ident, place, name in (('mounts.php', 'mounts.php?op=add', 'mount[mountlocation]', mid, 'Romar', 'mountname'),
-                                                       ('companions.php', 'companions.php?op=add', 'companion[companionlocation]', cid, 'Qexelcrag', 'name')):
+        for script, add, field, ident, place, name in (('mounts.php', 'mounts.php?op=add', 'mountlocation', mid, 'Romar', 'mountname'),
+                                                       ('companions.php', 'companions.php?op=add', 'companionlocation', cid, 'Qexelcrag', 'name')):
             with self.subTest(editor=script):
                 browser, page = self.staff_page([script])
                 # A new one is offered only the village and Everywhere.
@@ -405,9 +450,9 @@ class WorldAdminHttpTests(unittest.TestCase):
                 self.assertEqual(offered, sorted((v, label) for v, label, _ in self.select(form, field)))
                 # The list names the stored place under the row's name.
                 page = self.again(browser, form, [script])
-                rows = [r for r in one_table(self, page)['rows'] if MARKER in cell_text(r['Name'])]
+                rows = self.listed(page)
                 self.assertEqual(1, len(rows))
-                self.assertIn('Available nowhere: ' + NOWHERE.format(place), cell_text(rows[0]['Name']))
+                self.assertIn('Available nowhere: ' + NOWHERE.format(place), rows[0][1])
                 form = self.again(browser, form, [script, f'{script}?op=edit&id={ident}'])
                 options = self.select(form, field)
                 self.assertEqual((place, 'Available nowhere: ' + NOWHERE.format(place), True), options[0])
@@ -417,80 +462,92 @@ class WorldAdminHttpTests(unittest.TestCase):
                 self.assertNotIn('The Village of Qexelcrag', form)
         self.assertEqual(before, (self.row('mounts', 'mountid', mid), self.row('companions', 'companionid', cid)))
         # A save that leaves Availability as it is keeps the stored place.
-        for script, ident, column, table, idcolumn, place in (('mounts.php', mid, 'mountlocation', 'mounts', 'mountid', 'Romar'),
-                                                               ('companions.php', cid, 'companionlocation', 'companions', 'companionid', 'Qexelcrag')):
+        for script, ident, column, table, idcolumn, place, name, other in (
+                ('mounts.php', mid, 'mountlocation', 'mounts', 'mountid', 'Romar', f'Stored at Romar {MARKER}', 'mountdesc'),
+                ('companions.php', cid, 'companionlocation', 'companions', 'companionid', 'Qexelcrag', f'Stored at Qexelcrag {MARKER}', 'description')):
             browser, page = self.staff_page([script, f'{script}?op=edit&id={ident}'])
-            path, status, page = self.submit(browser, page, lambda a: a.startswith(f'{script}?op=save&id={ident}'))
-            self.assertEqual(200, status, text(page)[:300])
-            self.assertEqual(place, self.row(table, idcolumn, ident)[0][column])
+            before = self.row(table, idcolumn, ident)[0]
+            page = self.saved(browser, page, f'{script}?op=save&id={ident}', 'Nothing was changed.')
+            self.assertEqual(before, self.row(table, idcolumn, ident)[0])
+            page = self.again(browser, page, [script, f'{script}?op=edit&id={ident}'])
+            self.saved(browser, page, f'{script}?op=save&id={ident}', f'Saved: {name}.', **{other: 'Other words.'})
+            self.assertEqual({**before, other: 'Other words.'}, self.row(table, idcolumn, ident)[0])
+            self.assertEqual(place, before[column])
 
     # TESTS 5: yes or no ---------------------------------------------------------------------------------------------
 
     def test_yes_or_no_fields_are_choices_and_an_unchanged_save_stores_the_same(self):
-        """TESTS 5: the mount form asks "Player is invulnerable" as a Yes or No choice (c9c1152 asked for a typed 1 or 0),
-        Yes posting 1 and No what the buff stores for no; whether the buff stores 1, 0 or nothing, the form chooses the
-        stored answer and an unchanged save stores exactly what was stored. The companion form's yes-or-no fields are
-        checkboxes that post 1, and an unchanged save stores the companion as it was."""
-        mid = self.mount(f'Yes or no {MARKER}')
-        field = 'mount[mountbuff][invulnerable]'
-        edit = ['mounts.php', f'mounts.php?op=edit&id={mid}']
-        browser, page = self.staff_page(edit)
-        # Each answer stored through the form itself (a save in the shape the editor stores), then shown and saved again.
-        for answer, chosen in (('1', ('1', 'Yes')), ('0', ('0', 'No')), ('', ('', 'No'))):
+        """TESTS 5: the mount form asks "The player can't be hurt" ("Player is invulnerable" until maintenance task 81) as a Yes or No choice
+        (c9c1152 asked for a typed 1 or 0), Yes posting 1 and No what the buff stores for no; whether the buff stores 1, 0 or nothing, the form
+        chooses the stored answer and an unchanged save stores exactly what was stored. The companion form's yes-or-no fields are such choices
+        too (checkboxes that posted 1 until task 81), and an unchanged save stores the companion as it was."""
+        name = f'Yes or no {MARKER}'
+        mid = self.mount(name)
+        edit, save = ['mounts.php', f'mounts.php?op=edit&id={mid}'], f'mounts.php?op=save&id={mid}'
+        first = self.row('mounts', 'mountid', mid)[0]['mountbuff']
+        browser, page = self.staff_page(['mounts.php'])
+        # Each answer stored as 1.1.2's form and those since stored it, then shown, and saved with nothing changed.
+        for answer, chosen in (('1', ('1', 'Yes')), ('0', ('0', 'No')), ('', ('', 'No')), (None, ('', 'No'))):
             with self.subTest(stored=answer):
-                path, status, page = self.submit(browser, page, lambda a: a.startswith(f'mounts.php?op=save&id={mid}'), {field: answer})
-                self.assertEqual(200, status, text(page)[:300])
-                row = self.row('mounts', 'mountid', mid)
-                self.assertEqual(answer, self.php_eval('$b = unserialize(' + json.dumps(row[0]['mountbuff']) + '); echo $b["invulnerable"] ?? "";'))
+                buff = self.php_eval('$b = unserialize(' + json.dumps(first) + '); ' + ('unset($b["invulnerable"]);' if answer is None else '$b["invulnerable"] = ' + json.dumps(answer) + ';') + ' echo serialize($b);')
+                self.query('UPDATE mounts SET mountbuff=? WHERE mountid=?', [buff, mid])
                 page = self.again(browser, page, edit)
-                options = self.select(page, field)
+                row = self.row('mounts', 'mountid', mid)
+                options = self.select(page, 'buff_invulnerable')
                 self.assertEqual([chosen], [(v, label) for v, label, selected in options if selected])
                 self.assertEqual(['Yes', 'No'], [label for _, label, _ in options])
                 self.assertEqual('1', options[0][0])
                 named = re.search(r"<label for='mount-mountbuff-invulnerable'>(.*?)</label>", page, re.S)
                 self.assertIsNotNone(named)
-                self.assertEqual('Player is invulnerable:', text(named.group(1)).strip())
+                self.assertEqual("The player can't be hurt", text(named.group(1)).strip())
                 self.assertNotIn('1 = yes', text(page))
-                path, status, saved = self.submit(browser, page, lambda a: a.startswith(f'mounts.php?op=save&id={mid}'))
-                self.assertEqual(200, status, text(saved)[:300])
+                page = self.saved(browser, page, save, 'Nothing was changed.')
                 self.assertEqual(row, self.row('mounts', 'mountid', mid))
-                page = self.again(browser, saved, edit)
-        cid = self.companion(f'Checkboxes {MARKER}', 'all')
-        edit = ['companions.php', f'companions.php?op=edit&id={cid}']
-        page = self.again(browser, page, edit)
-        for name in ('companion[cannotdie]', 'companion[cannotbehealed]', 'companion[allowinshades]', 'companion[allowinpvp]',
-                     'companion[allowintrain]', 'companion[abilities][fight]', 'companion[abilities][defend]'):
-            self.assertRegex(page, r"<input (?:id='[a-z]+' )?type='checkbox' name='" + re.escape(name) + r"'[^>]* value='1'", name)
-        # The first save stores the companion in the editor's shape; the second, unchanged, stores exactly the same.
-        path, status, page = self.submit(browser, page, lambda a: a.startswith(f'companions.php?op=save&id={cid}'))
-        self.assertEqual(200, status, text(page)[:300])
+        # Each answer given through the form itself.
+        for answer in ('1', ''):
+            page = self.saved(browser, self.again(browser, page, edit), save, f'Saved: {name}.', buff_invulnerable=answer)
+            self.assertEqual(answer, self.php_eval('$b = unserialize(' + json.dumps(self.row('mounts', 'mountid', mid)[0]['mountbuff']) + '); echo $b["invulnerable"] ?? "";'))
+        name = f'Yes or no too {MARKER}'
+        cid = self.companion(name, 'all')
+        edit, save = ['companions.php', f'companions.php?op=edit&id={cid}'], f'companions.php?op=save&id={cid}'
         row = self.row('companions', 'companionid', cid)
         page = self.again(browser, page, edit)
-        path, status, page = self.submit(browser, page, lambda a: a.startswith(f'companions.php?op=save&id={cid}'))
-        self.assertEqual(200, status, text(page)[:300])
+        for field in ('cannotdie', 'cannotbehealed', 'allowinshades', 'allowinpvp', 'allowintrain'):
+            options = self.select(page, field)
+            self.assertEqual([('0', 'No'), ('1', 'Yes')], [(v, label) for v, label, _ in options], field)
+            self.assertEqual([str(int(row[0][field]))], [v for v, _, selected in options if selected], field)
+            self.assertRegex(page, rf"<label for='companion-{field}'>[^<]+</label><span class='rz-form-help' id='companion-{field}-help'>[^<]+</span>")
+        page = self.saved(browser, page, save, 'Nothing was changed.')
         self.assertEqual(row, self.row('companions', 'companionid', cid))
+        for field in ('cannotdie', 'cannotbehealed', 'allowinshades', 'allowinpvp', 'allowintrain'):
+            now = self.row('companions', 'companionid', cid)[0]
+            other = '0' if int(now[field]) else '1'
+            page = self.saved(browser, self.again(browser, page, edit), save, f'Saved: {name}.', **{field: other})
+            self.assertEqual({**now, field: other}, {**self.row('companions', 'companionid', cid)[0], field: str(self.row('companions', 'companionid', cid)[0][field])}, field)
 
     # TESTS 6: owners and delete -------------------------------------------------------------------------------------
 
-    def test_the_mount_list_names_its_owners_and_says_deactivate_first(self):
-        """TESTS 6: a mount's Owners cell names the first five owners by login, each a link to its account, then "and N
-        more" (c9c1152: a count linked to the xml address); the xml address still answers with every owner; an active
-        mount's row says it must be deactivated before it can be deleted (no Delete button); once deactivated, its Delete
-        asks first and deletes it by POST with its token, and a GET of the address deletes nothing. Maintenance task 20: it
-        asks on a page from the server, naming what each owner gets back (5386b90 asked in the browser)."""
-        mid = self.mount(f'Owned {MARKER}')
+    def test_the_mount_list_names_its_owners_and_says_how_to_delete_one(self):
+        """TESTS 6: a mount's "More" names its first five owners by login, each a link to its account, then "and N more" (c9c1152: a count linked
+        to the xml address; an Owners column until maintenance task 81); the xml address still answers with every owner; a mount that is for sale
+        has no Delete, and the quiet line under the list says to stop selling it first ("Deactivate first to delete" on each row until task 81);
+        once it isn't, its Delete asks first and deletes it by POST with its token, and a GET of the address deletes nothing. Maintenance task 20:
+        it asks on a page from the server, naming what each owner gets back (5386b90 asked in the browser)."""
+        name = f'Owned {MARKER}'
+        mid = self.mount(name)
         owners = self.synthetic_accounts(7)
         self.query('UPDATE accounts SET hashorse=? WHERE acctid IN (' + ','.join('?' * len(owners)) + ')', [mid, *owners])
         browser, page = self.staff_page(['mounts.php'])
-        rows = [r for r in one_table(self, page)['rows'] if MARKER in cell_text(r['Name'])]
+        rows = self.listed(page)
         self.assertEqual(1, len(rows))
-        named = re.findall(r"<li>\s*<a href='user\.php\?op=edit&userid=([0-9]+)'>(.*?)</a>\s*</li>", rows[0]['Owners'], re.S)
-        self.assertEqual([(str(a), f'Farmboy {MARKER}-{n:03d}') for n, a in enumerate(owners[:5])], [(a, text(n).strip()) for a, n in named])
-        self.assertIn('and 2 more', cell_text(rows[0]['Owners']))
-        self.assertNotIn('mounts.php?op=xml', rows[0]['Owners'])
-        actions = rows[0]['Actions']
-        self.assertIn('Deactivate first to delete', text(actions))
-        self.assertNotRegex(actions, r'op=del&')
+        self.assertIn('7 owners.', rows[0][1])
+        more = rows[0][2]
+        named = [(re.search(r'userid=([0-9]+)', attributes)[1], text(words).strip()) for attributes, words in re.findall(r"<li><a ([^>]*)>(.*?)</a></li>", more, re.S)]
+        self.assertEqual([(str(a), f'Farmboy {MARKER}-{n:03d}') for n, a in enumerate(owners[:5])], named)
+        self.assertIn('and 2 more', text(more))
+        self.assertNotIn('mounts.php?op=xml', more)
+        self.assertIn('To delete one, stop selling it first. Anyone who owns it then gets the whole price back.', text(content(page)))
+        self.assertNotRegex(more, r'op=del&')
         # The first owner's link opens its account.
         path, status, account = self.press(browser, page, f'user.php?op=edit&userid={owners[0]}')
         self.assertEqual((200, 'user.php'), (status, path.split('?')[0]))
@@ -500,17 +557,16 @@ class WorldAdminHttpTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual(7, xml.count('<name name='))
         page = self.again(browser, page, ['mounts.php'])
-        path, status, page = self.submit(browser, page, lambda a: a == f'mounts.php?op=deactivate&id={mid}')
-        self.assertEqual(200, status)
+        hops = self.follow(browser, f'mounts.php?op=deactivate&id={mid}', dict(self.form(page, lambda a: a == f'mounts.php?op=deactivate&id={mid}')[1]))
+        self.assertEqual([303, 200], [hop[1] for hop in hops])
+        page = hops[-1][3]
+        self.assertEqual([f"{name} isn't for sale any more."], [html.unescape(line) for line in DONE.findall(page)])
         self.assertEqual(0, int(self.row('mounts', 'mountid', mid)[0]['mountactive']))
-        page = self.again(browser, page, ['mounts.php'])
-        rows = [r for r in one_table(self, page)['rows'] if MARKER in cell_text(r['Name'])]
-        delete = re.search(r'<form method=\'POST\' action="mounts\.php\?op=del&amp;id=' + str(mid) + r'">(.*?)<button type=\'submit\'>Delete</button></form>',
-                           rows[0]['Actions'], re.S)
-        self.assertIsNotNone(delete)
+        more = self.listed(page)[0][2]
+        delete = re.search(r'<form method="POST" action="mounts\.php\?op=del&amp;id=' + str(mid) + r'">((?:(?!</form>).)*)<button type="submit" class="[^"]*" aria-label="Delete: [^"]*">Delete</button></form>', more, re.S)
+        self.assertIsNotNone(delete, more)
         self.assertIn('name="action_token"', delete.group(1))
-        self.assertNotIn('data-rz-confirm', rows[0]['Actions'])
-        self.assertNotIn('Deactivate first to delete', text(rows[0]['Actions']))
+        self.assertNotIn('data-rz-confirm', more)
         # A GET of the delete address deletes nothing.
         status, headers, body = browser.request(f'mounts.php?op=del&id={mid}')
         self.assertEqual(1, len(self.row('mounts', 'mountid', mid)))
@@ -521,39 +577,40 @@ class WorldAdminHttpTests(unittest.TestCase):
         self.assertIn('Each of its 7 owners loses it and gets its full price back: 1 gem and 100 gold to the bank.', text(page))
         self.assertEqual(1, len(self.row('mounts', 'mountid', mid)))
         path, status, page = self.submit(browser, page, lambda a: a == f'mounts.php?op=del&id={mid}')
-        self.assertEqual(200, status)
+        self.assertEqual((200, 'mounts.php'), (status, path))
+        self.assertEqual([f'Deleted: {name}.'], [html.unescape(line) for line in DONE.findall(page)])
         self.assertEqual([], self.row('mounts', 'mountid', mid))
         self.assertEqual(0, self.count('SELECT COUNT(*) AS n FROM accounts WHERE hashorse=?', [mid]))
 
-    # TESTS 7: the drink editor --------------------------------------------------------------------------------------
+    # TESTS 7: Drinks --------------------------------------------------------------------------------------------------
 
-    def test_the_drink_editor_says_hard_alcohol_and_asks_before_a_delete(self):
-        """TESTS 7: the drink editor's list names its column "Hard alcohol" (c9c1152: "Hard Alchohol?"), as its form does;
-        every Delete asks first and is a POST with its token, as it was. Maintenance task 20: it asks on a page from the
-        server (test_staff_questions_http.py), not in the browser."""
-        browser, page = self.staff_page(['runmodule.php?module=drinks&act=editor&admin=true'])
-        found = one_table(self, page)
-        self.assertEqual('Drinks at the inn, by ID', found['caption'])
-        self.assertIn('Hard alcohol', [h for h, _ in found['heads']])
+    def test_drinks_says_which_is_a_hard_drink_and_asks_before_a_delete(self):
+        """TESTS 7: Drinks (the Drink Editor until maintenance task 81) says "Hard drink" on the row of each that is one, and asks for it by that
+        name in its form ("Hard alcohol" in a column and in the form until then; c9c1152: "Hard Alchohol?"); every Delete asks first and is a POST
+        with its token, as it was. Maintenance task 20: it asks on a page from the server (test_staff_questions_http.py), not in the browser."""
+        list_ = 'runmodule.php?module=drinks&act=editor'
+        browser, page = self.staff_page([list_ + '&admin=true'])
+        stored = self.query('SELECT drinkid,harddrink FROM drinks ORDER BY drinkid')
+        rows = re.findall(r"<li class='rz-srow rz-srow-in'><a class='rz-srow-text' href=\"[^\"]*drinkid=([0-9]+)[^\"]*\"><b>[^<]*</b><small>(.*?)</small></a>.*?<details class='rz-smore'>(.*?)</details></div></li>", page, re.S)
+        self.assertEqual([(str(r['drinkid']), int(r['harddrink']) == 1) for r in stored], [(ident, 'Hard drink.' in text(line)) for ident, line, _ in rows])
+        self.assertIn(True, [int(r['harddrink']) == 1 for r in stored])
         self.assertNotIn('Alchohol', page)
-        self.assertTrue(found['rows'])
-        for row in found['rows']:
-            delete = re.search(r"<form method='POST' action=\"runmodule\.php\?module=drinks&amp;act=editor&amp;op=del&amp;drinkid=[0-9]+&amp;admin=true\">(.*?)"
-                               r"<button type='submit'>Delete</button></form>", row['Actions'], re.S)
-            self.assertIsNotNone(delete, row['Actions'])
+        for ident, _, more in rows:
+            delete = re.search(r'<form method="POST" action="runmodule\.php\?module=drinks&amp;act=editor&amp;op=del&amp;drinkid=' + ident + r'&amp;admin=true">((?:(?!</form>).)*)'
+                               r'<button type="submit" class="[^"]*" aria-label="Delete: [^"]*">Delete</button></form>', more, re.S)
+            self.assertIsNotNone(delete, more)
             self.assertRegex(delete.group(1), r"name=[\"']csrf_token[\"']")
             self.assertRegex(delete.group(1), r"name=[\"']action_token[\"']")
-            self.assertNotIn('data-rz-confirm', row['Actions'])
-        drink = int(self.query('SELECT drinkid FROM drinks ORDER BY drinkid LIMIT 1')[0]['drinkid'])
-        path, status, form = self.press(browser, page, f'runmodule.php?module=drinks&act=editor&op=edit&drinkid={drink}&admin=true')
+            self.assertNotIn('data-rz-confirm', more)
+        path, status, form = self.press(browser, page, f'{list_}&op=edit&drinkid={stored[0]["drinkid"]}&admin=true')
         self.assertEqual(200, status)
-        self.assertIn('Hard alcohol', text(form))
+        self.assertRegex(form, r"<label for='drink-harddrink'>Hard drink</label>")
         self.assertNotIn('Alchohol', form)
 
-    # TESTS 8: Nasty words -------------------------------------------------------------------------------------------
+    # TESTS 8: Rude Words --------------------------------------------------------------------------------------------
 
-    def test_nasty_words_keeps_its_lists_closed_and_finds_a_word_without_script(self):
-        """TESTS 8: Nasty words (titled as its entry) shows each list closed, a disclosure that names its count and opens
+    def test_rude_words_keeps_its_lists_closed_and_finds_a_word_without_script(self):
+        """TESTS 8: Rude Words (titled as its entry; Nasty words until maintenance task 82) shows each list closed, a disclosure that names its count and opens
         without script; its note names the setting by its Settings label and links to it; Find, a plain form, opens the
         lists with only the words that hold what was typed (c9c1152 printed every word on the page)."""
         held = self.query("SELECT words FROM nastywords WHERE type='good'")
@@ -561,31 +618,31 @@ class WorldAdminHttpTests(unittest.TestCase):
         try:
             self.query("INSERT INTO nastywords (words,type) VALUES (?, 'good')", [f'{MARKER}alpha {MARKER}beta'])
             nasty = self.query("SELECT words FROM nastywords WHERE type='nasty'")
-            total = len([w for w in (nasty[0]['words'] if nasty else '').split(' ') if w.strip() != ''])
+            # A word stored twice counts once.
+            total = len({w for w in (nasty[0]['words'] if nasty else '').split(' ') if w.strip() != ''})
             browser, page = self.staff_page(['badword.php'])
-            self.assertEqual('Nasty words', shell.title(page))
-            lists = re.findall(r"<details class='rz-word-list' id='rz-words-(good|nasty)'( open)?><summary>([^<]*)</summary>", page)
-            self.assertEqual([('good', '', '2 words: show them'), ('nasty', '', f'{total} words: show them')], lists)
+            self.assertEqual('Rude Words', shell.title(page))
+            self.assertEqual([('Filtered', f'{total} words'), ('Always Allowed', '2 words')], re.findall(r"<div class='rz-shead'><h2>([^<]*)</h2><span>([^<]*)</span></div>", page))
+            words = re.compile(r"<details class='rz-fold rz-sline'( open)?><summary><b>(See [^<]*)</b> <span>([^<]*)</span></summary><div class='rz-sline-in'>(.*?)</div></details>", re.S)
+            self.assertEqual([('', f'See All {total}', 'Hidden, so nobody reads them by accident'), ('', 'See All 2', 'Hidden, so nobody reads them by accident')], [found[:3] for found in words.findall(page)])
             self.assertNotIn('<script', content(page))
-            setting = re.search(r"<p class='rz-badword-setting'>(.*?)</p>", page, re.S)
+            setting = re.search(r"<p class='rz-snote rz-snote-links'>(.*?)</p>", page, re.S)
             self.assertIsNotNone(setting)
-            self.assertEqual('These words are filtered only while Filter bad words is Yes in Settings (Chat and player mail). Open Filter bad words in Settings',
-                             re.sub(r'\s+', ' ', text(setting.group(1))).strip())
-            self.assertIn("href='configuration.php#rz-row-soap'", setting.group(1))
+            self.assertEqual('The filter is on, for talk, bios, player mail and new names. Settings', re.sub(r'\s+', ' ', text(setting.group(1))).strip())
+            self.assertIn('href="configuration.php?group=chat&amp;set=soap#rz-row-soap"', setting.group(1))
             path, status, found = self.submit(browser, page, lambda a: a == 'badword.php?op=find', {'find': f'{MARKER}al'})
             self.assertEqual(200, status)
-            shown = re.findall(r"<details class='rz-word-list' id='rz-words-(good|nasty)'( open)?><summary>([^<]*)</summary><div class='rz-word-list-body'>(.*?)</div></details>",
-                               found, re.S)
-            self.assertEqual([('good', ' open'), ('nasty', ' open')], [f[:2] for f in shown])
-            self.assertEqual(f'1 of the 2 words hold "{MARKER}al"', html.unescape(shown[0][2]))
-            self.assertIn(f'{MARKER}alpha', text(shown[0][3]))
-            self.assertNotIn(f'{MARKER}beta', text(shown[0][3]))
-            self.assertEqual(f'0 of the {total} words hold "{MARKER}al"', html.unescape(shown[1][2]))
-            self.assertIn('No word in this list holds that.', text(shown[1][3]))
-            # The note's link opens Settings at the setting's row.
-            path, status, settings = self.press(browser, found, 'configuration.php#rz-row-soap')
+            shown = words.findall(found)
+            self.assertEqual([(' open', f'See All {total}'), (' open', 'See All 2')], [f[:2] for f in shown])
+            self.assertEqual(f'1 has "{MARKER}al" in it', html.unescape(shown[1][2]))
+            self.assertIn(f'{MARKER}alpha', text(shown[1][3]))
+            self.assertNotIn(f'{MARKER}beta', text(shown[1][3]))
+            self.assertEqual(f'0 have "{MARKER}al" in them', html.unescape(shown[0][2]))
+            self.assertIn('No word in this list has that in it.', text(shown[0][3]))
+            # The note's link opens the setting's group at its line.
+            path, status, settings = self.press(browser, found, 'configuration.php?group=chat&set=soap#rz-row-soap')
             self.assertEqual((200, 'configuration.php'), (status, path.split('?')[0]))
-            self.assertIn('id="rz-row-soap"', settings)
+            self.assertIn("id='rz-row-soap'", settings)
         finally:
             self.query("DELETE FROM nastywords WHERE type='good'")
             for row in held:
@@ -594,16 +651,18 @@ class WorldAdminHttpTests(unittest.TestCase):
     # TESTS 9: Players follow-ups (4a to 4j) -------------------------------------------------------------------------
 
     def test_a_quick_ban_with_its_reason_emptied_is_refused(self):
-        """TESTS 9 (4a): Delete checked and ban with both reason boxes emptied deletes nothing and bans nobody (c9c1152 saved
-        a ban with no reason): the page says so plainly, with a 400."""
+        """TESTS 9 (4a): Delete and Ban with its reason emptied deletes nothing and bans nobody (c9c1152 saved a ban with no
+        reason): the page says so plainly, with a 400, and keeps the tick (one box in place of two since maintenance task 76)."""
         cid = self.comment(f'Rude {MARKER}')
         uniqueid = self.query('SELECT uniqueid FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['uniqueid']
         bans = self.count('SELECT COUNT(*) AS n FROM bans')
         browser, page = self.staff_page(['moderate.php'])
-        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), {'reason': '', 'reason0': ' '},
-                                         extra=[(f'comment[{cid}]', 'on'), ('delnban', 'Delete checked and ban (3 days)')])
+        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), {'reason': ' '},
+                                         extra=[(f'comment[{cid}]', '1'), ('delnban', '1')])
         self.assertEqual(400, status)
         self.assertIn(QUICK_BAN_REFUSED, text(page))
+        self.assertIn('Look at: <a href="#reason"><span>Reason</span>.</a>', page)
+        self.assertRegex(page, rf"<input type='checkbox' name='comment\[{cid}\]'[^>]* checked>")
         self.assertEqual(1, self.count('SELECT COUNT(*) AS n FROM commentary WHERE commentid=?', [cid]))
         self.assertEqual(bans, self.count('SELECT COUNT(*) AS n FROM bans'))
         self.assertEqual(0, self.count('SELECT COUNT(*) AS n FROM bans WHERE uniqueid=?', [uniqueid]))
@@ -611,9 +670,9 @@ class WorldAdminHttpTests(unittest.TestCase):
 
     def test_moderation_pages_and_names(self):
         """TESTS 9 (4b, 4c, 4d, 4i): a section's own moderation page shows 25 comments a page (c9c1152: 100) with an Older
-        link (1.1.2's Previous; maintenance task 36) to the rest; "Delete checked comments" in sentence case; the audit's button is Restore, as its column; a module's
-        comment section is named by the place its module gives it ("Dark Horse Tavern"), on the overview and in the audit,
-        not by its key ("(darkhorse)")."""
+        link (1.1.2's Previous; maintenance task 36) to the rest; the button is "Delete" and the record's "Put Back" ("Delete checked
+        comments" and "Restore" until maintenance task 76); a module's comment section is named by the place its module gives it ("Dark
+        Horse Tavern"), on every place's list and in the record, not by its key ("darkhorse")."""
         self.turn_on('darkhorse')
         tavern = self.query("SELECT value FROM module_settings WHERE modulename='darkhorse' AND setting='tavernname'")
         tavern = tavern[0]['value'] if tavern else 'Dark Horse Tavern'
@@ -624,51 +683,60 @@ class WorldAdminHttpTests(unittest.TestCase):
                                  + ", 'postdate' => '2026-12-01 00:00:00']);")
         self.query('INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (?,NOW(),?)', [self.accounts[MEGA], snapshot])
         browser, page = self.staff_page(['moderate.php'])
-        line = [text(i) for i in re.findall(r"<li class='rz-comment'>(.*?)</li>", content(page), re.S) if f'Etched {MARKER}' in i]
+        item = r"<li class='rz-comment rz-mrow'>(.*?)</li>"
+        line = [i for i in re.findall(item, content(page), re.S) if f'Etched {MARKER}' in i]
         self.assertEqual(1, len(line))
-        self.assertIn(f'({tavern})', line[0])
-        self.assertNotIn('(darkhorse)', text(content(page)))
-        self.assertIn('value="Delete checked comments"', page)
-        self.assertNotIn('Delete Checked Comments', page)
-        path, status, page = self.press(browser, page, 'moderate.php?area=village')
-        self.assertEqual(200, status)
-        items = re.findall(r"<li class='rz-comment'>(.*?)</li>", content(page), re.S)
+        self.assertEqual([tavern], [html.unescape(place) for place in re.findall(r"<span class='rz-comment-section'>([^<]*)</span>", line[0])])
+        self.assertNotIn('darkhorse', text(content(page)))
+        self.assertRegex(page, r"<button type='submit' class='[^']*' data-rz-ticked=\"Delete %s\"[^>]*>Delete</button>")
+        self.assertNotIn('Delete checked', page)
+        path, status, page = self.submit(browser, page, lambda a: a == 'moderate.php', {'area': 'village'})
+        self.assertEqual(('moderate.php?area=village', 200), (path, status))
+        items = re.findall(item, content(page), re.S)
         self.assertEqual(25, len(items))
-        self.assertEqual([f'{n:02d}' for n in range(5, 30)], re.findall(r'Paged ([0-9]{2}) ' + MARKER, content(page)))
+        self.assertEqual([f'{n:02d}' for n in range(5, 30)], re.findall(r'Paged ([0-9]{2}) ' + MARKER, text(content(page))))
         older = re.search(r'<a class=\'button\' href="([^"]*)">Older</a>', page)
         self.assertIsNotNone(older)
         page = self.again(browser, page, ['moderate.php?op=audit'])
-        self.assertIn("<input type='submit' class='button' value='Restore'>", page)
+        self.assertRegex(page, r"<button type='submit' class='[^']*' data-rz-ticked=\"Put %s Back\"[^>]*>Put Back</button>")
         self.assertNotIn('Unmoderate', page)
-        rows = [r for r in one_table(self, page)['rows'] if f'Deleted {MARKER}' in cell_text(r['Comment'])]
+        rows = [i for i in re.findall(r"<li class='rz-comment[^']* rz-mrow'>(.*?)</li>", content(page), re.S) if f'Deleted {MARKER}' in i]
         self.assertEqual(1, len(rows))
-        self.assertIn(f'({tavern})', cell_text(rows[0]['Comment']))
-        self.assertNotIn('(darkhorse)', cell_text(rows[0]['Comment']))
+        self.assertIn(f'{tavern}. Deleted by ', text(rows[0]))
+        self.assertNotIn('darkhorse', text(rows[0]))
 
     def test_plain_names_on_staff_home_the_account_page_and_add_a_ban(self):
-        """TESTS 9 (4e, 4f, 4g, 4h): Staff home's petitions line says "Marked In progress." (the status's name); an account's
-        page names its third button for what it does, "Allow sign-in without confirmation" (its field kept; its question,
-        a browser dialog at 5386b90, is on a page from the server since maintenance task 20);
-        Add a ban for an account with no browser ID says it has none instead of listing every such account (c9c1152's "same
-        browser ID ()" list), and its IP heading is "Accounts with a similar IP address" (c9c1152: "Similar IP's")."""
-        browser, staff = self.staff_page([])
-        self.assertIn('Marked In progress.', text(staff))
+        """TESTS 9 (4e, 4f, 4g, 4h): Staff Home's petitions line says "1 being worked on." (the status's name; "1 in progress." until
+        maintenance task 77, "Marked In progress." until task 74); an account's
+        page names its third press for what it does, "Let them in without confirming" ("Allow sign-in without confirmation" until
+        maintenance task 75; its field kept; its question, a browser dialog at 5386b90, is on a page from the server since maintenance
+        task 20);
+        Add a Ban for an account with no browser ID says there is none on record instead of listing every such account (c9c1152's "same
+        browser ID ()" list), and its addresses are named by what they are (maintenance task 77; "Accounts with a similar IP address"
+        until then, c9c1152: "Similar IP's")."""
+        self.query("INSERT INTO petitions (author,date,status,body,pageinfo,ip,id) VALUES (0,NOW(),1,?,'','192.0.2.16',?)", [f'[description] {MARKER}', MARKER[:32]])
+        try:
+            browser, staff = self.staff_page([])
+            progress = self.count('SELECT COUNT(*) AS n FROM petitions WHERE status=1')
+        finally:
+            self.query('DELETE FROM petitions WHERE id=?', [MARKER[:32]])
+        self.assertIn(f'{progress} being worked on.', text(staff))
         self.assertNotIn('In-Progress', staff)
         none, other = self.synthetic_accounts(2, uniqueid='')
         path, status, page = self.press(browser, staff, 'user.php')
         path, status, page = self.submit(browser, page, lambda a: a.startswith('user.php?op=search'), {'q': f'{MARKER}-000'})
         path, status, page = self.press(browser, page, f'user.php?op=edit&userid={none}')
         self.assertEqual(200, status)
-        self.assertIn("<button type='submit' class='button' name='clearvalidation' value='Allow sign-in without confirmation'>"
-                      "Allow sign-in without confirmation</button>", page)
+        self.assertIn('<b>Let them in without confirming</b><small>Their email stays unconfirmed.</small>', page)
+        self.assertIn('<button type="submit" class="button" name="clearvalidation" value="1" aria-label="Allow: Let them in without confirming">Allow</button>', page)
         self.assertNotIn('Mark Email As Valid', page)
         path, status, page = self.press(browser, page, f'user.php?op=setupban&userid={none}')
         self.assertEqual(200, status)
         words = text(content(page))
-        self.assertIn('This account has no browser ID, so no other account can share it.', words)
-        self.assertNotIn('same browser ID', words)
-        self.assertNotIn(f'{MARKER}-001', words.split('Accounts with a similar IP address')[0])
-        self.assertIn('Accounts with a similar IP address', words)
+        self.assertIn('There is no browser on record for them, so nobody else can have the same one.', words)
+        self.assertNotIn('The Same Browser', words)
+        self.assertNotIn(f'{MARKER}-001', words.split('The Address ')[0])
+        self.assertIn('The Address ', words)
         self.assertNotIn("Similar IP's", words)
 
     def test_the_message_of_the_day_has_a_plain_title_and_named_buttons(self):

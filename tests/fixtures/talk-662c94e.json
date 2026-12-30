@@ -1,0 +1,62 @@
+{
+ "commit": "662c94eaca8d76438e9e2ae8226eb4f4ca126774",
+ "how": "test_moderation_pages_http.py, talks(), run on the code before maintenance task 76",
+ "pages": {
+  "player village.php": {
+   "length": 8538,
+   "sha256": "2c085f43c1bd1ef961d4dc7c9b2a07ee8d39a6c4cba07b39d16ad3a28b3fce56"
+  },
+  "player gardens.php": {
+   "length": 8611,
+   "sha256": "7b40af2f2a9b6fed48a3585cebad66038d77fab8c413f880cf0c82521fae2911"
+  },
+  "player gardens.php?comscroll=1": {
+   "length": 1514,
+   "sha256": "79d7385447190632f1eac631ec3c6dbdadb1c951590143e610ef94319950c0e5"
+  },
+  "player rock.php": {
+   "length": 8559,
+   "sha256": "dd70b932ad61f234e410870491943900e58695484ef1a2cbcfaf6894438d0906"
+  },
+  "player inn.php?op=converse": {
+   "length": 8670,
+   "sha256": "4dfc645799a05a7e1f77291b75a17e35297c30851d92b00244b7f5759b406e3a"
+  },
+  "player motd.php": {
+   "length": 6959,
+   "sha256": "cb1a73a186352d23162934e8ee6580c4e955b40725edbe87e04fad4a0fb4f179"
+  },
+  "moderator village.php": {
+   "length": 10867,
+   "sha256": "777b719f719c0c4a77d5ab25cfb28538ed16573cb55d5b16a43c148272d9fcce"
+  },
+  "moderator gardens.php": {
+   "length": 10940,
+   "sha256": "002ccdc096fe14e726894dc7ec3b1a45f3defe145fb57f5316d2cbbdbddc52ac"
+  },
+  "moderator gardens.php?comscroll=1": {
+   "length": 1515,
+   "sha256": "c646ce59c883aea552a09abdee0e71522c21000dd7fbc53496e60636eaec43a8"
+  },
+  "moderator rock.php": {
+   "length": 10852,
+   "sha256": "cd932e06462c0ac80347a8c6e4c5c0b912fc08946c3a4495b15e6928ed42212c"
+  },
+  "moderator inn.php?op=converse": {
+   "length": 11095,
+   "sha256": "5f10436780ab1226e61e3f91886c021738974efdf5c9ce0540fa75b503fffa41"
+  },
+  "moderator motd.php": {
+   "length": 8870,
+   "sha256": "849a1f1e90b14385ab61dcc49ef7d93d391f5ae53bd70ba6a591e984d79fccff"
+  },
+  "moderator superuser.php?op=chat": {
+   "length": 11153,
+   "sha256": "2f0e9f1bf7f65ff3832d16dce0d845ed3cb0615d7ee9f9d522dc7c02dab500ae"
+  },
+  "moderator viewpetition.php?op=view&id=4": {
+   "length": 11387,
+   "sha256": "7b0528b9c967513ae9f8d02b0c06f61225d9ce50a40f2e0f761ab23056217220"
+  }
+ }
+}

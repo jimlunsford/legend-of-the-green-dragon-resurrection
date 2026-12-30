@@ -305,14 +305,7 @@ final class UpdateCheckTest extends TestCase
                     'stage' => $stage, 'reason' => $reason, 'latest' => null, 'url' => null], JSON_THROW_ON_ERROR)];
                 self::assertSame(['time' => '2026-12-01 12:00:00', 'result' => 'failed', 'stage' => $stage, 'reason' => $reason, 'latest' => null, 'url' => null],
                     resurrection_update_check_last(), $reason);
-                $saved = $GLOBALS['output'] ?? null;
-                $GLOBALS['output'] = '';
-                try {
-                    resurrection_update_status_render();
-                    $html = (string)$GLOBALS['output'];
-                } finally {
-                    $GLOBALS['output'] = $saved;
-                }
+                $html = resurrection_update_status_render();
                 self::assertStringContainsString('<dt>Last check</dt><dd>2026-12-01 12:00:00 UTC: failed at the ' . $labels[$stage] . ' stage: '
                     . htmlspecialchars($reason, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '.</dd>', $html, $reason);
             }
@@ -425,11 +418,11 @@ final class UpdateCheckTest extends TestCase
         $maintenance = (string)file_get_contents('lib/maintenance.php');
         self::assertStringContainsString('function resurrection_maintenance_run(', $maintenance);
         self::assertStringContainsString("require_once __DIR__ . '/update_check.php';\n        try { resurrection_update_check_maintenance(); }", $maintenance);
-        // Maintenance task 11: Game Settings' body, with the update status beside the setup checklist, is
-        // lib/game_settings.php, which configuration.php calls; neither includes the maintenance service.
+        // Maintenance task 78: Settings' pages, with the update status in a line that opens, are lib/settings_pages.php, over
+        // lib/game_settings.php's checklist, which configuration.php calls; none includes the maintenance service.
         // Maintenance task 14: Staff home's body, the dashboard with the notice at its top, is lib/staff_home.php, which
         // superuser.php calls; neither includes the maintenance service either.
-        foreach (['lib/staff_home.php', 'lib/game_settings.php'] as $page) {
+        foreach (['lib/staff_home.php', 'lib/game_settings.php', 'lib/settings_pages.php'] as $page) {
             $source = (string)file_get_contents($page);
             self::assertStringContainsString('update_check.php', $source, $page);
             self::assertStringNotContainsString('maintenance.php', $source, $page);
@@ -438,7 +431,7 @@ final class UpdateCheckTest extends TestCase
         self::assertStringContainsString('require_once("lib/staff_home.php");', $source);
         self::assertStringNotContainsString('maintenance.php', $source);
         $source = (string)file_get_contents('configuration.php');
-        self::assertStringContainsString("require_once 'lib/game_settings.php';", $source);
+        self::assertStringContainsString("require_once 'lib/settings_pages.php';", $source);
         self::assertStringNotContainsString('maintenance.php', $source);
     }
 }

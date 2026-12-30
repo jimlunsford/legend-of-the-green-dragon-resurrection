@@ -74,6 +74,10 @@ def scan():
     for page, area in [('user.php', 'user')]:
         for path in sorted((ROOT / 'lib' / area).glob('*.php')):
             pages[page]['subop'] |= compared(path.read_text(errors='replace'), 'subop')
+    # modules.php's lists, questions and presses are lib/module_pages.php's since maintenance task 78b, and its operations a list of
+    # lib/module_manager.php's.
+    operations = re.search(r'const RESURRECTION_MODULE_OPS = \[([^\]]*)\]', (ROOT / 'lib' / 'module_manager.php').read_text()).group(1)
+    pages['modules.php']['op'] |= compared((ROOT / 'lib' / 'module_pages.php').read_text(), 'op') | set(re.findall(LITERAL, operations))
     modules = {}
     for path in sorted((ROOT / 'modules').glob('*.php')):
         folder = ROOT / 'modules' / path.stem
@@ -244,7 +248,7 @@ class RouteInventoryTests(unittest.TestCase):
         rows = {cells[0].strip('`'): cells for cells in inventory()}
         expected = {
             'badword.php?op=add|remove|addgood|removegood': 'CLOSED', 'referers.php?op=rebuild': 'CLOSED',
-            'superuser.php?op=newsdelete': 'CLOSED', 'translatortool.php?op=save': 'CLOSED', 'untranslated.php?op=list|step2': 'CLOSED',
+            'superuser.php?op=newsdelete': 'CLOSED', 'translatortool.php?op=save|del': 'CLOSED', 'untranslated.php?op=save|del|step2': 'CLOSED',
             'bio.php': 'READ-ONLY', 'gamelog.php': 'READ-ONLY', 'referers.php': 'READ-ONLY', 'superuser.php?op=keepalive': 'READ-ONLY',
             'translatortool.php': 'READ-ONLY', 'translatortool.php?op=list': 'READ-ONLY', 'untranslated.php': 'READ-ONLY',
         }

@@ -79,7 +79,7 @@ project's gates, which its code and documents must meet, each marked met with it
       older than `session.gc_maxlifetime`, for example
       `find /home/you/sessions -name 'sess_*' -type f -mmin +24 -delete` every 30 minutes (24 minutes is 1440
       seconds).
-    - Keep `session.gc_maxlifetime` at or above the game's `LOGINTIMEOUT` (Settings, Sign-in and security, "Sign
+    - Keep `session.gc_maxlifetime` at or above the game's `LOGINTIMEOUT` (Settings, Sign-In and Security, "Sign
       players out after this many idle seconds": 900 seconds unless you change it), or idle players are signed out
       early. `setup.php`'s grant lasts 1,800 seconds and each setup step refreshes it, so a lower value matters only if
       setup sits idle between steps; then start setup again.
@@ -177,7 +177,7 @@ Each of these answers "not found" (404) or "forbidden" (403). Why, in one line e
 - `dbconnect.php`: the configuration file, with the database password. PHP reads it from the disk; nobody needs to
   request it.
 - `prefixes.php`: an optional table prefix map, read the same way.
-- `resurrection-setup.php` and `resurrection-setup-failures.php`: the setup token file and its failure counter
+- `resurrection-setup.php` and `resurrection-setup-failures.php`: the setup file and its failure counter
   (section 5). `setup.php` reads them from the disk; a request for them is refused.
 - `common.php`, `battle.php`: included by the pages, never opened directly. They answer 404 anyway.
 - `composer.json`, `composer.lock`, `project.json`, `phpunit.xml`, `phpstan.neon`, `phpstan-new.neon`,
@@ -232,7 +232,7 @@ If the site already has a robots.txt, keep its rules and add the game's full sit
 Ask the host to set up the routes if you cannot edit the site root or use mod_rewrite.
 
 A panel host that takes none of the three samples can still run the game: the internal code refuses direct requests
-itself, the configuration file and the token file show an empty page, and the files in "Do not upload" are not
+itself, the configuration file and the setup file show an empty page, and the files in "Do not upload" are not
 there. Keep the configuration file outside the folder when you can (section 4).
 
 ## 4. The configuration file
@@ -256,7 +256,7 @@ How to set it, depending on the server:
   `LOGD_DBCONNECT` there.
 - **The scheduler and the shell** need it too: the commands in sections 5 and 7 show how.
 
-The path must be absolute (start with `/`). If it is not, the game shows the configuration page (below).
+The path must be absolute (start with `/`). If it is not, the game is down until it is (below).
 
 **Owner and mode.** The file holds the database password, so only the site's own user, and the web server where it
 must, may read it:
@@ -270,15 +270,15 @@ The install writes the file `0600`, owned by whoever ran it: you, when you insta
 when you install through `setup.php`. If PHP runs as another user than the one who wrote it, change its group and
 mode as above, or PHP cannot read it.
 
-**The configuration page.** When the file exists but the game cannot use it, every page shows "The game cannot read
-its configuration" (status 503) and says which file and why:
+**When the game cannot use the file.** Every page then says "The Game Is Down" (status 503), and, under "I Run This Game",
+what failed and what to check:
 
-- "The file exists, but PHP cannot read it.": owner, mode, or a folder above it that PHP's user cannot enter.
-- "The file could not be loaded": the file is damaged, or was changed by hand. The page gives the line PHP stopped at.
-- "LOGD_DBCONNECT is set, but it is not an absolute path.": fix the variable.
+- The game can't read the file: owner, mode, or a folder above it that PHP's user cannot enter.
+- The game can't load it: the file is damaged, or was changed by hand. The page gives the line PHP stopped at.
+- `LOGD_DBCONNECT` is set, but it isn't an absolute path: fix the variable.
 
-The same reason goes to the PHP error log once. Nothing from the file is ever shown or logged. A file that does not
-exist is not this page: the game shows "The game has not yet been installed".
+The same reason goes to the PHP error log, with the file and its place, which the page doesn't name. Nothing from the file is
+ever shown or logged. A file that does not exist is another page: "Not Installed Yet".
 
 **Mail settings.** The same file holds the mail transport's settings when you send through SMTP (section 11): its
 password sits beside the database's, protected by the same owner and mode. The game reads them on every page; nothing
@@ -309,7 +309,7 @@ Choose one: with a shell (5.1) or without one (5.2). Both run the same install.
    ```
 
    With `LOGD_DBCONNECT` set and no file there yet, the command writes the configuration file at that path (`0600`)
-   and installs. `DB_PREFIX` is optional (letters, digits and underscores). The administrator's password must be 12
+   and installs. `DB_PREFIX` is optional (letters, digits and underscores, 20 at most). The administrator's password must be 12
    to 72 bytes. The command prints a one-line summary (tables, modules, the administrator) and never a password.
 
    Without `LOGD_DBCONNECT` the game reads `dbconnect.php` in its own folder, so the command must write it there:
@@ -326,43 +326,55 @@ Choose one: with a shell (5.1) or without one (5.2). Both run the same install.
 2. Create the database and its user in the panel (section 1).
 3. Upload the files (section 2).
 4. Optional, if you can set `LOGD_DBCONNECT` (section 4): create the private folder now and set the variable. The
-   configuration file and the token file then live there.
-5. Open `https://your-site/setup.php`. It checks PHP's version and extensions, `memory_limit`, `max_execution_time`,
-   whether the configuration's folder can be written, and HTTPS. Fix anything that fails, then reload. A PHP newer
-   than 8.5 is not a failure but a warning: the project does not test it (section 1).
-6. The page shows a file of two lines and the folder to put it in: the game's folder, or the `LOGD_DBCONNECT` file's
-   folder when that is set. In the panel's file manager, create `resurrection-setup.php` there and paste the two lines.
+   configuration file and the setup file then live there.
+5. Open `https://your-site/setup.php`. Four steps stand at the top of every page: Checks, Prove It's Yours, Fill In and Done.
+   **Checks** looks at PHP's version and extensions, its memory, the time one page may take, whether the folder for the
+   settings (the configuration file) can be written, and HTTPS. Each says "Good", "Look at this" or "Fix this". Fix what says
+   so in the panel, then load the page again; you can go on with a "Look at this". A PHP newer than 8.5 is one: the project
+   does not test it (section 1). Press Continue.
+6. **Prove It's Yours**: the page gives a file of two lines, the setup file. In the panel's file manager, open the game's
+   folder, or the `LOGD_DBCONNECT` file's folder when that is set (the page names it then), make `resurrection-setup.php`
+   there and paste the two lines ("Copy Both Lines" copies them).
    - Line 1 makes the file show nothing if anyone requests it.
-   - Line 2 is the token: `rzsetup-` and 32 letters and digits. Use the one the page suggests.
+   - Line 2 is the value the page asks for: `rzsetup-` and 32 letters and digits. Use the one the page gives.
    - Set the file to `0600` if the file manager allows.
-   - It works once, for 60 minutes from when you save it. Create it in the panel's file manager: some FTP programs
+   - It works once, for 60 minutes from when you save it. Make it in the panel's file manager: some FTP programs
      keep your computer's file time, which can make it look too old.
    - **The optional third line.** If TLS ends at a proxy in front of the site and PHP sees plain HTTP, add a third
      line, exactly `https-terminated-upstream`. The page then trusts the proxy's `X-Forwarded-Proto` header for this
      one install. Without that line the header is never trusted.
-7. Back on the page, type the token. Then fill in the database values (they are skipped when the configuration file
-   already exists and its database is empty), the first administrator's login, password and email, and the modules
-   (recommended or none). Press Install and wait: it takes up to a minute.
-8. The last screen says what was done: where the configuration file was written, the tables and modules, and that the
-   token file was deleted. If it says PHP could not delete the token file, delete it now.
-9. On the same screen, choose how maintenance runs (section 7).
-10. Set the server URL (section 6), then sign in with the administrator account.
+
+   Then paste the second line in the box on the page and press Continue. If it is refused, the page says why, and "If It
+   Says No" has the rest of the help.
+7. **Fill In**: your database's server, name, user and password (not asked for when the configuration file already exists and
+   its database is empty); a prefix (letters, digits and underscores, 20 at most), under "The database is shared", only when
+   something else uses the same database; the first administrator's login, password and email; and whether to turn on the usual modules (without the tick every module
+   is installed turned off). Press Install and wait: it takes up to a minute. Anything wrong is said beside its box, all of it at
+   once, and nothing is changed.
+8. **Done** says what it did: the tables and modules, that it wrote the configuration file, and that it deleted the setup
+   file. If it says PHP couldn't delete that file, delete it now: the page names it.
+9. On the same page, pick what runs the daily maintenance (section 7) and press "Save the Choice".
+10. Set the server URL (section 6), then sign in with the administrator account ("Log in as" and its login).
 
 **Rules `setup.php` keeps.** It answers only while the game is not installed, or while its database is behind (an
 upgrade). Once the game is installed and current it is an empty 404. Plain HTTP is refused, except from the server
-itself. After 10 wrong attempts in 15 minutes against one token file it refuses that file for the rest of the 15
-minutes ("Too many attempts"); a new token file starts a new count. Install failures are counted in
-`resurrection-setup-failures.php` beside the token file, which the install deletes when it succeeds.
+itself. After 10 wrong attempts in 15 minutes against one setup file it refuses that file for the rest of the 15
+minutes ("Too Many Attempts"); a new file starts a new count. Install failures are counted in
+`resurrection-setup-failures.php` beside the setup file, which the install deletes when it succeeds.
 
 ### 5.3 If an install fails
 
 Nothing is ever cleared automatically.
 
+**Emptying the database is for an install nobody has played on yet.** If people have played here, never empty it: their
+characters are in it. Section 13, "The Game Is Down", says what to do instead.
+
 - **Refused before it started** ("Installation refused", for example a database that is not empty, a wrong password
   or a weak administrator password): nothing was changed. Fix what it says and try again.
-- **Failed partway** ("Installation failed"): the database now holds part of a game, so `setup.php` and
-  `scripts/install.php` refuse it, and the game shows "Game Unavailable: its database is not a completed
-  installation". Empty the database in the panel (for example in phpMyAdmin: select every table, then Drop), then
+- **Failed partway** ("Installation Failed"): the database now holds part of a game, so `setup.php` and
+  `scripts/install.php` refuse it, and the game shows "The Game Is Down": the database isn't a completed
+  installation, or, when the install stopped before its settings were in, the game can't read its own tables. Nobody has
+  played on it, so empty the database in the panel (for example in phpMyAdmin: select every table, then Drop), then
   run the install again. A configuration file the install already wrote is kept and used.
 - **The server stopped answering during the install** (a timeout): look at the database. Empty, try again. Holding
   tables, treat it as failed partway.
@@ -373,30 +385,38 @@ The PHP error log has one line for a web install that failed: `Resurrection: web
 ## 6. Settings to check after the install
 
 Sign in as the administrator and open Settings (`configuration.php`). Every staff page has the staff navigation: a
-column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff home (`superuser.php`,
-1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor points, Bios, Message of the day),
-World (the content editors, Nasty words and the modules' editors), Game (Settings, Modules, Web maintenance, Account
-mail, Untranslated texts) and Records (Game log, Stats, Referring sites, Moderation audit), each only for staff
-whose flags allow it; and last Back to the game. An account's flags are on its Staff flags tab in Accounts, each
+column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff Home (`superuser.php`,
+1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor Points, Bios, Message of the day),
+World (the content editors, Rude Words and the modules' editors), Game (Settings, Modules, Web Maintenance, Account
+Mail, Texts to Translate) and Records (Game Log, Numbers, Referring Sites, Moderation Record), each only for staff
+whose flags allow it; and last Back to the game. An account's flags are on its page in Accounts, under Staff Powers, each
 named by what it opens (since 1.1.0: the Settings flag is 1.1.2's Edit Game Configurations, the Accounts flag its Edit
 Users, the Moderation flag its Moderate Comments; the full list, with the flags that open nothing and are not offered,
-is in `docs/history/maintenance/MAINT15-20261203.md`). Settings is under Game. Its settings are in ten groups, listed at the
-top of the page; each setting shows what it does, its default and its key, and the find box narrows the page to the
-settings whose name, help or key match. Above the groups, the setup checklist says, line by line, whether the
-game address, the sender address, daily maintenance, the Content Security Policy, the source code address, account
-mail and the update check look right, each with its reason and a link to the setting or page. Nine settings are
-marked "Asks first": the five that delete data, the game day's length and clock, the main village's name and the
-Content Security Policy. A save that changes one of them saves nothing until you confirm it on the page that follows,
-which shows each change from the old value to the new one and what it will do. A save stores only the settings you
-changed: one you did not touch keeps its stored value, even one another staff member changed while you had the page
-open. A stored value the page could not save, such as a choice that is not one of the options, is shown as it is and
-marked, and is kept until you change it. A change the game cannot take (a number outside its range, a smallest value
-above its largest, a village or inn name longer than 25 characters, a game address it cannot build links from) is
-refused with one line that says why, and nothing is saved: the page comes back with every value you sent, the refused
-setting marked "Not saved" with that line beside it, so you put it right and save again without losing your other
-changes. The modules' settings are under **Module settings** in This page, closed until you open it. Check these:
+is in `docs/history/maintenance/MAINT15-20261203.md`). Settings is under Game.
 
-- **Game address** (`serverurl`, under Server and mail): the game's own address with `https://` and a trailing
+**Finding a setting.** Settings is ten groups, a row each, which opens the group's page: Server and Mail, Sign-In and Security,
+Sign-Ups and Accounts, Talk and Player Mail, Home Page and Names, Game Day, Gameplay, Economy, Housekeeping and Languages. Under a
+group's name is what it is set to in a few words, or how many things in it need you. "Find a setting" at the top finds a setting by any words
+of its name, its help or its key, such as the ones named here, and each row it finds leads to the setting. On a group's page each setting has
+what it does and its default beside its box; Gameplay's settings are under ten lines that open.
+
+**The setup checklist**, under the groups, says line by line whether the game address, the sender address, daily maintenance, the Content
+Security Policy, the source code address, account mail and the update check look right, each with its reason and a link to the setting or
+page. It stands open while something in it needs you, and the setting says so too. **Updates** and **The Modules' Settings** are lines
+under it; Web Maintenance and Account Mail are in the staff navigation. Each module that has settings has a page of its own for them, which its
+row under **The Modules' Settings** opens, and its row on Modules (section 16); it is saved as a group is. The settings of a module that is turned
+off open only for staff who manage modules.
+
+**Saving.** Each group is saved by itself, with the one Save at the foot of its page, and then says what was saved. A save stores only the
+settings you changed: one you did not touch keeps its stored value, even one another staff member changed while you had the page open. A stored
+value the page could not save, such as a choice that is not one of the options, is shown as it is and marked, and is kept until you change
+it. A change the game cannot take (a number outside its range, a smallest value above its largest, a village or inn name longer than 25
+characters, a game address it cannot build links from, a text longer than 255 characters) is refused: nothing is saved, and the page comes back with everything you
+typed, what is wrong under each box, and a line at the top that links to each. Nine settings ask you first: the five that delete data, the two that
+move the game day, the main village's name and the Content Security Policy. A save that changes one of them saves nothing until you press "Save It" on the page
+that follows, which shows each change, from what to what, and what it will do; "Go Back" gives you the form again as you typed it. Check these:
+
+- **Game address** (`serverurl`, under Server and Mail): the game's own address with `https://` and a trailing
   slash, for example `https://game.example.org/`. The install stores the address of the request it ran in
   (`setup.php` over HTTPS: the right one, as PHP saw it; `scripts/install.php`: `http://localhost/`), so check it. The
   game puts it in its mail and in the web maintenance address, so it must be `https://`. A save refuses an address the
@@ -406,13 +426,13 @@ changes. The modules' settings are under **Module settings** in This page, close
   valid Game address the pages say neither an address nor a picture. `http://localhost/` is a valid one, so correct it
   before you open the game: it would send search engines there. Pages that are not on the sitemap's list, an older day's
   news for example, ask search engines not to list them.
-- **Sender address for game mail** (`gameadminemail`, under Server and mail): a real address you read. It is the
+- **Sender address for game mail** (`gameadminemail`, under Server and Mail): a real address you read. It is the
   sender of the game's mail and receives petition notices when **Mail each new petition to the sender address**
   (`emailpetitions`) is on.
-- **Sender name for game mail** (`mailfromname`, under Server and mail, since 1.1.0): the name a mail program shows
+- **Sender name for game mail** (`mailfromname`, under Server and Mail, since 1.1.0): the name a mail program shows
   beside the sender address, "Legend of the Green Dragon" by default. Set your game's own name, or leave it blank to
   send the address alone (section 11).
-- **Source code address** (`sourceurl`, under Server and mail): the "View PHP Source" link in every footer. The
+- **Source code address** (`sourceurl`, under Server and Mail): the "View PHP Source" link in every footer. The
   default points at the project's public repository, which holds this project's unchanged source. `LICENSE.txt` says,
   in its own words, that "if you put this game on a web server and allow people 'outside of a normal circle of family
   and its social acquaintances' to play there, then you are publically performing this work and MUST either a) make
@@ -429,12 +449,12 @@ changes. The modules' settings are under **Module settings** in This page, close
   line, "A Phoenix 2:33 LLC Project by Jim Lunsford", fails the game's check in the same way, and the game draws its
   built-in frame until the template carries the new line. You may change your copy of the code under the
   license.
-- **Content Security Policy** (`csp_mode`, under Sign-in and security): leave it at Enforce (`enforce`). Every page
+- **Content Security Policy** (`csp_mode`, under Sign-In and Security): leave it at Enforce (`enforce`). Every page
   the game ships works under it. Choose Report only (`report-only`) only for a third-party module that still prints
   inline script or inline style: its pages break under Enforce. Report only blocks nothing and makes the browser
   report what it would block in its console; Off (`off`) sends no policy. The other protections (frame, content type,
-  referrer) are sent whatever it says. It asks first: a change is saved only once you confirm it.
-- **Sign-in limits** (under Sign-in and security). The game refuses sign-ins for a while after too many failures,
+  referrer) are sent whatever it says. It asks you first: a change is saved only once you press "Save It".
+- **Sign-in limits** (under Sign-In and Security). The game refuses sign-ins for a while after too many failures,
   counted in the database's `faillog` table. Three limits, each a number Settings keeps inside its range:
   - **Failed sign-ins for one name from one address per 15 minutes** (`signin_fail_pair`): default 5, 3 to 100.
   - **Failed sign-ins from one address per 15 minutes** (`signin_fail_address`): default 20, 5 to 1000.
@@ -454,16 +474,16 @@ changes. The modules' settings are under **Module settings** in This page, close
   RemoteIPHeader and RemoteIPTrustedProxy), or raise `signin_fail_address`.
 - **Sign-up, comment and mail limits.** The game also limits floods of new accounts, comments and player mail, each
   with numbers Settings keeps inside their ranges:
-  - **Sign-ups one address can make per hour** (`signup_hourly`, under Sign-ups and accounts): default 5, 1 to
+  - **Sign-ups one address can make per hour** (`signup_hourly`, under Sign-Ups and Accounts): default 5, 1 to
     100. It holds whether or not new players must confirm their address. It counts the same address as the
     sign-in limits, so behind a proxy set the real address as above, or every visitor shares one count. A sign-up
     counts as soon as its form is in order, whether or not it makes an account.
   - **Comments one player can post in the time below** (`comment_post_limit`), within
-    **Seconds the comment limit counts back** (`comment_post_window`), under Chat and player mail: default 6 comments
+    **Seconds the comment limit counts back** (`comment_post_window`), under Talk and Player Mail: default 6 comments
     in 60 seconds, in every place with comments together; 1 to 100 comments, 10 to 3,600 seconds. Staff with the
     Moderation flag are not limited.
   - **Messages one player can send in the time below** (`mail_send_limit`), within
-    **Seconds the mail limit counts back** (`mail_send_window`), under Chat and player mail: default 10 messages in
+    **Seconds the mail limit counts back** (`mail_send_window`), under Talk and Player Mail: default 10 messages in
     600 seconds (10 minutes); 1 to 100 messages, 60 to 86,400 seconds. The game's own mail is never limited, and
     neither is a player's report of an abusive message.
 
@@ -477,11 +497,11 @@ changes. The modules' settings are under **Module settings** in This page, close
   **Longest player mail in bytes** (`mailsizelimit`, 1,024 by default, 1 to 65,535), and a network address or a player
   may file at most 5 petitions a day. Anything beyond these, such as a CAPTCHA or limits at the web server, is yours:
   the host checklist's "Abuse control: your part" ([section 14](#14-the-host-checklist)).
-- **Check for new releases once a day** (`update_check`, under Server and mail): on by default. Once a day, daily
-  maintenance asks the project's GitHub releases whether a newer release is out, and Staff home and Settings tell you
+- **Check for new releases once a day** (`update_check`, under Server and Mail): on by default. Once a day, daily
+  maintenance asks the project's GitHub releases whether a newer release is out, and Staff Home and Settings tell you
   (section 9, "The update check"). Set it to No and the game makes no connection for it.
-- **Sign-ups confirm their address by mail** (`requirevalidemail`, under Sign-ups and accounts): shown locked off,
-  with "Turn on account mail first" and a link to the Account mail page, until account mail is on (section 11). Then
+- **Sign-ups confirm their address by mail** (`requirevalidemail`, under Sign-Ups and Accounts): shown locked off,
+  with "Turn on account mail first" and a link to the Account Mail page, until account mail is on (section 11). Then
   you may turn it on: a new player must confirm their address by mail before they can sign in. If account mail goes off
   later, the game reads it as off again whatever is stored.
 
@@ -493,17 +513,18 @@ once per game day, and the other requests do nothing.
 
 Among the cleanups: referers not seen for a month (or for `expirecontent` days, when that is shorter), news older than
 `expirecontent` days (180 by default) and petitions closed for 7 days, each with a line in the game log (Records, Game
-log) when it deleted something. Until 1.1.0 these three went only when someone opened their pages. Open petitions and
+Log) when it deleted something. Until 1.1.0 these three went only when someone opened their pages. Open petitions and
 permanent bans are kept.
 
 Daily maintenance also runs the update check, at most once a day, while **Check for updates** is on (section 9, "The
 update check"). It is the only thing that runs it: no page a player or a staff member opens ever does.
 
-Staff home's **Daily maintenance** tile (Edit Game Configurations) says when maintenance last ran and how (the
-scheduler, `cron.php`, or web maintenance, `webcron.php`), with its result. It says **Needs attention** when it has
-never run, when its last run failed, or when the last run is more than a game day and an hour old ("Late"): a
-schedule every 15 minutes, or even hourly, never gets there, so "Late" means a game day's maintenance can have been
-missed. It links the Web maintenance page.
+The setup checklist in Settings and Staff Home (Edit Game Configurations) agree on whether maintenance runs. Both say so when it
+has never run, when its last run failed, or when the last run is more than a game day and an hour old ("Daily maintenance is
+late" on Staff Home, under **The Server Needs These**): a schedule every 15 minutes, or even hourly, never gets there, so late
+means a game day's maintenance can have been missed. With the default 4 game days a day that is 7 hours. "Fix" leads to the Web
+Maintenance page, which says at its top how it last ran (the scheduler, `cron.php`, or web maintenance, `webcron.php`). While all is
+well Staff Home says how long ago it ran, among what works.
 
 ### With a scheduler that runs PHP (best)
 
@@ -540,24 +561,27 @@ no configuration file, so the game is not installed. Nothing was run." It then e
 
 For schedulers such as Plesk's "Fetch a URL", cron-job.org or EasyCron:
 
-1. Open Web maintenance (in the staff navigation, under Game) and press "Turn on web maintenance" (or choose it on
-   `setup.php`'s last screen). The page shows the secret address and the key once. Copy them then: the game keeps only
-   a fingerprint.
+1. Open Web Maintenance (in the staff navigation, under Game) and, at "A web address", press "Turn On" (or choose it on
+   `setup.php`'s last screen). The page that answers shows the secret address and the key once. Copy them then: the game keeps only
+   a fingerprint. Reading that page again shows neither, and makes no other address.
 2. **Prefer the header.** If the scheduler can send a request header, ask for `https://your-site/webcron.php` and send
-   the key in the `X-Resurrection-Maintenance-Key` header. The key then stays out of address logs.
+   the key in the `X-Resurrection-Maintenance-Key` header. The key then stays out of address logs. The key is under "Your Scheduler
+   Can Send a Header" on that page.
 3. Otherwise use the whole address, `https://your-site/webcron.php?key=...`. It must start with `https://`. If the
    address shown starts with `http://` or names the wrong site, set the server URL (section 6), then press "Make a
-   new address".
+   New One".
 4. Every 15 minutes.
 
 A request with the right key answers `OK` whatever happened. Any other request is an empty 404. If the address leaks,
-press "Make a new address": the old one stops at once. "Turn off web maintenance" stops every address.
+press "Make a New One": the old one stops at once. "Turn Off" stops every address. Both ask first.
 
 ### The status line
 
-The Web maintenance page shows "Last maintenance": when it last ran, by which path ("the command (cron.php)"
-or "the web address") and how it went (complete, already done for this game day, skipped because another run held
-the lock, or failed: see the PHP error log). Check it the day after you set maintenance up.
+The Web Maintenance page says at its top how maintenance stands: how long ago it last ran and by which path ("by the command"
+or "by the web address"), that it was skipped because another run held the lock, or, as a warning, that it has never run, that the
+last run failed (the PHP error log says why) or that it is late, by the same rule as the setup checklist. "Pick One" under it has the
+two ways to start it, the scheduler and the web address; the one the last run came from says "Working" or when it was last used.
+Check it the day after you set maintenance up.
 
 ### With neither
 
@@ -599,11 +623,11 @@ Make these checks once the game is installed, and after every upgrade:
    `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy` are there. With `csp_mode` at `report-only` the
    first is `Content-Security-Policy-Report-Only`. The game sends these itself. Strict-Transport-Security comes from
    your server, once you have added it (section 14).
-4. The day after: the Web maintenance page shows a maintenance run in its status line (section 7), and the setup
-   checklist at the top of Settings says "Passing" for "Daily maintenance ran recently". Staff home shows the same at
-   a glance: its health tiles (daily maintenance, account mail, the update check and sign-ups) each give their state
-   in words and link the page where it is fixed; what waits for staff (petitions, bans ending this week, today's
-   comments); and the game log's last ten lines. Each part shows only to staff whose flags open its page.
+4. The day after: the Web Maintenance page says how long ago maintenance ran (section 7), and the setup
+   checklist on Settings says "Passing" for "Daily maintenance ran recently". Staff Home shows the same at
+   a glance: what waits for staff (petitions, bans ending this week, what was said today); under **The Server Needs These** every
+   line of the checklist that needs attention, each with "Fix", then what works and what is off by choice; and the game log's
+   last ten entries. Each part shows only to staff whose flags open its page.
 5. Sign in as the administrator, and create a player account in a private window, to see the game play.
 
 ## 9. Upgrade
@@ -615,19 +639,20 @@ New versions can change the database. Upgrades go one release at a time. Read th
 2. **Upload the new version into a new folder** beside the old one. If the configuration file is `dbconnect.php` in
    the game's folder, copy it into the new folder. Copy any `.htaccess` too. Then swap the folders' names in the
    file manager (the old folder becomes, for example, public_html_old). If the new version changes the database, the
-   game now shows "Upgrade Needed" and no one can play until the upgrade is done.
+   game now shows "Back Soon" and no one can play until the upgrade is done.
 3. **Apply the upgrade**, one of:
    - **With a shell**, in the new folder, with `LOGD_DBCONNECT` set as for the install:
      `php scripts/upgrade.php --dry-run` lists what is pending and changes nothing;
      `php scripts/upgrade.php --backup-confirmed` applies it. If a step fails, the command stops, names the step and
      changes nothing after it: fix the cause and run it again (applied steps are skipped), or restore the backup.
-   - **Without a shell**, open `https://your-site/setup.php`. It shows what the upgrade changes. Create a new
-     `resurrection-setup.php` as for the install (section 5.2), type its value, an administrator's login and password
-     (an account with the top administrator flag, as the first administrator has), tick the backup box and press
-     Upgrade. The upgrade runs in parts, so no request runs longer than the host allows: press Continue each time the
-     page shows "Applied N of M". A part cut off by the host's time limit is not recorded and runs again on the next
-     Continue. When the page says the database is current, the token file is deleted.
-4. **Check**: the "Upgrade Needed" page is gone, the footer shows the new version, and the checks in section 8 pass.
+   - **Without a shell**, open `https://your-site/setup.php` and press Continue after the checks. One page then has it all:
+     what the new version changes in the database, "Back It Up First", and the setup file. Make a new `resurrection-setup.php`
+     as for the install (section 5.2), paste its second line in the box, type an administrator's login and password (an account
+     with the top administrator flag, as the first administrator has), tick "I took a backup just now" and press Upgrade. The
+     upgrade runs in parts, so no request runs longer than the host allows: "Upgrading" says how many are done of how many, and
+     you press Continue until it says "The Upgrade Is Done". A part cut off by the host's time limit is not recorded and runs
+     again on the next Continue. The setup file is deleted at the end.
+4. **Check**: the "Back Soon" page is gone, the footer shows the new version, and the checks in section 8 pass.
    Browsers fetch the new style sheets, scripts and fonts by themselves: every one of their addresses carries a
    version (`?v=` and part of the file's hash) that changes when the file changes. So the server may let browsers
    cache `assets/ui/` and `assets/fonts/` for a long time. Since 1.2.0 the scenes, portraits, icons,
@@ -648,7 +673,7 @@ setting is valid.
 
 An upgrade to 1.2.0 from an earlier release installs the bundled modules new in it, as a fresh install has them:
 Deimos' Haberdashery, Thornquill's Gallery and The Lodge's Book turned on, Multiple Cities and The Crier's Board turned off, with the
-board's own tables. Turn a module on or off afterwards on the Modules page. With The Crier's Board on, players can
+board's own tables. Turn a module on or off afterwards on the Modules page, under "More" in its row. With The Crier's Board on, players can
 report what others post there, and someone has to read the reports: section 16, "The Crier's Board's reports", says where.
 
 ### The update check
@@ -671,17 +696,18 @@ stays the steps above, done by hand.
   name a release whose tag is `vMAJOR.MINOR.PATCH` and whose page is on the project's GitHub releases. Anything else is
   a failed check, never a notice, and nothing else in the answer is kept or shown. TLS needs PHP's `openssl`
   extension, as SMTP does; without it every check fails at the configuration stage.
-- **What you see.** Signed in with the Settings flag, or as a megauser, at the top of Staff home and of
-  Settings: "Resurrection X.Y.Z is available. This server runs A.B.C.", with a link to that release's notes and
-  one to this section of the host guide as it reads in that release. Players and other staff never see it. Settings'
-  Updates section also says whether the check is on, what it asks, and the last check's time and outcome:
+- **What you see.** Signed in with the Settings flag, or as a megauser, at the top of Staff Home, and under
+  Updates on Settings: "Resurrection X.Y.Z is available. This server runs A.B.C.", with a link to that release's notes and
+  one to this section of the host guide as it reads in that release. The setup checklist and Staff Home's
+  list of what the server needs name it too. Players and other staff never see it. Updates
+  also says whether the check is on, what it asks, and the last check's time and outcome:
   the latest release, or the stage a failed check stopped at (configuration, connect, TLS, response or version) with
   its reason. A failed check writes one line to the PHP error log (section 12), and the next check is a day later.
 - **Versions compare by their numbers.** A `-dev` build or a test build (`-rc.N`) counts as older than the release with
   the same three numbers: a server on `1.1.0-dev` is told about `1.1.0`, not about `1.0.0`.
-- **Turning it off.** Settings, Server and mail, **Check for new releases once a day** (`update_check`): Yes,
+- **Turning it off.** Settings, Server and Mail, **Check for new releases once a day** (`update_check`): Yes,
   the default, or No. With No,
-  the game makes no connection for it at all, and Staff home and Settings say the check is off. On a server that
+  the game makes no connection for it at all, and Staff Home and Settings say the check is off. On a server that
   allows no outgoing connections, every check fails at the connect stage: turn it off there.
 - **A fork's releases.** A fork that publishes its own releases on GitHub names its repository with `UPDATE_CHECK_URL`
   in the configuration file (section 4), in GitHub's form: https://HOST/repos/OWNER/REPO/releases/latest, always
@@ -712,7 +738,7 @@ To restore with phpMyAdmin: select the database, select every table and Drop the
 
 **Either way**, keep a copy of the configuration file (`dbconnect.php` or the `LOGD_DBCONNECT` file): without it the
 game cannot reach its database. Restore a backup with the version of the game it was taken with: a database from a
-newer version shows "Game Unavailable" in an older one.
+newer version shows "The Game Is Down" in an older one.
 
 ## 11. Mail
 
@@ -730,7 +756,7 @@ site's own domain, and with SMTP an address that the SMTP login may send from. M
 match the site's domain often lands in spam.
 
 Beside the address, every mail names its sender: Settings' **Sender name for game mail** (`mailfromname`, under Server
-and mail; since 1.1.0, maintenance task 19). A mail program shows that name in the inbox in place of the bare address:
+and Mail; since 1.1.0, maintenance task 19). A mail program shows that name in the inbox in place of the bare address:
 `From: "Legend of the Green Dragon" <game@example.org>` with the default. Set your game's own name; leave it blank and
 mail carries the address alone (`From: game@example.org`), as every version before 1.1.0 sent it. The name takes at
 most 64 characters on one line, and a save refuses a line break or any other control character. A name outside plain
@@ -741,7 +767,7 @@ address and its domain, never the name.
 Mail is best effort. When a message cannot be handed to the transport, the game goes on:
 
 - An in-game mail is still delivered in the game; the PHP error log gets `Mail notification failed after game mail commit.`
-- A petition is still filed; the game log (Records, Game log, petition) says its email notice could not be sent.
+- A petition is still filed; the game log (Records, Game Log, petition) says its email notice could not be sent.
 - An expiration warning that could not be sent is tried again at the next maintenance; the game log (char expiration)
   counts them.
 - With SMTP, each message that was not sent also writes one line to the PHP error log, saying which stage failed
@@ -795,14 +821,14 @@ and drops it from the page's variables as soon as the file is read.
 **Changing the transport** is an edit to the configuration file: change or remove the lines, and the next page uses
 them. There is nothing to change in Settings and nothing to run. Settings that cannot be used (a value the table
 above does not allow, a login without its password, a plain connection to another host) do not fall back to `mail()`:
-every message fails, each with a line in the PHP error log, until the file is fixed, and the Account mail page says
+every message fails, each with a line in the PHP error log, until the file is fixed, and the Account Mail page says
 why.
 
-**Confirm that it works.** On the Account mail page (in the staff navigation, under Game), the **Mail transport** line
+**Confirm that it works.** On the Account Mail page (in the staff navigation, under Game), **How mail leaves the server**
 says where mail goes and how:
-the server, the port, the security and whether a login is used, never the login itself. Press "Send a test mail to my
-address" (step 2 below). "The test mail was handed to the mail transport." means the SMTP server accepted it: open it,
-and press Confirm on the page its link shows. "The mail transport refused the test mail." means it did not: the PHP
+the server, the port, the security and whether a login is used, never the login itself. Press "Send" at "Send yourself a
+test" (step 2 below). "A test is on its way to you." means the SMTP server accepted it: open it,
+and press Confirm on the page its link shows. "The mail program refused the test." means it did not: the PHP
 error log's line says which stage failed (section 12). Changing the transport does not turn account mail off, so send
 a new test mail after every change to these lines.
 
@@ -826,27 +852,27 @@ off, the game works as 1.1.2 did without its recovery and validation mail: playe
 tells them to use Petition for Help to ask an administrator for a new password, and you reset passwords in the user
 editor.
 
-To turn it on:
+To turn it on, the Account Mail page (in the staff navigation, under Game) has four steps, each "Done" or "To do":
 
-1. In Settings, Server and mail, set **Game address** (`serverurl`) to the game's `https://` address and
+1. In Settings, Server and Mail, set **Game address** (`serverurl`) to the game's `https://` address and
    **Sender address for game mail** (`gameadminemail`) to a real address on the site's own domain (not the default
    `postmaster@localhost.com`). Every link in a mail is built from the game address, never from the request, so a
-   wrong game address means dead links. The setup checklist at the top of Settings says whether each of the two is
-   usable. Add an email address to your own administrator account in Preferences.
-2. On the Account mail page (in the staff navigation, under Game), press "Send a test mail to my address". The page
+   wrong game address means dead links. These are the page's first two steps, each with a link to its setting; the setup
+   checklist on Settings says whether each is usable too. Add an email address to your own administrator account in Preferences.
+2. At "Send yourself a test", press "Send". The page
    says whether the mail transport (PHP's `mail()` or the SMTP server) accepted it. Open the mail and press Confirm on
    the page its link shows. If it does not arrive within a few minutes, check the spam folder, then the panel's mail
    log; on a VPS, point PHP's `sendmail_path` at a working relay client, or send through SMTP (above).
-3. Press "Turn account mail on". The section lists anything still missing. Changing the game address or the sender
-   address later takes account mail out of effect until a new test mail is confirmed for them; turning it off is
-   always allowed.
+3. At "Turn it on", press "Turn On", which stands there once the first three steps are done. Changing the game address or the sender
+   address later takes account mail out of effect until a new test mail is confirmed for them, and the page says that nothing is
+   being sent; turning it off is always allowed.
 
 While account mail is on:
 
 - **Password recovery.** The sign-in page links to "Forgot your password?". A recovery link goes only to an address
   the player has verified, works for 30 minutes and once, and every request gets the same answer whatever it matched.
-  Staff accounts may recover too, and every other megauser gets a game mail after a staff reset; "Exclude staff
-  accounts from recovery" on the Account mail page (`account_mail_staff`) turns that off, and you then reset staff
+  Staff accounts may recover too, and every other megauser gets a game mail after a staff reset; "Stop That" at "Staff
+  can get back in by mail" on the Account Mail page (`account_mail_staff`) turns that off, and you then reset staff
   passwords in Accounts.
 - **Verification.** A player verifies their address from Preferences ("Verify", under Email Address); the link works for 24
   hours. A signed-in player whose address is not verified sees a one-line reminder, which they can dismiss.
@@ -859,7 +885,7 @@ While account mail is on:
   an address and confirm it by mail before they can sign in; after the right password, the sign-in page offers to send
   the link again. Unconfirmed sign-ups are removed by daily maintenance after
   **Delete accounts never signed in to after this many days** (`expiretrashacct`) days, 1 by default; at 0 they stay
-  until you delete them, and their names stay taken. In Accounts, clearing an account's email validation lets
+  until you delete them, and their names stay taken. On an account's page in Accounts, "Let them in without confirming" lets
   it sign in at once.
 - **Limits.** Each account gets at most 3 recovery or verification mails an hour and 6 a day and 3 address change
   requests a day, each address at most 5 mails a day, and each network address at most 10 recovery requests and 30
@@ -869,14 +895,14 @@ While account mail is on:
   The limits count the connecting address only (`REMOTE_ADDR`), so behind a proxy every player shares one. The
   sign-up limit (section 6, 5 an hour from one network address by default) holds whether account mail is on or off.
 
-If mail stops working, the Account mail page shows the mails refused in the last 24 hours, and the game log
+If mail stops working, the Account Mail page shows the mails refused in the last 24 hours, under "How It's Doing", and the game log
 (account mail) has a line for each. Turn account mail off: new players can sign up without verification, and players
 waiting for a confirmation can sign in.
 
 **Access logs.** A link in account mail carries its one-use token in the address. The game never logs or shows it,
 but your web server's access log records the address a player opens, with the token, and keeps it for the link's
 life: 30 minutes for a recovery link, 24 hours for a verification, address change or test mail link. Keep access logs
-and statistics behind the panel login, as for the setup token.
+and statistics behind the panel login, as for the setup file.
 
 ## 12. Logs
 
@@ -891,27 +917,31 @@ and statistics behind the panel login, as for the setup token.
 
   | Line | Means |
   |---|---|
-  | `Resurrection: the database configuration file cannot be used (...)` | The configuration page was shown; the reason and the file follow (section 4) |
+  | `Resurrection: the database configuration file cannot be used (...)` | The game is down: the reason and the file follow (section 4) |
+  | `Resurrection: the game cannot read its own tables (<file>:<line> SQLSTATE <state> driver <number>). Nothing was changed.` | The game is down: one of its tables is damaged or missing (section 13). The last number is the database's own error number (1146: the table isn't there), and your host can say what it means. Don't empty the database: the characters are in it |
+  | `Resurrection: the character of account <number> cannot be opened: a stored part is damaged (<part>). Nothing was changed.` | A player saw "Your Character Can't Be Opened". Find the number in Accounts and press **Repair** (below) |
   | `Resurrection: templates/resurrection.htm was refused; the safe frame is used: ...` | The page template was changed and fails its checks; the game draws its built-in frame. Restore `templates/` from the release |
   | `Resurrection: web install failed (...) at ...` | A `setup.php` install failed partway (section 5.3) |
   | `Resurrection: web upgrade failed (...) at ...` | A `setup.php` upgrade part failed; the page said what was applied |
-  | `Resurrection: web maintenance failed at ...` | A web maintenance run failed; the Web maintenance page's status line says failed |
+  | `Resurrection: web maintenance failed at ...` | A web maintenance run failed; the Web Maintenance page says so at its top |
   | `Resurrection: <page> failed: <class> at <file>:<line>` | A page caught a failure and told the player that nothing was changed (a 5xx): report it with the file and line |
   | `Mail notification failed after game mail commit.` | The mail transport refused a new-mail notice (section 11); the game mail itself was delivered |
   | `Resurrection: SMTP mail was not sent: the <stage> stage failed (reply <code>): <reason>.` | An SMTP send failed and nothing was sent (section 11). The stage is `config` (the configuration file's mail lines cannot be used: the reason says which rule), `connect`, `TLS` (the certificate is not trusted, does not name the host, or the handshake failed), `auth` (the login was refused) or `send` (the server refused the sender, the recipient or the message). The code is the server's three-digit reply, or `none`. The line never holds the password, the message or a link |
   | `Resurrection: the update check failed at the <stage> stage: <reason>.` | Daily maintenance's update check failed (section 9, "The update check"); the next one is a day later. The stage is `config` (the configuration file's `UPDATE_CHECK_URL` or `UPDATE_CHECK_CAFILE` cannot be used: the reason says which rule), `connect`, `TLS` (the certificate is not trusted, does not name the host, or the handshake failed or ran out of time), `response` (not HTTP 200, not JSON, more than 64 KB, cut short or out of time) or `version` (the tag is not `vMAJOR.MINOR.PATCH`, the page is elsewhere, or it is a draft or a pre-release). The line holds nothing the server sent but its HTTP status code |
   | `Resurrection: the update check stopped at <file>:<line>.` | Something other than a failed check stopped the update check, such as the database refusing to store its result. Daily maintenance itself had finished and is recorded. Report it with the file and line |
   | `Character expiration failed for one account; it was left unchanged.` | Maintenance could not delete one expired character; it tries again next time |
-  | `Runtime error in <file>:<line>` (inside a PHP "Uncaught" line) | A fault in the game or a module: report it with the file and line |
+  | `Runtime error in <file>:<line>` (inside a PHP "Uncaught" line) | A fault in the game or a module: report it with the file and line. The player saw "Something Went Wrong" (500) |
 
 - **A player who keeps meeting the same refusal**: a refusal on the game's own pages says what did not happen and that
-  nothing was changed, with one link onward; it never asks the player to repair anything or to contact you. A 5xx writes the `Resurrection: <page> failed` line above. A 409 that comes back on every try means a
-  value stored on the account (the preferences, the buff list, the companions, the Dragon Point history, the return
-  page or a stored fight) is not one the game accepts: open the player in Accounts (`user.php`, the Accounts
-  flag) and use **Repair stored state** (`user.php?op=repair`). It shows only the values that fail, each with one fixed
-  repair, and writes a debug log line naming the field and the administrator.
+  nothing was changed, with one link onward; it never asks the player to repair anything or to contact you. A 5xx writes the `Resurrection: <page> failed` line above. "Your Character Can't Be Opened", or a 409 that comes back on every
+  try, means a value stored on the account (the preferences, the buff list, the companions, the Dragon Point history, the return
+  page or a stored fight) is not one the game accepts. The first signs the player out, names the part and sends them to the
+  petition ("Tell the Staff"). Open the player in Accounts (`user.php`, the Accounts
+  flag) and press **Repair** under Stored Records (`user.php?op=repair`), which stands open and says how many values can't be read. The page
+  shows only the values that fail, each with what is stored, why it fails and one **Fix It**, which writes a debug log line naming the
+  field and the administrator.
 - **`cron.php`'s error output**: the scheduler's mail or log (section 7).
-- **In the game**, for administrators: the game log (Records, Game log: `gamelog.php`) for game events such as
+- **In the game**, for administrators: the game log (Records, Game Log: `gamelog.php`) for game events such as
   maintenance, settings changes and petitions, with a filter by category, a find in the entries' text and a date range
   that work together; each player's debug log in Accounts; failed sign-ins
   (`invalid_credentials`), sign-ins refused by the limits (`signin_throttled`) and the setup page's failed upgrade
@@ -920,25 +950,32 @@ and statistics behind the panel login, as for the setup token.
 
 ## 13. Troubleshooting
 
-**"The game cannot read its configuration" (503).** The configuration file exists but cannot be used. The page says
-why (section 4): owner and mode, a folder PHP cannot enter, a damaged file, or a `LOGD_DBCONNECT` that is not an
-absolute path. Fix that and reload.
+A game that can't answer says so on every page, with status 503, so that no search engine takes the page for the game. The
+page says what whoever comes to play needs, and, under "I Run This Game", what failed and what to do. Nobody is signed out by
+it.
 
-**"The game has not yet been installed".** There is no configuration file where the game looks. A new game: install
+**"Not Installed Yet".** There is no configuration file where the game looks. A new game: install
 it (section 5). A game that ran before: the configuration file is gone, or `LOGD_DBCONNECT` points somewhere else
 than before. Put the file back from your backup; never install again over a game you want to keep.
 
-**"Database Connection Error".** The configuration file is read, but the database server or the database cannot be
-reached with its values. Check the database server's name, the database, the user and its password in the panel.
+**"Back Soon".** The files are newer than the database. Apply the upgrade (section 9, step 3). Players are
+sent back to where they were when it is done.
 
-**"Game Unavailable: its database is not a completed installation".** An install stopped partway. Empty the
-database and install again (section 5.3).
+**"The Game Is Down".** "What failed" says which:
 
-**"Upgrade Needed".** The files are newer than the database. Apply the upgrade (section 9, step 3). Players are
-sent back to the game when it is done.
-
-**"Game Unavailable" for another reason.** The page says which:
-
+- The game can't read, load or find its settings file, the configuration file (section 4): owner and mode, a folder PHP cannot
+  enter, a damaged file, or a `LOGD_DBCONNECT` that is not an absolute path. Fix that and reload.
+- The game can't connect to its database server, or the server answers but the game can't open its database there. Check the
+  database server's name, the database, the user and its password in the panel against the file.
+- The database answers, but the game can't read its own tables there: one is damaged or missing. **Don't empty the database:**
+  the characters are in it. Keep a copy of it as it is (section 10; a dump can stop at the damaged table, and then your
+  host can copy the database's files). The PHP error log has a line with the database's own error number (section 12): your
+  host can say what it means, and may be able to repair the table. If not, restore your last backup (section 10). A database that an install stopped in partway, or one with
+  nothing in it yet, shows this too: when nobody has played there, section 5.3 has what to do.
+- The database isn't a completed installation. Two things look like this. **If people have played here**, the game's mark of a
+  finished install is gone, and the characters are still there: don't empty the database. Keep a copy of it as it is, then
+  restore your last backup (section 10). **If an install stopped partway and nobody has played**, find out why, empty the
+  database and install again (section 5.3).
 - A newer version has upgraded this database (a downgrade): put the newer version's files back, or restore the backup
   taken before that upgrade.
 - The database's record of upgrade steps is out of order: `php scripts/upgrade.php --dry-run` names the missing step;
@@ -946,16 +983,22 @@ sent back to the game when it is done.
 - The database holds a 1.1.2 game: Resurrection does not upgrade or migrate a 1.1.2 database. Install fresh into an
   empty database.
 
+**"Your Character Can't Be Opened".** Something stored of that player's character is damaged, and nothing was changed: section
+12 says how to repair it.
+
+**"Something Went Wrong" (500).** A page stopped on an error. The PHP error log has it (section 12); what the player did last may
+not have been saved.
+
 **"This page needs HTTPS" (`setup.php`, 403).** Open it with `https://`. If HTTPS already ends at a proxy in front of
-the site and PHP sees plain HTTP, add the third line `https-terminated-upstream` to the token file (section 5.2). For
+the site and PHP sees plain HTTP, add the third line `https-terminated-upstream` to the setup file (section 5.2). For
 the game itself, make the server tell PHP `HTTPS=on` (the sample rules do), so the session and form cookies are marked
 Secure; never decide it from a header the visitor can send.
 
 **`setup.php` answers an empty page (404).** That is on purpose whenever the game is installed and current, or the
 configuration file or database cannot be used. Open the home page to see which.
 
-**The token is refused.** The page says why: no file yet, a file PHP cannot read, lines that are not exactly as shown,
-older than 60 minutes, more than 5 minutes ahead of the server's clock, or already used. Create a new file with a new
+**The setup file is refused.** The page says why: no file yet, a file PHP cannot read, lines that are not exactly as shown,
+older than 60 minutes, more than 5 minutes ahead of the server's clock, or already used. Make a new file with a new
 value.
 
 **"Too many attempts" on sign-in.** A sign-in limit holds (section 6): wait the minutes it
@@ -967,7 +1010,7 @@ turned off. A player's new day then does what 1.1.2 did: it says no races (or no
 player Human (or a student of the mystical powers) and goes on with one Continue, so nobody is stuck, but nobody chooses
 either. A fresh install turns on all four races and all three specialties; to give players the choice again, turn at
 least one race module and one specialty module back on in Modules (`modules.php`; in the staff navigation, under Game;
-it opens on every installed module, and each row's Activate turns one on).
+it opens on every installed module, and "Turn On" under "More" in a row turns one on; "Turned off first" under "Show" puts those on top).
 The game writes nothing to the error log for this.
 
 **Every page answers 500 right after adding `.htaccess`.** The host does not allow a directive in it. Delete it
@@ -1050,8 +1093,8 @@ move the game or change the server.
   private and away from the server, and one restore done into an empty database and played, before you need it
   (section 10).
 - [ ] **Monitoring.** Something that tells you when the site is down; a look at the PHP error log (section 12), the
-  disk and the session folder's size; and Staff home's health tiles, which say in words when daily maintenance is late
-  or has failed, when account mail is held back and when a newer release is out. The project ships no monitoring.
+  disk and the session folder's size; and Staff Home's list of what the server needs, which says in words when daily maintenance is
+  late or has failed, when account mail is held back and when a newer release is out. The project ships no monitoring.
 - [ ] **Daily maintenance.** A scheduler runs `cron.php` every 15 minutes, or fetches the web maintenance address
   (section 7), and the status line says it ran.
 - [ ] **Abuse control: your part.** The game limits sign-ins, sign-ups, comments and player mail itself (section 6,
@@ -1092,9 +1135,9 @@ days), shows no privacy notice and has no export of a player's data.
 | Failed and throttled sign-ins, a wrong current password in Preferences among them: the network address (an IPv6 address as its /64) and a hash of the name typed; `setup.php`'s failures with the address | `faillog` | 30 days | daily maintenance |
 | Account mail events: the account, the network address (IPv6 as its /64) and a hash of the email address | `account_mail_log` | 30 days | daily maintenance; deleting the character deletes its rows older than a day and unlinks the last day's |
 | Account mail links: a hash of each link's token, with the address it was sent to | `account_tokens` | 7 days after it is used or expires | daily maintenance; deleting the character |
-| Referring sites: the address a visitor came from, its site, the page, and the network address of the last visitor from it | `referers` | until not seen for a month, or for `expirecontent` days when that is shorter | daily maintenance; Rebuild Sites keeps the rows |
+| Referring sites: the address a visitor came from, its site, the page, and the network address of the last visitor from it | `referers` | until not seen for a month, or for `expirecontent` days when that is shorter | daily maintenance; sorting them again keeps the rows |
 | Daily News lines that name players | `news` | `expirecontent` days (180) | daily maintenance; deleting the character deletes its own lines |
-| Bans: a network address prefix or a browser ID, the reason, the end date and who entered it | `bans` | until the ban ends; a permanent ban until staff lift it | daily maintenance (ended bans); Lift ban |
+| Bans: a network address or the start of one, or a browser ID, the reason, the end date and who entered it | `bans` | until the ban ends; a ban for good until staff lift it | daily maintenance (ended bans); Lift, on Bans |
 | Poll votes | `pollresults` | until the poll or the character is deleted | deleting the character; deleting the poll |
 | The modules' data about a player (a module's own preferences) | `module_userprefs` | as the account | deleting the character; daily maintenance deletes the preferences of modules no longer installed |
 | The Crier's Board (off after the install): notices and replies; who follows and who blocks whom; what a player reported, with the reason typed | the module's own tables, with the times its limit counts | until the player takes the line down, unfollows or unblocks, or the character is deleted; a pin's time at most a day | deleting the character; the player's own Take Down, Unfollow and Unblock; uninstalling the module |
@@ -1107,7 +1150,7 @@ at 0 those are kept until someone deletes them. Daily maintenance must run for a
 
 **Deleting a player's data.** The game removes a player's data by deleting the character: the player does it in
 Preferences while **Players may delete their own character** (`selfdelete`) is on (off after the install), or staff
-do it in Accounts (Del, with the Accounts flag). What that deletes, what it keeps without the player and what it keeps
+do it in Accounts (Delete, under More on the player's row, with the Accounts flag). What that deletes, what it keeps without the player and what it keeps
 as it is, is section 7, "What deleting a character removes". The rest goes at the times above. There is no tool that
 removes a person's data while keeping the character.
 
@@ -1118,59 +1161,109 @@ if you turned that cache on. How long these are kept, and who can read them, is 
 ## 16. What staff find where
 
 Every staff page is in the staff navigation, under one of four headings, and each opens only for an account whose
-flags allow it. You grant flags in Accounts: open the account, then its Staff flags tab, where each flag is named
-by what it opens (below, as the tab names them). Only a megauser can grant every flag. Grant each to someone who will
+flags allow it. You grant flags in Accounts: open the account, then Staff Powers, where each flag is named
+by what it opens (below, as that line names them). Only a megauser can grant every flag. Grant each to someone who will
 use it: a flag opens everything its line names.
 
-**Staff home** (`superuser.php`) opens for any flag on the tab but three, which give no staff page: "Debug output at
+**Staff Home** (`superuser.php`) opens for any flag there but three, which give no staff page: "Debug output at
 the foot of every page", "A New Day link in the village and the Shades and the news" and "The account never expires". It shows what needs attention, each part only to staff whose
-flags open its page: the health tiles (the Settings flag), what waits for staff (petitions, bans ending this week,
-today's comments and, while The Crier's Board is on, what players reported there) and the game log's last ten lines.
-Its This page has **Staff chat**, the staff's own comment section. **Back to the game** returns to the village.
+flags open its page: what waits for staff (petitions, bans ending this week, what was said today and, while The Crier's Board is
+on, what players reported there), what the server needs (the Settings flag) and the game log's last ten entries (the same flag).
+**Staff Chat**, the staff's own comment section, is a row there. **Back to the game** returns to the village.
 
-| Heading | Page | The flag that opens it (as the Staff flags tab names it) | What it records |
+| Heading | Page | The flag that opens it (as Staff Powers names it) | What it records |
 |---|---|---|---|
-| Players | Accounts (`user.php`) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | A debug log line for each change to an account: a new password, the flags, the name and every other field. Deleting an account: a Daily News line and a debug log line |
+| Players | Accounts (`user.php`) | Accounts and bans and titles; the ban from moderation; bounties and drinks | A debug log line for each change to an account: a new password, the flags, the name and every other field. Deleting an account: a Daily News line and a debug log line |
 | Players | Bans (`user.php?op=removeban`) | the same | Entering a ban: a debug log line with the address or ID, the end and the reason. Lifting a ban: nothing |
-| Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's discussion are kept with it; a status change writes no log line |
-| Players | Moderation (`moderate.php`) | Moderation and bios and nasty words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well |
-| Players | The Crier's Board's reports (`runmodule.php?module=criersboard&op=staff`), linked under Modules on Moderation, while the board is on | the same | A removal: a row in the board's audit, with the text, the reason and who did it. Remove and Keep: a debug log line |
-| Players | Contributor points (`donators.php`) | Contributor points | A debug log line for each grant, with its reason |
-| Players | Bios (`bios.php`) | Moderation and bios and nasty words; delete any comment | Nothing |
+| Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's notes are kept with it, and that it was answered by mail; a status change writes no log line. An answer is a letter in the player's mail |
+| Players | Moderation (`moderate.php`) | Moderation and bios and rude words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well |
+| Players | Crier's Board Reports (`runmodule.php?module=criersboard&op=staff`), a row on Moderation, while the board is on | the same | Take It Down: a row in the board's record, with the text, the reason and who did it. Take It Down and Keep It: a debug log line |
+| Players | Contributor Points (`donators.php`) | Contributor points | A debug log line each time points are given or taken, with the reason; the player gets a letter |
+| Players | Bios (`bios.php`) | Moderation and bios and rude words; delete any comment | Nothing |
 | Players | Message of the day (`motd.php`) | Message of the day | The item itself, with its author and date |
 | World | Creatures, Masters, Taunts | Creatures and masters and taunts | Nothing |
 | World | Weapons, Armor | Weapons and armor | Nothing |
-| World | Mounts, Companions | Mounts and companions | Nothing; a module's settings for a mount or companion: a game log line |
-| World | Titles (`titleedit.php`) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | Nothing |
-| World | Nasty words (`badword.php`) | Moderation and bios and nasty words; delete any comment | Nothing |
-| World | Module editors (the bounty and drink editors) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | Nothing |
+| World | Mounts, Companions | Mounts and companions | Nothing; a module's settings for one that were changed: a game log line for each module |
+| World | Titles (`titleedit.php`) | Accounts and bans and titles; the ban from moderation; bounties and drinks | Nothing |
+| World | Rude Words (`badword.php`) | Moderation and bios and rude words; delete any comment | Nothing |
+| World | Module editors (Bounties, 1.1.2's Dag's Bounty Lists; Drinks, also for a player whose "Has access to the drinks editor" is Yes) | Accounts and bans and titles; the ban from moderation; bounties and drinks | Nothing; a module's settings for a drink that were changed: a game log line for each module |
 | Game | Settings (`configuration.php`) and each module's settings | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for each setting changed, old value to new |
 | Game | Modules (`modules.php`) | Modules | Nothing; the page says what each operation did |
-| Game | Web maintenance | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for turning it on or off and for a new address |
-| Game | Account mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
-| Game | Untranslated texts (`untranslated.php`) | Translation tool and untranslated texts (T links while turned on) | Each translation keeps its author |
-| Records | Game log (`gamelog.php`), Stats (`stats.php`), Referring sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
-| Records | Moderation audit (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Restoring a comment takes it out of the audit |
-| Records | The Crier's Board's audit (`runmodule.php?module=criersboard&op=staffaudit`), linked beside Audit Moderation on Moderation, while the board is on | the same | Restoring a line: who and when, in its audit row, which stays, and a debug log line |
+| Game | Web Maintenance | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for turning it on or off and for a new address |
+| Game | Account Mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
+| Game | Texts to Translate (`untranslated.php`) | Texts to translate; a T beside every text while it is turned on | Each translation keeps its author |
+| Records | Game Log (`gamelog.php`), Numbers (`stats.php`), Referring Sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
+| Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record |
+| Records | Crier's Board Record (`runmodule.php?module=criersboard&op=staffaudit`), under Show on the Moderation Record, while the board is on | the same | Putting a line back: who and when, in its row, which stays, and a debug log line |
+
+**Bounties.** One you set yourself is the Green Dragon's: it costs nobody anything and counts at once. Together with what is open on that player already it can't
+pass 1,000,000,000 gold, since nobody can win a fight that would pay more gold than a player can hold. "Clear" deletes the closed ones that are older than a tenth
+of the content expiry (18 days as the game ships).
+
+**Message of the day.** "See It First" shows a message as players will see it, and nothing is posted. A poll can't be changed once it's up, and deleting it deletes its votes. "Put
+today's date on it" gives every player the mark in the header again only for the message written last.
+
+**Translating.** The game keeps no list of its texts: one waits in Texts to Translate once a player has met it in a language that has no translation for it, and only while the game collects them: `collecttexts` in the settings
+table, off as the game ships, and no page turns it on. A translation may leave out a mark such as `%s` or have it in another place (`%2$s` for the second), but not ask for more of them than its text has: the game would show nothing there. Write a `%` of its own as `%%`. "Delete" takes a translation away,
+and players read English there again.
+
+**Petitions.** A petition's page has a box to answer it: the answer is a letter in the game's mail, under the mail's own limits, with the petition
+under it. A visitor who left an email address is answered from your own mail program. Take It marks a petition Being Worked On for the other staff,
+and a closed one is deleted after 7 days.
+
+**Bans.** A ban stops a network address, or everything that starts the same, or one browser. Add a Ban, on Bans or on an account's page, takes an
+address of up to 40 letters, so a whole IPv6 address fits (1.1.0 took 15). An IPv6 address changes from day to day behind the same line, so from an
+account the form offers its first four groups, which one home shares. A ban stops nobody who is in the game until they log out, and never staff or an
+account whose settings let it in; Bans doesn't count them.
+
+**Modules.** Each installed module has a row under its kind, with "On" or "Off"; "Show" gives other orders, one kind, or the ones not
+installed. The row of a module with settings leads to them. "More" has "Turn Off" or "Turn On", "Reinstall" and "Uninstall": turning off keeps
+its settings and its players' data, uninstalling deletes both. At the foot of one kind's list "Several at Once" does the same for those you tick. A
+module that needs another says so, and can't be turned on without it. A file in `modules/` that isn't one of the game's own can't be installed.
+
+**Mounts, companions and drinks.** Each has a row, and the row leads to its page, whose lines open: what it is, its price, what it does in a
+fight, what it says, and a line for each module that has something to set for it. One press saves them all. A new one is off until you press
+"Sell It", "Hire It Out" or "Serve It" under "More"; "Delete" is there too, for a mount or a companion once it's off. If you turn on Multiple Cities, say
+which drinks the dwarves' bar serves: it has none on tap until you do. On a drink's page, under "Race - Dwarf", choose Yes for "Is this drink
+served in the dwarven inn?". Under "Multiple Cities" the same page has whether the capital's inn serves it, which every drink begins with.
+
+**Titles.** A title is for a number of dragon kills, from 0, in words for a man and for a woman, 25 letters each at most with their color codes. Keep one for 0: without
+it a new player is called Farmboy, a woman too, and Titles warns you. "Give", under "Put Them Right", gives every player whose title doesn't fit their kills one that
+does, after you have changed the titles; it says who was changed and whose name would have been too long, and if it stops, "Give Them Again" goes on.
+
+**Rude words.** The filter masks the words under "Filtered" in talk, bios and player mail, refuses a new name that holds one, and passes those under "Always Allowed". It
+is on unless "Filter bad words" in Settings, under Talk and Player Mail, is No; the page says which. "Try some words" shows what a player would read, which word of the
+list caught it, and what an allowed word saved. "Add" and "Remove" take one word at a time, and no word is in sight until you open "See All" or look for one.
+
+- A `*` at the start or the end of a filtered word stands for anything: `orc*` also catches "orcs", and `*orc*` "torch". Without one, only the word by itself is caught.
+- The words are patterns. `.` is any one letter, `?` says that the letter before it may be missing, `+` that it may come again, and `|` stands between two words that are
+  both meant; `( ) [ ] { } ^ $` have a meaning too. A `\` before a mark makes it no more than that mark. Capitals make no difference, and some letters also catch what is
+  written for them, such as a 4 or an @ for an a.
+- "Add" refuses a word that can't be used, such as a `(` or a `.` alone, and says why. A word needs a letter that has to be there: a `.` between letters is fine.
+  One that was stored before is passed over and named at the top of the page with "Remove": until this version it stopped every line of talk, bio and letter with an error.
+- An allowed word is the whole word, letter by letter, in capitals or not: with `*orc*` filtered, allow "torch" and "torches" each. A `*` there is no more than a `*`.
+- A staff member with the flag for Rude Words isn't filtered: the game tells them what a player's text would have been.
 
 **The Crier's Board's reports.** If you turn the board on, someone has to read what players report. A report hides
 nothing by itself: the line stays up until staff decide. The staff navigation says how many wait ("Moderation, 3
-reported"), and Staff home counts them under Waiting for staff. On the board's page, Remove takes the line down with a
-reason you type (its author sees only that staff removed it) and Keep closes its reports and leaves it up. A removal can
-be set back from the board's audit. A player holds at most 20 open reports, so unread ones stop further ones.
+reported"), and Staff Home counts them under Waiting for You. On the board's page, Take It Down takes the line down with a
+reason you type (its author sees only that staff removed it) and Keep It, under More, closes its reports and leaves it up. What
+was taken down can be put back from the board's record. A player holds at most 20 open reports, so unread ones stop further ones.
 
 A staff action that cannot be undone asks first, on a page from the server: the first press changes nothing and shows
 a question that names what it acts on and says what is lost, with the button that does it and Cancel. It asks the
 same with JavaScript off. This covers every Delete (an account's, with the list of what deleting a character removes
 and keeps from section 7; a creature, master, weapon, piece of armor, mount, companion, title, taunt, drink, Message
-of the day item or news line), Grant New Day, Fix Broken Navs, Allow sign-in without confirmation, Lift ban, Block on
-a bio or a clan's description, Close and Clean up in the bounty editor, a new web maintenance address and Turn off,
-and, as before, Modules' Deactivate and Uninstall, Rebuild Sites, the title reset and the settings marked Asks first.
+of the day item or news line), the three things under Help Them on an account's page (a new day, getting a player
+unstuck, letting them in without confirming), Lift on a ban, Block on
+a bio or a clan's description, Close and Clear on Bounties, Delete on a translation, Web Maintenance's "Make a New One" and "Turn Off",
+and, as before, Modules' "Turn Off" and "Uninstall", sorting the referring addresses again, "Give" on Titles and the nine settings that ask you first, whose buttons are "Save It" and "Go Back".
 What can be set back asks nothing: a petition's Close (set its status again), deleting comments in Moderation, with
-or without a ban (restore them from the Moderation audit; lift the ban), entering a ban, Unblock, and turning web
-maintenance on. On the moderation pages a clan hall's comments are named by the clan ("Clan hall: " and its name).
-The overview leaves the clan halls' and the petitions' comments out, and says so: each clan hall has its own page, and
-a petition's comments are on the petition.
+or without a ban (put them back from the Moderation Record; lift the ban), entering a ban, Unblock, turning a module on or
+reinstalling it (it keeps its settings and its players' data, and is off afterwards), every button on Account Mail, and turning web
+maintenance on. In Moderation and its record a clan hall's comments are named by the clan ("Clan hall: " and its name).
+Every Place leaves the clan halls' and the petitions' comments out, and says so: each clan hall is one of the places
+under Where, for the staff who moderate it, and a petition's comments are on the petition.
 
 A player's own actions that cannot be undone ask the same way: deleting their character in Preferences (while
 **Players may delete their own character** is on; the question says what goes and what stays, and a line under it opens what is
@@ -1180,23 +1273,33 @@ founder's Step down (the question gives the new rank and says whether another fo
 again), and leaving a clan (the question says the rank that is lost, who becomes leader, or that the clan is deleted and
 what another would cost). No page of the game asks in the browser.
 
-An account's page in Accounts has ten tabs: Account, Character, Stats, While dead, Gold and gear, Daily and personal,
-Clan, Staff flags, Records and stored values, and Companions and fight. Each field is named in plain words, with a line
-of help under the name where what it does is not plain, and a yes or no field is a Yes and a No to choose. The values
+Accounts opens on a find, with the order beside it, and a row for each account: press the name for the account's page, or More to
+ban, read the debug log or delete. A name is found by its letters in order, accents and all.
+
+An account's page has ten lines that open, each with what is in it now: Account, Character, Numbers, Gold and Gear, Today,
+While Dead, Clan, Staff Powers, Modules and Stored Records. Each field is named in plain words, with a line
+of help under the name where what it does is not plain, and a yes or no field is a Yes and a No to choose. Under Modules is a
+link to each module with something to set for that player. Under Stored Records are the values
 the game keeps in a stored form (the links the player may follow, dragon points spent, buffs, preferences, contributor
-point purchases, companions and the fight in progress) show as lines of text and cannot be changed there; a value that
-cannot be read shows as "Unreadable" with its size. Beside the email address, a line says whether the player has
-confirmed it. A save stores only the fields you changed, with a debug log line for each; a save with nothing changed
-stores and logs nothing.
+point purchases, companions and the fight in progress), as lines of text that cannot be changed there; a value that
+cannot be read shows as "Unreadable" with its size. After the email address, a line says whether the player has
+confirmed it. **Save the Account** stores only the fields you changed, with a debug log line for each, and says at the top what
+it saved; a save with nothing changed stores and logs nothing. A value it cannot take saves nothing: the page comes back with
+all you typed but a password, and says what is wrong beside the field. If something you changed has changed for the player
+since you opened the page, nothing is saved, and the page names it.
+
+Under the form, **Help Them** gives a player a new day, gets one unstuck who is on a page with no way out, and lets one in who
+never confirmed their email. The debug log is the player's record: what they did and what was done to them, a hundred entries a
+page, with who did it and to whom, and the last page they saw.
 
 Two flags reach further than a page. "Megauser: may set and clear every flag here and always has Accounts; runs the
-web upgrade; sees the update notice and fight scripts" is for the server's owner. "Creatures' fight scripts (the A.I.
-field in the creature editor)" lets its holder write the scripts creatures run in fights. "Developer tools in play:
+web upgrade; sees the update notice; sets how a creature fights" is for the server's owner. "How a creature fights (its page
+in Creatures)" lets its holder choose whether a creature fights the usual way or steals gold, beside the flag for creatures. "Developer tools in play:
 force an event; abort a fight; god mode and restart in the dragon fight" and "A New Day link in the village and the
 Shades and the news" change play for that account, so a game open to the public gives them to nobody who plays.
 
 The debug log keeps 18 days and the game log a month by default (section 15), so the record of what staff did is
-short: keep your own notes of what matters. A staff member reads the debug log from an account's page in Accounts and
+short: keep your own notes of what matters. A staff member reads the debug log from an account's page or its row in Accounts and
 the game log in Records.
 
 ## Where these facts come from
@@ -1204,7 +1307,7 @@ the game log in Records.
 This guide follows the code of the version it ships with: a task that changes what it describes updates it in the
 same commit. The evidence for each part: `docs/history/phase-6/PHASE6-RC-READINESS-20261106.md`
 (sections 1.3 to 1.7, 4.3 and 11), `docs/history/phase-6/PHASE6-TASK3-HARDENING-20261106.md` (headers, `csp_mode`, the internal-file
-guard, the configuration page, `LOGD_DBCONNECT`, `vendor/`), `docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md` (section 7
+guard, the page of a configuration file that cannot be used, `LOGD_DBCONNECT`, `vendor/`), `docs/history/phase-6/PHASE6-TASK4-WEB-OPS-DESIGN-20261106.md` (section 7
 and its decisions), `docs/history/phase-6/PHASE6-TASK5A-SERVICES-WEBCRON-20261106.md` (maintenance, web maintenance),
 `docs/history/phase-6/PHASE6-TASK5B-SETUP-PAGE-20261106.md` (`setup.php`) and `docs/history/phase-6/PHASE6-TASK6-HOST-GUIDE-20261107.md` (this guide,
 the sample rules and their checks). Section 11's account mail follows `docs/history/phase-6/PHASE6-TASK12-ACCOUNT-MAIL-DESIGN-20261112.md`

@@ -17,7 +17,7 @@ The admin area overhaul (Jim's decisions of 2026-12-01; `ROADMAP.md`, "1.1.0"): 
 - The dangerous settings (ten in Jim's decision; nine since maintenance task 12 took `permacollect` off the form) are confirmed on a page from the server, never a browser dialog, that shows each change as old to new and what it will do, with counts where they are cheap.
 - Every action that cannot be undone, a staff member's or a player's, asks on a page from the server (`resurrection_staff_question()`), never a browser dialog; an action that can be set back asks nothing (Jim, 2026-12-04; maintenance task 20 for staff actions, task 21 for the player's own and the browser question's removal, task 22 for a clan founder's Step down; `docs/UI-DESIGN-SPEC.md`, "Staff screens: the pattern").
 - The pronoun help is fixed in its text, never in the codes: existing taunts and master lines depend on the codes.
-- The settings search works with JavaScript off (every group shown) and within the content security policy.
+- The settings search works with JavaScript off (the server finds, since maintenance task 78) and within the content security policy.
 - Direction C's queue and player case files are a candidate for a later release, not `1.1.0`.
 
 Phase 5, Resurrection UI (2026-10-30 to 2026-11-05; complete, accepted at `4f66f61`), replaced all 1.1.2 skins with one dark fantasy UI and original art: what it changed, task by task, in `docs/history/phase-5/PHASE5-SUMMARY-20261105.md`; tasks and status in `ROADMAP.md`; the design contract any UI change builds to in `docs/UI-DESIGN-SPEC.md`.

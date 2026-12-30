@@ -1,11 +1,6 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
-require_once __DIR__ . '/../src/Security/ScalarState.php';
-require_once __DIR__ . '/../src/Game/BuffState.php';
-require_once __DIR__ . '/../src/Game/CompanionState.php';
-require_once __DIR__ . '/../src/Game/DragonPointState.php';
-require_once __DIR__ . '/../src/Security/NavigationState.php';
-require_once __DIR__ . '/../src/Security/PreferenceState.php';
+require_once __DIR__ . '/stored_record.php';
 // translator ready
 // addnews ready
 // mail ready
@@ -25,42 +20,16 @@ function do_forced_nav($anonymous,$overrideforced){
                 resurrection_rotate_session();
             }
             $_SESSION['auth_privileges'] = (int)$session['user']['superuser'];
-            // Preserve the existing potion validator's controlled 400 response.
-            // Validate it before the shared map check can classify a null entry.
-            $storedbuffs = in_array($session['user']['bufflist'], [null, ''], true) ? [] : \Resurrection\Security\ScalarState::read($session['user']['bufflist']);
-            if (is_array($storedbuffs) && array_key_exists('transmute',$storedbuffs)) {
-                require_once __DIR__ . '/../src/Game/TransmutationState.php';
-                try { \Resurrection\Game\TransmutationState::read($storedbuffs['transmute']); }
-                catch (DomainException $error) { http_response_code(400); exit('Invalid stored potion state.'); }
-            }
+            // Everything the row stores of the character as a collection, before a page can use or save it (lib/stored_record.php).
             try {
-                $session['bufflist']=\Resurrection\Game\BuffState::read($session['user']['bufflist'], $session['user']);
-            } catch (DomainException $error) {
-                http_response_code(409); exit('Invalid stored buff state. No game action was completed.');
+                $stored = resurrection_stored_record($session['user']);
+            } catch (ResurrectionDamagedRecord $error) {
+                resurrection_damaged_page($error->part, (int)$baseaccount['acctid']);
             }
-            // Checked at session start as the buffs are; common.php hydrates the normalized list.
-            try {
-                \Resurrection\Game\CompanionState::read($session['user']['companions']);
-            } catch (DomainException $error) {
-                http_response_code(409); exit('Invalid stored companion state. No game action was completed.');
-            }
-            // 1.1.2 reset a history it could not read to an empty one, handing the spent points back.
-            try {
-                $session['user']['dragonpoints']=\Resurrection\Game\DragonPointState::history($session['user']['dragonpoints']);
-            } catch (DomainException $error) {
-                http_response_code(409); exit('Invalid stored Dragon Point state. No game action was completed.');
-            }
-            try {
-                $session['user']['prefs']=\Resurrection\Security\PreferenceState::read($session['user']['prefs']);
-            } catch (DomainException $error) {
-                http_response_code(409); exit('Invalid stored preference state. No game action was completed.');
-            }
-            try {
-                $session['allowednavs']=\Resurrection\Security\NavigationState::read($session['user']['allowednavs']);
-                \Resurrection\Security\NavigationState::restorePage($session['user']['restorepage']);
-            } catch (DomainException $error) {
-                http_response_code(409); exit('Invalid stored navigation state. No game action was completed.');
-            }
+            $session['bufflist'] = $stored['bufflist'];
+            $session['user']['dragonpoints'] = $stored['dragonpoints'];
+            $session['user']['prefs'] = $stored['prefs'];
+            $session['allowednavs'] = $stored['allowednavs'];
 			if (!isset($_SESSION['auth_version']) || $_SESSION['auth_version'] !== (int)$session['user']['authversion'] || $session['user']['locked'] || !$session['user']['loggedin'] || ( (date("U") - strtotime($session['user']['laston'])) > getsetting("LOGINTIMEOUT",900)) ){
 				resurrection_end_session();
                 header('Location: index.php?op=timeout', true, 303);

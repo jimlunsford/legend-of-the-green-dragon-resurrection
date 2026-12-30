@@ -36,42 +36,35 @@ GROUP_THREE = 'group three: a superuser editor or tool (staff, not a player page
 # file: (bare refusals, reason). Every count is exact: a new refusal in a listed file fails as a new file does.
 EXCEPTIONS = {
     # Group two.
-    'common.php': (3, GROUP_TWO + ': stored-state checks while common.php loads, before any game page'),
     'cron.php': (1, GROUP_TWO + ': the command line, not a web page'),
     'installer.php': (1, GROUP_TWO + ': the removed web installer, 403 for every request'),
-    'lib/forcednavigation.php': (6, GROUP_TWO + ': stored-state checks inside forced navigation itself'),
-    # Maintenance task 50 moved the four stored-state checks to lib/sign_in.php, which throws; login.php answers them in one place.
-    'login.php': (2, GROUP_TWO + ': the sign-in, before a game page is drawn'),
+    # Maintenance task 79 gave a stored part that can't be read a page of its own, on every page and at the sign-in: common.php's
+    # three, lib/forcednavigation.php's six and one of login.php's two left this list. What stays is the chat feed's line.
+    'lib/stored_record.php': (1, "the chat feed's answer for a stored part that can't be read: no page, asked for by one that is open"),
+    'login.php': (1, GROUP_TWO + ': the sign-in, before a game page is drawn'),
     'runmodule.php': (1, GROUP_TWO + ': an unknown module, refused before the module page loads'),
     'scripts/install.php': (1, GROUP_TWO + ': a command, 404 to the web'),
     'scripts/upgrade.php': (1, GROUP_TWO + ': a command, 404 to the web'),
     'local/update-check-off.php': (1, GROUP_TWO + ': local play\'s command (maintenance task 18), 404 to the web'),
-    # Group three.
-    'badword.php': (1, GROUP_THREE),
-    'companions.php': (2, GROUP_THREE),
-    'configuration.php': (2, GROUP_THREE),
-    'creatures.php': (2, GROUP_THREE),
-    'donators.php': (3, GROUP_THREE),
+    # Group three. Until maintenance task 78b Modules (modules.php, lib/module_manager.php) and a module's settings (configuration.php) were
+    # among them.
+    # A module's page for a creature: the editor's own refusals are framed since maintenance task 80.
+    'creatures.php': (2, GROUP_THREE + ": a module's settings for a creature"),
     'gamelog.php': (1, GROUP_THREE),
-    'lib/admin_authority.php': (5, GROUP_THREE),
+    # Five until maintenance task 76, which framed the bios' one: what is left is resurrection_admin_failure() for a caller that names no
+    # way back (the pages later tasks make).
+    'lib/admin_authority.php': (4, GROUP_THREE),
+    # What calls these still is the news line's delete and Referring Sites' press; the translator's two pages did, with two refusals of their own each, until maintenance
+    # task 82b.
     'lib/admin_tools.php': (5, GROUP_THREE),
-    'lib/content_editor.php': (5, GROUP_THREE),
-    'lib/module_manager.php': (3, GROUP_THREE),
-    'lib/stored_state_repair.php': (1, GROUP_THREE + ': the user editor stored-state repair'),
+    # What is left for the XML address of a mount's owners, which is no page. Creatures, masters, weapons and armor are framed since maintenance task 80,
+    # mounts, companions and drinks since task 81 (mounts.php and companions.php had two of their own each until then), and titles, taunts and rude words
+    # since task 82 (badword.php had one of its own).
+    'lib/content_editor.php': (4, GROUP_THREE + ": the XML address of a mount's owners"),
     'lib/su_access.php': (2, GROUP_THREE + ': check_su_access(), the staff gate'),
-    'lib/user/user_debuglog.php': (1, GROUP_THREE),
-    'lib/user/user_delban.php': (1, GROUP_THREE),
-    'lib/user/user_edit.php': (1, GROUP_THREE),
-    'lib/user/user_removeban.php': (1, GROUP_THREE),
-    'moderate.php': (3, GROUP_THREE),
-    'modules.php': (2, GROUP_THREE),
-    'mounts.php': (2, GROUP_THREE),
+    # The list of a ban's accounts as XML, which is no page: the page itself is framed since maintenance task 77.
+    'lib/user/user_removeban.php': (1, GROUP_THREE + ': its XML address'),
     'referers.php': (1, GROUP_THREE),
-    'superuser.php': (2, GROUP_THREE),
-    'translatortool.php': (2, GROUP_THREE),
-    'untranslated.php': (2, GROUP_THREE),
-    'user.php': (4, GROUP_THREE),
-    'viewpetition.php': (7, GROUP_THREE),
     # The plain refusals kept on player pages (task 27, DO 2).
     'battle.php': (1, 'include-only 404 ("Not an application endpoint"): never a page a player is sent to'),
     'lib/training_outcomes.php': (1, 'include-only 404 ("Not an application endpoint"): never a page a player is sent to'),

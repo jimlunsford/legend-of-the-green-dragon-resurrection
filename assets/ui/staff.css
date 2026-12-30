@@ -1,0 +1,492 @@
+/*
+  The staff's pages (maintenance tasks 74 to 82b, as Jim approved them on 2026-12-22 and 2026-12-23; docs/UI-DESIGN-SPEC.md, "Staff screens:
+  the parts"). Only a page in the staff shell links this file, after resurrection.css (lib/staff_shell.php); a player's page never
+  loads it. Every color and size is a token (tokens.css) or the drawings'. The parts are lib/staff_parts.php's.
+*/
+
+/* The groups in the staff's menu, named in the interface face, with no capitals. */
+.rz-staffnav-head { margin: 18px 12px 6px; font-family: var(--font-ui); font-size: 15px; font-weight: var(--weight-ui-bold); line-height: 1.3; color: var(--muted); }
+
+/* A part's heading, with room for a link at its end. */
+.rz-shead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 28px 0 4px; }
+.rz-shead:first-child { margin-top: 0; }
+.rz-content .rz-shead > h2 { min-width: 0; margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.rz-shead > span { font-family: var(--font-ui); font-size: 15px; }
+.rz-shead > a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--touch-target); min-height: var(--touch-target); font-family: var(--font-ui); font-size: 15px; }
+/* A quiet line under a part. */
+.rz-snote { margin: 8px 0 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.rz-snote:first-child { margin-top: 0; }
+.rz-snote + .rz-srows { margin-top: 16px; }
+
+/* A row in every staff list: what it is, a line about it, its state, its number, what is done most, and the rest under More. */
+.rz-srows { margin: 0; padding: 0; list-style: none; font-family: var(--font-ui); }
+.rz-srow { display: flex; align-items: center; gap: 14px; min-height: 64px; box-sizing: border-box; padding: 8px 0; border-top: 1px solid var(--border); }
+.rz-srow:last-child { border-bottom: 1px solid var(--border); }
+.rz-srow-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rz-srow-text > b { display: block; font-size: 17px; line-height: 1.35; }
+.rz-srow-text > small { display: block; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.rz-state { flex: none; color: var(--health); font-size: 15px; }
+.rz-state-bad { color: var(--damage); }
+.rz-count { flex: none; min-width: 32px; color: var(--accent); font-size: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+.rz-count-none { color: var(--muted); font-weight: var(--weight-ui); }
+.rz-srow-acts { flex: none; display: flex; gap: 8px; }
+.rz-srow-acts > form { margin: 0; }
+.rz-content .rz-srow-acts .button, .rz-content .rz-srow-acts button { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--touch-target); min-width: var(--touch-target); margin: 0; padding: 0 16px; font-size: 15px; }
+.rz-smore { position: relative; }
+.rz-smore > summary { list-style: none; cursor: pointer; }
+.rz-smore > summary::-webkit-details-marker { display: none; }
+.rz-smore > div { position: absolute; right: 0; top: calc(var(--touch-target) + 4px); z-index: 3; display: grid; gap: 6px; min-width: 170px; max-width: 70vw; padding: 8px; background: var(--panel); border: 1px solid var(--input-border); border-radius: var(--radius-control); }
+.rz-smore > div > a, .rz-smore > div > form > button { width: 100%; }
+.rz-smore > div > a { display: inline-flex; align-items: center; min-height: var(--touch-target); box-sizing: border-box; padding: 0 12px; }
+.rz-smore > div > form { margin: 0; }
+/* A button that opens on something to fill in first: open, the row's buttons go under its words, as wide as they are. */
+.rz-sopens > summary { list-style: none; cursor: pointer; }
+.rz-sopens > summary::-webkit-details-marker { display: none; }
+.rz-srow:has(.rz-sopens[open]) { flex-wrap: wrap; }
+.rz-srow:has(.rz-sopens[open]) > .rz-srow-text { flex: 1 1 160px; }
+.rz-srow-acts:has(.rz-sopens[open]) { flex: 1 1 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.rz-sopens > div { padding: 12px 0 8px; }
+.rz-sopens form { display: grid; gap: 8px; justify-items: start; max-width: 560px; margin: 0; }
+.rz-sopens form > label { color: var(--muted); font-size: 15px; }
+.rz-content .rz-sopens form > input { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; }
+
+/* A find: a box, a choice, a button, and a line that opens under them. */
+.rz-sfind { margin: 0 0 12px; font-family: var(--font-ui); }
+.rz-sfind-row { display: flex; align-items: flex-end; gap: 8px; }
+.rz-content .rz-sfind .rz-field { min-width: 0; }
+.rz-content .rz-sfind-box { flex: 1 1 0; }
+.rz-content .rz-sfind-choice { flex: 0 1 220px; }
+.rz-sfind-choice:first-child { flex-basis: 440px; }
+.rz-content .rz-sfind input, .rz-content .rz-sfind select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; margin: 0; }
+.rz-content .rz-sfind .button { flex: none; display: inline-flex; align-items: center; box-sizing: border-box; min-height: 48px; margin: 0; padding: 0 16px; text-decoration: none; }
+.rz-sfind-more { border-top: 0; }
+.rz-sfind-more > summary { justify-content: flex-start; gap: 12px; min-height: var(--touch-target); padding: 0; font-size: var(--size-ui); }
+.rz-sfind-more > summary > b { font-weight: var(--weight-ui-medium); }
+.rz-sfind-dates { display: flex; gap: 8px; max-width: 440px; padding: 0 0 8px; }
+.rz-content .rz-sfind-dates .rz-field { flex: 1 1 0; }
+/* The browser draws a date's calendar button for a dark field. */
+input[type="date"] {
+  max-width: 100%;
+  min-height: var(--touch-target);
+  padding: 8px 12px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-control);
+  font-family: var(--font-ui);
+  font-size: var(--size-ui);
+  vertical-align: middle;
+  color-scheme: dark;
+}
+
+/* Log lines under their day: the time, the entry as it was written, and under it who and what about. */
+.rz-content .rz-slog-day { margin: 20px 0 4px; font-size: 20px; }
+.rz-content .rz-slog-day:first-child { margin-top: 0; }
+.rz-content h3.rz-slog-day { margin: 12px 0 4px; font-family: var(--font-ui); font-size: 17px; }
+.rz-slog { margin: 0; padding: 0; list-style: none; font-family: var(--font-ui); }
+.rz-slog > li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 0 14px; padding: 10px 0; border-top: 1px solid var(--border); font-size: var(--size-ui); line-height: 1.4; }
+.rz-slog time { color: var(--muted); font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rz-slog p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.rz-slog small { display: block; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+
+/* Tiles, and a bar for each day. */
+.rz-sfacts { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 0; }
+@media (max-width: 720px) { .rz-sfacts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rz-bars { margin: 0; padding: 0; list-style: none; font-family: var(--font-ui); }
+.rz-snote + .rz-bars { margin-top: 12px; }
+.rz-bars > li { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(32px, max-content); align-items: center; gap: 12px; min-height: 40px; font-size: var(--size-ui); line-height: 1.4; }
+.rz-bars > li > span:first-child { white-space: nowrap; }
+.rz-bars b, .rz-bars small { text-align: right; font-variant-numeric: tabular-nums; }
+.rz-bars small { color: var(--muted); font-size: 15px; }
+.rz-bars .rz-need { max-width: none; }
+.rz-bars-last > li { grid-template-columns: 92px minmax(0, 1fr) minmax(32px, max-content) minmax(48px, max-content); min-height: 32px; }
+
+/* The staff chat's cave. */
+.rz-scave { margin: 24px 0 0; }
+.rz-scave:first-child { margin-top: 0; }
+.rz-content .rz-talkplace { margin-bottom: 0; }
+
+/* A way out named for a player leaves the title its room. */
+.rz-staff .rz-main-way { grid-template-columns: minmax(0, 1fr) fit-content(45%); }
+.rz-wayout[href^="moderate.php"] .rz-wayout-label { overflow-wrap: break-word; }
+
+/* A row with a picture, and one that is the way in: its words are the link, whole. */
+.rz-srow > img, .rz-srow > .rz-who-none { flex: none; width: 40px; height: 48px; box-sizing: border-box; object-fit: contain; }
+.rz-content a.rz-srow-text { display: grid; align-content: center; min-height: 48px; color: var(--text); text-decoration: none; }
+.rz-content a.rz-srow-text:hover > b { color: var(--accent-hover); text-decoration: underline; }
+.rz-srow-in .rz-state { white-space: nowrap; }
+.rz-smore .button { width: 100%; }
+/* What "More" says beside what it does. */
+.rz-smore > div:has(> .rz-smore-line) { box-sizing: border-box; width: 300px; }
+.rz-content .rz-smore .button { overflow-wrap: anywhere; }
+/* "Stop Hiring It Out" on one line. */
+.rz-smore > div:has(> form[action^="companions.php"]) { min-width: 200px; }
+.rz-smore-line { margin: 0; padding: 2px 4px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+
+/* A step's number at the beginning of its row, and something to type as it stands in a row's line. */
+.rz-stepn { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); font-size: 17px; font-weight: var(--weight-ui-bold); }
+.rz-stepn-done { border-color: var(--health); color: var(--health); }
+.rz-srow-text code { color: var(--text); overflow-wrap: anywhere; }
+.rz-srow:has(> .rz-stepn) .rz-state, .rz-smodules .rz-state { white-space: nowrap; }
+
+/* What was done, in a box (Referring Sites, sorted again), and what is wrong with something, under it. */
+.rz-settings-notice { padding: 8px 12px; border: 1px solid var(--health); border-radius: var(--radius-control); }
+.rz-set-refused { margin: 4px 0 0; font-size: var(--size-small); color: var(--damage); }
+/* A refused form: why, at the top of the page, with a link to each box. */
+.rz-form-refused { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--damage); border-radius: var(--radius-control); color: var(--text); }
+/* The page's own first press, gold, beside its title. */
+.rz-main-way > a.rz-titleact { grid-column: 2; align-self: center; display: inline-flex; align-items: center; box-sizing: border-box; min-height: var(--touch-target); margin: -8px 0 8px 12px; padding: 0 20px; font-size: 16px; font-weight: var(--weight-ui-bold); white-space: nowrap; }
+/* Quiet links side by side; names and their values; a line that opens. */
+.rz-swho > .rz-slinks { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 0 20px; }
+.rz-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 8px 0 16px; font-family: var(--font-ui); font-size: 16px; line-height: 1.45; }
+.rz-fields dt { color: var(--muted); font-weight: var(--weight-ui-bold); overflow-wrap: anywhere; }
+.rz-fields dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.rz-sline { margin-top: 24px; border-bottom: 1px solid var(--border); }
+.rz-sline > summary { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 0 16px; }
+.rz-sline > summary > span { min-width: 0; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.rz-sline-in { padding: 0 0 16px; }
+.rz-sline + .rz-pager { margin-top: 20px; }
+
+/* Who a page is about, something to know first, and buttons side by side. */
+.rz-swho { margin: 0 0 16px; }
+.rz-warnline { margin: 0 0 16px; padding: 12px 16px; background: var(--raised); border-left: 3px solid var(--damage); border-radius: var(--radius-control); font-family: var(--font-ui); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.rz-warnline-good { border-left-color: var(--health); }
+.rz-sacts { margin: 20px 0 0; }
+.rz-srefused { font-family: var(--font-ui); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+
+/* The comma or the period after a name is with it, at the end of its last line, and doesn't look like the link it is in. */
+.rz-srefused > a { color: inherit; text-decoration: none; }
+.rz-srefused > a > span { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.rz-srefused > a:hover > span { color: var(--accent-hover); }
+
+/*
+  Modules (lib/module_pages.php): the boxes of several at once, a line each. A question's list, and what it says of each of several modules.
+*/
+.rz-smodules > .rz-sline { margin-top: 24px; border-top: 1px solid var(--border); }
+.rz-sticks { min-width: 0; margin: 0; padding: 0; border: 0; font-family: var(--font-ui); }
+.rz-content .rz-sticks > label:has(> input[type="checkbox"]) { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: var(--touch-target); margin: 0; padding: 4px 0; font-size: 16px; line-height: 1.35; cursor: pointer; }
+.rz-sticks > label > input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.rz-sticks > label > span { min-width: 0; overflow-wrap: anywhere; }
+.rz-sticks small { color: var(--muted); font-size: 15px; }
+.rz-ask-list { margin: 0 0 12px; padding-left: 20px; }
+.rz-ask-list > li { margin: 4px 0; }
+
+/* The maintenance address, on the page that makes it (lib/webcron_page.php): the asking card in gold, the box and its button under it. */
+.rz-once { border-color: var(--accent); }
+.rz-once-copy { font-family: var(--font-ui); }
+.rz-once-copy > label { display: block; margin: 0 0 4px; font-size: 16px; font-weight: var(--weight-ui-bold); }
+.rz-content .rz-once-copy > input { box-sizing: border-box; width: 100%; max-width: 560px; min-height: 48px; margin: 0; }
+.rz-content .rz-once-copy > .button { display: block; box-sizing: border-box; min-height: 52px; margin: 20px 0 0; padding: 0 24px; font-size: 17px; font-weight: var(--weight-ui-bold); }
+.rz-content .rz-once-copy > .button[hidden] { display: none; }
+.rz-once-header > .rz-sline { margin: 16px 0 24px; border-top: 1px solid var(--border); }
+.rz-once-header p { margin: 0 0 12px; font-family: var(--font-ui); font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.rz-once-header code { overflow-wrap: anywhere; }
+
+/*
+  A form in lines that open with no script (showform()'s $folds): a line's name and what is in it, then its fields, each a
+  label and its help with the control beside it, under it on a phone.
+*/
+.rz-sfolds > .rz-fold > summary { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 0 16px; min-height: 60px; }
+.rz-sfolds > .rz-fold > summary > span { min-width: 0; color: var(--muted); font-size: 16px; overflow-wrap: anywhere; }
+.rz-sfolds > .rz-fold > summary::after { grid-column: 3; }
+.rz-sfold { padding: 0 0 16px; font-family: var(--font-ui); }
+.rz-sfield { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); align-items: center; gap: 4px 24px; padding: 14px 0; border-top: 1px solid var(--border); }
+.rz-sfield:first-child { border-top: 0; }
+.rz-sfield-wide { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.rz-sfield-name { min-width: 0; overflow-wrap: anywhere; }
+.rz-content .rz-sfield-name > label, .rz-sfield-name > b { display: block; font-size: 17px; font-weight: var(--weight-ui-bold); line-height: 1.35; }
+.rz-sfield-set { min-width: 0; overflow-wrap: anywhere; }
+.rz-content .rz-sfield-set :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="button"]), select, textarea) { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; }
+.rz-form-help { display: block; max-width: 60ch; margin: 2px 0 0; color: var(--muted); font-size: 15px; font-weight: normal; line-height: 1.45; }
+.rz-badfield { padding-left: 14px; border-left: 3px solid var(--damage); }
+.rz-content .rz-badfield :is(input, select) { border-color: var(--damage); }
+/* The link at the top of the page leads to the box: its label stays in sight over it. */
+.rz-badfield :is(input, select) { scroll-margin-top: 140px; }
+.rz-badfield .rz-set-refused { font-size: 15px; line-height: 1.45; }
+/* The staff's powers: a heading for each group (a 0 entry in a showform() bitfield), a box to a line. */
+.rz-bitfield-group { display: block; margin: 14px 0 4px; color: var(--accent); font-weight: var(--weight-ui-bold); }
+.rz-bitfield-group:first-of-type { margin-top: 4px; }
+.rz-content .rz-sfield-wide .rz-sfield-set > label:has(> input[type="checkbox"]) { display: flex; box-sizing: border-box; margin: 0; padding: 4px 0; line-height: 1.35; }
+.rz-sfold > .rz-sacts { margin: 12px 0; }
+.rz-sfield-wide .rz-sfield-set > label + br { display: none; }
+/* A Yes and a No to choose from, each a full target. */
+.rz-yesno { display: inline-flex; flex-wrap: wrap; gap: 4px 16px; }
+.rz-yesno > label { display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch-target); }
+/* A stored value: text that wraps anywhere. */
+.rz-stored-value { margin: 0; font-size: 17px; line-height: 1.45; overflow-wrap: anywhere; }
+ul.rz-stored-value { padding-left: 20px; }
+
+/* The long form's one save stays at the foot of the screen while the form is on it. What gets the focus scrolls clear of it. */
+.rz-ssave { position: sticky; bottom: 0; z-index: 2; padding: 12px 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--border); }
+.rz-content .rz-ssave .button { min-width: 160px; min-height: 48px; margin: 0; font-size: 17px; }
+html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
+
+/* In the player's frame, where a module lets a player open its editor (maintenance task 81: Drinks), a phone's own bar is at the foot of the screen: the save stands over it. */
+@media (max-width: 600px) {
+  .rz-page:has(.rz-tabbar) .rz-ssave { bottom: calc(var(--tab-height) + 1px + env(safe-area-inset-bottom)); padding-bottom: 12px; }
+  .rz-main-player > .rz-content:has(> :is(.rz-seditor, .rz-srows)) { overflow: visible; }
+  html:has(.rz-ssave):has(.rz-tabbar) { scroll-padding-bottom: calc(var(--tab-height) + 89px + env(safe-area-inset-bottom)); }
+}
+
+/* Two buttons on the bar, the second outlined; on a phone they share its width. */
+.rz-ssave-two { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* What is changed and not saved, beside the save, by the script. */
+.rz-ssave:has(> .rz-ssave-said) { display: flex; align-items: center; gap: 16px; }
+.rz-ssave-said { min-width: 0; margin: 0; color: var(--muted); font-family: var(--font-ui); font-size: 15px; line-height: 1.4; }
+
+/*
+  Settings (lib/settings_pages.php): the groups' rows, what needs somebody in the color of a warning; a setting's words beside its label;
+  and the lines that open, one under the other.
+*/
+.rz-ssettings > .rz-topics:last-child, .rz-ssettings .rz-topics:has(+ .rz-sline) { margin-bottom: 0; }
+.rz-ssettings .rz-topics small.rz-risk { color: var(--damage); }
+.rz-ssettings .rz-sline + .rz-sline { margin-top: 0; border-top: 0; }
+.rz-content .rz-skind { margin: 16px 0 4px; font-family: var(--font-ui); font-size: 17px; }
+.rz-content .rz-skind:first-child { margin-top: 0; }
+.rz-ssettings .rz-update-notice { margin: 0 0 12px; }
+.rz-ssettings .rz-fields { margin-bottom: 0; }
+.rz-sform.rz-ssettings { margin: 0; font-family: var(--font-ui); }
+.rz-ssettings > .rz-shead + .rz-sfield, .rz-ssettings .rz-sset-note:first-child + .rz-sfield { border-top: 1px solid var(--border); }
+.rz-ssettings > input[type="hidden"] + .rz-sfield { padding-top: 0; border-top: 0; }
+.rz-ssettings > input[type="hidden"] + .rz-shead, .rz-ssettings > input[type="hidden"] + .rz-sline, .rz-ssettings > input[type="hidden"] + .rz-sset-note { margin-top: 0; }
+.rz-sset-note { max-width: 72ch; margin: 12px 0; }
+.rz-ssettings .rz-sline-in > .rz-sset-note:first-child { margin-top: 0; }
+.rz-sset, .rz-ssettings .rz-sfield { scroll-margin-top: 16px; }
+.rz-sset > .rz-sfield-name { line-height: 1.35; }
+.rz-content .rz-sset > .rz-sfield-name > label { display: inline; }
+.rz-smark, .rz-sunsaved { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1px solid var(--damage); border-radius: var(--radius-badge); color: var(--damage); font-size: var(--size-small); white-space: nowrap; vertical-align: 1px; }
+.rz-sunsaved { border-color: var(--magic); color: var(--magic); }
+.rz-slocked .rz-smark { border-color: var(--input-border); color: var(--muted); }
+.rz-swhy { color: var(--damage); }
+.rz-schanged { padding-left: 14px; border-left: 3px solid var(--magic); }
+.rz-schanged.rz-badfield { border-left-color: var(--damage); }
+.rz-sset select:disabled { opacity: 0.6; cursor: not-allowed; }
+.rz-ask-name:not(:first-of-type) { margin-top: 20px; }
+/* A little wider than a phone the words keep more than half of the line. */
+@media (min-width: 601px) and (max-width: 760px) { .rz-ssettings .rz-sfield:not(.rz-sfield-wide) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
+
+/*
+  An editor of the game's world (lib/editor_pages.php; maintenance task 80): a creature's or a master's portrait, large, over the form; the form's
+  lines; what is stored now beside a box that somebody else changed meanwhile, in the color of what is changed; and the codes on a line that opens.
+*/
+.rz-swho > .rz-sfoe { width: 88px; height: 106px; }
+.rz-seditor { margin: 0; font-family: var(--font-ui); }
+.rz-seditor > input[type="hidden"] + .rz-sfield { padding-top: 0; border-top: 0; }
+:is(.rz-swho, .rz-snote) + .rz-seditor > input[type="hidden"] + .rz-sfield { padding-top: 14px; border-top: 1px solid var(--border); }
+.rz-snote + .rz-seditor { margin-top: 16px; }
+.rz-seditor > .rz-snote { margin: 0; padding: 14px 0; border-top: 1px solid var(--border); }
+.rz-seditor > .rz-sline { margin-top: 0; }
+/* A form in parts that open (maintenance task 81: Mounts, Companions, Drinks), one line between two; a module's line is led to by its address. */
+.rz-seditor > .rz-sline + .rz-sline { border-top: 0; }
+.rz-seditor > .rz-sline { scroll-margin-top: 16px; }
+.rz-seditor .rz-sline-in > .rz-snote { margin: 0 0 8px; max-width: 72ch; }
+.rz-seditor .rz-sline-in > .rz-shead { margin: 16px 0 4px; }
+.rz-seditor .rz-sline-in > .rz-shead:first-child { margin-top: 0; }
+/* A mount's owners under "More". */
+.rz-sowners > ul { margin: 0; padding: 0; list-style: none; }
+.rz-sowners > p { margin: 0; }
+.rz-seditor .rz-kinds { margin: 0; }
+.rz-seditor .rz-kinds > legend { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rz-seditor .rz-swhy { margin-bottom: 8px; color: var(--magic); }
+.rz-seditor .rz-sfield .rz-swhy { margin-bottom: 0; }
+.rz-seditor .rz-badfield textarea { scroll-margin-top: 140px; }
+.rz-seditor .rz-codes { margin: 0; font-size: 16px; line-height: 1.45; }
+.rz-seditor .rz-codes > p { margin: 0; }
+.rz-seditor + .rz-shead { margin-top: 28px; }
+/* Where a line is short, a little wider than a phone or beside the menu, the help keeps half of it and the find's box a line of its own. */
+@media (min-width: 601px) { .rz-seditor .rz-sfield:not(.rz-sfield-wide) { grid-template-columns: minmax(0, 1fr) minmax(0, min(320px, 50%)); } }
+@media (min-width: 601px) and (max-width: 760px), (min-width: 901px) and (max-width: 1000px) {
+  .rz-sfind[action^="creatures.php"] > .rz-sfind-row { flex-wrap: wrap; }
+  .rz-content .rz-sfind[action^="creatures.php"] .rz-sfind-box { flex: 1 1 100%; }
+}
+
+/*
+  Taunts (lib/taunt_pages.php): a row is the words themselves, so they read as text; how one reads, under its box; and the codes under the list. Titles
+  (lib/title_pages.php) has nothing of its own.
+*/
+.rz-srow-in > a.rz-srow-text[href^="taunt.php"] > b { font-weight: var(--weight-ui); }
+.rz-snote + .rz-sfind { margin-top: 16px; }
+.rz-srows + .rz-sline { margin-top: 0; }
+.rz-seditor > .rz-sreads { margin: 0 0 16px; }
+
+/*
+  Rude Words (lib/word_pages.php): a box with one button or two, its help and what is wrong with it under them; what a try says; and the words of a list.
+*/
+.rz-swordform > .rz-snote { max-width: 72ch; }
+.rz-swordform > .rz-set-refused { font-size: 15px; line-height: 1.45; }
+.rz-swordform + .rz-sline { margin-top: 16px; border-top: 1px solid var(--border); }
+.rz-swordtried ul { margin: 8px 0 0; padding-left: 20px; }
+.rz-swordtried li { margin: 4px 0 0; }
+.rz-sunread { margin: 16px 0 20px; }
+.rz-sunread > .rz-warnline { margin: 0; }
+.rz-sunread .rz-srow:first-child { border-top: 0; }
+.rz-swordlist .rz-fields { margin: 0; gap: 8px 16px; }
+.rz-swordlist dd > span { display: inline-block; max-width: 100%; margin-right: 12px; }
+
+/*
+  A message and a poll (lib/motd_pages.php), on a paper: "Message" and "Poll" side by side, how a message will look, the ticks, and a poll's numbered answers.
+*/
+.rz-pickrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; font-family: var(--font-ui); }
+.rz-content .rz-pickrow a { display: inline-flex; align-items: center; box-sizing: border-box; min-height: var(--touch-target); padding: 0 20px; border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); text-decoration: none; }
+.rz-content .rz-pickrow a:hover { border-color: var(--accent); }
+.rz-content .rz-pickrow a[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: var(--weight-ui-bold); }
+:is(.rz-pickrow, .rz-motd-meta, .rz-motd-seen, .rz-shead) + .rz-seditor > input[type="hidden"] + .rz-sfield { padding-top: 14px; border-top: 1px solid var(--border); }
+.rz-motd-seen { margin: 0 0 16px; padding: 16px 20px; background: var(--raised); border-radius: var(--radius-control); }
+.rz-motd-seen > .rz-motd { margin: 0; padding: 0; border: 0; }
+.rz-stick { border-top: 1px solid var(--border); }
+.rz-stick + .rz-stick { border-top: 0; }
+.rz-sanswers { padding: 18px 0 16px; border-top: 1px solid var(--border); }
+.rz-sanswers > .rz-links { max-width: 640px; margin: 0; }
+.rz-sanswers > .rz-links > legend { font-family: var(--font-ui); font-size: 18px; }
+.rz-sanswers > .rz-links > .rz-help { margin: 0; }
+.rz-content .rz-sanswers > .rz-links > input { min-width: 0; }
+.rz-content .rz-sanswers > .button { min-height: var(--touch-target); margin: 12px 0 0 32px; }
+.rz-sanswers > .rz-set-refused { margin: 8px 0 0 32px; font-size: 15px; line-height: 1.45; }
+.rz-sanswers.rz-badfield { padding-left: 14px; }
+
+/* One text (lib/translation_pages.php): the text in English as it stands, a long one in a place of its own that scrolls. */
+.rz-stext { border-bottom: 1px solid var(--border); font-family: var(--font-ui); }
+.rz-stext-words { box-sizing: border-box; max-height: 320px; overflow: auto; white-space: pre-wrap; }
+.rz-stext + .rz-seditor > input[type="hidden"] + .rz-sfield { padding-top: 14px; }
+.rz-seditor + .rz-sacts { margin-top: 12px; }
+
+/* One petition (lib/petition_pages.php): their words, large; the answer; and the page they were on. */
+.rz-swords p { overflow-wrap: anywhere; }
+.rz-shead + .rz-reported { margin-top: 8px; }
+.rz-shead + .rz-reported > p { margin: 0; }
+.rz-sanswer { margin: 20px 0 0; }
+.rz-content .rz-sanswer textarea { box-sizing: border-box; width: 100%; min-height: 116px; margin: 0; }
+.rz-content .rz-sanswer .rz-goon .button { min-height: 48px; margin: 0; }
+.rz-content .rz-badfield textarea { border-color: var(--damage); }
+.rz-spage { margin: 0 0 8px; }
+
+/*
+  Adding a ban (lib/ban_pages.php): two cards, the whole of each its button's label, and only the box of the one that is chosen. A
+  browser that does not know :has() leaves out these two rules, and shows both boxes.
+*/
+.rz-kinds { min-width: 0; margin: 0 0 8px; padding: 0; border: 0; font-family: var(--font-ui); }
+.rz-kinds > legend { padding: 0 0 8px; font-size: 17px; font-weight: var(--weight-ui-bold); }
+.rz-content .rz-kinds > label { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; margin: 0 0 8px; padding: 12px 16px; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-control); cursor: pointer; }
+.rz-content .rz-kinds > label:has(> input) { margin: 0 0 8px; }
+.rz-content .rz-kinds > label:has(:checked) { border-color: var(--accent); }
+.rz-kinds input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.rz-kinds span { min-width: 0; overflow-wrap: anywhere; }
+.rz-kinds b, .rz-kinds small { display: block; }
+.rz-kinds b { font-size: 16px; line-height: 1.4; }
+.rz-kinds small { color: var(--muted); font-size: 15px; line-height: 1.4; }
+.rz-sban:has(#ipradio:checked) > .rz-sban-browser { display: none; }
+.rz-sban:has(#ban-type-id:checked) > .rz-sban-address { display: none; }
+.rz-sban > .rz-sfield:first-of-type, .rz-kinds + .rz-sfield { border-top: 1px solid var(--border); }
+/* Who else is near: a range's name, and "Use This" beside it, by the script. */
+.rz-snear { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; min-height: var(--touch-target); margin: 16px 0 4px; }
+.rz-snear:first-child { margin-top: 0; }
+.rz-content .rz-snear > h3 { flex: 1 1 160px; min-width: 0; margin: 0; font-family: var(--font-ui); font-size: 17px; overflow-wrap: anywhere; }
+.rz-content .rz-snear > .button { min-height: var(--touch-target); margin: 0; }
+.rz-content .rz-snear > .button[hidden] { display: none; }
+
+/*
+  The moderator's rows (lib/moderation_list.php): the talk's own row, all of it the label of its box. The box and the portrait
+  stand at its start, "Ban" at the end of its first line, and the words get the width.
+*/
+.rz-mrows { margin: 0 0 16px; }
+.rz-sfind + form > .rz-mrows { border-top: 1px solid var(--border); }
+.rz-mrow { position: relative; display: block; padding: 0; }
+.rz-mrow > label { display: block; box-sizing: border-box; min-height: 68px; padding: 12px 8px 12px 90px; cursor: pointer; }
+.rz-mrow:has(:checked) { background: var(--raised); }
+.rz-mrow .rz-comment-portrait { position: absolute; top: 12px; left: 42px; }
+.rz-mrow input[type="checkbox"] { position: absolute; top: 22px; left: 8px; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.rz-mrow .rz-comment-head { color: var(--muted); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.rz-mrow .rz-comment-head .rz-comment-time { margin: 0; }
+.rz-mrow :is(.rz-comment-time, .rz-comment-section) { font-size: 15px; }
+.rz-mrow .rz-comment-text { font-size: 17px; }
+.rz-mrow.rz-comment-own .rz-comment-name { color: var(--accent); }
+.rz-mrow:has(.rz-comment-ban) .rz-comment-head { min-height: 32px; padding-right: 60px; }
+.rz-content .rz-mrow .rz-comment-ban {
+  position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: var(--touch-target); min-height: 32px;
+  padding: 0 8px; border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); font-family: var(--font-ui); font-size: 15px; text-decoration: none;
+}
+.rz-content .rz-mrow .rz-comment-ban:hover { border-color: var(--accent); }
+.rz-mrow-broken > .rz-comment-body { padding: 12px 8px 12px 90px; }
+.rz-mreason { max-width: 640px; margin: 0 0 8px; font-family: var(--font-ui); }
+.rz-content .rz-mreason > input { box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; }
+
+/* The repair: an asking card for each broken value, with what is stored. */
+.rz-snote + .rz-srepair, .rz-srepair + .rz-snote { margin-top: 16px; }
+.rz-srepair > .rz-hint { margin: 0 0 12px; }
+.rz-sstored { margin: 0 0 12px; padding: 14px 16px; background: var(--ground); border: 1px solid var(--input-border); border-radius: var(--radius-control); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rz-content .rz-askbar .rz-button-primary { background: var(--accent); }
+.rz-content .rz-askbar .rz-button-primary:hover { background: var(--accent-hover); }
+
+@media (max-width: 600px) {
+  /* Beside a number of seven figures the words keep a column to be read in, and the button goes under them. */
+  .rz-srow { flex-wrap: wrap; gap: 8px 12px; }
+  .rz-srow-text { flex-basis: 110px; }
+  .rz-srow-acts { margin-left: auto; }
+  /* A row with more than one button has them under its words. */
+  .rz-srow:has(.rz-smore) { padding: 12px 0; }
+  .rz-srow:has(.rz-smore) > .rz-srow-text { flex: 1 1 100%; }
+  /* With a picture, the words stay beside it and more than one button goes under them. */
+  .rz-srow:has(> :is(img, .rz-who-none)):has(.rz-smore, .rz-srow-acts > form + form) > .rz-srow-text { flex: 1 1 160px; }
+  .rz-srow:not(.rz-srow-in):has(> :is(img, .rz-who-none)):has(.rz-smore, .rz-srow-acts > form + form) > .rz-srow-acts { flex: 1 1 100%; flex-wrap: wrap; margin-left: 52px; }
+  /* A step's two buttons go under its words, in line with them. */
+  .rz-srow:has(> .rz-stepn):has(.rz-srow-acts > form + form) > .rz-srow-text { flex: 1 1 160px; }
+  .rz-srow:has(> .rz-stepn):has(.rz-srow-acts > form + form) > .rz-srow-acts { flex: 1 1 100%; flex-wrap: wrap; margin-left: 48px; }
+  /* A module's row that leads nowhere keeps "More" beside its words, as the ones that are the way in do. */
+  .rz-smodules .rz-srow:not(.rz-srow-in):has(.rz-smore) { flex-wrap: nowrap; padding: 8px 0; }
+  .rz-smodules .rz-srow:not(.rz-srow-in):has(.rz-smore) > .rz-srow-text { flex: 1 1 auto; }
+  .rz-content .rz-once-copy > .button { width: 100%; }
+  /* The staff's own choice of place, on a line of its own under its name. */
+  .rz-talkform > label[for="commentary-section"] { flex: 1 1 100%; }
+  .rz-talkform > #commentary-section { flex: 1 1 0; min-width: 0; margin: 0; }
+  .rz-content .rz-ssave-two .button { flex: 1 1 0; min-width: 0; padding: 0 12px; }
+  .rz-content .rz-ssave > [data-rz-ticked]:only-child { width: 100%; }
+  /* What opens in a row has the row's width; "More" goes under it. */
+  .rz-srow-acts:has(.rz-sopens[open]) { grid-template-columns: minmax(0, 1fr); }
+  .rz-srow-acts:has(.rz-sopens[open]) > .rz-smore { justify-self: end; }
+  .rz-content .rz-mrow .rz-comment-ban { top: 4px; right: 0; min-height: var(--touch-target); }
+  .rz-sfind-row:has(.rz-sfind-box) { flex-wrap: wrap; }
+  .rz-content .rz-sfind .rz-sfind-box { flex: 1 1 100%; }
+  .rz-content .rz-sfind .rz-sfind-choice { flex: 1 1 0; }
+  .rz-slog > li { grid-template-columns: 70px minmax(0, 1fr); gap: 0 10px; }
+  /* A link in a line of words, and in the update notice, is a full target. */
+  .rz-snote-links > a, .rz-content > .rz-update-notice a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+  .rz-srow-text > b > a, .rz-sowners li > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+  /* A row that is the way in: its button goes, More stays beside the words. */
+  .rz-srow.rz-srow-in { flex-wrap: nowrap; padding: 8px 0; }
+  .rz-content a.rz-srow-text > b { color: var(--accent); }
+  .rz-srow.rz-srow-in > .rz-srow-text { flex: 1 1 auto; }
+  .rz-srow-in > .rz-srow-acts:has(> .rz-smore) > .button { display: none; }
+  .rz-sfolds > .rz-fold > summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .rz-sfolds > .rz-fold > summary > b, .rz-sfolds > .rz-fold > summary > span { grid-column: 1; }
+  .rz-sfolds > .rz-fold > summary > span { font-size: 15px; }
+  .rz-sfolds > .rz-fold > summary::after { grid-column: 2; grid-row: 1 / span 2; }
+  .rz-sfield { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .rz-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rz-fields dd { margin-bottom: 8px; }
+  .rz-fields dd > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+  .rz-swho:has(> .rz-slinks) { flex-wrap: wrap; gap: 8px 14px; }
+  .rz-swho:has(> .rz-slinks) > p { flex: 1 1 160px; }
+  .rz-swho > .rz-slinks { flex: 1 1 100%; }
+  .rz-sline > summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .rz-sline > summary > b, .rz-sline > summary > span { grid-column: 1; }
+  .rz-sline > summary > span { font-size: 15px; }
+  .rz-sline > summary::after { grid-column: 2; grid-row: 1 / span 2; }
+  /* The find has a box and a button alone: they share one line. A setting's words have their own under its label. */
+  .rz-content .rz-ssettings .rz-sfind-box:nth-last-child(2) { flex: 1 1 0; }
+  /* So have the taunts' find and the words to try, with one button; the two of a word go under its box. */
+  .rz-content :is(.rz-sfind[action^="taunt.php"], .rz-swordform) .rz-sfind-box:nth-last-child(2) { flex: 1 1 0; }
+  .rz-content a.rz-srow-text[href^="taunt.php"] > b { color: var(--text); }
+  .rz-warnline > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+  .rz-ssettings .rz-form-help a, .rz-ssettings .rz-snote > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+  .rz-ssettings .rz-update-notice a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+  .rz-ssettings .rz-srow:not(.rz-srow-in) > .rz-srow-text { flex: 1 1 100%; }
+  .rz-ssettings .rz-srow-acts { margin-left: 0; }
+  .rz-srefused > a { display: inline-block; box-sizing: border-box; max-width: 100%; min-width: var(--touch-target); min-height: var(--touch-target); padding: 10px 0; }
+}
+
+@media (max-width: 360px) {
+  /* "Moderation" stands whole beside the board's title at 320 wide. */
+  .rz-wayout[href^="moderate.php"] { padding: 0 8px 0 2px; }
+  .rz-srow:not(.rz-srow-in):has(> :is(img, .rz-who-none)):has(.rz-smore, .rz-srow-acts > form + form) > .rz-srow-acts { margin-left: 0; }
+}

@@ -198,7 +198,8 @@ and installed off by default, and certified in the supported bundled scope:
   the other player, each way: `testABlockHidesEachPlayerFromTheOtherInEveryQuery`. What a blocked player gets is word for
   word a locked account's: `testABlockedPlayerSeesWordForWordWhatALockedAccountGives` and its HTTP test. The list is the
   blocker's own and never in the kept page: `testBlockedPlayersIsThePlayersOwnListAndIsNeverKept`.
-- **Staff** (maintenance task 41). Remove, Keep and Restore, each a POST with both tokens and the flag read again in its
+- **Staff** (maintenance task 41). Take It Down, Keep It and Put It Back (Remove, Keep and Restore until maintenance task 76), each a
+  POST with both tokens, answered with a 303 to the page it was made on when it is done, and the flag read again in its
   transaction: `testStaffRemovalWhatTheAuthorAndTheOthersSeeAndRestore`, `testKeepTheCountAndTheHook`. A reported line its
   author deletes leaves a copy in the audit: `testDeletingAReportedNoticeLeavesACopyForStaff`. The lists, their order and
   the author's link: `testTheStaffListsTheirOrderTheirPagesAndTheAuthorsLink`. Every value escaped:
@@ -314,7 +315,7 @@ supported bundled scope:
   `rel="nofollow ugc noopener noreferrer"`, links only from the link level or with a dragon kill, a stored link that
   fails the rules left out: `testGalleryShowsTheMottoAndLinksOnTheBio`. Saving in one transaction, a blocked motto and a
   link below the level refused, nothing changed on a refusal: `testGallerySavesAProfileOnlyAsTheRulesAllow`. The staff's
-  Block, Unblock and Clear (`SU_EDIT_COMMENTS`): what each writes, the mail and the refusal of what does not fit:
+  Block Motto, Unblock and Clear Links (`SU_EDIT_COMMENTS`; on Mottos and Links, Profiles until maintenance task 76): what each writes, the mail and the refusal of what does not fit:
   `testGalleryStaffActionsPlanTheirWritesAndMailsAndRefuseWhatDoesNotFit`; on the game's pages, with the question
   page, the debug log, the mail, a replay and a stale form: `test_module_gallery_pages_post_replay_and_portrait`. A game
   with 1.0 upgrades to 1.1 and holds what a fresh install holds, its settings and preferences kept:

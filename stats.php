@@ -6,108 +6,81 @@ require_once __DIR__ . '/src/autoload.php';
 // mail ready
 require_once("common.php");
 require_once("lib/dhms.php");
-require_once("lib/admin_table.php");
+require_once("lib/http.php");
+require_once("lib/staff_parts.php");
 
 tlschema("stats");
 
 check_su_access(SU_EDIT_CONFIG);
 
-page_header("Stats");
+// Maintenance task 74 (docs/UI-DESIGN-SPEC.md, "Numbers"): one page in place of 1.1.2's three views. Its addresses are
+// 1.1.2's: the page itself, which op=stats and op=referers open too, and op=graph, every day.
+page_header("Numbers");
 require_once("lib/superusernav.php");
 superusernav();
 
-$op = httpget("op");
+$accounts = static fn (int $n): string => sprintf($n === 1 ? translate_inline("%s account") : translate_inline("%s accounts"), number_format($n));
 
-// Maintenance task 17 (docs/history/maintenance/MAINT17-20261203.md, "Stats"): the three views are one filter on the page, in place of This
-// page's "Stats Types" links. The landing page is the totals: 1.1.2 offered it twice (the Stats entry and "Totals &
-// Averages", stats.php?op=stats), and op=stats still opens it. Every list is a staff list with a caption and header cells.
-$view = $op === "referers" || $op === "graph" ? $op : "stats";
-// Maintenance task 18: the choices are named as the rest of the game names them, in plain words: the totals as their
-// list's caption says; 1.1.2's "Top Referers", the players who referred others (Refer a Friend), not the Referring sites
-// page; its "Logon Graph", the accounts by the day they last signed in. The addresses are 1.1.2's.
-rawoutput(resurrection_admin_filter(translate_inline("Stats views"), translate_inline("Show"), [
-	[translate_inline("Totals and averages"), "stats.php", $view === "stats"],
-	[translate_inline("Top referring players"), "stats.php?op=referers", $view === "referers"],
-	[translate_inline("Last sign-ins by day"), "stats.php?op=graph", $view === "graph"],
-]));
-
-if ($view == "stats"){
-	$sql = "SELECT sum(gentimecount) AS c, sum(gentime) AS t, sum(gensize) AS s, count(acctid) AS a FROM " . db_prefix("accounts");
-	$result = db_query($sql);
-	$row = db_fetch_assoc($result);
-	$hits = (int)$row['c'];
-	// Times and sizes in readable units (1.1.2 printed "0d0h0m0.065149542939561s" and "6,447,822b"); with no hits yet
-	// there is no average (1.1.2 divided by zero).
-	$none = translate_inline("None yet");
-	$measures = [
-		[translate_inline("Total accounts"), number_format((int)$row['a'])],
-		[translate_inline("Total hits"), number_format($hits)],
-		[translate_inline("Total page generation time"), resurrection_readable_duration((float)$row['t'])],
-		[translate_inline("Total page generation size"), resurrection_readable_size((float)$row['s'])],
-		[translate_inline("Average page generation time"), $hits > 0 ? resurrection_readable_duration((float)$row['t'] / $hits) : $none],
-		[translate_inline("Average page generation size"), $hits > 0 ? resurrection_readable_size((float)$row['s'] / $hits) : $none],
-	];
-	$labels = [translate_inline("Measure"), translate_inline("Value")];
-	rawoutput(resurrection_admin_table_open(translate_inline("Totals and averages for the accounts that exist now"), $labels, 'rz-stats-totals'));
-	foreach ($measures as $i => [$measure, $value]) {
-		rawoutput(resurrection_admin_row($i) . resurrection_admin_cell($labels[0]) . resurrection_admin_text($measure) . "</td>"
-			. resurrection_admin_cell($labels[1]) . resurrection_admin_text($value) . "</td></tr>");
-	}
-	rawoutput(resurrection_admin_table_close());
-}elseif ($view=="referers"){
-	// 1.1.2 put DESC on the GROUP BY here and in the graph, which MySQL 8 refuses. Each ORDER BY already sets the order.
-	$labels = [translate_inline("Name"), translate_inline("Referrals"), translate_inline("Players referred")];
-	rawoutput(resurrection_admin_summary(translate_inline("Under Players referred, a name in white has earned its referrer the referral reward; a name in red has not yet.")));
-	rawoutput(resurrection_admin_table_open(translate_inline("Players who referred others, most referrals first"), $labels));
-	$sql = "SELECT count(*) AS c, acct.acctid,acct.name AS referer FROM " . db_prefix("accounts") . " INNER JOIN " . db_prefix("accounts") . " AS acct ON acct.acctid = " . db_prefix("accounts") . ".referer WHERE " . db_prefix("accounts") . ".referer>0 GROUP BY " . db_prefix("accounts") . ".referer ORDER BY c DESC";
-	$result = db_query($sql);
-	$number=db_num_rows($result);
-	if ($number == 0) rawoutput(resurrection_admin_empty(translate_inline("No player has referred another yet."), count($labels)));
-	for ($i=0;$i<$number;$i++){
-		$row = db_fetch_assoc($result);
-		rawoutput(resurrection_admin_row($i) . resurrection_admin_cell($labels[0]));
-		output_notl("`@%s`0", $row['referer']);
-		rawoutput("</td>" . resurrection_admin_cell($labels[1]));
-		output_notl("`^%s`0", $row['c']);
-		rawoutput("</td>" . resurrection_admin_cell($labels[2], 'rz-cell-wrap'));
-		$res2 = db_query("SELECT name,refererawarded FROM " . db_prefix("accounts") . " WHERE referer = ? ORDER BY acctid ASC", true, [(int)$row['acctid']]);
-		// One line of names, each in its colour (awarded or not), so no break sits before a comma.
-		$names = [];
-		while ($r = db_fetch_assoc($res2)) $names[] = ($r['refererawarded'] ? "`&" : "`$") . (string)$r['name'] . "`0";
-		output_notl("%s", implode(", ", $names));
-		rawoutput("</td></tr>");
-	}
-	rawoutput(resurrection_admin_table_close());
-}else{
-	// The sign-in table (1.1.2's "Logon Graph", a two-column layout of plain cells): a staff list with header cells and a
-	// caption, each day with its accounts, a bar, and the running total. Days with no sign-in are listed with 0, as before.
-	$sql = "SELECT count(acctid) AS c, substring(laston,1,10) AS d FROM " . db_prefix("accounts") . " GROUP BY d ORDER BY d DESC";
-	$result = db_query($sql);
-	$labels = [translate_inline("Date"), translate_inline("Accounts"), translate_inline("Running total")];
-	rawoutput(resurrection_admin_table_open(translate_inline("Accounts by the day they last signed in, newest first, with the running total"), $labels, 'rz-stats-graph'));
-	$odate=date("Y-m-d");
-	$cumul = 0;
-	$n = 0;
-	$day = static function (string $date, int $count, int $cumul, int $n) use ($labels): string {
-		$bar = $count > 0 ? "<img src='images/trans.gif' width='" . min(300, $count) . "' height='5' alt='' class='rz-stats-bar'> " : '';
-		return resurrection_admin_row($n, (int)date("W", (int)strtotime($date)) % 2 ? 'rz-week-odd' : 'rz-week-even')
-			. resurrection_admin_cell($labels[0]) . resurrection_admin_text($date) . "</td>"
-			. resurrection_admin_cell($labels[1]) . $bar . number_format($count) . "</td>"
-			. resurrection_admin_cell($labels[2]) . number_format($cumul) . "</td></tr>";
+if (httpget("op") === "graph"){
+	resurrection_staff_way_out("stats.php", translate_inline("Numbers"));
+	rawoutput(resurrection_staff_heading(translate_inline("Last Here, Every Day"))
+		. resurrection_staff_note(translate_inline("Each account counts once, on the day it was last here.") . " " . translate_inline("The last number on a line is the running total, the newest day first.")));
+	// Days nobody was last here on are listed with 0, as in 1.1.2 (1.1.2 put DESC on the GROUP BY, which MySQL 8 refuses).
+	$bars = array();
+	$total = 0;
+	$day = static function (string $date, int $count) use (&$bars, &$total, $accounts): void {
+		$total += $count;
+		$bars[] = array('name' => $date, 'number' => $count, 'said' => $accounts($count), 'last' => number_format($total));
 	};
-	$number=db_num_rows($result);
-	if ($number == 0) rawoutput(resurrection_admin_empty(translate_inline("No account has signed in yet."), count($labels)));
-	for ($i=0;$i<$number;$i++){
-		$row = db_fetch_assoc($result);
-		$diff = (strtotime($odate)-strtotime($row['d']))/86400;
-		for ($x=1;$x<$diff;$x++){
-			rawoutput($day(date("Y-m-d",strtotime("$odate -$x days")), 0, $cumul, $n++));
-		}
-		$cumul+=$row['c'];
-		rawoutput($day((string)$row['d'], (int)$row['c'], $cumul, $n++));
-		$odate = $row['d'];
+	$other = date("Y-m-d");
+	foreach (db_query("SELECT count(acctid) AS c, substring(laston,1,10) AS d FROM " . db_prefix("accounts") . " GROUP BY d ORDER BY d DESC") as $row) {
+		// Rounded: the day a clock goes back has 25 hours, and would give that day twice.
+		$between = round((strtotime($other) - strtotime($row['d'])) / 86400);
+		for ($x = 1; $x < $between; $x++) $day(date("Y-m-d", strtotime("$other -$x days")), 0);
+		$day((string)$row['d'], (int)$row['c']);
+		$other = $row['d'];
 	}
-	rawoutput(resurrection_admin_table_close());
+	rawoutput($bars === array() ? resurrection_staff_note(translate_inline("No account has been here yet.")) : resurrection_staff_bars($bars));
+	page_footer();
 }
+
+$row = db_query("SELECT sum(gentimecount) AS c, sum(gentime) AS t, sum(gensize) AS s, count(acctid) AS a FROM " . db_prefix("accounts"))[0];
+$shown = (int)$row['c'];
+// With no page shown yet there is no average (1.1.2 divided by zero).
+$none = translate_inline("None yet");
+rawoutput(resurrection_staff_tiles(array(
+	array(translate_inline("Accounts"), number_format((int)$row['a'])),
+	array(translate_inline("Pages shown"), number_format($shown)),
+	array(translate_inline("To make a page"), $shown > 0 ? resurrection_readable_duration((float)$row['t'] / $shown) : $none),
+	array(translate_inline("Size of a page"), $shown > 0 ? resurrection_readable_size((float)$row['s'] / $shown) : $none),
+)) . resurrection_staff_note($shown > 0 ? sprintf(translate_inline("In all, %s to make them, and %s."), resurrection_readable_duration((float)$row['t']), resurrection_readable_size((float)$row['s']))
+	: translate_inline("No page has been shown yet.")));
+
+// The last 7 days, today first, those nobody was last here on among them.
+$counts = array();
+foreach (db_query("SELECT count(acctid) AS c, substring(laston,1,10) AS d FROM " . db_prefix("accounts") . " WHERE laston>=? AND laston<? GROUP BY d", true,
+	array(date("Y-m-d 00:00:00", strtotime("-6 days")), date("Y-m-d 00:00:00", strtotime("+1 day")))) as $found) $counts[(string)$found['d']] = (int)$found['c'];
+$bars = array();
+for ($x = 0; $x < 7; $x++) {
+	$when = strtotime("-$x days");
+	$count = $counts[date("Y-m-d", $when)] ?? 0;
+	$bars[] = array('name' => $x === 0 ? translate_inline("Today") : translate_inline(date("l", $when), "datetime"), 'number' => $count, 'said' => $accounts($count));
+}
+rawoutput(resurrection_staff_heading(translate_inline("Last Here, by Day"), array(translate_inline("Every Day"), "stats.php?op=graph")) . resurrection_staff_bars($bars)
+	. resurrection_staff_note(translate_inline("Each account counts once, on the day it was last here.")));
+
+// Who invited others (Refer a Friend), most first, and whom: those whose inviter has had the reward, and those not yet.
+$rows = array();
+foreach (db_query("SELECT count(*) AS c, acct.acctid,acct.name AS referer FROM " . db_prefix("accounts") . " INNER JOIN " . db_prefix("accounts") . " AS acct ON acct.acctid = " . db_prefix("accounts") . ".referer WHERE " . db_prefix("accounts") . ".referer>0 GROUP BY " . db_prefix("accounts") . ".referer ORDER BY c DESC") as $found) {
+	$names = array(0 => array(), 1 => array());
+	foreach (db_query("SELECT name,refererawarded FROM " . db_prefix("accounts") . " WHERE referer = ? ORDER BY acctid ASC", true, array((int)$found['acctid'])) as $brought) {
+		$names[$brought['refererawarded'] ? 1 : 0][] = trim(full_sanitize((string)$brought['name']));
+	}
+	$lines = array();
+	if ($names[1] !== array()) $lines[] = sprintf(translate_inline("Earned the reward: %s"), implode(", ", $names[1]));
+	if ($names[0] !== array()) $lines[] = sprintf(translate_inline("Not yet: %s"), implode(", ", $names[0]));
+	$rows[] = resurrection_staff_row(array('name' => trim(full_sanitize((string)$found['referer'])), 'line' => $lines, 'number' => (int)$found['c'], 'said' => sprintf((int)$found['c'] === 1 ? translate_inline("%s player") : translate_inline("%s players"), number_format((int)$found['c']))));
+}
+rawoutput(resurrection_staff_heading(translate_inline("Who Brings Players")) . ($rows === array() ? resurrection_staff_note(translate_inline("Nobody has brought anyone yet.")) : resurrection_staff_rows($rows)));
 page_footer();
 ?>

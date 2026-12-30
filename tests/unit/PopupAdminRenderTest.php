@@ -167,7 +167,9 @@ final class PopupAdminRenderTest extends TestCase
             self::assertGreaterThan(strpos($page, self::COPYRIGHT), strpos($page, self::ATTRIBUTION), $label);
             $document = $this->document($page);
             self::assertNotNull($document->querySelector('.rz-footer-credits'), $label);
-            self::assertSame($label === 'translator', $document->querySelector('body.rz-popup') !== null, $label . ': the translator tool alone is a window');
+            // The translator's page was the game's last window until maintenance task 82b.
+            self::assertNull($document->querySelector('body.rz-popup'), $label . ': none is a window');
+            self::assertNotNull($document->querySelector('main .rz-content'), $label);
             self::assertNull($document->querySelector('i .rz-footer-credits, b .rz-footer-credits, em .rz-footer-credits'), $label . ': the footer is not inside an open tag');
         }
     }
@@ -291,7 +293,7 @@ final class PopupAdminRenderTest extends TestCase
     /**
      * The petition (a labelled form, Send to the Staff the primary action), its FAQ pages, the Message of the Day (title, author
      * and date, body; the poll as a labelled form with Vote primary and bars, not rule.gif; reading it clears the unread mark as 1.1.2
-     * did) and the translator tool (staff only, labelled, Save & Close primary).
+     * did) and the translator's One Text (staff only, labelled, Save primary).
      */
     public function testPetitionMotdAndTranslator(): void
     {
@@ -364,17 +366,21 @@ final class PopupAdminRenderTest extends TestCase
         $this->assertLabelled($translator, 'translator');
         $primary = $translator->querySelectorAll('.rz-content .rz-button-primary');
         self::assertSame(1, $primary->length);
-        self::assertSame('Save & Close', $primary->item(0)?->getAttribute('value'));
-        foreach (['translator-uri', 'translator-text', 'translator-trans'] as $id) {
-            self::assertNotNull($translator->querySelector('label[for="' . $id . '"]:not(.rz-sr)'), $id);
-        }
+        // Maintenance task 82b: a paper, whose one box is the translation; the part and the text in English are shown.
+        self::assertSame('Save', trim((string)$primary->item(0)?->textContent));
+        self::assertSame('One Text', trim((string)$translator->querySelector('h1.rz-title')?->textContent));
+        self::assertStringStartsWith('badnav.php', (string)$translator->querySelector('a.rz-wayout')?->getAttribute('href'));
+        self::assertSame('Your translation', trim((string)$translator->querySelector('label[for="text-trans"]:not(.rz-sr)')?->textContent));
+        self::assertSame(1, $translator->querySelectorAll('.rz-content :is(input:not([type="hidden"]), textarea, select)')->length);
+        self::assertSame(['Part of the game' => 'village', 'In English' => 'The village square hustles and bustles.'],
+            array_combine(...array_map(fn (string $of): array => array_map(static fn ($part): string => trim((string)$part->textContent), iterator_to_array($translator->querySelectorAll('.rz-stext ' . $of), false)), ['.rz-sfield-name > b', '.rz-stored-value'])));
     }
 
     /**
      * The Grotto and the editors: every control labelled; the staff's petition counts as badges, each status's count as
      * the database holds it, Unhandled the one --accent badge, in the header of a game page (since Maintenance task 13 a
      * staff page is in the staff shell, whose Petitions entry says how many wait in words: "Petitions, 3 waiting"); the
-     * configuration page's sections as tabs without an index field (its form takes only declared settings); the
+     * settings a page for each of ten groups; the
      * creature list a table in the content's scroll box; the moderation page the commentary list with each comment's
      * checkbox labelled and its Ban link kept.
      */
@@ -396,7 +402,7 @@ final class PopupAdminRenderTest extends TestCase
         $counts = json_decode(self::php('$c = array_fill(0, 8, 0); foreach (db_query("SELECT status, COUNT(*) AS c FROM petitions GROUP BY status") as $r) $c[(int)$r["status"]] = (int)$r["c"]; echo json_encode($c);'), true);
         // Maintenance task 15: each count shows its status's name in words, in the petition list's order (until then the
         // name was for screen readers only, and the screen showed eight bare numbers).
-        $names = [5 => 'Top level', 4 => 'Escalated', 0 => 'Unhandled', 1 => 'In progress', 6 => 'Bug or suggestion', 7 => 'Awaiting points', 3 => 'Informational', 2 => 'Closed'];
+        $names = [5 => 'Top Level', 4 => 'Escalated', 0 => 'New', 1 => 'Being Worked On', 6 => 'Bug or Suggestion', 7 => 'Awaiting Points', 3 => 'Informational', 2 => 'Closed'];
         $badges = $village->querySelectorAll('.rz-petitioncount .rz-petition-badges .rz-badge.rz-petition-badge');
         self::assertSame(8, $badges->length);
         $n = 0;
@@ -414,21 +420,19 @@ final class PopupAdminRenderTest extends TestCase
         self::assertSame('user.php', $village->querySelector('.rz-petitioncount a.rz-staff-link')?->getAttribute('href'));
         self::assertNotNull($village->querySelector('.rz-petitioncount a.rz-staff-link[href="viewpetition.php"]'));
 
-        $configuration = $this->document($this->page('configuration.php'));
-        // Maintenance task 11: ten groups by task in place of 1.1.2's tabs. The group list links each group, and each
-        // group is open (every setting shows without a script) with a heading that matches its link.
-        $list = $configuration->querySelector('.rz-content nav.rz-settings-toc');
-        self::assertNotNull($list);
-        $links = $list->querySelectorAll('a[href^="#rz-group-"]');
-        self::assertSame(10, $links->length);
-        foreach ($links as $link) {
-            $group = $configuration->getElementById(substr((string)$link->getAttribute('href'), 1));
-            self::assertNotNull($group, (string)$link->textContent);
-            self::assertSame('details', strtolower($group->tagName));
-            self::assertTrue($group->hasAttribute('open'), (string)$link->textContent);
-            self::assertSame(str_replace("\u{A0}", ' ', trim((string)$link->textContent)), trim((string)$group->querySelector('summary h2')?->textContent));
+        // Maintenance task 78: Settings is a row for each of the ten groups, each the way to a page of its own, whose title is the row's name.
+        $rows = $this->document($this->page('configuration.php'))->querySelectorAll('.rz-content ul.rz-topics > li > a');
+        self::assertSame(10, $rows->length);
+        self::assertSame('Server and Mail', trim((string)$rows->item(0)?->querySelector('b')?->textContent));
+        $whole = '';
+        foreach ($rows as $row) {
+            $page = $this->document($this->page((string)$row->getAttribute('href')));
+            self::assertSame(trim((string)$row->querySelector('b')?->textContent), trim((string)$page->querySelector('h1')?->textContent));
+            self::assertSame('Save', trim((string)$page->querySelector('.rz-content form .rz-ssave > .rz-button-primary')?->textContent), 'one save, gold');
+            $this->assertLabelled($page, (string)$row->getAttribute('href'));
+            $whole .= $page->saveHtml($page->querySelector('.rz-content'));
         }
-        self::assertSame('Server and mail', trim((string)$links->item(0)?->textContent));
+        $configuration = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><html><body><div class="rz-content">' . $whole . '</div></body></html>', LIBXML_NOERROR);
         self::assertNull($configuration->querySelector('[role="tablist"]'));
         self::assertNull($configuration->querySelector('input[name="showFormTabIndex"]'));
         // Phase 6 task 18: the settings nothing reads are gone (N11), and so, since Maintenance task 11, are dictionary
@@ -451,49 +455,67 @@ final class PopupAdminRenderTest extends TestCase
                      'mailsizelimit' => ['1', '65535', '1024'], 'inboxlimit' => ['1', '10000', '50'], 'oldmail' => ['1', '3650', '14']] as $name => [$min, $max, $value]) {
             $field = $configuration->querySelector('input[name="' . $name . '"]');
             self::assertNotNull($field, $name);
-            self::assertSame(['number', $min, $max, $value], [$field->getAttribute('type'), $field->getAttribute('min'), $field->getAttribute('max'), $field->getAttribute('value')], $name);
+            // Maintenance task 78: a plain box, whose help says the range and which sends back whatever was typed (before: a number field with its ends).
+            self::assertSame(['text', 'numeric', $value], [$field->getAttribute('type'), $field->getAttribute('inputmode'), $field->getAttribute('value')], $name);
+            self::assertStringStartsWith('From ' . $min . ' to ' . $max . ' ', trim((string)$configuration->getElementById('rz-set-' . $name . '-help')?->textContent), $name);
         }
         // Maintenance task 12: the village's and the inn's names hold no more than a stored location's 25 characters.
         foreach (['villagename', 'innname'] as $name) self::assertSame('25', $configuration->querySelector('input[name="' . $name . '"]')?->getAttribute('maxlength'), $name);
-        self::assertNull($configuration->querySelector('.rz-content .rz-button-primary'), 'Save stays secondary');
-        self::assertNotNull($configuration->querySelector('script[src^="assets/ui/showform.js?v="]'));
+        self::assertSame(10, $configuration->querySelectorAll('script[src^="assets/ui/showform.js?v="]')->length);
 
         $creatures = $this->document($this->page('creatures.php'));
-        // Maintenance task 16: the creatures and titles are staff lists (lib/admin_table.php). The Edit link and the
-        // Delete button beside it sit in the row's Actions cell, where the staff list's phone rule makes each one a
-        // 44 x 44 tap target (Phase 6 task 18's fix, N3, kept; test_ui_forms checks the rule), and the Delete asks first:
-        // since maintenance task 20 on a page from the server, not in the browser.
-        $table = $creatures->querySelector('.rz-content table.rz-admin-table');
-        self::assertNotNull($table);
-        self::assertNotNull($table->querySelector('td.rz-row-actions > .rz-actions > a[href^="creatures.php?op=edit&creatureid="]'));
-        self::assertNotNull($table->querySelector('td.rz-row-actions > .rz-actions > form[action^="creatures.php?op=del&creatureid="] > button'));
-        self::assertNull($table->querySelector('[data-rz-confirm]'));
+        // Maintenance task 80: the creatures are the staff's rows, each the way in to its page, with "Edit" beside it and "Copy" and "Delete" under
+        // "More", each a 44 x 44 tap target (Phase 6 task 18's fix, N3, kept; test_ui_forms checks the rules); the Delete asks first, since
+        // maintenance task 20 on a page from the server, not in the browser.
+        $rows = $creatures->querySelector('.rz-content ul.rz-srows');
+        self::assertNotNull($rows);
+        self::assertNull($creatures->querySelector('.rz-content table'));
+        self::assertNotNull($rows->querySelector('li.rz-srow-in > a.rz-srow-text[href^="creatures.php?op=edit&creatureid="]'));
+        self::assertNotNull($rows->querySelector('.rz-srow-acts > a.button[href^="creatures.php?op=edit&creatureid="]'));
+        self::assertNotNull($rows->querySelector('details.rz-smore > div > a.button[href^="creatures.php?op=add&from="]'));
+        self::assertNotNull($rows->querySelector('details.rz-smore > div > form[action^="creatures.php?op=del&creatureid="] > button.rz-button-danger'));
+        self::assertNull($rows->querySelector('[data-rz-confirm]'));
+        // Maintenance task 82: the titles are the same rows (before: maintenance task 16's table), each named by its words, with "Edit" beside it and
+        // "Delete" under "More"; the question about the delete comes from the server.
         $titles = $this->document($this->page('titleedit.php'));
-        $table = $titles->querySelector('.rz-content table.rz-admin-table');
-        self::assertNotNull($table);
-        self::assertNotNull($table->querySelector('td.rz-row-actions > .rz-actions > a[href^="titleedit.php?op=edit&id="]'));
-        self::assertNotNull($table->querySelector('td.rz-row-actions > .rz-actions > form[action^="titleedit.php?op=delete&id="] > button'));
-        self::assertNull($table->querySelector('[data-rz-confirm]'));
+        $rows = $titles->querySelector('.rz-content ul.rz-srows');
+        self::assertNotNull($rows);
+        self::assertNull($titles->querySelector('.rz-content table'));
+        self::assertNotNull($rows->querySelector('li.rz-srow-in > a.rz-srow-text[href^="titleedit.php?op=edit&id="]'));
+        self::assertNotNull($rows->querySelector('.rz-srow-acts > a.button[href^="titleedit.php?op=edit&id="]'));
+        self::assertNotNull($rows->querySelector('details.rz-smore > div > form[action^="titleedit.php?op=delete&id="] > button.rz-button-danger'));
+        self::assertNull($titles->querySelector('[data-rz-confirm]'));
         $edit = $this->document($this->page('creatures.php?op=edit&creatureid={creature}'));
-        self::assertNotNull($edit->querySelector('.rz-content form[action="creatures.php?op=save"] table.rz-showform'));
+        // A box to a line, each named by its label and told by its help, and the browser checks nothing (maintenance task 80; before: showform()'s table).
+        $form = $edit->querySelector('.rz-content form.rz-seditor[action^="creatures.php?op=save&"][novalidate]');
+        self::assertNotNull($form);
+        self::assertSame(['creaturename', 'creatureweapon', 'creaturelevel', 'lives', 'creaturelose', 'creaturewin'],
+            array_map(static fn (\Dom\Element $box): string => (string)$box->getAttribute('name'), iterator_to_array($form->querySelectorAll('.rz-sfield :is(input, select, textarea)'))));
+        foreach ($form->querySelectorAll('.rz-sfield :is(input, select, textarea)') as $box) self::assertNotNull($form->querySelector('label[for="' . $box->getAttribute('id') . '"]'), (string)$box->getAttribute('name'));
 
         $moderate = $this->document($this->page('moderate.php'));
         $comments = [];
         foreach ($moderate->querySelectorAll('.rz-content ul.rz-comments > li.rz-comment') as $item) {
-            if (str_contains((string)$item->textContent, '(rzrender)')) { $comments[] = $item; }
+            if (str_ends_with(trim((string)$item->querySelector('.rz-comment-section')?->textContent), 'rzrender')) { $comments[] = $item; }
         }
         self::assertCount(3, $comments);
         foreach ($comments as $item) {
-            // Maintenance task 36: each a row, its section in the head line and its controls at its end.
-            self::assertSame('(rzrender)', trim((string)$item->querySelector('.rz-comment-body > .rz-comment-head > .rz-comment-section')?->textContent));
-            self::assertSame('rz-comment-mod', $item->lastElementChild?->getAttribute('class'));
-            $box = $item->querySelector('.rz-comment-mod > input[type="checkbox"][name^="comment["]');
+            // Maintenance task 36: each a row, its section in the head line and its controls at its end. Maintenance task 76: the whole
+            // row is its box's label, and the box says whose line it ticks.
+            $label = $item->firstElementChild;
+            self::assertSame(['LABEL', 1], [$label?->tagName, $item->childElementCount]);
+            self::assertSame('rzrender', trim((string)$label->querySelector('.rz-comment-body > .rz-comment-head > .rz-comment-section')?->textContent));
+            self::assertSame('rz-comment-mod', $label->lastElementChild?->getAttribute('class'));
+            $box = $label->querySelector('.rz-comment-mod > input[type="checkbox"][name^="comment["]');
             self::assertNotNull($box);
-            self::assertSame('Select this comment', trim((string)$moderate->querySelector('label[for="' . $box->getAttribute('id') . '"]')?->textContent));
+            self::assertSame($box->getAttribute('id'), $label->getAttribute('for'));
+            $name = $label->querySelector('.rz-comment-name');
+            self::assertStringStartsWith($name === null ? 'The game: ' : trim((string)$name->textContent) . ': ', (string)$box->getAttribute('aria-label'));
             self::assertNotNull($item->querySelector('.rz-comment-mod > a[href^="user.php?op=setupban&userid="]'));
         }
-        self::assertNotNull($moderate->querySelector('.rz-content a[href="moderate.php?area=rzrender"]'));
-        self::assertNotNull($moderate->querySelector('label[for="reason0"]'));
+        self::assertNull($moderate->querySelector('.rz-pagenav'));
+        self::assertNotNull($moderate->querySelector('.rz-content form.rz-sfind[action="moderate.php"][method="POST"] select[name="area"]'));
+        self::assertNotNull($moderate->querySelector('label[for="reason"]'));
     }
 
     // The fixture.

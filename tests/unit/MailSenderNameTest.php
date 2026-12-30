@@ -169,18 +169,18 @@ final class MailSenderNameTest extends TestCase
 
     public function testTheSettingIsOneLineOfAtMost64Characters(): void
     {
-        $GLOBALS['settings'] = ['daysperday' => '4', 'serverlanguages' => 'en,English'];
+        $GLOBALS['settings'] = ['daysperday' => '4', 'serverlanguages' => 'en,English', 'enabletranslation' => '0'];
         $layout = resurrection_core_layout();
         $schema = resurrection_game_settings_schema($layout);
-        // In Server and mail, right after the sender address, with its label, its help and the game's name as default.
+        // In Server and Mail, right after the sender address, with its label, its help and the game's name as default.
         $keys = array_values(array_filter(array_keys($layout), 'is_string'));
         self::assertSame('mailfromname', $keys[array_search('gameadminemail', $keys, true) + 1]);
         $server = [];
         foreach ($layout as $key => $declaration) {
-            if ($declaration === 'Sign-in and security,title') break;
+            if ($declaration === 'Sign-In and Security,title') break;
             $server[] = $key;
         }
-        self::assertSame('Server and mail,title', $layout[0]);
+        self::assertSame('Server and Mail,title', $layout[0]);
         self::assertContains('mailfromname', $server);
         self::assertSame('Sender name for game mail', $schema['mailfromname']['label']);
         self::assertSame(['string', 64, 'Legend of the Green Dragon'], [$schema['mailfromname']['type'], $schema['mailfromname']['chars'], $schema['mailfromname']['default']]);
@@ -188,8 +188,8 @@ final class MailSenderNameTest extends TestCase
             resurrection_game_settings_help()['mailfromname']);
         // One line: the control is a field of one line with a limit of 64, not a text box.
         self::assertFalse(resurrection_game_settings_textbox($schema['mailfromname']));
-        $control = resurrection_game_settings_control('mailfromname', $schema['mailfromname'], self::NAME, 'rz-help-mailfromname');
-        self::assertStringStartsWith('<input name="mailfromname" value="Legend of the Green Dragon"', $control);
+        $control = resurrection_game_settings_control('mailfromname', $schema['mailfromname'], self::NAME);
+        self::assertStringStartsWith('<input type="text" name="mailfromname" id="rz-set-mailfromname" value="Legend of the Green Dragon"', $control);
         self::assertStringContainsString(' maxlength="64"', $control);
         // The default is the same everywhere: the form's, the fresh install's and the one the game sends with no row.
         self::assertSame(self::NAME, resurrection_core_defaults()['mailfromname']);
@@ -197,21 +197,19 @@ final class MailSenderNameTest extends TestCase
         self::assertStringContainsString('"mailfromname"=>"Legend of the Green Dragon",', (string)file_get_contents('lib/installer/installer_default_settings.php'));
         // Taken: a blank name, a name of 64 characters, and 64 characters of four bytes each (256 bytes).
         foreach (['', str_repeat('a', 64), str_repeat("\u{1F409}", 64), 'Légende du Dragon Vert', 'The "Green" Dragon \ Inn'] as $value) {
-            self::assertNull(resurrection_game_settings_refusal($schema, ['mailfromname' => $value]), $value);
+            self::assertNull(resurrection_game_settings_why('mailfromname', $schema['mailfromname'], $value), $value);
             self::assertNull(resurrection_game_settings_problem($schema['mailfromname'], $value), $value);
             resurrection_settings_rules('core', $schema, ['mailfromname' => $value], ['mailfromname']);
         }
-        // Refused with one line: a line break, a NUL or any other control character (C0, DEL and C1), and text that is not
+        // Refused with a line beside its box: a line break, a NUL or any other control character (C0, DEL and C1), and text that is not
         // UTF-8; and 65 characters.
-        $line = 'Not saved: "Sender name for game mail" must be one line of text, with no line break or other control character. Nothing was changed.';
+        $line = 'Use one line of text, with no line break or other control character.';
         foreach (["Legend\nDragon", "Legend\r\nDragon", "Legend\rDragon", "Legend\0", "Legend\tDragon", "Legend\x7F", "Legend\u{85}", "Legend\u{9B}", "Legend\xC3"] as $value) {
-            self::assertSame($line, resurrection_game_settings_refusal($schema, ['mailfromname' => $value]), json_encode(mb_scrub($value)));
-            self::assertSame(['mailfromname'], resurrection_game_settings_refused_keys($schema, ['mailfromname' => self::NAME], ['mailfromname' => $value]));
+            self::assertSame(['mailfromname' => preg_match('//u', $value) === 1 ? $line : "That couldn't be read. Type it again."], resurrection_game_settings_wrong($schema, ['mailfromname' => self::NAME], ['mailfromname' => $value]), json_encode(mb_scrub($value)));
             self::assertSame('Not a valid value', resurrection_game_settings_problem($schema['mailfromname'], $value)[0] ?? null);
         }
         $long = str_repeat('a', 65);
-        self::assertSame('Not saved: "Sender name for game mail" can be at most 64 characters long, and "' . $long . '" has 65. Nothing was changed.',
-            resurrection_game_settings_refusal($schema, ['mailfromname' => $long]));
+        self::assertSame('Too long. It holds 64 characters, and this has 65.', resurrection_game_settings_why('mailfromname', $schema['mailfromname'], $long));
         self::assertSame(['Too long', 'The stored name is longer than the 64 characters this setting takes. It is kept until you save another.'],
             resurrection_game_settings_problem($schema['mailfromname'], $long));
         // The location names' rule is unchanged.

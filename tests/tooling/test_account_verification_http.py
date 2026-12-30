@@ -688,16 +688,15 @@ class AccountVerificationHttpTests(unittest.TestCase):
         self.setting('account_mail', '0')
         admin, status, _ = self.sign_in(ADMIN, ADMIN_PASSWORD)
         self.assertEqual(303, status)
-        status, headers, body = self.page(admin, self.admin, 'configuration.php')
+        status, headers, body = self.page(admin, self.admin, 'configuration.php?group=accounts')
         self.assertPage(status, headers, body)
-        # Maintenance task 11: a row of its group, with the reason and a link to the Account mail page in its help.
-        locked = re.search(r'<div class="rz-set rz-set-locked" id="rz-row-requirevalidemail"><div class="rz-set-text"><label class="rz-set-label" for="rz-set-requirevalidemail">'
-                           r'Sign-ups confirm their address by mail</label><p class="rz-set-help" id="[^"]+">(.+?)</p><p class="rz-set-key"><code>requirevalidemail</code></p></div>'
-                           r'<div class="rz-set-control"><select id="rz-set-requirevalidemail" disabled[^>]*><option selected>No</option></select>'
-                           r'<span class="rz-set-state">Locked</span></div></div>', body)
+        # Maintenance task 11: a line of its group, with the reason and a link to the Account Mail page in its help.
+        locked = re.search(r"<div class='rz-sfield rz-sset rz-slocked' id='rz-row-requirevalidemail'><div class='rz-sfield-name'><label for='rz-set-requirevalidemail'>"
+                           r"Sign-ups confirm their address by mail</label> <span class='rz-smark'>Locked</span><span class='rz-form-help' id='[^']+'>(.+?)</span></div>"
+                           r'''<div class='rz-sfield-set'><select id="rz-set-requirevalidemail" disabled[^>]*><option selected>No</option></select></div></div>''', body)
         self.assertIsNotNone(locked, 'requirevalidemail is not shown locked while account mail is off')
         self.assertIn('Turn on account mail first', locked.group(1))
-        self.assertIn(' <a href="configuration.php?op=accountmail">Open the Account mail page</a>.', locked.group(1))
+        self.assertIn(' <a href="configuration.php?op=accountmail">Open the Account Mail page</a>.', locked.group(1))
         # Phase 6 task 16 (R2): the note links "Mail" in the host guide, online at this version's tag (main for a -dev
         # version, Phase 6 task 34).
         self.assertIn('See <a href="' + host_guide_url() + '#11-mail">', locked.group(1))
@@ -705,14 +704,15 @@ class AccountVerificationHttpTests(unittest.TestCase):
         self.assertNotIn('name="requirevalidemail"', body)
         # With account mail on: a setting like any other, which saves.
         self.setting('account_mail', '1')
-        status, headers, body = self.page(admin, self.admin, 'configuration.php')
+        status, headers, body = self.page(admin, self.admin, 'configuration.php?group=accounts')
         self.assertPage(status, headers, body)
         self.assertRegex(body, r'<select name="requirevalidemail"[^>]*>')
         self.assertNotIn('rz-locked-requirevalidemail', body)
-        self.assertNotIn('rz-set rz-set-locked" id="rz-row-requirevalidemail"', body)
-        form = re.search(r'<form method="POST" action="configuration\.php\?op=save">(.*?)</form>', body, re.S).group(1)
+        self.assertNotIn('rz-slocked', body)
+        self.assertIn("<div class='rz-sfield rz-sset' id='rz-row-requirevalidemail'>", body)
+        form = re.search(r'<form method="POST" action="configuration\.php\?op=save&amp;group=accounts"[^>]*>(.*?)</form>', body, re.S).group(1)
         data = dict(re.findall(r'<input type="hidden" name="([a-z_]+)" value="([^"]*)"', form))
-        for name, value in re.findall(r'<input name="([^"]+)" value="([^"]*)"', form):
+        for name, value in re.findall(r'<input type="text" name="([^"]+)"[^>]* value="([^"]*)"', form):
             data[name] = html.unescape(value)
         for select in re.finditer(r'<select name="([^"]+)"[^>]*>(.*?)</select>', form, re.S):
             chosen = re.search(r'<option value="([^"]*)" selected>', select.group(2)) or re.search(r'<option value="([^"]*)"', select.group(2))
@@ -722,9 +722,12 @@ class AccountVerificationHttpTests(unittest.TestCase):
             value = html.unescape(value)
             data[name] = value[1:] if value.startswith('\n') else value
         data['requirevalidemail'] = '1'
-        self.allow(self.admin, 'configuration.php?op=save')
-        status, headers, page = admin.request('configuration.php?op=save', data)
+        self.allow(self.admin, 'configuration.php?op=save&group=accounts')
+        status, headers, _ = admin.request('configuration.php?op=save&group=accounts', data)
+        self.assertEqual((303, 'configuration.php?group=accounts'), (status, headers['Location']))
+        status, headers, page = admin.request(headers['Location'])
         self.assertPage(status, headers, page)
+        self.assertIn('Saved: Sign-ups confirm their address by mail.', page)
         self.assertEqual([{'value': '1'}], self.query("SELECT value FROM settings WHERE setting='requirevalidemail'"))
         _, _, form = Client(self.port).request('create.php')
         self.assertIn('A link to confirm it is mailed there.', said(form))
@@ -732,7 +735,7 @@ class AccountVerificationHttpTests(unittest.TestCase):
         self.setting('serverurl', 'https://other.example.org/')
         _, _, form = Client(self.port).request('create.php')
         self.assertNotIn('A link to confirm it is mailed there.', said(form))
-        status, headers, body = self.page(admin, self.admin, 'configuration.php')
+        status, headers, body = self.page(admin, self.admin, 'configuration.php?group=accounts')
         self.assertRegex(body, r'(?s)Sign-ups confirm their address by mail</label>.*?<select id="rz-set-requirevalidemail" disabled[^>]*><option selected>No</option>')
         self.assertEqual('', self.error_log.read_text(errors='replace').strip())
 

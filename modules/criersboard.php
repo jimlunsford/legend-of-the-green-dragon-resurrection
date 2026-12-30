@@ -2112,7 +2112,8 @@ function criersboard_press_report(array $settings): void {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The staff's page and its audit (maintenance task 41), offered to moderation's pages by the moderatepages hook.
+// The staff's page and its record (maintenance task 41), offered to moderation's pages by the moderatepages hook. Since
+// maintenance task 76 (approved by Jim on 2026-12-22; docs/UI-DESIGN-SPEC.md, "The board's reports") both are the staff's rows.
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** How many notices and replies on the board now have an open report: the staff navigation's and Staff home's count. */
@@ -2130,7 +2131,7 @@ function criersboard_reported_items(int $page): array {
 	return criersboard_page(
 		'SELECT COUNT(DISTINCT r.item) AS n FROM ' . db_prefix('criersboard_reports') . ' AS r JOIN ' . db_prefix('criersboard') . ' AS n ON n.noticeid=r.item JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard') . ' AS o ON o.noticeid=n.parent'
 			. ' WHERE r.closed=0 AND ' . CRIERSBOARD_STANDING,
-		'SELECT n.noticeid,n.author,n.parent,n.notice,n.postdate,a.name,l.reports FROM (SELECT item, COUNT(*) AS reports, MIN(reportdate) AS oldest FROM ' . db_prefix('criersboard_reports') . ' WHERE closed=0 GROUP BY item) AS l JOIN ' . db_prefix('criersboard') . ' AS n ON n.noticeid=l.item JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard') . ' AS o ON o.noticeid=n.parent'
+		'SELECT n.noticeid,n.author,n.parent,n.notice,n.postdate,a.name,a.race,l.reports FROM (SELECT item, COUNT(*) AS reports, MIN(reportdate) AS oldest FROM ' . db_prefix('criersboard_reports') . ' WHERE closed=0 GROUP BY item) AS l JOIN ' . db_prefix('criersboard') . ' AS n ON n.noticeid=l.item JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard') . ' AS o ON o.noticeid=n.parent'
 			. ' WHERE ' . CRIERSBOARD_STANDING . ' ORDER BY l.reports DESC, l.oldest, n.noticeid LIMIT ? OFFSET ?',
 		array(), $page);
 }
@@ -2158,7 +2159,7 @@ function criersboard_reporters(array $items): array {
 function criersboard_recent_items(int $page): array {
 	return criersboard_page(
 		'SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard') . ' AS n JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard') . ' AS o ON o.noticeid=n.parent WHERE ' . CRIERSBOARD_STANDING,
-		'SELECT n.noticeid,n.author,n.parent,n.notice,n.postdate,a.name FROM ' . db_prefix('criersboard') . ' AS n JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard') . ' AS o ON o.noticeid=n.parent WHERE ' . CRIERSBOARD_STANDING . ' ORDER BY n.postdate DESC, n.noticeid DESC LIMIT ? OFFSET ?',
+		'SELECT n.noticeid,n.author,n.parent,n.notice,n.postdate,a.name,a.race FROM ' . db_prefix('criersboard') . ' AS n JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard') . ' AS o ON o.noticeid=n.parent WHERE ' . CRIERSBOARD_STANDING . ' ORDER BY n.postdate DESC, n.noticeid DESC LIMIT ? OFFSET ?',
 		array(), $page);
 }
 
@@ -2171,51 +2172,74 @@ function criersboard_recent_items(int $page): array {
 function criersboard_audit_rows(int $page): array {
 	return criersboard_page(
 		'SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard_audit'),
-		'SELECT u.auditid,u.author,u.parent,u.notice,u.postdate,u.reports,u.moderator,u.reason,u.auditdate,u.restoredby,u.restoredate,a.name,m.name AS moderatorname,s.name AS restorername,(u.moderator<>0 AND u.restoredby=0 AND a.acctid IS NOT NULL AND n.noticeid IS NOT NULL) AS restorable'
+		'SELECT u.auditid,u.author,u.parent,u.notice,u.postdate,u.reports,u.moderator,u.reason,u.auditdate,u.restoredby,u.restoredate,a.name,a.race,m.name AS moderatorname,s.name AS restorername,(u.moderator<>0 AND u.restoredby=0 AND a.acctid IS NOT NULL AND n.noticeid IS NOT NULL) AS restorable'
 			. ' FROM ' . db_prefix('criersboard_audit') . ' AS u LEFT JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=u.author LEFT JOIN ' . db_prefix('accounts') . ' AS m ON m.acctid=u.moderator LEFT JOIN ' . db_prefix('accounts') . ' AS s ON s.acctid=u.restoredby LEFT JOIN ' . db_prefix('criersboard') . ' AS n ON n.noticeid=u.item AND n.removed=u.auditid'
 			. ' ORDER BY u.auditid DESC LIMIT ? OFFSET ?',
 		array(), $page);
 }
 
-/** A value on the staff's pages as plain text: escaped, a backtick as its entity, so no part of it is a colour code. */
-function criersboard_plain(string $text): string {
-	return resurrection_comment_attribute($text);
-}
-
-/** An account's name on the staff's pages, plain, or the words for one that is gone. */
+/** An account's name on the staff's pages, as plain text, or the words for one that is gone. The staff's parts escape it. */
 function criersboard_named(?string $name): string {
-	return criersboard_plain($name === null ? translate_inline("a deleted character") : full_sanitize($name));
+	$name = $name === null ? '' : trim((string)full_sanitize($name));
+	return $name === '' ? (string)translate_inline("a deleted character") : $name;
 }
 
-/** An author on the staff's pages: their name, linked to the user editor for staff who can open it (SU_EDIT_USERS). */
-function criersboard_staff_author(int $acctid, ?string $name): string {
-	global $session;
-	if ($name === null || ((int)$session['user']['superuser'] & SU_EDIT_USERS) === 0) return criersboard_named($name);
-	$url = "user.php?op=edit&userid=" . $acctid;
-	addnav("", $url);
-	return "<a href='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "'>" . criersboard_named($name) . "</a>";
+/** What was written, for the staff's rows: the words as the board shows them, as text without their colours, in quotes. */
+function criersboard_quoted(string $text): string {
+	return '"' . trim(html_entity_decode(strip_tags(resurrection_comment_markup(comment_sanitize($text))), ENT_QUOTES, 'UTF-8')) . '"';
 }
 
-/** A staff button: a POST with both tokens, $act and $id hidden; with $box, the reason box of that id before the button. */
-function criersboard_staff_button(bool $audit, string $act, int $id, string $button, string $label, string $box = ''): string {
-	global $session;
-	$url = CRIERSBOARD_ADDRESS . ($audit ? "&op=staffaudit" : "&op=staff");
-	addnav("", $url);
-	$html = "<form method='POST' action='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "'>" . resurrection_action_fields('criersboard-' . $act, (string)$session['user']['acctid'])
-		. "<input type='hidden' name='act' value='" . $act . "'><input type='hidden' name='id' value='" . $id . "'>";
-	if ($box !== '') {
-		$html .= "<span class='rz-field'><label for='" . $box . "'>" . criersboard_plain(translate_inline("Reason")) . "</label><input type='text' id='" . $box . "' name='reason' maxlength='" . CRIERSBOARD_REMOVE_REASON . "' required autocomplete='off'>";
+/** How long ago a stored date was, in one number, for the staff's rows: "just now", "20 minutes ago", "1 day ago". */
+function criersboard_since(string $date, int $now): string {
+	$seconds = $now - (int)strtotime($date);
+	foreach (array(array(86400, "1 day ago", "%s days ago"), array(3600, "1 hour ago", "%s hours ago"), array(60, "1 minute ago", "%s minutes ago")) as list($length, $one, $many)) {
+		$count = intdiv($seconds, $length);
+		if ($count > 0) return $count === 1 ? (string)translate_inline($one) : (string)sprintf_translate($many, number_format($count));
 	}
-	return $html . "<button type='submit' aria-label='" . criersboard_plain($label) . "'>" . criersboard_plain($button) . "</button>" . ($box !== '' ? "</span>" : "") . "</form>";
+	return (string)translate_inline("just now");
+}
+
+/**
+ * The portraits of the authors of the staff's rows, with one query (resurrection_account_portraits()); an author whose account
+ * is gone (a row with no name) has none.
+ *
+ * @param list<array<string, mixed>> $rows
+ * @return array<int, string>
+ */
+function criersboard_pictures(array $rows): array {
+	require_once 'lib/account_list.php';
+	require_once 'lib/mail_view.php';
+	$authors = array();
+	foreach ($rows as $row) if ($row['name'] !== null) $authors[(int)$row['author']] = array('acctid'=>(int)$row['author'], 'race'=>(string)$row['race']);
+	return resurrection_account_portraits(array_values($authors));
+}
+
+/** An address of the staff's page, with the page of each of its two lists, or of the record. */
+function criersboard_staff_url(bool $audit, int $reported = 1, int $page = 1): string {
+	return CRIERSBOARD_ADDRESS . ($audit ? "&op=staffaudit" : "&op=staff") . ($reported > 1 ? "&reported=" . $reported : "") . ($page > 1 ? "&page=" . $page : "");
+}
+
+/** The fields of a staff press: both tokens, $act and $id. */
+function criersboard_staff_fields(string $act, int $id): string {
+	global $session;
+	return resurrection_action_fields('criersboard-' . $act, (string)$session['user']['acctid']) . "<input type='hidden' name='act' value='" . $act . "'><input type='hidden' name='id' value='" . $id . "'>";
+}
+
+/** "Take It Down", what its line in the row opens on: the reason, which is needed, and the button that does it. $box is the reason's id. */
+function criersboard_staff_takedown(string $url, int $id, string $name, string $box): string {
+	addnav("", $url);
+	return "<form method='POST' action=\"" . resurrection_admin_text($url) . "\">" . criersboard_staff_fields('remove', $id)
+		. "<label for='" . $box . "'>" . resurrection_admin_text((string)translate_inline("Reason")) . "</label><input type='text' id='" . $box . "' name='reason' maxlength='" . CRIERSBOARD_REMOVE_REASON . "' required autocomplete='off'>"
+		. "<button type='submit' class='button' aria-label=\"" . resurrection_admin_text(translate_inline("Take It Down") . ': ' . $name) . "\">" . resurrection_admin_text((string)translate_inline("Take It Down")) . "</button></form>";
 }
 
 /** A staff member's refused request, in the game's frame, with the way back to the page it was made on. */
 function criersboard_staff_refuse(bool $audit, int $status, string $message, array $kept = array()): never {
 	resurrection_refuse_page($status, $message, "The Crier's Board", $message,
-		$audit ? array("Return to the audit", CRIERSBOARD_ADDRESS . "&op=staffaudit") : array("Return to the reports", CRIERSBOARD_ADDRESS . "&op=staff"), $kept);
+		$audit ? array("Return to the record", CRIERSBOARD_ADDRESS . "&op=staffaudit") : array("Return to the reports", CRIERSBOARD_ADDRESS . "&op=staff"), $kept);
 }
 
-/** The change a staff page's POST asks for (criersboard_moderate()), and what it did, in plain words. */
+/** The change a staff page's POST asks for (criersboard_moderate()), and what it did, in one line. */
 function criersboard_staff_act(bool $audit): string {
 	global $session;
 	$act = $_POST['act'] ?? '';
@@ -2240,105 +2264,104 @@ function criersboard_staff_act(bool $audit): string {
 		\Resurrection\Http\FailureLog::record($error);
 		criersboard_staff_refuse($audit, 500, "That was not done. Nothing was changed.", $kept);
 	}
-	return translate_inline(array('remove'=>"Removed. Its author is told that staff removed it, and nobody else sees it.",
-		'keep'=>"Kept. Its reports are closed.", 'restore'=>"Restored. It is back in its place.")[$act]);
+	return translate_inline(array('remove'=>"Taken down. Its author reads that staff removed it, and nobody else sees it.",
+		'keep'=>"Kept. Its reports are closed.", 'restore'=>"Put back. It is in its place on the board again.")[$act]);
 }
 
 /**
- * The staff's page (op=staff, SU_EDIT_COMMENTS) and its audit (op=staffaudit, SU_AUDIT_MODERATION), in the staff shell:
- * the flag checked on every request, then the change a POST asks for, then the page.
+ * The staff's page (op=staff, SU_EDIT_COMMENTS) and its record (op=staffaudit, SU_AUDIT_MODERATION), in the staff shell: the flag
+ * checked on every request, then the change a POST asks for, whose answer is the page it was made on, by a 303, with one line
+ * on what was done; then the page.
  */
 function criersboard_staff(bool $audit): void {
-	global $session;
 	check_su_access($audit ? SU_AUDIT_MODERATION : SU_EDIT_COMMENTS);
-	require_once 'lib/admin_table.php';
 	require_once 'lib/superusernav.php';
-	$post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
-	$said = $post ? criersboard_staff_act($audit) : '';
-	$number = static function (string $key) use ($audit, $post): int {
+	superusernav();
+	$number = static function (string $key) use ($audit): int {
 		try {
-			return $post ? 1 : min(2147483647, \Resurrection\Http\Input::integer($_GET, $key, 1, 1));
+			return min(2147483647, \Resurrection\Http\Input::integer($_GET, $key, 1, 1));
 		} catch (InvalidArgumentException $error) {
 			criersboard_staff_refuse($audit, 400, "That request cannot be read. Nothing was changed.");
 		}
 	};
 	$page = $number('page');
 	$reported = $audit ? 1 : $number('reported');
-	page_header($audit ? "The Crier's Board: audit" : "The Crier's Board: reports");
-	superusernav();
-	addnav("The Crier's Board");
-	if ((int)$session['user']['superuser'] & SU_EDIT_COMMENTS) addnav("Reports and recent lines", CRIERSBOARD_ADDRESS . "&op=staff");
-	if ((int)$session['user']['superuser'] & SU_AUDIT_MODERATION) addnav("Audit of the board", CRIERSBOARD_ADDRESS . "&op=staffaudit");
-	if ($said !== '') criersboard_said($said);
+	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+		resurrection_done_note_keep(criersboard_staff_act($audit));
+		resurrection_done_go(criersboard_staff_url($audit, $reported, $page));
+	}
+	page_header($audit ? "Crier's Board Record" : "Crier's Board Reports");
+	if ($audit) resurrection_staff_way_out('moderate.php?op=audit', (string)translate_inline("Moderation Record"));
+	else resurrection_staff_way_out('moderate.php', (string)translate_inline("Moderation"));
 	if ($audit) criersboard_staff_audit($page);
 	else criersboard_staff_lists($reported, $page);
 	page_footer();
 }
 
-/** The staff's page: Reported, then Recent, 25 to a page each. */
+/** The staff's page: what is reported, then the newest on the board, 25 to a page each. */
 function criersboard_staff_lists(int $reported, int $page): void {
-	$t = static fn (string $text): string => translate_inline($text);
+	global $session;
+	$t = static fn (string $text): string => (string)translate_inline($text);
 	$list = criersboard_reported_items($reported);
 	$recent = criersboard_recent_items($page);
-	$url = static fn (int $reported, int $page): string => CRIERSBOARD_ADDRESS . "&op=staff" . ($reported > 1 ? "&reported=" . $reported : "") . ($page > 1 ? "&page=" . $page : "");
-	$remove = static fn (array $row, string $where): string => criersboard_staff_button(false, 'remove', (int)$row['noticeid'], translate_inline("Remove"),
-		sprintf_translate((int)$row['parent'] === 0 ? "Remove the notice by %s" : "Remove the reply by %s", full_sanitize((string)$row['name'])), "criersboard-" . $where . "-" . (int)$row['noticeid']);
-	$cells = static fn (array $row): string => resurrection_admin_cell(translate_inline("Author")) . criersboard_staff_author((int)$row['author'], (string)$row['name']) . "</td>"
-		. resurrection_admin_cell(translate_inline("Kind")) . criersboard_plain(translate_inline((int)$row['parent'] === 0 ? "Notice" : "Reply")) . "</td>"
-		. resurrection_admin_cell(translate_inline("Text"), 'rz-cell-id') . resurrection_comment_markup(comment_sanitize((string)$row['notice'])) . "</td>"
-		. resurrection_admin_cell(translate_inline("Pinned")) . criersboard_plain((string)$row['postdate']) . "</td>";
-	$html = resurrection_admin_summary(sprintf_translate("Reported on the board now: %s. The most reports first. Remove takes a line off the board and keeps it in the audit; Keep closes its reports and leaves it up.", $list['total']))
-		. resurrection_admin_table_open($t("Reported"), array($t("Reports"), $t("Author"), $t("Kind"), $t("Text"), $t("Pinned"), $t("Reported by"), $t("Actions")));
+	$url = criersboard_staff_url(false, $list['page'], $recent['page']);
+	$now = time();
+	$portraits = criersboard_pictures(array_merge($list['rows'], $recent['rows']));
+	$accounts = ((int)$session['user']['superuser'] & SU_EDIT_USERS) !== 0;
 	$reporters = criersboard_reporters(array_map(static fn (array $row): int => (int)$row['noticeid'], $list['rows']));
-	foreach ($list['rows'] as $n => $row) {
+	$row = static function (array $row, bool $open) use ($t, $url, $now, $portraits, $accounts, $reporters): string {
 		$id = (int)$row['noticeid'];
-		$by = "";
-		foreach ($reporters[$id] ?? array() as $report) {
-			$by .= "<div>" . criersboard_named($report['name']) . ": " . criersboard_plain($report['reason'] === '' ? $t("no reason given") : $report['reason']) . "</div>";
+		$name = criersboard_named((string)$row['name']);
+		$line = array(criersboard_quoted((string)$row['notice']),
+			sprintf_translate((int)$row['parent'] === 0 ? "A notice, pinned %s." : "A reply, pinned %s.", criersboard_since((string)$row['postdate'], $now)));
+		if ($open) {
+			$line[] = (int)$row['reports'] === 1 ? $t("1 report:") : sprintf_translate("%s reports:", number_format((int)$row['reports']));
+			foreach ($reporters[$id] ?? array() as $report) $line[] = criersboard_named($report['name']) . ': ' . ($report['reason'] === '' ? $t("no reason given") : '"' . $report['reason'] . '"');
 		}
-		$html .= resurrection_admin_row($n) . resurrection_admin_cell($t("Reports")) . (int)$row['reports'] . "</td>" . $cells($row)
-			. resurrection_admin_cell($t("Reported by"), 'rz-cell-id') . $by . "</td>" . resurrection_admin_actions($t("Actions")) . $remove($row, 'reported')
-			. criersboard_staff_button(false, 'keep', $id, $t("Keep"), sprintf_translate((int)$row['parent'] === 0 ? "Keep the notice by %s" : "Keep the reply by %s", full_sanitize((string)$row['name'])))
-			. resurrection_admin_actions_close() . "</tr>";
-	}
-	if ($list['rows'] === array()) $html .= resurrection_admin_empty($t("Nothing on the board has an open report."), 7);
-	$html .= resurrection_admin_table_close() . resurrection_admin_pager($list['page'], $list['pages'], static fn (int $n): string => $url($n, $recent['page']), $t("Reported, pages"));
-	$html .= resurrection_admin_summary(sprintf_translate("Notices and replies on the board now: %s. The newest first.", $recent['total']))
-		. resurrection_admin_table_open($t("Recent"), array($t("Author"), $t("Kind"), $t("Text"), $t("Pinned"), $t("Actions")));
-	foreach ($recent['rows'] as $n => $row) {
-		$html .= resurrection_admin_row($n) . $cells($row) . resurrection_admin_actions($t("Actions")) . $remove($row, 'recent') . resurrection_admin_actions_close() . "</tr>";
-	}
-	if ($recent['rows'] === array()) $html .= resurrection_admin_empty($t("Nothing is pinned on the board."), 5);
-	rawoutput($html . resurrection_admin_table_close() . resurrection_admin_pager($recent['page'], $recent['pages'], static fn (int $n): string => $url($list['page'], $n), $t("Recent, pages")));
+		return resurrection_staff_row(array('picture'=>$portraits[(int)$row['author']] ?? '', 'name'=>$name, 'line'=>$line,
+			'opens'=>array($t("Take It Down"), criersboard_staff_takedown($url, $id, $name, 'criersboard-' . ($open ? 'reported-' : 'recent-') . $id)))
+			+ ($open ? array('more'=>array_merge(array(resurrection_staff_press($t("Keep It"), $url, criersboard_staff_fields('keep', $id), $name)),
+				$accounts ? array(resurrection_staff_button($t("Their Account"), "user.php?op=edit&userid=" . (int)$row['author'], $name)) : array())) : array()));
+	};
+	// A reason is shown as it was typed, a colour code's mark too, which is written as its entity.
+	rawoutput(str_replace('`', '&#96;', resurrection_staff_heading($t("Reported"), null, '', $list['total'] === 0 ? '' : sprintf_translate("%s waiting", number_format($list['total'])))
+		. ($list['rows'] === array() ? resurrection_staff_note($t("Nothing on the board is reported.")) : resurrection_staff_rows(array_map(static fn (array $one): string => $row($one, true), $list['rows'])))
+		. resurrection_admin_pager($list['page'], $list['pages'], static fn (int $n): string => criersboard_staff_url(false, $n, $recent['page']), $t("Reported, pages"))
+		. resurrection_staff_heading($t("Newest on the Board"))
+		. ($recent['rows'] === array() ? resurrection_staff_note($t("Nothing is pinned on the board.")) : resurrection_staff_rows(array_map(static fn (array $one): string => $row($one, false), $recent['rows'])))
+		. resurrection_admin_pager($recent['page'], $recent['pages'], static fn (int $n): string => criersboard_staff_url(false, $list['page'], $n), $t("Newest on the Board, pages"))
+		. resurrection_staff_note($t("What you take down goes in the moderation record, and you can put it back."))));
 }
 
-/** The audit: what staff removed and what its author deleted while it was reported, 25 to a page. */
+/** The record: what staff took down and what its author deleted while it was reported, 25 to a page. */
 function criersboard_staff_audit(int $page): void {
-	$t = static fn (string $text): string => translate_inline($text);
+	$t = static fn (string $text): string => (string)translate_inline($text);
 	$list = criersboard_audit_rows($page);
-	$html = resurrection_admin_summary(sprintf_translate("Lines in the audit: %s. The newest first. Restore puts a line back on the board; its reports stay closed.", $list['total']))
-		. resurrection_admin_table_open($t("Audit"), array($t("Date"), $t("Moderator"), $t("Author"), $t("Kind"), $t("Text"), $t("Reason"), $t("Reports"), $t("Restore")));
-	foreach ($list['rows'] as $n => $row) {
+	$url = criersboard_staff_url(true, 1, $list['page']);
+	$now = time();
+	$ago = static fn (?string $when): string => criersboard_since((string)$when, $now);
+	$portraits = criersboard_pictures($list['rows']);
+	$rows = array();
+	foreach ($list['rows'] as $row) {
+		$name = criersboard_named($row['name']);
 		$deleted = (int)$row['moderator'] === 0;
-		$html .= resurrection_admin_row($n) . resurrection_admin_cell($t("Date")) . criersboard_plain((string)$row['auditdate']) . "</td>"
-			. resurrection_admin_cell($t("Moderator")) . ($deleted ? criersboard_plain($t("Deleted by its author while reported")) : criersboard_named($row['moderatorname'])) . "</td>"
-			. resurrection_admin_cell($t("Author")) . criersboard_staff_author((int)$row['author'], $row['name']) . "</td>"
-			. resurrection_admin_cell($t("Kind")) . criersboard_plain($t((int)$row['parent'] === 0 ? "Notice" : "Reply")) . "</td>"
-			. resurrection_admin_cell($t("Text"), 'rz-cell-id') . resurrection_comment_markup(comment_sanitize((string)$row['notice'])) . "</td>"
-			. resurrection_admin_cell($t("Reason"), 'rz-cell-id') . criersboard_plain((string)$row['reason']) . "</td>"
-			. resurrection_admin_cell($t("Reports")) . (int)$row['reports'] . "</td>" . resurrection_admin_actions($t("Restore"));
-		if ((int)$row['restorable'] === 1) {
-			$html .= criersboard_staff_button(true, 'restore', (int)$row['auditid'], $t("Restore"),
-				sprintf_translate((int)$row['parent'] === 0 ? "Restore the notice by %s" : "Restore the reply by %s", full_sanitize((string)$row['name'])));
-		} elseif ((int)$row['restoredby'] !== 0) {
-			$html .= "<span class='rz-action-note'>" . criersboard_plain(sprintf_translate("Restored by %s, %s", $row['restorername'] === null ? $t("a deleted character") : full_sanitize((string)$row['restorername']), (string)$row['restoredate'])) . "</span>";
-		} else {
-			$html .= resurrection_admin_note($t($deleted ? "Its author deleted it" : "The line is gone"));
-		}
-		$html .= resurrection_admin_actions_close() . "</tr>";
+		$what = (int)$row['parent'] === 0 ? $t("A notice.") : $t("A reply.");
+		$reports = match ((int)$row['reports']) {
+			0 => $t("No reports."),
+			1 => $t("1 report."),
+			default => sprintf_translate("%s reports.", number_format((int)$row['reports'])),
+		};
+		$line = array(criersboard_quoted((string)$row['notice']), $what . ' ' . ($deleted ? sprintf_translate("Its author deleted it while it was reported, %s.", $ago($row['auditdate']))
+			: sprintf_translate("Taken down by %s, %s.", criersboard_named($row['moderatorname']), $ago($row['auditdate']))) . ' ' . $reports);
+		if ((string)$row['reason'] !== '') $line[] = $t("Reason:") . ' ' . $row['reason'];
+		$act = array();
+		if ((int)$row['restorable'] === 1) $act = array('act'=>resurrection_staff_press($t("Put It Back"), $url, criersboard_staff_fields('restore', (int)$row['auditid']), $name));
+		elseif ((int)$row['restoredby'] !== 0) $line[] = sprintf_translate("Put back by %s, %s.", criersboard_named($row['restorername']), $ago($row['restoredate']));
+		elseif (!$deleted) $line[] = $t("It is gone: its author deleted it, or the character was deleted.");
+		$rows[] = resurrection_staff_row(array('picture'=>$portraits[(int)$row['author']] ?? resurrection_mail_no_picture(), 'name'=>$name, 'line'=>$line) + $act);
 	}
-	if ($list['rows'] === array()) $html .= resurrection_admin_empty($t("The audit is empty."), 8);
-	rawoutput($html . resurrection_admin_table_close() . resurrection_admin_pager($list['page'], $list['pages'], static fn (int $n): string => CRIERSBOARD_ADDRESS . "&op=staffaudit" . ($n > 1 ? "&page=" . $n : ""), $t("Audit, pages")));
+	rawoutput(str_replace('`', '&#96;', ($rows === array() ? resurrection_staff_note($t("Nothing was taken down from the board.")) : resurrection_staff_rows($rows))
+		. resurrection_admin_pager($list['page'], $list['pages'], static fn (int $n): string => criersboard_staff_url(true, 1, $n), $t("Record, pages"))));
 }
 
 function criersboard_run(){

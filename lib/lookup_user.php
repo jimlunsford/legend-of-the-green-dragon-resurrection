@@ -8,18 +8,21 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * its letters in order, or whose ID is the number. Maintenance task 15: the result comes a page at a time
  * (RESURRECTION_ACCOUNT_PAGE_SIZE rows) with the number of matches, in place of 1.1.2's first 100 and "Too many
  * results"; an empty search is every account, in place of the accounts whose IP, ID or email was empty (1.1.2 showed
- * one arbitrary account); and every order ends on the account ID, so the pages never overlap.
+ * one arbitrary account); and every order ends on the account ID, so the pages never overlap. Maintenance task 75: the
+ * letters are split as letters, not bytes, so that a name with an accent is found by its letters too; a text that is not
+ * UTF-8 is refused.
  *
  * @return array{0: list<array<string, mixed>>, 1: string, 2: int, 3: int} the page's rows, an error ('' or the text),
  *         the number of matches and the page shown (the last one, if a later page was asked for)
  */
 function lookup_user($query=false, $order=false, $fields=false, $where=false, $page=1){
-    $columns = ['acctid','login','name','level','laston','loggedin','gentimecount','gentime','lastip','uniqueid','emailaddress'];
+    // The race is read for the list's portraits (maintenance task 75), never an order of it.
+    $columns = ['race',...$orders = ['acctid','login','name','level','laston','loggedin','gentimecount','gentime','lastip','uniqueid','emailaddress']];
     if ($fields !== false || $where !== false) { throw new InvalidArgumentException('Custom search SQL is not supported.'); }
     $query = $query === false ? '' : $query;
-    if (!is_string($query) || strlen($query) > 255) { throw new InvalidArgumentException('Invalid account search.'); }
+    if (!is_string($query) || strlen($query) > 255 || !mb_check_encoding($query, 'UTF-8')) { throw new InvalidArgumentException('Invalid account search.'); }
     $order = $order === false || $order === '' ? 'acctid' : $order;
-    if (!is_string($order) || !preg_match('/\A([a-z]+)(?: (ASC|DESC))?\z/i', $order, $match) || !in_array($match[1], $columns, true)) {
+    if (!is_string($order) || !preg_match('/\A([a-z]+)(?: (ASC|DESC))?\z/i', $order, $match) || !in_array($match[1], $orders, true)) {
         throw new InvalidArgumentException('Invalid account ordering.');
     }
     if (!is_int($page) || $page < 1) { throw new InvalidArgumentException('Invalid account page.'); }
@@ -38,7 +41,7 @@ function lookup_user($query=false, $order=false, $fields=false, $where=false, $p
     }
     if ($parameters === null) {
         $pattern = '%' . $query . '%';
-        $name = '%' . implode('%', str_split($query)) . '%';
+        $name = '%' . implode('%', mb_str_split($query, 1, 'UTF-8')) . '%';
         $parameters = [$pattern,$name,$id,$pattern,$pattern,$pattern];
         if ($query === '') { $predicate = ''; $parameters = []; }
     }
@@ -46,6 +49,6 @@ function lookup_user($query=false, $order=false, $fields=false, $where=false, $p
     $pages = max(1, (int)ceil($total / $size));
     $page = min($page, $pages);
     $rows = db_query($sql . $predicate . $sort . ' LIMIT ?,?', true, [...$parameters, ($page - 1) * $size, $size]);
-    $error = $total === 0 ? '`$No results found`0' : '';
+    $error = $total === 0 ? 'No results found' : '';
     return [$rows, $error, $total, $page];
 }

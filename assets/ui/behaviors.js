@@ -10,23 +10,19 @@
 
   - data-rz-popup="WxH": the link opens as popup() opened it, a window named after the page with everything but
     letters and digits removed (popup_window()). data-rz-popup-media="desktop" does that only on a desktop with a
-    mouse; anywhere else, or if the window is blocked, the link is followed. The translator's tool and a host's own
-    windows open so; since maintenance task 70 the mail, the Message of the day, the petition and the help do not.
+    mouse; anywhere else, or if the window is blocked, the link is followed. A host's own windows open so; the
+    game has none any more: the mail, the Message of the day, the petition and the help since maintenance task 70, the translator's tool since 82b.
   - data-rz-focus="id" (a hidden marker): the field with that id gets the focus.
   - data-rz-autosubmit: a select sends its form when it changes.
-  - data-rz-copy-to="id": a field copies its value to another when it changes.
+  - data-rz-ticked="Delete %s" on a form's button: how many of the form's boxes are ticked, put in the button's words, and its
+    own words again with none (the staff's lists of rows, maintenance task 76). Without this file it keeps its own words.
   - data-rz-uncheck-other="id": a checkbox disables the other one while it is ticked and unticks it (the companion
     editor's fighter and defender).
-  - data-rz-reveal-area: hidden when the page loads; data-rz-reveal="id" shows it again (the clan's Edit Clan Info).
-  - data-rz-fill="id", data-rz-fill-value, data-rz-fill-check="id": a link writes the value into a field and ticks a
-    radio button (the ban form's "Use this filter").
-  - data-rz-append="id", data-rz-append-html: a link adds the markup to the end of an element (the MoTD poll's
-    Add Poll Item).
-  - data-rz-userinfo="id": a link loads its own XML list of names and writes them into the element (the ban list's
-    and the mount editor's owners).
-  - data-rz-close-window (a hidden marker): the popup closes itself (the translator tool after a save).
+  - data-rz-fill="id", data-rz-fill-value, data-rz-fill-check="id": a button writes the value into a field and ticks a
+    radio button (the ban form's "Use This").
+  - data-rz-close-window (a hidden marker): the popup closes itself (a host's own window).
   - data-rz-scripted: a part that needs a script, hidden in the markup and shown when the page loads (Check All where
-    letters are picked to be deleted; maintenance task 70). Until then a list of players to warn of, data-rz-mail-warnings,
+    letters are picked to be deleted, maintenance task 70, and the ban form's "Use This", task 77). Until then a list of players to warn of, data-rz-mail-warnings,
     was read here; the server says it now.
   - data-rz-points-left="N" on the dragon point form: how many are left to place, said in the element of
     data-rz-points-target (data-rz-points-text while some are left, -done when all N are placed, -over past N; %s is the
@@ -97,17 +93,6 @@
       return;
     }
 
-    var reveal = closest(target, '[data-rz-reveal]');
-    if (reveal) {
-      var area = byId(reveal.getAttribute('data-rz-reveal'));
-      if (area) {
-        area.style.visibility = 'visible';
-        area.style.display = 'inline';
-      }
-      e.preventDefault();
-      return;
-    }
-
     var fill = closest(target, '[data-rz-fill]');
     if (fill) {
       var input = byId(fill.getAttribute('data-rz-fill'));
@@ -115,36 +100,6 @@
       if (input) { input.value = fill.getAttribute('data-rz-fill-value'); }
       if (check) { check.checked = true; }
       e.preventDefault();
-      return;
-    }
-
-    var append = closest(target, '[data-rz-append]');
-    if (append) {
-      var into = byId(append.getAttribute('data-rz-append'));
-      if (into) { into.insertAdjacentHTML('beforeend', append.getAttribute('data-rz-append-html') || ''); }
-      e.preventDefault();
-      return;
-    }
-
-    var info = closest(target, 'a[data-rz-userinfo]');
-    if (info) {
-      var box = byId(info.getAttribute('data-rz-userinfo'));
-      if (!box) { return; }
-      e.preventDefault();
-      var request = new XMLHttpRequest();
-      request.onload = function () {
-        var xml = request.responseXML;
-        if (!xml || !xml.documentElement) { return; }
-        var names = '';
-        for (var x = 0; x < xml.documentElement.childNodes.length; x++) {
-          var node = xml.documentElement.childNodes[x];
-          if (node.nodeType !== 1) { continue; }
-          names += unescape(String(node.getAttribute('name')).replace(/\+/g, ' ')) + '<br>';
-        }
-        box.innerHTML = names;
-      };
-      request.open('GET', info.href);
-      request.send();
       return;
     }
 
@@ -204,8 +159,19 @@
     }
   });
 
+  // How many boxes of its form are ticked, in a button's own words (data-rz-ticked).
+  function countTicked(form) {
+    var button = form && form.querySelector('button[data-rz-ticked]');
+    if (!button) { return; }
+    if (!button.hasAttribute('data-rz-label')) { button.setAttribute('data-rz-label', button.textContent); }
+    var count = form.querySelectorAll('input[type="checkbox"]:checked').length;
+    button.textContent = button.getAttribute(count > 0 ? 'data-rz-ticked' : 'data-rz-label').replace('%s', String(count));
+  }
+
   // A page restored from the back/forward cache gets its busy forms back, and its form that goes once.
   window.addEventListener('pageshow', function (e) {
+    // The browser may have ticked again what was ticked before.
+    each('button[data-rz-ticked]', function (button) { countTicked(button.form); });
     if (!e.persisted) { return; }
     sentOnce = false;
     each('form[data-rz-busy-sent]', function (form) {
@@ -220,8 +186,7 @@
     var target = e.target;
     if (!target || target.nodeType !== 1) { return; }
     if (target.hasAttribute('data-rz-autosubmit') && target.form) { target.form.submit(); }
-    var copy = byId(target.getAttribute('data-rz-copy-to'));
-    if (copy) { copy.value = target.value; }
+    if (target.type === 'checkbox') { countTicked(target.form); }
   });
 
   // previewfield() in lib/forms.php: 1.1.2's previewtext<name>() for each field, the same output.
@@ -449,11 +414,6 @@
 
   function ready() {
     each('ul.rz-comments[data-rz-feed]', startFeed);
-
-    each('[data-rz-reveal-area]', function (area) {
-      area.style.visibility = 'hidden';
-      area.style.display = 'none';
-    });
 
     each('[data-rz-scripted]', function (part) { part.hidden = false; });
 

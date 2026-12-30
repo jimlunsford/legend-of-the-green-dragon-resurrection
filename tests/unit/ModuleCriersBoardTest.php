@@ -705,15 +705,15 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertSame([$b], self::pins());
         $gone();
         self::assertSame([], db_query('SELECT acctid FROM accounts WHERE acctid=?', true, [$a]));
-        // The audit names no one for a character that is gone, offers no Restore, and Restore is refused.
+        // The record names no one for a character that is gone, offers no Put It Back, and one is refused.
         self::signIn($c, 5, 0, SU_AUDIT_MODERATION | SU_EDIT_USERS);
         $out = self::shown(static fn () => criersboard_staff_audit(1));
-        self::assertStringContainsString('<td data-label="Author">a deleted character</td>', $out);
+        self::assertStringContainsString("<span class=\"rz-who-none\" aria-hidden=\"true\"></span><div class='rz-srow-text'><b>a deleted character</b>", $out);
         self::assertStringContainsString('Their notice', $out);
         self::assertStringContainsString('Rude', $out);
         self::assertStringNotContainsString('CrierGone', $out);
         self::assertStringNotContainsString('<form', $out);
-        self::assertStringContainsString('The line is gone', $out);
+        self::assertStringContainsString('It is gone: its author deleted it, or the character was deleted.', $out);
         $auditid = (int)db_query('SELECT auditid FROM criersboard_audit')[0]['auditid'];
         $all = self::everything();
         self::assertSame([409, 'That was not restored: it is gone, because its author deleted it or the character was deleted. Nothing was changed.'], self::refused(static fn () => criersboard_moderate('restore', $auditid)));
@@ -1213,7 +1213,7 @@ final class ModuleCriersBoardTest extends TestCase
             self::assertStringNotContainsString('`2', $out, "$page: a colour code is never shown as typed");
             // No quote of the name ends an attribute: every tag parses, and the only elements are the board's.
             preg_match_all('/<([a-z0-9]+)/', $out, $tags);
-            self::assertSame([], array_values(array_diff(array_unique($tags[1]), ['h3', 'p', 'a', 'ul', 'li', 'nav', 'span', 'div', 'form', 'input', 'button', 'label', 'img', 'time', 'br', 'details', 'summary', 'textarea', 'b', 'small'])), $page);
+            self::assertSame([], array_values(array_diff(array_unique($tags[1]), ['h2', 'h3', 'p', 'a', 'ul', 'li', 'nav', 'span', 'div', 'form', 'input', 'button', 'label', 'img', 'time', 'br', 'details', 'summary', 'textarea', 'b', 'small'])), $page);
         }
         foreach (['following', 'bio', 'part'] as $page) {
             self::assertStringContainsString("aria-label='Unfollow &lt;script&gt;x&lt;/script&gt; &quot;Q&quot; &amp; &#039;s ", $pages[$page], $page);
@@ -1618,9 +1618,9 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertSame([409, 'That was not restored: it is gone, because its author deleted it or the character was deleted. Nothing was changed.'], self::refused(static fn () => criersboard_moderate('restore', $second)));
         self::assertSame($all, self::everything());
         $out = self::shown(static fn () => criersboard_staff_audit(1));
-        self::assertSame(1, substr_count($out, "<button type='submit' aria-label='Restore the notice by Farmboy CrierRemoved'>Restore</button>"), 'one row can be restored: the last removal');
-        self::assertSame(1, substr_count($out, 'The line is gone'));
-        self::assertMatchesRegularExpression('/Restored by Staff Sam, \d{4}-\d\d-\d\d \d\d:\d\d:\d\d/', $out);
+        self::assertSame(1, substr_count($out, '<button type="submit" class="button" aria-label="Put It Back: Farmboy CrierRemoved">Put It Back</button>'), 'one row can be put back: the last removal');
+        self::assertSame(1, substr_count($out, 'It is gone: its author deleted it, or the character was deleted.'));
+        self::assertMatchesRegularExpression('/Put back by Staff Sam, (?:just now|1 minute ago)\./', $out);
     }
 
     public function testKeepTheCountAndTheHook(): void
@@ -1639,9 +1639,9 @@ final class ModuleCriersBoardTest extends TestCase
             self::assertSame($expected, criersboard_open_items());
             self::assertSame($offered($expected), resurrection_moderate_pages());
             $home = array_column(resurrection_staff_home_queue(time()), null, 'name');
-            self::assertSame(['Comments today', "Reported on The Crier's Board"], array_keys($home));
-            self::assertSame(['name' => "Reported on The Crier's Board", 'count' => $expected, 'href' => 'runmodule.php?module=criersboard&op=staff',
-                'detail' => $expected > 0 ? 'Reported by players; staff remove or keep each.' : 'Reported by players: none.'], $home["Reported on The Crier's Board"]);
+            self::assertSame(["The Crier's Board", 'Said Today', 'Staff Chat'], array_keys($home));
+            self::assertSame(['name' => "The Crier's Board", 'line' => $expected > 0 ? 'Reported by players.' : 'Nothing reported.', 'number' => $expected,
+                'act' => ['Open', 'runmodule.php?module=criersboard&op=staff']], $home["The Crier's Board"]);
         };
         $count(0);
         // Two reports on one item count once; an item counts while it is on the board, its notice too.
@@ -1675,7 +1675,7 @@ final class ModuleCriersBoardTest extends TestCase
         $count(0);
         // Without the flag Staff home offers nothing.
         self::signIn($staff, 5, 0, SU_EDIT_USERS);
-        self::assertNotContains("Reported on The Crier's Board", array_column(resurrection_staff_home_queue(time()), 'name'));
+        self::assertNotContains("The Crier's Board", array_column(resurrection_staff_home_queue(time()), 'name'));
         // The hook failing: logged, and the pages are whole.
         self::signIn($staff, 5, 0, SU_EDIT_COMMENTS);
         $log = tempnam(sys_get_temp_dir(), 'crier');
@@ -1685,7 +1685,7 @@ final class ModuleCriersBoardTest extends TestCase
         try {
             self::assertSame([], resurrection_moderate_pages());
             self::assertSame('before', $GLOBALS['output']);
-            self::assertSame(['Comments today'], array_column(resurrection_staff_home_queue(time()), 'name'));
+            self::assertSame(['Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
         } finally {
             db_query('RENAME TABLE criersboard_reports_away TO criersboard_reports');
             ini_set('error_log', (string)$before);
@@ -1726,7 +1726,7 @@ final class ModuleCriersBoardTest extends TestCase
         try {
             $GLOBALS['session']['user']['superuser'] = SU_EDIT_COMMENTS;
             self::assertSame([], resurrection_moderate_pages());
-            self::assertSame(['Comments today'], array_column(resurrection_staff_home_queue(time()), 'name'));
+            self::assertSame(['Said Today', 'Staff Chat'], array_column(resurrection_staff_home_queue(time()), 'name'));
         } finally { self::manager(); self::assertTrue(activate_module('criersboard')); }
     }
 
@@ -1753,11 +1753,11 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertSame([], self::board(), 'gone from the board at once, its replies too');
         self::assertSame([], self::reports(), 'and every report on them');
         self::assertSame([[$notice, $author, 0, 'Reported, then deleted', 2, 0, '', 0], [$said, $other, $notice, 'A reported reply by someone else', 1, 0, '', 0]], self::audit());
-        // On the audit's page: said so, with no Restore, and Restore is refused.
+        // On the record's page: said so, with no Put It Back, and one is refused.
         self::signIn($staff, 5, 0, SU_AUDIT_MODERATION);
         $out = self::shown(static fn () => criersboard_staff_audit(1));
-        self::assertSame(2, substr_count($out, '<td data-label="Moderator">Deleted by its author while reported</td>'));
-        self::assertSame(2, substr_count($out, 'Its author deleted it'));
+        self::assertSame(1, preg_match_all('/<small>A notice\. Its author deleted it while it was reported, (?:just now|1 minute ago)\. 2 reports\.<\/small>/', $out));
+        self::assertSame(1, preg_match_all('/<small>A reply\. Its author deleted it while it was reported, (?:just now|1 minute ago)\. 1 report\.<\/small>/', $out));
         self::assertStringNotContainsString('<form', $out);
         $all = self::everything();
         foreach (db_query('SELECT auditid FROM criersboard_audit') as $row) {
@@ -1794,27 +1794,27 @@ final class ModuleCriersBoardTest extends TestCase
         self::assertSame([$reply, $ids[5], $held, $ids[3]], array_map(static fn (array $r): int => (int)$r['noticeid'], criersboard_reported_items(1)['rows']));
         self::assertSame([29, 2], [criersboard_recent_items(1)['total'], criersboard_recent_items(1)['pages']]);
         self::assertSame(['Line 3.', 'Line 2.', 'Line 1.', 'By a locked player'], array_column(criersboard_recent_items(2)['rows'], 'notice'));
-        // The page: Reported, then Recent; each reporter with their reason; a reason box and Remove on every line, Keep on
-        // the reported; the author plain, or linked to the user editor for staff who can open it.
+        // The page: Reported, then Newest on the Board; each reporter with their reason; a reason box and Take It Down on every line,
+        // Keep It on the reported, with Their Account for staff who can open it.
         self::signIn($staff, 5, 0, SU_EDIT_COMMENTS);
         $GLOBALS['session']['allowednavs'] = [];
         $page = static fn (int $reported = 1, int $n = 1): string => self::shown(static fn () => criersboard_staff_lists($reported, $n));
         $out = $page();
-        [$reported, $recent] = explode('<caption>Recent</caption>', $out);
-        self::assertStringContainsString('<caption>Reported</caption>', $reported);
-        self::assertStringContainsString('<div>Farmboy CrierSorter: most, one</div><div>Farmboy CrierHeldBack: no reason given</div>', $reported);
-        self::assertStringContainsString('<div>a deleted character: by nobody now</div>', $reported);
-        self::assertSame([4, 4], [substr_count($reported, '>Remove</button>'), substr_count($reported, '>Keep</button>')]);
-        self::assertSame([25, 0], [substr_count($recent, '>Remove</button>'), substr_count($recent, '>Keep</button>')]);
+        [$reported, $recent] = explode("<div class='rz-shead'><h2>Newest on the Board</h2></div>", $out);
+        self::assertStringContainsString("<div class='rz-shead'><h2>Reported</h2><span>4 waiting</span></div>", $reported);
+        self::assertStringContainsString('<small>2 reports:</small><small>Farmboy CrierSorter: &quot;most, one&quot;</small><small>Farmboy CrierHeldBack: no reason given</small>', $reported);
+        self::assertStringContainsString('<small>1 report:</small><small>a deleted character: &quot;by nobody now&quot;</small>', $reported);
+        self::assertSame([4, 4, 4], [substr_count($reported, '>Take It Down</summary>'), substr_count($reported, '>Take It Down</button>'), substr_count($reported, '>Keep It</button>')]);
+        self::assertSame([25, 25, 0], [substr_count($recent, '>Take It Down</summary>'), substr_count($recent, '>Take It Down</button>'), substr_count($recent, '>Keep It</button>')]);
         self::assertSame(29, substr_count($out, "name='reason' maxlength='255'"));
         preg_match_all("/ id='([^']+)'/", $out, $found);
         self::assertSame($found[1], array_values(array_unique($found[1])), 'each box\'s id is its own');
-        self::assertStringContainsString('<td data-label="Kind">Reply</td>', $reported);
+        self::assertMatchesRegularExpression('/<small>A reply, pinned (?:just now|\d+ minutes? ago)\.<\/small>/', $reported);
         self::assertStringNotContainsString('user.php', $out . implode(array_keys($GLOBALS['session']['allowednavs'])));
         self::assertStringContainsString('op=staff&amp;page=2', $recent);
         self::assertStringContainsString('By a locked player', $page(1, 2));
         self::signIn($staff, 5, 0, SU_EDIT_COMMENTS | SU_EDIT_USERS);
-        self::assertStringContainsString("<a href='user.php?op=edit&amp;userid=$author'>Farmboy CrierAuthored</a>", $page());
+        self::assertStringContainsString("<a class=\"button\" href=\"user.php?op=edit&amp;userid=$author\" aria-label=\"Their Account: Farmboy CrierAuthored\">Their Account</a>", $page());
         self::assertArrayHasKey('user.php?op=edit&userid=' . $author, $GLOBALS['session']['allowednavs']);
         // A page of either past the end shows its last, and each pager keeps the other list's page.
         for ($n = 6; $n <= 27; $n++) self::reported($ids[$n], $staff, '', 1);
@@ -1823,9 +1823,10 @@ final class ModuleCriersBoardTest extends TestCase
         // Both empty: said.
         db_query('DELETE FROM criersboard');
         $out = $page();
-        self::assertStringContainsString('Nothing on the board has an open report.', $out);
+        self::assertStringContainsString('Nothing on the board is reported.', $out);
+        self::assertStringNotContainsString('waiting', $out);
         self::assertStringContainsString('Nothing is pinned on the board.', $out);
-        self::assertStringContainsString('The audit is empty.', self::shown(static fn () => criersboard_staff_audit(1)));
+        self::assertStringContainsString('Nothing was taken down from the board.', self::shown(static fn () => criersboard_staff_audit(1)));
     }
 
     public function testEveryValueIsEscapedOnEachNewPageTheStaffsIncluded(): void
@@ -1861,7 +1862,7 @@ final class ModuleCriersBoardTest extends TestCase
             self::assertStringNotContainsString('`2', $out, "$page: a colour code is never shown as typed, but as text");
             // No quote ends an attribute: every tag parses, and the only elements are the board's.
             preg_match_all('/<([a-z0-9]+)/', $out, $tags);
-            self::assertSame([], array_values(array_diff(array_unique($tags[1]), ['h3', 'p', 'a', 'ul', 'li', 'nav', 'span', 'div', 'form', 'input', 'button', 'label', 'img', 'time', 'br',
+            self::assertSame([], array_values(array_diff(array_unique($tags[1]), ['h2', 'h3', 'p', 'a', 'ul', 'li', 'nav', 'span', 'div', 'form', 'input', 'button', 'label', 'img', 'time', 'br',
                 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td', 'details', 'summary', 'textarea', 'b', 'small', 'blockquote'])), $page);
             $dom = \Dom\HTMLDocument::createFromString("<!DOCTYPE html><html><head><title>x</title></head><body>$out</body></html>", LIBXML_NOERROR);
             foreach ($dom->querySelectorAll('*') as $element) {
@@ -1869,8 +1870,8 @@ final class ModuleCriersBoardTest extends TestCase
             }
         }
         // A reason is plain text, its codes as typed; a name's codes are taken out; and the buttons name whom they act on.
-        self::assertStringContainsString("&#96;2&lt;script&gt;x&lt;/script&gt; &quot;Q&quot; &amp; &#039;s &#96;z&#96;&#96;</div>", $pages['staff 0']);
-        self::assertStringContainsString("aria-label='Remove the notice by &lt;script&gt;x&lt;/script&gt; &quot;Q&quot; &amp; &#039;s ", $pages['staff 0']);
+        self::assertStringContainsString(": &quot;&#96;2&lt;script&gt;x&lt;/script&gt; &quot;Q&quot; &amp; &#039;s &#96;z&#96;&#96;&quot;</small>", $pages['staff 0']);
+        self::assertStringContainsString('<summary class=\'button\' aria-label="Take It Down: &lt;script&gt;x&lt;/script&gt; &quot;Q&quot; &amp; &#039;s">Take It Down</summary>', $pages['staff 0']);
         self::assertStringContainsString("aria-label='Report the notice by &lt;script&gt;x&lt;/script&gt; &quot;Q&quot; &amp; &#039;s ", $pages['report buttons']);
     }
 

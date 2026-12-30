@@ -52,7 +52,7 @@ assets/
                               favicon.png, favicon.svg and apple-touch-icon.png from it (Phase 6 task 17)
   brand/social-preview.png    what a shared link to the game shows, the Green Dragon on her hoard, 1280x640
   fonts/<family>/             woff2 faces and OFL.txt (SIL OFL 1.1)
-  ui/                         tokens.css, fonts.css, resurrection.css
+  ui/                         tokens.css, fonts.css, resurrection.css; staff.css, which only a staff page links (maintenance task 74)
 ```
 
 `src/Ui/Art.php` picks the files: the scene by page (`home.php` and `village.php` show the village, `forest.php` the

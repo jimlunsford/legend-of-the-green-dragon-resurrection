@@ -10,16 +10,17 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  *
  * - the header: a Staff mark ({staffmark}) and the Mail control; no character panel, no race portrait, no MoTD or
  *   Petition for Help control and no petition badges (Petitions in the navigation says its count in words);
- * - the side navigation ({navstart}{nav}{navend}, from the staffnavstart and staffnavend parts): Staff home, then
+ * - the side navigation ({navstart}{nav}{navend}, from the staffnavstart and staffnavend parts): Staff Home, then
  *   Players, World, Game and Records, then Back to the game, only the entries the account's flags allow, the current
  *   page's entry marked aria-current; on a phone it is a Menu at the top that opens with no script (details/summary);
- * - the page's own links (its addnav() links) under "This page" ({pagenav}), above the content.
+ * - the page's own links (its addnav() links) under "This page" ({pagenav}), above the content, where it has any;
+ * - the staff's own stylesheet, assets/ui/staff.css, in the head, which no other page links (maintenance task 74).
  *
  * A page is in the shell when it calls superusernav() for an account with a flag that gives the Grotto (as
  * superusernav() and village.php decide it). Every staff page calls superusernav(), so it is the one helper that turns
  * the shell on; page_footer() then offers every entry through private_addnav(), so every link the shell shows is a nav
  * the page allows, and nothing else is. Popups (popup_header()) never use it, and nor does anyone else: a player, even
- * one a module lets open an editor (the Drink Editor's canedit preference), gets the player frame and the link
+ * one a module lets open an editor (the drinks' canedit preference), gets the player frame and the link
  * superusernav() gave such an account, Return to the Mundane, as before.
  *
  * Hotkeys: each entry keeps the key the Grotto gave its link at b2780d0, for this account's flags (the Grotto's links in
@@ -48,12 +49,12 @@ const RESURRECTION_STAFF_GROTTO = [
  * as "Module editors" (resurrection_staff_shell_module_links()).
  */
 const RESURRECTION_STAFF_ENTRIES = [
-    'home' => ['', 'Staff home', 'superuser.php', 0],
+    'home' => ['', 'Staff Home', 'superuser.php', 0],
     'accounts' => ['Players', 'Accounts', 'user.php', SU_EDIT_USERS],
     'bans' => ['Players', 'Bans', 'user.php?op=removeban', SU_EDIT_USERS],
     'petitions' => ['Players', 'Petitions', 'viewpetition.php', SU_EDIT_PETITIONS],
     'moderation' => ['Players', 'Moderation', 'moderate.php', SU_EDIT_COMMENTS],
-    'donators' => ['Players', 'Contributor points', 'donators.php', SU_EDIT_DONATIONS],
+    'donators' => ['Players', 'Contributor Points', 'donators.php', SU_EDIT_DONATIONS],
     'bios' => ['Players', 'Bios', 'bios.php', SU_EDIT_COMMENTS],
     'motd' => ['Players', 'Message of the day', 'motd.php', SU_POST_MOTD],
     'creatures' => ['World', 'Creatures', 'creatures.php', SU_EDIT_CREATURES],
@@ -65,16 +66,16 @@ const RESURRECTION_STAFF_ENTRIES = [
     'companions' => ['World', 'Companions', 'companions.php', SU_EDIT_MOUNTS],
     'titles' => ['World', 'Titles', 'titleedit.php', SU_EDIT_USERS],
     'taunts' => ['World', 'Taunts', 'taunt.php', SU_EDIT_CREATURES],
-    'badwords' => ['World', 'Nasty words', 'badword.php', SU_EDIT_COMMENTS],
+    'badwords' => ['World', 'Rude Words', 'badword.php', SU_EDIT_COMMENTS],
     'settings' => ['Game', 'Settings', 'configuration.php', SU_EDIT_CONFIG],
     'modules' => ['Game', 'Modules', 'modules.php', SU_MANAGE_MODULES],
-    'webcron' => ['Game', 'Web maintenance', 'configuration.php?op=webcron', SU_EDIT_CONFIG],
-    'accountmail' => ['Game', 'Account mail', 'configuration.php?op=accountmail', SU_EDIT_CONFIG],
-    'untranslated' => ['Game', 'Untranslated texts', 'untranslated.php', SU_IS_TRANSLATOR],
-    'gamelog' => ['Records', 'Game log', 'gamelog.php', SU_EDIT_CONFIG],
-    'stats' => ['Records', 'Stats', 'stats.php', SU_EDIT_CONFIG],
-    'referers' => ['Records', 'Referring sites', 'referers.php', SU_EDIT_CONFIG],
-    'audit' => ['Records', 'Moderation audit', 'moderate.php?op=audit', SU_AUDIT_MODERATION],
+    'webcron' => ['Game', 'Web Maintenance', 'configuration.php?op=webcron', SU_EDIT_CONFIG],
+    'accountmail' => ['Game', 'Account Mail', 'configuration.php?op=accountmail', SU_EDIT_CONFIG],
+    'untranslated' => ['Game', 'Texts to Translate', 'untranslated.php', SU_IS_TRANSLATOR],
+    'gamelog' => ['Records', 'Game Log', 'gamelog.php', SU_EDIT_CONFIG],
+    'stats' => ['Records', 'Numbers', 'stats.php', SU_EDIT_CONFIG],
+    'referers' => ['Records', 'Referring Sites', 'referers.php', SU_EDIT_CONFIG],
+    'audit' => ['Records', 'Moderation Record', 'moderate.php?op=audit', SU_AUDIT_MODERATION],
     'back' => ['', 'Back to the game', 'village.php', 0],
 ];
 
@@ -85,7 +86,7 @@ const RESURRECTION_STAFF_ENTRIES = [
 const RESURRECTION_STAFF_NEW_KEYS = ['home' => 'GH', 'bans' => '', 'motd' => '', 'webcron' => '', 'accountmail' => '', 'audit' => ''];
 
 /** The template parts the shell uses: a template that lacks one gets the safe frame's (src/Ui/SafeFrame.php). */
-const RESURRECTION_STAFF_PARTS = ['staffmark', 'staffnavstart', 'staffnavend', 'staffnavhead', 'staffnavsub', 'staffback', 'pagenav'];
+const RESURRECTION_STAFF_PARTS = ['staffmark', 'staffnavstart', 'staffnavend', 'staffnavhead', 'staffnavsub', 'staffback', 'pagenav', 'wayout'];
 
 /**
  * The shell's state for this request: null until superusernav() turns it on. With $set, it is first set to $state: a
@@ -366,7 +367,7 @@ function resurrection_staff_shell_label(string $text, string $schema = 'nav'): s
 /**
  * The entry the current page belongs to: every staff page and op maps to exactly one (docs/history/maintenance/MAINT13-20261202.md, the
  * map). A module page is its module link's entry ("module:N"), or, for a page the moderatepages hook offers, Moderation,
- * and for its audit Moderation audit (maintenance task 41); '' when none matches.
+ * and for its record Moderation Record (maintenance task 41); '' when none matches.
  *
  * @param array<string, mixed> $get
  */
@@ -384,6 +385,8 @@ function resurrection_staff_shell_current(string $script, array $get): string {
     if ($script === 'configuration.php') {
         if (str_starts_with($op, 'webcron')) return 'webcron';
         if (str_starts_with($op, 'accountmail')) return 'accountmail';
+        // A module's settings are opened from Modules, where the account may open that (maintenance task 78b).
+        if ($op === 'modulesettings' && resurrection_staff_shell_allows('modules')) return 'modules';
         return 'settings';
     }
     if ($script === 'runmodule.php' && is_string($get['module'] ?? null)) {
@@ -404,7 +407,7 @@ function resurrection_staff_shell_ban_op(string $op): bool {
     return in_array($op, ['setupban', 'saveban', 'removeban', 'delban'], true);
 }
 
-/** How many petitions wait for staff: the unhandled ones (status 0), from the staff's cached petition counts. */
+/** How many petitions wait for staff: the new ones (status 0), from the staff's cached petition counts. */
 function resurrection_staff_shell_waiting(): int {
     $result = db_query_cached("SELECT count(petitionid) AS c,status FROM " . db_prefix("petitions") . " GROUP BY status", "petition_counts");
     $waiting = 0;
@@ -525,6 +528,60 @@ function resurrection_staff_shell_column(): array {
         ]) . $tl,
         resurrection_staff_shell_part('staffnavend'),
     ];
+}
+
+/**
+ * The staff's stylesheet, for the head of a page in the shell alone (maintenance task 74): page_footer() puts it where the head's
+ * scripts go, a tag every template must have, so a host's older template and the safe frame have it too.
+ */
+function resurrection_staff_shell_style(): string {
+    return "\n" . '<link rel="stylesheet" href="' . \Resurrection\Ui\AssetUrl::versioned('assets/ui/staff.css') . "\">\n";
+}
+
+/**
+ * This page's way out, beside its title (maintenance task 74): a page that belongs to another of the staff's. Call it after
+ * page_header(). $label is plain text, already translated. A template without the place for it (a host's own copy of an older
+ * one) has the link under "This page".
+ */
+function resurrection_staff_way_out(string $link, string $label): void {
+    global $header;
+    if (!resurrection_staff_shell_active() || !is_string($header) || !str_contains($header, '{wayout}')) {
+        addnav_notl(' ?' . $label, $link);
+        return;
+    }
+    addnav('', $link);
+    // A brace in a player's name is no part of the template (maintenance task 75).
+    $text = strtr(htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), ['{' => '&#123;', '}' => '&#125;']);
+    $header = str_replace(['{mainclass}', '{wayout}'], [' rz-main-way', resurrection_staff_shell_part('wayout',
+        ['link' => htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), 'accesskey' => '', 'name' => $text, 'label' => $text])], $header);
+}
+
+/**
+ * The page's own first press, a gold button beside its title (maintenance task 77: "Add a Ban"). Call it after page_header(), for a
+ * page that has no way out of its own. $label is plain text, already translated. With a template that has no place for it, a host's
+ * own copy of an older one, the button is the first thing on the page.
+ */
+function resurrection_staff_title_act(string $link, string $label): void {
+    global $header;
+    addnav('', $link);
+    $button = '<a class="button rz-button-primary%s" href="' . htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">' . htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a>';
+    if (!resurrection_staff_shell_active() || !is_string($header) || !str_contains($header, '{wayout}')) {
+        rawoutput("<div class='rz-letteracts'>" . sprintf($button, '') . '</div>');
+        return;
+    }
+    $header = str_replace(['{mainclass}', '{wayout}'], [' rz-main-way', sprintf($button, ' rz-titleact')], $header);
+}
+
+/**
+ * page_header() for a page named for a player (maintenance task 75): the name goes in as text, its color codes out, never
+ * translated, and a brace in it is no part of the template. $title is the page's title with a %s for the name.
+ */
+function resurrection_staff_name_header(string $title, string $name): void {
+    global $header;
+    $name = trim((string)full_sanitize($name));
+    page_header($title, $name);
+    $shown = htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    if (strpbrk($shown, '{}') !== false) $header = str_replace($shown, strtr($shown, ['{' => '&#123;', '}' => '&#125;']), (string)$header);
 }
 
 /** The header's Staff mark ({staffmark}). */

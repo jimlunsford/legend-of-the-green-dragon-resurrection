@@ -12,7 +12,7 @@ asks in the browser. The actions: Delete (an account), Grant New Day, Fix Broken
 confirmation, Lift ban, Block (a bio), Save & Block public description (a clan), web maintenance's new address and Turn
 off, every content editor's Delete, the Message of the day's and the Daily News' Del, and Dag's Close and Clean up.
 TESTS 2 (a petition's Close acts at once and can be set back) is test_players_admin_http.py's
-test_every_status_can_be_set_from_the_list_by_name; TESTS 3 (no staff page asks in the browser) is
+test_every_status_can_be_set_by_name; TESTS 3 (no staff page asks in the browser) is
 test_staff_shell_http.py's crawl, with each page these tests press from.
 
 Then DO 2 to DO 5: the moderation pages name a clan hall by its clan (TESTS 4); Dag's lists and Referring sites' order
@@ -36,6 +36,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -56,7 +57,7 @@ QUESTION = re.compile(r"<section class='rz-ask rz-staff-question' aria-labelledb
                       r"<h2 id='rz-staff-question-title'>(?P<question>[^<]*)</h2><p class='rz-ask-name'><strong>(?P<thing>[^<]*)</strong></p>"
                       r"(?P<lines>(?:<p>[^<]*</p>)*)<form action=\"(?P<action>[^\"]*)\" method='POST' class='rz-askbar'>.*?"
                       # The button that acts is outlined in the damage color, Cancel beside it (maintenance task 48).
-                      r"<button type='submit' class='button rz-button-danger'>[^<]*</button> "
+                      r"<button type='submit' class='button rz-button-danger'(?: data-rz-once)?>[^<]*</button> "
                       r"<a class='button' href=\"(?P<cancel>[^\"]*)\">Cancel</a></form></section>", re.S)
 # The tables whose synthetic rows these tests make, each by the column that carries MARKER.
 ROWS = (('creatures', 'creaturename'), ('masters', 'creaturename'), ('weapons', 'weaponname'), ('armor', 'armorname'),
@@ -227,7 +228,8 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         forms.feed(page)
         found = [(target, dict(values)) for target, values in forms.forms
                  if (action(target) if callable(action) else target == action) and (fields is None or fields(dict(values)))]
-        assert len(found) == 1, (action, [target for target, _ in forms.forms])
+        # Maintenance task 75: an account's three presses are three forms at one address, with the same fields but the button's.
+        assert len(found) == 1 or (found and 'op=special&' in found[0][0] and found == found[:1] * 3), (action, [target for target, _ in forms.forms])
         return found[0]
 
     def asks(self, browser, page, action, question, state, *, fields=None, extra=(), intent=True, lines=(), thing=None, card=QUESTION):
@@ -283,8 +285,8 @@ class StaffQuestionsHttpTests(unittest.TestCase):
 
     def test_the_account_actions_ask_on_a_page_from_the_server(self):
         """Delete (with docs/HOST-GUIDE.md section 7's account of what is deleted and kept), Grant New Day, Fix Broken
-        Navs and Allow sign-in without confirmation, from the account's edit page, and Lift ban, naming the accounts it
-        matches. At 5386b90 the first three acted on the press, and the others asked in the browser."""
+        Navs and Allow sign-in without confirmation, from the account's edit page, and Lift (a ban), naming the accounts it
+        stops. At 5386b90 the first three acted on the press, and the others asked in the browser."""
         doomed, special = self.synthetic_accounts(2)
         browser, page = self.found(MEGA, doomed)
         login = self.query('SELECT login,name FROM accounts WHERE acctid=?', [doomed])[0]
@@ -293,7 +295,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
                             thing=f"{login['name']} (login {login['login']}, account {doomed}, level 1, 0 dragon kills)",
                             lines=['This cannot be undone.', 'Kept as they are: bans, so a ban outlives the account it was made for; and the lines '
                                    'that record the deletion and name the player: the Daily News line and your debug log line.'])
-        self.assertIn('1 user deleted.', text(page))
+        self.assertIn(f'<p class="rz-donenote" role="status">{login["name"]} is deleted.</p>', page)
         self.assertEqual(0, self.count('SELECT COUNT(*) AS n FROM accounts WHERE acctid=?', [doomed]))
 
         self.query("UPDATE accounts SET lasthit='2026-12-01 01:02:03',allowednavs='a:1:{s:10:\"forest.php\";b:1;}',restorepage='forest.php',"
@@ -318,11 +320,11 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         browser, page = self.staff_page(['user.php?op=removeban'])
         bans = lambda: self.count("SELECT COUNT(*) AS n FROM bans WHERE ipfilter='198.18.20.'")
         self.asks(browser, page, 'user.php?op=delban', 'Lift this ban?', bans, fields=lambda f: f.get('ipfilter') == '198.18.20.', intent=False,
-                  thing='IP starting 198.18.20.', lines=[f'Reason: {MARKER} lift', 'It is permanent.', 'It matches 1 account, which can sign in again at once.'])
+                  thing='The address 198.18.20.', lines=[f'Reason: {MARKER} lift', 'It is permanent.', 'It stops 1 account, which can sign in again at once.'])
         self.assertEqual(0, bans())
 
     def test_the_moderation_blocks_ask_on_a_page_from_the_server(self):
-        """Block (a bio) and Save & Block public description (a clan): each replaces the text and does not keep it. At
+        """Block (a bio) and Block the Description (a clan; "Save & Block public description" until maintenance task 76): each replaces the text and does not keep it. At
         5386b90 both acted on the press."""
         player = self.accounts[PLAYER]
         self.query("UPDATE accounts SET bio=?,biotime='2026-12-01 02:03:04' WHERE acctid=?", [f'A bio {MARKER}', player])
@@ -344,13 +346,13 @@ class StaffQuestionsHttpTests(unittest.TestCase):
             path, status, page = self.press(browser, page, address)
             self.assertEqual(200, status)
         self.asks(browser, page, f'clan.php?detail={clan}', "Block this clan's public description?", described,
-                  extra=[('block', 'Save & Block public description')], thing=f'Hall {MARKER} <QBLK>',
+                  extra=[('block', '1')], thing=f'Hall {MARKER} <QBLK>',
                   lines=['Its description is replaced by "Description blocked for inappropriate usage." and is not kept: unblocking leaves it empty.'])
         self.assertEqual(('Description blocked for inappropriate usage.', '4294967295'), described())
 
     def test_web_maintenance_new_address_and_turn_off_ask(self):
-        """Game Settings' web maintenance: a new address and Turn off each stop the address in use at once, so each asks;
-        Turn on does not. At 5386b90 both asked in the browser."""
+        """Web Maintenance: a new address and Turn Off each stop the address in use at once, so each asks;
+        Turn On does not. At 5386b90 both asked in the browser."""
         kept = self.query("SELECT setting,value FROM settings WHERE setting LIKE 'webcron%'")
         try:
             self.query("UPDATE settings SET value='0' WHERE setting='webcron_enabled'")
@@ -363,12 +365,12 @@ class StaffQuestionsHttpTests(unittest.TestCase):
             self.assertEqual('1', stored()[0])
             self.assertIn('rz-webcron-key', page)
             hops = self.follow(browser, 'configuration.php?op=webcron')
-            before, page = self.asks(browser, hops[-1][3], 'configuration.php?op=webcron_new', 'Make a new maintenance address?', stored, intent=False,
+            before, page = self.asks(browser, hops[-1][3], 'configuration.php?op=webcron_new', 'Make a New Address?', stored,
                                      lines=['The new address is shown once, on the next page. Put it in your scheduler.'])
             self.assertEqual('1', stored()[0])
             self.assertIn('rz-webcron-key', page)
             hops = self.follow(browser, 'configuration.php?op=webcron')
-            self.asks(browser, hops[-1][3], 'configuration.php?op=webcron_off', 'Turn off web maintenance?', stored, intent=False)
+            self.asks(browser, hops[-1][3], 'configuration.php?op=webcron_off', 'Turn Off Web Maintenance?', stored)
             self.assertEqual(('0', ''), stored())
         finally:
             self.query("DELETE FROM settings WHERE setting LIKE 'webcron%'")
@@ -376,23 +378,23 @@ class StaffQuestionsHttpTests(unittest.TestCase):
                 self.query('INSERT INTO settings (setting,value) VALUES (?,?)', [row['setting'], row['value']])
 
     def test_every_content_editor_delete_asks(self):
-        """World's content editors: Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions and the Drink
-        Editor. At 5386b90 each asked in the browser."""
+        """World's content editors: Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions and Drinks. At 5386b90 each asked in the browser.
+        Since maintenance task 80 the first four are titled by the thing's name, and their answer is a 303 to the list; since task 81 so are the last three, and since task 82 a title, and a taunt's answer is one too."""
         editors = [
             ('creatures.php', 'creatures', 'creatureid', {'creaturename': f'Creature {MARKER}', 'creaturelevel': 1},
-             lambda i: f'creatures.php?op=del&creatureid={i}&level=1', 'Delete this creature?'),
-            ('masters.php', 'masters', 'creatureid', {'creaturename': f'Master {MARKER}'}, lambda i: f'masters.php?op=del&id={i}', 'Delete this master?'),
+             lambda i: f'creatures.php?op=del&creatureid={i}&level=1', f'Delete Creature {MARKER}?'),
+            ('masters.php', 'masters', 'creatureid', {'creaturename': f'Master {MARKER}'}, lambda i: f'masters.php?op=del&id={i}', f'Delete Master {MARKER}?'),
             ('weaponeditor.php', 'weapons', 'weaponid', {'weaponname': f'Weapon {MARKER}', 'level': 0},
-             lambda i: f'weaponeditor.php?op=del&id={i}&level=0', 'Delete this weapon?'),
+             lambda i: f'weaponeditor.php?op=del&id={i}&level=0', f'Delete Weapon {MARKER}?'),
             ('armoreditor.php', 'armor', 'armorid', {'armorname': f'Armor {MARKER}', 'level': 0},
-             lambda i: f'armoreditor.php?op=del&id={i}&level=0', 'Delete this piece of armor?'),
+             lambda i: f'armoreditor.php?op=del&id={i}&level=0', f'Delete Armor {MARKER}?'),
             ('titleedit.php', 'titles', 'titleid', {'male': f'Sir {MARKER}', 'female': f'Dame {MARKER}'},
-             lambda i: f'titleedit.php?op=delete&id={i}', 'Delete this title?'),
-            ('taunt.php', 'taunts', 'tauntid', {'taunt': f'Taunt {MARKER}', 'editor': MEGA}, lambda i: f'taunt.php?op=del&tauntid={i}', 'Delete this taunt?'),
+             lambda i: f'titleedit.php?op=delete&id={i}', f'Delete Sir {MARKER}, Dame {MARKER}?'),
+            ('taunt.php', 'taunts', 'tauntid', {'taunt': f'Taunt {MARKER}', 'editor': MEGA}, lambda i: f'taunt.php?op=del&tauntid={i}', 'Delete This Taunt?'),
             ('companions.php', 'companions', 'companionid', {'name': f'Companion {MARKER}', 'companionactive': 0},
-             lambda i: f'companions.php?op=del&id={i}', 'Delete this companion?'),
+             lambda i: f'companions.php?op=del&id={i}', f'Delete Companion {MARKER}?'),
             ('runmodule.php?module=drinks&act=editor&admin=true', 'drinks', 'drinkid', {'name': f'Drink {MARKER}', 'active': 0},
-             lambda i: f'runmodule.php?module=drinks&act=editor&op=del&drinkid={i}&admin=true', 'Delete this drink?'),
+             lambda i: f'runmodule.php?module=drinks&act=editor&op=del&drinkid={i}&admin=true', f'Delete Drink {MARKER}?'),
         ]
         browser, page = self.staff_page([])
         for listing, table, key, changes, action, question in editors:
@@ -408,7 +410,7 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         try:
             page = self.again(browser, page, 'mounts.php')
             rows = lambda: self.count('SELECT COUNT(*) AS n FROM mounts WHERE mountid=?', [mount])
-            self.asks(browser, page, f'mounts.php?op=del&id={mount}', 'Delete this mount?', rows,
+            self.asks(browser, page, f'mounts.php?op=del&id={mount}', f'Delete Mount {MARKER}?', rows,
                       lines=['Its 1 owner loses it and gets its full price back: 1 gem and 100 gold to the bank.'])
             self.assertEqual(0, rows())
         finally:
@@ -431,8 +433,8 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         path, status, page = self.press(browser, village, 'motd.php')
         self.assertEqual(200, status)
         rows = lambda: self.count('SELECT COUNT(*) AS n FROM motd WHERE motditem=?', [item])
-        self.asks(browser, page, f'motd.php?op=del&id={item}', 'Delete this message?', rows,
-                  lines=['It is deleted for good: players no longer see it in the Message of the day.'])
+        self.asks(browser, page, f'motd.php?op=del&id={item}', 'Delete This Message?', rows, thing=f'News {MARKER}',
+                  lines=['It is deleted for good: players no longer see it in the Message of the Day.'])
         self.assertEqual(0, rows())
 
         today = self.php_eval("echo date('Y-m-d');")
@@ -447,31 +449,32 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         self.assertEqual(0, rows())
 
     def test_dags_close_and_clean_up_ask(self):
-        """Dag's Bounty Lists: Close (the bounty's gold is never collected) and Clean up (closed bounties are deleted).
-        At 5386b90 both asked in the browser."""
+        """Bounties (Dag's Bounty Lists until maintenance task 82b): Close (the bounty's gold is never collected) and Clear, "Clean up closed bounties"
+        until then (closed bounties are deleted). At 5386b90 both asked in the browser."""
         target = self.synthetic_accounts(1)[0]
         self.query("INSERT INTO bounty (amount,target,setter,setdate,status,winner,windate) VALUES (250,?,0,NOW(),0,0,NULL)", [target])
         bounty = int(self.query('SELECT bountyid FROM bounty WHERE target=?', [target])[0]['bountyid'])
-        browser, page = self.staff_page(['runmodule.php?module=dag&manage=true&admin=true',
-                                         'runmodule.php?module=dag&manage=true&op=viewbounties&type=2&sort=1&dir=1&admin=true'])
+        browser, page = self.staff_page(['runmodule.php?module=dag&manage=true&admin=true'])
         status = lambda: self.query('SELECT status FROM bounty WHERE bountyid=?', [bounty])[0]['status']
-        # Maintenance task 21: the Close address carries the list it is on, so the question's Cancel goes back to it.
-        self.asks(browser, page, f'runmodule.php?module=dag&manage=true&op=closebounty&id={bounty}&admin=true&type=2&sort=1&dir=1',
-                  'Close this bounty with no winner?', status, thing=f'Bounty {bounty}: 250 gold on Farmboy {MARKER}-000',
+        # Maintenance task 21: the Close address carries the list it is on, so the question's Cancel goes back to it; without one it's the open ones'.
+        self.asks(browser, page, f'runmodule.php?module=dag&manage=true&op=closebounty&id={bounty}&admin=true',
+                  f'Close the Bounty on Farmboy {MARKER}-000?', status, thing=f'Bounty {bounty}: 250 gold on Farmboy {MARKER}-000',
                   lines=['Nobody collects its gold, and a closed bounty cannot be opened again.'])
         self.assertEqual('1', status())
 
         self.query("UPDATE bounty SET windate='2020-01-01 00:00:00' WHERE bountyid=?", [bounty])
         page = self.follow(browser, 'runmodule.php?module=dag&manage=true&admin=true')[-1][3]
         rows = lambda: self.count('SELECT COUNT(*) AS n FROM bounty WHERE bountyid=?', [bounty])
-        self.asks(browser, page, 'runmodule.php?module=dag&manage=true&op=cleanup', 'Clean up closed bounties?', rows)
+        self.asks(browser, page, 'runmodule.php?module=dag&manage=true&op=cleanup&admin=true', 'Clear the Closed Bounties?', rows, thing='1 closed bounty, closed more than 18 days ago',
+                  lines=['Every bounty closed more than a tenth of the content expiry ago is deleted for good, with its amount, setter, target and winner. Open bounties are kept.'])
         self.assertEqual(0, rows())
 
     # TESTS 4: clan halls by name ------------------------------------------------------------------------------------
 
     def test_moderation_names_each_clan_hall_by_its_clan(self):
-        """A clan hall's comments are named "Clan hall: " and the clan's name, as text (a name holding markup shows it,
-        escaped), on its moderation page and in the deleted comments; once the clan is gone, "Clan hall of a clan that no
+        """A clan hall is offered under "Where" by its clan's tag and name, as text (a name holding markup shows it, escaped), and
+        its own page does not say the place again (maintenance task 76; until then each row did); its deleted comments are named
+        "Clan hall: " and the clan's name; once the clan is gone, "Clan hall of a clan that no
         longer exists (clan N)". At 5386b90 the key showed ("clan-3")."""
         member = self.synthetic_accounts(1)[0]
         name = f'<b>Bold</b> & Co {MARKER}'
@@ -480,24 +483,29 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         self.query('UPDATE accounts SET clanid=?,clanrank=30,clanjoindate=NOW() WHERE acctid=?', [clan, member])
         self.query('INSERT INTO commentary (section,author,comment,postdate) VALUES (?,?,?,NOW())', [f'clan-{clan}', member, f'Hello {MARKER}'])
         comment = int(self.query('SELECT commentid FROM commentary WHERE comment=?', [f'Hello {MARKER}'])[0]['commentid'])
-        browser, page = self.staff_page(['moderate.php', f'moderate.php?area=clan-{clan}'])
+        browser, page = self.staff_page(['moderate.php'])
+        self.assertIn(f'<option value="clan-{clan}">' + html.escape(f'<QMOD> {name}') + '</option>', page)
+        path, status, page = self.submit(browser, page, lambda a: a == 'moderate.php', {'area': f'clan-{clan}'})
+        self.assertEqual((f'moderate.php?area=clan-{clan}', 200), (path, status))
         self.assertNotIn('<b>Bold</b>', page)
-        self.assertIn(f'(Clan hall: {name})', text(page))
-        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), extra=[(f'comment[{comment}]', 'on')])
-        self.assertEqual(200, status)
+        self.assertIn(f'Hello {MARKER}', text(page))
+        self.assertNotIn('rz-comment-section', page)
+        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), extra=[(f'comment[{comment}]', '1')])
+        self.assertEqual((f'moderate.php?area=clan-{clan}', 200), (path, status))
+        self.assertIn('1 line is deleted.', text(page))
         self.assertEqual(0, self.count('SELECT COUNT(*) AS n FROM commentary WHERE commentid=?', [comment]))
         path, status, page = self.press(browser, page, 'moderate.php?op=audit')
         self.assertEqual(200, status)
         self.assertNotIn('<b>Bold</b>', page)
-        self.assertIn(f'(Clan hall: {name})', text(page))
+        self.assertIn(f'Clan hall: {name}. Deleted by ', text(page))
         self.query('UPDATE accounts SET clanid=0,clanrank=0 WHERE acctid=?', [member])
         self.query('DELETE FROM clans WHERE clanid=?', [clan])
         # The audit again, by its links (an address typed on the page itself would only replay the page kept).
         path, status, page = self.press(browser, page, 'moderate.php')
         path, status, page = self.press(browser, page, 'moderate.php?op=audit')
         self.assertEqual(200, status)
-        self.assertIn(f'(Clan hall of a clan that no longer exists (clan {clan}))', text(page))
-        self.assertNotIn(f'(clan-{clan})', text(page))
+        self.assertIn(f'Clan hall of a clan that no longer exists (clan {clan}). Deleted by ', text(page))
+        self.assertNotIn(f'clan-{clan}', text(page))
 
     # TESTS 5: the order and view are controls on the page -----------------------------------------------------------
 
@@ -508,10 +516,10 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         return [(html.unescape(t), shell.normal(h), 'aria-current' in a) for h, a, t in
                 re.findall(r"<a class='rz-filter-chip' href=\"([^\"]*)\"([^>]*)>([^<]*)</a>", part.group(1))]
 
-    def test_dags_lists_view_and_order_are_controls_at_the_old_addresses(self):
-        """Dag's View All, Open and Closed links and its Sorting links (1.1.2's navigation) are controls on the page, each
-        at the address its link had; each order sorts as its link did. An address typed in goes through forced navigation, as
-        1.1.2's did, so each is pressed as its link was."""
+    def test_dags_lists_are_one_choice_and_the_old_addresses_open_theirs(self):
+        """Dag's View All, Open and Closed links, chips from maintenance task 20 to 82b, are "Show" in the find, whose press leads to a list's address; the
+        eight orders and the two directions are gone. An address that carries one still opens its list, newest first. Dag's pages keep forced navigation, as
+        1.1.2's did, so such an address is one the player may follow, as from a page kept before the upgrade."""
         targets = self.synthetic_accounts(3)
         for target, amount in zip(targets, (300, 100, 200)):
             self.query("INSERT INTO bounty (amount,target,setter,setdate,status,winner,windate) VALUES (?,?,0,NOW(),0,0,NULL)", [amount, target])
@@ -519,82 +527,88 @@ class StaffQuestionsHttpTests(unittest.TestCase):
             'SELECT bountyid,amount FROM bounty WHERE target IN (?,?,?)', targets)}
         base = 'runmodule.php?module=dag&manage=true&op=viewbounties'
         listed = lambda page: [amounts[i] for i in re.findall(r'op=closebounty&(?:amp;)?id=([0-9]+)', page) if i in amounts]
-        browser, page = self.staff_page(['runmodule.php?module=dag&manage=true&admin=true'])
-        self.assertEqual([('All bounties', f'{base}&type=1&sort=1&dir=1&admin=true', False), ('Open bounties', f'{base}&type=2&sort=1&dir=1&admin=true', False),
-                          ('Closed bounties', f'{base}&type=3&sort=1&dir=1&admin=true', False)], self.chips(page, 'Bounty lists'))
-        path, status, page = self.press(browser, page, f'{base}&type=2&sort=1&dir=1&admin=true')
-        self.assertEqual(200, status)
+        chosen = lambda page: re.findall(r'<option value="([^"]*)"( selected)?>([^<]*)</option>', re.search(r'<select name="show" id="rz-find-show">(.*?)</select>', page)[1])
+        home = 'runmodule.php?module=dag&manage=true&admin=true'
+        browser, page = self.staff_page([home])
+        self.assertEqual([('2', ' selected', 'Open'), ('3', '', 'Closed'), ('1', '', 'All')], chosen(page))
         self.assertEqual([200, 100, 300], listed(page))
-        order = self.chips(page, 'Order of the bounties')
-        self.assertEqual(['ID', 'Amount', 'Target', 'Setter', 'Set date'], [chip[0] for chip in order])
-        self.assertEqual([f'{base}&type=2&sort={n}&dir=1&admin=true' for n in range(1, 6)], [chip[1] for chip in order])
-        path, status, page = self.press(browser, page, f'{base}&type=2&sort=2&dir=1&admin=true')
-        self.assertEqual([300, 200, 100], listed(page))
-        self.assertEqual([('Descending', f'{base}&type=2&sort=2&dir=1&admin=true', True), ('Ascending', f'{base}&type=2&sort=2&dir=2&admin=true', False)],
-                         self.chips(page, 'Direction of the order'))
-        path, status, page = self.press(browser, page, f'{base}&type=2&sort=2&dir=2&admin=true')
-        self.assertEqual([100, 200, 300], listed(page))
-        # The view keeps the order; All lists Status as a column to sort by, Closed lists the winner's.
-        self.assertIn(('Open bounties', f'{base}&type=2&sort=2&dir=2&admin=true', True), self.chips(page, 'Bounty lists'))
-        path, status, page = self.press(browser, page, f'{base}&type=1&sort=2&dir=2&admin=true')
-        self.assertEqual(['ID', 'Amount', 'Target', 'Setter', 'Set date', 'Status', 'Winner', 'Win date'], [c[0] for c in self.chips(page, 'Order of the bounties')])
-        self.assertEqual([100, 200, 300], listed(page))
-        # 1.1.2's Sorting link by target, descending, at its address, pressed as its link was (Dag's pages keep forced
-        # navigation, as in 1.1.2): ORDER BY target, the account's ID.
-        for address in (f'{base}&type=2&sort=2&dir=2&admin=true', f'{base}&type=2&sort=2&dir=1&admin=true', f'{base}&type=2&sort=3&dir=1&admin=true'):
-            path, status, page = self.press(browser, page, address)
-            self.assertEqual(200, status)
-        self.assertEqual(sorted(targets, key=int, reverse=True), [{300: targets[0], 100: targets[1], 200: targets[2]}[a] for a in listed(page)])
+        self.assertNotIn('rz-filter', page)
+        for show, address, words, rows in (('1', f'{base}&type=1&admin=true', 'All', [200, 100, 300]), ('3', f'{base}&type=3&admin=true', 'Closed', []), ('2', home, 'Open', [200, 100, 300])):
+            path, status, page = self.submit(browser, page, lambda a: a == f'{base}&type=search&admin=true', {'show': show})
+            self.assertEqual((200, address), (status, path))
+            self.assertEqual([words], [name for _, on, name in chosen(page) if on])
+            self.assertEqual(rows, listed(page))
+        orders = [(sort, dir_) for sort in range(1, 9) for dir_ in (1, 2)]
+        for address, words in [*((f'{base}&type=1&sort={sort}&dir={dir_}&admin=true', 'All') for sort, dir_ in orders), (f'{base}&type=2&sort=2&dir=2&admin=true', 'Open'),
+                               (f'{base}&type=3&sort=8&dir=1&admin=true', 'Closed'), ('runmodule.php?module=dag&manage=true&op=bounties&admin=true', 'Open')]:
+            with self.subTest(address=address):
+                self.query('UPDATE accounts SET allowednavs=? WHERE acctid=?', [f'a:1:{{s:{len(address)}:"{address}";b:1;}}', self.accounts[MEGA]])
+                hops = self.follow(browser, address)
+                self.assertEqual([200], [hop[1] for hop in hops])
+                self.assertEqual([words], [name for _, on, name in chosen(hops[-1][3]) if on])
+                self.assertEqual([] if words == 'Closed' else [200, 100, 300], listed(hops[-1][3]))
 
     def test_referring_sites_order_is_a_control_at_the_old_addresses(self):
         """Referring sites' Sort by Count, URL and Time links (1.1.2's navigation, each switching its direction) are one
-        control on the page holding the six orders by name, at the old addresses; each sorts as its link did."""
+        control on the page holding the six orders by name, at the old addresses; each sorts as its link did. Since maintenance
+        task 74 the control is a choice with Show."""
         sites = {'a': (5, 3600), 'b': (50, 3 * 3600), 'c': (20, 2 * 3600)}
         for name, (visits, age) in sites.items():
             self.query('INSERT INTO referers (uri,count,last,site,dest,ip) VALUES (?,?,?,?,?,?)',
                        [f'https://{name}-{MARKER}.example/page', visits, self.server_time(-age), f'{name}-{MARKER}.example', 'village.php', '198.18.20.1'])
         browser, page = self.staff_page(['referers.php'])
-        order = lambda page: [m for m in re.findall(r'([abc])-' + re.escape(MARKER) + r'\.example: ', text(page))]
-        self.assertEqual([('Most visits first', 'referers.php?sort=count+DESC', True), ('Fewest visits first', 'referers.php?sort=count', False),
-                          ('Most recently seen first', 'referers.php?sort=last+DESC', False), ('Least recently seen first', 'referers.php?sort=last', False),
-                          ('By site and address', 'referers.php?sort=uri', False), ('By site and address, Z to A', 'referers.php?sort=uri+DESC', False)],
-                         self.chips(page, 'Order of the referring sites'))
+        order = lambda page: [row['name'][0] for row in home.rows(home.content(page)) if MARKER in row['name']]
+        self.assertEqual([('count DESC', 'Most visits first', True), ('count', 'Fewest visits first', False), ('last DESC', 'Most recently seen first', False),
+                          ('last', 'Least recently seen first', False), ('uri', 'By site and address', False), ('uri DESC', 'By site and address, Z to A', False)], home.options(page, 'sort'))
         self.assertEqual(['b', 'c', 'a'], order(page))
         for address, expected in (('referers.php?sort=count', ['a', 'c', 'b']), ('referers.php?sort=last+DESC', ['a', 'c', 'b']),
                                   ('referers.php?sort=last', ['b', 'c', 'a']), ('referers.php?sort=uri', ['a', 'b', 'c']),
                                   ('referers.php?sort=uri+DESC', ['c', 'b', 'a']), ('referers.php?sort=count+DESC', ['b', 'c', 'a'])):
             with self.subTest(order=address):
-                path, status, page = self.press(browser, page, address)
+                # Show, as a browser sends the form.
+                value = urllib.parse.unquote_plus(address.split('=')[1])
+                action, fields = self.form(page, lambda target: target == 'referers.php')
+                self.assertEqual({'sort'}, set(fields))
+                self.assertEqual(address, action + '?' + urllib.parse.urlencode({'sort': value}))
+                status, _, page = browser.request(address)
                 self.assertEqual(200, status)
                 self.assertEqual(expected, order(page))
-                self.assertEqual([address], [chip[1] for chip in self.chips(page, 'Order of the referring sites') if chip[2]])
+                self.assertEqual([value], [option[0] for option in home.options(page, 'sort') if option[2]])
 
     # TESTS 6: Untranslated texts names the language -----------------------------------------------------------------
 
     def test_untranslated_texts_names_the_language(self):
-        """Untranslated texts names the translator's language as players choose it in Preferences: an account that never
-        chose one plays in the game's default, "English (the game's default)"; one that chose English, "English"; a text
-        waiting in French shows "Français". At 5386b90 the page showed the code ("en", or "en" for no choice)."""
+        """Texts to Translate names the translator's language as players choose it in Preferences: an account that never
+        chose one plays in the game's default, "Deutsch (the game's default)"; one that chose French, "Français"; for English, the game's own, it says so
+        (maintenance task 82b). At 5386b90 the page showed the code ("en", or "en" for no choice)."""
         translator = self.accounts[TRANSLATOR]
-        kept = self.query("SELECT value FROM settings WHERE setting='serverlanguages'")
+        kept = self.query("SELECT setting,value FROM settings WHERE setting IN ('serverlanguages','defaultlanguage')")
         self.assertEqual(0, self.count("SELECT COUNT(*) AS n FROM untranslated WHERE language IN ('','en','fr')"),
                          'the untranslated texts this test reads are in no other test')
         try:
             browser, page = self.staff_page(['untranslated.php'], TRANSLATOR)
-            self.assertIn("Nothing waits for translation in your language, English (the game's default).", text(page))
+            self.assertIn("Nothing waits. The game runs in English, the language it's written in.", text(page))
             self.query('UPDATE accounts SET prefs=? WHERE acctid=?', ['a:1:{s:8:"language";s:2:"en";}', translator])
             path, status, page = self.press(browser, page, 'untranslated.php')
-            self.assertIn('Nothing waits for translation in your language, English.', text(page))
-            self.query("INSERT INTO settings (setting,value) VALUES ('serverlanguages','en,English,fr,Français') ON DUPLICATE KEY UPDATE value=VALUES(value)")
+            self.assertIn("Nothing waits. The game runs in English, the language it's written in.", text(page))
+            self.query("INSERT INTO settings (setting,value) VALUES ('serverlanguages','en,English,fr,Français,de,Deutsch') ON DUPLICATE KEY UPDATE value=VALUES(value)")
+            # A game whose own language is another says each by its name: English for who chose it, and the default for who chose none.
+            self.query("DELETE FROM settings WHERE setting='defaultlanguage'")
+            self.query("INSERT INTO settings (setting,value) VALUES ('defaultlanguage','de')")
+            path, status, page = self.press(browser, page, 'untranslated.php')
+            self.assertIn('Nothing waits in English.', text(page))
+            self.query('UPDATE accounts SET prefs=? WHERE acctid=?', ['a:0:{}', translator])
+            path, status, page = self.press(browser, page, 'untranslated.php')
+            self.assertIn("Nothing waits in Deutsch (the game's default).", text(page))
             self.query("INSERT INTO untranslated (intext,language,namespace) VALUES ('A text to translate','fr',?)", [MARKER])
             self.query('UPDATE accounts SET prefs=? WHERE acctid=?', ['a:1:{s:8:"language";s:2:"fr";}', translator])
             path, status, page = self.press(browser, page, 'untranslated.php')
             self.assertEqual(200, status)
-            self.assertIn('Target Language: Français', text(page))
+            self.assertIn('1 text waits in Français.', text(page))
         finally:
-            self.query("DELETE FROM settings WHERE setting='serverlanguages'")
+            self.query("DELETE FROM settings WHERE setting IN ('serverlanguages','defaultlanguage')")
             for row in kept:
-                self.query("INSERT INTO settings (setting,value) VALUES ('serverlanguages',?)", [row['value']])
+                self.query("INSERT INTO settings (setting,value) VALUES (?,?)", [row['setting'], row['value']])
 
 
 if __name__ == '__main__':

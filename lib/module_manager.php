@@ -1,7 +1,14 @@
 <?php
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 require_once __DIR__ . '/player_mutation.php';
+require_once __DIR__ . '/sanitize.php';
 require_once __DIR__ . '/installer/bundled_modules.php';
+
+/*
+ * What the module manager (modules.php) checks, does and says it will do: which modules and states a press may be for, the lock, the run, and
+ * what a question tells of an uninstall. Its pages are lib/module_pages.php's since maintenance task 78b, which also took the lines a press
+ * printed ("Performing ...") for one line on the list.
+ */
 
 /** The module manager's single-module operations; "mass" applies one of them to the boxes ticked in a list. */
 const RESURRECTION_MODULE_OPS = ['install', 'uninstall', 'activate', 'deactivate', 'reinstall'];
@@ -9,9 +16,12 @@ const RESURRECTION_MODULE_OPS = ['install', 'uninstall', 'activate', 'deactivate
 const RESURRECTION_MODULE_CATEGORY_BUTTONS = ['activate', 'deactivate', 'reinstall', 'uninstall'];
 const RESURRECTION_MODULE_UNINSTALLED_BUTTONS = ['install'];
 
+/** The code of the refusal of a press that only one of the game's own modules can have. */
+const RESURRECTION_MODULE_NOT_BUNDLED = 1;
+
 /** A module name as the lifecycle API accepts it. */
 function resurrection_module_name(mixed $module): string {
-    if (!is_string($module) || !preg_match('/\A[A-Za-z][A-Za-z0-9_]*\z/', $module)) throw new InvalidArgumentException('Invalid module name.');
+    if (!is_string($module) || !preg_match('/\A[A-Za-z][A-Za-z0-9_]*\z/', $module)) throw new InvalidArgumentException('Invalid module name.', RESURRECTION_MODULE_NOT_BUNDLED);
     return $module;
 }
 
@@ -30,12 +40,21 @@ function resurrection_module_state(string $module): ?array {
 }
 
 /**
+ * A module's install state from its whole row, as resurrection_module_state() reads it.
+ * @param array<string, mixed> $row
+ * @return array<string, mixed>
+ */
+function resurrection_module_state_of(array $row): array {
+    return ['modulename' => $row['modulename'], 'active' => $row['active'], 'version' => $row['version'], 'installdate' => $row['installdate'], 'filemoddate' => $row['filemoddate']];
+}
+
+/**
  * Whether $op may run on the module in this state: an unknown or non-bundled name is a bad request (only an installed
  * module that is not bundled may still be deactivated), and the wrong install state for the operation is a conflict.
  * @param array<string, mixed>|null $state
  */
 function resurrection_module_allowed(string $op, string $module, ?array $state): void {
-    if (!resurrection_module_bundled($module) && ($op !== 'deactivate' || $state === null)) throw new InvalidArgumentException('Not a bundled module.');
+    if (!resurrection_module_bundled($module) && ($op !== 'deactivate' || $state === null)) throw new InvalidArgumentException('Not a bundled module.', RESURRECTION_MODULE_NOT_BUNDLED);
     if (($op === 'install') !== ($state === null)) throw new DomainException('Module state changed.');
 }
 
@@ -68,11 +87,6 @@ function resurrection_module_list(string $cat): array {
     return $states;
 }
 
-/** The single operation's confirmation page and its form; GET never changes anything. */
-function resurrection_module_confirm_url(string $op, string $module, string $cat): string {
-    return 'modules.php?op=' . $op . '&module=' . rawurlencode($module) . '&cat=' . rawurlencode($cat);
-}
-
 /** One manager request at a time, so a form's state is checked and acted on without another request between. */
 function resurrection_module_lock(): void {
     $rows = db_query('SELECT GET_LOCK(?, 10) AS held', true, ['resurrection-module-manager']);
@@ -81,12 +95,6 @@ function resurrection_module_lock(): void {
 
 function resurrection_module_unlock(): void {
     db_query('SELECT RELEASE_LOCK(?) AS released', true, ['resurrection-module-manager']);
-}
-
-function resurrection_module_failure(Throwable $error): never {
-    if ($error instanceof InvalidArgumentException) { http_response_code(400); exit('Invalid module request.'); }
-    if ($error instanceof DomainException) { http_response_code(409); exit('This module changed. Reload the module manager before acting.'); }
-    \Resurrection\Http\FailureLog::record($error); http_response_code(500); exit('Nothing was changed. Reload the module manager and try again.');
 }
 
 /**
@@ -149,46 +157,103 @@ function resurrection_module_mass_allowed(string $op, array $modules, array $sho
 }
 
 /**
- * Run one operation, with 1.1.2's page lines. Returns false only when an uninstall did not complete (the page says
- * what it removed); a mass request stops there. Other failures print 1.1.2's lines and the list continues, as in 1.1.2.
+ * Runs one operation, and says what came of it. What the module prints meanwhile, and its messages for staff with the debug flag, are
+ * dropped: the press answers with a line of its own (lib/module_pages.php).
+ *
+ * - 'done';
+ * - 'already': it was so, and nothing was changed;
+ * - 'needs': what the module needs isn't there (resurrection_module_unmet()), and nothing was changed;
+ * - 'file': its file could not be loaded, and nothing was changed;
+ * - 'step': its own install or uninstall step failed, and it is installed and off;
+ * - 'entry': its uninstall step ran and its rows could not be deleted, and it is installed and off.
+ *
+ * A failure that changed nothing is thrown on.
  */
-function resurrection_module_run(string $op, string $module): bool {
-    output("`2Performing `^%s`2 on `%%s`0`n", translate_inline($op), $module);
-    if ($op === 'install') {
-        if (install_module($module)) {
-            output("`^Module installed.  It is not yet active.`n");
-            return true;
+function resurrection_module_run(string $op, string $module): string {
+    global $output, $nestedtags, $dbinfo;
+    $printed = [$output, $nestedtags];
+    $before = resurrection_module_state($module);
+    ob_start();
+    try {
+        if ($op === 'uninstall') {
+            $stopped = null;
+            if (uninstall_module($module, $stopped)) return 'done';
+            return $stopped ?? 'file';
         }
-        $info = get_module_info($module);
-        if (!module_check_requirements($info['requires'] ?? [])) output("`\$Module could not installed -- it did not meet its prerequisites.`n");
-        httpset('cat', '');
-        return true;
+        $did = match ($op) {
+            'install' => install_module($module),
+            'reinstall' => install_module($module, true),
+            'activate' => activate_module($module),
+            default => deactivate_module($module),
+        };
+        if ($did) return 'done';
+        if ($op === 'deactivate') return (int)($before['active'] ?? 0) === 1 ? 'file' : 'already';
+        if (!injectmodule($module, true)) return 'file';
+        if (resurrection_module_unmet(get_module_info($module)['requires'] ?? []) !== []) return 'needs';
+        return in_array($op, ['install', 'reinstall'], true) ? 'step' : 'already';
+    } catch (Throwable $error) {
+        if ($dbinfo['connection']->inTransaction()) $dbinfo['connection']->rollBack();
+        // An install that stopped after the module's entry was written has changed something: it is installed, and off.
+        if (!in_array($op, ['install', 'reinstall'], true) || resurrection_module_state($module) === $before) throw $error;
+        \Resurrection\Http\FailureLog::record($error);
+        return 'step';
+    } finally {
+        ob_end_clean();
+        [$output, $nestedtags] = $printed;
     }
-    if ($op === 'uninstall') {
-        if (!injectmodule($module, true)) {
-            output("Unable to inject module.  Module not uninstalled.`n");
-            return true;
-        }
-        return uninstall_module($module);
+}
+
+/** What a page calls a module: its name with no color codes and no line break, or its file's where it has none. */
+function resurrection_module_named(string $formalname, string $module): string {
+    $name = trim((string)preg_replace('/\s+/u', ' ', mb_scrub((string)full_sanitize(preg_replace('#<br\s*/?>|`n#i', ' ', $formalname) ?? ''), 'UTF-8')));
+    return $name === '' ? $module : $name;
+}
+
+/** The name of a module that is installed, or of one that isn't by its file. */
+function resurrection_module_name_now(string $module): string {
+    $rows = db_query('SELECT formalname FROM ' . db_prefix('modules') . ' WHERE modulename=?', true, [$module]);
+    if ($rows === [] && resurrection_module_bundled($module)) return resurrection_module_named((string)(get_module_info($module)['name'] ?? ''), $module);
+    return resurrection_module_named((string)($rows[0]['formalname'] ?? ''), $module);
+}
+
+/**
+ * What a module needs, each other module it names (its getmoduleinfo()'s 'requires', name => "version|who made it") with whether that is
+ * there: [what it is, the version it has to have at least, how it is here ('' for as it has to be)], both in plain words.
+ * @param mixed $requires
+ * @return list<array{0: string, 1: string}>
+ */
+function resurrection_module_needs(mixed $requires): array {
+    $needs = [];
+    foreach (is_array($requires) ? $requires : [] as $key => $descriptor) {
+        $name = (string)$key;
+        [$version, $by] = array_pad(explode('|', is_string($descriptor) ? $descriptor : '', 2), 2, '');
+        $row = preg_match('/\A[A-Za-z][A-Za-z0-9_]*\z/', $name) === 1 ? db_query('SELECT formalname,version,active FROM ' . db_prefix('modules') . ' WHERE modulename=?', true, [$name])[0] ?? null : null;
+        $here = match (true) {
+            $row === null => (string)translate_inline("which isn't installed"),
+            module_compare_versions($row['version'], $version) < 0 => (string)sprintf_translate('and %s is here', (string)$row['version']),
+            (int)$row['active'] !== 1 => (string)translate_inline('which is turned off'),
+            !module_check_requirements([$key => $descriptor]) => (string)translate_inline("which can't run now"),
+            default => '',
+        };
+        // A module that isn't here is called what the one that needs it says of it.
+        $needs[] = [trim(($row === null ? resurrection_module_named($by, $name) : resurrection_module_named((string)$row['formalname'], $name)) . ' ' . $version), $here];
     }
-    if ($op === 'activate') {
-        if (activate_module($module)) return true;
-        $info = get_module_info($module);
-        if (!module_check_requirements($info['requires'] ?? [])) output("`n`3Module `#%s`3 does not meet its prerequisites.`n", $module);
-        return true;
-    }
-    if ($op === 'deactivate') {
-        deactivate_module($module);
-        return true;
-    }
-    install_module($module, true);
-    return true;
+    return $needs;
+}
+
+/**
+ * What a module needs that isn't there: "Multiple Cities 1.0, which is turned off".
+ * @param mixed $requires
+ * @return list<string>
+ */
+function resurrection_module_unmet(mixed $requires): array {
+    return array_values(array_map(static fn (array $need): string => $need[0] . ', ' . $need[1], array_filter(resurrection_module_needs($requires), static fn (array $need): bool => $need[1] !== '')));
 }
 
 /*
  * Maintenance task 17 (docs/history/maintenance/MAINT17-20261203.md, "Modules"): the Modules page's words. A count names one module in the
- * singular; Deactivate and Uninstall ask first, on their confirmation page, and Uninstall's page says exactly what is
- * lost: what uninstall_module() (lib/modules.php) deletes for every module, with how many rows each holds now, and what
+ * singular; Turn Off and Uninstall ask first (until maintenance task 78b "Deactivate" and "Activate" stood for turning off and on), and
+ * Uninstall's question says exactly what is lost: what uninstall_module() (lib/modules.php) deletes for every module, with how many rows each holds now, and what
  * the module's own uninstall step does (each bundled module's below, read from its file).
  */
 
@@ -244,7 +309,7 @@ function resurrection_module_uninstall_losses(string $module): array {
         $own[] = 'Its own uninstall step deletes the bounty table: every bounty, open or closed' . ($n === null ? '' : ' (' . number_format($n) . ' now)') . '.';
     } elseif ($step === 'drinks') {
         $n = resurrection_module_table_count('drinks');
-        $own[] = 'Its own uninstall step deletes the drinks table: every drink in the Drink Editor' . ($n === null ? '' : ' (' . number_format($n) . ' now)') . ', and every drink\'s preferences.';
+        $own[] = 'Its own uninstall step deletes the drinks table: every drink in Drinks' . ($n === null ? '' : ' (' . number_format($n) . ' now)') . ', and every drink\'s preferences.';
     } elseif ($step === 'criersboard') {
         // criersboard_uninstall() (modules/criersboard.php, maintenance tasks 39 to 41) drops the board's six tables.
         $n = resurrection_module_table_count('criersboard');
@@ -279,89 +344,21 @@ function resurrection_module_uninstall_losses(string $module): array {
     } elseif (resurrection_module_bundled($module)) {
         $own[] = 'Its own uninstall step changes nothing else.';
     }
-    return ['Uninstall this module?', $deleted, $own,
-        'This cannot be undone: installing it again starts it with its default settings. To take it out of the game for a while and keep all of this, deactivate it instead.'];
+    return [(string)sprintf_translate('Uninstall %s?', resurrection_module_name_now($module)), $deleted, $own,
+        'This cannot be undone: installing it again starts it with its default settings. To take it out of the game for a while and keep all of this, turn it off instead.'];
 }
 
 /**
- * Maintenance task 18: the question the list's bulk Deactivate and Uninstall ask first, on a page from the server, as the
- * row's own buttons do (with scripts off too). It names every chosen module and, for Uninstall, what each one loses
- * (resurrection_module_uninstall_losses()); its form sends the same fields again with `confirmed` and a one-use intent
- * bound to the modules' states (resurrection_module_mass_answer_intent()). Nothing changes until it is answered.
- * @param list<string> $modules
- * @param array<string, array<string, mixed>|null> $shown
- */
-function resurrection_module_mass_question(string $op, string $cat, array $modules, array $shown, string $label): string {
-    $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $count = count($modules);
-    $names = [];
-    foreach ($modules as $module) {
-        $names[$module] = full_sanitize((string)(db_query('SELECT formalname FROM ' . db_prefix('modules') . ' WHERE modulename=?', true, [$module])[0]['formalname'] ?? $module));
-    }
-    $what = $count === 1 ? 'this module' : 'these ' . number_format($count) . ' modules';
-    $named = static fn (string $module): string => '<strong>' . $h($names[$module]) . '</strong> (' . $h($module) . ')';
-    if ($op === 'uninstall') {
-        $question = 'Uninstall ' . $what . '?';
-        $body = '<p>' . $h($count === 1 ? 'Uninstalling deletes, for good:' : 'Uninstalling deletes, for good, for each of them:') . '</p>';
-        foreach ($modules as $module) {
-            [, $deleted, $own] = resurrection_module_uninstall_losses($module);
-            $body .= '<section class="rz-module-mass-item"><h3 class="rz-module-confirm-name">' . $named($module) . '</h3><ul class="rz-module-losses">'
-                . implode('', array_map(static fn (string $line): string => '<li>' . $h($line) . '</li>', $deleted)) . '</ul>'
-                . implode('', array_map(static fn (string $line): string => '<p>' . $h($line) . '</p>', $own)) . '</section>';
-        }
-        $body .= '<p>' . $h($count === 1
-            ? 'This cannot be undone: installing it again starts it with its default settings. To take it out of the game for a while and keep all of this, deactivate it instead.'
-            : 'This cannot be undone: installing them again starts each with its default settings. To take them out of the game for a while and keep all of this, deactivate them instead.') . '</p>';
-    } else {
-        $question = 'Deactivate ' . $what . '?';
-        $body = '<ul class="rz-module-mass-names">' . implode('', array_map(static fn (string $module): string => '<li>' . $named($module) . '</li>', $modules)) . '</ul>'
-            . '<p>' . $h($count === 1 ? 'Players stop seeing it at once: its pages, its events and its links are gone until it is activated again.'
-                : 'Players stop seeing them at once: their pages, their events and their links are gone until they are activated again.') . '</p>'
-            . '<p>' . $h($count === 1 ? 'Its settings and every player\'s preferences for it are kept.' : 'Their settings and every player\'s preferences for them are kept.') . '</p>';
-    }
-    $url = 'modules.php?op=mass&cat=' . rawurlencode($cat);
-    $back = 'modules.php?cat=' . rawurlencode($cat);
-    addnav('', $url);
-    addnav('', $back);
-    [$scope, $context] = resurrection_module_mass_answer_intent($op, $cat, $modules, $shown);
-    $hidden = implode('', array_map(static fn (string $module): string => '<input type="hidden" name="module[]" value="' . $h($module) . '">', $modules));
-    $button = ucfirst($op) . ' ' . ($count === 1 ? $names[$modules[0]] : number_format($count) . ' modules');
-    return "<section class='rz-module-confirm' aria-labelledby='rz-module-confirm-title'><h2 id='rz-module-confirm-title'>" . $h($question) . '</h2>' . $body
-        . "<form action='" . $h($url) . "' method='POST' class='rz-module-confirm-form'>" . resurrection_action_fields($scope, $context) . $hidden
-        . '<input type="hidden" name="confirmed" value="1">'
-        . "<button type='submit' class='button' name='" . $h($op) . "' value='" . $h($label) . "'>" . $h($button) . '</button> '
-        . "<a class='button' href='" . $h($back) . "'>Cancel</a></form></section>";
-}
-
-/**
- * The confirmation page's question and explanation for an operation other than Uninstall.
+ * A question's lines for an operation other than Uninstall, for one module or several.
  *
- * @return array{0: string, 1: list<string>}
+ * @return list<string>
  */
-function resurrection_module_confirm_lines(string $op): array {
+function resurrection_module_question_lines(string $op, bool $one = true): array {
     return match ($op) {
-        'deactivate' => ['Deactivate this module?', ['Players stop seeing it at once: its pages, its events and its links are gone until it is activated again.',
-            'Its settings and every player\'s preferences for it are kept.']],
-        'activate' => ['Activate this module?', ['Players see it at once: its pages, its events and its links.']],
-        'reinstall' => ['Reinstall this module?', ['Its install step runs again and registers its hooks again. Its settings and every player\'s preferences for it are kept, and it is left inactive.']],
-        default => ['Install this module?', ['It is installed with its default settings and left inactive; activate it to let players see it.']],
+        'deactivate' => $one ? ['Players stop seeing it at once: its pages, its events and its links are gone until it is turned on again.', 'Its settings and every player\'s preferences for it are kept.']
+            : ['Players stop seeing them at once: their pages, their events and their links are gone until they are turned on again.', 'Their settings and every player\'s preferences for them are kept.'],
+        'activate' => ['Players see it at once: its pages, its events and its links.'],
+        'reinstall' => ['Its install step runs again and registers its hooks again. Its settings and every player\'s preferences for it are kept, and it is left off.'],
+        default => ['It is installed with its default settings and left off; turn it on to let players see it.'],
     };
-}
-
-/**
- * The top of a module's settings page (configuration.php?op=modulesettings): whose settings these are, and for staff who
- * manage modules a link back to the module's category on Modules.
- */
-function resurrection_module_settings_heading(string $module): void {
-    global $session;
-    $row = db_query('SELECT formalname,category FROM ' . db_prefix('modules') . ' WHERE modulename=?', true, [$module])[0] ?? null;
-    if ($row === null) return;
-    $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $out = '<p class="rz-admin-summary">Settings of the module ' . $h(full_sanitize((string)$row['formalname'])) . '.</p>';
-    if (((int)($session['user']['superuser'] ?? 0)) & SU_MANAGE_MODULES) {
-        $back = 'modules.php?cat=' . rawurlencode((string)$row['category']);
-        addnav('', $back);
-        $out .= '<p class="rz-admin-back"><a class="button" href="' . $h($back) . '">Back to Modules</a></p>';
-    }
-    rawoutput($out);
 }

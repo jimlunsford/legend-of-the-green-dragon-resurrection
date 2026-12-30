@@ -41,6 +41,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -364,15 +365,15 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
         listed = re.findall(r"name='comment\[([0-9]+)\]'", page)
         self.assertEqual(sorted(newest), sorted(listed))
         self.assertNotIn('Hall 0 ' + MARKER, text(page))
-        self.assertIn("Clan hall comments are not in this list: each clan hall has its own page (Clan Halls, in this page's navigation, for staff "
-                      "who moderate them). Petition comments are on each petition.", text(page))
-        path, status, hall = self.press(browser, page, f'moderate.php?area=clan-{clan}')
-        self.assertEqual(200, status)
+        self.assertIn("The clan halls' talk isn't in this list: each hall is under Where, for the staff who moderate it. A petition's talk is on the petition.", text(page))
+        # The hall is one of the places under Where (a link in the page's navigation until maintenance task 76), and choosing it is a POST.
+        path, status, hall = self.submit(browser, page, lambda action: action == 'moderate.php', {'area': f'clan-{clan}'})
+        self.assertEqual((f'moderate.php?area=clan-{clan}', 200), (path, status))
         self.assertEqual(10, len(re.findall(r"name='comment\[([0-9]+)\]'", hall)))
 
     def test_untranslated_texts_reads_the_default_language_for_an_account_without_one(self):
         """A translator who never chose a language plays in the game's default (Default language, defaultlanguage), and
-        the texts the game collects wait under that code: with the default French, Untranslated texts lists the text
+        the texts the game collects wait under that code: with the default French, Texts to Translate has the text
         waiting in French. At cc15216 the page looked up no language at all and said nothing waits."""
         self.assertEqual(0, self.count("SELECT COUNT(*) AS n FROM untranslated WHERE language IN ('','fr')"),
                          'the untranslated texts this test reads are in no other test')
@@ -380,52 +381,60 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
         self.setting('defaultlanguage', 'fr')
         self.query("INSERT INTO untranslated (intext,language,namespace) VALUES ('A text waiting in French','fr',?)", [MARKER])
         browser, page = self.staff_page(['untranslated.php'], TRANSLATOR)
-        self.assertIn('Target Language: Français', text(page))
+        self.assertIn("1 text waits in Français (the game's default).", text(page))
+        self.assertNotIn('Nothing waits', text(page))
+        # "Start" leads to it (the page showed one of them at random until maintenance task 82b).
+        path, status, page = self.press(browser, page, next(html.unescape(at) for at in re.findall(r'<a class="button" href="([^"]*)" aria-label="Start: ', page)))
+        self.assertEqual(200, status)
         self.assertIn('A text waiting in French', text(page))
-        self.assertNotIn('Nothing waits for translation', text(page))
 
     def test_dags_close_question_goes_back_to_its_list_and_the_old_address_still_works(self):
-        """Dag's Close, pressed on All bounties sorted by amount, ascending: its address carries that list, so the
-        question's Cancel goes back to All bounties in that order. A search's list has no such list: its Close has 1.1.2's
-        address, which still asks, and its Cancel goes to Open bounties. At cc15216 every Cancel went to Open bounties."""
+        """The bounties' Close, pressed in a list of all of them and in what a find found: its address carries that list, so the
+        question's Cancel goes back to it. 1.1.2's address, and the one with an order that says nothing any more (maintenance task 82b), still ask, and
+        their Cancel goes to the open ones and to every one. At cc15216 every Cancel went to Open bounties, and until task 82b a find's did."""
         target = self.make_account(f'{MARKER}-tgt', 0)
         self.query("INSERT INTO bounty (amount,target,setter,setdate,status,winner,windate) VALUES (250,?,0,NOW(),0,0,NULL)", [target])
         bounty = int(self.query('SELECT bountyid FROM bounty WHERE target=?', [target])[0]['bountyid'])
         base = 'runmodule.php?module=dag&manage=true'
-        browser, page = self.staff_page([f'{base}&admin=true', f'{base}&op=viewbounties&type=1&sort=1&dir=1&admin=true',
-                                         f'{base}&op=viewbounties&type=1&sort=2&dir=1&admin=true', f'{base}&op=viewbounties&type=1&sort=2&dir=2&admin=true'])
-        close = f'{base}&op=closebounty&id={bounty}&admin=true'
+        find, whom = f'{base}&op=viewbounties&type=search&admin=true', f'Farmboy {MARKER}-tgt'
+        browser, page = self.staff_page([f'{base}&admin=true'])
         open_ = lambda: str(self.query('SELECT status FROM bounty WHERE bountyid=?', [bounty])[0]['status'])
-        for at, back in (('&type=1&sort=2&dir=2', f'{base}&op=viewbounties&type=1&sort=2&dir=2&admin=true'), ('', None)):
-            with self.subTest(list=at or 'search'):
-                if not at:
-                    path, status, page = self.submit(browser, page, lambda a: a == f'{base}&op=viewbounties&type=search&admin=true',
-                                                     {'target': f'Farmboy {MARKER}-tgt'})
-                    self.assertEqual(200, status)
-                    back = f'{base}&op=viewbounties&type=2&sort=1&dir=1&admin=true'
-                target_at, sent = self.pick(page, close + at)
-                hops = self.follow(browser, target_at, list(sent.items()))
+        everyone, found = f'{base}&op=viewbounties&type=1&admin=true', f'{base}&op=viewbounties&type=1&q={urllib.parse.quote(whom)}&admin=true'
+        close = lambda more: f'{base}&op=closebounty&id={bounty}{more}'
+
+        def allow(address):
+            """The player may follow this address, as from a page kept before the upgrade."""
+            self.query('UPDATE accounts SET allowednavs=? WHERE acctid=?', [f'a:1:{{s:{len(address)}:"{address}";b:1;}}', self.accounts[MEGA]])
+
+        for at, back in ((close('&type=1&admin=true'), everyone), (close(f'&type=1&q={urllib.parse.quote(whom)}&admin=true'), found),
+                         (close('&admin=true'), f'{base}&admin=true'), (close('&admin=true&type=1&sort=2&dir=2'), everyone)):
+            with self.subTest(close=at):
+                path, status, page = self.submit(browser, page, lambda a: a == find, {'q': whom if back == found else '', 'show': '1'})
+                self.assertEqual((200, found if back == found else everyone), (status, path))
+                target_at, sent = self.pick(page, close(f'&type=1&q={urllib.parse.quote(whom)}&admin=true' if back == found else '&type=1&admin=true'))
+                if at != target_at:
+                    # An old address, with the token of the button that has its work now.
+                    allow(at)
+                hops = self.follow(browser, at, list(sent.items()))
                 asked = questions.QUESTION.search(hops[-1][3])
                 self.assertIsNotNone(asked, text(hops[-1][3])[:600])
-                self.assertEqual('Close this bounty with no winner?', html.unescape(asked['question']))
-                self.assertEqual(close + at, html.unescape(asked['action']))
+                self.assertEqual(f'Close the Bounty on {whom}?', html.unescape(asked['question']))
                 self.assertEqual(back, html.unescape(asked['cancel']))
                 self.assertEqual('0', open_())
                 hops = self.follow(browser, html.unescape(asked['cancel']))
                 self.assertEqual(200, hops[-1][1])
                 page = hops[-1][3]
                 self.assertEqual('0', open_())
-                view = questions.StaffQuestionsHttpTests.chips(self, page, 'Bounty lists')
-                self.assertEqual([back], [chip[1] for chip in view if chip[2]])
-                self.pick(page, close + (at or '&type=2&sort=1&dir=1'))
-        # The old address's answer closes the bounty: the search again, its Close, the answer.
-        path, status, page = self.submit(browser, page, lambda a: a == f'{base}&op=viewbounties&type=search&admin=true', {'target': f'Farmboy {MARKER}-tgt'})
-        target_at, sent = self.pick(page, close)
+                self.assertIn('<option value="%s" selected>' % ('2' if back == f'{base}&admin=true' else '1'), page)
+        # 1.1.2's address, which the open ones have, and its answer closes the bounty.
+        path, status, page = self.submit(browser, page, lambda a: a == find, {'q': '', 'show': '2'})
+        target_at, sent = self.pick(page, close('&admin=true'))
         body = self.follow(browser, target_at, list(sent.items()))[-1][3]
         asked = questions.QUESTION.search(body)
         answer_at, answer = self.pick(body, html.unescape(asked['action']), lambda f: f.get('confirmed') == '1')
-        self.assertEqual(close, answer_at)
-        self.assertEqual(200, self.follow(browser, answer_at, list(answer.items()))[-1][1])
+        hops = self.follow(browser, answer_at, list(answer.items()))
+        self.assertEqual([303, 200], [hop[1] for hop in hops])
+        self.assertIn(f'Closed: 250 gold on {whom}.', text(hops[-1][3]))
         self.assertEqual('1', open_())
 
 

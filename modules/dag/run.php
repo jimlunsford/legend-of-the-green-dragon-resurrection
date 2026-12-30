@@ -4,9 +4,9 @@ function dag_run_private(){
 	require_once("modules/dag/misc_functions.php");
 	global $session;
     require_once 'modules/dag/security.php';
-	// The staff's bounty lists, as they were.
+	// The staff's page (maintenance task 82b).
 	if (httpget('manage')=="true"){
-		if (httpget('op') === 'finalize') resurrection_consume_action('dag-place', (string)$session['user']['acctid']);
+		require_once 'modules/dag/bounty_pages.php';
 		dag_manage();
 	}
 	// The players' page (maintenance task 59): one page at Dag's address, and a bounty's press.

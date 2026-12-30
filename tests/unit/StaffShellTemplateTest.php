@@ -210,10 +210,14 @@ final class StaffShellTemplateTest extends TestCase
     private function assertShell(string $page, string $label, string $body, bool $parts = true): void
     {
         self::assertSame(1, substr_count($page, $body), $label);
+        // The staff's stylesheet, in the head after the game's (maintenance task 74), whatever the template.
+        self::assertSame(1, substr_count($page, '<link rel="stylesheet" href="assets/ui/staff.css?v='), $label);
+        self::assertGreaterThan(strpos($page, 'href="assets/ui/resurrection.css'), strpos($page, 'href="assets/ui/staff.css'), $label);
+        self::assertLessThan(strpos($page, '</head>'), strpos($page, 'href="assets/ui/staff.css'), $label);
         self::assertSame($parts ? 1 : 0, substr_count($page, '<span class="rz-staffmark">Staff</span>'), $label);
         self::assertSame(1, substr_count($page, '<details class="rz-staffmenu">'), $label);
         self::assertSame(1, substr_count($page, '<nav class="rz-staffnav" id="rz-staffnav" aria-label="Staff">'), $label);
-        self::assertSame(1, preg_match('#<a href="superuser\.php[^"]*"[^>]*class="rz-navitem nav" aria-current="page"[^>]*>.*?<span class="rz-navlabel">Staff home</span></a>#s', $page), $label);
+        self::assertSame(1, preg_match('#<a href="superuser\.php[^"]*"[^>]*class="rz-navitem nav" aria-current="page"[^>]*>.*?<span class="rz-navlabel">Staff Home</span></a>#s', $page), $label);
         self::assertSame(1, preg_match('#<div class="rz-staffnav-back"><a href="village\.php[^"]*"[^>]*>.*?<span class="rz-navlabel">Back to the game</span></a>\s*</div>#s', $page), $label);
         self::assertSame(1, preg_match('#<aside class="rz-character" id="rz-character" aria-label="Character">\s*<div class="rz-character-inner"></div>\s*</aside>#', $page), $label);
         foreach (['rz-statsection', 'rz-petition-badges', 'rz-control-motd', 'rz-control-petition', 'rz-tabbar', 'rz-phonehead', '<nav class="rz-nav"'] as $absent) {
@@ -233,6 +237,7 @@ final class StaffShellTemplateTest extends TestCase
         $footers = [];
         foreach ($shown as $page => $text) {
             self::assertSame(1, preg_match_all('#<footer class="rz-footer">.*?</footer>#s', $text, $found), $label . ', ' . $page);
+            if ($page !== 'Staff home') { self::assertStringNotContainsString('assets/ui/staff.css', $text, $label . ', ' . $page); }
             $footer = $found[0][0];
             foreach ([self::COPYRIGHT, self::LICENSE, self::SOURCE, self::VERSION, self::ATTRIBUTION] as $part) {
                 self::assertSame(1, substr_count($footer, $part), $label . ', ' . $page . ': ' . $part);

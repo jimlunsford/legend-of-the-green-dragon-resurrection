@@ -96,6 +96,10 @@ def listed(page, base=BASE, title=None, own=None, address=None, game=GAME, descr
     return ''.join(line + '\n' for line in lines + ['<meta name="twitter:card" content="summary_large_image">'])
 
 
+# The stylesheets of a game that is down (maintenance task 79).
+DOWN = ('assets/ui/resurrection.css', 'assets/ui/setup.css')
+
+
 class PublicPagesHttpTests(unittest.TestCase):
     maxDiff = None
     for _name in ('php_eval', 'batch', 'query', 'account', 'restore_settings', 'files', 'local', 'follow', 'form', 'link', 'cookies_set', 'sign_in', 'assertSignedIn', 'village',
@@ -442,11 +446,11 @@ class PublicPagesHttpTests(unittest.TestCase):
     def test_a_players_the_staffs_and_the_windows_heads_are_as_they_were(self):
         self.settings({'serverurl': BASE})
         self.account('FrontPlayer')
-        staff = self.account('FrontStaff', superuser=self.staff_flags | 262144)  # and a translator, whose tool opens in a window
+        staff = self.account('FrontStaff', superuser=self.staff_flags | 262144)  # and a translator, whose tool opened in a window until maintenance task 82b
         for login, addresses in [('FrontPlayer', {'news.php': 'Daily News', 'list.php': 'List Warriors', 'about.php': 'About Resurrection', 'petition.php?op=primer': 'New Player Primer',
                                                   'motd.php': 'Message of the Day', 'referral.php': 'Invite Friends'}),
-                                 ('FrontStaff', {'superuser.php': 'Staff home', 'configuration.php': 'Settings', 'about.php': 'About Resurrection',
-                                                 'translatortool.php?u=home&t=x': 'Translator Tool'})]:
+                                 ('FrontStaff', {'superuser.php': 'Staff Home', 'configuration.php': 'Settings', 'about.php': 'About Resurrection',
+                                                 'translatortool.php?u=home&t=x': 'One Text'})]:
             browser = Browser(self.port)
             hops = self.sign_in(browser, login)
             self.assertEqual(200, hops[-1][1])
@@ -455,7 +459,13 @@ class PublicPagesHttpTests(unittest.TestCase):
                     self.query('UPDATE accounts SET allowednavs=? WHERE acctid=?', ['a:1:{s:' + str(len(address)) + ':"' + address + '";b:1;}', self.made[0] if login == 'FrontPlayer' else staff])
                     status, _, body = browser.request(address)
                     self.assertEqual(200, status, text(body)[:500])
-                    self.assertHead(body, own, '', address)
+                    # A page in the staff shell links the staff's stylesheet too (maintenance task 74), and so does a paper with an editor's form (task 82b); no other does.
+                    sheet = f'<link rel="stylesheet" href="{asset_url("assets/ui/staff.css")}">\n'
+                    if address.startswith('translatortool.php'):
+                        # On a paper it follows the scripts.
+                        self.assertEqual(1, head(body).count(sheet))
+                        body, sheet = body.replace('\n' + sheet, '', 1), ''
+                    self.assertHead(body, own, sheet if address in ('superuser.php', 'configuration.php') else '', address)
                     if address in ('news.php', 'configuration.php'):
                         # The links of a signed-in player's page keep their counter.
                         self.assertRegex(body, r'href="[a-z]+\.php\?c=[0-9]+-[0-9]{6}"')
@@ -537,17 +547,18 @@ class PublicPagesHttpTests(unittest.TestCase):
         self.settings({'serverurl': BASE})
         with self.subTest('not installed'), self.served({'dbconnect.php': None}):
             status, body = self.states()
-            self.assertEqual(200, status)
-            self.assertHead(body, 'The game has not yet been installed', '', 'not installed')
+            self.assertEqual(503, status)
+            self.assertHead(body, 'Not Installed Yet', '', 'not installed', DOWN)
         for label, config in [('damaged', '<?php $DB_HOST = ;'), ('empty', '<?php\n')]:
             with self.subTest(label), self.served(config=config):
                 status, body = self.states()
                 self.assertEqual(503, status)
-                self.assertHead(body, re.search(r'<h1 class="rz-title">(.*?)</h1>', body)[1], '', label)
+                self.assertHead(body, 'The Game Is Down', '', label, DOWN)
         self.forgive('configuration file')
         with self.subTest('no database server'), self.served(config=re.sub(r'\$DB_HOST = "[^"]*"', '$DB_HOST = "127.0.0.1:1"', self.config.read_text())):
             status, body = self.states()
-            self.assertHead(body, 'Database Connection Error', '', 'no database server')
+            self.assertEqual(503, status)
+            self.assertHead(body, 'The Game Is Down', '', 'no database server', DOWN)
         with self.error_log.open(errors='replace'):
             self.log_start = self.error_log.stat().st_size
         with self.subTest('behind'):
@@ -555,9 +566,12 @@ class PublicPagesHttpTests(unittest.TestCase):
             try:
                 self.query("UPDATE modules SET version='0.1' WHERE modulename='findgold'")
                 status, body = self.states()
-                self.assertEqual(200, status)
-                # As it was: an upgrade must not tell a search engine to forget the game.
-                self.assertHead(body, 'Upgrade Needed', '', 'behind')
+                # An upgrade must not tell a search engine to forget the game: 503 with Retry-After says to come back (maintenance task
+                # 79; until then the page was a 200, which it could take for the game).
+                self.assertEqual(503, status)
+                refresh = '<meta http-equiv="refresh" content="30">\n'
+                self.assertEqual(1, body.count(refresh))
+                self.assertHead(body.replace(refresh, ''), 'Back Soon', '', 'behind', DOWN)
             finally:
                 self.query("UPDATE modules SET version=? WHERE modulename='findgold'", [version])
         with self.subTest('full'):

@@ -26,7 +26,18 @@ final class RescanTask2Test extends TestCase
             'bare name' => ['clan.php', 'clan.php'], 'comment scroll stripped' => ['/village.php?c=12-34', 'village.php'],
             'list' => ['/list.php', 'list.php'],
             'user editor record' => ['/user.php?op=edit&userid=5', 'user.php?op=edit&userid=5'],
-            'user editor other query' => ['/user.php?op=edit&userid=5&returnpetition=3', 'user.php'],
+            // Maintenance task 76: with the petition's number it was opened from; any other query of it is still dropped.
+            'user editor record from a petition' => ['/user.php?op=edit&userid=5&returnpetition=3', 'user.php?op=edit&userid=5&returnpetition=3'],
+            'user editor other query' => ['/user.php?op=edit&userid=5&returnpetition=3&x=1', 'user.php'], 'user editor other op' => ['/user.php?op=special&userid=5&returnpetition=3', 'user.php'],
+            'user editor petition that is none' => ['/user.php?op=edit&userid=5&returnpetition=', 'user.php'], 'user editor the other way round' => ['/user.php?op=edit&returnpetition=3&userid=5', 'user.php'],
+            // Maintenance task 76: a page of a place's talk, exactly; moderate.php itself refuses a place it does not offer.
+            'moderation' => ['/moderate.php', 'moderate.php'], 'a place of moderation' => ['/logd/moderate.php?area=inn&comscroll=0', 'moderate.php?area=inn&comscroll=0'],
+            'a page of a place, with the nav counter' => ['moderate.php?area=clan-3&comscroll=12&c=12-34', 'moderate.php?area=clan-3&comscroll=12'],
+            'a page of every place' => ['moderate.php?area=&comscroll=2', 'moderate.php?area=&comscroll=2'], 'a place alone' => ['/moderate.php?area=inn', 'moderate.php'],
+            'a place and more' => ['/moderate.php?area=inn&comscroll=1&op=audit', 'moderate.php'], 'a deletion' => ['/moderate.php?op=commentdelete&area=inn&comscroll=1', 'moderate.php'],
+            'the record' => ['/moderate.php?op=audit', 'moderate.php'], 'a place that is none' => ['/moderate.php?area=inn%27&comscroll=1', 'moderate.php'],
+            'a place too long' => ['/moderate.php?area=' . str_repeat('a', 21) . '&comscroll=1', 'moderate.php'], 'a place on two lines' => ["/moderate.php?area=inn&comscroll=1\n", 'moderate.php'],
+            'off site moderation' => ['//evil.example/moderate.php?area=inn&comscroll=1', 'list.php'], 'a script' => ['javascript:moderate.php?area=inn&comscroll=1', 'list.php'],
             'petition record' => ['/viewpetition.php?op=view&id=7', 'viewpetition.php?op=view&id=7'],
             'query dropped' => ['/pvp.php?act=attack&name=5', 'pvp.php'],
             // Maintenance task 57: a page of a ranking of the Hall of Fame, exactly; any other query of it is dropped.

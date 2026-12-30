@@ -18,8 +18,9 @@ require_once __DIR__ . '/../Installation/InstallRefused.php';
 final class ConfigFile
 {
     /**
-     * DB_HOST, DB_USER, DB_PASS and DB_NAME are required; DB_PREFIX is optional (letters, digits and _). The data cache
-     * starts off, as the installation guide asks for a first install.
+     * DB_HOST, DB_USER, DB_PASS and DB_NAME are required; DB_PREFIX is optional (letters, digits and _, 20 at most: a
+     * table's name holds 64, a bundled table's has up to 19, and a module's own need room too). The data cache starts off,
+     * as the installation guide asks for a first install.
      * @param array<string, string> $environment
      * @return array{DB_HOST: string, DB_USER: string, DB_PASS: string, DB_NAME: string, DB_PREFIX: string, DB_USEDATACACHE: int, DB_DATACACHEPATH: string}
      */
@@ -36,8 +37,8 @@ final class ConfigFile
             throw new InstallRefused('DB_HOST, DB_USER and DB_NAME must not be empty.');
         }
         $prefix = $environment['DB_PREFIX'] ?? '';
-        if (!preg_match('/\A[A-Za-z0-9_]*\z/', $prefix)) {
-            throw new InstallRefused('DB_PREFIX may contain only letters, digits and underscores.');
+        if (!preg_match('/\A[A-Za-z0-9_]{0,20}\z/', $prefix)) {
+            throw new InstallRefused('DB_PREFIX may contain only letters, digits and underscores, 20 at most.');
         }
         return ['DB_HOST' => $values['DB_HOST'], 'DB_USER' => $values['DB_USER'], 'DB_PASS' => $values['DB_PASS'],
             'DB_NAME' => $values['DB_NAME'], 'DB_PREFIX' => $prefix, 'DB_USEDATACACHE' => 0, 'DB_DATACACHEPATH' => ''];

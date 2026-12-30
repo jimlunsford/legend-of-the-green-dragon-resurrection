@@ -33,15 +33,19 @@ if ($op=="keepalive"){
 	check_su_access(SU_EDIT_COMMENTS);
 	resurrection_tool_post(['confirmed']);
 	$newsid = filter_var(httpget('newsid'), FILTER_VALIDATE_INT, ['options'=>['min_range'=>1, 'max_range'=>4294967295]]);
-	if ($newsid === false) { http_response_code(400); exit('Invalid request.'); }
+	// Its way out, on each of its pages: the news page it was pressed on, the day and the page of it.
+	$return = resurrection_news_return(httpget('return'));
+	if ($newsid === false) resurrection_refuse_page(400, 'Invalid request.', "Daily News", "That is no line of news. Nothing was changed.", ["Daily News", $return]);
 	$rows = db_query("SELECT * FROM " . db_prefix("news") . " WHERE newsid=?", true, [$newsid]);
-	if (count($rows) !== 1) { http_response_code(404); exit('This news line no longer exists.'); }
+	if (count($rows) !== 1) resurrection_refuse_page(404, 'This news line no longer exists.', "Daily News", "This news line no longer exists.", ["Daily News", $return]);
 	resurrection_consume_action('news-delete-' . $newsid, resurrection_news_delete_context($rows[0]));
 	// Maintenance task 20: Del asks on a page from the server first (its intent, spent above, is issued again for the
 	// answer); Cancel goes back to the news page it was pressed on.
-	if (!array_key_exists('confirmed', $_POST)) page_header("Daily News");
+	if (!array_key_exists('confirmed', $_POST)) {
+		page_header("Daily News");
+		resurrection_staff_way_out($return, translate_inline("Daily News"));
+	}
 	require_once("lib/admin_table.php");
-	$return = resurrection_news_return(httpget('return'));
 	resurrection_staff_question("superuser.php?op=newsdelete&newsid=$newsid&return=" . URLEncode((string)httpget('return')), "Daily News", translate_inline("Delete this news line?"),
 		sprintf_translate("%s (%s)", resurrection_news_line_text($rows[0]), (string)$rows[0]['newsdate']),
 		[translate_inline("It is deleted for good: nobody sees it in the Daily News again.")],
@@ -51,7 +55,7 @@ if ($op=="keepalive"){
 		if (count($locked) !== 1 || resurrection_news_delete_context($locked[0]) !== resurrection_news_delete_context($rows[0])) throw new DomainException('News changed.');
 		db_query("DELETE FROM " . db_prefix("news") . " WHERE newsid=?", true, [$newsid]);
 	}, 'the news');
-	redirect(resurrection_news_return(httpget('return')));
+	redirect($return);
 }
 
 if ($op == "tlinks") {
@@ -62,27 +66,28 @@ if ($op == "tlinks") {
 }
 
 if ($op == "chat") {
-	// Maintenance task 14 (Jim's decision of 2026-12-02): the Grotto's flavour text and its staff chat, on their own page,
-	// Staff chat, reached from Staff home. The same section ("superuser"), the same lines and the same posting rules
-	// (addcommentary(), above); the comment form posts back to this address. In the shell it is Staff home's page.
-	page_header("Staff chat");
-	output("`^You duck into a secret cave that few know about. ");
+	// The staff chat, on its own page since maintenance task 14 (Jim's decision of 2026-12-02), reached from Staff Home. The same
+	// section ("superuser"), the same lines and the same posting rules (addcommentary(), above); the comment form posts back to
+	// this address. In the shell it is Staff Home's page. Since maintenance task 74 the talk stands first, then the Grotto's story
+	// in the text color: its lines are looked up with 1.1.2's marks, so that a host's translation is found.
+	page_header("Staff Chat");
+	resurrection_staff_way_out("superuser.php", translate_inline("Staff Home"));
+	require_once("lib/staff_parts.php");
+	$talks = resurrection_talk_place("", "superuser", "Engage in idle conversation with other gods:", 25);
+	$story = translate_inline("`^You duck into a secret cave that few know about. ");
 	if ($session['user']['sex']){
-		output("Inside you are greeted by the sight of numerous muscular bare-chested men who wave palm fronds at you and offer to feed you grapes as you lounge on Greco-Roman couches draped with silk.`n`n");
+		$story .= translate_inline("Inside you are greeted by the sight of numerous muscular bare-chested men who wave palm fronds at you and offer to feed you grapes as you lounge on Greco-Roman couches draped with silk.`n`n");
 	}else{
-		output("Inside you are greeted by the sight of numerous scantily clad buxom women who wave palm fronds at you and offer to feed you grapes as you lounge on Greco-Roman couches draped with silk.`n`n");
+		$story .= translate_inline("Inside you are greeted by the sight of numerous scantily clad buxom women who wave palm fronds at you and offer to feed you grapes as you lounge on Greco-Roman couches draped with silk.`n`n");
 	}
-	commentdisplay("", "superuser","Engage in idle conversation with other gods:",25);
+	rawoutput("<p class='rz-scave'>" . resurrection_admin_text(trim((string)full_sanitize($story))) . "</p>" . ($talks ? resurrection_staff_note(translate_inline("Only staff read this.")) : ""));
 	page_footer();
 }
 
-// The page the shell's Staff home entry opens (Maintenance task 13; 1.1.2's "Superuser Grotto"), titled as the entry.
-// Maintenance task 14: a dashboard (lib/staff_home.php): the update notice (Maintenance task 7), the health tiles, what
-// waits for staff and the game log's last lines, each only for staff whose flags open the page it comes from. The page
-// only reads what the game stores: it connects nowhere. Its own link is Staff chat, with no hotkey: every letter of its
-// name is a key the navigation's entries keep from the Grotto.
-page_header("Staff home");
-addnav(" ?Staff chat", "superuser.php?op=chat");
+// The page the shell's Staff Home entry opens (Maintenance task 13; 1.1.2's "Superuser Grotto"), titled as the entry: what waits
+// for staff, what the server needs and what changed lately (lib/staff_home.php), each only for staff whose flags open the page
+// it comes from. The page only reads what the game stores: it connects nowhere.
+page_header("Staff Home");
 require_once("lib/staff_home.php");
 resurrection_staff_home_render();
 // Maintenance task 13: the Grotto's links (Actions, Editors, Mechanics and Module Configurations) are the staff

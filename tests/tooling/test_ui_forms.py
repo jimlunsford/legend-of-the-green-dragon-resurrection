@@ -41,7 +41,7 @@ HAND_FIXED = [('create.php', None), ('bank.php', None), ('lib/bank_page.php', No
               ('lib/mail/case_write.php', None), ('lib/mail/case_address.php', None), ('lib/petition/petition_default.php', None),
               ('lib/inn/inn_room.php', None), ('healer.php', None), ('lib/equipment_authority.php', None)]
 # Operator controls inside a hand-fixed page, left for task 11 (admin and editor forms) with the others it lists. Task 11
-# labelled the last one (talkform()'s section chooser, in moderate.php's all-sections view); the admin pages are checked
+# labelled the last one (talkform()'s section chooser, in moderate.php's list of every place); the admin pages are checked
 # in test_ui_popups_admin.py.
 OPERATOR = {}
 # Controls that need no label of their own: buttons say what they do, hidden inputs show nothing.
@@ -50,9 +50,13 @@ UNLABELLED_TYPES = {'hidden', 'submit', 'button', 'reset', 'image'}
 # Phase 6 task 8 (S5): the pages whose inputs the readiness review found unlabelled, and the pages whose radio buttons and
 # checkboxes were 20px targets. Maintenance task 26 added Deimos' Haberdashery's gold box, which 2.6 left unlabelled.
 S5_LABELLED = ['list.php', 'modules/cedrikspotions.php', 'modules/dag/run.php', 'modules/dag/table.php',
-               'modules/dag/misc_functions.php', 'modules/haberdasher.php']
-# Since maintenance task 50 sign-up's Female and Male are in the template's signuppick part.
-S5_CHOICES = ['templates/resurrection.htm', 'src/Ui/SafeFrame.php', 'modules/cedrikspotions.php', 'modules/dag/misc_functions.php', 'companions.php', 'modules.php']
+               'modules/dag/misc_functions.php', 'modules/haberdasher.php', 'modules/dag/bounty_pages.php', 'lib/translation_pages.php']
+# Since maintenance task 50 sign-up's Female and Male are in the template's signuppick part. The companion editor's went with task 81: each of its
+# questions is a list to choose from (S5_LISTS).
+S5_CHOICES = ['templates/resurrection.htm', 'src/Ui/SafeFrame.php', 'modules/cedrikspotions.php', 'lib/motd_pages.php', 'lib/staff_parts.php']
+S5_LISTS = ['companions.php', 'lib/companion_pages.php', 'mounts.php', 'lib/mount_pages.php', 'modules/drinks/misc_functions.php', 'lib/drink_pages.php', 'lib/mount_companion_editor.php',
+            # Maintenance task 82b: the bounties' two choices of an order's direction are gone, and nothing is drawn here any more.
+            'modules/dag/misc_functions.php']
 # The small links that are 44px tap targets: the envelope that writes to a player (maintenance task 57: in the row of every list
 # of players, and a button on a player's page; until then an icon with the class rz-tap on both), and the module list's links:
 # the one to the modules' source, and each "Download" on a module's row, with the class rz-tap (maintenance task 72; until then
@@ -182,6 +186,11 @@ class LabelTest(unittest.TestCase):
                 self.assertTrue(choices, rel)
                 outside = [text[m.start():m.end()] for m in choices if not text[:m.start()].endswith('<label>')]
                 self.assertEqual([], outside, rel)
+        # Maintenance task 81: these editors draw no box of their own at all; each is lib/staff_parts.php's, with its label and its help.
+        for rel in S5_LISTS:
+            with self.subTest(rel):
+                self.assertNotRegex((ROOT / rel).read_text(), r'<(?:input|select|textarea)\b')
+        self.assertRegex((ROOT / 'lib' / 'editor_pages.php').read_text(), r'resurrection_staff_(?:text|textarea|choice)\(')
 
     def test_the_s5_small_links_are_tap_targets(self):
         # Phase 6 task 8 (S5, 6.6): the links that write to a player are the row's envelope and a button, and the module list's
@@ -359,11 +368,11 @@ class PhoneTablesTest(unittest.TestCase):
     (rz-fit); admin tables keep their own scroll box. The classes are styled under the phone breakpoint only, so the
     desktop layout does not change. The browser check (390 wide, every crawled page) is in docs/history/phase-6/PHASE6-TASK9-20261112.md."""
 
-    # Maintenance task 16: the mount and companion forms are grouped under headings, each group a stacking table.
     # Maintenance task 50: sign-up is no table any more; each label stands over its field at every width
     # (test_sign_up_is_one_column_of_fields).
-    STACK = {'companions.php': "rawoutput(\"</h3><table width='100%' class='rz-stack'>\");",
-             'mounts.php': "rawoutput(\"</h3><table class='rz-stack'>\");"}
+    # Maintenance task 81: nor are the mount and companion forms (each group a stacking table under its heading from task 16 until then), whose boxes are
+    # the staff's (test_staff_and_translator_links_are_tap_targets_on_a_phone). The class stays for modules, whose guide names it.
+    NO_TABLE = ['companions.php', 'lib/companion_pages.php', 'mounts.php', 'lib/mount_pages.php', 'lib/drink_pages.php', 'lib/editor_pages.php']
     # Maintenance task 67: Thornquill's Gallery's wall is a grid of frames, two a line on a phone, and its rolls are rows
     # (two fitted tables from maintenance task 31 until then).
     GALLERY = 'modules/gallery.php'
@@ -389,8 +398,9 @@ class PhoneTablesTest(unittest.TestCase):
         return found.group(1)
 
     def test_label_and_field_tables_stack(self):
-        for path, line in self.STACK.items():
-            self.assertIn(line, (ROOT / path).read_text(), path)
+        for path in self.NO_TABLE:
+            self.assertNotIn('<table', (ROOT / path).read_text(), path)
+        self.assertIn('takes `.rz-stack`', (ROOT / 'docs' / 'MODULE-AUTHOR-GUIDE.md').read_text())
         rule = self.phone_rule('.rz-content table.rz-stack, .rz-stack > tbody, .rz-stack > tbody > tr, .rz-stack > tbody > tr > td')
         self.assertIn('display: block;', rule)
         self.assertIn('width: 100%;', rule)
@@ -470,39 +480,50 @@ class PhoneTablesTest(unittest.TestCase):
         self.assertNotIn('anywhere', self.phone_rule('.rz-fit td, .rz-fit th'))
 
     def test_settings_checklist_and_locked_help_links_are_tap_targets_on_a_phone(self):
-        """Maintenance task 17 (Game Settings follow-ups): the setup checklist's links (seven at 390) and the links in a
-        locked setting's help ("Require valid email" holds two) are at least 44px tall on a phone. The browser's tap-target
-        crawl at 390 measures them (docs/history/maintenance/MAINT17-20261203.md); at 3ae7b2b they were text links of the line's height."""
-        rule = self.phone_rule('.rz-settings-check-text a, .rz-set-locked .rz-set-help a')
-        for value in ('display: inline-flex;', 'min-height: var(--touch-target);'):
+        """Maintenance task 17: the setup checklist's links and the links in a locked setting's help (two) are at least 44px tall on a phone. Since maintenance
+        task 78 a line of the checklist is a row of the staff's, its link a button 44px tall at every width, and the help's links have their rule in the staff's stylesheet. The browser's
+        checks measure them; at 3ae7b2b they were text links of the line's height."""
+        css = (ROOT / 'assets/ui/staff.css').read_text()
+        phone = css[css.index('@media (max-width: 600px) {\n  /* Beside a number'):]
+        rule = re.search(r'(?m)^  \.rz-ssettings \.rz-form-help a, \.rz-ssettings \.rz-snote > a \{([^}]*)\}', phone)[1]
+        for value in ('display: inline-flex;', 'min-height: var(--touch-target);', 'min-width: var(--touch-target);'):
             self.assertIn(value, rule, value)
-        source = (ROOT / 'lib' / 'game_settings.php').read_text()
-        self.assertIn('<span class="rz-settings-check-text">', source)
-        self.assertIn('<div class="rz-set rz-set-locked" id="rz-row-', source)
+        self.assertRegex(css, r'(?m)^\.rz-content \.rz-srow-acts \.button, \.rz-content \.rz-srow-acts button \{[^}]*min-height: var\(--touch-target\);')
+        source = (ROOT / 'lib' / 'settings_pages.php').read_text()
+        self.assertIn("$rows[] = resurrection_staff_row(['name' => $line['title']", source)
+        self.assertIn("'class' => 'rz-sset rz-slocked'", source)
 
     def test_staff_and_translator_links_are_tap_targets_on_a_phone(self):
-        """Phase 6 task 18 (N3, N8): the staff tables' sort headers and Edit, Ban and Log links, and translator mode's T
-        links, are at least 44 x 44 on a phone. The browser check measures them at 390 (docs/history/phase-6/PHASE6-TASK18-20261114.md);
+        """Phase 6 task 18 (N3, N8): the staff tables' sort headers and translator mode's T links are at least 44 x 44 on a phone; so
+        are what stands in a row of Accounts, which had a class of its own for it (rz-tap-phone) until maintenance task 75. The browser check measures them at 390 (docs/history/phase-6/PHASE6-TASK18-20261114.md);
         the about pages' own markup stays 1.1.2's (test_license_text)."""
-        rule = self.phone_rule('.rz-content tr.trhead a, .rz-content a.rz-tap-phone, a.t, a.thot')
+        rule = self.phone_rule('.rz-content tr.trhead a, a.t, a.thot')
         for value in ('display: inline-flex;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
             self.assertIn(value, rule, value)
-        self.assertNotRegex(self.outside, r'\.rz-tap-phone\b')
+        self.assertNotIn('rz-tap-phone', (ROOT / 'assets/ui/resurrection.css').read_text().replace('took out a.rz-tap-phone', ''))
+        staff = (ROOT / 'assets/ui/staff.css').read_text()
+        self.assertRegex(staff, r'\.rz-content \.rz-srow-acts \.button, \.rz-content \.rz-srow-acts button \{[^}]*min-height: var\(--touch-target\); min-width: var\(--touch-target\);')
+        self.assertRegex(staff, r'\.rz-content a\.rz-srow-text \{[^}]*min-height: 48px;')
         self.assertNotRegex(self.outside, r'(?m)^\s*a\.t\b')
-        links = {'lib/user/user_.php': ("<a class='rz-tap-phone' href='user.php?op=edit&userid=",
-                                        "<a class='rz-tap-phone' href='user.php?op=setupban&userid=",
-                                        "<a class='rz-tap-phone' href='user.php?op=debuglog&userid="),
-                 # Maintenance task 16: the titles and creatures are staff lists (lib/admin_table.php), whose Edit link and
-                 # Delete button sit in the Actions cell, 44 x 44 on a phone by the staff list's own rule (below).
-                 'titleedit.php': ("resurrection_admin_actions($actions) . resurrection_admin_link($edit, \"titleedit.php?op=edit&id=$id\")",
-                                   ". resurrection_admin_post($del, \"titleedit.php?op=delete&id=$id\""),
-                 'creatures.php': ("resurrection_admin_actions($actions) . resurrection_admin_link($edit, \"creatures.php?op=edit&creatureid=$cid\")",
-                                   ". resurrection_admin_post($del, \"creatures.php?op=del&creatureid=$cid&level=$clevel\"")}
+        links = {'lib/account_list.php': ("$edit = \"user.php?op=edit&userid=$id$module\";", "['act' => [translate_inline('Edit'), $edit], 'more' => [",
+                                          "resurrection_staff_button(translate_inline('Ban'), \"user.php?op=setupban&userid=$id\", $name)",
+                                          "resurrection_staff_button(translate_inline('Debug Log'), \"user.php?op=debuglog&userid=$id\", $name)"),
+                 # The creatures are rows since maintenance task 80 and the titles since task 82 (a staff list of lib/admin_table.php's until then), whose
+                 # words, "Copy" and "Delete" are targets by staff.css's rules above.
+                 'lib/title_pages.php': ("'name' => $name, 'href' => $edit, 'in' => true,", "'act' => [(string)translate_inline('Edit'), $edit],",
+                                         "resurrection_staff_press((string)translate_inline('Delete'), 'titleedit.php?op=delete&id=' . $id"),
+                 'lib/mount_pages.php': ("'name' => $name, 'href' => $edit, 'in' => true,", "'act' => [(string)translate_inline('Edit'), $edit], 'more' => $more]",
+                                         "resurrection_staff_press($label, \"mounts.php?op=$op&id=$id\""),
+                 'lib/creature_pages.php': ("'name' => $name, 'href' => $edit, 'in' => true,", "'act' => [(string)translate_inline('Edit'), $edit], 'more' => [",
+                                            "resurrection_staff_button((string)translate_inline('Copy'), resurrection_creature_address($list, ['op' => 'add', 'from' => $id]), $name)",
+                                            "resurrection_staff_press((string)translate_inline('Delete'), resurrection_creature_address($list, ['op' => 'del', 'creatureid' => $id])")}
         for path, needles in links.items():
             source = (ROOT / path).read_text()
             for needle in needles:
                 self.assertIn(needle, source, path)
-        actions = self.phone_rule('.rz-admin-table .rz-actions > a, .rz-admin-table .rz-actions > form > button, .rz-admin-table .rz-actions > button,\n  .rz-filter-chip, .rz-admin-table ul.rz-affects a')
+        actions = self.phone_rule('.rz-admin-table .rz-actions > a, .rz-admin-table .rz-actions > form > button, .rz-admin-table .rz-actions > button,\n  .rz-filter-chip')
+        # Maintenance task 81: a mount's owners are links under its "More", 44 x 44 at every width (a list in the table's Owners cell until then).
+        self.assertRegex(staff, r'\.rz-sowners [^{]*a \{[^}]*min-height: var\(--touch-target\);')
         for value in ('min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
             self.assertIn(value, actions, value)
         table = (ROOT / 'lib' / 'admin_table.php').read_text()
@@ -517,12 +538,11 @@ class PhoneTablesTest(unittest.TestCase):
         self.assertGreater(len(tracked), 300)
         self.assertEqual([], [path for path in tracked if (ROOT / path).is_file() and
                               'content_delete_form' in (ROOT / path).read_text(encoding='utf-8', errors='replace')])
-        # Maintenance task 23b (task 23's "found, not changed" item 1): with that form gone no code puts the class on a
-        # button, so the rule names only the links that carry it. No selector of the stylesheet, outside its comments,
-        # names a button with the class, and no PHP file puts it on one.
+        # Maintenance task 23b (task 23's "found, not changed" item 1): with that form gone no code put the class on a
+        # button. Since maintenance task 75 none puts it on a link either: no selector of the stylesheet, outside its
+        # comments, names the class, and no PHP file has it on a button.
         css = re.sub(r'/\*.*?\*/', '', (ROOT / 'assets' / 'ui' / 'resurrection.css').read_text(), flags=re.S)
-        self.assertIn('a.rz-tap-phone', css)
-        self.assertNotRegex(css, r'button\.rz-tap-phone\b')
+        self.assertNotIn('rz-tap-phone', css)
         self.assertEqual([], [path for path in tracked if (ROOT / path).is_file() and
                               re.search(r'<button[^>]*rz-tap-phone',
                                         (ROOT / path).read_text(encoding='utf-8', errors='replace'))])
@@ -534,19 +554,20 @@ class PhoneTablesTest(unittest.TestCase):
         selector, under the phone breakpoint only, with running text the one exemption. The crawl itself
         (tests/browser/tap_targets.py) needs a browser, which CI does not have: it is a local check, and its results are
         in docs/history/phase-6/PHASE6-TASK19-20261115.md."""
-        rule = self.phone_rule('.rz-content td > a, .rz-content li.rz-comment > a, .rz-content a[href^="moderate.php?area="],\n'
-                               '  .rz-content a[href^="motd.php"], .rz-content a[data-rz-append],\n'
+        rule = self.phone_rule('.rz-content td > a, .rz-content li.rz-comment > a,\n'
+                               '  .rz-content a[href^="motd.php"],\n'
                                '  .rz-content a[href^="petition.php?op="]:not(form a), .rz-content a[href^="mail.php?op=write"]:has(> img)')
         for value in ('display: inline-flex;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
             self.assertIn(value, rule, value)
-        label = self.phone_rule('.rz-content li.rz-comment > input[type="checkbox"] + label.rz-sr')
-        for value in ('position: static;', 'clip: auto;', 'min-height: var(--touch-target);'):
-            self.assertIn(value, label, value)
-        for selector in ('td > a', 'li.rz-comment > a', 'moderate.php?area=', 'a[data-rz-append]',
-                         'petition.php?op=', 'mail.php?op=write', 'label.rz-sr'):
+        for selector in ('td > a', 'li.rz-comment > a', 'petition.php?op=', 'mail.php?op=write'):
             self.assertNotIn(selector, self.outside, selector)
-        # The moderation label is the screen readers' one (lib/output.php), shown only here.
-        self.assertIn('resurrection_label_for("comment-{$commentids[$i]}", "Select this comment")', (ROOT / 'lib' / 'commentary.php').read_text())
+        # A moderator's box has its whole row for a target, the label round it, at every width (maintenance task 76; until then a
+        # label that only a phone showed).
+        self.assertIn("""rawoutput("<li class='$class rz-mrow'><label for='$box'>");""", (ROOT / 'lib' / 'moderation_list.php').read_text())
+        self.assertRegex((ROOT / 'assets' / 'ui' / 'staff.css').read_text(), r'(?m)^\.rz-mrow > label \{ display: block; box-sizing: border-box; min-height: 68px;')
+        # The poll's link that added a box is a button since maintenance task 82b, 44px high as every button of the staff's pages.
+        self.assertNotIn('data-rz-append', CSS.read_text())
+        self.assertRegex((ROOT / 'assets' / 'ui' / 'staff.css').read_text(), r'(?m)^\.rz-content \.rz-sanswers > \.button \{ min-height: var\(--touch-target\);')
         # The exemptions: running text only, each with its reason, the same in the check and in the spec.
         spec = importlib.util.spec_from_file_location('tap_targets', ROOT / 'tests' / 'browser' / 'tap_targets.py')
         check = importlib.util.module_from_spec(spec)

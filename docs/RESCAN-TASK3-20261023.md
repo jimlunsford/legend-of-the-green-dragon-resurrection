@@ -447,7 +447,6 @@ are not listed.
 | `lib/modules.php` | `implode(',', array_fill(0, max(1, count($hooknames)), '?'))` | 1 | server | Placeholders; the hook names are bound. |
 | `lib/modules.php` | `implode(',', array_map('db_identifier', $columns))` | 1 | server | The fixed column list of `install_module()`. |
 | `lib/motd.php` | `$lock ? " FOR UPDATE" : ""` | 1 | server | Fixed lock clause chosen by a boolean argument. |
-| `lib/motd.php` | `implode(',', $sets)` | 1 | server | Fixed `column=?` assignments; the values are bound. |
 | `lib/mount_companion_editor.php` | `$column` | 2 | server | Fixed key column (`mountid` or `companionid`) from every caller. |
 | `lib/mount_companion_editor.php` | `$flag` | 1 | server | Fixed column (`mountactive` or `companionactive`) from `mounts.php` and `companions.php`. |
 | `lib/mount_companion_editor.php` | `$lock ? ' FOR UPDATE' : ''` | 1 | server | Fixed lock clause chosen by a boolean argument. |
@@ -524,11 +523,6 @@ are not listed.
 | `modules/dag/install.php` | `$row1['acctid']` | 1 | server | Integer column read from the accounts table during the module's install migration. |
 | `modules/dag/install.php` | `$row1['bounties']` | 1 | server | Integer column read from the accounts table during the module's install migration. |
 | `modules/dag/install.php` | `date("Y-m-d H:i:s")` | 1 | server | `date()` output. |
-| `modules/dag/misc_functions.php` | `$d` | 1 | server | The fixed ` ASC` or ` DESC`, chosen by a switch. |
-| `modules/dag/misc_functions.php` | `$exact ? ' WHERE name=?' : " WHERE name LIKE ? ESCAPE '!'"` | 1 | server | One of two fixed predicates with a placeholder. |
-| `modules/dag/misc_functions.php` | `$s` | 1 | server | A fixed ` ORDER BY` column, chosen by a switch. |
-| `modules/dag/misc_functions.php` | `$t` | 2 | server | Fixed conditions and lists of `(int)` account IDs read from the database. |
-| `modules/dag/misc_functions.php` | `join(",",$ids)` | 3 | server | `(int)` account IDs read from the database (0 when none). |
 | `modules/drinks/install.php` | `$row['Field']` | 4 | server | A column name from `SHOW COLUMNS`, used only after matching one of the fixed names. |
 | `modules/drinks/misc_functions.php` | `$hard` | 1 | server | Empty or the fixed `AND harddrink=0`. |
 | `modules/drinks/misc_functions.php` | `implode(',',$sets)` | 1 | server | `db_identifier()` of the drink form's declared columns with placeholders; the values are bound. |
@@ -553,8 +547,6 @@ are not listed.
 | `referers.php` | `$order` | 1 | server | From the fixed seven-entry sort table, chosen by the checked `sort`. |
 | `referers.php` | `$siteorder` | 1 | server | From the fixed seven-entry sort table, chosen by the checked `sort`. |
 | `src/Mail/SmtpClient.php` | `$from` | 1 | not SQL | The SMTP envelope command `MAIL FROM:<...>` written to the mail server (maintenance task 6), not a query: the scan reads its upper-case `FROM` as a clause. The address has passed `resurrection_mail_address_valid()` and the client's own check (no space, control character, `<` or `>`). |
-| `translatortool.php` | `$lock ? " FOR UPDATE" : ""` | 1 | server | Fixed lock clause chosen by a boolean argument. |
-| `untranslated.php` | `$lock ? " FOR UPDATE" : ""` | 1 | server | Fixed lock clause chosen by a boolean argument. |
 | `viewpetition.php` | `$sort` | 1 | server | Repeated fixed ` WHEN ? THEN ?`; the status values are bound. |
 | `village.php` | `$newestplayer` | 1 | server | The `newestplayer` setting, written only by `create.php` as the new account's integer ID (not in the settings editor); the page also requires a non-zero integer. |
 | `upgrades/0001-account-mail.php` | `$tail` | 2 | server | The fixed table options (`ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`) of the step's two literal CREATE TABLE statements. |

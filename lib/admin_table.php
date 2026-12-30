@@ -111,11 +111,15 @@ function resurrection_admin_post(string $label, string $url, string $fields): st
  * mail, the Message of the day; maintenance task 70), or a host's own window.
  *
  * $own is what a drawn question has of its own (maintenance task 73, a player deleting their character): 'said', HTML in place of
- * $thing and $lines; 'cancel', the words of the link back; 'after', HTML under the card, a line that opens.
- * @param list<string> $lines
+ * $thing and $lines; 'cancel', the words of the link back; 'after', HTML under the card, a line that opens; 'once', its button is pressed
+ * once (resurrection_button_once()).
+ *
+ * Maintenance task 78b: a line that is a list is drawn as one, and a hidden field whose value is a list is sent as one, each value in a
+ * field of that name (Modules, several at once).
+ * @param list<string|list<string>> $lines
  * @param array{0: string, 1: string}|null $intent
- * @param array<string, string> $hidden
- * @param array{said?: string, cancel?: string, after?: string} $own
+ * @param array<string, string|list<string>> $hidden
+ * @param array{said?: string, cancel?: string, after?: string, once?: bool} $own
  */
 function resurrection_staff_question(string $url, string $title, string $question, string $thing, array $lines, string $button, string $back,
     ?array $intent = null, array $hidden = [], bool $popup = false, array $own = []): void {
@@ -128,19 +132,28 @@ function resurrection_staff_question(string $url, string $title, string $questio
     addnav('', $url);
     addnav('', $back);
     $fields = $intent === null ? resurrection_csrf_field() : resurrection_action_fields($intent[0], $intent[1]);
-    foreach ($hidden as $name => $value) {
-        $fields .= "<input type='hidden' name=\"" . resurrection_admin_text($name) . "\" value=\"" . resurrection_admin_text($value) . "\">";
+    foreach ($hidden as $name => $values) {
+        foreach ((array)$values as $value) $fields .= "<input type='hidden' name=\"" . resurrection_admin_text($name) . "\" value=\"" . resurrection_admin_text($value) . "\">";
     }
     $out = "<section class='rz-ask rz-staff-question' aria-labelledby='rz-staff-question-title'><h2 id='rz-staff-question-title'>"
         . resurrection_admin_text($question) . "</h2>" . ($own['said'] ?? "<p class='rz-ask-name'><strong>" . resurrection_admin_text($thing) . "</strong></p>");
-    foreach (isset($own['said']) ? [] : $lines as $line) $out .= "<p>" . resurrection_admin_text($line) . "</p>";
+    foreach (isset($own['said']) ? [] : $lines as $line) $out .= resurrection_staff_question_line($line);
     $out .= "<form action=\"" . resurrection_admin_text($url) . "\" method='POST' class='rz-askbar'>" . $fields
-        . "<input type='hidden' name='confirmed' value='1'><button type='submit' class='button rz-button-danger'>" . resurrection_admin_text($button) . "</button> "
+        . "<input type='hidden' name='confirmed' value='1'><button type='submit' class='button rz-button-danger'" . (empty($own['once']) ? '' : resurrection_button_once()) . ">" . resurrection_admin_text($button) . "</button> "
         . "<a class='button' href=\"" . resurrection_admin_text($back) . "\">" . resurrection_admin_text($own['cancel'] ?? translate_inline('Cancel')) . "</a></form></section>" . ($own['after'] ?? '');
     rawoutput($out);
     if ($popup && resurrection_paper_active()) paper_footer();
     if ($popup) popup_footer();
     page_footer();
+}
+
+/**
+ * A question's line, a paragraph, or a list.
+ * @param string|list<string> $line
+ */
+function resurrection_staff_question_line(string|array $line): string {
+    if (is_string($line)) return "<p>" . resurrection_admin_text($line) . "</p>";
+    return "<ul class='rz-ask-list'>" . implode('', array_map(static fn (string $item): string => '<li>' . resurrection_admin_text($item) . '</li>', $line)) . '</ul>';
 }
 
 /** Why a row has no button for an action (an active mount cannot be deleted): said in the row, in words. */
@@ -166,10 +179,12 @@ function resurrection_admin_table_close(): string {
 /**
  * Page links for a staff list: Previous, the page numbers around this one, and Next, each a link offered to the
  * navigation check. $link builds a page's address from its number. Each link carries the stylesheet's tap-target class
- * (maintenance task 42): a one-digit page number alone is narrower than 44px on a phone.
+ * (maintenance task 42): a one-digit page number alone is narrower than 44px on a phone. $ends names the two ends, already
+ * translated (the game log's Newer and Older, maintenance task 74).
  * @param callable(int): string $link
+ * @param array{0: string, 1: string}|null $ends
  */
-function resurrection_admin_pager(int $page, int $pages, callable $link, string $label): string {
+function resurrection_admin_pager(int $page, int $pages, callable $link, string $label, ?array $ends = null): string {
     if ($pages <= 1) return '';
     $out = "<nav class='rz-pager rz-admin-pager' aria-label=\"" . resurrection_admin_text($label) . "\">";
     $item = static function (string $text, ?string $href, bool $current = false): string {
@@ -177,12 +192,12 @@ function resurrection_admin_pager(int $page, int $pages, callable $link, string 
         addnav('', $href);
         return "<a class='rz-tap button" . ($current ? " rz-pager-current" : '') . "' href=\"" . resurrection_admin_text($href) . "\"" . ($current ? " aria-current='page'" : '') . ">" . resurrection_admin_text($text) . "</a>";
     };
-    $out .= $item(translate_inline('Previous'), $page > 1 ? $link($page - 1) : null);
+    $out .= $item($ends[0] ?? translate_inline('Previous'), $page > 1 ? $link($page - 1) : null);
     $first = max(1, $page - 3);
     $last = min($pages, $page + 3);
     if ($first > 1) $out .= $item('1', $link(1)) . ($first > 2 ? "<span class='rz-pager-gap' aria-hidden='true'>&hellip;</span>" : '');
     for ($n = $first; $n <= $last; $n++) $out .= $item((string)$n, $link($n), $n === $page);
     if ($last < $pages) $out .= ($last < $pages - 1 ? "<span class='rz-pager-gap' aria-hidden='true'>&hellip;</span>" : '') . $item((string)$pages, $link($pages));
-    $out .= $item(translate_inline('Next'), $page < $pages ? $link($page + 1) : null);
+    $out .= $item($ends[1] ?? translate_inline('Next'), $page < $pages ? $link($page + 1) : null);
     return $out . "</nav>";
 }

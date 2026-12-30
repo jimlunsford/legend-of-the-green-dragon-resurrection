@@ -132,7 +132,7 @@ try {
     }
     // The sign-in itself (lib/sign_in.php), which create.php makes for a new character too (Maintenance task 50).
     try { resurrection_sign_in($account); }
-    catch (ResurrectionSignInState $error) { http_response_code(409); exit($error->getMessage()); }
+    catch (ResurrectionSignInState $error) { resurrection_damaged_page($error->part, (int)$account['acctid'], true); }
 } catch (InvalidArgumentException $error) {
     http_response_code(400);
     exit('Invalid account request.');

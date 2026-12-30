@@ -147,7 +147,7 @@ function resurrection_update_notice_html(): string {
     require_once __DIR__ . '/source_link.php';
     $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     if (!resurrection_update_check_enabled()) {
-        return '<div class="rz-update-notice" role="status"><p>The update check is off: this server does not ask for new releases. The Settings page can turn it on (Check for new releases once a day, under Server and mail).</p></div>';
+        return '<div class="rz-update-notice" role="status"><p>The update check is off: this server does not ask for new releases. The Settings page can turn it on (Check for new releases once a day, under Server and Mail).</p></div>';
     }
     $newer = resurrection_update_check_newer();
     if ($newer === null) return '';
@@ -166,37 +166,52 @@ function resurrection_update_notice_output(): void {
 }
 
 /**
- * Game Settings' Updates section (lib/game_settings.php, beside the setup checklist since Maintenance task 11): the
+ * What the update check says in a few words, and whether it needs somebody to look: "Updates" on Settings, a line that opens
+ * (lib/settings_pages.php).
+ * @return array{0: string, 1: bool}
+ */
+function resurrection_update_status_said(): array {
+    if (!resurrection_update_check_enabled()) return [(string)translate_inline('The check is off'), true];
+    $last = resurrection_update_check_last();
+    $newer = resurrection_update_check_newer();
+    return match (true) {
+        $newer !== null => [(string)sprintf_translate('Resurrection %s is out', $newer['version']), true],
+        $last === null => [(string)translate_inline('No check has run yet'), false],
+        $last['result'] !== 'ok' => [(string)translate_inline('The last check failed'), true],
+        default => [(string)translate_inline('Up to date'), false],
+    };
+}
+
+/**
+ * What "Updates" on Settings holds, as HTML (since maintenance task 78; a section of its own beside the setup checklist before): the
  * notice, whether the check is on, what it asks, and the last check's time and outcome; on a failure its stage and fixed
  * reason, never anything else.
  */
-function resurrection_update_status_render(): void {
+function resurrection_update_status_render(): string {
+    require_once __DIR__ . '/staff_parts.php';
+    require_once __DIR__ . '/game_settings.php';
     $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $enabled = resurrection_update_check_enabled();
     $last = resurrection_update_check_last();
-    rawoutput('<section class="rz-update" aria-labelledby="rz-update-title"><h2 id="rz-update-title">Updates</h2>');
-    rawoutput(resurrection_update_notice_html());
     try {
         $source = ReleaseSource::current();
         $asks = $source->url() . (ReleaseSource::configured() ? ' (named in the configuration file)' : '');
     } catch (InvalidArgumentException $refusal) {
         $asks = 'nothing: the configuration file\'s update check settings cannot be used (' . $refusal->getMessage() . ')';
     }
-    rawoutput('<dl class="rz-update-status">');
-    rawoutput('<dt>Check for updates</dt><dd>' . ($enabled
+    $fields = [['Check for updates', $enabled
         ? 'On. Daily maintenance asks for the latest release at most once a day, sending only this game\'s version (' . $h(ReleaseClient::userAgent()) . '). Nothing is ever downloaded or installed.'
-        : 'Off. The game makes no connection to check for updates.') . '</dd>');
-    if ($enabled) rawoutput('<dt>Asks</dt><dd>' . $h($asks) . '</dd>');
+        : 'Off. The game makes no connection to check for updates.']];
+    if ($enabled) $fields[] = ['Asks', $h($asks)];
     $stages = ['config' => 'configuration', 'connect' => 'connect', 'tls' => 'TLS', 'response' => 'response', 'version' => 'version'];
     $outcome = match (true) {
         $last === null => 'none yet',
         $last['result'] === 'ok' => $last['time'] . ' UTC: the latest release is ' . $last['latest'] . (Version::compare((string)$last['latest'], Version::CURRENT) > 0 ? ', newer than this server.' : '. This server is up to date.'),
         default => $last['time'] . ' UTC: failed at the ' . $stages[(string)$last['stage']] . ' stage: ' . $last['reason'] . '.',
     };
-    rawoutput('<dt>Last check</dt><dd>' . $h($outcome) . '</dd>');
-    if ($last !== null && $last['result'] === 'failed' && $last['latest'] !== null) {
-        rawoutput('<dt>Newest release seen</dt><dd>' . $h((string)$last['latest']) . '</dd>');
-    }
-    rawoutput('<dt>This server runs</dt><dd>' . $h(Version::CURRENT) . '</dd>');
-    rawoutput('</dl><p>Turn the check on or off with Check for new releases once a day, under Server and mail in the settings below. Upgrading is always done by hand, as the host guide\'s section 9 describes.</p></section>');
+    $fields[] = ['Last check', $h($outcome)];
+    if ($last !== null && $last['result'] === 'failed' && $last['latest'] !== null) $fields[] = ['Newest release seen', $h((string)$last['latest'])];
+    $fields[] = ['This server runs', $h(Version::CURRENT)];
+    return resurrection_update_notice_html() . resurrection_staff_fields($fields) . '<p class="rz-snote">Turn the check on or off with '
+        . resurrection_admin_link('Check for new releases once a day', resurrection_game_settings_address('server', 'update_check')) . ', under Server and Mail. Upgrading is always done by hand, as the host guide\'s section 9 describes.</p>';
 }

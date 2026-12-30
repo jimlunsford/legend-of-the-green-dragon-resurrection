@@ -1,11 +1,11 @@
 """Players over HTTP: accounts, bans, petitions and moderation (Maintenance task 15; docs/history/maintenance/MAINT15-20261203.md).
 
-Direction B's fourth and fifth steps (docs/history/maintenance/MAINT8A-20261201.md): each staff list is a table with header cells, a caption and
-one Actions column of named buttons and links; the account list opens on every account, most recently on first, and a
+Direction B's fourth and fifth steps (docs/history/maintenance/MAINT8A-20261201.md): each staff list is the staff's rows, or a table with
+header cells, a caption and one Actions column of named buttons and links; the account list opens on every account, most recently on first, and a
 search pages through every match; the flag editor offers only the flags something checks, each named by what it opens,
 and a save never changes a flag it does not offer; the bans list opens on every ban in force by sign-in's rule, its spans
-one filter, its Affects column the matched accounts by name; a ban needs a reason; every petition status can be set from
-the list by name, and a petition's fields show as labelled, escaped values; the moderation Ban link carries the comment as
+one choice, each row the accounts it stops by name; a ban needs a reason; every petition status can be set by name, and
+what a petition says shows as escaped text (as maintenance task 77 made these pages); the moderation Ban link carries the comment as
 plain text; the quick ban gives Jim's reason; the moderation overview pages, its post form after the comments; Bios say
 when a list is empty.
 
@@ -49,23 +49,23 @@ QUICK_BAN = "Banned for 3 days for comments that broke the game's rules."
 # The flags the editor offers, each with its label (docs/history/maintenance/MAINT15-20261203.md, the flag table); * marks the flags that
 # keep an account out of the Hall of Fame.
 OFFERED = {
-    1: 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice and fight scripts *',
-    64: 'Accounts and bans and titles; the ban from moderation; the bounty and drink editors *',
+    1: 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice; sets how a creature fights *',
+    64: 'Accounts and bans and titles; the ban from moderation; bounties and drinks *',
     8: 'Petitions',
-    16: 'Moderation and bios and nasty words; delete any comment',
+    16: 'Moderation and bios and rude words; delete any comment',
     16384: "Moderate the clan halls' comments",
     131072: 'Moderation audit: see and restore deleted comments',
     32: 'Contributor points *',
     4096: 'Message of the day',
     67108864: 'Post comments and send mail as the game master',
     4: 'Creatures and masters and taunts',
-    524288: "Creatures' fight scripts (the A.I. field in the creature editor) *",
+    524288: 'How a creature fights (its page in Creatures) *',
     512: 'Weapons and armor',
     2: 'Mounts and companions',
     128: 'Settings and web maintenance and account mail; game log and stats and referring sites *',
     65536: 'Modules',
-    262144: 'Translation tool and untranslated texts (T links while turned on)',
-    8388608: 'Staff home and Staff chat for an account with no other staff flag',
+    262144: 'Texts to translate; a T beside every text while it is turned on',
+    8388608: 'Staff Home and Staff Chat for an account with no other staff flag',
     256: 'A New Day link in the village and the Shades and the news *',
     2048: 'Developer tools in play: force an event; abort a fight; god mode and restart in the dragon fight *',
     8192: 'Debug output at the foot of every page',
@@ -75,7 +75,7 @@ OFFERED = {
 # The evidence doc's "not offered" list: SU_EDIT_PAYLOG, SU_EDIT_RIDDLES, SU_VIEW_SOURCE, SU_EDIT_ITEMS, SU_SHOW_PHPNOTICE.
 NOT_OFFERED = {1024: 'Edit Payment Log', 32768: 'Edit Riddles', 1048576: 'View PHP Source', 4194304: 'Edit Items',
                33554432: 'See PHP Notices in debug output'}
-STATUSES = ['Top level', 'Escalated', 'Unhandled', 'In progress', 'Bug or suggestion', 'Awaiting points', 'Informational', 'Closed']
+STATUSES = ['Top Level', 'Escalated', 'New', 'Being Worked On', 'Bug or Suggestion', 'Awaiting Points', 'Informational', 'Closed']
 STATUS_NUMBER = dict(zip(STATUSES, (5, 4, 0, 1, 6, 7, 3, 2)))
 SPANS = ['1 week', '2 weeks', '3 weeks', '4 weeks', '2 months', '3 months', '4 months', '5 months', '6 months', '1 year', '2 years', '4 years']
 
@@ -109,6 +109,31 @@ def one_table(test, body):
     found = tables(body)
     test.assertEqual(1, len(found), [t['caption'] for t in found])
     return found[0]
+
+
+def account_rows(body):
+    """The account list's rows (maintenance task 75: lines, not a table): [{'id', 'name', 'line', 'value', 'acts'}]."""
+    found = []
+    for part in re.findall(r"<li class='rz-srow rz-srow-in'>(.*?)</li>", body, re.S):
+        smalls = [text(small).strip() for small in re.findall(r'<small>(.*?)</small>', part, re.S)]
+        found.append({'id': int(re.search(r"<a class='rz-srow-text' href=\"user\.php\?op=edit&amp;userid=(\d+)", part)[1]), 'name': text(re.search(r'<b>(.*?)</b>', part, re.S)[1]).strip(),
+                      'line': smalls[0], 'value': smalls[1] if len(smalls) > 1 else '', 'acts': re.findall(r'>([^<>]+)</(?:a|button)>', part.split("<div class='rz-srow-acts'>")[1])})
+    return found
+
+
+def staff_rows(body):
+    """The rows of a page's lists (maintenance task 77: Bans and Petitions are lines, not tables), each with the heading it stands under:
+    [{'group', 'name', 'lines', 'state', 'part', 'more'}], 'more' what stands under More."""
+    found, group = [], None
+    for heading, part in re.findall(r"<div class='rz-shead'><h2[^>]*>(.*?)</h2>|<li class='rz-srow(?: rz-srow-in)?'>(.*?)</li>", content(body), re.S):
+        if heading:
+            group = text(heading).strip()
+            continue
+        state = re.search(r"<span class='rz-state[^']*'>(.*?)</span>", part)
+        found.append({'group': group, 'name': text(re.search(r"<b>(.*?)</b>", part, re.S)[1]).strip(), 'state': text(state[1]).strip() if state else None, 'part': part,
+                      'lines': [text(re.sub(r"<span class='rz-state.*?</span>", '', small)).strip() for small in re.findall(r'<small>(.*?)</small>', part, re.S)],
+                      'more': part.split("<details class='rz-smore'>")[1] if "<details class='rz-smore'>" in part else ''})
+    return found
 
 
 def content(body):
@@ -294,7 +319,7 @@ class PlayersAdminHttpTests(unittest.TestCase):
 
     def in_force(self, span=None):
         """The bans in force, by sign-in's rule (lib/checkban.php: banexpire IS NULL OR banexpire >= today's date), in the
-        list's order; with a span, only those ending within it: ['IP starting x' or 'Browser ID y', ...]."""
+        list's order; with a span, only those ending within it: ['The address x.' or 'One browser, y.', ...]."""
         today, until = json.loads(self.php_eval("echo json_encode([date('Y-m-d'), date('Y-m-d H:i:s', strtotime('+" + (span or '1 day') + "'))]);"))
         sql = 'SELECT ipfilter,uniqueid FROM bans WHERE (banexpire IS NULL OR banexpire>=?)'
         parameters = [today]
@@ -302,11 +327,12 @@ class PlayersAdminHttpTests(unittest.TestCase):
             sql += ' AND banexpire IS NOT NULL AND banexpire<=?'
             parameters.append(until)
         rows = self.query(sql + ' ORDER BY banexpire IS NULL, banexpire, ipfilter, uniqueid', parameters)
-        return ['\n'.join(([f"IP starting {r['ipfilter']}"] if r['ipfilter'] else []) + ([f"Browser ID {r['uniqueid']}"] if r['uniqueid'] else [])) for r in rows]
+        return [' '.join(([f"The address {r['ipfilter']}".rstrip('.') + '.'] if r['ipfilter'] else []) + ([f"One browser, {r['uniqueid']}."] if r['uniqueid'] else [])) for r in rows]
 
     @staticmethod
-    def banned(table):
-        return [re.sub(r'\s*\n\s*', '\n', text(re.sub(r'<br\s*/?>', '\n', row['Banned'])).strip()) for row in table['rows']]
+    def banned(rows):
+        """What each ban on the list matches, from its More."""
+        return [' '.join(line for line in (text(p) for p in re.findall(r"<p class='rz-smore-line'>(.*?)</p>", row['more'])) if line.startswith(('The address ', 'One browser, '))) for row in rows]
 
     def petition(self, status=0, body=None, age=400 * 86400):
         """A petition by PLAYER, MARKER in its body, older than the other petitions so it heads its status's group: its id."""
@@ -315,9 +341,9 @@ class PlayersAdminHttpTests(unittest.TestCase):
         return int(self.query('SELECT MAX(petitionid) AS n FROM petitions WHERE body LIKE ?', ['%' + MARKER + '%'])[0]['n'])
 
     def petition_row(self, page, pid):
-        rows = [(row, group) for row, group in zip(*(lambda t: (t['rows'], t['groups']))(one_table(self, page))) if cell_text(row['Number']) == str(pid)]
+        rows = [row for row in staff_rows(page) if f'viewpetition.php?op=view&amp;id={pid}"' in row['part']]
         self.assertEqual(1, len(rows), f'petition {pid} on the list')
-        return rows[0]
+        return rows[0], rows[0]['group']
 
     # TESTS 1: Accounts ----------------------------------------------------------------------------------------------
 
@@ -329,21 +355,20 @@ class PlayersAdminHttpTests(unittest.TestCase):
         for n, acctid in enumerate(ids):
             self.query('UPDATE accounts SET laston=DATE_ADD(NOW(), INTERVAL ? HOUR) WHERE acctid=?', [n + 1, acctid])
         browser, page = self.staff_page(MEGA, 'user.php')
-        table = one_table(self, page)
-        self.assertEqual('Accounts', table['caption'])
-        self.assertEqual(['Account ID', 'Login', 'Name', 'Level', 'Last on', 'Page hits', 'Last IP', 'Browser ID', 'Email', 'Actions'],
-                         [label for label, _ in table['heads']])
+        found = account_rows(page)
+        self.assertEqual(['Last On', 'Number', 'Login', 'Name', 'Level', 'Longest Away', 'Pages Seen', 'Network Address', 'Browser', 'Email'],
+                         re.findall(r'<option value="[^"]*"(?: selected)?>([^<]*)</option>', page))
         total = self.count('SELECT COUNT(*) AS n FROM accounts')
-        shown = [int(cell_text(row['Account ID'])) for row in table['rows']]
+        shown = [row['id'] for row in found]
         self.assertEqual(min(50, total), len(shown))
         self.assertEqual(list(reversed(ids)), shown[:5])
         stamps = {int(r['acctid']): r['laston'] for r in self.query('SELECT acctid,laston FROM accounts WHERE acctid IN (' + ','.join('?' * len(shown)) + ')', shown)}
         others = [stamps[a] for a in shown[5:] if a != self.accounts[MEGA]]
         self.assertEqual(sorted(others, reverse=True), others)
-        self.assertIn(f'{total} accounts, most recently on first. Showing 1 to {len(shown)}.', text(page))
-        # Each row's actions, named, in one Actions column.
-        for row, acctid in zip(table['rows'], shown):
-            self.assertEqual(['Edit', 'Ban', 'Debug log', 'Delete'], re.findall(r'>([^<>]+)</(?:a|button)>', row['Actions']))
+        self.assertIn(f'{total} accounts, all shown here.' if total == len(shown) else f'{total} accounts. These are 1 to {len(shown)}.', text(page))
+        # What each row can do, named: the way in, and the rest under More.
+        for row in found:
+            self.assertEqual(['Edit', 'Ban', 'Debug Log', 'Delete'], row['acts'])
 
     def test_a_search_pages_through_every_match(self):
         """TESTS 1: a search with more than 100 matches (1.1.2 and affade2 answered "Too many results") pages through every
@@ -355,9 +380,8 @@ class PlayersAdminHttpTests(unittest.TestCase):
         seen, pages = [], 0
         while True:
             pages += 1
-            table = one_table(self, page)
-            seen += [int(cell_text(row['Account ID'])) for row in table['rows']]
-            self.assertIn(f'120 accounts match "{MARKER}". Showing {(pages - 1) * 50 + 1} to {len(seen)}.', text(page))
+            seen += [row['id'] for row in account_rows(page)]
+            self.assertIn(f'120 accounts match "{MARKER}". These are {(pages - 1) * 50 + 1} to {len(seen)}.', text(page))
             following = re.search(r'<a class=\'rz-tap button\' href="([^"]*)">Next</a>', page)
             if not following:
                 break
@@ -368,23 +392,23 @@ class PlayersAdminHttpTests(unittest.TestCase):
         self.assertEqual(sorted(ids), sorted(seen))
         self.assertEqual(len(seen), len(set(seen)))
 
-    def test_sort_links_keep_the_search_and_the_page(self):
-        """TESTS 1: on a search's second page, each column's sort link keeps the search and the page; pressed, Login sorts
-        the matches by login and shows their second page, and the page links keep the sort and the search."""
+    def test_the_order_keeps_the_search_and_the_pages_keep_both(self):
+        """TESTS 1: on a search's second page the find still has the search in it; Login chosen as the order sorts the matches by login,
+        from their first page, and the page links keep the order and the search (until maintenance task 75 each column's heading
+        was a link that kept the page too: those addresses still open that page)."""
         self.synthetic_accounts(120)
         logins = [r['login'] for r in self.query('SELECT login FROM accounts WHERE login LIKE ? ORDER BY login, acctid', [MARKER + '-%'])]
         browser, page = self.staff_page(MEGA, 'user.php')
         path, status, page = self.submit(browser, page, lambda action: action.startswith('user.php?op=search'), {'q': MARKER})
         second = f'user.php?q={MARKER}&page=2'
         path, status, page = self.press(browser, page, second)
-        heads = one_table(self, page)['heads']
-        sorts = {'Account ID': 'acctid', 'Login': 'login', 'Name': 'name', 'Level': 'level', 'Last on': 'laston', 'Page hits': 'gentimecount',
-                 'Last IP': 'lastip', 'Browser ID': 'uniqueid', 'Email': 'emailaddress'}
-        self.assertEqual({label: f'user.php?sort={column}&q={MARKER}&page=2' for label, column in sorts.items()},
-                         {label: href for label, href in heads if href})
+        self.assertEqual({'q': MARKER, 'sort': ''}, self.form(page, lambda action: action.startswith('user.php?op=search'))[1])
+        self.assertEqual(['', 'acctid', 'login', 'name', 'level', 'laston', 'gentimecount', 'lastip', 'uniqueid', 'emailaddress'], re.findall(r'<option value="([^"]*)"', page))
+        of = lambda page: [re.sub(r'.*, (' + re.escape(MARKER) + r'-\d+)\b.*', r'\1', row['line']) for row in account_rows(page)]
+        path, status, page = self.submit(browser, page, lambda action: action.startswith('user.php?op=search'), {'sort': 'login'})
+        self.assertEqual((200, logins[:50]), (status, of(page)))
         path, status, page = self.press(browser, page, f'user.php?sort=login&q={MARKER}&page=2')
-        self.assertEqual(200, status)
-        self.assertEqual(logins[50:100], [cell_text(row['Login']) for row in one_table(self, page)['rows']])
+        self.assertEqual((200, logins[50:100]), (status, of(page)))
         pager = {html.unescape(h) for h in re.findall(r'<nav class=\'rz-pager rz-admin-pager\'[^>]*>(.*?)</nav>', page, re.S)[0:1] for h in re.findall(r'href="([^"]*)"', h)}
         self.assertEqual({f'user.php?sort=login&q={MARKER}', f'user.php?sort=login&q={MARKER}&page=2', f'user.php?sort=login&q={MARKER}&page=3'},
                          {shell.normal(h) for h in pager})
@@ -465,22 +489,23 @@ class PlayersAdminHttpTests(unittest.TestCase):
 
     def test_the_three_buttons_say_what_they_do_and_mark_email_as_valid_asks_first(self):
         """TESTS 3: Grant New Day, Fix Broken Navs and Mark Email As Valid each have one line saying what they do; Mark
-        Email As Valid asks first (it lets the account in without the confirmation mail); the other two do not.
+        Email As Valid asks first (it lets the account in without the confirmation mail); the other two do not. Maintenance task 75 named the
+        three for what a staff member wants, "Give a new day", "Get them unstuck" and "Let them in without confirming", each a row with its button.
         Maintenance task 16 (4g) named the third for what it does, "Allow sign-in without confirmation"; its line and its
         field (clearvalidation) are unchanged. Maintenance task 20: none of the three asks in the browser; each asks on a
         page from the server (test_staff_questions_http.py)."""
         target = self.synthetic_accounts(1)[0]
         browser, page = self.edit_page(MEGA, target)
-        found = re.findall(r"<li><button type='submit' class='button' name='(\w+)' value='[^']*'(?: data-rz-confirm=\"([^\"]*)\")?>([^<]*)</button> "
-                           r"<span class='rz-user-special-what'>([^<]*)</span></li>", page)
+        found = re.findall(r'<b>([^<]*)</b><small>([^<]*)</small></div><div class=\'rz-srow-acts\'><form method="POST" action="user\.php\?op=special&amp;userid=' + str(target)
+                           + r'">.*?<button type="submit" class="button" name="(\w+)" value="1" aria-label="[^"]*">([^<]*)</button></form>', page, re.S)
         self.assertEqual([
-            ('newday', '', 'Grant New Day', 'Starts a new game day for this account on its next page: its turns and daily events reset.'),
-            ('fixnavs', '', 'Fix Broken Navs', "Clears the account's saved navigation and the page it was on, for a player stuck on a page with no way out."),
-            ('clearvalidation', '', 'Allow sign-in without confirmation',
-             'Lets the account sign in without following its confirmation mail. The address is not marked confirmed, so notices are still not sent to it.'),
+            ('Give a new day', 'Their turns and daily events start over on their next page.', 'newday', 'Give'),
+            ('Get them unstuck', 'For a player on a page with no way out.', 'fixnavs', 'Unstick'),
+            ('Let them in without confirming', 'Their email stays unconfirmed.', 'clearvalidation', 'Allow'),
         ], [tuple(html.unescape(v) for v in row) for row in found])
+        self.assertNotIn('data-rz-confirm', page)
         # The account has never been seen on a page: no empty "Last Page Viewed" frame.
-        self.assertNotIn('Last Page Viewed', text(page))
+        self.assertNotIn('Last Page They Saw', text(page))
         self.assertNotIn("<iframe src='user.php?op=lasthit", page)
 
     # TESTS 4 and 5: the bans list -----------------------------------------------------------------------------------
@@ -490,83 +515,83 @@ class PlayersAdminHttpTests(unittest.TestCase):
         permanent last; one that ended yesterday is not there, one that ends earlier today is (it holds until midnight)."""
         made = self.bans()
         browser, page = self.staff_page(MEGA, 'user.php?op=removeban')
-        table = one_table(self, page)
-        self.assertEqual('Every ban in force, soonest ending first and permanent last', table['caption'])
-        self.assertEqual(['Banned', 'Reason', 'Ends', 'Affects', 'Banned by', 'Last refused', 'Actions'], [label for label, _ in table['heads']])
-        self.assertEqual(self.in_force(), self.banned(table))
-        mine = [cell_text(row['Reason']).replace(MARKER + ' ', '') for row in table['rows'] if MARKER in row['Reason']]
-        self.assertEqual(['earlier today', '3 days', '20 days', '75 days', '400 days', '1000 days', 'permanent'], mine)
-        ends = {cell_text(row['Reason']).replace(MARKER + ' ', ''): cell_text(row['Ends']) for row in table['rows'] if MARKER in row['Reason']}
-        self.assertEqual('Never (permanent)', ends['permanent'])
-        self.assertRegex(ends['earlier today'], r'\AThrough [A-Z][a-z]{2} [0-9]{2}, [0-9]{4} \(today\)\Z')
-        self.assertIn('aria-current=\'true\'>All</a>', page)
+        rows = staff_rows(page)
+        self.assertEqual(self.in_force(), self.banned(rows))
+        mine = [row for row in rows if MARKER in row['lines'][0]]
+        self.assertEqual([f'"{MARKER} {name}" Set by PlayersMega.' for name in ('earlier today', '3 days', '20 days', '75 days', '400 days', '1000 days', 'permanent')], [row['lines'][0] for row in mine])
+        self.assertEqual(['Ends today', 'Ends in 3 days', 'Ends in 20 days', 'Ends in 75 days', 'Ends in 400 days', 'Ends in 1,000 days', 'For good'], [row['state'] for row in mine])
+        self.assertEqual({'Nobody Yet'}, {row['name'] for row in mine})
+        self.assertIn('It has no last day.', text(mine[-1]['more']))
+        self.assertRegex(text(mine[0]['more']), r'Its last day is [A-Z][a-z]+ [0-9]{1,2}\.')
+        self.assertIn('<option value="" selected>Every Ban</option>', page)
 
     def test_a_ban_ending_earlier_today_counts_on_the_list_and_on_staff_home(self):
-        """TESTS 4: a ban whose end date is today holds until midnight, as sign-in treats it: Staff home's "Bans ending in
-        the next 7 days" counts it, and its link opens the list's 1 week span, which shows the same bans."""
+        """TESTS 4: a ban whose end date is today holds until midnight, as sign-in treats it: Staff Home's "Bans Ending
+        This Week" counts it, and its link opens the list's 1 week span, which shows the same bans."""
         self.bans()
         browser, village = self.sign_in(MEGA)
         path, status, staff = self.press(browser, village, 'superuser.php')
-        queue = {html.unescape(m['name']): (int(m['count'].replace(',', '')), html.unescape(m['href'])) for m in home.QUEUE.finditer(staff)}
+        waiting = {row['name']: (row['number'], row['act'] and row['act'][1]) for row in home.rows(home.content(staff))}
         week = self.in_force('1 week')
-        self.assertIn('IP starting 198.18.16.7', week)
-        self.assertEqual((len(week), 'user.php?op=removeban&duration=1+week'), queue['Bans ending in the next 7 days'])
+        self.assertIn('The address 198.18.16.7.', week)
+        self.assertEqual((len(week), 'user.php?op=removeban&duration=1+week'), waiting['Bans Ending This Week'])
         path, status, page = self.press(browser, staff, 'user.php?op=removeban&duration=1+week')
-        table = one_table(self, page)
-        self.assertEqual(week, self.banned(table))
-        self.assertEqual('Bans in force ending within 1 week, soonest first', table['caption'])
+        self.assertEqual(week, self.banned(staff_rows(page)))
+        self.assertIn('<option value="1 week" selected>Ending within 1 week</option>', page)
 
     def test_each_span_filters_and_keeps_its_old_address(self):
-        """TESTS 4: the spans are one filter on the page, All first and chosen; each is 1.1.2's address (duration=1+week and
-        the rest, so old links still work) and shows the bans in force that end within it, permanent ones in none."""
+        """TESTS 4: the spans are one choice on the page, Every Ban first and chosen; each leads to 1.1.2's address (duration=1+week
+        and the rest, so old links still work) and shows the bans in force that end within it, permanent ones in none."""
         self.bans()
         browser, page = self.staff_page(MEGA, 'user.php?op=removeban')
-        chips = re.findall(r"<a class='rz-filter-chip' href=\"([^\"]*)\"(?: aria-current='true')?>([^<]*)</a>", page)
-        self.assertEqual([('user.php?op=removeban', 'All')] + [('user.php?op=removeban&amp;duration=' + s.replace(' ', '+'), s) for s in SPANS], chips)
+        choice = re.search(r'<select name="duration" id="rz-find-duration">(.*?)</select>', page)[1]
+        self.assertEqual([('', ' selected', 'Every Ban')] + [(s, '', f'Ending within {s}') for s in SPANS], re.findall(r'<option value="([^"]*)"( selected)?>([^<]*)</option>', choice))
         self.assertNotIn('<a href="user.php?op=removeban&amp;duration=', page)
         for span in SPANS:
             with self.subTest(span=span):
                 address = 'user.php?op=removeban&duration=' + span.replace(' ', '+')
-                path, status, page = self.press(browser, page, address)
-                self.assertEqual(200, status)
-                table = one_table(self, page)
-                self.assertEqual(self.in_force(span), self.banned(table))
-                self.assertIn(f"aria-current='true'>{span}</a>", page)
-                self.assertNotIn('IP starting 198.18.16.1', self.banned(table))
+                path, status, page = self.submit(browser, page, lambda a: a == 'user.php?op=removeban', {'duration': span})
+                self.assertEqual((address, 200), (path, status))
+                rows = staff_rows(page)
+                self.assertEqual(self.in_force(span), self.banned(rows))
+                self.assertIn(f'<option value="{span}" selected>Ending within {span}</option>', page)
+                self.assertNotIn('The address 198.18.16.1.', self.banned(rows))
 
-    def test_affects_names_the_matched_accounts_and_lift_ban_asks_first(self):
-        """TESTS 5: Affects names the accounts a ban matches, each linking to its account, the first five by login and a
-        count of the rest (affade2: "Click to show users"); Lift ban asks first and lifts the ban by POST. Maintenance task
-        20: it asks on a page from the server, naming how many accounts the ban matches (5386b90 asked in the browser), and
-        only the answer lifts the ban."""
+    def test_a_ban_names_the_accounts_it_stops_and_lift_asks_first(self):
+        """TESTS 5: a ban's row names the first account it stops and how many more, and its More each of the first five by login, a link
+        to its account, and a count of the rest (affade2: "Click to show users"); Lift asks first and lifts the ban by POST.
+        Maintenance task 20: it asks on a page from the server, naming how many accounts the ban stops (5386b90 asked in the browser),
+        and only the answer lifts the ban."""
         ids = self.synthetic_accounts(7, lastip='198.18.15.9')
         self.query("INSERT INTO bans (ipfilter,uniqueid,banexpire,banreason,banner,lasthit) VALUES ('198.18.15.','',"
                    "NULL,?,'PlayersMega',NOW())", [f'{MARKER} range'])
         browser, page = self.staff_page(MEGA, 'user.php?op=removeban')
-        row = [r for r in one_table(self, page)['rows'] if MARKER in r['Reason']][0]
-        links = [(html.unescape(h), text(n).strip()) for h, n in re.findall(r"<li><a href='([^']*)'>(.*?)</a></li>", row['Affects'], re.S)]
+        row = [r for r in staff_rows(page) if MARKER in r['lines'][0]][0]
+        links = [(html.unescape(h), text(n).strip()) for h, n in re.findall(r'<a class="button" href="([^"]*)">(.*?)</a>', row['more'], re.S)]
         names = {int(r['acctid']): r['name'] for r in self.query('SELECT acctid,name FROM accounts WHERE acctid IN (' + ','.join('?' * len(ids)) + ')', ids)}
         self.assertEqual([(f'user.php?op=edit&userid={a}', names[a]) for a in ids[:5]], links)
-        self.assertIn('and 2 more', cell_text(row['Affects']))
+        self.assertEqual(f'{names[ids[0]]} and 6 more', row['name'])
+        self.assertIn("<p class='rz-smore-line'>And 2 more.</p>", row['more'])
         self.assertNotIn('Click to show users', page)
-        self.assertRegex(row['Actions'], r'<button class="button" type="submit">\s*Lift ban\s*</button>')
-        self.assertNotIn('data-rz-confirm', row['Actions'])
+        self.assertIn(f'<button type="submit" class="button" aria-label="Lift: {names[ids[0]]} and 6 more">Lift</button>', row['part'])
+        self.assertNotIn('data-rz-confirm', row['part'])
         status, _, refused = browser.request('user.php?op=delban')
         self.assertNotEqual(200, status)
         self.assertEqual(1, self.count("SELECT COUNT(*) AS n FROM bans WHERE ipfilter='198.18.15.'"))
-        forms = [f for f in re.findall(r'<form action="user.php\?op=delban".*?</form>', page, re.S) if 'value="198.18.15."' in f]
+        forms = [f for f in re.findall(r'<form method="POST" action="user.php\?op=delban".*?</form>', page, re.S) if 'value="198.18.15."' in f]
         self.assertEqual(1, len(forms))
         fields = dict(re.findall(r'name="([^"]+)" value="([^"]*)"', forms[0]))
         hops = self.follow(browser, 'user.php?op=delban', list(fields.items()))
         self.assertEqual(200, hops[-1][1])
         question = text(hops[-1][3])
         self.assertIn('Lift this ban?', question)
-        self.assertIn('It matches 7 accounts, which can sign in again at once.', question)
+        self.assertIn('It stops 7 accounts, which can sign in again at once.', question)
         self.assertEqual(1, self.count("SELECT COUNT(*) AS n FROM bans WHERE ipfilter='198.18.15.'"))
         action, fields = self.form(hops[-1][3], lambda a: a == 'user.php?op=delban')
         self.assertEqual('1', fields['confirmed'])
         hops = self.follow(browser, action, list(fields.items()))
         self.assertEqual(200, hops[-1][1])
+        self.assertIn('The ban is lifted: The address 198.18.15.', text(hops[-1][3]))
         self.assertEqual(0, self.count("SELECT COUNT(*) AS n FROM bans WHERE ipfilter='198.18.15.'"))
 
     # TESTS 6: Add a ban ---------------------------------------------------------------------------------------------
@@ -579,14 +604,16 @@ class PlayersAdminHttpTests(unittest.TestCase):
         path, status, page = self.press(browser, page, 'user.php?op=setupban')
         action, fields = self.form(page, lambda a: a == 'user.php?op=saveban')
         self.assertEqual(('', '14', 'ip'), (fields['reason'], fields['duration'], fields['type']))
-        self.assertIn('An IP ban refuses every account that signs in from an address starting with the text you give', text(page))
+        for says in ('Everyone who comes from it, a whole house or school too', 'One browser, whoever uses it. Clearing its cookies gets around it', 'The start of one, such as 192.0.2., stops the whole range.'):
+            self.assertIn(says, text(page))
         path, status, page = self.submit(browser, page, lambda a: a == 'user.php?op=saveban', {'ip': '198.18.17.1', 'duration': '9', 'reason': '  '})
         self.assertEqual(400, status)
         self.assertEqual(0, self.count("SELECT COUNT(*) AS n FROM bans WHERE ipfilter='198.18.17.1'"))
-        self.assertIn('Not saved: a ban needs a reason. The player sees it on the sign-in page. Nothing was stored.', text(page))
+        self.assertIn('<p class=\'rz-form-refused rz-srefused\' role=\'alert\'>Nobody was banned. Look at: <a href="#ban-reason"><span>Why</span>.</a></p>', page)
+        self.assertIn("<p class='rz-set-refused' id='ban-reason-wrong'>Write a reason. A ban needs one.</p>", page)
         action, fields = self.form(page, lambda a: a == 'user.php?op=saveban')
         self.assertEqual(('198.18.17.1', '9', 'ip'), (fields['ip'], fields['duration'], fields['type']))
-        self.assertRegex(page, r"<input name='reason' id='ban-reason' size=50 maxlength='255' value=\"  \" aria-invalid='true' aria-describedby='ban-reason-refused'")
+        self.assertIn("<input type='text' name='reason' id='ban-reason' value=\"  \" aria-describedby='ban-reason-help ban-reason-wrong' aria-invalid='true' maxlength=\"255\">", page)
         path, status, page = self.submit(browser, page, lambda a: a == 'user.php?op=saveban', {'duration': '14', 'reason': f'{MARKER} written'})
         self.assertEqual(200, status)
         rows = self.query("SELECT banexpire,banreason FROM bans WHERE ipfilter='198.18.17.1'")
@@ -595,55 +622,54 @@ class PlayersAdminHttpTests(unittest.TestCase):
 
     # TESTS 7: Petitions ---------------------------------------------------------------------------------------------
 
-    def test_every_status_can_be_set_from_the_list_by_name(self):
-        """TESTS 7: from the list, a petition is set to each status in turn by its name: the choice holds every status but
-        Closed, the current one chosen, and Close closes it; a closed petition's choice reopens it. Maintenance task 20:
-        Close asks nothing (5386b90 asked in the browser), since a closed petition can be set back."""
+    def test_every_status_can_be_set_by_name(self):
+        """TESTS 7: a petition is set to each status in turn by its name, on its own page since maintenance task 77 (from the list until
+        then): the choice holds every status, the current one chosen, and closing goes back to the list, where the petition stands
+        under its status; the list has "Take It" and "Close" for one that isn't so already. Maintenance task 20: Close asks nothing
+        (5386b90 asked in the browser), since a closed petition can be set back."""
         pid = self.petition()
         browser, page = self.staff_page(MEGA, 'viewpetition.php')
-        action = f'viewpetition.php?op=setstat&id={pid}'
-        for name in ['Top level', 'Escalated', 'In progress', 'Bug or suggestion', 'Awaiting points', 'Informational', 'Closed', 'Unhandled']:
+        view = f'viewpetition.php?op=view&id={pid}'
+        stored = lambda: int(self.query('SELECT status FROM petitions WHERE petitionid=?', [pid])[0]['status'])
+        for name in ['Top Level', 'Escalated', 'Being Worked On', 'Bug or Suggestion', 'Awaiting Points', 'Informational', 'Closed', 'New']:
             with self.subTest(status=name):
+                current = next(s for s in STATUSES if STATUS_NUMBER[s] == stored())
                 row, group = self.petition_row(page, pid)
-                current = [s for s in STATUSES if STATUS_NUMBER[s] == int(self.query('SELECT status FROM petitions WHERE petitionid=?', [pid])[0]['status'])][0]
                 self.assertEqual(current, group)
-                options = re.findall(r"<option value='([0-9]+)'( selected)?>([^<]*)</option>", row['Actions'])
-                self.assertEqual([s for s in STATUSES if s != 'Closed' or current == 'Closed'], [label for _, _, label in options])
+                acts = re.findall(r'<button type="submit" class="button" aria-label="[^"]*">([^<]*)</button>', row['more'])
+                self.assertEqual({'Closed': [], 'Being Worked On': ['Close']}.get(current, ['Take It', 'Close']), acts)
+                path, status, page = self.press(browser, page, view)
+                self.assertEqual(200, status)
+                options = re.findall(r'<option value="([0-9]+)"( selected)?>([^<]*)</option>', re.search(r'<select name="setstat".*?</select>', page)[0])
+                self.assertEqual([(str(STATUS_NUMBER[s]), s) for s in STATUSES], [(value, label) for value, _, label in options])
                 self.assertEqual([current], [label for _, chosen, label in options if chosen])
-                if name == 'Closed':
-                    self.assertIn("<button type='submit' class='button' name='setstat' value='2'>Close</button>", row['Actions'])
-                    self.assertNotIn('data-rz-confirm', row['Actions'])
-                    forms = re.findall(r"<form method='POST' action='" + re.escape(action) + r"' class='rz-inline'>(.*?)</form>", row['Actions'], re.S)
-                    fields = dict(re.findall(r'name="([^"]+)" value="([^"]*)"', forms[0]))
-                    hops = self.follow(browser, action, list(fields.items()) + [('setstat', '2')])
-                else:
-                    value = [v for v, _, label in options if label == name][0]
-                    form = re.search(r"<form method='POST' action='" + re.escape(action) + r"' class='rz-inline rz-petition-status'>(.*?)</form>", row['Actions'], re.S)
-                    fields = dict(re.findall(r'name="([^"]+)" value="([^"]*)"', form.group(1)))
-                    hops = self.follow(browser, action, list(fields.items()) + [('setstat', value)])
-                page = hops[-1][3]
-                self.assertEqual(200, hops[-1][1])
-                self.assertEqual(STATUS_NUMBER[name], int(self.query('SELECT status FROM petitions WHERE petitionid=?', [pid])[0]['status']))
+                self.assertNotIn('data-rz-confirm', page)
+                path, status, page = self.submit(browser, page, lambda a: a == f'viewpetition.php?op=setstat&id={pid}', {'setstat': str(STATUS_NUMBER[name])})
+                self.assertEqual(('viewpetition.php' if name == 'Closed' else view, 200), (path, status))
+                self.assertEqual(STATUS_NUMBER[name], stored())
+                if name != 'Closed':
+                    path, status, page = self.press(browser, page, 'viewpetition.php')
 
-    def test_the_list_names_its_columns_and_statuses_in_words(self):
-        """TESTS 7: the list's columns are words (1.1.2's Num, Ops and Com), no action is a single letter, the statuses are
-        named in words, and the key's single letters and its flippant line are gone; what each status means is plain."""
+    def test_the_list_names_its_statuses_in_words(self):
+        """TESTS 7: no action is a single letter (1.1.2's U, P and E), the statuses are named in words, in their order, and the key's
+        single letters and its flippant line are gone; what each status means is plain."""
         for status in STATUS_NUMBER.values():
             self.petition(status)
         browser, page = self.staff_page(MEGA, 'viewpetition.php')
-        table = one_table(self, page)
-        self.assertEqual(['Number', 'From', 'Sent', 'Staff notes', 'Last updated by', 'Updated', 'Actions'], [label for label, _ in table['heads']])
-        self.assertEqual(STATUSES, list(dict.fromkeys(group for group in table['groups'])))
+        rows = staff_rows(page)
+        self.assertEqual(STATUSES, list(dict.fromkeys(row['group'] for row in rows)))
         words = text(content(page))
         for gone in ('stuff wot is dun', 'needz teh points', 'Key:', 'T = Top Level', 'U = Unhandled', 'Num ', 'Ops ', ' Com '):
             self.assertNotIn(gone, words)
-        for label in re.findall(r'<(?:button|a)[^>]*>([^<]*)</(?:button|a)>', ''.join(row['Actions'] for row in table['rows'])):
-            self.assertGreater(len(label.strip()), 1, label)
-        self.assertIn('Awaiting points Dealt with, and waiting for contributor points to be added.', words)
+        labels = re.findall(r'<(?:button|a|summary) class="button"[^>]*>([^<]*)<|<(?:button|summary)[^>]*class=[\'"]button[\'"][^>]*>([^<]*)<', ''.join(row['part'] for row in rows))
+        self.assertGreater(len(labels), 8)
+        for label in labels:
+            self.assertGreater(len(''.join(label).strip()), 1, label)
+        self.assertRegex(page, r"<dt>Awaiting Points</dt><dd>Dealt with, and waiting for contributor points to be added\.</dd>")
 
-    def test_a_petition_holding_markup_shows_it_as_text_in_labelled_values(self):
-        """TESTS 7: a visitor's petition whose name and description hold markup shows each field under its name, as text,
-        escaped once (affade2 printed the stored "[charname] = ..." lines)."""
+    def test_a_petition_holding_markup_shows_it_as_text(self):
+        """TESTS 7: a visitor's petition whose name and description hold markup shows each as text, escaped once, its line ends kept
+        (affade2 printed the stored "[charname] = ..." lines)."""
         body = (f'[charname] = <b>Aldric</b> & "co"\n[email] = aldric@example.org\n[description] = <script>alert(1)</script> & `4red\n'
                 f'second line {MARKER}\n[abuse] = \n[unverified] = Character is not logged in.\n')
         self.query("INSERT INTO petitions (author,date,status,body,pageinfo,ip,id) VALUES (0,?,0,?,'','198.18.18.1',?)",
@@ -651,14 +677,18 @@ class PlayersAdminHttpTests(unittest.TestCase):
         pid = int(self.query('SELECT MAX(petitionid) AS n FROM petitions WHERE body LIKE ?', ['%' + MARKER + '%'])[0]['n'])
         browser, page = self.staff_page(MEGA, 'viewpetition.php')
         row, _ = self.petition_row(page, pid)
-        self.assertEqual('<b>Aldric</b> & "co" (not signed in)', cell_text(row['From']))
+        self.assertEqual('<b>Aldric</b> & "co"', row['name'])
+        self.assertTrue(row['lines'][0].startswith('Not signed in. "<script>alert(1)</script> & red'), row['lines'])
         path, status, page = self.press(browser, page, f'viewpetition.php?op=view&id={pid}')
         self.assertEqual(200, status)
-        sent = re.search(r"<dl class='rz-fields rz-petition-sent'>(.*?)</dl>", page, re.S).group(1)
-        fields = [(text(dt).strip(), text(re.sub(r'<br>', '\n', dd)).strip()) for dt, dd in re.findall(r'<dt>(.*?)</dt><dd>(.*?)</dd>', sent, re.S)]
-        self.assertEqual([('IP address', '198.18.18.1'), ('Character name', '<b>Aldric</b> & "co"'), ('Email address', 'aldric@example.org'),
-                          ('Description', f'<script>alert(1)</script> & `4red second line {MARKER}'), ('Reported mail', 'None'),
-                          ('Sign-in', 'Character is not logged in.')], fields)
+        self.assertEqual('<b>Aldric</b> & "co" Asks', text(re.search(r'<h1 class="rz-title">(.*?)</h1>', page)[1]))
+        self.assertRegex(text(re.search(r"<div class='rz-from rz-swho'>(.*?)</div>", page, re.S)[1]), r'<b>Aldric</b> & "co"\s*aldric@example\.org, not signed in, \d+ days ago')
+        self.assertEqual(f'<script>alert(1)</script> & `4red\nsecond line {MARKER}', html.unescape(re.sub(r'<br>\n?', '\n', re.search(r"<div class='rz-tale rz-swords'><p>(.*?)</p></div>", page, re.S)[1])))
+        about = {text(dt).strip(): text(dd).strip() for dt, dd in re.findall(r'<dt>(.*?)</dt><dd>(.*?)</dd>', page, re.S)}
+        self.assertEqual((str(pid), '198.18.18.1'), (about['Number'], about['Came from']))
+        # Nothing was reported, and that they are not signed in is said once.
+        self.assertNotIn('The Letter They Reported', page)
+        self.assertNotIn('Character is not logged in.', page)
         for raw in ('<b>Aldric', '<script>alert(1)'):
             self.assertNotIn(raw, page)
         self.assertIn('&lt;b&gt;Aldric&lt;/b&gt; &amp; &quot;co&quot;', page)
@@ -679,29 +709,31 @@ class PlayersAdminHttpTests(unittest.TestCase):
         self.comment(words)
         browser, page = self.staff_page(MEGA, 'moderate.php')
         player = self.accounts[PLAYER]
-        bans = [h for h in re.findall(r"<a class='rz-comment-ban' href='([^']*)'>Ban</a>", page) if h.startswith(f'user.php?op=setupban&userid={player}&')]
+        bans = [h for h, who in re.findall(r"<a class='rz-comment-ban' href='([^']*)' aria-label='Ban: ([^']*)'>Ban</a>", page) if h.startswith(f'user.php?op=setupban&amp;userid={player}&amp;') and who == f'Farmboy {PLAYER}']
         self.assertTrue(bans)
-        path, status, form = self.press(browser, page, shell.normal(bans[0]))
+        path, status, form = self.press(browser, page, shell.normal(html.unescape(bans[0])))
         self.assertEqual(200, status)
         expected = f"""Farmboy {PLAYER} says, "Tom & Jerry <b>bold</b> > "q" 'single' red end {MARKER}\""""
-        self.assertEqual(expected, self.form(form, lambda a: a == 'user.php?op=saveban')[1]['reason'])
+        self.assertEqual(expected, self.form(form, lambda a: a == f'user.php?op=saveban&userid={player}')[1]['reason'])
         self.assertIn('value="' + html.escape(expected, quote=True).replace('&#x27;', '&#039;') + '"', form)
         self.assertNotIn('&amp;amp;', form)
         self.assertNotIn('&amp;lt;', form)
 
     def test_the_quick_ban_gives_jims_reason_and_asks_a_plain_question(self):
-        """TESTS 8: "Delete checked and ban (3 days)" shows Jim's reason in both reason fields; sent with no reason at all,
+        """TESTS 8: "Delete and Ban" ("Delete checked and ban (3 days)", with two reason boxes, until maintenance task 76) shows
+        Jim's reason in the one reason box, which says what it is for; sent with no reason at all,
         moderate.php's own fallback is the same reason. Maintenance task 20 (Jim's decision of 2026-12-04): it asks
         nothing, as a ban can be lifted and the comments restored (5386b90 asked a plain question in the browser)."""
         cid = self.comment(f'Rude words {MARKER}')
         browser, page = self.staff_page(MEGA, 'moderate.php')
         action, fields = self.form(page, lambda a: a.startswith('moderate.php?op=commentdelete'))
-        self.assertEqual((QUICK_BAN, QUICK_BAN), (fields['reason0'], fields['reason']))
-        buttons = re.findall(r"<input type='submit' class='button' name='delnban' value=\"([^\"]*)\">", page)
-        self.assertEqual(['Delete checked and ban (3 days)'] * 2, [html.unescape(b) for b in buttons])
+        self.assertEqual(QUICK_BAN, fields['reason'])
+        self.assertNotIn('reason0', fields)
+        self.assertEqual(['A ban lasts 3 days. The player reads this reason:'], re.findall(r"<label for='reason'>([^<]*)</label>", page))
+        self.assertEqual([('delnban', 'Delete and Ban')], re.findall(r"<button type='submit' class='button' name=\"([a-z]+)\" value=\"1\" data-rz-once>([^<]*)</button>", page))
         self.assertNotIn('data-rz-confirm', page)
-        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), drop=('reason', 'reason0'),
-                                         extra=[(f'comment[{cid}]', 'on'), ('delnban', 'Delete checked and ban (3 days)')])
+        path, status, page = self.submit(browser, page, lambda a: a.startswith('moderate.php?op=commentdelete'), drop=('reason',),
+                                         extra=[(f'comment[{cid}]', '1'), ('delnban', '1')])
         self.assertEqual(200, status)
         uniqueid = self.query('SELECT uniqueid FROM accounts WHERE acctid=?', [self.accounts[PLAYER]])[0]['uniqueid']
         self.assertEqual([QUICK_BAN], [r['banreason'] for r in self.query('SELECT banreason FROM bans WHERE uniqueid=?', [uniqueid])])
@@ -709,48 +741,49 @@ class PlayersAdminHttpTests(unittest.TestCase):
 
     def test_the_overview_pages_with_its_post_form_after_the_comments(self):
         """TESTS 8: the moderation overview shows the newest 25 comments (affade2: 100), oldest first within the page as
-        everywhere in the game, the "Post as staff" form after them; its Older link (1.1.2's Previous; maintenance task 36)
-        shows the older ones; the section list names the staff's section "Staff chat", with the Grotto link's key."""
+        everywhere in the game, "Say Something as Staff" after them; its Older link (1.1.2's Previous; maintenance task 36)
+        shows the older ones; the choice of places names the staff's section "Staff Chat" (maintenance task 76; a link until then)."""
         made = [self.comment(f'Paged {n:02d} {MARKER}', when=-60 + n) for n in range(30)]
         browser, page = self.staff_page(MEGA, 'moderate.php')
-        items = re.findall(r"<li class='rz-comment'>(.*?)</li>", content(page), re.S)
+        items = re.findall(r"<li class='rz-comment rz-mrow'>(.*?)</li>", content(page), re.S)
         self.assertEqual(25, len(items))
         # A section's comments read oldest first, as in the game.
         self.assertEqual([f'Paged {n:02d} {MARKER}' for n in range(5, 30)], [re.search(r'Paged [0-9]{2} ' + MARKER, i).group(0) for i in items])
-        self.assertLess(page.rindex("<li class='rz-comment'>"), page.index('class=\'rz-talkform\''))
-        self.assertLess(page.index('<h3 class=\'rz-moderate-post\'>Post as staff</h3>'), page.index('class=\'rz-talkform\''))
-        self.assertIn(('Staff chat', 'moderate.php?area=superuser', 'r'), [(item['label'], item['address'], item['key'].lower()) for item in shell.page_links(page)])
+        self.assertLess(page.rindex("<li class='rz-comment rz-mrow'>"), page.index('class=\'rz-talkform\''))
+        self.assertLess(page.index("<div class='rz-shead'><h2>Say Something as Staff</h2></div>"), page.index('class=\'rz-talkform\''))
+        self.assertIn('<option value="superuser">Staff Chat</option>', page)
+        self.assertEqual([], shell.page_links(page))
         self.assertNotIn('Grotto', text(content(page)))
         older = re.search(r'<a class=\'button\' href="([^"]*)">Older</a>', page)
         path, status, page = self.press(browser, page, shell.normal(older.group(1)))
         self.assertEqual(200, status)
-        self.assertEqual(['00', '01', '02', '03', '04'], re.findall(r'Paged ([0-9]{2}) ' + MARKER, content(page)))
-        self.assertLessEqual(len(re.findall(r"<li class='rz-comment'>", content(page))), 25)
+        self.assertEqual(['00', '01', '02', '03', '04'], re.findall(r'Paged ([0-9]{2}) ' + MARKER, text(content(page))))
+        self.assertLessEqual(len(re.findall(r"<li class='rz-comment rz-mrow'>", content(page))), 25)
         self.assertEqual(30, len(made))
 
     # TESTS 9: Bios --------------------------------------------------------------------------------------------------
 
     def test_bios_say_when_a_list_is_empty(self):
-        """TESTS 9: Bios has a plain heading over each list, and a line in words when a list is empty (affade2 printed
-        "Player Bios:" and "Blocked Bios:" over nothing); a bio and a blocked one show with named buttons, no brackets."""
+        """TESTS 9: Bios says in words when a list is empty (affade2 printed
+        "Player Bios:" and "Blocked Bios:" over nothing); a bio and a blocked one show with named buttons, no brackets. As
+        maintenance task 76 has the page: a line on what it is, the rows, then "Blocked"."""
         held = self.query("SELECT acctid,bio,biotime FROM accounts WHERE bio>''")
         try:
             self.query("UPDATE accounts SET bio='' WHERE bio>''")
             browser, page = self.staff_page(MEGA, 'bios.php')
             words = text(content(page))
-            self.assertIn('Player bios, latest first No player has a bio showing. Blocked bios No bio is blocked.', words)
+            self.assertIn('What players write about themselves, newest first. Block takes it off their page and stops a new one. Nobody has written one. Blocked Nobody.', words)
             self.assertNotIn('Player Bios:', words)
             one, two = self.synthetic_accounts(2)
             self.query("UPDATE accounts SET bio=?, biotime=NOW() WHERE acctid=?", [f'My bio {MARKER}', one])
             self.query("UPDATE accounts SET bio=?, biotime='9999-12-31 23:59:59' WHERE acctid=?", [f'Blocked {MARKER}', two])
             path, status, page = self.press(browser, page, 'bios.php')
             words = text(content(page))
-            self.assertNotIn('No player has a bio showing.', words)
-            self.assertNotIn('No bio is blocked.', words)
+            self.assertNotIn('Nobody', words)
             self.assertNotIn('[', words)
             for op, acctid, label in (('block', one, 'Block'), ('unblock', two, 'Unblock')):
-                self.assertRegex(page, r"<li>\s*(?:<img[^>]*>\s*)?<form method='POST' action='bios\.php\?op=" + op + r"&amp;userid=" + str(acctid)
-                                 + r"'[^>]*>(?:(?!</form>).)*<button type='submit' class='button'>" + label + r'</button></form>')
+                self.assertRegex(page, r'<li class=\'rz-srow\'>(?:(?!</li>).)*<form method="POST" action="bios\.php\?op=' + op + r'&amp;userid=' + str(acctid)
+                                 + r'">(?:(?!</form>).)*<button type="submit" class="button" aria-label="' + label + r': [^"]+">' + label + r'</button></form></div></li>')
         finally:
             for row in held:
                 self.query('UPDATE accounts SET bio=?, biotime=? WHERE acctid=?', [row['bio'], row['biotime'], row['acctid']])
@@ -782,6 +815,10 @@ class PlayersAdminHttpTests(unittest.TestCase):
             for step in route:
                 if isinstance(step, tuple):
                     path, status, page = self.submit(browser, page, lambda a: a.startswith('user.php?op=search'), {'q': step[1]})
+                elif step == 'moderate.php?area=village':
+                    # Chosen under "Where" since maintenance task 76.
+                    path, status, page = self.submit(browser, page, lambda a: a == 'moderate.php', {'area': 'village'})
+                    self.assertEqual(step, path)
                 else:
                     path, status, page = self.press(browser, page, step)
                 self.assertEqual(200, status, step)

@@ -3,45 +3,32 @@ declare(strict_types=1);
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 
 /*
- * Staff home, the dashboard (Maintenance task 14, docs/history/maintenance/MAINT14-20261203.md; direction B's third step, mockup B's
- * index.html; docs/UI-DESIGN-SPEC.md, "Staff screens"). superuser.php shows it in place of 1.1.2's Grotto flavour text,
- * which moved with the staff chat to its own page, Staff chat (superuser.php?op=chat).
+ * Staff Home (superuser.php; maintenance task 14, docs/history/maintenance/MAINT14-20261203.md; as drawn since task 74,
+ * docs/UI-DESIGN-SPEC.md, "Staff Home"). Each part only for staff whose flags open the page it comes from (the flag that
+ * page's own check_su_access() asks for):
  *
- * What it shows, each part only to staff whose flags open the page it comes from (the flag that page's own
- * check_su_access() asks for):
- *
- * - the update notice, as before (lib/update_check.php: Edit Game Configurations or a megauser);
- * - four health tiles, read only from what the game stores (Edit Game Configurations, the flag of Settings, Web
- *   maintenance and Account mail): daily maintenance, account mail, the update check and sign-ups, each with its state
- *   in words, why in a line, and a link to where it is fixed;
- * - "Waiting for staff": petitions waiting and in progress (Handle Petitions), bans ending in the next 7 days (Edit
- *   Users), comments today and in how many sections (Moderate Comments), each count a link to its page; the number of
- *   accounts is on the sign-ups tile, linked to Accounts, for staff who also have Edit Users;
- * - "Recent changes": the last ten game log lines, escaped, with a link to the Game log (Edit Game Configurations).
+ * - the update notice (lib/update_check.php: Edit Game Configurations or a megauser);
+ * - "Waiting for You", a row each: petitions (Handle Petitions), the pages a module offers for moderation (Moderate
+ *   Comments), bans ending this week (Edit Users), what was said today (Moderate Comments) and the staff chat (everyone here);
+ * - "The Server Needs These" (Edit Game Configurations): what the checklist in Settings finds wrong
+ *   (resurrection_game_settings_checklist(), the one place that decides it), then a line on what works and one on what is off
+ *   by choice, with the number of accounts for staff who also have Edit Users;
+ * - "Changed Lately" (Edit Game Configurations): the game log's last ten entries, as the log shows them;
+ * - the translator's part, and what a module's superuser hook prints (superuser.php).
  *
  * Every query is a read, small and indexed (the settings the page has loaded, petitions by status, bans by banexpire,
- * commentary by postdate, the game log by its key). Nothing is written: the settings are read as stored (never through
- * getsetting(), which stores a default it does not find), with the default the game's own code reads where no row is
+ * commentary by postdate and by section, the game log by its key). Nothing is written: the settings are read as stored (never
+ * through getsetting(), which stores a default it does not find), with the default the game's own code reads where no row is
  * stored. The page makes no outgoing connection (it only reads what daily maintenance stored) and shows no secret.
  */
 
 require_once __DIR__ . '/configuration_descriptors.php';
+require_once __DIR__ . '/game_settings.php';
+require_once __DIR__ . '/gamelog_view.php';
+require_once __DIR__ . '/staff_parts.php';
 
-/**
- * A daily maintenance run counts as late once its last attempt is older than a game day plus this margin. The game day
- * (24 hours / daysperday, 6 hours by default) is how often maintenance has new work: it runs the day's work once a game
- * day, and records every attempt. The host guide asks for cron.php every 15 minutes, but some hosting panels allow a
- * schedule no more often than hourly, and web maintenance runs as often as the host's outside scheduler asks; an hour
- * covers an hourly schedule and a run that starts late, so the tile warns only when a game day's maintenance can have
- * been missed.
- */
-const RESURRECTION_STAFF_HOME_MAINTENANCE_MARGIN = 3600;
-
-/** How many game log lines Recent changes shows. */
+/** How many game log entries Changed Lately shows. */
 const RESURRECTION_STAFF_HOME_LOG_LINES = 10;
-
-/** The days ahead "Bans ending soon" counts. */
-const RESURRECTION_STAFF_HOME_BAN_DAYS = 7;
 
 /** Whether the signed-in account has a staff flag (a flag of the page the part comes from). */
 function resurrection_staff_home_can(int $flag): bool {
@@ -77,261 +64,130 @@ function resurrection_staff_home_count(int $count, string $one, string $many): s
     return number_format($count) . ' ' . ($count === 1 ? $one : $many);
 }
 
-/** The real length of a game day in seconds: 24 hours / daysperday (1 to 6; anything else reads as the default, 4). */
-function resurrection_staff_home_game_day(): int {
-    $days = filter_var(resurrection_staff_home_setting('daysperday'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 6]]);
-    return intdiv(86400, $days === false ? 4 : $days);
-}
-
 /**
- * The daily maintenance tile: when it last ran and how, from maintenance_last_run (as daily maintenance records it), checked as
- * resurrection_maintenance_last_run() checks it; it needs attention when it has never run, its last attempt failed, or
- * that attempt is older than a game day plus RESURRECTION_STAFF_HOME_MAINTENANCE_MARGIN.
- *
- * @return array{title: string, state: string, ok: string, lines: list<string>, links: list<array{0: string, 1: string}>}
- */
-function resurrection_staff_home_maintenance_tile(int $now): array {
-    $words = ['complete' => 'complete', 'already-complete' => 'already done for that game day',
-        'locked' => 'skipped, because another run or an upgrade held the lock', 'failed' => 'failed (see the PHP error log)'];
-    $paths = ['cli' => 'by the scheduler (cron.php)', 'web' => 'by web maintenance (webcron.php)'];
-    $run = json_decode(resurrection_staff_home_setting('maintenance_last_run'), true);
-    $run = is_array($run) && is_string($run['time'] ?? null) && isset($paths[$run['path'] ?? null]) && is_string($run['result'] ?? null)
-        && isset($words[$run['result']]) ? $run : null;
-    $when = $run === null ? false : strtotime($run['time'] . ' UTC');
-    $day = resurrection_staff_home_game_day();
-    $limit = $day + RESURRECTION_STAFF_HOME_MAINTENANCE_MARGIN;
-    $web = resurrection_staff_home_setting('webcron_enabled') === '1' && strlen(resurrection_staff_home_setting('webcron_secret_hash')) === 64;
-    $lines = [];
-    if ($run === null || $when === false) {
-        $state = 'Never run'; $ok = 'attention';
-        $lines[] = 'Daily maintenance has not run yet: run cron.php on a schedule, or turn on web maintenance.';
-    } else {
-        $age = $now - $when;
-        $last = 'Last ran ' . $run['time'] . ' UTC (' . resurrection_staff_home_duration($age) . ' ago) ' . $paths[$run['path']] . ': ' . $words[$run['result']] . '.';
-        if ($run['result'] === 'failed') {
-            $state = 'Failed'; $ok = 'attention';
-        } elseif ($age > $limit) {
-            $state = 'Late'; $ok = 'attention';
-            $last .= ' That is more than a game day (' . resurrection_staff_home_duration($day) . ') and an hour ago: check its schedule.';
-        } else {
-            $state = 'On schedule'; $ok = 'ok';
-        }
-        $lines[] = $last;
-    }
-    $lines[] = 'Web maintenance is ' . ($web ? 'on.' : 'off.');
-    return ['title' => 'Daily maintenance', 'state' => $state, 'ok' => $ok, 'lines' => $lines,
-        'links' => [['Open Web maintenance', 'configuration.php?op=webcron']]];
-}
-
-/**
- * The account mail tile: off, on, or not ready, with the reasons the Account mail page gives
- * (resurrection_account_mail_admin_reason()).
- *
- * @return array{title: string, state: string, ok: string, lines: list<string>, links: list<array{0: string, 1: string}>}
- */
-function resurrection_staff_home_account_mail_tile(): array {
-    require_once __DIR__ . '/account_mail.php';
-    require_once __DIR__ . '/account_mail_admin.php';
-    $switch = resurrection_account_mail_switch();
-    $blockers = resurrection_account_mail_blockers();
-    $reasons = array_map('resurrection_account_mail_admin_reason', $blockers);
-    if ($switch && $blockers === []) {
-        [$state, $ok, $lines] = ['On', 'ok', ['Password recovery and address checks by mail are offered.']];
-    } elseif ($switch) {
-        [$state, $ok, $lines] = ['On, but not ready', 'attention', array_merge(['It is switched on, but no account mail is sent until every condition holds:'], $reasons)];
-    } elseif ($blockers === []) {
-        [$state, $ok, $lines] = ['Off', 'off', ['Every condition holds: it can be turned on.']];
-    } else {
-        [$state, $ok, $lines] = ['Off, not ready', 'off', $reasons];
-    }
-    return ['title' => 'Account mail', 'state' => $state, 'ok' => $ok, 'lines' => $lines,
-        'links' => [['Open Account mail', 'configuration.php?op=accountmail']]];
-}
-
-/**
- * The update check tile: on or off, and its last result (lib/update_check.php), as Settings' Updates section says it.
- *
- * @return array{title: string, state: string, ok: string, lines: list<string>, links: list<array{0: string, 1: string}>}
- */
-function resurrection_staff_home_update_tile(): array {
-    require_once __DIR__ . '/update_check.php';
-    $stages = ['config' => 'configuration', 'connect' => 'connect', 'tls' => 'TLS', 'response' => 'response', 'version' => 'version'];
-    $last = resurrection_update_check_last();
-    if (!resurrection_update_check_enabled()) {
-        [$state, $ok, $lines] = ['Off', 'attention', ['This server does not ask for new releases, so a fix can go unnoticed.']];
-    } elseif ($last === null) {
-        [$state, $ok, $lines] = ['On, not yet run', 'ok', ['No check has run yet: the first comes with daily maintenance.']];
-    } elseif ($last['result'] !== 'ok') {
-        [$state, $ok, $lines] = ['Last check failed', 'attention', ['The check at ' . $last['time'] . ' UTC failed at the ' . $stages[(string)$last['stage']] . ' stage: ' . $last['reason'] . '.']];
-    } elseif (\Resurrection\Version::compare((string)$last['latest'], \Resurrection\Version::CURRENT) > 0) {
-        [$state, $ok, $lines] = [$last['latest'] . ' available', 'attention', ['The check at ' . $last['time'] . ' UTC found Resurrection ' . $last['latest'] . '. This server runs ' . \Resurrection\Version::CURRENT . '.']];
-    } else {
-        [$state, $ok, $lines] = ['Up to date', 'ok', ['The check at ' . $last['time'] . ' UTC found ' . $last['latest'] . ' the latest release. This server runs ' . \Resurrection\Version::CURRENT . '.']];
-    }
-    return ['title' => 'Update check', 'state' => $state, 'ok' => $ok, 'lines' => $lines,
-        'links' => [['Open Updates in Settings', 'configuration.php#rz-update-title']]];
-}
-
-/**
- * The sign-ups tile: open or closed (allowcreation), and the hourly limit for one address (signup_hourly). With Edit
- * Users, the number of accounts, linked to Accounts.
- *
- * @return array{title: string, state: string, ok: string, lines: list<string>, links: list<array{0: string, 1: string}>}
- */
-function resurrection_staff_home_signups_tile(): array {
-    $open = resurrection_staff_home_setting('allowcreation') !== '0' && resurrection_staff_home_setting('allowcreation') !== '';
-    $hourly = (int)resurrection_bounded_setting('signup_hourly', resurrection_staff_home_setting('signup_hourly'));
-    $lines = [$open ? 'New players can make an account.' : 'Nobody can make a new account.',
-        'At most ' . resurrection_staff_home_count($hourly, 'account', 'accounts') . ' an hour from one address.'];
-    $links = [['Open Sign-ups and accounts in Settings', 'configuration.php#rz-group-accounts']];
-    if (resurrection_staff_home_can(SU_EDIT_USERS)) {
-        $rows = db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('accounts'));
-        $links[] = [resurrection_staff_home_count((int)($rows[0]['n'] ?? 0), 'account', 'accounts') . ' in all', 'user.php'];
-    }
-    return ['title' => 'Sign-ups', 'state' => $open ? 'Open' : 'Closed', 'ok' => $open ? 'ok' : 'off', 'lines' => $lines, 'links' => $links];
-}
-
-/**
- * Waiting for staff: each count the account's flags allow, with its page.
- *
- * @return list<array{name: string, count: int, detail: string, href: string}>
+ * Waiting for You: a row for each thing the account's flags let it see to, in resurrection_staff_row()'s words. A number that
+ * is 0 has no button, but for a page a module offers, which can always be opened.
+ * @return list<array{name: string, line: string, number?: int, act?: array{0: string, 1: string}}>
  */
 function resurrection_staff_home_queue(int $now): array {
-    $queue = [];
+    $rows = [];
+    $row = static function (string $name, string $line, int $number, string $button, string $href, bool $always = false) use (&$rows): void {
+        $rows[] = ['name' => $name, 'line' => $line, 'number' => $number] + ($number > 0 || $always ? ['act' => [$button, $href]] : []);
+    };
     if (resurrection_staff_home_can(SU_EDIT_PETITIONS)) {
         $counts = [0 => 0, 1 => 0];
-        foreach (db_query('SELECT status, COUNT(*) AS n, MIN(date) AS oldest FROM ' . db_prefix('petitions') . ' WHERE status IN (0,1) GROUP BY status') as $row) {
-            $counts[(int)$row['status']] = (int)$row['n'];
-            if ((int)$row['status'] === 0) $oldest = strtotime((string)$row['oldest']);
+        foreach (db_query('SELECT status, COUNT(*) AS n, MIN(date) AS oldest FROM ' . db_prefix('petitions') . ' WHERE status IN (0,1) GROUP BY status') as $found) {
+            $counts[(int)$found['status']] = (int)$found['n'];
+            if ((int)$found['status'] === 0) $oldest = strtotime((string)$found['oldest']);
         }
-        $queue[] = ['name' => 'Petitions waiting', 'count' => $counts[0], 'href' => 'viewpetition.php',
-            'detail' => $counts[0] > 0 && !empty($oldest) ? 'Unhandled; the oldest came in ' . resurrection_staff_home_duration($now - $oldest) . ' ago.' : 'Unhandled: none.'];
-        $queue[] = ['name' => 'Petitions in progress', 'count' => $counts[1], 'href' => 'viewpetition.php', 'detail' => 'Marked In progress.'];
-    }
-    if (resurrection_staff_home_can(SU_EDIT_USERS)) {
-        // Maintenance task 15: the Bans list's rule (lib/ban_admin.php): a ban is in force through its end date, as sign-in
-        // treats it, so this count is the list's 1 week view. Until then it counted from now and missed a ban that ended
-        // earlier today, which the list and sign-in still held (maintenance task 14, item 5).
-        require_once __DIR__ . '/ban_admin.php';
-        $rows = db_query('SELECT COUNT(*) AS n, MIN(banexpire) AS soonest FROM ' . db_prefix('bans') . ' WHERE ' . RESURRECTION_BAN_IN_FORCE . ' AND banexpire IS NOT NULL AND banexpire<=?', true,
-            [resurrection_ban_in_force_from($now), date('Y-m-d H:i:s', (int)strtotime('+1 week', $now))]);
-        $count = (int)($rows[0]['n'] ?? 0);
-        $soonest = $count > 0 ? resurrection_ban_holds_until((string)$rows[0]['soonest']) : false;
-        $queue[] = ['name' => 'Bans ending in the next ' . RESURRECTION_STAFF_HOME_BAN_DAYS . ' days', 'count' => $count,
-            'href' => 'user.php?op=removeban&duration=1+week',
-            'detail' => $soonest !== false ? 'The first ends in ' . resurrection_staff_home_duration($soonest - $now) . '.' : 'None ends this week.'];
+        $line = $counts[0] === 0 ? translate_inline('None waiting.') : (empty($oldest) ? '' : sprintf(translate_inline('The oldest came %s ago.'), resurrection_staff_home_duration($now - $oldest)));
+        if ($counts[1] > 0) $line = ltrim($line . ' ' . sprintf(translate_inline('%s being worked on.'), number_format($counts[1])));
+        $row(translate_inline('Petitions'), $line, $counts[0], translate_inline('Open'), 'viewpetition.php');
     }
     if (resurrection_staff_home_can(SU_EDIT_COMMENTS)) {
-        $rows = db_query('SELECT COUNT(*) AS n, COUNT(DISTINCT section) AS sections FROM ' . db_prefix('commentary') . ' WHERE postdate>=?', true,
-            [date('Y-m-d 00:00:00', $now)]);
-        $sections = (int)($rows[0]['sections'] ?? 0);
-        $queue[] = ['name' => 'Comments today', 'count' => (int)($rows[0]['n'] ?? 0), 'href' => 'moderate.php',
-            'detail' => 'In ' . resurrection_staff_home_count($sections, 'section', 'sections') . ', since midnight server time.'];
         // Maintenance task 41: what players reported, on each page a module offers for moderation (the moderatepages hook).
         require_once __DIR__ . '/staff_shell.php';
         foreach (resurrection_moderate_pages() as $page) {
-            $queue[] = ['name' => 'Reported on ' . $page['name'], 'count' => $page['open'], 'href' => $page['link'],
-                'detail' => $page['open'] > 0 ? 'Reported by players; staff remove or keep each.' : 'Reported by players: none.'];
+            $row($page['name'], $page['open'] > 0 ? translate_inline('Reported by players.') : translate_inline('Nothing reported.'), $page['open'], translate_inline('Open'), $page['link'], true);
         }
     }
-    return $queue;
-}
-
-/**
- * Recent changes: the last game log lines, newest first: [time as stored, category, message, who] with the colour codes
- * taken out, for escaping where they are shown.
- *
- * @return list<array{0: string, 1: string, 2: string, 3: string}>
- */
-function resurrection_staff_home_log(): array {
-    $rows = db_query('SELECT g.date, g.category, g.message, a.name FROM ' . db_prefix('gamelog') . ' g LEFT JOIN ' . db_prefix('accounts')
-        . ' a ON g.who=a.acctid ORDER BY g.logid DESC LIMIT ' . RESURRECTION_STAFF_HOME_LOG_LINES);
-    $lines = [];
-    foreach ($rows as $row) {
-        $lines[] = [(string)$row['date'], full_sanitize((string)$row['category']), full_sanitize((string)$row['message']),
-            $row['name'] === null ? '' : full_sanitize((string)$row['name'])];
+    if (resurrection_staff_home_can(SU_EDIT_USERS)) {
+        // Maintenance task 15: the Bans list's rule (lib/ban_admin.php): a ban is in force through its end date, as sign-in
+        // treats it, so this count is the list's 1 week view.
+        require_once __DIR__ . '/ban_admin.php';
+        $found = db_query('SELECT COUNT(*) AS n, MIN(banexpire) AS soonest FROM ' . db_prefix('bans') . ' WHERE ' . RESURRECTION_BAN_IN_FORCE . ' AND banexpire IS NOT NULL AND banexpire<=?', true,
+            [resurrection_ban_in_force_from($now), date('Y-m-d H:i:s', (int)strtotime('+1 week', $now))]);
+        $count = (int)($found[0]['n'] ?? 0);
+        $soonest = $count > 0 ? resurrection_ban_holds_until((string)$found[0]['soonest']) : false;
+        $row(translate_inline('Bans Ending This Week'), $soonest !== false ? sprintf(translate_inline('The first ends in %s.'), resurrection_staff_home_duration($soonest - $now)) : translate_inline('None.'),
+            $count, translate_inline('Open'), 'user.php?op=removeban&duration=1+week');
     }
-    return $lines;
+    if (resurrection_staff_home_can(SU_EDIT_COMMENTS)) {
+        $found = db_query('SELECT COUNT(*) AS n, COUNT(DISTINCT section) AS sections FROM ' . db_prefix('commentary') . ' WHERE postdate>=?', true,
+            [date('Y-m-d 00:00:00', $now)]);
+        $count = (int)($found[0]['n'] ?? 0);
+        $places = (int)($found[0]['sections'] ?? 0);
+        $row(translate_inline('Said Today'), match (true) {
+            $count === 0 => translate_inline('Nothing yet.'),
+            $places === 1 => translate_inline('In 1 place.'),
+            default => sprintf(translate_inline('In %s places.'), number_format($places)),
+        }, $count, translate_inline('Read'), 'moderate.php');
+    }
+    // The staff chat, for everyone who can open this page. Its last line is the last one the page shows: a locked account's are
+    // not (viewcommentary()).
+    $said = db_query('SELECT c.postdate FROM ' . db_prefix('commentary') . ' c LEFT JOIN ' . db_prefix('accounts')
+        . " a ON a.acctid=c.author WHERE c.section='superuser' AND (a.locked=0 OR a.locked IS NULL) ORDER BY c.commentid DESC LIMIT 1");
+    $when = isset($said[0]['postdate']) ? strtotime((string)$said[0]['postdate']) : false;
+    $rows[] = ['name' => translate_inline('Staff Chat'), 'act' => [translate_inline('Open'), 'superuser.php?op=chat'],
+        'line' => $when === false ? translate_inline('Nobody has said anything yet.') : sprintf(translate_inline('The last line was said %s ago.'), resurrection_staff_home_duration($now - $when))];
+    return $rows;
+}
+
+/** The Server Needs These: a row for each thing the checklist finds wrong, or a line that says there is none; then what works, and what is off. */
+function resurrection_staff_home_server(int $now): string {
+    $rows = [];
+    $works = [];
+    $words = static fn (array $text): string => sprintf(translate_inline(array_shift($text)), ...$text);
+    foreach (resurrection_game_settings_checklist($now) as $line) {
+        if ($line['ok']) {
+            if ($line['works'] !== []) $works[] = $words($line['works']);
+            continue;
+        }
+        // The updates are a line on Settings itself, whose address there is only its anchor.
+        $href = str_starts_with($line['href'], '#') ? 'configuration.php' . $line['href'] : $line['href'];
+        $rows[] = resurrection_staff_row(['name' => $words([$line['need'][0]]), 'line' => $words($line['need'][1]), 'act' => [translate_inline('Fix'), $href]]);
+    }
+    $off = [];
+    if (!resurrection_account_mail_switch()) $off[] = resurrection_admin_link(translate_inline('Account Mail'), 'configuration.php?op=accountmail');
+    if (resurrection_staff_home_setting('webcron_enabled') === '1' && strlen(resurrection_staff_home_setting('webcron_secret_hash')) === 64) $works[] = translate_inline('web maintenance is on');
+    else $off[] = resurrection_admin_link(translate_inline('Web Maintenance'), 'configuration.php?op=webcron');
+    $signups = resurrection_staff_home_setting('allowcreation');
+    if ($signups !== '0' && $signups !== '') array_unshift($works, translate_inline('sign-ups are open'));
+    else $off[] = resurrection_admin_link(translate_inline('sign-ups'), resurrection_game_settings_address('accounts', 'allowcreation'));
+    $line = $off === [] ? '' : sprintf(resurrection_admin_text(translate_inline('Off by choice: %s.')), implode(', ', $off));
+    if (resurrection_staff_home_can(SU_EDIT_USERS)) {
+        $accounts = (int)(db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('accounts'))[0]['n'] ?? 0);
+        $line = ltrim($line . ' ' . resurrection_admin_link(sprintf($accounts === 1 ? translate_inline('%s account') : translate_inline('%s accounts'), number_format($accounts)), 'user.php') . '.');
+    }
+    return resurrection_staff_heading(translate_inline('The Server Needs These')) . ($rows === [] ? resurrection_staff_note(translate_inline('Nothing right now.')) : resurrection_staff_rows($rows))
+        . ($works === [] ? '' : resurrection_staff_note(sprintf(translate_inline('Working: %s.'), implode(', ', $works))))
+        . ($line === '' ? '' : "<p class='rz-snote rz-snote-links'>" . $line . '</p>');
+}
+
+/** Changed Lately: the game log's last entries, as the log shows them, with the way to it. */
+function resurrection_staff_home_log(int $now): string {
+    $entries = db_query('SELECT g.date, g.category, g.message, g.who, a.name FROM ' . db_prefix('gamelog') . ' g LEFT JOIN ' . db_prefix('accounts')
+        . ' a ON g.who=a.acctid ORDER BY g.logid DESC LIMIT ' . RESURRECTION_STAFF_HOME_LOG_LINES);
+    return resurrection_staff_heading(translate_inline('Changed Lately'), [translate_inline('Game Log'), 'gamelog.php'])
+        . ($entries === [] ? resurrection_staff_note(translate_inline('The game log is empty.')) : resurrection_staff_log(resurrection_game_log_entries($entries), $now, 3));
 }
 
 /**
- * Maintenance task 17: what the translator flag opens, named (task 14's item 8: a translator saw only "Nothing here for
- * your staff flags"): Untranslated texts, with how many wait in the translator's language, and the translation tool,
- * which a T link beside each text opens while T links are on; then the switch that turns them on or off.
- * @param callable(string, string): string $link
+ * The translator's part (maintenance task 17): Texts to Translate, with how many wait in the translator's language, and the switch for the T beside every text,
+ * a row each as on that page (task 82b).
  */
-function resurrection_staff_home_translator(callable $link): void {
-    global $session;
-    require_once __DIR__ . '/translator_switch.php';
-    $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $language = (string)($session['user']['prefs']['language'] ?? '');
-    $waiting = (int)(db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('untranslated') . ' WHERE language=?', true, [$language])[0]['n'] ?? 0);
-    rawoutput('<section class="rz-staffhome-translator" aria-labelledby="rz-translator-title"><h2 id="rz-translator-title" class="rz-staffhome-head">Translation</h2>'
-        . '<p>Your translator flag opens two things:</p><ul class="rz-staffhome-opens">'
-        . '<li>' . $link('Untranslated texts', 'untranslated.php') . ': the texts the game has shown that have no translation in your language ('
-        . $h(resurrection_staff_home_count($waiting, 'text waits', 'texts wait')) . '), to translate one at a time or by namespace.</li>'
-        . '<li>The translation tool: a T link beside each text on every page opens it, to translate that text where it appears. The T links show only while they are on.</li></ul>'
-        . resurrection_translator_switch_form('superuser.php') . '</section>');
+function resurrection_staff_home_translator(): void {
+    require_once __DIR__ . '/translation_pages.php';
+    rawoutput(resurrection_staff_heading(translate_inline('Translation')) . resurrection_staff_rows([
+        resurrection_staff_row(['name' => (string)translate_inline('Texts to Translate'), 'line' => resurrection_texts_said(resurrection_texts_waiting()), 'act' => [(string)translate_inline('Open'), RESURRECTION_TEXTS_ADDRESS]]),
+        resurrection_translator_switch_row('superuser.php'),
+    ]));
 }
 
-/** Staff home's body, for the signed-in staff member: what their flags allow, or a line saying there is nothing. */
+/** Staff Home's body, for the signed-in staff member: what their flags allow. */
 function resurrection_staff_home_render(?int $now = null): void {
     $now ??= time();
-    $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $link = static function (string $label, string $href) use ($h): string {
-        addnav('', explode('#', $href, 2)[0]);
-        return '<a href="' . $h($href) . '">' . $h($label) . '</a>';
-    };
     $config = resurrection_staff_home_can(SU_EDIT_CONFIG);
-    $tiles = $config ? [resurrection_staff_home_maintenance_tile($now), resurrection_staff_home_account_mail_tile(),
-        resurrection_staff_home_update_tile(), resurrection_staff_home_signups_tile()] : [];
-    $queue = resurrection_staff_home_queue($now);
-    $log = $config ? resurrection_staff_home_log() : [];
-
-    // The update notice first, as before (Maintenance task 7): at the top of the page, for staff it is meant for.
+    // The update notice first (Maintenance task 7), for staff it is meant for.
     require_once __DIR__ . '/update_check.php';
     resurrection_update_notice_output();
-    rawoutput('<div class="rz-staffhome"><p class="rz-staffhome-lead">What needs attention on this server.</p>');
-    if ($tiles !== []) {
-        rawoutput('<section class="rz-staffhome-health" aria-labelledby="rz-health-title"><h2 id="rz-health-title" class="rz-staffhome-head">Server health</h2><ul class="rz-tiles">');
-        foreach ($tiles as $tile) {
-            // The state is words; a tile that needs attention also says so, in words, not by its colour alone.
-            rawoutput('<li class="rz-tile rz-tile-' . $tile['ok'] . '"><h3 class="rz-tile-title">' . $h($tile['title']) . '</h3>'
-                . ($tile['ok'] === 'attention' ? '<p class="rz-tile-flag">Needs attention</p>' : '')
-                . '<p class="rz-tile-state">' . $h($tile['state']) . '</p>'
-                . implode('', array_map(static fn (string $line): string => '<p class="rz-tile-line">' . $h($line) . '</p>', $tile['lines']))
-                . '<p class="rz-tile-links">' . implode(' ', array_map(static fn (array $l): string => $link($l[0], $l[1]), $tile['links'])) . '</p></li>');
-        }
-        rawoutput('</ul></section>');
-    }
-    if ($queue !== [] || $config) rawoutput('<div class="rz-staffhome-two">');
-    if ($queue !== []) {
-        rawoutput('<section class="rz-staffhome-queue" aria-labelledby="rz-queue-title"><h2 id="rz-queue-title" class="rz-staffhome-head">Waiting for staff</h2><ul class="rz-queue">');
-        foreach ($queue as $item) {
-            addnav('', $item['href']);
-            rawoutput('<li><a class="rz-queue-item" href="' . $h($item['href']) . '"><span class="rz-queue-text"><span class="rz-queue-name">' . $h($item['name']) . '</span>'
-                . '<span class="rz-queue-detail">' . $h($item['detail']) . '</span></span><span class="rz-queue-count">' . $h(number_format($item['count'])) . '</span></a></li>');
-        }
-        rawoutput('</ul></section>');
-    }
-    if ($config) {
-        rawoutput('<section class="rz-staffhome-log" aria-labelledby="rz-log-title"><h2 id="rz-log-title" class="rz-staffhome-head">Recent changes</h2>');
-        if ($log === []) rawoutput('<p class="rz-staffhome-none">The game log is empty.</p>');
-        else {
-            rawoutput('<ol class="rz-recent">');
-            foreach ($log as [$date, $category, $message, $who]) {
-                rawoutput('<li><span class="rz-recent-when">' . $h($date) . '</span> <span class="rz-recent-cat">' . $h($category) . '</span> '
-                    . '<span class="rz-recent-text">' . $h($message) . '</span>' . ($who !== '' ? ' <span class="rz-recent-who">(' . $h($who) . ')</span>' : '') . '</li>');
-            }
-            rawoutput('</ol>');
-        }
-        rawoutput('<p class="rz-staffhome-more">' . $link('Open the Game log', 'gamelog.php') . '</p></section>');
-    }
-    if ($queue !== [] || $config) rawoutput('</div>');
+    $rows = resurrection_staff_home_queue($now);
+    rawoutput(resurrection_staff_heading(translate_inline('Waiting for You')) . resurrection_staff_rows(array_map('resurrection_staff_row', $rows)));
+    if ($config) rawoutput(resurrection_staff_home_server($now) . resurrection_staff_home_log($now));
     $translator = resurrection_staff_home_can(SU_IS_TRANSLATOR);
-    if ($translator) resurrection_staff_home_translator($link);
-    if ($tiles === [] && $queue === [] && !$translator) {
-        rawoutput('<p class="rz-staffhome-none">Nothing here for your staff flags: the pages this summary watches (petitions, accounts and bans, comments, and the game\'s settings) are not among the pages you can open. The navigation lists the ones you can.</p>');
+    if ($translator) resurrection_staff_home_translator();
+    // The staff chat is everyone's: a flag that opens nothing else here is told so.
+    if (!$config && !$translator && count($rows) === 1) {
+        rawoutput(resurrection_staff_note(translate_inline('Nothing here for your staff flags: the pages this summary watches (petitions, accounts and bans, comments, and the game\'s settings) are not among the pages you can open. The navigation lists the ones you can.')));
     }
-    rawoutput('</div>');
 }

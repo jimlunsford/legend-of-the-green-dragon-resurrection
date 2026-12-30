@@ -2,7 +2,6 @@
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 require_once __DIR__ . '/player_mutation.php';
 require_once __DIR__ . '/petition_status.php';
-require_once __DIR__ . '/admin_table.php';
 
 const RESURRECTION_PETITION_MAX_ID = 4294967295;
 const RESURRECTION_PETITION_ZERO_DATE = '0000-00-00 00:00:00';
@@ -10,35 +9,6 @@ const RESURRECTION_PETITION_ZERO_DATE = '0000-00-00 00:00:00';
 /** The one-use status intent is bound to the petition and the status it had when the form was shown. */
 function resurrection_petition_status_fields(int $id, int $status): string {
     return resurrection_action_fields('petition-status-' . $id, $id . ':' . $status);
-}
-
-/**
- * A row's status controls (maintenance task 15), for the list and for a petition's page: a choice of the statuses,
- * named in words and showing the current one, with Set status, and Close (which asked first in the browser until
- * maintenance task 20; it asks nothing now, since a closed petition can be set back to any status). Both are POST forms to the
- * same address with the same intent, bound to the petition's current status, and send the status in `setstat` as before.
- * Closed is in the choice only on a closed petition, and Close only on an open one; choosing the current status changes
- * nothing, as in 1.1.2.
- */
-function resurrection_petition_status_controls(int $id, int $current): string {
-    $action = 'viewpetition.php?op=setstat&id=' . $id;
-    addnav('', $action);
-    $fields = resurrection_petition_status_fields($id, $current);
-    $field = 'petition-status-' . $id;
-    $out = "<form method='POST' action='" . $action . "' class='rz-inline rz-petition-status'>" . $fields
-        . "<label class='rz-sr' for='" . $field . "'>" . resurrection_admin_text(sprintf_translate('New status for petition %s', $id)) . "</label>"
-        . "<select name='setstat' id='" . $field . "'>";
-    foreach (resurrection_petition_status_names() as $status => $name) {
-        if ($status === RESURRECTION_PETITION_CLOSED && $current !== RESURRECTION_PETITION_CLOSED) continue;
-        $out .= "<option value='" . $status . "'" . ($status === $current ? " selected" : "") . ">" . resurrection_admin_text($name) . "</option>";
-    }
-    $out .= "</select><button type='submit' class='button'>" . resurrection_admin_text(translate_inline('Set status')) . "</button></form>";
-    if ($current !== RESURRECTION_PETITION_CLOSED) {
-        $out .= "<form method='POST' action='" . $action . "' class='rz-inline'>" . $fields
-            . "<button type='submit' class='button' name='setstat' value='" . RESURRECTION_PETITION_CLOSED . "'>"
-            . resurrection_admin_text(translate_inline('Close')) . "</button></form>";
-    }
-    return $out;
 }
 
 /** The plain names of a petition's stored fields (1.1.2's petition form, and the note a visitor's petition carries). */
@@ -77,15 +47,19 @@ function resurrection_petition_field_label(string $name): string {
 
 /**
  * GET never reaches this. Invalid input is rejected before the intent is consumed; the consumed
- * intent cannot be reused after a failure, so a retry needs a freshly displayed form.
+ * intent cannot be reused after a failure, so a retry needs a freshly displayed form. An intent that is used, or that was
+ * made for another status than the petition has now, is refused on the small page, whose way back is $way.
  * Setting the current status again is the historical no-op: no write, no cache invalidation.
+ * @param array{0: string, 1: string} $way
  */
-function resurrection_petition_set_status(int $id, int $target): bool {
+function resurrection_petition_set_status(int $id, int $target, array $way): bool {
     global $session, $dbinfo;
     $rows = db_query('SELECT status FROM ' . db_prefix('petitions') . ' WHERE petitionid=?', true, [$id]);
     if (count($rows) !== 1) throw new OutOfBoundsException('Petition not found.');
     $current = (int)$rows[0]['status'];
-    resurrection_consume_action('petition-status-' . $id, $id . ':' . $current);
+    resurrection_require_post();
+    try { \Resurrection\Security\ActionToken::consume($_SESSION, 'petition-status-' . $id, $id . ':' . $current, $_POST['action_token'] ?? null); }
+    catch (DomainException) { resurrection_refuse_action(409, 'Expired or repeated action.', $way); }
     if ($target === $current) return false;
     $connection = $dbinfo['connection'];
     if ($connection->inTransaction()) throw new LogicException('Nested petition status change.');
@@ -103,6 +77,13 @@ function resurrection_petition_set_status(int $id, int $target): bool {
     // The counter cache is invalidated only for a committed change.
     invalidatedatacache('petition_counts');
     return true;
+}
+
+/** Who last touched the petition, and when: this staff member, now. A note of the staff's sets it, and an answer. */
+function resurrection_petition_touch(int $id): void {
+    global $session;
+    db_query('UPDATE ' . db_prefix('petitions') . ' SET closeuserid=?,closedate=? WHERE petitionid=?', true,
+        [(int)$session['user']['acctid'], date('Y-m-d H:i:s'), $id]);
 }
 
 /**

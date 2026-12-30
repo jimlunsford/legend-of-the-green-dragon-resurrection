@@ -1,4 +1,6 @@
-"""The pages common.php shows before a game can run: "not yet installed" and "Database Connection Error".
+"""The pages common.php shows before a game can run: "Not Installed Yet", and "The Game Is Down" for a settings file that
+cannot be used and for a database server that cannot be reached. The rest of a game that is down, which needs a database, is
+test_game_down_http.py's (maintenance task 79).
 
 Each must render its text and the normal footer, with the copyright line and the license. Until 2026-10-24 both
 stopped with a runtime error first: the footer's copyright values were set after them (UNNECESSARY-FILES-20261024.md,
@@ -113,7 +115,8 @@ class OperatorPageTests(unittest.TestCase):
             return status, body.decode('utf-8', errors='replace')
 
     def assertRendered(self, status, body, title):
-        self.assertEqual(200, status, body[:2000])
+        # Since maintenance task 79 a game that is down says so to a search engine and to a cache, too.
+        self.assertEqual(503, status, body[:2000])
         self.assertNotRegex(body, ERROR, body[:2000])
         self.assertIn('<title>' + title, body)
         # The normal footer: the license and the copyright line, each once.
@@ -126,61 +129,70 @@ class OperatorPageTests(unittest.TestCase):
 
     def test_not_installed_page_shows_the_cli_instruction_and_footer(self):
         status, body = self.serve()
-        self.assertRendered(status, body, 'The game has not yet been installed')
+        self.assertRendered(status, body, 'Not Installed Yet')
         shown = text(body)
-        self.assertIn('Welcome to Legend of the Green Dragon , a game by Eric Stevens & JT Traub.', shown)
+        self.assertIn("This game isn't set up yet. Come back in a while.", shown)
         # Phase 6 task 5b: the page names both paths, the command and setup.php.
-        self.assertIn("The game must be installed before it can be played: the operator runs php scripts/install.php on the "
-                      "server's command line, or, on a host without a shell, opens setup.php in the browser and follows its "
-                      'steps, as the host guide describes.', shown)
+        self.assertIn("What failed: there is no settings file, so the game isn't installed.", shown)
+        self.assertIn('A new game: open setup.php , or run php scripts/install.php on the server.', shown)
         # Phase 6 task 16 (R2): the host guide, linked online at this version's tag (main for a -dev version, Phase 6
         # task 34); the page names no docs/ path.
-        self.assertIn('<a href="' + host_guide_url() + '#5-install">the host guide</a>', body)
+        self.assertIn('<a href="' + host_guide_url() + '#5-install">The host guide, &quot;Install&quot;</a>', body)
         self.assertNotIn('docs/', shown)
         self.assertNotIn('There is no web installer.', shown)
-        self.assertIn('restore that file from your backup', shown)
+        self.assertIn("put dbconnect.php back from your backup. An install never changes a game that's there.", shown)
         self.assertNotIn('installer.php', body)
 
     def test_database_connection_error_page_shows_its_text_and_footer(self):
         config = ("<?php $DB_HOST='127.0.0.1:1'; $DB_USER='nobody'; $DB_PASS='closed-port-only'; $DB_NAME='none';"
                   " $DB_PREFIX=''; $DB_USEDATACACHE=0; $DB_DATACACHEPATH='';\n")
         status, body = self.serve(config)
-        self.assertRendered(status, body, 'Database Connection Error')
-        self.assertIn('Unable to connect to the database server.', text(body))
+        self.assertRendered(status, body, 'The Game Is Down')
+        self.assertIn("What failed: the game can't connect to its database server.", text(body))
         self.assertNotIn('closed-port-only', body)
 
     def test_footer_values_come_before_the_first_page(self):
-        # Static guard for the order: the values the footer reads are set before common.php's first page_header(), and
-        # the 1.1.2 tamper check that recomputes $x and $lc for every other page still runs once, before
+        # Static guard for the order: the values the footer reads are set before the first page common.php can show, a
+        # game that is down (lib/game_down.php and lib/config_failure.php since maintenance task 79), and the 1.1.2 tamper check that recomputes $x and $lc for every other page still runs once, before
         # prepare_template(). The copyright and license text themselves are covered by test_license_text.py.
         source = (ROOT / 'common.php').read_text()
-        first_page = re.search(r'^\s+page_header\(', source, re.M).start()
+        first_page = re.search(r'^\s+resurrection_(?:game_down|config_failure)\(', source, re.M).start()
+        self.assertNotIn('page_header(', source)
         for value in ['$cp = $copyright;', '$l = $license;', '$y2 = ', '$z2 = ', '$x = 0;', '$lc = $l;']:
             with self.subTest(value=value):
                 self.assertLess(source.index(value), first_page)
         check = source.index("if ($session['user']['superuser']==0){")
         self.assertEqual(1, source.count("if ($session['user']['superuser']==0){"))
-        self.assertLess(source.index('Upgrade Needed'), check)
+        self.assertLess(source.index('resurrection_game_down($resurrection_database_state)'), check)
         self.assertLess(check, source.index('\nprepare_template();'))
         self.assertEqual(1, source.count('$y2 = '))
 
 
     # Phase 6 task 3 (S4): a configuration file that is there but cannot be used gets an operator page with status 503,
-    # not a blank 500: what failed, which file, what to check, and the full footer credits; never the file's contents
-    # or a credential. The reason goes to the PHP error log once.
+    # not a blank 500: what failed, what to check, and the full footer credits; never the file's contents or a credential.
+    # The reason goes to the PHP error log once, and since maintenance task 79 so does the file's place, which the page no
+    # longer names.
     SECRET = 'Synthetic-config-secret-must-never-show'
 
     def assertConfigPage(self, status, headers, body, error_log, reason, path):
         text_body = body.decode('utf-8', errors='replace')
         self.assertEqual(503, status, text_body[:2000])
         self.assertNotRegex(text_body, ERROR, text_body[:2000])
-        self.assertIn('<title>The game cannot read its configuration', text_body)
+        self.assertIn('<title>The Game Is Down</title>', text_body)
         shown = text(text_body)
-        self.assertIn('cannot use its database configuration file', shown)
-        self.assertIn('What failed: ' + reason, shown)
-        self.assertIn('Which file: ' + path, shown)
-        for check in ['The owner:', 'The permissions:', 'The directories:', 'The file itself:', 'LOGD_DBCONNECT:']:
-            self.assertIn(check, shown)
+        self.assertIn("The game can't start right now. Come back in a while.", shown)
+        self.assertIn('What failed: the game ' + reason, shown)
+        self.assertIn('LOGD_DBCONNECT', shown)
+        if 'absolute path' not in reason:
+            for check in ["The file belongs to the user PHP runs as, or to that user's group.", 'That user can read it, and enter every folder above it.',
+                          'It is the file the installer wrote, unchanged.']:
+                self.assertIn(check, shown)
+            self.assertIn('This page never shows what the file holds.', shown)
+        self.assertIn('The reason is in the PHP error log too', shown)
+        self.assertIn(host_guide_url() + '#4-the-configuration-file', text_body)
+        if path != 'dbconnect.php':
+            self.assertNotIn(path, text_body)
+        self.assertNotIn('dbconnect.php', text_body)
         # The full footer: the 1.1.2 credit line, the license block and the Resurrection attribution line, once each.
         self.assertEqual(1, text_body.count(COPYRIGHT), text_body[-3000:])
         self.assertEqual(1, text_body.count(LICENSE), text_body[-3000:])
@@ -192,6 +204,7 @@ class OperatorPageTests(unittest.TestCase):
         logged = [line for line in error_log.read_text().splitlines() if line.strip()]
         self.assertEqual(1, len(logged), logged)
         self.assertIn('the database configuration file cannot be used', logged[0])
+        self.assertTrue(logged[0].endswith('): ' + path), logged[0])
         self.assertNotIn(self.SECRET, logged[0])
 
     def config_text(self):
@@ -202,7 +215,7 @@ class OperatorPageTests(unittest.TestCase):
         with self.tree(self.config_text()) as (port, tree, error_log):
             (tree / 'dbconnect.php').chmod(0)
             status, headers, body = self.get(port)
-            self.assertConfigPage(status, headers, body, error_log, 'The file exists, but PHP cannot read it.', 'dbconnect.php')
+            self.assertConfigPage(status, headers, body, error_log, "can't read its settings file. It's there, but PHP can't read it.", 'dbconnect.php')
 
     def test_a_damaged_config_file_gets_the_operator_page(self):
         # A parse error whose message would quote the file, and a file that throws: neither message is shown or logged.
@@ -212,7 +225,7 @@ class OperatorPageTests(unittest.TestCase):
         for name, config in broken.items():
             with self.subTest(name), self.tree(config) as (port, _, error_log):
                 status, headers, body = self.get(port)
-                self.assertConfigPage(status, headers, body, error_log, 'The file could not be loaded: PHP stopped with an error inside it.', 'dbconnect.php')
+                self.assertConfigPage(status, headers, body, error_log, "can't load its settings file. PHP stopped with an error inside it", 'dbconnect.php')
 
     def test_logd_dbconnect_uses_the_same_page(self):
         # Phase 6 task 3 (S12 with S4): through LOGD_DBCONNECT, an unreadable file, a damaged one and a relative path;
@@ -225,10 +238,10 @@ class OperatorPageTests(unittest.TestCase):
             damaged = Path(private) / 'damaged.php'
             damaged.write_text("<?php $DB_PASS = '" + self.SECRET + "' x;\n")
             damaged.chmod(0o644)
-            cases = [(str(unreadable), 'The file exists, but PHP cannot read it.'),
-                     (str(damaged), 'The file could not be loaded: PHP stopped with an error inside it.'),
-                     ('relative/game.php', 'LOGD_DBCONNECT is set, but it is not an absolute path.'),
-                     ('dbconnect.php', 'LOGD_DBCONNECT is set, but it is not an absolute path.')]
+            cases = [(str(unreadable), "can't read its settings file. It's there, but PHP can't read it."),
+                     (str(damaged), "can't load its settings file. PHP stopped with an error inside it (line 1): it's damaged, or it was changed by hand."),
+                     ('relative/game.php', "can't find its settings file. LOGD_DBCONNECT is set, but it isn't an absolute path."),
+                     ('dbconnect.php', "can't find its settings file. LOGD_DBCONNECT is set, but it isn't an absolute path.")]
             for path, reason in cases:
                 # A readable dbconnect.php in the docroot is ignored while LOGD_DBCONNECT is set.
                 with self.subTest(path), self.tree(self.config_text(), env={'LOGD_DBCONNECT': path}) as (port, _, error_log):
@@ -236,7 +249,7 @@ class OperatorPageTests(unittest.TestCase):
                     self.assertConfigPage(status, headers, body, error_log, reason, path)
             with self.tree(env={'LOGD_DBCONNECT': str(Path(private) / 'missing.php')}) as (port, _, _):
                 status, headers, body = self.get(port)
-                self.assertRendered(status, body.decode(), 'The game has not yet been installed')
+                self.assertRendered(status, body.decode(), 'Not Installed Yet')
             # A file under a directory PHP cannot enter, directly or further down, is unreadable, not missing.
             closed = Path(private) / 'closed'
             (closed / 'inner').mkdir(parents=True)
@@ -247,7 +260,7 @@ class OperatorPageTests(unittest.TestCase):
                 for path in [closed / 'game.php', closed / 'inner' / 'game.php']:
                     with self.subTest(str(path)), self.tree(env={'LOGD_DBCONNECT': str(path)}) as (port, _, error_log):
                         status, headers, body = self.get(port)
-                        self.assertConfigPage(status, headers, body, error_log, 'The file exists, but PHP cannot read it.', str(path))
+                        self.assertConfigPage(status, headers, body, error_log, "can't read its settings file. It's there, but PHP can't read it.", str(path))
             finally:
                 closed.chmod(0o755)
 
@@ -264,7 +277,7 @@ class OperatorPageTests(unittest.TestCase):
         for label, (status, _, raw) in pages.items():
             with self.subTest(label):
                 body = raw.decode('utf-8', errors='replace')
-                self.assertIn(status, (200, 503), body[:2000])
+                self.assertEqual(503, status, body[:2000])
                 for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-petitioncount', 'rz-control', 'rz-strip', 'rz-wayout', 'rz-main-player']:
                     self.assertNotIn(panel, body, panel)
                 for credit in [COPYRIGHT, LICENSE, ATTRIBUTION]:
@@ -288,10 +301,10 @@ class OperatorPageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='resurrection-templates-') as templates:
             # A templates/ with no template: every page is drawn in the safe frame (src/Ui/SafeFrame.php).
             for label, options, path, status, needle in [
-                    ('not installed', {}, 'home.php', 200, 'The game has not yet been installed'),
-                    ('database error', {'config': closed}, 'home.php', 200, 'Database Connection Error'),
+                    ('not installed', {}, 'home.php', 503, 'Not Installed Yet'),
+                    ('database error', {'config': closed}, 'home.php', 503, 'The Game Is Down'),
                     ('installer', {}, 'installer.php', 403, 'Web installation is unavailable'),
-                    ('safe frame', {'replace': {'templates': templates}}, 'home.php', 200, 'rz-safe-frame')]:
+                    ('safe frame', {'replace': {'templates': templates}}, 'home.php', 503, 'rz-safe-frame')]:
                 with self.subTest(label), self.tree(**options) as (port, _, _):
                     code, headers, body = self.get(port, path)
                     self.assertEqual(status, code, body[:1500])
@@ -309,7 +322,7 @@ class OperatorPageTests(unittest.TestCase):
                     for name, value in expected.items():
                         self.assertEqual([value], headers.get_all(name), f'{label}: {name}')
                     self.assertIsNone(headers['Content-Security-Policy-Report-Only'])
-                    if status == 200:
+                    if status == 503:
                         page = body.decode()
                         self.assertIn('<script src="' + asset_url('assets/ui/behaviors.js') + '" defer></script>', page)
                         head = page[:page.index('</head>')]
@@ -355,9 +368,9 @@ class OperatorPageTests(unittest.TestCase):
                     self.assertIsNone(headers['Set-Cookie'])
                     continue
                 page = body.decode('utf-8', errors='replace')
-                expected = answers.get(path, 200)
-                shows = 'Install the game' if path == 'setup.php' else 'The game has not yet been installed'
-                if status != expected or ERROR.search(page) or (expected == 200 and shows not in page):
+                expected = answers.get(path, 200 if path == 'setup.php' else 503)
+                shows = 'Install the Game' if path == 'setup.php' else 'Not Installed Yet'
+                if status != expected or ERROR.search(page) or (expected in (200, 503) and shows not in page):
                     wrong.append(f'{path}: {status} {page[:200]!r}')
             self.assertEqual([], wrong)
 

@@ -1,6 +1,7 @@
 """Real loopback application requests against the preceding clean CI install."""
 import base64
 from contextlib import contextmanager, nullcontext
+import copy
 import hashlib
 import html
 from html.parser import HTMLParser
@@ -607,25 +608,30 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
             q("UPDATE settings SET value='0' WHERE setting='webcron_enabled'")
             q("UPDATE settings SET value='' WHERE setting IN ('webcron_secret_hash','webcron_secret_made')")
             def shown(body):
-                match = re.search(r'id="rz-webcron-key" class="rz-webcron-value" value="([A-Za-z0-9_-]{43})"', body)
+                match = re.search(r'id="rz-webcron-key" value="([A-Za-z0-9_-]{43})"', body)
                 return match.group(1) if match else None
+            pressed = self._webcron_fields
+            state = lambda body: re.search(r"<b>A web address</b><small>[^<]* <span class='rz-state[^']*'>([^<]*)</span></small>", body).group(1)
             def stored():
                 return q("SELECT value FROM settings WHERE setting='webcron_secret_hash'")[0]['value']
             # Without the flag: refused, and nothing changes.
             login(0)
             status, body = request('configuration.php?op=webcron')
             self.assertNotIn('rz-webcron', body)
+            self.assertNotIn('A web address', body)
             login(128)
             status, body = request('configuration.php?op=webcron')
             self.assertEqual(200, status, body[:2000])
-            self.assertIn('<dt>Web maintenance</dt><dd>Off</dd>', body)
+            self.assertEqual('Off', state(body))
             self.assertIn('action="configuration.php?op=webcron_on"', body)
-            token = csrf(body)
+            turn_on = pressed(body, 'webcron_on')
             # A GET, or a POST without the token, changes nothing.
-            self.assertEqual(403, request('configuration.php?op=webcron_on')[0])
+            self.assertEqual(405, request('configuration.php?op=webcron_on')[0])
             self.assertEqual(403, request('configuration.php?op=webcron_on', {'x': '1'})[0])
+            # Nor does one without its one-use token, since maintenance task 78b.
+            self.assertEqual(409, request('configuration.php?op=webcron_on', {'csrf_token': turn_on['csrf_token']})[0])
             self.assertEqual('', stored())
-            status, body = request('configuration.php?op=webcron_on', {'csrf_token': token})
+            status, body = request('configuration.php?op=webcron_on', turn_on)
             self.assertEqual(200, status, body[:2000])
             first = shown(body)
             self.assertIsNotNone(first, body[:3000])
@@ -634,20 +640,28 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
             self.assertEqual(hashlib.sha256(first.encode()).hexdigest(), stored())
             self.assertEqual([], q('SELECT setting FROM settings WHERE value LIKE ?', ['%' + first + '%']))
             self.assertWebcronOk(self._webcron(first))
+            # The page that made it, read again, answers 409 and makes no other (maintenance task 78b: it made another one, and the address
+            # just copied was dead).
+            status, body = request('configuration.php?op=webcron_on', turn_on)
+            self.assertEqual(409, status, body[:2000])
+            self.assertIsNone(shown(body))
+            self.assertEqual(hashlib.sha256(first.encode()).hexdigest(), stored())
             # Afterwards: when it was made, last used and the last result, never the address.
             status, body = request('configuration.php?op=webcron')
             self.assertNotIn(first, body)
-            self.assertIn('<dt>Web maintenance</dt><dd>On</dd>', body)
-            self.assertRegex(body, r'<dt>Address last used</dt><dd>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC</dd>')
-            self.assertRegex(body, r'<dt>Last maintenance</dt><dd>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC, by the web address: complete</dd>')
+            self.assertEqual('On', state(body))
+            self.assertRegex(body, r'<small>Made [^<]+\. Last used (?:just now|\d+ minutes? ago)\. <span')
+            self.assertRegex(body, r"<p class='rz-snote'>Daily maintenance ran (?:just now|\d+ minutes? ago), by the web address\.</p>")
             # A new address: it asks on a page from the server first (maintenance task 20), and the press changes nothing;
             # the answer makes it, and the old one is the empty 404 at once, the new one works.
-            status, body = request('configuration.php?op=webcron_new', {'csrf_token': csrf(body)})
+            status, body = request('configuration.php?op=webcron_new', pressed(body, 'webcron_new'))
             self.assertEqual(200, status, body[:2000])
-            self.assertIn('Make a new maintenance address?', body)
+            self.assertIn('Make a New Address?', body)
             self.assertIsNone(shown(body))
             self.assertEqual(hashlib.sha256(first.encode()).hexdigest(), stored())
-            status, body = request('configuration.php?op=webcron_new', {'csrf_token': csrf(body), 'confirmed': '1'})
+            answer = pressed(body, 'webcron_new')
+            self.assertEqual('1', answer['confirmed'])
+            status, body = request('configuration.php?op=webcron_new', answer)
             second = shown(body)
             self.assertIsNotNone(second, body[:3000])
             self.assertNotEqual(first, second)
@@ -655,19 +669,28 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
             self.assertWebcronOk(self._webcron(second, 'query'))
             # Off: every address stops.
             status, body = request('configuration.php?op=webcron')
-            status, body = request('configuration.php?op=webcron_off', {'csrf_token': csrf(body)})
+            status, body = request('configuration.php?op=webcron_off', pressed(body, 'webcron_off'))
             self.assertEqual(200, status, body[:2000])
-            self.assertIn('Turn off web maintenance?', body)
+            self.assertIn('Turn Off Web Maintenance?', body)
             self.assertEqual(hashlib.sha256(second.encode()).hexdigest(), stored())
-            status, body = request('configuration.php?op=webcron_off', {'csrf_token': csrf(body), 'confirmed': '1'})
+            status, body = request('configuration.php?op=webcron_off', pressed(body, 'webcron_off'))
+            self.assertEqual(303, status, body[:2000])
+            status, body = request('configuration.php?op=webcron')
             self.assertEqual(200, status, body[:2000])
-            self.assertIn('<dt>Web maintenance</dt><dd>Off</dd>', body)
+            self.assertIn("Web maintenance is off. The address doesn&#039;t work any more.", body)
+            self.assertEqual('Off', state(body))
             self.assertIsNone(shown(body))
             self.assertEqual('', stored())
             for key in [first, second]:
                 self.assertEqual((404, b''), self._webcron(key)[::2])
             logged = [r['message'] for r in q("SELECT message FROM gamelog WHERE category='settings' AND message LIKE '%web maintenance%' ORDER BY logid DESC LIMIT 3")]
             self.assertEqual(['Turned off web maintenance', 'Made a new web maintenance address', 'Turned on web maintenance'], logged)
+
+    def _webcron_fields(self, body, op):
+        """The fields of the one form on Web Maintenance that posts `op`, as a browser sends them (maintenance task 78b: a one-use token among them)."""
+        forms = re.findall(r'<form[^>]* action="configuration\.php\?op=' + op + r'"[^>]*>(.*?)</form>', body, re.S)
+        self.assertEqual(1, len(forms), body[:2000])
+        return dict(re.findall(r"<input type=['\"]hidden['\"] name=['\"]([a-z_]+)['\"] value=['\"]([^'\"]*)['\"]", forms[0]))
 
     def _stored_anywhere(self, needles):
         """Where the needles are stored: every column of every table ('table.column'), the PHP session files and the
@@ -698,15 +721,20 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
             secrets = []
             status, body = request('configuration.php?op=webcron')
             for op in ['webcron_on', 'webcron_new']:
-                status, body = request('configuration.php?op=' + op, {'csrf_token': csrf(body)})
+                if op == 'webcron_new':
+                    # The page that shows an address has no form (maintenance task 78b): the next press is Web Maintenance's.
+                    status, body = request('configuration.php?op=webcron')
+                pressed = self._webcron_fields(body, op)
+                status, body = request('configuration.php?op=' + op, pressed)
                 self.assertEqual(200, status, body[:2000])
                 if op == 'webcron_new':
                     # Maintenance task 20: a new address asks on a page from the server first, and only the answer makes it.
-                    self.assertIn('Make a new maintenance address?', body)
+                    self.assertIn('Make a New Address?', body)
                     self.assertNotIn('rz-webcron-key', body)
-                    status, body = request('configuration.php?op=' + op, {'csrf_token': csrf(body), 'confirmed': '1'})
+                    pressed = self._webcron_fields(body, op)
+                    status, body = request('configuration.php?op=' + op, pressed)
                     self.assertEqual(200, status, body[:2000])
-                match = re.search(r'id="rz-webcron-key" class="rz-webcron-value" value="([A-Za-z0-9_-]{43})"', body)
+                match = re.search(r'id="rz-webcron-key" value="([A-Za-z0-9_-]{43})"', body)
                 self.assertIsNotNone(match, body[:3000])
                 secrets.append(match.group(1))
                 # The page itself shows the address once, and is never cached.
@@ -714,7 +742,7 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
                 self.assertEqual([], self._stored_anywhere(secrets), op)
                 kept = q('SELECT output FROM accounts_output WHERE acctid=?', [player])[0]['output']
                 self.assertIn('A secret was shown here once. It is not kept, so it cannot be shown again.', kept)
-                self.assertIn('Web maintenance', kept)
+                self.assertIn('Web Maintenance', kept)
             # The kept copy, shown again by badnav.php, holds the note and not the address.
             status, body = request('badnav.php')
             self.assertEqual(200, status, body[:2000])
@@ -791,10 +819,11 @@ function resurrectionwebcronfixture_dohook($hook, $args) {
         q("DELETE FROM settings WHERE setting='resurrection_install'")
         try:
             status, body = anonymous('home.php')
-            self.assertEqual(200, status, body[:2000])
-            self.assertIn('<title>Game Unavailable', body)
-            self.assertIn('not a completed installation', body)
-            for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-petitioncount']:
+            self.assertEqual(503, status, body[:2000])
+            self.assertIn('<title>The Game Is Down</title>', body)
+            self.assertIn("the database isn't a completed installation.", html.unescape(body))
+            self.assertIn("If people have played here, don't empty the database: their characters are in it.", html.unescape(body))
+            for panel in ['motd.php', 'petition.php', 'mail.php', 'Online Characters', 'Playing Now', 'rz-playing', 'rz-petitioncount', 'rz-control']:
                 self.assertNotIn(panel, body, panel)
             for credit in [copyright, license_block, attribution]:
                 self.assertEqual(1, body.count(credit), body[-3000:])
@@ -1100,7 +1129,7 @@ function resurrectionrandomfixture_dohook($hook,$args) { mt_srand((int)getsettin
             # More points than kills is no broken history (maintenance task 84): test_new_day_http.py has it.
             for encoded in ['broken','b:0;',f['encode']([None]),f['encode']([1]),f['encode']([[]]),f['encode']({'bad':'hp'})]:
                 f['prepare'](dragonpoints=encoded);before=f['state']()
-                status,body=f['request']();self.assertEqual(409,status,body[:1000]);self.assertEqual(before,f['state']())
+                body=self._damaged(f['request'],'the dragon points');self.assertEqual(before,f['state']())
                 self.assertNotIn('name="setrace"',body)
             f['prepare'](2,['retired_module']);forms,body=f['forms']();self.assertIn('Unknown Spends',body);self.assertEqual({'hp','at','de','ff'},set(forms))
 
@@ -1696,21 +1725,25 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             before=values('cedrikspotions')
             _,body=request(base); form=self._security_fields(body,save)
             for fields in [{},{**form,'csrf_token':'bad','transcost':'3'}]: self.assertEqual(403,request(save,fields)[0])
-            self.assertEqual(403,request(save)[0]); self.assertEqual(before,values('cedrikspotions'))
+            self.assertEqual(405,request(save)[0]); self.assertEqual(before,values('cedrikspotions'))
             for invalid in [{'namespace':'core'},{'undeclared':'1'},{'transcost[]':'2'},{'transcost':'0'},{'transcost':'11'},{'transcost':'1e1'},{'transmuteturns':'2147483648'},{'survive':'true'},{'atkmod':'nan'},{'minrand':'9','maxrand':'2'},{'charmgain':'-1'}]:
                 _,body=request(base); form=self._security_fields(body,save)
                 self.assertEqual(400,request(save,{**form,**invalid})[0]); self.assertEqual(before,values('cedrikspotions'))
             for module in ['missing','../darkhorse','core']:
-                self.assertIn(request(urls(module)[0])[0],[400,404])
+                self.assertEqual(404,request(urls(module)[0])[0])
             for patch in [{'transcost':'1','transmuteturns':'1','atkmod':'.1','defmod':'2','survive':'0'}, {'transcost':'10','transmuteturns':'20','atkmod':'2','defmod':'.1','survive':'1'}]:
                 _,body=request(base); form={**self._security_fields(body,save),**patch}
-                self.assertEqual(200,request(save,form)[0]); self.assertEqual(409,request(save,form)[0])
+                self.assertEqual(303,request(save,form)[0]); self.assertEqual(409,request(save,form)[0])
                 actual={x['setting']:x['value'] for x in values('cedrikspotions')}
                 for key,value in patch.items(): self.assertEqual(value,actual[key])
-            # A second tab cannot overwrite an intervening editor change.
+            # A second tab cannot overwrite an intervening editor change: since maintenance task 78b it saves what was changed there and nothing
+            # else, and says from what, where the whole save was refused with 409.
             _,body=request(base); stale={**self._security_fields(body,save),'transcost':'3'}
-            self.query('UPDATE module_settings SET value=4 WHERE modulename=? AND setting=?',['cedrikspotions','transcost'])
-            self.assertEqual(409,request(save,stale)[0])
+            for key,value in [('transcost','4'),('transmuteturns','7'),('survive','0')]: self.query('UPDATE module_settings SET value=? WHERE modulename=? AND setting=?',[value,'cedrikspotions',key])
+            before={x['setting']:x['value'] for x in values('cedrikspotions')}
+            self.assertEqual(303,request(save,stale)[0])
+            self.assertEqual({**before,'transcost':'3'},{x['setting']:x['value'] for x in values('cedrikspotions')})
+            self.assertEqual('`@Changed module(`5cedrikspotions`@) setting `^transcost`@ from `#4`@ to `&3`0',self.query('SELECT message FROM gamelog WHERE who=? ORDER BY logid DESC LIMIT 1',[player])[0]['message'])
             # Failure after the first setting and its audit but before the second setting rolls back the entire patch.
             before=values('cedrikspotions')
             audit_before=self.query('SELECT count(*) AS n FROM gamelog WHERE who=?',[player])
@@ -1723,7 +1756,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                 self.assertEqual(player_before,self.query('SELECT gold,gems,bufflist FROM accounts WHERE acctid=?',[player]))
                 self.assertEqual(409,request(save,form)[0])
             finally: self.query('ALTER TABLE module_settings DROP CONSTRAINT fixture_editor_log')
-            _,body=request(base); self.assertEqual(200,request(save,{**self._security_fields(body,save),'transcost':'5','transmuteturns':'5'})[0])
+            _,body=request(base); self.assertEqual(303,request(save,{**self._security_fields(body,save),'transcost':'5','transmuteturns':'5'})[0])
             # Consume the exact configuration written through HTTP, as an ordinary player.
             potion_before=self.query('SELECT gems,race,bufflist FROM accounts WHERE acctid=?',[player])[0]
             try:
@@ -1737,15 +1770,15 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             finally:
                 self.query('UPDATE accounts SET gems=?,race=?,bufflist=?,superuser=128 WHERE acctid=?',[potion_before['gems'],potion_before['race'],potion_before['bufflist'],player]); call=self._security_client()
             base,save=urls('darkhorse'); text='Tavern " onfocus="alert(1) <script>é</script> \\ O\'Reilly'
-            _,body=request(base); self.assertEqual(200,request(save,{**self._security_fields(body,save),'tavernname':text})[0])
+            _,body=request(base); self.assertEqual(303,request(save,{**self._security_fields(body,save),'tavernname':text})[0])
             _,body=request(base); self.assertNotIn('<script>é</script>',body); self.assertIn('&lt;script&gt;é&lt;/script&gt;',body)
             self.assertEqual(text,{x['setting']:x['value'] for x in values('darkhorse')}['tavernname'])
             # Core uses the same declared namespace and enum contract.
-            base='configuration.php'; save=base+'?op=save'
+            base='configuration.php?group=play'; save='configuration.php?op=save&group=play'
             _,body=request(base); self.assertEqual(400,request(save,{**self._security_fields(body,save),'autofightfull':'99'})[0])
             _,body=request(base); self.assertEqual(400,request(save,{**self._security_fields(body,save),'resurrection_install':'0'})[0])
             _,body=request(base); form=dict(self._security_fields(body,save),autofightfull='1')
-            result=request(save,form); self.assertEqual(200,result[0],result[1][:1500]); self.assertEqual(409,request(save,form)[0])
+            result=request(save,form); self.assertEqual(303,result[0],result[1][:1500]); self.assertEqual(409,request(save,form)[0])
             self.assertEqual('1',self.query('SELECT value FROM settings WHERE setting=?',['autofightfull'])[0]['value'])
         finally:
             self.query('DELETE FROM settings WHERE setting=?',['autofightfull'])
@@ -1768,10 +1801,10 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         def logs(): return [row['message'] for row in self.query("SELECT message FROM gamelog WHERE who=? AND category='settings' ORDER BY logid",[player])]
         def save(base,action,patch):
             _,body=request(base); fields={**dict(self._user_editor_form(body,action)),**patch}
-            before=logs(); status,result=request(action,fields); self.assertEqual(200,status,result[:1500])
+            before=logs(); status,result=request(action,fields); self.assertEqual(303,status,result[:1500])
             return logs()[len(before):]
         try:
-            for base,action,key,choices,stored in [('configuration.php','configuration.php?op=save','autofightfull',['1','2'],
+            for base,action,key,choices,stored in [('configuration.php?group=play','configuration.php?op=save&group=play','autofightfull',['1','2'],
                     lambda: self.query('SELECT value FROM settings WHERE setting=?',['autofightfull'])),
                     ('configuration.php?op=modulesettings&module=cedrikspotions','configuration.php?op=modulesettings&module=cedrikspotions&save=1','transcost',['7','8'],
                     lambda: self.query('SELECT value FROM module_settings WHERE modulename=? AND setting=?',['cedrikspotions','transcost']))]:
@@ -1780,7 +1813,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     self.assertEqual([],save(base,action,{}))
                     stored_before=stored()[0]['value']; new=next(value for value in choices if value!=stored_before)
                     changed=save(base,action,{key:new}); self.assertEqual([{'value':new}],stored())
-                    label='core' if base=='configuration.php' else 'module(`5cedrikspotions`@)'
+                    label='core' if 'modulesettings' not in base else 'module(`5cedrikspotions`@)'
                     self.assertEqual(['`@Changed '+label+' setting `^'+key+'`@ from `#'+stored_before+'`@ to `&'+new+'`0'],changed)
         finally:
             self.query('DELETE FROM settings')
@@ -1802,18 +1835,17 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         def request(url,fields=None): self._security_allow(player,url); return call(url,fields)
         settings=lambda: self.query('SELECT setting,value FROM settings ORDER BY setting')
         try:
-            base,save='configuration.php','configuration.php?op=save'
+            base,save='configuration.php?group=accounts','configuration.php?op=save&group=accounts'
             status,body=request(base); self.assertEqual(200,status,body[:2000])
-            # Maintenance task 11: a row of its group; the reason and a link to the Account mail page in its help, which
+            # Maintenance task 11: a line of its group; the reason and a link to the Account Mail page in its help, which
             # describes the disabled control; the state in words.
-            locked=re.search(r'<div class="rz-set rz-set-locked" id="rz-row-requirevalidemail"><div class="rz-set-text"><label class="rz-set-label" for="rz-set-requirevalidemail">'
-                             r'Sign-ups confirm their address by mail</label><p class="rz-set-help" id="([^"]+)">(.+?)</p><p class="rz-set-key"><code>requirevalidemail</code></p></div>'
-                             r'<div class="rz-set-control"><select id="rz-set-requirevalidemail" disabled aria-describedby="([^"]+)"><option selected>No</option></select>'
-                             r'<span class="rz-set-state">Locked</span></div></div>',body)
+            locked=re.search(r"<div class='rz-sfield rz-sset rz-slocked' id='rz-row-requirevalidemail'><div class='rz-sfield-name'><label for='rz-set-requirevalidemail'>"
+                             r"Sign-ups confirm their address by mail</label> <span class='rz-smark'>Locked</span><span class='rz-form-help' id='([^']+)'>(.+?)</span></div>"
+                             r"<div class='rz-sfield-set'><select id=\"rz-set-requirevalidemail\" disabled aria-describedby='([^']+)'><option selected>No</option></select></div></div>",body)
             self.assertIsNotNone(locked,'requirevalidemail is not shown locked')
             self.assertEqual(locked.group(1),locked.group(3))
             self.assertIn('Locked off.',locked.group(2)); self.assertIn('Turn on account mail first',locked.group(2))
-            self.assertIn(' <a href="configuration.php?op=accountmail">Open the Account mail page</a>.',locked.group(2))
+            self.assertIn(' <a href="configuration.php?op=accountmail">Open the Account Mail page</a>.',locked.group(2))
             # Phase 6 task 16 (R2): "Mail" in the host guide, linked online at this version's tag (main for -dev), opening in place.
             guide=host_guide_url()
             self.assertIn(' See <a href="'+guide+'#11-mail">&quot;Mail&quot; in the host guide</a>.',locked.group(2)); self.assertNotIn('docs/HOST-GUIDE.md)',locked.group(2))
@@ -1825,7 +1857,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     status,_=request(save,{**dict(self._user_editor_form(body,save)),'requirevalidemail':value})
                     self.assertEqual(400,status); self.assertEqual(before,settings())
             # The form as shown still saves.
-            _,body=request(base); status,result=request(save,dict(self._user_editor_form(body,save))); self.assertEqual(200,status,result[:1500])
+            _,body=request(base); status,result=request(save,dict(self._user_editor_form(body,save))); self.assertEqual(303,status,result[:1500])
             # A row left at 1 does not block account creation.
             self.query("INSERT INTO settings(setting,value) VALUES ('requirevalidemail','1') ON DUPLICATE KEY UPDATE value='1'")
             self.query("INSERT INTO settings(setting,value) VALUES ('allowcreation','1') ON DUPLICATE KEY UPDATE value='1'")
@@ -1859,14 +1891,14 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
         def request(url,fields=None): self._security_allow(player,url); return call(url,fields)
         settings=lambda: self.query('SELECT setting,value FROM settings ORDER BY setting')
         try:
-            base,save='configuration.php','configuration.php?op=save'
+            base,save='configuration.php?group=security','configuration.php?op=save&group=security'
             status,body=request(base); self.assertEqual(200,status,body[:2000])
             with self.subTest(check='the page shows the bounds'):
                 # Maintenance task 11: its label says what it does; the bounds lead its help, which describes the field.
-                field=re.search(r'<div class="rz-set" id="rz-row-LOGINTIMEOUT"><div class="rz-set-text"><label class="rz-set-label" for="rz-set-LOGINTIMEOUT">'
-                                r'Sign players out after this many idle seconds</label><p class="rz-set-help" id="([^"]+)">([^<]+)</p><p class="rz-set-key"><code>LOGINTIMEOUT</code></p></div>'
-                                r'<div class="rz-set-control"><input name="LOGINTIMEOUT" value="900" id="rz-set-LOGINTIMEOUT" aria-describedby="([^"]+)"'
-                                r' type="number" inputmode="numeric" step="1" min="300" max="86400"></div></div>',body)
+                field=re.search(r"<div class='rz-sfield rz-sset' id='rz-row-LOGINTIMEOUT'><div class='rz-sfield-name'><label for='rz-set-LOGINTIMEOUT'>"
+                                r"Sign players out after this many idle seconds</label><span class='rz-form-help' id='([^']+)'>([^<]+)</span></div>"
+                                r"<div class='rz-sfield-set'><input type=\"text\" name=\"LOGINTIMEOUT\" id=\"rz-set-LOGINTIMEOUT\" aria-describedby='([^']+)'"
+                                r' value="900" inputmode="numeric" autocomplete="off"></div></div>',body)
                 self.assertIsNotNone(field,'LOGINTIMEOUT does not show its bounds')
                 self.assertEqual(field.group(1),field.group(3))
                 self.assertTrue(field.group(2).startswith('From 300 to 86400 seconds (5 minutes to 1 day).'),field.group(2))
@@ -1876,16 +1908,16 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
                     _,body=request(base); before=settings()
                     status,result=request(save,{**dict(self._user_editor_form(body,save)),'LOGINTIMEOUT':value})
                     self.assertEqual(400,status,result[:1500]); self.assertEqual(before,settings())
-                    self.assertEqual(['Not saved: &quot;Sign players out after this many idle seconds&quot; must be a whole number from 300 to 86400.'],
-                                     re.findall(r'<p class="rz-setting-refused" role="alert">([^<]*)</p>',result))
+                    self.assertEqual([('LOGINTIMEOUT','Use a whole number from 300 to 86400, with no commas.')],re.findall(r"<p class='rz-set-refused' id='rz-set-(\w+)-wrong'>([^<]*)</p>",result))
+                    self.assertIn('Nothing was saved. Look at: <a href="#rz-set-LOGINTIMEOUT"><span>Sign players out after this many idle seconds</span>.</a>',result)
                     # Maintenance task 14: the form shows the value sent, so the operator's other edits are kept; the
                     # settings stay as they were (above).
-                    self.assertIn(f'name="LOGINTIMEOUT" value="{value}"',result)
+                    self.assertRegex(result,rf'name="LOGINTIMEOUT" [^>]*value="{value}"')
             # The ends of the range save.
             for value in ['300','86400','900']:
                 with self.subTest(saved=value):
                     _,body=request(base); status,result=request(save,{**dict(self._user_editor_form(body,save)),'LOGINTIMEOUT':value})
-                    self.assertEqual(200,status,result[:1500]); self.assertNotIn('rz-setting-refused',result)
+                    self.assertEqual(303,status,result[:1500])
                     self.assertEqual([{'value':value}],self.query("SELECT value FROM settings WHERE setting='LOGINTIMEOUT'"))
             # A row forced to 0 leaves a signed-in player signed in after a page load (1.1.2 signed everyone out).
             with self.subTest(check='a stored 0 is clamped'):
@@ -1957,15 +1989,17 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             category=self.query("SELECT category FROM modules WHERE modulename='dag'")[0]['category']
             for url in ['runmodule.php?module=dag&manage=true&admin=true','companions.php?op=add','modules.php?cat='+urllib.parse.quote(category)]:
                 status,body=request(url); self.assertEqual(200,status,url+' '+body[:1500]); pages[url]=content(body)
-            # Labels (6.5): the Warriors list's search, Cedrik's gem wish, Dag's player and admin bounty forms.
+            # Labels (6.5): the Warriors list's search, Cedrik's gem wish, Dag's player and admin bounty forms (the staff's one find and form since maintenance task 82b).
             for url,names in [('list.php?page=1',{'name'}),('runmodule.php?module=cedrikspotions&op=gems',{'gemcount','wish'}),
                               ('runmodule.php?module=dag&op=addbounty',{'contractname','amount'}),
-                              ('runmodule.php?module=dag&manage=true&admin=true',{'setter','getter','target','s','d','contractname','amount'})]:
+                              ('runmodule.php?module=dag&manage=true&admin=true',{'q','show','contractname','amount'})]:
                 with self.subTest(url=url): self.assertTrue(names<={c['name'] for c in pages[url].controls},(url,pages[url].controls))
                 labelled(pages[url],url)
+            # Maintenance task 81: a companion's yes or no ones, boxes to tick until then, are choices, and every control of its page has its label.
+            self.assertTrue({'name','does','cannotdie','allowintrain'}<={c['name'] for c in pages['companions.php?op=add'].controls},pages['companions.php?op=add'].controls)
+            labelled(pages['companions.php?op=add'],'companions.php?op=add')
             # Radio buttons and checkboxes inside their labels (6.6).
             for url,kind in [('create.php','radio'),('runmodule.php?module=cedrikspotions&op=gems','radio'),
-                             ('runmodule.php?module=dag&manage=true&admin=true','radio'),('companions.php?op=add','checkbox'),
                              ('modules.php?cat='+urllib.parse.quote(category),'checkbox')]:
                 with self.subTest(url=url): self.assertTrue(any(c['type']==kind for c in pages[url].controls),url)
                 labelled(pages[url],url,choices_only=True)
@@ -1992,58 +2026,71 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             for row in active: self.query('UPDATE modules SET active=? WHERE modulename=?',[row['active'],row['modulename']])
 
     def test_shared_mount_preferences_http(self):
+        # Maintenance task 81: a module's settings for a mount stand in the mount's own form, a field named by the module, a hyphen and the setting, and are
+        # saved with the mount; the address they had for themselves leads there, and a form sent to it is refused.
         player=self.query('SELECT acctid FROM accounts WHERE login=?',['WebPlayer'])[0]['acctid']
         original=self.query('SELECT superuser FROM accounts WHERE acctid=?',[player])[0]['superuser']
         self.query(ALL_MODULES_ON); ids=[]
         call=self._security_client()
         def request(url,fields=None): self._security_allow(player,url); return call(url,fields)
         def urls(ident,module='darkhorse'):
+            return f'mounts.php?op=edit&id={ident}',f'mounts.php?op=save&id={ident}'
+        def old(ident,module='darkhorse'):
             suffix=f'&subop=module&id={ident}&module={module}'
             return 'mounts.php?op=edit'+suffix,'mounts.php?op=save'+suffix
+        def whole(body,save): return dict(self._user_editor_form(body,save))
         def snapshot(): return self.query('SELECT * FROM module_objprefs WHERE objtype=? ORDER BY modulename,objid,setting',['mounts'])
         try:
             for name in ['Editor fixture one','Editor fixture two']:
-                self.query('INSERT INTO mounts(mountname,mountcategory) VALUES (?,?)',[name,'Fixture'])
+                self.query('INSERT INTO mounts(mountname,mountcategory,mountbuff) VALUES (?,?,?)',[name,'Fixture','a:1:{s:6:"rounds";s:1:"5";}'])
                 ids.append(self.query('SELECT mountid FROM mounts WHERE mountname=?',[name])[0]['mountid'])
             base,save=urls(ids[0]); before=snapshot()
-            self.assertIn(self._security_client(login=None)(base)[0],[302,303,403])
+            for url in [base,*old(ids[0])]: self.assertIn(self._security_client(login=None)(url)[0],[302,303,403])
             for role in [0,128]:
                 self.query('UPDATE accounts SET superuser=? WHERE acctid=?',[role,player]); call=self._security_client()
-                self.assertEqual(403,request(base)[0]); self.assertEqual(403,request(save,{'findtavern':'1'})[0])
+
+                for url in [base,old(ids[0])[0]]: self.assertEqual(403,request(url)[0])
+                self.assertEqual(403,request(save,{'darkhorse-findtavern':'1'})[0]); self.assertEqual(403,request(old(ids[0])[1],{'findtavern':'1'})[0])
             self.query('UPDATE accounts SET superuser=2 WHERE acctid=?',[player]); call=self._security_client()
-            _,body=request(base); form=self._security_fields(body,save)
+            _,body=request(base); form=whole(body,save)
             self.assertEqual(before,snapshot())
-            for data in [None,{},dict(form,csrf_token='bad',findtavern='1')]: self.assertEqual(403,request(save,data)[0])
-            for patch in [{'findtavern':'2'},{'findtavern':'2147483648'},{'findtavern[]':'1'},{'forged':'1'},{'objtype':'accounts'},{'objid':ids[1]},{'module':'goldmine'}]:
-                _,body=request(base); self.assertEqual(400,request(save,{**self._security_fields(body,save),**patch})[0]); self.assertEqual(before,snapshot())
-            _,body=request(base); form=dict(self._security_fields(body,save),findtavern='1')
-            self.assertEqual(409,request(urls(ids[1])[1],form)[0]); self.assertEqual(409,request(urls(ids[0],'goldmine')[1],form)[0])
+            for data in [{},dict(form,csrf_token='bad',**{'darkhorse-findtavern':'1'})]: self.assertEqual(403,request(save,data)[0])
+            self.assertEqual(405,request(save)[0])
+            for patch in [{'darkhorse-findtavern':'2'},{'darkhorse-findtavern':'2147483648'},{'darkhorse-findtavern[]':'1'},{'findtavern':'1'},{'darkhorse-forged':'1'},{'nosuchmodule-findtavern':'1'},{'forged':'1'},{'objtype':'accounts'},{'objid':ids[1]},{'module':'goldmine'}]:
+                _,body=request(base); self.assertEqual(400,request(save,{**whole(body,save),**patch})[0]); self.assertEqual(before,snapshot())
+            _,body=request(base); form={**whole(body,save),'darkhorse-findtavern':'1'}
+            self.assertEqual(409,request(urls(ids[1])[1],form)[0])
+            # The old address: to look leads to the mount's page, open at that module's line, and a form sent there is refused, whatever it holds.
+            for module in ['darkhorse','goldmine']:
+                self.assertEqual(303,request(old(ids[0],module)[0])[0]); self.assertEqual(f'{base}&open={module}#module-{module}',call.headers['Location'])
+                self.assertEqual(409,request(old(ids[0],module)[1],{**self._security_fields(body,save),'findtavern':'1'})[0])
+            self.assertEqual(before,snapshot())
             for ident in ['0','-1','999999999','1e2',str(ids[0])+'%20OR%201=1']:
-                self.assertEqual(400,request(urls(ident)[0])[0])
-            self.assertEqual(400,request(base+'&objtype=accounts')[0])
-            self.assertEqual(400,request(urls(ids[0],'cedrikspotions')[0])[0])
-            _,body=request(base); form=dict(self._security_fields(body,save),findtavern='1')
-            result=request(save,form); self.assertEqual(200,result[0],result[1]); self.assertEqual(409,request(save,form)[0])
+                self.assertEqual(404 if ident=='999999999' else 400,request(urls(ident)[0])[0])
+                self.assertEqual(303 if ident=='999999999' else 400,request(old(ident)[0])[0])
+            _,body=request(base); self.assertNotIn('cedrikspotions-',body); self.assertIn("name='darkhorse-findtavern'",body)
+            _,body=request(base); form={**whole(body,save),'darkhorse-findtavern':'1'}
+            result=request(save,form); self.assertEqual(303,result[0],result[1]); self.assertEqual(409,request(save,form)[0])
             self.assertEqual('1',self.query('SELECT value FROM module_objprefs WHERE modulename=? AND objid=? AND setting=?',['darkhorse',ids[0],'findtavern'])[0]['value'])
-            _,body=request(base); form=dict(self._security_fields(body,save),findtavern='0')
+            _,body=request(base); form={**whole(body,save),'darkhorse-findtavern':'0'}
             self.query('UPDATE mounts SET mountname=? WHERE mountid=?',['Changed fixture',ids[0]])
             self.assertEqual(409,request(save,form)[0])
             # Configured range/text consumer and actual multi-write rollback.
-            base,save=urls(ids[0],'goldmine'); before=snapshot()
+            before=snapshot(); row=self.query('SELECT * FROM mounts WHERE mountid=?',[ids[0]])
             audit_before=self.query('SELECT count(*) AS n FROM gamelog WHERE who=?',[player])
             player_before=self.query('SELECT gold,gems,bufflist FROM accounts WHERE acctid=?',[player])
-            _,body=request(base); form=dict(self._security_fields(body,save),entermine='100',dieinmine='0',tethermsg='<script>fixture</script>')
+            _,body=request(base); form={**whole(body,save),'mountcostgold':'5','goldmine-entermine':'100','goldmine-dieinmine':'1','goldmine-tethermsg':'<script>fixture</script>'}
             self.query("ALTER TABLE module_objprefs ADD CONSTRAINT fixture_object_log CHECK (value <> '<script>fixture</script>')")
             try:
-                self.assertEqual(500,request(save,form)[0]); self.assertEqual(before,snapshot()); self.assertEqual(409,request(save,form)[0])
+                self.assertEqual(500,request(save,form)[0]); self.assertEqual(before,snapshot()); self.assertEqual(row,self.query('SELECT * FROM mounts WHERE mountid=?',[ids[0]])); self.assertEqual(409,request(save,form)[0])
                 self.assertEqual(audit_before,self.query('SELECT count(*) AS n FROM gamelog WHERE who=?',[player]))
                 self.assertEqual(player_before,self.query('SELECT gold,gems,bufflist FROM accounts WHERE acctid=?',[player]))
             finally: self.query('ALTER TABLE module_objprefs DROP CONSTRAINT fixture_object_log')
-            _,body=request(base); form=dict(self._security_fields(body,save),entermine='100',dieinmine='0',tethermsg='<script>fixture</script>')
-            self.assertEqual(200,request(save,form)[0]); _,body=request(base); self.assertIn('&lt;script&gt;fixture&lt;/script&gt;',body)
-            _,body=request(base); form=dict(self._security_fields(body,save),entermine='101'); self.assertEqual(400,request(save,form)[0])
-            _,body=request(base); form=dict(self._security_fields(body,save),entermine='0'); self.query('DELETE FROM mounts WHERE mountid=?',[ids[0]])
-            self.assertEqual(400,request(save,form)[0])
+            _,body=request(base); form={**whole(body,save),'mountcostgold':'5','goldmine-entermine':'100','goldmine-dieinmine':'1','goldmine-tethermsg':'<script>fixture</script>'}
+            self.assertEqual(303,request(save,form)[0]); _,body=request(base); self.assertIn('&lt;script&gt;fixture&lt;/script&gt;',body)
+            _,body=request(base); form={**whole(body,save),'goldmine-entermine':'101'}; self.assertEqual(400,request(save,form)[0])
+            _,body=request(base); form={**whole(body,save),'goldmine-entermine':'0'}; self.query('DELETE FROM mounts WHERE mountid=?',[ids[0]])
+            self.assertEqual(404,request(save,form)[0])
         finally:
             for ident in ids:
                 self.query('DELETE FROM module_objprefs WHERE objtype=? AND objid=?',['mounts',ident]); self.query('DELETE FROM mounts WHERE mountid=?',[ident])
@@ -2118,7 +2165,7 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             self.assertEqual((303,''),call('newday.php?continue=1',raceform)); self.assertEqual(200,self._advance_normal_day(request,player)[0]); self.assertNotIn('transmute',buffs())
             for invalid in [None,{},dict(first,rounds=0),dict(first,rounds=-1),dict(first,rounds=2147483648),dict(first,atkmod='<attack>'),dict(first,defmod=[]),dict(first,forged=1)]:
                 stored({'transmute':invalid}); before=self.query('SELECT gems,race,bufflist FROM accounts WHERE acctid=?',[player])
-                self.assertEqual(400,request(base)[0]); self.assertEqual(before,self.query('SELECT gems,race,bufflist FROM accounts WHERE acctid=?',[player]))
+                self._damaged(lambda: request(base),'the potion',400); self.assertEqual(before,self.query('SELECT gems,race,bufflist FROM accounts WHERE acctid=?',[player]))
             stored({}); self.assertEqual(200,request(base)[0])
         finally:
             self.query('UPDATE accounts SET '+','.join(k+'=?' for k in original)+' WHERE acctid=?',[*original.values(),player])
@@ -2386,9 +2433,11 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
         def form(level):
             status,body=request(); self.assertEqual(200,status,body[:2000])
             return self._security_fields(self._first_form(body,url))|{'level':str(level)}
-        def rejected(data,expected=409):
-            before=snapshot(); status,body=request(data=data)
-            self.assertEqual(expected,status,body[:2000]); self.assertEqual(before,snapshot())
+        def rejected(data,expected=409,part=None):
+            before=snapshot()
+            if part: self._damaged(lambda: request(data=data),part)
+            else: status,body=request(data=data); self.assertEqual(expected,status,body[:2000])
+            self.assertEqual(before,snapshot())
         try:
             yield dict(player=player,modules=modules,enemy=enemy,prepare=prepare,request=request,encode=encode,decode=decode,snapshot=snapshot,form=form,rejected=rejected)
         finally:
@@ -2483,8 +2532,9 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                 return self.query('SELECT alive,hitpoints,soulpoints,gravefights,deathpower,attack,defense,level,gold,gems,experience,badguy,companions,bufflist,specialinc,specialmisc FROM accounts WHERE acctid=?',[f['player']])[0]
             def form(op='fight'):
                 url='graveyard.php?op='+op;code,body=request(url);self.assertEqual(200,code,body[:3000]);return self._security_fields(body,url)
-            def reject(data,op='fight',status=409):
-                before=snapshot();news=self.query('SELECT * FROM news'); code,body=request('graveyard.php?op='+op,data)
+            def reject(data,op='fight',status=409,part=None):
+                before=snapshot();news=self.query('SELECT * FROM news'); ask=lambda: request('graveyard.php?op='+op,data)
+                code,body=ask() if part is None else (409,self._damaged(ask,part))
                 self.assertEqual(status,code,body[:3000]);self.assertEqual(before,snapshot());self.assertEqual(news,self.query('SELECT * FROM news'))
                 self.assertNotIn('Stack trace',body);self.assertNotIn('SQLSTATE',body)
             def enter():
@@ -2558,7 +2608,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                 data=f['gform']();f['patch'](badguy=encoded);f['greject'](data);before=f['gsnapshot']();self.assertEqual(409,f['request']()[0]);self.assertEqual(before,f['gsnapshot']());f['patch'](badguy=good)
             for field in ['companions','bufflist']:
                 for encoded in ['b:0;','a:1:{s:3:"bad";a:0:{}}']:
-                    data=f['gform']();f['patch'](**{field:encoded});f['greject'](data);f['patch'](**{field:'a:0:{}'})
+                    data=f['gform']();f['patch'](**{field:encoded});f['greject'](data,part=self.DAMAGED[field]);f['patch'](**{field:'a:0:{}'})
             self.assertEqual(200,f['request'](data=f['gform']())[0])
 
     def test_graveyard_event_handoff_is_atomic_and_does_not_consume_fight(self):
@@ -2869,7 +2919,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                     code,body=f['request']('train.php?op=fight',data); self.assertEqual(409,code,body[:2500]); self.assertNotRegex(body,r'Warning:|Fatal error:|SQLSTATE'); self.assertEqual(before,f['training_snapshot']())
             self.query('UPDATE accounts SET badguy=? WHERE acctid=?',[base['badguy'],f['player']])
             for column,value in [('bufflist',encode(False)),('bufflist','broken'),('bufflist','O:8:"stdClass":0:{}'),('companions','O:8:"stdClass":0:{}'),('bufflist',encode({'bad':{'rounds':1,'atkmod':[]}})),('companions',encode({'bad':{'hitpoints':-1}}))]:
-                self.query('UPDATE accounts SET '+column+'=? WHERE acctid=?',[value,f['player']]); before=f['training_snapshot'](); code,body=f['request']('train.php?op=fight'); self.assertIn(code,[400,409]); self.assertEqual(before,f['training_snapshot']()); self.assertNotRegex(body,r'Warning:|Fatal error:|SQLSTATE')
+                self.query('UPDATE accounts SET '+column+'=? WHERE acctid=?',[value,f['player']]); before=f['training_snapshot'](); body=self._damaged(lambda: f['request']('train.php?op=fight'),self.DAMAGED[column]); self.assertEqual(before,f['training_snapshot']()); self.assertNotRegex(body,r'Warning:|Fatal error:|SQLSTATE')
                 self.query('UPDATE accounts SET '+column+'=? WHERE acctid=?',[base[column],f['player']])
             self.assertEqual(200,f['training_action'](f['training_form']())[0])
 
@@ -3192,8 +3242,8 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
             # Explicit operator repair restores the original valid encounter, never a silent reset.
             self.query('UPDATE accounts SET badguy=? WHERE acctid=?',[valid,f['player']]); self.assertEqual(200,f['action'](f['ordinary_form']())[0])
             for field,value in [('bufflist','a:1:{s:1:"x";i:2;}'),('bufflist',f['encode']({'unknown':{'rounds':1,'atkmod':[]}})),('companions','a:1:{s:1:"x";i:2;}'),('companions',f['encode']({'unknown':{'hitpoints':1,'attack':[]}}))]:
-                f['prepare']('TS',specialty='',**{field:value}); before=f['snapshot'](); code,body=f['request']('forest.php?op=fight')
-                self.assertEqual(409,code,body[:2000]); self.assertEqual(before,f['snapshot']())
+                f['prepare']('TS',specialty='',**{field:value}); before=f['snapshot']()
+                self._damaged(lambda: f['request']('forest.php?op=fight'),self.DAMAGED[field]); self.assertEqual(before,f['snapshot']())
 
     def test_shipped_buff_shapes_fight_and_malformed_buff_list_http(self):
         # Buffs as the 1.1.2 installer and the shipped modules write them: text numbers, legacy "activate", a message tuple.
@@ -3260,7 +3310,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                 with self.subTest(stored=stored):
                     q('UPDATE accounts SET bufflist=?,badguy=? WHERE acctid=?',[stored,encounter,player]); before=f['snapshot']()
                     for url in ['village.php','forest.php?op=fight']:
-                        status,body=request(url); self.assertEqual(409,status,(url,body[:500])); self.assertIn('Invalid stored buff state',body); self.assertEqual(before,f['snapshot']())
+                        self._damaged(lambda: request(url),'the buffs'); self.assertEqual(before,f['snapshot']())
             q("UPDATE accounts SET bufflist='',badguy='' WHERE acctid=?",[player]); status,body=request('village.php'); self.assertEqual(200,status,body[:2000])
             self.assertEqual([],d(f['snapshot']()[0]['bufflist']))
             # ... and stops a login before it is recorded.
@@ -3268,7 +3318,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
             fresh=self._security_client(login=None); _,body=fresh('home.php')
             token=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
             status,body=fresh('login.php',{'csrf_token':token,'name':'WebPlayer','password':"Synthetic web O'Reilly \\ password"})
-            self.assertEqual(409,status,body[:2000]); self.assertIn('Invalid stored buff state. You were not logged in.',body); self.assertEqual(before,f['snapshot']())
+            self._damaged_page(status,body,'the buffs'); self.assertEqual(before,f['snapshot']()); self.assertNotIn('PHPSESSID',[c.name for c in fresh.cookiejar])
 
     def test_suspended_specialty_buff_training_and_pvp_http(self):
         # suspend_buffs() and unsuspend_buffs() write `suspended` 1 or 0 on a specialty buff still active from the forest.
@@ -3392,7 +3442,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                     with self.subTest(stored=stored[:100]):
                         q('UPDATE accounts SET companions=?,badguy=? WHERE acctid=?',[stored,e({'enemies':[f['enemy']],'options':{'type':'forest','didsurprise':1}}),player]); before=snap()
                         for url in ['village.php','forest.php?op=fight','mercenarycamp.php']:
-                            status,body=request(url); self.assertEqual(409,status,(url,body[:500])); self.assertIn('Invalid stored companion state',body); self.assertEqual(before,snap())
+                            self._damaged(lambda: request(url),'the companions'); self.assertEqual(before,snap())
                 q("UPDATE accounts SET companions='',badguy='' WHERE acctid=?",[player]); status,body=request('village.php'); self.assertEqual(200,status,body[:2000])
                 self.assertEqual([],d(snap()[0]['companions']))
             finally:
@@ -3951,7 +4001,7 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                         # discard the companion, spend uses, or change either target.
                         valid=after['companions']; fresh=f['form'](2)
                         self.query('UPDATE accounts SET companions=? WHERE acctid=?',[encode({'skeleton_warrior':dict(skeleton,hitpoints=0)}),player])
-                        f['rejected'](fresh)
+                        f['rejected'](fresh,part='the companions')
                         self.query('UPDATE accounts SET companions=? WHERE acctid=?',[valid,player])
                         if outcome=='victory':
                             progressed['enemies'][1]['creaturehealth']=263-overkill
@@ -4330,12 +4380,12 @@ function fixturefightoptions_dohook($hook,$args) { $args['fixture_injected']=1; 
                     corrupt=dict(buffs); corrupt[key]=dict(buffs[key],**patch)
                     self.query('UPDATE accounts SET bufflist=? WHERE acctid=?',[f['encode'](corrupt),f['player']]); before=f['snapshot']()
                     for path,data in [('dragon.php?op=fight',None),('dragon.php?op=specialty',None),('dragon.php?op=specialty',{'level':str(level)})]:
-                        self.assertEqual(409,f['request'](path,data)[0]); self.assertEqual(before,f['snapshot']())
+                        self._damaged(lambda: f['request'](path,data),'the buffs'); self.assertEqual(before,f['snapshot']())
                 self.query('UPDATE accounts SET bufflist=? WHERE acctid=?',[f['encode'](buffs),f['player']])
             f['prepare']('DA'); self.assertEqual(200,f['request'](data=f['form'](1))[0])
             for encoded in ['broken',f['encode']({'skeleton_warrior':{'hitpoints':1}})]:
                 self.query('UPDATE accounts SET companions=? WHERE acctid=?',[encoded,f['player']]); before=f['snapshot']()
-                self.assertEqual(409,f['request']()[0]); self.assertEqual(before,f['snapshot']())
+                self._damaged(f['request'],'the companions'); self.assertEqual(before,f['snapshot']())
 
     def test_dragon_specialty_authority_signed_out(self):
         with self._specialty_accounting_fixture('dragon') as f:
@@ -4770,8 +4820,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                             self.query('UPDATE accounts SET bufflist=? WHERE acctid=?',[state,f['player']])
                             before=f['snapshot']()
                             for path,data in [('forest.php?op=specialty',None),('forest.php?op=specialty',old),('forest.php?op=fight',None)]:
-                                status,body=f['request'](path,data)
-                                self.assertEqual(409,status,body[:2000]); self.assertIn('Invalid stored buff state',body)
+                                self._damaged(lambda: f['request'](path,data),'the buffs')
                                 self.assertEqual(before,f['snapshot']())
                     self.query('UPDATE accounts SET bufflist=? WHERE acctid=?',[f['encode'](valid),f['player']])
                     self.assertEqual(200,f['request']()[0])
@@ -5008,8 +5057,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                 with self.subTest(payload=payload[:100]):
                     self.query('UPDATE accounts SET companions=? WHERE acctid=?',[payload,player]); before=snapshot()
                     for fields in [None,{'skill':'DA','l':'1','companions':'forged'}]:
-                        status,body=request('forest.php?op=specialty',fields)
-                        self.assertEqual(409,status,body[:1000]); self.assertEqual(before,snapshot())
+                        self._damaged(lambda: request('forest.php?op=specialty',fields),'the companions'); self.assertEqual(before,snapshot())
             # Recovery is explicit fixture/admin repair, never silent state deletion.
             self.query('UPDATE accounts SET companions=? WHERE acctid=?',[encode({'skeleton_warrior':skeleton}),player])
             self.assertEqual(200,request('village.php')[0]); self.assertEqual(skeleton,companions()['skeleton_warrior'])
@@ -5055,7 +5103,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                     _,body=request(base); form=self._security_fields(body,save)
                     self.assertEqual(400,request(save,{**form,**invalid})[0])
                 _,body=request(base); form={**self._security_fields(body,save),'carrydk':str(carry),'hptoaward':'5','fftoaward':'5'}
-                self.assertEqual(200,request(save,form)[0]); self.assertEqual(409,request(save,form)[0])
+                self.assertEqual(303,request(save,form)[0]); self.assertEqual(409,request(save,form)[0])
                 self.query('UPDATE accounts SET superuser=0 WHERE acctid=?',[player]); call=self._security_client()
                 enemy={'creaturename':'Synthetic Green Dragon','creatureweapon':'Padded stick','creaturelevel':18,'creatureattack':1,'creaturedefense':1,'creaturehealth':1,'diddamage':0,'type':'dragon'}
                 encoded=php_run('echo serialize(json_decode(stream_get_contents(STDIN),true));',stdin=json.dumps(enemy))
@@ -5153,7 +5201,7 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
             self.query('UPDATE accounts SET superuser=128 WHERE acctid=?',[player]); call=self._security_client()
             edit='configuration.php?op=modulesettings&module=darkhorse'; save=edit+'&save=1'
             _,body=request(edit); title='Configured Tavern <script>safe</script>'
-            self.assertEqual(200,request(save,dict(self._security_fields(body,save),tavernname=title))[0])
+            self.assertEqual(303,request(save,dict(self._security_fields(body,save),tavernname=title))[0])
             self.query('UPDATE accounts SET superuser=0 WHERE acctid=?',[player]); call=self._security_client()
             _,body=request(url); form=dict(self._security_fields(body,url),mountid='999',findtavern='0',gold='0')
             status,body=request(url,form); self.assertEqual(200,status,body[:2000]); self.assertIn('Configured Tavern',body); self.assertNotIn('<script>safe</script>',body)
@@ -5310,7 +5358,10 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                 f['prepare']();form=f['form']();before=f['state']();self.assertIn(f['request'](data=form|extra)[0],[400,403]);self.assertEqual(before,f['state']())
             for patch in [dict(dragonpoints='N;'),dict(bufflist='a:1:{s:3:"bad";a:0:{}}'),dict(companions='N;'),dict(hashorse=200),dict(level=0)]:
                 f['prepare']();self.query('UPDATE accounts SET '+','.join(k+'=?' for k in patch)+' WHERE acctid=?',[*patch.values(),f['player']]);before=f['state']()
-                self.assertEqual(409,f['request']()[0]);self.assertEqual(before,f['state']())
+                part=self.DAMAGED.get(next(iter(patch)))
+                if part: self._damaged(f['request'],part)
+                else: self.assertEqual(409,f['request']()[0])
+                self.assertEqual(before,f['state']())
             for bad in ['NaN','INF','1e999','garbage','-101']:
                 f['prepare']();f['setting']('maxinterest',bad);before=f['state']();self.assertEqual(409,f['request']()[0]);self.assertEqual(before,f['state']())
             f['setting']('maxinterest',10);f['prepare']();f['setting']('maxgoldforinterest',0)
@@ -5635,7 +5686,10 @@ echo json_encode(['day'=>gmdate('Y-m-d',$now),'headroom'=>intdiv(86400-$now%8640
                 if saved:f['setting'](key,saved[0]['value'])
             for patch in [dict(dragonpoints='N;'),dict(bufflist='a:1:{s:3:"bad";a:0:{}}'),dict(companions='N;'),dict(hashorse=200),dict(level=0),
                 dict(alive=1,hitpoints=0),dict(alive=0,hitpoints=-1),dict(age=4294967295),dict(resurrections=4294967295),dict(maxhitpoints=0),dict(maxhitpoints=2147483648)]:
-                f['prepare'](**patch);before=f['state']();self.assertEqual(409,f['request']()[0],patch);self.assertEqual(before,f['state']())
+                f['prepare'](**patch);before=f['state']();part=self.DAMAGED.get(next(iter(patch)))
+                if part: self._damaged(f['request'],part)
+                else: self.assertEqual(409,f['request']()[0],patch)
+                self.assertEqual(before,f['state']())
             for bad in ['NaN','1e2','10%%','-6oops','1.5', '4294967296']:
                 f['prepare']();f['setting']('resurrectionturns',bad);before=f['state']();self.assertEqual(409,f['request']()[0]);self.assertEqual(before,f['state']())
             f['setting']('resurrectionturns',-6)
@@ -6196,12 +6250,14 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             p1=self._petition_fixture(body="[description] = <script>alert(7)</script> back\\slash O'Reilly",pageinfo='<b>page</b> \\ info');p2=self._petition_fixture()
             created+=[p1,p2];missing=p2+1000
             view=f'viewpetition.php?op=view&id={p1}';setp=f'viewpetition.php?op=setstat&id={p1}'
-            def status_form(body,pid):
-                # Since maintenance task 15 a petition has two status forms, the status choice and Close (none once closed),
-                # both carrying the one intent bound to its current status.
+            def status_form(body,pid,listed=False):
+                # Since maintenance task 77 a petition's page has one status form, "Status" and "Set", and its row on the list one for
+                # each press, "Take It" and "Close" (neither once it is what the press makes it), which carry the list's page; all of
+                # them carry the one intent bound to its current status.
                 forms=[self._security_fields(part) for url,part in re.findall(r'<form\b[^>]*action=[\'"]([^\'"]+)[\'"][^>]*>(.*?)</form>',body,re.S|re.I)
-                       if html.unescape(url)==f'viewpetition.php?op=setstat&id={pid}']
-                self.assertIn(len(forms),[1,2],body[:2000]);self.assertTrue(all(f==forms[0] for f in forms));return forms[0]
+                       if re.fullmatch(re.escape(f'viewpetition.php?op=setstat&id={pid}')+(r'&page=[1-9][0-9]*' if listed else ''),html.unescape(url))]
+                self.assertIn(len(forms),[1,2] if listed else [1],body[:2000])
+                kept=[{k:v for k,v in f.items() if k!='setstat'} for f in forms];self.assertTrue(all(f==kept[0] for f in kept));return kept[0]
             form=lambda pid:status_form(request(f'viewpetition.php?op=view&id={pid}')[1],pid)
             before=state(p1)
             anonymous=self._security_client(login=None)
@@ -6217,10 +6273,10 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(405,request(setp)[0]);self.assertEqual(before,state(p1))
             self.assertNotIn("<img src=x>",body)
             status,body=request(view+'&viewpageinfo=1');self.assertEqual(200,status)
-            # Since maintenance task 15 the view's labelled fields are escaped once, quotes too.
+            # Since maintenance task 15 what a petition says is escaped once, quotes too.
             self.assertNotIn('<script>alert(7)</script>',body);self.assertIn("&lt;script&gt;alert(7)&lt;/script&gt; back\\slash O&#039;Reilly",body)
             self.assertNotIn('<b>page</b>',body);self.assertIn('&lt;b&gt;page&lt;/b&gt; \\ info',body);self.assertNotIn('<img src=x>',body)
-            self.assertIn('ide Details',body);self.assertNotIn(f'id={p1}}}',body)
+            self.assertIn('>Hide It</a>',body);self.assertNotIn(f'id={p1}}}',body)
             self.assertRegex(html.unescape(body),rf"href=['\"]viewpetition\.php\?op=view&id={p1}(?:&c=[^'\"]*)?['\"]")
             for url in [f'viewpetition.php?op=view&id={bad}' for bad in ['abc','0','-1','4294967296','1e3']]+[f'viewpetition.php?op=del&id={p1}','viewpetition.php?page=x',f'viewpetition.php?op=view&id={p1}&viewpageinfo=2']:
                 self.assertEqual(400,request(url)[0],url)
@@ -6232,16 +6288,16 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(403,request(setp,{**fields,'csrf_token':'0'*64,'setstat':'1'})[0])
             self.assertEqual(before,state(p1))
             # The rejected submissions did not spend the intent; it changes the status once.
-            self.assertEqual(200,request(setp,{**fields,'setstat':'1'})[0])
+            self.assertEqual(303,request(setp,{**fields,'setstat':'1'})[0])
             after=state(p1)[0];self.assertEqual(('1',str(player)),(after['status'],after['closeuserid']));self.assertNotEqual(before[0]['closedate'],after['closedate'])
             self.assertEqual(409,request(setp,{**fields,'setstat':'4'})[0]);self.assertEqual([after],state(p1))
             # A list form is stale once another admin changes the petition.
-            listed=status_form(request('viewpetition.php')[1],p1)
+            listed=status_form(request('viewpetition.php')[1],p1,True)
             q('UPDATE petitions SET status=4 WHERE petitionid=?',[p1])
             self.assertEqual(409,request(setp,{**listed,'setstat':'2'})[0]);self.assertEqual('4',state(p1)[0]['status'])
             # Setting the current status is the historical no-op, and the form is still single-use.
             q("UPDATE petitions SET closeuserid=0,closedate='2020-01-02 03:04:05' WHERE petitionid=?",[p1]);quiet=state(p1)
-            fields=form(p1);self.assertEqual(200,request(setp,{**fields,'setstat':'4'})[0]);self.assertEqual(quiet,state(p1))
+            fields=form(p1);self.assertEqual(303,request(setp,{**fields,'setstat':'4'})[0]);self.assertEqual(quiet,state(p1))
             self.assertEqual(409,request(setp,{**fields,'setstat':'4'})[0])
             # A failing status write rolls back; the spent intent cannot retry, a fresh one can.
             # MySQL rejects CHECK on the auto-increment ID, so mark this petition through a column the update does not touch.
@@ -6251,7 +6307,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
                 fields=form(p1);self.assertEqual(500,request(setp,{**fields,'setstat':'7'})[0]);self.assertEqual(quiet,state(p1))
                 self.assertEqual(409,request(setp,{**fields,'setstat':'7'})[0]);self.assertEqual(quiet,state(p1))
             finally: q('ALTER TABLE petitions DROP CONSTRAINT fixture_petition_status')
-            fields=form(p1);self.assertEqual(200,request(setp,{**fields,'setstat':'7'})[0]);self.assertEqual(('7',str(player)),tuple(state(p1)[0][k] for k in ['status','closeuserid']))
+            fields=form(p1);self.assertEqual(303,request(setp,{**fields,'setstat':'7'})[0]);self.assertEqual(('7',str(player)),tuple(state(p1)[0][k] for k in ['status','closeuserid']))
         finally:
             for pid in created: q('DELETE FROM commentary WHERE section=?',[f'pet-{pid}']);q('DELETE FROM petitions WHERE petitionid=?',[pid])
             q('UPDATE accounts SET superuser=? WHERE acctid=?',[original,player])
@@ -7553,6 +7609,10 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             act=lambda op,who=target:f'bios.php?op={op}&userid={who}'
             def form(op,who=target):
                 status,body=request('bios.php');self.assertEqual(200,status,body[:1500]);return self._security_fields(body,act(op,who))
+            def done(answered,line):
+                # Maintenance task 76: a press is answered by the bios again, by a 303, with one line on what was done.
+                self.assertEqual(303,answered[0],answered[1][:1500]);status,body=request('bios.php');self.assertEqual(200,status,body[:1500])
+                self.assertIn(line,html.unescape(re.sub(r'<[^>]+>','',body)));return body
             anonymous=self._security_client(login=None)
             for url,data in [('bios.php',None),(act('block'),{'x':'1'})]: self.assertIn(anonymous(url,data)[0],[302,303,403])
             # Every bit except SU_EDIT_COMMENTS is insufficient.
@@ -7560,15 +7620,15 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 login(role)
                 for url,data in [('bios.php',None),(act('block'),None),(act('block'),{'x':'1'})]: self.assertEqual(403,request(url,data)[0],(role,url))
             login(16);before=state()
-            # Maintenance task 46: the new mark beside a bio newer than the viewer's last look, and none beside an older one.
-            mark="<img src='assets/icons/new.svg?v="+hashlib.sha256((ROOT/'assets/icons/new.svg').read_bytes()).hexdigest()[:12]+"' width='16' height='16' alt='New'> "
+            # Maintenance task 46: a mark beside a bio newer than the viewer's last look, and none beside an older one. The word "New"
+            # in the staff's row since maintenance task 76, by the time the talk goes by (the last page before this sign-in, which the
+            # sign-in puts in the session), not by recentcomments, which stays what it was in both.
             for seen,shown in [('2026-01-01 00:00:00',True),('2026-01-03 00:00:00',False)]:
-                q('UPDATE accounts SET recentcomments=? WHERE acctid=?',[seen,player])
+                q("UPDATE accounts SET laston=?,recentcomments=? WHERE acctid=?",[seen,'2026-01-02 12:00:00' if shown else '2026-01-01 00:00:00',player]);login(16)
                 status,body=request('bios.php');self.assertEqual(200,status,body[:1500])
-                row=next(part for part in (p.split('</li>')[0] for p in body.split('<li>')[1:]) if f"userid={target}'" in part).lstrip()
-                self.assertEqual(shown,row.startswith(mark),(seen,row[:400]))
-                self.assertEqual(shown,'assets/icons/new.svg' in row,(seen,row[:400]))
-                self.assertNotIn('new.gif',body)
+                row=next(part for part in (p.split('</li>')[0] for p in re.split(r'<li\b[^>]*>',body)[1:]) if f'userid={target}"' in part)
+                self.assertEqual(shown,re.search(r'>New<',row) is not None,(seen,row[:900]))
+                self.assertNotIn('new.gif',body);self.assertNotIn('assets/icons/new.svg',body)
             # GET only displays: the 1.1.2 block link changes nothing and mails no one.
             status,body=request('bios.php');self.assertEqual(200,status);self.assertNotIn('<img src=x>',body);self.assertNotIn('<b>bio</b>',body)
             self.assertNotRegex(body,r"href=['\"]bios\.php\?op=");self.assertEqual(before,state())
@@ -7584,18 +7644,19 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             self.assertEqual(409,request(act('block'),{**fields,'confirmed':'1'})[0]);self.assertEqual(before,state())
             # The answer: the 1.1.2 marker, sentinel and notice together. A replay neither rewrites nor mails again.
             fields=self._security_fields(body,act('block'))
-            status,body=request(act('block'),{**fields,'confirmed':'1'});self.assertEqual(200,status,body[:1500]);self.assertEqual((*blocked,1),state())
+            name=q('SELECT name FROM accounts WHERE acctid=?',[target])[0]['name'].removeprefix('`2')
+            done(request(act('block'),{**fields,'confirmed':'1'}),f"{name}'s bio is blocked. A letter tells them so.");self.assertEqual((*blocked,1),state())
             mail=q('SELECT msgfrom,subject,body FROM mail WHERE msgto=?',[target]);self.assertEqual('0',mail[0]['msgfrom'])
             self.assertIn('Your bio has been blocked',mail[0]['subject']);self.assertIn('you may do so with the petition link.',mail[0]['body'])
             self.assertEqual(409,request(act('block'),fields)[0]);self.assertEqual((*blocked,1),state())
             # A blocked bio is offered only Unblock; the block form is spent, and an unblock form issued before a change is stale.
-            status,body=request('bios.php');self._security_fields(body,act('unblock'));self.assertNotIn(html.escape(act('block'))+"'",body)
+            status,body=request('bios.php');self._security_fields(body,act('unblock'));self.assertNotIn(html.escape(act('block'))+'"',body);self.assertIn(html.escape(act('unblock'))+'"',body)
             fields=form('unblock');q("UPDATE accounts SET biotime='9999-12-31 23:59:58' WHERE acctid=?",[target])
             self.assertEqual(409,request(act('unblock'),fields)[0]);self.assertEqual(('`iBlocked for inappropriate usage`i','9999-12-31 23:59:58',1),state())
             q('UPDATE accounts SET biotime=? WHERE acctid=?',[blocked[1],target])
             # Unblock: 1.1.2 wrote the zero date, which strict SQL refuses on MySQL 8.4 and MariaDB 11.4; NULL now.
             fields=form('unblock');self.assertEqual(409,request(act('block'),fields)[0]);fields=form('unblock')
-            status,body=request(act('unblock'),fields);self.assertEqual(200,status,body[:1500]);self.assertEqual(('',None,2),state())
+            done(request(act('unblock'),fields),f'{name} can write a bio again. A letter tells them so.');self.assertEqual(('',None,2),state())
             self.assertIn('Your bio has been unblocked',q('SELECT subject FROM mail WHERE msgto=? ORDER BY messageid DESC LIMIT 1',[target])[0]['subject'])
             self.assertEqual(409,request(act('unblock'),fields)[0]);self.assertEqual(('',None,2),state())
             # A moderator's own bio: prefs.php honors the block, and after unblock (NULL biotime) the bio can be set again.
@@ -7607,9 +7668,9 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             # The page's own form for the words (maintenance task 73); where there is none, one with the session's token alone.
             def prefs(bio):
                 return request('prefs.php?op=save',{**(self._prefs_form(request('prefs.php')[1],'about') or {'csrf_token':csrf,'part':'about'}),'bio':bio})
-            fields=form('block',player);self.assertEqual(200,request(act('block',player),{**fields,'confirmed':'1'})[0]);self.assertEqual((*blocked,m+1),state(player))
+            fields=form('block',player);self.assertEqual(303,request(act('block',player),{**fields,'confirmed':'1'})[0]);self.assertEqual((*blocked,m+1),state(player))
             status,body=prefs('Changed');self.assertEqual(409,status);self.assertIn('You cannot modify your bio',body);self.assertEqual((*blocked,m+1),state(player))
-            fields=form('unblock',player);self.assertEqual(200,request(act('unblock',player),fields)[0]);self.assertEqual(('',None,m+2),state(player))
+            fields=form('unblock',player);self.assertEqual(303,request(act('unblock',player),fields)[0]);self.assertEqual(('',None,m+2),state(player))
             status,body=prefs('Fresh bio');self.assertEqual(303,status);after=state(player);self.assertEqual(('Fresh bio',m+2),(after[0],after[2]));self.assertIsNotNone(after[1])
         finally:
             q('DELETE FROM mail WHERE msgto=?',[player])
@@ -7632,8 +7693,9 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 nonlocal call;q('UPDATE accounts SET superuser=? WHERE acctid=?',[role,player]);call=self._security_client()
             add=lambda who=donor:f'donators.php?op=add2&id={who}'
             reason="Thanks O'Reilly \\ 雪 <b>"
-            def search(name,amt='50',txnid='',why=reason,url='donators.php?op=add1'):
-                status,body=request(url,{'name':name,'amt':amt,'reason':why,'txnid':txnid});self.assertEqual(200,status,body[:1500])
+            def search(name,amt='50',txnid='',why=reason,url='donators.php?op=add1',answers=200):
+                # "Next" is the page of who fits, 200; since maintenance task 77 anything wrong is the form again, 400.
+                status,body=request(url,{'name':name,'amt':amt,'reason':why,'txnid':txnid});self.assertEqual(answers,status,body[:1500])
                 return {int(x) for x in re.findall(r"donators\.php\?op=add2&(?:amp;)?id=(\d+)",body)},body
             def form(amt='50',who=donor,txnid='',name='DonorTarget',why=reason):
                 return self._security_fields(search(name,amt,txnid,why)[1],add(who))
@@ -7653,39 +7715,43 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 self.assertEqual(400,request(url,{'x':'1'} if 'add2' in url else None)[0],url)
             # Search: bound, UTF-8 characters, literal % and _, escaped names and values.
             found,body=search("O'Reilly");self.assertEqual({donor},found);self.assertNotIn('<img src=x>',body);self.assertNotIn('雪 <b>',body)
-            self.assertEqual({donor},search('雪')[0]);self.assertEqual({donor},search('%_')[0]);self.assertEqual(set(),search('_x_')[0])
+            self.assertEqual({donor},search('雪')[0]);self.assertEqual({donor},search('%_')[0])
+            found,body=search('_x_',answers=400);self.assertEqual(set(),found);self.assertIn('Nobody has that name.',body)
             self.assertEqual({donor,other},search('Donor')[0])
             for data in [{'name[]':'x'},{'name':b'\xe9'},{'reason':b'\xe9'}]: self.assertEqual(400,request('donators.php?op=add1',data)[0],data)
-            # Return whence you came: only the user editor and the petition viewer, never script, quotes or an action URL.
-            for ret,link in [('/user.php?op=edit&userid=5&c=12-345','user.php?op=edit&userid=5'),('/game/viewpetition.php?op=view&id=3','viewpetition.php?op=view&id=3')]:
+            # Return whence you came: only the user editor and the petition viewer, never script, quotes or an action URL. Since
+            # maintenance task 77 it is the page's way out, by the page's name: an account's is its player's.
+            for ret,link in [(f'/user.php?op=edit&userid={donor}&c=12-345',f'user.php?op=edit&userid={donor}'),('/game/viewpetition.php?op=view&id=3','viewpetition.php?op=view&id=3')]:
                 status,body=request('donators.php?op=add1&name=DonorTarget&ret='+urllib.parse.quote(ret,safe=''));self.assertEqual(200,status)
-                self.assertRegex(html.unescape(body),r"href=['\"]"+re.escape(link)+r"[?&]c=")
+                self.assertIn('<a class="rz-wayout" href="'+html.escape(link)+'"',body)
             for ret in ["javascript:alert(1)","/x';alert(1);'","/bios.php?op=block&userid=5","/donators.php?op=add2&id=5&amt=9","/user.php?op=edit&userid=5&op=del"]:
                 status,body=request('donators.php?op=add1&name=DonorTarget&ret='+urllib.parse.quote(ret,safe=''));self.assertEqual(200,status)
                 self.assertNotIn('alert(1)',body);self.assertNotIn('bios.php?op=block',body);self.assertNotIn('id=5&amt=9',html.unescape(body))
                 self.assertNotIn('userid=5&op=del',html.unescape(body))
             # Invalid amounts offer no form and refuse before any write: zero, fractions, text, empty, beyond what the debug log holds.
             for amt in ['0','-0','1.5','abc','','+5','007','10000000','-10000000','99999999999']:
-                found,body=search('DonorTarget',amt);self.assertEqual(set(),found,amt);self.assertIn('Points must be a whole number',body)
+                found,body=search('DonorTarget',amt,answers=400);self.assertEqual(set(),found,amt);self.assertIn('Use a whole number other than 0',body)
+                self.assertIn(('amt',amt),self._user_editor_form(body,'donators.php?op=add1'))
             self.assertEqual(before,state());fields=form('50')
             for amt in ['0','1.5','','10000000','-99999999999']: self.assertEqual(400,post(fields,amt)[0],amt)
             self.assertEqual(400,post(fields,extra={'name':'x'})[0]);self.assertEqual(404,post(fields,who=missing)[0])
             self.assertEqual(403,request(add(),{'action_token':fields['action_token'],'amt':'50','reason':reason,'txnid':''})[0])
             self.assertEqual(403,post({**fields,'csrf_token':'0'*64})[0]);self.assertEqual(before,state())
             # A credit: points, debug log and notice together; the replay is refused.
-            status,body=post(fields);self.assertEqual(200,status,body[:1500]);self.assertEqual((150,1,1),state())
-            mail=q('SELECT subject,body FROM mail WHERE msgto=?',[donor])[0];self.assertIn('Donation Points Added',mail['subject'])
-            self.assertIn('You have received %d donation points for %s.',mail['body']);self.assertIn(reason,mail['body'])
+            status,body=post(fields);self.assertEqual(303,status,body[:1500]);self.assertEqual((150,1,1),state())
+            mail=q('SELECT subject,body FROM mail WHERE msgto=?',[donor])[0];self.assertIn('Contributor Points for You',mail['subject'])
+            self.assertIn('You have %s more contributor points.',mail['body']);self.assertIn('What for: %s',mail['body']);self.assertIn(reason,mail['body'])
             log=q("SELECT message,value FROM debuglog WHERE actor=? AND field='donation'",[donor])[0]
             self.assertEqual(f'Received donator points -- Manually assigned, not based on a known dollar donation [{reason}] (50)',log['message']);self.assertEqual(50.0,float(log['value']))
             self.assertEqual(409,post(fields)[0]);self.assertEqual((150,1,1),state())
             # A tampered amount is stale; one point uses the singular notice.
             fields=form('5');self.assertEqual(409,post(fields,'6')[0]);self.assertEqual((150,1,1),state())
-            fields=form('1');self.assertEqual(200,post(fields,'1')[0]);self.assertEqual((151,2,2),state())
-            self.assertIn('Donation Point Added',q('SELECT subject FROM mail WHERE msgto=? ORDER BY messageid DESC LIMIT 1',[donor])[0]['subject'])
+            fields=form('1');self.assertEqual(303,post(fields,'1')[0]);self.assertEqual((151,2,2),state())
+            mail=q('SELECT subject,body FROM mail WHERE msgto=? ORDER BY messageid DESC LIMIT 1',[donor])[0]
+            self.assertIn('A Contributor Point for You',mail['subject']);self.assertIn('You have 1 more contributor point.',mail['body'])
             # Negative amounts remove points (1.1.2's payment log offered them for reversals), never below zero.
-            fields=form('-51');self.assertEqual(200,post(fields,'-51')[0]);self.assertEqual((100,3,3),state())
-            found,body=search('DonorTarget','-101');self.assertEqual(set(),found);self.assertIn('not enough points to remove',body)
+            fields=form('-51');self.assertEqual(303,post(fields,'-51')[0]);self.assertEqual((100,3,3),state())
+            found,body=search('DonorTarget','-101');self.assertEqual(set(),found);self.assertIn('They don&#039;t have that many.',body)
             fields=form('-100');q('UPDATE accounts SET donation=99 WHERE acctid=?',[donor]);self.assertEqual(400,post(fields,'-100')[0])
             q('UPDATE accounts SET donation=100 WHERE acctid=?',[donor]);fields=form('-50');q('UPDATE accounts SET donation=60 WHERE acctid=?',[donor])
             self.assertEqual(409,post(fields,'-50')[0]);self.assertEqual((60,3,3),state())
@@ -7698,9 +7764,9 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
                 self.assertEqual(500,post(fields,'20',why='Rollback reason')[0]);self.assertEqual((100,3,3),state())
                 self.assertEqual(409,post(fields,'20',why='Rollback reason')[0]);self.assertEqual((100,3,3),state())
             finally: q('ALTER TABLE mail DROP CONSTRAINT fixture_donation')
-            fields=form('20',why='Rollback reason');self.assertEqual(200,post(fields,'20',why='Rollback reason')[0]);self.assertEqual((120,4,4),state())
+            fields=form('20',why='Rollback reason');self.assertEqual(303,post(fields,'20',why='Rollback reason')[0]);self.assertEqual((120,4,4),state())
             # Self-credit: 1.1.2 added the amount to the session; the session and the database now both hold the credit after later pages.
-            fields=form('25',player,name='WebPlayer');self.assertEqual(200,post(fields,'25',player)[0]);self.assertEqual((35,pm+1,pl+1),state(player))
+            fields=form('25',player,name='WebPlayer');self.assertEqual(303,post(fields,'25',player)[0]);self.assertEqual((35,pm+1,pl+1),state(player))
             self.assertEqual(200,request('donators.php')[0]);self.assertEqual((35,pm+1,pl+1),state(player))
             # A transaction credit: the adjustment hook (doubling) and its message, the payment log row, no notice, then the payment log.
             path.write_text("""<?php
@@ -7711,20 +7777,25 @@ function MODULE_dohook($hook,$args) { if ($hook==='donation_adjustments') { $arg
             q('INSERT INTO module_hooks(modulename,location,`function`,whenactive,priority) VALUES (?,?,?,?,?)',[module,'donation_adjustments',module+'_dohook','',100])
             for txn in ['TXN-FIXTURE-1','TXN-FIXTURE-2']: q("INSERT INTO paylog(info,response,txnid,amount,name,acctid,processed,filed,txfee) VALUES ('','',?,0.40,'',0,0,0,0)",[txn])
             payment=lambda txn='TXN-FIXTURE-1':tuple(q('SELECT acctid,processed FROM paylog WHERE txnid=?',[txn])[0].values())
-            found,body=search('WebPlayer','40','NO-SUCH-TXN');self.assertEqual(set(),found);self.assertIn('unknown or has already been processed',body)
+            found,body=search('WebPlayer','40','NO-SUCH-TXN',answers=400);self.assertEqual(set(),found);self.assertIn('unknown or has already been processed',body)
             self.assertEqual(404,post(form('40',player,name='WebPlayer'),'40',player,'NO-SUCH-TXN')[0]);self.assertEqual((35,pm+1,pl+1),state(player))
-            status,body=request('donators.php?op=add1&name=WebPlayer&amt=40&txnid=TXN-FIXTURE-1');self.assertIn('For transaction: TXN-FIXTURE-1',body)
+            # The payment log's link fills the form in, and since maintenance task 77 only that: "Next" finds who it is.
+            status,body=request('donators.php?op=add1&name=WebPlayer&amt=40&txnid=TXN-FIXTURE-1');self.assertEqual(200,status);self.assertIn('For transaction: TXN-FIXTURE-1',body)
+            self.assertNotIn('op=add2',body);filled=dict(self._user_editor_form(body,'donators.php?op=add1'))
+            self.assertEqual({'name':'WebPlayer','amt':'40','reason':'','txnid':'TXN-FIXTURE-1'},filled)
+            status,body=request('donators.php?op=add1',filled);self.assertEqual(200,status);self.assertIn('For transaction: TXN-FIXTURE-1',body)
             fields=self._security_fields(body,add(player));self.assertEqual(409,post(fields,'40',player,'TXN-FIXTURE-2')[0])
             fields=form('40',player,'TXN-FIXTURE-1','WebPlayer');status,body=post(fields,'40',player,'TXN-FIXTURE-1')
             self.assertIn(status,[302,303]);self.assertEqual((115,pm+1,pl+3),state(player));self.assertEqual((str(player),'1'),tuple(map(str,payment())))
             # 1.1.2 then went to the payment log, which is removed; the credit returns to the donator page.
-            self.assertEqual('a:1:{s:12:"donators.php";b:1;}',q('SELECT allowednavs FROM accounts WHERE acctid=?',[player])[0]['allowednavs'])
+            # The address it was pressed at stays allowed since maintenance task 77: a second press is answered in the game's frame.
+            pressed=add(player);self.assertEqual(f'a:2:{{s:{len(pressed)}:"{pressed}";b:1;s:12:"donators.php";b:1;}}',q('SELECT allowednavs FROM accounts WHERE acctid=?',[player])[0]['allowednavs'])
             logs=[r['message'] for r in q("SELECT message FROM debuglog WHERE actor=? AND field='donation' ORDER BY id",[player])]
             self.assertEqual(['Fixture adjustment (0)',f'Received donator points for donating -- Credited manually [{reason}] (80)'],logs[-2:])
             self.assertEqual(200,request('donators.php')[0]);self.assertEqual((115,pm+1,pl+3),state(player))
             # The settled transaction cannot be credited again, by replay or by a fresh form.
             self.assertEqual(409,post(fields,'40',player,'TXN-FIXTURE-1')[0]);self.assertEqual((115,pm+1,pl+3),state(player))
-            found,body=search('WebPlayer','40','TXN-FIXTURE-1');self.assertEqual(set(),found);self.assertIn('unknown or has already been processed',body)
+            found,body=search('WebPlayer','40','TXN-FIXTURE-1',answers=400);self.assertEqual(set(),found);self.assertIn('unknown or has already been processed',body)
         finally:
             if path.exists(): path.unlink()
             q('DELETE FROM module_hooks WHERE modulename=?',[module]);q('DELETE FROM modules WHERE modulename=?',[module])
@@ -7816,6 +7887,12 @@ function MODULE_dohook($hook,$args) {
             edit=lambda who=target,extra='':f'user.php?op=edit&userid={who}{extra}'
             def form(op='save',who=target,extra=''):
                 status,body=request(edit(who,extra));self.assertEqual(200,status,body[:2000])
+                if op=='special':
+                    # Maintenance task 75: each of the three presses is a form of its own, all three with the same tokens.
+                    forms=re.findall(r'<form method="POST" action="user\.php\?op=special&amp;userid=\d+[^"]*">(.*?)</form>',body,re.S);self.assertEqual(3,len(forms),body[:2000])
+                    self.assertEqual(['newday','fixnavs','clearvalidation'],[re.search(r'<button type="submit" class="button" name="(\w+)" value="1"',part)[1] for part in forms])
+                    fields=[re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)">',part) for part in forms];self.assertEqual([fields[0]]*3,fields)
+                    return fields[0]
                 return self._user_editor_form(body,f'user.php?op={op}&userid={who}{extra}')
             def change(fields,**values):
                 text=lambda v:v if isinstance(v,bytes) else str(v)
@@ -7858,17 +7935,18 @@ function MODULE_dohook($hook,$args) {
             # Output: names, contact fields and viewonly values are escaped; search text never becomes markup.
             status,body=request(f['edit']());self.assertEqual(200,status)
             for raw in ['<img src=x>','<b>mail</b>','<svg onload=1>','"><img src=y>']: self.assertNotIn(raw,body)
-            # The name matches the search text, so the result row and the sort links carrying the text are shown.
+            # The name matches the search text, so the result row and the find carrying the text are shown (maintenance task 75: the order is
+            # in the find; until then the sort links carried the text).
             status,body=request('user.php?op=search',{'q':'<img src=x>'});self.assertEqual(200,status);self.assertNotIn('<img src=x>',body)
-            self.assertIn(f'user.php?op=edit&userid={target}',html.unescape(body));self.assertIn('q=%3Cimg%20src%3Dx%3E',body)
+            self.assertIn(f'user.php?op=edit&userid={target}',html.unescape(body));self.assertIn('value="&lt;img src=x&gt;"',body)
             for url in ['user.php?sort=login;DROP','user.php?op=search&sort[]=x',f'user.php?op=edit&userid={target}&module=<b>']: self.assertEqual(400,request(url)[0],url)
             # An unchanged form writes nothing: 1.1.2 rewrote the titled name on every save.
             fields=form();self.assertIn(('name',"O'Reilly \\ 雪 <img src=x>"),fields)
-            status,body=request(save,fields);self.assertEqual(200,status,body[:2000]);self.assertIn("No fields were changed",body)
+            status,body=request(save,fields);self.assertEqual(200,status,body[:2000]);self.assertIn("Nothing had changed, so nothing was saved.",body)
             self.assertEqual(before,row());self.assertEqual(0,logs())
             # Stale form: the player's later changes survive a save of an older form; only the edited field is written.
             fields=form();q('UPDATE accounts SET gold=150,hitpoints=7 WHERE acctid=?',[target])
-            status,body=request(save,change(fields,turns=12));self.assertEqual(200,status,body[:2000]);self.assertIn('turns has changed to 12',body)
+            status,body=request(save,change(fields,turns=12));self.assertEqual(200,status,body[:2000]);self.assertIn('Saved. Turns left today: 12.',body)
             after=row();self.assertEqual(('150','7','12'),(after['gold'],after['hitpoints'],after['turns']));self.assertEqual(1,logs())
             self.assertEqual(409,request(save,change(fields,turns=12))[0])
             # A field the admin changed that changed underneath refuses the whole save.
@@ -7899,7 +7977,7 @@ function MODULE_dohook($hook,$args) {
             target_client=self._security_client(login='EditorTarget',password='Synthetic administrator password')
             q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[self._current_game_day(),target]);self._security_allow(target,'list.php')
             self.assertEqual(200,target_client('list.php')[0])
-            fields=form();self.assertIn("This user is probably logged in",request(f['edit']())[1]);before=row();count=logs()
+            fields=form();self.assertIn("is playing right now.</b>",request(f['edit']())[1]);before=row();count=logs()
             status,body=request(save,change(fields,newpassword='Replacement editor password'));self.assertEqual(200,status,body[:2000])
             after=row();self.assertEqual(int(before['authversion'])+1,int(after['authversion']));self.assertNotEqual(before['password'],after['password'])
             self.assertTrue(after['password'].startswith('$2y$'))
@@ -7960,10 +8038,10 @@ function MODULE_dohook($hook,$args) {
                 for bit,label in hidden.items():
                     self.assertNotIn(f'superuser[{bit}]',body);self.assertNotIn(label,body)
                 self.assertIn('superuser[8192]',body);self.assertIn('superuser[524288]',body)  # SU_RAW_SQL still grants the creature A.I. script
-                self.assertIn("fight scripts (the A.I. field in the creature editor)",body)  # its label since maintenance task 15 (1.1.2's Execute Raw SQL)
+                self.assertIn('How a creature fights (its page in Creatures)',body)  # its label since maintenance task 80 (task 15's: "Creatures' fight scripts ..."; 1.1.2's: Execute Raw SQL)
                 # Unchanged, the form writes nothing; checking another flag keeps the hidden bits.
                 fields=form();self.assertNotIn(('superuser[1024]','1'),fields)
-                status,body=request(save,fields);self.assertEqual(200,status,body[:2000]);self.assertIn('No fields were changed',body)
+                status,body=request(save,fields);self.assertEqual(200,status,body[:2000]);self.assertIn('Nothing had changed, so nothing was saved.',body)
                 self.assertEqual(str(kept|8192),row()['superuser'])
                 status,body=request(save,form()+[('superuser[256]','1')]);self.assertEqual(200,status,body[:2000]);self.assertEqual(str(kept|8192|256),row()['superuser'])
                 # Clearing every shown flag clears only those.
@@ -7972,16 +8050,20 @@ function MODULE_dohook($hook,$args) {
                 # A forged box grants nothing, and a forged clear removes nothing.
                 q('UPDATE accounts SET superuser=0 WHERE acctid=?',[target])
                 status,body=request(save,form()+[('superuser[1024]','1'),('superuser[1048576]','1')]);self.assertEqual(200,status,body[:2000])
-                self.assertIn('No fields were changed',body);self.assertEqual('0',row()['superuser'])
+                self.assertIn('Nothing had changed, so nothing was saved.',body);self.assertEqual('0',row()['superuser'])
                 # The settings editor: no PayPal or LoGDnet field and no hidden flag; the server URL is still there.
                 login(128)
                 for name,value in old_settings.items():
                     q('INSERT INTO settings(setting,value) VALUES (?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',[name,value])
-                status,body=request('configuration.php');self.assertEqual(200,status,body[:2000])
-                fields=dict(self._user_editor_form(body,'configuration.php?op=save'))
-                for name in [*old_settings,'paypaltext','paypalcountry-code','defaultsuperuser']: self.assertNotIn(name,fields)
-                self.assertIn('serverurl',fields);self.assertNotIn('View Source Code',body);self.assertNotIn('LoGDnet',body)
-                status,body=request('configuration.php?op=save',fields);self.assertEqual(200,status,body[:2000])
+                # Each group's page, saved as it is shown (maintenance task 78; one form before).
+                every={}
+                for group in ('server','security','accounts','chat','names','day','play','economy','housekeeping','languages'):
+                    status,body=request('configuration.php?group='+group);self.assertEqual(200,status,body[:2000])
+                    self.assertNotIn('View Source Code',body);self.assertNotIn('LoGDnet',body)
+                    fields=dict(self._user_editor_form(body,'configuration.php?op=save&group='+group));every.update(fields)
+                    status,body=request('configuration.php?op=save&group='+group,fields);self.assertEqual(303,status,body[:2000])
+                for name in [*old_settings,'paypaltext','paypalcountry-code','defaultsuperuser']: self.assertNotIn(name,every)
+                self.assertIn('serverurl',every)
                 self.assertEqual(old_settings,{r['setting']:r['value'] for r in q('SELECT setting,value FROM settings WHERE setting IN (?,?,?,?,?,?)',list(old_settings))})
             finally:
                 q('DELETE FROM settings')
@@ -8121,7 +8203,7 @@ function MODULE_dohook($hook,$args) {
             self.assertEqual(404,client(path,attack)[0],path)
 
     def test_upgrade_needed_page_and_copyright_footer_http(self):
-        # "Upgrade Needed" renders its text and the normal footer for an anonymous visitor and a signed-in player; it
+        # "Back Soon" ("Upgrade Needed" until maintenance task 79) renders its text and the normal footer for an anonymous visitor and a signed-in player; it
         # stopped with a runtime error until 2026-10-24, because the footer's copyright values were set after it. Every
         # signed-in page showed "0" in place of the copyright line: PHP 8 counts 0 > '' as true
         # (UNNECESSARY-FILES-20261024.md, "Installer pages"). Until Phase 4 task 2 the page showed when the stored
@@ -8146,31 +8228,28 @@ function MODULE_dohook($hook,$args) {
             q("UPDATE modules SET version='0.1' WHERE modulename='findgold'")
             for who,status,body in [('anonymous',*anonymous('home.php?a=1&b=2')),('player',*signed_in('village.php'))]:
                 with self.subTest(who=who):
-                    self.assertEqual(200,status,body[:2000]);self.assertIn('<title>Upgrade Needed',body);footer(body)
-                    shown=html.unescape(body)
-                    self.assertIn("An administrator applies the upgrade from the server's command line; the web installer is no longer available.",shown)
-                    # The operator is pointed to the upgrade command and its documentation.
-                    plain=re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',shown))
+                    self.assertEqual(503,status,body[:2000]);self.assertIn('<title>Back Soon</title>',body);footer(body)
+                    # What whoever plays needs, then, in a line that is closed, what the operator does and where it is written.
+                    plain=re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',html.unescape(body)))
+                    self.assertIn("We're putting in a new version. It takes a few minutes, and this page brings you back by itself.",plain)
+                    self.assertIn('Your character is safe. Nothing you did is lost.',plain)
+                    self.assertIn('<details class="rz-fold rz-setup-fold"><summary><b>I Run This Game</b></summary>',body)
+                    self.assertIn('Take a fresh backup of the database.',plain)
+                    # Phase 6 task 5b: both paths, the command and setup.php for a host without a shell, and the dry run.
+                    self.assertIn('Open setup.php, or run php scripts/upgrade.php --backup-confirmed on the server. php scripts/upgrade.php --dry-run says what waits.',plain)
                     # Phase 6 task 16 (R2): the host guide, linked online at this version's tag (main for -dev); no docs/ path on the page.
-                    self.assertIn('If you are the operator: take a fresh backup, see what is pending with php scripts/upgrade.php --dry-run, then apply it with '
-                                  'php scripts/upgrade.php --backup-confirmed (the host guide, "Upgrade").',plain)
-                    guide=host_guide_url()
-                    self.assertEqual(2,body.count('<a href="'+guide+'#9-upgrade">'),body[-4000:]);self.assertNotIn('docs/',plain)
+                    self.assertEqual(1,body.count('<a href="'+host_guide_url()+'#9-upgrade">'),body[-4000:]);self.assertNotIn('docs/',plain)
                     self.assertNotIn('installer.php',body)
-                    # Phase 6 task 5b: one operator line names both paths, the command and setup.php for a host without a shell.
-                    self.assertIn("The operator applies the upgrade with php scripts/upgrade.php --backup-confirmed on the server's command line, or, "
-                                  'on a host without a shell, opens setup.php in the browser and follows its steps, as the host guide describes.',plain)
-                    # The refresh returns to the page asked for, escaped; nothing else is linked.
-                    refresh=re.findall(r"<meta http-equiv='refresh' content='30; url=([^']*)'>",body)
-                    self.assertEqual(['home.php?a=1&amp;b=2' if who=='anonymous' else 'village.php'],refresh)
-            # Markup in the query stays percent-encoded, as the request sent it: the refresh never carries a quote or a tag.
-            status,body=anonymous("home.php?x=%27%22%3E%3Cb%3E");self.assertEqual(200,status,body[:2000])
-            self.assertEqual(['home.php?x=%27%22%3E%3Cb%3E'],re.findall(r"<meta http-equiv='refresh' content='30; url=([^']*)'>",body))
-            self.assertNotIn("<b>",body.split('<title>')[1].split('</title>')[0]);self.assertNotIn('\'"><b>',body)
+                    # The refresh returns to the page asked for; a visitor's is this address again.
+                    self.assertEqual(['30' if who=='anonymous' else '30; url=village.php'],re.findall(r'<meta http-equiv="refresh" content="([^"]*)">',body))
+            # An address is escaped, and markup in it stays percent-encoded: the refresh never carries a quote or a tag.
+            status,body=signed_in('village.php?x=%27%22%3E%3Cb%3E&y=1');self.assertEqual(503,status,body[:2000])
+            self.assertEqual(['30; url=village.php?x=%27%22%3E%3Cb%3E&amp;y=1'],re.findall(r'<meta http-equiv="refresh" content="([^"]*)">',body))
+            status,body=anonymous("home.php?x=%27%22%3E%3Cb%3E");self.assertEqual(503,status,body[:2000]);self.assertNotIn('%3E',body)
             # Maintenance task 38: chatfeed.php defines NO_SAVE_USER before common.php, which defined it again here and made PHP
             # warn that the constant was already defined; a feed request of a game that is behind gets this page and no message.
             status,body=signed_in('chatfeed.php?section=village&after=0')
-            self.assertEqual(200,status,body[:2000]);self.assertIn('<title>Upgrade Needed',body)
+            self.assertEqual(503,status,body[:2000]);self.assertIn('<title>Back Soon</title>',body)
             self.assertNotIn('already defined',body);self.assertNotRegex(body,r'(?i)\b(warning|notice|deprecated|fatal error)\b\s*:')
             # Maintenance refuses a database behind the code instead of printing the page.
             day=q("SELECT value FROM settings WHERE setting='maintenance_day'")
@@ -8187,7 +8266,7 @@ function MODULE_dohook($hook,$args) {
             self.assertEqual(saved,q("SELECT version FROM modules WHERE modulename='findgold'"))
         finally:
             q("UPDATE modules SET version=? WHERE modulename='findgold'",[saved[0]['version']])
-        status,body=anonymous('home.php');self.assertEqual(200,status);self.assertNotIn('Upgrade Needed',body)
+        status,body=anonymous('home.php');self.assertEqual(200,status);self.assertNotIn('Back Soon',body)
 
     def test_header_and_footer_links_never_cause_a_bad_nav_http(self):
         # Phase 5 task 4 (docs/history/phase-5/PHASE5-TASK4-HEADER-FOOTER-20261030.md). Mail, MoTD and Petition are ordinary links (a new
@@ -8257,27 +8336,27 @@ function MODULE_dohook($hook,$args) {
             q('UPDATE accounts SET '+','.join('`'+k+'`=?' for k in original)+' WHERE acctid=?',[*original.values(),player])
 
     def test_game_unavailable_pages_for_a_database_it_refuses_http(self):
-        # A database this version will not run on gets a refusal, not "Upgrade Needed": one a newer version upgraded
+        # A database this version will not run on gets a refusal, not "Back Soon": one a newer version upgraded
         # (a downgrade), a 1.1.2 game (still unsupported, as Phase 4 task 1B made the install command say), and one
         # whose install never completed. Each keeps the normal footer and never refreshes, since waiting changes nothing.
         copyright='Game Design and Code: Copyright &copy; 2002-2005, Eric Stevens & JT Traub, &copy; 2006-2007, Dragonprime Development Team'
         q=self.query;anonymous=self._security_client(login=None)
         marker=q("SELECT value FROM settings WHERE setting='resurrection_install'");self.assertEqual([{'value':'complete'}],marker)
         def page():
-            status,body=anonymous('home.php');self.assertEqual(200,status,body[:2000])
-            self.assertIn('<title>Game Unavailable',body);self.assertEqual(1,body.count(copyright),body[-3000:])
-            self.assertNotIn("http-equiv='refresh'",body);self.assertNotIn('Upgrade Needed',body)
+            status,body=anonymous('home.php');self.assertEqual(503,status,body[:2000])
+            self.assertIn('<title>The Game Is Down</title>',body);self.assertIn('<summary><b>I Run This Game</b></summary>',body);self.assertEqual(1,body.count(copyright),body[-3000:])
+            self.assertNotIn('http-equiv="refresh"',body);self.assertNotIn('Back Soon',body)
             return re.sub(r'\s+',' ',re.sub(r'<[^>]+>','',html.unescape(body)))
         cases=[
             ('newer module',lambda:q("UPDATE modules SET version='99.0' WHERE modulename='findgold'"),lambda:q("UPDATE modules SET version='1.1' WHERE modulename='findgold'"),
-             'The game is unavailable: a newer version of Resurrection has upgraded this database, so this version will not run on it or change it. If you are the operator: install that newer version again, or restore the backup taken before it upgraded the database (the host guide, "Backups and restore").'),
+             "What failed: a newer version of Resurrection has upgraded this database, so this version won't run on it or change it.Put the newer version's files back, or restore the backup you took before it upgraded the database.The host guide, \"Backups and restore\""),
             ('newer step',lambda:q("INSERT INTO upgrade_steps (step,applied) VALUES ('9999-from-a-newer-version',UTC_TIMESTAMP())"),lambda:q("DELETE FROM upgrade_steps WHERE step='9999-from-a-newer-version'"),
-             'The game is unavailable: a newer version of Resurrection has upgraded this database'),
+             'What failed: a newer version of Resurrection has upgraded this database'),
             ('1.1.2 game',lambda:(q("DELETE FROM settings WHERE setting='resurrection_install'"),q("INSERT INTO settings (setting,value) VALUES ('installer_version','1.1.2 Dragonprime Edition')")),
              lambda:(q("DELETE FROM settings WHERE setting='installer_version'"),q("INSERT IGNORE INTO settings (setting,value) VALUES ('resurrection_install','complete')")),
-             'The game is unavailable: this database holds a Legend of the Green Dragon 1.1.2 game, which is unsupported. Resurrection does not upgrade or migrate a 1.1.2 database. If you are the operator: the only path is a fresh install into an empty database (the host guide, "Install").'),
+             "What failed: this database holds a Legend of the Green Dragon 1.1.2 game. Resurrection doesn't upgrade or move a 1.1.2 database.The only way is a fresh install into an empty database.The host guide, \"Install\""),
             ('incomplete install',lambda:q("DELETE FROM settings WHERE setting='resurrection_install'"),lambda:q("INSERT IGNORE INTO settings (setting,value) VALUES ('resurrection_install','complete')"),
-             'The game is unavailable: its database is not a completed installation. If you are the operator: diagnose the failed install, then recreate the disposable database and install again with php scripts/install.php or setup.php (the host guide, "If an install fails").'),
+             "What failed: the database isn't a completed installation.If people have played here, don't empty the database: their characters are in it. Keep a copy of it as it is, then restore your last backup.If an install stopped partway, find out why: the setup page puts a line in the PHP error log. Then empty the database, and install again with setup.php, or with php scripts/install.php on the server.The host guide, \"If an install fails\""),
         ]
         for name,change,restore,message in cases:
             with self.subTest(name):
@@ -8290,7 +8369,7 @@ function MODULE_dohook($hook,$args) {
                     restore()
         self.assertEqual(marker,q("SELECT value FROM settings WHERE setting='resurrection_install'"))
         self.assertEqual([],q("SELECT value FROM settings WHERE setting='installer_version'"))
-        status,body=anonymous('home.php');self.assertEqual(200,status);self.assertNotIn('Game Unavailable',body)
+        status,body=anonymous('home.php');self.assertEqual(200,status);self.assertNotIn('The Game Is Down',body)
 
     def test_user_editor_stored_state_repair_http(self):
         # Stored values that fail their schemas lock a player out; the repair page shows only those and repairs each alone.
@@ -8311,7 +8390,7 @@ function MODULE_dohook($hook,$args) {
                 login(role)
                 for url,data in [(page(),None),(repair('prefs'),{'x':'1'})]: self.assertEqual(403,request(url,data)[0],(role,url))
             for role in [1,64]:
-                login(role);status,body=request(page());self.assertEqual(200,status,body[:2000]);self.assertIn('nothing to repair',body);self.assertEqual([],offered(body))
+                login(role);status,body=request(page());self.assertEqual(200,status,body[:2000]);self.assertIn('Nothing in this record is broken, so there is nothing to fix.',body);self.assertEqual([],offered(body))
             login(64)
             self.assertEqual(404,request(page(target+100000))[0]);self.assertIn('op=repair&userid='+str(target),html.unescape(request(f['edit']())[1]))
             # The target plays while its stored state is valid; login itself checks most of these values.
@@ -8336,7 +8415,9 @@ function MODULE_dohook($hook,$args) {
             for field,value,extra,locked,repaired in cases:
                 with self.subTest(field=field,value=value):
                     reset(**extra);q('UPDATE accounts SET `'+field+'`=? WHERE acctid=?',[value,target])
-                    status,body=play(locked);self.assertEqual(409,status,body[:1500])
+                    # A fight that can't be read is refused by its own page; every other part stops the character.
+                    if field=='badguy': status,body=play(locked);self.assertEqual(409,status,body[:1500])
+                    else: self._damaged(lambda: play(locked),self.DAMAGED[field])
                     status,body=request(page());self.assertEqual(200,status,body[:2000]);self.assertEqual([field],offered(body))
                     form=self._user_editor_form(body,repair(field));before=row();count=len(log())
                     # CSRF, a missing intent, an extra field and a field the form was not for are refused, writing nothing.
@@ -8346,7 +8427,7 @@ function MODULE_dohook($hook,$args) {
                     self.assertEqual(409,request(repair('companions' if field!='companions' else 'prefs'),form)[0])
                     self.assertEqual(400,request(repair('gold'),form)[0])
                     self.assertEqual(before,row());self.assertEqual(count,len(log()))
-                    status,body=request(repair(field),form);self.assertEqual(200,status,body[:2000]);self.assertIn('was repaired',body)
+                    status,body=request(repair(field),form);self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'role="status">&quot;[^<]+&quot; is fixed\.</p>')
                     after=row();self.assertEqual(repaired,after[field] or '')
                     self.assertEqual({k:v for k,v in before.items() if k!=field},{k:v for k,v in after.items() if k!=field})
                     self.assertEqual(count+1,len(log()));self.assertIn('Administrator WebPlayer repaired the stored '+field,log()[-1])
@@ -8436,55 +8517,57 @@ function MODULE_dohook($hook,$args) {
                 # filter link's data attribute, escaped (Phase 6 task 3; it was a string in an inline script until then).
                 reason='"><script>reason</script>'
                 status,body=request(f'user.php?op=setupban&userid={target}&reason='+urllib.parse.quote(reason,safe=''));self.assertEqual(200,status,body[:2000])
-                self.assertIn(('reason',reason),self._user_editor_form(body,save));self.assertNotIn('<script>reason</script>',body)
+                self.assertIn(('reason',reason),self._user_editor_form(body,f'{save}&userid={target}'));self.assertNotIn('<script>reason</script>',body)
                 self.assertIn('BanSiblingName',body);self.assertNotIn('BanDecoyName',body);self.assertNotIn('<svg/onload=alert(1)>',body)
                 self.assertNotIn("value='10.%_'",html.unescape(body));self.assertIn('data-rz-fill-value="10.%_&#039;.5.',body);self.assertNotIn('onClick=',body)
                 # saveban: POST, CSRF, a one-use intent; validation before any write; 1.1.2's texts and debug log.
                 def ban_form():
                     status,body=request('user.php?op=setupban');self.assertEqual(200,status,body[:2000])
-                    # The IP radio is the checked one; a browser posts only it.
-                    self.assertIn("value='ip' id='ipradio' name='type' checked",body);return {**dict(self._user_editor_form(body,save)),'type':'ip'}
+                    # The address's card is the checked one; a browser posts only its radio button.
+                    self.assertIn("name='type' id='ipradio' value='ip' checked",body);return {**dict(self._user_editor_form(body,save)),'type':'ip'}
                 post=lambda fields,**values:request(save,list({**fields,**values}.items()))
                 fields=ban_form();self.assertEqual(['action_token','csrf_token','duration','id','ip','reason','type'],sorted(fields))
                 # Maintenance task 15 (Jim's decision of 2026-12-03): no default reason (1.1.2's "Don't mess with me."), and a
                 # ban without one is refused, the values sent kept, nothing stored; the refusal does not spend the intent.
                 self.assertEqual(('ip','14',''),(fields['type'],fields['duration'],fields['reason']))
-                status,body=post(fields,ip='10.%_');self.assertEqual(400,status,body[:2000]);self.assertIn('a ban needs a reason',body)
-                self.assertIn(('ip','10.%_'),self._user_editor_form(body,save));self.assertEqual([],bans())
+                status,body=post(fields,ip='10.7');self.assertEqual(400,status,body[:2000]);self.assertIn('Write a reason. A ban needs one.',body)
+                self.assertIn(('ip','10.7'),self._user_editor_form(body,save));self.assertEqual([],bans())
                 fields={**fields,'reason':'Ban fixture reason'}
-                self.assertEqual(403,post(fields,csrf_token='0'*64,ip='10.%_')[0])
-                self.assertEqual(409,request(save,[(k,v) for k,v in {**fields,'ip':'10.%_'}.items() if k!='action_token'])[0])
-                for bad in [{'duration':'-1'},{'duration':'abc'},{'duration':'36501'},{'duration':'99999999999'},{'ip':'1'*16},
+                self.assertEqual(403,post(fields,csrf_token='0'*64,ip='10.7')[0])
+                self.assertEqual(409,request(save,[(k,v) for k,v in {**fields,'ip':'10.7'}.items() if k!='action_token'])[0])
+                # An address holds 40 letters since maintenance task 77 (15 until then), and only what an address has: 1.1.2 took any.
+                for bad in [{'duration':'-1'},{'duration':'abc'},{'duration':'36501'},{'duration':'99999999999'},{'duration':''},{'ip':'1'*41},{'ip':'10.%_'},{'ip':''},
                             {'type':'id','id':'x'*33},{'type':'id','id':''},{'reason':'r'*256},{'type':'other'}]:
-                    self.assertEqual(400,post(fields,**{'ip':'10.%_',**bad})[0],bad)
+                    self.assertEqual(400,post(fields,**{'ip':'10.7',**bad})[0],bad)
                 self.assertEqual(400,request(save,[(k,v) for k,v in fields.items() if k!='ip']+[('ip[]','10.')])[0]);self.assertEqual([],bans())
                 day=lambda days:time.strftime('%Y-%m-%d',time.gmtime(time.time()+days*86400))
-                expected={day(14)};status,body=post(fields,ip='10.%_',duration='14',reason='Ban <b>reason</b>');expected.add(day(14))
-                self.assertEqual(200,status,body[:2000]);self.assertIn('1 ban rows entered.',body)
+                expected={day(14)};status,body=post(fields,ip='10.7',duration='14',reason='Ban <b>reason</b>');expected.add(day(14))
+                self.assertEqual(303,status,body[:2000])
                 name=row(player)['name'];rows=bans();self.assertEqual(1,len(rows))
-                self.assertEqual(('10.%_','','Ban <b>reason</b>',name),(rows[0]['ipfilter'],rows[0]['uniqueid'],rows[0]['banreason'],rows[0]['banner']))
+                self.assertEqual(('10.7','','Ban <b>reason</b>',name),(rows[0]['ipfilter'],rows[0]['uniqueid'],rows[0]['banreason'],rows[0]['banner']))
                 self.assertIn(rows[0]['banexpire'],{d+' 00:00:00' for d in expected})
                 log=q("SELECT message FROM debuglog WHERE actor=? AND message LIKE 'entered a ban:%' ORDER BY id",[player])
-                self.assertEqual(['entered a ban: IP: 10.%_ Ends after: '+rows[0]['banexpire'][:10]+'  Reason: "Ban <b>reason</b>"'],[r['message'] for r in log])
-                self.assertEqual(409,post(fields,ip='10.%_',duration='14',reason='Ban <b>reason</b>')[0]);self.assertEqual(rows,bans())
-                # Self-ban: 1.1.2's checks against the request IP and the lgi cookie, and its texts.
-                status,body=post(ban_form(),ip='127.0',reason='Self-ban probe');self.assertEqual(200,status,body[:2000])
-                self.assertIn("You don't really want to ban yourself now do you??",body);self.assertIn("That's your own IP address!",body)
+                self.assertEqual(['entered a ban: IP: 10.7 Ends after: '+rows[0]['banexpire'][:10]+'  Reason: "Ban <b>reason</b>"'],[r['message'] for r in log])
+                self.assertEqual(409,post(fields,ip='10.7',duration='14',reason='Ban <b>reason</b>')[0]);self.assertEqual(rows,bans())
+                # A ban stored before maintenance task 77 may be on any letters, a wildcard's and a quote among them; this one stands for it.
+                q("UPDATE bans SET ipfilter='10.%_'");rows=bans()
+                # Self-ban: 1.1.2's checks against the request IP and the lgi cookie; since maintenance task 77 the form again, 400.
+                status,body=post(ban_form(),ip='127.0',reason='Self-ban probe');self.assertEqual(400,status,body[:2000]);self.assertIn('That&#039;s your own address.',body)
                 lgi=urllib.parse.unquote([c.value for c in f['jar']() if c.name=='lgi'][0])
-                status,body=post(ban_form(),type='id',id=lgi,reason='Self-ban probe');self.assertEqual(200,status,body[:2000]);self.assertIn("That's your own ID!",body);self.assertEqual(rows,bans())
+                status,body=post(ban_form(),type='id',id=lgi,reason='Self-ban probe');self.assertEqual(400,status,body[:2000]);self.assertIn('That&#039;s your own browser.',body);self.assertEqual(rows,bans())
                 # A permanent ban on the planted ID stores NULL.
-                status,body=post(ban_form(),type='id',id=uid,duration='0',reason='Permanent');self.assertEqual(200,status,body[:2000])
+                status,body=post(ban_form(),type='id',id=uid,duration='0',reason='Permanent');self.assertEqual(303,status,body[:2000])
                 permanent=[r for r in bans() if r['uniqueid']==uid];self.assertEqual(1,len(permanent));self.assertIsNone(permanent[0]['banexpire'])
                 timed=dict(uniqueid=uid,banexpire=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime(time.time()+3*86400)),banreason='Banned for comments you posted.',banner='Moderator')
                 expired=dict(ipfilter='10.%_',banexpire=day(-1)+' 00:00:00',banreason='Expired reason',banner='Moderator')
                 put([timed,expired]);stored=bans()
-                # removeban: the planted ID is inert in every context; permanent shows Never; expired bans are not listed (1.1.2 purged them).
+                # removeban: the planted ID is inert in every context; permanent shows For good; expired bans are not listed (1.1.2 purged them).
                 status,body=request('user.php?op=removeban&duration=forever');self.assertEqual(200,status,body[:2000])
                 for raw in ['<svg/onload=alert(1)>','<b>reason</b>',"'><svg"]: self.assertNotIn(raw,body)
-                text=html.unescape(body);self.assertIn('Never',body);self.assertNotRegex(body,r'\d{5,} days');self.assertNotIn('Expired reason',body)
-                # Since maintenance task 15 the Banned column names the ID as text, and Affects names the accounts each ban
-                # matches (the xml address's match) instead of linking that address; the list still registers it per ban.
-                self.assertNotIn(f"'{uid}'",text);self.assertIn('Browser ID '+uid,text)
+                text=html.unescape(body);self.assertIn('For good',body);self.assertNotRegex(body,r'\d{5,} days');self.assertNotIn('Expired reason',body)
+                # Since maintenance task 15 a ban's row names the ID as text and the accounts it stops (the xml address's match, without
+                # whom no ban stops since task 77) instead of linking that address; the list still registers it per ban.
+                self.assertNotIn(f"'{uid}'",text);self.assertIn('One browser, '+uid,text)
                 self.assertIn('BanSiblingName',body);self.assertNotIn('BanDecoyName',body)
                 today=time.strftime('%Y-%m-%d')
                 links=['user.php?op=removeban&subop=xml&ip='+urllib.parse.quote(r['ipfilter'],safe='')+'&id='+urllib.parse.quote(r['uniqueid'],safe='')
@@ -8495,16 +8578,17 @@ function MODULE_dohook($hook,$args) {
                     with opener.open(f'http://127.0.0.1:{self.port}/'+link,timeout=20) as response:
                         self.assertEqual(f'http://127.0.0.1:{self.port}/'+link,response.geturl());self.assertTrue(response.headers['Content-Type'].startswith('text/xml'))
                         ElementTree.fromstring(response.read())
-                # Maintenance task 15: the list opens on All, every ban in force, soonest ending first and permanent last; 1.1.2's
-                # default (two weeks) is the 2 weeks span, and any other duration shows All.
-                status,body=request('user.php?op=removeban');self.assertEqual(200,status);self.assertIn('Every ban in force',body)
+                # Maintenance task 15: the list opens on every ban in force, soonest ending first and permanent last; 1.1.2's
+                # default (two weeks) is the 2 weeks span, and any other duration shows every ban.
+                every='<option value="" selected>Every Ban</option>';span=lambda name:f'<option value="{name}" selected>Ending within {name}</option>'
+                status,body=request('user.php?op=removeban');self.assertEqual(200,status);self.assertIn(every,body)
                 self.assertIn('Banned for comments',body);self.assertIn('Ban &lt;b&gt;reason',body);self.assertIn('Permanent',body)
                 self.assertLess(body.index('Banned for comments'),body.index('Ban &lt;b&gt;reason'));self.assertLess(body.index('Ban &lt;b&gt;reason'),body.index('Permanent'))
-                status,body=request('user.php?op=removeban&duration=2+weeks');self.assertIn('within 2 weeks.',body)
+                status,body=request('user.php?op=removeban&duration=2+weeks');self.assertIn(span('2 weeks'),body)
                 self.assertIn('Banned for comments',body);self.assertIn('Ban &lt;b&gt;reason',body);self.assertNotIn('Permanent',body)
-                status,body=request('user.php?op=removeban&duration=1+week');self.assertIn('within 1 week.',body);self.assertIn('Banned for comments',body);self.assertNotIn('Ban &lt;b&gt;reason',body)
+                status,body=request('user.php?op=removeban&duration=1+week');self.assertIn(span('1 week'),body);self.assertIn('Banned for comments',body);self.assertNotIn('Ban &lt;b&gt;reason',body)
                 for bad in ['-1000+years','%3Cb%3Ex','1+week+ago','now']:
-                    status,body=request('user.php?op=removeban&duration='+bad);self.assertEqual(200,status);self.assertIn('Every ban in force',body,bad);self.assertNotIn('<b>x',body)
+                    status,body=request('user.php?op=removeban&duration='+bad);self.assertEqual(200,status);self.assertIn(every,body,bad);self.assertNotIn('<b>x',body)
                 # subop=xml: bound lookups, the 1.1.2 matching (a literal IP prefix or the same ID), well-formed XML.
                 def names(ip,uniqueid):
                     status,body=request('user.php?op=removeban&subop=xml&ip='+urllib.parse.quote(ip,safe='')+'&id='+urllib.parse.quote(uniqueid,safe=''))
@@ -8513,13 +8597,13 @@ function MODULE_dohook($hook,$args) {
                 self.assertEqual('NONE',names("' OR ''='",''));self.assertEqual(400,request('user.php?op=removeban&subop=xml&ip[]=1&id=')[0])
                 # delban: POST, CSRF; it removes exactly the pair shown.
                 status,body=request('user.php?op=removeban&duration=forever')
-                forms=[[(k,html.unescape(v)) for k,v in re.findall(r'name="([a-z_]+)" value="([^"]*)"',part)] for part in re.findall(r'<form action="user\.php\?op=delban" method="POST"[^>]*>(.*?)</form>',body,re.S)]
+                forms=[[(k,html.unescape(v)) for k,v in re.findall(r'name="([a-z_]+)" value="([^"]*)"',part)] for part in re.findall(r'<form method="POST" action="user\.php\?op=delban"[^>]*>(.*?)</form>',body,re.S)]
                 # The permanent and the comment ban share the pair; lifting one lifts both, as 1.1.2's DELETE did.
                 lift=[form for form in forms if ('uniqueid',uid) in form];self.assertEqual(2,len(lift))
                 self.assertEqual(403,request(delban,[(k,v) for k,v in lift[0] if k!='csrf_token'])[0])
                 self.assertEqual(400,request(delban,[(k,v) for k,v in lift[0] if k!='uniqueid']+[('uniqueid[]',uid)])[0]);self.assertEqual(stored,bans())
-                # Lift ban asks on a page from the server first (maintenance task 20): the press changes nothing; the answer lifts.
-                status,body=request(delban,lift[0]);self.assertEqual(200,status,body[:2000]);self.assertIn('Lift this ban?',body);self.assertEqual(stored,bans())
+                # Lift asks on a page from the server first (maintenance task 20), and says how many go: the press changes nothing; the answer lifts.
+                status,body=request(delban,lift[0]);self.assertEqual(200,status,body[:2000]);self.assertIn('Lift these bans?',body);self.assertIn('2 bans stand on it, and both go.',body);self.assertEqual(stored,bans())
                 self.assertIn(request(delban,lift[0]+[('confirmed','1')])[0],[302,303]);self.assertEqual([r for r in stored if (r['ipfilter'],r['uniqueid'])!=('',uid)],bans())
                 # Enforcement, as 1.1.2: a banned login or account creation is refused and sent to the ban message, which lists every
                 # matching ban with its permanent or expiry text and the petition line; each matching ban's lasthit is set.
@@ -8638,26 +8722,29 @@ function MODULE_dohook($hook,$args) {
                         self.assertEqual(400,request(url)[0],url)
                     self.assertEqual(404,request(f'{page}?op=edit&id=4294967295&level=1')[0]);self.assertEqual(before,everything())
                     # Add: POST, CSRF and a one-use intent; every field validated before any write; the price from the table.
-                    fields=form(add,save);self.assertEqual(sorted(['action_token','csrf_token',namec,statc]),sorted(fields))
+                    # Maintenance task 80: the set (level) is a box of the form, and the ID its hidden field, 0 for a new one; a save ends in a 303
+                    # to the list, with one line.
+                    fields=form(add,save);self.assertEqual(sorted(['action_token','csrf_token',idc,'level',namec,statc]),sorted(fields));self.assertEqual(('0',str(level)),(fields[idc],fields['level']))
+                    done=lambda words:self.assertIn(f'<p class="rz-donenote" role="status">{words}',html.unescape(request(home)[1]))
                     post=lambda fields,url=save,**values:request(url,list({**fields,**values}.items()))
                     name="Edit O'Reilly \" \\ 雪 <b>x</b>"
                     self.assertEqual(403,post(fields,**{namec:name,statc:'7','csrf_token':'0'*64})[0])
                     self.assertEqual(409,request(save,[(k,v) for k,v in {**fields,namec:name,statc:'7'}.items() if k!='action_token'])[0])
                     for bad in [{statc:'16'},{statc:'0'},{statc:'-1'},{statc:'abc'},{statc:'7.5'},{statc:''},{namec:'雪'*51},{namec:b'\xff'},
-                                {statc+'[]':'7'},{'value':'1'},{'level':'1'},{idc:'-1'},{idc:'x'}]:
+                                {statc+'[]':'7'},{'value':'1'},{'level':'-1'},{'level':'x'},{'level':'2147483648'},{namec:''},{namec:' `$ '},{'showFormTabIndex':'1'},{idc:'-1'},{idc:'x'}]:
                         self.assertEqual(400,post(fields,**{namec:name,statc:'7',**bad})[0],bad)
                     self.assertEqual(404,post(fields,**{namec:name,statc:'7',idc:'4294967295'})[0]);self.assertEqual([],rows())
-                    status,body=post(fields,**{namec:name,statc:'7'});self.assertEqual(200,status,body[:2000])
+                    status,body=post(fields,**{namec:name,statc:'7'});self.assertEqual(303,status,body[:2000]);done(f"Added: {name}. It's the only one players with {level} dragon kills or more are sold.")
                     self.assertEqual([(name,'7','2790',str(level))],[(r[namec],r[statc],r['value'],r['level']) for r in rows()])
                     self.assertEqual(409,post(fields,**{namec:name,statc:'7'})[0]);self.assertEqual(1,len(rows()))
                     ident=rows()[0][idc];edit=f'{page}?op=edit&id={ident}&level={level}'
                     status,body=request(home);self.assertEqual(200,status);self.assertNotIn('<b>x</b>',body);self.assertIn('雪',body)
                     # Edit: the form shows the stored row; a row changed underneath refuses the save; a second copy of the form is spent.
-                    fields=form(edit,save);self.assertEqual((str(ident),name,'7'),(fields[idc],fields[namec],fields[statc]))
+                    fields=form(edit,save);self.assertEqual((str(ident),name,'7',str(level)),(fields[idc],fields[namec],fields[statc],fields['level']))
                     q(f'UPDATE {table} SET {namec}=? WHERE {idc}=?',['Changed underneath',ident])
                     self.assertEqual(409,post(fields,**{namec:'Stale',statc:'9'})[0]);self.assertEqual('Changed underneath',rows()[0][namec])
                     fields,second=form(edit,save),form(edit,save);self.assertEqual(fields['action_token'],second['action_token'])
-                    status,body=post(fields,**{namec:'雪'*50,statc:'15'});self.assertEqual(200,status,body[:2000])
+                    status,body=post(fields,**{namec:'雪'*50,statc:'15'});self.assertEqual(303,status,body[:2000]);done('Saved: '+'雪'*50+'.')
                     self.assertEqual([('雪'*50,'15','10350')],[(r[namec],r[statc],r['value']) for r in rows()])
                     self.assertEqual(409,post(second,**{namec:'Second',statc:'1'})[0]);self.assertEqual('雪'*50,rows()[0][namec])
                     self.assertEqual(before,[r for r in everything() if r[idc]!=ident])
@@ -8678,10 +8765,10 @@ function MODULE_dohook($hook,$args) {
                     for url,status in [(f'{page}?op=del&id=abc&level={level}',400),(f'{page}?op=del&id=4294967295&level={level}',404)]: self.assertEqual(status,request(url,fields)[0],url)
                     # It asks on a page from the server first (maintenance task 20): the press deletes nothing and spends the list's
                     # intent; the answer, with the question's own fields, deletes.
-                    status,body=request(remove,fields);self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'Delete this (weapon|piece of armor)\?');self.assertEqual(1,len(rows()))
+                    status,body=request(remove,fields);self.assertEqual(200,status,body[:2000]);self.assertIn('>Delete '+'雪'*50+'?</h2>',body);self.assertEqual(1,len(rows()))
                     self.assertEqual(409,request(remove,{**fields,'confirmed':'1'})[0]);self.assertEqual(1,len(rows()))
                     fields={**self._security_fields(body,remove),'confirmed':'1'}
-                    self.assertEqual(200,request(remove,fields)[0]);self.assertEqual([],rows());self.assertEqual(404,request(remove,fields)[0])
+                    self.assertEqual(303,request(remove,fields)[0]);self.assertEqual([],rows());done('Deleted: '+'雪'*50+'.');self.assertEqual(404,request(remove,fields)[0])
                     self.assertEqual(before,everything())
             finally:
                 for _,table,idc,*_ in editors: f['restore'](table,idc,saved[table])
@@ -8692,6 +8779,8 @@ function MODULE_dohook($hook,$args) {
             saved={table:q(f'SELECT * FROM {table}') for table in ['taunts','titles']}
             accounts=q('SELECT acctid,name,title,ctitle FROM accounts');created=[]
             post=lambda url,fields,**values:request(url,list({**fields,**values}.items()))
+            # Maintenance task 82: a save and a delete end in a 303 to the list, with one line.
+            done=lambda url,words:self.assertIn(f'<p class="rz-donenote" role="status">{words}</p>',html.unescape(request(url)[1]))
             try:
                 # Taunts (SU_EDIT_CREATURES).
                 taunts=lambda:q('SELECT * FROM taunts ORDER BY tauntid');seeded=saved['taunts'][0]['tauntid'];before=taunts()
@@ -8699,33 +8788,37 @@ function MODULE_dohook($hook,$args) {
                 for url in [f'taunt.php?op=del&tauntid={seeded}','taunt.php?op=save&tauntid=']: self.assertEqual(405,request(url)[0],url)
                 for url in ['taunt.php?op=edit&tauntid=abc','taunt.php?op=edit&tauntid=-1','taunt.php?op=del','taunt.php?op=other']: self.assertEqual(400,request(url)[0],url)
                 self.assertEqual(404,request('taunt.php?op=edit&tauntid=4294967295')[0]);self.assertEqual(before,taunts())
-                save='taunt.php?op=save&tauntid=';fields=form('taunt.php?op=edit',save);self.assertEqual(['action_token','csrf_token','taunt'],sorted(fields))
+                # The ID is the form's hidden field, 0 for a new one.
+                save='taunt.php?op=save';fields=form('taunt.php?op=edit',save);self.assertEqual(['action_token','csrf_token','taunt','tauntid'],sorted(fields));self.assertEqual('0',fields['tauntid'])
                 text='`5"`6Quote" O\'Reilly \\ 雪 <b>x</b>, %w`6! 100%% sure, `%purple`5," %W says.'
                 self.assertEqual(403,post(save,fields,taunt=text,csrf_token='0'*64)[0])
                 self.assertEqual(409,request(save,[('csrf_token',fields['csrf_token']),('taunt',text)])[0])
                 # A % that is not one of the listed codes must be doubled: PHP 8's sprintf throws where 1.1.2's skipped it.
-                for bad in ['100% sure %w','50%!','end 100%','%d of %w','t'*65536,b'\xff']: self.assertEqual(400,post(save,fields,taunt=bad)[0],bad)
-                self.assertEqual(400,post(save,fields,taunt=text,editor='x')[0]);self.assertEqual(400,request(save,[(k,v) for k,v in fields.items() if k!='taunt']+[('taunt[]',text)])[0])
+                for bad in ['100% sure %w','50%!','end 100%','%d of %w','t'*65536,b'\xff','',' `5 ']: self.assertEqual(400,post(save,fields,taunt=bad)[0],bad)
+                for more in [{'editor':'x'},{'tauntid':'-1'},{'tauntid':'x'},{'showFormTabIndex':'1'}]: self.assertEqual(400,post(save,fields,**{'taunt':text,**more})[0],more)
+                self.assertEqual(404,post(save,fields,taunt=text,tauntid='4294967295')[0]);self.assertEqual(400,request(save,[(k,v) for k,v in fields.items() if k!='taunt']+[('taunt[]',text)])[0])
                 self.assertEqual(before,taunts())
-                status,body=post(save,fields,taunt=text);self.assertEqual(200,status,body[:2000]);self.assertNotIn('<b>x</b>',body)
+                status,body=post(save,fields,taunt=text);self.assertEqual(303,status,body[:2000]);done('taunt.php','Added: "Quote" O\'Reilly \\ 雪 <b>x</b>, %w! 100%%...');self.assertNotIn('<b>x</b>',request('taunt.php')[1])
                 added=[r for r in taunts() if r not in before];self.assertEqual([(text,'WebPlayer')],[(r['taunt'],r['editor']) for r in added])
                 self.assertEqual(409,post(save,fields,taunt=text)[0]);self.assertEqual(len(before)+1,len(taunts()))
-                ident=added[0]['tauntid'];edit=f'taunt.php?op=edit&tauntid={ident}';save=f'taunt.php?op=save&tauntid={ident}'
+                ident=added[0]['tauntid'];edit=f'taunt.php?op=edit&tauntid={ident}'
                 status,body=request(edit);self.assertEqual(200,status,body[:2000]);self.assertIn('Baron Munchausen',body);self.assertNotIn('<b>x</b>',body)
                 # A stored taunt with a stray % (a database from before) is shown for repair instead of failing the editor.
                 q("INSERT INTO taunts (taunt,editor) VALUES ('Legacy 100% sure, %w','legacy')");legacy=q("SELECT tauntid FROM taunts WHERE editor='legacy'")[0]['tauntid']
-                status,body=request(f'taunt.php?op=edit&tauntid={legacy}');self.assertEqual(200,status,body[:2000]);self.assertIn('cannot be previewed',body)
-                fields=form(edit,save);self.assertEqual(text,fields['taunt'])
+                status,body=request(f'taunt.php?op=edit&tauntid={legacy}');self.assertEqual(200,status,body[:2000]);self.assertIn("How it reads can't be shown.",html.unescape(body))
+                fields=form(edit,save);self.assertEqual((ident,text),(fields['tauntid'],fields['taunt'].removeprefix('\n')))
                 q('UPDATE taunts SET taunt=? WHERE tauntid=?',['Changed underneath',ident]);self.assertEqual(409,post(save,fields,taunt='Stale')[0])
                 self.assertEqual('Changed underneath',q('SELECT taunt FROM taunts WHERE tauntid=?',[ident])[0]['taunt'])
                 q("UPDATE taunts SET editor='someone' WHERE tauntid=?",[ident]);fields=form(edit,save)
-                self.assertEqual(200,post(save,fields,taunt='`%%x attacks %w with %X.')[0])
+                # Saved with nothing changed, who wrote it stays; new words are who saves them (until maintenance task 82 any save was).
+                self.assertEqual(303,post(save,{**fields,'taunt':fields['taunt'].removeprefix('\n')})[0]);done('taunt.php','Nothing was changed.');self.assertEqual('someone',q('SELECT editor FROM taunts WHERE tauntid=?',[ident])[0]['editor'])
+                fields=form(edit,save);self.assertEqual(303,post(save,fields,taunt='`%%x attacks %w with %X.')[0])
                 self.assertEqual(('`%%x attacks %w with %X.','WebPlayer'),tuple(q('SELECT taunt,editor FROM taunts WHERE tauntid=?',[ident])[0].values()))
                 remove=f'taunt.php?op=del&tauntid={ident}';fields=self._security_fields(request('taunt.php')[1],remove)
                 self.assertEqual(405,request(remove)[0]);self.assertEqual(403,request(remove,{'action_token':fields['action_token']})[0])
                 q("UPDATE taunts SET editor='late' WHERE tauntid=?",[ident]);self.assertEqual(409,request(remove,fields)[0])
                 # The answer to its question (maintenance task 20), posted with the list's fields: it deletes.
-                fields={**self._security_fields(request('taunt.php')[1],remove),'confirmed':'1'};self.assertEqual(200,request(remove,fields)[0])
+                fields={**self._security_fields(request('taunt.php')[1],remove),'confirmed':'1'};self.assertEqual(303,request(remove,fields)[0]);done('taunt.php','Deleted: %x attacks %w with %X.')
                 self.assertEqual([],q('SELECT * FROM taunts WHERE tauntid=?',[ident]));self.assertEqual(404,request(remove,fields)[0])
                 # Titles (SU_EDIT_USERS).
                 titles=lambda:q('SELECT * FROM titles ORDER BY titleid');seeded=saved['titles'][0]['titleid']
@@ -8740,24 +8833,24 @@ function MODULE_dohook($hook,$args) {
                 self.assertEqual(['action_token','csrf_token','dk','female','male'],sorted(fields));self.assertEqual('0',fields['dk'])
                 good=dict(dk='77',male='Sir Probe',female='Dame "Q" <i>雪</i>')
                 self.assertEqual(403,post(save,fields,**good,csrf_token='0'*64)[0])
-                for bad in [{'dk':'abc'},{'dk':'1.5'},{'dk':'2147483648'},{'dk':''},{'male':'m'*26},{'female':b'\xff'},{'ref':'x'},{'titleid':'5'}]:
+                for bad in [{'dk':'abc'},{'dk':'1.5'},{'dk':'2147483648'},{'dk':''},{'dk':'-5'},{'male':'m'*26},{'male':''},{'female':' `4 '},{'female':b'\xff'},{'ref':'x'},{'titleid':'5'}]:
                     self.assertEqual(400,post(save,fields,**{**good,**bad})[0],bad)
                 self.assertEqual(before,titles())
-                status,body=post(save,fields,**good);self.assertEqual(200,status,body[:2000]);self.assertIn('New title added.',body);self.assertNotIn('<i>雪',body)
+                status,body=post(save,fields,**good);self.assertEqual(303,status,body[:2000]);done('titleedit.php','Added: Sir Probe, Dame "Q" <i>雪</i>.');self.assertNotIn('<i>雪',request('titleedit.php')[1])
                 added=[r for r in titles() if r not in before];self.assertEqual([('77','','Sir Probe','Dame "Q" <i>雪</i>')],[(r['dk'],r['ref'],r['male'],r['female']) for r in added])
                 self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual(len(before)+1,len(titles()))
                 ident=added[0]['titleid'];edit,save=f'titleedit.php?op=edit&id={ident}',f'titleedit.php?op=save&id={ident}'
-                # 1.1.2 reported the affected rows, so an unchanged save says it could not modify the title.
+                # Until maintenance task 82 an unchanged save said it could not modify the title.
                 fields=form(edit,save);self.assertEqual(('77','Sir Probe'),(fields['dk'],fields['male']))
-                status,body=post(save,fields);self.assertEqual(200,status);self.assertIn('Unable to modify title.',body)
+                status,body=post(save,fields);self.assertEqual(303,status);done('titleedit.php','Nothing was changed.')
                 fields=form(edit,save);q("UPDATE titles SET female='Underneath' WHERE titleid=?",[ident]);self.assertEqual(409,post(save,fields,male='Stale')[0])
-                fields=form(edit,save);status,body=post(save,fields,male="Sir O'Reilly 雪",female='Dame 雪');self.assertIn('Title modified.',body)
+                fields=form(edit,save);status,body=post(save,fields,male="Sir O'Reilly 雪",female='Dame 雪');self.assertEqual(303,status,body[:2000]);done('titleedit.php',"Saved: Sir O'Reilly 雪, Dame 雪.")
                 self.assertEqual(('77',"Sir O'Reilly 雪",'Dame 雪'),tuple(q('SELECT dk,male,female FROM titles WHERE titleid=?',[ident])[0].values()))
                 q("INSERT INTO titles (dk,ref,male,female) VALUES (78,'','Doomed','Doomed')");doomed=q("SELECT titleid FROM titles WHERE male='Doomed'")[0]['titleid']
                 remove=f'titleedit.php?op=delete&id={doomed}';fields=self._security_fields(request('titleedit.php')[1],remove)
                 self.assertEqual(403,request(remove,{'action_token':fields['action_token']})[0])
                 q("UPDATE titles SET female='Changed' WHERE titleid=?",[doomed]);self.assertEqual(409,request(remove,fields)[0])
-                fields={**self._security_fields(request('titleedit.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertIn('Title deleted.',body)
+                fields={**self._security_fields(request('titleedit.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(303,status);done('titleedit.php','Deleted: Doomed, Changed.')
                 self.assertEqual([],q('SELECT * FROM titles WHERE titleid=?',[doomed]));self.assertEqual(404,request(remove,fields)[0])
                 # The title rebuild. The acting superuser and an online player (rank 0: Farmboy), a custom title, a name that would not fit,
                 # bulk accounts and one whose write fails late (rank 77: the title saved above), each holding a title of no rank. Since
@@ -8787,14 +8880,16 @@ function MODULE_dohook($hook,$args) {
                     return {**r,'name':name,'title':title}
                 start=snapshot()
                 # GET shows the form and changes nothing; a form issued before the titles changed is refused.
-                reset='titleedit.php?op=reset';fields=self._security_fields(request(reset)[1],reset);self.assertEqual(start,snapshot())
+                # The question is the staff's shared card since maintenance task 82, whose button sends its answer; a press without one asks again.
+                reset='titleedit.php?op=reset';fields=self._security_fields(request(reset)[1],reset);status,body=request(reset,fields);self.assertEqual(200,status);self.assertIn('rz-staff-question',body)
+                fields={**self._security_fields(body,reset),'confirmed':'1'};self.assertEqual(start,snapshot())
                 q("INSERT INTO titles (dk,ref,male,female) VALUES (9999,'','Later','Later')");self.assertEqual(409,request(reset,fields)[0]);q("DELETE FROM titles WHERE dk=9999")
                 self.assertEqual(start,snapshot())
                 # A late failure in the second batch of 50: the first batch commits whole, the failed batch and everything after it are
                 # untouched, and the page says so. The name that would not fit is listed and left alone.
                 q("ALTER TABLE accounts ADD CONSTRAINT fixture_title_rebuild CHECK (login <> 'TitleLate' OR title = 'Bogus')")
                 try:
-                    fields=self._security_fields(request(reset)[1],reset);status,body=request(reset,fields);self.assertEqual(200,status,body[:2000])
+                    fields={**self._security_fields(request(reset)[1],reset),'confirmed':'1'};status,body=request(reset,fields);self.assertEqual(200,status,body[:2000])
                     boundary=[r['acctid'] for r in start].index(str(late))//50*50;self.assertGreaterEqual(boundary,50)
                     after={r['acctid']:r for r in snapshot()}
                     for index,row in enumerate(start):
@@ -8803,13 +8898,13 @@ function MODULE_dohook($hook,$args) {
                     self.assertEqual(start[[r['acctid'] for r in start].index(str(toolong))],after[str(toolong)])
                     changed=sum(1 for r in start if after[r['acctid']]!=r);self.assertGreaterEqual(changed,40)
                     text=re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
-                    self.assertIn(f'The rebuild stopped on a failure. {boundary} of {len(start)} accounts were checked and {changed} changed; the rest were not changed.',text)
-                    self.assertIn('Not changing Bogus '+'L'*50,text);self.assertNotIn('Done.',text)
-                    retry=self._security_fields(body,reset)
+                    self.assertIn(f'It stopped before the end. {boundary} of {len(start)} players were looked at. The rest are as they were, and the PHP error log says why. Give the titles again to finish: whoever has theirs keeps it.',text)
+                    self.assertIn(f'{changed} Titles Changed',text);self.assertRegex(text,'Left as They Were ?With the new title the name would be too long\\. ?Bogus '+'L'*50)
+                    retry={**self._security_fields(body,reset),'confirmed':'1'}
                 finally: q('ALTER TABLE accounts DROP CONSTRAINT fixture_title_rebuild')
                 # The spent form stays spent; the fresh one finishes the rest.
                 self.assertEqual(409,request(reset,fields)[0])
-                status,body=request(reset,retry);self.assertEqual(200,status,body[:2000]);self.assertIn('Done.',body);self.assertEqual(409,request(reset,retry)[0])
+                status,body=request(reset,retry);self.assertEqual(200,status,body[:2000]);self.assertIn(' Titles Changed</h2>',body);self.assertNotIn('It stopped before the end.',body);self.assertEqual(409,request(reset,retry)[0])
                 final={r['acctid']:r for r in snapshot()}
                 for row in start:
                     if ours(row): self.assertEqual(rebuilt(row),final[row['acctid']])
@@ -8852,33 +8947,35 @@ function MODULE_dohook($hook,$args) {
                     self.assertEqual(400,request(url,data)[0],url)
                 self.assertEqual(before,(creatures(),masters(),prefs()))
                 # Add a creature: only the form's declared fields; the stats from 1.1.2's level table.
-                save='creatures.php?op=save';fields=form('creatures.php?op=add&level=3',save)
-                self.assertEqual(sorted(['action_token','csrf_token','creatureid','creaturename','creatureweapon','creaturewin','creaturelose','creaturelevel','forest','graveyard']),sorted(fields))
-                good=dict(creaturename="Probe O'Reilly \" \\ 雪 <b>x</b>",creatureweapon='Pun <i>雪</i>',creaturewin='Beaten 100% "flat"',creaturelose="It's 雪 <b>over</b>",creaturelevel='3',forest='1',graveyard='0')
+                # Maintenance task 80: where it lives is one choice for its two columns, and a save ends in a 303 to the list, with one line.
+                save='creatures.php?op=save&level=3';fields=form('creatures.php?op=add&level=3',save)
+                self.assertEqual(sorted(['action_token','csrf_token','creatureid','creaturename','creatureweapon','creaturewin','creaturelose','creaturelevel','lives']),sorted(fields))
+                good=dict(creaturename="Probe O'Reilly \" \\ 雪 <b>x</b>",creatureweapon='Pun <i>雪</i>',creaturewin='Beaten 100% "flat"',creaturelose="It's 雪 <b>over</b>",creaturelevel='3',lives='forest')
+                done=lambda url,words:self.assertIn(f'<p class="rz-donenote" role="status">{words}</p>',html.unescape(request(url)[1]))
                 self.assertEqual(('0','3'),(fields['creatureid'],fields['creaturelevel']))
                 self.assertEqual(403,post(save,fields,**good,csrf_token='0'*64)[0]);self.assertEqual(409,request(save,[(k,v) for k,v in {**fields,**good}.items() if k!='action_token'])[0])
                 # 1.1.2 wrote every posted key starting "creature": a forged ID or stat is refused, never written.
                 self.assertEqual(409,post(save,fields,**good,creatureid=str(seeded))[0])
-                for bad in [{'creaturehealth':'1'},{'creatureexp':'99999'},{'creatureaiscript':'bundled:gypsy-bandit'},{'createdby':'x'},{'creaturelevel':'0'},{'creaturelevel':'19'},
-                            {'creaturelevel':'-1'},{'creaturelevel':'abc'},{'forest':'2'},{'graveyard':''},{'creaturename':''},{'creaturename':'n'*51},{'creaturewin':'w'*121},
+                for bad in [{'creaturehealth':'1'},{'creatureexp':'99999'},{'creatureaiscript':'bundled:gypsy-bandit'},{'fights':'steals'},{'fights':'usual'},{'createdby':'x'},{'creaturelevel':'0'},{'creaturelevel':'19'},
+                            {'creaturelevel':'-1'},{'creaturelevel':'abc'},{'forest':'1'},{'graveyard':'1'},{'lives':'2'},{'lives':''},{'creaturename':''},{'creaturename':' `$ '},{'creaturename':'n'*51},{'creaturewin':'w'*121},
                             {'creaturelose':b'\xff'},{'creatureid':'x'},{'creatureid':'-1'}]:
                     self.assertEqual(400,post(save,fields,**{**good,**bad})[0],bad)
                 self.assertEqual(404,post(save,fields,**good,creatureid='4294967295')[0]);self.assertEqual(before,(creatures(),masters(),prefs()))
-                status,body=post(save,fields,**good);self.assertEqual(200,status,body[:2000]);self.assertIn('Creature saved!',body);self.assertNotIn('<b>x</b>',body)
+                status,body=post(save,fields,**good);self.assertEqual(303,status,body[:2000]);done('creatures.php?level=3','Added: '+good['creaturename']+'.');self.assertNotIn('<b>x</b>',request('creatures.php?level=3')[1])
                 added=[r for r in creatures() if r not in before[0]];self.assertEqual(1,len(added));ident=added[0]['creatureid'];level3=stats(3)
-                self.assertEqual({**{k:v for k,v in good.items()},'createdby':'WebPlayer','creatureaiscript':None,**{k:str(v) for k,v in level3.items()}},{k:added[0][k] for k in [*good,'createdby','creatureaiscript',*level3]})
+                self.assertEqual({**{k:v for k,v in good.items() if k!='lives'},'forest':'1','graveyard':'0','createdby':'WebPlayer','creatureaiscript':None,**{k:str(v) for k,v in level3.items()}},{k:added[0][k] for k in [*[k for k in good if k!='lives'],'forest','graveyard','createdby','creatureaiscript',*level3]})
                 self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual(len(before[0])+1,len(creatures()))
                 row=lambda:q('SELECT * FROM creatures WHERE creatureid=?',[ident])[0]
                 # Edit: the stored row in the form; a level change takes that level's stats; level 18 (not in 1.1.2's table) keeps them.
-                edit=f'creatures.php?op=edit&creatureid={ident}';fields,second=form(edit,save),form(edit,save)
-                self.assertEqual((str(ident),good['creaturename'],good['creaturewin']),(fields['creatureid'],fields['creaturename'],fields['creaturewin']));self.assertEqual(fields['action_token'],second['action_token'])
-                status,body=post(save,fields,**{**good,'creaturelevel':'17'});self.assertEqual(200,status,body[:2000])
+                edit=f'creatures.php?op=edit&creatureid={ident}&level=3';fields,second=form(edit,save),form(edit,save)
+                self.assertEqual((str(ident),good['creaturename'],good['creaturewin'],'forest'),(fields['creatureid'],fields['creaturename'],fields['creaturewin'],fields['lives']));self.assertEqual(fields['action_token'],second['action_token'])
+                status,body=post(save,fields,**{**good,'creaturelevel':'17'});self.assertEqual(303,status,body[:2000]);done('creatures.php?level=17','Saved: '+good['creaturename']+'.')
                 self.assertEqual({k:str(v) for k,v in stats(17).items()},{k:row()[k] for k in stats(17)});self.assertEqual(409,post(save,second,**good)[0])
                 q('UPDATE creatures SET creaturehealth=7 WHERE creatureid=?',[ident])
-                fields=form(edit,save);status,body=post(save,fields,**{**good,'creaturelevel':'18','forest':'0','graveyard':'1'});self.assertEqual(200,status,body[:2000])
+                fields=form(edit,save);status,body=post(save,fields,**{**good,'creaturelevel':'18','lives':'graveyard'});self.assertEqual(303,status,body[:2000])
                 self.assertEqual({**{k:str(v) for k,v in stats(17).items()},'creaturehealth':'7','creaturelevel':'18','forest':'0','graveyard':'1'},{k:row()[k] for k in [*stats(17),'forest','graveyard']})
-                # An unchanged save reports "not saved", as 1.1.2 did from the affected rows; a row changed underneath refuses the save.
-                fields=form(edit,save);status,body=post(save,fields,**{**good,'creaturelevel':'18','forest':'0','graveyard':'1'});self.assertIn('Creature not saved!',text(body))
+                # An unchanged save says so and writes nothing (1.1.2: "not saved", from the affected rows); a row changed underneath refuses the save.
+                kept=row();fields=form(edit,save);status,body=post(save,fields,**{**good,'creaturelevel':'18','lives':'graveyard'});self.assertEqual(303,status,body[:2000]);done('creatures.php?level=18','Nothing was changed.');self.assertEqual(kept,row())
                 fields=form(edit,save);q("UPDATE creatures SET creatureweapon='Underneath' WHERE creatureid=?",[ident]);self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual('Underneath',row()['creatureweapon'])
                 # A late write failure rolls the save back; the spent form stays spent and a fresh one saves.
                 fields=form(edit,save);q("ALTER TABLE creatures ADD CONSTRAINT fixture_creature_save CHECK (creaturename <> 'Late failure')")
@@ -8886,58 +8983,66 @@ function MODULE_dohook($hook,$args) {
                     unchanged=row();self.assertEqual(500,post(save,fields,**{**good,'creaturename':'Late failure'})[0]);self.assertEqual(unchanged,row())
                 finally: q('ALTER TABLE creatures DROP CONSTRAINT fixture_creature_save')
                 self.assertEqual(409,post(save,fields,**{**good,'creaturename':'Late failure'})[0])
-                fields=form(edit,save);self.assertEqual(200,post(save,fields,**good)[0]);self.assertEqual((good['creaturename'],'3',str(level3['creaturehealth'])),(row()['creaturename'],row()['creaturelevel'],row()['creaturehealth']))
-                # The A.I. script field is the form's only for SU_MEGAUSER or SU_RAW_SQL, and only the implemented behavior is accepted.
-                login(4|524288);fields=form(edit,save);self.assertIn('creatureaiscript',fields)
-                for script in ['arbitrary php','<?php echo 1; ?>']: self.assertEqual(400,post(save,fields,**good,creatureaiscript=script)[0],script)
-                self.assertEqual(200,post(save,fields,**good,creatureaiscript='bundled:gypsy-bandit')[0]);self.assertEqual('bundled:gypsy-bandit',row()['creatureaiscript'])
-                login(4);fields=form(edit,save);self.assertNotIn('creatureaiscript',fields);self.assertEqual(200,post(save,fields,**{**good,'creatureweapon':'Pun'})[0])
+                fields=form(edit,save);self.assertEqual(303,post(save,fields,**good)[0]);self.assertEqual((good['creaturename'],'3',str(level3['creaturehealth'])),(row()['creaturename'],row()['creaturelevel'],row()['creaturehealth']))
+                # How a creature fights is the form's only for SU_MEGAUSER or SU_RAW_SQL: a choice since maintenance task 80, which had been a box for
+                # the script. No script is taken by its name or as the choice, and only the implemented behavior is there to choose.
+                login(4|524288);fields=form(edit,save);self.assertEqual('usual',fields['fights']);self.assertNotIn('creatureaiscript',fields)
+                for script in ['arbitrary php','<?php echo 1; ?>','bundled:gypsy-bandit']:
+                    self.assertEqual(400,post(save,fields,**good,creatureaiscript=script)[0],script);self.assertEqual(400,post(save,fields,**{**good,'fights':script})[0],script)
+                self.assertEqual(303,post(save,fields,**good,fights='steals')[0]);self.assertEqual('bundled:gypsy-bandit',row()['creatureaiscript'])
+                login(4);fields=form(edit,save);self.assertNotIn('fights',fields);self.assertEqual(303,post(save,fields,**{**good,'creatureweapon':'Pun'})[0])
                 self.assertEqual(('bundled:gypsy-bandit','Pun'),(row()['creatureaiscript'],row()['creatureweapon']))
-                fields=form(edit,save);login(4|524288);fields=form(edit,save);self.assertEqual(200,post(save,fields,**good,creatureaiscript='')[0]);self.assertEqual('',row()['creatureaiscript']);login(4)
+                fields=form(edit,save);login(4|524288);fields=form(edit,save);self.assertEqual('steals',fields['fights']);self.assertEqual(303,post(save,fields,**good,fights='usual')[0]);self.assertEqual('',row()['creatureaiscript']);login(4)
                 # Search and list: bound, and escaped.
                 for probe in ["O'Reilly","雪 <b>","%' OR 1=1 -- "]:
-                    status,body=request('creatures.php?op=search',{'q':probe});self.assertEqual(200,status,body[:2000]);self.assertNotIn('<b>x</b>',body)
+                    # The find is posted and answers with the address of what it finds (maintenance task 80).
+                    status,body=request('creatures.php?op=search',{'q':probe});self.assertEqual(303,status,body[:2000])
+                    status,body=request('creatures.php?level=all&q='+urllib.parse.quote(probe.strip(),safe=''));self.assertEqual(200,status,body[:2000]);self.assertNotIn('<b>x</b>',body)
                     self.assertEqual(probe!="%' OR 1=1 -- ",f'creatures.php?op=edit&amp;creatureid={ident}' in body or f"creatures.php?op=edit&creatureid={ident}" in body,probe)
                 status,body=request('creatures.php?level=3');self.assertIn('Probe O\'Reilly',text(body));self.assertNotIn('<b>over</b>',body)
                 # Delete: the list's protected form, bound to the row it showed.
                 remove=f'creatures.php?op=del&creatureid={ident}&level=3';fields=self._security_fields(request('creatures.php?level=3')[1],remove)
                 self.assertEqual(403,request(remove,{'action_token':fields['action_token']})[0]);q("UPDATE creatures SET creaturegold=1 WHERE creatureid=?",[ident]);self.assertEqual(409,request(remove,fields)[0])
                 # The answer to its question (maintenance task 20), posted with the list's fields: it deletes.
-                fields={**self._security_fields(request('creatures.php?level=3')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(200,status);self.assertIn('Creature deleted',body)
+                fields={**self._security_fields(request('creatures.php?level=3')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(303,status);done('creatures.php?level=3','Deleted: '+good['creaturename']+'.')
                 self.assertEqual([],q('SELECT * FROM creatures WHERE creatureid=?',[ident]));self.assertEqual(404,request(remove,fields)[0])
-                # Masters: id 0 adds with 1.1.2's formulas; an edit keeps the stats, whatever the level.
+                # Masters: id 0 adds with 1.1.2's formulas; an edit keeps the stats while the level stays, and a new level sets them by the same
+                # formulas (Jim's decision of 2026-12-29, maintenance task 80; until then an edit kept them whatever the level, as in 1.1.2).
                 save='masters.php?op=save&id=0';fields=form('masters.php?op=edit&id=0',save);self.assertEqual(sorted(['action_token','csrf_token','level','name','weapon','win','lose']),sorted(fields))
                 good=dict(level='1',name="Sensei O'Reilly 雪 <b>x</b>",weapon='Stick "of" 雪',win='%W wins, %w`^. 100%% sure.',lose="You beat me, %w`&, with your %x!")
                 self.assertEqual(403,post(save,fields,**good,csrf_token='0'*64)[0])
-                for bad in [{'level':'0'},{'level':'-1'},{'level':'195225787'},{'level':'x'},{'name':'n'*51},{'win':'w'*121},{'lose':b'\xff'},
+                for bad in [{'level':'0'},{'level':'-1'},{'level':'15'},{'level':'195225787'},{'level':'x'},{'name':''},{'name':'n'*51},{'win':'w'*121},{'lose':b'\xff'},
                             {'win':'100% sure, %w'},{'lose':'%d of %w'},{'creaturehealth':'1'},{'creatureid':'5'}]:
                     self.assertEqual(400,post(save,fields,**{**good,**bad})[0],bad)
                 self.assertEqual(before[1],masters())
-                status,body=post(save,fields,**good);self.assertEqual(200,status,body[:2000]);self.assertIn('Master Sensei O\'Reilly 雪 <b>x</b> added.',text(body));self.assertNotIn('<b>x</b>',body)
+                status,body=post(save,fields,**good);self.assertEqual(303,status,body[:2000]);done('masters.php',"Added: Sensei O'Reilly 雪 <b>x</b>.");self.assertNotIn('<b>x</b>',request('masters.php')[1])
                 added=[r for r in masters() if r not in before[1]];self.assertEqual([('1',good['name'],good['weapon'],good['win'],good['lose'],'12','2','2',None,None)],
                     [tuple(r[k] for k in ['creaturelevel','creaturename','creatureweapon','creaturewin','creaturelose','creaturehealth','creatureattack','creaturedefense','creaturegold','creatureexp']) for r in added])
                 self.assertEqual(409,post(save,fields,**good)[0]);mid=added[0]['creatureid']
                 # A speech without a code is not formatted by training, so a lone % stays as 1.1.2 showed it.
-                fields=form('masters.php?op=edit&id=0',save);self.assertEqual(200,post(save,fields,**{**good,'level':'7','win':'Gave 100% and lost.'})[0])
+                fields=form('masters.php?op=edit&id=0',save);self.assertEqual(303,post(save,fields,**{**good,'level':'7','win':'Gave 100% and lost.'})[0])
                 seven=[r for r in masters() if r['creaturelevel']=='7' and r['creaturewin']=='Gave 100% and lost.'];self.assertEqual([('77','14','14')],[(r['creaturehealth'],r['creatureattack'],r['creaturedefense']) for r in seven])
                 edit,save=f'masters.php?op=edit&id={mid}',f'masters.php?op=save&id={mid}';fields,second=form(edit,save),form(edit,save)
                 self.assertEqual(('1',good['name'],good['lose']),(fields['level'],fields['name'],fields['lose']))
-                status,body=post(save,fields,**{**good,'level':'9'});self.assertIn('updated.',body);self.assertEqual(409,post(save,second,**good)[0])
-                self.assertEqual(('9','12','2','2'),tuple(q('SELECT creaturelevel,creaturehealth,creatureattack,creaturedefense FROM masters WHERE creatureid=?',[mid])[0].values()))
+                q('UPDATE masters SET creaturehealth=5,creatureattack=6,creaturedefense=7 WHERE creatureid=?',[mid]);fields=form(edit,save);self.assertEqual(303,post(save,fields,**{**good,'weapon':'Reed'})[0])
+                self.assertEqual(('1','5','6','7'),tuple(q('SELECT creaturelevel,creaturehealth,creatureattack,creaturedefense FROM masters WHERE creatureid=?',[mid])[0].values()))
+                fields,second=form(edit,save),form(edit,save)
+                status,body=post(save,fields,**{**good,'level':'9'});self.assertEqual(303,status,body[:2000]);done('masters.php',"Saved: Sensei O'Reilly 雪 <b>x</b>.");self.assertEqual(409,post(save,second,**good)[0])
+                self.assertEqual(('9','99','18','18'),tuple(q('SELECT creaturelevel,creaturehealth,creatureattack,creaturedefense FROM masters WHERE creatureid=?',[mid])[0].values()))
                 fields=form(edit,save);q("UPDATE masters SET creatureweapon='Underneath' WHERE creatureid=?",[mid]);self.assertEqual(409,post(save,fields,**good)[0])
                 for url,code in [('masters.php?op=save&id=4294967295',404),('masters.php?op=save&id=abc',400)]: self.assertEqual(code,post(url,fields,**good)[0],url)
                 remove=f'masters.php?op=del&id={mid}';fields=self._security_fields(request('masters.php')[1],remove)
                 q("UPDATE masters SET creaturegold=1 WHERE creatureid=?",[mid]);self.assertEqual(409,request(remove,fields)[0])
-                fields={**self._security_fields(request('masters.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertIn('Master deleted.',body);self.assertEqual([],q('SELECT * FROM masters WHERE creatureid=?',[mid]))
+                fields={**self._security_fields(request('masters.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(303,status);done('masters.php','Deleted: '+good['name']+'.');self.assertEqual([],q('SELECT * FROM masters WHERE creatureid=?',[mid]))
                 # The level 10 master as the training fight reads it.
                 edit,save=f'masters.php?op=edit&id={master}',f'masters.php?op=save&id={master}';fields=form(edit,save)
                 speech=dict(level='10',name="Sensei O'Reilly 雪",weapon='Stick "of" 雪',win='%W wins. 100%% sure.',lose="You beat me, %w`&, with your %x! 雪 <b>y</b>")
-                self.assertEqual(200,post(save,fields,**speech)[0])
+                self.assertEqual(303,post(save,fields,**speech)[0])
                 f['restore']('masters','creatureid',[r for r in saved['masters'] if r['creatureid']!=master]+q('SELECT * FROM masters WHERE creatureid=?',[master]))
                 # A saved creature as the forest search reads it: the only forest creature at the player's level.
-                fields=form('creatures.php?op=add&level=3','creatures.php?op=save')
-                self.assertEqual(200,post('creatures.php?op=save',fields,creaturename="Forest O'Reilly 雪",creatureweapon='Pun "雪"',creaturewin='Beaten 100% flat',
-                                          creaturelose="It's <b>over</b> 雪",creaturelevel='3',forest='1',graveyard='0')[0])
+                fields=form('creatures.php?op=add&level=3','creatures.php?op=save&level=3')
+                self.assertEqual(303,post('creatures.php?op=save&level=3',fields,creaturename="Forest O'Reilly 雪",creatureweapon='Pun "雪"',creaturewin='Beaten 100% flat',
+                                          creaturelose="It's <b>over</b> 雪",creaturelevel='3',lives='forest')[0])
                 forest=q("SELECT * FROM creatures WHERE creaturename=?",["Forest O'Reilly 雪"])[0];q('UPDATE creatures SET forest=0 WHERE creatureid<>?',[forest['creatureid']])
                 with self._ordinary_forest_fixture() as g:
                     g['prepare']('TS',badguy='',level=3,maxhitpoints=30,hitpoints=5000,attack=1000,defense=1000,turns=20,gold=0)
@@ -9012,7 +9117,10 @@ function MODULE_dohook($hook,$args) {
                         *[(f'mounts.php?op={op}&id={seed}',{'x':'1'}) for op in ['del','give','activate','deactivate']],
                         ('companions.php',None),('companions.php?op=add',None),(f'companions.php?op=edit&id={pal}',None),('companions.php?op=save&id=',{'x':'1'}),
                         *[(f'companions.php?op={op}&id={pal}',{'x':'1'}) for op in ['save','del','take','activate','deactivate']],
-                        (f'companions.php?op=save&subop=module&id={pal}&module=darkhorse',{'x':'1'})]
+                        (f'companions.php?op=save&subop=module&id={pal}&module=darkhorse',{'x':'1'}),(f'mounts.php?op=save&subop=module&id={seed}&module=darkhorse',{'x':'1'})]
+                # Maintenance task 81: the lists, the pages and the refusals are lib/editor_pages.php's (test_mounts_companions_drinks_http.py); a field is named by its
+                # column, a buff's by its key after "buff_", a save and every press end in a 303 with one line on the list, and "Fighter?" and "Defender?" are one choice.
+                said=lambda:text(re.search(r'<p class="rz-donenote" role="status">.*?</p>',request('mounts.php')[1])[0]).strip()
                 f['matrix'](2,editor);before=(mounts(),companions(),prefs(),me('hashorse','bufflist','companions'))
                 # GET only displays; malformed requests are 400 and unknown IDs 404, before anything is written.
                 for url,data in editor:
@@ -9023,40 +9131,43 @@ function MODULE_dohook($hook,$args) {
                 fields=self._security_fields(request('mounts.php')[1],f'mounts.php?op=give&id={seed}')
                 for url in [f'mounts.php?op={op}&id=4294967295' for op in ['del','give','activate','deactivate']]+[f'companions.php?op={op}&id=4294967295' for op in ['del','take','activate','deactivate']]:
                     self.assertEqual(404,request(url,fields)[0],url)
-                # Object preferences go through the shared typed editor: none of the shipped modules declares companion preferences.
+                # The settings of modules stand on the companion's own page: a form sent to the page they had is refused, and to look leads to the companion's.
                 module=f'companions.php?op=save&subop=module&id={pal}&module=darkhorse'
-                for url,data in [(module,{'evil':'1'}),(module.replace('darkhorse','nosuchmodule'),{'evil':'1'}),(module.replace('op=save','op=edit'),None),(module+'&objtype=mounts',{'evil':'1'})]:
-                    self.assertEqual(400,request(url,data)[0],url)
+                for url in [module,module.replace('darkhorse','nosuchmodule'),module+'&objtype=mounts']:
+                    self.assertEqual(403,request(url,{'evil':'1'})[0],url);self.assertEqual(409,request(url,{**fields,'evil':'1'})[0],url)
+                self.assertEqual(303,request(module.replace('op=save','op=edit'))[0])
                 self.assertEqual(before,(mounts(),companions(),prefs(),me('hashorse','bufflist','companions')))
 
                 # Mount add: only the form's declared fields, each checked; the buff built as 1.1.2 built it and checked as New Day reads it.
-                save='mounts.php?op=save&id=';fields=form('mounts.php?op=add',save)
+                save='mounts.php?op=save';fields=form('mounts.php?op=add',save)
                 buffkeys=['name','roundmsg','wearoff','effectmsg','effectnodmgmsg','effectfailmsg','rounds','atkmod','defmod','invulnerable','regen','minioncount','minbadguydamage','maxbadguydamage','mingoodguydamage','maxgoodguydamage','lifetap','damageshield','badguydmgmod','badguyatkmod','badguydefmod']
-                self.assertEqual(sorted(['action_token','csrf_token',*[f'mount[{k}]' for k in ['mountactive','mountname','mountdesc','mountcategory','mountlocation','mountdkcost','mountcostgems','mountcostgold','mountfeedcost','mountforestfights','newday','recharge','partrecharge']],*[f'mount[mountbuff][{k}]' for k in buffkeys]]),sorted(fields))
-                self.assertEqual(('0','all'),(fields['mount[mountactive]'],fields['mount[mountlocation]']))
-                good={'mount[mountname]':"Probe O'Reilly 雪 <b>x</b>",'mount[mountdesc]':'A "probe" \\ <i>雪</i>','mount[mountcategory]':'Probes','mount[mountlocation]':'all','mount[mountdkcost]':'1',
-                      'mount[mountcostgems]':'3','mount[mountcostgold]':'250','mount[mountfeedcost]':'7','mount[mountforestfights]':'-2','mount[newday]':'Off you go, {weapon}.','mount[recharge]':'Rested.','mount[partrecharge]':'Partly.',
-                      **{f'mount[mountbuff][{k}]':'' for k in buffkeys},'mount[mountbuff][name]':'`&Probe Attack','mount[mountbuff][roundmsg]':'Your probe fights 100% "hard" 雪','mount[mountbuff][rounds]':'15','mount[mountbuff][atkmod]':'1.3'}
+                self.assertEqual(sorted(['action_token','csrf_token',*['mountname','mountdesc','mountcategory','mountlocation','mountdkcost','mountcostgems','mountcostgold','mountfeedcost','mountforestfights','newday','recharge','partrecharge'],*[f'buff_{k}' for k in buffkeys],
+                    *(k for k in fields if '-' in k)]),sorted(fields))
+                self.assertEqual('all',fields['mountlocation'])
+                fields={k:v for k,v in fields.items()}
+                good={'mountname':"Probe O'Reilly 雪 <b>x</b>",'mountdesc':'A "probe" \\ <i>雪</i>','mountcategory':'Probes','mountlocation':'all','mountdkcost':'1',
+                      'mountcostgems':'3','mountcostgold':'250','mountfeedcost':'7','mountforestfights':'-2','newday':'Off you go, {weapon}.','recharge':'Rested.','partrecharge':'Partly.',
+                      **{f'buff_{k}':'' for k in buffkeys},'buff_name':'`&Probe Attack','buff_roundmsg':'Your probe fights 100% "hard" 雪','buff_rounds':'15','buff_atkmod':'1.3'}
                 self.assertEqual(403,post(save,fields,**good,csrf_token='0'*64)[0]);self.assertEqual(409,request(save,[(k,v) for k,v in {**fields,**good}.items() if k!='action_token'])[0])
-                for bad in [{'mount[mountid]':str(seed)},{'mount[hashorse]':'1'},{'hashorse':'1'},{'mount[mountbuff][evil]':'1'},{'mount[mountbuff][tempstat-attack]':'5'},{'mount[mountname]':'n'*51},
-                            {'mount[mountname]':b'\xff'},{'mount[mountcostgems]':'-1'},{'mount[mountcostgold]':'2147483648'},{'mount[mountfeedcost]':'x'},{'mount[mountactive]':'2'},{'mount[mountforestfights]':'1.5'},
-                            {'mount[mountlocation]':'Nowhere'},{'mount[mountbuff][rounds]':''},{'mount[mountbuff][rounds]':'0'},{'mount[mountbuff][atkmod]':'abc'},{'mount[mountbuff][atkmod]':'<charm>'},
-                            {'mount[mountbuff][invulnerable]':'2'},{'mount[mountbuff][name]':'n'*4097},
+                for bad in [{'mountid':str(seed)},{'hashorse':'1'},{'hashorse':'1'},{'buff_evil':'1'},{'buff_tempstat-attack':'5'},{'mountname':'n'*51},
+                            {'mountname':b'\xff'},{'mountcostgems':'-1'},{'mountcostgold':'2147483648'},{'mountfeedcost':'x'},{'mountactive':'1'},{'mountforestfights':'1.5'},
+                            {'mountlocation':'Nowhere'},{'buff_rounds':''},{'buff_rounds':'0'},{'buff_atkmod':'abc'},{'buff_atkmod':'<charm>'},
+                            {'buff_invulnerable':'2'},{'buff_name':'n'*4097},
                             # The mount buff schema reads 1.1.2's text minion count ("1") as a number, but not a part or negative minion.
-                            {'mount[mountbuff][minioncount]':'1.5'},{'mount[mountbuff][minioncount]':'-1'}]:
+                            {'buff_minioncount':'1.5'},{'buff_minioncount':'-1'}]:
                     self.assertEqual(400,post(save,fields,**{**good,**bad})[0],bad)
-                self.assertEqual(400,request(save,[(k,v) for k,v in {**fields,**good}.items() if k!='mount[mountname]'])[0]);self.assertEqual(before[0],mounts())
-                status,body=post(save,fields,**good);self.assertEqual(200,status,body[:2000]);self.assertIn('Mount saved!',body);self.assertNotIn('<b>x</b>',body);self.assertNotIn('INSERT',body)
+                self.assertEqual(400,request(save,[(k,v) for k,v in {**fields,**good}.items() if k!='mountname'])[0]);self.assertEqual(before[0],mounts())
+                status,body=post(save,fields,**good);self.assertEqual(303,status,body[:2000]);self.assertEqual("Added: Probe O'Reilly 雪 <b>x</b>. It isn't for sale yet.",said());self.assertNotIn('<b>x</b>',request('mounts.php')[1])
                 added=[r for r in mounts() if r not in before[0]];self.assertEqual(1,len(added));mount=int(added[0]['mountid'])
-                expected={k[6:-1]:v for k,v in good.items() if not k.startswith('mount[mountbuff]')}
+                expected={k:v for k,v in good.items() if not k.startswith('buff_')}
                 self.assertEqual({**expected,'mountactive':'0','mountbuff':ser({'name':'`&Probe Attack','roundmsg':'Your probe fights 100% "hard" 雪','rounds':'15','atkmod':'1.3','schema':'mounts'})},{k:added[0][k] for k in [*expected,'mountactive','mountbuff']})
                 self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual(len(before[0])+1,len(mounts()))
                 row=lambda:q('SELECT * FROM mounts WHERE mountid=?',[mount])[0]
                 # Edit: the stored mount in the form; a second copy, a changed row and a repeat do not write; no SQL on the page.
                 edit,save=f'mounts.php?op=edit&id={mount}',f'mounts.php?op=save&id={mount}';fields,second=form(edit,save),form(edit,save)
-                self.assertEqual((good['mount[mountname]'],good['mount[mountbuff][roundmsg]'],'15',''),(fields['mount[mountname]'],fields['mount[mountbuff][roundmsg]'],fields['mount[mountbuff][rounds]'],fields['mount[mountbuff][defmod]']))
-                status,body=post(save,fields,**{**good,'mount[mountcostgold]':'260'});self.assertEqual(200,status,body[:2000]);self.assertEqual('260',row()['mountcostgold']);self.assertEqual(409,post(save,second,**good)[0])
-                fields=form(edit,save);status,body=post(save,fields,**{**good,'mount[mountcostgold]':'260'});self.assertIn('Mount not saved!',text(body));self.assertNotIn('UPDATE',body)
+                self.assertEqual((good['mountname'],good['buff_roundmsg'],'15',''),(fields['mountname'],fields['buff_roundmsg'],fields['buff_rounds'],fields['buff_defmod']))
+                status,body=post(save,fields,**{**good,'mountcostgold':'260'});self.assertEqual(303,status,body[:2000]);self.assertEqual('260',row()['mountcostgold']);self.assertEqual(409,post(save,second,**good)[0])
+                fields=form(edit,save);status,body=post(save,fields,**{**good,'mountcostgold':'260'});self.assertEqual(303,status);self.assertEqual('Nothing was changed.',said())
                 fields=form(edit,save);q("UPDATE mounts SET mountfeedcost=8 WHERE mountid=?",[mount]);self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual(('8','260'),(row()['mountfeedcost'],row()['mountcostgold']))
                 self.assertEqual(404,post('mounts.php?op=save&id=4294967295',form(edit,save),**good)[0])
                 # A malformed stored buff is shown empty for repair rather than a fatal page.
@@ -9065,7 +9176,7 @@ function MODULE_dohook($hook,$args) {
                 # Activate, deactivate and give: the list's protected forms, bound to the mount as listed.
                 listed=lambda op,ident:self._security_fields(request('mounts.php')[1],f'mounts.php?op={op}&id={ident}')
                 fields=listed('activate',mount);q("UPDATE mounts SET mountfeedcost=9 WHERE mountid=?",[mount]);self.assertEqual(409,request(f'mounts.php?op=activate&id={mount}',fields)[0]);self.assertEqual('0',row()['mountactive'])
-                fields=listed('activate',mount);self.assertEqual(200,request(f'mounts.php?op=activate&id={mount}',fields)[0]);self.assertEqual('1',row()['mountactive']);self.assertEqual(409,request(f'mounts.php?op=activate&id={mount}',fields)[0])
+                fields=listed('activate',mount);self.assertEqual(303,request(f'mounts.php?op=activate&id={mount}',fields)[0]);self.assertEqual('1',row()['mountactive']);self.assertEqual(409,request(f'mounts.php?op=activate&id={mount}',fields)[0])
                 # A stables purchase of the saved mount: its price and its buff (atkmod 1.3, 15 rounds).
                 q("UPDATE accounts SET dragonkills=2,dragonpoints=?,race='Human',specialty='DA',alive=1,gold=1000,gems=10,goldinbank=0,hashorse=0,fedmount=0,level=5,location=?,bufflist='a:0:{}',companions='',lasthit=NOW() WHERE acctid=?",
                   ['a:2:{i:0;s:2:"ff";i:1;s:2:"ff";}',village,player])
@@ -9074,7 +9185,7 @@ function MODULE_dohook($hook,$args) {
                 self.assertEqual(('740','7',str(mount)),me('gold','gems','hashorse'));mine=unser(me('bufflist')[0])['mount'];self.assertEqual(('`&Probe Attack',1.3,15),(mine['name'],mine['atkmod'],mine['rounds']))
                 # Give: the acting superuser's own mount and buff; a malformed stored buff stops it before anything changes.
                 q("UPDATE accounts SET hashorse=0,bufflist='a:0:{}' WHERE acctid=?",[player]);fields=listed('give',mount)
-                status,body=request(f'mounts.php?op=give&id={mount}',fields);self.assertEqual(200,status,body[:2000]);self.assertEqual((str(mount),'740','7'),me('hashorse','gold','gems'))
+                status,body=request(f'mounts.php?op=give&id={mount}',fields);self.assertEqual(303,status,body[:2000]);self.assertEqual((str(mount),'740','7'),me('hashorse','gold','gems'))
                 self.assertEqual('`&Probe Attack',unser(me('bufflist')[0])['mount']['name']);self.assertEqual(409,request(f'mounts.php?op=give&id={mount}',fields)[0])
                 mine=me('hashorse','bufflist');fields=listed('give',broken);self.assertEqual(500,request(f'mounts.php?op=give&id={broken}',fields)[0]);self.assertEqual(mine,me('hashorse','bufflist'))
                 # The give form is bound to the acting superuser's mount and buffs as shown.
@@ -9093,9 +9204,9 @@ function MODULE_dohook($hook,$args) {
                     try:
                         entry=cache/f'datacache_mountdata-{mount}'
                         status,body=visit(f'bio.php?char={offline}');self.assertIn("Probe O'Reilly 雪 <b>x</b>",text(body));self.assertTrue(entry.exists())
-                        fields=form(f'mounts.php?op=edit&id={mount}',f'mounts.php?op=save&id={mount}');self.assertEqual(200,post(f'mounts.php?op=save&id={mount}',fields,**{**good,'mount[mountname]':'Renamed Probe','mount[mountcostgold]':'260','mount[mountactive]':'1'})[0])
+                        fields=form(f'mounts.php?op=edit&id={mount}',f'mounts.php?op=save&id={mount}');self.assertEqual(303,post(f'mounts.php?op=save&id={mount}',fields,**{**good,'mountname':'Renamed Probe','mountcostgold':'260'})[0]);self.assertEqual('1',row()['mountactive'])
                         self.assertIn('<dt>Mount</dt><dd>Renamed Probe</dd>',visit(f'bio.php?char={offline}')[1])
-                        fields=listed('deactivate',mount);self.assertTrue(entry.exists());self.assertEqual(200,request(f'mounts.php?op=deactivate&id={mount}',fields)[0]);self.assertFalse(entry.exists())
+                        fields=listed('deactivate',mount);self.assertTrue(entry.exists());self.assertEqual(303,request(f'mounts.php?op=deactivate&id={mount}',fields)[0]);self.assertFalse(entry.exists())
                     finally: state['call'],peer=calls
                 self.assertEqual('0',row()['mountactive'])
                 q("INSERT INTO module_objprefs (modulename,objtype,setting,objid,value) VALUES ('darkhorse','mounts','fixture',?,'1')",[mount])
@@ -9118,7 +9229,7 @@ function MODULE_dohook($hook,$args) {
                     self.assertEqual(1,len(q("SELECT * FROM module_objprefs WHERE objtype='mounts' AND objid=?",[mount])))
                 finally: q('ALTER TABLE accounts DROP CONSTRAINT fixture_mount_refund')
                 self.assertEqual(409,request(remove,fields)[0]);self.assertEqual(start,owners())
-                fields={**self._security_fields(request('mounts.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(200,status,body[:2000])
+                fields={**self._security_fields(request('mounts.php')[1],remove),'confirmed':'1'};status,body=request(remove,fields);self.assertEqual(303,status,body[:2000])
                 # 1.1.2's full refund at the time of deletion: gems + 3, bank gold + 260; the mount is gone, with its preferences.
                 self.assertEqual([('740','10','260','0'),('11','8','360','0'),('11','8','360','0')],owners())
                 self.assertEqual([],q('SELECT * FROM mounts WHERE mountid=?',[mount]));self.assertEqual([],q("SELECT * FROM module_objprefs WHERE objtype='mounts' AND objid=?",[mount]))
@@ -9128,21 +9239,22 @@ function MODULE_dohook($hook,$args) {
                 status,body=visit();self.assertEqual(200,status);self.assertEqual(('11','8','360','0'),owners()[1])
 
                 # Companion add: only the form's declared fields; abilities checked against their keys and types, stored as 1.1.2 stored them.
-                save='companions.php?op=save&id=';fields=form('companions.php?op=add',save)
-                self.assertEqual(sorted(['action_token','csrf_token',*[f'companion[{k}]' for k in ['companionactive','name','dyingtext','description','jointext','category','companionlocation','maxhitpoints','maxhitpointsperlevel',
-                    'attack','attackperlevel','defense','defenseperlevel','companioncostdks','companioncostgems','companioncostgold','cannotbehealed']],'companion[abilities][heal]','companion[abilities][magic]']),sorted(fields))
-                good={'companion[name]':"Pal O'Reilly 雪 <b>x</b>",'companion[dyingtext]':'Gone "now"','companion[description]':'A <i>pal</i> \\ 雪','companion[jointext]':'Hello','companion[category]':'Pals','companion[companionlocation]':'all',
-                      'companion[maxhitpoints]':'20','companion[maxhitpointsperlevel]':'3','companion[attack]':'4','companion[attackperlevel]':'2','companion[defense]':'5','companion[defenseperlevel]':'1',
-                      'companion[abilities][fight]':'1','companion[abilities][heal]':'3','companion[abilities][magic]':'0','companion[companioncostdks]':'0','companion[companioncostgems]':'2','companion[companioncostgold]':'90','companion[allowinpvp]':'1'}
+                save='companions.php?op=save';fields=form('companions.php?op=add',save)
+                self.assertEqual(sorted(['action_token','csrf_token',*['name','dyingtext','description','jointext','category','companionlocation','maxhitpoints','maxhitpointsperlevel',
+                    'attack','attackperlevel','defense','defenseperlevel','companioncostdks','companioncostgems','companioncostgold','cannotdie','cannotbehealed','allowinshades','allowinpvp','allowintrain'],'does','heal','magic']),sorted(fields))
+                self.assertEqual(('0','1','0','neither'),tuple(fields[k] for k in ['cannotdie','cannotbehealed','allowinpvp','does']))
+                good={'name':"Pal O'Reilly 雪 <b>x</b>",'dyingtext':'Gone "now"','description':'A <i>pal</i> \\ 雪','jointext':'Hello','category':'Pals','companionlocation':'all',
+                      'maxhitpoints':'20','maxhitpointsperlevel':'3','attack':'4','attackperlevel':'2','defense':'5','defenseperlevel':'1',
+                      'does':'fights','heal':'3','magic':'0','companioncostdks':'0','companioncostgems':'2','companioncostgold':'90','allowinpvp':'1'}
                 self.assertEqual(403,post(save,fields,**good,csrf_token='0'*64)[0])
-                for bad in [{'companion[companionid]':str(pal)},{'companion[hitpoints]':'99'},{'companion[abilities][evil]':'1'},{'companion[abilities][heal]':'31'},{'companion[abilities][magic]':'-1'},
-                            {'companion[abilities][fight]':'2'},{'companion[name]':''},{'companion[name]':'雪'*86},{'companion[description]':'d'*8193},{'companion[companioncostdks]':'128'},
-                            {'companion[companioncostgems]':'-1'},{'companion[attack]':''},{'companion[maxhitpoints]':'2147483648'},{'companion[cannotdie]':'yes'},{'companion[companionlocation]':'Nowhere'},{'abilities':'1'}]:
+                for bad in [{'companionid':str(pal)},{'hitpoints':'99'},{'evil':'1'},{'heal':'31'},{'magic':'-1'},
+                            {'does':'both'},{'name':''},{'name':'雪'*86},{'description':'d'*8193},{'companioncostdks':'128'},
+                            {'companioncostgems':'-1'},{'attack':''},{'maxhitpoints':'2147483648'},{'cannotdie':'yes'},{'companionlocation':'Nowhere'},{'abilities':'1'}]:
                     self.assertEqual(400,post(save,fields,**{**good,**bad})[0],bad)
                 self.assertEqual(before[1],companions())
-                status,body=post(save,fields,**good);self.assertEqual(200,status,body[:2000]);self.assertIn('Companion saved!',body);self.assertNotIn('<b>x</b>',body);self.assertNotIn('INSERT',body)
+                status,body=post(save,fields,**good);self.assertEqual(303,status,body[:2000]);self.assertEqual("Added: Pal O'Reilly 雪 <b>x</b>. It isn't for hire yet.",said());self.assertNotIn('<b>x</b>',request('companions.php')[1])
                 added=[r for r in companions() if r not in before[1]];self.assertEqual(1,len(added));pid=int(added[0]['companionid'])
-                expected={k[10:-1]:v for k,v in good.items() if '[abilities]' not in k}
+                expected={k:v for k,v in good.items() if k not in ('does','heal','magic')}
                 self.assertEqual({**expected,'companionactive':'0','cannotdie':'0','cannotbehealed':'1','allowinshades':'0','allowintrain':'0','abilities':ser({'fight':'1','heal':'3','magic':'0','defend':False})},
                                  {k:added[0][k] for k in [*expected,'companionactive','cannotdie','cannotbehealed','allowinshades','allowintrain','abilities']})
                 self.assertEqual(409,post(save,fields,**good)[0])
@@ -9151,12 +9263,12 @@ function MODULE_dohook($hook,$args) {
                 q("UPDATE accounts SET companions='a:0:{}' WHERE acctid=?",[player])
                 status,body=request('companions.php');self.assertEqual(200,status,body[:2000]);self.assertEqual(('a:0:{}',),me('companions'))
                 edit,save=f'companions.php?op=edit&id={pid}',f'companions.php?op=save&id={pid}';fields,second=form(edit,save),form(edit,save)
-                self.assertEqual(('1','3',"Pal O'Reilly 雪 <b>x</b>"),(fields['companion[abilities][fight]'],fields['companion[abilities][heal]'],fields['companion[name]']))
-                self.assertEqual(200,post(save,fields,**{**good,'companion[attack]':'6'})[0]);self.assertEqual('6',crow()['attack']);self.assertEqual(409,post(save,second,**good)[0])
+                self.assertEqual(('fights','3',"Pal O'Reilly 雪 <b>x</b>"),(fields['does'],fields['heal'],fields['name']))
+                self.assertEqual(303,post(save,fields,**{**good,'attack':'6'})[0]);self.assertEqual('6',crow()['attack']);self.assertEqual(409,post(save,second,**good)[0])
                 fields=form(edit,save);q('UPDATE companions SET jointext=? WHERE companionid=?',['Underneath',pid]);self.assertEqual(409,post(save,fields,**good)[0]);self.assertEqual('Underneath',crow()['jointext'])
                 listed=lambda op,ident:self._security_fields(request('companions.php')[1],f'companions.php?op={op}&id={ident}')
                 # Take: the acting superuser gets the companion scaled to level 5 by 1.1.2's formulas.
-                fields=listed('take',pid);status,body=request(f'companions.php?op=take&id={pid}',fields);self.assertEqual(200,status,body[:2000]);self.assertIn("Succesfully taken Pal O'Reilly 雪 <b>x</b> as companion.",text(body))
+                fields=listed('take',pid);status,body=request(f'companions.php?op=take&id={pid}',fields);self.assertEqual(303,status,body[:2000]);self.assertEqual("Pal O'Reilly 雪 <b>x</b> comes along with you now.",said())
                 pals=unser(me('companions')[0]);taken=pals["Pal O'Reilly 雪 <b>x</b>"]
                 # Stored in the companion list normalized by the companion schema (text abilities become int).
                 self.assertEqual((16,10,35,35,{'fight':1,'heal':3,'magic':0,'defend':False}),(taken['attack'],taken['defense'],taken['maxhitpoints'],taken['hitpoints'],taken['abilities']))
@@ -9166,22 +9278,23 @@ function MODULE_dohook($hook,$args) {
                 for bad in ['broken',ser({'fight':'2','heal':'0','magic':'0','defend':False}),ser({'fight':'1','heal':'31','magic':'0','defend':False}),ser({'evil':'1'})]:
                     q('UPDATE companions SET abilities=? WHERE companionid=?',[bad,pid]);fields=listed('take',pid)
                     status,body=request(f'companions.php?op=take&id={pid}',fields);self.assertEqual(500,status,body[:500]);self.assertEqual(pals,unser(me('companions')[0]))
-                    status,body=request(edit);self.assertEqual(200,status,body[:2000]);self.assertNotRegex(body,r"name='companion\[abilities\]\[fight\]' value='1' checked")
+                    status,body=request(edit);self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'<option value="[^"]*" selected>[^<]*\(not a valid choice\)</option>')
                 q('UPDATE companions SET abilities=? WHERE companionid=?',[stored_abilities,pid])
-                # Activate, then deactivate with the edit page's cache entry: 1.1.2 dropped "companionsdata-<id>", leaving the edit page stale.
-                fields=listed('activate',pid);self.assertEqual(200,request(f'companions.php?op=activate&id={pid}',fields)[0]);self.assertEqual('1',crow()['companionactive'])
+                # Activate, then deactivate with a kept copy of the row: 1.1.2 dropped "companionsdata-<id>", leaving the edit page stale. The edit page reads the row itself
+                # since maintenance task 81, so that no copy makes it show another; one that is there is dropped all the same.
+                fields=listed('activate',pid);self.assertEqual(303,request(f'companions.php?op=activate&id={pid}',fields)[0]);self.assertEqual('1',crow()['companionactive'])
                 calls=state['call']
                 with self._datacache_server(calls) as (cache,state['call']):
                     try:
-                        entry=cache/f'datacache_companiondata-{pid}';fields=listed('deactivate',pid);self.assertEqual(200,request(edit)[0]);self.assertTrue(entry.exists())
-                        self.assertEqual(200,request(f'companions.php?op=deactivate&id={pid}',fields)[0]);self.assertFalse(entry.exists());self.assertEqual('0',crow()['companionactive'])
-                        self.assertEqual('0',form(edit,save)['companion[companionactive]'])
+                        entry=cache/f'datacache_companiondata-{pid}';fields=listed('deactivate',pid);entry.write_text('stale');q('UPDATE companions SET jointext=? WHERE companionid=?',['Fresh',pid]);self.assertEqual('Fresh',form(edit,save)['jointext']);fields=listed('deactivate',pid);self.assertTrue(entry.exists())
+                        self.assertEqual(303,request(f'companions.php?op=deactivate&id={pid}',fields)[0]);self.assertFalse(entry.exists());self.assertEqual('0',crow()['companionactive'])
+                        self.assertIn(f'companions.php?op=activate&amp;id={pid}"',request('companions.php')[1])
                     finally: state['call']=calls
                 # Delete: inactive only, with the companion's preferences; a replay is 404.
                 q("INSERT INTO module_objprefs (modulename,objtype,setting,objid,value) VALUES ('darkhorse','companions','fixture',?,'1')",[pid])
                 remove=f'companions.php?op=del&id={pid}';fields=listed('del',pid);self.assertEqual(405,request(remove)[0])
                 q('UPDATE companions SET companionactive=1 WHERE companionid=?',[pid]);self.assertEqual(409,request(remove,fields)[0]);q('UPDATE companions SET companionactive=0 WHERE companionid=?',[pid])
-                fields={**listed('del',pid),'confirmed':'1'};self.assertEqual(200,request(remove,fields)[0])
+                fields={**listed('del',pid),'confirmed':'1'};self.assertEqual(303,request(remove,fields)[0])
                 self.assertEqual([],q('SELECT * FROM companions WHERE companionid=?',[pid]));self.assertEqual([],q("SELECT * FROM module_objprefs WHERE objtype='companions' AND objid=?",[pid]))
                 self.assertEqual(404,request(remove,fields)[0])
         finally:
@@ -9233,7 +9346,7 @@ function MODULE_dohook($hook,$args) {
                 q,player,request,login,form=(f[k] for k in ['q','player','request','login','form'])
                 post=lambda url,fields,**values:request(url,list({**fields,**values}.items()))
                 cat='Forest%20Specials';url=lambda op,module='crazyaudrey',c=cat:f'modules.php?op={op}&module={module}&cat={c}'
-                mass=f'modules.php?op=mass&cat={cat}';uninstalled='modules.php?op=mass&cat='
+                mass=f'modules.php?op=mass&cat={cat}';uninstalled='modules.php?op=mass&show=uninstalled'
                 row=lambda:(q("SELECT active FROM modules WHERE modulename='crazyaudrey'") or [None])[0]
                 settings=lambda:q("SELECT setting,value FROM module_settings WHERE modulename='crazyaudrey' ORDER BY setting")
                 prefs=lambda:(q("SELECT setting,userid,value FROM module_userprefs WHERE modulename='crazyaudrey' ORDER BY setting,userid"),
@@ -9254,22 +9367,27 @@ function MODULE_dohook($hook,$args) {
                 f['matrix'](65536,[('modules.php',None),(f'modules.php?cat={cat}',None),(url('activate'),None),*[(url(op),{'x':'1'}) for op in ops],(mass,{'x':'1'})])
                 self.assertEqual('0',row()['active']);self.assertEqual(start,(settings(),prefs(),hooks()))
                 login(65536)
-                # Every listed field is escaped; a module that is not bundled offers only Deactivate.
+                # Every listed field is escaped; a module that is not bundled offers only Turn Off, and says so.
                 status,body=request(f'modules.php?cat={fixturecaturl}');self.assertEqual(200,status,body[:2000])
                 for raw in ['<script>','<img src=x','<i>Cat</i>','<u>Admin</u>','<b>Fixture</b>']: self.assertNotIn(raw,body)
+                self.assertIn("Not one of the game's own modules: it can only be turned off.",text(body))
                 self.assertIn('Second Author',text(body));self.assertIn('<script>alert(1)</script>',text(body))
                 self.assertIn('op=deactivate&amp;module=resurrectionmanagerfixture',body)
                 for op in ['activate','uninstall','reinstall']: self.assertNotIn(f'op={op}&amp;module=resurrectionmanagerfixture',body)
                 # The uninstalled list names the stray file as not installable and never runs it. Maintenance task 17: Modules
                 # opens on the installed modules; the uninstalled ones are its "Not installed" filter.
                 status,body=request('modules.php?show=uninstalled');self.assertEqual(200,status);self.assertFalse(signal.exists())
-                self.assertIn(f'{stray}.php',body);self.assertIn('Not a bundled module',text(body));self.assertNotIn(f'value=\'{stray}\'',body)
+                self.assertIn(f'{stray}.php',body);self.assertIn("Not one of the game's own modules, so it can't be installed.",text(body));self.assertNotRegex(body,f'value=[\'"]{stray}[\'"]')
+                self.assertNotIn(f'module={stray}',body)
                 # GET shows only the confirmation, bound to the state; unknown, stray, wrong-state and extra-parameter requests are refused.
                 for bad in [url('activate','nosuchmodule'),url('install',stray),url('activate',stray),url('uninstall','resurrectionmanagerfixture'),url('activate','x.y'),
-                            url('activate',''),'modules.php?op=other&module=crazyaudrey',url('activate')+'&sortby=active',url('activate')+'&module[]=x']:
+                            url('activate',''),'modules.php?op=other&module=crazyaudrey',url('activate')+'&filter=active',url('activate')+'&sortby=other',url('activate')+'&module[]=x']:
                     self.assertEqual(400,request(bad)[0],bad)
+                # An order of the list rides along since maintenance task 78b: it is part of the way back.
+                status,body=request(url('activate')+'&sortby=active&order=1');self.assertEqual(200,status,body[:2000]);self.assertIn(f'href="modules.php?cat={cat}&amp;sortby=active&amp;order=1"',body)
                 self.assertEqual(409,request(url('install'))[0]);self.assertEqual(405,request(mass)[0])
-                fields=form(url('activate'),url('activate'));self.assertEqual(['action_token','csrf_token'],sorted(fields))
+                # The question's form says that it is the answer (maintenance task 78b: one card for all five).
+                fields=form(url('activate'),url('activate'));self.assertEqual(['action_token','confirmed','csrf_token'],sorted(fields));self.assertEqual('1',fields['confirmed'])
                 self.assertEqual('0',row()['active']);self.assertFalse(signal.exists())
                 self.assertEqual(403,post(url('activate'),fields,csrf_token='0'*64)[0])
                 self.assertEqual(409,request(url('activate'),[('csrf_token',fields['csrf_token'])])[0])
@@ -9283,15 +9401,20 @@ function MODULE_dohook($hook,$args) {
                             status,body=request('village.php');self.assertEqual(200,status,body[:2000]);return 'Crazy Audrey is here' in text(body)
                         def cached():
                             return {p.name:p.stat().st_mtime_ns for p in cache.iterdir() if re.match(r'datacache_(hook-|event-|moduleprepare)',p.name)}
-                        def act(op,target,fields,expect=200):
-                            # Each operation drops every cached hook, event and preload row the earlier pages read.
+                        pet="Crazy Audrey's Petting Zoo"
+                        def act(op,target,fields,says,back=f'modules.php?cat={cat}'):
+                            # Each operation drops every cached hook, event and preload row the earlier pages read. It answers with a 303 to its
+                            # list since maintenance task 78b, which says what happened, once, and nothing a module printed.
                             before=cached();self.assertTrue(before)
-                            time.sleep(.01);status,body=request(target,fields if isinstance(fields,list) else list(fields.items()));self.assertEqual(expect,status,body[:3000])
+                            time.sleep(.01);status,body=request(target,fields if isinstance(fields,list) else list(fields.items()));self.assertEqual(303,status,body[:3000])
                             after=cached()
                             for name,mtime in before.items(): self.assertNotEqual(mtime,after.get(name),(op,name))
-                            return body
+                            self.assertEqual(back,f['state']['call'].headers.get('Location'))
+                            for count in [1,0]:
+                                status,body=request(back);self.assertEqual(200,status,body[:2000]);self.assertEqual(count,text(body).count(says),says)
+                                for printed in ['Performing ','Running module','Deleting module','Module installed']: self.assertNotIn(printed,text(body))
                         self.assertFalse(village_shows())
-                        body=act('activate',url('activate'),fields);self.assertIn('Performing activate on crazyaudrey',text(body))
+                        act('activate',url('activate'),fields,f'{pet} is on.')
                         self.assertEqual('1',row()['active']);self.assertTrue(village_shows())
                         self.assertEqual(409,post(url('activate'),fields)[0])
                         # Mass: the list's own buttons only, every box a module the list showed, all checked before any change.
@@ -9311,32 +9434,31 @@ function MODULE_dohook($hook,$args) {
                         # Maintenance task 18: the list's Deactivate asks first, on a page from the server, and changes nothing
                         # until its question is answered; the answer is one use.
                         fields=form(f'modules.php?cat={cat}',mass);status,body=request(mass,[*fields.items(),('deactivate','Deactivate'),('module[]','crazyaudrey')])
-                        self.assertEqual(200,status,body[:3000]);self.assertIn('Deactivate this module?',text(body));self.assertNotIn('Performing deactivate',text(body))
+                        self.assertEqual(200,status,body[:3000]);self.assertIn(f'Turn Off {pet}?',text(body));self.assertNotIn(f'{pet} is off',text(body))
                         self.assertEqual('1',row()['active']);self.assertTrue(village_shows())
                         self.assertEqual(409,request(mass,[*fields.items(),('deactivate','Deactivate'),('module[]','crazyaudrey')])[0])
-                        answer=self._user_editor_form(body,mass);self.assertEqual(['action_token','confirmed','csrf_token','module[]'],sorted(n for n,_ in answer))
-                        body=act('deactivate',mass,[*answer,('deactivate','Deactivate')])
-                        self.assertIn('Performing deactivate on crazyaudrey',text(body));self.assertEqual('0',row()['active']);self.assertFalse(village_shows())
-                        self.assertEqual(409,request(mass,[*answer,('deactivate','Deactivate')])[0])
-                        fields=form(f'modules.php?cat={cat}',mass);act('activate',mass,[*fields.items(),('activate','Activate'),('module[]','crazyaudrey')]);self.assertTrue(village_shows())
+                        answer=self._user_editor_form(body,mass);self.assertEqual([('confirmed','1'),('deactivate','1'),('module[]','crazyaudrey')],sorted((n,v) for n,v in answer if not n.endswith('_token')))
+                        act('deactivate',mass,answer,f"{pet} is off. Its settings and every player's preferences for it are kept.")
+                        self.assertEqual('0',row()['active']);self.assertFalse(village_shows())
+                        self.assertEqual(409,request(mass,answer)[0])
+                        fields=form(f'modules.php?cat={cat}',mass);act('activate',mass,[*fields.items(),('activate','Activate'),('module[]','crazyaudrey')],f'{pet} is on.');self.assertTrue(village_shows())
                         # Reinstall keeps settings and preferences, re-registers the same hooks and leaves the module inactive.
-                        fields=form(f'modules.php?cat={cat}',mass);body=act('reinstall',mass,[*fields.items(),('reinstall','Reinstall'),('module[]','crazyaudrey')])
-                        self.assertIn('Performing reinstall on crazyaudrey',text(body));self.assertEqual('0',row()['active']);self.assertEqual(start,(settings(),prefs(),hooks()))
+                        fields=form(f'modules.php?cat={cat}',mass);act('reinstall',mass,[*fields.items(),('reinstall','Reinstall'),('module[]','crazyaudrey')],f"{pet} is installed again. It's off until you turn it on.")
+                        self.assertEqual('0',row()['active']);self.assertEqual(start,(settings(),prefs(),hooks()))
                         self.assertFalse(village_shows())
-                        fields=form(url('activate'),url('activate'));act('activate',url('activate'),fields);self.assertTrue(village_shows())
+                        fields=form(url('activate'),url('activate'));act('activate',url('activate'),fields,f'{pet} is on.');self.assertTrue(village_shows())
                         # Uninstall: the module's script, then its entry, hooks, settings and preferences together. A failure on the
                         # last delete keeps all of them, deactivates the module and says so; uninstalling again finishes.
                         fields=form(url('uninstall'),url('uninstall'))
                         q('RENAME TABLE module_objprefs TO module_objprefs_fixture');renamed=True
                         status,body=post(url('uninstall'),fields);self.assertEqual(500,status,body[:3000])
                         q('RENAME TABLE module_objprefs_fixture TO module_objprefs');renamed=False
-                        self.assertIn('Running module uninstall script',text(body));self.assertIn('none of them were deleted',text(body));self.assertIn('Uninstall it again to finish',text(body))
-                        self.assertNotIn('Deleting module entry',text(body))
+                        self.assertIn(f'{pet}: the module uninstall script ran, but deleting its entry, hooks, settings, user prefs and object prefs failed, so none of them were deleted. The module is still installed and is now off. Uninstall it again to finish.',text(body))
+                        self.assertNotIn('is uninstalled',text(body))
                         self.assertEqual('0',row()['active']);self.assertEqual(start,(settings(),prefs(),hooks()));self.assertFalse(village_shows())
                         self.assertEqual(409,post(url('uninstall'),fields)[0])
-                        fields=form(url('uninstall'),url('uninstall'));body=act('uninstall',url('uninstall'),fields);t=text(body)
-                        steps=['Running module uninstall script','Deleting module entry','Deleting module hooks','Deleting module settings','Deleting module user prefs','Deleting module object prefs']
-                        self.assertEqual(sorted(t.index(s) for s in steps),[t.index(s) for s in steps])
+                        # What it deletes, step by step, is what the rows below say; 1.1.2's lines about each step are gone (maintenance task 78b).
+                        fields=form(url('uninstall'),url('uninstall'));act('uninstall',url('uninstall'),fields,f'{pet} is uninstalled.')
                         self.assertIsNone(row());self.assertEqual(([],([],[]),([],[])),(settings(),prefs(),hooks()));self.assertFalse(village_shows())
                         self.assertEqual(409,post(url('uninstall'),fields)[0])
                         # Install: only from the uninstalled list's bundled modules; one stray name refuses the whole request.
@@ -9344,7 +9466,7 @@ function MODULE_dohook($hook,$args) {
                         self.assertEqual(400,request(uninstalled,[*fields.items(),('install','Install'),('module[]','crazyaudrey'),('module[]',stray)])[0]);self.assertIsNone(row())
                         self.assertFalse(signal.exists())
                         fields=form(url('install'),url('install'));self.assertEqual(400,post(url('install',stray),fields)[0])
-                        body=act('install',url('install'),fields);self.assertIn('Module installed. It is not yet active.',text(body))
+                        act('install',url('install'),fields,f"{pet} is installed. It's off until you turn it on.")
                         defaults=[{'setting':k,'value':v} for k,v in sorted({'cost':'5','animal':'Kitten','animals':'Kittens','lanimal':'kitten','lanimals':'kittens','sound':'mew',
                             'buffname':'Warm Fuzzies','gamedaysremaining':'-1','defaultanimal':'Kitten','defaultanimals':'Kittens','defaultsound':'mew','defaultbuffname':'Warm Fuzzies',
                             'profit':'5','villagepercent':'20'}.items())]
@@ -9452,10 +9574,10 @@ function MODULE_dohook($hook,$args) {
             for value in ['a:1:{i:0;i:5;}','a:1:{i:0;s:3:"hp"','a:1:{s:1:"a";s:2:"hp";}','a:1:{i:0;s:8:"<script>";}','s:2:"hp";','b:0;']:
                 with self.subTest(value=value):
                     stored(value,3);before=row();_,(status,body)=login()
-                    self.assertEqual(409,status,body[:500]);self.assertIn('Invalid stored Dragon Point state. You were not logged in.',body);self.assertEqual(before,row())
+                    self._damaged_page(status,body,'the dragon points');self.assertEqual(before,row())
                     stored('a:0:{}',3);call,(status,body)=login();self.assertEqual(303,status)
                     stored(value,3);before=row();status,body=call('motd.php')
-                    self.assertEqual(409,status,body[:500]);self.assertIn('Invalid stored Dragon Point state. No game action was completed.',body);self.assertEqual(before,row())
+                    self._damaged_page(status,body,'the dragon points');self.assertEqual(before,row())
         finally:
             q('UPDATE accounts SET dragonpoints=?,dragonkills=? WHERE acctid=?',[saved['dragonpoints'],saved['dragonkills'],player])
 
@@ -9532,19 +9654,21 @@ function MODULE_dohook($hook,$args) {
             self.assertEqual(400,request(f'motd.php?op=add&id={poll}')[0]);self.assertEqual(400,request("motd.php?op=add&id=1'")[0]);self.assertEqual(state,motds())
             # Add: CSRF, the intent, bound values as typed; preview writes nothing; a replay is refused.
             form=lambda url,action=None:self._security_fields(request(url)[1],action or url)
-            fields=form('motd.php?op=add','motd.php?op=add&id=0')
-            self.assertEqual(403,request('motd.php?op=add&id=0',{'action_token':fields['action_token'],'subject':'S','body':'B'})[0])
+            # The form's own address has no number since maintenance task 82b; id=0, which it had, is a new one still.
+            fields=form('motd.php?op=add')
+            self.assertEqual(403,request('motd.php?op=add',{'action_token':fields['action_token'],'subject':'S','body':'B'})[0])
             for bad in [{'subject[]':'S','body':'B'},{'subject':'x'*201,'body':'B'},{'subject':'S','body':b'\xff'},{'subject':'S','body':'B','motdauthor':'1'}]:
                 self.assertEqual(400,request('motd.php?op=add&id=0',{**fields,**bad})[0],bad)
             subject="Fixture MoTD new O'Reilly \\ 雪 <b>";text="`^Bound body' OR '1 \\ <script>x</script>"
-            status,body=request('motd.php?op=add&id=0',{**fields,'subject':subject,'body':text,'preview':'Preview'});self.assertEqual(200,status)
-            self.assertEqual(state,motds());self.assertNotIn('<script>x',body)
+            status,body=request('motd.php?op=add&id=0',{**fields,'subject':subject,'body':text,'preview':'1'});self.assertEqual(200,status)
+            self.assertEqual(state,motds());self.assertNotIn('<script>x',body);self.assertEqual(3,html.unescape(body).count(subject)+html.unescape(body).count(text[2:])-1)
             status,_=request('motd.php?op=add&id=0',{**fields,'subject':subject,'body':text});self.assertIn(status,[302,303])
             added=motds()[-1];self.assertEqual((subject,text,'0',str(player)),added[1:])
             self.assertEqual(409,request('motd.php?op=add&id=0',{**fields,'subject':subject,'body':text})[0]);self.assertEqual(len(state)+1,len(motds()))
             # Edit: bound to the item as the form showed it.
             url=f'motd.php?op=add&id={item}';fields=form(url);q('UPDATE motd SET motdbody=? WHERE motditem=?',['Edited meanwhile',item])
-            self.assertEqual(409,request(url,{**fields,'subject':'Fixture MoTD edited','body':'Edited body'})[0])
+            status,body=request(url,{**fields,'subject':'Fixture MoTD edited','body':'Edited body'});self.assertEqual(409,status)
+            self.assertIn('Stored now: Edited meanwhile',body);self.assertIn('\nEdited body</textarea>',body)
             self.assertEqual('Edited meanwhile',q('SELECT motdbody FROM motd WHERE motditem=?',[item])[0]['motdbody'])
             fields=form(url);status,_=request(url,{**fields,'subject':'Fixture MoTD edited','body':'Edited body','changedate':'1'});self.assertIn(status,[302,303])
             self.assertEqual(('Fixture MoTD edited','Edited body'),tuple(q('SELECT motdtitle,motdbody FROM motd WHERE motditem=?',[item])[0].values()))
@@ -9562,7 +9686,7 @@ function MODULE_dohook($hook,$args) {
             # Delete: a protected POST bound to the item.
             fields=self._security_fields(body,f'motd.php?op=del&id={broken}');stale=self._security_fields(body,f'motd.php?op=del&id={poll}')
             # It asks in the popup, on a page from the server, first (maintenance task 20): the press deletes nothing; the answer deletes.
-            status,body=request(f'motd.php?op=del&id={broken}',fields);self.assertEqual(200,status,body[:2000]);self.assertIn('Delete this poll?',body);self.assertIn(broken,[int(m[0]) for m in motds()])
+            status,body=request(f'motd.php?op=del&id={broken}',fields);self.assertEqual(200,status,body[:2000]);self.assertIn('Delete This Poll?',body);self.assertIn(broken,[int(m[0]) for m in motds()])
             fields={**self._security_fields(body,f'motd.php?op=del&id={broken}'),'confirmed':'1'}
             self.assertIn(request(f'motd.php?op=del&id={broken}',fields)[0],[302,303]);self.assertNotIn(broken,[r[0] for r in [(int(m[0]),) for m in motds()]])
             self.assertEqual(404,request(f'motd.php?op=del&id={broken}',fields)[0])
@@ -9610,13 +9734,13 @@ function MODULE_dohook($hook,$args) {
                 for target in removed: self.assertNotIn(target,body,page)
                 self.assertNotIn('Payment Log',body);self.assertNotIn('Run Raw SQL',body)
             # The settings editor refuses a source URL that is not http or https; a valid one is stored as typed.
-            base,save='configuration.php','configuration.php?op=save'
+            base,save='configuration.php?group=server','configuration.php?op=save&group=server'
             for bad in ['javascript:alert(1)','ftp://example.org/src',"https://example.org/x'y",'']:
                 with self.subTest(saved=bad):
                     _,body=request(base);fields={**dict(self._user_editor_form(body,save)),'sourceurl':bad}
                     self.assertEqual(400,request(save,fields)[0]);self.assertEqual([{'value':default}],q("SELECT value FROM settings WHERE setting='sourceurl'"))
             _,body=request(base);self.assertIn('own complete modified source',body)
-            fields={**dict(self._user_editor_form(body,save)),'sourceurl':fork};status,result=request(save,fields);self.assertEqual(200,status,result[:1500])
+            fields={**dict(self._user_editor_form(body,save)),'sourceurl':fork};status,result=request(save,fields);self.assertEqual(303,status,result[:1500])
             self.assertEqual([{'value':fork}],q("SELECT value FROM settings WHERE setting='sourceurl'"));self.assertEqual([fork],links(anonymous('home.php')[1]))
         finally:
             q('DELETE FROM settings')
@@ -9702,8 +9826,9 @@ function MODULE_dohook($hook,$args) {
 
     def test_badword_editor_authority_http(self):
         # 1.1.2 rewrote a word list on any request to an add or remove op, without CSRF, with addslashes() and as two
-        # statements. Each change is now a POST with CSRF and a one-use intent bound to the list, locked and committed
-        # once; the stored words and the censor's use of them are 1.1.2's.
+        # statements. Each change is now a POST with CSRF and a one-use intent, locked and committed once; the stored words are
+        # 1.1.2's. Since maintenance task 82 a list has one form with "Add" and "Remove", and a word goes into the list, or out of
+        # it, as it is by then: until that task the intent was bound to the list as it was shown.
         with self._admin_tool_session() as s:
             q,login,request,csrf=(s[k] for k in ['q','login','request','csrf'])
             saved=q('SELECT words,type FROM nastywords');ops=['add','remove','addgood','removegood']
@@ -9715,28 +9840,29 @@ function MODULE_dohook($hook,$args) {
                     login(bits);self.assertEqual(403,request('badword.php')[0])
                     for op in ops+['test']: self.assertEqual(403,request(f'badword.php?op={op}',{'word':'x'})[0],(bits,op))
                 login(16);status,body=request('badword.php');self.assertEqual(200,status,body[:2000])
-                form=lambda op,body=None:self._security_fields(body or request('badword.php')[1],f'badword.php?op={op}')
+                form=lambda op,body=None:self._security_fields(body or request('badword.php')[1],f"badword.php?op={op.replace('remove','add')}")
+                done=lambda words:self.assertIn(f'<p class="rz-donenote" role="status">{words}</p>',html.unescape(request('badword.php')[1]))
                 add=form('add',body)
                 for op in ops: self.assertEqual(405,request(f'badword.php?op={op}')[0],op)
                 self.assertEqual(403,request('badword.php?op=add',{'action_token':add['action_token'],'word':'x'})[0])
                 for bad in [{'word[]':'x'},{'word':b'\xff'},{'word':'x','extra':'1'}]: self.assertEqual(400,request('badword.php?op=add',{**add,**bad})[0],bad)
-                self.assertEqual(409,request('badword.php?op=remove',{**add,'word':'heck'})[0]);self.assertEqual(before,state())
+                self.assertEqual(409,request('badword.php?op=addgood',{**add,'word':'heck'})[0]);self.assertEqual(before,state())
                 # Quotes, a backslash and UTF-8: the nasty list escapes single quotes, as 1.1.2 stored them.
-                status,body=request('badword.php?op=add',{**add,'word':"o'reilly\\x 雪"});self.assertEqual(200,status,body[:2000])
-                self.assertEqual([('good','alpha beta'),('nasty',"*darn* heck o\\'reilly\\x 雪")],state());self.assertIn("o\\'reilly\\x",html.unescape(body));self.assertIn('雪',body)
-                self.assertEqual(409,request('badword.php?op=add',{**add,'word':'again'})[0])
-                # A form shown before the list changed is stale.
-                good=form('addgood');q("UPDATE nastywords SET words='alpha beta gamma' WHERE type='good'");self.assertEqual(409,request('badword.php?op=addgood',{**good,'word':'x'})[0])
-                self.assertIn(request('badword.php?op=addgood',{**form('addgood'),'word':"it's\r\n"})[0],[200])
-                self.assertIn(request('badword.php?op=removegood',{**form('removegood'),'word':'alpha'})[0],[200])
-                # Words are space separated: each is removed by its stored form.
-                for word in ["o\\'reilly\\x",'雪']: self.assertIn(request('badword.php?op=remove',{**form('remove'),'word':word})[0],[200])
+                self.assertEqual(400,request('badword.php?op=add',{**add,'word':"o'reilly\\x 雪"})[0]);self.assertEqual(before,state())
+                status,body=request('badword.php?op=add',{**add,'word':"o'reilly\\x"});self.assertEqual(303,status,body[:2000]);done("Added: o'reilly\\x.")
+                self.assertEqual(409,request('badword.php?op=add',{**add,'word':'again'})[0]);self.assertEqual(303,request('badword.php?op=add',{**form('add'),'word':'雪'})[0])
+                self.assertEqual([('good','alpha beta'),('nasty',"*darn* heck o\\'reilly\\x 雪")],state());body=html.unescape(request('badword.php')[1]);self.assertIn("<span>o'reilly\\x</span>",body);self.assertIn('<span>雪</span>',body)
+                # A list that changed since the form was shown is written as it is now, by the one word.
+                good=form('addgood');q("UPDATE nastywords SET words='alpha beta gamma' WHERE type='good'");self.assertEqual(303,request('badword.php?op=addgood',{**good,'word':"it's\r\n"})[0])
+                self.assertEqual(303,request('badword.php?op=removegood',{**form('removegood'),'word':'alpha'})[0])
+                # Words are space separated: each is removed by its stored form, or as it is typed.
+                for word in ["o\\'reilly\\x",'雪']: self.assertEqual(303,request('badword.php?op=remove',{**form('remove'),'word':word})[0])
                 self.assertEqual([('good',"beta gamma it's"),('nasty','*darn* heck')],state())
                 # The censor reads the changed list; the test op writes nothing and needs CSRF.
-                self.assertIn(request('badword.php?op=add',{**form('add'),'word':'fixtureword'})[0],[200]);changed=state()
+                self.assertEqual(303,request('badword.php?op=add',{**form('add'),'word':'fixtureword'})[0]);changed=state()
                 self.assertEqual(403,request('badword.php?op=test',{'word':'fixtureword'})[0])
                 body=request('badword.php')[1];status,body=request('badword.php?op=test',{'csrf_token':csrf(body),'word':'a fixtureword'})
-                self.assertEqual(200,status);self.assertIn('This word is not ok',html.unescape(body));self.assertEqual(changed,state())
+                self.assertEqual(200,status);self.assertIn('"fixtureword" is caught by "fixtureword".',html.unescape(body));self.assertEqual(changed,state())
                 # A late failure rolls back the delete with the insert (1.1.2 lost the list).
                 q("ALTER TABLE nastywords ADD CONSTRAINT fixture_badword_failure CHECK (words NOT LIKE '%fixturefail%')")
                 try:
@@ -9767,18 +9893,21 @@ function MODULE_dohook($hook,$args) {
                     for bits in [0,16|64]:
                         login(bits);self.assertEqual(403,request(url)[0],(url,bits));self.assertEqual(403,request(url,{'x':'1'})[0],(url,bits))
                 login(128);status,body=request('gamelog.php');self.assertEqual(200,status,body[:2000])
-                self.assertIn('Fixture gamelog quoted',body);self.assertNotIn('Fixture gamelog plain <i>',body);self.assertIn('gamelog.php?cat='+urllib.parse.quote(quoted,safe=''),body)
+                self.assertIn('Fixture gamelog quoted',body);self.assertNotIn('Fixture gamelog plain <i>',body);self.assertIn('<option value="fixture&#039; OR &#039;1">fixture&#039; OR &#039;1 (1)</option>',body)
                 status,body=request('gamelog.php?cat='+urllib.parse.quote(quoted,safe=''));self.assertEqual(200,status,body[:2000])
                 self.assertIn('Fixture gamelog quoted',body);self.assertNotIn('Fixture gamelog plain',body)
                 for bad in ['start=-1','start=abc','start=1e3','cat[]=x','start[]=1','cat=%FF']: self.assertEqual(400,request('gamelog.php?'+bad)[0],bad)
                 self.assertEqual(200,request('gamelog.php?start=999999')[0])
                 # referers.php: the expired referer is removed on view, as in 1.1.2; the current ones are escaped.
                 status,body=request('referers.php');self.assertEqual(200,status,body[:2000]);self.assertNotIn("path'<x>",body)
-                self.assertIn("href='http://ref.fixture.example/path&#039;&lt;x&gt;'",body)
+                # The addresses are on their site's own page (maintenance task 74).
+                site=lambda name:request('referers.php?site='+urllib.parse.quote(name,safe=''))[1]
+                shown=site('ref.fixture.example');self.assertIn('href="http://ref.fixture.example/path&#039;&lt;x&gt;"',shown);self.assertNotIn("path'<x>",shown)
                 # Every current site is listed. 1.1.2 reused the site loop's counter for each site's URL count, so with one
                 # URL per site only the first site showed, and which one came first among equal counts differs between
                 # MariaDB and MySQL (Modern core 39868186035).
-                for uri in ['http://other.fixture.example/a','http://'+'a'*60+'.fixture.example/x']: self.assertIn("href='"+uri+"'",body,uri)
+                for name,uri in [('stale','http://other.fixture.example/a'),('x','http://'+'a'*60+'.fixture.example/x')]:
+                    self.assertIn('href="referers.php?site='+name+'"',body,name);self.assertIn('href="'+uri+'"',site(name),uri)
                 self.assertEqual(3,len(refs()));before=refs()
                 for sort in ['count','count+DESC','uri','uri+DESC','last','last+DESC','']:
                     status,body=request('referers.php?sort='+sort);self.assertEqual(200,status,(sort,body[:2000]))
@@ -9804,7 +9933,8 @@ function MODULE_dohook($hook,$args) {
     def test_translator_tools_authority_http(self):
         # translatortool.php and untranslated.php: translators only. 1.1.2 saved from any request, without CSRF, with the
         # namespace, the texts and the language preference pasted into SQL. Each save is now a protected POST bound to the
-        # text its form showed, the stored texts are escaped, and save-and-continue returns only to this tool's list.
+        # text its form showed and the stored texts are escaped. Since maintenance task 82b both pages save by one code
+        # (lib/translation_pages.php), and what the pages do is test_translating_http.py's.
         with self._admin_tool_session() as s:
             q,player,login,request,located=(s[k] for k in ['q','player','login','request','located'])
             # A fixture language keeps the rows apart from the install's own. The test gives it to the player itself: where a game
@@ -9819,12 +9949,13 @@ function MODULE_dohook($hook,$args) {
             waiting=lambda:sorted((r['namespace'],r['intext']) for r in q("SELECT namespace,intext FROM untranslated WHERE language='fx'"))
             def form(url,action):
                 status,body=request(url);self.assertEqual(200,status,body[:2000]);return body,self._security_fields(body,action)
-            save='translatortool.php?op=save'
+            save='translatortool.php?op=save';key=lambda value:hashlib.sha256(value.encode()).hexdigest()[:32]
+            one=lambda op,value,part=ns:f'untranslated.php?op={op}&ns={quote(part)}&text={key(value)}'
             try:
                 q("INSERT INTO untranslated (intext,language,namespace) VALUES (?,'fx',?),('Fixture other','fx',?)",[text,ns,ns])
                 before=(rows(),waiting())
-                urls=[tool(),save,'translatortool.php?op=list','untranslated.php','untranslated.php?op=list','untranslated.php?op=step2',
-                      'untranslated.php?op=list&mode=save&ns='+quote(ns)]
+                urls=[tool(),save,'translatortool.php?op=del','translatortool.php?op=list','untranslated.php','untranslated.php?op=list','untranslated.php?op=step2',
+                      'untranslated.php?op=list&mode=save&ns='+quote(ns),one('text',text),one('save',text),one('del',text),one('skip',text)]
                 for url in urls:
                     for data in [None,{'uri':ns,'text':text,'trans':'x','intext':text,'outtext':'x'}]: self.assertIn(s['anonymous'](url,data)[0],[302,303,403],url)
                 for bits in [0,0xFFFFFFFF&~(262144|1)]:
@@ -9833,74 +9964,69 @@ function MODULE_dohook($hook,$args) {
                         for data in [None,{'uri':ns,'text':text,'trans':'x','csrf_token':'0'*64}]: self.assertEqual(403,request(url,data)[0],(bits,url))
                 self.assertEqual(before,(rows(),waiting()))
                 login(262144)
-                # The form escapes the namespace and the text, and reads them once (1.1.2 decoded them twice).
+                # The page escapes the namespace and the text, and reads them once (1.1.2 decoded them twice).
                 body,fields=form(tool(),save);self.assertNotIn('<b>bold',body);self.assertNotIn('"<b>',body)
                 self.assertIn('Fixture text O&#039;Reilly \\ 雪 &lt;b&gt;bold&lt;/b&gt;',body);self.assertIn('fixture-tool.php?op=x&#039;&quot;&lt;b&gt;',body)
-                for bad in ['u[]=x','t[]=x','u='+'a'*256,'u=%FF']: self.assertEqual(400,request('translatortool.php?'+bad)[0],bad)
+                for bad in ['u[]=x','t[]=x','u='+'a'*256+'&t=x','u=%FF&t=x','u=x&t=%FF','u=x','t=x','']: self.assertEqual(400,request('translatortool.php?'+bad)[0],bad)
                 self.assertEqual(400,request('translatortool.php?op=fixture')[0])
-                # Save: POST only, CSRF, the intent for this namespace and text, no other fields.
-                post=lambda fields,**values:{**fields,'uri':ns,'text':text,'trans':"Übersetzt O'Reilly \\ <i>",**values}
+                # Save: POST only, CSRF, the intent for this namespace and text, no other fields. Both are encoded in their fields, since a browser
+                # sends a line break as two signs.
+                post=lambda fields,**values:{**fields,'uri':quote(ns),'text':quote(text),'trans':"Übersetzt O'Reilly \\ <i>",**values}
                 self.assertEqual(405,request(save)[0]);self.assertEqual(403,request(save,{**post(fields),'csrf_token':'0'*64})[0])
                 self.assertEqual(400,request(save,{**post(fields),'extra':'1'})[0]);self.assertEqual(400,request(save,{**post(fields),'trans[]':'x'})[0])
-                self.assertEqual(409,request(save,post(fields,text='Fixture other'))[0]);self.assertEqual(before,(rows(),waiting()))
-                status,body=request(save,post(fields));self.assertEqual(200,status,body[:2000]);self.assertIn('<span hidden data-rz-close-window></span>',body);self.assertNotIn('window.close()',body)
+                self.assertEqual(409,request(save,post(fields,text='Fixture%20other'))[0]);self.assertEqual(before,(rows(),waiting()))
+                status,location=located(save,post(fields));self.assertEqual(303,status);self.assertEqual(tool(),location)
                 # 1.1.2's insert stored its version with a trailing space; the namespace's untranslated copy is removed.
                 self.assertEqual([(ns,text,"Übersetzt O'Reilly \\ <i>",'WebPlayer',version+' ')],rows());self.assertEqual([(ns,'Fixture other')],waiting())
                 self.assertEqual(409,request(save,post(fields))[0])
-                # A form shown before the translation changed is stale.
+                # A form shown before the translation changed is stale: what is stored now stands beside what was typed.
                 body,fields=form(tool(),save);self.assertIn('bersetzt O&#039;Reilly \\ &lt;i&gt;',body)
-                q("UPDATE translations SET outtext='Changed elsewhere' WHERE language='fx'");self.assertEqual(409,request(save,post(fields,trans='x'))[0])
-                # Save No Close updates the one exact row and goes to this tool's own list for the page.
-                body,fields=form(tool(),save);status,location=located(save,post(fields,trans='Second',savenotclose='1'))
-                self.assertIn(status,[302,303]);self.assertEqual('translatortool.php?op=list&u='+quote(page),location)
+                q("UPDATE translations SET outtext='Changed elsewhere' WHERE language='fx'");status,body=request(save,post(fields,trans='x'))
+                self.assertEqual(409,status);self.assertIn('Stored now: Changed elsewhere',body)
+                # A save updates the one exact row.
+                body,fields=form(tool(),save);status,location=located(save,post(fields,trans='Second'));self.assertEqual((303,tool()),(status,location))
                 self.assertEqual([(ns,text,'Second','WebPlayer',version)],rows())
                 # Any namespace: the Location stays on this site.
                 for other in ['http://evil.example/x?y','//evil.example/','fixture\r\nX-Injected: 1']:
-                    body,fields=form(tool(other),save);status,location=located(save,post(fields,uri=other,trans='Off',savenotclose='1'))
-                    self.assertIn(status,[302,303],other);self.assertEqual('translatortool.php?op=list&u='+quote(other.split('?')[0]),location)
+                    body,fields=form(tool(other),save);status,location=located(save,post(fields,uri=quote(other),trans='Off'))
+                    self.assertEqual(303,status,other);self.assertEqual(tool(other),location)
                 q("DELETE FROM translations WHERE language='fx' AND uri<>?",[ns])
                 # Several rows for the page and the namespace: every exact match is updated, under the page as in 1.1.2 (which
                 # kept only the last match).
                 q("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('fx',?,?,'Page copy','x','v')",[page,text])
-                body,fields=form(tool(),save);self.assertEqual(200,request(save,post(fields,trans='Both'))[0])
+                body,fields=form(tool(),save);self.assertEqual(303,request(save,post(fields,trans='Both'))[0])
                 self.assertEqual([(page,text,'Both','WebPlayer',version)]*2,rows())
-                # An empty translation deletes them.
-                body,fields=form(tool(),save);self.assertEqual(200,request(save,post(fields,trans=''))[0]);self.assertEqual([],rows())
-                # The list binds the namespace and escapes what it shows.
+                # An empty translation is refused (it deleted them until maintenance task 82b): Delete does, once it has asked.
+                body,fields=form(tool(),save);self.assertEqual(400,request(save,post(fields,trans=''))[0]);self.assertEqual(2,len(rows()))
+                gone='translatortool.php?op=del';fields=self._security_fields(body,gone);sent=lambda fields,**more:{**fields,'uri':quote(ns),'text':quote(text),**more}
+                self.assertEqual(405,request(gone)[0]);self.assertEqual(403,request(gone,sent({**fields,'csrf_token':'0'*64}))[0])
+                status,body=request(gone,sent(fields));self.assertEqual(200,status);self.assertIn('Delete This Translation?',body);self.assertEqual(2,len(rows()))
+                self.assertEqual(303,request(gone,sent(self._security_fields(body,gone),confirmed='1'))[0]);self.assertEqual([],rows())
+                # The list, untranslated.php's since maintenance task 82b, binds the namespace and escapes what it shows.
                 q("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('fx',?,?,'<i>out</i>','<b>who</b>','<s>v</s>')",[ns,text])
-                status,body=request('translatortool.php?op=list&u='+quote(ns));self.assertEqual(200,status,body[:2000])
+                listing='untranslated.php?op=list&ns='+quote(ns);self.assertEqual(303,request('translatortool.php?op=list&u='+quote(ns))[0]);self.assertEqual(listing,s['client']().headers['Location'])
+                status,body=request(listing);self.assertEqual(200,status,body[:2000])
                 for raw in ['<i>out','<b>who','<s>v','<b>bold','"<b>']: self.assertNotIn(raw,body)
-                self.assertIn(f"translatortool.php?u={quote(ns)}&t={quote(text)}",html.unescape(body))
-                status,body=request('translatortool.php?op=list&u='+quote("x' OR '1"));self.assertEqual(200,status);self.assertIn('No rows found',body)
+                self.assertIn(one('text',text),html.unescape(body));self.assertIn('Fixture other',body)
+                status,body=request('untranslated.php?op=list&ns='+quote("x' OR '1"));self.assertEqual(200,status);self.assertIn("Nothing waits in x' OR '1, and nothing there is translated.",html.unescape(body))
                 q("DELETE FROM translations WHERE language='fx'")
-                # untranslated.php by namespace: the edit form is for a collected text; its save is protected and bound to it.
-                listing='untranslated.php?op=list&ns='+quote(ns);action='untranslated.php?op=list&mode=save&ns='+quote(ns)
-                status,body=request(listing);self.assertEqual(200,status,body[:2000]);self.assertIn('Fixture other',body);self.assertNotIn('"<b>',body)
-                edit=f'untranslated.php?op=list&mode=edit&ns={quote(ns)}&intext='
-                self.assertIn(edit+quote('Fixture other'),html.unescape(body))
-                self.assertEqual(404,request(edit+quote('Never collected'))[0])
-                body,fields=form(edit+quote('Fixture other'),action)
-                entry=lambda fields,**values:{**fields,'op':'list','ns':ns,'intext':'Fixture other','outtext':"Ein <b>Text</b> O'Reilly",**values}
+                # untranslated.php: the page is for a collected or a translated text; its save is protected and bound to it.
+                action=one('save','Fixture other');edit=f'untranslated.php?op=list&mode=edit&ns={quote(ns)}&intext='
+                self.assertEqual(404,request(edit+quote('Never collected'))[0]);self.assertEqual(404,request(one('text','Never collected'))[0])
+                self._security_fields(form(edit+quote('Fixture other'),action)[0],action)
+                body,fields=form(one('text','Fixture other'),action)
+                entry=lambda fields,**values:{**fields,'trans':"Ein <b>Text</b> O'Reilly",**values}
                 self.assertEqual(405,request(action)[0]);self.assertEqual(403,request(action,{**entry(fields),'csrf_token':'0'*64})[0])
-                self.assertEqual(400,request(action,{**entry(fields),'extra':'1'})[0]);self.assertEqual(409,request(action,entry(fields,intext='Other text'))[0])
-                self.assertEqual([(ns,'Fixture other')],waiting())
-                status,body=request(action,entry(fields));self.assertEqual(200,status,body[:2000])
-                self.assertEqual([(ns,'Fixture other',"Ein <b>Text</b> O'Reilly",'WebPlayer',version)],rows());self.assertEqual([],waiting())
+                self.assertEqual(400,request(action,{**entry(fields),'extra':'1'})[0]);self.assertEqual(409,request(one('save',text),entry(fields))[0] if q("INSERT INTO untranslated (intext,language,namespace) VALUES (?,'fx',?)",[text,ns]) is not None else None)
+                q("DELETE FROM untranslated WHERE language='fx' AND intext=?",[text]);self.assertEqual([(ns,'Fixture other')],waiting())
+                status,location=located(action,entry(fields));self.assertEqual((303,listing),(status,location))
+                self.assertEqual([(ns,'Fixture other',"Ein <b>Text</b> O'Reilly",'WebPlayer',version+' ')],rows());self.assertEqual([],waiting())
                 self.assertEqual(409,request(action,entry(fields))[0]);self.assertEqual(1,len(rows()))
-                for bad in ['&mode[]=x','&ns[]=x','&mode='+'a'*11]: self.assertEqual(400,request('untranslated.php?op=list'+bad)[0],bad)
-                # The random text: shown escaped and read-only, saved only as shown, once.
-                q("DELETE FROM translations WHERE language='fx'");q("INSERT INTO untranslated (intext,language,namespace) VALUES ('Fixture <script>x</script> step','fx',?)",[ns])
-                body,fields=form('untranslated.php','untranslated.php?op=step2');self.assertNotIn('<script>x',body);self.assertIn('&lt;script&gt;x',body)
-                self.assertNotIn("name='id'",body)
-                step=lambda fields,**values:{**fields,'intext':'Fixture <script>x</script> step','outtext':'Schritt','language':'fx','namespace':ns,**values}
-                self.assertEqual(405,request('untranslated.php?op=step2')[0]);self.assertEqual(403,request('untranslated.php?op=step2',{**step(fields),'csrf_token':'0'*64})[0])
-                self.assertEqual(400,request('untranslated.php?op=step2',{**step(fields),'id':'1'})[0])
-                for changed in [{'language':'en'},{'namespace':'village.php'},{'intext':'Another'}]:
-                    self.assertEqual(409,request('untranslated.php?op=step2',step(fields,**changed))[0],changed)
-                self.assertEqual([],rows())
-                status,body=request('untranslated.php?op=step2',step(fields));self.assertEqual(200,status,body[:2000])
-                self.assertEqual([(ns,'Fixture <script>x</script> step','Schritt','WebPlayer',version)],rows());self.assertEqual([],waiting())
-                self.assertEqual(409,request('untranslated.php?op=step2',step(fields))[0])
+                for bad in ['op=list&mode[]=x','op=list&ns[]=x','op=list&mode='+'a'*11,'op=list&ns='+'a'*256,'op=list&page=0','op=text&ns=x&text=x','op=nix']: self.assertEqual(400,request('untranslated.php?'+bad)[0],bad)
+                # The two old forms take nothing any more.
+                for old in ['untranslated.php?op=step2','untranslated.php?op=list&mode=save&ns='+quote(ns)]:
+                    self.assertEqual(405,request(old)[0]);self.assertEqual(409,request(old,{**fields,'intext':'x','outtext':'x','language':'fx','namespace':ns})[0]);self.assertEqual(403,request(old,{'csrf_token':'0'*64})[0])
+                self.assertEqual(1,len(rows()))
             finally:
                 q("DELETE FROM translations WHERE language='fx'");q("DELETE FROM untranslated WHERE language='fx'")
 
@@ -10051,7 +10177,7 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
                             time.sleep(.025)
                         self.assertTrue(waiting,'The second request did not wait at a row lock')
                         first.join(timeout=30);second.join(timeout=30);self.assertFalse(first.is_alive() or second.is_alive())
-                        self.assertEqual(200,results['delete'][0],results['delete'][1][:2000]);self.assertIn('1 user deleted.',results['delete'][1])
+                        self.assertEqual(200,results['delete'][0],results['delete'][1][:2000]);self.assertRegex(results['delete'][1],r'role="status">[^<]+ is deleted\.</p>')
                         self.assertEqual(200,results['withdraw'][0],results['withdraw'][1][:2000]);self.assertIn('You have withdrawn from your clan.',results['withdraw'][1])
                         self.assertEqual(d['gone'],d['traces'](lead));self.assertEqual(count+2,d['count']())
                         ranks={int(r['acctid']):(int(r['clanid']),int(r['clanrank']),r['clanjoindate']) for r in q('SELECT acctid,clanid,clanrank,clanjoindate FROM accounts WHERE acctid IN (?,?)',[member,officer])}
@@ -10086,8 +10212,12 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
             comments=[comment(ids[n][0],f'Ban fixture {n}') for n in ['Longer','Shorter','Permanent','Unbanned','Unbanned']]
             login(16|64);status,body=request('moderate.php');self.assertEqual(200,status,body[:2000])
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
-            data={'csrf_token':csrf,'delnban':'Delete Checked & Ban (3 days)','reason':'Fixture reason',**{f'comment[{c}]':'on' for c in comments}}
-            self.assertIn(request('moderate.php?op=commentdelete',data)[0],[302,303])
+            data={'csrf_token':csrf,'delnban':'1','reason':'Fixture reason',**{f'comment[{c}]':'1' for c in comments}}
+            self.assertEqual(303,request('moderate.php?op=commentdelete&area=&comscroll=0',data)[0])
+            # Maintenance task 76: who was banned and who was not, and why, in one line on the page after it.
+            names={n:q('SELECT name FROM accounts WHERE acctid=?',[ids[n][0]])[0]['name'].removeprefix('`2') for n in ids}
+            said=re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',request('moderate.php')[1])))
+            self.assertIn(f"5 lines are deleted. {names['Shorter']} and {names['Unbanned']} are banned for 3 days. {names['Longer']} and {names['Permanent']} aren't banned again: a ban as long or longer is there already.",said)
             loggedin=lambda name:q('SELECT loggedin FROM accounts WHERE acctid=?',[ids[name][0]])[0]['loggedin']
             self.assertEqual(longer,bans('a'*32));self.assertEqual('1',loggedin('Longer'))
             self.assertEqual(permanent,bans('c'*32));self.assertEqual('1',loggedin('Permanent'))
@@ -10099,7 +10229,7 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
             # Delete without ban: no ban, author stays logged in.
             q('UPDATE accounts SET loggedin=1 WHERE acctid=?',[ids['Unbanned'][0]]);extra=comment(ids['Unbanned'][0],'Ban fixture plain')
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',request('moderate.php')[1]).group(1)
-            self.assertIn(request('moderate.php?op=commentdelete',{'csrf_token':csrf,f'comment[{extra}]':'on'})[0],[302,303])
+            self.assertEqual(303,request('moderate.php?op=commentdelete&area=&comscroll=0',{'csrf_token':csrf,f'comment[{extra}]':'1'})[0])
             self.assertEqual(1,len(bans('d'*32)));self.assertEqual('1',loggedin('Unbanned'))
             # The audit: a founder's comment (rank 31) and a malformed snapshot list safely; the malformed one cannot be restored.
             founder={'commentid':str(extra+100),'section':'village','author':str(ids['Longer'][0]),'comment':'Founder fixture','postdate':'2026-10-22 10:00:00',
@@ -10108,13 +10238,17 @@ echo json_encode(systemmail((int)$argv[1],['Trusted %s','notice'],['Hello %s','J
                 q('INSERT INTO moderatedcomments (moderator,moddate,comment) VALUES (?,NOW(),?)',[player,value])
             bad=int(q('SELECT MAX(modid) AS m FROM moderatedcomments')[0]['m'])
             login(16|131072);status,body=request('moderate.php?op=audit');self.assertEqual(200,status,body[:2000])
-            self.assertIn('Founder fixture',body);self.assertIn('&lt;ABC',body);self.assertNotIn(f"name='mod[{bad}]'",body);self.assertIn(f"name='mod[{bad-1}]'",body)
+            self.assertIn('Founder fixture',body);self.assertIn("<span class='rz-comment-tag'>ABC</span>",body);self.assertNotIn(f"name='mod[{bad}]'",body);self.assertIn(f"name='mod[{bad-1}]'",body)
+            self.assertEqual(1,html.unescape(body).count("This line can't be read, so it can't be put back."))
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
-            self.assertEqual(400,request('moderate.php?op=audit&subop=undelete',{'csrf_token':csrf,f'mod[{bad}]':'1'})[0])
+            # It says so on the record (maintenance task 76; a bare 400 until then), and stays in it.
+            self.assertEqual(303,request('moderate.php?op=audit&subop=undelete',{'csrf_token':csrf,f'mod[{bad}]':'1'})[0])
+            self.assertIn("Nothing was put back. 1 can't be read, so it can't be put back.",html.unescape(re.sub(r'<[^>]+>','',request('moderate.php?op=audit')[1])))
             self.assertEqual(1,len(q('SELECT modid FROM moderatedcomments WHERE modid=?',[bad])))
             # A valid snapshot restores the comment.
             restore=int(q('SELECT MIN(modid) AS m FROM moderatedcomments WHERE modid>?',[audit])[0]['m'])
-            self.assertEqual(200,request('moderate.php?op=audit&subop=undelete',{'csrf_token':csrf,f'mod[{restore}]':'1'})[0])
+            self.assertEqual(303,request('moderate.php?op=audit&subop=undelete',{'csrf_token':csrf,f'mod[{restore}]':'1'})[0])
+            self.assertIn('1 line is back in its place.',html.unescape(re.sub(r'<[^>]+>','',request('moderate.php?op=audit')[1])))
             self.assertEqual(['Ban fixture Longer'],[r['comment'] for r in q('SELECT comment FROM commentary WHERE commentid=?',[comments[0]])])
         finally:
             q('UPDATE accounts SET superuser=? WHERE acctid=?',[original,player])
@@ -10218,42 +10352,42 @@ function MODULE_dohook($hook,$args) {
             status,body=request(delete(one),[(k,v) for k,v in fields.items() if k!='confirmed']);self.assertEqual(200,status,body[:2000]);self.assertIn('Delete this account?',body)
             self.assertEqual(whole,traces(one));self.assertEqual(0,count());self.assertEqual(409,request(delete(one),list(fields.items()))[0])
             fields={**self._security_fields(body,delete(one)),'confirmed':'1'}
-            status,body=request(delete(one),list(fields.items()));self.assertEqual(200,status,body[:2000]);self.assertIn('1 user deleted.',body)
+            status,body=request(delete(one),list(fields.items()));self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>')
             self.assertEqual(gone,traces(one));self.assertEqual(1,count())
             self.assertEqual([{'accountid':'0'}],news(one))
             self.assertEqual(1,len(q("SELECT * FROM debuglog WHERE actor=? AND message=?",[player,f"deleted userDelFixtureOne{one}'0"])))
             closed=q('SELECT status,winner,windate FROM bounty WHERE target=?',[one])[0];self.assertEqual(('1','0'),(closed['status'],closed['winner']));self.assertIsNotNone(closed['windate'])
-            # A repeated form, or an account that is already gone, is 1.1.2's "0 user deleted." and changes nothing.
-            status,body=request(delete(one),list(fields.items()));self.assertEqual(200,status);self.assertIn('0 user deleted.',body);self.assertEqual(1,count())
-            status,body=request(delete(4294967294),list(fields.items()));self.assertEqual(200,status);self.assertIn('0 user deleted.',body)
+            # A repeated form, or an account that is already gone, is said to be gone already (1.1.2: "0 user deleted.") and changes nothing.
+            status,body=request(delete(one),list(fields.items()));self.assertEqual(200,status);self.assertIn('Nothing was deleted: that account is gone already.',body);self.assertEqual(1,count())
+            status,body=request(delete(4294967294),list(fields.items()));self.assertEqual(200,status);self.assertIn('Nothing was deleted: that account is gone already.',body)
             # A form shown for a different account state is refused.
             two=make('DelFixtureTwo');fields=listed(two,'DelFixtureTwo');q("UPDATE accounts SET login='DelFixtureTwoX' WHERE acctid=?",[two])
             self.assertEqual(409,request(delete(two),list(fields.items()))[0]);self.assertEqual(whole,traces(two));q("UPDATE accounts SET login='DelFixtureTwo' WHERE acctid=?",[two])
             # A hook veto deletes nothing, and its own writes (and dag's bounty closing) are rolled back with the rest.
             d['setting']('fixture_delete_mode','veto');fields=listed(two,'DelFixtureTwo')
-            status,body=request(delete(two),list(fields.items()));self.assertEqual(200,status);self.assertIn('0 user deleted.',body)
+            status,body=request(delete(two),list(fields.items()));self.assertEqual(200,status);self.assertIn('Nothing was deleted: a module here keeps ',body)
             self.assertEqual(whole,traces(two));self.assertEqual(1,count());d['setting']('fixture_delete_mode','ok')
             # A failure at the last step (the account row) leaves everything intact; a fresh form then completes.
             block(two);fields=listed(two,'DelFixtureTwo')
             status,body=request(delete(two),list(fields.items()));self.assertEqual(500,status);self.assertIn('Nothing was changed',body)
             self.assertEqual(whole,traces(two));self.assertEqual(1,count())
             block();fields=listed(two,'DelFixtureTwo');status,body=request(delete(two),list(fields.items()))
-            self.assertEqual(200,status);self.assertIn('1 user deleted.',body);self.assertEqual(gone,traces(two));self.assertEqual(2,count())
+            self.assertEqual(200,status);self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>');self.assertEqual(gone,traces(two));self.assertEqual(2,count())
             # Clan leader: the highest-ranked remaining member, earliest join date first, becomes leader.
             lead,m,o1,o2,app=(make(n) for n in ['DelFixtureLead','DelFixtureMember','DelFixtureOfficerA','DelFixtureOfficerB','DelFixtureApplicant'])
             cid=clan('DelFixture Clan','DFCa',(lead,30,'2026-01-01 00:00:00'),(m,10,'2026-01-01 00:00:00'),(o1,20,'2026-01-03 00:00:00'),(o2,20,'2026-01-02 00:00:00'),(app,0,'2026-01-01 00:00:00'))
-            fields=listed(lead,'DelFixtureLead');self.assertIn('1 user deleted.',request(delete(lead),list(fields.items()))[1])
+            fields=listed(lead,'DelFixtureLead');self.assertRegex(request(delete(lead),list(fields.items()))[1],r'role="status">[^<]+ is deleted\.</p>')
             ranks={int(r['acctid']):(int(r['clanid']),int(r['clanrank'])) for r in q('SELECT acctid,clanid,clanrank FROM accounts WHERE acctid IN (?,?,?,?)',[m,o1,o2,app])}
             self.assertEqual({m:(cid,10),o1:(cid,20),o2:(cid,30),app:(cid,0)},ranks);self.assertEqual(1,len(q('SELECT * FROM clans WHERE clanid=?',[cid])))
             # A leader with nobody above applicant left: the clan is deleted and its applicants leave it with no join date.
             solo,app2=make('DelFixtureSolo'),make('DelFixtureApplicantB')
             cid2=clan('DelFixture Solo','DFCb',(solo,30,'2026-01-01 00:00:00'),(app2,0,'2026-01-02 00:00:00'))
-            fields=listed(solo,'DelFixtureSolo');status,body=request(delete(solo),list(fields.items()));self.assertEqual(200,status,body[:2000]);self.assertIn('1 user deleted.',body)
+            fields=listed(solo,'DelFixtureSolo');status,body=request(delete(solo),list(fields.items()));self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>')
             self.assertEqual([],q('SELECT * FROM clans WHERE clanid=?',[cid2]))
             self.assertEqual([{'clanid':'0','clanrank':'0','clanjoindate':None}],q('SELECT clanid,clanrank,clanjoindate FROM accounts WHERE acctid=?',[app2]))
             # 1.1.2 let any user editor delete a megauser, and their own account; the next request then ends the session.
             mega=make('DelFixtureMega',superuser=1);fields=listed(mega,'DelFixtureMega')
-            self.assertIn('1 user deleted.',request(delete(mega),list(fields.items()))[1]);self.assertEqual(gone,traces(mega))
+            self.assertRegex(request(delete(mega),list(fields.items()))[1],r'role="status">[^<]+ is deleted\.</p>');self.assertEqual(gone,traces(mega))
             me=make('DelFixtureSelf',superuser=64);client=self._security_client(login='DelFixtureSelf',password='Synthetic administrator password')
             def mine(url,data=None):
                 q('UPDATE accounts SET lastnewday=? WHERE acctid=?',[self._current_game_day(),me]);self._security_allow(me,url);return client(url,data)
@@ -10261,7 +10395,7 @@ function MODULE_dohook($hook,$args) {
             # Its question says so (maintenance task 20); the answer deletes.
             kept=traces(me);status,body=mine(delete(me),fields);self.assertEqual(200,status,body[:2000]);self.assertIn('This is your own account: you are signed out on your next page.',body)
             self.assertEqual(kept,traces(me));fields={**self._security_fields(body,delete(me)),'confirmed':'1'}
-            status,body=mine(delete(me),fields);self.assertEqual(200,status,body[:2000]);self.assertIn('1 user deleted.',body)
+            status,body=mine(delete(me),fields);self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>')
             self.assertEqual(gone,traces(me))
             self.assertIn(client('village.php')[0],[302,303])
 
@@ -10604,7 +10738,7 @@ function MODULE_dohook($hook,$args) {
                     status,path,body=b.post(action,self._security_fields(found,action))
                     self.assertEqual(200,status,body[:1500]); self.assertIn('Delete this account?',body)
                     status,path,body=b.post(action,dict(self._user_editor_form(body,action)))
-                    self.assertEqual(200,status,body[:1500]); self.assertIn('1 user deleted.',body)
+                    self.assertEqual(200,status,body[:1500]); self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>')
                     return body
                 self.assertEqual(d['whole'],d['records']())
                 page=delete(editor,d['login'],d['who'])
@@ -10689,8 +10823,9 @@ function MODULE_dohook($hook,$args) {
             status,path,grotto=b.follow(village,'superuser.php'); self.assertEqual(200,status,grotto[:1500])
             status,path,petitions=b.follow(grotto,'viewpetition.php'); self.assertEqual(200,status,petitions[:1500])
             shown=self._shown(petitions)
-            self.assertIn('(Daily maintenance deletes closed petitions once they have been closed for 7 days)',shown)
-            # Since maintenance task 15 the statuses' key is in plain words; Closed's line still says when daily maintenance deletes it.
+            self.assertIn('A closed petition is deleted after 7 days.',shown)
+            # Since maintenance task 15 the statuses' key is in plain words ("The Statuses" since task 77); Closed's line still says when
+            # daily maintenance deletes it.
             self.assertIn('Dealt with. Daily maintenance deletes it, with its staff notes, 7 days after it was closed.',shown)
             self.assertNotIn('automatically delete themselves',shown); self.assertNotIn('auto delete',shown)
         finally:
@@ -10831,18 +10966,19 @@ function MODULE_run() {
             status,path,village=b.get('village.php'); self.assertEqual((200,'village.php'),(status,path),village[:1500])
             status,path,grotto=b.follow(village,'superuser.php'); self.assertEqual(200,status,grotto[:1500])
             # Maintenance task 13: the Grotto is Staff home, whose staff navigation names the page as its title does.
-            self.assertIn('Contributor points',self._shown(grotto)); plain(grotto)
+            self.assertIn('Contributor Points',self._shown(grotto)); plain(grotto)
             status,path,points=b.follow(grotto,'donators.php',exact=True); self.assertEqual(200,status,points[:1500]); plain(points)
-            self.assertIn('<title>Contributor points',points)
-            self.assertIn('Add Contributor Points:',self._shown(points))
+            self.assertIn('<title>Contributor Points',points)
+            self.assertIn('Who Has Points',self._shown(points))
             # Adding points: the search form, then the match's button.
-            search='donators.php?op=add1&ret='
+            search='donators.php?op=add1'
             fields={**dict(self._user_editor_form(points,search)),'name':'M6PointsPlayer','amt':'25','reason':'Helped test the game'}
             status,path,found=b.post(search,fields); self.assertEqual(200,status,found[:1500]); plain(found)
-            self.assertIn('Confirm the addition of 25 points to:',self._shown(found))
+            self.assertIn('<h2>Give 25 Points</h2>',found); self.assertIn('What for: Helped test the game',self._shown(found))
             add=f'donators.php?op=add2&id={player}'
             status,path,done=b.post(add,dict(self._user_editor_form(found,add))); self.assertEqual(200,status,done[:1500]); plain(done)
-            self.assertIn('25 contributor points added to',self._shown(done)); self.assertIn('reason: Helped test the game',self._shown(done))
+            self.assertIn("O'Reilly \\ 雪 %_! <img src=x> has 25 more contributor points, 35 in all.",self._shown(done))
+            self.assertIn('What for: %s',q('SELECT body FROM mail WHERE msgto=?',[player])[0]['body']); self.assertIn('Helped test the game',q('SELECT body FROM mail WHERE msgto=?',[player])[0]['body'])
             self.assertEqual(('35','0'),tuple(str(v) for v in q('SELECT donation,donationspent FROM accounts WHERE acctid=?',[player])[0].values()))
         finally:
             for who in [player,staff]:
@@ -10871,8 +11007,9 @@ function MODULE_run() {
             status,path,found=b.post('user.php?op=search',{**dict(self._user_editor_form(editor,'user.php?op=search')),'q':'M5BannedPlayer'})
             self.assertEqual(200,status,found[:1500])
             status,path,setup=b.follow(found,f'user.php?op=setupban&userid={player}'); self.assertEqual(200,status,setup[:1500])
-            fields={**dict(self._user_editor_form(setup,'user.php?op=saveban')),'type':'id','id':'m5bannedplayer0000000000000000aa','duration':'14','reason':reason}
-            status,path,saved=b.post('user.php?op=saveban',fields); self.assertEqual(200,status,saved[:1500]); self.assertIn('1 ban rows entered.',saved)
+            fields={**dict(self._user_editor_form(setup,f'user.php?op=saveban&userid={player}')),'type':'id','id':'m5bannedplayer0000000000000000aa','duration':'14','reason':reason}
+            status,landed,saved=b.post(f'user.php?op=saveban&userid={player}',fields); self.assertEqual(200,status,saved[:1500])
+            self.assertIn("O'Reilly \\ 雪 %_! <img src=x> is banned through",self._shown(saved))
             self.assertEqual([reason],[r['banreason'] for r in q("SELECT banreason FROM bans WHERE uniqueid='m5bannedplayer0000000000000000aa'")])
             # The banned player's sign-in: refused, and sent to the sign-in page with the ban's message.
             visitor=self._browser()
@@ -10884,7 +11021,9 @@ function MODULE_run() {
             self.assertIn('You fall under a ban currently in place on this website:',shown); self.assertIn(text,shown)
             self.assertIn("<span class='colLtRed'>square</span>",page); self.assertIn(': &lt;b&gt;bold&lt;/b&gt; &lt;img src=x&gt; &amp; &quot;quoted&quot;',page)
             self.assertNotIn('<b>bold</b>',page); self.assertNotIn('<img src=x>',page)
-            # The staff's ban list, from the user editor's nav: the reason as text.
+            # The staff's ban list, which saving a ban has come back to since maintenance task 77 and the staff's menu leads to: the
+            # reason as text on both.
+            self.assertEqual('user.php?op=removeban',landed); self.assertIn(text,self._shown(saved)); self.assertNotIn('<b>bold</b>',saved); self.assertNotIn('<img src=x>',saved)
             status,path,bans=b.follow(saved,'user.php?op=removeban',exact=True); self.assertEqual(200,status,bans[:1500])
             self.assertIn(text,self._shown(bans)); self.assertNotIn('<b>bold</b>',bans); self.assertNotIn('<img src=x>',bans)
         finally:
@@ -11070,22 +11209,22 @@ function MODULE_run() {
         def reset():
             for column,value in valid.items(): stored(column,value)
         password="Synthetic web O'Reilly \\ password"
-        malformed=[('prefs','Invalid stored preference state',['garbage','O:8:"stdClass":0:{}','s:3:"abc";','a:1:{s:9:"tabconfig";s:3:"yes";}',
+        malformed=[('prefs','the preferences',['garbage','O:8:"stdClass":0:{}','s:3:"abc";','a:1:{s:9:"tabconfig";s:3:"yes";}',
                 'a:1:{i:5;s:1:"x";}','a:1:{s:8:"language";s:13:"en\' OR 1=1 --";}','a:1:{s:9:"timestamp";a:0:{}}']),
-            ('allowednavs','Invalid stored navigation state',['garbage','O:8:"stdClass":0:{}','s:11:"village.php";','a:1:{s:11:"village.php";i:1;}',
+            ('allowednavs','the pages allowed',['garbage','O:8:"stdClass":0:{}','s:11:"village.php";','a:1:{s:11:"village.php";i:1;}',
                 'a:1:{i:1;s:11:"village.php";}']),
-            ('restorepage','Invalid stored navigation state',["village.php?x='><script>",'javascript:alert(1)','village.php?a b','village.php?a="b"','/village.php'])]
+            ('restorepage','the pages allowed',["village.php?x='><script>",'javascript:alert(1)','village.php?a b','village.php?a="b"','/village.php'])]
         try:
             reset(); request=self._security_client()
             # Malformed stored state stops an ordinary page and writes nothing.
-            for column,message,values in malformed:
+            for column,part,values in malformed:
                 for value in values:
                     with self.subTest(page=column,value=value):
                         reset(); stored(column,value); before=snapshot()
-                        status,body=request('village.php'); self.assertEqual(409,status,body[:2000]); self.assertIn(message,body)
+                        self._damaged(lambda: request('village.php'),part)
                         self.assertEqual(before,snapshot())
             # ... and stops a login before it is recorded.
-            for column,message,values in malformed:
+            for column,part,values in malformed:
                 for value in values:
                     with self.subTest(login=column,value=value):
                         reset(); stored(column,value); before=snapshot()
@@ -11093,7 +11232,7 @@ function MODULE_run() {
                         _,body=fresh('home.php')
                         token=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
                         status,body=fresh('login.php',{'csrf_token':token,'name':'WebPlayer','password':password})
-                        self.assertEqual(409,status,body[:2000]); self.assertIn(message,body); self.assertIn('You were not logged in',body)
+                        self._damaged_page(status,body,part); self.assertNotIn('PHPSESSID',[c.name for c in fresh.cookiejar])
                         self.assertEqual(before,snapshot())
             with self.subTest('a blank time offset from 1.1.2 reads as 0'):
                 # 1.1.2 stored a cleared int field as ""; PHP 8 throws a TypeError on "" * 3600.
@@ -11199,7 +11338,7 @@ function MODULE_run() {
     def test_security_headers_on_every_page_type_in_each_mode_http(self):
         # Phase 6 task 3 (S1): src/Http/SecurityHeaders.php sends X-Frame-Options, X-Content-Type-Options and
         # Referrer-Policy on every response, and the Content Security Policy as csp_mode says: enforced (the default),
-        # report-only, or off. A signed-out game page, a signed-in one, a paper (the mail, a popup until maintenance task 70), a window (the translator's tool), an
+        # report-only, or off. A signed-out game page, a signed-in one, a paper (the mail, a popup until maintenance task 70; the T's page, one until task 82b), a window (a host's own module, since the game has none), an
         # operator's page, the installer's 403 and index.php's redirect (for an address it was not asked for; index.php itself is home since maintenance task 88). (The not-installed, configuration and safe-frame pages are in test_operator_pages.py,
         # which runs them without a database; the last hit's sandbox is in the user editor test.)
         player = self.query("SELECT acctid FROM accounts WHERE login='WebPlayer'")[0]['acctid']
@@ -11209,8 +11348,12 @@ function MODULE_run() {
         admins = self._security_client('FixtureAdmin', 'Synthetic administrator password')
         cookies = lambda call: [urllib.request.HTTPCookieProcessor(call.cookiejar)]
         flags = int(self.query('SELECT superuser FROM accounts WHERE acctid=?', [admin])[0]['superuser'])
+        window = ROOT / 'modules' / 'resurrectionwindowfixture.php'
         try:
-            # The translator's tool, for the one window of the game's own that is left.
+            # A host's own module that opens in a window.
+            with window.open('x') as out: out.write("<?php\nfunction resurrectionwindowfixture_getmoduleinfo(){return ['name'=>'Window Fixture','version'=>'1','author'=>'Tests','category'=>'Tests','override_forced_nav'=>true];}\n"
+                      "function resurrectionwindowfixture_run(){popup_header('A Window');output('Its own.');popup_footer();}\n")
+            self.query("INSERT INTO modules (modulename,active,version) VALUES ('resurrectionwindowfixture',1,'1')")
             self.query('UPDATE accounts SET superuser=? WHERE acctid=?', [flags | int(php_run("require 'lib/constants.php';echo SU_IS_TRANSLATOR;")), admin])
             for mode in ['enforce', 'report-only', 'off']:
                 self.query("INSERT INTO settings (setting,value) VALUES ('csp_mode',?) ON DUPLICATE KEY UPDATE value=?", [mode, mode])
@@ -11219,7 +11362,8 @@ function MODULE_run() {
                 self._security_allow(player, 'village.php')
                 self._security_allow(admin, 'configuration.php')
                 pages = [('home.php', None, 200, '<form'), ('index.php', None, 200, '<form'), ('', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-place'),
-                         ('mail.php', cookies(players), 200, 'Write a Letter'), ('translatortool.php?u=village.php&t=Village', cookies(admins), 200, 'rz-popup'), ('configuration.php', cookies(admins), 200, 'csp_mode')]
+                         ('mail.php', cookies(players), 200, 'Write a Letter'), ('runmodule.php?module=resurrectionwindowfixture', cookies(admins), 200, 'rz-popup'),
+                         ('translatortool.php?u=village.php&t=Village', cookies(admins), 200, '<h1 class="rz-title">One Text</h1>'), ('configuration.php', cookies(admins), 200, 'Sign-In and Security')]
                 for path, client, status, needle in pages:
                     code, headers, body = self._headers(self.port, path, client)
                     self.assertEqual(status, code, f'{mode} {path}: {body[:1500]}')
@@ -11238,6 +11382,7 @@ function MODULE_run() {
                     self.assertEqual(status, code, path)
                     self.assertSecurityHeaders(headers, 'enforce', f'{mode} {path}')
         finally:
+            window.unlink(missing_ok=True); self.query("DELETE FROM modules WHERE modulename='resurrectionwindowfixture'")
             self.query('UPDATE accounts SET superuser=? WHERE acctid=?', [flags, admin])
             value = stored[0]['value'] if stored else 'enforce'
             self.query("INSERT INTO settings (setting,value) VALUES ('csp_mode',?) ON DUPLICATE KEY UPDATE value=?", [value, value])
@@ -11259,7 +11404,7 @@ function MODULE_run() {
             with self._tree_server(env={'LOGD_DBCONNECT': str(config)}) as port:
                 status, body = self._security_client(login=None, port=port)('home.php')
                 self.assertEqual(200, status, body[:1500])
-                self.assertNotIn('has not yet been installed', body)
+                self.assertNotIn('Not Installed Yet', body)
                 call = self._security_client(port=port)
                 self.query('UPDATE accounts SET lastnewday=? WHERE acctid=?', [self._current_game_day(), player])
                 self._security_allow(player, 'village.php')
@@ -11276,16 +11421,18 @@ function MODULE_run() {
             with self._tree_server(env={'LOGD_DBCONNECT': str(config)}, files={'dbconnect.php': closed}) as port:
                 status, _, body = self._headers(port, 'home.php')
                 self.assertEqual(200, status, body[:1500])
-                self.assertNotIn('Database Connection Error', body)
+                self.assertNotIn('The Game Is Down', body)
                 self.assertNotIn('docroot-file-must-not-be-read', body)
             with self._tree_server(files={'dbconnect.php': closed}) as port:
                 status, _, body = self._headers(port, 'home.php')
-                self.assertIn('Database Connection Error', body)
+                self.assertEqual(503, status, body[:1500])
+                self.assertIn('The Game Is Down', body)
+                self.assertIn("the game can't connect to its database server", html.unescape(body))
             # Set, and the file is not there: the not-installed page, as for a missing dbconnect.php.
             with self._tree_server(env={'LOGD_DBCONNECT': str(Path(private) / 'missing.php')}) as port:
                 status, _, body = self._headers(port, 'home.php')
-                self.assertEqual(200, status, body[:1500])
-                self.assertIn('The game has not yet been installed', body)
+                self.assertEqual(503, status, body[:1500])
+                self.assertIn('Not Installed Yet', body)
 
     def _security_client(self, login='WebPlayer', password="Synthetic web O'Reilly \\ password", port=None):
         class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -11312,7 +11459,32 @@ function MODULE_run() {
             _,body=request('home.php')
             csrf=re.search(r'name=[\'"]csrf_token[\'"] value=[\'"]([a-f0-9]{64})',body).group(1)
             self.assertEqual(303,request('login.php',{'csrf_token':csrf,'name':login,'password':password})[0])
+            self.signed_jar=jar
         return request
+
+    # A column of the account that holds a part of the character, and the part's name on that page.
+    DAMAGED={'bufflist':'the buffs','companions':'the companions','dragonpoints':'the dragon points','prefs':'the preferences',
+        'allowednavs':'the pages allowed','restorepage':'the pages allowed'}
+
+    def _damaged(self, ask, part, status=409):
+        """ask() is one request of the browser that signed in last, whose character has a stored part that can't be read
+        (maintenance task 79; until then one bare line): the page that says so, and which part; the session is over. Then the
+        browser gets its session back as it was, for the caller's next request. Returns the page."""
+        session=Path(php_run('echo session_save_path();') or '/tmp')/('sess_'+next(c.value for c in self.signed_jar if c.name=='PHPSESSID'))
+        kept=session.read_bytes();cookies=[copy.copy(c) for c in self.signed_jar]
+        code,body=ask()
+        self._damaged_page(code,body,part,status)
+        self.assertFalse(session.exists());self.assertNotIn('PHPSESSID',[c.name for c in self.signed_jar])
+        session.write_bytes(kept)
+        for cookie in cookies: self.signed_jar.set_cookie(cookie)
+        return body
+
+    def _damaged_page(self, code, body, part, status=409):
+        self.assertEqual(status,code,body[:500])
+        self.assertIn('<h1 class="rz-title">Your Character Can&#039;t Be Opened</h1>',body,body[:500])
+        self.assertIn('Something in your character&#039;s record is damaged. Nothing was changed.',body)
+        self.assertIn('The damaged part: '+part+'.',body)
+        self.assertIn('href="petition.php">Tell the Staff</a>',body);self.assertIn('href="index.php">Front Page</a>',body)
 
     def _security_allow(self, player, url):
         value='a:1:{s:'+str(len(url))+':"'+url+'";b:1;}'
@@ -11506,9 +11678,10 @@ function MODULE_run() {
             state=f['decode'](good); state['enemies'].append(state['enemies'][0]); invalid.append(f['encode'](state))
             for encoded in invalid:
                 data=f['pvp_form'](); f['patch'](f['player'],badguy=encoded); f['pvp_reject'](data); f['patch'](f['player'],badguy=good)
-            for column,encoded,status in [('bufflist','s:4:"oops";',409),('bufflist','O:8:"stdClass":0:{}',409),('bufflist',f['encode']({'bad':{'rounds':2,'atkmod':[]}}),409),('companions','s:4:"oops";',409),('companions',f['encode']({'bad':{'hitpoints':1}}),409)]:
+            for column,encoded in [('bufflist','s:4:"oops";'),('bufflist','O:8:"stdClass":0:{}'),('bufflist',f['encode']({'bad':{'rounds':2,'atkmod':[]}})),('companions','s:4:"oops";'),('companions',f['encode']({'bad':{'hitpoints':1}}))]:
                 data=f['pvp_form'](); f['patch'](f['player'],**{column:encoded}); before=f['pvp_snapshot']()
-                code,body=f['request']('pvp.php?op=fight',data); self.assertEqual(status,code,body[:2000]); self.assertEqual(before,f['pvp_snapshot']()); self.assertEqual(409,f['request']('pvp.php?op=fight')[0]); self.assertEqual(before,f['pvp_snapshot']()); f['patch'](f['player'],**{column:'a:0:{}'})
+                for sent in (data,None): self._damaged(lambda: f['request']('pvp.php?op=fight',sent),self.DAMAGED[column]); self.assertEqual(before,f['pvp_snapshot']())
+                f['patch'](f['player'],**{column:'a:0:{}'})
             self.assertEqual(200,f['request']('pvp.php?op=fight',f['pvp_form']())[0])
 
     def test_pvp_buffs_companions_run_and_bodyguard_authority(self):
@@ -11691,48 +11864,50 @@ function MODULE_run() {
             self.query('UPDATE accounts SET superuser=64 WHERE acctid=?',[player])
             status,body=call(base); self.assertEqual(200,status,body[:2000])
             form=self._security_fields(body,place)
-            self.assertEqual(403,call(place)[0]); self.assertEqual(403,call(place,{})[0])
-            for amount in ['0','-1','1e3','2147483648']:
+            # A GET of a press is refused as every editor's is since maintenance task 82b (403 until then), and a POST without the session's token as before.
+            self.assertEqual(405,call(place)[0]); self.assertEqual(403,call(place,{})[0])
+            for amount in ['0','-1','1e3','2147483648','1000000001']:
                 _,body=call(base); form=self._security_fields(body,place)
                 self.assertEqual(400,call(place,{**form,'amount':amount,'contractname':target['name']})[0])
             for name in ['MissingFixture',"' OR 1=1 --",'x'*101]:
                 _,body=call(base); form=self._security_fields(body,place)
                 before=self.query('SELECT COUNT(*) n FROM bounty')
                 status,_=call(place,{**form,'amount':'250','contractname':name})
-                self.assertIn(status,[200,400]); self.assertEqual(before,self.query('SELECT COUNT(*) n FROM bounty'))
+                self.assertEqual(400,status); self.assertEqual(before,self.query('SELECT COUNT(*) n FROM bounty'))
             _,body=call(base); form={**self._security_fields(body,place),'amount':'250','contractname':target['name']}
-            self.assertEqual(200,call(place,form)[0]); self.assertEqual(409,call(place,form)[0])
+            self.assertEqual(303,call(place,form)[0]); self.assertEqual(409,call(place,form)[0])
             self.assertEqual(original['gold'],self.query('SELECT gold FROM accounts WHERE acctid=?',[player])[0]['gold'])
             bounty=self.query('SELECT bountyid,status,setter FROM bounty WHERE target=? ORDER BY bountyid DESC LIMIT 1',[target['acctid']])[0]
             self.assertEqual('0',bounty['setter'])
-            _,body=call(base)  # actual funded overview, including location and duplicate-name grouping
+            _,body=call(base)  # the open bounties
             status,body=call(listing); self.assertEqual(200,status)
             self.assertNotIn('<img src=x>',body)
             search=base+'&op=viewbounties&type=search&admin=true'
-            status,body=call(search,{'target':target['name'],'s':'1','d':'1'})
-            self.assertEqual(200,status); self.assertNotIn('<img src=x>',body)
-            for invalid in [{'target[]':'x'},{'s':'9'},{'target':'x'*101}]: self.assertEqual(400,call(search,invalid)[0])
+            self.assertEqual(303,call(search,{'q':target['name'],'show':'2'})[0]); status,body=call(base+'&op=viewbounties&type=2&q='+urllib.parse.quote(target['name'],safe='')+'&admin=true')
+            self.assertEqual(200,status); self.assertNotIn('<img src=x>',body); self.assertIn('op=closebounty&amp;id='+bounty['bountyid']+'&amp;',body)
+            _,body=call(base)
+            for invalid in [{'q[]':'x'},{'q':'x','show':'9'},{'q':b'\xff'},{'target':'x'}]: self.assertEqual(400,call(search,invalid)[0])
             close=base+'&op=closebounty&id='+bounty['bountyid']+'&admin=true'
             form=self._security_fields(body,close)
-            self.assertEqual(403,call(close)[0]); self.assertEqual(403,call(close,{})[0])
+            self.assertEqual(405,call(close)[0]); self.assertEqual(403,call(close,{})[0])
             # Close asks on a page from the server first (maintenance task 20): the press closes nothing; the answer closes.
-            status,body=call(close,form); self.assertEqual(200,status,body[:2000]); self.assertIn('Close this bounty with no winner?',body)
+            status,body=call(close,form); self.assertEqual(200,status,body[:2000]); self.assertIn('Close the Bounty on '+re.sub('`.','',target['name'])+'?',html.unescape(body))
             self.assertEqual('0',self.query('SELECT status FROM bounty WHERE bountyid=?',[bounty['bountyid']])[0]['status'])
             form={**self._security_fields(body,close),'confirmed':'1'}
-            self.assertEqual(200,call(close,form)[0]); after=self.query('SELECT * FROM bounty WHERE bountyid=?',[bounty['bountyid']])
+            self.assertEqual(303,call(close,form)[0]); after=self.query('SELECT * FROM bounty WHERE bountyid=?',[bounty['bountyid']])
             self.assertEqual('1',after[0]['status']); self.assertEqual(409,call(close,form)[0]); self.assertEqual(after,self.query('SELECT * FROM bounty WHERE bountyid=?',[bounty['bountyid']]))
-            for ident in ['0','-1','1e2','2147483648','1%20OR%201=1']:
+            for ident in ['0','-1','1e2','4294967296','1%20OR%201=1']:
                 self.assertEqual(400,call(base+'&op=closebounty&id='+ident,form)[0])
-            self.assertEqual(409,call(base+'&op=closebounty&id=999999',form)[0])
+            self.assertEqual(404,call(base+'&op=closebounty&id=999999',form)[0])
             # Issue a legitimate close form, then remove its record before submission.
-            # The list's Close carries the list it is on (maintenance task 21); its fields serve 1.1.2's address too.
-            self.query('UPDATE bounty SET status=0 WHERE bountyid=?',[bounty['bountyid']]); _,body=call(listing); form=self._security_fields(body,close+'&type=1&sort=1&dir=1')
+            # The list's Close carries the list it is on (maintenance task 21), without the order it had until 82b; its fields serve 1.1.2's address too.
+            self.query('UPDATE bounty SET status=0 WHERE bountyid=?',[bounty['bountyid']]); _,body=call(listing); form=self._security_fields(body,base+'&op=closebounty&id='+bounty['bountyid']+'&type=1&admin=true')
             self.query('DELETE FROM bounty WHERE bountyid=?',[bounty['bountyid']]); self.assertEqual(404,call(close,form)[0])
             self.query("INSERT INTO bounty(amount,target,setter,setdate,status,windate) VALUES (250,?,0,'2020-01-01 00:00:00',1,'2020-01-01 00:00:00')",[target['acctid']])
             # The list's fields with the answer to Clean up's question (maintenance task 20).
-            _,body=call(base); form={**self._security_fields(body,cleanup),'confirmed':'1'}
-            self.assertEqual(403,call(cleanup)[0]); self.assertEqual(403,call(cleanup,{})[0])
-            self.assertEqual(200,call(cleanup,form)[0]); self.assertEqual(409,call(cleanup,form)[0])
+            _,body=call(base); form={**self._security_fields(body,cleanup+'&admin=true'),'confirmed':'1'}
+            self.assertEqual(405,call(cleanup)[0]); self.assertEqual(403,call(cleanup,{})[0])
+            self.assertEqual(303,call(cleanup,form)[0]); self.assertEqual(409,call(cleanup,form)[0])
             self.assertEqual([],self.query('SELECT * FROM bounty WHERE target=?',[target['acctid']]))
         finally:
             self.query('DELETE FROM bounty WHERE target=?',[target['acctid']])
@@ -11751,6 +11926,7 @@ function MODULE_run() {
         add='runmodule.php?module=drinks&act=editor&op=add&admin=true'
         save='runmodule.php?module=drinks&act=editor&op=save&admin=true'
         created=[]
+        # Maintenance task 81: a save and every press end in a 303 to the list, a GET of either is a 405, and a buff's modifier is never below zero and its rounds never none.
         def call(url,fields=None): self._security_allow(player,url); return request(url,fields)
         def grant(value):
             self.query('INSERT INTO module_userprefs(modulename,setting,userid,value) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE value=VALUES(value)',['drinks','canedit',player,str(value)])
@@ -11766,34 +11942,34 @@ function MODULE_run() {
             for role,delegated in [(0,1),(64,0)]:
                 self.query('UPDATE accounts SET superuser=? WHERE acctid=?',[role,player]); grant(delegated)
                 status,body=call(add); self.assertEqual(200,status,body[:1800])
-                form=self._security_fields(body,save)
+                form=dict(self._user_editor_form(body,save))
                 values={**form,'drinkid':'0','name':"`2O'Reilly 🐉",'remarks':"UTF-8 雪 \\ <img src=x> apostrophe's",'costperlevel':'2147483647','drunkeness':'100','buffrounds':'127','hpmin':'-20','hpmax':'20','turnmin':'-5','turnmax':'5','hppercent':'25','buffatkmod':'999999.999999'}
-                self.assertEqual(403,call(save)[0]); self.assertEqual(403,call(save,{**values,'csrf_token':''})[0])
+                self.assertEqual(405,call(save)[0]); self.assertEqual(403,call(save,{**values,'csrf_token':''})[0])
                 count=self.query('SELECT COUNT(*) n FROM drinks')
-                self.assertEqual(200,call(save,values)[0]); self.assertEqual(409,call(save,values)[0])
+                self.assertEqual(303,call(save,values)[0]); self.assertEqual(409,call(save,values)[0])
                 self.assertEqual(int(count[0]['n'])+1,int(self.query('SELECT COUNT(*) n FROM drinks')[0]['n']))
                 drink=self.query('SELECT * FROM drinks ORDER BY drinkid DESC LIMIT 1')[0]; ident=drink['drinkid']; created.append(ident)
                 for key in ['name','remarks','costperlevel','drunkeness','buffrounds','hpmin','hpmax','turnmin','turnmax','hppercent','buffatkmod']:
                     self.assertEqual(values[key],drink[key])
                 edit=f'runmodule.php?module=drinks&act=editor&op=edit&drinkid={ident}&admin=true'
-                for invalid in [{'costperlevel':'2147483648'},{'drunkeness':'101'},{'buffrounds':'128'},{'hpmin':'-21'},{'turnmax':'6'},{'active':'1'},{'name[]':'array'},{'buffatkmod':'INF'}]:
-                    _,body=call(edit); bad={k:v for k,v in drink.items() if k!='active'}; bad.update(self._security_fields(body,save)); bad.update(invalid)
+                for invalid in [{'costperlevel':'2147483648'},{'drunkeness':'101'},{'buffrounds':'128'},{'hpmin':'-21'},{'turnmax':'6'},{'active':'1'},{'name[]':'array'},{'buffatkmod':'INF'},{'buffatkmod':'-1'},{'buffrounds':'0'},{'name':'`2 '}]:
+                    _,body=call(edit); bad=dict(self._user_editor_form(body,save)); self.assertEqual({k:v for k,v in drink.items() if k!='active'},{k:v for k,v in bad.items() if k in drink}); bad.update(invalid)
                     self.assertEqual(400,call(save,bad)[0]); self.assertEqual(drink,self.query('SELECT * FROM drinks WHERE drinkid=?',[ident])[0])
                 for op,active in [('activate','1'),('deactivate','0')]:
                     url=f'runmodule.php?module=drinks&act=editor&op={op}&drinkid={ident}&admin=true'
                     _,body=call(base); form=self._security_fields(body,url)
-                    self.assertEqual(403,call(url)[0]); self.assertEqual(403,call(url,{})[0])
-                    self.assertEqual(200,call(url,form)[0]); self.assertEqual(409,call(url,form)[0])
+                    self.assertEqual(405,call(url)[0]); self.assertEqual(403,call(url,{})[0])
+                    self.assertEqual(303,call(url,form)[0]); self.assertEqual(409,call(url,form)[0])
                     self.assertEqual(active,self.query('SELECT active FROM drinks WHERE drinkid=?',[ident])[0]['active'])
                 delete=f'runmodule.php?module=drinks&act=editor&op=del&drinkid={ident}&admin=true'
                 _,body=call(base); form=self._security_fields(body,delete)
-                self.assertEqual(403,call(delete)[0]); self.assertEqual(403,call(delete,{})[0])
+                self.assertEqual(405,call(delete)[0]); self.assertEqual(403,call(delete,{})[0])
                 if delegated:
                     grant(0); self.assertEqual(403,call(delete,form)[0]); self.assertEqual(drink,self.query('SELECT * FROM drinks WHERE drinkid=?',[ident])[0]); grant(1)
                 # Delete asks on a page from the server first (maintenance task 20): the press deletes nothing; the answer deletes.
-                kept=self.query('SELECT * FROM drinks WHERE drinkid=?',[ident]); status,body=call(delete,form); self.assertEqual(200,status,body[:2000]); self.assertIn('Delete this drink?',body)
+                kept=self.query('SELECT * FROM drinks WHERE drinkid=?',[ident]); status,body=call(delete,form); self.assertEqual(200,status,body[:2000]); self.assertIn("Delete O'Reilly 🐉?",html.unescape(body))
                 self.assertEqual(kept,self.query('SELECT * FROM drinks WHERE drinkid=?',[ident])); form={**self._security_fields(body,delete),'confirmed':'1'}
-                self.assertEqual(200,call(delete,form)[0]); self.assertEqual(409,call(delete,form)[0]); self.assertEqual([],self.query('SELECT * FROM drinks WHERE drinkid=?',[ident]))
+                self.assertEqual(303,call(delete,form)[0]); self.assertEqual(404,call(delete,form)[0]); self.assertEqual([],self.query('SELECT * FROM drinks WHERE drinkid=?',[ident]))
             for ident in ['0','-1','1e2','32768','1%20OR%201=1']:
                 self.assertEqual(400,call(f'runmodule.php?module=drinks&act=editor&op=edit&drinkid={ident}&admin=true')[0])
             self.assertEqual(404,call('runmodule.php?module=drinks&act=editor&op=edit&drinkid=32767&admin=true')[0])
@@ -13069,10 +13245,16 @@ function MODULE_run() {
             # The bios, a moderator's page: an address it never links, allowed as a tampered link would be.
             self.query('UPDATE accounts SET superuser=16 WHERE acctid=?',[f['player']])
             self._security_allow(f['player'],'bios.php?op=block&userid=99999999999'); status,_,body=f['request']('bios.php?op=block&userid=99999999999')
-            # Maintenance task 13: the bios page is titled Bios, as its entry in the staff navigation (1.1.2: User Bios), the
-            # refusal and the page its way out leads to.
-            page=self._one_way_out(f,status,body,400,'Bios','Invalid bio request.','bios.php','Bios')
-            self.assertEqual(['Bios','Bios'],[html.unescape(re.search(r'<title>([^<]*)',shown).group(1)) for shown in (body,page)])
+            # Maintenance task 13: the bios page is titled Bios, as its entry in the staff navigation (1.1.2: User Bios). Its refusal is
+            # the staff's small page since maintenance task 76: in the staff's own frame, whose menu is its other links, with one way
+            # back in the page, to the bios.
+            shown=re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>','',body)))
+            self.assertEqual((400,'Not Now'),(status,html.unescape(re.search(r'<title>([^<]*)',body).group(1))))
+            self.assertIn("That isn't a bio this page can change. Nothing was changed.",shown)
+            for credit in self.REFUSAL_CREDITS: self.assertIn(credit,body)
+            ways=re.findall(r'<div class="rz-next"><a href="([^"]+)"[^>]*>([^<]*)</a></div>',body)
+            self.assertEqual([('bios.php','Back to Bios')],[(re.sub(r'[?&]c=[0-9a-z-]+$','',html.unescape(link)),name) for link,name in ways],body[-4000:])
+            _,page,_=f['get'](html.unescape(ways[0][0])); self.assertEqual('Bios',html.unescape(re.search(r'<title>([^<]*)',page).group(1)))
 
     def test_the_graveyard_haunting_and_ramius_refuse_with_the_way_back_for_the_dead_http(self):
         """Phase 6 task 27, no dead ends: the graveyard's torment, the Mausoleum's haunting and Ramius's resurrection
@@ -14152,7 +14334,7 @@ function MODULE_run() {
             q('UPDATE accounts SET dragonkills=3,bestdragonage=41 WHERE acctid=?',[target])
             # An empty motto and no links clears the profile, and its stamp.
             q('UPDATE accounts SET level=5 WHERE acctid=?',[player]); send({'motto':'','link1':''},200); self.assertEqual({},prefs())
-            # The staff's Profiles page. Every bit but SU_EDIT_COMMENTS is insufficient; GET only displays.
+            # The staff's Mottos and Links ("Profiles" until maintenance task 76). Every bit but SU_EDIT_COMMENTS is insufficient; GET only displays.
             q("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','motto',?,'Mine'),('gallery','link1',?,'https://example.net/m'),('gallery','profiletime',?,'2026-02-01 00:00:00')",[player,player,player])
             q("DELETE FROM module_userprefs WHERE modulename='gallery' AND userid=? AND setting IN ('motto','link1')",[target])
             q("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('gallery','link2',?,'https://example.org/t'),('gallery','motto',?,'Target motto')",[target,target])
@@ -14162,11 +14344,15 @@ function MODULE_run() {
                 login(role)
                 for url,data in [(list_url,None),(act('block'),None),(act('block'),{'x':'1'})]: self.assertEqual(403,request(url,data)[0],(role,url))
             login(16); body=page(list_url); shown=text(body)
-            self.assertIn('Player profiles, latest first',shown); self.assertIn('Blocked mottos',shown); self.assertIn('No motto is blocked.',shown); self.assertNotIn('<img src=x>',body)
+            self.assertIn('The mottos and links players put on their page, newest first.',shown); self.assertRegex(shown,r'Blocked\s+Nobody\.'); self.assertNotIn('<img src=x>',body)
             self.assertLess(shown.index('Mine'),shown.index('Target motto'),'latest first')
-            self.assertRegex(page('superuser.php'),r'module=gallery&amp;op=profiles'); self.assertIn('Profiles',text(page('superuser.php')))
+            self.assertRegex(page('superuser.php'),r'module=gallery&amp;op=profiles'); self.assertIn('Mottos and Links',text(page('superuser.php'))); self.assertNotIn('Profiles',text(page('superuser.php')))
+            name=q('SELECT name FROM accounts WHERE acctid=?',[target])[0]['name'].removeprefix('`2')
             def form(op,who=target):
                 return self._security_fields(page(list_url),act(op,who))
+            def done(answered,line):
+                # Maintenance task 76: a press is answered by the list again, by a 303, with one line on what was done.
+                self.assertEqual(303,answered[0],answered[1][-1500:]); self.assertIn(line,text(page(list_url)))
             before=(prefs(target),mails(target),logs(target))
             for op in ['block','unblock','clearlinks']: self.assertEqual(405,request(act(op))[0]); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
             for url in ['runmodule.php?module=gallery&op=block&admin=true','runmodule.php?module=gallery&op=block&userid=abc&admin=true','runmodule.php?module=gallery&op=block&userid=0&admin=true','runmodule.php?module=gallery&op=block&userid=4294967296&admin=true']:
@@ -14179,39 +14365,39 @@ function MODULE_run() {
             self.assertEqual(before,(prefs(target),mails(target),logs(target)))
             self.assertEqual(409,request(act('block'),{**fields,'confirmed':'1'})[0],'the press token is spent'); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
             fields=self._security_fields(body,act('block')); status,body=request(act('block'),{**fields,'confirmed':'x'}); self.assertEqual(400,status); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
-            status,body=request(act('block'),{**self._security_fields(request(act('block'),form('block'))[1],act('block')),'confirmed':'1'}); self.assertEqual(200,status,body[-1500:])
+            done(request(act('block'),{**self._security_fields(request(act('block'),form('block'))[1],act('block')),'confirmed':'1'}),f"{name}'s motto is blocked. A letter tells them so.")
             now=prefs(target); self.assertEqual((marker,'1','https://example.org/t'),(now['motto'],now['mottoblocked'],now['link2']))
             sent=mails(target); self.assertEqual(1,len(sent)); self.assertIn('Your motto has been blocked',sent[0][0])
             self.assertIn('The system administrators have decided that your motto is inappropriate, so it has been blocked.',sent[0][1]); self.assertIn('If you wish to appeal this decision, you may do so with the petition link.',sent[0][1])
             self.assertEqual([(str(player),)],[(a,) for a,_ in logs(target)]); self.assertIn('blocked the motto',logs(target)[0][1])
             self.assertEqual(409,request(act('block'),{**fields,'confirmed':'1'})[0],'a replay'); self.assertEqual(now,prefs(target)); self.assertEqual(1,len(mails(target)))
             # A blocked motto is listed below and offered only Unblock; a form made before a change is stale.
-            body=page(list_url); self.assertIn('Unblock',text(body)); self.assertNotIn(html.escape(act('block'))+"'",body)
+            body=page(list_url); self.assertIn('Unblock',text(body)); self.assertNotIn(html.escape(act('block'))+'"',body); self.assertIn(html.escape(act('unblock'))+'"',body)
             fields=form('unblock'); q("UPDATE module_userprefs SET value='x' WHERE modulename='gallery' AND userid=? AND setting='motto'",[target])
             self.assertEqual(409,request(act('unblock'),fields)[0]); self.assertEqual(1,len(mails(target)))
             q("UPDATE module_userprefs SET value=? WHERE modulename='gallery' AND userid=? AND setting='motto'",[marker,target])
             # Unblock asks nothing: the motto is left empty, the player can set one again, and is mailed.
             fields=form('unblock'); self.assertEqual(409,request(act('block'),fields)[0]); fields=form('unblock')
-            status,body=request(act('unblock'),fields); self.assertEqual(200,status,body[-1500:]); self.assertNotIn('Unblock this',text(body))
+            done(request(act('unblock'),fields),f'{name} can set a motto again. A letter tells them so.')
             now=prefs(target); self.assertNotIn('motto',now); self.assertNotIn('mottoblocked',now); self.assertEqual('https://example.org/t',now['link2'])
             self.assertIn('Your motto has been unblocked',mails(target)[1][0]); self.assertIn('The system administrators have decided to unblock your motto.  You can once again enter a motto.',mails(target)[1][1])
             self.assertEqual(2,len(logs(target))); self.assertIn('unblocked the motto',logs(target)[1][1]); self.assertEqual(409,request(act('unblock'),fields)[0],'a replay'); self.assertEqual(2,len(mails(target)))
             # Clear asks first, naming the links, because they are not kept: then all are removed, the player is mailed.
             fields=form('clearlinks'); status,body=request(act('clearlinks'),fields); self.assertEqual(200,status,body[-1500:]); self.assertIn('Clear these links?',text(body)); self.assertIn('https://example.org/t',text(body))
             self.assertEqual(now,prefs(target)); self.assertEqual(2,len(mails(target)))
-            status,body=request(act('clearlinks'),{**self._security_fields(body,act('clearlinks')),'confirmed':'1'}); self.assertEqual(200,status,body[-1500:])
+            done(request(act('clearlinks'),{**self._security_fields(body,act('clearlinks')),'confirmed':'1'}),f"{name}'s links are cleared. A letter tells them so.")
             now=prefs(target); self.assertEqual([],[k for k in now if k.startswith('link')]); self.assertNotIn('profiletime',now,'an empty profile leaves the list')
             self.assertIn('Your profile links have been cleared',mails(target)[2][0]); self.assertIn('The system administrators have removed the links on your profile.',mails(target)[2][1])
             self.assertEqual(3,len(logs(target))); self.assertIn('cleared the profile links',logs(target)[2][1])
             self.assertEqual(409,request(act('clearlinks'),fields)[0],'a replay'); self.assertEqual(3,len(mails(target)))
             # A moderator's own profile is a player's too: blocked, the page says so and saves nothing; unblocked, it saves again.
             fields=form('block',player); fields=self._security_fields(request(act('block',player),fields)[1],act('block',player))
-            self.assertEqual(200,request(act('block',player),{**fields,'confirmed':'1'})[0]); self.assertEqual((marker,'1'),(prefs()['motto'],prefs()['mottoblocked']))
+            self.assertEqual(303,request(act('block',player),{**fields,'confirmed':'1'})[0]); self.assertEqual((marker,'1'),(prefs()['motto'],prefs()['mottoblocked']))
             body=page(edit); self.assertIn('Your motto has been blocked by the administrators, so you cannot change it.',text(body)); self.assertNotIn('name="motto"',body); self.assertIn('name="link1"',body)
             kept=prefs(); fields=self._security_fields(body,posted)
             status,body=request(save,{**fields,'motto':'Free at last'}); self.assertEqual(409,status); self.assertIn('You cannot modify your motto. It has been blocked by the administrators! Nothing was changed.',text(body)); self.assertEqual(kept,prefs())
             send({'link1':'https://example.net/n'},200); self.assertEqual('https://example.net/n',prefs()['link1']); self.assertEqual(marker,prefs()['motto'])
-            fields=form('unblock',player); self.assertEqual(200,request(act('unblock',player),fields)[0]); self.assertNotIn('mottoblocked',prefs()); self.assertNotIn('motto',prefs())
+            fields=form('unblock',player); self.assertEqual(303,request(act('unblock',player),fields)[0]); self.assertNotIn('mottoblocked',prefs()); self.assertNotIn('motto',prefs())
             _,body=send({'motto':'Fresh'},200); self.assertEqual('Fresh',prefs()['motto'])
         finally:
             for who in (player,target):
@@ -14685,18 +14871,19 @@ function MODULE_run() {
             self.assertEqual(403,status)
             self.query('UPDATE accounts SET superuser=64 WHERE acctid=?',[player])
             allow(editor); status,body=request(editor)
-            self.assertEqual(200,status); post=fields(body)
-            original_drink=self.query('SELECT * FROM drinks WHERE drinkid=?',[drink['drinkid']])[0]
-            values={key:value for key,value in original_drink.items() if key!='active'}
-            values.update(post); values['name']="`2O'Reilly <img>"; values['remarks']="UTF-8 🐉 \\ apostrophe's"
             save='runmodule.php?module=drinks&act=editor&op=save&admin=true'
+            self.assertEqual(200,status)
+            original_drink=self.query('SELECT * FROM drinks WHERE drinkid=?',[drink['drinkid']])[0]
+            values=dict(self._user_editor_form(body,save)); values['name']="`2O'Reilly <img>"; values['remarks']="UTF-8 🐉 \\ apostrophe's"
             status,_=request(save)
-            self.assertEqual(403,status)
+            self.assertEqual(405,status)
+            allow(save)
             status,_=request(save,{**values,'csrf_token':''})
             self.assertEqual(403,status)
             status,body=request(save,values)
-            self.assertEqual(200,status)
-            self.assertNotIn("O'Reilly <img>",body)
+            self.assertEqual(303,status)
+            editor_list='runmodule.php?module=drinks&act=editor&admin=true'; allow(editor_list); status,body=request(editor_list)
+            self.assertNotIn("Reilly <img>",body); self.assertIn("Reilly &lt;img&gt;",body)
             saved=self.query('SELECT name,remarks FROM drinks WHERE drinkid=?',[drink['drinkid']])[0]
             self.assertEqual(values['name'],saved['name']); self.assertEqual(values['remarks'],saved['remarks'])
             allow(save); status,_=request(save,values)

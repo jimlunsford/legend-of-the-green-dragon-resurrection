@@ -28,7 +28,16 @@ the gold on 2026-12-23 (maintenance task 59), marked the same way. The inn, the 
 by Jim on 2026-12-22, and the bar after a drink on 2026-12-23 (maintenance task 60), marked the same way. The Dark Horse
 Tavern, the old man and his three games, the barman and a way out that is a press are approved by Jim on 2026-12-22
 (maintenance task 65), marked the same way. Preferences, a refused password there and the question before a character is deleted
-are approved by Jim on 2026-12-22 (maintenance task 73), marked the same way.
+are approved by Jim on 2026-12-22 (maintenance task 73), marked the same way. The parts of the staff's pages, Staff Home, the staff chat,
+the Game Log, Numbers and Referring Sites are approved by Jim on 2026-12-22 (maintenance task 74), marked the same way. Moderation, the
+moderation record, the bios, the mottos and links, the Crier's Board's two pages and the moderator's part of a clan's page are approved by
+Jim on 2026-12-22 (maintenance task 76), marked the same way. Modules, a module's settings, Web Maintenance, its address shown once and
+Account Mail are approved by Jim on 2026-12-22 (maintenance task 78b), marked the same way. Creatures, one creature, Masters, one master,
+Weapons, one weapon and the question before a delete are approved by Jim on 2026-12-22, and a list after a save and a refused form on
+2026-12-23 (maintenance task 80), marked the same way. Mounts, one mount and one drink, and by them Companions, one companion and Drinks,
+are approved by Jim on 2026-12-22 (maintenance task 81), marked the same way. Titles, Taunts and Rude Words, and by them one title and one
+taunt, are approved by Jim on 2026-12-22 (maintenance task 82), marked the same way. A message, a poll, Bounties, Texts to Translate and One
+Text are approved by Jim on 2026-12-22 (maintenance task 82b), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -802,7 +811,7 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **More**: the More section (`#rz-more`), always.
 
   The page is padded at the bottom by the bar's height, its 1px border and the safe area, so the footer is never under
-  the bar. No tab bar in popups or on operator pages (not installed, database error, upgrade needed).
+  the bar. No tab bar in popups or on operator pages (the setup page, a game that is down; before: not installed, database error, upgrade needed).
 - **Buttons** (Phase 5 task 9). Two kinds, both `--touch-target` (44px) tall, 16px padding each side,
   `--radius-control` (8px), Inter `--size-ui`, the focus ring:
   - **Primary**: `--accent` fill and border, `--ground` label, weight 700; hover `--accent-hover` (`rz-button-primary`,
@@ -913,8 +922,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **The two marks** (maintenance task 46; `Art::MARKS`, `resurrection_mark_html()`), 16px (`Art::MARK_SIZE`), each with its alt text.
     No label gets one (`Art::iconName()` keeps to the 18). `mail` ("Write Mail") was the link that writes to a player,
     beside their name on the warrior list and on their bio page, until maintenance task 57 (approved by Jim on 2026-12-22): a row
-    has an envelope in the header controls' line style, and a player's page a button. `new` ("New") stands beside a bio newer than the
-    viewer's last look on the staff's bios page.
+    has an envelope in the header controls' line style, and a player's page a button. `new` ("New") stood beside a bio newer than the
+    viewer's last look on the staff's bios page until maintenance task 76 (approved by Jim on 2026-12-22): the row says "New" in words.
 - **HP and XP bars.** Fully rounded (`--radius-bar`), `--bar-height` in the character panel and `--bar-height-fight` in
   a fight. `--track` behind, the fill in `--health` for the player and `--foe` for enemies; the two fills
   also differ in lightness (relative luminance 0.366 and 0.193), so they read apart without color. XP uses `--accent`.
@@ -1207,13 +1216,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
   escaped on its own (HTMLEntities, then `appoencode()` for the color codes, its colors closed inside the part); no
   attribute holds a player's value, and a portrait's address comes only from `\Resurrection\Ui\Art`. The moderator's
   Del button (`SU_EDIT_COMMENTS`) is the same POST form, at the row's end. The `viewcommentary` module hook still runs
-  once per comment with the row as `commentline`, before it is printed, and what it returns is printed. The moderation
-  screen (`moderate.php`, all sections) uses the same rows: each keeps its checkbox, its label and its Ban link at its
-  end, the section's name in the head line, and each section its heading link. On a phone the name is a target of 44px that
-  reaches from the top of its row to 13px under its line, on top of the words there, so the row is no taller (before: a line
-  44px tall); a moderator's checkbox and Ban lie on top of it, where a narrow row has both. On a phone
-  320px wide the words of "Delete checked and ban (3 days)" wrap (before: the button was wider than its card, and the
-  moderation page scrolled sideways).
+  once per comment with the row as `commentline`, before it is printed, and what it returns is printed. The moderator's list and
+  the moderation record are made of the same rows ("Moderation" and "The moderation record", below; before maintenance task 76
+  each kept its checkbox and its Ban link at its end, the section's name in the head line, and each section its heading link). On a
+  phone the name is a target of 44px that reaches from the top of its row to 13px under its line, on top of the words there, so
+  the row is no taller (before: a line 44px tall); the moderator's checkbox and Ban lie on top of it, where a narrow row has both.
 
   The talk form (the composer): its label (the page's message, for example "Speak" in the village) on its own line, in
   `--muted` 500 at `--size-ui` (before: 1.1.2's green, 16px over it and 8px under), then the 44px input and Send (primary) in
@@ -1229,7 +1236,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   stands over the first comment on the page that came after the player's last page before this sign-in
   (`resurrection_comment_since()`; the sign-in keeps that time in the session, `lib/sign_in.php`) and stands after the
   player's own last comment on that page, so nobody's own words have it over them. There is none where nothing is new, for a
-  visitor and for a session from before an upgrade; a moderation page has one in each place's list; the Crier's Board has
+  visitor and for a session from before an upgrade; the moderator's list has one, over all its places (before maintenance task 76:
+  one in each place's list); the Crier's Board has
   none. A new day during the visit does not move it, the next sign-in does. It is no comment: the `viewcommentary` hook does
   not get it.
 
@@ -2043,7 +2051,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
   to Join". One clan: its name for a title, "The Clans" beside it, "WATCH. 1 member, 12 dragon kills in all.", its own words
   or "They have written nothing about themselves yet.", "Ask to Join" for a player in no clan, then its members as rows
   with rank, dragon kills and when they joined, then who asked, as "Applicant" (before: counted among the members, their
-  kills in the total). The moderator's form stays as it was, under the page.
+  kills in the total). The moderator's form is under the page: "Edit Clan Info", a line that opens with no script, in this page's own
+  style (approved by Jim on 2026-12-22, maintenance task 76; before: a link at the page's foot that a script made show the form). In
+  it "Clan Name" and "Short Name", each over its box, "Save" in gold, and "Block the Description" or "Unblock It" (before: "Long
+  Name:", "Short Name:", "Save & Block public description", "Save & UNblock public description"). It stands open after a name that
+  was refused, with what was wrong over the page as before.
 - **Leaving a clan** (approved by Jim on 2026-12-22, maintenance task 68; before: "Are you sure you want to withdraw from
   your clan?" with No in the menu and Yes, then "You have withdrawn from your clan." on a page titled with the old clan).
   The question that asks before anything that cannot be undone, with what will happen, read from the clan as it is: the
@@ -2183,15 +2195,15 @@ stands only where it leads somewhere (before: Previous and Next, one of them mar
 
 ### Popups and staff screens (Phase 5 task 11)
 
-The translator tool, and a window of a host's own module, use the same frame, cards and buttons as every page, in one
-column, in a window (the mail, the petition and the MoTD too until maintenance task 70, "Papers" above).
+A window of a host's own module uses the same frame, cards and buttons as every page, in one column (the mail, the petition and the
+MoTD too until maintenance task 70, and the translator tool until task 82b: all papers since, "Papers" above). No page of the game's own is one.
 The 1.1.2 credit line (`{copyright}`) and the attribution line stay in `popupfoot`. Staff pages render in the staff
 shell since maintenance task 13 (below, "Staff screens"); the popups do not change.
 
 ### Staff screens (Maintenance task 13)
 
 Every page only staff can open renders in the staff shell (`lib/staff_shell.php`; `MAINT13-20261202.md`, with the map of
-every staff page to its entry): the Grotto's pages, Game Settings with Account mail and Web maintenance, and the
+every staff page to its entry): the Grotto's pages, Settings with Account mail and Web maintenance, and the
 modules' admin pages. It is the survey's direction B (`MAINT8A-20261201.md`, mockup B). The shell is not a second
 template: it is `templates/resurrection.htm`, its `header` and `footer` parts checked by `prepare_template()` and
 replaced by the safe frame exactly as a player page's are, with the parts below filled in.
@@ -2209,23 +2221,25 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   element (`.rz-staffmenu`) whose `summary` is the **Menu** control (`.rz-staffmenu-toggle`, 44px tall) and whose
   content is `<nav class="rz-staffnav" aria-label="Staff">`, a `--panel` card. The entries, in this order, each only
   where the account's flags allow it:
-  - **Staff home** (`superuser.php`), alone at the top;
-  - **Players:** Accounts, Bans, Petitions ("Petitions, 3 waiting": the unhandled petitions, in words), Moderation
+  - **Staff Home** (`superuser.php`), alone at the top (before maintenance task 74: "Staff home");
+  - **Players:** Accounts, Bans, Petitions ("Petitions, 3 waiting": the new petitions, in words), Moderation
     ("Moderation, 3 reported" while a module offers a moderation page, the `moderatepages` hook, maintenance task 41: what
-    players reported and staff have not answered, at 0 too), Contributor points, Bios, Message of the
-    day (a paper, in the same tab, maintenance task 70; before: the MoTD window);
+    players reported and staff have not answered, at 0 too), Contributor Points (before maintenance task 77: "Contributor
+    points"), Bios, Message of the day (a paper, in the same tab, maintenance task 70; before: the MoTD window);
   - **World:** Creatures, Masters, Weapons, Armor, Loot (only where `looteditor.php` exists), Mounts, Companions,
-    Titles, Taunts, Nasty words, then **Module editors**: one entry for each link a module adds in the `superuser` hook,
+    Titles, Taunts, Rude Words (before maintenance task 82: "Nasty words"), then **Module editors**: one entry for each link a module adds in the `superuser` hook,
     named as the module named it;
-  - **Game:** Settings, Modules, Web maintenance, Account mail, Untranslated texts;
-  - **Records:** Game log, Stats, Referring sites, Moderation audit;
+  - **Game:** Settings, Modules, Web Maintenance, Account Mail (before maintenance task 78b: "Web maintenance" and "Account mail"; each
+    keeps its key), Texts to Translate (before maintenance task 82b: "Untranslated texts");
+  - **Records:** Game Log, Numbers, Referring Sites, Moderation Record (before maintenance task 74: "Game log", "Stats" and
+    "Referring sites"; before task 76: "Moderation audit"; each keeps its key);
   - **Back to the game** (`village.php`), last, set apart by a 1px `--border` line and outlined.
 
-  A section the account has no entry in has no heading. Section headings are `h2.rz-staffnav-head` (Manrope 700,
-  `--size-label`, caps, `--muted`); Module editors is `h3.rz-staffnav-sub`. Each entry is a nav row (the `navitem`
+  A section the account has no entry in has no heading. Section headings are `h2.rz-staffnav-head`: `--font-ui`, 15px, bold,
+  `--muted`, no capitals (approved by Jim on 2026-12-22, maintenance task 74; before: Manrope 700, `--size-label`, caps); Module editors is `h3.rz-staffnav-sub`. Each entry is a nav row (the `navitem`
   part, 44px, the key badge and the label), and a page's title is its entry's label. The current page's entry has
   `aria-current="page"`: the row's `--ground` hover fill, a 3px `--accent` bar at its start and bold text. A page the
-  `moderatepages` hook offers marks Moderation, and its audit marks Moderation audit.
+  `moderatepages` hook offers marks Moderation, and its record marks Moderation Record.
 - **Keys and forced navigation.** Each entry is offered through `private_addnav()`, so every page in the shell allows
   every entry it shows, and nothing else changes in what a page allows. Each entry keeps the key the Grotto gave its
   link at `b2780d0` for the same flags; the entries the Grotto did not have take keys after them, and Staff home takes
@@ -2237,7 +2251,9 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
 - **This page.** The page's own links (its `addnav()` links, with their keys and section headings) go in the `pagenav`
   part above the content card: `<nav class="rz-pagenav">` labelled by its `h2` "This page", a `--panel` card holding
   the links as outlined chips in a wrapping row, each section's heading in `--size-small` above its links. A page with
-  no links of its own has no panel. A template without the `{pagenav}` tag shows them after the navigation's entries.
+  no links of its own has no panel: Staff Home, the staff chat, the Game Log, Numbers and Referring Sites have none since maintenance
+  task 74, nor have Accounts and the pages under it since task 75, nor the moderator's pages since task 76, nor Petitions, Bans and
+  Contributor Points since task 77, and a link a module adds there brings it back. A template without the `{pagenav}` tag shows them after the navigation's entries.
 - **Desktop (above 900px).** The navigation is the left column, `--width-nav-min` to `--width-nav-max` wide, always
   shown: the Menu control is hidden and the `details` element's content shows while it is closed (`::details-content`,
   in a browser that has it; one that lacks it shows the Menu control, which opens the navigation, at every width). The
@@ -2255,154 +2271,696 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
   parts.
 - **Skip link.** The same "Skip to content" link as every page, to `#rz-content`, before the navigation.
 
-### Staff home (Maintenance task 14)
+### Staff screens: the parts (Maintenance task 74)
 
-Staff home (`superuser.php`, `lib/staff_home.php`; `MAINT14-20261203.md`) is a dashboard in the staff shell, mockup B's
-`index.html`: what needs attention on the server, in place of 1.1.2's Grotto flavour text. Every part shows only to staff
-whose flags open the page it comes from, and a part with nothing to show has no heading.
+Approved by Jim on 2026-12-22. What a staff page is made of, each one function in `lib/staff_parts.php` that returns markup. Every
+text it is given is plain and translated already, and is escaped there; every address of the game's own is offered to the navigation
+check. The styles are in `assets/ui/staff.css`, which only a page in the shell links, after the game's own: `page_footer()` puts the link
+in `{headscript}`, a tag every template must have, so a host's older template and the safe frame have it too. A player's page never
+loads it.
 
-- **Order.** The page title "Staff home"; This page with one link, **Staff chat** (no key); the update notice, as
-  before (`.rz-update-notice`); then `.rz-staffhome`: a lead line ("What needs attention on this server.", `--muted`),
-  **Server health**, and then **Waiting for staff** and **Recent changes** side by side. Each section heading is an
-  `h2.rz-staffhome-head` (Manrope 700, `--size-heading`).
-- **Health tiles** (`ul.rz-tiles`, the Settings flag): Daily maintenance, Account mail, Update check, Sign-ups, a
-  grid of `--ground` cards with a 1px `--border` (`li.rz-tile`), at least 200px each, as many to a row as fit. A tile
-  has its name (`h3.rz-tile-title`, Manrope caps, `--size-label`, `--muted`), its state in words (`.rz-tile-state`,
-  `--size-tile-value`, bold: `--health` when all is well, `--damage` when it needs attention, `--text` when it is off),
-  a line or two saying why (`.rz-tile-line`, `--size-small`, `--muted`), and the link to where it is fixed, named for
-  that page ("Open Web maintenance"). A tile that needs attention also says **Needs attention** above its state
-  (`.rz-tile-flag`, `--damage` caps) and has a `--damage` border, so its state is never told by colour alone.
-- **Waiting for staff** (`ul.rz-queue` in a `--ground` card): one row a count, each row a link to its page, at least
-  `--touch-target` tall: the name (underlined in `--accent`) and a detail line (`--size-small`, `--muted`) at the
-  start, the number (`--size-tile-value`, bold, `--accent`) at the end. Petitions waiting and in progress (the
-  Petitions flag), Bans ending in the next 7 days (the Accounts flag), Comments today (the Moderation flag),
-  and, for the same flag, one row for each page the `moderatepages` hook offers, "Reported on The Crier's Board", at 0 too
-  (maintenance task 41).
-- **Recent changes** (the Settings flag): the game log's last ten lines, newest first (`ol.rz-recent`): the
-  time (`--muted`), the category as an outlined badge, the line as text (colour codes taken out, everything escaped)
-  and who made it, in `--size-small`; then "Open the Game log".
-- **Links.** Each tile link and "Open the Game log" is at least `--touch-target` tall. Every link is offered with
-  `addnav('', ...)`, so each opens its page through the game's navigation check.
-- **Nothing to show.** An account whose flags open none of these pages sees one `--muted` line saying so; the
-  navigation lists the pages it can open.
-- **One of the two.** Staff who see only Waiting for staff (a comment moderator) get it across the width.
-- **Below 900px.** Waiting for staff and Recent changes stack. **At 390px** the tiles are one column and nothing is
-  wider than the screen (checked in a browser, `MAINT14-20261203.md`).
+- **A heading** (`resurrection_staff_heading()`, `.rz-shead`): an `h2`, 20px, 28px under what stands before it, with room at its end
+  for one link, 15px and `--touch-target` tall.
+- **A quiet line** (`resurrection_staff_note()`, `.rz-snote`): `--muted`, 15px.
+- **A list of rows** (`resurrection_staff_rows()`, `resurrection_staff_row()`, `.rz-srow`): a 1px `--border` line over each and under the
+  last, 64px tall or more. The name in bold, 17px, a link where the row leads somewhere; a line or more about it, `--muted`, 15px; a
+  state in words, `--health` or `--damage`; a number, 22px in `--accent`, or `--muted` and not bold when it is 0, which a screen reader
+  can hear in words; one outlined button for what is done most, 44px, whose name for a screen reader ends with the row's; and "More", a
+  button that opens a small panel under it with no script (`details.rz-smore`). At `--breakpoint-phone` and below the words keep 110px or more,
+  a button that does not fit beside them goes under them, and so do the buttons of a row with "More".
+- **A find** (`resurrection_staff_find()`, `form.rz-sfind`): a GET form of a box, a choice and a button, 48px tall on one line, each label
+  over its field; the box takes a line of its own at `--breakpoint-phone` and below. It may have the box or the choice alone, "Clear"
+  beside the button, and a line that opens under them (`.rz-sfind-more`).
+- **Log lines under their day** (`resurrection_staff_log()`, `.rz-slog`): the days "Today", "Yesterday" and "Monday, December 21", with the
+  year when it is another. A line is the time ("6:09 pm", `--muted`), the entry in the text color, and under it who and what about,
+  `--muted`, 15px. An entry's words are as they were written, its color codes taken out, the end of a line kept, everything else shown as
+  text and a long word broken. The `time` element holds the exact time, and its title that and how long ago it was.
+- **Tiles** (`resurrection_staff_tiles()`): the tiles of a player's page (`.rz-facts`), a number over its name, four to a line and two to 720px
+  wide.
+- **A bar for each day** (`resurrection_staff_bars()`, `.rz-bars`): the name, the bar (`.rz-need`), the number, which a screen reader hears
+  in words ("8 accounts"), and a last number where there is one. A bar's length is a class (`rz-fill-0` to `rz-fill-100`), its number beside
+  the largest; a number that is not 0 always has a bar.
+- **A way out** (`resurrection_staff_way_out()`, `lib/staff_shell.php`): a page that belongs to another of the staff's has that one's name beside
+  its title, as a player's page has its own way out (`.rz-wayout`), at every width. A template without the place for it has the link
+  under "This page". It takes 45% of the line at most, so that a long name leaves the title its room.
 
-**Staff chat** (`superuser.php?op=chat`) is the Grotto's flavour text and its chat (the `superuser` section, posted as
-before), on its own page in the shell, titled "Staff chat", with Staff home marked in the navigation.
+Maintenance task 75 added these, approved by Jim on 2026-12-22 with the pages they are on:
+
+- **A row that is the way in** (`'in'`, `.rz-srow-in`): its words are the link, whole, in the text color with no line under them; at
+  `--breakpoint-phone` and below the name is in `--accent`, its one button is not shown, and "More" stays beside the words (before: a row
+  with "More" had its buttons under its words, as every other row still has). It can have a picture, 40 x 48, and its state stands at the
+  end of its first line.
+- **What "More" holds** is links drawn as buttons and forms with one button, each as wide as the panel; what cannot be undone is in
+  `--damage`, and still asks on a page first. A button many rows have says whose it is to a screen reader ("Ban: Yeoman Rowan").
+- **A find that posts** (`'post'`), where what is typed may be somebody's: it stays out of the address.
+- **A heading's link** can open in a tab of its own.
+- **Who a page is about** (`resurrection_staff_who()`, `.rz-swho`): a picture beside what they are in bold and a quiet line.
+- **Something to know first** (`resurrection_staff_warning()`, `.rz-warnline`): on `--raised` with a 3px `--damage` edge, what is so in bold.
+- **Buttons side by side** under a part (`resurrection_staff_acts()`, `.rz-sacts`).
+- **A form in lines** (`showform()`'s sixth argument, `.rz-sfolds`): a line for each section, 60px tall, its name in bold and what is in
+  it now in `--muted` beside it, under it on a phone; it opens with no script. A field is a row with a 1px `--border` line over it: its
+  label, 17px bold, with its help under it, 15px `--muted`, and its control beside them, 320px wide at most and 48px tall, under them on a
+  phone. What has many boxes takes the width of the line. Every other form keeps `showform()`'s tabs.
+- **What is wrong with a field** (`.rz-badfield`): a 3px `--damage` edge, the box outlined in it, and the reason under the box in words. The
+  line it stands in is open, and one line at the top (`resurrection_staff_refused()`, `role="alert"`) links to each such box.
+- **A long form's save** (`resurrection_staff_save()`, `.rz-ssave`): one gold button, 48px tall, on a bar at the foot of the screen for as long
+  as the form is on it. What gets the focus scrolls clear of it (`scroll-padding-bottom`).
+- **The asking card's gold button** (`.rz-askbar .rz-button-primary`), for a press that puts something right (before: every button there was
+  on `--panel`).
+
+Maintenance task 76 added these, approved by Jim on 2026-12-22 with the pages they are on:
+
+- **A find's choice in groups**: an option whose words are a list is a group, its name over its own options (`optgroup`).
+- **A heading's few words** at its end ("5 waiting"), 15px, in the text color, where a link may stand.
+- **A row's button that opens** (`'opens'`, `details.rz-sopens`): drawn as the row's other buttons are, it opens with no script on something
+  to fill in first, under the row's words and as wide as they are: a label over its box, 48px tall, and the button that does it. Its name for a
+  screen reader ends with the row's. While it is open "More" stands at the end of its line, and under it on a phone.
+- **A row with a picture** and more than one button has the buttons under its words at `--breakpoint-phone` and below, in line with the
+  words, and at 360px and below under the picture too.
+- **The save of ticked rows** (`resurrection_staff_save()`'s second and third): with a script the button says how many are ticked, "Delete 2"
+  (`data-rz-ticked`), and may have one outlined button beside it, the two sharing the bar's width on a phone (`.rz-ssave-two`). With no
+  script it has its words alone. Both are sent once (`data-rz-once`).
+
+Maintenance task 77 added these, approved by Jim on 2026-12-22 with the pages they are on:
+
+- **A line that opens** (`resurrection_staff_fold()`, `.rz-sline`): a form's line without a form, 60px tall, its name in bold and what is in it in
+  `--muted` beside it, under it on a phone; it opens with no script.
+- **Quiet links side by side** (`resurrection_staff_links()`, `.rz-slinks`), and **who a page is about** with them at its end, under it on a
+  phone (`resurrection_staff_who()`'s fourth).
+- **Names and their values** (`resurrection_staff_fields()`, `.rz-fields`): the name in `--muted` and bold, its value beside it, under it on a phone
+  (before: `resurrection.css`'s, for a petition alone).
+- **One box of a form** (`resurrection_staff_box()`): a form in lines' field by itself, its label with its help under it, the box beside them, under
+  them on a phone, and what is wrong with it as any field has it.
+- **A choice of cards** (`resurrection_staff_kinds()`, `.rz-kinds`): a card for each, on `--raised` with a 1px `--border`, `--accent` for the one that is
+  chosen, the whole of it its radio button's label: the button, 22px, its name in bold and a line about it.
+- **The page's own first press** (`resurrection_staff_title_act()`, `.rz-titleact`): one gold button beside the title, 44px, where a page has no way
+  out. A template without the place for it has the button at the top of the page.
+- **How long ago**, to stand in a line (`resurrection_staff_ago()`): "just now", "a minute ago", "3 hours ago", "2 days ago"; and the first words of
+  something, 40 letters at most, cut between two words (`resurrection_staff_first_words()`).
+- **A row's state** can stand at the end of its first line in any row, not only in one that is the way in, and a row can say whose it is to a
+  screen reader where its name does not (`'about'`).
+- **Lines in "More"** (`.rz-smore-line`), 15px, beside its buttons; the panel is 300px wide then.
+
+Maintenance task 78 added these, approved by Jim on 2026-12-22 with the pages they are on:
+
+- **One setting of a form** (`resurrection_staff_field()`, `.rz-sfield`): a form in lines' field with any control, or with a value that is only
+  read. A word or two can stand beside its label (`.rz-smark`, a 1px `--damage` border, `--size-small`), and why in a line of its own under its help, in
+  `--damage`. `resurrection_staff_told()` ties the help, that line and a refusal to the control for a screen reader. "One box of a form" is
+  made of it.
+- **What is not saved yet**, beside a long form's save (`resurrection_staff_save()`'s fourth, `.rz-ssave-said`): "Nothing changed yet", "1 change not saved", "2
+  changes not saved", 15px, `--muted`, there when there is a script. The form says so with `data-rz-changes`; a changed line has a 3px
+  `--magic` edge and "Unsaved" beside its label (`.rz-sunsaved`), and the browser asks before the page is left.
+- **A line that opens** can have an id, so that a link leads to it.
+- **The first words** of something can keep a color code's own letters, where the codes are what is set.
+
+Maintenance task 78b added these, approved by Jim on 2026-12-22 with the pages they are on:
+
+- **Steps, one after the other** (`resurrection_staff_rows()`'s second, an `ol`; `resurrection_staff_number()`, `.rz-stepn`): a row whose picture is its
+  number, 17px in a circle of 36px, `--accent`, or `--health` once the step is done. On a phone two buttons of a step stand under its words, in line with them.
+- **Something to type**, such as a command, stands in a row's line in `code`, in the text color.
+- **Something good to know first**: the line that warns, with a `--health` edge (`resurrection_staff_warning()`'s third, `.rz-warnline-good`).
+- **A button that does something that cannot be undone** (`resurrection_staff_button()`'s and `resurrection_staff_press()`'s), in `--damage`, in "More" and among several;
+  and **a press that goes once** (`resurrection_staff_press()`'s last, `data-rz-once`).
+- **A box for each of several things** (`resurrection_staff_ticks()`, `.rz-sticks`): a line each, 44px tall, the whole of it the box's label: the box, 22px, the
+  name, and its state in `--muted`.
+- **The question for several** (`resurrection_staff_question()`): one of its lines may be a list (`.rz-ask-list`), one of its hidden fields may have several values, and its
+  button may go once.
+- **The line of a refused form** (`resurrection_staff_refused()`): the comma or the period after a name is in its link, in the text color and not underlined, at the end of its last line (before: after a long name
+  on a phone it stood alone on a line of its own).
+
+Maintenance task 80 added these, for the pages Jim approved on 2026-12-22 and 2026-12-23:
+
+- **A list to choose from in a form's line** (`resurrection_staff_choice()`): a form in lines' field with a `select`. A value that isn't one of its
+  options, one that was sent, stands first as it is: "99 (not a valid choice)".
+- **A box of several lines in a form's line** (`resurrection_staff_lines()`), three tall.
+- **What there is to know about a box** (`'why'`, of the two and of `resurrection_staff_box()`; `.rz-swhy`): a line of its own under the help, tied to the box for a
+  screen reader. A choice of cards (`resurrection_staff_kinds()`) can have it too, and what is wrong with what was chosen under its cards.
+
+Maintenance task 81 added no part to `lib/staff_parts.php`. A form in parts (`lib/editor_pages.php`, "An editor's form in lines that open", below) is made of the
+line that opens and the form in lines there were. Task 82 gave the line that warns a link at its end (`resurrection_staff_warning()`'s fourth), to where what it warns of can be changed, 44px tall on a phone.
+
+### Staff Home (Maintenance tasks 14 and 74)
+
+As approved by Jim on 2026-12-22 (`superuser.php`, `lib/staff_home.php`; `MAINT14-20261203.md` and `MAINT74-20261228.md`). What needs
+staff, in place of 1.1.2's Grotto flavour text. Every part shows only to staff whose flags open the page it comes from. Before task 74 it
+had a lead line, four "Server health" tiles (Daily maintenance, Account mail, Update check, Sign-ups), "Waiting for staff" beside "Recent
+changes", and Staff chat under This page.
+
+- **Order.** The update notice, as before (`.rz-update-notice`); "Waiting for You"; "The Server Needs These"; "Changed Lately"; the
+  translator's part; what a module's `superuser` hook prints.
+- **"Waiting for You"**: a row each for "Petitions" (how many wait, when the oldest came, how many are being worked on; the Petitions flag),
+  every page the `moderatepages` hook offers, by its name (the Moderation flag), "Bans Ending This Week" (the Accounts flag), "Said
+  Today" (in how many places; the Moderation flag) and "Staff Chat" (when its last line was said, or that nobody has said anything; everyone
+  here). A number that is 0 is quiet and has no button, but for the page a module offers, which can always be opened. Before: petitions
+  waiting and in progress were two rows, a row was a link, and the module's was "Reported on The Crier's Board".
+- **"The Server Needs These"** (the Settings flag): a row for each thing the checklist in Settings finds wrong
+  (`resurrection_game_settings_checklist()`, the one place that decides it), what is wrong and why, with "Fix", which leads where the
+  checklist's own link leads. With none, one line: "Nothing right now." Under them one line on what works, and one on what is off by choice
+  (Account Mail, Web Maintenance, sign-ups, each a link; before maintenance task 78b: "account mail", "web maintenance"), with the number of accounts, a link to them, for the Accounts flag.
+- **"Changed Lately"** (the Settings flag): the game log's last ten entries, as the log shows them, the days one heading lower, with "Game Log"
+  at the heading's end.
+- **Nothing here.** An account whose flags open none of these pages sees the staff chat's row and one line saying so; the navigation lists the
+  pages it can open.
+
+**Staff Chat** (`superuser.php?op=chat`): the talk first, with its own line over the box, then the cave's story, every word, in the text
+color, then "Only staff read this." Staff Home is its way out and stays marked in the navigation (before: "Staff chat", the story in its
+color first, no way out). Where a module closes the talk, neither it nor the last line shows.
 
 **This page's disclosure.** A page can put a run of its link sections in one disclosure (`resurrection_nav_disclose()`,
 `lib/output.php`): a `details` element (`.rz-navmore`), closed, after the page's other links, whose `summary`
 (`.rz-navmore-summary`, an outlined control `--touch-target` tall with a chevron) names it and counts its links, and
-which opens with no script. Inside, the sections keep their headings, links and keys. Settings uses it for the modules'
-settings, "Module settings (N)", and since maintenance task 17 so do Web maintenance, Account mail and every module's
-settings page, after the same three links (Standard settings, Web maintenance, Account mail): it is the one list of the
-module settings, which Settings' body no longer repeats. Below 600px it spans the panel and its links are tiles in two
-columns.
+which opens with no script. Inside, the sections keep their headings, links and keys. No page of the game's own uses it since maintenance task 78b:
+until then Web maintenance, Account mail and every module's settings page had it for the modules' settings, "Module settings (N)", after the same three
+links (Standard settings, Web maintenance, Account mail), and Settings had it until task 78, where it is a line that opens now. Below 600px it spans the
+panel and its links are tiles in two columns.
 
 ### Staff screens: the players' pages (Maintenance task 15)
 
 The Players section's pages (`MAINT15-20261203.md`), each in the staff shell, each list an admin table (above, "Admin
-tables"). Every address, op, field name, token and flag check is as before; the old links (`sort=`, `duration=`,
-`page=`, `area=`) still work.
+tables") until the task its own section names. Every address, op, field name, token and flag check is as before; the old links
+(`sort=`, `duration=`, `page=`, `area=`) still work.
 
-- **Accounts** (`user.php`). The search box is on the list only (`form.rz-admin-search`, `role="search"`): its label,
-  "Find accounts by name, login, account ID, email, IP or browser ID", beside or above the box and never over it, the
-  box and Search in one row (full width on a phone). An account's other pages (edit, ban, debug log) have a "Back to
-  Accounts" link in its place. The list opens on every account, most recently on first, 50 a page; a search pages
-  through every match. Columns: Account ID, Login, Name, Level, Last on, Page hits, Last IP, Browser ID, Email (each
-  heading a sort that keeps the search and the page), then Actions: Edit, Ban, Debug log, Delete (asks first, on a
-  page from the server since maintenance task 20, below).
-- **An account's page.** Grant New Day, Fix Broken Navs and Allow sign-in without confirmation (Mark Email As Valid
-  until maintenance task 16) each have one `--muted` line under them saying what they do; each asks first on a page
-  from the server (task 15: the third only, in the browser). Last Page Viewed shows only when the account has a page. The
-  Superuser Flags tab (Staff flags since maintenance task 21) offers only the flags that guard something, in the
-  navigation's groups (Every flag, Players, World, Game and Records, Staff and testing), each named by what it opens; a
-  group heading is a row of its own. Its help states the rule the save applies; a flag the editor cannot change is
-  greyed out.
-- **The account editor** (`user.php?op=edit`, maintenance task 21; the field table, with 1.1.2's labels, is in
-  `MAINT21-20261204.md`). Ten tabs in plain words: Account, Character, Stats, While dead, Gold and gear, Daily and
-  personal, Clan, Staff flags, Records and stored values, Companions and fight (1.1.2's eleven, its one-field Specialty
-  tab on Stats beside Race). Each label is plain words, and a field that is not obvious has one `--muted` line of help
-  under its label (`.rz-form-help`, outside the `label`, so the control is named by the label alone). A yes/no field is
-  a Yes and a No to choose from (`span.rz-yesno`, `role="radiogroup"`, each choice `--touch-target` tall), posting 1 or
-  0 as the select did. The stored values (allowed links, dragon points, buffs, preferences, contributor purchases,
-  companions, the fight in progress) are shown decoded, as text (`.rz-stored-value`, a line or a list that wraps
-  anywhere): "5 links", each buff by name with its rounds left, each preference as name and value, each companion by
-  name with its hitpoints, the foe by name and level; a value that does not decode says "Unreadable" with its size,
-  never its text. None of them, and none of the other read-only rows (the account ID, the dates, the IP and computer
-  ID, whether the address is confirmed, the referral reward), is a field that posts. Every field that posts keeps its
-  1.1.2 name and values; 1.1.2's beta field is gone. At 390px the tabs wrap and each row stacks, label over control.
-- **Bans** (`user.php?op=removeban`). The span filter (All, then 1 week to 4 years) over the list; the list opens on
-  All: every ban in force by sign-in's rule, soonest ending first and permanent last. Columns: Banned (the IP prefix
-  or browser ID, named), Reason, Ends ("Through Dec 05, 2026 (in 2 days)", "Never (permanent)"), Affects (the matched
-  accounts by name, each a link to the account: the first five by login, then "and N more"), Banned by, Last refused, Actions
-  (Lift ban, asks first on a page from the server since maintenance task 20).
-- **Add a ban** (`user.php?op=setupban`). The reason box starts empty; a blank reason is refused in words above the
-  form and beside the box ("Not saved: write a reason."), with every value sent kept. The length starts at 14 days; 0 (permanent) asked first in the browser until maintenance task 20 (a ban can be
-  lifted, so it asks nothing). A plain line says what an IP
-  prefix and a browser ID match. The similar accounts are admin tables (Name, Last IP, Browser ID, Last on), one for the
-  browser ID and one for each start of the IP, each captioned with what it matched.
-- **Petitions** (`viewpetition.php`). Columns: Number, From, Sent, Staff notes, Last updated by, Updated, Actions
-  (View, then the status controls), grouped by status in words. The status controls are a labelled select of every
-  status but Closed with Set status, and Close (it asks nothing since maintenance task 20: Set status opens it again),
-  both POST forms bound to the status shown. Under the list,
-  "What each status means": a definition list of each status and a plain line. A petition's page: its record (number,
-  from, sent, status, last updated) as a definition list, the status controls, then "What was sent", each stored field
-  under its plain label, escaped once, then the staff notes as before.
-- **Moderation** (`moderate.php`). The overview shows 25 comments a page, older pages behind Previous, then "Post as
-  staff" and the post form after them. The staff section is named Staff chat. The quick ban's reason box starts with
-  "Banned for 3 days for comments that broke the game's rules." and its button asked first in the browser until
-  maintenance task 20 (the comments can be restored from the audit and the ban lifted, so it asks nothing). The audit is
-  an admin table (Restore, Moderator, When, Comment). Since maintenance task 20 a clan hall's comments are named by the
-  clan, as text, on every moderation page and in the audit: "Clan hall: Order of the Ember", or "Clan hall of a clan
-  that no longer exists (clan 3)".
-- **Bios** (`bios.php`). Two plain headings ("Player bios, latest first", "Blocked bios"), each list a list
-  (`ul.rz-bios`) with Block or Unblock as a named button, and a `--muted` line in words when a list is empty.
+- **Accounts** (`user.php`), an account's page and what is under it are below, "Accounts" and the three sections after it, since
+  maintenance task 75.
+- **Bans**, **Add a Ban** and **Petitions** are below, "Petitions" and the four sections after it, since maintenance task 77, with
+  Contributor Points.
+- **Moderation** (`moderate.php`) and **Bios** (`bios.php`) are below, "Moderation" and the five sections after it, since maintenance
+  task 76.
+
+### Accounts (Maintenance task 75)
+
+As approved by Jim on 2026-12-22 (`user.php`, `lib/account_list.php`; `MAINT75-20261228.md`). The list of accounts, made of the staff's
+parts. Before: an admin table of nine columns, each heading a sort, with a card a row on a phone.
+
+- **The find**: "Name, login, email or number", "Order" and "Find", with "Clear" while something is sought, in one POST (before: the box
+  alone, "Find accounts by name, login, account ID, email, IP or browser ID" and "Search"). The orders are "Last On", which the list opens
+  with, "Number", "Login", "Name", "Level", "Longest Away", "Pages Seen", "Network Address", "Browser" and "Email", each sorting as
+  the table's heading did. A name is found by its letters in order, an accented one among them (before: by its bytes).
+- **One line** says how many there are, or match what, and which are shown: "101 accounts. These are 51 to 100." (before: "101 accounts,
+  most recently on first. Showing 51 to 100."). The pages are under the list, 50 accounts each.
+- **A row** is the way in: the portrait as mail shows it, the name, and "Level 14, hespera, today", or "Level 8, rowan. Playing now" while
+  the player is on. Then "Edit", and under "More" "Ban", "Debug Log" and "Delete" (before: four in an Actions column). Ordered by pages seen,
+  network address, browser or email, the row ends with that value on a line of its own; the list shows none of them otherwise.
+- **After "Delete"** the list says who was deleted, or that nothing was, and why (before: "1 user deleted." or "0 user deleted.").
+- Gone: the three totals under the table, which Numbers has for every account.
+
+### One account (Maintenance task 75)
+
+As approved by Jim on 2026-12-22 (`user.php?op=edit`, `lib/account_page.php`, `lib/user_editor.php`; the fields, with 1.1.2's labels, are in
+`MAINT21-20261204.md`). Before: "Accounts", ten tabs, two buttons "Save", three buttons at the top, the player's last page in a frame at the
+foot, and everything else under "This page".
+
+- **Its title** is the player's name, title and all, its color codes out; the way out is "Accounts", or "Petition 12" when a petition led
+  here, whose number every page under the account keeps. Under it the portrait beside "Level 8 Human" and "Number 2, last on today".
+- **While the player is on**, a warning: "Rowan is playing right now. If something you change here has changed for them since you opened this
+  page, nothing is saved, and the page says so." (before: "Warning: This user is probably logged in at the moment!").
+- **One form in ten lines**, the first open: Account, Character, Numbers, Gold and Gear, Today, While Dead, Clan, Staff Powers, Modules and
+  Stored Records (before, as tabs: Account, Character, Stats, While dead, Gold and gear, Daily and personal, Clan, Staff flags, Records and
+  stored values, Companions and fight). Race and Specialty are under Character, and the turns and player fights left under Today (before:
+  Stats). Every label, help line, name and value is what it was. What each line says is in it: "1,457 gold, 6 gems, Broadsword".
+- **Staff Powers** offers only the flags that guard something, in the navigation's groups, each named by what it opens; one the staff
+  member cannot change is greyed out (maintenance task 15).
+- **Modules** lists each module with something to set for a player, by name, a link to its page; one that is off says "Turned off" (before:
+  links under "This page").
+- **Stored Records** says "For repairs only" and leads to the repair. When a stored value can't be read it says how many instead, and
+  stands open. The values are text, a line or a list, never a field: "5 links", each buff with its rounds left, "Unreadable" with its size.
+- **A title a module adds** (`modifyuserview`) is a line of its own after these, its fields under it.
+- **"Save the Account"** is the long form's save. A done save gives the page again with one line at its top on what was saved; a refused one
+  has what is wrong beside each field, everything that was typed but a password, and a link to each at the top.
+- **"Help Them"**: "Give a new day", "Get them unstuck" and "Let them in without confirming", a row each with "Give", "Unstick" and "Allow"
+  (before: "Grant New Day", "Fix Broken Navs" and "Allow sign-in without confirmation"). Each asks first, as before.
+- **Then** "Their Page", "Debug Log", "Last Page They Saw" when one is kept, in a tab of its own, "Contributor Points" for its flag, and "Ban".
+
+**A module's preferences** (`subop=module`): the module's name is the title, the player's the way out, and one line says whose they are. The
+form is `showform()`'s, as it was. A module with nothing to set says so.
+
+### An account's record (Maintenance task 75)
+
+As approved by Jim on 2026-12-22 (`user.php?op=debuglog`). "Rowan's Record", with "Rowan" the way out: the account's debug log as log lines under
+their day, an entry's words as they were written. Under one, when there are any, its field and value ("gems, 1"), "by" whoever did it when that
+isn't this account, and "to" whom; an account that is gone is named as the Game Log names it. 100 a page with "Newer" and "Older" (before: 500,
+the field and value first, the two names of an entry somebody else made the wrong way round). Then "Last Page They Saw": the kept page's own
+title, when they were last on, and "See It", in a tab of its own.
+
+### The repair (Maintenance task 75)
+
+As approved by Jim on 2026-12-22 (`user.php?op=repair`, `lib/stored_state_repair.php`). "Repair Oswin's Record", with "Oswin" the way out, and an
+asking card for each value that fails: its name in plain words ("What Helps Them in Fights"), what is stored in a box in the ground's color, why
+it fails in a quiet line, what the fix does, and "Fix It" in gold (before: "Stored state repair", a box each with "Buff list", "Fails its
+check:" and "Repair"). Then one line that everything else is sound, or, with nothing broken, one that says so.
+
+### Moderation (Maintenance task 76)
+
+As approved by Jim on 2026-12-22 (`moderate.php`, `lib/moderation_list.php`; `MAINT76-20261228.md`). Before: the talk of 25 lines in a part for
+each place, a link for each place under "This page", "Delete checked comments" and "Delete checked and ban (3 days)" over the talk and under
+it, each with a reason box of its own, then "Post as staff".
+
+- **"Where"**, a choice, and "Show": "Every Place", then the places in three groups, "The Game", "Modules" and "Clan Halls", each only the
+  places this staff member may moderate (before: a link for each). It posts, and the answer is the place's address. A place the page does
+  not offer them, asked for by the choice or by an address, is the small page.
+- **A row for each page a module offers** (the `moderatepages` hook): its name, "Reported by players." or "Nothing reported.", how many wait,
+  and "Open" (before: under "Modules" in the page's links, "The Crier's Board (3 reported)").
+- **The talk** is one list in the order it was said, the newest last, 25 lines a page, "Older" and "Newer" under it (before: "Refresh"
+  between them). A row is the talk's own, all of it the label of its box, 68px tall or more, on `--raised` while it is ticked: the box, 22px, then
+  the portrait, the name in `--accent` for one's own, the time and the place, `--muted`, 15px, and under them the words, 17px. On one place's
+  page the place isn't said. The name leads to the bio, which comes back to this place and this page of it. "Ban", for the Accounts
+  flag, at the end of the first line, leads to the ban form with the line as its reason (before: the box and "Ban" at the end of the row).
+- **The reason of a ban**, one box, for the Accounts flag: "A ban lasts 3 days. The player reads this reason:", with "Banned for 3 days for
+  comments that broke the game's rules." in it (before: two boxes, "Reason:").
+- **The bar** is the save of ticked rows: "Delete", and "Delete and Ban" for the Accounts flag.
+- **After a press** the same place and the same page of it, with one line at the top: how many lines were deleted, who is banned for 3 days,
+  and who isn't and why (before: the list from its newest page, and nothing said). Nothing ticked: it says so. A ban with no reason, or
+  one over 255 bytes: 400, the ticks and the reason as they were, what is wrong under the box and a link to it at the top.
+- **"Say Something as Staff"**: the talk's own form, with a choice of place on "Every Place" (before: "Post as staff"). Then, there, one line
+  on where the clan halls' and the petitions' talk is.
+- **Its first screen** at 390 x 844 has the choice, the board's row and the first three lines of talk over the bar
+  (`tests/browser/staff_shell.py`).
+- A clan hall is named by its clan, as text (maintenance task 20): "Clan hall: Order of the Ember", or "Clan hall of a clan that no longer
+  exists (clan 3)"; in the choice, "<EMBER> Order of the Ember".
+
+### The moderation record (Maintenance task 76)
+
+As approved by Jim on 2026-12-22 (`moderate.php?op=audit`, `lib/moderation_list.php`). "Moderation Record", in the navigation too (before:
+"Moderation audit", an admin table with "Restore" boxes, and a link for each moderator under "This page").
+
+- **"Show"**: "Deleted Talk, Last 75", then a group "By Moderator" with one for each, and a group "Modules" with each module's own record,
+  which leads to its page. The addresses are what they were.
+- **A row** as in Moderation, with "Degolburg Square. Deleted by Farmboy Keeper, 1h" beside the name, the exact time its title. Its name is no
+  link. One that can't be read says so and has no box.
+- **The bar** is "Put Back", with a script "Put 2 Back". Afterwards the record again, with one line on how many are back in their places and how
+  many aren't, and why (before: one that couldn't be put back stopped them all, on a bare page).
+
+### Bios (Maintenance task 76)
+
+As approved by Jim on 2026-12-22 (`bios.php`). Under the title "What players write about themselves, newest first. Block takes it off their page
+and stops a new one." A row each: the portrait, the name, the words whole, and "Block", which asks first; "New" beside the name in words when
+it was written after the viewer's last page before this sign-in, the time the talk goes by (before: the `new` mark, by `recentcomments`, the
+start of an earlier game day). What the word filter says of it to a moderator is a line in the row (before: at the page's top). Then
+"Blocked", with "Unblock", which asks nothing. Each list says so when nobody is there. After a press the page again with one line on what was
+done (before: "Player bios, latest first" and "Blocked bios", each a list with the button before the name, and nothing said).
+
+### Mottos and Links (Maintenance task 76)
+
+As approved by Jim on 2026-12-22 (Thornquill's Gallery, `op=profiles`). "Mottos and Links", in the navigation too (before: "Profiles"), with "Bios"
+the way out: the same rows, a motto and links under the name, "Block Motto" and "Clear Links", which ask first, then "Blocked" with
+"Unblock".
+
+### The Crier's Board's two pages (Maintenance task 76)
+
+As approved by Jim on 2026-12-22 (`modules/criersboard.php`, `op=staff` and `op=staffaudit`). Before: "The Crier's Board: reports" and "The Crier's
+Board: audit", three admin tables with a reason box and "Remove" in every row, "Keep", "Restore", and links to each other under "This page".
+
+- **"Crier's Board Reports"**, with "Moderation" the way out. "Reported", with how many wait at the heading's end, the most reports first, 25 a
+  page: a row with the portrait, the name, the words in quotes, "A notice, pinned 2 hours ago." or "A reply, pinned 1 day ago.", "3 reports:" and
+  a line for each with who made it and why, or "no reason given". "Take It Down" opens on "Reason", which is needed, and its button; under
+  "More" are "Keep It" and, for the Accounts flag, "Their Account". Then "Newest on the Board", the same rows with "Take It Down" alone, and
+  "What you take down goes in the moderation record, and you can put it back."
+- **"Crier's Board Record"**, with "Moderation Record" the way out: a row for each line that was taken down, or that its author deleted while it
+  was reported, with who did it, why, when and how many reports it had, and "Put It Back" where it can be. One that is back already says who
+  put it back; one that is gone says so.
+- After a press the page it was made on, with one line on what was done.
+
+### Petitions (Maintenance task 77)
+
+As approved by Jim on 2026-12-22 (`viewpetition.php`, `lib/petition_pages.php`; `MAINT77-20261228.md`). Before: an admin table (Number, From, Sent,
+Staff notes, Last updated by, Updated, Actions), grouped by status, with "View", a choice of statuses with "Set status", and "Close" in every
+row, "What each status means" under it and "Refresh" under "This page".
+
+- **The groups** in the statuses' order, each status its heading: "Top Level", "Escalated", "New", "Being Worked On", "Bug or Suggestion",
+  "Awaiting Points", "Informational", "Closed" (before: "Top level", "Unhandled", "In progress", "Bug or suggestion", "Awaiting points").
+  "New" and "Being Worked On" are always there, with "None." when there is none and "On an older page." or "On a newer page." when theirs
+  are on another; the others when something is in them.
+- **A row** is the way in: the portrait, the name, the first words of what they wrote in quotes and how long ago; under them, where there are any,
+  "2 staff notes. Last touched by Farmboy Keeper, an hour ago." A visitor has the plain picture, the name they gave and "Not signed in.",
+  and an account that is gone "Their account is gone."
+- **Under "More"** "Take It", which makes it Being Worked On, on every petition that isn't that or closed, and "Close", on every one that isn't
+  closed. Any other status is set on the petition. After a press the same page of the list, with one line on what was done.
+- **"The Statuses"** is a line that opens on what each is for, then what a module says there. Under it "A closed petition is deleted after 7
+  days.", and what this list deleted, or that it couldn't.
+- **50 a page**, the oldest first, with "Older" and "Newer" (before: a link for each page under "This page"). The page is
+  remembered, as before.
+
+### One petition (Maintenance task 77)
+
+As approved by Jim on 2026-12-22 (`viewpetition.php?op=view`, `lib/petition_pages.php`). "Farmboy Oswin Asks", with "Petitions" the way out. Before: "Petitions",
+its record as a list of names and values, a choice of statuses with "Set status" and "Close", "What was sent" with every field under its label, the
+staff's notes, and its links under "This page".
+
+- **Who asks**: the portrait, the name, the address they gave and how long ago; "Their Account" for the Accounts flag, "Their Page", and "Contributor
+  Points" for its flag, quiet links at the end, under it on a phone.
+- **Their words**, 19px, each line's end kept. Then "The Letter They Reported" as a report shows it, when they reported one, and a module's own
+  fields under their names.
+- **"Status" and "Set"** on one line. The petition again with one line on what was done; closing goes back to the list.
+- **"Answer"**: a box and "Send", in gold, with "Goes to Oswin as mail in the game. Their petition goes under it." (before: "Write mail", which
+  opened the mail). "Write It in the Mail" beside it, a quiet link, leads there still. What the mail refuses stands under the box, with the words
+  as they were typed in it. For a visitor "Answer Them by Email" is a link their own mail program opens, or a line says that they left no
+  address; a line says so too when an account is locked or gone.
+- **"Staff Notes"**, "Only staff read these.", the notes as before and "Add a Note" (before: "Add information").
+- **"More About It"** is a line that opens: its number, when it was sent, who last touched it and when, the address it came from, the name they
+  had then when it is another now, and "The Page They Were On", with "Show It" and "Hide It" (before: "Show Details" and "Hide Details").
+- **At the foot** the one before and the one after with the same status, "Previous: New" and "Next: New" (before: "Previous
+  Unhandled" and "Next Unhandled" under "This page").
+- **Its first screen** at 390 x 844 has the words and the status.
+
+### Bans (Maintenance task 77)
+
+As approved by Jim on 2026-12-22 (`user.php?op=removeban`, `lib/ban_pages.php`). "Add a Ban" in gold beside the title. Before: thirteen chips over an admin
+table (Banned, Reason, Ends, Affects, Banned by, Last refused, Actions), and "Add a ban" and "List/Remove bans" under "This page".
+
+- **"Show"**: "Every Ban", or ending within one of twelve spans from 1 week to 4 years. It posts, and the answer is the span's address.
+- **A row**: whom it stops ("Farmboy Grub", "Farmboy Grub and 3 more", "Nobody Yet"), the reason in quotes, who set it, and when it ends: "Ends today",
+  "Ends in 2 days", in `--health`, or "For good", in `--damage` (before: "Through Dec 05, 2026 (in 2 days)", "Never (permanent)"). "Lift", which asks
+  first. Under "More" five of those it stops, each to their account, "And 3 more.", who is matched and let in all the same ("1 more is on
+  the staff, and no ban stops them."), "The address 198.51.100." or "One browser, " and its number, the last day it holds and when it last
+  stopped somebody.
+- **Whom a ban stops** is what the login does: an account that a flag of the staff's or its own setting lets in is not counted (before: it was).
+- **"Lift"**'s question says how many bans go when more than one stands on the same address or browser (before: it said nothing of them). Then
+  the list, with one line (before: nothing said).
+- **Under the list**: "A ban stops an address or a computer, and everyone who uses it. It stops them at the login: whoever is in the game stays until
+  they log out."
+
+### Adding a ban (Maintenance task 77)
+
+As approved by Jim on 2026-12-22 (`user.php?op=setupban`, `lib/ban_pages.php`). "Add a Ban", with "Bans" the way out; from an account "Ban Farmboy Grub",
+with "Their Account". Before: two radio buttons with a box beside each, and under the form an admin table for the browser and one for each
+start of the address that somebody had, a letter shorter each time.
+
+- **"What to stop"**, two cards: "An address", everyone who comes from it, and "A browser", one browser, whoever uses it. Only the box of the card that is
+  chosen stands under them, by the stylesheet alone (`:has()`); a browser that doesn't know it has both.
+- **The box**: "The address", 40 letters at most, or "The browser", 32. From an account it holds theirs. Of an address with colons it holds the first four groups, one
+  home's, and the hint says so.
+- **"How many days"** (14), with "0 means for good.", and **"Why"**, which is empty but for the reason a moderator's link brings, with "The player sees it."
+  Then **"Ban"** on the long form's bar.
+- **Refused**, the form again as it was sent with what is wrong under each box and one line at the top that links to them (before: only a missing
+  reason was; the rest was a plain page). **Saved**, the list, with one line on whom it stops and until when, or that it stops nobody yet.
+- **"Who Else Is Near"**, from an account, is a line that opens on the accounts with the same browser, then those whose address starts the same, each range with
+  "Use This", which puts it in the form by a script. An address with dots is cut at its dots, the whole, three parts and two; one with
+  colons after four groups and after three, never past a "::". 25 accounts a range at most, then "And 12 more."
+- **For an account no ban stops** a line over the form says so.
+- **Its first screen** at 390 x 844 has the two cards and the first box.
+
+### Contributor Points (Maintenance task 77)
+
+As approved by Jim on 2026-12-22 (`donators.php`, `lib/points_page.php`). Its way out, when it was opened from an account or a petition, is that page by its name; else it
+has none. Before: "Contributor points", "Character", "Points" and "Reason", with "manual entry" in it, over a table of who has points, and "Return whence you came" under
+"This page".
+
+- **The form**: "Who", part of a name is enough; "How many", a minus takes points away; "What for", which may stay empty, "The player reads it in a letter.";
+  "Next" on the long form's bar. What is wrong stands under its box.
+- **"Who Has Points"**: the 25 with the most, a row each with the portrait, the name, "50 points, 20 spent" and "Give More", which fills in the name.
+- **After "Next"** a page of who the name fits: "Give 5 Points" its heading, the reason under it, a row each with what they have and the button, "Give 5 Points" or
+  "Take 5 Points", or that they don't have that many. "Change It" goes back to the form with what was typed.
+- **Afterwards** the page again, with one line.
 
 ### Staff screens: the World pages (Maintenance task 16)
 
 The World section's pages (`MAINT16-20261203.md`), each in the staff shell, titled as its entry, each list an admin
 table (below, "Admin tables"). Every address, op, field name, token and flag check is as before; the old links
-(`level=`, `id=`, `op=`) still work.
+(`level=`, `id=`, `op=`) still work. Creatures, Masters, Weapons and Armor are redrawn since maintenance task 80: "The editors' pages" and the
+sections after it, below; Mounts, Companions and Drinks since maintenance task 81, and Titles, Taunts and Rude Words since task 82, in the sections after those.
 
-- **The lists.** Creatures (ID, Name, Level, Weapon, Win message, Death message, Author, Actions), Masters ("Training
+- **The lists.** Until maintenance task 80 Creatures (ID, Name, Level, Weapon, Win message, Death message, Author, Actions), Masters ("Training
   masters, by level"), Weapons and Armor ("Weapons for N dragon kills, by damage", "Armor for N dragon kills, by
-  defense"), Mounts ("Mounts by category, cheapest first": Name, Cost, Features, Owners, Actions), Companions, Titles
-  ("Titles, by dragon kills"), Taunts, Dag's bounty lists and the Drink Editor ("Drinks at the inn, by ID"). Actions
-  are named: Edit, Delete, Activate, Deactivate, Give, Take, Close. Each Delete and Dag's Close ask first, on a page
+  defense"); until maintenance task 81 Mounts ("Mounts by category, cheapest first": Name, Cost, Features, Owners, Actions), Companions
+  ("Companions by category, then name") and the Drink Editor ("Drinks at the inn, by ID"); until maintenance task 82 Titles
+  ("Titles, by dragon kills") and Taunts ("Taunts the monsters say when they kill a player"); until task 82b Dag's bounty lists ("Bounties", below). Actions
+  are named: Edit, Delete, Close (and, until task 81, Activate, Deactivate, Give, Take). Each Delete and Dag's Close ask first, on a page
   from the server since maintenance task 20 ("Staff screens: the pattern", "Asking first").
-- **Filters on the page.** Creatures has its search ("Find creatures by name, weapon, death message or author") and the
-  level filter ("Level (creatures):", a chip a level naming its count); Weapons and Armor have the dragon kill filter
+- **Filters on the page.** Until maintenance task 80 Creatures had its search ("Find creatures by name, weapon, death message or author") and the
+  level filter ("Level (creatures):", a chip a level naming its count); Weapons and Armor the dragon kill filter
   ("Dragon kills (weapons):", "Dragon kills (pieces of armor):"), 0 to one past the highest. A `--muted` line over each
-  list gives its count. Since maintenance task 20 Dag's bounty lists have "Show:" (All bounties, Open bounties, Closed
-  bounties) on every page of the lists and, on a list, "Order by:" (the columns the list shows) and "Direction:"
-  (Descending, Ascending), each chip at 1.1.2's address; the list's caption names its order ("Open bounties, by amount,
+  list gives its count. From maintenance task 20 to 82b Dag's bounty lists had "Show:" (All bounties, Open bounties, Closed
+  bounties) on every page of the lists and, on a list, "Order by:" (the columns the list showed) and "Direction:"
+  (Descending, Ascending), each chip at 1.1.2's address; the list's caption named its order ("Open bounties, by amount,
   descending").
-- **The codes help** (Masters, Taunts; `lib/content_editor.php`, `div.rz-codes`). A plain line saying where the codes
+- **The codes help** (Masters on a line that opens since maintenance task 80, and Taunts, its list and one taunt, since task 82; `lib/content_editor.php`, `div.rz-codes`). A plain line saying where the codes
   work and that case matters, then a definition list: each code in `code` (`--accent`), what it gives beside it; on a
   phone the meaning goes under its code. The pronouns are named by what `lib/substitute.php` gives (%s him or her, %o
   he or she, %p his or her).
-- **The mount and companion forms.** Grouped under plain headings (`h3.rz-form-group`, 20px above and 8px below),
+- **The mount and companion forms**, until maintenance task 81 ("One mount" and "One companion", below). Grouped under plain headings (`h3.rz-form-group`, 20px above and 8px below),
   each group a stacking label-and-field table as before. Availability is a
   select of the places the game has; a stored place it lacks is the first choice, chosen, "Available nowhere: Qexelcrag
   is not a place in this game", with a `--muted` note under the select (`p.rz-form-note`) saying that saving keeps it.
   The list names the same under the mount's or companion's name (`span.rz-cell-note`). A yes-or-no field is a Yes or No
   select (the mount's "Player is invulnerable:"), or a checkbox in its own label (the companion's, as before).
-- **A mount's owners.** The Owners cell is a list (`ul.rz-affects`, as Bans' Affects): the first five owners by login,
+- **A mount's owners**, until maintenance task 81 (under "More" since, "Mounts", below). The Owners cell is a list (`ul.rz-affects`, as Bans' Affects was until maintenance task 77): the first five owners by login,
   each a link to the account for staff who may open Accounts, then "and N more" in `--muted`; "No owner" when none.
-- **Nasty words** (`badword.php`). A `--muted` note names the setting as Settings does ("These words are filtered only
-  while Filter bad words is Yes in Settings (Chat and player mail).") with a link to its row for staff who may open
-  Settings (44px tall on a phone); Test a word; Find a word in the lists, a plain search form; then Good words and
-  Nasty words, each a plain heading, its add and remove forms, and its list closed: a `details.rz-word-list` whose
-  `summary` names the count ("62 words: show them"), 44px tall, the list in a 1px `--border` box with
-  `--radius-control`, opening without script. A find opens both lists with only the words that hold it ("3 of the 62
-  words hold "ass""), or says none does.
+- **Nasty words** (`badword.php`), until maintenance task 82 ("Rude Words", below). A `--muted` note named the setting as Settings does, with a link to its place; Test a word; Find a word in the lists; then Good
+  words and Nasty words, each a plain heading, its add form and its remove form, and its list closed: a `details.rz-word-list` whose `summary` named the count ("62 words: show them"), opening without script. A find
+  opened both lists with only the words that held it.
 - **Players follow-ups.** A quick ban with its reason emptied is refused above the comments in a `p.rz-form-refused`
-  (`role="alert"`) and nothing is deleted. A section's own moderation page shows 25 comments a page, as the overview.
+  (`role="alert"`) and nothing is deleted. A section's own moderation page showed 25 comments a page, as the overview; since maintenance task 76 "Moderation", above.
   A comment's section is named as the place names it ("(Dark Horse Tavern)"). The Message of the day window is titled
   "Message of the day", and its staff actions are the named buttons Add a message and Add a poll.
+
+### The editors' pages (Maintenance task 80)
+
+What Creatures, Masters, Weapons and Armor have in common (`lib/editor_pages.php`), as approved by Jim on 2026-12-22 and 2026-12-23. Before: each list was an admin table with its links under "This page", and each form `showform()`'s table, or,
+for a master, five boxes one under the other.
+
+- **A list**: titled as its entry, "Add One", gold, beside the title (before: "Add a creature" and the like, under "This page"), and a row for each thing, the whole row the way in. "Edit" beside
+  it where there's room, 601px and up; the rest under "More", with "Delete" in `--damage`. A name is shown without color codes, and one that is none is "No name".
+- **A thing's page**: titled by its name (before: "Creatures"), or "A New Creature", "A New Master", "A New Weapon", "A New Piece of Armor". Its way out is the list, at the level or the set it was
+  opened from. A form in lines' field for each box, its help under its label, "Save" in sight. From 601px on a box takes half the line at most, 320px at most, so that the help has room.
+- **A portrait over the form** (`.rz-sfoe`) is 88 x 106 in the parts' "Who a page is about", and in a list 40 x 48: the one the fight shows (`resurrection_editor_portrait()`, `Art::foe()`), by the row's number, else by the type a
+  module names through `creatureportrait`, else the unknown one.
+- **Saved**, the list at the level or the set the thing is in now, by a 303, with one line in the done note (z30, 2026-12-23): "Saved: Big Hairy Spider.", "Added: Big Hairy Spider.", "Nothing was changed." (before: the form or the list
+  again on the answer to the POST, with a bare line, "Creature saved!").
+- **Refused** (z31, 2026-12-23): 400, the page again with everything typed, "Nothing was saved. Look at:" with a link to each box in the refusal box at the top, and why beside each, all at once (before: "Invalid request." on a white page, and what
+  was typed was lost). Why is what to do: "Too long. It holds 50 letters, and this has 53.", "Give it a name.", "Choose a level from 1 to 18.", "Write a % twice, %%, when it is no part of a code: this speech has a
+  code in it.", "That couldn't be read. Type it again." The browser checks nothing (`novalidate`).
+- **Changed meanwhile by somebody else**: 409, the page again with everything typed, on the same box at the top "Somebody else changed this since you opened it. Nothing was saved. What's stored now stands beside each box that differs. Save again to
+  put yours in its place:" with a link to each, and under the help of each such box, in `--magic` like what is changed on Settings, "Stored now: Sticky webs", with the same 3px edge (before: "Expired or repeated action." on the small page or "This changed. Reload the creature editor before acting." on a white one, and what was typed was lost).
+- **Every other refusal** is the small page, "Not Now", with one button, the way back to the list (before: a bare line).
+- **"Delete"** asks on the asking card (y25, 2026-12-22), titled by the name, "Delete Big Hairy Spider?" (before: "Delete this creature?" over the name), with the lines it had, and what it means for the players where it's the last one of its kind. Answered, the list as it was with "Deleted: Big Hairy Spider."
+
+### Creatures (Maintenance task 80)
+
+As approved by Jim on 2026-12-22 (`creatures.php`, `lib/creature_pages.php`).
+
+- **The find**, in one form: "Name, weapon or author", "Level" and "Find" (before: a search of its own, and a chip for each level). The choice has "Every level, with 288" and each level with how many it has, "1, with 20". It posts, and the answer is the list's
+  own address by a 303. It opens on level 1. The box has a line of its own up to 760px and from 901 to 1,000, where the menu stands beside a narrow page.
+- **The line under it** (`--muted`) says how many fit, and how many more do on other levels, with "Show them all": `8 creatures at level 1 match "hank". 80 more do at other levels.`; `No creature at level 2 matches "silence". 2 do at other levels.` A level alone has none: the choice has its number.
+- **A row**: the portrait, the name, "Level 1, Blunt Horn. By Appleshiner", without the last part when nobody is named (before: eight columns, among them the ID and both messages). "More": "Copy" and "Delete".
+- **Fifty to a page**, with the shared page links and "These are 51 to 100." (before: a find was one page of up to 288).
+- **Its first screen** at 390 x 844 has the find and the first rows, from 420px (before: 830px; the page was 393px wide there).
+
+### One creature (Maintenance task 80)
+
+As approved by Jim on 2026-12-22.
+
+- **On top** its portrait, its level and its numbers as they are stored: "12 hit points, 2 attack, 1 defense, 14 experience, 36 gold. Set by its level.", or "Its own numbers. Level 17 has 178, 33 and 24." (before: neither was on the page).
+- **The boxes**: "Name", "Weapon", "Level" (1 to 18; a level of a host's own stands first until another is chosen), "Lives in", "When it dies" and "When it wins" (before: "Creature Name", "Weapon", "Win Message (Displayed when the creature kills the player)", "Death Message (...)", "Level", "Creature is in forest?" and "Creature is in graveyard?").
+- **"Lives in"** is one choice: "The forest", "The graveyard", "Both", "Nowhere" (before: two choices of "Yes" and "No", which it is still stored as).
+- **"How it fights"** is a line that opens, for staff whose flag sets it, with two cards: "The usual way" and "It steals gold" (before: "Creature's A.I.", a box for a script). A script the game doesn't know, which only a host's own hand can have
+  stored, is a third card, "A script of its own", until another is chosen. Staff without the flag have one quiet line where a creature steals.
+- **"Copy"** is a new creature's page with everything filled in from the other; a way of fighting that isn't copied is said in a quiet line on top.
+- **"The Modules' Settings"**, under the form, has a row for each module with something to set for a creature (before: links under "This page").
+
+### Masters (Maintenance task 80)
+
+As approved by Jim on 2026-12-22 (`masters.php`, `lib/master_pages.php`). A row each, by level: the portrait, the name, "Level 1, Small Dagger" (before: a table). "More" has "Delete".
+
+- **A level without a master** is named at the top in the line that warns: "There is no master for level 5. Players there challenge the nearest one below.", as training picks one, or, where there is none below, "Players there have nobody to challenge, so they can't go on." (before: nothing).
+- **Under the list** the two sentences that were under the table, in one quiet line.
+
+### One master (Maintenance task 80)
+
+As approved by Jim on 2026-12-22. The drawing has no portrait; the task's brief has.
+
+- **On top** the portrait, the level and the numbers as they are stored, "12 hit points, 2 attack, 2 defense" (before: none).
+- **The boxes**: "Name", "Level", a choice of 1 to 14 (before: a box for any number), "Weapon", and "When the player wins" and "When the player loses", three lines each (before: "Master's speech when player wins:" and "... loses:", five lines each).
+- **"Words That Stand for Others"** is a line that opens, with "%w is the player, %x their weapon" beside it, on the codes with their meanings whole (before: under the form, always open).
+
+### Weapons and Armor (Maintenance task 80)
+
+As approved by Jim on 2026-12-22 (`weaponeditor.php`, `armoreditor.php`, `lib/equipment_pages.php`). Armor looks as Weapons does.
+
+- **"For players with"**, a choice, and "Show": "No dragon kills (15)", "1 dragon kill (15)" and so on, and the next one after the last, "13 dragon kills (none)" (before: a chip for each).
+- **A row**: the name, "5 damage, 1,575 gold" or "5 defense, 1,575 gold" (before: a table). "More" has "Delete".
+- **A set with nothing in it** says who is sold what: "There is nothing here yet. Players with 13 dragon kills or more are sold what those with 12 dragon kills are, until there is."
+
+### One weapon (Maintenance task 80)
+
+As approved by Jim on 2026-12-22; one piece of armor has "Defense" for "Damage".
+
+- **"Damage"** is a choice of 1 to 15, each with its price, "5, 1,575 gold", so that it's right with no script (the drawing had the price in the help). A price of a host's own stands with its number as it's stored.
+- **"For players with"** is a choice of the sets there are, the next one and the one the address names, with what a set is in its help (before: "Weapons for 5 dragon kills." over the form, and no way to change it).
+- **The first of a set**, after a save: "Added: Dragon Tooth. It's the only one players with 13 dragon kills or more are sold."
+
+### An editor's form in lines that open (Maintenance task 81)
+
+What the pages of a mount, a companion and a drink have beside "The editors' pages" above, as approved by Jim on 2026-12-22 (`lib/editor_pages.php`, for the editors after them too). Before: a mount's form was 33 boxes in five tables, 5,438 pixels
+tall at 390 wide; a drink's one table of 25, with 26 lines of notes under it, 6,352.
+
+- **The parts** are lines that open (`resurrection_staff_fold()`, `.rz-sline`), the first one open: the part's name, and beside it, under it at 600px and below, what it holds now, in `--muted`: "6 gems, and 20 gold a level to feed", "Pony Attack: hits 1.2 times as hard, for 20
+  rounds", "2 of 5 written". Nobody has to open a line to see what's in it. Before the script and without it a line opens with a press; nothing is loaded for it.
+- **The save button has its own words**, "Save the Mount", and stands in sight over every line.
+- **A line with something wrong in it** is open and says so in place of what it holds: "1 thing to look at", "2 things to look at". A line with a box that somebody else changed meanwhile is open too. What is named at the top stands in the page's order.
+- **A module's settings** for this one thing are a line each, after the page's own, named as Modules names the module ("Dark Horse Tavern", "Gold Mine", "Race - Dwarf"). What it holds is up to two of the settings that aren't what the module declares, in its own words, or the
+  first when there is only one ("Can this mount find the tavern: No"), or "Nothing set". A module that is off says "Turned off", to staff who may not manage modules with why there is nothing to change. One press saves them with the thing (before: a link under "This page" to a page of
+  their own for each module, with a save of its own).
+- **A module that went meanwhile**: 409, "What Gold Mine had to set isn't all here any more, and what was typed for it isn't either. Nothing was saved. Save again to keep the rest."
+- **In the player's frame**, for a player whom a module lets open its editor, the page has the staff's styles, its way out is the list, "Add One" is the first thing on the list, and at 600px and below the save button stands over the tab bar.
+
+### Mounts (Maintenance task 81)
+
+As approved by Jim on 2026-12-22 (`mounts.php`, `lib/mount_pages.php`).
+
+- **A heading for each kind**, in `<h2>`, and "No Kind" (before: "Category: Horses", a row of the table). The kinds and the mounts stand in the order they had, by price.
+- **A row**: the name, "6 gems, 1 more forest fight a day. No owner.", and its state, "For sale" in the good color or "Not for sale" in the bad one (before: "Cost", "Features" with "FF: 1", "Owners" and four or five actions, a card of each at 600px and below). A price is "6 gems and 200 gold" or "Free". A
+  place the game doesn't have is a line of its own: "Available nowhere: Romar is not a place in this game."
+- **"More"**: "Give Me One" (before: "Give"); "Stop Selling" or "Sell It" ("Deactivate", "Activate"); "Delete" once it's off; its owners, "Its owner:" or "Its owners:", the first five by login, each a link of 44px for staff who may open Accounts, "and 2 more" (`.rz-sowners`; before: a cell of the table); and what
+  modules say of it, "Travel: 0, Darkhorse: 0." (before: in "Features").
+- **Under the list**, quiet: "To delete one, stop selling it first. Anyone who owns it then gets the whole price back." (before: two sentences, and "Deactivate first to delete" in each row).
+- **A press answers** with one line on the list: "You have the Stallion now. Your Pony is gone.", "Pony isn't for sale any more.", "Deleted: Pony."
+- **The question** is "Delete Pony?", its kind under it (before: "Delete this mount?" over the name).
+
+### One mount (Maintenance task 81)
+
+As approved by Jim on 2026-12-22. "The Mount", "Price", "Each New Day", "In a Fight", "What It Says", and a line for each module (before: "The mount", "Costs", "Each new day", "The buff in fights", "The buff's effects"). The drawing has no help under the boxes and no texts of the day in what a
+line holds; the task's brief has the first, and "3 of 3 written" is the task's own.
+
+- **"The Mount"**: "Name", "What the stables say" (three lines), "Kind", "Sold in" (before: "Mount Name:", "Mount Description:", "Mount Category:", "Mount Availability:").
+- **"Price"**: "Dragon kills", "Gems", "Gold", "Gold a level to feed". Under "Gems" stands what a delete does with the price.
+- **"Each New Day"**: "Forest fights", "When the day begins", "When it was tired and rests", "When it wasn't tired and rests" (before: "Delta Forest Fights:", "New Day:", "Full Recharge:", "Partial Recharge:").
+- **"In a Fight"**: the buff's name, its rounds and its numbers, each named for what it does: "The player's attack", "Extra blows a round", "Hit points for damage done", "Damage turned back" (before: "Player Atk mod:", "Minion Count:", "Lifetap:", "Damage shield:"). "The player can't be hurt" is Yes
+  or No, as "Player is invulnerable:" was.
+- **"What It Says"**: "Each round", "When it wears off", "When it does something", "When there is nothing to do", "When it comes to nothing", and over them what the words in braces stand for. Before: "Each round:", "Wear off:", "Effect:", "Effect No Damage:", "Effect Fail:".
+- **The text "On Dynamic Buffs" is gone**: a box takes a number. A stored formula of the game's own two stands in its box and stays until it's changed; its line says "hits (by a formula) times as hard".
+
+### Companions and one companion (Maintenance task 81)
+
+As Mounts and one mount (`companions.php`, `lib/companion_pages.php`).
+
+- **A row**: "3 gems and 1,000 gold." and "For hire" or "Not for hire". **"More"**: "Take It Along" (before: "Take"), "Stop Hiring It Out" or "Hire It Out", "Delete" once it's off.
+- **The page**: "The Companion", "Price", "Strength" ("20 hit points and 20 a level, 5 attack and 2 a level, 1 defense and 2 a level"), "What It Does", "Rules" ("Can die, can be healed, goes to the Shades, doesn't fight players, doesn't fight masters") and "What It Says".
+- **"Strength"** is six boxes with a name each (before: three rows of two boxes, "Maxhitpoints / Bonus per level:"). A new one starts with 10 hit points and 10 a level, 1 attack and 1 defense (before: empty).
+- **"Fights or defends"** is one choice: "Neither", "Fights", "Defends", and "Both" where that's stored (before: two boxes to tick, one of which the script took off again). "Heals" and "Casts" are choices of up to 30 hit points (before: "Healer level:" and "Magician?:", 0 to 30).
+- **"Rules"** are five choices of "No" and "Yes" (before: boxes to tick).
+
+### Drinks (Maintenance task 81)
+
+As Mounts, in one group (`runmodule.php?module=drinks&act=editor`, `lib/drink_pages.php`). The page and its entry in the menu are "Drinks" (before: "Drink Editor").
+
+- **A row**: "10 gold a level, 33 of 100 drunk. Hard drink." and "On tap" or "Off" (before: the ID, the name, "Drunkenness" and "Hard alcohol"; the price wasn't there). **"More"**: "Stop Serving It" or "Serve It" ("Deactivate", "Activate"), and "Delete", on tap or off.
+
+### One drink (Maintenance task 81)
+
+As approved by Jim on 2026-12-22: "The Drink", "Hit Points" ("2 times in 3, heals 10%"), "Forest Fights" ("1 time in 3, 1 more"), "In a Fight" ("Buzz: hits 1.25 times as hard, for 10 rounds"; the drawing's "hits harder" says less), "What It Says", and a line for each module.
+
+- **The 26 lines of notes are gone** from under the form: what of them is true stands under the box it's about.
+- **"How drunk it makes you"** is a choice of 0 to 100, "33 of 100"; "Hard drink" says how many a player gets a day, as the module's setting has it; the chances are choices of "None" to 10.
+- **The modules' lines**, "Multiple Cities" ("Is this drink served in the capital?") and "Race - Dwarf" ("Is this drink served in the dwarven inn?"), are there again (before: two links that answered "No supported drink object preferences. Nothing was changed.").
+
+### Titles (Maintenance task 82)
+
+As approved by Jim on 2026-12-22 (`titleedit.php`, `lib/title_pages.php`). An editor's page as the ones above. A row each, by dragon kills: "Farmboy, Farmgirl", or one word where both are the same, and under it "No dragon kills", "1 dragon
+kill" or "2 dragon kills" (before: a table of four columns). "More" has "Delete".
+
+- **Under the list** the two sentences of help, in one quiet line (before: two paragraphs in color, under the form too).
+- **No title for no dragon kills** is said at the top, in the line that warns: "There is no title for no dragon kills. Until there is one, a new player is called Farmboy, a woman too. "Give" calls everybody with no dragon kills God or Goddess." (before: nothing).
+- **"Put Them Right"** is a part under the list with one row, "Give every player their title again", and its button "Give" (before: a link under "This page", "Give players the titles of their dragon kills"). It leads to the asking card,
+  "Give every player the title of their dragon kills?", with its words whole and "Cancel" (before: a heading and a form with no card).
+- **What it did**: "3 Titles Changed" and a row for each player, "Squire Bob" over "Was Farmboy Bob. Now Squire, for a man with 2 dragon kills."; "Left as They Were" and a row for each whose name would be too long; "No Title Changed" and "Everybody's
+  title fits their dragon kills." A run that stopped has the line that warns, "It stopped before the end.", with how many players were looked at, and a button, "Give Them Again" (before: a line of text for each player, 395px wide at 390).
+- **"Delete Farmboy, Farmgirl?"** (before: "Delete this title?"). The only one for its number says what players with that many get from then on: the nearest one below by name, God or Goddess, or, for no dragon kills, what the line that warns says.
+- **Its first screen** at 390 x 844 has nine rows, from 252px (before: 514px).
+
+### One title (Maintenance task 82)
+
+By Titles' approval of 2026-12-22; it looks as one master does. "Dragon kills", a number from 0; "For a man"; "For a woman"; each with its help (before: "Dragon Kills", "Male Title", "Female Title" in `showform()`'s table under a tab, with no help).
+Titled by its words, or "A New Title". A box that needs words says so: "Give it words. Spaces and color codes alone are none." A number below 0, or none: "Use a whole number, 0 or more, with no commas." (before: a title without words and one for -5
+kills were saved).
+
+### Taunts (Maintenance task 82)
+
+As approved by Jim on 2026-12-22 (`taunt.php`, `lib/taunt_pages.php`).
+
+- **On top** the quiet line "What a monster says over a dead player. It goes in the news.", then the find, "Find in the words" and "Find", on one line on a phone too (before: neither).
+- **A row** is the words themselves, with their codes and without their colors, in the regular weight and `--text` at every width, and "By Bluspring" under them, without that when nobody is named (before: the words in their colors, in a table).
+  By their number. "More" has "Delete".
+- **A find** looks in the words as they stand in the rows, and says "3 taunts have "sure" in them.", with "Clear". A `%` and a `_` stand for themselves.
+- **"Words That Stand for Others"** is the line that opens under the list, as on a master's page.
+
+### One taunt (Maintenance task 82)
+
+By Taunts' approval of 2026-12-22; it looks as one weapon does. "The words", three lines tall, with its help (before: a box of one line, "Taunt:"); under it "How It Reads", the taunt in its colors against the made-up monster on a `--raised` box
+(`.rz-tried`; before: "Preview:" over the box); and the codes on their line. Titled "One Taunt" or "A New Taunt". A stored one with a stray `%` has the line that warns in place of how it reads. "Delete This Taunt?" has its words under it.
+
+### Rude Words (Maintenance task 82)
+
+As approved by Jim on 2026-12-22 (`badword.php`, `lib/word_pages.php`). "Nasty words" before, on the page and in the menu; the address is the same.
+
+- **On top** one quiet line, "The filter is on, for talk, bios, player mail and new names.", with "Settings" for staff who may open it; or the line that warns, "The filter is off, and nothing is masked." and how it's turned on (before: "These words are filtered
+  only while Filter bad words is Yes in Settings (Talk and Player Mail).", whether it was or not).
+- **Words the filter can't use** are named under it: the line that warns, "The filter can't use 2 of its words.", and a row for each with what is wrong with it and "Remove" (`.rz-sunread`; before: nothing, and no line of talk could be said).
+- **"Try some words"** and "Try", on one line on a phone too. The answer is on a `--raised` box under it (`.rz-tried`): "Passes. Nothing in it is filtered.", or "Masked. A player reads: ...", and a line for each word that was caught, by which word of the
+  list, and for each that an allowed word saved (before: "Test", which printed the pattern).
+- **"Filtered" and "Always Allowed"**, each with how many it holds at its heading's end, "181 words" or "None", one box, "A word", and "Add" and "Remove" beside it, under it on a phone (before: "Nasty words" and "Good words", a box for each of the two presses). A word stored twice counts once.
+  The help is under the box, 72ch wide at most: what a `*` does, and which other marks mean something.
+- **A press** ends in the done note, "Added: ..." or "Removed: ..."; what can't be done stands under its box in `--damage`, on a 3px `--damage` edge, with what was typed, and the refusal box at the top leads to it.
+- **"See All 181"** is a line that opens, "Hidden, so nobody reads them by accident", with "Find a word in both lists" and "Find" in the first of the two, and the words by their first letter (`.rz-swordlist`; before: two boxes that opened, a find over them, and `strtoupper()` letters with two empty lines before each).
+  With a find both lines are open and each has the words that hold it.
+- **Its first screen** at 390 x 844 has "Try some words" and the box of "Filtered". No word of a list is in sight on it (before: the page was 400px wide there).
+
+### A message (Maintenance task 82b)
+
+As approved by Jim on 2026-12-22 (`motd.php?op=add`, `lib/motd_pages.php`), drawn in the staff's frame. It stays a paper, in the player's frame, with the staff's styles, since it opens from any page, a fight too ("Papers", above); "Messages" is its way out
+(before: "Back to the Message of the day" under the form). An editor's page as the ones above.
+
+- **"Write a Message"**, with two tabs at the top, "Message" and "Poll" (`.rz-pickrow`: outlined buttons of 44px, the one that is open outlined in `--accent` with its words so and `aria-current`; before: "Add a message", with no way to the other).
+- **"Title"** and **"What it says"**, six lines tall, with "Message of the Day carries a mark for every player until they read it." (before: "Subject:" and "Body:" over boxes of 50 and 37 letters).
+- **"Post It"**, gold, and **"See It First"** beside it, half of the bar each on a phone (before: "Submit" and "Preview"). What it would look like stands above the form as the list shows it, on `--raised` (`.rz-motd-seen`).
+- **"Change a Message"** has no tabs, who wrote it and when in `--muted` on top (before: "Originally by ..."), and two ticks (`.rz-stick`): "Put my name on it" and "Put today's date on it", with "Every player gets the mark again." after it in `--muted`, or, for a
+  message that is not the last one written, "It goes to the top of the list. Nobody gets the mark again." (before: "Change Author", "Change Date (force popup again)"). The gold button says "Save".
+- **What is refused** stands beside its box, and at the top a line leads to each: "Give it words. Spaces and color codes alone are none.", "Too long. It holds 200 letters, and this has 201." (before: the form again, without a word).
+- **After it** the list has one line, "Posted: ...", "Saved: ...", "Deleted: ..." or "Nothing was changed." (before: nothing). "Delete This Message?" has its title on the asking card.
+- The list's own buttons, "Add a message", "Add a poll", "Edit" and "Del", are as they were.
+
+### A poll (Maintenance task 82b)
+
+As approved by Jim on 2026-12-22 (`motd.php?op=addpoll`, `lib/motd_pages.php`), a paper as a message is. "Write a Poll", the two tabs, "The question" (before: "Subject:"), "More about it", three lines tall, "You can leave this empty." (before: "Body:", which had to be filled).
+
+- **"The answers"** is one group with its name, "Two or more. Empty ones don't show." and a box for each, its number before it in `--muted` (`.rz-sanswers`; before: five boxes named "Option"), 640px at most with it.
+- **"More Answers"** under them gives five more, with no script, everything typed kept, and the page stands at the first new one; at a hundred it is gone (before: "Add Poll Item", a script's, up to the hundredth box).
+- **"A poll can't be changed once it's up"** stands beside "Post It", in `--muted` (before: a paragraph in yellow over the form).
+- "Give it two answers with words. Spaces and color codes alone are none." under the group, each box of it in `--damage` (before: a poll without an answer was posted).
+- "Delete This Poll?" says that its votes go with it.
+
+### Bounties (Maintenance task 82b)
+
+As approved by Jim on 2026-12-22 (`runmodule.php?module=dag&manage=true`, `modules/dag/bounty_pages.php`). "Dag's Bounty Lists" before, on the page and in the menu; the addresses are the same.
+
+- **The find**: "Target, who set it or who won it", "Show" (Open, Closed or All) and "Find", as Accounts has it (before: "Setter", "Winner" and "Target", an order and a direction with "Search", and chips for the list, its order and its direction). What it found is said under it: "2 open bounties fit "Rowan".", with "Clear".
+- **A row**: the target's portrait, their name, and "3,000 gold. Set by Yeoman Rowan, today." with "Close"; newest first, 25 a page. A closed one has "Won by Knight Brannock, 3 days ago." or "Nobody won it. It was closed yesterday." and no button. One that a player set says "It counts from
+  4:12 pm today." until it does. "a deleted player", with the empty frame for a portrait, and "the Green Dragon" (before: a table of up to nine columns, and "`Deleted Character`" in it).
+- **"3,900 gold on them in all"** is a second line of an open one whose target has more than one open (before: a table of its own as the page opened, "The Bounty List", with where each target was and whether they were alive, which their account's page has).
+- **"Set One Yourself"**: "On whom", "How much gold" and "Set It" (before: "Target:", "Amount to Place:" and "Finalize Contract"). With a name that fits several, "Whom Do You Mean?" has a row for each, with their portrait, level and login, and "Set It" on it (before: a choice of all their names).
+- **"Tidy Up"** has one row, "Clear the closed ones", which says how many can go and from how many days on, with "Clear" only where there is one (before: "Clean up", with how many there were).
+- **The questions**, "Close the Bounty on Knight Brannock?" and "Clear the Closed Bounties?" with its count, on the asking card; after them "Closed: 3,000 gold on Knight Brannock." and "Cleared: 2 closed bounties." (before: "Close this bounty?", "Delete the old closed bounties?", and a page that only said it was done).
+- **Its first row** at 390 x 844 is at 420px (before: 991px as the page opened, 1,084px on a list).
+
+### Texts to Translate (Maintenance task 82b)
+
+As approved by Jim on 2026-12-22 (`untranslated.php`, `lib/translation_pages.php`). "Untranslated texts" before, on the page and in the menu; the address is the same.
+
+- **On top** one line: "340 texts wait in Français." with "Start", which opens the first of them; or, with nothing, "Nothing waits. The game runs in English, the language it's written in." or "Nothing waits in Français.", and how many wait in other languages (before: a panel for it, or one text at random with its form).
+- **"Translate Where You See It"**: a row, "Put a T beside every text", "It opens that text here. It stays until you turn it off or log out.", with "Turn On" or "Turn Off" and "On" in `--good` while it is. The same row is on a translator's Staff Home, under "Translation", with a row for this page over it.
+- **"Translate a List"**: "Part of the game", each with how many wait ("village, 3 wait"), and "Show". Under it the part's texts, 25 a page, the whole row the way in: those that wait, then "Translated Already" with how many, each with its translation and who made it (before: a table of the texts that waited,
+  and those that were translated only at an address no page led to).
+- **Its first screen** at 390 x 844 has all three parts.
+
+### One Text (Maintenance task 82b)
+
+As approved by Jim on 2026-12-22 (`untranslated.php?op=text`, and `translatortool.php`, which the T beside a text opens; `lib/translation_pages.php`).
+
+- **"Part of the game"** and **"In English"** are shown, not boxes; the text as it is stored, its codes and line breaks too, and one of more than 320px scrolls in its own place (`.rz-stext-words`), by the keys too (before: boxes that could not be typed in).
+- **"Your translation"**, six lines tall, with "Keep marks such as `@ and %s where they belong."
+- **"Save"**, gold, and **"Save and Do the Next"** in the bar; "Skip This One" under it, and "Delete", outlined in the damage color, where there is a translation (before: "Save Translation", "Skip Translation"; emptying the box deleted without a word).
+- **What is refused** stands beside the box, with everything typed kept: "Write a translation first."; "Write a translation. "Delete" takes the one there is away."; "The text has 1 mark such as %s, and this asks for 2. Write %% for a % of its own."
+- **From the list** it is in the staff's frame, with "The List" as its way out. **By the T** it is a paper over the page that was left, "Back to the Game" its way out, with "Save" and, where there is one, "Delete" alone (before: "Translator Tool", a window with "Save & Close" and "Save No Close").
+- "Delete This Translation?" has the text's first words, and says that the game shows the English text again.
 
 ### Staff screens: Game and Records (Maintenance task 17)
 
@@ -2410,7 +2968,7 @@ The Game and Records pages (`MAINT17-20261203.md`), each in the staff shell, tit
 table (below, "Admin tables"). Every address, op, field name, token and flag check is as before; the old links (`cat=`,
 `start=`, `op=stats`, `op=referers`, `op=graph`, `op=rebuild`) still work.
 
-- **Modules** (`modules.php`). A filter, "Show": All installed (N modules) first and the default, then each category
+- **Modules** (`modules.php`), until maintenance task 78b ("Modules", below). A filter, "Show": All installed (N modules) first and the default, then each category
   with its count ("Forest (1 module)": one module in the singular), then Not installed (`show=uninstalled`). All
   installed is one list of every installed module, active and inactive, grouped by category (Module, Category, Status,
   Author, Installed, Actions; the headings sort). A category's list adds a Select column and, under the list, "With the
@@ -2422,43 +2980,206 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
   and a list with counts, then what the module's own uninstall step does, then that it cannot be undone and that
   Deactivate keeps everything), then the button that does it ("Uninstall Dag Durnick Bounties") and Cancel, side by
   side, 44px on a phone.
-- **A module's settings** (`configuration.php?op=modulesettings`). A `--muted` line names the module ("Settings of the
+- **A module's settings** (`configuration.php?op=modulesettings`), until maintenance task 78b ("One module's settings", below). A `--muted` line names the module ("Settings of the
   module Dag Durnick Bounties.") and, for staff who manage modules, a Back to Modules button opens its category.
-- **Game log** (`gamelog.php`). The category filter (All first, each category with its count under the find and the
-  dates), then the find and the date range, a GET form (`form.rz-admin-search.rz-gamelog-find`: "Find in entries", From
-  and To date fields, Show entries, and "Clear the find and dates" when one is set), a `--muted` line ("34 entries
-  match; showing 1 to 34 (page 1 of 1)."), the list (Time, Category, Entry, By; the time with its age in words, "14:02:11
-  (3 hours 5 minutes ago)", since maintenance task 18; a group heading a day, "Thursday,
-  December 3, 2026"), and the pager, 50 a page. An entry no account wrote is by "The game"; one by an account deleted
-  since says "Account 12 (deleted)". Markup in an entry shows as text; its colour codes and lines are kept.
-- **Stats** (`stats.php`). A filter, "Show": Totals and averages (the landing page), Top referring players, Last
-  sign-ins by day (maintenance task 18; task 17 kept 1.1.2's "Totals & Averages", "Top Referers" and "Logon Graph").
-  Totals are a two-column list (Measure, Value) in units ("28.1 seconds", "66 ms", "6.28 MB"; "None yet" with no
-  hits). Top referring players: Name, Referrals, Players referred, with a `--muted` line on what white and red mean. The sign-in list: Date,
-  Accounts (an `--accent` bar, at most 300px, and the number), Running total.
-- **Referring sites** (`referers.php`). A `--muted` line says what the list holds and what Rebuild Sites does (the site
-  is the part after `http://` or `https://` up to the first slash; both schemes since maintenance task 18); the list
-  (Count, Last seen, Address, Destination, IP) is grouped by site ("example.org: 7 visits, last seen 2 days 7 hours
-  ago"), each age in words. Rebuild Sites opens a question page in the same box ("Rebuild the sites of 3 stored
-  addresses?"), its button and Cancel. Since maintenance task 20 "Order:" over the list holds the six orders by name
-  (Most visits first, chosen by default; Fewest visits first; Most recently seen first; Least recently seen first; By
-  site and address; By site and address, Z to A), at the addresses of 1.1.2's three Sort links.
-- **Untranslated texts** (`untranslated.php`). The T links switch first (below); a namespace's texts are a list (Text,
-  Actions: Translate); the text and its translation sit one above the other with no layout table (`dl.rz-untranslated-
-  meta`, `div.rz-untranslated-pair`). With nothing waiting, a panel (`div.rz-untranslated-empty`) says so in the
-  translator's language, that the game ships in English, and how many texts wait in other languages. Since maintenance
-  task 20 the language is named as players choose it in Preferences ("English", "Français"), and "English (the game's
-  default)" for an account that never chose one.
-- **The T links switch** (`form.rz-translator-switch`, `lib/translator_switch.php`). A panel with the state in words
-  ("T links are off." / "T links are on.") and one button, "Turn T links on" or "Turn T links off", 44px on a phone. It
-  is on Untranslated texts and, in a "Translation" section, on a translator's Staff home, which names what the flag
-  opens (Untranslated texts, with how many wait, and the translation tool) in place of "Nothing here".
-- **Text.** The drink editor says "Drunkenness"; the Message of the day's add forms end with "Back to the Message of
-  the day" (`p.rz-admin-back`); the title editor's reset is "Give players the titles of their dragon kills" and asks
-  first on a page of its own; the mount form has no "Mount Editor:" line.
-- **Game Settings follow-ups.** A setting marked Not saved has the Unsaved row's layout (`.rz-set-marked`: the inset
+- **Game Log**, **Numbers** and **Referring Sites**: rows, lines and bars since maintenance task 74, below ("The records").
+- **Untranslated texts** (`untranslated.php`) and **the T links switch** (`lib/translator_switch.php`), until maintenance task 82b ("Texts to Translate", below).
+  The switch was first, a panel with the state in words ("T links are off." / "T links are on.") and one button, "Turn T links on" or "Turn T links off"; then one text at random with its translation
+  under it, or a namespace's texts in a table (Text, Actions: Translate); with nothing waiting a panel said so. Since maintenance task 20 the language is named as players choose it in Preferences
+  ("English", "Français"), and "English (the game's default)" for an account that never chose one, as it still is.
+- **Text.** The drink editor said "Drunkenness" until maintenance task 81 ("33 of 100 drunk" and "How drunk it makes you" since); the Message of the day's add forms ended with "Back to the Message of
+  the day" (`p.rz-admin-back`) until task 82b; the title editor's reset was "Give players the titles of their dragon kills", which asked
+  first on a page of its own, until maintenance task 82 ("Titles", below).
+- **Game Settings follow-ups** (until maintenance task 78; "One group of settings", below). A setting marked Not saved had the Unsaved row's layout (`.rz-set-marked`: the inset
   bar, `--damage`, and the 12px indent), so a setting refused only because of its pair lines up with the edited one.
-  On a phone the setup checklist's links and the links in a locked setting's help are 44px tall.
+  On a phone the setup checklist's links and the links in a locked setting's help are 44px tall, as they still are.
+
+### Staff screens: the records (Maintenance task 74)
+
+As approved by Jim on 2026-12-22 (`MAINT74-20261228.md`), made of the parts above. Until then each was an admin table (task 17).
+
+- **Game Log** (`gamelog.php`, `lib/gamelog_view.php`). The find: "Find in the log", "About", a choice of "Everything" and every category, each
+  with its number under the find and the dates, and "Find" (before: a row of chips, and a form with "Show entries"). "Between Two Dates" is a
+  line that opens, and stands open while a date is set. "Clear" when anything is; it takes the category away too (before: "Clear the find
+  and dates"). One line says how many match and which are shown; then the entries under their days, 50 a page, and the pager, whose ends
+  are "Newer" and "Older" (before: "Previous" and "Next"; every other staff pager keeps those).
+- **Numbers** (`stats.php`; before: "Stats", three views behind a filter). Four tiles, "Accounts", "Pages shown", "To make a page" and "Size
+  of a page", with "None yet" while no page has been shown, and one line with the total time and size. "Last Here, by Day": a bar for each of
+  the last 7 days, "Today" and the days' names, a day nobody came among them, and "Each account counts once, on the day it was last here."
+  "Every Day", at the heading's end, leads to the whole list (`op=graph`) with the running total. "Who Brings Players": a row for each
+  player who brought others, how many, and who they are, "Earned the reward:" and "Not yet:" apart in words (before: by color).
+- **Referring Sites** (`referers.php`). "Order", a choice of the six orders, with "Show" (before: chips). A row for each site: its name,
+  how many addresses, when the last visit was, its visits, and "See", which leads to the site's own page (`site=`): its addresses, up to 25
+  in that order, each with where it led, when the last visit was and from which network address, and its visits; those not seen for a week
+  counted, not listed; "Referring Sites" is the way out (before: every address of every site in one table). "Put Them Right" has one row,
+  "Sort the Addresses Again" with "Sort", which asks on the asking card (before: "Rebuild Sites" under This page, on the `--accent` box).
+
+### Settings (Maintenance task 78)
+
+As approved by Jim on 2026-12-22 (`configuration.php`, `lib/settings_pages.php`, `lib/game_settings.php`; `MAINT78-20261228.md`). Before: one page with every setting of the core on
+it, 127 of them, under a lead line, the links to Account mail and Web maintenance, the setup checklist beside the updates, a find box that needed the script, and a list of the
+groups; "This page" held the other settings pages.
+
+- **The find** comes first: "Find a setting, such as mail or day" and "Find". The server finds, so it works with no script. A setting is found when every
+  word sought is in its label, its help or its key, whatever the capitals. A row each: the label, what it is set to, its group and its key; the row leads to the setting.
+  "Nothing has those words." when none has them, and "Show Every Group" beside the button. What is sought is in the address, so that it can be gone back to; a
+  setting's value never is.
+- **The ten groups**, a row each (`ul.rz-topics`, as the help's topics are): "Server and Mail", "Sign-In and Security", "Sign-Ups and Accounts", "Talk and Player Mail", "Home Page and Names", "Game
+  Day", "Gameplay", "Economy", "Housekeeping", "Languages" (before: "Server and mail", "Sign-in and security", "Sign-ups and accounts", "Chat and player mail", "Home page and
+  names", "Game day", "Gameplay", "Economy", "Housekeeping (deletes data)", "Languages and translation (advanced)"). Under the name "2 things need you" in `--damage`, when the checklist
+  finds that many wrong with settings of the group, or one fact in `--muted`: "4 new days a day", "Bank interest 1% to 10%", "All good".
+- **Three lines that open** under them: "Setup Checklist", a row for each check with "Passing" or "Needs attention", why, and the link that puts it right; "Updates"; and "The Modules'
+  Settings", a row for each module that has any, under its kind, with "Turned off" for one that is. The first stands open while something needs attention, the second
+  while a newer release is out, the last check failed or the check is off. What each says about the state is beside its name.
+- **There is no "This page".** Web Maintenance and Account Mail are in the staff's menu, and in the checklist.
+- **A module that is turned off** leads staff who don't manage modules nowhere (maintenance task 78b; before: to a refusal).
+- **Its first screen** at 390 x 844 has the find and five groups.
+
+### One group of settings (Maintenance task 78)
+
+As approved by Jim on 2026-12-22 (`configuration.php?group=day`). The group's name is the title, "Settings" the way out. Before: a group was a `details` on the one page, with a "Save" at its
+end, a line about the group, each setting's key under its help, "Asks first" beside a label and a floating bar with "Discard" and "Save".
+
+- **A setting** is a form in lines' field: its label, its help, and its control beside them, under them on a phone. A setting that asks first says so at the end of its
+  help, "Asks you first, and shows what changes." The key is not on the page; the find shows it.
+- **Two labels are new**: "New days in a real day" (before: "Game days per real day") and "Start each day later by", a choice of times (before: "Move the start of each game day by this many
+  seconds"). Every other label and every other help are the words they were.
+- **Every number is a plain box** with the phone's number keys, so that whatever is typed comes back with the form; the range is in the help and is checked
+  by the save (before: the browser's number field, which can refuse to send the form).
+- **In Gameplay** each of the ten headings is a line that opens, with how many settings it has. Everywhere else the headings stand open. The one that holds a setting that was asked for, that
+  was refused or that is not valid stands open.
+- **Game Day** has its two settings first and, under "Right Now", the five times the game says.
+- **`set=`** in the address puts the page at a setting, its line open and its box in focus.
+- **Beside a label**: "Needs attention", with the checklist's reason under the help; "Locked", with why and where it can be changed; "Outside the range", "Too long", "Not a valid
+  choice" or "Not a valid value" for a stored value the setting can't take, which is shown as it is and kept until another is saved.
+- **"Save"** on the long form's bar, with how many changes are not saved. With no script it is the button alone. "Discard" is gone: the browser's own reload does it.
+- **Refused** (400), the form again with everything that was typed, everything that is wrong at once, each beside its box, and one line at the top that links to each (before: the first
+  thing that was wrong, in one line, and nothing beside the others). **Saved**, the group again by a 303 with "Saved: New days in a real day." or "Saved: New days in a real day and 2 more.";
+  "Nothing was changed." when nothing was.
+- **Its first screen** at 390 x 844 has Game Day's two settings, their help and the save.
+
+### The question before a save (Maintenance task 78)
+
+As approved by Jim on 2026-12-22 (`configuration.php?op=confirm`). Before: "Confirm these changes" with a list, "Confirm and save" and "Cancel", on the settings' own box.
+
+- The asking card: "Save This Change?" or "Save These Changes?"; each change that asks first in bold, "New days in a real day, from 4 to 2", with what it will do and its counts, in the words they had; the
+  save's other changes in a line each; "Nothing is saved yet."; "Save It" in gold and "Go Back".
+- "Go Back" is the group's form again with what was typed still in it and one line that says so.
+- Its title is "Settings" and its way out the group.
+
+### Modules (Maintenance task 78b)
+
+As approved by Jim on 2026-12-22 (`modules.php`, `lib/module_pages.php`, `lib/module_manager.php`). Before: a filter of chips over an admin table whose headings sorted, a box for each
+module of a category with four buttons under the table, the module manager's own question on the `--accent` box, and an answer that was a page of what the press printed ("Performing
+activate on goldmine", "Deleting module hooks").
+
+- **"Show"**, one choice: "All 29, by kind", "All, by name", "Turned off first", "Newest first"; under "One Kind" each kind with how many it has ("Forest Specials (8)"); and "Not installed (0)". It
+  posts, and the answer is the list's address, the one the chips and the headings had (`cat=`, `show=`, `sortby=`, `order=`, `sorting=`). An address with another order that a heading had still gives it, and
+  the choice names it ("All, by author"); no link leads there.
+- **A row**: the name and the version in bold ("Gold Mine 1.0"), who made it and "On" in `--health` or "Off" in `--damage` (before: "Active" and "Inactive"), and what it says of itself where it does, as text: a color code and a `<br>` leave
+  no mark. By kind the rows stand under their kinds' headings.
+- **A module with settings** is the way in to them, with "Settings" beside it to staff who may change settings (before: "Settings" among a row's actions, and the `--muted` note "No settings"). For
+  every other the row leads nowhere.
+- **"More"**: "Turn Off" or "Turn On", "Reinstall" and "Uninstall", in `--damage` (before: "Deactivate", "Activate", "Reinstall", "Uninstall" in a column), and one quiet line: "goldmine.php. Installed 3 days ago by
+  Admin." (before: columns). A module that isn't one of the game's own has "Turn Off" alone, and says "Not one of the game's own modules: it can only be turned off."
+- **Not Installed**: a row each with who made it, "Needs ..." for each module it needs with whether it's on, off or not there, and "Install". A file that can't be installed says why in its row
+  (before: "Not a bundled module: it cannot be installed" in a cell). "Every module is installed." when there is none.
+- **"Several at Once"**, a line that opens at the foot of one kind's list and of Not Installed: a box for each module and "Turn On", "Turn Off", "Reinstall" and "Uninstall", or "Install".
+- **"Turn Off" and "Uninstall" ask** on the asking card: "Turn Off Gold Mine?", "Uninstall Gold Mine?", "Uninstall These 3 Modules?" (before: "Deactivate this module?", "Uninstall these modules?"), with the lines
+  and the counts they had. For several each module is named, and an uninstall says of each what it deletes. The way back is the list as it was.
+- **What a press answers**: the list as it was, by a 303, with one line by the module's name: "Gold Mine is on.", "3 modules are on." What it needs and isn't there is in that line. What a module prints
+  is not shown. An uninstall that stopped halfway is the small page, 500, with what was kept and how the module is now.
+- **Its first screen** at 390 x 844 has "Show" and the first rows.
+
+### One module's settings (Maintenance task 78b)
+
+As approved by Jim on 2026-12-22 (`configuration.php?op=modulesettings&module=...`, `lib/module_settings_page.php`), made of the parts of "One group of settings". Before: titled "Settings", with "Settings of the module Gold Mine.",
+"Back to Modules" and the disclosure of every module's settings over the form; several sections were tabs, "Gold Mine - Costs" each; a range was the browser's number field; a note the module wrote was left out; the first
+thing that was wrong stood in one line over a form that had lost what was typed; "Settings saved." after a save.
+
+- **Its title** is the module's name and its way out the list of Modules it was opened from, or "Settings" for staff who can't open Modules, under whose entry it stands then.
+- **A setting** is a line: its label in the module's own words, "From 1 to 10." under it, and its box. "Yes" or "No" and a list are a choice.
+- **Several sections** are headings, each without the module's name in front of its own ("Costs"). A note stands where the module wrote it, `--muted`.
+- **"Save"** stays in sight, with how many changes aren't saved.
+- **Refused** (400), the form again with everything typed, everything that is wrong at once, each beside its box, and one line at the top that links to each. **Saved**, the page again by a 303: "Saved: Cost to pet.",
+  "Saved: Cost to pet and 2 more.", "Nothing was changed."
+- **A module that is turned off** says so in a line at the top, to staff who manage modules. Other staff get the small page, 403 (before: one bare line).
+
+### Web Maintenance (Maintenance task 78b)
+
+As approved by Jim on 2026-12-22 (`configuration.php?op=webcron`, `lib/webcron_page.php`). Before: "Web maintenance", three paragraphs, four names with their values ("Web maintenance", "Address made", "Address last used", "Last
+maintenance", each a date in UTC) and "Turn on web maintenance", or "Make a new address" and "Turn off".
+
+- **How daily maintenance stands** comes first, by the setup checklist's own rule: the line that warns when it has never run, when the last run failed or when it's late; else one quiet line, "Daily maintenance ran 2
+  hours ago, by the command."
+- **"Pick One"**, two numbered rows. "A schedule on your server", with the command: "Never seen" while nothing has ever run, "Working" while the last run came from it and isn't late, and nothing otherwise. "A web
+  address": "Off" with "Turn On", or "On" with when it was made, when it was last used, "Make a New One" and "Turn Off".
+- **"Make a New One" and "Turn Off" ask** on the asking card, "Make a New Address?" and "Turn Off Web Maintenance?" (before: "Make a new maintenance address?", "Turn off web maintenance?"). After "Turn Off" the page
+  again by a 303: "Web maintenance is off. The address doesn't work any more."
+
+### The maintenance address, shown once (Maintenance task 78b)
+
+As approved by Jim on 2026-12-22: the page that answers "Turn On" and "Make a New One", and nothing else. The setup page's last screen has the same card and words since maintenance task 79 (before: its own, `.rz-webcron-once`). Before, that one stood here too, over the page's
+paragraphs, names and buttons.
+
+- **"Copy This Now"**, the asking card with an `--accent` border: that it's seen once, the address in a box as wide as the card allows, and under it "Copy It", gold, 52px, which says "Copied". Then when to ask for it.
+- **"Your Scheduler Can Send a Header"**, a line that opens: the header's name, the address without the key, and the key alone with a "Copy It" of its own.
+- **With no script** the boxes can be selected, and there is no button.
+- **Under it** the page says how daily maintenance stands. It has no form: read again it answers 409 on the small page, and makes no other address (before: it made another one, and the address just copied was dead).
+
+### Account Mail (Maintenance task 78b)
+
+As approved by Jim on 2026-12-22 (`configuration.php?op=accountmail`, `lib/account_mail_admin.php`). Before: "Account mail", paragraphs on what it is and what was missing, nine names with their values, and up to three buttons in a
+row.
+
+- **How it stands** comes first: "Off. Nobody can get back in by email until these four are done.", "Off. Everything is ready.", "On." with what players can do, or, switched on with something missing again, that nothing
+  is being sent.
+- **Four steps**, "Done" or "To do" each: "Give the game its address" and "Give mail a real sender", what Settings has and "Settings", which leads to that setting; "Send yourself a test" with "Send", or a link to
+  Preferences without an email of one's own; "Turn it on", "Opens when the first three are done.", then "Turn On", then "Turn Off".
+- **The test** says what became of the last one: when it was sent, and "Open it and press Confirm.", that the mail program refused it, when and by whom it was confirmed, or that the address or the sender has changed since.
+- **"How It's Doing"**: how many went out in the last day, of how many an hour, and how many were refused, with a link to the limit; how mail leaves the server; "Staff can get back in by mail" with "Stop That" or
+  "Allow It". What a confirmed test proves and doesn't is a line that opens.
+- **Every press** ends on the page, by a 303, with one line on what happened, or that nothing changed.
+
+### Installing and upgrading (Maintenance task 79)
+
+As approved by Jim on 2026-12-22, from the drawings y26 to y29 and z37 to z40 (`setup.php`; `lib/setup/page.php`, drawn by `lib/operator_page.php`). In the page's words the token file is "the setup file" and the configuration
+file "the settings file"; a folder of the server's is named only when the setup file goes beside the `LOGD_DBCONNECT` file, and when something can't be written, read or deleted (before: always).
+
+- **The frame**: one column of 860px at most in the middle, nothing beside it, no picture. Titles in title case: "Install the Game", "The Game Is Installed", "Upgrade the Game", "Upgrading", "The Upgrade Is Done", "Daily
+  Maintenance" (before: "Install the game" and the like). The styles are `assets/ui/setup.css`, which only these pages and the ones of the next section link, after `resurrection.css` (before: `.rz-setup` rules in
+  `resurrection.css`, on every page).
+- **Four steps** at the top of every screen: "Checks", "Prove It's Yours", "Fill In", "Done", and for an upgrade "Upgrade" in the third place. A 3px bar over each: `--health` when it's done, `--accent` where the host is
+  (`aria-current="step"`, the name bold), `--border` to come; a screen reader hears "(done)". Without HTTPS the host is on "Checks" (the drawing had it passed). Before: none.
+- **The checks** (y26) are a row each: the name, 17px, what was found under it in `--muted`, 15px, and "Good" (`--health`), "Look at this" (`--accent`) or "Fix this" (`--damage`) at the end. Before: names and values in two
+  columns with "OK", "Note", "Check" and "Fails" in capitals; `max_execution_time` and `set_time_limit()` were two and are "Time for one page", the worse of them. Over the rows "All good. Nothing is changed yet."; with a
+  warning, that one can go on and what to look at; with a failure "Fix what's marked in your hosting panel, then load this page again." and no button.
+- **The setup file** (y27): three numbered steps, its lines in a `--ground` box in the monospace face, 14px, that is as tall as they are, "Copy Both Lines", the box to paste the second line in, "Continue", and "If It Says No", a line
+  that opens, with the rest of the help. Refused, the reason stands in the refusal box at the top (`.rz-refused`) and beside the paste box, and that line is open. Before: the reason at the top alone, over the help in full.
+- **The form** (y28) is the narrow form, 640px: "Your Database" with "Made in your hosting panel, and empty" at the heading's end, "The database is shared", a line that opens, with the prefix, "You, the First Administrator", and one
+  box to tick, a `--raised` card, "Turn on the usual modules" (before: two radio buttons, "The recommended modules" and "None"). With a settings file there the first part says so and asks for nothing.
+- **A refused form** is as at sign-up and on the staff's pages: everything typed but the passwords, "Nothing was installed. Look at:" with a link to each box, the comma or the period inside the link, and why beside each, all at once
+  (before: the first thing that was wrong, at the top). The border of a refused box is `--damage`.
+- **Done** (y29): two cards, each its radio button's whole label, the picked one with an `--accent` border, "Save the Choice", "Log in as" with the login beside it, and "What It Did" in one quiet paragraph (before: a list first, then
+  the choice). A setup file PHP couldn't delete is a warning at the top, a 3px `--damage` edge, that names it. After the choice: the schedule in one line, or the address as the staff's page shows it ("The maintenance address, shown once").
+- **An upgrade** (z37) is one page in this order: what changes, in the dry run's own lines, "Back It Up First", "Prove It's Yours" with the setup file, then the form with "I took a backup just now" (the drawing left the setup file out).
+- **Under way** (z38): how many are done of how many, a `progress` element 10px tall in `--accent` on `--track`, this part's lines, "Continue". **Done** (z39): "Back to the Game" over the lines.
+- **Without HTTPS** (z40): the refusal, two steps, and "HTTPS Is Already On, in Front of This Site", a line that opens, with the file of three lines.
+- **Every other refusal**: its words in the refusal box, and "Start Again".
+
+### The game that is down (Maintenance task 79)
+
+As approved by Jim on 2026-12-22, from the drawings z25 and z26 (`lib/game_down.php`, drawn by `lib/operator_page.php`), in the frame and the styles of the section before. Every state has the same three parts: the title, a sentence or
+two for whoever comes to play, and "I Run This Game", a line that opens, with "What failed:", what to check or do, and a link to the host guide's place for it. No character, mail, Message of the day, petition or list of
+players, and nothing about the next new day in the footer: no setting is read (before: the default clock's time on the pages without a database).
+
+- **"Back Soon"** (z25; before: "Upgrade Needed"): the database is behind. The line is closed. The page looks again every 30 seconds and goes back to where the player was.
+- **"The Game Is Down"** (z26; before: "The game cannot read its configuration", "Database Connection Error", "Game Unavailable", and a blank page for a server without the database): the line is open.
+- **A table the game can't read** when it looks whether it can start (its settings, its modules), damaged or missing, is a state of its own there (before: a blank page, then the words of an unfinished install). **No page tells a host to empty a database without saying first what it may hold**: here and for an
+  unfinished install the first thing to do is "If people have played here, don't empty the database: their characters are in it. ...", and only the unfinished install's page names emptying it, after that (before: "Empty the database, then install again").
+- **"Not Installed Yet"** (before: "The game has not yet been installed"): the line is open.
+- **"Your Character Can't Be Opened"** (`lib/stored_record.php`; before: one bare line on a white page): a stored part of the character's record is damaged. What is true, which part in `--muted`, "Tell the Staff", gold, and "Front Page".
+- **"Something Went Wrong"** (before: a blank page): an error nobody caught. What it means for what was just done, and "Back to the Game". When not even this can be drawn, its words alone, as plain text.
 
 ### Staff screens: the pattern (Maintenance task 18)
 
@@ -2467,14 +3188,15 @@ The sections above give each part in full and each page as built; this is the co
 module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
 
 - **The shell** ("Staff screens", task 13). Every page only staff can open calls `superusernav()` and renders in the
-  shell: the header with the Staff mark, the side navigation (Staff home; Players, World, Game and Records; Back to the
+  shell: the header with the Staff mark, the side navigation (Staff Home; Players, World, Game and Records; Back to the
   game; only the entries the account's flags allow; the current one marked), This page above the content, and the
   game's own footer with the credits, the license block and the attribution line. The page's title is its entry's
   label. Below 900px the navigation is the Menu at the top, closed, opening with no script.
-- **Staff home** ("Staff home", task 14). The dashboard: health tiles (state in words, why, the link to fix it, Needs
-  attention never by colour alone), Waiting for staff (counts, each a link) and Recent changes, each part only for the
-  flags that open its page. Staff chat is its own page.
-- **The admin table** ("Admin tables", task 15; `lib/admin_table.php`). Every staff list is a table with a caption
+- **The parts** ("Staff screens: the parts", task 74; `lib/staff_parts.php`). A heading, rows, a find, log lines, tiles and bars:
+  what a staff page is made of as each is redrawn. The admin table below stays for the pages that still are one.
+- **Staff Home** ("Staff Home", tasks 14 and 74). What waits for staff, what the server needs and what changed lately, each part
+  only for the flags that open its page. Staff Chat is its own page.
+- **The admin table** ("Admin tables", task 15; `lib/admin_table.php`). Every staff list that is not yet a list of rows is a table with a caption
   (what it holds and in what order), header cells with their scope, a line over it with the count in words, cells
   named for their columns, and an empty state in words. A grouped list has one `tbody` a group.
 - **Filters on the page** ("Admin tables", "Filters and pages"; tasks 15 to 17). A row of chips (`nav.rz-filter`), All
@@ -2487,20 +3209,20 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
 - **Asking first** (maintenance task 20, Jim's rule of 2026-12-04; the whole game's since maintenance task 21). Every
   action that cannot be undone, a staff member's or a player's, asks first on a page from the server, never in a
   browser dialog: the press shows a question and changes nothing, so it asks with JavaScript off. An action that can be
-  undone does not ask. The question (`section.rz-module-confirm`, the module manager's own, on the `--accent` box; and
-  `section.rz-ask` from `resurrection_staff_question()` in `lib/admin_table.php`, the asking card below): a heading that
+  undone does not ask. The question (`section.rz-ask` from `resurrection_staff_question()` in `lib/admin_table.php`, the asking card below; until maintenance
+  task 78b the module manager had its own, `section.rz-module-confirm`, on the `--accent` box): a heading that
   asks ("Delete this
   account?"), the thing it acts on named in bold, what changes and what is lost in plain lines with counts where they
   are cheap, then the button that does it, named for what it does ("Delete the account"), and Cancel, a link back to
   where the staff member was, side by side, 44px on a phone. The answer posts back to the same address with the
   action's own fields, a fresh CSRF token, a fresh one-use intent for the same action and state, and `confirmed=1`; a
   used intent is refused, and nothing changes until the answer. It is used for: every Delete on the content lists
-  (Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions, the Drink Editor), the Message of the day's
+  (Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions, Drinks), a translation's since maintenance task 82b, the Message of the day's
   Del (on its own page), the Daily News' Del, an account's Delete (with `HOST-GUIDE.md`, section 7's account of what is
-  deleted and kept), Grant New Day, Fix Broken Navs and Allow sign-in without confirmation, Lift ban, Dag's Close and
-  Clean up, Block on a bio and on a clan's description, web maintenance's new address and Turn off; and, from earlier
-  tasks, Modules' Deactivate and Uninstall (from a row or the list's bulk buttons), Rebuild Sites, the title reset, and
-  Game Settings' dangerous settings (its confirmation page, each change old to new). The player's own (maintenance task
+  deleted and kept), Grant New Day, Fix Broken Navs and Allow sign-in without confirmation, Lift (a ban), Close and Clear on Bounties (before maintenance task 82b: Dag's Close and
+  Clean up), Block on a bio and on a clan's description, Web Maintenance's Make a New One and Turn Off; and, from earlier
+  tasks, Modules' Turn Off and Uninstall (from a row or among several; before maintenance task 78b: "Deactivate"), sorting the referring addresses again, "Give" on Titles (on the card itself since maintenance task 82; before, the title reset had a heading and a form of its own), and
+  the nine settings that ask first ("The question before a save", below). The player's own (maintenance task
   21): deleting one's character in Preferences (while `selfdelete` is on; the question says what goes and what stays, and what
   is deleted and kept, as `HOST-GUIDE.md`, section 7 has it, under a line that opens since maintenance task 73), and a clan leader's Remove From Clan (naming the member); since maintenance
   task 22, a founder's Step down (the new rank, and whether another founder can make them founder again); since
@@ -2508,18 +3230,17 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   withdraw from your clan?" with No and Yes and nothing about what would happen); since maintenance task 69 (approved by
   Jim on 2026-12-22), Take Down on the Crier's Board (before: Delete asked nothing); since maintenance task 70 (approved by
   Jim on 2026-12-22), deleting a letter (before: it asked nothing), and picking several, whose page is the question. A question
-  names every thing it acts on: the bulk question lists each module chosen (`ul.rz-module-mass-names` for Deactivate;
-  one `section.rz-module-mass-item` a module, its name an `h3`, for Uninstall, each with its own losses). An action
-  that can be set back asks nothing: a petition's Close (Set status opens it again), Moderation's Delete checked comments
-  and Delete checked and ban (Restore in the audit; Lift ban), a ban of any length, Unblock, a mount's or companion's
-  Activate and Deactivate, web maintenance's Turn on; a clan's Promote and Demote. No page asks in the browser:
+  names every thing it acts on: the question for several modules lists each (`.rz-ask-list` for Turn Off; its name in bold with its own losses under it for Uninstall). An action
+  that can be set back asks nothing: a petition's Close (Set opens it again), Moderation's Delete and Delete and Ban
+  (Put Back in the Moderation Record; Lift), a ban of any length, Unblock, a mount's or companion's
+  Activate and Deactivate, a module's Turn On and Reinstall, Web Maintenance's Turn On, Account Mail's buttons; a clan's Promote and Demote. No page asks in the browser:
   maintenance task 21 removed the browser question (data-rz-confirm, in `assets/ui/behaviors.js`).
 - **The asking card** (approved by Jim on 2026-12-22, maintenance task 48; before: the `--accent` box, its button
   outlined like any other). `resurrection_staff_question()`'s, for players and staff: at most 640px wide, on `--raised` with a 1px
   `--input-border` border, the question a 24px heading, what it acts on in bold, the lines, then the button that acts
   (`.rz-button-danger`: `--damage` text and outline) with Cancel beside it, both on `--panel`, 52px tall, and both as
-  wide as the card on a phone. Its words, fields, tokens and addresses are as before. The module manager's and Game
-  Settings' own confirmations keep theirs.
+  wide as the card on a phone. Its words, fields, tokens and addresses are as before. Settings' question is this card since maintenance task 78, and the
+  module manager's since task 78b.
 - **Phone cards** ("Admin tables", "On a phone"). At 600px and below each row is a card, each value under its
   column's name; actions, chips, page links and linked names are `--touch-target` tall; nothing is wider than the
   screen at 390px.
@@ -2681,88 +3402,69 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   four paragraphs. "Preferences" is beside the title, and there is no picture (before: the fallback picture, and no way out).
 - At 360px and below the title is 21px, so that it stays one word beside its way out, as About's does.
 
-### The translator tool
-
-- The translator tool (staff with the translator's flag only) has visible labels for its namespace, text and
-  translation; Save & Close is its one primary, Save No Close secondary.
-
 ### Admin tables
 
 - Every admin and editor table scrolls sideways in its own box (task 9's `overflow-x: auto`); the box also holds
   anything positioned inside it (`position: relative`), so a screen-reader-only label never widens the page. No admin
   page scrolls sideways on a 390px phone.
 - **A staff list is a table with a caption and header cells** (maintenance task 15, `lib/admin_table.php`; the players'
-  pages: Accounts, Bans, Petitions, the moderation audit). The table (`table.rz-admin-table`) sits in a box
+  pages: Accounts until task 75, the moderation audit until task 76, Bans and Petitions until task 77). The table (`table.rz-admin-table`) sits in a box
   (`div.rz-admin-scroll`, a 1px `--border`, `--radius-control`) that scrolls sideways if the list must be wider than the
   screen; the table takes the box's width. A cell wraps between words, and breaks a word only when it is too long for
   any column the screen can give it (`overflow-wrap: break-word`, so a login, an address or an email stays whole on a
-  desktop); a browser ID, 32 characters with no break, may break anywhere (`td.rz-cell-id`). Its `caption` says what the list holds and in what order ("Every ban in
-  force, soonest ending first and permanent last"), bold `--text`, left. The header row is `th scope="col"`, left,
-  not wrapping; a sortable column's heading is a link. A list that groups its rows (Petitions, by status) has one
+  desktop). Its `caption` says what the list holds and in what order, bold `--text`, left. The header row is `th scope="col"`, left,
+  not wrapping; a sortable column's heading is a link. A list that groups its rows has one
   `tbody` a group, headed by a `th scope="rowgroup"` across the row on `--raised`. An empty list is one row in
-  `--muted` that says so in words ("No ban is in force.").
-- **One Actions column, last.** A row's actions are named buttons and links ("Edit", "Lift ban", "View", "Set
-  status", "Close"), never bracketed text or a bare icon, in one wrapping row (`.rz-actions`): outlined controls 32px
+  `--muted` that says so in words.
+- **One Actions column, last.** A row's actions are named buttons and links ("Edit", "Delete"), never bracketed text or a bare icon, in one wrapping row (`.rz-actions`): outlined controls 32px
   tall on a desktop, `--panel` fill, `--input-border` outline, `--accent` on hover. An action that cannot be undone
   asks first, on a page from the server (since maintenance task 20; "Staff screens: the pattern", "Asking first"):
-  Lift ban, Dag's Close, the three actions on an account's page, and every Delete. Where a row has no button for an action, a `--muted` note in `--size-small` says why, in words, where the
+  Dag's Close, the three actions on an account's page, and every Delete. Where a row has no button for an action, a `--muted` note in `--size-small` says why, in words, where the
   button would be (`span.rz-action-note`: a mount or companion in use, "Deactivate first to delete"); a note about a
   value sits under it in its cell the same way (`span.rz-cell-note`).
 - **A line over the list** (`.rz-admin-summary`, `--muted`) gives the count in words and which rows are shown.
 - **Filters and pages.** A list's filter is a row of chips (`nav.rz-filter` labelled for screen readers, a `--muted`
   label, then `a.rz-filter-chip`: 32px tall, fully rounded, `--input-border`; the chosen one `--accent` filled with
   `--ground` text and `aria-current`), All first and the default; each chip is an address the list always answered
-  (Bans' `duration=`). A filter takes the place of a row of navigation links that chose rows (maintenance task 16: the
-  creature levels, the weapon and armor editors' dragon kills; task 17: Modules' categories, the Game log's categories
-  and Stats' views), each chip at that link's address; where the list has
+  (Bans' `duration=`, until maintenance task 77 made it one choice). A filter takes the place of a row of navigation links that chose rows (maintenance task 16, until task
+  80: the creature levels, the weapon and armor editors' dragon kills; task 17: Modules' categories; the Game Log's and Numbers' until task
+  74), each chip at that link's address; where the list has
   no All, its first value is the default and chosen. A chip may name how many rows it holds after its value ("5 (26)").
-  A search over the list (`form.rz-admin-search`, `role="search"`) has its label beside or above the box, never over it. A long list comes in pages (`nav.rz-pager.rz-admin-pager`): Previous, the page numbers around
+  A search over the list has its label beside or above the box, never over it (`resurrection_staff_find()`; `form.rz-admin-search` until maintenance task 82, whose last user was Nasty words). A long list comes in pages (`nav.rz-pager.rz-admin-pager`): Previous, the page numbers around
   this one (the first and last with a gap between), Next; the current page outlined in `--accent` with
   `aria-current="page"`, an end with no page the same label marked unavailable. A staff pager's links are 44 px each
   way, at every width (`rz-tap`; maintenance task 42). Every chip and page link is offered
   to the navigation check, and each keeps the search and the sort.
-- **A record's fields** (a petition's page) are a definition list (`dl.rz-fields`): the label in `--muted` bold, the value
-  beside it, wrapping anywhere; on a phone the value goes under its label. Values are escaped once; line breaks are kept.
+- **A record's fields** are a definition list, one of the staff's parts since maintenance task 77 ("Names and their values", above).
 - **On a phone (600px and below) each row becomes a card.** The box stops scrolling; the header row is kept for screen
   readers only; each row is a `--border` card with `--radius-control`, each cell a line with its column's name above
   the value (`td[data-label]::before`, `--muted`, `--size-small`), so every value is labelled. The actions, the filter
   chips, the page links and the linked names in a cell are `--touch-target` (44px) tall. Nothing is wider than the
   screen at 390px (checked in a browser, `MAINT15-20261203.md`).
-- `showform()` forms (the creature, user, mount and other editors) use task 9's tabs. The module settings editor drawn
+- `showform()` forms (those of a host's own modules; a creature's, a weapon's and a piece of armor's until maintenance task 80, a drink's until task 81, a title's until task 82) use task 9's tabs; an account's page has lines that open in their place
+  since maintenance task 75. The module settings editor drawn
   by `lib/typed_editor.php` (`configuration.php?op=modulesettings`) uses the same tabs, one panel a section, each panel
   headed by its section's name, each setting's label above its control; its tab list carries `data-rz-tabs-noindex`, so
   the script adds no `showFormTabIndex` field (that form takes only the settings it declares). Save stays secondary.
-- Game Settings (the Settings page, `configuration.php`; maintenance task 11, `lib/game_settings.php`) has no tabs. At
-  the top, the links
-  to Account mail and Web maintenance (the module settings are This page's disclosure since maintenance task 17); then
-  the setup checklist beside the Updates section (one
-  column below 900px), the find box, the list of the ten groups, and the groups: each a `<details open>` whose
-  `<summary>` holds the group's `<h2>`, with `<h3>` headings inside, the notes the layout declares, and one row a
-  setting: its label (`<label for>`), its help line (tied to the control by `aria-describedby`) and its key in small
-  type, the control to the right, under the text on a phone. Every state is a word, never a color alone: Passing,
-  Needs attention, Asks first, Locked, Unsaved, Not saved. A Save button ends each group and the form. `assets/ui/showform.js`
-  shows the find box (it filters by label, help and key, with a "No settings match." line), the save bar (the number of
-  unsaved changes, Discard and Save) and the browser's warning before leaving with unsaved changes; with no script
-  those stay hidden and every group is open. A save that changes a setting marked Asks first answers with the
-  confirmation page, each change old to new with what it will do, and Confirm and save and Cancel. Its buttons and
-  Save stay secondary.
+- Settings (`configuration.php`) was one form of ten groups, with a find box and a save bar that needed the script, from maintenance task 11 to
+  task 78; "Settings" and the two sections after it, above, are what it is now.
 - Every admin and editor control has a label: visible where the page prints label text, for screen readers only where
   it prints none (a row's checkbox, the second box of a pair). The helpers in `lib/output.php`
   (`resurrection_control_id()`, `resurrection_label_open()`, `resurrection_label_close()`, `resurrection_label_for()`)
   print their label or id on every page (until task 15 they printed nothing in a 1.1.2 skin).
-- The moderation page (`moderate.php`) uses the commentary list (task 10) with each comment's checkbox labelled ("Select
-  this comment") and its Ban link and section links as before. Since maintenance task 15 the Ban link is a named
-  outlined control (`a.rz-comment-ban`, no brackets) beside the checkbox (`span.rz-comment-mod`), 44px on a phone.
-  Since maintenance task 36 the span sits at the end of the comment's row ("Commentary", above).
+- The moderation page (`moderate.php`) used the commentary list (task 10) with each comment's checkbox labelled ("Select this comment") and
+  at the row's end (task 36); since maintenance task 76 its rows are in "Moderation", above, and a box is named with whose line it ticks and
+  what they said.
 
 ### Petition badges
 
 In the header's staff row (`{petitiondisplay}`), the Accounts and Petitions links (Accounts was the User Editor until
-maintenance task 13), then one compact badge a petition status, in the order the petition list groups them: Top level,
-Escalated, Unhandled, In progress, Bug or suggestion, Awaiting points, Informational, Closed (maintenance task 15; until
-then 1.1.2's header order, Informational before Awaiting Points and Bug). Each badge shows its name in words, then the
+maintenance task 13), then one compact badge a petition status, in the order the petition list groups them: Top Level,
+Escalated, New, Being Worked On, Bug or Suggestion, Awaiting Points, Informational, Closed (the names approved by Jim on 2026-12-22,
+maintenance task 77; before: "Top level", "Unhandled", "In progress", "Bug or suggestion", "Awaiting points"; the order since maintenance
+task 15, until then 1.1.2's header order, Informational before Awaiting Points and Bug). Each badge shows its name in words, then the
 count (`.rz-petition-badge-name`, medium weight), for every reader; until task 15 the name was in its `title` and for
-screen readers only. Unhandled (unread) is an `--accent` badge with `--ground` text; the others are
+screen readers only. New is an `--accent` badge with `--ground` text; the others are
 transparent with a 1px `--input-border` outline and `--text` count. The row wraps and stays in the line on a phone; on
 a game page with the phone header (task 8) the staff row is not shown there, as before. Staff see the row on game
 pages; a staff page in the staff shell has none, and its Petitions entry says how many wait (above, "Staff screens").
@@ -2802,7 +3504,7 @@ pages; a staff page in the staff shell has none, and its Petitions entry says ho
 - **Which scene.** `src/Ui/Art.php`, by page script: `home.php` and `village.php` the village, `forest.php` the forest
   (its fights included), each place's own page its place and a bundled module's page the place it happens in or its own
   scene (task 12 and maintenance task 44, "Location scenes" below), every other player page the fallback. No scene on papers and popups, on superuser and editor pages (a
-  page that called `check_su_access()`), or on the operator pages (not installed, database error, upgrade needed,
+  page that called `check_su_access()`), or on the operator pages (the setup page, a game that is down; before: not installed, database error, upgrade needed,
   game unavailable). A module names its own scene for its pages through the `scene` hook: it gets `script`, `scene`
   and `alt`, and may set `scene` to another file in `assets/scenes/` (with `alt`) or to `''` for none; a name with no
   file is ignored.
@@ -2906,7 +3608,7 @@ The rules:
   The Crier's Board shows its own through its `scene` hook. Cities has two: the map gives its travel page's, and its
   `scene` hook gives the road's on a road page (not its FAQ, a paper, which shows none). A module's page reached from
   the road that runs as another module keeps that module's scene. The module is the one `runmodule.php` ran, recorded before its run function, so a hook that loads another
-  module does not change it. The drink editor (`act=editor`) is an editor page and shows none, also for a player with the module's own edit
+  module does not change it. Drinks (`act=editor`, the Drink Editor until maintenance task 81) is an editor page and shows none, also for a player with the module's own edit
   preference, who never passes `check_su_access()`. Every other module page shows the fallback, named by its title.
 - **Third-party modules** keep the `scene` hook: it is asked with the scene the static maps chose and may name another.
 - **Forest specials** (the fairy, the gem and gold finds, the foil wench, the glowing stream, the gold mine, Crazy
@@ -2997,8 +3699,8 @@ Colors that are also UI tokens are named; transparency comes from `opacity` and 
   running text: a link inside a sentence of game prose, where a 44 px box would break the sentence. A link alone in a
   table cell or a nav row is never running text. The exemption, named in `tests/browser/tap_targets.py` (before maintenance
   task 72 also the links inside `about.php`'s paragraphs, the authors' and its own, which are 44px tall now):
-  - `viewpetition.php`: an address inside the petition's own text, which the page turns into a mailto link where it
-    stands.
+  - `viewpetition.php`: an address inside the page a petition came from, as it was stored, which the petition's page turns into a
+    mailto link where it stands ("The Page They Were On").
 
   `python3 tests/browser/tap_targets.py` checks it: it crawls every page four roles reach (signed out, a living player,
   a dead player, a superuser; the papers included) and fails on any other target under 44 x 44. It needs a browser,

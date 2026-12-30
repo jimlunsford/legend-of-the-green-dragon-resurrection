@@ -11,13 +11,12 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 require_once __DIR__ . '/accounts.php';
 require_once __DIR__ . '/checkban.php';
 require_once __DIR__ . '/web_security.php';
-require_once __DIR__ . '/../src/Security/NavigationState.php';
-require_once __DIR__ . '/../src/Security/PreferenceState.php';
-require_once __DIR__ . '/../src/Game/BuffState.php';
-require_once __DIR__ . '/../src/Game/DragonPointState.php';
+require_once __DIR__ . '/stored_record.php';
 
-/** Something the account stores cannot be read, so it is not signed in. The message is login.php's answer (409). */
-final class ResurrectionSignInState extends RuntimeException {}
+/** A stored part of the character ($part, lib/stored_record.php) cannot be read, so the account is not signed in. login.php answers with that part's page. */
+final class ResurrectionSignInState extends RuntimeException {
+    public function __construct(public readonly string $part) { parent::__construct('A stored part of the character cannot be read: ' . $part . '. Nobody was signed in.'); }
+}
 
 /**
  * Signs $account in and sends the player to the village: both ban checks (a ban answers for itself and ends the
@@ -31,17 +30,9 @@ function resurrection_sign_in(#[\SensitiveParameter] array $account): never {
     global $session, $baseaccount;
     checkban($account['login']);
     checkban();
-    // Read the stored preference and navigation state before the login is recorded.
-    try { $prefs = \Resurrection\Security\PreferenceState::read($account['prefs']); }
-    catch (DomainException $error) { throw new ResurrectionSignInState('Invalid stored preference state. You were not logged in.'); }
-    try {
-        $allowednavs = \Resurrection\Security\NavigationState::read($account['allowednavs']);
-        \Resurrection\Security\NavigationState::restorePage($account['restorepage']);
-    } catch (DomainException $error) { throw new ResurrectionSignInState('Invalid stored navigation state. You were not logged in.'); }
-    try { $bufflist = \Resurrection\Game\BuffState::read($account['bufflist'], $account); }
-    catch (DomainException $error) { throw new ResurrectionSignInState('Invalid stored buff state. You were not logged in.'); }
-    try { $dragonpoints = \Resurrection\Game\DragonPointState::history($account['dragonpoints']); }
-    catch (DomainException $error) { throw new ResurrectionSignInState('Invalid stored Dragon Point state. You were not logged in.'); }
+    // Every stored part a page reads, before the login is recorded: what would stop the first page stops the sign-in.
+    try { $stored = resurrection_stored_record($account); }
+    catch (ResurrectionDamagedRecord $error) { throw new ResurrectionSignInState($error->part); }
     $version = resurrection_begin_login((int)$account['acctid'], $account['password']);
     resurrection_rotate_session();
     // A new sign-in holds no earlier action token. The kept page's actions are issued afresh once, on its first
@@ -55,10 +46,10 @@ function resurrection_sign_in(#[\SensitiveParameter] array $account): never {
     unset($account['password']);
     $session['user'] = $account;
     $baseaccount = $account;
-    $session['user']['prefs'] = $prefs;
-    $session['user']['dragonpoints'] = $dragonpoints;
-    $session['bufflist'] = $bufflist;
-    $session['allowednavs'] = $allowednavs;
+    $session['user']['prefs'] = $stored['prefs'];
+    $session['user']['dragonpoints'] = $stored['dragonpoints'];
+    $session['bufflist'] = $stored['bufflist'];
+    $session['allowednavs'] = $stored['allowednavs'];
     modulehook('check-login');
     $session['loggedin'] = true;
     $session['user']['loggedin'] = true;

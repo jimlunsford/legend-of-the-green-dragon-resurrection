@@ -218,23 +218,23 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     await page.context().close();
   }
 
-  // The moderation page, which has the same rows with a moderator's controls beside them.
+  // The moderation page, which has the same rows with a moderator's controls in them (staff_shell.py looks at the page itself).
   page = await open(STAFF);
   await page.goto(base + 'moderate.php');
   check('the moderation page: each comment has its controls, and nothing scrolls sideways at any width', [await page.$$eval('li.rz-comment', (all) => all.every((li) => li.querySelectorAll('.rz-comment-mod input[type=checkbox]').length === 1)), await sideways(page)], [true, []]);
-  // Where a row is so narrow that a name reaches its controls, a tap on them is still theirs.
+  // A tap on a control is its own: Ban's never the name's or the box's, and a box is ticked by a tap anywhere on its row but on a link.
   for (const width of [320, 360, 390, 600]) {
     await page.setViewportSize({ width, height: 800 });
-    const missed = await page.$$eval('.rz-comment-mod input[type=checkbox], .rz-comment-mod label, .rz-comment-mod a', (all) => all.filter((e) => {
+    const missed = await page.$$eval('.rz-comment-mod input[type=checkbox], .rz-comment-mod a', (all) => all.filter((e) => {
       e.scrollIntoView({ block: 'center' });
       const r = e.getBoundingClientRect();
       return [0.15, 0.5, 0.85].some((x) => [0.15, 0.5, 0.85].some((y) => !e.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y))));
     }).length);
-    check(`${width}, the moderation page: a tap on a checkbox, its label or Ban is its own`, missed, 0);
-    check(`${width}, the moderation page: a name covers nothing of the link over its list`, await page.$$eval('hr + a', (all) => all.filter((a) => {
-      a.scrollIntoView({ block: 'center' });
-      const r = a.getBoundingClientRect();
-      return [0.1, 0.3, 0.5, 0.7, 0.9].some((x) => document.elementFromPoint(r.left + r.width * x, r.bottom - 1)?.closest('a') !== a);
+    check(`${width}, the moderation page: a tap on a checkbox or Ban is its own`, missed, 0);
+    check(`${width}, the moderation page: a tap anywhere else on a row is its box's`, await page.$$eval('.rz-mrow', (all) => all.filter((li) => {
+      li.scrollIntoView({ block: 'center' });
+      const r = li.getBoundingClientRect(), label = li.querySelector('label');
+      return [0.02, 0.15, 0.3, 0.5, 0.7, 0.98].some((x) => [0.05, 0.5, 0.95].some((y) => { const at = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !at.closest('a') && at.closest('label') !== label; }));
     }).length), 0);
   }
   check('the moderation page: no message, no error', page.messages, []);

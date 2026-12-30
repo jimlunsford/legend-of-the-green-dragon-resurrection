@@ -165,7 +165,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     'words-blocked': ['rowan', words, [blocked]],
     'clans': ['rowan', clans],
     'one-clan': ['rowan', ember, [codes]],
-    'one-clan-moderator': ['rowan', then(ember, click('[data-rz-reveal]')), [account(ROWAN, 'superuser=16')]],
+    'one-clan-moderator': ['rowan', then(ember, click('.rz-clanedit summary')), [account(ROWAN, 'superuser=16')]],
   };
   const reachCase = async (page, reach, queries) => {
     await set(page, ...calm, ...queries, account(ROWAN, 'allowednavs=\'a:0:{}\''));

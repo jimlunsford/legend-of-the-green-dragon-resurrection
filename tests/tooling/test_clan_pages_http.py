@@ -1151,7 +1151,8 @@ class ClanPagesHttpTests(unittest.TestCase):
                          [(r['name'], r['chip'], r['line']) for r in rows(body)])
         self.assertLess(body.index('rz-clanown'), body.index('rz-clanask'))
         self.assertLess(body.index('rz-clanask'), body.index('Duke Garrick'))
-        self.assertNotIn('rz-reveal', body)
+        self.assertNotIn('rz-clanedit', body)
+        self.assertNotIn('Edit Clan Info', body)
         # Ask to Join from there is the same press.
         request = self.form(body, f'clan.php?op=apply&to={watch}')
         body = self.post(outsider, request)
@@ -1159,11 +1160,18 @@ class ClanPagesHttpTests(unittest.TestCase):
         self.assertEqual((watch, APPLICANT), self.clanstate(outsider.acctid))
         body = self.get(outsider, f'clan.php?detail={watch}', 'The Long Watch')
         self.assertEqual([], [a for a, _, _ in forms(body)])
-        # The moderator's form stays, under the page.
+        # The moderator's form stays, under the page: a line that opens with no script since maintenance task 76 (until then a link a
+        # script made show it), closed until it is opened.
         self.put(member.acctid, superuser=16)
         body = self.get(member, f'clan.php?detail={watch}', 'The Long Watch')
-        self.assertLess(body.index('Duke Garrick'), body.index("id='hidearea'"))
-        self.assertIn('data-rz-reveal', body)
+        self.assertLess(body.index('Duke Garrick'), body.index('<div class="rz-folds rz-clanedit"><details class="rz-fold"><summary><b>Edit Clan Info</b></summary>'))
+        self.assertNotIn('data-rz-reveal', body)
+        self.assertNotIn('hidearea', body)
+        edit = body[body.index('rz-clanedit'):body.index('</details>', body.index('rz-clanedit'))]
+        self.assertEqual([('clan-rename-clanname', 'Clan Name'), ('clan-rename-clanshort', 'Short Name')], re.findall(r'<label for="([^"]*)">([^<]*)</label>', edit))
+        self.assertEqual([('clanname', 'clan-rename-clanname', 'The Long Watch', '50'), ('clanshort', 'clan-rename-clanshort', 'WATCH', '5')],
+                         re.findall(r'<input type="text" name="([^"]*)" id="([^"]*)" value="([^"]*)" maxlength="(\d+)">', edit))
+        self.assertEqual(['Save', 'Block the Description'], re.findall(r'<button[^>]*>([^<]*)</button>', edit))
         self.assertIn(str(garrick), body)
 
     # Leaving --------------------------------------------------------------------------------------------------------

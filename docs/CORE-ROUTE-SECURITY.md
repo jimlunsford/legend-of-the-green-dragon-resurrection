@@ -40,8 +40,8 @@ PASS applies only to the named operation and evidence. PARTIAL means protections
 | creatures.php / armoreditor.php / weaponeditor.php / mounts.php / titleedit.php / taunt.php | Administrative content CRUD | Existing login gate | Existing capability checks not a full HTTP proof | IDs and editable field allowlists need closure | Unbound/interpolated legacy writes remain to classify | Not fully certified | Not fully certified | Not certified | Persistent creature/item/mount/title/taunt HTML context OPEN | BLOCKED | No new full representative editor HTTP matrix |
 | Remaining user preferences / modules.php lifecycle editor | Preference/lifecycle edits | Existing login gate | Representative administrative role matrix incomplete | Shared configuration and mount object editor separated below; remaining callers OPEN | Whole family incomplete | Not fully certified | Not fully certified | Not fully certified | Remaining caller-specific contexts OPEN | BLOCKED | Lifecycle APIs pass; no blanket HTTP editor certification |
 | configuration.php core and declared module settings | Typed patch | Logged-in player | SU_EDIT_CONFIG; declared installed namespace | Existing descriptors; bounded numeric/text/boolean/enum/amount values; declared keys and paired ranges | Bound transactional settings, associated DML and audit | Yes | Yes | One-use context includes namespace, schema and displayed state; locked recheck | Escaped form labels/values/options | PASS exercised shared boundary | Actual authorized/ordinary/anonymous/insufficient role; forged namespace/key; malformed/bounds/enum; CSRF; replay; stale; rollback/fresh retry; configured behavior |
-| mounts.php shared module preferences | Declared object preference patch | Logged-in player | SU_EDIT_MOUNTS; installed declaring module and existing mount | Fixed mounts type; bounded ID; declared key/type/range/text | Bound; actor/module/mount/preference locks; associated audit | Yes | Yes | Object and preference snapshot context; cross-object/module and stale/deleted rejection | Escaped values and labels | PASS enabled mounts boundary | Dark Horse/Goldmine real HTTP role/CSRF/replay/types/bounds/cross-object/module/deletion/rollback; Drinks object editing stays disabled |
-| modules.php lifecycle editor (2026-10-17; supersedes the modules.php part of the "Remaining user preferences" row) | Install / activate / deactivate / reinstall / uninstall, single and mass | Logged-in superuser | SU_MANAGE_MODULES; bundled registry only (an installed non-bundled module can only be deactivated); install state checked | Typed op; module name pattern; exact query parameters and form fields; mass: one list button, distinct entries the list showed | Bound; uninstall's entry, hook, settings and preference deletes in one transaction | Yes; GET confirms only; mass GET 405 | Yes | One-use intent bound to op, module and state (mass: the list and every state), checked under a named lock; repeated and stale forms 409 | Escaped names, descriptions, authors, categories; encoded URLs; non-bundled files never loaded | CANDIDATE, CI pending | test_module_manager_authority_http; MODULE-MANAGER-AUTHORITY-20261017.md |
+| mounts.php shared module preferences | Declared object preference patch | Logged-in player | SU_EDIT_MOUNTS; installed declaring module and existing mount | Fixed mounts type; bounded ID; declared key/type/range/text | Bound; actor/module/mount/preference locks; associated audit | Yes | Yes | Object and preference snapshot context; cross-object/module and stale/deleted rejection | Escaped values and labels | PASS enabled mounts boundary | Dark Horse/Goldmine real HTTP role/CSRF/replay/types/bounds/cross-object/module/deletion/rollback. Since maintenance task 81 the settings are saved with the mount, the companion or the drink, on its page; a drink's, off until then, are for whoever may edit drinks (`ROUTE-INVENTORY-20261022.md`) |
+| modules.php lifecycle editor (2026-10-17; supersedes the modules.php part of the "Remaining user preferences" row) | Install / activate / deactivate / reinstall / uninstall, single and mass | Logged-in superuser | SU_MANAGE_MODULES; bundled registry only (an installed non-bundled module can only be deactivated); install state checked | Typed op; module name pattern; exact query parameters (since maintenance task 78b the list's own, `cat`, `show`, `sortby`, `order` and `sorting`, among them) and form fields; mass: one list button, distinct entries the list showed | Bound; uninstall's entry, hook, settings and preference deletes in one transaction | Yes; GET confirms only; mass GET 405 | Yes | One-use intent bound to op, module and state (mass: the list and every state), checked under a named lock; repeated and stale forms 409 | Escaped names, descriptions, authors, categories; encoded URLs; non-bundled files never loaded | CANDIDATE, CI pending | test_module_manager_authority_http; MODULE-MANAGER-AUTHORITY-20261017.md |
 | user.php?op=del account deletion (2026-10-17; supersedes the delete part of the user.php row) | Delete an account with its output, commentary, module prefs, mail, news, clan succession; news line and debug log | Logged-in superuser | SU_EDIT_USERS (1.1.2: any editor may delete any account, a megauser or their own) | Typed account ID; only the protected fields | Bound; actor and target locked in ID order, then clan members and the clan; hook, cleanup, account row, news and debug log in one transaction | Yes; the list's Del is a POST form; GET 403 | Yes | One-use intent bound to the account's ID and login; stale 409; repeated or already-gone account shows "0 user deleted." and changes nothing; a delete_character veto or any failure changes nothing | Escaped confirm text and label | CANDIDATE, CI pending | test_account_deletion_authority_http; DELETION-EXPIRATION-AUTHORITY-20261017.md |
 | prefs.php?op=suicide self-deletion (2026-10-17) | Delete your own account, as above; news line; logout | Logged-in player | `selfdelete` setting; own account only (the session's, never the URL's) | Only the protected fields | Bound; same locked transaction | Yes; GET 403 | Yes | One-use intent bound to the account; veto 409 and failure 500 change nothing | Unchanged form | CANDIDATE, CI pending | test_self_deletion_authority_http; DELETION-EXPIRATION-AUTHORITY-20261017.md |
 | cron.php character expiration and warning email (2026-10-17) | Delete expired accounts; warning email; `sentnotice`; `last_char_expire` | CLI only | Maintenance lock held by this connection, else refused | Typed rule settings | Bound selection; each account rechecked and deleted in its own locked transaction | n/a (CLI) | n/a | Lock, not the timestamp, guards concurrency; timestamp recorded only after a run with no failed account; `sentnotice` only after the transport accepted the warning | Game log reports deleted, kept, failed, no longer eligible, sent and unsent | CANDIDATE, CI pending | test_character_expiration_authority_cli; CharacterDeletionTest; DELETION-EXPIRATION-AUTHORITY-20261017.md |
@@ -734,7 +734,9 @@ See [ban message and player ID cookie](history/phase-3/BAN-MESSAGE-AND-ID-COOKIE
 38942722221, Baseline integrity 38942722236).
 
 2026-10-16 content editors part 1 (`weaponeditor.php`, `armoreditor.php`, `taunt.php`,
-`titleedit.php`; shared helpers in `lib/content_editor.php`): candidate pending CI.
+`titleedit.php`; shared helpers in `lib/content_editor.php`): candidate pending CI. Since maintenance task 80 a weapon's and a piece of
+armor's forms are `lib/equipment_pages.php`'s and `lib/editor_pages.php`'s, and a refusal keeps what was typed (`MAINT80-20261229.md`). So are a
+title's and a taunt's since maintenance task 82 (`lib/title_pages.php`, `lib/taunt_pages.php`; `MAINT82-20261229.md`).
 
 - Every write (save, delete, the title rebuild) is a POST with CSRF and a one-use intent
   bound to the row, or the title table, as shown. GET on a write op is 405; the lists'
@@ -744,16 +746,17 @@ See [ban message and player ID cookie](history/phase-3/BAN-MESSAGE-AND-ID-COOKIE
   field is checked against its form field and column before the intent is spent: damage
   or defense 1-15 (the price table's keys), equipment names up to 50 characters (the
   account column the shop copies them into), titles up to 25, taunts up to the TEXT
-  column, `dk` within `int(11)`.
+  column, `dk` within `int(11)`. Since maintenance task 82 `dk` is 0 or more, and a title and a
+  taunt need words.
 - All SQL bound; each write locks and rechecks its row in `resurrection_player_mutation()`.
 - A taunt with a `%` that is not one of the listed codes is refused: it is a fatal
   `ValueError` or `ArgumentCountError` in PHP 8's `sprintf`, which defeat news uses to
   format taunts. A stored one is shown in the editor for repair instead of its preview.
-- The title rebuild keeps 1.1.2's rule, texts and custom titles. It runs in transactions
+- The title rebuild keeps 1.1.2's rule and custom titles, and its texts until maintenance task 82. It runs in transactions
   of 50 accounts in ID order, so each account is fully rewritten or untouched, and the
   page reports how far it got. A name that would exceed `accounts.name` is listed and
   left unchanged. The acting superuser's own account is written through the session in
-  the same transaction.
+  the same transaction. A run that stopped leaves one entry in the PHP error log since maintenance task 82.
 - Price table, field lists, texts and defaults unchanged.
 
 See [content editors part 1](history/phase-3/CONTENT-EDITORS-PART1-AUTHORITY-20261016.md).
@@ -770,10 +773,13 @@ progress, Baseline integrity 38958259926 success) and stays a candidate.
 - The creature save writes only the form's declared fields. 1.1.2 pasted every POST key
   starting `creature` into the SQL as a column, which let any `SU_EDIT_CREATURES` user set
   `creatureaiscript` (evaluated as PHP in 1.1.2). The A.I. field stays limited to
-  `SU_MEGAUSER` or `SU_RAW_SQL` and accepts only the supported bundled behaviour.
+  `SU_MEGAUSER` or `SU_RAW_SQL` and accepts only the supported bundled behaviour. Since maintenance task 80 it is a choice of two, "The usual
+  way" and "It steals gold", which no other staff can send, and a creature that steals can't be put in the graveyard, whose fight refused it
+  (`MAINT80-20261229.md`).
 - Creature stats come from `creature_stats()` exactly as before (levels 1-17); level 18
   keeps the stored stats, as in 1.1.2. Master formulas (`level*11`, 12 at level 1;
-  `level*2`) are unchanged and an edit keeps the stats.
+  `level*2`) are unchanged and an edit keeps the stats. Since maintenance task 80 a save writes a creature's or a master's numbers when it is
+  new or its level changed, and no other save does (`MAINT80-20261229.md`).
 - The creature object preference editor is the shared typed editor: installed module,
   declared `prefs-creatures`, typed values.
 - All SQL bound; no SQL or driver text printed; output escaped.
@@ -800,7 +806,9 @@ See [content editors part 2](history/phase-3/CONTENT-EDITORS-PART2-AUTHORITY-202
   owner count); GET is 405; replay, a second copy or a changed row is 409; unknown IDs are
   404 before any write.
 - Saves write only the forms' declared fields, each checked; the mount buff is checked as
-  the stables and New Day check a stored one, the companion abilities by key and type.
+  the stables and New Day check a stored one, the companion abilities by key and type. Since
+  maintenance task 81 a save writes only what was changed, with the modules' settings in the
+  same transaction, and a refusal keeps what was typed (`MAINT81-20261229.md`).
 - A mount delete refunds every owner by 1.1.2's rule, clears their mount and deletes the
   mount and its preferences in one locked transaction; cache entries are dropped after the
   commit. Companion deactivate drops the right cache entry (1.1.2's key had a typo).
@@ -888,7 +896,7 @@ proven for anonymous, player, admin without `SU_POST_MOTD` and admin with it.
 Voting is POST + CSRF + a one-use intent bound to the poll as shown, signed-in
 players only, for an existing poll and one of the options it lists; one vote per
 player per poll, replaced on a new vote as in 1.1.2, in a transaction under the
-poll's row lock. Add, edit, poll creation and delete are POST + CSRF + a one-use
+poll's row lock. Add, edit, poll creation and delete (`lib/motd_pages.php` since maintenance task 82b; a poll's votes go with it) are POST + CSRF + a one-use
 intent, edit and delete bound to the item as shown; delete by GET is 405; editing a
 poll is refused. Every query is bound; `month` is `YYYY-MM`. The poll body is read
 and written through `MotdPoll`; the MOTD body and poll author are escaped with LoGD
@@ -948,7 +956,10 @@ a one-use intent bound to the news row, locked and re-checked, and returns only 
 `news.php`. The word filter editor (`badword.php`), the referer rebuild, the
 translator tool's save and `untranslated.php`'s two saves follow the same pattern
 (`lib/admin_tools.php`): POST, CSRF, an intent bound to the state shown, one
-transaction, bound SQL, 1.1.2's stored formats. `gamelog.php`, the referer list (sort
+transaction, bound SQL, 1.1.2's stored formats. (Since maintenance task 82 the word lists' intent is one
+for each list and not bound to it as shown: one word goes in or out of the list as it is then, under its
+lock, and a word that is no pattern is refused; `lib/word_pages.php`, `MAINT82-20261229.md`. Since task 82b the translator's
+two pages save by one code, `lib/translation_pages.php`, under a lock for each text, and a translation that asks for more values than its text has is refused; `MAINT82B-20261230.md`.) `gamelog.php`, the referer list (sort
 from an allow-list), the translator form and list and the untranslated view bind
 their request values and escape stored text. Decisions: the keepalive stays a GET
 (it writes only the admin's own `laston`, as every page view does) but is bound and

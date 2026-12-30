@@ -474,13 +474,13 @@ class VillagePageHttpTests(unittest.TestCase):
         staff = self.player('MapStaff', superuser=STAFF)
         self.does('links')
         body = self.village(staff)
-        self.assertEqual([('moderate.php', 'Moderation'), ('superuser.php', 'Staff home'), ('newday.php', 'New Day'), (f'runmodule.php?module={FIXTURE}&op=desk', "The Fixture's Desk")],
+        self.assertEqual([('moderate.php', 'Moderation'), ('superuser.php', 'Staff Home'), ('newday.php', 'New Day'), (f'runmodule.php?module={FIXTURE}&op=desk', "The Fixture's Desk")],
                          [(link, name) for link, _, name in also(body, staff=True)])
         self.assertEqual([',', 'X', '/'], [key for _, key, _ in also(body, staff=True)][:3])
         self.assertRegex(body, r'<div class="rz-map-staff"><h2 class="rz-navhead">Superuser</h2>\s*<ul class="rz-also">')
         self.assertLess(body.index(LOGOUT.replace('&', '&amp;')), body.index('rz-map-staff'))
         self.assertLess(body.index('rz-map-staff'), body.index('rz-map-lines'))
-        self.assertIn('<b>Staff home</b>', body)
+        self.assertIn('<b>Staff Home</b>', body)
 
     def test_what_a_module_puts_beside_the_menu(self):
         """What goes in {navad} still has the menu's column; a module's way back stands beside the title, as on every page."""
@@ -518,7 +518,7 @@ class VillagePageHttpTests(unittest.TestCase):
         self.does('tongues')
         body = self.village(staff)
         nav = menu(body)
-        tongue = r"<a href='translatortool\.php\?u=(?:village|module-[a-z]+)&t=([^']*)' target='_blank'[^>]* class='t(?:hot)?'>T</a>"
+        tongue = r"<a href='translatortool\.php\?u=(?:village|module-[a-z]+)&t=([^']*)' class='t(?:hot)?'>T</a>"
         places = {bare(link): unquote(words) for words, link in re.findall(r'<li>' + tongue + r'<a class="rz-place" href="([^"]*)"', nav)}
         self.assertEqual({'weapons.php': "W?MightyE's Weaponry", 'bank.php': 'B?Ye Olde Bank', 'inn.php': "I?The Boar's Head Inn`0", 'gypsy.php': 'Z?Ze Gypsy Tent', 'rock.php': 'R?Curious Looking Rock'},
                          {link: words for link, words in places.items() if link in ('weapons.php', 'bank.php', 'inn.php', 'gypsy.php', 'rock.php')})

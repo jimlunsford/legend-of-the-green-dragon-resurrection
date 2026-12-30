@@ -19,8 +19,12 @@ The rules that govern changes are in [CLAUDE.md](../CLAUDE.md); what changed fro
 2. **`common.php`** loads the libraries, finds the configuration file (`Resurrection\Configuration\ConfigLocation`:
    `LOGD_DBCONNECT` first, else `dbconnect.php`), connects through PDO (`lib/dbwrapper_pdo.php`, where `db_query()`
    takes its values as bound parameters), and checks the database against the upgrade steps
-   (`resurrection_database_state()`): a database that is behind gets the "Upgrade Needed" page. It sends the security
-   headers (`Resurrection\Http\SecurityHeaders`), starts the session and runs forced navigation.
+   (`resurrection_database_state()`). It sends the security headers (`Resurrection\Http\SecurityHeaders`), starts the
+   session and runs forced navigation. Whatever keeps the game from running, a missing or damaged configuration file, no
+   database, or one this version can't run on, ends there with one page (`lib/game_down.php`; 503), before anything of the
+   player's or the game's is read or written; a database that is behind gets "Back Soon". An error nobody catches gets a page
+   too (`lib/errorhandling.php`; 500). Both are drawn by `lib/operator_page.php`, as the setup page's screens are: the
+   game's frame with no database, setting or module.
 3. **The session** (`lib/web_security.php`). `resurrection_start_session()` resumes a session only for a request that
    carries its cookie; a visitor without one runs on a session in memory until something must be kept.
    `resurrection_rotate_session()` gives a new session identifier at sign-in and when the account's staff flags change;
@@ -33,7 +37,8 @@ The rules that govern changes are in [CLAUDE.md](../CLAUDE.md); what changed fro
    with a way out (`resurrection_refuse_action()`).
 5. **Forced navigation** (`lib/forcednavigation.php`, `do_forced_nav()`). A signed-in player may open only the
    addresses the last page offered: `allowednavs`, read through `Resurrection\Security\NavigationState` and kept with
-   the account. Any other address goes to `badnav.php`, which shows the kept page again (the table `accounts_output`,
+   the account. What the account stores as a collection is read here first (`lib/stored_record.php`), and a part that can't be
+   read ends the request with a page that names it. Any other address goes to `badnav.php`, which shows the kept page again (the table `accounts_output`,
    through `Resurrection\Security\KeptPage`). Signing in again sends a player to the village; when the kept page does
    not offer it, `badnav.php` shows that page, so the player comes back to where they were.
 6. **The page.** `page_header()` starts it; `output()` and `rawoutput()` add text, `output()` with 1.1.2's colour
@@ -53,7 +58,7 @@ The rules that govern changes are in [CLAUDE.md](../CLAUDE.md); what changed fro
   - `lib/admin_table.php`: the staff pages' tables, filters and pager, and `resurrection_staff_question()`, the
     question on a page from the server that every action that cannot be undone asks first.
   - `lib/staff_shell.php`: the staff area's side navigation and its entries.
-  - `lib/game_settings.php`, `lib/account_mail.php`, `lib/update_check.php`, `lib/abuse_limits.php`,
+  - `lib/game_settings.php` and `lib/settings_pages.php`, `lib/account_mail.php`, `lib/update_check.php`, `lib/abuse_limits.php`,
     `lib/signin_throttle.php`: described below.
 - **`src/`** holds classes under `Resurrection\`, one per file, loaded by `src/autoload.php` (the release package
   ships without the folder of Composer's packages, which the tests use):
@@ -79,7 +84,9 @@ The rules that govern changes are in [CLAUDE.md](../CLAUDE.md); what changed fro
 changes: 1.1.2's required parts, the copyright and license checks, and the attribution line with both its links. A
 template that is missing or fails a check is replaced by the safe frame in `src/Ui/SafeFrame.php`, which passes the same
 checks. The interface's styles and scripts are in `assets/ui/`: `assets/ui/tokens.css` (colours, type, spacing),
-`assets/ui/resurrection.css` (layout and components), `assets/ui/fonts.css`, `assets/ui/safeframe.css`, and the scripts
+`assets/ui/resurrection.css` (layout and components), `assets/ui/staff.css` (the staff's pages alone, after it),
+`assets/ui/setup.css` (the setup page and the pages of a game that is down, after it),
+`assets/ui/fonts.css`, `assets/ui/safeframe.css`, and the scripts
 `assets/ui/keys.js` (navigation keys), `assets/ui/showform.js` (form tabs and the settings search),
 `assets/ui/tabs.js` (the phone's tab bar) and `assets/ui/behaviors.js`. The pages run no inline script or style, so
 they pass the Content Security Policy. The art is SVG in `assets/scenes/`, `assets/portraits/`, `assets/icons/` and
@@ -94,7 +101,8 @@ files. `lib/modules.php` runs them: `modulehook()` calls every active module hoo
 `module_addeventhook()` register hooks and events at install, and `get_module_setting()`, `set_module_setting()`,
 `get_module_pref()` and `set_module_pref()` keep a module's settings and each player's preferences. A module's own
 pages run through `runmodule.php`. Staff install, activate, deactivate and uninstall modules on the Modules page
-(`modules.php`, `lib/module_manager.php`). The rules for module authors are in
+(`modules.php`, over `lib/module_pages.php` and `lib/module_manager.php`), and set what one declares on its own page
+(`lib/module_settings_page.php`). The rules for module authors are in
 [MODULE-AUTHOR-GUIDE.md](MODULE-AUTHOR-GUIDE.md); which modules ship is in [MODULE-POLICY.md](MODULE-POLICY.md).
 
 ## Settings and Game Settings
@@ -103,10 +111,10 @@ Settings are rows in the `settings` table, read with `getsetting()` and written 
 (`lib/settings.php`). The core settings are declared with their defaults in `lib/configuration_descriptors.php`
 (`resurrection_core_layout()`, `resurrection_core_defaults()`), and the fresh install writes them
 (`lib/installer/installer_default_settings.php`). Some are held to bounds or locked by others
-(`resurrection_bounded_settings()`, `resurrection_locked_settings()`). The Game Settings page (`configuration.php`,
-`resurrection_game_settings_page()` in `lib/game_settings.php`) shows them in groups by task with help and a search
-that needs no script to show every group. A save stores only what changed; a change to one of the settings that ask
-first shows each change as old to new, with what it will do, on a page from the server before anything is saved
+(`resurrection_bounded_settings()`, `resurrection_locked_settings()`). Settings (`configuration.php`,
+`resurrection_settings_page()` in `lib/settings_pages.php`, over `lib/game_settings.php`) shows them in ten groups, a page and a form each,
+with help and a find that the server answers. A save stores only what changed in its group; a change to one of the settings that ask
+first shows each change, from what to what, with what it will do, on a page from the server before anything is saved
 (`resurrection_game_settings_asks()`). The setup checklist on the same page is `resurrection_game_settings_checklist()`.
 
 ## Upgrades
@@ -144,7 +152,7 @@ Once a game day, `resurrection_maintenance_run()` (`lib/maintenance.php`) runs t
 `lib/newday/newday_runonce.php` (expired characters, old comments, news and logs, used tokens, expired bans), then the
 update check (`resurrection_update_check_maintenance()`, `lib/update_check.php`), which asks GitHub for the latest
 release at most once a day and tells staff when a newer one exists. A scheduler starts it with `cron.php`; a host
-without one calls `webcron.php` with its secret (`lib/webcron.php`). A player's own new day is `newday.php`.
+without one calls `webcron.php` with its secret (`lib/webcron.php`; the staff's page, which makes the address, is `lib/webcron_page.php`). A player's own new day is `newday.php`.
 
 ## Security
 

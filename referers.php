@@ -13,131 +13,114 @@ tlschema("referers");
 check_su_access(SU_EDIT_CONFIG);
 
 require_once("lib/admin_tools.php");
+require_once("lib/staff_parts.php");
 
-// 1.1.2's housekeeping, kept: referers.php is the only place expired referers are removed (there is no maintenance
-// cleanup for them), so every view deletes those not seen for `expirecontent` days. Only server values reach it, bound;
-// 1.1.2 also ran an undefined query when the setting was 0.
+// 1.1.2's housekeeping, kept: every view deletes the addresses not seen for `expirecontent` days. Daily maintenance deletes
+// them too, and those not seen for a month (lib/retention.php), and so does tracking a new one, now and then
+// (lib/referer_tracking.php). Only server values reach it, bound; 1.1.2 also ran an undefined query when the setting was 0.
 $expire = (int)getsetting("expirecontent",180);
 if ($expire > 0) db_query("DELETE FROM " . db_prefix("referers") . " WHERE last<?", true, [date("Y-m-d H:i:s",strtotime("-".$expire." days"))]);
 $op = httpget('op');
 
 // A referring URL's site, for http:// and https:// alike (maintenance task 18): resurrection_referer_site() in
-// lib/referer_tracking.php, the rule tracking uses, so a rebuild groups each address as it was counted.
+// lib/referer_tracking.php, the rule tracking uses, so sorting them again groups each address as it was counted.
 require_once("lib/referer_tracking.php");
 
-if ($op=="rebuild"){
+$sorted = $op=="rebuild" && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+if ($sorted) {
 	// 1.1.2 rebuilt every site on a GET link, writing with addslashes(). GET now asks; the POST, with CSRF and a one-use
 	// intent, rewrites every site with bound values in one transaction.
-	if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-		resurrection_tool_post();
-		resurrection_consume_action('referers-rebuild', 'rebuild');
-		resurrection_tool_transaction(function () {
-			$rows = db_query("SELECT refererid,uri FROM " . db_prefix("referers") . " ORDER BY refererid FOR UPDATE", true);
-			foreach ($rows as $row) {
-				db_query("UPDATE " . db_prefix("referers") . " SET site=? WHERE refererid=?", true, [resurrection_referer_site((string)$row['uri']), (int)$row['refererid']]);
-			}
-		}, 'the referers');
-	}
+	resurrection_tool_post(['confirmed']);
+	if (($_POST['confirmed'] ?? '1') !== '1') resurrection_refuse_page(400, 'Invalid request.', "Referring Sites", 'That answer is not one the question offered. Nothing was changed.', ["Referring Sites", "referers.php"]);
+	resurrection_consume_action('referers-rebuild', 'rebuild');
+	resurrection_tool_transaction(function () {
+		$rows = db_query("SELECT refererid,uri FROM " . db_prefix("referers") . " ORDER BY refererid FOR UPDATE", true);
+		foreach ($rows as $row) {
+			db_query("UPDATE " . db_prefix("referers") . " SET site=? WHERE refererid=?", true, [resurrection_referer_site((string)$row['uri']), (int)$row['refererid']]);
+		}
+	}, 'the referers');
 }
 require_once("lib/superusernav.php");
 superusernav();
-addnav("Referer Options");
 addnav("",$_SERVER['REQUEST_URI']);
-// The order comes from the sort links only (1.1.2 pasted `sort` into ORDER BY). On the per-site summary, "URL" sorts by
-// the site: the summary groups by site, and MySQL 8.4 refuses an ungrouped column there.
+// The order comes from the six the page offers only (1.1.2 pasted `sort` into ORDER BY). On the list of sites, "by site and
+// address" sorts by the site: the list groups by site, and MySQL 8.4 refuses an ungrouped column there.
 $orders = [''=>['count DESC','count DESC'], 'count DESC'=>['count DESC','count DESC'], 'count'=>['count','count'],
 	'uri'=>['site','uri'], 'uri DESC'=>['site DESC','uri DESC'], 'last'=>['last','last'], 'last DESC'=>['last DESC','last DESC']];
 $sort = httpget('sort');
 if ($sort === false) $sort = "";
 if (!is_string($sort) || !isset($orders[$sort])) { http_response_code(400); exit('Invalid sort.'); }
-addnav("Refresh","referers.php?sort=".URLEncode($sort)."");
-// Maintenance task 20: the order is a control on the page (below), as on every other staff list, with each of the six
-// orders named in words; 1.1.2's Sort by Count, URL and Time links here each switched the direction of their order. The
-// addresses are the links' own.
+[$order, $siteorder] = $orders[$sort];
+$words = ['count DESC'=>translate_inline('Most visits first'), 'count'=>translate_inline('Fewest visits first'), 'last DESC'=>translate_inline('Most recently seen first'),
+	'last'=>translate_inline('Least recently seen first'), 'uri'=>translate_inline('By site and address'), 'uri DESC'=>translate_inline('By site and address, Z to A')];
+$chosen = $sort === '' ? 'count DESC' : $sort;
+$list = $chosen === 'count DESC' ? "referers.php" : "referers.php?sort=" . URLEncode($chosen);
+$now = time();
+// An age in words (1.1.2 printed "0d0h6m39s"), with "ago": resurrection_readable_age(), which the Game Log uses too.
+$age = static fn (string $last): string => resurrection_readable_age((float)($now - (int)strtotime($last)));
+$visits = static fn (int $n): string => sprintf($n === 1 ? translate_inline("%s visit") : translate_inline("%s visits"), number_format($n));
 
-addnav("Rebuild Sites","referers.php?op=rebuild");
-
-// Maintenance task 13: titled as its entry in the staff shell's navigation (lib/staff_shell.php).
-page_header("Referring sites");
-require_once("lib/admin_table.php");
-$stored = (int)(db_query("SELECT COUNT(*) AS n FROM " . db_prefix("referers"), true)[0]['n'] ?? 0);
-// Maintenance task 17 (docs/history/maintenance/MAINT17-20261203.md, "Referring sites"): what Rebuild Sites does, in a line; it rewrites every
-// row's site, so its link opens this question first, and only the button below (a POST with its one-use token) runs it.
-$rebuildline = translate_inline("Rebuild Sites works out each stored address's site again (the part after http:// or https:// up to the first slash, as this list groups them) and writes it to every row. No count, address, destination or date changes.");
-if ($op=="rebuild" && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-	addnav("", "referers.php?op=rebuild");
-	addnav("", "referers.php");
-	rawoutput("<section class='rz-module-confirm' aria-labelledby='rz-rebuild-title'><h2 id='rz-rebuild-title'>" . resurrection_admin_text(sprintf($stored === 1 ? translate_inline("Rebuild the site of %s stored address?") : translate_inline("Rebuild the sites of %s stored addresses?"), number_format($stored))) . "</h2>"
-		. "<p>" . resurrection_admin_text($rebuildline) . "</p>"
-		. "<form action='referers.php?op=rebuild' method='POST'>".resurrection_action_fields('referers-rebuild', 'rebuild')
-		. "<button type='submit' class='button'>" . resurrection_admin_text(translate_inline("Rebuild Sites")) . "</button> <a class='button' href='referers.php'>" . resurrection_admin_text(translate_inline("Cancel")) . "</a></form></section>");
+if (array_key_exists('site', $_GET)) {
+	// One site's addresses (maintenance task 74), up to 25 in the chosen order. The site goes bound into the queries, and the
+	// name on the page is the stored one.
+	$site = $_GET['site'];
+	$found = is_string($site) && mb_check_encoding($site, 'UTF-8') ? db_query("SELECT site,COUNT(*) AS addresses FROM " . db_prefix("referers") . " WHERE site=? GROUP BY site", true, [$site]) : [];
+	if ($found === []) resurrection_refuse_page(404, 'No such site.', "Referring Sites", "No address of that site is stored. It may have been removed since.", ["Referring Sites", $list]);
+	page_header("Referring Sites");
+	resurrection_staff_way_out($list, translate_inline("Referring Sites"));
+	$stored = (int)$found[0]['addresses'];
+	$rows = [];
+	$old = $oldvisits = 0;
+	foreach (db_query("SELECT count,last,uri,dest,ip FROM " . db_prefix("referers") . " WHERE site=? ORDER BY {$siteorder} LIMIT 25", true, [(string)$found[0]['site']]) as $row) {
+		if ($now - (int)strtotime((string)$row['last']) > 604800) {
+			$old++;
+			$oldvisits += (int)$row['count'];
+			continue;
+		}
+		$uri = (string)$row['uri'];
+		$rows[] = resurrection_staff_row(['name' => $uri === '' ? translate_inline("No address") : mb_substr($uri, 0, 100, 'UTF-8') . (mb_strlen($uri, 'UTF-8') > 100 ? '...' : ''),
+			'line' => [sprintf(translate_inline("Led to %s"), (string)$row['dest'] === '' ? translate_inline("no page that is known") : (string)$row['dest']),
+				(string)$row['ip'] === '' ? sprintf(translate_inline("The last visit was %s."), $age((string)$row['last']))
+					: sprintf(translate_inline("The last visit was %s, from %s."), $age((string)$row['last']), (string)$row['ip'])],
+			'number' => (int)$row['count'], 'said' => $visits((int)$row['count'])]
+			// Only http and https addresses are links.
+			+ (preg_match('#\Ahttps?://#i', $uri) ? ['href' => $uri, 'away' => true] : []));
+	}
+	rawoutput(resurrection_staff_heading((string)$found[0]['site'] === '' ? translate_inline("No site") : (string)$found[0]['site'])
+		. resurrection_staff_note(($stored > 25 ? sprintf(translate_inline("The first 25 of its %s addresses. %s."), number_format($stored), $words[$chosen])
+			: sprintf($stored === 1 ? translate_inline("%s address. %s.") : translate_inline("%s addresses. %s."), number_format($stored), $words[$chosen])))
+		. resurrection_staff_rows($rows));
+	if ($old > 0) rawoutput(resurrection_staff_note(sprintf($old === 1 ? translate_inline("%s address not seen for a week, with %s, is not listed.") : translate_inline("%s addresses not seen for a week, with %s, are not listed."), number_format($old), $visits($oldvisits))));
 	page_footer();
 }
-$words = [''=>translate_inline('most visits first'), 'count DESC'=>translate_inline('most visits first'), 'count'=>translate_inline('fewest visits first'),
-	'uri'=>translate_inline('by site and address'), 'uri DESC'=>translate_inline('by site and address, Z to A'), 'last'=>translate_inline('least recently seen first'), 'last DESC'=>translate_inline('most recently seen first')];
-$chips = [];
-foreach (['count DESC', 'count', 'last DESC', 'last', 'uri', 'uri DESC'] as $order) {
-	$chips[] = [ucfirst($words[$order]), "referers.php?sort=" . URLEncode($order), $order === ($sort === '' ? 'count DESC' : $sort)];
+
+page_header("Referring Sites");
+$stored = (int)(db_query("SELECT COUNT(*) AS n FROM " . db_prefix("referers"), true)[0]['n'] ?? 0);
+if ($op=="rebuild" && !$sorted) {
+	resurrection_staff_way_out("referers.php", translate_inline("Referring Sites"));
+	resurrection_staff_question("referers.php?op=rebuild", "Referring Sites", $stored === 1 ? translate_inline("Sort the Address Again?") : translate_inline("Sort the Addresses Again?"),
+		sprintf($stored === 1 ? translate_inline("%s stored address") : translate_inline("%s stored addresses"), number_format($stored)),
+		[translate_inline("The site of each is worked out again, the part after http:// or https:// up to the first slash, and stored with it. No count, address, destination or date changes.")],
+		translate_inline("Sort Them Again"), "referers.php", ['referers-rebuild', 'rebuild']);
 }
-rawoutput(resurrection_admin_filter(translate_inline("Order of the referring sites"), translate_inline("Order:"), $chips));
-if ($op=="rebuild") rawoutput("<p class='rz-settings-notice' role='status'>" . resurrection_admin_text(sprintf(translate_inline("The sites of %s stored addresses were rebuilt."), number_format($stored))) . "</p>");
-rawoutput(resurrection_admin_summary(translate_inline("Each site groups the addresses that sent players here, up to 25 a site, with when each was last seen; addresses not seen for a week are counted, not listed.") . " " . $rebuildline));
-[$order, $siteorder] = $orders[$sort];
-$sql = "SELECT SUM(count) AS count, MAX(last) AS last,site FROM " . db_prefix("referers") . " GROUP BY site ORDER BY $order LIMIT 100";
-$none = translate_inline("`iNone`i");
-$notset = translate_inline("`iNot set`i");
-$labels = [translate_inline("Count"), translate_inline("Last seen"), translate_inline("Address"), translate_inline("Destination"), translate_inline("IP")];
-rawoutput(resurrection_admin_table_open(sprintf(translate_inline("Referring sites, up to 100, %s"), $words[$sort]), $labels, 'rz-referers'));
-$result = db_query($sql);
-$number=db_num_rows($result);
-if ($number == 0) rawoutput(resurrection_admin_empty(translate_inline("No site has sent a player here yet."), count($labels)));
-$now = time();
-// An age in words (1.1.2 printed "0d0h6m39s"), with "ago": resurrection_readable_age(), which the Game log uses too.
-$age = static fn (string $last): string => resurrection_readable_age((float)($now - (int)strtotime($last)));
-$n = 0;
-for ($i=0;$i<$number;$i++){
-	$row = db_fetch_assoc($result);
-	$site = $row['site']=="" ? translate_inline("No site") : (string)$row['site'];
-	rawoutput(resurrection_admin_group(sprintf(translate_inline("%s: %s visits, last seen %s"), $site, number_format((int)$row['count']), $age((string)$row['last'])), count($labels)));
-	$sql = "SELECT count,last,uri,dest,ip FROM " . db_prefix("referers") . " WHERE site=? ORDER BY {$siteorder} LIMIT 25";
-	$result1 = db_query($sql, true, [$row['site']]);
-	$skippedcount=0;
-	$skippedtotal=0;
-	// Its own count: 1.1.2 reused the site loop's $number here, so the list stopped after the first site whose URL
-	// count was not above that site's position (with one URL each, only the first site was ever shown).
-	$urls=db_num_rows($result1);
-	for ($k=0;$k<$urls;$k++){
-		$row1=db_fetch_assoc($result1);
-		$diffsecs = $now-strtotime($row1['last']);
-		if ($diffsecs<=604800){
-			rawoutput(resurrection_admin_row($n++) . resurrection_admin_cell($labels[0]));
-			output_notl("%s", $row1['count']);
-			rawoutput("</td>" . resurrection_admin_cell($labels[1]));
-			output_notl("%s", $age((string)$row1['last']));
-			rawoutput("</td>" . resurrection_admin_cell($labels[2], 'rz-cell-id'));
-			// Quotes escaped in the attribute (1.1.2's ENT_COMPAT left a single quote able to end it); only http and
-			// https addresses are links.
-			if ($row1['uri']>"" && preg_match('#\Ahttps?://#i', $row1['uri']))
-				rawoutput("<a href='".htmlspecialchars($row1['uri'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."' target='_blank' rel='noopener noreferrer'>".htmlspecialchars(mb_substr($row1['uri'],0,100,'UTF-8'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</a>");
-			elseif ($row1['uri']>"")
-				rawoutput(htmlspecialchars(mb_substr($row1['uri'],0,100,'UTF-8'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
-			else
-				output_notl($none);
-			rawoutput("</td>" . resurrection_admin_cell($labels[3], 'rz-cell-wrap'));
-			output_notl($row1['dest']==''?$notset:"%s", $row1['dest']);
-			rawoutput("</td>" . resurrection_admin_cell($labels[4]));
-			output_notl($row1['ip']==''?$notset:"%s", $row1['ip']);
-			rawoutput("</td></tr>");
-		}else{
-			$skippedcount++;
-			$skippedtotal+=$row1['count'];
-		}
-	}
-	if ($skippedcount>0){
-		rawoutput(resurrection_admin_row($n++) . "<td colspan='" . count($labels) . "' class='rz-admin-empty'>"
-			. resurrection_admin_text(sprintf($skippedcount === 1 ? translate_inline("1 address not seen for a week, with %2\$s visits, is not listed.") : translate_inline("%1\$s addresses not seen for a week, with %2\$s visits, are not listed."), number_format($skippedcount), number_format($skippedtotal))) . "</td></tr>");
-	}
+if ($sorted) rawoutput("<p class='rz-settings-notice' role='status'>" . resurrection_admin_text($stored === 1 ? translate_inline("The one stored address was sorted again.") : sprintf(translate_inline("The %s stored addresses were sorted again."), number_format($stored))) . "</p>");
+$options = [];
+foreach ($words as $value => $text) {
+	addnav('', "referers.php?sort=" . URLEncode($value));
+	$options[] = [$value, $text];
 }
-rawoutput(resurrection_admin_table_close());
+rawoutput(resurrection_staff_find("referers.php", ['choice' => ['name' => 'sort', 'label' => translate_inline("Order"), 'options' => $options, 'chosen' => $chosen], 'button' => translate_inline("Show")]));
+$rows = [];
+$found = db_query("SELECT SUM(count) AS count, MAX(last) AS last,site,COUNT(*) AS addresses FROM " . db_prefix("referers") . " GROUP BY site ORDER BY $order LIMIT 101");
+foreach (array_slice($found, 0, 100) as $row) {
+	$addresses = (int)$row['addresses'];
+	$rows[] = resurrection_staff_row(['name' => (string)$row['site'] === '' ? translate_inline("No site") : (string)$row['site'],
+		'line' => sprintf($addresses === 1 ? translate_inline("%s address. The last visit was %s.") : translate_inline("%s addresses. The last visit was %s."), number_format($addresses), $age((string)$row['last'])),
+		'number' => (int)$row['count'], 'said' => $visits((int)$row['count']), 'act' => [translate_inline("See"), "referers.php?site=" . rawurlencode((string)$row['site']) . ($chosen === 'count DESC' ? '' : "&sort=" . URLEncode($chosen))]]);
+}
+rawoutput($rows === [] ? resurrection_staff_note(translate_inline("No site has sent a player here yet."))
+	: resurrection_staff_rows($rows) . resurrection_staff_note((count($found) > 100 ? translate_inline("The first 100 sites in this order.") . ' ' : '') . translate_inline("An address nobody has come from in a week is counted, not listed.")));
+rawoutput(resurrection_staff_heading(translate_inline("Put Them Right")) . resurrection_staff_rows([resurrection_staff_row(['name' => translate_inline("Sort the Addresses Again"),
+	'line' => translate_inline("Works out each one's site from scratch. No count changes."), 'act' => [translate_inline("Sort"), "referers.php?op=rebuild"]])]));
 page_footer();
 ?>

@@ -11,7 +11,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * pvptimeout, which code read but the form never offered. Maintenance task 12 (docs/history/maintenance/MAINT12-20261202.md): permacollect and
  * tl_maxallowed leave the form with the "Collecting untranslated texts now" line, because nothing applies them in this
  * version (their rows stay); mailsizelimit, inboxlimit and oldmail are bounded. What the form shows for a setting with no
- * stored row is resurrection_core_defaults(), below.
+ * stored row is resurrection_core_defaults(), below. Maintenance task 78: each group is a page of its own (lib/settings_pages.php), the
+ * groups' names and the headings are in title case, and the day's two settings have the labels Jim drew.
  */
 function resurrection_core_layout(): array {
     $days=filter_var(getsetting('daysperday',4),FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>6]]);
@@ -23,7 +24,7 @@ function resurrection_core_layout(): array {
     if (!is_array($settings)) loadsettings();
     $languages=(string)($settings['serverlanguages'] ?? 'en,English');
 	$setup = array(
-		"Server and mail,title",
+		"Server and Mail,title",
 		// 1.1.2 listed the server URL under LoGDnet Setup, which is removed with LoGDnet. Mail and links still use it.
 		"serverurl"=>"Game address",
 		"gameadminemail"=>"Sender address for game mail",
@@ -36,14 +37,14 @@ function resurrection_core_layout(): array {
 		// Maintenance task 7: the daily update check (lib/update_check.php), on by default; its status is shown beside the
 		// setup checklist.
 		"update_check"=>"Check for new releases once a day,bool",
-		// Phase 6 task 13a (S11): account mail's limits. The switch, the test mail and the status are on the Account mail page.
-		"Password recovery and email verification by mail are turned on on the Account mail page, once a test mail has been confirmed. The two settings below apply while it is on.,note",
+		// Phase 6 task 13a (S11): account mail's limits. The switch, the test mail and the status are on the Account Mail page.
+		"Password recovery and email verification by mail are turned on on the Account Mail page, once a test mail has been confirmed. The two settings below apply while it is on.,note",
 		"account_mail_hourly"=>"Most account mail sent per hour,".$bounded('account_mail_hourly'),
 		"account_mail_staff"=>"Staff may recover their password by mail,bool",
 		// 1.1.2's High Load Optimization tab held only this note (its two settings moved to the configuration file).
 		"Data caching (1.1.2's High Load Optimization) is set in the configuration file, not here: DB_USEDATACACHE turns it on and DB_DATACACHEPATH names its folder.,note",
 
-		"Sign-in and security,title",
+		"Sign-In and Security,title",
 		// Phase 6 task 3 (S1): the Content Security Policy (src/Http/SecurityHeaders.php). Its note and choices hold no comma.
 		"Every page sends a Content Security Policy that lets the browser run only the game's own script and style files. Every page the game ships passes it. Choose Report only or Off on purpose: only for a third-party module that still prints inline script or inline style (its pages break under Enforce). Report only sends the policy as Content-Security-Policy-Report-Only: the browser blocks nothing and reports what it would block in its console. Off sends no policy. The frame and content-type protection and the Referrer-Policy are sent whatever this says.,note",
 		"csp_mode"=>"Content Security Policy,enum,enforce,Enforce (the default),report-only,Report only,off,Off",
@@ -55,7 +56,7 @@ function resurrection_core_layout(): array {
 		"LOGINTIMEOUT"=>"Sign players out after this many idle seconds,int,".implode(',', resurrection_bounded_settings()['LOGINTIMEOUT']),
 		"maxonline"=>"Most players online at once,int",
 
-		"Sign-ups and accounts,title",
+		"Sign-Ups and Accounts,title",
 		"allowcreation"=>"Allow new sign-ups,bool",
 		// Maintenance task 4 (J3): sign-ups per address, in every mode (lib/abuse_limits.php); bounded (lib/settings.php).
 		"signup_hourly"=>"Sign-ups one address can make per hour,".$bounded('signup_hourly'),
@@ -65,12 +66,12 @@ function resurrection_core_layout(): array {
 		"requirevalidemail"=>"Sign-ups confirm their address by mail,locked",
 		"blockdupeemail"=>"One account per email address,bool",
 		"selfdelete"=>"Players may delete their own character,bool",
-		"Staff and the user editor,subtitle",
+		"Staff and the User Editor,subtitle",
 		"edittitles"=>"Staff may edit dragon kill titles in the user editor,bool",
 		"spaceinname"=>"Keep spaces in names given in the user editor,bool",
 		"allowoddadminrenames"=>"Staff may save names the name check refuses,bool",
 
-		"Chat and player mail,title",
+		"Talk and Player Mail,title",
 		"Comments,subtitle",
 		"soap"=>"Filter bad words,bool",
 		"maxcolors"=>"Color codes allowed in one comment,range,5,40,1",
@@ -80,7 +81,7 @@ function resurrection_core_layout(): array {
 		"comment_post_limit"=>"Comments one player can post in the time below,".$bounded('comment_post_limit'),
 		"comment_post_window"=>"Seconds the comment limit counts back,".$bounded('comment_post_window'),
 		"officermoderate"=>"Clan officers who moderate may moderate their own clan's hall,bool",
-		"Player mail,subtitle",
+		"Player Mail,subtitle",
 		// Maintenance task 12: bounded (lib/settings.php) to the values player mail works with.
 		"mailsizelimit"=>"Longest player mail in bytes,".$bounded('mailsizelimit'),
 		"inboxlimit"=>"Most messages in an inbox,".$bounded('inboxlimit'),
@@ -90,15 +91,15 @@ function resurrection_core_layout(): array {
 		"mail_send_window"=>"Seconds the mail limit counts back,".$bounded('mail_send_window'),
 		"superuseryommessage"=>"Warning shown when a player writes to staff",
 
-		"Home page and names,title",
-		"Home page,subtitle",
+		"Home Page and Names,title",
+		"Home Page,subtitle",
 		"loginbanner"=>"Text under the sign-in form",
 		"homecurtime"=>"Show the game time on the home page,bool",
 		"homenewdaytime"=>"Show the time to the next new day on the home page,bool",
 		"homenewestplayer"=>"Show the newest player on the home page,bool",
 		"motditems"=>"Messages of the day listed at once,int",
 		"maxlistsize"=>"Most names a Warrior List search shows,int",
-		"Names of places and people,subtitle",
+		"Names of Places and People,subtitle",
 		"villagename"=>"Name of the main village",
 		"innname"=>"Name of the inn",
 		"barkeep"=>"Name of the barkeep",
@@ -107,14 +108,15 @@ function resurrection_core_layout(): array {
 		"clanregistrar"=>"Name of the clan registrar",
 		"deathoverlord"=>"Name of the lord of the dead",
 
-		"Game day,title",
+		"Game Day,title",
+		"daysperday"=>"New days in a real day,range,1,6,1",
+		"gameoffsetseconds"=>"Start each day later by,$enum",
+		"Right Now,subtitle",
 		"dayduration"=>"Length of a game day,viewonly",
 		"curgametime"=>"Game time now,viewonly",
 		"curservertime"=>"Server time now,viewonly",
 		"lastnewday"=>"Last new day began,viewonly",
 		"nextnewday"=>"Next new day begins,viewonly",
-		"daysperday"=>"Game days per real day,range,1,6,1",
-		"gameoffsetseconds"=>"Move the start of each game day by this many seconds,$enum",
 
 		"Gameplay,title",
 		"Forest,subtitle",
@@ -128,7 +130,7 @@ function resurrection_core_layout(): array {
 		"Combat,subtitle",
 		"autofight"=>"Offer fighting 5 or 10 rounds at once,bool",
 		"autofightfull"=>"Offer fighting until the end,enum,0,Never,1,Always,2,Only when the player cannot run",
-		"Groups of foes,subtitle",
+		"Groups of Foes,subtitle",
 		"multifightdk"=>"Dragon kills before groups of foes appear,range,8,50,1",
 		"multichance"=>"Chance of a group of foes (percent),range,0,100,1",
 		"addexp"=>"Extra experience for each extra foe (percent),range,0,15",
@@ -148,20 +150,20 @@ function resurrection_core_layout(): array {
 		"automaster"=>"Masters come for players who skip training,bool",
 		"multimaster"=>"Players may train more than once per game day,bool",
 		"displaymasternews"=>"Add a news line when a player fights their master,bool",
-		"New days and the dead,subtitle",
+		"New Days and the Dead,subtitle",
 		"specialtybonus"=>"Extra uses of a specialty each day,range,0,5,1",
 		"resurrectionturns"=>"Change to forest fights after a resurrection,amount",
 		"gravefightsperday"=>"Graveyard fights per day,".$bounded('gravefightsperday').'|10',
-		"Random events,subtitle",
+		"Random Events,subtitle",
 		"forestchance"=>"Chance of a special event in the forest (percent),range,0,100,1",
 		"villagechance"=>"Chance of a special event in a village (percent),range,0,100,1",
 		"gravechance"=>"Chance of a special event in the graveyard (percent),range,0,100,1",
 		"gardenchance"=>"Chance of a special event in the gardens (percent),range,0,100,1",
-		"The inn,subtitle",
+		"The Inn,subtitle",
 		"innchance"=>"Chance of a special event in the inn (percent),range,0,100,1",
 		"innfee"=>"Fee for paying for a room from the bank,amount",
 		"allowspecialswitch"=>"The barkeep can change a player's specialty,bool",
-		"Player fights,subtitle",
+		"Player Fights,subtitle",
 		"pvp"=>"Allow players to attack each other,bool",
 		"pvpday"=>"Player fights per day,range,1,10,1",
 		"pvpimmunity"=>"Days a new player is safe from attack,range,1,5,1",
@@ -176,12 +178,12 @@ function resurrection_core_layout(): array {
 		"companionsallowed"=>"Companions per player,int",
 		"Modules may alter this value on a per player basis.,note",
 		"companionslevelup"=>"Companions level up with their player,bool",
-		"Stables and clans,subtitle",
+		"Stables and Clans,subtitle",
 		"allowfeed"=>"The stables sell feed for mounts,bool",
 		"allowclans"=>"Allow clans,bool",
 
 		"Economy,title",
-		"New characters and dragon kills,subtitle",
+		"New Characters and Dragon Kills,subtitle",
 		"newplayerstartgold"=>"Gold a new character starts with,int",
 		"maxrestartgold"=>"Most gold kept after a dragon kill,int",
 		"maxrestartgems"=>"Most gems kept after a dragon kill,int",
@@ -191,19 +193,19 @@ function resurrection_core_layout(): array {
 		"mininterest"=>"Lowest interest rate (percent),range,0,5,1",
 		"maxgoldforinterest"=>"No interest on balances above this much gold,int",
 		"borrowperlevel"=>"Gold a player can borrow per level,range,5,200,5",
-		"Gold transfers,subtitle",
+		"Gold Transfers,subtitle",
 		"allowgoldtransfer"=>"Allow gold transfers between players,bool",
 		"transferperlevel"=>"Most gold one transfer can give per level of the recipient,range,5,100,5",
 		"mintransferlev"=>"Level needed to send gold,range,1,5,1",
 		"transferreceive"=>"Transfers a player can receive per day,range,0,5,1",
 		"maxtransferout"=>"Most gold a player can send per day per level,range,5,100,5",
-		"Clans and referrals,subtitle",
+		"Clans and Referrals,subtitle",
 		"goldtostartclan"=>"Gold to found a clan,int",
 		"gemstostartclan"=>"Gems to found a clan,int",
 		"refereraward"=>"Points for a referral,int",
 		"referminlevel"=>"Level a referred player must reach,int",
 
-		"Housekeeping (deletes data),title",
+		"Housekeeping,title",
 		"Daily maintenance deletes what these allow, at its next run after a change. A lower number deletes more. A save that changes one of them asks first and says how much it would delete.,note",
 		"expirecontent"=>"Delete comments and news older than this many days,int",
 		// Maintenance task 12: bounded (lib/settings.php), so mail is always kept at least a day; 0 deleted all of it.
@@ -212,7 +214,7 @@ function resurrection_core_layout(): array {
 		"expirenewacct"=>"Delete level 1 accounts idle for this many days,int",
 		"expireoldacct"=>"Delete any account idle for this many days,int",
 
-		"Languages and translation (advanced),title",
+		"Languages,title",
 		"The game ships in English only. Enter each language as its two-letter code and its name, separated by commas, one pair after another: en,English for English alone, or en,English,de,Deutsch to offer German as well. List a language only once its translations are installed.,note",
 		"serverlanguages"=>"Languages players can choose|en,English",
 		"defaultlanguage"=>"Language for players who have not chosen one,enum,".$languages,

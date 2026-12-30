@@ -7,9 +7,14 @@ require_once __DIR__ . '/src/autoload.php';
 require_once("common.php");
 require_once("lib/http.php");
 require_once("lib/admin_authority.php");
+require_once("lib/account_list.php");
+require_once("lib/what_happened.php");
+require_once("lib/superusernav.php");
+require_once("lib/village_map.php");
 
 tlschema("bio");
 check_su_access(SU_EDIT_COMMENTS);
+superusernav();
 
 try {
 	$op = \Resurrection\Http\Input::choice($_GET, 'op', ['', 'block', 'unblock'], '');
@@ -17,63 +22,36 @@ try {
 	if ($userid > RESURRECTION_ADMIN_MAX_ID || ($op !== '' && $userid === 0)) throw new InvalidArgumentException('Invalid account.');
 } catch (InvalidArgumentException $error) {
 	// In the game's frame with the way back to the bios (Phase 6 task 27, no dead ends).
-	resurrection_refuse_page(400, 'Invalid bio request.', 'Bios', 'Invalid bio request.', ['Return to the bios', 'bios.php']);
+	resurrection_refuse_page(400, 'Invalid bio request.', 'Not Now', "That isn't a bio this page can change. Nothing was changed.", ['Back to Bios', 'bios.php']);
 }
 // 1.1.2 blocked and unblocked on these GET links, mailing before an unchecked UPDATE. Only the protected
-// POST forms below act; the notice and the account write now commit together.
-if ($op != "") resurrection_bio_moderate($op, $userid);
-$sql = "SELECT name,acctid,bio,biotime FROM " . db_prefix("accounts") . " WHERE biotime<'9999-12-31' AND bio>'' ORDER BY biotime DESC LIMIT 100";
-$result = db_query($sql);
+// POST forms below act; the notice and the account write now commit together. The answer is this page again, by a 303, with
+// one line on what was done (maintenance task 76).
+if ($op != "") {
+	resurrection_done_note_keep(resurrection_bio_moderate($op, $userid));
+	resurrection_done_go('bios.php');
+}
 // Maintenance task 13: titled as its entry in the staff shell's navigation (lib/staff_shell.php).
 page_header("Bios");
-$block = translate_inline("Block");
-// Maintenance task 15: plain headings, each list a list, and a line in words when a list is empty (1.1.2 printed
-// "Player Bios:" and "Blocked Bios:" over nothing).
-$heading = static function (string $text): void {
-	rawoutput("<h3 class='rz-bios-heading'>" . htmlspecialchars(translate_inline($text), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</h3>");
+// Maintenance task 76, approved by Jim on 2026-12-22 (docs/UI-DESIGN-SPEC.md, "Bios"): the staff's rows. A bio is new when it was
+// written after this staff member's last page before this sign-in, the time the talk goes by ($_SESSION['last_visit']).
+$since = $_SESSION['last_visit'] ?? null;
+// What the word filter says of a bio to a moderator (soap() prints it, and leaves the words whole): a line of its own in the row.
+$filter = static function (string $bio): array {
+	$said = trim((string)preg_replace('/\s+/', ' ', html_entity_decode(strip_tags(resurrection_village_heard(static function () use ($bio): void { soap($bio); })), ENT_QUOTES, 'UTF-8')));
+	return $said === '' ? [] : [$said];
 };
-$empty = static function (string $text): void {
-	rawoutput("<p class='rz-empty'>" . htmlspecialchars(translate_inline($text), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</p>");
+$rows = static function (string $op, array $bios) use ($since, $filter): string {
+	$portraits = resurrection_account_portraits($bios);
+	return resurrection_staff_rows(array_map(static fn (array $row): string => resurrection_staff_row(['picture' => $portraits[(int)$row['acctid']] ?? '', 'name' => trim((string)full_sanitize((string)$row['name'])),
+		'line' => [str_replace("\n", ' ', resurrection_staff_log_words((string)$row['bio'])), ...$filter((string)$row['bio'])], 'act' => resurrection_bio_press($op, $row, (string)translate_inline($op === 'block' ? "Block" : "Unblock"))]
+		+ ($op === 'block' && is_string($since) && (string)$row['biotime'] > $since ? ['state' => [(string)translate_inline("New"), true]] : [])), $bios));
 };
-$heading("Player bios, latest first");
-$number=db_num_rows($result);
-if ($number === 0) $empty("No player has a bio showing.");
-else rawoutput("<ul class='rz-bios'>");
-for ($i=0;$i<$number;$i++){
-	$row = db_fetch_assoc($result);
-	rawoutput("<li>");
-	if ($row['biotime']>$session['user']['recentcomments'])
-		rawoutput(resurrection_mark_html("new", translate_inline("New"))." ");
-	resurrection_bio_form('block', $row, $block);
-	output_notl(" `&%s`0: `^%s`0", $row['name'], soap($row['bio']));
-	rawoutput("</li>");
-}
-if ($number > 0) rawoutput("</ul>");
-db_free_result($result);
-require_once("lib/superusernav.php");
-superusernav();
-
-addnav("Moderation");
-
-if ($session['user']['superuser'] & SU_EDIT_COMMENTS)
-	addnav("Return to Comment Moderation","moderate.php");
-
-addnav("Refresh","bios.php");
-$sql = "SELECT name,acctid,bio,biotime FROM " . db_prefix("accounts") . " WHERE biotime>'9000-01-01' AND bio>'' ORDER BY biotime DESC LIMIT 100";
-$result = db_query($sql);
-$heading("Blocked bios");
-$unblock = translate_inline("Unblock");
-$number=db_num_rows($result);
-if ($number === 0) $empty("No bio is blocked.");
-else rawoutput("<ul class='rz-bios'>");
-for ($i=0;$i<$number;$i++){
-	$row = db_fetch_assoc($result);
-	rawoutput("<li>");
-	resurrection_bio_form('unblock', $row, $unblock);
-	output_notl(" `&%s`0: `^%s`0", $row['name'], soap($row['bio']));
-	rawoutput("</li>");
-}
-if ($number > 0) rawoutput("</ul>");
-db_free_result($result);
+$written = db_query("SELECT name,acctid,bio,biotime,race FROM " . db_prefix("accounts") . " WHERE biotime<'9999-12-31' AND bio>'' ORDER BY biotime DESC LIMIT 100");
+$blocked = db_query("SELECT name,acctid,bio,biotime,race FROM " . db_prefix("accounts") . " WHERE biotime>'9000-01-01' AND bio>'' ORDER BY biotime DESC LIMIT 100");
+rawoutput(resurrection_staff_note((string)translate_inline("What players write about themselves, newest first. Block takes it off their page and stops a new one."))
+	. ($written === [] ? resurrection_staff_note((string)translate_inline("Nobody has written one.")) : $rows('block', $written))
+	. resurrection_staff_heading((string)translate_inline("Blocked"))
+	. ($blocked === [] ? resurrection_staff_note((string)translate_inline("Nobody.")) : $rows('unblock', $blocked)));
 page_footer();
 ?>

@@ -4,6 +4,66 @@ require_once __DIR__ . '/admin_authority.php';
 require_once __DIR__ . '/names.php';
 require_once __DIR__ . '/../src/Security/Passwords.php';
 
+/** A field the staff member changed was changed underneath since their page was made: the whole save is refused. */
+final class ResurrectionFieldChanged extends DomainException {
+    public function __construct(public readonly string $field) { parent::__construct('Field changed underneath: ' . $field); }
+}
+
+/** A name with its title is longer than the column that holds both. */
+final class ResurrectionNameTooLong extends InvalidArgumentException {}
+
+/**
+ * The way on from a refusal under an account. A petition's number stays with it.
+ * @return array{0: string, 1: string}
+ */
+function resurrection_user_editor_way(int $userid, string $returnpetition): array {
+    return ['Back to the Account', "user.php?op=edit&userid=$userid$returnpetition"];
+}
+
+/** The way on when the account itself is gone. */
+const RESURRECTION_ACCOUNTS_WAY = ['Back to Accounts', 'user.php'];
+
+/**
+ * Spend a form's one-use token, as resurrection_consume_action() does, with the way back to the account it was for.
+ * @param array{0: string, 1: string} $way
+ */
+function resurrection_user_editor_spend(string $scope, string $context, array $way): void {
+    resurrection_require_post();
+    try { \Resurrection\Security\ActionToken::consume($_SESSION, $scope, $context, $_POST['action_token'] ?? null); }
+    catch (DomainException) { resurrection_refuse_action(409, 'Expired or repeated action.', $way); }
+}
+
+/**
+ * The editor's layout with the choices the game has now: the mounts, the specialties and the clan ranks, with what modules
+ * add to them, and the clans.
+ * @return array<array-key, mixed>
+ */
+function resurrection_user_editor_userinfo(int $userid, int $editor): array {
+    $mounts = '0,' . translate_inline('None');
+    foreach (db_query('SELECT mountid,mountname,mountcategory FROM ' . db_prefix('mounts') . ' ORDER BY mountcategory') as $row) {
+        $mounts .= ",{$row['mountid']},{$row['mountcategory']}: " . color_sanitize($row['mountname']);
+    }
+    $enum = '';
+    foreach (modulehook('specialtynames', ['' => translate_inline('Undecided')]) as $key => $name) {
+        if ($enum) $enum .= ',';
+        $enum .= "$key,$name";
+    }
+    //Inserted for v1.1.0 Dragonprime Edition to extend clan possibilities
+    $ranks = [CLAN_APPLICANT => '`!Applicant`0', CLAN_MEMBER => '`#Member`0', CLAN_OFFICER => '`^Officer`0', CLAN_LEADER => '`&Leader`0', CLAN_FOUNDER => '`$Founder'];
+    $ranks = modulehook('clanranks', ['ranks' => $ranks, 'clanid' => null, 'userid' => $userid])['ranks'];
+    $rankstring = '';
+    foreach ($ranks as $rankid => $rankname) {
+        if ($rankstring != '') $rankstring .= ',';
+        $rankstring .= $rankid . ',' . sanitize($rankname);
+    }
+    // Maintenance task 21: every field posts under its 1.1.2 name; the beta field is gone, and the stored values are text.
+    $userinfo = resurrection_user_editor_layout($editor, $mounts, $enum, $rankstring);
+    foreach (db_query('SELECT clanid,clanname,clanshort FROM ' . db_prefix('clans') . ' ORDER BY clanshort') as $row) {
+        $userinfo['clanid'] .= ",{$row['clanid']},<{$row['clanshort']}> {$row['clanname']}";
+    }
+    return $userinfo;
+}
+
 /**
  * The editable fields of the historical $userinfo list: key => type, options, bitfield mask. Titles and
  * viewonly fields are not editable. A `hidden` title (edittitles off) still posts its value, as in 1.1.2.
@@ -129,11 +189,11 @@ function resurrection_user_editor_superuser(int $requested, int $old, int $edito
  */
 function resurrection_user_editor_flag_groups(): array {
     return [
-        'Every flag' => [SU_MEGAUSER => 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice and fight scripts'],
+        'Every flag' => [SU_MEGAUSER => 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice; sets how a creature fights'],
         'Players' => [
-            SU_EDIT_USERS => 'Accounts and bans and titles; the ban from moderation; the bounty and drink editors',
+            SU_EDIT_USERS => 'Accounts and bans and titles; the ban from moderation; bounties and drinks',
             SU_EDIT_PETITIONS => 'Petitions',
-            SU_EDIT_COMMENTS => 'Moderation and bios and nasty words; delete any comment',
+            SU_EDIT_COMMENTS => 'Moderation and bios and rude words; delete any comment',
             SU_MODERATE_CLANS => 'Moderate the clan halls\' comments',
             SU_AUDIT_MODERATION => 'Moderation audit: see and restore deleted comments',
             SU_EDIT_DONATIONS => 'Contributor points',
@@ -142,17 +202,17 @@ function resurrection_user_editor_flag_groups(): array {
         ],
         'World' => [
             SU_EDIT_CREATURES => 'Creatures and masters and taunts',
-            SU_RAW_SQL => 'Creatures\' fight scripts (the A.I. field in the creature editor)',
+            SU_RAW_SQL => 'How a creature fights (its page in Creatures)',
             SU_EDIT_EQUIPMENT => 'Weapons and armor',
             SU_EDIT_MOUNTS => 'Mounts and companions',
         ],
         'Game and Records' => [
             SU_EDIT_CONFIG => 'Settings and web maintenance and account mail; game log and stats and referring sites',
             SU_MANAGE_MODULES => 'Modules',
-            SU_IS_TRANSLATOR => 'Translation tool and untranslated texts (T links while turned on)',
+            SU_IS_TRANSLATOR => 'Texts to translate; a T beside every text while it is turned on',
         ],
         'Staff and testing' => [
-            SU_GIVE_GROTTO => 'Staff home and Staff chat for an account with no other staff flag',
+            SU_GIVE_GROTTO => 'Staff Home and Staff Chat for an account with no other staff flag',
             SU_INFINITE_DAYS => 'A New Day link in the village and the Shades and the news',
             SU_DEVELOPER => 'Developer tools in play: force an event; abort a fight; god mode and restart in the dragon fight',
             SU_DEBUG_OUTPUT => 'Debug output at the foot of every page',
@@ -385,36 +445,116 @@ function resurrection_user_editor_fields(int $id, array $snapshot): string {
     return resurrection_action_fields('user-edit-' . $id, resurrection_user_editor_context($snapshot));
 }
 
+/** A field's label as plain text: its declaration's, without its line of help, its markup and its color codes. */
+function resurrection_user_editor_name(mixed $declaration): string {
+    $label = explode(',', (string)(is_array($declaration) ? $declaration[0] : $declaration))[0];
+    return trim((string)full_sanitize(html_entity_decode(strip_tags(explode("<span class='rz-form-help'>", $label)[0]), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+}
+
+/**
+ * A choice's words, by its value, as the field's declaration has them.
+ * @return array<string, string>
+ */
+function resurrection_user_editor_choices(mixed $declaration): array {
+    $parts = explode(',', (string)(is_array($declaration) ? $declaration[0] : $declaration));
+    $choices = [];
+    for ($place = 2; $place + 1 < count($parts); $place += 2) $choices[$parts[$place]] = trim((string)full_sanitize(html_entity_decode($parts[$place + 1], ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    return $choices;
+}
+
+/**
+ * What a field was saved as, in words, for the line that says so.
+ * @param array{type: string, options: list<string>, mask: int} $field
+ */
+function resurrection_user_editor_saved(mixed $declaration, array $field, string|int|null $value): string {
+    if ($value === null || $value === '') return $field['type'] === 'enum' ? (resurrection_user_editor_choices($declaration)[''] ?? translate_inline('empty')) : translate_inline('empty');
+    return match ($field['type']) {
+        'bool' => translate_inline((int)$value ? 'Yes' : 'No'),
+        'enum' => translate_inline(resurrection_user_editor_choices($declaration)[(string)$value] ?? (string)$value),
+        'int' => is_int($value) ? number_format($value) : $value,
+        default => (string)$value,
+    };
+}
+
+/**
+ * What is wrong with a value resurrection_user_editor_value() or resurrection_user_editor_bits() refused, to stand beside its box.
+ * @param array{type: string, options: list<string>, mask: int} $field
+ * @param array{type: string, unsigned: bool, length: int|null, nullable: bool}|null $column
+ */
+function resurrection_user_editor_wrong(array $field, ?array $column, #[\SensitiveParameter] mixed $value): string {
+    if ($field['type'] === 'bitfield' || $field['type'] === 'bool' || $field['type'] === 'enum') return translate_inline('Choose from what stands here.');
+    if (!is_string($value) || preg_match('//u', $value) !== 1 || str_contains($value, "\0")) return translate_inline("That couldn't be read. Type it again.");
+    if ($field['type'] === 'password') {
+        return \Resurrection\Security\Passwords::broken($value) === 'short' ? translate_inline('Too short. Use at least 12 characters. A short sentence works.') : translate_inline('Too long. Use a shorter one.');
+    }
+    $ranges = ['tinyint' => [-128, 127, 255], 'smallint' => [-32768, 32767, 65535], 'mediumint' => [-8388608, 8388607, 16777215], 'int' => [-2147483648, 2147483647, 4294967295]];
+    $type = $column['type'] ?? '';
+    if (isset($ranges[$type]) && $column !== null) {
+        return sprintf_translate('Use a whole number from %s to %s, with no commas.', $column['unsigned'] ? '0' : (string)$ranges[$type][0], (string)$ranges[$type][$column['unsigned'] ? 2 : 1]);
+    }
+    if ($type === 'bigint') return translate_inline('Use a whole number, with no commas.');
+    if ($type === 'datetime') return translate_inline('Write it as 2026-12-31 18:00:00.');
+    if ($type === 'date') return translate_inline('Write it as 2026-12-31.');
+    return in_array($type, ['varchar', 'char'], true) ? sprintf_translate('Too long. It holds %s letters.', number_format((int)($column['length'] ?? 0))) : translate_inline('Too long. Shorten it.');
+}
+
 /**
  * Save the edit form. Only the fields the editor changed from what the form showed are written; a
  * field the editor changed that changed underneath since the form was shown refuses the whole save.
  * Validation precedes every write; the account update, its debug log rows and the editor's own session
  * commit together.
+ *
+ * Since maintenance task 75 a done save gives its line in words ('said'). A value the editor refuses writes nothing, and what
+ * comes back holds, by field, what is wrong ('wrong') and what was typed, never a password ('typed'), with the snapshot the
+ * form was made from, which the page's form is made from again: a field nobody touched here is still never written over a
+ * newer value. Its one-use token stays good, so a second press of the same form gets the same answer. The form's token was
+ * checked first (resurrection_require_post(), user.php), and its one-use token before a value is looked at. Every other
+ * refusal ends in the small page.
  * @param array<array-key, mixed> $userinfo
+ * @return array{said: string, wrong: array<string, string>, typed: array<string, string|int>, snapshot: array<string, mixed>|null}
  */
-function resurrection_user_editor_save(int $userid, array $userinfo): void {
+function resurrection_user_editor_save(int $userid, array $userinfo, string $returnpetition = ''): array {
     global $session;
     $schema = resurrection_user_editor_schema($userinfo);
+    $way = resurrection_user_editor_way($userid, $returnpetition);
     try {
         foreach (array_keys($_POST) as $key) {
             if (!isset($schema[$key]) && !in_array($key, ['csrf_token', 'action_token', 'showFormTabIndex'], true)) throw new InvalidArgumentException('Unexpected field.');
         }
-        $columns = resurrection_user_editor_columns();
-        $values = [];
-        foreach ($schema as $key => $field) {
-            if (!array_key_exists($key, $_POST)) continue;
-            $values[$key] = $field['type'] === 'bitfield' ? resurrection_user_editor_bits($_POST[$key])
-                : resurrection_user_editor_value($field, $columns[$key] ?? null, $_POST[$key]);
-        }
         if (resurrection_admin_account($userid, 'acctid') === null) throw new OutOfBoundsException('Account not found.');
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor'); }
+        $columns = resurrection_user_editor_columns();
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor', $error instanceof OutOfBoundsException ? RESURRECTION_ACCOUNTS_WAY : $way); }
     $snapshot = $_SESSION['user_editor_snapshots'][$userid] ?? null;
-    if (!is_array($snapshot)) resurrection_refuse_action(409, 'Expired or repeated action.');
-    resurrection_consume_action('user-edit-' . $userid, resurrection_user_editor_context($snapshot));
+    if (!is_array($snapshot)) resurrection_refuse_action(409, 'Expired or repeated action.', $way);
+    // Looked at before it is spent: a refused value keeps it.
+    $held = $_SESSION;
+    try { \Resurrection\Security\ActionToken::consume($held, 'user-edit-' . $userid, resurrection_user_editor_context($snapshot), $_POST['action_token'] ?? null); }
+    catch (DomainException) { resurrection_refuse_action(409, 'Expired or repeated action.', $way); }
+    $values = $wrong = $typed = [];
+    foreach ($schema as $key => $field) {
+        if (!array_key_exists($key, $_POST)) continue;
+        $value = $_POST[$key];
+        if ($field['type'] !== 'password' && is_string($value)) $typed[$key] = str_replace("\0", '', mb_scrub($value, 'UTF-8'));
+        try {
+            $values[$key] = $field['type'] === 'bitfield' ? resurrection_user_editor_bits($value)
+                : resurrection_user_editor_value($field, $columns[$key] ?? null, $value);
+            if ($field['type'] === 'bitfield') $typed[$key] = resurrection_user_editor_superuser(resurrection_user_editor_keep_hidden((int)$values[$key], (int)$snapshot[$key]), (int)$snapshot[$key], (int)$session['user']['superuser']);
+        } catch (InvalidArgumentException) { $wrong[$key] = resurrection_user_editor_wrong($field, $columns[$key] ?? null, $value); }
+    }
+    $refused = static function (array $wrong) use ($typed, $snapshot): array {
+        // A password is never put back on the page, so one that was typed has to be typed again.
+        if (is_string($_POST['newpassword'] ?? null) && $_POST['newpassword'] !== '') $wrong += ['newpassword' => translate_inline('Type it again. A password is never put back on a page.')];
+        http_response_code(400);
+        header('Cache-Control: no-store');
+        return ['said' => '', 'wrong' => $wrong, 'typed' => $typed, 'snapshot' => $snapshot];
+    };
+    if ($wrong !== []) return $refused($wrong);
+    resurrection_user_editor_spend('user-edit-' . $userid, resurrection_user_editor_context($snapshot), $way);
     unset($_SESSION['user_editor_snapshots'][$userid]);
     $shown = resurrection_user_editor_displayed($schema, $snapshot);
+    $said = [];
     try {
-        $updates = resurrection_admin_mutation(function () use ($userid, $snapshot, $shown, $values, $columns) {
+        $updates = resurrection_admin_mutation(function () use ($userid, $snapshot, $shown, $values, $columns, $schema, $userinfo, &$said) {
             global $session;
             $rows = db_query('SELECT * FROM ' . db_prefix('accounts') . ' WHERE acctid=? FOR UPDATE', true, [$userid]);
             if (count($rows) !== 1) throw new DomainException('Account removed.');
@@ -423,7 +563,7 @@ function resurrection_user_editor_save(int $userid, array $userinfo): void {
             // A field the editor changed must still hold what the form showed.
             $changed = static function (string $key) use ($oldvalues, $snapshot) {
                 $current = $oldvalues[$key] === null ? null : (string)$oldvalues[$key];
-                if ($current !== ($snapshot[$key] ?? null)) throw new DomainException('Field changed underneath: ' . $key);
+                if ($current !== ($snapshot[$key] ?? null)) throw new ResurrectionFieldChanged($key);
             };
             foreach ($values as $key => $val) {
                 if ($key == "newpassword") {
@@ -431,7 +571,7 @@ function resurrection_user_editor_save(int $userid, array $userinfo): void {
                         $sql .= 'password=?,authversion=authversion+1,';
                         $parameters[] = \Resurrection\Security\Passwords::hash($val);
                         $updates++;
-                        output("Password value has been updated.`n");
+                        $said[] = translate_inline('The password is new. They are signed out everywhere.');
                         debuglog("Administrator changed account password", $userid);
                     }
                 } elseif ($key == "superuser") {
@@ -440,7 +580,7 @@ function resurrection_user_editor_save(int $userid, array $userinfo): void {
                     $value = resurrection_user_editor_superuser(resurrection_user_editor_keep_hidden($val, (int)$oldvalues['superuser']), (int)$oldvalues['superuser'], (int)$session['user']['superuser']);
                     $sql .= db_identifier($key) . '=?,'; $parameters[] = $value;
                     $updates++;
-                    output("Superuser values have changed.`n");
+                    $said[] = translate_inline('Their staff powers are changed.');
                     if ($session['user']['acctid'] == $userid) {
                         $session['user']['superuser'] = $value;
                     }
@@ -454,15 +594,11 @@ function resurrection_user_editor_save(int $userid, array $userinfo): void {
                     $tmp = sanitize_colorname(getsetting("spaceinname", 0), $val, true);
                     $tmp = preg_replace("/[`][cHw]/", "", $tmp);
                     $tmp = sanitize_html($tmp);
-                    if ($tmp != $val) {
-                        output("`\$Illegal characters removed from player name!`0`n");
-                    }
-                    if (soap($tmp) != ($tmp)) {
-                        output("`^The new name doesn't pass the bad word filter!`0");
-                    }
+                    if ($tmp != $val) $said[] = translate_inline("Letters a name can't have were taken out of the name.");
+                    if (soap($tmp) != ($tmp)) $said[] = translate_inline("The new name doesn't pass the word filter.");
                     $newname = change_player_name($tmp, $oldvalues);
                     $sql .= db_identifier($key) . '=?,'; $parameters[] = $newname;
-                    output("Changed player name to %s`0`n", $newname);
+                    $said[] = sprintf_translate('The name is now %s.', full_sanitize((string)$newname));
                     debuglog($session['user']['name'] . "`0 changed player name to $newname`0", $userid);
                     $oldvalues['name'] = $newname;
                     if ($session['user']['acctid'] == $userid) {
@@ -474,19 +610,16 @@ function resurrection_user_editor_save(int $userid, array $userinfo): void {
                     $tmp = sanitize_colorname(true, $val, true);
                     $tmp = preg_replace("/[`][cHw]/", "", $tmp);
                     $tmp = sanitize_html($tmp);
-                    if ($tmp != $val) {
-                        output($key == "title" ? "`\$Illegal characters removed from player title!`0`n" : "`\$Illegal characters removed from custom title!`0`n");
-                    }
-                    if (soap($tmp) != ($tmp)) {
-                        output($key == "title" ? "`^The new title doesn't pass the bad word filter!`0" : "`^The new custom title doesn't pass the bad word filter!`0");
-                    }
+                    if ($tmp != $val) $said[] = translate_inline($key == "title" ? "Letters a title can't have were taken out of the dragon kill title." : "Letters a title can't have were taken out of the custom title.");
+                    if (soap($tmp) != ($tmp)) $said[] = translate_inline($key == "title" ? "The new dragon kill title doesn't pass the word filter." : "The new custom title doesn't pass the word filter.");
                     $newname = $key == "title" ? change_player_title($tmp, $oldvalues) : change_player_ctitle($tmp, $oldvalues);
                     $sql .= db_identifier($key) . '=?,'; $parameters[] = $val;
-                    output($key == "title" ? "Changed player title from %s`0 to %s`0`n" : "Changed player ctitle from %s`0 to %s`0`n", $oldvalues[$key], $tmp);
+                    $words = static fn (mixed $title): string => trim((string)full_sanitize((string)$title)) === '' ? translate_inline('none') : trim((string)full_sanitize((string)$title));
+                    $said[] = sprintf_translate($key == "title" ? 'The dragon kill title was %s and is now %s.' : 'The custom title was %s and is now %s.', $words($oldvalues[$key]), $words($tmp));
                     $oldvalues[$key] = $tmp;
                     if ($newname != $oldvalues['name']) {
                         $sql .= 'name=?,'; $parameters[] = $newname;
-                        output($key == "title" ? "Changed player name to %s`0 due to changed dragonkill title`n" : "Changed player name to %s`0 due to changed custom title`n", $newname);
+                        $said[] = sprintf_translate('With it the name is now %s.', full_sanitize((string)$newname));
                         debuglog($session['user']['name'] . "`0 changed player name to $newname`0 due to " . ($key == "title" ? "changed dragonkill title" : "changed custom title"), $userid);
                         $oldvalues['name'] = $newname;
                         if ($session['user']['acctid'] == $userid) {
@@ -500,7 +633,7 @@ function resurrection_user_editor_save(int $userid, array $userinfo): void {
                     $changed($key);
                     $sql .= db_identifier($key) . '=?,'; $parameters[] = $val;
                     $updates++;
-                    output("%s has changed to %s.`n", $key, $val);
+                    $said[] = sprintf_translate('%s: %s.', resurrection_user_editor_name($userinfo[$key]), full_sanitize(resurrection_user_editor_saved($userinfo[$key], $schema[$key], $val)));
                     debuglog($session['user']['name'] . "`0 changed $key to $val", $userid);
                     if ($session['user']['acctid'] == $userid) {
                         $session['user'][$key] = $val;
@@ -508,24 +641,27 @@ function resurrection_user_editor_save(int $userid, array $userinfo): void {
                 }
             }
             $name = $oldvalues['name'];
-            if (mb_strlen((string)$name, 'UTF-8') > (int)($columns['name']['length'] ?? 0)) throw new InvalidArgumentException('Name too long.');
+            if (mb_strlen((string)$name, 'UTF-8') > (int)($columns['name']['length'] ?? 0)) throw new ResurrectionNameTooLong('Name too long.');
             if ($updates > 0) {
                 $parameters[] = $userid;
                 db_query('UPDATE ' . db_prefix('accounts') . ' SET ' . substr($sql, 0, -1) . ' WHERE acctid=?', true, $parameters);
             }
             return $updates;
         }, $userid);
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor'); }
-    if ($updates > 0) {
-        if ((int)$session['user']['acctid'] === $userid) {
-            $rows = db_query('SELECT authversion FROM ' . db_prefix('accounts') . ' WHERE acctid=?', true, [$userid]);
-            $_SESSION['auth_version'] = (int)db_fetch_assoc($rows)['authversion'];
-            resurrection_rotate_session();
-        }
-        output("%s fields in the user's record were updated.", $updates);
-    } else {
-        output("No fields were changed in the user's record.");
+    } catch (ResurrectionNameTooLong) {
+        // Which of the three made it so: the ones changed here.
+        $changed = array_filter(['name', 'title', 'ctitle'], static fn (string $key): bool => isset($values[$key]) && (string)$values[$key] !== (string)$shown[$key]);
+        return $refused(array_fill_keys($changed, sprintf_translate('Too long. The title and the name hold %s letters together.', (int)($columns['name']['length'] ?? 0))));
+    } catch (ResurrectionFieldChanged $error) {
+        $label = resurrection_user_editor_name($userinfo[$error->field] ?? $error->field);
+        resurrection_refuse_page(409, 'This changed. Reload the user editor before acting.', 'Not Now', sprintf_translate('%s changed since you opened the page, and you changed it too. Nothing was saved.', $label), $way);
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor', $way); }
+    if ($updates > 0 && (int)$session['user']['acctid'] === $userid) {
+        $rows = db_query('SELECT authversion FROM ' . db_prefix('accounts') . ' WHERE acctid=?', true, [$userid]);
+        $_SESSION['auth_version'] = (int)db_fetch_assoc($rows)['authversion'];
+        resurrection_rotate_session();
     }
+    return ['said' => $updates > 0 ? translate_inline('Saved.') . ' ' . implode(' ', $said) : translate_inline('Nothing had changed, so nothing was saved.'), 'wrong' => [], 'typed' => [], 'snapshot' => null];
 }
 
 /**
@@ -543,18 +679,20 @@ function resurrection_user_special_context(array $row): string {
 
 /**
  * Grant New Day, Fix Broken Navs or Allow sign-in without confirmation (1.1.2's Mark Email As Valid): the 1.1.2
- * writes, bound to the account state the buttons were shown with, in one locked transaction.
+ * writes, bound to the account state the buttons were shown with, in one locked transaction. What was done comes back in a
+ * line of words (maintenance task 75); the question is its page's own.
  */
-function resurrection_user_special(int $userid, string $returnpetition = ''): void {
+function resurrection_user_special(int $userid, string $returnpetition = ''): string {
     global $session;
+    $way = resurrection_user_editor_way($userid, $returnpetition);
     try {
         $actions = array_values(array_intersect(array_keys($_POST), ['newday', 'fixnavs', 'clearvalidation']));
         if (count($actions) !== 1 || !is_string($_POST[$actions[0]]) || $_POST[$actions[0]] === '') throw new InvalidArgumentException('Choose one action.');
         resurrection_admin_fields([...$actions, 'confirmed']);
         $row = resurrection_admin_account($userid, 'acctid,login,name,lasthit,emailvalidation');
         if ($row === null) throw new OutOfBoundsException('Account not found.');
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor'); }
-    resurrection_consume_action('user-special-' . $userid, resurrection_user_special_context($row));
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor', $error instanceof OutOfBoundsException ? RESURRECTION_ACCOUNTS_WAY : $way); }
+    resurrection_user_editor_spend('user-special-' . $userid, resurrection_user_special_context($row), $way);
     // Maintenance task 20: each of the three asks on a page from the server first (1.1.2 acted on the press; task 15
     // asked for the third only in the browser). The question carries the same intent, issued again.
     require_once __DIR__ . '/admin_table.php';
@@ -589,7 +727,12 @@ function resurrection_user_special(int $userid, string $returnpetition = ''): vo
                 if ($self) $session['user']['emailvalidation'] = '';
             }
         }, $userid);
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor'); }
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor', $way); }
+    return match ($actions[0]) {
+        'newday' => translate_inline('Done. A new day starts on their next page.'),
+        'fixnavs' => translate_inline('Done. What held them where they were is cleared.'),
+        default => translate_inline('Done. They can sign in without confirming their email.'),
+    };
 }
 
 /**
@@ -622,9 +765,12 @@ function resurrection_user_module_fields(string $module, int $userid): string {
 
 /**
  * Save a module's user preferences: installed modules and declared, typed preferences only. The
- * `validateprefs` hook still sees the posted preferences and can refuse them.
+ * `validateprefs` hook still sees the posted preferences and can refuse them. What was done comes back in a line of words,
+ * or why nothing was (maintenance task 75).
+ * @return array{said: string, refused: string}
  */
-function resurrection_user_module_save(string $module, int $userid): void {
+function resurrection_user_module_save(string $module, int $userid, string $returnpetition = ''): array {
+    $way = ['Back to the Module', "user.php?op=edit&subop=module&userid=$userid$returnpetition&module=$module"];
     try {
         if (!preg_match('/\A[A-Za-z][A-Za-z0-9_]*\z/', $module)) throw new InvalidArgumentException('Invalid module.');
         if (resurrection_admin_account($userid, 'acctid') === null) throw new OutOfBoundsException('Account not found.');
@@ -632,15 +778,14 @@ function resurrection_user_module_save(string $module, int $userid): void {
         $post = $_POST;
         unset($post['showFormTabIndex']);
         $patch = \Resurrection\Http\SettingDescriptor::patch($state['schema'], $post);
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor'); }
-    resurrection_consume_action('user-module-' . $userid . '-' . $module, resurrection_user_module_context($userid, $state));
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor', $error instanceof OutOfBoundsException ? RESURRECTION_ACCOUNTS_WAY : $way); }
+    resurrection_user_editor_spend('user-module-' . $userid . '-' . $module, resurrection_user_module_context($userid, $state), $way);
     $post = modulehook("validateprefs", $patch, true, $module);
     if (isset($post['validation_error']) && $post['validation_error']) {
         tlschema("module-$module");
         $post['validation_error'] = translate_inline($post['validation_error']);
         tlschema();
-        output("Unable to change settings: `\$%s`0", $post['validation_error']);
-        return;
+        return ['said' => '', 'refused' => sprintf_translate('Nothing was saved. %s', full_sanitize((string)$post['validation_error']))];
     }
     try {
         // The hook may adjust declared values; it cannot add an undeclared or untyped one.
@@ -650,10 +795,10 @@ function resurrection_user_module_save(string $module, int $userid): void {
             if (resurrection_user_module_context($userid, $locked) !== resurrection_user_module_context($userid, $state)) throw new DomainException('Preferences changed.');
             foreach ($post as $key => $val) {
                 db_query('REPLACE INTO ' . db_prefix('module_userprefs') . ' (modulename,userid,setting,value) VALUES (?,?,?,?)', true, [$module, $userid, $key, $val]);
-                output("Setting %s to %s`n", $key, $val);
             }
         }, $userid);
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor'); }
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the user editor', $way); }
     unset($GLOBALS['module_prefs'][$userid][$module]);
-    output("`^Preferences for module %s saved.`n", $module);
+    $set = array_map(static fn (string $key, mixed $val): string => $key . ' ' . ((string)$val === '' ? translate_inline('empty') : (string)$val), array_map('strval', array_keys($post)), array_values($post));
+    return ['said' => $set === [] ? translate_inline('Saved.') : sprintf_translate('Saved: %s.', implode(', ', $set)), 'refused' => ''];
 }

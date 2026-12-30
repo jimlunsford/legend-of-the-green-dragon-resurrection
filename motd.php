@@ -15,11 +15,16 @@ require_once("lib/motd.php");
 tlschema("motd");
 
 $op = httpget('op');
-$id = httpget('id');
 
 // A form here that is too old, a comment's included (Maintenance task 50): refused in this page's own frame.
 resurrection_form_refusal(static fn (): never => resurrection_motd_refuse(403, 'Invalid form submission.', RESURRECTION_OLD_FORM));
 addcommentary();
+// The staff's own pages, each a paper of its own (Maintenance task 82b, lib/motd_pages.php): writing, changing and deleting.
+if (in_array($op, array("add", "addpoll", "del"), true) && ((int)($session['user']['superuser'] ?? 0) & SU_POST_MOTD)) {
+	require_once("lib/motd_pages.php");
+	resurrection_motd_staff($op);
+}
+if (!in_array($op, array(false, "", "vote", "add", "addpoll", "del"), true)) resurrection_motd_refuse(400, 'Invalid request.', "That isn't an address this page has. Nothing was changed.");
 // A page of the game, in its frame, since maintenance task 70 (paper_header()); a window until then. (1.1.2: "LoGD Message of
 // the Day (MoTD)"; "Message of the day" from maintenance task 16 to 71.)
 paper_header("Message of the Day");
@@ -35,15 +40,7 @@ if ($session['user']['superuser'] & SU_POST_MOTD) {
 if ($op=="vote"){
 	motd_vote();
 }
-if ($op == "add" || $op == "addpoll" || $op == "del")  {
-	if ($session['user']['superuser'] & SU_POST_MOTD) {
-		if ($op == "add") motd_form($id);
-		elseif ($op == "addpoll") motd_poll_form($id);
-		elseif ($op == "del") motd_del($id);
-	} else {
-		motd_refuse();
-	}
-}
+if ($op == "add" || $op == "addpoll" || $op == "del") motd_refuse();
 if ($op=="") {
 	$count = max(0, (int)getsetting("motditems", 5));
 	$m = httpget("month");
@@ -68,7 +65,7 @@ if ($op=="") {
 	while ($row = db_fetch_assoc($result)) {
 		$shown++;
 		if ($row['motdauthorname']=="")
-			$row['motdauthorname']="`@Green Dragon Staff`0";
+			$row['motdauthorname']=RESURRECTION_MOTD_STAFF;
 		if ($row['motdtype']==0){
 			motditem($row['motdtitle'], $row['motdbody'],
 					$row['motdauthorname'], $row['motddate'],
@@ -89,13 +86,7 @@ if ($op=="") {
 	resurrection_talk_place("Commentary", "motd", "Interject your own commentary?");
 }
 
-$session['needtoviewmotd']=false;
-
-$sql = "SELECT motddate FROM " . db_prefix("motd") ." ORDER BY motditem DESC LIMIT 1";
-$result = db_query_cached($sql, "motddate");
-$row = db_fetch_assoc($result);
-// With no MoTD at all, PHP 5 read null here; PHP 8 stopped the page.
-$session['user']['lastmotd']=$row['motddate'] ?? null;
+resurrection_motd_read();
 
 paper_footer();
 ?>

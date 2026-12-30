@@ -8,6 +8,8 @@ require_once __DIR__ . '/bank_authority.php';
 const RESURRECTION_ADMIN_MAX_ID = 4294967295;
 /** accounts.donation is int(11) unsigned. */
 const RESURRECTION_DONATION_MAX_BALANCE = 4294967295;
+/** How many of the accounts a name fits the page shows. */
+const RESURRECTION_DONATION_MATCHES = 100;
 /** debuglog.value is float(9,2): every logged points value must fit it. */
 const RESURRECTION_DONATION_MAX_POINTS = 9999999;
 /** The 1.1.2 block marker and its far-future biotime sentinel. */
@@ -29,7 +31,23 @@ function resurrection_admin_mutation(callable $action, int $target): mixed {
     return $result;
 }
 
-function resurrection_admin_failure(Throwable $error, string $page): never {
+/**
+ * The answer to a staff action that failed: its status by the kind of error, and nothing changed. With $way, [label, address],
+ * it is the small page in the game's frame with that way on (maintenance task 75: Accounts and its repair); without one, plain
+ * text, as before.
+ * @param array{0: string, 1: string}|null $way
+ */
+function resurrection_admin_failure(Throwable $error, string $page, ?array $way = null): never {
+    if ($way !== null) {
+        [$status, $plain, $said] = match (true) {
+            $error instanceof InvalidArgumentException => [400, 'Invalid request.', 'That form holds something this page does not take. Nothing was changed.'],
+            $error instanceof OutOfBoundsException => [404, 'Account not found.', "That account isn't here any more. Nothing was changed."],
+            $error instanceof DomainException => [409, "This changed. Reload $page before acting.", 'Something here changed since you opened the page. Nothing was changed.'],
+            default => [500, "Nothing was changed. Reload $page and try again.", 'Something went wrong. Nothing was changed. The PHP error log says why.'],
+        };
+        if ($status === 500) \Resurrection\Http\FailureLog::record($error);
+        resurrection_refuse_page($status, $plain, 'Not Now', $said, $way);
+    }
     if ($error instanceof InvalidArgumentException) { http_response_code(400); exit('Invalid request.'); }
     if ($error instanceof OutOfBoundsException) { http_response_code(404); exit('Account not found.'); }
     if ($error instanceof DomainException) { http_response_code(409); exit("This changed. Reload $page before acting."); }
@@ -67,31 +85,31 @@ function resurrection_bio_context(string $op, array $row): string {
 }
 
 /**
- * The 1.1.2 "[Block]" / "[Unblock]" link, now a protected POST form.
+ * The 1.1.2 "[Block]" / "[Unblock]" link, now a protected POST form: a row's button (resurrection_staff_press()).
  * @param array<string, mixed> $row
  */
-function resurrection_bio_form(string $op, array $row, string $label): void {
-    $url = 'bios.php?op=' . $op . '&userid=' . (int)$row['acctid'];
-    addnav('', $url);
-    // A named button, not bracketed text (maintenance task 15; 1.1.2 printed "[Block]").
-    rawoutput("<form method='POST' action='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "'" . resurrection_presentation('inline-form') . ">" .
-        resurrection_action_fields('bio-moderation-' . (int)$row['acctid'], resurrection_bio_context($op, $row)) .
-        "<button type='submit' class='button'>" . htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button></form>');
+function resurrection_bio_press(string $op, array $row, string $label): string {
+    require_once __DIR__ . '/staff_parts.php';
+    return resurrection_staff_press($label, 'bios.php?op=' . $op . '&userid=' . (int)$row['acctid'],
+        resurrection_action_fields('bio-moderation-' . (int)$row['acctid'], resurrection_bio_context($op, $row)), trim((string)full_sanitize((string)$row['name'])));
 }
 
 /**
- * Block or unblock a bio. The notice and the account write commit together. A repeated or stale form is
- * refused, so a replay neither rewrites nor mails again; block applies only to an unblocked bio and
- * unblock only to a blocked one.
+ * Block or unblock a bio, and say what was done, in one line. The notice and the account write commit together. A repeated or
+ * stale form is refused, so a replay neither rewrites nor mails again; block applies only to an unblocked bio and unblock only
+ * to a blocked one. Every refusal is the small page with the way back to the bios (maintenance task 76).
  */
-function resurrection_bio_moderate(string $op, int $id): void {
-    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { http_response_code(405); exit('Use the bio moderation form.'); }
+function resurrection_bio_moderate(string $op, int $id): string {
+    $way = ['Back to Bios', 'bios.php'];
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') resurrection_refuse_page(405, 'Use the bio moderation form.', 'Not Now', 'Use the buttons on the page. Nothing was changed.', $way);
     try {
         resurrection_admin_fields($op === 'block' ? ['confirmed'] : []);
         $row = resurrection_admin_account($id, 'acctid,name,bio,biotime');
         if ($row === null) throw new OutOfBoundsException('Account not found.');
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the bio list'); }
-    resurrection_consume_action('bio-moderation-' . $id, resurrection_bio_context($op, $row));
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the bio list', $way); }
+    resurrection_require_post();
+    try { \Resurrection\Security\ActionToken::consume($_SESSION, 'bio-moderation-' . $id, resurrection_bio_context($op, $row), $_POST['action_token'] ?? null); }
+    catch (DomainException) { resurrection_refuse_action(409, 'Expired or repeated action.', $way); }
     if ($op === 'block') {
         // Maintenance task 20: Block asks on a page from the server first, because the bio's text is replaced and the
         // player is mailed; Unblock (which only lets the player write a bio again) does not ask.
@@ -124,7 +142,8 @@ function resurrection_bio_moderate(string $op, int $id): void {
             // A moderator acting on their own bio: the locked session write must carry the same values.
             if ($id === (int)$session['user']['acctid']) { $session['user']['bio'] = $bio; $session['user']['biotime'] = $time; }
         }, $id);
-    } catch (Throwable $error) { resurrection_admin_failure($error, 'the bio list'); }
+    } catch (Throwable $error) { resurrection_admin_failure($error, 'the bio list', $way); }
+    return (string)sprintf_translate($op === 'block' ? "%s's bio is blocked. A letter tells them so." : '%s can write a bio again. A letter tells them so.', full_sanitize((string)$row['name']));
 }
 
 /**
@@ -167,38 +186,19 @@ function resurrection_donation_balance_fits(array $row, int $points): bool {
 }
 
 /**
- * The 1.1.2 confirmation link for one search match, now a protected POST form carrying its values.
- * @param array<string, mixed> $row
- * @param array<string, mixed>|null $payment
- */
-function resurrection_donation_form(array $row, int $amt, string $reason, string $txnid, ?array $payment, string $ret): void {
-    $url = 'donators.php?op=add2&id=' . (int)$row['acctid'] . ($ret !== '' ? '&ret=' . rawurlencode($ret) : '');
-    addnav('', $url);
-    $hidden = '';
-    foreach (['amt' => (string)$amt, 'reason' => $reason, 'txnid' => $txnid] as $key => $value) {
-        $hidden .= "<input type='hidden' name='$key' value='" . htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "'>";
-    }
-    rawoutput("<form method='POST' action='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "'" . resurrection_presentation('inline-form') . ">" .
-        resurrection_action_fields('donation-add-' . (int)$row['acctid'], resurrection_donation_context($row, $amt, $reason, $txnid, $payment)) .
-        $hidden . "<button type='submit' class='button'>");
-    output_notl('%s (%s/%s)', $row['name'], $row['donation'], $row['donationspent']);
-    rawoutput('</button></form>');
-}
-
-/**
  * The search for the account to credit: login or name, with 1.1.2's "%" between characters, through the
- * bank's recipient pattern (UTF-8 characters; typed % and _ match only themselves).
+ * bank's recipient pattern (UTF-8 characters; typed % and _ match only themselves). A login typed whole comes first.
  * @return list<array<string, mixed>>
  */
 function resurrection_donation_search(string $name): array {
     $pattern = resurrection_bank_search_pattern($name);
-    return db_query('SELECT name,acctid,donation,donationspent FROM ' . db_prefix('accounts') . " WHERE login LIKE ? ESCAPE '|' OR name LIKE ? ESCAPE '|' LIMIT 100", true, [$pattern, $pattern]);
+    return db_query('SELECT name,login,race,acctid,donation,donationspent FROM ' . db_prefix('accounts') . " WHERE login LIKE ? ESCAPE '|' OR name LIKE ? ESCAPE '|' ORDER BY login=? DESC, login LIMIT ?", true, [$pattern, $pattern, $name, RESURRECTION_DONATION_MATCHES]);
 }
 
 /**
- * 1.1.2's "Return whence you came": the referring page's REQUEST_URI, its `c=` counter removed and cut
- * after the last slash. Only the two pages that link here are accepted, in their display forms (the user
- * editor and the petition viewer, with no second `op`); anything else is the historical empty return.
+ * The page this one was opened from, for its way out (1.1.2's "Return whence you came"): that page's address, its `c=` counter
+ * removed and cut after the last slash. Only the two pages that link here are accepted, in their display forms (an account and a
+ * petition, with no second `op`); anything else is none.
  */
 function resurrection_donation_return(string $ret): string {
     $return = cmd_sanitize($ret);
@@ -207,14 +207,33 @@ function resurrection_donation_return(string $ret): string {
 }
 
 /**
+ * What the player's letter says of points given or taken, and what for when the staff wrote it: the subject and the letter, each a
+ * text and its values, translated for whoever reads it (systemmail()).
+ * @return array{0: list<string>, 1: list<string>}
+ */
+function resurrection_donation_letter(int $points, string $reason): array {
+    $one = abs($points) === 1;
+    [$subject, $body] = $points > 0
+        ? ($one ? ['A Contributor Point for You', '`2You have 1 more contributor point.'] : ['Contributor Points for You', '`2You have %s more contributor points.'])
+        : ($one ? ['A Contributor Point Taken Away', '`21 contributor point was taken away.'] : ['Contributor Points Taken Away', '`2%s contributor points were taken away.']);
+    $values = $one ? [] : [number_format(abs($points))];
+    if (trim($reason) !== '') {
+        $body .= '`n`nWhat for: %s';
+        $values[] = $reason;
+    }
+    return [[$subject], [$body, ...$values]];
+}
+
+/**
  * Credit (or, with a negative amount, remove) donation points. The account write, the hooks and their
- * writes, the debug log, the payment log row and the notice commit together.
+ * writes, the debug log, the payment log row and the notice commit together. Without a reason the debug log has "manual entry".
  * @param array<string, mixed> $row
  * @param array<string, mixed>|null $payment
- * @return array{name: mixed, points: int}
+ * @return array{name: mixed, points: int, balance: int}
  */
 function resurrection_donation_credit(array $row, int $amt, string $reason, string $txnid, ?array $payment): array {
-    return resurrection_admin_mutation(function () use ($row, $amt, $reason, $txnid, $payment) {
+    $logged = trim($reason) === '' ? (string)translate_inline('manual entry') : $reason;
+    return resurrection_admin_mutation(function () use ($row, $amt, $reason, $logged, $txnid, $payment) {
         global $session;
         $id = (int)$row['acctid'];
         $locked = db_query('SELECT acctid,name,donation FROM ' . db_prefix('accounts') . ' WHERE acctid=? FOR UPDATE', true, [$id]);
@@ -243,17 +262,12 @@ function resurrection_donation_credit(array $row, int $amt, string $reason, stri
         modulehook("donation", array("id"=>$id, "amt"=>$points, "manual"=>($txnid>""?false:true)));
         if ($txnid > "") {
             db_query('UPDATE ' . db_prefix('paylog') . ' SET acctid=?, processed=1 WHERE payid=?', true, [$id, (int)$payment['payid']]);
-            debuglog("Received donator points for donating -- Credited manually [$reason]", false, $id, "donation", $points, false);
+            debuglog("Received donator points for donating -- Credited manually [$logged]", false, $id, "donation", $points, false);
         } else {
-            debuglog("Received donator points -- Manually assigned, not based on a known dollar donation [$reason]", false, $id, "donation", $amt, false);
+            debuglog("Received donator points -- Manually assigned, not based on a known dollar donation [$logged]", false, $id, "donation", $amt, false);
             // 1.1.2 redirected a transaction credit to the payment log before this notice; only manual entries mail.
-            if ($points == 1) {
-                $sent = systemmail($id, array("Donation Point Added"), array("`2You have received a donation point for %s.", $reason));
-            } else {
-                $sent = systemmail($id, array("Donation Points Added"), array("`2You have received %d donation points for %s.", $points, $reason));
-            }
-            if (!$sent) throw new DomainException('Account no longer exists.');
+            if (!systemmail($id, ...resurrection_donation_letter($points, $reason))) throw new DomainException('Account no longer exists.');
         }
-        return ['name' => $locked[0]['name'], 'points' => $points];
+        return ['name' => $locked[0]['name'], 'points' => $points, 'balance' => $balance];
     }, (int)$row['acctid']);
 }

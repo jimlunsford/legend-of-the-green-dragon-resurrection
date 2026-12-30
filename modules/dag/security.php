@@ -11,6 +11,17 @@ function dag_name_pattern(string $name): string {
         strtr($character, ['!'=>'!!', '%'=>'!%', '_'=>'!_']), $characters)) . '%';
 }
 
+/**
+ * The most gold the staff can have open on one player (maintenance task 82b): with more, up to the 2,147,483,647 a column holds, the last blow of a fight with
+ * them couldn't pay it, since nobody's gold goes beyond that, and the fight could never be won (dag_claim_bounties()).
+ */
+const DAG_STAFF_BOUNTY_MOST = 1000000000;
+
+/** The gold that is open on a player, what doesn't count yet with it. */
+function dag_open_total(int $targetId): int {
+    return (int)db_query('SELECT COALESCE(SUM(amount),0) AS total FROM ' . db_prefix('bounty') . ' WHERE status=0 AND target=?', true, [$targetId])[0]['total'];
+}
+
 /** Trusted game service. HTTP callers must separately consume their one-use form. */
 function dag_place_bounty(int $targetId, int $amount, bool $administrator = false): int {
     global $session;
@@ -27,6 +38,8 @@ function dag_place_bounty(int $targetId, int $amount, bool $administrator = fals
         if (count($target) !== 1 || $target[0]['locked']) { throw new DomainException('Invalid bounty target.'); }
         $target = $target[0];
         $cost = 0;
+        // Asked under the target's lock, so that two of the staff at once don't pass it together.
+        if ($administrator && $amount > DAG_STAFF_BOUNTY_MOST - dag_open_total($targetId)) { throw new DomainException('Too much gold on one player.'); }
         if (!$administrator) {
             if ($targetId === (int)$session['user']['acctid'] || $target['level'] < get_module_setting('bountylevel','dag') ||
                 ($target['age'] < getsetting('pvpimmunity',5) && $target['dragonkills'] == 0 && $target['pk'] == 0 && $target['experience'] < getsetting('pvpminexp',1500))) {
