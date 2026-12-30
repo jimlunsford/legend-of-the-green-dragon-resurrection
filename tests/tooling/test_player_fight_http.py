@@ -7,6 +7,7 @@ the one who attacks and by the opponent, each in a browser of their own.
   say one thing, to the gold piece. An account that is gone gives, gets and is told nothing, and the fight ends all the same.
 - An opponent who is playing plays on.
 - Every form and every stored fight that was refused is refused still.
+- What a win brings and a loss takes is in the text color, and whoever falls has a fallen foe's card (maintenance task 83).
 - The list of players to attack, in the fields and in the inn, shows a clan's members by the color of their rank.
 
 The fixtures are test_fight_page_http.py's: its players, its foes, its dice and its pinned clock.
@@ -26,7 +27,7 @@ from php_runtime import PHP_STRICT, php_line
 from test_account_mail_http import text
 
 ROOT, PASSWORD, ETTIN = fights.ROOT, fights.PASSWORD, fights.ETTIN
-said, cards = fights.said, fights.cards
+said, cards, runs = fights.said, fights.cards, fights.runs
 KINDS, FIGHT, FOREST = fights.KINDS, fights.FIGHT['player'], fights.FIGHT['forest']
 DEPOSIT, ROOM = 'bank.php?op=depositfinish', 'inn.php?op=room&pay=1'
 WON, LOST = fights.WON['player'], fights.LOST['player']
@@ -275,6 +276,10 @@ class PlayerFightHttpTests(unittest.TestCase):
         wongold, wonexperience = purse(LEVEL, gold), 900
         self.assertIn(f'You receive {wongold} gold!', said(body))
         self.assertIn(f'You receive {wonexperience} experience!', said(body))
+        for line in (f'You receive {wongold} gold!', f'You receive {wonexperience} experience!'):
+            self.assertEqual([(line, None, False)], runs(body, line))
+        # The one who was attacked has fallen (maintenance task 83).
+        self.assertEqual([('player', []), ('foe', ['rz-fighter-down'])], [(card['kind'], card['state']) for card in cards(body)])
         self.assertEqual({**one, 'gold': str(int(one['gold']) + wongold), 'experience': str(int(one['experience']) + wonexperience), 'badguy': ''}, after['one'])
         self.assertEqual(other and {**other, 'alive': '0', 'gold': str(int(other['gold']) - gold), 'experience': str(int(other['experience']) - lost)}, after['other'])
         news, = self.new(before, after, 'news')
@@ -300,6 +305,13 @@ class PlayerFightHttpTests(unittest.TestCase):
         attacked = self.read(one['badguy'])['enemies'][0]
         name, location = attacked['creaturename'], attacked['location']
         self.assertIn(f'You have been slain by {name}!!!', said(body))
+        for line in ('All gold on hand has been lost!', '15% of experience has been lost!', 'You may begin fighting again tomorrow.'):
+            # Bold, as 1.1.2's line over them leaves them.
+            self.assertEqual([(line, None, True)], runs(body, line))
+        # The one who attacked has (maintenance task 83).
+        yours, theirs = cards(body)
+        self.assertEqual((f"0 / {one['maxhitpoints']} · DEAD", ['rz-fighter-down'], 'lost', '0'), tuple(yours[part] for part in ('hp', 'state', 'change', 'fill')))
+        self.assertEqual([], theirs['state'])
         gold, experience = purse(LEVEL, int(one['gold'])), whole(int(one['experience']) * 0.1)
         down = other is not None and int(other['level']) < LEVEL
         self.assertEqual(down, 'This player has leveled down!!!' in said(body))
@@ -362,6 +374,21 @@ class PlayerFightHttpTests(unittest.TestCase):
                 before, after, body = self.ends(client, who, 'won')
                 self.assertWon(before, after, body)
                 self.assertEqual((max(0, gold - GOLD), max(0, experience - 450)), tuple(int(after['other'][what]) for what in ('gold', 'experience')))
+
+    def test_what_a_win_says_of_the_levels_is_in_the_text_color(self):
+        """Over a stronger opponent, a weaker one, and at level 15, which has no reward (maintenance task 83)."""
+        for level, foe, says in ((8, 9, ['***Because of the difficult nature of this fight, you are awarded an additional 90 experience!', 'You receive 990 experience!']),
+                                 (8, 7, ['***Because of the simplistic nature of this fight, you are penalized 90 experience!', 'You receive 810 experience!']),
+                                 (15, 15, ['***At your level of fighting prowess, the mere reward of beating your foe is sufficient accolade.', 'You receive 0 gold!', 'You receive 0 experience!'])):
+            with self.subTest(level=level, foe=foe):
+                who = self.victim(f'Leveled{foe}Foe', level=foe)
+                client = self.player(f'Leveled{foe}', level=level, hitpoints=10 ** 6, maxhitpoints=10 ** 6)
+                address = f'pvp.php?act=attack&name={who}'
+                self.press(client, self.show(client, address), address)
+                _, body = self.press(client, self.last_page(client, 'won'), FIGHT)
+                self.assertIn(WON, body)
+                for line in says:
+                    self.assertEqual([(line, None, False)], runs(body, line))
 
     def test_a_fight_in_the_inn_goes_on_when_the_opponent_leaves_it(self):
         """The bodyguard is the room's they were attacked in; the way back after a win is the inn's."""

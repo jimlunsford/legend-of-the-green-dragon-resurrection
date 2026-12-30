@@ -134,10 +134,10 @@ function resurrection_dragon_round(string $op, string $level, string $auto): voi
         output('`b`&You have been slain by `@The Green Dragon`&!!!`n');
         // The bold 1.1.2 opened and never closed ends with its line.
         output_notl('`b`0');
-        output('`4All gold on hand has been lost!`n');
-        output('You may begin fighting again tomorrow.');
+        resurrection_battle_say('`4All gold on hand has been lost!`n');
+        resurrection_battle_say('You may begin fighting again tomorrow.');
         // The time the page's footer shows (resurrection_newday_text()).
-        output("That's in %sh %sm.", ...resurrection_newday_left());
+        resurrection_battle_say("That's in %sh %sm.", ...resurrection_newday_left());
         resurrection_outcome_end($gold > 0 ? [['gold', "\u{2212}".number_format($gold), translate_inline('gold')]] : [], true);
     } else {
         // As the Forest, Training, Graveyard and PvP rounds: the state battle.php wrote must pass before it is committed.

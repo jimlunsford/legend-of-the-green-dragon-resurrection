@@ -12961,11 +12961,12 @@ function MODULE_run() {
         self.assertIn('name="rounds" value="full"',body)
         self.assertNotIn('>Continue<',re.sub(r'<span[^>]*>.*?</span>','',body))
 
-    def test_a_failed_flee_shows_its_message_in_red_with_no_stray_code_http(self):
+    def test_a_failed_flee_shows_its_message_with_no_stray_code_http(self):
         """Phase 6 task 32, F1 (found in task 31): a failed flee printed "`\\$You failed to flee your opponent!": the
         message was written in single quotes (lib/forest_combat.php), so the backslash 1.1.2 needed in its double quotes
         stayed, and the color code it began became an unknown code the page printed as text. Now the message shows as
-        1.1.2's did (forest.php at the tag), centered, bold and red, with no stray code. Reached by the forest's own
+        1.1.2's did (forest.php at the tag), centered and bold, with no stray code; in the page's text color since
+        maintenance task 83, red as 1.1.2's until then. Reached by the forest's own
         forms: the search's fight, then Run, pressed until a flee fails (each fails two times in three; a flee that
         succeeds ends the fight, and the next search begins another)."""
         with self._forest_fixture('FleeFails') as f:
@@ -12987,7 +12988,7 @@ function MODULE_run() {
             text=html.unescape(re.sub(r'<[^>]+>','',body))
             self.assertIn('You failed to flee your opponent!',text)
             self.assertNotIn('`\\',text); self.assertNotIn('\\$You failed',text)
-            self.assertIn("<div class='rz-center'><b><span class='colLtRed'>You failed to flee your opponent!</span></b></div>",body)
+            self.assertIn("<div class='rz-center'><b>You failed to flee your opponent!</b></div>",body)
             # The fight goes on: its forms are on the page.
             self._the_fights_forms(body)
 

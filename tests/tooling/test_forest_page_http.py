@@ -5,6 +5,7 @@ loss and a flight"), played over HTTP as a player plays them.
 - Who cannot search gets the page without them; the old addresses show the forest's page; a new day that is due begins first.
 - A win and a loss say all the game says, and their large numbers are what the account changed by.
 - The forest's hooks run once after a win and after a flight, and not during a fight or after a loss.
+- The game's own lines are in the text color, whichever page has them (maintenance task 83).
 
 The fixtures are test_fight_page_http.py's: its players, its foes, its dice and its pinned clock. A second module of this
 file's stands for a host's: it counts the hooks that ran, does what a test asks in them, and has fights of its own.
@@ -18,7 +19,7 @@ import test_fight_page_http as fights
 from test_account_mail_http import text
 
 ROOT, ROAD, ETTIN, STEAM, MINUS = fights.ROOT, fights.ROAD, fights.ETTIN, fights.STEAM, fights.MINUS
-said, plain, cards = fights.said, fights.plain, fights.cards
+said, plain, cards, runs = fights.said, fights.plain, fights.cards, fights.runs
 FIXTURE = 'resurrectionforestfixture'
 HOOKS = ['forest', 'forest-desc', 'forestsearch', 'battle-victory', 'battle-defeat', 'footer-forest']
 POND = f'runmodule.php?module={FIXTURE}&op='
@@ -52,6 +53,7 @@ function NAME_dohook($hook,$args){
 	}
 	if ($hook==='forest-desc' && NAME_does('desc')) output('`2The fixture adds to the story.`0`n');
 	if ($hook==='forestsearch' && NAME_does('circle')) { blocknav('forest.php'); output('`2The fixture leads you round in a circle.`0`n'); }
+	if (($hook==='battle-victory' || $hook==='battle-defeat') && NAME_does('reads')) set_module_pref('read', $args['fightoutput'], 'NAME');
 	if ($hook==='battle-victory' && NAME_does('cheers')) output('`5The fixture cheers.`0`n');
 	if ($hook==='battle-defeat' && NAME_does('sighs')) output('`5The fixture sighs.`0`n');
 	if ($hook==='footer-forest' && NAME_does('late')) $session['user']['gems'] += 1;
@@ -93,7 +95,7 @@ function NAME_run(){
 
 class ForestPageHttpTests(unittest.TestCase):
     maxDiff = None
-    for _name in ('php_eval', 'account', 'allow', 'sign_in', 'setting', 'put_clock', 'ask', 'query', 'game', 'serialized', 'read', 'put', 'player', 'foe', 'stored_fight', 'journey', 'row',
+    for _name in ('php_eval', 'account', 'allow', 'sign_in', 'setting', 'put_clock', 'ask', 'query', 'game', 'serialized', 'read', 'put', 'player', 'foe', 'stored_fight', 'journey', 'row', 'assertCard',
                   'foes', 'everything', 'seed', 'page', 'show', 'form', 'actions', 'press', 'until', 'keys', 'older_template', 'assertSameAnswer', 'assertSmall'):
         locals()[_name] = fights.FightPageHttpTests.__dict__[_name]
     del _name
@@ -601,6 +603,10 @@ class ForestPageHttpTests(unittest.TestCase):
             ETTIN_SAID, 'With your dying breath you spy a small stand of mushrooms off to the side. You recognize them as some of the ones that the healer had drying in the hut and taking a chance, '
             'cram a handful into your mouth. Even raw they have some restorative properties.'])])
         self.assertEqual('1', self.row(client)['hitpoints'])
+        # A win: you are not fallen, and the card says what the last round left (maintenance task 83).
+        yours, theirs = cards(body)
+        self.assertEqual(('0 / 500', [], 'lost', '0'), (yours['hp'], yours['state'], yours['change'], yours['fill']))
+        self.assertEqual(('0 / 84 · DEAD', ['rz-fighter-down']), (theirs['hp'], theirs['state']))
 
     def test_a_win_with_no_fights_left_and_one_at_level_15(self):
         client = self.player('LastFight', turns=0)
@@ -631,6 +637,12 @@ class ForestPageHttpTests(unittest.TestCase):
         """All a loss's page has, and that its two ways on are the only ones the player has and open."""
         self.page((200, None, body), 200, title)
         self.assertEqual(['cards', 'result', 'next', 'lines'], self.order(body))
+        # The player's card is a fallen foe's (maintenance task 83), and the foes who stand are not.
+        yours, *theirs = cards(body)
+        self.assertEqual(('0 / 500 · DEAD', ['rz-fighter-down']), (yours['hp'], yours['state']))
+        self.assertCard(yours, before['hitpoints'], 0, 500)
+        for card in theirs:
+            self.assertEqual('DEAD' in card['hp'], 'rz-fighter-down' in card['state'], card)
         parts, gains, lost = self.result(body)
         left = re.search(r'Next new day in (\d+h \d+m)', said_whole(body)).group(1)
         self.assertEqual(([(f'You Have Been Slain by {slayer}', [*words, 'All gold on hand has been lost!', '10 % of experience has been lost!',
@@ -686,6 +698,110 @@ class ForestPageHttpTests(unittest.TestCase):
                 before, _, body = self.lose(client, self.foe(ETTIN, 90, 90, creaturewin='Two heads laugh.'), kind=kind)
                 self.assertLoss(client, before, body, 'Ettin Warrior', ['Two heads laugh.'], title, where)
                 self.assertEqual([('foe', 'Ettin Warrior')], [(card['kind'], card['name']) for card in cards(body)[1:]])
+
+    # The lines in the text color (maintenance task 83) ---------------------------------------------------------------
+
+    def assertPlain(self, body, *lines, bold=False):
+        """Each of these lines has no color of its own, names and numbers included."""
+        for line in lines:
+            self.assertEqual([(line, None, bold)], runs(body, line))
+
+    def test_what_a_search_says_first_is_in_the_text_color(self):
+        self.setting('suicide', 1)
+        self.setting('suicidedk', 0)
+        client = self.player('TextSearch')
+        heads = 'You head for the section of forest '
+        for kind, line in (('slum', heads + "you know to contain foes that you're a bit more comfortable with."),
+                           ('thrill', heads + 'which contains creatures of your nightmares, hoping to find one of them injured.'),
+                           ('suicide', heads + 'which contains creatures of your nightmares, looking for the biggest and baddest ones there.')):
+            with self.subTest(kind=kind):
+                _, body = self.press(client, self.forest(client), SEARCH, type=kind)
+                self.assertPlain(body, line)
+                self.put(client.acctid, badguy='', hitpoints=500)
+        for name, value in (('multifightdk', 0), ('multichance', 100), ('multibasemin', 3), ('multibasemax', 3), ('allowpackofmonsters', 1)):
+            self.setting(name, value)
+        def prepare():
+            self.put(client.acctid, badguy='', hitpoints=500, turns=10)
+            return self.forest(client)
+        _, body = self.until(prepare, lambda page: self.press(client, page, SEARCH, type=''), lambda page: 'You encounter a group of' in page)
+        names = {card['name'] for card in cards(body)[1:]}
+        self.assertEqual((1, 3), (len(names), len(cards(body)[1:])))
+        # 1.1.2 wrote the number with %i, which no PHP prints.
+        self.assertPlain(body, f'You encounter a group of {names.pop()}.')
+
+    def test_what_a_win_brings_is_in_the_text_color(self):
+        """Why the experience was more or less, with its sum and with instant experience; what a flawless fight brings and why it does not,
+        the road's reason and a module's, which keeps the color it has of its own to itself."""
+        client = self.player('TextWins')
+        awarded, penalized = 'you are awarded an additional 22 experience!', 'you are penalized 22 experience!'
+        for instant in (0, 1):
+            self.setting('instantexp', instant)
+            for step, line, total in ((1, '***Because of the difficult nature of this fight, ' + awarded, '(89 + 22 = 111)'), (-1, '***Because of the simplistic nature of this fight, ' + penalized, '(89 - 22 = 67)')):
+                with self.subTest(instant=instant, step=step):
+                    _, _, body = self.win(client, self.foe(ETTIN, 1, 84, diddamage=1, creaturelevel=8 + step, creatureexp=89))
+                    self.assertPlain(body, line, *([] if instant else [total]))
+                    if instant:
+                        self.assertPlain(body, 'You receive 89 experience!')
+        self.setting('instantexp', 0)
+        flawless = lambda page: 'Flawless' in page  # noqa: E731
+        for foe, fields, line, bold in (({}, {}, 'You receive an extra turn!', True), ({'creaturelevel': 7}, {}, 'A more difficult fight would have yielded an extra turn.', False),
+                                        ({}, {'experience': 99999}, 'Your master is waiting. A flawless fight yields no extra turn until you have trained.', True)):
+            with self.subTest(line=line):
+                _, _, body = self.win(client, self.foe(ETTIN, 1, 84, diddamage=0, **foe), seen=flawless, **{'experience': 4980, **fields})
+                self.assertPlain(body, line, bold=bold)
+                # Its own line over it is as it was.
+                self.assertEqual([('~~ Flawless Fight! ~~', 'colLtWhite', True)], runs(body, 'Flawless Fight!'))
+        _, _, body = self.win(client, self.foe(ETTIN, 1, 84, diddamage=0), kind='road', seen=flawless)
+        self.assertPlain(body, 'This fight would have yielded an extra turn except it was during travel.')
+        _, _, body = self.win(client, self.foe(ETTIN, 1, 84, diddamage=0, denyflawless='It was `@asleep.'), seen=flawless)
+        self.assertEqual([('It was ', None, False), ('asleep.', 'colLtGreen', False)], runs(body, 'It was asleep.'))
+
+    def assertLossPlain(self, body):
+        """A loss's lines: bold where 1.1.2's unclosed `b made them so."""
+        self.assertPlain(body, 'All gold on hand has been lost!', '10 % of experience has been lost!')
+        left = re.search(r'Next new day in (\d+h \d+m)', said_whole(body)).group(1)
+        self.assertPlain(body, f"You may begin fighting again tomorrow. That's in {left}.", bold=True)
+
+    def test_what_a_loss_takes_is_in_the_text_color(self):
+        """In the forest, by an ability's round, on the road, and in a module's fight with a battle screen and with none."""
+        client = self.player('TextLoses')
+        for more in ({}, {'kind': 'road'}, {'address': SPECIAL, 'sent': {'level': '2'}}):
+            with self.subTest(**more):
+                self.assertLossPlain(self.lose(client, self.foe(ETTIN, 90, 90), **more)[2])
+        for op in ('lose', 'plainlose'):
+            with self.subTest(op=op):
+                self.setting('fixture_forest_foe', json.dumps({'creaturehealth': 80}))
+                def prepare():
+                    self.put(client.acctid, alive=1, badguy='', gold=300, experience=7000, hitpoints=1, defense=0)
+                self.assertLossPlain(self.until(prepare, lambda _: (self.show(client, POND + op, 'The Pond'),), lambda page: 'You Have Been Slain' in page)[0])
+        # A win's lines with no battle screen, after a color the page left open.
+        self.setting('fixture_forest_foe', json.dumps({'diddamage': 0, 'creaturelevel': 9}))
+        self.put(client.acctid, alive=1, badguy='', gold=300, experience=4980, hitpoints=500, defense=16)
+        body = self.show(client, POND + 'plainwin', 'The Pond')
+        self.assertPlain(body, '***Because of the difficult nature of this fight, you are awarded an additional 22 experience!', '(89 + 22 = 111)')
+        self.assertPlain(body, 'You receive an extra turn!', bold=True)
+        self.assertIn(('The water is blue,', 'colLtCyan', False), [(words.strip(), color, thick) for words, color, thick in runs(body, 'The water is blue,')])
+
+    def test_a_modules_hook_reads_the_fights_own_words(self):
+        """battle-victory's and battle-defeat's fightoutput: every line in its words and its order, whatever its color."""
+        self.does('reads')
+        client = self.player('TextHook')
+        def read():
+            stored, = self.query("SELECT value FROM module_userprefs WHERE modulename=? AND setting='read' AND userid=?", [FIXTURE, client.acctid])
+            return plain(re.sub(r'<br ?/?>|</?div[^>]*>', ' ', stored['value']))
+        # A search that loses at once: what the page said before the fight, whom you met, who struck first, and the blow.
+        def prepare():
+            self.put(client.acctid, badguy='', alive=1, hitpoints=1, defense=0, turns=10)
+            return self.forest(client)
+        _, body = self.until(prepare, lambda page: self.press(client, page, SEARCH, type='thrill'), lambda page: 'You Have Been Slain' in page)
+        foe = cards(body)[1]
+        weapon = foe['sub'].split(' · ')[1]
+        self.assertRegex(read(), re.escape('You head for the section of forest which contains creatures of your nightmares, hoping to find one of them injured. '
+                                           f"You have encountered {foe['name']} which lunges at you with {weapon}! {foe['name']} surprises you and gets the first round of attack! ")
+                         + '.*' + re.escape(foe['name']) + r' hits you for \d+ damage!')
+        self.setting('instantexp', 1)
+        self.win(client, self.foe(ETTIN, 1, 84, diddamage=1, creatureexp=89), alive=1, defense=16, attack=60)
+        self.assertRegex(read(), r'You hit Ettin Warrior for \d+ damage! You receive 89 experience!\Z')
 
     # A flight, and what ends in the forest ---------------------------------------------------------------------------
 
@@ -874,6 +990,7 @@ class ForestPageHttpTests(unittest.TestCase):
         self.assertEqual([('You Have Slain Ettin Warrior!', [ETTIN_SAID])], self.result(body)[0])
         # Its one link is the way out beside the title, as on every page.
         self.assertRegex(body, r'<a [^>]*class="rz-wayout[^"]*"[^>]*href="village\.php[^"]*"|<a [^>]*href="village\.php[^"]*"[^>]*class="rz-wayout')
+        self.assertEqual(('500 / 500', []), (cards(body)[0]['hp'], cards(body)[0]['state']))
         before, body = pond('lose')
         self.assertLoss(client, before, body, 'Ettin Warrior', title='The Pond', where='at the pond')
         # With no battle screen: the box stands where it was called, and a color left open before it ends there.

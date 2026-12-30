@@ -1046,9 +1046,10 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **The hit points.** The label ("HP", `common`, `--muted`), "78 / 96" beside it (`--text`, 700, tabular figures;
     before: at the other end of the line), over a `--bar-height-fight` (10px) `--track` bar filled `--health` (your side)
     or `--foe` (theirs), a whole percent between 0 and 100. A fight that began with a living player shows hit points to
-    its end, "0 / 96" after a death, on both sides (before: "Soul" on a page drawn for a dead player). Only a torment in
-    the graveyard shows "Soul", and there the player's card has no weapon. The fight's type decides, not whether the
-    player is alive when the page is drawn. A fight that ended shows the fighters as its last round left them.
+    its end, "0 / 96 · DEAD" after a death, on both sides (before: "Soul" on a page drawn for a dead player; "0 / 96" on
+    the player's until maintenance task 83). Only a torment in the graveyard shows "Soul", and there the player's card has
+    no weapon. The fight's type decides, not whether the player is alive when the page is drawn. A fight that ended shows the
+    fighters as its last round left them.
   - **What the request changed** (there was none). The difference between the whole hit points a fighter had before the
     request's first round and after its last, at the right end of the line, 18px 700: a loss "−22" with a minus sign,
     `--accent` on a foe and `--damage` on your side, and the bar shows the piece it took in the same color at 60% and 55%;
@@ -1060,7 +1061,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
     a script added during the fight), the card shows the number with no bar. A module's `hidehitpoints` shows "???" with
     no bar and no change.
   - **The fallen and the target.** A fallen foe's card reads "0 / max · DEAD" ("DEFEATED" in the graveyard) in `--muted`,
-    its bar empty, its portrait gray and its edge `--border`. A foe's card has a 1px `--foe` edge. With more than one foe
+    its bar empty, its portrait gray and its edge `--border`. So does the player's own when they fall, with the piece this
+    round took still on the bar (maintenance task 83; before: "0 / 80" in `--text` and the portrait in its colors). A fall is a
+    fight lost that leaves the player dead: in the forest, on the road, to the Green Dragon, to a player, in a module's fight that
+    calls `forestdefeat()`, and a torment lost. A master's lesson is none, nor a win with no hit points left (the mushrooms, a
+    blow that takes the Green Dragon and the player both). A foe's card has a 1px `--foe` edge. With more than one foe
     standing, the one you're hitting has an `--accent` edge and says "Your target" (`battle` namespace, `--accent`, 14px
     700) at the end of the name's line, or under the name where both don't fit (before: "Target" in capitals after its
     name, and a 3px `--accent` marker). In a forest fight every other foe that stands and may be a target has a "Target"
@@ -1117,6 +1122,12 @@ query, so the template writes the two breakpoints as literals equal to these tok
     of the damage you and your companions do is bold in `--accent` (`rz-hit-you`), of the damage you and they take bold in
     `--damage` (`rz-hit-foe`); the words say who hit whom. "for 22 damage!" (before: "for 22 points of damage!"). A name
     keeps its own color codes, and the lines a module, a buff, a creature or a companion brings keep their words and colors.
+  - **The game's other lines** (maintenance task 83, `resurrection_battle_say()`). Whom you meet, who strikes first, a run that
+    fails, the part of the forest a search heads for, a group met, and "You receive 30 experience!" as a foe falls are in the
+    text color too, their names and numbers with them, bold where they were (before: 1.1.2's colors, a line in green, in red or
+    in aqua with its names and numbers in gold). The game's text is looked up as 1.1.2 wrote it, codes and all, so a host's
+    translation still finds it; then its color codes go, the translation's too. A name keeps the codes that are its own, and
+    they end with it. No color runs into such a line or out of it.
 - **A win, a loss and a flight** (approved by Jim on 2026-12-22, maintenance task 53). A win and a loss in the forest, on
   the road and in a module's fight that calls `forestvictory()` or `forestdefeat()`, and a flight in the forest. The
   order of a win and a loss: the cards; the result; what to do next; this round's lines, in `--muted` with the damage still
@@ -1129,6 +1140,14 @@ query, so the template writes the two breakpoints as literals equal to these tok
   - **What to do next after a win**: the searches, as on the forest's page (before: two rows of the menu, so three presses
     to the next fight, now one). The menu is the forest's: the healer, what modules add, the way back. On the road the
     journey's own gold button stands there (before: last on the page).
+  - **The lines in the answer** (maintenance task 83). What a win brings and a loss takes is in the text color, by
+    `resurrection_battle_say()` as in the battle log: why the experience was more or less with its sum, the extra turn, the
+    master who waits, a more difficult fight, why a flawless fight gives nothing, "All gold on hand has been lost!", the
+    experience, and when the player fights again (before: red or aqua, "You receive an extra turn!" in the damage color too; and
+    after a loss the last of them in the red the line over it had left open). It is so on the road, with the Green Dragon, in a
+    module's fight, on a page with no battle screen, and in a player's fight, whose gold, experience and level 15 line are too;
+    and a torment's "You receive 14 favor with Ramius!", his name in its own color. The foe's own words, the flawless fight's
+    line and the gem's, the lines that say who was slain, and the headings and edges keep theirs.
   - **A loss's result** is the answer in `--damage`, headed "You Have Been Slain by A Hell Hound", the foe that struck the
     last blow (before: "Defeat", with the foe not named). Then the foes' own words, "All gold on hand has been lost!", the
     line about the experience, and "You may begin fighting again tomorrow. That's in 1h 5m.", the footer's time (before: no

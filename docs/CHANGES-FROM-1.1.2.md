@@ -3227,3 +3227,29 @@ Off" and "On" (these also in `superuser`), "Translate a List", "Part of the game
 `translatortool`: "One Text", "In English", "Your translation", "Keep marks such as `@ and %s where they belong.", "Save", "Save and Do the Next", "Skip This One", "Delete", "Saved: %s", "Deleted: %s", "Write a translation first.", "Write a translation. "Delete" takes the one there is away.", "The text has %s mark such as %%s, and this asks for %s. ..." and
 its other, "The game can't read a mark in this. ...", "Delete This Translation?", "It is deleted for good: the game shows the English text again.", "Delete the translation", "The List" and "The Text". Changed: two of the staff's flags, "Accounts and bans and titles; the ban from moderation; bounties and drinks" and "Texts to translate; a T beside every text
 while it is turned on".
+
+### Maintenance task 83: the last look
+
+The lines a fight prints itself in the page's text color, and a fallen player's card: what the scan of every page before this task found (`docs/history/maintenance/MAINT83-20261230.md`). What a fight does is as it was: its numbers, its chances, what it pays and takes, and when. The version stays `1.2.0-dev`. No setting,
+table, hook, upgrade step, module or text: a host's own translation finds each line as before, and has nothing new to translate.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| "You have encountered Ettin Warrior which lunges at you with Two Clubs of Iron!" | Green, the name in gold, the weapon in pink | The same | In the text color, names too; a name that has color codes of its own keeps them | Since maintenance task 52 a hit, a miss and a riposte are in the text color, and the lines round them were not | `test_who_strikes_first_and_whom_you_meet_are_in_the_text_color` |
+| Who strikes first, four lines | Red and bold, the name in gold | The same | The text color, and bold | As above | The same |
+| "You failed to flee your opponent!" and "You are too busy trying to run away ..." | Red, the first bold | The same | The text color, the first bold | As above | `test_a_flight_that_fails_and_experience_paid_at_once_are_in_the_text_color` |
+| "You receive 30 experience!", as a foe falls with "Give each foe's experience as it falls" on | Aqua, the number in gold | The same | The text color | As above | The same |
+| "You head for the section of forest ..." (three) and "You encounter a group of ..." | Red; green, the number and the name in gold | The same | The text color | As above | `test_what_a_search_says_first_is_in_the_text_color` |
+| "***Because of the difficult nature of this fight ..." and its three kin, with the sum under two of them | Aqua, the number in gold; the sum in the aqua the line left open | The same | The text color; nothing is left open | As above | `test_what_a_win_brings_is_in_the_text_color` |
+| "You receive an extra turn!" | Red, as something lost | The damage color | The text color, bold | Good news in the color of damage | The same |
+| Why a flawless fight gives no turn: the master who waits, a more difficult fight, the road's reason or a module's | Red (the master's line since maintenance task 27) | The same | The text color; a module's reason keeps the color codes it has of its own | As above | The same, `test_flawless_fight.py` |
+| A loss: the gold, the experience, and when you fight again | Dark red, the last in the red left open | The same | The text color, bold where they were | As above | `test_what_a_loss_takes_is_in_the_text_color`, `test_your_loss_with_gold_and_with_none` |
+| A player's fight: the gold and the experience won, why it was more or less, the line at level 15, and what a loss takes | Aqua with the numbers in gold; dark red | The same | The text color | As above | `test_player_fight_http.py` |
+| "You receive 14 favor with Ramius!" | Aqua, the number in gold, his name in red | The same | The text color; his name keeps the red it has in the game's settings | As above | `test_a_torment_won_shows_the_answer_the_favor_and_the_next_search` |
+| A translation of one of these lines | In its own colors | The same | Found as before, whatever codes it has; its color codes are not shown, and nor are the game's | One look for every language | `testAFightsOwnLineIsInTheTextColorAndANameInItsOwn` |
+| The player's card after a fall | (None: 1.1.2 had no cards) | "0 / 80" in the text color, the portrait in its colors | "0 / 80 · DEAD" muted, the portrait gray, as a fallen foe's; "DEFEATED" in the graveyard. The piece of the bar this round took stays | The two cards said two things of the same end | `test_after_a_loss_both_sides_still_show_what_they_fought_with` |
+
+A fall is a fight lost that leaves the player dead: in the forest, on the road, to the Green Dragon, to a player, in a module's fight that calls `forestdefeat()`; and a torment lost. A master's lesson is none, nor a win with no hit points left (the mushrooms, or a blow that takes the Green Dragon and the player both).
+
+As they were: what a skill, a buff, a creature, a companion, a module or an event says; the foe's own last words; "~~ Flawless Fight! ~~" and "You find A GEM!"; the lines that say who was slain; every heading and edge; the number of a hit. `battle-victory` and `battle-defeat` get the fight's output with the same words
+(`test_a_modules_hook_reads_the_fights_own_words`).

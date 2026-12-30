@@ -5,6 +5,8 @@ torment, a player's and the Green Dragon's, played over HTTP as a player plays t
 - A form sent twice gets the same answer: the page its first press gave, with a 409, and nothing done or saved.
 - A refusal while a fight is stored leads back to that fight, whichever route refuses.
 - A target turns you to a foe and does nothing else.
+- The lines a fight prints itself are in the text color, a name in its own; and a player who falls has a fallen foe's card
+  (maintenance task 83).
 
 As test_new_day_http.py: the fixtures of test_account_recovery_http.py, on a symlinked copy of the tree, with the game's
 clock pinned to a day that has just begun, and put back. The dice are fixed: a module seeds them from a setting when a
@@ -18,6 +20,7 @@ import subprocess
 import tempfile
 import unittest
 from contextlib import contextmanager
+from html.parser import HTMLParser
 from pathlib import Path
 
 import test_account_pages_http as pages
@@ -81,6 +84,55 @@ def lines(body):
     return [] if log is None else [line.strip() for line in re.findall(r'<div class="rz-battle-line">(.*?)</div>\n(?=<div class="rz-battle-line">|</div>|</li>)', log.group(0), re.S)]
 
 
+class Words(HTMLParser):
+    """A page's words, each run of them with the elements it stands in: (the words, [(the element's number, its name, its classes)])."""
+    VOID = {'br', 'img', 'input', 'hr', 'meta', 'link', 'wbr', 'source'}
+
+    def __init__(self, page):
+        super().__init__(convert_charrefs=True)
+        self.inside, self.found, self.number = [], [], 0
+        self.feed(page)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in self.VOID:
+            self.number += 1
+            self.inside.append((self.number, tag, (dict(attrs).get('class') or '').split()))
+
+    def handle_endtag(self, tag):
+        while any(name == tag for _, name, _ in self.inside) and self.inside.pop()[1] != tag:
+            pass
+
+    def handle_data(self, data):
+        self.found.append((data, list(self.inside)))
+
+
+def runs(page, says):
+    """How the page prints its one line that says these words: that line's runs of words, each (the words, the color of its own that it
+    has, a color code's class, or None for the text's, whether it is bold). A line is the innermost block round its words; a color
+    from outside the block is the line's all the same."""
+    blocks = {}
+    for data, inside in Words(page).found:
+        block = next((number for number, name, _ in reversed(inside) if name in ('div', 'p', 'li', 'section', 'main', 'body')), 0)
+        color = next((name for _, _, names in reversed(inside) for name in names if re.fullmatch('col[A-Za-z]+|navhi', name)), None)
+        blocks.setdefault(block, []).append([re.sub(r'\s+', ' ', data), color, any(name in ('b', 'strong') for _, name, _ in inside)])
+    lines = []
+    for block in blocks.values():
+        line = []
+        for data, color, bold in block:
+            if line and (line[-1][1:] == [color, bold] or data == ' '):
+                line[-1][0] = re.sub(r'\s+', ' ', line[-1][0] + data)
+            elif data != ' ':
+                line.append([data, color, bold])
+        if says in ''.join(run[0] for run in line):
+            line[0][0] = line[0][0].lstrip()
+            line[-1][0] = line[-1][0].rstrip()
+            lines.append([tuple(run) for run in line])
+    if len(lines) != 1:
+        raise AssertionError(f'{len(lines)} lines say {says!r}: {lines}')
+    return lines[0]
+
+
 def shown(value):
     return max(0, round(float(value)))
 
@@ -103,7 +155,8 @@ class FightPageHttpTests(unittest.TestCase):
         with cls.fixture.open('x') as file:
             file.write("<?php\nfunction " + FIXTURE + "_getmoduleinfo(){return ['name'=>'Fixture','version'=>'1','author'=>'Tests','category'=>'Tests'];}\n"
                        "function " + FIXTURE + "_dohook($hook,$args){\n if ($hook==='everyhit') mt_srand((int)getsetting('fixture_fight_seed',1));\n"
-                       " if ($hook==='battle' && getsetting('fixture_fight_line',0)) output(\"`5The fixture`0 `^glows`0 for 3 points of damage!`n\");\n"
+                       " if ($hook==='battle' && (int)getsetting('fixture_fight_line',0)===1) output(\"`5The fixture`0 `^glows`0 for 3 points of damage!`n\");\n"
+                       " if ($hook==='battle' && (int)getsetting('fixture_fight_line',0)===2) output(\"`5The fixture hums.`n\");\n"
                        " if ($hook==='footer-forest' && getsetting('fixture_fight_nav',0)) addnav('F?Fixture Place','village.php');\n return $args;\n}\n")
         cls.query('INSERT INTO modules (modulename,active,version) VALUES (?,1,?)', [FIXTURE, '1'])
         for hook in ('everyhit', 'battle', 'footer-forest'):
@@ -583,8 +636,16 @@ class FightPageHttpTests(unittest.TestCase):
                 yours, theirs = cards(body)
                 most = 90 if kind == 'torment' else 5000 if kind == 'dragon' else 500
                 self.assertEqual(('Soul' if kind == 'torment' else 'HP',) * 2, (yours['label'], theirs['label']))
-                self.assertEqual((f'0 / {most}', 'lost', MINUS + '1'), (yours['hp'], yours['change'], yours['number']))
+                # A fall has a fallen foe's card (maintenance task 83): the number, the state's class, and the bar empty but for the
+                # piece this round took. A master's lesson is no fall: the player stands up whole.
+                fell = {'master': '', 'torment': ' · DEFEATED'}.get(kind, ' · DEAD')
+                self.assertEqual((f'0 / {most}{fell}', ['rz-fighter-whole'] if kind == 'master' else ['rz-fighter-down']), (yours['hp'], yours['state']))
+                self.assertCard(yours, 1, 0, most)
+                self.assertEqual(('lost', MINUS + '1', '0', '1'), (yours['change'], yours['number'], yours['fill'], yours['was']))
+                self.assertEqual('assets/portraits/race/human.svg', yours['src'])
+                self.assertEqual([], theirs['state'])
                 self.assertNotIn('DEFEATED', theirs['hp'])
+                self.assertNotIn('DEAD', theirs['hp'])
                 self.assertEqual(['cards', 'result', 'next', 'lines'] if kind in ('forest', 'road', 'master', 'torment', 'dragon') else ['cards', 'lines', 'result'], self.order(body))
                 self.assertEqual({'torment': 0, 'master': 1}.get(kind, 0), int(self.row(client)['alive']))
                 # The graveyard's page, where nothing is hit with it, says no weapon.
@@ -688,6 +749,9 @@ class FightPageHttpTests(unittest.TestCase):
                 yours, theirs = cards(body)
                 self.assertEqual('DEFEATED' if kind == 'torment' else 'DEAD', theirs['hp'].split(' · ')[1])
                 self.assertEqual(('lost', MINUS + '1', '0', ['rz-fighter-down']), (theirs['change'], theirs['number'], theirs['fill'], theirs['state']))
+                # The one who won has not fallen.
+                self.assertEqual(['rz-fighter-whole'] if kind == 'master' else [], yours['state'])
+                self.assertNotRegex(yours['hp'], 'DEAD|DEFEATED')
                 # The level the player fought at: a master's lesson comes after.
                 self.assertTrue(yours['sub'].startswith('Level 15' if kind == 'dragon' else 'Level 8'), yours)
                 self.assertEqual(9 if kind == 'master' else 15 if kind == 'dragon' else 8, int(self.row(client)['level']))
@@ -755,6 +819,70 @@ class FightPageHttpTests(unittest.TestCase):
         hit = next(line for line in lines(body) if line.startswith('You hit'))
         self.assertRegex(hit, r"\AYou hit <span class='colLtGreen'>Green &lt;b&gt;Thing</span> for <b class=\"rz-hit-you\">\d+</b> damage!\Z")
         self.assertEqual('Green <b>Thing', cards(body)[1]['name'])
+
+    # The lines a fight prints itself (maintenance task 83) ---------------------------------------------------------------
+
+    def meets(self, client, says, kind='forest'):
+        """A search, or an attack on a player, whose page says these words: its page."""
+        def prepare():
+            self.put(client.acctid, badguy='', hitpoints=500, alive=1, turns=10, playerfights=10)
+            if kind == 'player':
+                self.query("UPDATE accounts SET alive=1,hitpoints=400,location='Degolburg',loggedin=0,pvpflag='2000-01-01 00:00:00' WHERE acctid=?", [self.victim])
+            return self.show(client, 'forest.php?op=search' if kind == 'forest' else f'pvp.php?act=attack&name={self.victim}')
+        def press(page):
+            if kind == 'forest':
+                return self.press(client, page, 'forest.php?op=search', type='')
+            return self.press(client, page, f'pvp.php?act=attack&name={self.victim}')
+        return self.until(prepare, press, lambda page: says in said(page))[1]
+
+    def test_who_strikes_first_and_whom_you_meet_are_in_the_text_color(self):
+        """battle.php's lines at a fight's beginning, in each fight: a color a module's line left open ends before them, and a name has
+        its own colors, which end with it."""
+        self.setting('fixture_fight_line', 2)
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                _, _, body = self.begin(kind, 'Text' + kind)
+                foe = cards(body)[-1]
+                name, weapon = foe['name'], foe['sub'].split(' · ')[1]
+                line = runs(body, 'You have encountered')
+                self.assertEqual(f'You have encountered {name} which lunges at you with {weapon}!', ''.join(run[0] for run in line))
+                self.assertEqual({(name, 'colLtGreen')} if kind == 'dragon' else set(), {run[:2] for run in line if run[1]})
+                self.assertEqual({False}, {bold for _, _, bold in line})
+                self.assertEqual([('The fixture hums.', 'colDkMagenta', False)], runs(body, 'The fixture hums.'))
+        client = self.player('TextFirst')
+        line = 'Your skill allows you to get the first attack!'
+        self.assertEqual([(line, None, True)], runs(self.meets(client, line), line))
+        body = self.meets(client, 'surprises you and gets the first round of attack!')
+        line = cards(body)[1]['name'] + ' surprises you and gets the first round of attack!'
+        self.assertEqual([(line, None, True)], runs(body, line))
+        # The page that begins a player's fight, against one whose name has colors, the last of them left open.
+        self.victim = self.account('TextVictim')
+        self.put(self.victim, name='`4Page `@Ma`^ren', race='Elf', level=8, hitpoints=400, maxhitpoints=400, attack=16, defense=16, weapon='`#Rusty Halberd', age=20, experience=9000, gold=70)
+        body = self.meets(client, "'s skill allows them to get the first round of attack!", 'player')
+        maren = [('Page ', 'colDkRed'), ('Ma', 'colLtGreen'), ('ren', 'colLtYellow')]
+        self.assertEqual([(*run, True) for run in [*maren, ("'s skill allows them to get the first round of attack!", None)]], runs(body, 'skill allows them'))
+        self.assertEqual([(*run, False) for run in [('You have encountered ', None), *maren, (' which lunges at you with ', None), ('Rusty Halberd', 'colLtCyan'), ('!', None)]],
+                         runs(body, 'You have encountered'))
+        for name, value in (('multifightdk', 0), ('multichance', 100), ('multibasemin', 3), ('multibasemax', 3), ('allowpackofmonsters', 0)):
+            self.setting(name, value)
+        line = 'YOUR ENEMIES surprise you and get the first round of attack!'
+        self.assertEqual([(line, None, True)], runs(self.meets(client, line), line))
+
+    def test_a_flight_that_fails_and_experience_paid_at_once_are_in_the_text_color(self):
+        """The two lines of a run that fails, and what "Give each foe's experience as it falls" pays in the round: a foe's name keeps the
+        color it left open to itself."""
+        client = self.player('TextRun')
+        def prepare():
+            self.stored_fight(client, 'forest', self.foe(ETTIN, 300, 300, creaturename='Gr`@een <b>Thing'), hitpoints=500)
+            return self.show(client, 'forest.php?op=fight')
+        _, body = self.until(prepare, lambda page: self.press(client, page, RUN['forest']), lambda page: 'You failed to flee your opponent!' in page)
+        self.assertEqual([('You failed to flee your opponent!', None, True)], runs(body, 'You failed to flee your opponent!'))
+        self.assertEqual([('You are too busy trying to run away like a cowardly dog to try to fight Gr', None, False), ('een <b>Thing', 'colLtGreen', False), ('.', None, False)],
+                         runs(body, 'You are too busy trying'))
+        self.setting('instantexp', 1)
+        self.stored_fight(client, 'forest', self.foe(ETTIN, 0, 90, creatureexp=60), self.foe(STEAM, 90000, 90000, istarget=True), hitpoints=500)
+        _, body = self.press(client, self.show(client, 'forest.php?op=fight'), FIGHT['forest'])
+        self.assertEqual([('You receive 30 experience!', None, False)], runs(body, 'You receive 30 experience!'))
 
     def test_a_foe_is_met_once(self):
         """The line that names a foe and its weapon is on the page that begins the fight, once a foe, and on no other."""

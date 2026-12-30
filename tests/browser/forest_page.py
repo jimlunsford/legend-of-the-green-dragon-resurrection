@@ -7,6 +7,8 @@ and "A win, a loss and a flight").
 - A double click, or a second search, while the next page loads sends one form.
 - The first screen, against one foe of the player's own level: at 390 x 844 the three searches stand above the two links, which
   stand over the tabs, and after a loss the gold button shows; at 1280 x 650 Look for Something to Kill is whole.
+- The player's card after a loss looks as a fallen foe's does, and not after a win; the game's own lines of a fight begun, of a
+  flight that fails and of a loss show in the text color (maintenance task 83).
 - Nothing scrolls sideways, every button and link is 44px or more on a phone, no Content Security Policy message, and with
   scripts off every button still works.
 
@@ -54,7 +56,7 @@ def main():
     for step in steps:
         print(f"  {'ok ' if step['ok'] else 'FAIL'} {step['step']}" + ('' if step['ok'] else f": {step['found']}"))
     print(f'{len(steps)} checks, {len(failed)} failed')
-    sys.exit(1 if failed or len(steps) < 35 else 0)
+    sys.exit(1 if failed or len(steps) < 40 else 0)
 
 
 if __name__ == '__main__':

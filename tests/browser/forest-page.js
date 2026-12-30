@@ -41,6 +41,28 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const shown = (page) => page.evaluate(() => location.href.slice(location.origin.length + 1).replace(/[?&]c=[0-9-]+$/, ''));
   // Every visible button and link of the story and of the bar over the tabs, that is less than 44px high or wide.
   const small = (page) => page.$$eval('.rz-content button, .rz-content a', (all) => all.filter((e) => e.getClientRects().length > 0 && (e.offsetWidth < 44 || e.offsetHeight < 44)).map((e) => e.textContent));
+  // The one line of the page that says these words: the colors its words show in, and the color of the text it stands in
+  // (maintenance task 83).
+  const hues = (page, says) => page.evaluate((words) => {
+    const lines = [...document.querySelectorAll('.rz-battle-line, .rz-answer > p, .rz-battle .rz-center')].filter((e) => e.textContent.includes(words) && !e.querySelector('.rz-center'));
+    if (lines.length !== 1) return `${lines.length} lines say ${words}`;
+    const found = new Set(), walk = document.createTreeWalker(lines[0], NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) if (walk.currentNode.data.trim() !== '') found.add(getComputedStyle(walk.currentNode.parentElement).color);
+    return [[...found], getComputedStyle(lines[0].closest('.rz-answer, .rz-battle-log')).color];
+  }, says);
+  const plain = async (page, where, lines) => {
+    const wrong = [];
+    for (const says of lines) { const [found, own] = await hues(page, says); if (JSON.stringify(found) !== JSON.stringify([own])) wrong.push([says, found, own]); }
+    check(`${where}: in the text color: ${lines.join(' / ')}`, wrong, []);
+  };
+  // How a card looks: its number, its edge, its number's color, and its portrait's.
+  const card = (page, selector) => page.$eval(selector, (e) => {
+    const root = getComputedStyle(document.documentElement), named = {};
+    for (const name of ['border', 'foe', 'accent', 'muted', 'text']) { const probe = document.createElement('i'); probe.style.color = root.getPropertyValue(`--${name}`); document.body.append(probe); named[getComputedStyle(probe).color] = name; probe.remove(); }
+    const value = e.querySelector('.rz-fighterbar-value'), portrait = getComputedStyle(e.querySelector('.rz-fighter-portrait')), track = e.querySelector('.rz-fighterbar-track');
+    const wide = (selector) => { const piece = track.querySelector(selector); return piece === null ? 0 : piece.getBoundingClientRect().width; };
+    return [value.textContent, named[getComputedStyle(e).borderTopColor], named[getComputedStyle(value).color], portrait.filter, wide('.rz-fighterbar-fill') > 0, wide('.rz-fighterbar-was') > 0];
+  });
   // The fight pressed to its end, with its own button.
   const toTheEnd = async (page) => {
     for (let i = 0; i < 60; i++) {
@@ -110,6 +132,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   await page.goto(FIGHT);
   await toTheEnd(page);
   check('a win: its heading', await page.$eval('.rz-answer h2', (h) => h.textContent), 'You Have Slain Ettin Warrior!');
+  check('a win: the foe has fallen, you have not', [(await card(page, '.rz-fighter-foe')).slice(0, 4), (await card(page, '.rz-fighter-player')).slice(1, 5)],
+    [['0 / 84 · DEAD', 'border', 'muted', 'grayscale(1)'], ['border', 'text', 'none', true]]);
   let first = await box(page, '.rz-next-main');
   check(`1280 x 650, a win: the result ${await box(page, '.rz-answer')}, and Look for Something to Kill ${first} is whole`, first[1] <= DESK.height, true);
   check('1280, a win: the two links do not show, the menu has them', [await page.$eval('.rz-placebar', (e) => getComputedStyle(e).display), await page.$$eval('#rz-nav a', (all) => all.length > 1)], ['none', true]);
@@ -129,9 +153,12 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const own = await token(page, 'L');
   await Promise.all([page.waitForNavigation(), page.keyboard.press('l')]);
   check('a win: one press of l begins the next fight', [page.sent, (await page.$$('.rz-fightbar:not(.rz-placebar)')).length], [[['forest.php?op=search', '', own]], 1]);
+  await plain(page, 'a fight begun', ['You have encountered', 'first']);
+  let failed = 0;
   for (let i = 0; i < 60 && !(await page.$('.rz-placebar')); i++) {
     if (!(await page.$('.rz-fightbar [data-rz-key="R"]'))) throw new Error('neither fled nor fighting');
     await Promise.all([page.waitForNavigation(), page.keyboard.press('r')]);
+    if (!(await page.$('.rz-placebar')) && failed++ === 0) await plain(page, 'a flight that fails', ['You failed to flee your opponent!', 'You are too busy trying to run away']);
   }
   check('a flight: the forest with its story', await page.evaluate(() => [document.querySelector('h1').textContent, ...['You have successfully fled your opponent!', 'home to evil creatures'].map((t) => document.querySelector('main').innerText.includes(t))]), ['The Forest', true, true]);
   check('a flight: nothing scrolls sideways at any width', await sideways(page), []);
@@ -147,6 +174,9 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   await page.goto(FIGHT);
   await toTheEnd(page);
   check('a loss: its heading', await page.$eval('.rz-answer-lost h2', (h) => h.textContent), 'You Have Been Slain by Ettin Warrior');
+  check('a loss: your card is a fallen foe\'s, muted, gray and edged as every card, its bar empty but for the piece this round took; the foe\'s is not',
+    [await card(page, '.rz-fighter-player'), (await card(page, '.rz-fighter-foe')).slice(1, 5)], [['0 / 96 · DEAD', 'border', 'muted', 'grayscale(1)', false, true], ['foe', 'text', 'none', true]]);
+  await plain(page, 'a loss', ['All gold on hand has been lost!', '10 % of experience has been lost!', 'You may begin fighting again tomorrow.']);
   const gold = await box(page, '.rz-next-main'), bar = await box(page, '.rz-tabbar');
   check(`390 x 844, a loss: the gold button ${gold} is above the tabs ${bar}`, gold[1] <= bar[0], true);
   check('390, a loss: both sides have a card, every button and link is 44px or more', [await page.$$eval('.rz-fighter', (all) => all.map((e) => e.getClientRects().length > 0)), await small(page)], [[true, true], []]);

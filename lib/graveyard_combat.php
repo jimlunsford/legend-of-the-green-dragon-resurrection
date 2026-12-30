@@ -166,7 +166,7 @@ function resurrection_graveyard_combat(): never {
                     resurrection_outcome_begin();
                     resurrection_outcome_heading(sprintf_translate('You Have Tormented %s!',$enemy['creaturename']));
                     output_notl('`b`&%s`0`b`n',translate_inline($enemy['creaturelose']));
-                    output('`#You receive `^%s`# favor with `$%s`#!`n`0',$enemy['creatureexp'],$deathoverlord);
+                    resurrection_battle_say('`#You receive `^%s`# favor with `$%s`#!`n`0',$enemy['creatureexp'],$deathoverlord);
                     resurrection_outcome_end([['favor','+'.number_format($enemy['creatureexp']),translate_inline('favor')]],false);
                     $session['user']['badguy']='';
                     $over='won';

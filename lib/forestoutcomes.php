@@ -90,9 +90,9 @@ function forestvictory($enemies,$denyflawless=false){
 		}
 		if ($expbonus>0){
 			$expbonus = round($expbonus * pow(1+(getsetting("addexp", 5)/100), $count-1),0);
-			output("`#***Because of the difficult nature of this fight, you are awarded an additional `^%s`# experience! `n",$expbonus);
+			resurrection_battle_say("`#***Because of the difficult nature of this fight, you are awarded an additional `^%s`# experience! `n",$expbonus);
 		} elseif ($expbonus<0){
-			output("`#***Because of the simplistic nature of this fight, you are penalized `^%s`# experience! `n",abs($expbonus));
+			resurrection_battle_say("`#***Because of the simplistic nature of this fight, you are penalized `^%s`# experience! `n",abs($expbonus));
 		}
 		$session['user']['experience']+=$expbonus;
 		// Each foe's part was paid as it fell; with the rest, what the fight changed the account by.
@@ -103,9 +103,9 @@ function forestvictory($enemies,$denyflawless=false){
 		}
 		if ($expbonus>0){
 			$expbonus = round($expbonus * pow(1+(getsetting("addexp", 5)/100), $count-1),0);
-			output("`#***Because of the difficult nature of this fight, you are awarded an additional `^%s`# experience! `n(%s + %s = %s) ",$expbonus,$exp,abs($expbonus),$exp+$expbonus);
+			resurrection_battle_say("`#***Because of the difficult nature of this fight, you are awarded an additional `^%s`# experience! `n(%s + %s = %s) ",$expbonus,$exp,abs($expbonus),$exp+$expbonus);
 		} elseif ($expbonus<0){
-			output("`#***Because of the simplistic nature of this fight, you are penalized `^%s`# experience! `n(%s - %s = %s) ",abs($expbonus),$exp,abs($expbonus),$exp+$expbonus);
+			resurrection_battle_say("`#***Because of the simplistic nature of this fight, you are penalized `^%s`# experience! `n(%s - %s = %s) ",abs($expbonus),$exp,abs($expbonus),$exp+$expbonus);
 		}
 		// The sum ends its line, as "You receive ... total experience!" after it did.
 		if ($expbonus!=0) output_notl("`n`0");
@@ -125,7 +125,7 @@ function forestvictory($enemies,$denyflawless=false){
 	if (!$diddamage) {
 		output("`c`b`&~~ Flawless Fight! ~~`0`b`c");
 		if ($denyflawless){
-			output("`c`\$%s`0`c", translate_inline($denyflawless));
+			resurrection_battle_say("`c`\$%s`0`c", translate_inline($denyflawless));
 		}elseif ($session['user']['level']<=$creaturelevel){
 			// Maintenance task 27 (docs/CHANGES-FROM-1.1.2.md; Jim, 2026-12-19): once this fight's experience has
 			// brought the player to what the master needs to be challenged, below level 15 (the test of
@@ -136,13 +136,13 @@ function forestvictory($enemies,$denyflawless=false){
 			require_once __DIR__ . '/experience.php';
 			$level = (int)$session['user']['level'];
 			if ($level >= 1 && $level < 15 && (float)$session['user']['experience'] >= (float)exp_for_next_level($level, (int)$session['user']['dragonkills'])) {
-				output("`c`b`\$Your master is waiting. A flawless fight yields no extra turn until you have trained.`0`b`c`n");
+				resurrection_battle_say("`c`b`\$Your master is waiting. A flawless fight yields no extra turn until you have trained.`0`b`c`n");
 			}else{
-				output("`c`b`\$You receive an extra turn!`0`b`c`n");
+				resurrection_battle_say("`c`b`\$You receive an extra turn!`0`b`c`n");
 				$session['user']['turns']++;
 			}
 		}else{
-			output("`c`\$A more difficult fight would have yielded an extra turn.`0`c`n");
+			resurrection_battle_say("`c`\$A more difficult fight would have yielded an extra turn.`0`c`n");
 		}
 	}
 	if ($session['user']['hitpoints'] <= 0) {
@@ -204,11 +204,11 @@ function forestdefeat($enemies,$where="in the forest",$finishpage=true){
 	$experience = $session['user']['experience'];
 	$session['user']['experience']=round($session['user']['experience']*(1-($percent/100)),0);
 	if ($experience > $session['user']['experience']) $losses[] = array("experience","\u{2212}".number_format($experience-$session['user']['experience']),translate_inline("experience"));
-	output("`4All gold on hand has been lost!`n");
-	output("`4%s %% of experience has been lost!`b`n",$percent);
-	output("You may begin fighting again tomorrow.");
+	resurrection_battle_say("`4All gold on hand has been lost!`n");
+	resurrection_battle_say("`4%s %% of experience has been lost!`b`n",$percent);
+	resurrection_battle_say("You may begin fighting again tomorrow.");
 	// The time the page's footer shows (resurrection_newday_text()).
-	output("That's in %sh %sm.",...resurrection_newday_left());
+	resurrection_battle_say("That's in %sh %sm.",...resurrection_newday_left());
 	resurrection_outcome_end($losses,true);
 	resurrection_battle_next(resurrection_next_links(array(
 		array("shades.php","L",translate_inline("Go to the Land of the Shades"),translate_inline("Earn favor while you wait")),

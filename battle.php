@@ -113,7 +113,7 @@ if ($enemycounter > 0) {
 	modulehook("battle", $enemies);
 	foreach ($enemies as $index=>$badguy) {
 		if ($begins && $badguy['creaturehealth']>0 && $session['user']['hitpoints']>0) {
-			output("`@You have encountered `^%s`@ which lunges at you with `%%s`@!`0`n",$badguy['creaturename'],$badguy['creatureweapon']);
+			resurrection_battle_say("`@You have encountered `^%s`@ which lunges at you with `%%s`@!`0`n",$badguy['creaturename'],$badguy['creatureweapon']);
 		}
 	}
 	if ($begins) output_notl("`n");
@@ -134,7 +134,7 @@ $surprised = false;
 if ($op != "run" && $op != "fight" && $op != "newtarget") {
 	if (count($enemies) > 1) {
 		$surprised = true;
-		output("`b`^YOUR ENEMIES`\$ surprise you and get the first round of attack!`0`b`n`n");
+		resurrection_battle_say("`b`^YOUR ENEMIES`\$ surprise you and get the first round of attack!`0`b`n`n");
 	} else {
 		// Let's try this instead.Biggest change is that it adds possibility of
 		// being surprised to all fights.
@@ -152,12 +152,12 @@ if ($op != "run" && $op != "fight" && $op != "newtarget") {
 				$surprised = false;
 			}
 			if (!$surprised) {
-				output("`b`\$Your skill allows you to get the first attack!`0`b`n`n");
+				resurrection_battle_say("`b`\$Your skill allows you to get the first attack!`0`b`n`n");
 			} else {
 				if ($options['type'] == 'pvp') {
-					output("`b`^%s`\$'s skill allows them to get the first round of attack!`0`b`n`n",$badguy['creaturename']);
+					resurrection_battle_say("`b`^%s`\$'s skill allows them to get the first round of attack!`0`b`n`n",$badguy['creaturename']);
 				}else{
-					output("`b`^%s`\$ surprises you and gets the first round of attack!`0`b`n`n",$badguy['creaturename']);
+					resurrection_battle_say("`b`^%s`\$ surprises you and gets the first round of attack!`0`b`n`n",$badguy['creaturename']);
 				}
 				$op = "run";
 			}
@@ -305,7 +305,7 @@ if ($op != "newtarget") {
 									}
 								}
 							}else if($op=="run" && !$surprised){
-								output("`4You are too busy trying to run away like a cowardly dog to try to fight `^%s`4.`n",$badguy['creaturename']);
+								resurrection_battle_say("`4You are too busy trying to run away like a cowardly dog to try to fight `^%s`4.`n",$badguy['creaturename']);
 							}
 
 							//Need to insert this here because of auto-fighting!
@@ -407,7 +407,7 @@ if ($op != "newtarget") {
 						if (!isset($badguy['expgained']) || $badguy['expgained'] == false) {
 							if (!isset($badguy['creatureexp'])) $badguy['creatureexp'] = 0;
 							$session['user']['experience'] += round($badguy['creatureexp']/count($newenemies));
-							output("`#You receive `^%s`# experience!`n`0",round($badguy['creatureexp']/count($newenemies)));
+							resurrection_battle_say("`#You receive `^%s`# experience!`n`0",round($badguy['creatureexp']/count($newenemies)));
 							$options['experience'][$index] = $badguy['creatureexp'] ?? 0;
 							$options['experiencegained'][$index] = round($badguy['creatureexp']/count($newenemies));
 							$badguy['expgained']=true;
