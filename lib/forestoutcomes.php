@@ -74,6 +74,8 @@ function forestvictory($enemies,$denyflawless=false){
 	if ($session['user']['level'] < 15 && e_rand(1,$gemchances) == 1) {
 		$foundgem = true;
 		output("`&You find A GEM!`n`#");
+		// The aqua it opens was for 1.1.2's line about the experience, which stood here until maintenance task 53: it ends.
+		output_notl("`0");
 		$session['user']['gems']++;
 		debuglog("found gem when slaying a monster.",false,false,"forestwingem",1);
 	}

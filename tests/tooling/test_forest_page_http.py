@@ -608,6 +608,22 @@ class ForestPageHttpTests(unittest.TestCase):
         self.assertEqual(('0 / 500', [], 'lost', '0'), (yours['hp'], yours['state'], yours['change'], yours['fill']))
         self.assertEqual(('0 / 84 · DEAD', ['rz-fighter-down']), (theirs['hp'], theirs['state']))
 
+    def test_a_win_with_a_gem_and_the_mushrooms(self):
+        """The gem's line keeps its color to itself: until maintenance task 83's follow-up it left one open, which the mushrooms' lines
+        had. In a win with no gem they have none either."""
+        client = self.player('GemMushrooms')
+        shield = self.serialized({'shield': {'name': 'Shield', 'rounds': 9, 'damageshield': 9, 'effectmsg': '', 'effectnodmgmsg': '', 'effectfailmsg': '', 'schema': 'battle'}})
+        mushrooms = ('With your dying breath you spy a small stand of mushrooms off to the side. You recognize them as some of the ones that the healer had drying in the hut and taking a chance, '
+                     'cram a handful into your mouth. Even raw they have some restorative properties.')
+        for chance, gem in ((1, ['You find A GEM!']), (10 ** 6, [])):
+            with self.subTest(gem=bool(gem)):
+                self.setting('forestgemchance', chance)
+                before, _, body = self.win(client, self.foe(ETTIN, 30, 84, diddamage=1, creatureattack=60), seen=lambda page: 'mushrooms' in page, hitpoints=1, attack=1, defense=1, turns=10, bufflist=shield)
+                self.assertWin(client, before, body, [('You Have Slain Ettin Warrior!', [ETTIN_SAID, *gem, mushrooms])], gem=len(gem))
+                for line in gem:
+                    self.assertEqual([(line, 'colLtWhite', False)], runs(body, line))
+                self.assertPlain(body, mushrooms)
+
     def test_a_win_with_no_fights_left_and_one_at_level_15(self):
         client = self.player('LastFight', turns=0)
         before, _, body = self.win(client, self.foe(ETTIN, 1, 84, diddamage=1))

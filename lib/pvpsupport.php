@@ -85,7 +85,7 @@ function pvpvictory($badguy, $killedloc, $options)
 	// exhorbitant amounts of money from being transferred this way.
 	$winamount = round(10 * $badguy['creaturelevel'] *
 			log(max(1,$badguy['creaturegold'])),0);
-	output("`b`\$You have slain %s!`0`b`n", $badguy['creaturename']);
+	resurrection_battle_say("`b`\$You have slain %s!`0`b`n", $badguy['creaturename']);
 	if ($session['user']['level'] == 15) $winamount = 0;
 	resurrection_battle_say("`#You receive `^%s`# gold!`n", $winamount);
 	$session['user']['gold']+=$winamount;

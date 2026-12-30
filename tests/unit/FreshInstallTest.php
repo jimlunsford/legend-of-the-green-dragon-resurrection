@@ -247,6 +247,16 @@ final class FreshInstallTest extends TestCase
             // it sends carries beside the From address (upgrades/0010-mail-from-name.php adds it to an install from before).
             self::assertSame([['value' => 'Legend of the Green Dragon']], db_query("SELECT value FROM settings WHERE setting='mailfromname'"));
             db_query("UPDATE settings SET value='0' WHERE setting='update_check'");
+            // The game's clock (maintenance task 83's follow-up): the install wrote its epoch, midnight UTC 30 days ago, by
+            // which the game's day turns at 00:00, 06:00, 12:00 and 18:00 UTC, and a player who is signed in then is sent to
+            // the new day. Every CI job runs this test first, so the clock is held here for the rest of the suite (GameClock):
+            // the day began a minute ago and has almost six hours left, as the game's own clock says below.
+            $midnight = static fn (int $now): array => ['value' => gmdate('Y-m-d 00:00:00 O', (int)strtotime('-30 days', $now))];
+            self::assertContains(db_query("SELECT value FROM settings WHERE setting='game_epoch'"), [[$midnight(time() - 600)], [$midnight(time())]]);
+            foreach (GameClock::settings() as $setting => $value) savesetting($setting, $value);
+            require_once 'lib/datetime.php';
+            $GLOBALS['settings'] = null;
+            self::assertGreaterThan(5 * 3600, gametimedetails()['realsecstotomorrow']);
             require_once 'lib/modules.php';
             $GLOBALS['settings'] = null;
             self::assertSame('current', resurrection_database_state());

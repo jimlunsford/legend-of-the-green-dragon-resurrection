@@ -390,6 +390,17 @@ class PlayerFightHttpTests(unittest.TestCase):
                 for line in says:
                     self.assertEqual([(line, None, False)], runs(body, line))
 
+    def test_who_was_slain_is_in_the_text_color_and_bold(self):
+        """Good news, in the damage color until maintenance task 83's follow-up. A name keeps its own colors, and the last of them, left
+        open, ends with it."""
+        for login, name, shown in (('SlainPlain', 'Page Maren', [('You have slain Page Maren!', None)]),
+                                   ('SlainOpen', '`4Page `@Ma`^ren', [('You have slain ', None), ('Page ', 'colDkRed'), ('Ma', 'colLtGreen'), ('ren', 'colLtYellow'), ('!', None)])):
+            with self.subTest(name=name):
+                client, _, _ = self.fight(login, name=name)
+                _, body = self.press(client, self.last_page(client, 'won'), FIGHT)
+                self.assertIn(WON, body)
+                self.assertEqual([(*run, True) for run in shown], runs(body, 'You have slain'))
+
     def test_a_fight_in_the_inn_goes_on_when_the_opponent_leaves_it(self):
         """The bodyguard is the room's they were attacked in; the way back after a win is the inn's."""
         client, who, page = self.fight('InnFight', '&inn=1', location="The Boar's Head Inn", boughtroomtoday=1)

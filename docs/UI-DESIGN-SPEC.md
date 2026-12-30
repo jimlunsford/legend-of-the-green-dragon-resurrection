@@ -1145,9 +1145,11 @@ query, so the template writes the two breakpoints as literals equal to these tok
     master who waits, a more difficult fight, why a flawless fight gives nothing, "All gold on hand has been lost!", the
     experience, and when the player fights again (before: red or aqua, "You receive an extra turn!" in the damage color too; and
     after a loss the last of them in the red the line over it had left open). It is so on the road, with the Green Dragon, in a
-    module's fight, on a page with no battle screen, and in a player's fight, whose gold, experience and level 15 line are too;
-    and a torment's "You receive 14 favor with Ramius!", his name in its own color. The foe's own words, the flawless fight's
-    line and the gem's, the lines that say who was slain, and the headings and edges keep theirs.
+    module's fight, on a page with no battle screen, and in a player's fight, whose gold, experience and level 15 line are too,
+    and "You have slain Page Maren!" (before: red); and a torment's "You receive 14 favor with Ramius!", his name in its own
+    color. The foe's own words, the flawless fight's line and the gem's, the lines that say by whom you were slain or defeated,
+    and the headings and edges keep theirs. The gem's color ends with its line (before: an aqua it opened ran on into the
+    mushrooms' lines).
   - **A loss's result** is the answer in `--damage`, headed "You Have Been Slain by A Hell Hound", the foe that struck the
     last blow (before: "Defeat", with the foe not named). Then the foes' own words, "All gold on hand has been lost!", the
     line about the experience, and "You may begin fighting again tomorrow. That's in 1h 5m.", the footer's time (before: no
