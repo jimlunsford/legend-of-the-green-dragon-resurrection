@@ -49,13 +49,16 @@ function NAME_dohook($hook,$args){
 	return $args;
 }
 """
-# Words that PHP can't read as a pattern, or that stand for nothing at all, each with what is said of it.
+# Words that find the _ which the filter puts where it masked, and would find it again and again.
+MASKS = ['.', '..', '.*', '*.', '\\w', '\\S', 'a|_', 'a|__']
+# Words that PHP can't read as a pattern, that stand for nothing at all, or that find the mask, each with what is said of it.
 BROKEN = {'(': 'A ( needs a ) after it. Write \\( for the mark itself.', '(a': 'A ( needs a ) after it. Write \\( for the mark itself.', 'a)': 'A ) needs a ( before it. Write \\) for the mark itself.',
           'bad[': 'A [ needs a ] after it. Write \\[ for the mark itself.', '\\': 'A \\ needs a mark after it. Write \\\\ for the mark itself.', 'bad\\': 'A \\ needs a mark after it. Write \\\\ for the mark itself.',
           '+': 'A + needs a letter before it. Write \\+ for the mark itself.', '?': 'A ? needs a letter before it. Write \\? for the mark itself.', '*': 'A * stands for what comes before or after a word, so it needs letters beside it.',
           '**': 'A * stands for what comes before or after a word, so it needs letters beside it.', '(?<x': 'A ( needs a ) after it. Write \\( for the mark itself.', '(+a)': 'A + needs a letter before it. Write \\+ for the mark itself.',
           "x\\\\'y": "The filter can't read this. Write a \\ before each mark that is to stand for itself.", 'x?': 'This can stand for nothing at all. It needs a letter that has to be there.', 'x{0}': 'This can stand for nothing at all. It needs a letter that has to be there.',
-          '|': 'This can stand for nothing at all. It needs a letter that has to be there.', 'x?*': 'This can stand for nothing at all. It needs a letter that has to be there.'}
+          '|': 'This can stand for nothing at all. It needs a letter that has to be there.', 'x?*': 'This can stand for nothing at all. It needs a letter that has to be there.',
+          **dict.fromkeys(MASKS, 'This finds what the filter has masked already, again and again. It needs a letter that has to be there.')}
 ROW = re.compile(r"<li class='rz-srow rz-srow-in'>(.*?)</li>(?=<li class='rz-srow|</ul>)", re.S)
 HEADS = re.compile(r"<div class='rz-shead'><h2>([^<]*)</h2>(?:<span>([^<]*)</span>)?</div>")
 STATE = re.compile(r"<p class='rz-snote rz-snote-links'>(The filter is[^<]*)(?:<a href=\"([^\"]*)\">([^<]*)</a>)?</p>")
@@ -988,7 +991,7 @@ class WordsEditorsHttpTests(staff.StaffPages, unittest.TestCase):
         self.cannot(self.press(browser, 'add', 'W' * 65536, status=400), 'add', 'W' * 65536, 'The list is full: it has no room for this. Take a word out of it first.')
 
     def test_a_word_that_is_no_pattern_is_refused_and_a_stored_one_is_named(self):
-        """Each word PHP can't read as a pattern, or that stands for nothing: "Add" says what is wrong with it; stored by hand, a warning on top names it with
+        """Each word PHP can't read as a pattern, that stands for nothing, or that finds the filter's own mask: "Add" says what is wrong with it; stored by hand, a warning on top names it with
         "Remove", the others are masked, and "Try" says so."""
         browser = self.sign_in()
         self.lists('imp')
@@ -997,6 +1000,10 @@ class WordsEditorsHttpTests(staff.StaffPages, unittest.TestCase):
                 self.cannot(self.press(browser, 'add', word, status=400), 'add', word, why)
                 self.assertEqual('imp', self.stored()['nasty'])
         self.assertEqual([], UNUSED.findall(main(self.at(browser, 'badword.php'))))
+        # A . that stands for one letter of a word is what the help says it is.
+        self.told(self.press(browser, 'add', 'f..k'), 'Added: f..k.')
+        address, fields = self.sent(self.at(browser, 'badword.php'), 'badword.php?op=test')
+        self.assertIn('Masked. A player reads: ' + mark('a ____, a flank'), flat(TRIED.search(self.follow(browser, address, {**fields, 'word': 'a fork, a flank'})[-1][3])[1]))
         self.lists(' '.join(['orc', *BROKEN, 'imp', '(']), '(')
         body = self.at(browser, 'badword.php')
         [(so, then, rows)] = UNUSED.findall(main(body))

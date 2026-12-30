@@ -83,7 +83,10 @@ function resurrection_word_pattern(string $stored): string {
     return array_values(array_filter(resurrection_filter_patterns($stored), static fn (string $pattern): bool => $pattern !== ''))[0] ?? '';
 }
 
-/** Why the filter can't use a word, in plain words, or nothing: PHP can't read the pattern it makes of it, or the pattern stands for no letters. */
+/**
+ * Why the filter can't use a word, in plain words, or nothing: PHP can't read the pattern it makes of it, the pattern stands for no letters, or it finds what
+ * the filter has masked (resurrection_filter_finds_mask()).
+ */
 function resurrection_word_fault(string $stored): string {
     $pattern = resurrection_word_pattern($stored);
     try {
@@ -93,6 +96,7 @@ function resurrection_word_fault(string $stored): string {
             if ($found === false) return resurrection_word_broken($stored);
             if ($found === 1 && ($match[1] ?? '') === '') return trim($stored, '*') === '' ? resurrection_word_broken($stored) : (string)translate_inline('This can stand for nothing at all. It needs a letter that has to be there.');
         }
+        if (resurrection_filter_finds_mask($pattern)) return (string)translate_inline('This finds what the filter has masked already, again and again. It needs a letter that has to be there.');
     } catch (ErrorException) { return resurrection_word_broken($stored); }
     return '';
 }

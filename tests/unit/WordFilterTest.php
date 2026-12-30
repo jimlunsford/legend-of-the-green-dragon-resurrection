@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
  * Maintenance task 82: the word filter (lib/censor.php; docs/history/maintenance/MAINT82-20261229.md). soap() looks at every
  * find of a pattern and passes the allowed ones, where the first allowed one ended the look; it masks a word where it stands,
  * where it masked the first place in the text with the same letters; and a stored word that PHP can't read as a pattern is
- * passed over. Everything else it masks is what it masked: the filter as it was at 660767c is kept here (before()), with a
+ * passed over, as is one that finds the filter's own mask. Everything else it masks is what it masked: the filter as it was at 660767c is kept here (before()), with a
  * switch for each of the two rules, and thousands of lines built from the list the game ships are compared.
  *
  * Sorts after FreshInstallTest: the filter's words come from the installed database. The game's own error handler is on, so
@@ -16,8 +16,9 @@ use PHPUnit\Framework\TestCase;
 final class WordFilterTest extends TestCase
 {
     private const GLOBALS = ['session', 'settings', 'nestedtags', 'output', 'DB_PREFIX', 'DB_USEDATACACHE', 'DB_DATACACHEPATH', 'datacache', 'translation_namespace', 'translation_namespace_stack'];
-    /** Words that PHP can't read as a pattern, or that find nothing with letters in it. */
-    private const BROKEN = ['(', 'bad[', 'a)', '\\', '+', '*', '?', 'bad\\', '(a', '[', 'a{2}{', "\\\\'x", '(?', '**', 'x?', '|', 'x?*', '*()*'];
+    /** Words that PHP can't read as a pattern, that find nothing with letters in it, or that find the _ which stands where the filter masked. */
+    private const BROKEN = ['(', 'bad[', 'a)', '\\', '+', '*', '?', 'bad\\', '(a', '[', 'a{2}{', "\\\\'x", '(?', '**', 'x?', '|', 'x?*', '*()*',
+        '.', '..', '.*', '*.', '\\w', '\\S', 'a|_', 'a|__'];
     /** @var array<string, mixed> */
     private array $kept = [];
     /** @var list<array<string, mixed>> the table as it was */
@@ -290,6 +291,28 @@ final class WordFilterTest extends TestCase
                 self::lists($list, 'gobs');
                 self::reads(['an orc and a gob, gobs' => 'an ___ and a ___, gobs', 'a (fine) day, [and] a+b \\ or *so*? | no {2}' => 'a (fine) day, [and] a+b \\ or *so*? | no {2}', '' => '']);
             }
+        }
+    }
+
+    /** A find whose letters are masked already is none, so the look ends for a pattern that finds a longer mask than the runs it is asked for. */
+    public function testTheLookEndsWhateverThePatternIs(): void
+    {
+        [$longer, $shorter] = [str_repeat('k', 121), str_repeat('m', 120)];
+        self::lists('\\w{121} orc');
+        $masked = str_repeat('_', 121);
+        self::reads(["$shorter $longer orc" => "$shorter $masked ___", "$longer `4$longer`0, $shorter" => "$masked `4$masked`0, $shorter", $longer . $longer => $masked . $masked, $shorter => $shorter]);
+        // One a player typed is a word like another.
+        self::reads(["$masked orc" => str_repeat('_', 121) . ' ___']);
+    }
+
+    /** A . in a word is any one letter. A word that needs a letter of its own doesn't find the mask, and none of the shipped ones does. */
+    public function testAWordThatNeedsALetterIsNoneThatFindsTheMask(): void
+    {
+        self::lists('f..k');
+        self::reads(['a fork, a flank and f__k' => 'a ____, a flank and ____']);
+        self::assertSame([true], array_values(array_map(resurrection_filter_finds_mask(...), array_filter(resurrection_filter_patterns('.')))));
+        foreach ([...$this->shipped(), 'f..k', '\\w{121}', 'orc_', '*.orc'] as $number => $word) {
+            foreach (array_filter(resurrection_filter_patterns($word)) as $pattern) self::assertFalse(resurrection_filter_finds_mask($pattern), "word $number");
         }
     }
 

@@ -1171,11 +1171,12 @@ class GameSettingsHttpTests(unittest.TestCase):
         browser, body = self.open_settings()
         page = self.open_group(browser, body, 'play')
         before, marker = self.stored(), self.log_marker()
-        self.query("CREATE TRIGGER gs_refuses BEFORE UPDATE ON settings FOR EACH ROW BEGIN IF NEW.setting='turns' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='refused by the test'; END IF; END")
+        # A constraint, for MySQL lets only an administrator make a trigger while its binary log is on.
+        self.query(f"ALTER TABLE settings ADD CONSTRAINT gs_refuses CHECK (setting<>'turns' OR value='{before['turns']}')")
         try:
             hops = self.press(browser, page, save_to('play'), {'dropmingold': '1' if before['dropmingold'] != '1' else '0', 'turns': '12'})
         finally:
-            self.query('DROP TRIGGER gs_refuses')
+            self.query('ALTER TABLE settings DROP CONSTRAINT gs_refuses')
         self.assertSmall(hops, 500, 'Something went wrong. Nothing was changed. The PHP error log says why.', 'play')
         self.untouched(before, marker)
         self.assertGreater(self.error_log.stat().st_size, self.log_start)

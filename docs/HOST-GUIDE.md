@@ -1228,8 +1228,8 @@ list caught it, and what an allowed word saved. "Add" and "Remove" take one word
 - The words are patterns. `.` is any one letter, `?` says that the letter before it may be missing, `+` that it may come again, and `|` stands between two words that are
   both meant; `( ) [ ] { } ^ $` have a meaning too. A `\` before a mark makes it no more than that mark. Capitals make no difference, and some letters also catch what is
   written for them, such as a 4 or an @ for an a.
-- "Add" refuses a word that can't be used, such as `(` alone, and says why. One that was stored before is passed over and named at the top of the page with "Remove": until
-  this version it stopped every line of talk, bio and letter with an error.
+- "Add" refuses a word that can't be used, such as a `(` or a `.` alone, and says why. A word needs a letter that has to be there: a `.` between letters is fine.
+  One that was stored before is passed over and named at the top of the page with "Remove": until this version it stopped every line of talk, bio and letter with an error.
 - An allowed word is the whole word, letter by letter, in capitals or not: with `*orc*` filtered, allow "torch" and "torches" each. A `*` there is no more than a `*`.
 - A staff member with the flag for Rude Words isn't filtered: the game tells them what a player's text would have been.
 

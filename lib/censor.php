@@ -34,7 +34,8 @@ function soap($input,$debug=false,$skiphook=false){
  *
  * A pattern is made of a word of the list, and a host can store one that PHP can't read, such as "(". It finds nothing, so that the filter goes on with
  * the others: PHP warns of it, and lib/errorhandling.php throws on a warning, behind an @ too. One that finds nothing at all, such as "x?", would find
- * it everywhere and without end, so it is passed over in the same way.
+ * it everywhere and without end, so it is passed over in the same way, and so is one that finds what the filter itself puts where it masked
+ * (resurrection_filter_finds_mask()).
  *
  * What is masked is the word in the find, not what a * let stand beside it. Where the word stands there twice or more in a row, with nothing between, a
  * pattern finds them as one, and the first with the letters of the last is masked; what is left is looked at again (resurrection_filter()).
@@ -44,6 +45,7 @@ function resurrection_filter_finds(string $pattern, string $text): array {
 	if ($pattern === '') return [];
 	try { $times = (int)@preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE); }
 	catch (ErrorException) { return []; }
+	if ($times === 0 || resurrection_filter_finds_mask($pattern)) return [];
 	$finds = [];
 	for ($x = 0; $x < $times; $x++) {
 		[$whole, $begins] = $matches[0][$x];
@@ -56,6 +58,25 @@ function resurrection_filter_finds(string $pattern, string $text): array {
 		$finds[] = ['word' => $whole, 'begins' => $begins, 'masked' => $word, 'at' => (int)strpos($text, $word, $first)];
 	}
 	return $finds;
+}
+
+/**
+ * Whether a pattern finds a run of _ alone, which is what stands in a text where the filter masked. A word such as ".", "\w" or "a|_" does, and would find
+ * its own masks again and again, so the filter can't use it. A run of 1 to 120 is asked for, once for each pattern in a request; resurrection_filter()
+ * ends for a longer one.
+ */
+function resurrection_filter_finds_mask(string $pattern): bool {
+	static $finds = [];
+	if (!isset($finds[$pattern])) {
+		$finds[$pattern] = false;
+		for ($length = 1; $length <= 120 && !$finds[$pattern]; $length++) {
+			$found = preg_match($pattern, str_repeat('_', $length));
+			// PHP gave up on a run of this length, there being too many ways to read it, and a longer one has more.
+			if ($found === false) break;
+			$finds[$pattern] = $found === 1;
+		}
+	}
+	return $finds[$pattern];
 }
 
 /**
@@ -79,6 +100,9 @@ function resurrection_filter(string $input, array $patterns, array $allowed): ar
 		do {
 			$again = false;
 			foreach (resurrection_filter_finds((string)$pattern, $output) as $find) {
+				// One whose letters are all masked already is no find: each look masks something more or is the last, whatever the pattern is.
+				$length = strlen($find['masked']);
+				if (strspn($mix_mask, "_", $find['at'], $length) === $length) continue;
 				// Told in the letters that were typed, for some may be masked by now.
 				$told = ['word' => substr($plain, $find['begins'], strlen($find['word'])), 'pattern' => $pattern, 'by' => $by, 'masked' => $find['masked']];
 				if (isset($exceptions[strtolower($find['word'])])) {
@@ -87,9 +111,9 @@ function resurrection_filter(string $input, array $patterns, array $allowed): ar
 					continue;
 				}
 				$finds[] = $told;
-				$pad = str_repeat("_", strlen($find['masked']));
-				$output = substr_replace($output, $pad, $find['at'], strlen($pad));
-				$mix_mask = substr_replace($mix_mask, $pad, $find['at'], strlen($pad));
+				$pad = str_repeat("_", $length);
+				$output = substr_replace($output, $pad, $find['at'], $length);
+				$mix_mask = substr_replace($mix_mask, $pad, $find['at'], $length);
 				$again = $changed_content = true;
 			}
 		} while ($again);
