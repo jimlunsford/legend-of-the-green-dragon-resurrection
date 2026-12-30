@@ -91,6 +91,15 @@ const THINGS = { mounts: 'mounts.php', mount: 'mounts.php?op=edit&id=1', 'mount-
 const WORDS = { titles: 'titleedit.php', title: 'titleedit.php?op=edit&id=1', 'title-wordless': 'titleedit.php?op=edit&id=901', 'title-new': 'titleedit.php?op=add', 'title-gone': 'titleedit.php?op=edit&id=99999', 'title-bad': 'titleedit.php?op=other', 'title-get': 'titleedit.php?op=save&id=1',
   give: 'titleedit.php?op=reset', taunts: 'taunt.php', 'taunts-open': 'taunt.php!', 'taunts-found': 'taunt.php?q=revenge', 'taunts-none': 'taunt.php?q=' + 'W'.repeat(120), taunt: 'taunt.php?op=edit&tauntid=1!', 'taunt-stray': 'taunt.php?op=edit&tauntid=901', 'taunt-new': 'taunt.php?op=edit',
   'taunt-gone': 'taunt.php?op=edit&tauntid=99999', words: 'badword.php', 'words-open': 'badword.php!', 'words-bad': 'badword.php?op=other', 'words-get': 'badword.php?op=add' };
+// And of maintenance task 82b: a message and a poll, papers like the T's page, Bounties, and Texts to Translate with one text of its own. crawl-notices.php makes
+// what is on them. A key of an address of a text is half its hash.
+const KEY = (words) => require('crypto').createHash('sha256').update(words).digest('hex').slice(0, 32), TEXT = (part, words, op = 'text', more = '') => `untranslated.php?op=${op}&ns=${part}&text=${KEY(words)}${more}`;
+const BOUNTIES = 'runmodule.php?module=dag&manage=true', BOUNTY = (words) => `${BOUNTIES}&op=viewbounties&${words}${AT}`, MESSAGE = 'motd.php?op=add', POLL = 'motd.php?op=addpoll';
+const NOTICES = (part) => ({ 'paper-message': MESSAGE, 'paper-message-change': MESSAGE + '&id=901', 'paper-message-gone': MESSAGE + '&id=99999', 'paper-poll': POLL, 'paper-poll-change': MESSAGE + '&id=902', 'paper-bad': 'motd.php?op=other', 'paper-get': 'motd.php?op=del&id=901',
+  bounties: BOUNTIES + AT, 'bounties-closed': BOUNTY('type=3'), 'bounties-all': BOUNTY('type=1&page=2'), 'bounties-found': BOUNTY('type=1&q=Crawl'), 'bounties-none': BOUNTY('type=2&q=' + 'W'.repeat(60) + 'z'), 'bounties-bad': BOUNTY('type=9'), 'bounties-get': `${BOUNTIES}&op=cleanup${AT}`,
+  texts: 'untranslated.php', 'texts-part': `untranslated.php?op=list&ns=${part}`, 'texts-page-2': `untranslated.php?op=list&ns=${part}&page=2`, 'texts-nothing': 'untranslated.php?op=list&ns=nowhere', 'texts-bad': 'untranslated.php?op=other',
+  text: TEXT(part, 'You have %s gold.'), 'text-lines': TEXT(part, 'Two\nlines'), 'text-long': TEXT(part, '<b>' + `Some words of it, ${'W'.repeat(60)} `.repeat(800).slice(0, 60000)), 'text-done': TEXT(part, 'Done 00'), 'text-gone': TEXT(part, 'Nobody has it'), 'paper-text': `translatortool.php?u=${part}&t=You%20have%20%25s%20gold.`,
+  'paper-text-done': `translatortool.php?u=${part}&t=Done%2000`, 'paper-text-none': 'translatortool.php' });
 // What is wrong with the page at this size: too wide, something cut, a target too small, text too faint, a box with no label.
 const wrong = (page, inside = '.rz-main') => page.evaluate((inside) => {
   const found = [];
@@ -137,7 +146,7 @@ const parts = async (browser) => {
   const measured = async (page, kind, name, sizes) => {
     await page.evaluate(() => document.fonts.ready.then(() => true));
     // The drinks' pages are looked at in the player's frame too, whose own parts other checks look at.
-    const player = kind.startsWith('player');
+    const player = kind.startsWith('player') || name.startsWith('paper-');
     const found = (await page.$(player ? '.rz-main-player' : '.rz-staffnav')) ? [] : [`not in the frame it belongs in: ${page.url().replace(base, '')}`];
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
@@ -733,6 +742,144 @@ const parts = async (browser) => {
     await measured(page, kind, 'words-off', sizes);
     await put('again');
   };
+  // Maintenance task 82b: messages, polls, bounties and translating. crawl-notices.php puts what they show there, at its worst after the ordinary, or changes it.
+  const notices = async (page, kind, sizes) => {
+    const phone = async (path) => { await page.setViewportSize({ width: 390, height: 844 }); if (path) await page.goto(base + path); };
+    const here = () => page.url().replace(base, '').replace(/[?&]c=[-\d]+$/, ''), said = () => page.$$eval('.rz-donenote', (all) => all.map((e) => e.textContent.trim().split(':')[0])), save = '.rz-ssave .rz-button-primary';
+    const put = async (state) => check(`${kind}: put ${state}`, await (await page.request.post(base + 'crawl-notices.php?state=' + state)).text(), 'ok');
+    const wrongs = () => page.$$eval('[aria-invalid=true]', (all) => all.map((e) => e.name)), plain = kind === 'ordinary', part = plain ? 'crawlpart' : 'W'.repeat(255);
+    const title = plain ? "The <b>north</b> gate `4isn't`0 \\ safe" : 'W'.repeat(200), words = plain ? 'Stay \\ in.\n`^Until dawn.' : '<i>`4' + 'W'.repeat(1000), answer = (n) => plain ? `Answer ${n} \\ <b>` : 'W'.repeat(198) + String(n).padStart(2, '0');
+    // A press in the middle of the screen, clear of the phone's bar at the foot of a paper.
+    const tap = async (selector) => { await page.locator(selector).first().evaluate((e) => e.scrollIntoView({ block: 'center' })); return pressed(page, selector); };
+    await put(plain ? 'again' : 'worst');
+    for (const [name, path] of Object.entries(NOTICES(part))) { await page.goto(base + path); await measured(page, kind, name, sizes); }
+    // A message: refused in both boxes, looked at first, changed meanwhile, posted and saved.
+    for (const [name, path] of [['message-new', MESSAGE], ['message', MESSAGE + '&id=901']]) {
+      const fill = async (one, two) => { await page.fill('[name=subject]', one); await page.fill('[name=body]', two); };
+      await phone(path);
+      await fill(' `4', '');
+      check(`${kind}: ${name} refused`, [await tap(save), await wrongs(), await page.$$eval('.rz-srefused a', (all) => all.length)], [400, ['subject', 'body'], 2]);
+      await measured(page, kind, `paper-${name}-refused`, sizes);
+      await phone();
+      await fill(title, words);
+      for (let n = 0; n < 2; n++) check(`${kind}: ${name} looked at, ${n}`, [await tap('button[name=preview]'), await page.inputValue('[name=subject]'), await page.inputValue('[name=body]'), await page.$$eval('.rz-motd-seen .rz-motd', (all) => all.length)], [200, title, words, 1]);
+      await measured(page, kind, `paper-${name}-seen`, sizes);
+      await phone();
+      if (name === 'message') {
+        await put('meanwhile&of=message');
+        check(`${kind}: ${name} changed meanwhile`, [await tap(save), await wrongs(), await page.$$eval('.rz-swhy', (all) => all.length), await page.inputValue('[name=subject]')], [409, [], 2, title]);
+        await measured(page, kind, `paper-${name}-meanwhile`, sizes);
+        await phone();
+      }
+      check(`${kind}: ${name} posted`, [await tap(save), here(), await said()], [200, 'motd.php', [name === 'message' ? 'Saved' : 'Posted']]);
+      await measured(page, kind, `paper-${name}-posted`, sizes);
+    }
+    // A poll: refused with everything typed, five more boxes until there are a hundred, posted, and asked about.
+    await phone(POLL);
+    await page.fill('[name="opt[]"] >> nth=0', answer(1));
+    await page.fill('[name=body]', words);
+    check(`${kind}: a poll refused`, [await tap(save), await wrongs(), await page.inputValue('[name=body]'), await page.inputValue('[name="opt[]"] >> nth=0')], [400, ['subject', ...Array(5).fill('opt[]')], words, answer(1)]);
+    await measured(page, kind, 'paper-poll-refused', sizes);
+    await phone();
+    await page.fill('[name="opt[]"] >> nth=4', answer(5));
+    for (let count = 10; count <= 100; count += 5) {
+      if (count > 15 && !plain) break;
+      const found = [await tap('button[name=more]'), await page.$$eval('[name="opt[]"]', (all) => all.length), await page.inputValue('[name="opt[]"] >> nth=4'), page.url().split('#')[1]];
+      if (count === 10 || count === 100) check(`${kind}: ${count} answers`, found, [200, count, answer(5), `motd-poll-opt-${count - 4}`]);
+    }
+    if (plain) check(`${kind}: no more than a hundred`, await page.$$eval('button[name=more]', (all) => all.length), 0);
+    await measured(page, kind, 'paper-poll-more', sizes);
+    await phone();
+    await page.fill('[name=subject]', title);
+    check(`${kind}: a poll posted`, [await tap(save), here(), await said(), await page.$$eval('.rz-motd-poll >> nth=0', (all) => all.map((e) => e.querySelectorAll('.rz-poll-row').length))], [200, 'motd.php', ['Posted'], [2]]);
+    await measured(page, kind, 'paper-poll-posted', sizes);
+    await phone();
+    check(`${kind}: Delete asks: a poll`, [await tap('form[action*="op=del&id="] button'), await page.textContent('.rz-ask h2')], [200, 'Delete This Poll?']);
+    await measured(page, kind, 'paper-poll-ask', sizes);
+    await phone();
+    check(`${kind}: deleted: a poll`, [await tap('.rz-ask button'), here(), await said()], [200, 'motd.php', ['Deleted']]);
+    // Bounties: the find, one set, refused and for several, closed, and the closed ones cleared.
+    const open = BOUNTIES + AT, form = '.rz-seditor';
+    await phone(open);
+    await page.fill('#rz-find-q', 'Crawl');
+    await page.selectOption('#rz-find-show', '1');
+    check(`${kind}: Find a bounty`, [await tap('.rz-sfind button'), here()], [200, BOUNTY('type=1&q=Crawl')]);
+    await phone(open);
+    await page.fill('[name=contractname]', plain ? '<b>nobody</b>' : 'W'.repeat(120));
+    await page.fill('[name=amount]', plain ? '1,000' : '9'.repeat(60));
+    check(`${kind}: a bounty refused`, [await tap(form + ' button.rz-button-primary, ' + form + ' button[type=submit]'), await wrongs()], [400, ['contractname', 'amount']]);
+    await measured(page, kind, 'bounty-refused', sizes);
+    await phone();
+    const [one] = await page.$$eval('.rz-srow:last-child b', (all) => all.map((e) => e.textContent));
+    await page.fill('[name=contractname]', 'CrawlPlayer');
+    await page.fill('[name=amount]', '1000000000');
+    check(`${kind}: too much gold on one player`, [await tap(form + ' button[type=submit]'), await wrongs(), one.length > 0], [400, ['amount'], true]);
+    await measured(page, kind, 'bounty-too-much', sizes);
+    await phone();
+    await page.fill('[name=contractname]', plain ? 'a' : 'w');
+    await page.fill('[name=amount]', '7');
+    check(`${kind}: several players`, [await tap(form + ' button[type=submit]'), await page.$$eval('.rz-srow form', (all) => all.length > 1)], [200, true]);
+    await measured(page, kind, 'bounty-several', sizes);
+    await phone();
+    check(`${kind}: one of them`, [await tap('.rz-srow >> nth=0 >> button'), here(), await said()], [200, open, ['Set']]);
+    await measured(page, kind, 'bounty-set', sizes);
+    await phone();
+    check(`${kind}: Close asks`, [await tap('.rz-srow >> nth=0 >> button'), /^Close the Bounty on .+\?$/.test(await page.textContent('.rz-ask h2'))], [200, true]);
+    await measured(page, kind, 'bounty-ask', sizes);
+    await phone();
+    check(`${kind}: closed`, [await tap('.rz-ask button'), here(), await said()], [200, open, ['Closed']]);
+    check(`${kind}: Clear asks`, [await tap('form[action*="op=cleanup"] button'), await page.textContent('.rz-ask h2')], [200, 'Clear the Closed Bounties?']);
+    await measured(page, kind, 'bounty-clear', sizes);
+    await phone();
+    check(`${kind}: cleared`, [await tap('.rz-ask button'), here(), await said(), await page.$$eval('form[action*="op=cleanup"]', (all) => all.length)], [200, open, ['Cleared'], 0]);
+    await measured(page, kind, 'bounty-cleared', sizes);
+    // Translating: "Show", one text refused, saved with the next one opened, skipped, changed meanwhile and deleted.
+    const list = `untranslated.php?op=list&ns=${part}`;
+    await phone('untranslated.php');
+    await page.selectOption('#rz-find-ns', part);
+    check(`${kind}: Show a part`, [await tap('.rz-sfind button'), page.url().includes(`ns=${part}`), await page.$$eval('.rz-srow a', (all) => all.length > 3)], [200, true, true]);
+    await phone(TEXT(part, 'You have %s gold.'));
+    await page.fill('[name=trans]', (plain ? '' : words) + 'Du %s %s.');
+    check(`${kind}: a mark too many`, [await tap(save), await wrongs(), await page.textContent('.rz-set-refused')], [400, ['trans'], 'The text has 1 mark such as %s, and this asks for 2. Write %% for a % of its own.']);
+    await measured(page, kind, 'text-refused', sizes);
+    await phone();
+    await page.fill('[name=trans]', (plain ? '' : words) + 'Du %s.');
+    check(`${kind}: saved, and the next one`, [await tap('button[name=next]'), here() !== list && here().startsWith('untranslated.php?op=text'), await said()], [200, true, ['Saved']]);
+    await measured(page, kind, 'text-next', sizes);
+    await phone(TEXT('zcrawl', 'The last one'));
+    check(`${kind}: skipped, with none after it`, [await tap('.rz-sacts a'), here(), await said()], [200, 'untranslated.php?op=list&ns=zcrawl', []]);
+    await phone(TEXT(part, 'Done 00'));
+    await page.fill('[name=trans]', title);
+    await put('meanwhile&of=text');
+    check(`${kind}: a text changed meanwhile`, [await tap(save), await wrongs(), await page.$$eval('.rz-swhy', (all) => all.length), await page.inputValue('[name=trans]')], [409, [], 1, title]);
+    await measured(page, kind, 'text-meanwhile', sizes);
+    await phone();
+    check(`${kind}: a text saved`, [await tap(save), here(), await said()], [200, list, ['Saved']]);
+    await measured(page, kind, 'text-saved', sizes);
+    await phone(TEXT(part, 'Done 00'));
+    check(`${kind}: Delete asks: a translation`, [await tap('.rz-sacts button'), await page.textContent('.rz-ask h2')], [200, 'Delete This Translation?']);
+    await measured(page, kind, 'text-ask', sizes);
+    await phone();
+    check(`${kind}: deleted: a translation`, [await tap('.rz-ask button'), here(), await said()], [200, list, ['Deleted']]);
+    // The T over the village: its page is a paper, whatever is done there the way out leads back to that page, and a link of it goes on.
+    await phone('untranslated.php');
+    check(`${kind}: the T's turned on`, [await tap('form[action*=tlinks] button'), await page.textContent('form[action*=tlinks] button')], [200, 'Turn Off']);
+    await phone('village.php');
+    const village = await page.textContent('.rz-title'), t = page.locator('a.t, a.thot').first(), to = await t.getAttribute('href');
+    check(`${kind}: a T has no window`, [await t.getAttribute('target'), to.startsWith('translatortool.php?u=')], [null, true]);
+    await page.goto(base + to);
+    await measured(page, kind, 'paper-t', sizes);
+    await phone();
+    await page.fill('[name=trans]', '');
+    check(`${kind}: the T's page refused`, [await tap(save), await wrongs()], [400, ['trans']]);
+    await page.click('.rz-wayout');
+    await page.waitForLoadState();
+    check(`${kind}: back at the village`, await page.textContent('.rz-title'), village);
+    await phone('untranslated.php');
+    check(`${kind}: the T's turned off`, [await tap('form[action*=tlinks] button'), await page.textContent('form[action*=tlinks] button')], [200, 'Turn On']);
+    if (!plain) { await put('none'); for (const [name, path] of [['bounties-empty', open], ['texts-empty', 'untranslated.php'], ['paper-motd-empty', 'motd.php']]) { await page.goto(base + path); await measured(page, kind, name, sizes); } }
+    await put('again');
+  };
   // Maintenance task 81: mounts, companions and drinks. crawl-things.php puts the rows, what the modules keep for them and who owns what back as they were,
   // at their worst, or changed by somebody else meanwhile.
   const things = async (page, kind, sizes, frame = 'staff') => {
@@ -842,6 +989,10 @@ const parts = async (browser) => {
   const called = await lows('titleedit.php', '.rz-srow'), taunted = [...(await lows('taunt.php', '.rz-sfind')), ...(await lows('taunt.php', '.rz-srow'))], rude = await lows('badword.php', '.rz-swordform .rz-sfind-row');
   result_first.push(...[['Titles, three rows', called], ['Taunts, their find and three rows', taunted], ['Rude Words, "Try" and its two boxes', rude.slice(0, 2)]].map(([what, at]) => `${what}: ${at.join(', ')}`));
   check('the first screens of maintenance task 82 at 390 x 844', [called.length, taunted.length, rude.length > 1, [...called, ...taunted.slice(0, 3), ...rude.slice(0, 2)].every((at) => at <= 844)], [3, 4, true, true]);
+  await (await page.request.post(base + 'crawl-notices.php?state=again')).text();
+  const heads = [...(await lows(BOUNTIES + AT, '.rz-sfind')), ...(await lows(BOUNTIES + AT, '.rz-srow'))], said = [...(await lows(MESSAGE, '.rz-sfield')), ...(await lows(MESSAGE, '.rz-ssave'))], asked = await lows(POLL, '.rz-sfield'), waits = await lows('untranslated.php', '.rz-srow, .rz-sfind'), oneText = await lows(TEXT('crawlpart', 'You have %s gold.'), '.rz-sfield');
+  result_first.push(...[['Bounties, their find and three rows', heads], ['a message, its two boxes and its save', said], ['a poll, its first boxes', asked], ['Texts to Translate, its line, the switch and "Show"', waits], ['One Text, its three lines', oneText]].map(([what, at]) => `${what}: ${at.join(', ')}`));
+  check('the first screens of maintenance task 82b at 390 x 844', [heads.length, said.length, asked.length, waits.length, oneText.length, [...heads.slice(0, 3), ...said, ...asked, ...waits, ...oneText].every((at) => at <= 844)], [4, 3, 2, 3, 3, true]);
   await answers(page, 'ordinary', SIZES, true);
   await moderates(page, 'ordinary', SIZES, true);
   await cases(page, 'ordinary', SIZES, true);
@@ -850,6 +1001,7 @@ const parts = async (browser) => {
   await worlds(page, 'ordinary', SIZES);
   await things(page, 'ordinary', SIZES);
   await tongues(page, 'ordinary', SIZES);
+  await notices(page, 'ordinary', SIZES);
   // The worst: an address of 2,000 letters, an entry with no space in it, names of 25 wide letters, numbers of seven figures.
   const answer = await (await page.request.post(base + 'crawl-set.php')).text();
   check('the worst rows', answer, 'ok');
@@ -862,6 +1014,7 @@ const parts = async (browser) => {
   await worlds(page, 'worst', SIZES);
   await things(page, 'worst', SIZES);
   await tongues(page, 'worst', SIZES);
+  await notices(page, 'worst', SIZES);
   // With scripts off: the same, and each line opens with a press.
   const plain = await open({ javaScriptEnabled: false });
   // What the presses took off is there again.
@@ -875,6 +1028,7 @@ const parts = async (browser) => {
   await worlds(plain, 'no script', [[320, 640], [390, 844], [1280, 800]]);
   await things(plain, 'no script', [[320, 640], [390, 844], [1280, 800]]);
   await tongues(plain, 'no script', [[320, 640], [390, 844], [1280, 800]]);
+  await notices(plain, 'no script', [[320, 640], [390, 844], [1280, 800]]);
   // The drinks for a player with the module's own "Has access to the drinks editor" and no staff flag: the same pages in the player's frame.
   check('the preference', await (await page.request.post(base + 'crawl-things.php?state=player')).text(), 'ok');
   await things(await open({}, PLAYER, '2'), 'ordinary', SIZES, 'player');

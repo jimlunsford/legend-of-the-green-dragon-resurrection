@@ -433,8 +433,8 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         path, status, page = self.press(browser, village, 'motd.php')
         self.assertEqual(200, status)
         rows = lambda: self.count('SELECT COUNT(*) AS n FROM motd WHERE motditem=?', [item])
-        self.asks(browser, page, f'motd.php?op=del&id={item}', 'Delete this message?', rows,
-                  lines=['It is deleted for good: players no longer see it in the Message of the day.'])
+        self.asks(browser, page, f'motd.php?op=del&id={item}', 'Delete This Message?', rows, thing=f'News {MARKER}',
+                  lines=['It is deleted for good: players no longer see it in the Message of the Day.'])
         self.assertEqual(0, rows())
 
         today = self.php_eval("echo date('Y-m-d');")
@@ -449,24 +449,24 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         self.assertEqual(0, rows())
 
     def test_dags_close_and_clean_up_ask(self):
-        """Dag's Bounty Lists: Close (the bounty's gold is never collected) and Clean up (closed bounties are deleted).
-        At 5386b90 both asked in the browser."""
+        """Bounties (Dag's Bounty Lists until maintenance task 82b): Close (the bounty's gold is never collected) and Clear, "Clean up closed bounties"
+        until then (closed bounties are deleted). At 5386b90 both asked in the browser."""
         target = self.synthetic_accounts(1)[0]
         self.query("INSERT INTO bounty (amount,target,setter,setdate,status,winner,windate) VALUES (250,?,0,NOW(),0,0,NULL)", [target])
         bounty = int(self.query('SELECT bountyid FROM bounty WHERE target=?', [target])[0]['bountyid'])
-        browser, page = self.staff_page(['runmodule.php?module=dag&manage=true&admin=true',
-                                         'runmodule.php?module=dag&manage=true&op=viewbounties&type=2&sort=1&dir=1&admin=true'])
+        browser, page = self.staff_page(['runmodule.php?module=dag&manage=true&admin=true'])
         status = lambda: self.query('SELECT status FROM bounty WHERE bountyid=?', [bounty])[0]['status']
-        # Maintenance task 21: the Close address carries the list it is on, so the question's Cancel goes back to it.
-        self.asks(browser, page, f'runmodule.php?module=dag&manage=true&op=closebounty&id={bounty}&admin=true&type=2&sort=1&dir=1',
-                  'Close this bounty with no winner?', status, thing=f'Bounty {bounty}: 250 gold on Farmboy {MARKER}-000',
+        # Maintenance task 21: the Close address carries the list it is on, so the question's Cancel goes back to it; without one it's the open ones'.
+        self.asks(browser, page, f'runmodule.php?module=dag&manage=true&op=closebounty&id={bounty}&admin=true',
+                  f'Close the Bounty on Farmboy {MARKER}-000?', status, thing=f'Bounty {bounty}: 250 gold on Farmboy {MARKER}-000',
                   lines=['Nobody collects its gold, and a closed bounty cannot be opened again.'])
         self.assertEqual('1', status())
 
         self.query("UPDATE bounty SET windate='2020-01-01 00:00:00' WHERE bountyid=?", [bounty])
         page = self.follow(browser, 'runmodule.php?module=dag&manage=true&admin=true')[-1][3]
         rows = lambda: self.count('SELECT COUNT(*) AS n FROM bounty WHERE bountyid=?', [bounty])
-        self.asks(browser, page, 'runmodule.php?module=dag&manage=true&op=cleanup', 'Clean up closed bounties?', rows)
+        self.asks(browser, page, 'runmodule.php?module=dag&manage=true&op=cleanup&admin=true', 'Clear the Closed Bounties?', rows, thing='1 closed bounty, closed more than 18 days ago',
+                  lines=['Every bounty closed more than a tenth of the content expiry ago is deleted for good, with its amount, setter, target and winner. Open bounties are kept.'])
         self.assertEqual(0, rows())
 
     # TESTS 4: clan halls by name ------------------------------------------------------------------------------------
@@ -516,10 +516,10 @@ class StaffQuestionsHttpTests(unittest.TestCase):
         return [(html.unescape(t), shell.normal(h), 'aria-current' in a) for h, a, t in
                 re.findall(r"<a class='rz-filter-chip' href=\"([^\"]*)\"([^>]*)>([^<]*)</a>", part.group(1))]
 
-    def test_dags_lists_view_and_order_are_controls_at_the_old_addresses(self):
-        """Dag's View All, Open and Closed links and its Sorting links (1.1.2's navigation) are controls on the page, each
-        at the address its link had; each order sorts as its link did. An address typed in goes through forced navigation, as
-        1.1.2's did, so each is pressed as its link was."""
+    def test_dags_lists_are_one_choice_and_the_old_addresses_open_theirs(self):
+        """Dag's View All, Open and Closed links, chips from maintenance task 20 to 82b, are "Show" in the find, whose press leads to a list's address; the
+        eight orders and the two directions are gone. An address that carries one still opens its list, newest first. Dag's pages keep forced navigation, as
+        1.1.2's did, so such an address is one the player may follow, as from a page kept before the upgrade."""
         targets = self.synthetic_accounts(3)
         for target, amount in zip(targets, (300, 100, 200)):
             self.query("INSERT INTO bounty (amount,target,setter,setdate,status,winner,windate) VALUES (?,?,0,NOW(),0,0,NULL)", [amount, target])
@@ -527,32 +527,26 @@ class StaffQuestionsHttpTests(unittest.TestCase):
             'SELECT bountyid,amount FROM bounty WHERE target IN (?,?,?)', targets)}
         base = 'runmodule.php?module=dag&manage=true&op=viewbounties'
         listed = lambda page: [amounts[i] for i in re.findall(r'op=closebounty&(?:amp;)?id=([0-9]+)', page) if i in amounts]
-        browser, page = self.staff_page(['runmodule.php?module=dag&manage=true&admin=true'])
-        self.assertEqual([('All bounties', f'{base}&type=1&sort=1&dir=1&admin=true', False), ('Open bounties', f'{base}&type=2&sort=1&dir=1&admin=true', False),
-                          ('Closed bounties', f'{base}&type=3&sort=1&dir=1&admin=true', False)], self.chips(page, 'Bounty lists'))
-        path, status, page = self.press(browser, page, f'{base}&type=2&sort=1&dir=1&admin=true')
-        self.assertEqual(200, status)
+        chosen = lambda page: re.findall(r'<option value="([^"]*)"( selected)?>([^<]*)</option>', re.search(r'<select name="show" id="rz-find-show">(.*?)</select>', page)[1])
+        home = 'runmodule.php?module=dag&manage=true&admin=true'
+        browser, page = self.staff_page([home])
+        self.assertEqual([('2', ' selected', 'Open'), ('3', '', 'Closed'), ('1', '', 'All')], chosen(page))
         self.assertEqual([200, 100, 300], listed(page))
-        order = self.chips(page, 'Order of the bounties')
-        self.assertEqual(['ID', 'Amount', 'Target', 'Setter', 'Set date'], [chip[0] for chip in order])
-        self.assertEqual([f'{base}&type=2&sort={n}&dir=1&admin=true' for n in range(1, 6)], [chip[1] for chip in order])
-        path, status, page = self.press(browser, page, f'{base}&type=2&sort=2&dir=1&admin=true')
-        self.assertEqual([300, 200, 100], listed(page))
-        self.assertEqual([('Descending', f'{base}&type=2&sort=2&dir=1&admin=true', True), ('Ascending', f'{base}&type=2&sort=2&dir=2&admin=true', False)],
-                         self.chips(page, 'Direction of the order'))
-        path, status, page = self.press(browser, page, f'{base}&type=2&sort=2&dir=2&admin=true')
-        self.assertEqual([100, 200, 300], listed(page))
-        # The view keeps the order; All lists Status as a column to sort by, Closed lists the winner's.
-        self.assertIn(('Open bounties', f'{base}&type=2&sort=2&dir=2&admin=true', True), self.chips(page, 'Bounty lists'))
-        path, status, page = self.press(browser, page, f'{base}&type=1&sort=2&dir=2&admin=true')
-        self.assertEqual(['ID', 'Amount', 'Target', 'Setter', 'Set date', 'Status', 'Winner', 'Win date'], [c[0] for c in self.chips(page, 'Order of the bounties')])
-        self.assertEqual([100, 200, 300], listed(page))
-        # 1.1.2's Sorting link by target, descending, at its address, pressed as its link was (Dag's pages keep forced
-        # navigation, as in 1.1.2): ORDER BY target, the account's ID.
-        for address in (f'{base}&type=2&sort=2&dir=2&admin=true', f'{base}&type=2&sort=2&dir=1&admin=true', f'{base}&type=2&sort=3&dir=1&admin=true'):
-            path, status, page = self.press(browser, page, address)
-            self.assertEqual(200, status)
-        self.assertEqual(sorted(targets, key=int, reverse=True), [{300: targets[0], 100: targets[1], 200: targets[2]}[a] for a in listed(page)])
+        self.assertNotIn('rz-filter', page)
+        for show, address, words, rows in (('1', f'{base}&type=1&admin=true', 'All', [200, 100, 300]), ('3', f'{base}&type=3&admin=true', 'Closed', []), ('2', home, 'Open', [200, 100, 300])):
+            path, status, page = self.submit(browser, page, lambda a: a == f'{base}&type=search&admin=true', {'show': show})
+            self.assertEqual((200, address), (status, path))
+            self.assertEqual([words], [name for _, on, name in chosen(page) if on])
+            self.assertEqual(rows, listed(page))
+        orders = [(sort, dir_) for sort in range(1, 9) for dir_ in (1, 2)]
+        for address, words in [*((f'{base}&type=1&sort={sort}&dir={dir_}&admin=true', 'All') for sort, dir_ in orders), (f'{base}&type=2&sort=2&dir=2&admin=true', 'Open'),
+                               (f'{base}&type=3&sort=8&dir=1&admin=true', 'Closed'), ('runmodule.php?module=dag&manage=true&op=bounties&admin=true', 'Open')]:
+            with self.subTest(address=address):
+                self.query('UPDATE accounts SET allowednavs=? WHERE acctid=?', [f'a:1:{{s:{len(address)}:"{address}";b:1;}}', self.accounts[MEGA]])
+                hops = self.follow(browser, address)
+                self.assertEqual([200], [hop[1] for hop in hops])
+                self.assertEqual([words], [name for _, on, name in chosen(hops[-1][3]) if on])
+                self.assertEqual([] if words == 'Closed' else [200, 100, 300], listed(hops[-1][3]))
 
     def test_referring_sites_order_is_a_control_at_the_old_addresses(self):
         """Referring sites' Sort by Count, URL and Time links (1.1.2's navigation, each switching its direction) are one
@@ -584,29 +578,37 @@ class StaffQuestionsHttpTests(unittest.TestCase):
     # TESTS 6: Untranslated texts names the language -----------------------------------------------------------------
 
     def test_untranslated_texts_names_the_language(self):
-        """Untranslated texts names the translator's language as players choose it in Preferences: an account that never
-        chose one plays in the game's default, "English (the game's default)"; one that chose English, "English"; a text
-        waiting in French shows "Français". At 5386b90 the page showed the code ("en", or "en" for no choice)."""
+        """Texts to Translate names the translator's language as players choose it in Preferences: an account that never
+        chose one plays in the game's default, "Deutsch (the game's default)"; one that chose French, "Français"; for English, the game's own, it says so
+        (maintenance task 82b). At 5386b90 the page showed the code ("en", or "en" for no choice)."""
         translator = self.accounts[TRANSLATOR]
-        kept = self.query("SELECT value FROM settings WHERE setting='serverlanguages'")
+        kept = self.query("SELECT setting,value FROM settings WHERE setting IN ('serverlanguages','defaultlanguage')")
         self.assertEqual(0, self.count("SELECT COUNT(*) AS n FROM untranslated WHERE language IN ('','en','fr')"),
                          'the untranslated texts this test reads are in no other test')
         try:
             browser, page = self.staff_page(['untranslated.php'], TRANSLATOR)
-            self.assertIn("Nothing waits for translation in your language, English (the game's default).", text(page))
+            self.assertIn("Nothing waits. The game runs in English, the language it's written in.", text(page))
             self.query('UPDATE accounts SET prefs=? WHERE acctid=?', ['a:1:{s:8:"language";s:2:"en";}', translator])
             path, status, page = self.press(browser, page, 'untranslated.php')
-            self.assertIn('Nothing waits for translation in your language, English.', text(page))
-            self.query("INSERT INTO settings (setting,value) VALUES ('serverlanguages','en,English,fr,Français') ON DUPLICATE KEY UPDATE value=VALUES(value)")
+            self.assertIn("Nothing waits. The game runs in English, the language it's written in.", text(page))
+            self.query("INSERT INTO settings (setting,value) VALUES ('serverlanguages','en,English,fr,Français,de,Deutsch') ON DUPLICATE KEY UPDATE value=VALUES(value)")
+            # A game whose own language is another says each by its name: English for who chose it, and the default for who chose none.
+            self.query("DELETE FROM settings WHERE setting='defaultlanguage'")
+            self.query("INSERT INTO settings (setting,value) VALUES ('defaultlanguage','de')")
+            path, status, page = self.press(browser, page, 'untranslated.php')
+            self.assertIn('Nothing waits in English.', text(page))
+            self.query('UPDATE accounts SET prefs=? WHERE acctid=?', ['a:0:{}', translator])
+            path, status, page = self.press(browser, page, 'untranslated.php')
+            self.assertIn("Nothing waits in Deutsch (the game's default).", text(page))
             self.query("INSERT INTO untranslated (intext,language,namespace) VALUES ('A text to translate','fr',?)", [MARKER])
             self.query('UPDATE accounts SET prefs=? WHERE acctid=?', ['a:1:{s:8:"language";s:2:"fr";}', translator])
             path, status, page = self.press(browser, page, 'untranslated.php')
             self.assertEqual(200, status)
-            self.assertIn('Target Language: Français', text(page))
+            self.assertIn('1 text waits in Français.', text(page))
         finally:
-            self.query("DELETE FROM settings WHERE setting='serverlanguages'")
+            self.query("DELETE FROM settings WHERE setting IN ('serverlanguages','defaultlanguage')")
             for row in kept:
-                self.query("INSERT INTO settings (setting,value) VALUES ('serverlanguages',?)", [row['value']])
+                self.query("INSERT INTO settings (setting,value) VALUES (?,?)", [row['setting'], row['value']])
 
 
 if __name__ == '__main__':

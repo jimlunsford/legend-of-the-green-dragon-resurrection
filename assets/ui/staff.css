@@ -1,5 +1,5 @@
 /*
-  The staff's pages (maintenance tasks 74 to 82, as Jim approved them on 2026-12-22 and 2026-12-23; docs/UI-DESIGN-SPEC.md, "Staff screens:
+  The staff's pages (maintenance tasks 74 to 82b, as Jim approved them on 2026-12-22 and 2026-12-23; docs/UI-DESIGN-SPEC.md, "Staff screens:
   the parts"). Only a page in the staff shell links this file, after resurrection.css (lib/staff_shell.php); a player's page never
   loads it. Every color and size is a token (tokens.css) or the drawings'. The parts are lib/staff_parts.php's.
 */
@@ -101,15 +101,10 @@ input[type="date"] {
 .rz-bars .rz-need { max-width: none; }
 .rz-bars-last > li { grid-template-columns: 92px minmax(0, 1fr) minmax(32px, max-content) minmax(48px, max-content); min-height: 32px; }
 
-/* The staff chat's cave, and the translator's part of Staff Home. */
+/* The staff chat's cave. */
 .rz-scave { margin: 24px 0 0; }
 .rz-scave:first-child { margin-top: 0; }
 .rz-content .rz-talkplace { margin-bottom: 0; }
-.rz-staffhome-translator { margin-top: 28px; font-family: var(--font-ui); font-size: var(--size-ui); line-height: 1.5; }
-.rz-staffhome-translator > p { margin: 4px 0 0; }
-.rz-staffhome-opens { margin: 4px 0 12px; padding-left: 20px; }
-.rz-staffhome-opens li { margin: 4px 0; }
-.rz-staffhome-translator .rz-translator-switch { margin: 0; padding: 0; background: none; border: 0; }
 
 /* A way out named for a player leaves the title its room. */
 .rz-staff .rz-main-way { grid-template-columns: minmax(0, 1fr) fit-content(45%); }
@@ -329,6 +324,33 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
 .rz-swordlist .rz-fields { margin: 0; gap: 8px 16px; }
 .rz-swordlist dd > span { display: inline-block; max-width: 100%; margin-right: 12px; }
 
+/*
+  A message and a poll (lib/motd_pages.php), on a paper: "Message" and "Poll" side by side, how a message will look, the ticks, and a poll's numbered answers.
+*/
+.rz-pickrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; font-family: var(--font-ui); }
+.rz-content .rz-pickrow a { display: inline-flex; align-items: center; box-sizing: border-box; min-height: var(--touch-target); padding: 0 20px; border: 1px solid var(--input-border); border-radius: var(--radius-control); color: var(--text); text-decoration: none; }
+.rz-content .rz-pickrow a:hover { border-color: var(--accent); }
+.rz-content .rz-pickrow a[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: var(--weight-ui-bold); }
+:is(.rz-pickrow, .rz-motd-meta, .rz-motd-seen, .rz-shead) + .rz-seditor > input[type="hidden"] + .rz-sfield { padding-top: 14px; border-top: 1px solid var(--border); }
+.rz-motd-seen { margin: 0 0 16px; padding: 16px 20px; background: var(--raised); border-radius: var(--radius-control); }
+.rz-motd-seen > .rz-motd { margin: 0; padding: 0; border: 0; }
+.rz-stick { border-top: 1px solid var(--border); }
+.rz-stick + .rz-stick { border-top: 0; }
+.rz-sanswers { padding: 18px 0 16px; border-top: 1px solid var(--border); }
+.rz-sanswers > .rz-links { max-width: 640px; margin: 0; }
+.rz-sanswers > .rz-links > legend { font-family: var(--font-ui); font-size: 18px; }
+.rz-sanswers > .rz-links > .rz-help { margin: 0; }
+.rz-content .rz-sanswers > .rz-links > input { min-width: 0; }
+.rz-content .rz-sanswers > .button { min-height: var(--touch-target); margin: 12px 0 0 32px; }
+.rz-sanswers > .rz-set-refused { margin: 8px 0 0 32px; font-size: 15px; line-height: 1.45; }
+.rz-sanswers.rz-badfield { padding-left: 14px; }
+
+/* One text (lib/translation_pages.php): the text in English as it stands, a long one in a place of its own that scrolls. */
+.rz-stext { border-bottom: 1px solid var(--border); font-family: var(--font-ui); }
+.rz-stext-words { box-sizing: border-box; max-height: 320px; overflow: auto; white-space: pre-wrap; }
+.rz-stext + .rz-seditor > input[type="hidden"] + .rz-sfield { padding-top: 14px; }
+.rz-seditor + .rz-sacts { margin-top: 12px; }
+
 /* One petition (lib/petition_pages.php): their words, large; the answer; and the page they were on. */
 .rz-swords p { overflow-wrap: anywhere; }
 .rz-shead + .rz-reported { margin-top: 8px; }
@@ -429,7 +451,7 @@ html:has(.rz-ssave) { scroll-padding-bottom: 88px; }
   .rz-slog > li { grid-template-columns: 70px minmax(0, 1fr); gap: 0 10px; }
   /* A link in a line of words, and in the update notice, is a full target. */
   .rz-snote-links > a, .rz-content > .rz-update-notice a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
-  .rz-staffhome-opens a, .rz-srow-text > b > a, .rz-sowners li > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
+  .rz-srow-text > b > a, .rz-sowners li > a { display: inline-flex; align-items: center; min-width: var(--touch-target); min-height: var(--touch-target); }
   /* A row that is the way in: its button goes, More stays beside the words. */
   .rz-srow.rz-srow-in { flex-wrap: nowrap; padding: 8px 0; }
   .rz-content a.rz-srow-text > b { color: var(--accent); }

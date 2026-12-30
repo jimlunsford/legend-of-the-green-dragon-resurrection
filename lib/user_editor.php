@@ -191,7 +191,7 @@ function resurrection_user_editor_flag_groups(): array {
     return [
         'Every flag' => [SU_MEGAUSER => 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice; sets how a creature fights'],
         'Players' => [
-            SU_EDIT_USERS => 'Accounts and bans and titles; the ban from moderation; the bounty and drink editors',
+            SU_EDIT_USERS => 'Accounts and bans and titles; the ban from moderation; bounties and drinks',
             SU_EDIT_PETITIONS => 'Petitions',
             SU_EDIT_COMMENTS => 'Moderation and bios and rude words; delete any comment',
             SU_MODERATE_CLANS => 'Moderate the clan halls\' comments',
@@ -209,7 +209,7 @@ function resurrection_user_editor_flag_groups(): array {
         'Game and Records' => [
             SU_EDIT_CONFIG => 'Settings and web maintenance and account mail; game log and stats and referring sites',
             SU_MANAGE_MODULES => 'Modules',
-            SU_IS_TRANSLATOR => 'Translation tool and untranslated texts (T links while turned on)',
+            SU_IS_TRANSLATOR => 'Texts to translate; a T beside every text while it is turned on',
         ],
         'Staff and testing' => [
             SU_GIVE_GROTTO => 'Staff Home and Staff Chat for an account with no other staff flag',

@@ -542,7 +542,7 @@ class StaffHomeHttpTests(unittest.TestCase):
         every flag but Edit Game Configurations (and megauser) sees the petitions, bans and comments and nothing of the server,
         no game log line and no update notice; an account with only Edit Game Configurations sees the server's needs and the
         game log and no count, and no number of accounts (Edit Users); a translator sees what its flag opens (since maintenance
-        task 17): Untranslated texts and the translation tool, and the T links switch. The staff chat is everyone's."""
+        task 17): Texts to Translate, and the switch for the T beside every text, a row each since task 82b. The staff chat is everyone's."""
         self.setting('update_check', '0')
         self.log_lines(2)
         expected = {MODERATOR: (['Said Today'], False), NOCONFIG: (['Petitions', 'Bans Ending This Week', 'Said Today'], False), CONFIG: ([], True), TRANSLATOR: ([], False)}
@@ -555,7 +555,8 @@ class StaffHomeHttpTests(unittest.TestCase):
                 self.assertFalse(board['none'])
                 # The translator's section shows for every account holding the flag: the translator, and the account
                 # with every flag but Edit Game Configurations.
-                self.assertEqual(login in (NOCONFIG, TRANSLATOR), 'Your translator flag opens two things:' in text(home))
+                for words in ("<h2>Translation</h2>", '<a class="button" href="untranslated.php" aria-label="Open: Texts to Translate">Open</a>', 'aria-label="Turn On: Put a T beside every text">Turn On</button>'):
+                    self.assertEqual(login in (NOCONFIG, TRANSLATOR), words in home, words)
                 links = [href for _, href in self.content_links(home)]
                 self.assertEqual(config, any(href.startswith('configuration.php') for href in links), links)
                 self.assertEqual(config, 'gamelog.php' in links, links)
@@ -636,8 +637,8 @@ class StaffHomeHttpTests(unittest.TestCase):
             'moderate.php': ('Moderation', None),
             'gamelog.php': ('Game Log', None),
             'superuser.php?op=chat': ('Staff Home', None),
-            # Maintenance task 17: a translator's Staff home names Untranslated texts, what the translator flag opens.
-            'untranslated.php': ('Untranslated texts', None),
+            # Maintenance task 17: a translator's Staff home names Texts to Translate, what the translator flag opens.
+            'untranslated.php': ('Texts to Translate', None),
         }
         # What else the checklist finds wrong with the shard's install: each leads to its setting, which Settings holds.
         for href in {href for _, href in self.dashboard(home)['needs'].values()} - set(expected):

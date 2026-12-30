@@ -479,18 +479,7 @@ button.rz-wayout { font-family: inherit; font-weight: inherit; letter-spacing: i
 .rz-admin-back { margin: 0 0 12px; }
 .rz-pager .rz-pager-current { border-color: var(--accent); color: var(--accent); }
 .rz-pager .rz-pager-gap { align-self: center; color: var(--muted); }
-/*
-  Maintenance task 17: the translator's T links switch and the empty Untranslated texts. What only the staff's pages made of parts use is in
-  staff.css (maintenance task 74; the module manager's question since task 78b).
-*/
-.rz-translator-switch, .rz-untranslated-empty { max-width: 46rem; margin: 0 0 16px; padding: 4px 16px; background: var(--ground); border: 1px solid var(--border); border-radius: var(--radius-panel); }
-.rz-translator-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; }
-.rz-translator-state { flex: 1 1 20rem; margin: 0; }
-.rz-content .rz-translator-switch .button { margin: 0; }
-.rz-untranslated-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 12px; }
-.rz-untranslated-meta dd { margin: 0; overflow-wrap: anywhere; }
-.rz-untranslated-pair textarea { width: 100%; max-width: 40rem; box-sizing: border-box; }
-/* A list's filter: a row of links, the chosen one marked in words for screen readers by aria-current. */
+/* What only the staff's pages made of parts use is in staff.css (maintenance task 74). A list's filter: a row of links, the chosen one marked in words for screen readers by aria-current. */
 .rz-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; }
 .rz-filter-label { color: var(--muted); margin-right: 4px; }
 .rz-filter-chip {
@@ -2583,13 +2572,13 @@ a.hotmotd { color: var(--accent); }
     Phase 6 task 19 (N3, N8 site-wide; docs/UI-DESIGN-SPEC.md, "Tap targets"): every other target the tap-target crawl
     found under 44 x 44 at 390 (tests/browser/tap_targets.py), by selector, so no page's markup changes: a link alone in
     a table cell (every editor's Edit links, the Module Manager's actions, the Warriors list, the petition list's View),
-    a comment's speaker, the MoTD's Add, Add Poll Item and Return
+    a comment's speaker, the MoTD's Add and Return
     links, the FAQ's contents and Return to Contents links (not the petition form's sentence), and the petition's
     write-a-mail icon. The mail list's subjects are below. Running text stays as it
     is (the exemptions in the spec).
   */
   .rz-content td > a, .rz-content li.rz-comment > a,
-  .rz-content a[href^="motd.php"], .rz-content a[data-rz-append],
+  .rz-content a[href^="motd.php"],
   .rz-content a[href^="petition.php?op="]:not(form a), .rz-content a[href^="mail.php?op=write"]:has(> img) {
     display: inline-flex; align-items: center; justify-content: center;
     min-width: var(--touch-target); min-height: var(--touch-target); vertical-align: middle;
@@ -2639,9 +2628,6 @@ a.hotmotd { color: var(--accent); }
   .rz-admin-back > a { display: inline-flex; align-items: center; }
   .rz-admin-back > a { min-height: var(--touch-target); }
   .rz-admin-table td.rz-row-actions { min-width: 0; }
-  .rz-translator-switch .button { min-height: var(--touch-target); }
-  .rz-untranslated-meta { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .rz-untranslated-meta dd { margin-bottom: 8px; }
 
   /*
     A showform() form (preferences, Phase 5 task 9) stacks on a phone: each label sits above its control, which takes

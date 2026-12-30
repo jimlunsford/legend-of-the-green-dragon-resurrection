@@ -54,9 +54,9 @@ MODULES = ('dag', 'drinks', 'darkhorse', 'racehuman', 'racedwarf')
 # Every World page and module editor, by the entry it is under: (entry, the links pressed from Staff home).
 WORLD = [('Creatures', ['creatures.php']), ('Masters', ['masters.php']), ('Weapons', ['weaponeditor.php']), ('Armor', ['armoreditor.php']),
          ('Mounts', ['mounts.php']), ('Companions', ['companions.php']), ('Titles', ['titleedit.php']), ('Taunts', ['taunt.php']),
-         ('Rude Words', ['badword.php']), ("Dag's Bounty Lists", ['runmodule.php?module=dag&manage=true&admin=true']),
-         ("Dag's Bounty Lists", ['runmodule.php?module=dag&manage=true&admin=true',
-                                 'runmodule.php?module=dag&manage=true&op=viewbounties&type=1&sort=1&dir=1&admin=true']),
+         ('Rude Words', ['badword.php']),
+         # "Dag's Bounty Lists", and a list by its address, until maintenance task 82b.
+         ('Bounties', ['runmodule.php?module=dag&manage=true&admin=true']),
          # "Drink Editor" until maintenance task 81.
          ('Drinks', ['runmodule.php?module=drinks&act=editor&admin=true'])]
 # The codes lib/substitute.php replaces, each with what the help must say it gives (maintenance task 16; 1.1.2 called %s
@@ -319,7 +319,9 @@ class WorldAdminHttpTests(unittest.TestCase):
                 rows = part.count("<li class='rz-srow rz-srow-in'>")
                 self.assertEqual(entry in ('Creatures', 'Masters', 'Weapons', 'Armor', 'Mounts', 'Companions', 'Drinks', 'Titles', 'Taunts'), rows > 0)
                 self.assertEqual(rows, len(re.findall(r"<div class='rz-srow-acts'><a class=\"button\" href=\"[^\"]*\" aria-label=\"Edit: [^\"]*\">Edit</a><details class='rz-smore'>", part)))
-                self.assertGreaterEqual(lists, 0 if entry == 'Rude Words' or rows else 1)
+                # Bounties has the staff's rows too since maintenance task 82b, none of them the way in to a page; with no bounty open it says so.
+                self.assertGreaterEqual(lists, 0 if entry in ('Rude Words', 'Bounties') or rows else 1)
+                self.assertEqual(entry == 'Bounties', 'No bounty is open.' in part or 'op=closebounty' in part)
                 for found in tables(page):
                     heads = [label for label, _ in found['heads']]
                     if 'Actions' in heads:

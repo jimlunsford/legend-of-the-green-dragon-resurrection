@@ -703,6 +703,10 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   shared editor and what it gained, where each link and button of the old pages is now, what each press answers in each case, how a save is known
   to write only what it should, the word filter's two rules with the lines that were compared, what a stored word it can't read does on each page,
   what a new player is called without a title, the pages' heights and bytes, and the tests (2026-12-29).
+- [MAINT82B-20261230.md](history/maintenance/MAINT82B-20261230.md): maintenance task 82b, bounties, messages, polls and translating: what the pages
+  use of the shared editor and what it gained, where each link and button of the old pages is now, what each press answers in each case, how a page
+  opened over a fight is known to give it back, where a translation is stored from each of the two pages and where it was seen, the marks a
+  translation may have, each address that is new or answers differently, the pages' heights and bytes, and the tests (2026-12-30).
 - [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
   before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
   differently, the hops of signing in and out, and the tests (2026-12-28).

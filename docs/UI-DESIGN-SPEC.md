@@ -36,7 +36,8 @@ Account Mail are approved by Jim on 2026-12-22 (maintenance task 78b), marked th
 Weapons, one weapon and the question before a delete are approved by Jim on 2026-12-22, and a list after a save and a refused form on
 2026-12-23 (maintenance task 80), marked the same way. Mounts, one mount and one drink, and by them Companions, one companion and Drinks,
 are approved by Jim on 2026-12-22 (maintenance task 81), marked the same way. Titles, Taunts and Rude Words, and by them one title and one
-taunt, are approved by Jim on 2026-12-22 (maintenance task 82), marked the same way.
+taunt, are approved by Jim on 2026-12-22 (maintenance task 82), marked the same way. A message, a poll, Bounties, Texts to Translate and One
+Text are approved by Jim on 2026-12-22 (maintenance task 82b), marked the same way.
 
 `assets/ui/tokens.css` holds every value below as a CSS custom property, and styles every color code class
 (Phase 5 task 2). `tests/tooling/test_ui_tokens.py` keeps the file and this spec equal: it reads the tables below
@@ -2194,8 +2195,8 @@ stands only where it leads somewhere (before: Previous and Next, one of them mar
 
 ### Popups and staff screens (Phase 5 task 11)
 
-The translator tool, and a window of a host's own module, use the same frame, cards and buttons as every page, in one
-column, in a window (the mail, the petition and the MoTD too until maintenance task 70, "Papers" above).
+A window of a host's own module uses the same frame, cards and buttons as every page, in one column (the mail, the petition and the
+MoTD too until maintenance task 70, and the translator tool until task 82b: all papers since, "Papers" above). No page of the game's own is one.
 The 1.1.2 credit line (`{copyright}`) and the attribution line stay in `popupfoot`. Staff pages render in the staff
 shell since maintenance task 13 (below, "Staff screens"); the popups do not change.
 
@@ -2229,7 +2230,7 @@ replaced by the safe frame exactly as a player page's are, with the parts below 
     Titles, Taunts, Rude Words (before maintenance task 82: "Nasty words"), then **Module editors**: one entry for each link a module adds in the `superuser` hook,
     named as the module named it;
   - **Game:** Settings, Modules, Web Maintenance, Account Mail (before maintenance task 78b: "Web maintenance" and "Account mail"; each
-    keeps its key), Untranslated texts;
+    keeps its key), Texts to Translate (before maintenance task 82b: "Untranslated texts");
   - **Records:** Game Log, Numbers, Referring Sites, Moderation Record (before maintenance task 74: "Game log", "Stats" and
     "Referring sites"; before task 76: "Moderation audit"; each keeps its key);
   - **Back to the game** (`village.php`), last, set apart by a 1px `--border` line and outlined.
@@ -2682,15 +2683,15 @@ sections after it, below; Mounts, Companions and Drinks since maintenance task 8
   masters, by level"), Weapons and Armor ("Weapons for N dragon kills, by damage", "Armor for N dragon kills, by
   defense"); until maintenance task 81 Mounts ("Mounts by category, cheapest first": Name, Cost, Features, Owners, Actions), Companions
   ("Companions by category, then name") and the Drink Editor ("Drinks at the inn, by ID"); until maintenance task 82 Titles
-  ("Titles, by dragon kills") and Taunts ("Taunts the monsters say when they kill a player"); Dag's bounty lists. Actions
+  ("Titles, by dragon kills") and Taunts ("Taunts the monsters say when they kill a player"); until task 82b Dag's bounty lists ("Bounties", below). Actions
   are named: Edit, Delete, Close (and, until task 81, Activate, Deactivate, Give, Take). Each Delete and Dag's Close ask first, on a page
   from the server since maintenance task 20 ("Staff screens: the pattern", "Asking first").
 - **Filters on the page.** Until maintenance task 80 Creatures had its search ("Find creatures by name, weapon, death message or author") and the
   level filter ("Level (creatures):", a chip a level naming its count); Weapons and Armor the dragon kill filter
   ("Dragon kills (weapons):", "Dragon kills (pieces of armor):"), 0 to one past the highest. A `--muted` line over each
-  list gives its count. Since maintenance task 20 Dag's bounty lists have "Show:" (All bounties, Open bounties, Closed
-  bounties) on every page of the lists and, on a list, "Order by:" (the columns the list shows) and "Direction:"
-  (Descending, Ascending), each chip at 1.1.2's address; the list's caption names its order ("Open bounties, by amount,
+  list gives its count. From maintenance task 20 to 82b Dag's bounty lists had "Show:" (All bounties, Open bounties, Closed
+  bounties) on every page of the lists and, on a list, "Order by:" (the columns the list showed) and "Direction:"
+  (Descending, Ascending), each chip at 1.1.2's address; the list's caption named its order ("Open bounties, by amount,
   descending").
 - **The codes help** (Masters on a line that opens since maintenance task 80, and Taunts, its list and one taunt, since task 82; `lib/content_editor.php`, `div.rz-codes`). A plain line saying where the codes
   work and that case matters, then a definition list: each code in `code` (`--accent`), what it gives beside it; on a
@@ -2903,6 +2904,64 @@ As approved by Jim on 2026-12-22 (`badword.php`, `lib/word_pages.php`). "Nasty w
   With a find both lines are open and each has the words that hold it.
 - **Its first screen** at 390 x 844 has "Try some words" and the box of "Filtered". No word of a list is in sight on it (before: the page was 400px wide there).
 
+### A message (Maintenance task 82b)
+
+As approved by Jim on 2026-12-22 (`motd.php?op=add`, `lib/motd_pages.php`), drawn in the staff's frame. It stays a paper, in the player's frame, with the staff's styles, since it opens from any page, a fight too ("Papers", above); "Messages" is its way out
+(before: "Back to the Message of the day" under the form). An editor's page as the ones above.
+
+- **"Write a Message"**, with two tabs at the top, "Message" and "Poll" (`.rz-pickrow`: outlined buttons of 44px, the one that is open outlined in `--accent` with its words so and `aria-current`; before: "Add a message", with no way to the other).
+- **"Title"** and **"What it says"**, six lines tall, with "Message of the Day carries a mark for every player until they read it." (before: "Subject:" and "Body:" over boxes of 50 and 37 letters).
+- **"Post It"**, gold, and **"See It First"** beside it, half of the bar each on a phone (before: "Submit" and "Preview"). What it would look like stands above the form as the list shows it, on `--raised` (`.rz-motd-seen`).
+- **"Change a Message"** has no tabs, who wrote it and when in `--muted` on top (before: "Originally by ..."), and two ticks (`.rz-stick`): "Put my name on it" and "Put today's date on it", with "Every player gets the mark again." after it in `--muted`, or, for a
+  message that is not the last one written, "It goes to the top of the list. Nobody gets the mark again." (before: "Change Author", "Change Date (force popup again)"). The gold button says "Save".
+- **What is refused** stands beside its box, and at the top a line leads to each: "Give it words. Spaces and color codes alone are none.", "Too long. It holds 200 letters, and this has 201." (before: the form again, without a word).
+- **After it** the list has one line, "Posted: ...", "Saved: ...", "Deleted: ..." or "Nothing was changed." (before: nothing). "Delete This Message?" has its title on the asking card.
+- The list's own buttons, "Add a message", "Add a poll", "Edit" and "Del", are as they were.
+
+### A poll (Maintenance task 82b)
+
+As approved by Jim on 2026-12-22 (`motd.php?op=addpoll`, `lib/motd_pages.php`), a paper as a message is. "Write a Poll", the two tabs, "The question" (before: "Subject:"), "More about it", three lines tall, "You can leave this empty." (before: "Body:", which had to be filled).
+
+- **"The answers"** is one group with its name, "Two or more. Empty ones don't show." and a box for each, its number before it in `--muted` (`.rz-sanswers`; before: five boxes named "Option"), 640px at most with it.
+- **"More Answers"** under them gives five more, with no script, everything typed kept, and the page stands at the first new one; at a hundred it is gone (before: "Add Poll Item", a script's, up to the hundredth box).
+- **"A poll can't be changed once it's up"** stands beside "Post It", in `--muted` (before: a paragraph in yellow over the form).
+- "Give it two answers with words. Spaces and color codes alone are none." under the group, each box of it in `--damage` (before: a poll without an answer was posted).
+- "Delete This Poll?" says that its votes go with it.
+
+### Bounties (Maintenance task 82b)
+
+As approved by Jim on 2026-12-22 (`runmodule.php?module=dag&manage=true`, `modules/dag/bounty_pages.php`). "Dag's Bounty Lists" before, on the page and in the menu; the addresses are the same.
+
+- **The find**: "Target, who set it or who won it", "Show" (Open, Closed or All) and "Find", as Accounts has it (before: "Setter", "Winner" and "Target", an order and a direction with "Search", and chips for the list, its order and its direction). What it found is said under it: "2 open bounties fit "Rowan".", with "Clear".
+- **A row**: the target's portrait, their name, and "3,000 gold. Set by Yeoman Rowan, today." with "Close"; newest first, 25 a page. A closed one has "Won by Knight Brannock, 3 days ago." or "Nobody won it. It was closed yesterday." and no button. One that a player set says "It counts from
+  4:12 pm today." until it does. "a deleted player", with the empty frame for a portrait, and "the Green Dragon" (before: a table of up to nine columns, and "`Deleted Character`" in it).
+- **"3,900 gold on them in all"** is a second line of an open one whose target has more than one open (before: a table of its own as the page opened, "The Bounty List", with where each target was and whether they were alive, which their account's page has).
+- **"Set One Yourself"**: "On whom", "How much gold" and "Set It" (before: "Target:", "Amount to Place:" and "Finalize Contract"). With a name that fits several, "Whom Do You Mean?" has a row for each, with their portrait, level and login, and "Set It" on it (before: a choice of all their names).
+- **"Tidy Up"** has one row, "Clear the closed ones", which says how many can go and from how many days on, with "Clear" only where there is one (before: "Clean up", with how many there were).
+- **The questions**, "Close the Bounty on Knight Brannock?" and "Clear the Closed Bounties?" with its count, on the asking card; after them "Closed: 3,000 gold on Knight Brannock." and "Cleared: 2 closed bounties." (before: "Close this bounty?", "Delete the old closed bounties?", and a page that only said it was done).
+- **Its first row** at 390 x 844 is at 420px (before: 991px as the page opened, 1,084px on a list).
+
+### Texts to Translate (Maintenance task 82b)
+
+As approved by Jim on 2026-12-22 (`untranslated.php`, `lib/translation_pages.php`). "Untranslated texts" before, on the page and in the menu; the address is the same.
+
+- **On top** one line: "340 texts wait in Français." with "Start", which opens the first of them; or, with nothing, "Nothing waits. The game runs in English, the language it's written in." or "Nothing waits in Français.", and how many wait in other languages (before: a panel for it, or one text at random with its form).
+- **"Translate Where You See It"**: a row, "Put a T beside every text", "It opens that text here. It stays until you turn it off or log out.", with "Turn On" or "Turn Off" and "On" in `--good` while it is. The same row is on a translator's Staff Home, under "Translation", with a row for this page over it.
+- **"Translate a List"**: "Part of the game", each with how many wait ("village, 3 wait"), and "Show". Under it the part's texts, 25 a page, the whole row the way in: those that wait, then "Translated Already" with how many, each with its translation and who made it (before: a table of the texts that waited,
+  and those that were translated only at an address no page led to).
+- **Its first screen** at 390 x 844 has all three parts.
+
+### One Text (Maintenance task 82b)
+
+As approved by Jim on 2026-12-22 (`untranslated.php?op=text`, and `translatortool.php`, which the T beside a text opens; `lib/translation_pages.php`).
+
+- **"Part of the game"** and **"In English"** are shown, not boxes; the text as it is stored, its codes and line breaks too, and one of more than 320px scrolls in its own place (`.rz-stext-words`), by the keys too (before: boxes that could not be typed in).
+- **"Your translation"**, six lines tall, with "Keep marks such as `@ and %s where they belong."
+- **"Save"**, gold, and **"Save and Do the Next"** in the bar; "Skip This One" under it, and "Delete", outlined in the damage color, where there is a translation (before: "Save Translation", "Skip Translation"; emptying the box deleted without a word).
+- **What is refused** stands beside the box, with everything typed kept: "Write a translation first."; "Write a translation. "Delete" takes the one there is away."; "The text has 1 mark such as %s, and this asks for 2. Write %% for a % of its own."
+- **From the list** it is in the staff's frame, with "The List" as its way out. **By the T** it is a paper over the page that was left, "Back to the Game" its way out, with "Save" and, where there is one, "Delete" alone (before: "Translator Tool", a window with "Save & Close" and "Save No Close").
+- "Delete This Translation?" has the text's first words, and says that the game shows the English text again.
+
 ### Staff screens: Game and Records (Maintenance task 17)
 
 The Game and Records pages (`MAINT17-20261203.md`), each in the staff shell, titled as its entry, each list an admin
@@ -2924,18 +2983,12 @@ table (below, "Admin tables"). Every address, op, field name, token and flag che
 - **A module's settings** (`configuration.php?op=modulesettings`), until maintenance task 78b ("One module's settings", below). A `--muted` line names the module ("Settings of the
   module Dag Durnick Bounties.") and, for staff who manage modules, a Back to Modules button opens its category.
 - **Game Log**, **Numbers** and **Referring Sites**: rows, lines and bars since maintenance task 74, below ("The records").
-- **Untranslated texts** (`untranslated.php`). The T links switch first (below); a namespace's texts are a list (Text,
-  Actions: Translate); the text and its translation sit one above the other with no layout table (`dl.rz-untranslated-
-  meta`, `div.rz-untranslated-pair`). With nothing waiting, a panel (`div.rz-untranslated-empty`) says so in the
-  translator's language, that the game ships in English, and how many texts wait in other languages. Since maintenance
-  task 20 the language is named as players choose it in Preferences ("English", "Français"), and "English (the game's
-  default)" for an account that never chose one.
-- **The T links switch** (`form.rz-translator-switch`, `lib/translator_switch.php`). A panel with the state in words
-  ("T links are off." / "T links are on.") and one button, "Turn T links on" or "Turn T links off", 44px on a phone. It
-  is on Untranslated texts and, in a "Translation" section, on a translator's Staff Home, which names what the flag
-  opens (Untranslated texts, with how many wait, and the translation tool) in place of "Nothing here".
-- **Text.** The drink editor said "Drunkenness" until maintenance task 81 ("33 of 100 drunk" and "How drunk it makes you" since); the Message of the day's add forms end with "Back to the Message of
-  the day" (`p.rz-admin-back`); the title editor's reset was "Give players the titles of their dragon kills", which asked
+- **Untranslated texts** (`untranslated.php`) and **the T links switch** (`lib/translator_switch.php`), until maintenance task 82b ("Texts to Translate", below).
+  The switch was first, a panel with the state in words ("T links are off." / "T links are on.") and one button, "Turn T links on" or "Turn T links off"; then one text at random with its translation
+  under it, or a namespace's texts in a table (Text, Actions: Translate); with nothing waiting a panel said so. Since maintenance task 20 the language is named as players choose it in Preferences
+  ("English", "Français"), and "English (the game's default)" for an account that never chose one, as it still is.
+- **Text.** The drink editor said "Drunkenness" until maintenance task 81 ("33 of 100 drunk" and "How drunk it makes you" since); the Message of the day's add forms ended with "Back to the Message of
+  the day" (`p.rz-admin-back`) until task 82b; the title editor's reset was "Give players the titles of their dragon kills", which asked
   first on a page of its own, until maintenance task 82 ("Titles", below).
 - **Game Settings follow-ups** (until maintenance task 78; "One group of settings", below). A setting marked Not saved had the Unsaved row's layout (`.rz-set-marked`: the inset
   bar, `--damage`, and the 12px indent), so a setting refused only because of its pair lines up with the edited one.
@@ -3164,10 +3217,10 @@ module's admin page (`MODULE-AUTHOR-GUIDE.md`, section 3), builds to.
   where the staff member was, side by side, 44px on a phone. The answer posts back to the same address with the
   action's own fields, a fresh CSRF token, a fresh one-use intent for the same action and state, and `confirmed=1`; a
   used intent is refused, and nothing changes until the answer. It is used for: every Delete on the content lists
-  (Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions, Drinks), the Message of the day's
+  (Creatures, Masters, Weapons, Armor, Titles, Taunts, Mounts, Companions, Drinks), a translation's since maintenance task 82b, the Message of the day's
   Del (on its own page), the Daily News' Del, an account's Delete (with `HOST-GUIDE.md`, section 7's account of what is
-  deleted and kept), Grant New Day, Fix Broken Navs and Allow sign-in without confirmation, Lift (a ban), Dag's Close and
-  Clean up, Block on a bio and on a clan's description, Web Maintenance's Make a New One and Turn Off; and, from earlier
+  deleted and kept), Grant New Day, Fix Broken Navs and Allow sign-in without confirmation, Lift (a ban), Close and Clear on Bounties (before maintenance task 82b: Dag's Close and
+  Clean up), Block on a bio and on a clan's description, Web Maintenance's Make a New One and Turn Off; and, from earlier
   tasks, Modules' Turn Off and Uninstall (from a row or among several; before maintenance task 78b: "Deactivate"), sorting the referring addresses again, "Give" on Titles (on the card itself since maintenance task 82; before, the title reset had a heading and a form of its own), and
   the nine settings that ask first ("The question before a save", below). The player's own (maintenance task
   21): deleting one's character in Preferences (while `selfdelete` is on; the question says what goes and what stays, and what
@@ -3348,11 +3401,6 @@ of "View Bio" and the village). The way out is the village, or "The Shades" for 
   bold, four paragraphs, "Delete Character" and "Cancel"). Under the card, 640px wide, "Exactly what goes and what stays" opens the
   four paragraphs. "Preferences" is beside the title, and there is no picture (before: the fallback picture, and no way out).
 - At 360px and below the title is 21px, so that it stays one word beside its way out, as About's does.
-
-### The translator tool
-
-- The translator tool (staff with the translator's flag only) has visible labels for its namespace, text and
-  translation; Save & Close is its one primary, Save No Close secondary.
 
 ### Admin tables
 

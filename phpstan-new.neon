@@ -40,6 +40,7 @@ parameters:
         - lib/event_view.php
         - modules/dag/security.php
         - modules/dag/table.php
+        - modules/dag/bounty_pages.php
         - modules/drinks/security.php
         - lib/player_mail.php
         - lib/mail_security.php
@@ -72,6 +73,8 @@ parameters:
         - lib/title_pages.php
         - lib/taunt_pages.php
         - lib/word_pages.php
+        - lib/motd_pages.php
+        - lib/translation_pages.php
         - lib/mount_companion_editor.php
         - lib/module_manager.php
         - lib/charcleanup.php
@@ -156,6 +159,7 @@ parameters:
         - lib/debuglog.php
         - lib/addnews.php
         - lib/translator.php
+        - lib/motd.php
         - lib/pageparts.php
         - lib/arrayutil.php
         - lib/template.php

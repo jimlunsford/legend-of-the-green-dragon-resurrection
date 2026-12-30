@@ -50,11 +50,13 @@ UNLABELLED_TYPES = {'hidden', 'submit', 'button', 'reset', 'image'}
 # Phase 6 task 8 (S5): the pages whose inputs the readiness review found unlabelled, and the pages whose radio buttons and
 # checkboxes were 20px targets. Maintenance task 26 added Deimos' Haberdashery's gold box, which 2.6 left unlabelled.
 S5_LABELLED = ['list.php', 'modules/cedrikspotions.php', 'modules/dag/run.php', 'modules/dag/table.php',
-               'modules/dag/misc_functions.php', 'modules/haberdasher.php']
+               'modules/dag/misc_functions.php', 'modules/haberdasher.php', 'modules/dag/bounty_pages.php', 'lib/translation_pages.php']
 # Since maintenance task 50 sign-up's Female and Male are in the template's signuppick part. The companion editor's went with task 81: each of its
 # questions is a list to choose from (S5_LISTS).
-S5_CHOICES = ['templates/resurrection.htm', 'src/Ui/SafeFrame.php', 'modules/cedrikspotions.php', 'modules/dag/misc_functions.php', 'lib/staff_parts.php']
-S5_LISTS = ['companions.php', 'lib/companion_pages.php', 'mounts.php', 'lib/mount_pages.php', 'modules/drinks/misc_functions.php', 'lib/drink_pages.php', 'lib/mount_companion_editor.php']
+S5_CHOICES = ['templates/resurrection.htm', 'src/Ui/SafeFrame.php', 'modules/cedrikspotions.php', 'lib/motd_pages.php', 'lib/staff_parts.php']
+S5_LISTS = ['companions.php', 'lib/companion_pages.php', 'mounts.php', 'lib/mount_pages.php', 'modules/drinks/misc_functions.php', 'lib/drink_pages.php', 'lib/mount_companion_editor.php',
+            # Maintenance task 82b: the bounties' two choices of an order's direction are gone, and nothing is drawn here any more.
+            'modules/dag/misc_functions.php']
 # The small links that are 44px tap targets: the envelope that writes to a player (maintenance task 57: in the row of every list
 # of players, and a button on a player's page; until then an icon with the class rz-tap on both), and the module list's links:
 # the one to the modules' source, and each "Download" on a module's row, with the class rz-tap (maintenance task 72; until then
@@ -553,16 +555,19 @@ class PhoneTablesTest(unittest.TestCase):
         (tests/browser/tap_targets.py) needs a browser, which CI does not have: it is a local check, and its results are
         in docs/history/phase-6/PHASE6-TASK19-20261115.md."""
         rule = self.phone_rule('.rz-content td > a, .rz-content li.rz-comment > a,\n'
-                               '  .rz-content a[href^="motd.php"], .rz-content a[data-rz-append],\n'
+                               '  .rz-content a[href^="motd.php"],\n'
                                '  .rz-content a[href^="petition.php?op="]:not(form a), .rz-content a[href^="mail.php?op=write"]:has(> img)')
         for value in ('display: inline-flex;', 'min-width: var(--touch-target);', 'min-height: var(--touch-target);'):
             self.assertIn(value, rule, value)
-        for selector in ('td > a', 'li.rz-comment > a', 'a[data-rz-append]', 'petition.php?op=', 'mail.php?op=write'):
+        for selector in ('td > a', 'li.rz-comment > a', 'petition.php?op=', 'mail.php?op=write'):
             self.assertNotIn(selector, self.outside, selector)
         # A moderator's box has its whole row for a target, the label round it, at every width (maintenance task 76; until then a
         # label that only a phone showed).
         self.assertIn("""rawoutput("<li class='$class rz-mrow'><label for='$box'>");""", (ROOT / 'lib' / 'moderation_list.php').read_text())
         self.assertRegex((ROOT / 'assets' / 'ui' / 'staff.css').read_text(), r'(?m)^\.rz-mrow > label \{ display: block; box-sizing: border-box; min-height: 68px;')
+        # The poll's link that added a box is a button since maintenance task 82b, 44px high as every button of the staff's pages.
+        self.assertNotIn('data-rz-append', CSS.read_text())
+        self.assertRegex((ROOT / 'assets' / 'ui' / 'staff.css').read_text(), r'(?m)^\.rz-content \.rz-sanswers > \.button \{ min-height: var\(--touch-target\);')
         # The exemptions: running text only, each with its reason, the same in the check and in the spec.
         spec = importlib.util.spec_from_file_location('tap_targets', ROOT / 'tests' / 'browser' / 'tap_targets.py')
         check = importlib.util.module_from_spec(spec)

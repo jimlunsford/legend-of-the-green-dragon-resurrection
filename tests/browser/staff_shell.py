@@ -50,6 +50,12 @@ meanwhile, saved, asked about and deleted; no title for no dragon kills; "Give" 
 Rude Words with its lines closed and open, the filter on and off, tried, each box refused, added to and taken from, the find, and words it can't use. At
 their worst: a title of 25 wide letters, a taunt of 2,000 with no space, words of 120, markup and color codes.
 
+And of maintenance task 82b: a message and a poll, papers in the player's frame, new, filled, looked at first, refused, changed meanwhile, posted and asked
+about, "More Answers" to a hundred; Bounties, its three lists, the find, "Set One Yourself" refused, for several players and set, "Close" and "Tidy Up";
+Texts to Translate, a part's list, one text new and translated, a mark too many, refused, saved, the next one, skipped and deleted; and the T over the village, whose
+page leads back to it. At their worst: a title and an answer of 200 wide letters, a body of 1,000 with no space, a text of 60,000 bytes, a part's name of
+255, names of 25 wide letters, the most gold there can be, markup and color codes.
+
 CI has no browser, so this is a local check, not a test (CLAUDE.md, "No test may skip in CI"); the result goes in the
 task's evidence doc. It needs what tests/browser/tap_targets.py needs (Node with Playwright and its Chromium on
 NODE_PATH, `php` on PATH, an empty disposable database named by RESURRECTION_TEST_DB_HOST, _USER, _PASSWORD and _NAME)
@@ -257,6 +263,28 @@ if ($state === "stop" || $state === "go") {
 if ($state === "broken") $list("*orc* ( bad[ + " . $l . ") x?", "torch"); if ($state === "off") $run("UPDATE settings SET value=\'0\' WHERE setting=\'soap\'");
 echo "ok";');
 foreach (['titles','taunts'] as $table) db_query("CREATE TABLE crawl_$table AS SELECT * FROM $table");
+// Maintenance task 82b: messages, polls, bounties and texts to translate, as they are, at their worst, changed meanwhile, or none.
+file_put_contents('crawl-notices.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$state = (string)($_GET["state"] ?? ""); $of = (string)($_GET["of"] ?? ""); $worst = $state === "worst"; $w = str_repeat("W", 200); $h = str_repeat("W", 1000);
+$run = static fn (string $sql, array $with = []) => $pdo->prepare($sql)->execute($with); $ago = static fn (int $days): string => date("Y-m-d H:i:s", time() - $days * 86400);
+if (in_array($state, ["again", "worst", "none"], true)) foreach (["motd", "pollresults", "bounty", "untranslated", "translations"] as $table) $run("DELETE FROM $table");
+if ($state === "again" || $worst) {
+  // The worst settings have a language of their own, in which nothing would wait.
+  $run("UPDATE settings SET value=\'en\' WHERE setting=\'defaultlanguage\'");
+  $run("INSERT INTO motd (motditem,motdtitle,motdbody,motddate,motdtype,motdauthor) VALUES (901,?,?,?,0,1),(902,?,?,?,1,1)", [$worst ? "`4<" . substr($w, 0, 197) : "The bridge is open", $worst ? "<b>`4" . $h : "Cross it at `^dawn`0.", $ago(3),
+    $worst ? $w : "Which festival?", serialize(["body" => $worst ? $h : "Choose.", "opt" => $worst ? [$w, "<b>`4" . $w, "", $w, ""] : ["Harvest", "Frost", "", "", ""]]), $ago(9)]);
+  $run("INSERT INTO pollresults (choice,account,motditem) VALUES (0,3,902),(1,2,902)");
+  $gold = $worst ? 499999999 : 900;
+  foreach ([[2, 0, 0, 0, 1], [2, 3, 0, 0, 0], [3, 2, 0, 0, 0], [888888, 888889, 0, 0, 5], [2, 0, 1, 3, 9], [3, 0, 1, 0, 40], [2, 0, 1, 888888, 60]] as [$target, $setter, $status, $winner, $days])
+    $run("INSERT INTO bounty (amount,target,setter,setdate,status,winner,windate) VALUES (?,?,?,?,?,?,?)", [$gold, $target, $setter, $ago($days), $status, $winner, $status ? $ago($days - 1) : null]);
+  $run("INSERT INTO bounty (amount,target,setter,setdate,status) VALUES (5,3,2,?,0)", [date("Y-m-d H:i:s", time() + 7200)]);
+  if ($worst) for ($n = 0; $n < 200; $n++) $run("INSERT INTO bounty (amount,target,setter,setdate,status) VALUES (1,2,0,?,0)", [$ago(2)]);
+  $part = $worst ? str_repeat("W", 255) : "crawlpart";
+  foreach ([[$part, "You have %s gold."], [$part, "`4A torch`0 burns.`n"], [$part, $worst ? "<b>" . substr(str_repeat("Some words of it, " . str_repeat("W", 60) . " ", 800), 0, 60000) : "Two\nlines"], ["zcrawl", "The last one"]] as [$ns, $text]) $run("INSERT INTO untranslated (intext,language,namespace) VALUES (?,\'en\',?)", [$text, $ns]);
+  for ($n = 0; $n < 40; $n++) $run("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES (\'en\',?,?,?,?,\'\')", [$part, "Done " . sprintf("%02d", $n), $worst ? $w : "Fait $n", $worst ? substr($w, 0, 50) : "CrawlAdmin"]);
+}
+if ($state === "meanwhile") { $t = bin2hex(random_bytes(4)); if ($of === "message") $run("UPDATE motd SET motdtitle=?,motdbody=? WHERE motditem=901", [$t . "<i>`4" . substr($w, 0, 150), $t . "<i>`4" . $h]); else $run("UPDATE translations SET outtext=? WHERE intext=\'Done 00\'", [$t . "<i>`4" . $h]); }
+echo "ok";');
 // And with nothing on any of them.
 file_put_contents('crawl-none.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306"); $pdo = new PDO("mysql:host=$host;port=$port;dbname=$DB_NAME", $DB_USER, $DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec("UPDATE accounts SET donation=0,donationspent=0,lastip=\'\',uniqueid=\'\'");
@@ -295,7 +323,7 @@ def check(result):
         print(f"  {'ok ' if step['ok'] else 'FAIL'} {step['step']}")
         if not step['ok']:
             failures.append(f"{step['step']}: {json.dumps(step['found'])[:1500]}")
-    if len(result['parts']) < 1600:
+    if len(result['parts']) < 1900:
         failures.append(f"the parts: {len(result['parts'])} checks ran")
     print('  at 390 x 844, in pixels from the top: ' + '; '.join(result['first']))
     for line in failures:

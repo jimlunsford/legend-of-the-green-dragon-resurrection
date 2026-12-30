@@ -1989,10 +1989,10 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             category=self.query("SELECT category FROM modules WHERE modulename='dag'")[0]['category']
             for url in ['runmodule.php?module=dag&manage=true&admin=true','companions.php?op=add','modules.php?cat='+urllib.parse.quote(category)]:
                 status,body=request(url); self.assertEqual(200,status,url+' '+body[:1500]); pages[url]=content(body)
-            # Labels (6.5): the Warriors list's search, Cedrik's gem wish, Dag's player and admin bounty forms.
+            # Labels (6.5): the Warriors list's search, Cedrik's gem wish, Dag's player and admin bounty forms (the staff's one find and form since maintenance task 82b).
             for url,names in [('list.php?page=1',{'name'}),('runmodule.php?module=cedrikspotions&op=gems',{'gemcount','wish'}),
                               ('runmodule.php?module=dag&op=addbounty',{'contractname','amount'}),
-                              ('runmodule.php?module=dag&manage=true&admin=true',{'setter','getter','target','s','d','contractname','amount'})]:
+                              ('runmodule.php?module=dag&manage=true&admin=true',{'q','show','contractname','amount'})]:
                 with self.subTest(url=url): self.assertTrue(names<={c['name'] for c in pages[url].controls},(url,pages[url].controls))
                 labelled(pages[url],url)
             # Maintenance task 81: a companion's yes or no ones, boxes to tick until then, are choices, and every control of its page has its label.
@@ -2000,7 +2000,6 @@ echo "locked\\n";fflush(STDOUT);$change=json_decode(fgets(STDIN),true,512,JSON_T
             labelled(pages['companions.php?op=add'],'companions.php?op=add')
             # Radio buttons and checkboxes inside their labels (6.6).
             for url,kind in [('create.php','radio'),('runmodule.php?module=cedrikspotions&op=gems','radio'),
-                             ('runmodule.php?module=dag&manage=true&admin=true','radio'),
                              ('modules.php?cat='+urllib.parse.quote(category),'checkbox')]:
                 with self.subTest(url=url): self.assertTrue(any(c['type']==kind for c in pages[url].controls),url)
                 labelled(pages[url],url,choices_only=True)
@@ -9655,19 +9654,21 @@ function MODULE_dohook($hook,$args) {
             self.assertEqual(400,request(f'motd.php?op=add&id={poll}')[0]);self.assertEqual(400,request("motd.php?op=add&id=1'")[0]);self.assertEqual(state,motds())
             # Add: CSRF, the intent, bound values as typed; preview writes nothing; a replay is refused.
             form=lambda url,action=None:self._security_fields(request(url)[1],action or url)
-            fields=form('motd.php?op=add','motd.php?op=add&id=0')
-            self.assertEqual(403,request('motd.php?op=add&id=0',{'action_token':fields['action_token'],'subject':'S','body':'B'})[0])
+            # The form's own address has no number since maintenance task 82b; id=0, which it had, is a new one still.
+            fields=form('motd.php?op=add')
+            self.assertEqual(403,request('motd.php?op=add',{'action_token':fields['action_token'],'subject':'S','body':'B'})[0])
             for bad in [{'subject[]':'S','body':'B'},{'subject':'x'*201,'body':'B'},{'subject':'S','body':b'\xff'},{'subject':'S','body':'B','motdauthor':'1'}]:
                 self.assertEqual(400,request('motd.php?op=add&id=0',{**fields,**bad})[0],bad)
             subject="Fixture MoTD new O'Reilly \\ 雪 <b>";text="`^Bound body' OR '1 \\ <script>x</script>"
-            status,body=request('motd.php?op=add&id=0',{**fields,'subject':subject,'body':text,'preview':'Preview'});self.assertEqual(200,status)
-            self.assertEqual(state,motds());self.assertNotIn('<script>x',body)
+            status,body=request('motd.php?op=add&id=0',{**fields,'subject':subject,'body':text,'preview':'1'});self.assertEqual(200,status)
+            self.assertEqual(state,motds());self.assertNotIn('<script>x',body);self.assertEqual(3,html.unescape(body).count(subject)+html.unescape(body).count(text[2:])-1)
             status,_=request('motd.php?op=add&id=0',{**fields,'subject':subject,'body':text});self.assertIn(status,[302,303])
             added=motds()[-1];self.assertEqual((subject,text,'0',str(player)),added[1:])
             self.assertEqual(409,request('motd.php?op=add&id=0',{**fields,'subject':subject,'body':text})[0]);self.assertEqual(len(state)+1,len(motds()))
             # Edit: bound to the item as the form showed it.
             url=f'motd.php?op=add&id={item}';fields=form(url);q('UPDATE motd SET motdbody=? WHERE motditem=?',['Edited meanwhile',item])
-            self.assertEqual(409,request(url,{**fields,'subject':'Fixture MoTD edited','body':'Edited body'})[0])
+            status,body=request(url,{**fields,'subject':'Fixture MoTD edited','body':'Edited body'});self.assertEqual(409,status)
+            self.assertIn('Stored now: Edited meanwhile',body);self.assertIn('\nEdited body</textarea>',body)
             self.assertEqual('Edited meanwhile',q('SELECT motdbody FROM motd WHERE motditem=?',[item])[0]['motdbody'])
             fields=form(url);status,_=request(url,{**fields,'subject':'Fixture MoTD edited','body':'Edited body','changedate':'1'});self.assertIn(status,[302,303])
             self.assertEqual(('Fixture MoTD edited','Edited body'),tuple(q('SELECT motdtitle,motdbody FROM motd WHERE motditem=?',[item])[0].values()))
@@ -9685,7 +9686,7 @@ function MODULE_dohook($hook,$args) {
             # Delete: a protected POST bound to the item.
             fields=self._security_fields(body,f'motd.php?op=del&id={broken}');stale=self._security_fields(body,f'motd.php?op=del&id={poll}')
             # It asks in the popup, on a page from the server, first (maintenance task 20): the press deletes nothing; the answer deletes.
-            status,body=request(f'motd.php?op=del&id={broken}',fields);self.assertEqual(200,status,body[:2000]);self.assertIn('Delete this poll?',body);self.assertIn(broken,[int(m[0]) for m in motds()])
+            status,body=request(f'motd.php?op=del&id={broken}',fields);self.assertEqual(200,status,body[:2000]);self.assertIn('Delete This Poll?',body);self.assertIn(broken,[int(m[0]) for m in motds()])
             fields={**self._security_fields(body,f'motd.php?op=del&id={broken}'),'confirmed':'1'}
             self.assertIn(request(f'motd.php?op=del&id={broken}',fields)[0],[302,303]);self.assertNotIn(broken,[r[0] for r in [(int(m[0]),) for m in motds()]])
             self.assertEqual(404,request(f'motd.php?op=del&id={broken}',fields)[0])
@@ -9932,7 +9933,8 @@ function MODULE_dohook($hook,$args) {
     def test_translator_tools_authority_http(self):
         # translatortool.php and untranslated.php: translators only. 1.1.2 saved from any request, without CSRF, with the
         # namespace, the texts and the language preference pasted into SQL. Each save is now a protected POST bound to the
-        # text its form showed, the stored texts are escaped, and save-and-continue returns only to this tool's list.
+        # text its form showed and the stored texts are escaped. Since maintenance task 82b both pages save by one code
+        # (lib/translation_pages.php), and what the pages do is test_translating_http.py's.
         with self._admin_tool_session() as s:
             q,player,login,request,located=(s[k] for k in ['q','player','login','request','located'])
             # A fixture language keeps the rows apart from the install's own. The test gives it to the player itself: where a game
@@ -9947,12 +9949,13 @@ function MODULE_dohook($hook,$args) {
             waiting=lambda:sorted((r['namespace'],r['intext']) for r in q("SELECT namespace,intext FROM untranslated WHERE language='fx'"))
             def form(url,action):
                 status,body=request(url);self.assertEqual(200,status,body[:2000]);return body,self._security_fields(body,action)
-            save='translatortool.php?op=save'
+            save='translatortool.php?op=save';key=lambda value:hashlib.sha256(value.encode()).hexdigest()[:32]
+            one=lambda op,value,part=ns:f'untranslated.php?op={op}&ns={quote(part)}&text={key(value)}'
             try:
                 q("INSERT INTO untranslated (intext,language,namespace) VALUES (?,'fx',?),('Fixture other','fx',?)",[text,ns,ns])
                 before=(rows(),waiting())
-                urls=[tool(),save,'translatortool.php?op=list','untranslated.php','untranslated.php?op=list','untranslated.php?op=step2',
-                      'untranslated.php?op=list&mode=save&ns='+quote(ns)]
+                urls=[tool(),save,'translatortool.php?op=del','translatortool.php?op=list','untranslated.php','untranslated.php?op=list','untranslated.php?op=step2',
+                      'untranslated.php?op=list&mode=save&ns='+quote(ns),one('text',text),one('save',text),one('del',text),one('skip',text)]
                 for url in urls:
                     for data in [None,{'uri':ns,'text':text,'trans':'x','intext':text,'outtext':'x'}]: self.assertIn(s['anonymous'](url,data)[0],[302,303,403],url)
                 for bits in [0,0xFFFFFFFF&~(262144|1)]:
@@ -9961,74 +9964,69 @@ function MODULE_dohook($hook,$args) {
                         for data in [None,{'uri':ns,'text':text,'trans':'x','csrf_token':'0'*64}]: self.assertEqual(403,request(url,data)[0],(bits,url))
                 self.assertEqual(before,(rows(),waiting()))
                 login(262144)
-                # The form escapes the namespace and the text, and reads them once (1.1.2 decoded them twice).
+                # The page escapes the namespace and the text, and reads them once (1.1.2 decoded them twice).
                 body,fields=form(tool(),save);self.assertNotIn('<b>bold',body);self.assertNotIn('"<b>',body)
                 self.assertIn('Fixture text O&#039;Reilly \\ 雪 &lt;b&gt;bold&lt;/b&gt;',body);self.assertIn('fixture-tool.php?op=x&#039;&quot;&lt;b&gt;',body)
-                for bad in ['u[]=x','t[]=x','u='+'a'*256,'u=%FF']: self.assertEqual(400,request('translatortool.php?'+bad)[0],bad)
+                for bad in ['u[]=x','t[]=x','u='+'a'*256+'&t=x','u=%FF&t=x','u=x&t=%FF','u=x','t=x','']: self.assertEqual(400,request('translatortool.php?'+bad)[0],bad)
                 self.assertEqual(400,request('translatortool.php?op=fixture')[0])
-                # Save: POST only, CSRF, the intent for this namespace and text, no other fields.
-                post=lambda fields,**values:{**fields,'uri':ns,'text':text,'trans':"Übersetzt O'Reilly \\ <i>",**values}
+                # Save: POST only, CSRF, the intent for this namespace and text, no other fields. Both are encoded in their fields, since a browser
+                # sends a line break as two signs.
+                post=lambda fields,**values:{**fields,'uri':quote(ns),'text':quote(text),'trans':"Übersetzt O'Reilly \\ <i>",**values}
                 self.assertEqual(405,request(save)[0]);self.assertEqual(403,request(save,{**post(fields),'csrf_token':'0'*64})[0])
                 self.assertEqual(400,request(save,{**post(fields),'extra':'1'})[0]);self.assertEqual(400,request(save,{**post(fields),'trans[]':'x'})[0])
-                self.assertEqual(409,request(save,post(fields,text='Fixture other'))[0]);self.assertEqual(before,(rows(),waiting()))
-                status,body=request(save,post(fields));self.assertEqual(200,status,body[:2000]);self.assertIn('<span hidden data-rz-close-window></span>',body);self.assertNotIn('window.close()',body)
+                self.assertEqual(409,request(save,post(fields,text='Fixture%20other'))[0]);self.assertEqual(before,(rows(),waiting()))
+                status,location=located(save,post(fields));self.assertEqual(303,status);self.assertEqual(tool(),location)
                 # 1.1.2's insert stored its version with a trailing space; the namespace's untranslated copy is removed.
                 self.assertEqual([(ns,text,"Übersetzt O'Reilly \\ <i>",'WebPlayer',version+' ')],rows());self.assertEqual([(ns,'Fixture other')],waiting())
                 self.assertEqual(409,request(save,post(fields))[0])
-                # A form shown before the translation changed is stale.
+                # A form shown before the translation changed is stale: what is stored now stands beside what was typed.
                 body,fields=form(tool(),save);self.assertIn('bersetzt O&#039;Reilly \\ &lt;i&gt;',body)
-                q("UPDATE translations SET outtext='Changed elsewhere' WHERE language='fx'");self.assertEqual(409,request(save,post(fields,trans='x'))[0])
-                # Save No Close updates the one exact row and goes to this tool's own list for the page.
-                body,fields=form(tool(),save);status,location=located(save,post(fields,trans='Second',savenotclose='1'))
-                self.assertIn(status,[302,303]);self.assertEqual('translatortool.php?op=list&u='+quote(page),location)
+                q("UPDATE translations SET outtext='Changed elsewhere' WHERE language='fx'");status,body=request(save,post(fields,trans='x'))
+                self.assertEqual(409,status);self.assertIn('Stored now: Changed elsewhere',body)
+                # A save updates the one exact row.
+                body,fields=form(tool(),save);status,location=located(save,post(fields,trans='Second'));self.assertEqual((303,tool()),(status,location))
                 self.assertEqual([(ns,text,'Second','WebPlayer',version)],rows())
                 # Any namespace: the Location stays on this site.
                 for other in ['http://evil.example/x?y','//evil.example/','fixture\r\nX-Injected: 1']:
-                    body,fields=form(tool(other),save);status,location=located(save,post(fields,uri=other,trans='Off',savenotclose='1'))
-                    self.assertIn(status,[302,303],other);self.assertEqual('translatortool.php?op=list&u='+quote(other.split('?')[0]),location)
+                    body,fields=form(tool(other),save);status,location=located(save,post(fields,uri=quote(other),trans='Off'))
+                    self.assertEqual(303,status,other);self.assertEqual(tool(other),location)
                 q("DELETE FROM translations WHERE language='fx' AND uri<>?",[ns])
                 # Several rows for the page and the namespace: every exact match is updated, under the page as in 1.1.2 (which
                 # kept only the last match).
                 q("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('fx',?,?,'Page copy','x','v')",[page,text])
-                body,fields=form(tool(),save);self.assertEqual(200,request(save,post(fields,trans='Both'))[0])
+                body,fields=form(tool(),save);self.assertEqual(303,request(save,post(fields,trans='Both'))[0])
                 self.assertEqual([(page,text,'Both','WebPlayer',version)]*2,rows())
-                # An empty translation deletes them.
-                body,fields=form(tool(),save);self.assertEqual(200,request(save,post(fields,trans=''))[0]);self.assertEqual([],rows())
-                # The list binds the namespace and escapes what it shows.
+                # An empty translation is refused (it deleted them until maintenance task 82b): Delete does, once it has asked.
+                body,fields=form(tool(),save);self.assertEqual(400,request(save,post(fields,trans=''))[0]);self.assertEqual(2,len(rows()))
+                gone='translatortool.php?op=del';fields=self._security_fields(body,gone);sent=lambda fields,**more:{**fields,'uri':quote(ns),'text':quote(text),**more}
+                self.assertEqual(405,request(gone)[0]);self.assertEqual(403,request(gone,sent({**fields,'csrf_token':'0'*64}))[0])
+                status,body=request(gone,sent(fields));self.assertEqual(200,status);self.assertIn('Delete This Translation?',body);self.assertEqual(2,len(rows()))
+                self.assertEqual(303,request(gone,sent(self._security_fields(body,gone),confirmed='1'))[0]);self.assertEqual([],rows())
+                # The list, untranslated.php's since maintenance task 82b, binds the namespace and escapes what it shows.
                 q("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('fx',?,?,'<i>out</i>','<b>who</b>','<s>v</s>')",[ns,text])
-                status,body=request('translatortool.php?op=list&u='+quote(ns));self.assertEqual(200,status,body[:2000])
+                listing='untranslated.php?op=list&ns='+quote(ns);self.assertEqual(303,request('translatortool.php?op=list&u='+quote(ns))[0]);self.assertEqual(listing,s['client']().headers['Location'])
+                status,body=request(listing);self.assertEqual(200,status,body[:2000])
                 for raw in ['<i>out','<b>who','<s>v','<b>bold','"<b>']: self.assertNotIn(raw,body)
-                self.assertIn(f"translatortool.php?u={quote(ns)}&t={quote(text)}",html.unescape(body))
-                status,body=request('translatortool.php?op=list&u='+quote("x' OR '1"));self.assertEqual(200,status);self.assertIn('No rows found',body)
+                self.assertIn(one('text',text),html.unescape(body));self.assertIn('Fixture other',body)
+                status,body=request('untranslated.php?op=list&ns='+quote("x' OR '1"));self.assertEqual(200,status);self.assertIn("Nothing waits in x' OR '1, and nothing there is translated.",html.unescape(body))
                 q("DELETE FROM translations WHERE language='fx'")
-                # untranslated.php by namespace: the edit form is for a collected text; its save is protected and bound to it.
-                listing='untranslated.php?op=list&ns='+quote(ns);action='untranslated.php?op=list&mode=save&ns='+quote(ns)
-                status,body=request(listing);self.assertEqual(200,status,body[:2000]);self.assertIn('Fixture other',body);self.assertNotIn('"<b>',body)
-                edit=f'untranslated.php?op=list&mode=edit&ns={quote(ns)}&intext='
-                self.assertIn(edit+quote('Fixture other'),html.unescape(body))
-                self.assertEqual(404,request(edit+quote('Never collected'))[0])
-                body,fields=form(edit+quote('Fixture other'),action)
-                entry=lambda fields,**values:{**fields,'op':'list','ns':ns,'intext':'Fixture other','outtext':"Ein <b>Text</b> O'Reilly",**values}
+                # untranslated.php: the page is for a collected or a translated text; its save is protected and bound to it.
+                action=one('save','Fixture other');edit=f'untranslated.php?op=list&mode=edit&ns={quote(ns)}&intext='
+                self.assertEqual(404,request(edit+quote('Never collected'))[0]);self.assertEqual(404,request(one('text','Never collected'))[0])
+                self._security_fields(form(edit+quote('Fixture other'),action)[0],action)
+                body,fields=form(one('text','Fixture other'),action)
+                entry=lambda fields,**values:{**fields,'trans':"Ein <b>Text</b> O'Reilly",**values}
                 self.assertEqual(405,request(action)[0]);self.assertEqual(403,request(action,{**entry(fields),'csrf_token':'0'*64})[0])
-                self.assertEqual(400,request(action,{**entry(fields),'extra':'1'})[0]);self.assertEqual(409,request(action,entry(fields,intext='Other text'))[0])
-                self.assertEqual([(ns,'Fixture other')],waiting())
-                status,body=request(action,entry(fields));self.assertEqual(200,status,body[:2000])
-                self.assertEqual([(ns,'Fixture other',"Ein <b>Text</b> O'Reilly",'WebPlayer',version)],rows());self.assertEqual([],waiting())
+                self.assertEqual(400,request(action,{**entry(fields),'extra':'1'})[0]);self.assertEqual(409,request(one('save',text),entry(fields))[0] if q("INSERT INTO untranslated (intext,language,namespace) VALUES (?,'fx',?)",[text,ns]) is not None else None)
+                q("DELETE FROM untranslated WHERE language='fx' AND intext=?",[text]);self.assertEqual([(ns,'Fixture other')],waiting())
+                status,location=located(action,entry(fields));self.assertEqual((303,listing),(status,location))
+                self.assertEqual([(ns,'Fixture other',"Ein <b>Text</b> O'Reilly",'WebPlayer',version+' ')],rows());self.assertEqual([],waiting())
                 self.assertEqual(409,request(action,entry(fields))[0]);self.assertEqual(1,len(rows()))
-                for bad in ['&mode[]=x','&ns[]=x','&mode='+'a'*11]: self.assertEqual(400,request('untranslated.php?op=list'+bad)[0],bad)
-                # The random text: shown escaped and read-only, saved only as shown, once.
-                q("DELETE FROM translations WHERE language='fx'");q("INSERT INTO untranslated (intext,language,namespace) VALUES ('Fixture <script>x</script> step','fx',?)",[ns])
-                body,fields=form('untranslated.php','untranslated.php?op=step2');self.assertNotIn('<script>x',body);self.assertIn('&lt;script&gt;x',body)
-                self.assertNotIn("name='id'",body)
-                step=lambda fields,**values:{**fields,'intext':'Fixture <script>x</script> step','outtext':'Schritt','language':'fx','namespace':ns,**values}
-                self.assertEqual(405,request('untranslated.php?op=step2')[0]);self.assertEqual(403,request('untranslated.php?op=step2',{**step(fields),'csrf_token':'0'*64})[0])
-                self.assertEqual(400,request('untranslated.php?op=step2',{**step(fields),'id':'1'})[0])
-                for changed in [{'language':'en'},{'namespace':'village.php'},{'intext':'Another'}]:
-                    self.assertEqual(409,request('untranslated.php?op=step2',step(fields,**changed))[0],changed)
-                self.assertEqual([],rows())
-                status,body=request('untranslated.php?op=step2',step(fields));self.assertEqual(200,status,body[:2000])
-                self.assertEqual([(ns,'Fixture <script>x</script> step','Schritt','WebPlayer',version)],rows());self.assertEqual([],waiting())
-                self.assertEqual(409,request('untranslated.php?op=step2',step(fields))[0])
+                for bad in ['op=list&mode[]=x','op=list&ns[]=x','op=list&mode='+'a'*11,'op=list&ns='+'a'*256,'op=list&page=0','op=text&ns=x&text=x','op=nix']: self.assertEqual(400,request('untranslated.php?'+bad)[0],bad)
+                # The two old forms take nothing any more.
+                for old in ['untranslated.php?op=step2','untranslated.php?op=list&mode=save&ns='+quote(ns)]:
+                    self.assertEqual(405,request(old)[0]);self.assertEqual(409,request(old,{**fields,'intext':'x','outtext':'x','language':'fx','namespace':ns})[0]);self.assertEqual(403,request(old,{'csrf_token':'0'*64})[0])
+                self.assertEqual(1,len(rows()))
             finally:
                 q("DELETE FROM translations WHERE language='fx'");q("DELETE FROM untranslated WHERE language='fx'")
 
@@ -11340,7 +11338,7 @@ function MODULE_run() {
     def test_security_headers_on_every_page_type_in_each_mode_http(self):
         # Phase 6 task 3 (S1): src/Http/SecurityHeaders.php sends X-Frame-Options, X-Content-Type-Options and
         # Referrer-Policy on every response, and the Content Security Policy as csp_mode says: enforced (the default),
-        # report-only, or off. A signed-out game page, a signed-in one, a paper (the mail, a popup until maintenance task 70), a window (the translator's tool), an
+        # report-only, or off. A signed-out game page, a signed-in one, a paper (the mail, a popup until maintenance task 70; the T's page, one until task 82b), a window (a host's own module, since the game has none), an
         # operator's page, the installer's 403 and index.php's redirect (for an address it was not asked for; index.php itself is home since maintenance task 88). (The not-installed, configuration and safe-frame pages are in test_operator_pages.py,
         # which runs them without a database; the last hit's sandbox is in the user editor test.)
         player = self.query("SELECT acctid FROM accounts WHERE login='WebPlayer'")[0]['acctid']
@@ -11350,8 +11348,12 @@ function MODULE_run() {
         admins = self._security_client('FixtureAdmin', 'Synthetic administrator password')
         cookies = lambda call: [urllib.request.HTTPCookieProcessor(call.cookiejar)]
         flags = int(self.query('SELECT superuser FROM accounts WHERE acctid=?', [admin])[0]['superuser'])
+        window = ROOT / 'modules' / 'resurrectionwindowfixture.php'
         try:
-            # The translator's tool, for the one window of the game's own that is left.
+            # A host's own module that opens in a window.
+            with window.open('x') as out: out.write("<?php\nfunction resurrectionwindowfixture_getmoduleinfo(){return ['name'=>'Window Fixture','version'=>'1','author'=>'Tests','category'=>'Tests','override_forced_nav'=>true];}\n"
+                      "function resurrectionwindowfixture_run(){popup_header('A Window');output('Its own.');popup_footer();}\n")
+            self.query("INSERT INTO modules (modulename,active,version) VALUES ('resurrectionwindowfixture',1,'1')")
             self.query('UPDATE accounts SET superuser=? WHERE acctid=?', [flags | int(php_run("require 'lib/constants.php';echo SU_IS_TRANSLATOR;")), admin])
             for mode in ['enforce', 'report-only', 'off']:
                 self.query("INSERT INTO settings (setting,value) VALUES ('csp_mode',?) ON DUPLICATE KEY UPDATE value=?", [mode, mode])
@@ -11360,7 +11362,8 @@ function MODULE_run() {
                 self._security_allow(player, 'village.php')
                 self._security_allow(admin, 'configuration.php')
                 pages = [('home.php', None, 200, '<form'), ('index.php', None, 200, '<form'), ('', None, 200, '<form'), ('village.php', cookies(players), 200, 'rz-place'),
-                         ('mail.php', cookies(players), 200, 'Write a Letter'), ('translatortool.php?u=village.php&t=Village', cookies(admins), 200, 'rz-popup'), ('configuration.php', cookies(admins), 200, 'Sign-In and Security')]
+                         ('mail.php', cookies(players), 200, 'Write a Letter'), ('runmodule.php?module=resurrectionwindowfixture', cookies(admins), 200, 'rz-popup'),
+                         ('translatortool.php?u=village.php&t=Village', cookies(admins), 200, '<h1 class="rz-title">One Text</h1>'), ('configuration.php', cookies(admins), 200, 'Sign-In and Security')]
                 for path, client, status, needle in pages:
                     code, headers, body = self._headers(self.port, path, client)
                     self.assertEqual(status, code, f'{mode} {path}: {body[:1500]}')
@@ -11379,6 +11382,7 @@ function MODULE_run() {
                     self.assertEqual(status, code, path)
                     self.assertSecurityHeaders(headers, 'enforce', f'{mode} {path}')
         finally:
+            window.unlink(missing_ok=True); self.query("DELETE FROM modules WHERE modulename='resurrectionwindowfixture'")
             self.query('UPDATE accounts SET superuser=? WHERE acctid=?', [flags, admin])
             value = stored[0]['value'] if stored else 'enforce'
             self.query("INSERT INTO settings (setting,value) VALUES ('csp_mode',?) ON DUPLICATE KEY UPDATE value=?", [value, value])
@@ -11860,48 +11864,50 @@ function MODULE_run() {
             self.query('UPDATE accounts SET superuser=64 WHERE acctid=?',[player])
             status,body=call(base); self.assertEqual(200,status,body[:2000])
             form=self._security_fields(body,place)
-            self.assertEqual(403,call(place)[0]); self.assertEqual(403,call(place,{})[0])
-            for amount in ['0','-1','1e3','2147483648']:
+            # A GET of a press is refused as every editor's is since maintenance task 82b (403 until then), and a POST without the session's token as before.
+            self.assertEqual(405,call(place)[0]); self.assertEqual(403,call(place,{})[0])
+            for amount in ['0','-1','1e3','2147483648','1000000001']:
                 _,body=call(base); form=self._security_fields(body,place)
                 self.assertEqual(400,call(place,{**form,'amount':amount,'contractname':target['name']})[0])
             for name in ['MissingFixture',"' OR 1=1 --",'x'*101]:
                 _,body=call(base); form=self._security_fields(body,place)
                 before=self.query('SELECT COUNT(*) n FROM bounty')
                 status,_=call(place,{**form,'amount':'250','contractname':name})
-                self.assertIn(status,[200,400]); self.assertEqual(before,self.query('SELECT COUNT(*) n FROM bounty'))
+                self.assertEqual(400,status); self.assertEqual(before,self.query('SELECT COUNT(*) n FROM bounty'))
             _,body=call(base); form={**self._security_fields(body,place),'amount':'250','contractname':target['name']}
-            self.assertEqual(200,call(place,form)[0]); self.assertEqual(409,call(place,form)[0])
+            self.assertEqual(303,call(place,form)[0]); self.assertEqual(409,call(place,form)[0])
             self.assertEqual(original['gold'],self.query('SELECT gold FROM accounts WHERE acctid=?',[player])[0]['gold'])
             bounty=self.query('SELECT bountyid,status,setter FROM bounty WHERE target=? ORDER BY bountyid DESC LIMIT 1',[target['acctid']])[0]
             self.assertEqual('0',bounty['setter'])
-            _,body=call(base)  # actual funded overview, including location and duplicate-name grouping
+            _,body=call(base)  # the open bounties
             status,body=call(listing); self.assertEqual(200,status)
             self.assertNotIn('<img src=x>',body)
             search=base+'&op=viewbounties&type=search&admin=true'
-            status,body=call(search,{'target':target['name'],'s':'1','d':'1'})
-            self.assertEqual(200,status); self.assertNotIn('<img src=x>',body)
-            for invalid in [{'target[]':'x'},{'s':'9'},{'target':'x'*101}]: self.assertEqual(400,call(search,invalid)[0])
+            self.assertEqual(303,call(search,{'q':target['name'],'show':'2'})[0]); status,body=call(base+'&op=viewbounties&type=2&q='+urllib.parse.quote(target['name'],safe='')+'&admin=true')
+            self.assertEqual(200,status); self.assertNotIn('<img src=x>',body); self.assertIn('op=closebounty&amp;id='+bounty['bountyid']+'&amp;',body)
+            _,body=call(base)
+            for invalid in [{'q[]':'x'},{'q':'x','show':'9'},{'q':b'\xff'},{'target':'x'}]: self.assertEqual(400,call(search,invalid)[0])
             close=base+'&op=closebounty&id='+bounty['bountyid']+'&admin=true'
             form=self._security_fields(body,close)
-            self.assertEqual(403,call(close)[0]); self.assertEqual(403,call(close,{})[0])
+            self.assertEqual(405,call(close)[0]); self.assertEqual(403,call(close,{})[0])
             # Close asks on a page from the server first (maintenance task 20): the press closes nothing; the answer closes.
-            status,body=call(close,form); self.assertEqual(200,status,body[:2000]); self.assertIn('Close this bounty with no winner?',body)
+            status,body=call(close,form); self.assertEqual(200,status,body[:2000]); self.assertIn('Close the Bounty on '+re.sub('`.','',target['name'])+'?',html.unescape(body))
             self.assertEqual('0',self.query('SELECT status FROM bounty WHERE bountyid=?',[bounty['bountyid']])[0]['status'])
             form={**self._security_fields(body,close),'confirmed':'1'}
-            self.assertEqual(200,call(close,form)[0]); after=self.query('SELECT * FROM bounty WHERE bountyid=?',[bounty['bountyid']])
+            self.assertEqual(303,call(close,form)[0]); after=self.query('SELECT * FROM bounty WHERE bountyid=?',[bounty['bountyid']])
             self.assertEqual('1',after[0]['status']); self.assertEqual(409,call(close,form)[0]); self.assertEqual(after,self.query('SELECT * FROM bounty WHERE bountyid=?',[bounty['bountyid']]))
-            for ident in ['0','-1','1e2','2147483648','1%20OR%201=1']:
+            for ident in ['0','-1','1e2','4294967296','1%20OR%201=1']:
                 self.assertEqual(400,call(base+'&op=closebounty&id='+ident,form)[0])
-            self.assertEqual(409,call(base+'&op=closebounty&id=999999',form)[0])
+            self.assertEqual(404,call(base+'&op=closebounty&id=999999',form)[0])
             # Issue a legitimate close form, then remove its record before submission.
-            # The list's Close carries the list it is on (maintenance task 21); its fields serve 1.1.2's address too.
-            self.query('UPDATE bounty SET status=0 WHERE bountyid=?',[bounty['bountyid']]); _,body=call(listing); form=self._security_fields(body,close+'&type=1&sort=1&dir=1')
+            # The list's Close carries the list it is on (maintenance task 21), without the order it had until 82b; its fields serve 1.1.2's address too.
+            self.query('UPDATE bounty SET status=0 WHERE bountyid=?',[bounty['bountyid']]); _,body=call(listing); form=self._security_fields(body,base+'&op=closebounty&id='+bounty['bountyid']+'&type=1&admin=true')
             self.query('DELETE FROM bounty WHERE bountyid=?',[bounty['bountyid']]); self.assertEqual(404,call(close,form)[0])
             self.query("INSERT INTO bounty(amount,target,setter,setdate,status,windate) VALUES (250,?,0,'2020-01-01 00:00:00',1,'2020-01-01 00:00:00')",[target['acctid']])
             # The list's fields with the answer to Clean up's question (maintenance task 20).
-            _,body=call(base); form={**self._security_fields(body,cleanup),'confirmed':'1'}
-            self.assertEqual(403,call(cleanup)[0]); self.assertEqual(403,call(cleanup,{})[0])
-            self.assertEqual(200,call(cleanup,form)[0]); self.assertEqual(409,call(cleanup,form)[0])
+            _,body=call(base); form={**self._security_fields(body,cleanup+'&admin=true'),'confirmed':'1'}
+            self.assertEqual(405,call(cleanup)[0]); self.assertEqual(403,call(cleanup,{})[0])
+            self.assertEqual(303,call(cleanup,form)[0]); self.assertEqual(409,call(cleanup,form)[0])
             self.assertEqual([],self.query('SELECT * FROM bounty WHERE target=?',[target['acctid']]))
         finally:
             self.query('DELETE FROM bounty WHERE target=?',[target['acctid']])

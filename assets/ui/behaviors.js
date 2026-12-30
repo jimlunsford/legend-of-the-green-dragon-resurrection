@@ -10,8 +10,8 @@
 
   - data-rz-popup="WxH": the link opens as popup() opened it, a window named after the page with everything but
     letters and digits removed (popup_window()). data-rz-popup-media="desktop" does that only on a desktop with a
-    mouse; anywhere else, or if the window is blocked, the link is followed. The translator's tool and a host's own
-    windows open so; since maintenance task 70 the mail, the Message of the day, the petition and the help do not.
+    mouse; anywhere else, or if the window is blocked, the link is followed. A host's own windows open so; the
+    game has none any more: the mail, the Message of the day, the petition and the help since maintenance task 70, the translator's tool since 82b.
   - data-rz-focus="id" (a hidden marker): the field with that id gets the focus.
   - data-rz-autosubmit: a select sends its form when it changes.
   - data-rz-ticked="Delete %s" on a form's button: how many of the form's boxes are ticked, put in the button's words, and its
@@ -20,9 +20,7 @@
     editor's fighter and defender).
   - data-rz-fill="id", data-rz-fill-value, data-rz-fill-check="id": a button writes the value into a field and ticks a
     radio button (the ban form's "Use This").
-  - data-rz-append="id", data-rz-append-html: a link adds the markup to the end of an element (the MoTD poll's
-    Add Poll Item).
-  - data-rz-close-window (a hidden marker): the popup closes itself (the translator tool after a save).
+  - data-rz-close-window (a hidden marker): the popup closes itself (a host's own window).
   - data-rz-scripted: a part that needs a script, hidden in the markup and shown when the page loads (Check All where
     letters are picked to be deleted, maintenance task 70, and the ban form's "Use This", task 77). Until then a list of players to warn of, data-rz-mail-warnings,
     was read here; the server says it now.
@@ -101,14 +99,6 @@
       var check = byId(fill.getAttribute('data-rz-fill-check'));
       if (input) { input.value = fill.getAttribute('data-rz-fill-value'); }
       if (check) { check.checked = true; }
-      e.preventDefault();
-      return;
-    }
-
-    var append = closest(target, '[data-rz-append]');
-    if (append) {
-      var into = byId(append.getAttribute('data-rz-append'));
-      if (into) { into.insertAdjacentHTML('beforeend', append.getAttribute('data-rz-append-html') || ''); }
       e.preventDefault();
       return;
     }

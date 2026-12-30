@@ -167,7 +167,9 @@ final class PopupAdminRenderTest extends TestCase
             self::assertGreaterThan(strpos($page, self::COPYRIGHT), strpos($page, self::ATTRIBUTION), $label);
             $document = $this->document($page);
             self::assertNotNull($document->querySelector('.rz-footer-credits'), $label);
-            self::assertSame($label === 'translator', $document->querySelector('body.rz-popup') !== null, $label . ': the translator tool alone is a window');
+            // The translator's page was the game's last window until maintenance task 82b.
+            self::assertNull($document->querySelector('body.rz-popup'), $label . ': none is a window');
+            self::assertNotNull($document->querySelector('main .rz-content'), $label);
             self::assertNull($document->querySelector('i .rz-footer-credits, b .rz-footer-credits, em .rz-footer-credits'), $label . ': the footer is not inside an open tag');
         }
     }
@@ -291,7 +293,7 @@ final class PopupAdminRenderTest extends TestCase
     /**
      * The petition (a labelled form, Send to the Staff the primary action), its FAQ pages, the Message of the Day (title, author
      * and date, body; the poll as a labelled form with Vote primary and bars, not rule.gif; reading it clears the unread mark as 1.1.2
-     * did) and the translator tool (staff only, labelled, Save & Close primary).
+     * did) and the translator's One Text (staff only, labelled, Save primary).
      */
     public function testPetitionMotdAndTranslator(): void
     {
@@ -364,10 +366,14 @@ final class PopupAdminRenderTest extends TestCase
         $this->assertLabelled($translator, 'translator');
         $primary = $translator->querySelectorAll('.rz-content .rz-button-primary');
         self::assertSame(1, $primary->length);
-        self::assertSame('Save & Close', $primary->item(0)?->getAttribute('value'));
-        foreach (['translator-uri', 'translator-text', 'translator-trans'] as $id) {
-            self::assertNotNull($translator->querySelector('label[for="' . $id . '"]:not(.rz-sr)'), $id);
-        }
+        // Maintenance task 82b: a paper, whose one box is the translation; the part and the text in English are shown.
+        self::assertSame('Save', trim((string)$primary->item(0)?->textContent));
+        self::assertSame('One Text', trim((string)$translator->querySelector('h1.rz-title')?->textContent));
+        self::assertStringStartsWith('badnav.php', (string)$translator->querySelector('a.rz-wayout')?->getAttribute('href'));
+        self::assertSame('Your translation', trim((string)$translator->querySelector('label[for="text-trans"]:not(.rz-sr)')?->textContent));
+        self::assertSame(1, $translator->querySelectorAll('.rz-content :is(input:not([type="hidden"]), textarea, select)')->length);
+        self::assertSame(['Part of the game' => 'village', 'In English' => 'The village square hustles and bustles.'],
+            array_combine(...array_map(fn (string $of): array => array_map(static fn ($part): string => trim((string)$part->textContent), iterator_to_array($translator->querySelectorAll('.rz-stext ' . $of), false)), ['.rz-sfield-name > b', '.rz-stored-value'])));
     }
 
     /**

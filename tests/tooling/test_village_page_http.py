@@ -518,7 +518,7 @@ class VillagePageHttpTests(unittest.TestCase):
         self.does('tongues')
         body = self.village(staff)
         nav = menu(body)
-        tongue = r"<a href='translatortool\.php\?u=(?:village|module-[a-z]+)&t=([^']*)' target='_blank'[^>]* class='t(?:hot)?'>T</a>"
+        tongue = r"<a href='translatortool\.php\?u=(?:village|module-[a-z]+)&t=([^']*)' class='t(?:hot)?'>T</a>"
         places = {bare(link): unquote(words) for words, link in re.findall(r'<li>' + tongue + r'<a class="rz-place" href="([^"]*)"', nav)}
         self.assertEqual({'weapons.php': "W?MightyE's Weaponry", 'bank.php': 'B?Ye Olde Bank', 'inn.php': "I?The Boar's Head Inn`0", 'gypsy.php': 'Z?Ze Gypsy Tent', 'rock.php': 'R?Curious Looking Rock'},
                          {link: words for link, words in places.items() if link in ('weapons.php', 'bank.php', 'inn.php', 'gypsy.php', 'rock.php')})

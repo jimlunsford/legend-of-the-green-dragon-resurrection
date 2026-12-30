@@ -896,7 +896,7 @@ proven for anonymous, player, admin without `SU_POST_MOTD` and admin with it.
 Voting is POST + CSRF + a one-use intent bound to the poll as shown, signed-in
 players only, for an existing poll and one of the options it lists; one vote per
 player per poll, replaced on a new vote as in 1.1.2, in a transaction under the
-poll's row lock. Add, edit, poll creation and delete are POST + CSRF + a one-use
+poll's row lock. Add, edit, poll creation and delete (`lib/motd_pages.php` since maintenance task 82b; a poll's votes go with it) are POST + CSRF + a one-use
 intent, edit and delete bound to the item as shown; delete by GET is 405; editing a
 poll is refused. Every query is bound; `month` is `YYYY-MM`. The poll body is read
 and written through `MotdPoll`; the MOTD body and poll author are escaped with LoGD
@@ -958,7 +958,8 @@ translator tool's save and `untranslated.php`'s two saves follow the same patter
 (`lib/admin_tools.php`): POST, CSRF, an intent bound to the state shown, one
 transaction, bound SQL, 1.1.2's stored formats. (Since maintenance task 82 the word lists' intent is one
 for each list and not bound to it as shown: one word goes in or out of the list as it is then, under its
-lock, and a word that is no pattern is refused; `lib/word_pages.php`, `MAINT82-20261229.md`.) `gamelog.php`, the referer list (sort
+lock, and a word that is no pattern is refused; `lib/word_pages.php`, `MAINT82-20261229.md`. Since task 82b the translator's
+two pages save by one code, `lib/translation_pages.php`, under a lock for each text, and a translation that asks for more values than its text has is refused; `MAINT82B-20261230.md`.) `gamelog.php`, the referer list (sort
 from an allow-list), the translator form and list and the untranslated view bind
 their request values and escape stored text. Decisions: the keepalive stays a GET
 (it writes only the admin's own `laston`, as every page view does) but is bound and

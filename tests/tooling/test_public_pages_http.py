@@ -446,11 +446,11 @@ class PublicPagesHttpTests(unittest.TestCase):
     def test_a_players_the_staffs_and_the_windows_heads_are_as_they_were(self):
         self.settings({'serverurl': BASE})
         self.account('FrontPlayer')
-        staff = self.account('FrontStaff', superuser=self.staff_flags | 262144)  # and a translator, whose tool opens in a window
+        staff = self.account('FrontStaff', superuser=self.staff_flags | 262144)  # and a translator, whose tool opened in a window until maintenance task 82b
         for login, addresses in [('FrontPlayer', {'news.php': 'Daily News', 'list.php': 'List Warriors', 'about.php': 'About Resurrection', 'petition.php?op=primer': 'New Player Primer',
                                                   'motd.php': 'Message of the Day', 'referral.php': 'Invite Friends'}),
                                  ('FrontStaff', {'superuser.php': 'Staff Home', 'configuration.php': 'Settings', 'about.php': 'About Resurrection',
-                                                 'translatortool.php?u=home&t=x': 'Translator Tool'})]:
+                                                 'translatortool.php?u=home&t=x': 'One Text'})]:
             browser = Browser(self.port)
             hops = self.sign_in(browser, login)
             self.assertEqual(200, hops[-1][1])
@@ -459,8 +459,12 @@ class PublicPagesHttpTests(unittest.TestCase):
                     self.query('UPDATE accounts SET allowednavs=? WHERE acctid=?', ['a:1:{s:' + str(len(address)) + ':"' + address + '";b:1;}', self.made[0] if login == 'FrontPlayer' else staff])
                     status, _, body = browser.request(address)
                     self.assertEqual(200, status, text(body)[:500])
-                    # A page in the staff shell links the staff's stylesheet too (maintenance task 74), and no other does.
+                    # A page in the staff shell links the staff's stylesheet too (maintenance task 74), and so does a paper with an editor's form (task 82b); no other does.
                     sheet = f'<link rel="stylesheet" href="{asset_url("assets/ui/staff.css")}">\n'
+                    if address.startswith('translatortool.php'):
+                        # On a paper it follows the scripts.
+                        self.assertEqual(1, head(body).count(sheet))
+                        body, sheet = body.replace('\n' + sheet, '', 1), ''
                     self.assertHead(body, own, sheet if address in ('superuser.php', 'configuration.php') else '', address)
                     if address in ('news.php', 'configuration.php'):
                         # The links of a signed-in player's page keep their counter.

@@ -73,6 +73,35 @@ function resurrection_content_row(string $table, string $column, int $id, bool $
 }
 
 /**
+ * Whether this request's page is a paper (paper_header()), on which a staff member writes something while a page of the game waits behind it: a message, a poll,
+ * the translator's One Text (maintenance task 82b). Then its form and its refusals are in the papers' frame, and nothing here touches the links or the page the
+ * player goes back to. With $paper it is one from here on.
+ */
+function resurrection_content_paper(?bool $paper = null): bool {
+    static $is = false;
+    if ($paper !== null) $is = $paper;
+    return $is;
+}
+
+/**
+ * The small page with $way, [label, address], on, in the frame of the page it is for.
+ * @param array{0: string, 1: string} $way
+ */
+function resurrection_content_refuse(int $status, string $plain, string $said, array $way): never {
+    if (resurrection_content_paper()) resurrection_refuse_paper($status, $plain, 'Not Now', $said, $way, [], false);
+    resurrection_refuse_page($status, $plain, 'Not Now', $said, $way);
+}
+
+/**
+ * The refusal of a form whose token was used, is somebody else's or is none.
+ * @param array{0: string, 1: string} $way
+ */
+function resurrection_content_expired(array $way): never {
+    if (resurrection_content_paper()) resurrection_content_refuse(409, 'Expired or repeated action.', 'That action has expired. Nothing was changed.', $way);
+    resurrection_refuse_action(409, 'Expired or repeated action.', $way);
+}
+
+/**
  * The answer to an editor's request that failed: its status by the kind of error, and nothing changed. With $way, [label, address],
  * it is the small page in the game's frame with that way on (every editor's since maintenance task 82); without one, for an address that is no page (a
  * mount's owners as XML), plain text.
@@ -88,7 +117,7 @@ function resurrection_content_failure(Throwable $error, string $page, ?array $wa
             default => [500, "Nothing was changed. Reload $page and try again.", 'Something went wrong. Nothing was changed. The PHP error log says why.'],
         };
         if ($status === 500) \Resurrection\Http\FailureLog::record($error);
-        resurrection_refuse_page($status, $plain, 'Not Now', $said, $way);
+        resurrection_content_refuse($status, $plain, $said, $way);
     }
     if ($error instanceof InvalidArgumentException) { http_response_code(400); exit('Invalid request.'); }
     if ($error instanceof OutOfBoundsException) { http_response_code(404); exit("Not found. Return to $page."); }
@@ -102,7 +131,7 @@ function resurrection_content_failure(Throwable $error, string $page, ?array $wa
  * @param array{0: string, 1: string} $way
  */
 function resurrection_content_require_form(string $page, array $way): void {
-    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') resurrection_refuse_page(405, "Use the form on $page.", 'Not Now', 'Use the buttons on the page. Nothing was changed.', $way);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') resurrection_content_refuse(405, "Use the form on $page.", 'Use the buttons on the page. Nothing was changed.', $way);
 }
 
 /** The opening tag of a protected form, with its intent; the action is allowed as a navigation target. */
@@ -136,10 +165,11 @@ function resurrection_substitution_codes(string $intro, string $other): string {
 
 /**
  * Delete one row through its protected form: the row (its ID in the URL's $key) must still be the one the form showed. Every refusal is the small page
- * with $way, [label, address], on, as resurrection_content_failure()'s is.
+ * with $way, [label, address], on, as resurrection_content_failure()'s is. $also is given the row, and deletes what goes with it in the same transaction.
  * @param array{0: string, 1: string} $way
+ * @param (callable(array<string, mixed>): mixed)|null $also
  */
-function resurrection_content_delete(string $table, string $column, string $key, string $scope, string $page, callable $ask, array $way): void {
+function resurrection_content_delete(string $table, string $column, string $key, string $scope, string $page, callable $ask, array $way, ?callable $also = null): void {
     resurrection_content_require_form($page, $way);
     try {
         resurrection_content_fields(['confirmed']);
@@ -152,10 +182,11 @@ function resurrection_content_delete(string $table, string $column, string $key,
     // page's $ask, given the row and the intent to issue again); only the answer goes on.
     $ask($row, [$scope . '-del-' . $id, resurrection_content_context('del', $row)]);
     try {
-        resurrection_player_mutation(function () use ($table, $column, $id, $row) {
+        resurrection_player_mutation(function () use ($table, $column, $id, $row, $also) {
             $locked = resurrection_content_row($table, $column, $id, true);
             if ($locked === null || resurrection_content_context('del', $locked) !== resurrection_content_context('del', $row)) throw new DomainException('Row changed.');
             db_query('DELETE FROM ' . db_prefix($table) . ' WHERE ' . db_identifier($column) . '=?', true, [$id]);
+            if ($also !== null) $also($row);
         });
     } catch (Throwable $error) { resurrection_content_failure($error, $page, $way); }
 }
@@ -167,7 +198,7 @@ function resurrection_content_delete(string $table, string $column, string $key,
 function resurrection_content_spend(string $scope, string $context, array $way): void {
     resurrection_require_post();
     try { \Resurrection\Security\ActionToken::consume($_SESSION, $scope, $context, $_POST['action_token'] ?? null); }
-    catch (DomainException) { resurrection_refuse_action(409, 'Expired or repeated action.', $way); }
+    catch (DomainException) { resurrection_content_expired($way); }
 }
 
 /** The row was changed by somebody else since the form was made from it: what it holds now (maintenance task 80). */

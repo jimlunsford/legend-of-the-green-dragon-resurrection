@@ -248,7 +248,7 @@ class RouteInventoryTests(unittest.TestCase):
         rows = {cells[0].strip('`'): cells for cells in inventory()}
         expected = {
             'badword.php?op=add|remove|addgood|removegood': 'CLOSED', 'referers.php?op=rebuild': 'CLOSED',
-            'superuser.php?op=newsdelete': 'CLOSED', 'translatortool.php?op=save': 'CLOSED', 'untranslated.php?op=list|step2': 'CLOSED',
+            'superuser.php?op=newsdelete': 'CLOSED', 'translatortool.php?op=save|del': 'CLOSED', 'untranslated.php?op=save|del|step2': 'CLOSED',
             'bio.php': 'READ-ONLY', 'gamelog.php': 'READ-ONLY', 'referers.php': 'READ-ONLY', 'superuser.php?op=keepalive': 'READ-ONLY',
             'translatortool.php': 'READ-ONLY', 'translatortool.php?op=list': 'READ-ONLY', 'untranslated.php': 'READ-ONLY',
         }

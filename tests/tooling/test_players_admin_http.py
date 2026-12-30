@@ -50,7 +50,7 @@ QUICK_BAN = "Banned for 3 days for comments that broke the game's rules."
 # keep an account out of the Hall of Fame.
 OFFERED = {
     1: 'Megauser: may set and clear every flag here and always has Accounts; runs the web upgrade; sees the update notice; sets how a creature fights *',
-    64: 'Accounts and bans and titles; the ban from moderation; the bounty and drink editors *',
+    64: 'Accounts and bans and titles; the ban from moderation; bounties and drinks *',
     8: 'Petitions',
     16: 'Moderation and bios and rude words; delete any comment',
     16384: "Moderate the clan halls' comments",
@@ -64,7 +64,7 @@ OFFERED = {
     2: 'Mounts and companions',
     128: 'Settings and web maintenance and account mail; game log and stats and referring sites *',
     65536: 'Modules',
-    262144: 'Translation tool and untranslated texts (T links while turned on)',
+    262144: 'Texts to translate; a T beside every text while it is turned on',
     8388608: 'Staff Home and Staff Chat for an account with no other staff flag',
     256: 'A New Day link in the village and the Shades and the news *',
     2048: 'Developer tools in play: force an event; abort a fight; god mode and restart in the dragon fight *',

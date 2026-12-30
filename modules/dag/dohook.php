@@ -34,8 +34,9 @@ function dag_dohook_private($hookname,$args){
 			addnav("Module Configurations");
 			// Stick the admin=true on so that runmodule will let us run
 			// even if the module is deactivated
-			// Named as its page is (Maintenance task 13): the staff shell lists it under World, Module editors.
-			addnav("Dag's Bounty Lists", "runmodule.php?module=dag&manage=true&admin=true");
+			// Named as its page is (Maintenance task 13): the staff shell lists it under World, Module editors. "Dag's Bounty Lists" until
+			// Maintenance task 82b.
+			addnav("Bounties", "runmodule.php?module=dag&manage=true&admin=true");
 		}
 		break;
 	case "newday":

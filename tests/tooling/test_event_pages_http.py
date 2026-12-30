@@ -1436,7 +1436,7 @@ class EventPagesHttpTests(unittest.TestCase):
         me = self.hero('Tongues', superuser=262144)
         self.does('tongues')
         self.module('crazyaudrey', villagepercent=100)
-        tongue = r"<a href='translatortool\.php\?u=module-{0}&t=([^']*)' target='_blank'[^>]* class='t(?:hot)?'>T</a>"
+        tongue = r"<a href='translatortool\.php\?u=module-{0}&t=([^']*)' class='t(?:hot)?'>T</a>"
         for address, press, module, said in (('inn.php', SETH, 'sethsong', 'L?Listen to %s`0 the Bard'), ('village.php', AUDREY + 'pet', 'crazyaudrey', " ?Pet Crazy Audrey's %s`0 (`^%s gold`0)")):
             with self.subTest(address=address):
                 body = self.get(me, address)

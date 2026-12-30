@@ -380,9 +380,9 @@ function mymodule_run(){
 - **Changes** go as in section 5: a POST with a form token. Answer it with a redirect to a paper and
   `resurrection_done_note_keep()`. Refuse with `resurrection_refuse_paper()`.
 - `paper_footer(false)` writes nothing to the account.
-- **What still is a window**: a page that calls `popup_header()` and `popup_footer()`, which are as they were: the
-  translator's tool, and a page of your own that you open with `addnav()`'s fourth argument or
-  `resurrection_popup_attributes()`. A link with that fourth argument to one of the game's own papers is an ordinary link now,
+- **What still is a window**: a page of your own that calls `popup_header()` and `popup_footer()`, which are as they were, and that you
+  open with `addnav()`'s fourth argument or `resurrection_popup_attributes()`. The game has none of its own since maintenance task 82b, when the
+  page a translator's T opens became a paper. A link with that fourth argument to one of the game's own papers is an ordinary link now,
   with no window and its key on it; write such links without it. A paper's address takes no counter, so a link you print
   yourself needs no `addnav()` for it.
 
@@ -748,8 +748,8 @@ links are that navigation, on every staff page. A module's admin page gets the s
 - **List the page in the navigation** by adding its link in the `superuser` hook under the "Module Configurations"
   heading, as in 1.1.2. The shell runs the hook once a page and shows each link it adds under World, "Module editors",
   with the key the Grotto gave it, marked as the current entry on any page of the module it names. Name the link as
-  the page's title (the text you give `page_header()`), so the entry and the page match, as Dag's Bounty Lists and the
-  Drinks (the Drink Editor until maintenance task 81) do. Put `admin=true` in its address when the page must open while the module is inactive (`runmodule.php`
+  the page's title (the text you give `page_header()`), so the entry and the page match, as Bounties (Dag's Bounty Lists until maintenance task 82b) and
+  Drinks (the Drink Editor until task 81) do. Put `admin=true` in its address when the page must open while the module is inactive (`runmodule.php`
   then runs it). What the hook prints shows only on Staff Home.
 - **Check the account's flag on the page itself**, with `check_su_access()` or your own check, as before. The shell
   only chooses which entries to show; it guards no page.
@@ -1066,7 +1066,7 @@ would need a reason of its own. Their ways out show the order at work:
 - Dag's bounty office: Dag's table. Crazy Audrey: the village from the press on its map, her baskets from her game. The outhouses:
   their own page, whose GET shows the visit as it stands (until maintenance task 64 the forest).
 - For the dead, each of those passes `null`: the Shades.
-- The staff editors a module adds (Dag's bounty lists, Drinks): their own list, dead or alive, as the game's
+- The staff editors a module adds (Bounties, Drinks): their own list, dead or alive, as the game's
   own staff pages are.
 - Multiple Cities: the road's fight while one waits there; else the travel page, whose GET only shows the places to go
   (its form page for one place only shows that place's form); another route's fight (the forest's, the Dragon's) is that

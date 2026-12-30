@@ -9,14 +9,8 @@ require_once __DIR__ . '/news_line.php';
 // translator ready
 // mail ready
 
-/** A request's MoTD item number: 0 for none (a new item), otherwise an existing row's ID. */
-function resurrection_motd_id(mixed $id): int {
-	if ($id === false || $id === '') return 0;
-	if (!is_string($id) || !preg_match('/\A(?:0|[1-9][0-9]{0,9})\z/', $id) || (int)$id > 4294967295) {
-		throw new InvalidArgumentException('Invalid item.');
-	}
-	return (int)$id;
-}
+/** Who wrote an item whose author is gone, or that has none. */
+const RESURRECTION_MOTD_STAFF = "`@Green Dragon Staff`0";
 
 /** @return array<string, mixed>|null */
 function resurrection_motd_row(int $id, bool $lock = false): ?array {
@@ -34,14 +28,6 @@ function resurrection_motd_context(?array $row): string {
 /** @param list<string> $fields */
 function resurrection_motd_fields(array $fields): void {
 	if (array_diff(array_keys($_POST), ['csrf_token', 'action_token', ...$fields]) !== []) throw new InvalidArgumentException('Unexpected field.');
-}
-
-/** Subject and body as stored: motdtitle is varchar(200), motdbody TEXT, both UTF-8. */
-function resurrection_motd_text(mixed $value, int $characters, int $bytes): string {
-	if (!is_string($value) || !mb_check_encoding($value, 'UTF-8') || mb_strlen($value, 'UTF-8') > $characters || strlen($value) > $bytes) {
-		throw new InvalidArgumentException('Invalid text.');
-	}
-	return $value;
 }
 
 /** A vote without an answer picked (Maintenance task 48): it has its own sentence. */
@@ -74,26 +60,10 @@ function resurrection_motd_consume(string $scope, string $context): void {
 	}
 }
 
-/** One transaction for a MoTD write; the caches are cleared after commit. */
-function resurrection_motd_transaction(callable $action): void {
-	$db = $GLOBALS['dbinfo']['connection'];
-	$db->beginTransaction();
-	try {
-		$action();
-		$db->commit();
-	} catch (Throwable $error) {
-		if ($db->inTransaction()) $db->rollBack();
-		resurrection_motd_failure($error);
-	}
-	invalidatedatacache("motd");
-	invalidatedatacache("lastmotd");
-	invalidatedatacache("motddate");
-}
-
 /**
  * The staff's Edit and Del on an item, at its end (Maintenance task 71; until then under its title): quiet, each naming the item to
  * a screen reader. Edit is a link and Del a protected POST (1.1.2's deleted on a GET), which asks on a page from the server
- * (Maintenance task 20, motd_del()).
+ * (Maintenance task 20; resurrection_motd_delete(), lib/motd_pages.php, since 82b).
  */
 function motd_admin($id, $poll=false, $subject="") {
 	global $session;
@@ -104,10 +74,12 @@ function motd_admin($id, $poll=false, $subject="") {
 		$del = translate_inline("Del");
 		rawoutput("<div class='rz-motd-admin'>");
 		if (!$poll) rawoutput("<a href='motd.php?op=add&id=$id' class='button'" . $named((string)$ed) . ">" . htmlspecialchars($ed, ENT_QUOTES, 'UTF-8') . "</a>");
-		$row = resurrection_motd_row((int)$id);
+		// The delete is the editors' (Maintenance task 82b, lib/motd_pages.php), and so is what its form is bound to.
+		require_once __DIR__ . '/content_editor.php';
+		$row = resurrection_content_row('motd', 'motditem', (int)$id);
 		if ($row !== null) {
 			rawoutput("<form action='motd.php?op=del&id=".(int)$id."' method='POST' class='rz-inline'>".
-				resurrection_action_fields('motd-del-'.(int)$id, resurrection_motd_context($row)).
+				resurrection_action_fields('motd-del-'.(int)$id, resurrection_content_context('del', $row)).
 				"<button type='submit' class='button'" . $named((string)$del) . ">".htmlspecialchars($del, ENT_QUOTES, 'UTF-8')."</button></form>");
 		}
 		rawoutput("</div>" . resurrection_form_script());
@@ -137,6 +109,28 @@ function motditem($subject,$body,$author,$date,$id){
 	rawoutput("<div class='rz-motd-body'>" . resurrection_appoencode_closed(nltoappon($body)) . "</div>");
 	if ($id > "") motd_admin($id, false, $subject);
 	rawoutput("</article>");
+}
+
+/** An item as the list shows it, as markup, without the staff's own two: what "See It First" shows (Maintenance task 82b). */
+function resurrection_motd_item_shown(string $subject, string $body, string $author, string $date): string {
+	global $output;
+	$page = $output;
+	$output = "";
+	motditem($subject, $body, $author, $date, "");
+	$item = $output;
+	$output = $page;
+	return $item;
+}
+
+/** The player has read the messages: the mark goes until the next one, once the page is saved. */
+function resurrection_motd_read(): void {
+	global $session;
+	$session['needtoviewmotd']=false;
+	$sql = "SELECT motddate FROM " . db_prefix("motd") ." ORDER BY motditem DESC LIMIT 1";
+	$result = db_query_cached($sql, "motddate");
+	$row = db_fetch_assoc($result);
+	// With no MoTD at all, PHP 5 read null here; PHP 8 stopped the page.
+	$session['user']['lastmotd']=$row['motddate'] ?? null;
 }
 
 /** "1 vote" or "3 votes". */
@@ -297,198 +291,3 @@ function motd_refuse(): void {
 	} catch (Throwable $error) { resurrection_motd_failure($error); }
 	output("You've attempted to defile the gods.  You are struck with a wand of forgetfulness.  Some of what you knew, you no longer know.");
 }
-
-function motd_form($id) {
-	global $session;
-	try {
-		$id = resurrection_motd_id($id);
-		$row = resurrection_motd_row($id);
-		// Polls cannot be edited after they are begun.
-		if ($row !== null && (int)$row['motdtype'] !== 0) throw new InvalidArgumentException('Polls cannot be edited.');
-		$post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
-		if ($post) {
-			resurrection_require_post();
-			resurrection_motd_fields(['subject', 'body', 'preview', 'changeauthor', 'changedate']);
-			foreach (['subject', 'body', 'preview', 'changeauthor', 'changedate'] as $field) \Resurrection\Http\Input::string($_POST, $field);
-		}
-		$subject = $post ? resurrection_motd_text(httppost('subject') === false ? '' : httppost('subject'), 200, 800) : '';
-		$body = $post ? resurrection_motd_text(httppost('body') === false ? '' : httppost('body'), 65535, 65535) : '';
-		$preview = httppost('preview');
-	} catch (Throwable $error) { resurrection_motd_failure($error); }
-	if ($subject=="" || $body=="" || $preview>""){
-		$edit = translate_inline("Edit a MoTD");
-		$add = translate_inline("Add a MoTD");
-		// Maintenance task 17: the form ends with a named link back (1.1.2 put "[ Return ]" under its heading).
-		$ret = translate_inline("Back to the Message of the day");
-
-		if ($row !== null){
-			$authors = db_query("SELECT name FROM " . db_prefix("accounts") . " WHERE acctid=?", true, [(int)$row['motdauthor']]);
-			$row['motdauthorname'] = $authors[0]['name'] ?? '';
-			$msg = $edit;
-		}else{
-			$row = array(
-				"motditem"=>0,
-				"motdauthorname"=>"",
-				"motdtitle"=>"",
-				"motdbody"=>"",
-			);
-			$msg = $add;
-		}
-		output_notl("`b%s`b`n", $msg);
-
-		rawoutput("<form action='motd.php?op=add&id={$row['motditem']}' method='POST'>");
-		rawoutput(resurrection_action_fields('motd-edit-'.(int)$row['motditem'], resurrection_motd_context((int)$row['motditem'] > 0 ? resurrection_motd_row((int)$row['motditem']) : null)));
-		addnav("","motd.php?op=add&id={$row['motditem']}");
-		if ($row['motdauthorname']>"")
-			output("Originally by `@%s`0 on %s`n", $row['motdauthorname'],
-					$row['motddate']);
-		// 1.1.2's stripslashes() here undid magic quotes, which no longer apply to request values.
-		if ($subject>"") $row['motdtitle'] = $subject;
-		if ($body>"") $row['motdbody'] = $body;
-		if ($preview>""){
-			if (httppost('changeauthor') || $row['motdauthorname']=="")
-				$row['motdauthorname']=$session['user']['name'];
-			if (httppost('changedate') || !isset($row['motddate']) || $row['motddate']=="")
-				$row['motddate']=date("Y-m-d H:i:s");
-			motditem($row['motdtitle'], $row['motdbody'],
-					$row['motdauthorname'],$row['motddate'], "");
-		}
-		resurrection_label_open('motd-subject');
-		output("Subject: ");
-		resurrection_label_close();
-		rawoutput("<input type='text' size='50' name='subject'".resurrection_control_id('motd-subject')." value=\"".HTMLEntities(stripslashes($row['motdtitle']), ENT_COMPAT, getsetting("charset", "ISO-8859-1"))."\"><br/>");
-		resurrection_label_open('motd-body');
-		output("Body:`n");
-		resurrection_label_close();
-		rawoutput("<textarea align='right' class='input' name='body'".resurrection_control_id('motd-body')." cols='37' rows='5'>".HTMLEntities(stripslashes($row['motdbody']), ENT_COMPAT, getsetting("charset", "ISO-8859-1"))."</textarea><br/>");
-		if ($row['motditem']>0){
-			output("Options:`n");
-			rawoutput("<input type='checkbox' value='1' name='changeauthor'".resurrection_control_id('motd-changeauthor').(httppost('changeauthor')?" checked":"").">");
-			resurrection_label_open('motd-changeauthor');
-			output("Change Author`n");
-			resurrection_label_close();
-			rawoutput("<input type='checkbox' value='1' name='changedate'".resurrection_control_id('motd-changedate').(httppost('changedate')?" checked":"").">");
-			resurrection_label_open('motd-changedate');
-			output("Change Date (force popup again)`n");
-			resurrection_label_close();
-		}
-		$prev = translate_inline("Preview");
-		$sub = translate_inline("Submit");
-		rawoutput("<input type='submit' class='button' name='preview' value='$prev'> <input type='submit' class='button' value='$sub'></form>");
-		rawoutput("<p class='rz-admin-back'><a href='motd.php'>" . htmlspecialchars($ret, ENT_QUOTES, 'UTF-8') . "</a></p>");
-	}else{
-		// Save: bound to the item as the form showed it; an item edited or deleted meanwhile is refused.
-		resurrection_motd_consume('motd-edit-'.$id, resurrection_motd_context($row));
-		$changeauthor = (bool)httppost('changeauthor');
-		$changedate = (bool)httppost('changedate');
-		resurrection_motd_transaction(function () use ($id, $row, $subject, $body, $changeauthor, $changedate) {
-			global $session;
-			if ($row === null) {
-				db_query("INSERT INTO " . db_prefix("motd") . " (motdtitle,motdbody,motddate,motdauthor) VALUES (?,?,?,?)", true,
-					[$subject, $body, date("Y-m-d H:i:s"), (int)$session['user']['acctid']]);
-				return;
-			}
-			$locked = resurrection_motd_row($id, true);
-			if ($locked === null || resurrection_motd_context($locked) !== resurrection_motd_context($row)) throw new DomainException('Item changed.');
-			$sets = ['motdtitle=?', 'motdbody=?']; $values = [$subject, $body];
-			if ($changeauthor) { $sets[] = 'motdauthor=?'; $values[] = (int)$session['user']['acctid']; }
-			if ($changedate) { $sets[] = 'motddate=?'; $values[] = date("Y-m-d H:i:s"); }
-			$values[] = $id;
-			db_query("UPDATE " . db_prefix("motd") . " SET " . implode(',', $sets) . " WHERE motditem=?", true, $values);
-		});
-		header("Location: motd.php");
-		exit();
-	}
-}
-
-function motd_poll_form() {
-	global $session;
-	try {
-		$post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
-		if ($post) {
-			resurrection_require_post();
-			resurrection_motd_fields(['subject', 'body', 'opt']);
-			foreach (['subject', 'body'] as $field) \Resurrection\Http\Input::string($_POST, $field);
-		}
-		$subject = $post ? resurrection_motd_text(httppost('subject') === false ? '' : httppost('subject'), 200, 800) : '';
-		$body = $post ? resurrection_motd_text(httppost('body') === false ? '' : httppost('body'), 65535, 65535) : '';
-	} catch (Throwable $error) { resurrection_motd_failure($error); }
-	if ($subject=="" || $body==""){
-		output("`\$NOTE:`^ Polls cannot be edited after they are begun in order to ensure fairness and accuracy of results.`0`n`n");
-		rawoutput("<form action='motd.php?op=addpoll' method='POST'>".resurrection_action_fields('motd-poll', resurrection_motd_context(null)));
-		addnav("","motd.php?op=add");
-		resurrection_label_open('motd-poll-subject');
-		output("Subject: ");
-		resurrection_label_close();
-		rawoutput("<input type='text' size='50' name='subject'".resurrection_control_id('motd-poll-subject')." value=\"".HTMLEntities($subject, ENT_COMPAT, getsetting("charset", "ISO-8859-1"))."\"><br/>");
-		resurrection_label_open('motd-poll-body');
-		output("Body:`n");
-		resurrection_label_close();
-		rawoutput("<textarea class='input' name='body'".resurrection_control_id('motd-poll-body')." cols='37' rows='5'>".HTMLEntities($body, ENT_COMPAT, getsetting("charset", "ISO-8859-1"))."</textarea><br/>");
-		$option = translate_inline("Option");
-		output("Choices:`n");
-		// Each choice's box inside its label (Phase 5 task 11).
-		$pollitem = "<label>$option <input name='opt[]'></label><br/>";
-		rawoutput($pollitem);
-		rawoutput($pollitem);
-		rawoutput($pollitem);
-		rawoutput($pollitem);
-		rawoutput($pollitem);
-		rawoutput("<div id='hidepolls'>");
-		rawoutput("</div>");
-		$addi = translate_inline("Add Poll Item");
-		$add = translate_inline("Add");
-		// Add Poll Item adds another choice (assets/ui/behaviors.js). 1.1.2's inline script also emptied #hidepolls, which
-		// is empty, and its onClick rewrote the whole list, which lost what was typed into the choices it had added.
-		rawoutput("<a href=\"#\" data-rz-append='hidepolls' data-rz-append-html=\"".htmlspecialchars($pollitem, ENT_QUOTES, 'UTF-8')."\">$addi</a><br>");
-		rawoutput("<input type='submit' class='button' value='$add'></form>");
-		// Maintenance task 17: the poll form ends with a named link back, as the item form does.
-		rawoutput("<p class='rz-admin-back'><a href='motd.php'>" . htmlspecialchars(translate_inline("Back to the Message of the day"), ENT_QUOTES, 'UTF-8') . "</a></p>");
-	}else{
-		try {
-			$opt = $_POST['opt'] ?? [];
-			if (!is_array($opt) || !array_is_list($opt)) throw new InvalidArgumentException('Invalid options.');
-			foreach ($opt as $label) resurrection_motd_text($label, 65535, 65535);
-			// The stored form 1.1.2 wrote: request values carrying magic quotes' slashes, shown through stripslashes().
-			$encoded = \Resurrection\Security\MotdPoll::encode(array("body"=>addslashes($body),"opt"=>array_map('addslashes', $opt)));
-		} catch (DomainException $error) { resurrection_motd_failure(new InvalidArgumentException('Invalid poll.')); }
-		catch (Throwable $error) { resurrection_motd_failure($error); }
-		resurrection_motd_consume('motd-poll', resurrection_motd_context(null));
-		resurrection_motd_transaction(function () use ($subject, $encoded) {
-			global $session;
-			db_query("INSERT INTO " . db_prefix("motd") . " (motdtitle,motdbody,motddate,motdtype,motdauthor) VALUES (?,?,?,1,?)", true,
-				[$subject, $encoded, date("Y-m-d H:i:s"), (int)$session['user']['acctid']]);
-		});
-		header("Location: motd.php");
-		exit();
-	}
-}
-
-function motd_del($id) {
-	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') resurrection_motd_refuse(405, 'Use the Del button.', 'Use the Del button in the Message of the day. Nothing was changed.');
-	try {
-		$id = resurrection_motd_id($id);
-		resurrection_motd_fields(['confirmed']);
-		$row = resurrection_motd_row($id);
-		if ($row === null) throw new OutOfBoundsException('Unknown item.');
-	} catch (Throwable $error) { resurrection_motd_failure($error); }
-	resurrection_motd_consume('motd-del-'.$id, resurrection_motd_context($row));
-	// Maintenance task 20: Del asks on a page from the server first, in the page's own frame (its intent, spent above, is issued again
-	// for the answer); Cancel goes back to the Message of the day.
-	require_once __DIR__ . '/admin_table.php';
-	$poll = (int)$row['motdtype'] === 1;
-	resurrection_staff_question("motd.php?op=del&id=$id", 'Message of the Day', $poll ? translate_inline("Delete this poll?") : translate_inline("Delete this message?"),
-		sprintf_translate("%s (%s)", full_sanitize((string)$row['motdtitle']), (string)$row['motddate']),
-		[$poll ? translate_inline("It is deleted for good, with its choices: players no longer see it or its results in the Message of the day.")
-			: translate_inline("It is deleted for good: players no longer see it in the Message of the day.")],
-		$poll ? translate_inline("Delete the poll") : translate_inline("Delete the message"), "motd.php", ['motd-del-'.$id, resurrection_motd_context($row)], [], true);
-	resurrection_motd_transaction(function () use ($id, $row) {
-		$locked = resurrection_motd_row($id, true);
-		if ($locked === null || resurrection_motd_context($locked) !== resurrection_motd_context($row)) throw new DomainException('Item changed.');
-		db_query("DELETE FROM " . db_prefix("motd") . " WHERE motditem=?", true, [$id]);
-	});
-	header("Location: motd.php");
-	exit();
-}
-
-?>

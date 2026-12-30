@@ -388,7 +388,7 @@ Sign in as the administrator and open Settings (`configuration.php`). Every staf
 column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff Home (`superuser.php`,
 1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor Points, Bios, Message of the day),
 World (the content editors, Rude Words and the modules' editors), Game (Settings, Modules, Web Maintenance, Account
-Mail, Untranslated texts) and Records (Game Log, Numbers, Referring Sites, Moderation Record), each only for staff
+Mail, Texts to Translate) and Records (Game Log, Numbers, Referring Sites, Moderation Record), each only for staff
 whose flags allow it; and last Back to the game. An account's flags are on its page in Accounts, under Staff Powers, each
 named by what it opens (since 1.1.0: the Settings flag is 1.1.2's Edit Game Configurations, the Accounts flag its Edit
 Users, the Moderation flag its Moderate Comments; the full list, with the flags that open nothing and are not offered,
@@ -1173,7 +1173,7 @@ on, what players reported there), what the server needs (the Settings flag) and 
 
 | Heading | Page | The flag that opens it (as Staff Powers names it) | What it records |
 |---|---|---|---|
-| Players | Accounts (`user.php`) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | A debug log line for each change to an account: a new password, the flags, the name and every other field. Deleting an account: a Daily News line and a debug log line |
+| Players | Accounts (`user.php`) | Accounts and bans and titles; the ban from moderation; bounties and drinks | A debug log line for each change to an account: a new password, the flags, the name and every other field. Deleting an account: a Daily News line and a debug log line |
 | Players | Bans (`user.php?op=removeban`) | the same | Entering a ban: a debug log line with the address or ID, the end and the reason. Lifting a ban: nothing |
 | Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's notes are kept with it, and that it was answered by mail; a status change writes no log line. An answer is a letter in the player's mail |
 | Players | Moderation (`moderate.php`) | Moderation and bios and rude words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well |
@@ -1184,17 +1184,28 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | World | Creatures, Masters, Taunts | Creatures and masters and taunts | Nothing |
 | World | Weapons, Armor | Weapons and armor | Nothing |
 | World | Mounts, Companions | Mounts and companions | Nothing; a module's settings for one that were changed: a game log line for each module |
-| World | Titles (`titleedit.php`) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | Nothing |
+| World | Titles (`titleedit.php`) | Accounts and bans and titles; the ban from moderation; bounties and drinks | Nothing |
 | World | Rude Words (`badword.php`) | Moderation and bios and rude words; delete any comment | Nothing |
-| World | Module editors (Dag's Bounty Lists; Drinks, also for a player whose "Has access to the drinks editor" is Yes) | Accounts and bans and titles; the ban from moderation; the bounty and drink editors | Nothing; a module's settings for a drink that were changed: a game log line for each module |
+| World | Module editors (Bounties, 1.1.2's Dag's Bounty Lists; Drinks, also for a player whose "Has access to the drinks editor" is Yes) | Accounts and bans and titles; the ban from moderation; bounties and drinks | Nothing; a module's settings for a drink that were changed: a game log line for each module |
 | Game | Settings (`configuration.php`) and each module's settings | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for each setting changed, old value to new |
 | Game | Modules (`modules.php`) | Modules | Nothing; the page says what each operation did |
 | Game | Web Maintenance | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for turning it on or off and for a new address |
 | Game | Account Mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
-| Game | Untranslated texts (`untranslated.php`) | Translation tool and untranslated texts (T links while turned on) | Each translation keeps its author |
+| Game | Texts to Translate (`untranslated.php`) | Texts to translate; a T beside every text while it is turned on | Each translation keeps its author |
 | Records | Game Log (`gamelog.php`), Numbers (`stats.php`), Referring Sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
 | Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record |
 | Records | Crier's Board Record (`runmodule.php?module=criersboard&op=staffaudit`), under Show on the Moderation Record, while the board is on | the same | Putting a line back: who and when, in its row, which stays, and a debug log line |
+
+**Bounties.** One you set yourself is the Green Dragon's: it costs nobody anything and counts at once. Together with what is open on that player already it can't
+pass 1,000,000,000 gold, since nobody can win a fight that would pay more gold than a player can hold. "Clear" deletes the closed ones that are older than a tenth
+of the content expiry (18 days as the game ships).
+
+**Message of the day.** "See It First" shows a message as players will see it, and nothing is posted. A poll can't be changed once it's up, and deleting it deletes its votes. "Put
+today's date on it" gives every player the mark in the header again only for the message written last.
+
+**Translating.** The game keeps no list of its texts: one waits in Texts to Translate once a player has met it in a language that has no translation for it, and only while the game collects them: `collecttexts` in the settings
+table, off as the game ships, and no page turns it on. A translation may leave out a mark such as `%s` or have it in another place (`%2$s` for the second), but not ask for more of them than its text has: the game would show nothing there. Write a `%` of its own as `%%`. "Delete" takes a translation away,
+and players read English there again.
 
 **Petitions.** A petition's page has a box to answer it: the answer is a letter in the game's mail, under the mail's own limits, with the petition
 under it. A visitor who left an email address is answered from your own mail program. Take It marks a petition Being Worked On for the other staff,
@@ -1245,7 +1256,7 @@ same with JavaScript off. This covers every Delete (an account's, with the list 
 and keeps from section 7; a creature, master, weapon, piece of armor, mount, companion, title, taunt, drink, Message
 of the day item or news line), the three things under Help Them on an account's page (a new day, getting a player
 unstuck, letting them in without confirming), Lift on a ban, Block on
-a bio or a clan's description, Close and Clean up in the bounty editor, Web Maintenance's "Make a New One" and "Turn Off",
+a bio or a clan's description, Close and Clear on Bounties, Delete on a translation, Web Maintenance's "Make a New One" and "Turn Off",
 and, as before, Modules' "Turn Off" and "Uninstall", sorting the referring addresses again, "Give" on Titles and the nine settings that ask you first, whose buttons are "Save It" and "Go Back".
 What can be set back asks nothing: a petition's Close (set its status again), deleting comments in Moderation, with
 or without a ban (put them back from the Moderation Record; lift the ban), entering a ban, Unblock, turning a module on or

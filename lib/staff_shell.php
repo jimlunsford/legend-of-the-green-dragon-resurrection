@@ -71,7 +71,7 @@ const RESURRECTION_STAFF_ENTRIES = [
     'modules' => ['Game', 'Modules', 'modules.php', SU_MANAGE_MODULES],
     'webcron' => ['Game', 'Web Maintenance', 'configuration.php?op=webcron', SU_EDIT_CONFIG],
     'accountmail' => ['Game', 'Account Mail', 'configuration.php?op=accountmail', SU_EDIT_CONFIG],
-    'untranslated' => ['Game', 'Untranslated texts', 'untranslated.php', SU_IS_TRANSLATOR],
+    'untranslated' => ['Game', 'Texts to Translate', 'untranslated.php', SU_IS_TRANSLATOR],
     'gamelog' => ['Records', 'Game Log', 'gamelog.php', SU_EDIT_CONFIG],
     'stats' => ['Records', 'Numbers', 'stats.php', SU_EDIT_CONFIG],
     'referers' => ['Records', 'Referring Sites', 'referers.php', SU_EDIT_CONFIG],

@@ -163,21 +163,15 @@ function resurrection_staff_home_log(int $now): string {
 }
 
 /**
- * Maintenance task 17: what the translator flag opens, named (task 14's item 8: a translator saw only "Nothing here for
- * your staff flags"): Untranslated texts, with how many wait in the translator's language, and the translation tool,
- * which a T link beside each text opens while T links are on; then the switch that turns them on or off.
+ * The translator's part (maintenance task 17): Texts to Translate, with how many wait in the translator's language, and the switch for the T beside every text,
+ * a row each as on that page (task 82b).
  */
 function resurrection_staff_home_translator(): void {
-    global $session;
-    require_once __DIR__ . '/translator_switch.php';
-    $h = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $language = (string)($session['user']['prefs']['language'] ?? '');
-    $waiting = (int)(db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('untranslated') . ' WHERE language=?', true, [$language])[0]['n'] ?? 0);
-    rawoutput('<section class="rz-staffhome-translator">' . resurrection_staff_heading(translate_inline('Translation')) . '<p>Your translator flag opens two things:</p><ul class="rz-staffhome-opens">'
-        . '<li>' . resurrection_admin_link('Untranslated texts', 'untranslated.php') . ': the texts the game has shown that have no translation in your language ('
-        . $h(resurrection_staff_home_count($waiting, 'text waits', 'texts wait')) . '), to translate one at a time or by namespace.</li>'
-        . '<li>The translation tool: a T link beside each text on every page opens it, to translate that text where it appears. The T links show only while they are on.</li></ul>'
-        . resurrection_translator_switch_form('superuser.php') . '</section>');
+    require_once __DIR__ . '/translation_pages.php';
+    rawoutput(resurrection_staff_heading(translate_inline('Translation')) . resurrection_staff_rows([
+        resurrection_staff_row(['name' => (string)translate_inline('Texts to Translate'), 'line' => resurrection_texts_said(resurrection_texts_waiting()), 'act' => [(string)translate_inline('Open'), RESURRECTION_TEXTS_ADDRESS]]),
+        resurrection_translator_switch_row('superuser.php'),
+    ]));
 }
 
 /** Staff Home's body, for the signed-in staff member: what their flags allow. */

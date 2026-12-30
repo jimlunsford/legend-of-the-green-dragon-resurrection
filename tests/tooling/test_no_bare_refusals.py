@@ -54,6 +54,8 @@ EXCEPTIONS = {
     # Five until maintenance task 76, which framed the bios' one: what is left is resurrection_admin_failure() for a caller that names no
     # way back (the pages later tasks make).
     'lib/admin_authority.php': (4, GROUP_THREE),
+    # What calls these still is the news line's delete and Referring Sites' press; the translator's two pages did, with two refusals of their own each, until maintenance
+    # task 82b.
     'lib/admin_tools.php': (5, GROUP_THREE),
     # What is left for the XML address of a mount's owners, which is no page. Creatures, masters, weapons and armor are framed since maintenance task 80,
     # mounts, companions and drinks since task 81 (mounts.php and companions.php had two of their own each until then), and titles, taunts and rude words
@@ -63,8 +65,6 @@ EXCEPTIONS = {
     # The list of a ban's accounts as XML, which is no page: the page itself is framed since maintenance task 77.
     'lib/user/user_removeban.php': (1, GROUP_THREE + ': its XML address'),
     'referers.php': (1, GROUP_THREE),
-    'translatortool.php': (2, GROUP_THREE),
-    'untranslated.php': (2, GROUP_THREE),
     # The plain refusals kept on player pages (task 27, DO 2).
     'battle.php': (1, 'include-only 404 ("Not an application endpoint"): never a page a player is sent to'),
     'lib/training_outcomes.php': (1, 'include-only 404 ("Not an application endpoint"): never a page a player is sent to'),

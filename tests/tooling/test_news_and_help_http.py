@@ -535,7 +535,7 @@ class NewsAndHelpHttpTests(unittest.TestCase):
         named = {attribute(tag, 'aria-label') or words(inner): words(inner) for tag, inner in re.findall(r"(?s)(<(?:a|button)\b[^>]*class='button'[^>]*>)(.*?)</(?:a|button)>", main(body))}
         self.assertEqual({'Add a message': 'Add a message', 'Add a poll': 'Add a poll', "Edit: The <b>gates'": 'Edit', "Del: The <b>gates'": 'Del', 'Del: A broken poll': 'Del'},
                          {name: text for name, text in named.items() if name not in ('Refresh', 'Add', "Show that month's messages")})
-        self.assertIn('Delete this message?', self.open(staff, f'motd.php?op=del&id={words_}', MOTD, 200, self.form(body, f'motd.php?op=del&id={words_}')))
+        self.assertIn('Delete This Message?', self.open(staff, f'motd.php?op=del&id={words_}', MOTD, 200, self.form(body, f'motd.php?op=del&id={words_}')))
         # Whoever tries to write one without the right to: the wand, on their own press alone.
         self.open(client, 'motd.php?op=add', MOTD, 403)
         token = self.form(self.open(client, 'petition.php'), 'petition.php?op=submit')['csrf_token']

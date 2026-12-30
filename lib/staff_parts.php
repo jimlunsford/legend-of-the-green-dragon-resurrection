@@ -10,7 +10,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  * two buttons on the save's bar; since maintenance task 77 a line that opens, a choice of cards, a form's box with its help, quiet
  * links side by side, a list of names and values, and how long ago; since maintenance task 78 a form's line around any control, and
  * a few words beside the save; since maintenance task 78b a numbered row, a command in a row's line and boxes to tick; since maintenance
- * task 80 a list to choose from and a box of several lines in a form's line. Each returns markup, which the page prints with rawoutput(). Every
+ * task 80 a list to choose from and a box of several lines in a form's line; since maintenance task 82b two pages side by side to go between. Each returns markup, which the page prints with rawoutput(). Every
  * text given is plain and already translated, and is escaped here; every address of the game's own is offered to the navigation check. The styles are in
  * assets/ui/staff.css, which only a staff page links.
  */
@@ -98,14 +98,29 @@ function resurrection_staff_refused(string $why, array $boxes = []): string {
  *
  * $counts (maintenance task 78) is what stands beside the button by the script while nothing, one thing and more is changed, the last
  * with a %s for how many ("2 changes not saved"; data-rz-changes on the form, assets/ui/showform.js).
+ *
+ * $said (maintenance task 82b) are a few words that stand beside the button, what to know before it is pressed.
  * @param array{0: string, 1: string}|null $beside
  * @param array{0: string, 1: string, 2: string}|null $counts
  */
-function resurrection_staff_save(string $label, string $ticked = '', ?array $beside = null, ?array $counts = null): string {
+function resurrection_staff_save(string $label, string $ticked = '', ?array $beside = null, ?array $counts = null, string $said = ''): string {
     $once = $ticked === '' ? '' : resurrection_button_once();
     return "<div class='rz-ssave" . ($beside === null ? '' : ' rz-ssave-two') . "'><button type='submit' class='" . resurrection_button_class(true) . "'" . ($ticked === '' ? '' : ' data-rz-ticked="' . resurrection_admin_text($ticked) . '"') . $once . '>'
         . resurrection_admin_text($label) . '</button>' . ($beside === null ? '' : "<button type='submit' class='button' name=\"" . resurrection_admin_text($beside[1]) . '" value="1"' . $once . '>' . resurrection_admin_text($beside[0]) . '</button>')
-        . ($counts === null ? '' : '<p class="rz-ssave-said" data-rz-changes-said data-rz-none="' . resurrection_admin_text($counts[0]) . '" data-rz-one="' . resurrection_admin_text($counts[1]) . '" data-rz-many="' . resurrection_admin_text($counts[2]) . '" aria-live="polite" hidden></p>') . '</div>';
+        . ($counts === null ? '' : '<p class="rz-ssave-said" data-rz-changes-said data-rz-none="' . resurrection_admin_text($counts[0]) . '" data-rz-one="' . resurrection_admin_text($counts[1]) . '" data-rz-many="' . resurrection_admin_text($counts[2]) . '" aria-live="polite" hidden></p>') . ($said === '' ? '' : '<p class="rz-ssave-said">' . resurrection_admin_text($said) . '</p>') . '</div>';
+}
+
+/**
+ * Two pages or more that are one thing's kinds, side by side at the top of each, the one that is open marked.
+ * @param list<array{0: string, 1: string, 2: bool}> $picks [words, address, open]
+ */
+function resurrection_staff_picks(string $label, array $picks): string {
+    $out = '';
+    foreach ($picks as [$words, $href, $open]) {
+        addnav('', $href);
+        $out .= '<li><a href="' . resurrection_admin_text($href) . '"' . ($open ? ' aria-current="page"' : '') . '>' . resurrection_admin_text($words) . '</a></li>';
+    }
+    return '<ul class="rz-pickrow" aria-label="' . resurrection_admin_text($label) . '">' . $out . '</ul>';
 }
 
 /** A quiet line of plain text under a part. */

@@ -5,7 +5,7 @@ categories and the modules not installed a filter on the page, its counts in the
 actions named buttons, Deactivate and Uninstall asking first (Uninstall naming what is lost), and a module's Settings page
 linking back to Modules; the Game log's categories, a find and a date range work together, paged, with the old addresses;
 Stats shows readable times and sizes, one entry for its totals and a sign-in table with header cells and a caption;
-Referring sites shows readable ages and explains Rebuild Sites, which asks first; Untranslated texts says plainly that
+Referring sites shows readable ages and explains Rebuild Sites, which asks first; Texts to Translate says plainly that
 nothing waits; the translator's T links show only once turned on, for that session; a translator's Staff home names what
 the flag opens. Then the text sweep: the drink editor's "Drunkenness", the Message of the day's forms' link back, the title
 editor's reset in plain words that asks first, and the mount form without its stray "Mount Editor:" line.
@@ -68,9 +68,10 @@ MODULES = ('dag', 'drinks')
 PAGES = [('Modules', MEGA, ['modules.php']), ('Modules', MEGA, ['modules.php', 'modules.php?cat=Inn']),
          ('Modules', MEGA, ['modules.php', 'modules.php?show=uninstalled']), ('Game Log', MEGA, ['gamelog.php']),
          ('Numbers', MEGA, ['stats.php']), ('Numbers', MEGA, ['stats.php', 'stats.php?op=graph']), ('Referring Sites', MEGA, ['referers.php']),
-         ('Untranslated texts', TRANSLATOR, ['untranslated.php']), ('Untranslated texts', TRANSLATOR, ['untranslated.php', 'untranslated.php?op=list'])]
+         # "Untranslated texts" until maintenance task 82b, when the list of a part was a page of its own.
+         ('Texts to Translate', TRANSLATOR, ['untranslated.php']), ('Texts to Translate', TRANSLATOR, ['untranslated.php', 'untranslated.php?op=list'])]
 # Those made of the staff's parts since maintenance tasks 74 (test_staff_records_http.py) and 78b, with no table.
-PARTS = ('Modules', 'Game Log', 'Numbers', 'Referring Sites')
+PARTS = ('Modules', 'Game Log', 'Numbers', 'Referring Sites', 'Texts to Translate')
 LIST = re.compile(r"\A<caption>[^<]+</caption><thead><tr class='trhead'>(?:<th scope='col'>.*?</th>)+</tr></thead>", re.S)
 GAMELOG_DAYS = ('2025-03-01', '2025-03-02', '2025-03-03')
 
@@ -248,9 +249,13 @@ class RecordsAdminHttpTests(unittest.TestCase):
         visited = []
         for entry, login, chain in PAGES:
             browser, page = self.staff_page(chain[:-1], login)
-            path, status, page = self.press(browser, page, chain[-1])
             if chain[-1] == 'untranslated.php?op=list':
-                path, status, page = self.get_form(browser, page, lambda target: target == 'untranslated.php?op=list', {'ns': 'records'})
+                # A part's list is the page's own form since maintenance task 82b (a page of its own, reached by a link, until then).
+                path, status, page = self.get_form(browser, page, lambda target: target == 'untranslated.php', {'ns': 'records'})
+                self.assertEqual('untranslated.php?ns=records&op=list', path)
+                self.assertIn(f'<b>Crawled text {MARKER}</b></a></li>', page)
+            else:
+                path, status, page = self.press(browser, page, chain[-1])
             self.assertEqual(200, status)
             with self.subTest(page=chain[-1]):
                 self.assertEqual(entry, shell.title(page))
@@ -261,8 +266,7 @@ class RecordsAdminHttpTests(unittest.TestCase):
                     self.assertIn("class='rz-admin-table", t['attrs'], t.group(0)[:200])
                     self.assertRegex(t['inner'], LIST)
                     lists += 1
-                # Untranslated texts' landing page is one text and its translation, a form with no list.
-                self.assertEqual(0 if chain[-1] == 'untranslated.php' or entry in PARTS else 1, min(lists, 1), chain[-1])
+                self.assertEqual(0 if entry in PARTS else 1, min(lists, 1), chain[-1])
                 self.assertEqual(entry in PARTS, "class='rz-shead'" in part or "class='rz-slog'" in part or 'Every module is installed.' in part, chain[-1])
                 for found in tables(page):
                     heads = [label for label, _ in found['heads']]
@@ -551,19 +555,20 @@ class RecordsAdminHttpTests(unittest.TestCase):
 
     def test_t_links_show_only_once_turned_on_for_that_session(self):
         """TESTS 6: a translator's pages show no T link until the switch on Staff home (a POST with its token) turns them
-        on; then Staff home and Untranslated texts show them, the translation tool a T link opens still saves, and the
-        switch on Untranslated texts turns them off. A new sign-in starts with them off. A translator's Staff home names
-        what the flag opens and shows the switch, in place of "Nothing here"."""
+        on; then Staff home and Texts to Translate show them, the page a T opens still saves, and the
+        switch on Texts to Translate turns them off. A new sign-in starts with them off. A translator's Staff home has
+        what the flag opens and the switch, a row each since maintenance task 82b, in place of "Nothing here"."""
         browser, village = self.sign_in(TRANSLATOR)
         self.assertNotIn('translatortool.php', village)
         path, status, staffhome = self.press(browser, village, 'superuser.php')
         self.assertNotIn('translatortool.php', staffhome)
         self.assertNotIn('Nothing here for your staff flags', text(staffhome))
-        for words in ('Your translator flag opens two things:', 'Untranslated texts', 'The translation tool: a T link beside each text on every page opens it',
-                      'T links are off.', 'Turn T links on'):
+        for words in ('Translation', 'Texts to Translate', "Nothing waits. The game runs in English, the language it's written in.", 'Put a T beside every text',
+                      'It opens that text here. It stays until you turn it off or log out.', 'Turn On'):
             self.assertIn(words, text(staffhome))
-        self.assertIn(('Untranslated texts', 'untranslated.php'), [(text(label).strip(), html.unescape(href)) for href, label in
-                                                                    re.findall(r'<a [^>]*href="([^"]+)"[^>]*>(.*?)</a>', content(staffhome), re.S)])
+        off, turned = 'aria-label="Turn On: Put a T beside every text">Turn On</button>', 'aria-label="Turn Off: Put a T beside every text">Turn Off</button>'
+        self.assertIn(off, staffhome)
+        self.assertIn('<a class="button" href="untranslated.php" aria-label="Open: Texts to Translate">Open</a>', content(staffhome))
         # The switch is a POST with its token; a GET or a forged token changes nothing.
         action, fields = self.form(staffhome, lambda target: target == 'superuser.php?op=tlinks')
         self.assertEqual(['action_token', 'csrf_token', 'links'], sorted(fields))
@@ -572,8 +577,12 @@ class RecordsAdminHttpTests(unittest.TestCase):
         hops = self.follow(browser, action, fields)
         self.assertEqual(['superuser.php?op=tlinks', 'superuser.php'], [hop[0] for hop in hops])
         on = hops[-1][3]
-        self.assertIn('T links are on.', text(on))
-        self.assertRegex(on, r"<a href='translatortool\.php\?u=[^']+' target='_blank'[^>]* class='t(?:hot)?'>T</a>")
+        self.assertIn(turned, on)
+        self.assertNotIn(off, on)
+        self.assertIn("<span class='rz-state'>On</span>", on)
+        # In the same tab since maintenance task 82b, over the page it stands on, as every paper is.
+        self.assertRegex(on, r"<a href='translatortool\.php\?u=[^']+' class='t(?:hot)?'>T</a>")
+        self.assertNotRegex(on, r"<a href='translatortool\.php[^>]*(?:target|data-rz-popup)")
         path, status, untranslated = self.press(browser, on, 'untranslated.php')
         self.assertIn('translatortool.php?u=', untranslated)
         # The tool a T link opens works as before: it saves a translation.
@@ -582,17 +591,17 @@ class RecordsAdminHttpTests(unittest.TestCase):
         self.assertEqual(200, hops[-1][1])
         action, fields = self.form(hops[-1][3], lambda target: target == 'translatortool.php?op=save')
         hops = self.follow(browser, action, {**fields, 'trans': f'Translated {MARKER}'})
-        self.assertIn(hops[-1][1], (200,))
+        self.assertEqual([303, 200], [hop[1] for hop in hops])
         self.assertEqual(1, self.count('SELECT COUNT(*) AS n FROM translations WHERE outtext=?', [f'Translated {MARKER}']))
         self.query('DELETE FROM translations WHERE outtext LIKE ?', ['%' + MARKER + '%'])
-        # The switch on Untranslated texts turns them off.
+        # The switch on Texts to Translate turns them off.
         path, status, untranslated = self.press(browser, on, 'untranslated.php')
         action, fields = self.form(untranslated, lambda target: target == 'untranslated.php?op=tlinks')
         self.assertEqual('off', fields['links'])
         hops = self.follow(browser, action, fields)
         self.assertEqual(['untranslated.php?op=tlinks', 'untranslated.php'], [hop[0] for hop in hops])
         self.assertNotIn('translatortool.php', hops[-1][3])
-        self.assertIn('T links are off.', text(hops[-1][3]))
+        self.assertIn(off, hops[-1][3])
         # Turned on again, they last only for that session: a new sign-in starts with them off.
         action, fields = self.form(hops[-1][3], lambda target: target == 'untranslated.php?op=tlinks')
         self.assertEqual('on', fields['links'])
@@ -601,11 +610,11 @@ class RecordsAdminHttpTests(unittest.TestCase):
         self.assertNotIn('translatortool.php', village)
         path, status, fresh = self.press(other, village, 'superuser.php')
         self.assertNotIn('translatortool.php', fresh)
-        self.assertIn('T links are off.', text(fresh))
+        self.assertIn(off, fresh)
 
     def test_untranslated_texts_says_plainly_that_nothing_waits(self):
-        """TESTS 6 (Records' Untranslated texts): with nothing waiting in the translator's language, the page says so and
-        that the game ships in English, and counts what waits in other languages; 1.1.2 said "Congratulations!!!" or
+        """TESTS 6 (Texts to Translate): with nothing waiting in the translator's language, the page says so and
+        that the game runs in the language it is written in, and counts what waits in other languages; 1.1.2 said "Congratulations!!!" or
         "Please change your language"."""
         waiting = self.count("SELECT COUNT(*) AS n FROM untranslated WHERE language='en'")
         self.assertEqual(0, waiting, 'the installed test database has texts waiting in English')
@@ -613,17 +622,17 @@ class RecordsAdminHttpTests(unittest.TestCase):
         elsewhere = self.count('SELECT COUNT(*) AS n FROM untranslated')
         browser, page = self.staff_page(['untranslated.php'], TRANSLATOR)
         words = text(content(page))
-        # Maintenance task 20: the language by its name (the account chose English, en).
-        self.assertIn('Nothing waits for translation in your language, English.', words)
-        self.assertIn('The game ships in English. Texts wait here only once the game runs in another language and collects the texts it shows that have no translation in it.', words)
+        # Maintenance task 82b: one line in place of two (the account chose English, en).
+        self.assertIn("Nothing waits. The game runs in English, the language it's written in.", words)
+        self.assertNotIn('"Start"', words)
         self.assertIn(f'{elsewhere:,} text waits in another language.' if elsewhere == 1 else f'{elsewhere:,} texts wait in other languages.', words)
         self.assertNotIn('Congratulations', words)
 
     # TESTS 7: the text sweep ----------------------------------------------------------------------------------------
 
     def test_the_text_sweep(self):
-        """TESTS 7: Drinks says how drunk each makes in its row and its form, in plain words since maintenance task 81 ("Drunkenness" until then, and never the misspelled word); the Message of the day's add forms end
-        with a named link back, not "[ Return ]"; the title editor's reset is in plain words and asks first (its Cancel
+        """TESTS 7: Drinks says how drunk each makes in its row and its form, in plain words since maintenance task 81 ("Drunkenness" until then, and never the misspelled word); the Message of the day's two forms
+        have a named way back beside the title (at their end until maintenance task 82b), not "[ Return ]"; the title editor's reset is in plain words and asks first (its Cancel
         goes back); the mount form has no stray "Mount Editor:" line."""
         self.query("UPDATE modules SET active=1 WHERE modulename='drinks'")
         browser, page = self.staff_page(['runmodule.php?module=drinks&act=editor&admin=true'])
@@ -638,7 +647,7 @@ class RecordsAdminHttpTests(unittest.TestCase):
             path, status, body = self.press(browser, motd, add)
             self.assertEqual(200, status)
             self.assertNotIn('[ Return ]', text(body))
-            self.assertIn("<p class='rz-admin-back'><a href='motd.php'>Back to the Message of the day</a></p>", body)
+            self.assertEqual([('motd.php', 'Messages')], shell.WAYOUT.findall(body))
             path, status, motd = self.press(browser, body, 'motd.php')
             self.assertEqual(200, status)
         # The title editor's reset.

@@ -51,7 +51,7 @@ from test_anonymous_sessions_http import Browser, Forms  # noqa: E402
 PASSWORD = 'Synthetic staff shell password'
 ADMIN, MODERATOR, PLAYER = 'StaffShellAdmin', 'StaffShellModerator', 'StaffShellPlayer'
 # The translator flag, which the installer's administrator (and so ADMIN) lacks, opens the one page of the inventory ADMIN
-# cannot: Untranslated texts.
+# cannot: Texts to Translate (Untranslated texts until maintenance task 82b).
 TRANSLATOR = 'StaffShellTranslator'
 FIXTURE = ROOT / 'tests' / 'fixtures' / 'staff-links-b2780d0.json'
 # Turned on for the class (the fresh install leaves them off): their superuser hook gives the Module editors entries
@@ -96,7 +96,8 @@ ENTRIES = [
     ('modules', 'Game', 'Modules', 'modules.php', 'SU_MANAGE_MODULES'),
     ('webcron', 'Game', 'Web Maintenance', 'configuration.php?op=webcron', 'SU_EDIT_CONFIG'),
     ('accountmail', 'Game', 'Account Mail', 'configuration.php?op=accountmail', 'SU_EDIT_CONFIG'),
-    ('untranslated', 'Game', 'Untranslated texts', 'untranslated.php', 'SU_IS_TRANSLATOR'),
+    # "Untranslated texts" until maintenance task 82b.
+    ('untranslated', 'Game', 'Texts to Translate', 'untranslated.php', 'SU_IS_TRANSLATOR'),
     ('gamelog', 'Records', 'Game Log', 'gamelog.php', 'SU_EDIT_CONFIG'),
     ('stats', 'Records', 'Numbers', 'stats.php', 'SU_EDIT_CONFIG'),
     ('referers', 'Records', 'Referring Sites', 'referers.php', 'SU_EDIT_CONFIG'),
@@ -104,14 +105,19 @@ ENTRIES = [
     ('back', None, 'Back to the game', 'village.php', None),
 ]
 # Pages titled other than their entry: Staff Chat, Staff Home's own page since maintenance task 14 (Staff Home is marked).
-TITLES = {'superuser.php?op=chat': 'Staff Chat'}
+TITLES = {'superuser.php?op=chat': 'Staff Chat', 'untranslated.php?op=text&ns=staffshell&text=' + hashlib.sha256(b'A text that waits here.').hexdigest()[:32]: 'One Text'}
 # Pages that belong to another of the staff's, with their way out beside the title (maintenance task 74): (address, label).
 WAYS = {'superuser.php?op=chat': ('superuser.php', 'Staff Home'), 'stats.php?op=graph': ('stats.php', 'Numbers'),
         # Maintenance task 76: the gallery's page belongs to Bios.
         'runmodule.php?module=gallery&op=profiles&admin=true': ('bios.php', 'Bios')}
 WAYOUT = re.compile(r'<a class="rz-wayout" href="([^"]*)"[^>]*>.*?<span class="rz-wayout-label">([^<]*)</span></a>', re.S)
 # The two module admin pages, as their modules' superuser hooks add them (SU_EDIT_USERS), and their pages' titles.
-MODULE_EDITORS = [("Dag's Bounty Lists", 'runmodule.php?module=dag&manage=true&admin=true'),
+BOUNTIES = 'runmodule.php?module=dag&manage=true&admin=true'
+# A text the translator's pages have, waiting in a part of this file's own (maintenance task 82b).
+WAITS = ('staffshell', 'A text that waits here.')
+TEXT = 'untranslated.php?op=text&ns=staffshell&text=' + hashlib.sha256(WAITS[1].encode()).hexdigest()[:32]
+# "Dag's Bounty Lists" until maintenance task 82b.
+MODULE_EDITORS = [('Bounties', BOUNTIES),
                   # "Drink Editor" until maintenance task 81.
                   ('Drinks', 'runmodule.php?module=drinks&act=editor&admin=true'),
                   # Maintenance task 32: Thornquill's Gallery (on by default) lists its staff page, "Profiles" until task 76.
@@ -130,9 +136,8 @@ FOLDED = {('superuser.php', 'Return to the Grotto'): 'home', ('village.php', 'Re
 # Each must be there; the page's other links are compared with the record's as before.
 ADMITTED = re.compile(r'[?&]module=(?:haberdasher|cities|gallery|criersboard|lodgebook)(?:&|\Z)')
 # Links whose number and labels follow the database's rows (other tests' rows too): the gamelog's pages and categories,
-# the petition list's pages, Dag's bounty lists.
-DATA = re.compile(r'\A(?:gamelog\.php\?(?:cat|start)=|viewpetition\.php\?page=|'
-                  r'runmodule\.php\?module=dag&manage=true&op=viewbounties)')
+# the petition list's pages.
+DATA = re.compile(r'\A(?:gamelog\.php\?(?:cat|start)=|viewpetition\.php\?page=)')
 # Pages the record reached at an address no link offers any more, reached at the address that shows them now (the old address
 # still opens the same page): the Game Log's first page (maintenance task 17); Numbers' totals and who brings players, both on
 # the page itself, and Referring Sites in its own order (task 74).
@@ -140,7 +145,9 @@ MOVED = {'stats.php?op=stats': 'stats.php', 'stats.php?op=referers': 'stats.php'
          # The record's first page, which its Refresh had with start=0 (task 75).
          'user.php?op=debuglog&userid={player}&start=0&returnpetition={petition}': 'user.php?op=debuglog&userid={player}&returnpetition={petition}',
          # A new creature's page, which its own "Creature properties" had without a number (task 80); the old address still opens it.
-         'creatures.php?op=edit&creatureid=': 'creatures.php?op=add&level=1'}
+         'creatures.php?op=edit&creatureid=': 'creatures.php?op=add&level=1',
+         # Every bounty, whose address carried an order that says nothing any more, and "Return to Bounty Home", the page itself (task 82b).
+         BOUNTIES.replace('&admin', '&op=viewbounties&type=1&sort=1&dir=1&admin'): BOUNTIES.replace('&admin', '&op=viewbounties&type=1&admin'), BOUNTIES.replace('&admin', '&op=bounties&admin'): BOUNTIES}
 # Links that left This page on the records' pages (maintenance task 74; none of them has any left), each with what does its work
 # now: an entry of the staff's menu, which opens the page anew; a link of the page's own, and what it says; an order of
 # Referring Sites' choice; or a part of the page itself, by its heading.
@@ -232,7 +239,7 @@ CHIP = re.compile(r"<a class='rz-filter-chip' href=\"([^\"]*)\"[^>]*>([^<]*)</a>
 # dragon kills' links were chips of the page's filter from task 16 until then), each with what does its work now: the gold button beside
 # the list's title; a level or a set of the list's choice, by its value and its words there (a level's how many it has, which follow the
 # rows, left out); an entry of the staff's menu; the way out of a new thing's page; or that page itself.
-EDITOR_PAGES = re.compile(r'\A(?:creatures|masters|weaponeditor|armoreditor|mounts|companions|titleedit|taunt|badword)\.php(?:\Z|\?)|\Arunmodule\.php\?module=drinks&act=editor')
+EDITOR_PAGES = re.compile(r'\A(?:creatures|masters|weaponeditor|armoreditor|mounts|companions|titleedit|taunt|badword)\.php(?:\Z|\?)|\Arunmodule\.php\?module=(?:drinks&act=editor|dag&manage=true)')
 SETS = {n: 'No dragon kills' if n == 0 else '1 dragon kill' if n == 1 else f'{n} dragon kills' for n in range(14)}
 EDITOR_LINKS = {}
 for _list in ('creatures.php', 'creatures.php?level=1'):
@@ -255,10 +262,12 @@ EDITOR_LINKS['titleedit.php?op=add'] = EDITOR_LINKS['titleedit.php?op=reset'] = 
 EDITOR_LINKS['taunt.php'] = {'taunt.php?op=edit': ('act', 'Add One')}
 EDITOR_LINKS['taunt.php?op=edit'] = {'taunt.php': ('way',)}
 EDITOR_LINKS['badword.php'] = {'badword.php': ('entry',)}
-# Maintenance task 20 (Jim's brief: Dag's view links become a control on the page): View All, View Open and View Closed
-# Bounties, at the addresses b2780d0's links had, are the chips of the bounty lists' Show control on every page of Dag's
-# Bounty Lists.
-DAG_VIEWS = re.compile(r'\Arunmodule\.php\?module=dag&manage=true&op=viewbounties&type=[123]&sort=1&dir=1&admin=true\Z')
+# Maintenance task 82b: View All, View Open and View Closed Bounties, chips on the page since task 20, are the lists of "Show" in the find of
+# Bounties, "Refresh List" and "Return to Bounty Home" are the entry, and the orders are gone: each list has the newest first.
+_bounties = lambda type_, sort=1, dir_=1: BOUNTIES.replace('&admin', f'&op=viewbounties&type={type_}&sort={sort}&dir={dir_}&admin')
+for _page in (BOUNTIES, _bounties(1), BOUNTIES.replace('&admin', '&op=bounties&admin')):
+    EDITOR_LINKS[_page] = {BOUNTIES: ('entry',), BOUNTIES.replace('&admin', '&op=bounties&admin'): ('entry', BOUNTIES),
+                           **{_bounties(n): ('show', n, words) for n, words in (('1', 'All'), ('2', 'Open'), ('3', 'Closed'))}, **{_bounties(1, sort, 2 if sort == 1 else 1): ('newest',) for sort in range(1, 9)}}
 
 ITEM = (r'<a href="(?P<href>[^"]*)"(?P<pre>[^>]*?)class="rz-navitem nav"(?P<post>[^>]*)><span class="rz-key" aria-hidden="true">'
         r'(?P<key>[^<]*)</span><span class="rz-navlabel">(?P<label>.*?)</span></a>')
@@ -655,6 +664,14 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertEqual(step, normal(hops[-1][0], self.ids))
                 body = hops[-1][3]
                 continue
+            if step.startswith('runmodule.php?module=dag&manage=true&op=viewbounties&type='):
+                # A list of the bounties, since maintenance task 82b chosen under "Show", the same way.
+                find = BOUNTIES.replace('&admin', '&op=viewbounties&type=search&admin')
+                hops = self.follow(browser, find, {**self.form(body, find), 'show': re.search(r'type=([123])', step)[1]})
+                self.assertEqual([303, 200], [hop[1] for hop in hops], step)
+                self.assertEqual(step, normal(hops[-1][0], self.ids))
+                body = hops[-1][3]
+                continue
             if step.startswith('modules.php?cat='):
                 # A kind of module, since maintenance task 78b chosen under "Show", the same way.
                 hops = self.follow(browser, 'modules.php', {**self.form(body, 'modules.php'), 'list': step})
@@ -704,7 +721,8 @@ class StaffShellHttpTests(unittest.TestCase):
                 'weaponeditor.php?op=add&level=0': ('weaponeditor.php?level=0', 'Weapons'), 'armoreditor.php?op=add&level=0': ('armoreditor.php?level=0', 'Armor'),
                 'mounts.php?op=add': ('mounts.php', 'Mounts'), 'companions.php?op=add': ('companions.php', 'Companions'),
                 'titleedit.php?op=add': ('titleedit.php', 'Titles'), 'titleedit.php?op=reset': ('titleedit.php', 'Titles'), 'taunt.php?op=edit': ('taunt.php', 'Taunts'),
-                'runmodule.php?module=drinks&act=editor&op=add&admin=true': ('runmodule.php?module=drinks&act=editor&admin=true', 'Drinks')}
+                'runmodule.php?module=drinks&act=editor&op=add&admin=true': ('runmodule.php?module=drinks&act=editor&admin=true', 'Drinks'),
+                TEXT: (TEXT.split('&text=')[0].replace('op=text', 'op=list'), 'The List')}
 
     def settings_rows(self, body):
         """[(address, name), ...] of the ways in to the modules' settings on Settings."""
@@ -758,7 +776,7 @@ class StaffShellHttpTests(unittest.TestCase):
         """TESTS 1: every page of MAINT8A's inventory an administrator reached by links at b2780d0, reached the same way
         now, is in the shell: no character panel, only the entries the account's flags allow, the page's own entry marked
         and its title, and the footer byte for byte a player page's (the time lines aside). The administrator lacks the
-        translator flag, as the installer's does: a translator reaches the rest, Untranslated texts, the same way.
+        translator flag, as the installer's does: a translator reaches the rest, Texts to Translate, the same way.
         Maintenance task 20 (TESTS 3): no page asks in the browser (data-rz-confirm, assets/ui/behaviors.js): a one-way
         staff action asks on a page from the server (test_staff_questions_http.py). At 5386b90 the content editors' Delete
         buttons, among others, asked in the browser."""
@@ -771,20 +789,26 @@ class StaffShellHttpTests(unittest.TestCase):
             with self.subTest(page=address):
                 self.assertShell(shown[1], ADMIN, address, village)
                 self.assertNotIn('data-rz-confirm', shown[1])
-        # The translator: Staff home, Untranslated texts and its namespace list, each reached by its links, in the shell.
+        # The translator: Staff home, Texts to Translate and, since maintenance task 82b from the page itself, a text that waits and its part's
+        # list (the page's own link "Translate by Namespace" until then), each reached by its links, in the shell.
         # The entries keep b2780d0's hotkeys for a translator (the Grotto's U?Untranslated Texts, M?Return to the Mundane;
         # Staff home takes G, Return to the Grotto's). Since maintenance task 14 Staff home's own link, Staff chat, is
         # reached too, and is in the shell with Staff home marked.
         browser, village, home = self.staff_home(TRANSLATOR)
         pages = self.crawl(browser, home)
-        self.assertEqual(['superuser.php', 'untranslated.php', 'superuser.php?op=chat', 'untranslated.php?op=list'], list(pages))
-        shown = ([], home)
-        for address, page in pages.items():
-            shown = self.reach(browser, shown, page['path'])
-            with self.subTest(login=TRANSLATOR, page=address):
-                self.assertShell(shown[1], TRANSLATOR, address, village)
-                self.assertEqual({'superuser.php': 'g', 'untranslated.php': 'u', 'village.php': 'm'},
-                                 {entry[3]: entry[4].lower() for entry in staff_nav(shown[1], self.ids)})
+        self.assertEqual(['superuser.php', 'untranslated.php', 'superuser.php?op=chat'], list(pages))
+        self.query("INSERT INTO untranslated (language,namespace,intext) VALUES ('en',?,?)", list(WAITS))
+        try:
+            lists = TEXT.split('&text=')[0].replace('op=text', 'op=list')
+            shown = ([], home)
+            for address, path in [*((address, page['path']) for address, page in pages.items()), (TEXT, ['untranslated.php', TEXT]), (lists, ['untranslated.php', TEXT, lists])]:
+                shown = self.reach(browser, shown, path)
+                with self.subTest(login=TRANSLATOR, page=address):
+                    self.assertShell(shown[1], TRANSLATOR, address, village)
+                    self.assertEqual({'superuser.php': 'g', 'untranslated.php': 'u', 'village.php': 'm'},
+                                     {entry[3]: entry[4].lower() for entry in staff_nav(shown[1], self.ids)})
+        finally:
+            self.query("DELETE FROM untranslated WHERE namespace=?", [WAITS[0]])
 
     def test_game_pages_keep_the_player_frame_and_staff_pages_refuse_a_player(self):
         """TESTS 2: a player's game page is the player frame, with nothing of the shell and no staff entry; the same game
@@ -921,7 +945,7 @@ class StaffShellHttpTests(unittest.TestCase):
         moderation's and Bios since task 76, MODERATION_LINKS, the petitions', the bans' and Contributor Points since task 77, CASE_LINKS, and
         Settings since task 78: its two other pages are entries, and each module's settings a row in "The Modules' Settings"; Modules, Web
         Maintenance, Account Mail and a module's settings since task 78b, MODULE_LINKS, and Creatures, Masters, Weapons and Armor since
-        task 80 and Mounts, Companions and Drinks since task 81, and Titles, Taunts and Rude Words since task 82, EDITOR_LINKS),
+        task 80 and Mounts, Companions and Drinks since task 81, and Titles, Taunts and Rude Words since task 82 and Bounties since 82b, EDITOR_LINKS),
         Return to the Grotto and Return to the Mundane as Staff home and Back to the game, the Grotto's as the shell's
         entries. Each keeps its hotkey wherever the page's links are those of the record (the same rows behind them); Return to the Grotto's G goes to Staff home where no entry uses it."""
         for login, role in ((ADMIN, 'admin'), (MODERATOR, 'moderator')):
@@ -1026,7 +1050,14 @@ class StaffShellHttpTests(unittest.TestCase):
                                 choice = re.search(r'<select name="level" id="rz-find-level">(.*?)</select>', body, re.S)[1]
                                 self.assertIn(tuple(what), [(value, re.sub(r', with [0-9]+\Z| \((?:[0-9]+|none)\)\Z', '', words)) for value, words in re.findall(r'<option value="([^"]*)"(?: selected)?>([^<]*)</option>', choice)], label)
                             elif does == 'entry':
-                                self.assertIn(link, entries, label)
+                                self.assertIn(what[0] if what else link, entries, label)
+                            elif does == 'show':
+                                choice = re.search(r'<select name="show" id="rz-find-show">(.*?)</select>', body, re.S)[1]
+                                self.assertIn(tuple(what), re.findall(r'<option value="([^"]*)"(?: selected)?>([^<]*)</option>', choice), label)
+                            elif does == 'newest':
+                                # The rows' own numbers are in the addresses of their buttons.
+                                closes = [int(n) for n in re.findall(r'op=closebounty&amp;id=([0-9]+)', body)]
+                                self.assertEqual(sorted(closes, reverse=True), closes, label)
                             elif does == 'row':
                                 self.assertIn(f'<a class="button" href="{html.escape(link)}" aria-label="{what[0]}: {what[1]}">{what[0]}</a>', body, label)
                             elif does == 'way':
@@ -1076,15 +1107,14 @@ class StaffShellHttpTests(unittest.TestCase):
                         self.assertTrue(found, f'{label} ({link}) is not in This page')
                         if same:
                             self.assertEqual(key.lower(), found[0]['key'].lower(), label)
-            # The pages that have links of their own, and on each of them every hotkey was compared, but on Dag's, whose links are chips and sort headers
-            # since maintenance tasks 16 and 20 (three in four of all of them until task 82, whose own six had been among them).
-            self.assertEqual({'admin': 12, 'moderator': 1}[role], having, role)
-            self.assertEqual([], [address for address in others if not address.startswith('runmodule.php?module=dag&')], role)
+            # The pages that have links of their own, and on each of them every hotkey was compared (three in four of all of them until task 82; Dag's,
+            # whose links were chips and sort headers from maintenance tasks 16 and 20 to 82b, had none to compare).
+            self.assertEqual({'admin': 9, 'moderator': 1}[role], having, role)
+            self.assertEqual([], others, role)
 
     def test_module_admin_pages_render_in_the_shell_with_their_own_links(self):
-        """TESTS 7: Dag's bounty lists and Drinks (the Drink Editor until maintenance task 81), the module admin pages that call superusernav(), are entries
-        under World's Module editors and render in the shell, their own links in This page with b2780d0's hotkeys. Since
-        maintenance task 20 Dag's three view links are its Show control's chips, at the same addresses. Since maintenance
+        """TESTS 7: Bounties (Dag's Bounty Lists until maintenance task 82b) and Drinks (the Drink Editor until task 81), the module admin pages that call
+        superusernav(), are entries under World's Module editors and render in the shell, what does the work of their own links on the page. Since maintenance
         task 32 Thornquill's Gallery's staff page (Mottos and Links since task 76) is a third entry."""
         browser, village, home = self.staff_home(ADMIN)
         recorded = self.fixture('admin')
@@ -1097,21 +1127,19 @@ class StaffShellHttpTests(unittest.TestCase):
                 self.assertShell(body, ADMIN, link, village)
                 own = [[n['address'], n['key'], n['label']] for n in page_links(body, self.ids)]
                 if EDITOR_PAGES.match(link):
-                    # Its one link is the gold button beside the title since maintenance task 81.
+                    # The one link of Drinks is the gold button beside the title since maintenance task 81; the ones of Bounties are looked for with the
+                    # record's others (EDITOR_LINKS).
                     self.assertEqual([], own)
                     for address, key, label in (n for n in recorded[link]['navs'] if (n[0], n[2]) not in FOLDED):
+                        if link == BOUNTIES:
+                            self.assertIn(address, EDITOR_LINKS[link], label)
+                            continue
                         self.assertIn('<a class="button rz-button-primary rz-titleact" href="' + html.escape(address) + '">' + EDITOR_LINKS[link][address][1] + '</a>', body, label)
-                elif link in recorded:
-                    self.assertTrue(own)
-                    self.assertEqual([n for n in recorded[link]['navs'] if (n[0], n[2]) not in FOLDED and not DAG_VIEWS.match(n[0])], own)
                 else:
+                    self.assertNotIn(link, recorded)
                     # A module admitted after b2780d0 has no record: the lodge's Lodge Names has its one Refresh link (R); the gallery's
                     # Mottos and Links had one until maintenance task 76, whose work the entry itself does.
                     self.assertEqual([] if 'module=gallery' in link else [[link, 'R', 'Refresh']], own)
-                chips = [html.unescape(href) for href, _ in CHIP.findall(body)]
-                for address, key, label in recorded.get(link, {'navs': []})['navs']:
-                    if DAG_VIEWS.match(address):
-                        self.assertIn(address, chips, label)
 
     def test_moderation_says_how_many_reports_wait_while_a_module_offers_a_page(self):
         """Maintenance task 41: while a module offers a moderation page (the moderatepages hook; The Crier's Board, turned on
