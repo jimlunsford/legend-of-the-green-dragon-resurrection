@@ -42,7 +42,7 @@ function drinks_run_private(){
             tlschema();
         } else {
             tlschema('inn');
-            page_header(array("%s the Barkeep", sanitize($drinktext['barkeep'])));
+            page_header("%s the Barkeep", sanitize($drinktext['barkeep']));
             tlschema();
         }
         if ($own) {

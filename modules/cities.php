@@ -443,15 +443,16 @@ function cities_travel_scope(string $to, bool $su): string {
 }
 
 /**
- * A road form: its action is $url (the road's op by default); a fight's joins the battle screen's $group, and one that
- * follows a win ('next') stands under its result.
+ * A road form, made last, bound by $bound (resurrection_combat_bound(), maintenance task 89): its action is $url (the road's op by
+ * default); a fight's joins the battle screen's $group, and one that follows a win ('next') stands under its result.
+ *
+ * @param callable(): ?string $bound
  */
-function cities_form(string $scope, string $label, string $context, string $url, string $fields = '', string $group = '', bool $primary = false): void {
-	require_once 'lib/battle_view.php';
+function cities_form(string $scope, string $label, callable $bound, string $url, string $fields = '', string $group = '', bool $primary = false): void {
+	require_once 'lib/specialty_combat.php';
 	addnav('', $url);
-	$html = '<form method="POST" action="' . htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">' .
-		resurrection_action_fields('cities-' . $scope, $context) . $fields . '<button class="' . resurrection_button_class($primary) . '"' . resurrection_battle_attributes($group, $scope) . '>' .
-		htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button></form>';
+	$html = resurrection_combat_made($url, 'cities-' . $scope, $bound, $fields, '<button class="' . resurrection_button_class($primary) . '"' . resurrection_battle_attributes($group, $scope) . '>' .
+		htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</button>');
 	if ($group === '') rawoutput($html);
 	elseif ($group === 'next') resurrection_battle_next(resurrection_template_part('next', array('ways'=>$html)));
 	else resurrection_battle_action($group, $html);
@@ -460,16 +461,16 @@ function cities_form(string $scope, string $label, string $context, string $url,
 /** The stored road fight's forms: Fight and Run, automatic fighting where the settings allow it, the special abilities. */
 function cities_fight_forms(): void {
 	require_once 'lib/specialty_combat.php';
-	$context = cities_fight_context();
+	$bound = resurrection_combat_bound(static fn (): string => cities_fight_context());
 	tlschema("fightnav");
-	cities_form('fight', translate_inline("Fight"), $context, RESURRECTION_CITIES_ROAD . 'op=fight', '', 'main', true);
-	cities_form('run', translate_inline("Run"), $context, RESURRECTION_CITIES_ROAD . 'op=run', '', 'main');
+	cities_form('fight', translate_inline("Fight"), $bound, RESURRECTION_CITIES_ROAD . 'op=fight', '', 'main', true);
+	cities_form('run', translate_inline("Run"), $bound, RESURRECTION_CITIES_ROAD . 'op=run', '', 'main');
 	if (getsetting('autofight', 0)) {
 		foreach (['five'=>'For 5 Rounds', 'ten'=>'For 10 Rounds'] as $rounds=>$label) {
-			cities_form('fight', translate_inline($label), $context, RESURRECTION_CITIES_ROAD . 'op=fight', '<input type="hidden" name="rounds" value="' . $rounds . '">', 'auto');
+			cities_form('fight', translate_inline($label), $bound, RESURRECTION_CITIES_ROAD . 'op=fight', '<input type="hidden" name="rounds" value="' . $rounds . '">', 'auto');
 		}
 		if (getsetting('autofightfull', 0) == 1) {
-			cities_form('fight', translate_inline('Until current enemy dies'), $context, RESURRECTION_CITIES_ROAD . 'op=fight', '<input type="hidden" name="rounds" value="full">', 'auto');
+			cities_form('fight', translate_inline('Until current enemy dies'), $bound, RESURRECTION_CITIES_ROAD . 'op=fight', '<input type="hidden" name="rounds" value="full">', 'auto');
 		}
 	}
 	tlschema();
@@ -478,8 +479,9 @@ function cities_fight_forms(): void {
 
 /** The Continue your journey form, free: the journey was paid when it began. $group is cities_form()'s. */
 function cities_continue_form(string $to, string $group = ''): void {
+	require_once 'lib/specialty_combat.php';
 	tlschema("module-cities");
-	cities_form('continue', translate_inline("Continue your journey"), cities_travel_context('continue', $to, false), RESURRECTION_CITIES_ROAD . 'op=continue', '', $group, true);
+	cities_form('continue', translate_inline("Continue your journey"), resurrection_combat_bound(static fn (): string => cities_travel_context('continue', $to, false)), RESURRECTION_CITIES_ROAD . 'op=continue', '', $group, true);
 	tlschema();
 }
 

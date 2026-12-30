@@ -746,6 +746,25 @@ class PapersHttpTests(unittest.TestCase):
         self.assertEqual(YOURS, wayout(none))
         self.assertEqual(bare(none), bare(self.open(client, f'mail.php?op=read&id={theirs}', status=404)))
 
+    def test_a_subject_shows_the_letters_it_has(self):
+        """Maintenance task 89: a backtick before a letter that is no color code is a letter, as in the letter's words, wherever its subject stands;
+        until then it and the letter after it were left out."""
+        client = self.hero('PapersSubject')
+        elf = self.account('PapersSubjectElf')
+        self.put(elf, name='Page Maren')
+        for stored, shown in (('It`s the `4red`0 one', 'It`s the red one'), ('Jo`s & <b>"Al"</b> 100%s', 'Jo`s & <b>"Al"</b> 100%s'), ('`^Plain`0', 'Plain'), ('{wayout} {title}', '{wayout} {title}'), ('`4`0', '(No Subject)')):
+            with self.subTest(stored=stored):
+                self.query('DELETE FROM mail WHERE msgto=?', [client.acctid])
+                number = self.letter(client.acctid, elf, stored, 'It`s `4red`0.')
+                self.assertEqual([shown], [row[0] for row in letters(self.open(client, 'mail.php', 'Your Mail'))])
+                body = self.open(client, f'mail.php?op=read&id={number}', shown)
+                self.assertIn(f'aria-label="Report: {html.escape(shown).replace("&#x27;", "&#039;")}"', body)
+                self.assertEqual(YOURS, wayout(body))
+                asked = self.page(client.request('mail.php?op=del', self.form(body, 'mail.php?op=del')), 200, 'Ye Olde Poste Office')
+                self.assertIn(f'Delete this letter? {shown} It was written by Page Maren.', said(asked))
+                report = self.open(client, f'petition.php?letter={number}')
+                self.assertEqual(shown, html.unescape(re.search(r'<blockquote class="rz-reported"><p class="rz-reported-name">(.*?)</p>', report)[1]))
+
     def test_deleting_asks(self):
         client = self.hero('PapersDelete')
         elf = self.account('PapersDeleteElf')

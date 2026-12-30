@@ -126,6 +126,63 @@ function resurrection_clan_notify_officers(int $clanid, int $except, array $subj
     foreach ($rows as $row) systemmail((int)$row['acctid'], $subject, $body);
 }
 
+/**
+ * A clan without a member ends (maintenance task 89; until then each of the three places where one does had its own way): the
+ * clan-delete hook, its row, a letter to everyone who had only asked to join it, and their accounts, which are in no clan again.
+ * Inside the caller's transaction, whose locks are on the accounts with its number and on the clan.
+ *
+ * $last is the account of its last member, which the caller puts right or deletes itself, 0 where there is none, and $left
+ * whether they left it, which the letter says.
+ */
+function resurrection_clan_end(int $clanid, int $last = 0, bool $left = false): void {
+    global $session;
+    $asked = array_map('intval', array_column(db_query('SELECT acctid FROM ' . db_prefix('accounts') . ' WHERE clanid=? AND acctid<>? ORDER BY acctid', true, [$clanid, $last]), 'acctid'));
+    $name = (string)(resurrection_clan_text_row($clanid)['clanname'] ?? '');
+    modulehook('clan-delete', ['clanid' => $clanid]);
+    db_query('DELETE FROM ' . db_prefix('clans') . ' WHERE clanid=?', true, [$clanid]);
+    foreach ($asked as $applicant) {
+        try {
+            systemmail($applicant, ['The Clan Is Gone'], [$left ? 'The last member of %s has left, and the clan is gone. You can ask another clan, or start your own.'
+                : '%s has no members any more, and the clan is gone. You can ask another clan, or start your own.', $name]);
+        } catch (DomainException $error) {
+            // An account whose stored preferences can't be read gets no letter from anybody. It is put right all the same.
+            \Resurrection\Http\FailureLog::record($error);
+        }
+    }
+    db_query('UPDATE ' . db_prefix('accounts') . ' SET clanid=0,clanrank=?,clanjoindate=NULL WHERE clanid=? AND acctid<>?', true, [CLAN_APPLICANT, $clanid, $last]);
+    // Whoever made this request may be one of them.
+    if (in_array((int)($session['user']['acctid'] ?? 0), $asked, true)) $session['user'] = array_replace($session['user'], ['clanid' => 0, 'clanrank' => CLAN_APPLICANT, 'clanjoindate' => null]);
+    invalidatedatacache("clandata-$clanid");
+}
+
+/**
+ * The clan list's housekeeping, 1.1.2's: a clan with no member above applicant ends when the list is looked at, in a transaction
+ * of its own. It takes nothing from the request, and the look under the locks, taken in the order the leaving takes them, keeps it
+ * from racing a new member. Where it can't be done now the clan waits for the next look, and the error log says why.
+ */
+function resurrection_clan_housekeeping(int $clanid): void {
+    global $session;
+    if (isset($GLOBALS['mail_notifications'])) throw new LogicException('Nested clan mutation.');
+    $connection = $GLOBALS['dbinfo']['connection'];
+    $user = $session['user'];
+    $GLOBALS['mail_notifications'] = [];
+    $connection->beginTransaction();
+    try {
+        $ranks = array_column(db_query('SELECT acctid,clanrank FROM ' . db_prefix('accounts') . ' WHERE clanid=? ORDER BY acctid FOR UPDATE', true, [$clanid]), 'clanrank');
+        $there = db_query('SELECT clanid FROM ' . db_prefix('clans') . ' WHERE clanid=? FOR UPDATE', true, [$clanid]) !== [];
+        if ($there && max([CLAN_APPLICANT, ...array_map('intval', $ranks)]) === CLAN_APPLICANT) resurrection_clan_end($clanid);
+        $connection->commit();
+        $notifications = $GLOBALS['mail_notifications'];
+    } catch (Throwable $error) {
+        resurrection_rollback_player_transaction($connection);
+        $session['user'] = $user;
+        \Resurrection\Http\FailureLog::record($error);
+        $notifications = [];
+    } finally { unset($GLOBALS['mail_notifications']); }
+    invalidatedatacache("clandata-$clanid");
+    foreach ($notifications as $notification) resurrection_systemmail_notification(...$notification);
+}
+
 function resurrection_clan_form(string $url, string $scope, string $context, string $buttons, string $attributes = ''): void {
     addnav('', $url);
     rawoutput('<form method="POST" action="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '"' . $attributes . '>' .

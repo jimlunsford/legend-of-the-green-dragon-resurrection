@@ -715,6 +715,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
   before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
   differently, the hops of signing in and out, and the tests (2026-12-28).
+- [MAINT89-20261230.md](history/maintenance/MAINT89-20261230.md): maintenance task 89, what can go wrong: the 27 parts, each with its files and the
+  test that holds it, how a clan ends, how long a setting may be, what the upgrade step did to a `1.1.0` database, every test that changed with why,
+  what was found and left alone, and the tests (2026-12-30).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

@@ -42,7 +42,7 @@ function soap($input,$debug=false,$skiphook=false){
  * @return list<array{word: string, begins: int, masked: string, at: int}>
  */
 function resurrection_filter_finds(string $pattern, string $text): array {
-	if ($pattern === '') return [];
+	if ($pattern === '' || resurrection_filter_moves($pattern)) return [];
 	try { $times = (int)@preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE); }
 	catch (ErrorException) { return []; }
 	if ($times === 0 || resurrection_filter_finds_mask($pattern)) return [];
@@ -58,6 +58,11 @@ function resurrection_filter_finds(string $pattern, string $text): array {
 		$finds[] = ['word' => $whole, 'begins' => $begins, 'masked' => $word, 'at' => (int)strpos($text, $word, $first)];
 	}
 	return $finds;
+}
+
+/** Whether a pattern has a \K in it, by which a find begins at another place than its word: a word with one is passed over too (maintenance task 89). */
+function resurrection_filter_moves(string $pattern): bool {
+	return str_contains($pattern, '\\K') && preg_match('/(?<!\\\\)(?:\\\\\\\\)*\\\\K/', $pattern) === 1;
 }
 
 /**

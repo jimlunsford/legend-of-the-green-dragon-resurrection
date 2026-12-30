@@ -36,7 +36,7 @@ if ($posted){
 			$roll2 = e_rand(0,$session['user']['level']);
 			if ($roll2>$roll1){
 				// hauntedby is varchar(50) and names are varchar(60); strict SQL now refuses what 1.1.2's MySQL truncated.
-				db_query('UPDATE ' . db_prefix('accounts') . ' SET hauntedby=? WHERE acctid=?', true, [mb_substr((string)$session['user']['name'], 0, 50, 'UTF-8'), (int)$row['acctid']]);
+				db_query('UPDATE ' . db_prefix('accounts') . ' SET hauntedby=? WHERE acctid=?', true, [resurrection_haunter_name((string)$session['user']['name']), (int)$row['acctid']]);
 				addnews("`7%s`) haunted `7%s`)!",$session['user']['name'],$row['name']);
 				$subj = array("`)You have been haunted");
 				$body = array("`)You have been haunted by `&%s`).",$session['user']['name']);

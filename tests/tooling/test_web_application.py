@@ -6703,7 +6703,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             # The clan list removes a clan with no member above applicant, and only that clan.
             status,body=request('clan.php?op=list');self.assertEqual(200,status)
             self.assertEqual([],q('SELECT clanid FROM clans WHERE clanid=?',[empty]));self.assertEqual(1,len(q('SELECT clanid FROM clans WHERE clanid=?',[a])))
-            self.assertEqual(str(empty),member(waiting)[0])
+            # Whoever had only asked to join it is in no clan again (maintenance task 89; until then they kept the number of a clan that was gone).
+            self.assertEqual(['0','0'],[str(value) for value in member(waiting)[:2]])
 
     def _clan_page_tools(self, request):
         has=lambda body,name:re.search(r'name=[\'"]'+re.escape(name)+r'[\'"]',body) is not None

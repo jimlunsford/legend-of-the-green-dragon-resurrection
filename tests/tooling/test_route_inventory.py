@@ -298,7 +298,8 @@ class RouteInventoryTests(unittest.TestCase):
         shell = (ROOT / 'lib' / 'staff_shell.php').read_text()
         entries = re.search(r'const RESURRECTION_STAFF_ENTRIES = \[(.*?)\n\];', shell, re.S).group(1)
         self.assertEqual(len(re.findall(r"^\s*'[a-z]+' => \[", entries, re.M)), len(links(entries)))
-        self.assertEqual(links(entries), links(shell))
+        # And, since maintenance task 89, the page that was left, where a page that opens from anywhere waits for a fight (resurrection_staff_stay()).
+        self.assertEqual([('badnav.php', '', None), *links(entries)], links(shell))
         self.assertTrue({('superuser.php', '', None), ('user.php', 'removeban', None), ('looteditor.php', '', None),
                          ('configuration.php', 'webcron', None), ('moderate.php', 'audit', None), ('village.php', '', None)}
                         <= set(links(shell)))

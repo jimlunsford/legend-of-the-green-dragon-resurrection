@@ -411,7 +411,7 @@ off open only for staff who manage modules.
 settings you changed: one you did not touch keeps its stored value, even one another staff member changed while you had the page open. A stored
 value the page could not save, such as a choice that is not one of the options, is shown as it is and marked, and is kept until you change
 it. A change the game cannot take (a number outside its range, a smallest value above its largest, a village or inn name longer than 25
-characters, a game address it cannot build links from, a text longer than 255 characters) is refused: nothing is saved, and the page comes back with everything you
+characters, a game address it cannot build links from, a text longer than its setting takes: 255 characters, or what its help says) is refused: nothing is saved, and the page comes back with everything you
 typed, what is wrong under each box, and a line at the top that links to each. Nine settings ask you first: the five that delete data, the two that
 move the game day, the main village's name and the Content Security Policy. A save that changes one of them saves nothing until you press "Save It" on the page
 that follows, which shows each change, from what to what, and what it will do; "Go Back" gives you the form again as you typed it. Check these:
@@ -954,9 +954,10 @@ A game that can't answer says so on every page, with status 503, so that no sear
 page says what whoever comes to play needs, and, under "I Run This Game", what failed and what to do. Nobody is signed out by
 it.
 
-**"Not Installed Yet".** There is no configuration file where the game looks. A new game: install
-it (section 5). A game that ran before: the configuration file is gone, or `LOGD_DBCONNECT` points somewhere else
-than before. Put the file back from your backup; never install again over a game you want to keep.
+**"Not Installed Yet".** There is no configuration file where the game looks, or the database it names has no table at all;
+"What failed" says which. A new game: install it (section 5). A game that ran before: the configuration file is gone, or
+`LOGD_DBCONNECT` points somewhere else than before, or its tables are gone. Put the file back from your backup, or restore your
+last backup into the empty database (section 10); never install again over a game you want to keep.
 
 **"Back Soon".** The files are newer than the database. Apply the upgrade (section 9, step 3). Players are
 sent back to where they were when it is done.
@@ -970,8 +971,8 @@ sent back to where they were when it is done.
 - The database answers, but the game can't read its own tables there: one is damaged or missing. **Don't empty the database:**
   the characters are in it. Keep a copy of it as it is (section 10; a dump can stop at the damaged table, and then your
   host can copy the database's files). The PHP error log has a line with the database's own error number (section 12): your
-  host can say what it means, and may be able to repair the table. If not, restore your last backup (section 10). A database that an install stopped in partway, or one with
-  nothing in it yet, shows this too: when nobody has played there, section 5.3 has what to do.
+  host can say what it means, and may be able to repair the table. If not, restore your last backup (section 10). A database that an install stopped in partway shows this
+  too: when nobody has played there, section 5.3 has what to do.
 - The database isn't a completed installation. Two things look like this. **If people have played here**, the game's mark of a
   finished install is gone, and the characters are still there: don't empty the database. Keep a copy of it as it is, then
   restore your last backup (section 10). **If an install stopped partway and nobody has played**, find out why, empty the
@@ -1176,7 +1177,7 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Players | Accounts (`user.php`) | Accounts and bans and titles; the ban from moderation; bounties and drinks | A debug log line for each change to an account: a new password, the flags, the name and every other field. Deleting an account: a Daily News line and a debug log line |
 | Players | Bans (`user.php?op=removeban`) | the same | Entering a ban: a debug log line with the address or ID, the end and the reason. Lifting a ban: nothing |
 | Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's notes are kept with it, and that it was answered by mail; a status change writes no log line. An answer is a letter in the player's mail |
-| Players | Moderation (`moderate.php`) | Moderation and bios and rude words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well |
+| Players | Moderation (`moderate.php`) | Moderation and bios and rude words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well. Deleting a line asks for the place it was said in |
 | Players | Crier's Board Reports (`runmodule.php?module=criersboard&op=staff`), a row on Moderation, while the board is on | the same | Take It Down: a row in the board's record, with the text, the reason and who did it. Take It Down and Keep It: a debug log line |
 | Players | Contributor Points (`donators.php`) | Contributor points | A debug log line each time points are given or taken, with the reason; the player gets a letter |
 | Players | Bios (`bios.php`) | Moderation and bios and rude words; delete any comment | Nothing |
@@ -1193,7 +1194,7 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Game | Account Mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
 | Game | Texts to Translate (`untranslated.php`) | Texts to translate; a T beside every text while it is turned on | Each translation keeps its author |
 | Records | Game Log (`gamelog.php`), Numbers (`stats.php`), Referring Sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
-| Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record |
+| Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record. This flag alone opens it |
 | Records | Crier's Board Record (`runmodule.php?module=criersboard&op=staffaudit`), under Show on the Moderation Record, while the board is on | the same | Putting a line back: who and when, in its row, which stays, and a debug log line |
 
 **Bounties.** One you set yourself is the Green Dragon's: it costs nobody anything and counts at once. Together with what is open on that player already it can't

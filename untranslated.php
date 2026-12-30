@@ -6,6 +6,7 @@ require_once __DIR__ . '/src/autoload.php';
 // mail ready
 
 // Okay, someone wants to use this outside of normal game flow.. no real harm
+// (With a fight or an event open it answers with the page that was left: maintenance task 89, resurrection_staff_stay().)
 define("OVERRIDE_FORCED_NAV",true);
 
 // Translate Untranslated Strings
@@ -16,6 +17,8 @@ require_once("common.php");
 require_once("lib/translation_pages.php");
 
 check_su_access(SU_IS_TRANSLATOR);
+require_once("lib/staff_shell.php");
+resurrection_staff_stay();
 
 tlschema("untranslated");
 

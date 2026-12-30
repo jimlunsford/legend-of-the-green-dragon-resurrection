@@ -39,6 +39,8 @@ function NAME_dohook($hook,$args){
 	if ($hook==='clan-applymember' && NAME_does('hides') && $args['clanname']===getsetting('fixture_clan_hidden','')) { output('`2%s wants no one new.`0`n', $args['clanname']); $args['handled']=true; }
 	if ($hook==='process-createclan' && NAME_does('blocks')) { $args['blocked']=true; $args['blockmsg']='`4The fixture refuses that name.`0'; }
 	if ($hook==='clan-setrank' && NAME_does('takes')) $args['handled']=true;
+	// What is written of a player goes with their character, this doesn't.
+	if ($hook==='clan-delete' && NAME_does('ends')) savesetting('fixture_clan_ended', getsetting('fixture_clan_ended','').$args['clanid'].' ');
 	return $args;
 }
 function NAME_run(){ page_header('Fixture'); output('Fixture page.'); addnav('Return to the village','village.php'); page_footer(); }
@@ -69,6 +71,7 @@ TOOK = ["You tell Karissa that you're no longer interested in joining %s.",
 APPLY_SUBJECT = '`@Clan App: `&%s`0'
 WITHDRAW_SUBJECT = '`$Clan Withdraw: `&%s`0'
 GONE_LETTER = ['The Clan Is Gone', 'The last member of %s has left, and the clan is gone. You can ask another clan, or start your own.']
+EMPTY_LETTER = ['The Clan Is Gone', '%s has no members any more, and the clan is gone. You can ask another clan, or start your own.']
 ACCEPTED_LETTER = ["You're In", "%s has let you into %s. Your clan's hall is open to you."]
 TURNED_LETTER = ['Not This Time', '%s looked at your application to %s and said no. You can ask another clan, or start your own.']
 OUT_LETTER = ['Out of the Clan', '%s has taken you out of %s. To come back you have to ask again.']
@@ -251,7 +254,7 @@ class ClanPagesHttpTests(unittest.TestCase):
         self.kept_rows = self.query('SELECT * FROM clans')
         self.query('DELETE FROM clans')
         for name, value in (('allowclans', 1), ('goldtostartclan', 10000), ('gemstostartclan', 15), ('villagename', 'Degolburg'), ('villagechance', 0),
-                            ('LOGINTIMEOUT', 900), ('clanregistrar', '`%Karissa'), ('fixture_clan_does', ''), ('fixture_clan_hidden', ''), ('fixture_clan_own', '0')):
+                            ('LOGINTIMEOUT', 900), ('clanregistrar', '`%Karissa'), ('fixture_clan_does', ''), ('fixture_clan_hidden', ''), ('fixture_clan_own', '0'), ('fixture_clan_ended', '')):
             self.setting(name, value)
         # A letter the staff sent under a name stands in the mail through every test here, to nobody's account (maintenance task
         # 88's follow-up): MySQL refuses an UPDATE or a DELETE that compares its sender with a number, and MariaDB does not.
@@ -1298,6 +1301,104 @@ class ClanPagesHttpTests(unittest.TestCase):
         self.allow(me.acctid, answered[0])
         self.assertEqual(409, me.request(*answered)[0])
         self.assertEqual([letter], self.letters(asked[0]))
+
+    # A clan ends in one way, wherever it does (maintenance task 89) --------------------------------------------------
+
+    def ending(self, prefix, name='Order of the `4Ember'):
+        """A clan with two who had asked to join it, and another with one: (the clan, the two, the other clan, its one)."""
+        self.query('DELETE FROM clans')
+        clan, watch = self.clan(name), self.clan('The Long Watch', 'WATCH')
+        asked = [self.mate(prefix + 'One', clan, APPLICANT), self.mate(prefix + 'Two', clan, APPLICANT)]
+        self.mate(prefix + 'Lead', watch, LEADER)
+        return clan, asked, watch, self.mate(prefix + 'Else', watch, APPLICANT)
+
+    def assertEnded(self, clan, asked, watch, other, letter, name='Order of the `4Ember'):
+        """The clan is gone, each of the two is in none and has the one letter, and the other clan and who asked it are as they were."""
+        self.assertEqual([watch], [int(row['clanid']) for row in self.clans()])
+        for who in asked:
+            self.assertEqual((0, APPLICANT, None), (*self.clanstate(who), self.account_row(who)['clanjoindate']))
+            self.assertEqual([([letter[0]], [letter[1], name])], self.letters(who))
+        self.assertEqual((watch, APPLICANT), self.clanstate(other))
+        self.assertIsNotNone(self.account_row(other)['clanjoindate'])
+        self.assertEqual([], self.letters(other))
+
+    def test_a_last_member_below_leader_ends_the_clan_by_leaving(self):
+        """As the question says; until then the clan stayed with nobody in it, until somebody looked at the list."""
+        for rank, name in ((MEMBER, 'Member'), (OFFICER, 'Officer'), (FOUNDER, 'Founder')):
+            with self.subTest(name):
+                clan, asked, watch, other = self.ending('Ends' + name, 'Order of the Ember')
+                me = self.hero('Ends' + name, clan, rank)
+                lines, answered = self.ask_to_leave(me)
+                self.assertEqual([f'You lose your rank of {name}.', 'You are its last member, so Order of the Ember is deleted for good.'], lines[:2])
+                self.setting('fixture_clan_does', 'record')
+                self.left(me, answered, ['As you were the last member of this clan, it has been deleted.', 'You have withdrawn from your clan.'])
+                self.assertEqual([('clan-delete', {'clanid': clan})], [hook for hook in self.hooks(me) if hook[0] == 'clan-delete'])
+                self.setting('fixture_clan_does', '')
+                self.assertEnded(clan, asked, watch, other, GONE_LETTER, 'Order of the Ember')
+                self.assertEqual([], self.letters(me.acctid))
+
+    def test_a_clan_with_no_member_ends_when_the_list_is_looked_at(self):
+        """By somebody in no clan, by a member of another, and by one of the two who had asked, whose own page is right at once."""
+        for who in ('nobody', 'another', 'asked'):
+            with self.subTest(who):
+                clan, asked, watch, other = self.ending('Empty' + who)
+                me = self.hero('Looks' + who, {'nobody': 0, 'another': watch, 'asked': clan}[who], {'another': MEMBER}.get(who, APPLICANT))
+                self.setting('fixture_clan_does', 'record')
+                body = self.get(me, 'clan.php?op=list')
+                self.assertNotIn('Order of the Ember', said(body))
+                self.assertEqual([('clan-delete', {'clanid': clan})], [hook for hook in self.hooks(me) if hook[0] == 'clan-delete'])
+                self.assertEnded(clan, asked + ([me.acctid] if who == 'asked' else []), watch, other, EMPTY_LETTER)
+                if who == 'another':
+                    self.assertEqual((watch, MEMBER), self.clanstate(me.acctid))
+                # Looked at again: nothing more happens.
+                before = self.state()
+                self.get(me, 'clan.php?op=list')
+                self.assertEqual([], [hook for hook in self.hooks(me) if hook[0] == 'clan-delete'])
+                self.assertEqual(before, self.state())
+                self.setting('fixture_clan_does', '')
+
+    def test_a_clan_that_cannot_end_now_leaves_the_list_standing(self):
+        clan, asked, watch, other = self.ending('Later')
+        me = self.hero('LooksLater')
+        before = self.state()
+        self.query('ALTER TABLE mail ADD fixture_gone INT NOT NULL')
+        try:
+            self.assertIn('The Long Watch', said(self.get(me, 'clan.php?op=list')))
+        finally:
+            self.query('ALTER TABLE mail DROP fixture_gone')
+        self.assertEqual(before, self.state())
+        self.assertRegex(self.error_log.read_text(), r'\A\[[^\]]+\] Resurrection: clan\.php failed: RuntimeException at lib/dbwrapper_pdo\.php:\d+\n\Z')
+        self.error_log.write_text('')
+        self.get(me, 'clan.php?op=list')
+        self.assertEnded(clan, asked, watch, other, EMPTY_LETTER)
+
+    def test_a_clan_ends_with_its_last_leaders_character(self):
+        """Deleted by the player, by the staff and by daily maintenance: the hook, and the letters, which say that nobody is left."""
+        self.setting('selfdelete', 1)
+        for how in ('the player', 'the staff', 'maintenance'):
+            with self.subTest(how):
+                clan, asked, watch, other = self.ending('Dies' + how[-6:].strip())
+                me = self.hero('Dies' + how[-6:].strip(), clan, LEADER)
+                staff = me if how == 'the player' else self.hero('Unmakes' + how[-6:].strip(), superuser=0xffffff)
+                self.setting('fixture_clan_does', 'ends')
+                self.setting('fixture_clan_ended', '')
+                if how == 'maintenance':
+                    # An hour of its own, as cron.php runs it, for this one account.
+                    self.query("UPDATE accounts SET level=1,dragonkills=0,laston='2000-01-01 00:00:00',regdate='2000-01-01 00:00:00',loggedin=0 WHERE acctid=?", [me.acctid])
+                    out = self.php_eval("chdir(" + json.dumps(str(self.tree)) + ");define('ALLOW_ANONYMOUS',true);define('OVERRIDE_FORCED_NAV',true);define('RESURRECTION_ENTRY',true);$_SERVER['REQUEST_URI']='cron.php';ob_start();require 'common.php';"
+                                        "require_once 'lib/char_expiration.php';$done=resurrection_expire_account(" + str(me.acctid) + ",'level=1',[]);ob_end_clean();echo $done[0];")
+                    self.assertEqual('deleted', out)
+                else:
+                    address = f'prefs.php?op=suicide&userid={me.acctid}' if staff is me else f'user.php?op=del&userid={me.acctid}'
+                    body = self.get(staff, 'prefs.php' if staff is me else 'user.php?op=search&q=Dies')
+                    body = self.post(staff, self.form(body, address))
+                    asked_form = Tree(body).root.one('section', 'rz-staff-question').one('form')
+                    status, _, body = staff.request(asked_form.attrs['action'], {i.attrs['name']: i.attrs.get('value', '') for i in asked_form.find('input', type='hidden')})
+                    self.assertEqual(303 if staff is me else 200, status, body[:600])
+                self.assertEqual(f'{clan} ', self.query("SELECT value FROM settings WHERE setting='fixture_clan_ended'")[0]['value'], 'the hook is called once')
+                self.assertEqual([], self.query('SELECT acctid FROM accounts WHERE acctid=?', [me.acctid]))
+                self.assertEnded(clan, asked, watch, other, EMPTY_LETTER)
+                self.setting('fixture_clan_does', '')
 
     def test_leaving_when_the_clan_changed_since_the_question(self):
         clan = self.clan()

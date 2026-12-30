@@ -613,7 +613,8 @@ function resurrection_user_editor_save(int $userid, array $userinfo, string $ret
                     if ($tmp != $val) $said[] = translate_inline($key == "title" ? "Letters a title can't have were taken out of the dragon kill title." : "Letters a title can't have were taken out of the custom title.");
                     if (soap($tmp) != ($tmp)) $said[] = translate_inline($key == "title" ? "The new dragon kill title doesn't pass the word filter." : "The new custom title doesn't pass the word filter.");
                     $newname = $key == "title" ? change_player_title($tmp, $oldvalues) : change_player_ctitle($tmp, $oldvalues);
-                    $sql .= db_identifier($key) . '=?,'; $parameters[] = $val;
+                    // As it is used, without what was taken out of it (maintenance task 89; until then as it was typed).
+                    $sql .= db_identifier($key) . '=?,'; $parameters[] = $tmp;
                     $words = static fn (mixed $title): string => trim((string)full_sanitize((string)$title)) === '' ? translate_inline('none') : trim((string)full_sanitize((string)$title));
                     $said[] = sprintf_translate($key == "title" ? 'The dragon kill title was %s and is now %s.' : 'The custom title was %s and is now %s.', $words($oldvalues[$key]), $words($tmp));
                     $oldvalues[$key] = $tmp;

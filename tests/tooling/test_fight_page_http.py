@@ -7,6 +7,8 @@ torment, a player's and the Green Dragon's, played over HTTP as a player plays t
 - A target turns you to a foe and does nothing else.
 - The lines a fight prints itself are in the text color, a name in its own; and a player who falls has a fallen foe's card
   (maintenance task 83).
+- The first press of every kind of round works when a module changes the player as the page ends; what a buff does without words
+  is done and not said; and a group's own line says its number (maintenance task 89).
 
 As test_new_day_http.py: the fixtures of test_account_recovery_http.py, on a symlinked copy of the tree, with the game's
 clock pinned to a day that has just begun, and put back. The dice are fixed: a module seeds them from a setting when a
@@ -33,7 +35,7 @@ ROOT, PASSWORD = recovery.ROOT, recovery.PASSWORD
 MODULES = ['cities', 'racedwarf', 'raceelf', 'racehuman', 'racetroll', 'specialtydarkarts', 'specialtymysticpower', 'specialtythiefskills', 'gallery']
 FIXTURE = 'resurrectionfightfixture'
 SETTINGS = {'forestchance': 0, 'gravechance': 0, 'multichance': 0, 'autofight': 0, 'autofightfull': 0, 'pvp': 1, 'pvpimmunity': 5, 'maxattacks': 4, 'instantexp': 0,
-            'enablecompanions': 1, 'fixture_fight_seed': 1, 'fixture_fight_line': 0, 'fixture_fight_nav': 0}
+            'enablecompanions': 1, 'fixture_fight_seed': 1, 'fixture_fight_line': 0, 'fixture_fight_nav': 0, 'fixture_fight_gives': ''}
 ROAD = 'runmodule.php?module=cities&op='
 # What an older copy of the template has of its own (older_template()).
 OLDER = "<!--A host's own copy of an older template-->"
@@ -157,9 +159,13 @@ class FightPageHttpTests(unittest.TestCase):
                        "function " + FIXTURE + "_dohook($hook,$args){\n if ($hook==='everyhit') mt_srand((int)getsetting('fixture_fight_seed',1));\n"
                        " if ($hook==='battle' && (int)getsetting('fixture_fight_line',0)===1) output(\"`5The fixture`0 `^glows`0 for 3 points of damage!`n\");\n"
                        " if ($hook==='battle' && (int)getsetting('fixture_fight_line',0)===2) output(\"`5The fixture hums.`n\");\n"
-                       " if ($hook==='footer-forest' && getsetting('fixture_fight_nav',0)) addnav('F?Fixture Place','village.php');\n return $args;\n}\n")
+                       " if ($hook==='footer-forest' && getsetting('fixture_fight_nav',0)) addnav('F?Fixture Place','village.php');\n"
+                       " if ($hook==='everyfooter') " + FIXTURE + "_gives((string)getsetting('fixture_fight_gives',''));\n return $args;\n}\n"
+                       "function " + FIXTURE + "_gives($what){\n global $session;\n if ($what==='' || empty($session['user']['acctid'])) return;\n"
+                       " if ($what==='buff') apply_buff('fixture',['name'=>'`5Fixture`0','rounds'=>-1,'atkmod'=>1.01+(int)$session['user']['gold']/1000,'schema'=>'module-fixture']);\n"
+                       " else $session['user'][$what]+=7;\n}\n")
         cls.query('INSERT INTO modules (modulename,active,version) VALUES (?,1,?)', [FIXTURE, '1'])
-        for hook in ('everyhit', 'battle', 'footer-forest'):
+        for hook in ('everyhit', 'battle', 'footer-forest', 'everyfooter'):
             cls.query("INSERT INTO module_hooks (modulename,location,`function`,priority,whenactive) VALUES (?,?,?,0,'')", [FIXTURE, hook, FIXTURE + '_dohook'])
         cls.today = cls.game('echo gmdate("Y-m-d",gametime());')
         cls.creatures = {int(row['creatureid']): row for row in cls.query('SELECT * FROM creatures WHERE creatureid IN (?,?)', [ETTIN, STEAM])}
@@ -1299,6 +1305,140 @@ class FightPageHttpTests(unittest.TestCase):
         # The forest's searches, each with its key (maintenance task 53): test_forest_page_http.py holds each to the mark.
         body = self.show(client, 'forest.php')
         self.assertEqual((3, 3), (body.count('action="forest.php?op=search"'), len(re.findall(r'<button class="[^"]+" data-rz-key="[LST]" aria-keyshortcuts="[LST]" data-rz-once>', body))))
+
+    # What a buff does without words ---------------------------------------------------------------------------------------
+
+    QUIET = {'heals': {'regen': 9}, 'strikes': {'regen': -4}, 'sends': {'minioncount': 2, 'minbadguydamage': 3, 'maxbadguydamage': 3}, 'helps': {'minioncount': 1, 'minbadguydamage': -2, 'maxbadguydamage': -2},
+             'misses': {'minioncount': 1, 'minbadguydamage': 0, 'maxbadguydamage': 0}, 'takes': {'minioncount': 1, 'mingoodguydamage': 5, 'maxgoodguydamage': 5}, 'drinks': {'lifetap': 1}, 'turns': {'damageshield': 1},
+             'warms': {'aura': 1, 'regen': 6}}
+
+    def test_a_buff_without_words_does_what_it_does_and_says_nothing(self):
+        """Maintenance task 89: one that heals, strikes, gives back or turns damage, with none of its texts, in every kind of fight. Until then the page of a
+        master's and a player's fight refused such a player, and the others put a message of PHP's in the error log."""
+        friend = {'friend': {'name': 'Friend', 'hitpoints': 10, 'maxhitpoints': 40, 'attack': 1, 'defense': 1, 'abilities': {'fight': 0}, 'cannotdie': 0, 'used': 0, 'allowinshades': 1, 'allowinpvp': 1, 'allowintrain': 1}}
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                client, _, _ = self.begin(kind, 'Quiet' + kind)
+                stored, found = self.row(client), {}
+                for says in ('', 'It does {damage}, says the fixture.'):
+                    buffs = {name: {'name': name, 'rounds': 5, 'schema': 'module-fixture', 'allowinpvp': 1, 'allowintrain': 1, **effect, **({} if says == '' else dict.fromkeys(('effectmsg', 'effectnodmgmsg', 'effectfailmsg', 'auramsg'), says))}
+                             for name, effect in self.QUIET.items()}
+                    self.put(client.acctid, badguy=stored['badguy'], bufflist=self.serialized(buffs), companions=self.serialized(friend), **({'soulpoints': 60} if kind == 'torment' else {'hitpoints': 450}))
+                    self.seed(4)
+                    _, body = self.press(client, self.show(client, KINDS[kind][2]), FIGHT[kind])
+                    self.assertIn('<li class="rz-battle-round">', body)
+                    now = self.row(client)
+                    found[says] = ({key: now[key] for key in ('hitpoints', 'soulpoints', 'gold', 'experience', 'companions')}, [int(foe['creaturehealth']) for foe in self.foes(client)], [plain(line) for line in lines(body)])
+                quiet, loud = found.values()
+                self.assertEqual(quiet[:2], loud[:2], 'with words and without them the round is the same')
+                # The Shades set a living player's buffs aside.
+                self.assertTrue(sum('says the fixture' in line for line in loud[2]) > 5 or kind == 'torment', loud[2])
+                self.assertEqual([line for line in loud[2] if 'says the fixture' not in line], quiet[2])
+                self.assertNotIn('', quiet[2])
+
+    def test_a_buffs_text_that_is_none_is_refused_as_it_was(self):
+        for kind in ('master', 'player'):
+            for number, (name, text_) in enumerate((name, text_) for name in ('effectmsg', 'effectnodmgmsg') for text_ in (['It does {damage}.'], 7)):
+                with self.subTest(kind=kind, name=name, text=text_):
+                    client, _, _ = self.begin(kind, f'NoText{kind}{number}')
+                    self.put(client.acctid, bufflist=self.serialized({'odd': {'name': 'Odd', 'rounds': 5, 'schema': 'module-fixture', 'allowinpvp': 1, 'allowintrain': 1, 'regen': 1, 'effectmsg': '', 'effectnodmgmsg': '', name: text_}}))
+                    self.allow(client.acctid, KINDS[kind][2])
+                    status, _, body = client.request(KINDS[kind][2])
+                    self.assertNotIn('class="rz-battle"', body)
+                    self.assertEqual(409, status)
+                    # The game reads no such buff at all, before any fight does.
+                    self.assertIn('a stored part is damaged (buffs)', self.error_log.read_text())
+                    self.error_log.write_text('')
+
+    # A module that changes the player as the page ends -------------------------------------------------------------------
+
+    def first_press(self, client, address, **values):
+        """The page whose form is pressed for the first time is drawn with the module on, and so is the one the press gives."""
+        given = self.query("SELECT value FROM settings WHERE setting='fixture_fight_gives'")[0]['value']
+        before = self.row(client)
+        _, body = self.press(client, self.show(client, *address), *values.pop('to'), **values)
+        self.assertNotIn('That action has expired', said(body))
+        if given == 'gold':
+            # Both pages gave: neither press stopped the module or the save.
+            self.assertGreaterEqual(int(self.row(client)['gold']), int(before['gold']) + 14)
+        return body
+
+    def test_every_first_press_works_when_a_module_changes_the_player_as_the_page_ends(self):
+        """Every kind of round in the forest, on the road, with a master and with a player, and the attack that begins the last. Until
+        maintenance task 89 each of these was refused the first time."""
+        self.setting('autofight', 1)
+        self.setting('autofightfull', 1)
+        rounds = [{}, {'rounds': 'five'}, {'rounds': 'ten'}, {'rounds': 'full'}]
+        gives = lambda what: self.setting('fixture_fight_gives', what)  # noqa: E731
+        fought = lambda body: self.assertIn('<li class="rz-battle-round">', body)  # noqa: E731
+        for kind in ('forest', 'road'):
+            for what, values in [*[('gold', values) for values in rounds], ('maxhitpoints', {}), ('attack', {'rounds': 'five'}), ('buff', {})]:
+                with self.subTest(kind=kind, gives=what, **values):
+                    client = self.player(f'Late{kind}{what}{values.get("rounds", "")}')
+                    self.stored_fight(client, kind, self.foe(ETTIN, 60, 84))
+                    gives(what)
+                    fought(self.first_press(client, (KINDS[kind][2], KINDS[kind][1]), to=(FIGHT[kind],), **values))
+                    gives('')
+            with self.subTest(kind=kind, run=True):
+                client = self.player(f'LateRun{kind}')
+                gives('gold')
+                def prepare():
+                    self.stored_fight(client, kind, self.foe(ETTIN, 84, 84), hitpoints=500)
+                    return self.row(client)
+                _, body = self.until(prepare, lambda _: (None, self.first_press(client, (KINDS[kind][2], KINDS[kind][1]), to=(RUN[kind],))), lambda page: 'class="rz-fightbar">' not in page)
+                self.assertEqual('', self.row(client)['badguy'])
+                gives('')
+        # A foe on its card.
+        for what in ('gold', 'defense', 'buff'):
+            with self.subTest(target=what):
+                client = self.player('LateTarget' + what)
+                self.three(client)
+                gives(what)
+                body = self.first_press(client, ('forest.php?op=fight', 'The Forest'), to=('forest.php?op=newtarget',), target='3')
+                self.assertEqual([None, None, None, 'Your target'], [card['mark'] for card in cards(body)[1:]])
+                gives('')
+        # A master: the fight is begun with the module off, and each page after that with it on.
+        for what, values in [*[('gold', values) for values in rounds], ('defense', {}), ('buff', {'rounds': 'ten'})]:
+            with self.subTest(kind='master', gives=what, **values):
+                client, _, _ = self.begin('master', f'LateMaster{what}{values.get("rounds", "")}')
+                gives(what)
+                fought(self.first_press(client, (KINDS['master'][2], KINDS['master'][1]), to=(FIGHT['master'],), **values))
+                gives('')
+        for what, auto in [*[('gold', auto) for auto in ('', '&auto=five', '&auto=ten', '&auto=full')], ('attack', ''), ('buff', '&auto=five')]:
+            with self.subTest(kind='player', gives=what, auto=auto):
+                client, _, _ = self.begin('player', f'LatePvp{what}{auto[6:]}')
+                gives(what)
+                # The page with the automatic rounds is the one a round gives.
+                fought(self.first_press(client, (KINDS['player'][2], KINDS['player'][1]), to=(FIGHT['player'],)))
+                if auto and self.row(client)['badguy']:
+                    body = self.page(client.request(*self.form(self.show(client, KINDS['player'][2]), FIGHT['player'])))
+                    if self.row(client)['badguy']:
+                        _, body = self.press(client, body, FIGHT['player'] + auto)
+                    fought(body)
+                gives('')
+
+    def test_the_attack_that_starts_a_players_fight_works_the_first_time_too(self):
+        """From the page with the one button, from the fields' list and from the inn's, with someone else on each list."""
+        inn = self.query("SELECT value FROM settings WHERE setting='innname'")[0]['value']
+        bribe = 'inn.php?op=bartender&act=bribe&type=gem&amt=3'
+        for number, address in enumerate(('pvp.php?act=attack&name={}', 'pvp.php', 'inn.php?op=bartender&act=listupstairs')):
+            upstairs = '&inn=1' if number == 2 else ''
+            for what in ('gold', 'attack', 'buff'):
+                with self.subTest(address=address, gives=what):
+                    client = self.player(f'LateAttack{number}{what}', gems=60)
+                    foes = [self.account(f'LateFoe{number}{what}{n}') for n in range(2)]
+                    for foe in foes:
+                        self.put(foe, race='Elf', level=8, hitpoints=400, maxhitpoints=400, attack=16, defense=16, weapon='Rusty Halberd', age=20, experience=9000, gold=70, alive=1,
+                                 location=inn if upstairs else 'Degolburg', boughtroomtoday=1 if upstairs else 0, loggedin=0, pvpflag='2000-01-01 00:00:00', lastnewday=self.today)
+                    if upstairs:
+                        self.until(lambda: self.show(client, bribe), lambda page: self.press(client, page, bribe), lambda page: 'What can I do for you, kid?' in said(page))
+                    self.setting('fixture_fight_gives', what)
+                    body = self.show(client, address.format(foes[1]))
+                    _, body = self.press(client, body, f'pvp.php?act=attack{upstairs}&name={foes[1]}')
+                    self.assertIn('<div class="rz-battle">', body)
+                    self.assertEqual([foes[1]], [int(foe['acctid']) for foe in self.foes(client)])
+                    self.setting('fixture_fight_gives', '')
+                    self.put(client.acctid, badguy='')
 
     def test_an_older_template_still_gives_whole_fights(self):
         """A host's own copy of the template from before these pages: each part it lacks is the safe frame's."""

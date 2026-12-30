@@ -11,29 +11,65 @@ function resurrection_petition_status_fields(int $id, int $status): string {
     return resurrection_action_fields('petition-status-' . $id, $id . ':' . $status);
 }
 
+/** A letter reported from its own page stands in a petition under a field of its own. The name is the game's: no field of a form or a link has a space in its name. */
+const RESURRECTION_PETITION_LETTER = 'reported letter';
+
+/** What stands before each field's name in a petition's stored body, a control character (RS): the words of a petition have none. */
+const RESURRECTION_PETITION_MARK = "\x1E";
+
 /** The plain names of a petition's stored fields (1.1.2's petition form, and the note a visitor's petition carries). */
 const RESURRECTION_PETITION_FIELD_NAMES = ['charname' => 'Character name', 'email' => 'Email address',
-    'description' => 'Description', 'abuse' => 'Reported mail', 'unverified' => 'Sign-in'];
+    'description' => 'Description', 'abuse' => 'What They Sent With It', RESURRECTION_PETITION_LETTER => 'The Letter They Reported', 'unverified' => 'Sign-in'];
+
+/** The first line of a field in a petition's stored body, "[name] = value". */
+const RESURRECTION_PETITION_FIELD = '((?:\[[^\]\r\n]*\])+) = (.*)';
 
 /**
- * A petition's stored body as its fields (maintenance task 15). The body is 1.1.2's output_array() text, kept as it is
- * stored: a line "[name] = value" starts a field, and the lines after it, up to the next such line, continue its value.
- * Text before the first field line is kept under an empty name. A player's own line in that form starts a field, as it
- * read in 1.1.2.
+ * A petition as its body stores it: 1.1.2's output_array() text, "[name] = value" for each field, and RESURRECTION_PETITION_MARK
+ * before each of them. The words are stored as they were written.
+ * @param array<array-key, mixed> $post
+ */
+function resurrection_petition_body(array $post, string $in = ''): string {
+    $body = '';
+    foreach ($post as $name => $value) {
+        $name = $in . '[' . $name . ']';
+        $body .= RESURRECTION_PETITION_MARK . $name . ' = '
+            . (is_array($value) ? "array{\n" . resurrection_petition_body($value, $name) . "\n}" : str_replace(RESURRECTION_PETITION_MARK, '', (string)$value)) . "\n";
+    }
+    return $body;
+}
+
+/**
+ * A petition's body as a mail quotes it, the administrator's and an answer: its fields without the marks, and its words as words, a
+ * line of them that has a field's shape set in.
+ */
+function resurrection_petition_mail(string $body): string {
+    if (!str_starts_with($body, RESURRECTION_PETITION_MARK)) return $body;
+    $body = (string)preg_replace('/(?<=[\r\n])(?=' . RESURRECTION_PETITION_FIELD . ')/', '    ', $body);
+    return str_replace(RESURRECTION_PETITION_MARK, '', $body);
+}
+
+/**
+ * A petition's stored body as its fields (maintenance task 15). The body is 1.1.2's output_array() text: a line "[name] = value"
+ * starts a field, and the lines after it, up to the next such line, continue its value. Text before the first field line is
+ * kept under an empty name. Since maintenance task 89 each field's line has RESURRECTION_PETITION_MARK before it, and a line
+ * without it is words. A body stored before has no mark: it is read by its lines, and RESURRECTION_PETITION_LETTER is none of its fields.
  * @return list<array{0: string, 1: string}> each field's stored name and its value, in stored order
  */
 function resurrection_petition_fields(string $body): array {
+    $marked = str_starts_with($body, RESURRECTION_PETITION_MARK);
     $fields = [];
     $name = null;
     $value = [];
     foreach (preg_split('/\r\n|\n|\r/', rtrim($body, "\r\n")) as $line) {
-        if (preg_match('/\A((?:\[[^\]\r\n]*\])+) = (.*)\z/s', $line, $match)) {
+        if (preg_match('/\A' . ($marked ? RESURRECTION_PETITION_MARK : '') . RESURRECTION_PETITION_FIELD . '\z/s', $line, $match)
+            && ($marked || $match[1] !== '[' . RESURRECTION_PETITION_LETTER . ']')) {
             if ($name !== null || $value !== []) $fields[] = [$name ?? '', implode("\n", $value)];
             $name = substr($match[1], 1, -1);
             $value = [$match[2]];
             continue;
         }
-        $value[] = $line;
+        $value[] = str_replace(RESURRECTION_PETITION_MARK, '', $line);
     }
     if ($name !== null || $value !== []) $fields[] = [$name ?? '', implode("\n", $value)];
     return $fields;

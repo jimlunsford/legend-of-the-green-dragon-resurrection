@@ -10,7 +10,7 @@ require_once __DIR__ . '/src/autoload.php';
 // Maintenance task 17 (docs/history/maintenance/MAINT17-20261203.md, "The Game log"): the page only reads, and its category, its find and
 // its date range are a GET form and GET links that work together, so it runs outside forced navigation as the other
 // read-only staff tool with a GET form (untranslated.php) does: any address of the page can be typed, linked or
-// bookmarked. Its flag check is unchanged.
+// bookmarked. Its flag check is unchanged. With a fight or an event open it answers with the page that was left (maintenance task 89).
 define("OVERRIDE_FORCED_NAV", true);
 
 require_once("common.php");
@@ -18,6 +18,8 @@ require_once("lib/http.php");
 require_once("lib/gamelog_view.php");
 
 check_su_access(SU_EDIT_CONFIG);
+require_once("lib/staff_shell.php");
+resurrection_staff_stay();
 
 tlschema("gamelog");
 

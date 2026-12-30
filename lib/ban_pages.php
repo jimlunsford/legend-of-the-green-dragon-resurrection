@@ -166,9 +166,9 @@ function resurrection_ban_lifted(string $ipfilter, string $uniqueid, int $count)
 // Adding one.
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** What saving a ban did, in one line: whom it stops and until when. */
-function resurrection_ban_saved(string $type, string $value, ?string $expire): string {
-    $stops = resurrection_ban_stops($type === 'ip' ? $value : '', $type === 'id' ? $value : '');
+/** What saving a ban did, in one line: whom it stops, the account it was made from first ($userid, 0 for none), and until when. */
+function resurrection_ban_saved(string $type, string $value, ?string $expire, int $userid = 0): string {
+    $stops = resurrection_ban_stops($type === 'ip' ? $value : '', $type === 'id' ? $value : '', $userid);
     $who = resurrection_ban_stopped($stops);
     $day = $expire === null ? '' : resurrection_ban_day((int)strtotime($expire), time());
     if ($who !== '') {

@@ -658,6 +658,19 @@ class DeadPagesHttpTests(unittest.TestCase):
         self.assertEqual('15', self.row(me)['deathpower'])
         self.assertEqual(1, int(self.query('SELECT COUNT(*) AS n FROM mail WHERE msgto=?', [victim])[0]['n']))
 
+    def test_a_haunters_name_is_cut_between_a_color_and_its_letter(self):
+        """Maintenance task 89: 50 letters are kept of a name, and never the half of a color mark at the end of them."""
+        for number, (name, kept) in enumerate([('`4' + 'Abcdefgh' * 6 + 'x`0', None), ('`4' + 'Abcdefgh' * 5 + 'Abcdefg`0', '`4' + 'Abcdefgh' * 5 + 'Abcdefg'), ('`4' + 'Abcdefgh' * 5 + 'Abcdef``x`0', None),
+                                               ('`4' + 'Äbcdefgh' * 5 + 'Äbcdefg`^x`0', '`4' + 'Äbcdefgh' * 5 + 'Äbcdefg'), ('`4Short`0', '`4Short`0')]):
+            with self.subTest(name=name):
+                me = self.ready(f'Cut{number}', name=name, level=100000, deathpower=40)
+                victim = self.account(f'CutVictim{number}')
+                self.put(victim, name='Sleeper', level=0, race='Human', locked=0, hauntedby='')
+                self.seed(1)
+                page = self.get(me, f'graveyard.php?op=haunt3&name=CutVictim{number}', 'Haunt a Foe')
+                self.press(me, page, f'graveyard.php?op=haunt3&name=CutVictim{number}')
+                self.assertEqual(name[:50] if kept is None else kept, self.query('SELECT hauntedby FROM accounts WHERE acctid=?', [victim])[0]['hauntedby'])
+
     def test_haunted_by_another_between_the_page_and_the_press_and_two_rows_at_once(self):
         me = self.dead('HauntRace', level=100000, deathpower=100)
         first, second = self.account('HauntOne'), self.account('HauntTwo')
@@ -769,6 +782,12 @@ class DeadPagesHttpTests(unittest.TestCase):
         self.assertIn('You are resurrected!', again)
         self.assertEqual((before['deathpower'], before['resurrections'], before['age'], before['goldinbank']),
                          (self.row(me)['deathpower'], self.row(me)['resurrections'], self.row(me)['age'], self.row(me)['goldinbank']))
+
+    def test_a_name_stored_with_half_a_color_mark_reads_right_after_a_resurrection(self):
+        me = self.ready('ReturnHalf', hauntedby='`4' + 'Abcdefgh' * 5 + 'Abcdefg`')
+        _, done = self.resurrect(me)
+        self.assertIn('You have been haunted by <span class=\'colDkRed\'>' + 'Abcdefgh' * 5 + 'Abcdefg</span>; as a result, you lose a forest fight!', done)
+        self.assertEqual('', self.row(me)['hauntedby'])
 
     def test_the_bank_in_a_debt_over_the_limit_and_without_work(self):
         for login, fields, note, change in (('ReturnDebt', dict(goldinbank=-105), '3% interest', '+3'), ('ReturnRich', dict(goldinbank=100000), 'No interest today. The bank pays none on 100,000 gold or more.', '+0'),

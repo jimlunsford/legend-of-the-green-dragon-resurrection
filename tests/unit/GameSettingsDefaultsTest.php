@@ -225,11 +225,28 @@ final class GameSettingsDefaultsTest extends TestCase
         self::assertSame('Too long. It holds 25 characters, and this has 26.', $why('villagename', str_repeat('a', RESURRECTION_LOCATION_LENGTH + 1)));
         self::assertNull($why('villagename', str_repeat('a', 25)));
         self::assertNull($why('innname', str_repeat('é', 25)), 'characters, not bytes');
-        self::assertSame('Too long. It holds 255 bytes, and this has 256.', $why('loginbanner', str_repeat('é', 128)));
-        // What the table holds, where the declaration allows more.
-        self::assertSame('varchar(255)', get_all_tables()['settings']['value']['type']);
-        self::assertSame('Too long. It holds 255 characters, and this has 256.', $why('impressum', str_repeat('é', RESURRECTION_SETTING_LENGTH + 1)));
-        self::assertNull($why('impressum', str_repeat('é', 255)));
+        // Maintenance task 89: a text takes what its own description says, in bytes, and 255 letters where it says nothing. The table holds
+        // the longest of them (until then a varchar(255): "About the operator" took 255 letters of its 4,096 bytes).
+        self::assertSame('text', get_all_tables()['settings']['value']['type']);
+        self::assertSame(255, RESURRECTION_SETTING_LENGTH);
+        foreach (['w', 'é', '龍'] as $letter) {
+            self::assertNull($why('loginbanner', str_repeat($letter, 255)), $letter);
+            self::assertSame('Too long. It holds 255 characters, and this has 256.', $why('loginbanner', str_repeat($letter, 256)), $letter);
+        }
+        self::assertNull($why('impressum', str_repeat('w', 4096)));
+        self::assertNull($why('impressum', str_repeat('é', 2048)));
+        self::assertSame('Too long. It holds 4,096 bytes, and this has 4,097.', $why('impressum', str_repeat('w', 4097)));
+        self::assertSame('Too long. It holds 4,096 bytes, and this has 4,098.', $why('impressum', str_repeat('é', 2049)));
+        $texts = array_filter($schema, static fn (array $descriptor): bool => $descriptor['type'] === 'string' && !isset($descriptor['chars']));
+        self::assertSame(['impressum' => 4096], array_filter(array_map(static fn (array $descriptor): ?int => $descriptor['length'], $texts)), 'the one text with a length of its own');
+        self::assertGreaterThan(8, count($texts));
+        foreach (array_diff_key($texts, ['impressum' => true, 'serverurl' => true, 'sourceurl' => true]) as $key => $descriptor) {
+            self::assertSame([null, 'Too long. It holds 255 characters, and this has 256.'], [$why($key, str_repeat('é', 255)), $why($key, str_repeat('é', 256))], $key);
+        }
+        // And one stored past it is marked, as any other value the form could not save.
+        self::assertSame('Too long', resurrection_game_settings_problem($schema['loginbanner'], str_repeat('é', 256))[0]);
+        self::assertNull(resurrection_game_settings_problem($schema['loginbanner'], str_repeat('é', 255)));
+        self::assertNull(resurrection_game_settings_problem($schema['impressum'], str_repeat('é', 2048)));
         foreach (["a\0b", "a\xC3"] as $value) self::assertSame("That couldn't be read. Type it again.", $why('loginbanner', $value));
         // A game address mail links cannot be built from, and a source address that is none.
         foreach (['', 'game.example.org', 'https://', 'ftp://game.example.org/', 'https://game example.org/', 'https://game.example.org/?x=1', 'https://user@game.example.org/'] as $url) {

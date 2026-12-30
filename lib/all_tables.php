@@ -161,7 +161,7 @@ return array(
 			'name'=>'restorepage', 'type'=>'varchar(128)', 'null'=>'1'
 			),
 		'hashorse'=>array(
-			'name'=>'hashorse', 'type'=>'tinyint(4) unsigned', 'default'=>'0'
+			'name'=>'hashorse', 'type'=>'int(11) unsigned', 'default'=>'0'
 			),
 		'bufflist'=>array(
 			'name'=>'bufflist', 'type'=>'text'
@@ -1342,7 +1342,7 @@ return array(
 			'name'=>'setting', 'type'=>'varchar(20)'
 			),
 		'value'=>array(
-			'name'=>'value', 'type'=>'varchar(255)'
+			'name'=>'value', 'type'=>'text'
 			),
 		'key-PRIMARY'=>array(
 			'name'=>'PRIMARY',

@@ -28,6 +28,8 @@ if ((static function (): bool {
 require_once __DIR__ . '/src/Http/SecurityHeaders.php';
 \Resurrection\Http\SecurityHeaders::send();
 // Maintenance task 22: an address with no query reads as an empty one. PHP's built-in server sets no QUERY_STRING then,
-// and 1.1.2's line warned; Apache and nginx always set it. The redirect is 1.1.2's, home.php? and the query.
-header("Location: home.php?".($_SERVER['QUERY_STRING'] ?? ''));
+// and 1.1.2's line warned; Apache and nginx always set it. The redirect is 1.1.2's, home.php? and the query, to the game's
+// folder since maintenance task 89: from index.php/more "home.php" is index.php/home.php, which is this page again.
+$folder = is_string($_SERVER['SCRIPT_NAME'] ?? null) && str_ends_with($_SERVER['SCRIPT_NAME'], '/index.php') ? '/' . ltrim(substr($_SERVER['SCRIPT_NAME'], 0, -strlen('index.php')), '/') : '';
+header("Location: ".$folder."home.php?".($_SERVER['QUERY_STRING'] ?? ''));
 ?>

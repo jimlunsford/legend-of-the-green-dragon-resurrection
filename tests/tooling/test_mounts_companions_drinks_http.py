@@ -552,7 +552,7 @@ class MountsCompanionsDrinksHttpTests(staff.StaffPages, unittest.TestCase):
         self.only('mounts', ident, {}, {('goldmine', 'entermine'): '0', ('cities', 'extratravel'): '0'})
         self.back('mounts', ident)
         chance = 'Use a whole number from 0 to 100, with no commas.'
-        long = 'Too long. It holds 255 bytes, and this has 256.'
+        long = 'Too long. It holds 255 characters, and this has 256.'
         for table, thing, right, wrong in (('mounts', 2, {'mountcostgold': '99'}, {'goldmine__entermine': ('101', chance), 'goldmine__savemsg': ('x' * 256, long), 'darkhorse__findtavern': ('2', CHOOSE), 'cities__extratravel': ('two', 'Use a whole number, with no commas.')}),
                                            ('mounts', 2, {'goldmine__entermine': '40', 'darkhorse__findtavern': '1'}, {'mountcostgold': ('-1', WHOLE)}),
                                            ('mounts', 2, {}, {'mountname': (' `$`0 ', 'Give it a name.'), 'goldmine__dieinmine': ('', chance)}),

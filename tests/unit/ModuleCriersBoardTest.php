@@ -531,7 +531,7 @@ final class ModuleCriersBoardTest extends TestCase
         for ($n = 2; $n <= 49; $n++) self::row($a, $notice, "Reply $n", 100 - $n);
         self::assertSame('pinned', criersboard_pin($notice, 'Reply 50')['result']);
         $before = self::board();
-        self::assertSame([409, 'Your reply was not pinned: that notice already has 50 replies, the most it can hold. Nothing was changed.'], self::refused(static fn () => criersboard_pin($notice, 'Reply 51')));
+        self::assertSame([409, 'Your reply was not pinned: that notice has no room for more replies. Nothing was changed.'], self::refused(static fn () => criersboard_pin($notice, 'Reply 51')));
         self::assertSame($before, self::board());
         // Oldest first, all fifty, under the notice.
         $replies = criersboard_replies([$notice])[$notice];
@@ -1588,7 +1588,7 @@ final class ModuleCriersBoardTest extends TestCase
         // The 50 replies count a removed one, so a restore never makes a 51st.
         for ($n = 2; $n <= 50; $n++) self::row($other, $elsewhere, "Reply $n");
         self::signIn($other);
-        self::assertSame([409, 'Your reply was not pinned: that notice already has 50 replies, the most it can hold. Nothing was changed.'], self::refused(static fn () => criersboard_pin($elsewhere, 'Reply 51')));
+        self::assertSame([409, 'Your reply was not pinned: that notice has no room for more replies. Nothing was changed.'], self::refused(static fn () => criersboard_pin($elsewhere, 'Reply 51')));
         // Restored: back with its replies, the audit marked, the closed reports still closed; a second Restore is refused.
         [$first, $second] = array_map('intval', array_column(db_query('SELECT auditid FROM criersboard_audit ORDER BY auditid'), 'auditid'));
         self::signIn($staff, 5, 0, SU_AUDIT_MODERATION);

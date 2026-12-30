@@ -84,11 +84,12 @@ function resurrection_word_pattern(string $stored): string {
 }
 
 /**
- * Why the filter can't use a word, in plain words, or nothing: PHP can't read the pattern it makes of it, the pattern stands for no letters, or it finds what
- * the filter has masked (resurrection_filter_finds_mask()).
+ * Why the filter can't use a word, in plain words, or nothing: it has a \K in it (resurrection_filter_moves()), PHP can't read the pattern it makes of it, the
+ * pattern stands for no letters, or it finds what the filter has masked (resurrection_filter_finds_mask()).
  */
 function resurrection_word_fault(string $stored): string {
     $pattern = resurrection_word_pattern($stored);
+    if (resurrection_filter_moves($pattern)) return (string)translate_inline("\\K can't be used in a word.");
     try {
         // lib/errorhandling.php throws on the warning PHP has for a pattern it can't read, behind an @ too.
         foreach (['a', 'z', '0'] as $letter) {

@@ -18,7 +18,7 @@ final class WordFilterTest extends TestCase
     private const GLOBALS = ['session', 'settings', 'nestedtags', 'output', 'DB_PREFIX', 'DB_USEDATACACHE', 'DB_DATACACHEPATH', 'datacache', 'translation_namespace', 'translation_namespace_stack'];
     /** Words that PHP can't read as a pattern, that find nothing with letters in it, or that find the _ which stands where the filter masked. */
     private const BROKEN = ['(', 'bad[', 'a)', '\\', '+', '*', '?', 'bad\\', '(a', '[', 'a{2}{', "\\\\'x", '(?', '**', 'x?', '|', 'x?*', '*()*',
-        '.', '..', '.*', '*.', '\\w', '\\S', 'a|_', 'a|__'];
+        '.', '..', '.*', '*.', '\\w', '\\S', 'a|_', 'a|__', 'or\\Kc', '\\Kgob', 'an\\\\\\K'];
     /** @var array<string, mixed> */
     private array $kept = [];
     /** @var list<array<string, mixed>> the table as it was */
@@ -291,6 +291,22 @@ final class WordFilterTest extends TestCase
                 self::lists($list, 'gobs');
                 self::reads(['an orc and a gob, gobs' => 'an ___ and a ___, gobs', 'a (fine) day, [and] a+b \\ or *so*? | no {2}' => 'a (fine) day, [and] a+b \\ or *so*? | no {2}', '' => '']);
             }
+        }
+    }
+
+    /** A \K moves a find's beginning into the word, so that what stands before the word was masked, or nothing was (maintenance task 89). */
+    public function testAWordWithAKInItIsPassedOver(): void
+    {
+        foreach (['ba\\Kd', '*ba\\Kd*', '\\Kbad', 'bad\\K', 'b\\Kad\\K', 'ba(?:\\K)d'] as $word) {
+            self::lists("orc $word gob");
+            self::reads(['a bad orc, a gob and badly' => 'a bad ___, a ___ and badly']);
+            self::assertSame([true], array_values(array_unique(array_map(resurrection_filter_moves(...), array_filter(resurrection_filter_patterns($word))))), $word);
+        }
+        // A \ that stands for itself and a K after it are two letters of a word.
+        foreach (['ba\\\\Kd' => 'ba\\Kd', 'K' => 'K', 'oK' => 'oK'] as $word => $letters) {
+            self::lists("orc $word");
+            self::reads(["a $letters orc" => 'a ' . str_repeat('_', strlen($letters)) . ' ___']);
+            self::assertSame([false], array_values(array_unique(array_map(resurrection_filter_moves(...), array_filter(resurrection_filter_patterns((string)$word))))), (string)$word);
         }
     }
 

@@ -57,10 +57,10 @@ const RESURRECTION_BAN_MATCH = " WHERE (? <> '' AND SUBSTRING(lastip,1,LENGTH(?)
 /**
  * The accounts a ban stops, as sign-in matches them: an account whose last address starts with the ban's, or whose browser is the
  * ban's. One that no ban stops (resurrection_ban_exempt(), lib/checkban.php) is not among them, and is counted apart, by why. The
- * first few by login, and how many there are in all.
+ * first few by login, the account $first before them all when it is one of them, and how many there are in all.
  * @return array{accounts: list<array{acctid: mixed, name: mixed}>, total: int, staff: int, override: int}
  */
-function resurrection_ban_stops(string $ipfilter, string $uniqueid): array {
+function resurrection_ban_stops(string $ipfilter, string $uniqueid, int $first = 0): array {
     $bound = [$ipfilter, $ipfilter, $ipfilter, $uniqueid, $uniqueid];
     $many = ['' => 0, 'staff' => 0, 'override' => 0];
     // Few accounts have flags of their own, so a group for each is few rows, and the rule is asked, not written again.
@@ -70,7 +70,7 @@ function resurrection_ban_stops(string $ipfilter, string $uniqueid): array {
     $accounts = [];
     if ($many[''] > 0) {
         // Whoever is let in may stand before the first few.
-        $rows = db_query('SELECT acctid,name,banoverride,superuser FROM ' . db_prefix('accounts') . RESURRECTION_BAN_MATCH . ' ORDER BY login LIMIT ?', true, [...$bound, RESURRECTION_BAN_STOPPED_SHOWN + $many['staff'] + $many['override']]);
+        $rows = db_query('SELECT acctid,name,banoverride,superuser FROM ' . db_prefix('accounts') . RESURRECTION_BAN_MATCH . ' ORDER BY acctid=? DESC,login LIMIT ?', true, [...$bound, $first, RESURRECTION_BAN_STOPPED_SHOWN + $many['staff'] + $many['override']]);
         foreach ($rows as $row) {
             if (resurrection_ban_exempt($row) === '' && count($accounts) < RESURRECTION_BAN_STOPPED_SHOWN) $accounts[] = ['acctid' => $row['acctid'], 'name' => $row['name']];
         }

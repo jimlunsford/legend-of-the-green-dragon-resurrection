@@ -54,13 +54,52 @@ function resurrection_combat_context(array $specialty): string {
 
 /**
  * The player as the page saves them and the next request reads them (resurrection_forest_as_saved()), with the companions
- * stored as the save stores them: a fight's context reads that column.
+ * stored as the save stores them: a fight's context reads that column. Each number is the text the next request gets from its
+ * column, whatever type this page gave it (charstats() rounds three of them): a fight 1.1.2 stored takes one from here (TrainingCombatState).
  */
 function resurrection_combat_as_saved(): void {
     global $session, $companions;
     require_once __DIR__ . '/forest_combat.php';
     resurrection_forest_as_saved();
+    foreach (RESURRECTION_FOREST_NUMBERS as $number) $session['user'][$number] = (string)$session['user'][$number];
     $session['user']['companions'] = \Resurrection\Game\CompanionState::encode($companions);
+}
+
+/**
+ * What a fight's forms are bound to: $context of the player as the page saves them (resurrection_combat_as_saved()), worked out
+ * once for them all, when the first of them is made. Null when it cannot be, which the error log explains.
+ *
+ * @param callable(): string $context
+ * @return callable(): ?string
+ */
+function resurrection_combat_bound(callable $context): callable {
+    $bound = false;
+    return static function () use ($context, &$bound): ?string {
+        if ($bound !== false) return $bound;
+        try {
+            resurrection_combat_as_saved();
+            return $bound = $context();
+        } catch (Throwable $error) {
+            \Resurrection\Http\FailureLog::record($error);
+            return $bound = null;
+        } finally { restore_buff_fields(); }
+    };
+}
+
+/**
+ * A form of a fight, made last (resurrection_made_last()), so that its first press works whatever else the page changed. One that
+ * cannot be bound leaves the rest of the page standing.
+ *
+ * @param callable(): ?string $bound resurrection_combat_bound()'s
+ * @param string $fields its own hidden fields, and $button its <button>, both HTML
+ */
+function resurrection_combat_made(string $url, string $scope, callable $bound, string $fields, string $button, string $class = ''): string {
+    return resurrection_made_last(static function (): void {}, static function () use ($url, $scope, $bound, $fields, $button, $class): string {
+        $context = $bound();
+        if ($context === null) return '';
+        return '<form method="POST" action="' . htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"' . ($class === '' ? '' : ' class="' . $class . '"') . '>'
+            . resurrection_action_fields($scope, $context) . $fields . $button . '</form>';
+    });
 }
 
 /**
@@ -85,31 +124,17 @@ function resurrection_combat_forms(string $type = 'forest', ?string $url = null)
     tlschema('battle');
     resurrection_battle_note('special', (int)$specialty['uses'] === 1 ? translate_inline('1 use left') : sprintf_translate('%s uses left', $specialty['uses']));
     tlschema();
-    $buttons = [];
+    // The committed-form state, after battle has serialized buffs and companions and the page's hooks have run.
+    $bound = resurrection_combat_bound(static function () use ($type): string {
+        $locked = resurrection_combat_specialty(false, $type);
+        return $type === 'dragon' ? resurrection_dragon_context($locked) : resurrection_combat_context($locked);
+    });
     $key = 0;
     foreach ($labels[$session['user']['specialty']] as $level=>$label) {
         if ($specialty['skill'] < $level || $specialty['uses'] < $level) continue;
-        $buttons[$level] = '<input type="hidden" name="level" value="'.$level.'"><button class="'.resurrection_button_class().'"'.resurrection_button_key((string)++$key).'>'.
-            resurrection_battle_ability((string)translate_inline($label), $level).'</button></form>';
+        resurrection_battle_action('special', resurrection_combat_made($url, $type.'-specialty', $bound, '<input type="hidden" name="level" value="'.$level.'">',
+            '<button class="'.resurrection_button_class().'"'.resurrection_button_key((string)++$key).'>'.resurrection_battle_ability((string)translate_inline($label), $level).'</button>'));
     }
-    if ($buttons === []) return;
-    resurrection_battle_action('special', resurrection_made_last(static function (): void {}, static function () use ($type, $url, $buttons): string {
-        try {
-            // The committed-form state, after battle has serialized buffs and companions and the page's hooks have run.
-            resurrection_combat_as_saved();
-            $locked = resurrection_combat_specialty(false, $type);
-            $context = $type === 'dragon' ? resurrection_dragon_context($locked) : resurrection_combat_context($locked);
-        } catch (Throwable $error) {
-            // The rest of the page stands without them.
-            \Resurrection\Http\FailureLog::record($error);
-            return '';
-        }
-        $forms = '';
-        foreach ($buttons as $button) {
-            $forms .= '<form method="POST" action="'.htmlspecialchars($url,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'">'.resurrection_action_fields($type.'-specialty',$context).$button;
-        }
-        return $forms;
-    }));
 }
 
 /**

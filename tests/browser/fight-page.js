@@ -142,6 +142,63 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     }
     await page.context().close();
   }
+  // Maintenance task 89: with a module that gives gold as each page ends, the first press of every kind of round.
+  for (const javaScriptEnabled of [false, true]) {
+    const label = 'with a gift as the page ends, 390 x 844' + (javaScriptEnabled ? '' : ', scripts off');
+    page = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, javaScriptEnabled });
+    const ready = async (kind) => { await page.goto(base + 'runmodule.php?module=crawlgold&kind=' + kind); };
+    // The first press on this page: a tap on the button of the form with these values, and what is asked of it and of the next page.
+    const first = async (what, address, values = {}, asked = { round: true }) => {
+      const wanted = { expired: false, small: false, ...asked };
+      const at = await page.$$eval('main form', (forms, [address, values]) => forms.findIndex((form) => form.getAttribute('action').startsWith(address)
+        && Object.entries(values).every(([name, value]) => [...form.querySelectorAll('input,button')].some((field) => field.name === name && field.value === value))
+        && (Object.keys(values).length > 0 || !form.querySelector('[name=rounds]'))), [address, values]);
+      const button = at < 0 ? null : await (await page.$$('main form'))[at].$('button');
+      if (!button) { check(`${label}: ${what}`, 'no such button', wanted); return; }
+      await button.scrollIntoViewIfNeeded();
+      const small = await button.evaluate((b) => { const r = b.getBoundingClientRect(); return r.width < 44 || r.height < 44 || r.left < 0 || r.right > innerWidth; });
+      await Promise.all([page.waitForNavigation(), button.tap()]);
+      const found = { small, ...await page.$eval('main', (m) => ({ expired: /has expired/.test(m.textContent), round: !!m.querySelector('.rz-battle-round') })) };
+      check(`${label}: ${what}`, Object.fromEntries(Object.keys(wanted).map((name) => [name, found[name]])), wanted);
+    };
+    const road = 'runmodule.php?module=cities&op=';
+    for (const [kind, at, fight] of [['forest', 'forest.php?op=fight', 'forest.php?op=fight'], ['road', road + 'fight', road + 'fight']]) {
+      for (const rounds of ['', 'five', 'ten', 'full']) {
+        await ready(kind);
+        await page.goto(base + at);
+        await first(`${kind}, ${rounds === '' ? 'Fight' : 'rounds ' + rounds}`, fight, rounds === '' ? {} : { rounds });
+      }
+      await ready(kind);
+      await page.goto(base + at);
+      // Away, or not: either is an answer to the press.
+      await first(`${kind}, Run`, fight.replace('fight', 'run'), {}, {});
+    }
+    await ready('targets');
+    await page.goto(FIGHT);
+    await first('forest, a target', 'forest.php?op=newtarget', { target: '1' }, { round: false });
+    check(`${label}: the target is the other one`, await page.$$eval('.rz-fighter-foe .rz-fighter-mark', (all) => all.map((m) => m.textContent)), ['Your target']);
+    for (const rounds of ['', 'five', 'ten', 'full']) {
+      await ready('master');
+      await page.goto(base + 'train.php');
+      // The master may strike first, or not.
+      await first(`the challenge before ${rounds === '' ? 'Fight' : 'rounds ' + rounds}`, 'train.php?op=challenge', {}, {});
+      await page.goto(base + 'train.php?op=fight');
+      await first(`a master, ${rounds === '' ? 'Fight' : 'rounds ' + rounds}`, 'train.php?op=fight', rounds === '' ? {} : { rounds });
+    }
+    await ready('player');
+    await page.goto(base + 'pvp.php');
+    // They may see you coming, or not.
+    await first('a player, the attack', 'pvp.php?act=attack', {}, {});
+    check(`${label}: the attack begins a fight`, (await page.$$('.rz-battle .rz-fightbar')).length, 1);
+    await first('a player, Fight from the page of a round', 'pvp.php?op=fight');
+    await page.goto(base + 'pvp.php');
+    await first('a player, Fight from the page of the fight', 'pvp.php?op=fight');
+    // To the end, the page says who won.
+    for (const auto of ['five', 'ten', 'full']) await first(`a player, rounds ${auto}`, 'pvp.php?op=fight&auto=' + auto, {}, auto === 'full' ? {} : { round: true });
+    await ready('off');
+    check(`${label}: no message`, page.messages, []);
+    await page.context().close();
+  }
   await browser.close();
   fs.writeFileSync(out, JSON.stringify(steps));
 })().catch((e) => { console.error(e); process.exit(1); });

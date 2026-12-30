@@ -57,6 +57,7 @@ BROKEN = {'(': 'A ( needs a ) after it. Write \\( for the mark itself.', '(a': '
           '+': 'A + needs a letter before it. Write \\+ for the mark itself.', '?': 'A ? needs a letter before it. Write \\? for the mark itself.', '*': 'A * stands for what comes before or after a word, so it needs letters beside it.',
           '**': 'A * stands for what comes before or after a word, so it needs letters beside it.', '(?<x': 'A ( needs a ) after it. Write \\( for the mark itself.', '(+a)': 'A + needs a letter before it. Write \\+ for the mark itself.',
           "x\\\\'y": "The filter can't read this. Write a \\ before each mark that is to stand for itself.", 'x?': 'This can stand for nothing at all. It needs a letter that has to be there.', 'x{0}': 'This can stand for nothing at all. It needs a letter that has to be there.',
+          'ba\\Kd': "\\K can't be used in a word.", '\\K(': "\\K can't be used in a word.", '*im\\Kp*': "\\K can't be used in a word.",
           '|': 'This can stand for nothing at all. It needs a letter that has to be there.', 'x?*': 'This can stand for nothing at all. It needs a letter that has to be there.',
           **dict.fromkeys(MASKS, 'This finds what the filter has masked already, again and again. It needs a letter that has to be there.')}
 ROW = re.compile(r"<li class='rz-srow rz-srow-in'>(.*?)</li>(?=<li class='rz-srow|</ul>)", re.S)

@@ -9,6 +9,9 @@ final class SettingDescriptor
     /** The exception code for a whole number outside the bounds its declaration names ("int,LOW,HIGH"). */
     public const OUT_OF_BOUNDS = 4001;
 
+    /** The most letters a text holds whose declaration gives it no length of its own, in bytes (maintenance task 89). */
+    public const LETTERS = 255;
+
     /**
  * @param array<array-key,mixed> $layout
  * @return array<string,array<string,mixed>> */
@@ -25,10 +28,11 @@ final class SettingDescriptor
             // A locked setting (Phase 6 task 7) is held at one value and never saved: undeclared here, so a form that
             // sends it is refused (patch()). The settings editor shows it locked.
             if (in_array($type, ['title','note','viewonly','invisible','hidden','bitfield','locked'], true)) continue;
-            $descriptor = ['label'=>$parts[0], 'type'=>$type, 'default'=>$default, 'min'=>-2147483647, 'max'=>2147483647, 'length'=>255];
+            $descriptor = ['label'=>$parts[0], 'type'=>$type, 'default'=>$default, 'min'=>-2147483647, 'max'=>2147483647, 'length'=>null];
             if (in_array($type, ['', 'text','string','textarea'], true)) {
                 $descriptor['type'] = 'string';
-                $descriptor['length'] = $type === 'textarea' ? 4096 : ($type === 'string' ? (int)($parts[2] ?? 255) : 255);
+                // In bytes; null, where the declaration gives none, is LETTERS letters.
+                $descriptor['length'] = $type === 'textarea' ? 4096 : ($type === 'string' && isset($parts[2]) ? (int)$parts[2] : null);
                 $descriptor['default'] ??= '';
             } elseif ($type === 'bool') {
                 $descriptor['default'] ??= '0';
@@ -67,7 +71,7 @@ final class SettingDescriptor
         if (!is_string($value) || strlen($value)>4096 || preg_match('//u', $value)!==1 || str_contains($value, "\0")) throw new \InvalidArgumentException('Invalid setting value.');
         $type = $descriptor['type'];
         if ($type === 'string') {
-            if (strlen($value)>$descriptor['length']) throw new \InvalidArgumentException('Text too long.');
+            if (self::tooLong($descriptor, $value)) throw new \InvalidArgumentException('Text too long.');
         } elseif ($type === 'bool') {
             if (!in_array($value, ['0','1'], true)) throw new \InvalidArgumentException('Invalid boolean.');
         } elseif ($type === 'enum') {
@@ -83,6 +87,15 @@ final class SettingDescriptor
             }
         }
         return $value;
+    }
+
+    /**
+     * Whether a text is longer than its declaration takes: more bytes than the length it gives, or more than LETTERS letters where
+     * it gives none.
+     * @param array<string,mixed> $descriptor */
+    public static function tooLong(array $descriptor, string $value): bool
+    {
+        return isset($descriptor['length']) ? strlen($value)>$descriptor['length'] : mb_strlen($value, 'UTF-8')>self::LETTERS;
     }
 
     /**

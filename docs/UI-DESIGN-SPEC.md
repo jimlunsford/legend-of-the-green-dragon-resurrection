@@ -2083,7 +2083,8 @@ query, so the template writes the two breakpoints as literals equal to these tok
   rank that is lost; who becomes leader, for the only leader; that the clan is deleted for good and what starting another
   costs, for its last member. "Leave the Clan" and Cancel. Left: the lobby, "You Left Order of the Ember" over it with the
   promotion's or deletion's line and "You have withdrawn from your clan." Those who had asked to join a clan that goes with
-  its last member get a letter, "The Clan Is Gone" (maintenance task 69; before: nothing).
+  its last member get a letter, "The Clan Is Gone" (maintenance task 69; before: nothing), and since maintenance task 89
+  wherever a clan ends: with its last leader's character, and when the list finds one with nobody in it.
 - **The Crier's Board** (approved by Jim on 2026-12-22, maintenance task 69; `modules/criersboard.php`; before: the title
   again under the title, Barnaby's story over a one-line box, "Recent" and "Your notices" one under the other, and Read the
   board again, Following, Replies to your notices, Blocked players and the village in a menu).
@@ -2104,22 +2105,22 @@ query, so the template writes the two breakpoints as literals equal to these tok
     Follow on the board). A reply's "Report" or "Take Down" is a quiet button at the end of its first line, 44px at 600 wide
     and below. One reported shows "Reported" in the button's place; one staff removed, today's line with "Take Down".
   - **Reply** is closed until used (a `<details>` part, no script needed): its box under the notice's buttons, with "Send".
-    Below the level there is none; a notice with 50 replies has none, and "This notice has 50 replies, the most it can
-    hold."
+    Below the level there is none; a notice with 50 replies has none, and "This notice has no room for more replies."
+    (since maintenance task 89; until then it said how many).
   - **Follow** is the press itself, and always says "Follow", its fields and address the same, whether or not the player
     follows the author. The page comes back with a line over it that only the player sees: "You now follow Page Maren.", or
     "You already follow Page Maren." with "Unfollow" beside it. On Following there is no Follow: the list under it has
     "Unfollow". Replies lists only the player's own notices, so none there has Follow.
-  - **Pinned**: Everyone, Barnaby's line with a green edge (the done note). A reply comes back to its tab, at the page its
-    notice stands on, opened at the new reply with Barnaby's line there (before: the tab's first page); where the notice no
-    longer stands on that tab, Everyone's.
-  - **Refused** for what was typed, or by the limit (429, `Retry-After`, "Breathe, friend"): the same page at the same
-    status, what was typed still in its box and why under it, opened there (the form's address ends in an id that only an
+  - **Pinned**: Everyone, Barnaby's line with a green edge (the done note). A reply comes back to Everyone, opened at the
+    reply, with Barnaby's line there; one made on Replies or Yours comes back to that tab while its notice stands on it.
+  - **Refused** for what was typed, or by the limit (429, `Retry-After`, "Breathe, friend"): the page a reply comes back to, at the
+    refusal's status, what was typed still in its box and why under it, opened there (the form's address ends in an id that only an
     answered page has, `rz-board-answer`, the same for every notice). Where the box cannot stand any more (the notice gone
     or full, or below the level), the small page with what was typed to copy, as before. A line break typed becomes a space
     before anything is counted (before: refused); every other control character is refused as before.
-  - **Take Down** asks first: "Take down your notice?" or "Take down your reply?", its words, how many replies by others
-    and by the player go with it (nothing at none), "Take It Down" and "Cancel". Then Barnaby's line where the press was, on
+  - **Take Down** asks first: "Take down your notice?" or "Take down your reply?", its words with the letters the board
+    shows, how many replies by others and by the player go with it, the ones that stand under it for the player (nothing at
+    none), "Take It Down" and "Cancel". Then Barnaby's line where the press was, on
     Everyone, Replies or Yours; from Following and a player's page, on Everyone, and nothing says where the player was
     (before: "Delete", with no question).
   - **Report** (before: "Report this notice?", "Send the report" and "Cancel" under the board's title): "Report a Notice" or
@@ -2191,7 +2192,8 @@ stands only where it leads somewhere (before: Previous and Next, one of them mar
     players can't send you more." (`.rz-hint`; before: three sentences, the count of letters among them). Without a letter
     "Aww, you have no mail, how sad." and nothing to pick. What a module adds stands at the foot as quiet links (before:
     tabs).
-- **A letter.** Its subject is the title, "Your Mail" beside it. Who wrote it (`.rz-from`: the portrait 48px, the name 18px
+- **A letter.** Its subject is the title, "Your Mail" beside it; there, in the list and wherever else it stands it has the letters
+  the letter's words show, a backtick that is no color code's among them (since maintenance task 89). Who wrote it (`.rz-from`: the portrait 48px, the name 18px
   bold, "Yesterday, 10:39 pm" in `--muted`; before: "From:" and "Sent:" with the date as the table stores it). Its words on
   the text color with their own color codes. "Reply" in gold on a player's letter; then "Delete", "Mark Unread" and
   "Report" (before: "Report to Admin"; since maintenance task 71 it leads to `petition.php?letter=` and the letter's number,
@@ -2548,7 +2550,7 @@ it, each with a reason box of its own, then "Post as staff".
   flag, at the end of the first line, leads to the ban form with the line as its reason (before: the box and "Ban" at the end of the row).
 - **The reason of a ban**, one box, for the Accounts flag: "A ban lasts 3 days. The player reads this reason:", with "Banned for 3 days for
   comments that broke the game's rules." in it (before: two boxes, "Reason:").
-- **The bar** is the save of ticked rows: "Delete", and "Delete and Ban" for the Accounts flag.
+- **The bar** is the save of ticked rows: "Delete", and "Delete and Ban" for the Accounts flag. Deleting a line asks for the place it was said in.
 - **After a press** the same place and the same page of it, with one line at the top: how many lines were deleted, who is banned for 3 days,
   and who isn't and why (before: the list from its newest page, and nothing said). Nothing ticked: it says so. A ban with no reason, or
   one over 255 bytes: 400, the ticks and the reason as they were, what is wrong under the box and a link to it at the top.
@@ -2562,7 +2564,8 @@ it, each with a reason box of its own, then "Post as staff".
 ### The moderation record (Maintenance task 76)
 
 As approved by Jim on 2026-12-22 (`moderate.php?op=audit`, `lib/moderation_list.php`). "Moderation Record", in the navigation too (before:
-"Moderation audit", an admin table with "Restore" boxes, and a link for each moderator under "This page").
+"Moderation audit", an admin table with "Restore" boxes, and a link for each moderator under "This page"). Its own flag opens it, with the
+moderation flag or without (since maintenance task 89).
 
 - **"Show"**: "Deleted Talk, Last 75", then a group "By Moderator" with one for each, and a group "Modules" with each module's own record,
   which leads to its page. The addresses are what they were.
@@ -2595,7 +2598,8 @@ Board: audit", three admin tables with a reason box and "Remove" in every row, "
   page: a row with the portrait, the name, the words in quotes, "A notice, pinned 2 hours ago." or "A reply, pinned 1 day ago.", "3 reports:" and
   a line for each with who made it and why, or "no reason given". "Take It Down" opens on "Reason", which is needed, and its button; under
   "More" are "Keep It" and, for the Accounts flag, "Their Account". Then "Newest on the Board", the same rows with "Take It Down" alone, and
-  "What you take down goes in the moderation record, and you can put it back."
+  "What you take down goes in the moderation record, and you can put it back.", which stands there for the record's flag (since maintenance
+  task 89).
 - **"Crier's Board Record"**, with "Moderation Record" the way out: a row for each line that was taken down, or that its author deleted while it
   was reported, with who did it, why, when and how many reports it had, and "Put It Back" where it can be. One that is back already says who
   put it back; one that is gone says so.
@@ -2629,8 +2633,9 @@ staff's notes, and its links under "This page".
 
 - **Who asks**: the portrait, the name, the address they gave and how long ago; "Their Account" for the Accounts flag, "Their Page", and "Contributor
   Points" for its flag, quiet links at the end, under it on a phone.
-- **Their words**, 19px, each line's end kept. Then "The Letter They Reported" as a report shows it, when they reported one, and a module's own
-  fields under their names.
+- **Their words**, 19px, each line's end kept. Then "The Letter They Reported" as a report shows it, when they reported one, "What They Sent With It"
+  the same way for what a module's link or an older petition holds, and a module's own fields under their names. A letter reported from its own page stands in a petition
+  under a field of its own.
 - **"Status" and "Set"** on one line. The petition again with one line on what was done; closing goes back to the list.
 - **"Answer"**: a box and "Send", in gold, with "Goes to Oswin as mail in the game. Their petition goes under it." (before: "Write mail", which
   opened the mail). "Write It in the Mail" beside it, a quiet link, leads there still. What the mail refuses stands under the box, with the words
@@ -2915,7 +2920,8 @@ As approved by Jim on 2026-12-22 (`badword.php`, `lib/word_pages.php`). "Nasty w
 
 - **On top** one quiet line, "The filter is on, for talk, bios, player mail and new names.", with "Settings" for staff who may open it; or the line that warns, "The filter is off, and nothing is masked." and how it's turned on (before: "These words are filtered
   only while Filter bad words is Yes in Settings (Talk and Player Mail).", whether it was or not).
-- **Words the filter can't use** are named under it: the line that warns, "The filter can't use 2 of its words.", and a row for each with what is wrong with it and "Remove" (`.rz-sunread`; before: nothing, and no line of talk could be said).
+- **Words the filter can't use** are named under it: the line that warns, "The filter can't use 2 of its words.", and a row for each with what is wrong with it and "Remove" (`.rz-sunread`; before: nothing, and no line of talk could be said). One with `\K` in it is
+  such a word since maintenance task 89.
 - **"Try some words"** and "Try", on one line on a phone too. The answer is on a `--raised` box under it (`.rz-tried`): "Passes. Nothing in it is filtered.", or "Masked. A player reads: ...", and a line for each word that was caught, by which word of the
   list, and for each that an allowed word saved (before: "Test", which printed the pattern).
 - **"Filtered" and "Always Allowed"**, each with how many it holds at its heading's end, "181 words" or "None", one box, "A word", and "Add" and "Remove" beside it, under it on a phone (before: "Nasty words" and "Good words", a box for each of the two presses). A word stored twice counts once.
@@ -3022,12 +3028,14 @@ As approved by Jim on 2026-12-22 (`MAINT74-20261228.md`), made of the parts abov
 - **Game Log** (`gamelog.php`, `lib/gamelog_view.php`). The find: "Find in the log", "About", a choice of "Everything" and every category, each
   with its number under the find and the dates, and "Find" (before: a row of chips, and a form with "Show entries"). "Between Two Dates" is a
   line that opens, and stands open while a date is set. "Clear" when anything is; it takes the category away too (before: "Clear the find
-  and dates"). One line says how many match and which are shown; then the entries under their days, 50 a page, and the pager, whose ends
+  and dates"). It opens from anywhere, as Texts to Translate does, but with a fight or an event open both answer with the page that was left
+  (since maintenance task 89). One line says how many match and which are shown; then the entries under their days, 50 a page, and the pager, whose ends
   are "Newer" and "Older" (before: "Previous" and "Next"; every other staff pager keeps those).
 - **Numbers** (`stats.php`; before: "Stats", three views behind a filter). Four tiles, "Accounts", "Pages shown", "To make a page" and "Size
   of a page", with "None yet" while no page has been shown, and one line with the total time and size. "Last Here, by Day": a bar for each of
   the last 7 days, "Today" and the days' names, a day nobody came among them, and "Each account counts once, on the day it was last here."
-  "Every Day", at the heading's end, leads to the whole list (`op=graph`) with the running total. "Who Brings Players": a row for each
+  "Every Day", at the heading's end, leads to the whole list (`op=graph`) with the running total: every day of the last 3 years, "Before that"
+  in one line under them, and how many accounts have no last-here date (since maintenance task 89; before: every day since the oldest date). "Who Brings Players": a row for each
   player who brought others, how many, and who they are, "Earned the reward:" and "Not yet:" apart in words (before: by color).
 - **Referring Sites** (`referers.php`). "Order", a choice of the six orders, with "Show" (before: chips). A row for each site: its name,
   how many addresses, when the last visit was, its visits, and "See", which leads to the site's own page (`site=`): its addresses, up to 25
@@ -3198,7 +3206,8 @@ players, and nothing about the next new day in the footer: no setting is read (b
 - **"The Game Is Down"** (z26; before: "The game cannot read its configuration", "Database Connection Error", "Game Unavailable", and a blank page for a server without the database): the line is open.
 - **A table the game can't read** when it looks whether it can start (its settings, its modules), damaged or missing, is a state of its own there (before: a blank page, then the words of an unfinished install). **No page tells a host to empty a database without saying first what it may hold**: here and for an
   unfinished install the first thing to do is "If people have played here, don't empty the database: their characters are in it. ...", and only the unfinished install's page names emptying it, after that (before: "Empty the database, then install again").
-- **"Not Installed Yet"** (before: "The game has not yet been installed"): the line is open.
+- **"Not Installed Yet"** (before: "The game has not yet been installed"): there is no settings file, or, since maintenance task 89, the database it
+  names has no table at all (before: "The Game Is Down"). The line is open, and says which of the two it is.
 - **"Your Character Can't Be Opened"** (`lib/stored_record.php`; before: one bare line on a white page): a stored part of the character's record is damaged. What is true, which part in `--muted`, "Tell the Staff", gold, and "Front Page".
 - **"Something Went Wrong"** (before: a blank page): an error nobody caught. What it means for what was just done, and "Back to the Game". When not even this can be drawn, its words alone, as plain text.
 
@@ -3312,7 +3321,8 @@ their words), with no picture.
   (before: `--size-heading`, 18px); who wrote it and when on a `--muted` line, 15px, "Farmboy Keeper, December 19", "today" for
   this day, with the year when it is not this one, in a `time` element with the exact time, by the server's clock as the months
   are (before: 13px, the date as the table stores it after a middle dot); the body in Inter (`--font-story`), its line breaks kept.
-- **A poll** is the same item (before: with "Poll:" in `--accent` before its title). Its question is the legend of a fieldset;
+- **A poll** is the same item (before: with "Poll:" in `--accent` before its title). Its question is the legend of a fieldset, and with nothing more said
+  about it the title is, for a screen reader alone (since maintenance task 89);
   each answer is a row, 520px at most (before: 480px), the whole of it the answer's label, at least 54px tall: the radio, 22px,
   the answer, 17px, "1 vote" or "3 votes" in `--muted` at the end, and under them a bar (`.rz-need`) as long as its share of
   all votes (before: "Friday (1 - 20%)" and a 6px bar against the most any answer had). "Vote", gold. Nothing is picked for a

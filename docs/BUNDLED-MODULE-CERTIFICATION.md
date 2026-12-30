@@ -94,7 +94,9 @@ supported bundled scope:
   token, a replay, and a trip posted after the game day rolled over are refused and charge nothing:
   `test_web_application.py::test_module_cities_travel_road_fight_event_and_replay`.
 - **The road.** The waylaying fight is the road's own route, a stored fight of type `travel` held to the forest's
-  schema, which no other route continues: `testCitiesRoadFightIsItsOwnRouteHeldToTheForestSchema`. Its rounds are POSTs;
+  schema, which no other route continues: `testCitiesRoadFightIsItsOwnRouteHeldToTheForestSchema`. Its rounds are POSTs, and since
+  maintenance task 89 the first press counts when a module changes the player as the page ends:
+  `test_fight_page_http.py::test_every_first_press_works_when_a_module_changes_the_player_as_the_page_ends`;
   won, lost and run from, with the coward setting on and off; a GET shows the fight and changes nothing; Continue is
   free and goes only to the journey's destination; a travel event (Find Gold) runs on the road as in the forest and the
   journey goes on, free; the Dark Horse Tavern's visit returns to the road: the HTTP test above and
@@ -163,7 +165,8 @@ and installed off by default, and certified in the supported bundled scope:
   never an emote or a game line: `testEveryPlayerValueIsEscapedAndNothingBecomesALink`; the chat's own rows byte for
   byte as at `3602a9e`: `testTheChatsRowsAreByteForByteUnchanged`.
 - **Replies and deleting.** One level deep, oldest first, at most 50, the 51st refused; a notice deleted takes its
-  replies: `testRepliesOneLevelDeepFiftyAtMostOldestFirst`. Someone else's or one not there is refused and changes
+  replies: `testRepliesOneLevelDeepFiftyAtMostOldestFirst`. Since maintenance task 89 a reply comes back to Everyone, opened at the
+  reply: `test_criersboard_http.py::test_a_reply_comes_back_to_everyone_opened_at_the_reply`. Someone else's or one not there is refused and changes
   nothing: `testDeletingSomeoneElsesOrOneNotThereIsRefusedAndChangesNothing`; a replayed POST is 409 on the game's
   pages, and since maintenance task 69 Take Down asks first on a page from the server (`test_criersboard_http.py`).
 - **Pages.** Since maintenance task 69 the four tabs, Everyone, Following, Replies and Yours, and a player's notices,
@@ -233,6 +236,7 @@ PASS in supported bundled scope: mounted entry derives the account mount and dec
 
 PASS: protected active purchase, server price, configured hardlimit/maxdrunk boundaries, bounded drunkenness and actual New Day reset pass. Real editor create/save/activate/deactivate/delete passes for SU_EDIT_USERS and legitimately stored canedit; anonymous/ordinary/insufficient/forged/revoked editors are denied. Typed extreme values round-trip; out-of-range, arrays, unknown fields, invalid IDs, GET, missing CSRF and duplicates are rejected. UTF-8/apostrophe/backslash and markup storage/rendering pass. General configuration and administrator preference assignment remain separately tracked core gates.
 
+- Since maintenance task 89 a drunk's `*hic*` stands between letters: `TalkTest.php::testADrunksHicStandsBetweenLetters`.
 - Component route result: PASS.
 
 - Exact metadata, descriptors, hooks, dependencies, database tables and prior lifecycle evidence remain in [the JSON record](BUNDLED-MODULE-CERTIFICATION.json).
@@ -386,7 +390,8 @@ Admitted from the module archive in maintenance task 26 (`MAINT26-20261219.md`; 
   haberdashery's scene (`src/Ui/Art.php`; `ArtTest.php::testEachMappedModuleShowsItsPlacesScene`).
 - **The dragon kill and the user editor.** With `losepercent` 0 the hat is kept as it was; above 0 it loses that share,
   burnt away at or below the starting price; the user editor gets the size the worth gives, as text:
-  `testHaberdasherDragonKillKeepsOrBurnsTheHatAndTheUserEditorGetsText`. Since task 26's follow-up the module never
+  `testHaberdasherDragonKillKeepsOrBurnsTheHatAndTheUserEditorGetsText`, and since maintenance task 89 only when its size or its worth
+  was changed there: `test_accounts_pages_http.py::test_a_hat_is_measured_again_only_when_its_size_or_its_worth_was_changed`. Since task 26's follow-up the module never
   refuses a kill: settings the game cannot read, or with a loss percent above 0 a worth it cannot read, leave the hat
   exactly as it is, write one failure line with no player value in it (`FailureLog`), and a real kill
   (`resurrection_dragon_complete()` in the player's transaction) completes:

@@ -25,22 +25,37 @@ if (httpget("op") === "graph"){
 	resurrection_staff_way_out("stats.php", translate_inline("Numbers"));
 	rawoutput(resurrection_staff_heading(translate_inline("Last Here, Every Day"))
 		. resurrection_staff_note(translate_inline("Each account counts once, on the day it was last here.") . " " . translate_inline("The last number on a line is the running total, the newest day first.")));
-	// Days nobody was last here on are listed with 0, as in 1.1.2 (1.1.2 put DESC on the GROUP BY, which MySQL 8 refuses).
-	$bars = array();
-	$total = 0;
-	$day = static function (string $date, int $count) use (&$bars, &$total, $accounts): void {
+	// Days nobody was last here on are listed with 0, as in 1.1.2 (1.1.2 put DESC on the GROUP BY, which MySQL 8 refuses). Since
+	// maintenance task 89 that is for the last 3 years: what is older stands in one line under them, an account with no date in
+	// a line that counts those, and a date still to come has its line and no days before it, so that one wrong date is one line.
+	$line = static function (string $name, int $count) use (&$total, $accounts): array {
 		$total += $count;
-		$bars[] = array('name' => $date, 'number' => $count, 'said' => $accounts($count), 'last' => number_format($total));
+		return array('name' => $name, 'number' => $count, 'said' => $accounts($count), 'last' => number_format($total));
 	};
-	$other = date("Y-m-d");
-	foreach (db_query("SELECT count(acctid) AS c, substring(laston,1,10) AS d FROM " . db_prefix("accounts") . " GROUP BY d ORDER BY d DESC") as $row) {
+	$bars = array();
+	$total = $before = $undated = 0;
+	$other = $today = date("Y-m-d");
+	$oldest = date("Y-m-d", strtotime("-3 years"));
+	// The days between $other and $to, which nobody was last here on.
+	$empty = static function (string $to) use (&$bars, &$other, $line): void {
 		// Rounded: the day a clock goes back has 25 hours, and would give that day twice.
-		$between = round((strtotime($other) - strtotime($row['d'])) / 86400);
-		for ($x = 1; $x < $between; $x++) $day(date("Y-m-d", strtotime("$other -$x days")), 0);
-		$day((string)$row['d'], (int)$row['c']);
-		$other = $row['d'];
+		$between = round((strtotime($other) - strtotime($to)) / 86400);
+		for ($x = 1; $x < $between; $x++) $bars[] = $line(date("Y-m-d", strtotime("$other -$x days")), 0);
+	};
+	foreach (db_query("SELECT count(acctid) AS c, substring(laston,1,10) AS d FROM " . db_prefix("accounts") . " GROUP BY d ORDER BY d DESC") as $row) {
+		$date = (string)$row['d'];
+		if ($date === "" || $date === "0000-00-00") { $undated += (int)$row['c']; continue; }
+		if ($date < $oldest) { $before += (int)$row['c']; continue; }
+		if ($date <= $today) $empty($date);
+		$bars[] = $line($date, (int)$row['c']);
+		if ($date <= $today) $other = $date;
 	}
-	rawoutput($bars === array() ? resurrection_staff_note(translate_inline("No account has been here yet.")) : resurrection_staff_bars($bars));
+	if ($before > 0) $empty(date("Y-m-d", strtotime("$oldest -1 day")));
+	// Under the days, in a list of its own: they are measured against each other, and it holds many of them.
+	$under = $before === 0 ? '' : resurrection_staff_bars(array($line(translate_inline("Before that"), $before)));
+	rawoutput(($bars === array() && $under === '' ? resurrection_staff_note(translate_inline("No account has been here yet.")) : ($bars === array() ? '' : resurrection_staff_bars($bars)) . $under)
+		. ($undated === 0 ? '' : resurrection_staff_note($undated === 1 ? translate_inline("1 account has no last-here date, so it isn't on any day.")
+			: sprintf(translate_inline("%s accounts have no last-here date, so they aren't on any day."), number_format($undated)))));
 	page_footer();
 }
 

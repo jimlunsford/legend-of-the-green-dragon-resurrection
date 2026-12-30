@@ -19,7 +19,7 @@ import tempfile
 import time
 import unittest
 import urllib.parse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from urllib.parse import quote
 
@@ -41,7 +41,9 @@ function NAME_dohook($hook,$args){
 	if ($hook==='moderatepages') $args['NAME'] = ['name'=>'The Host <Wall>','link'=>'runmodule.php?module=NAME&op=wall','open'=>(int)getsetting('fixture_host_open',0)];
 	return $args;
 }
-function NAME_run(){ page_header('The Host'); output('The wall.'); require_once('lib/superusernav.php'); superusernav(); page_footer(); }
+function NAME_run(){ page_header('The Host'); output('The wall.'); require_once('lib/superusernav.php'); superusernav();
+	if (httpget('op')==='act') { output_notl('Asked: %s.', (string)httpget('q')); resurrection_staff_title_act('runmodule.php?module=NAME&op=act&q='.rawurlencode('50% off, "%s" & É'), 'Add One'); }
+	page_footer(); }
 """
 # The tables set aside for a test, and the columns of the accounts these pages count.
 ASIDE = ('gamelog', 'referers', 'commentary', 'petitions', 'bans')
@@ -449,6 +451,45 @@ class StaffRecordsHttpTests(unittest.TestCase):
         accounts = int(self.query('SELECT COUNT(*) AS n FROM accounts')[0]['n'])
         self.assertEqual(('2025-01-01', accounts - total, f'{accounts:,}'), (bars[-1][0], bars[-1][1], bars[-1][4]))
 
+    def test_every_day_of_three_years_and_what_is_older_in_one_line(self):
+        """Maintenance task 89: until then every day from the oldest date on was a line, 20,000 and more of them for one wrong one, and an account without a date had a line without a name."""
+        client = self.staff('RecordsYears', 'SU_EDIT_CONFIG')
+        self.alone(client)
+        others = [int(row['acctid']) for row in self.query('SELECT acctid FROM accounts WHERE acctid<>?', [client.acctid])]
+        made = [self.account(f'RecordsYear{n}') for n in range(5)]
+        ids = ','.join(str(acctid) for acctid in [*others, *made])
+        at = lambda date: date + ' 12:00:00'
+        today = time.gmtime()
+        # PHP's "-3 years", the first day that has a line.
+        oldest = self.php_eval('echo date("Y-m-d", strtotime("-3 years"));')
+        before = self.php_eval('echo date("Y-m-d", strtotime("' + oldest + ' -1 day"));')
+        whole = (time.mktime(today[:3] + (12, 0, 0, 0, 0, -1)) - time.mktime(time.strptime(oldest + ' 12', '%Y-%m-%d %H'))) / 86400
+        number = lambda n: f'{n:,} account' + ('' if n == 1 else 's')
+        def seen(everybody, *dates):
+            self.query(f'UPDATE accounts SET laston=? WHERE acctid IN ({ids})', [everybody])
+            for acctid, date in zip(made, dates):
+                self.put(acctid, laston=date)
+            body = home.content(self.get(client, 'stats.php?op=graph', 'Numbers'))
+            bars, notes = self.bars(body), home.notes(body)
+            self.assertEqual(time.strftime('%Y-%m-%d', today), next(bar[0] for bar in bars if bar[0] <= time.strftime('%Y-%m-%d', today)))
+            return bars, notes[1:], body
+        # Nobody without a date and nothing older: the days end with the first one somebody was last here on, as they did.
+        bars, notes, _ = seen(at(oldest))
+        self.assertEqual((round(whole) + 1, [], (oldest, len(others) + 5, f'{len(others) + 6:,}')), (len(bars), notes, (bars[-1][0], bars[-1][1], bars[-1][4])))
+        self.assertEqual(len(bars), len({bar[0] for bar in bars}))
+        # The day before that, and one of 1970: one line for both, under every day of the three years, and the running total goes on.
+        bars, notes, body = seen(at(time.strftime('%Y-%m-%d', today)), at(before), '1970-01-01 00:00:01')
+        self.assertEqual((round(whole) + 2, []), (len(bars), notes))
+        self.assertEqual([(oldest, 0, '0 accounts', f'{len(others) + 4:,}'), ('Before that', 2, '2 accounts', f'{len(others) + 6:,}')], [(bar[0], bar[1], bar[3], bar[4]) for bar in bars[-2:]])
+        self.assertLess(len(body), 400000)
+        # Accounts without a date are on no day, and are counted.
+        for missing, said in ((1, "1 account has no last-here date, so it isn't on any day."), (3, "3 accounts have no last-here date, so they aren't on any day.")):
+            bars, notes, _ = seen(at(time.strftime('%Y-%m-%d', today)), *[None] * missing)
+            self.assertEqual(([(time.strftime('%Y-%m-%d', today), len(others) + 6 - missing, f'{len(others) + 6 - missing:,}')], [said]), ([(bar[0], bar[1], bar[4]) for bar in bars], notes))
+        # A date still to come is one line too, over today's.
+        bars, notes, _ = seen(at(time.strftime('%Y-%m-%d', today)), '2999-01-01 00:00:00')
+        self.assertEqual(([('2999-01-01', 1), (time.strftime('%Y-%m-%d', today), len(others) + 5)], []), ([(bar[0], bar[1]) for bar in bars], notes))
+
     def test_who_brings_players(self):
         client = self.staff('RecordsBrings', 'SU_EDIT_CONFIG')
         one, three, *brought = [self.account(login) for login in ('RecordsOne', 'RecordsThree', 'RecordsA', 'RecordsB', 'RecordsC', 'RecordsD')]
@@ -571,6 +612,46 @@ class StaffRecordsHttpTests(unittest.TestCase):
         self.assertEqual(before, stored())
 
     # Who gets in, and the frames ------------------------------------------------------------------------------------
+
+    # What both of these have in common with the game (maintenance task 89) --------------------------------------------
+
+    def test_the_two_pages_that_open_from_anywhere_wait_for_a_fight_and_an_event(self):
+        """The Game Log and Texts to Translate have links that lead out: with a fight or an event open they answer with the page that was left, and nothing is changed."""
+        flags = ('SU_EDIT_CONFIG', 'SU_IS_TRANSLATOR')
+        client, player = self.staff('RecordsFights', *flags), self.player('RecordsFightsPlayer')
+        self.log('An entry')
+        fight = self.serialized({'enemies': [{'creaturename': 'Fixture Boar', 'creaturelevel': 1, 'creaturehealth': 10, 'creatureattack': 1, 'creaturedefense': 1, 'creatureweapon': 'Tusks'}], 'options': {'type': 'forest'}})
+        addresses = ('gamelog.php', 'gamelog.php?cat=tests&q=entry', 'untranslated.php', 'untranslated.php?op=list&u=badnav')
+        for open_ in ({'badguy': fight}, {'specialinc': 'module:findgem'}):
+            self.put(client.acctid, badguy='', specialinc='')
+            token = re.search(r'name="csrf_token" value="([^"]*)"', self.page(client.request('untranslated.php'), 200))[1]
+            for who in (client, player):
+                self.put(who.acctid, **{'badguy': '', 'specialinc': '', **open_})
+            for address, posted in [*((address, None) for address in addresses), ('untranslated.php?op=tlinks', {'csrf_token': token})]:
+                with self.subTest(open=list(open_), address=address):
+                    before = {k: v for k, v in self.query('SELECT * FROM accounts WHERE acctid=?', [client.acctid])[0].items() if k not in ('gentime', 'gentimecount', 'gensize', 'laston')}
+                    kept = self.query('SELECT output FROM accounts_output WHERE acctid=?', [client.acctid])
+                    status, headers, body = client.request(address, posted)
+                    self.assertEqual((303, 'badnav.php', ''), (status, headers['Location'], body))
+                    self.assertEqual(before, {k: v for k, v in self.query('SELECT * FROM accounts WHERE acctid=?', [client.acctid])[0].items() if k in before})
+                    self.assertEqual(kept, self.query('SELECT output FROM accounts_output WHERE acctid=?', [client.acctid]))
+                    self.assertEqual(403, player.request(address, posted)[0], 'its flag is asked first')
+        # Without one they open from anywhere, as they did.
+        self.put(client.acctid, badguy='', specialinc='')
+        for address in addresses[:3]:
+            self.page(client.request(address), 200)
+
+    def test_a_percent_sign_in_the_address_of_the_button_beside_a_title(self):
+        self.host_is(True)
+        address = f'runmodule.php?module={HOST}&op=act'
+        given = address + '&q=' + quote('50% off, "%s" & É', safe='')
+        for old in (False, True):
+            with self.subTest(old=old), (self.changed_template(lambda s: s.replace('{wayout}', '').replace('{mainclass}', '')) if old else nullcontext()):
+                client = self.staff('RecordsPercent' + str(int(old)))
+                body = self.get(client, address, 'The Host')
+                [(classes, href)] = re.findall(r'<a class="(button rz-button-primary[^"]*)" href="([^"]*)">Add One</a>', body)
+                self.assertEqual(('button rz-button-primary' + ('' if old else ' rz-titleact'), given), (classes, shell.normal(href)))
+                self.assertIn('Asked: 50% off, "%s" & É.', text(self.page(client.request(html.unescape(href)), 200, 'The Host')))
 
     def test_who_is_refused(self):
         """Staff without the flag, a player and a visitor, at every address, the new one too."""

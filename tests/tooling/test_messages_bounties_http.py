@@ -422,6 +422,9 @@ class MessagesBountiesHttpTests(staff.StaffPages, unittest.TestCase):
                 read = reader.request('motd.php')[2]
                 shown = [html.unescape(re.sub('<[^>]*>', '', words_)) for words_ in re.findall(r"<span class='rz-poll-text'>(.*?)</span> <span class='rz-poll-votes'>", main(read).split('</article>')[0])]
                 self.assertEqual([re.sub('`.', '', answer) for answer in opt if re.sub('`.', '', answer).strip()], shown)
+                # With nothing more said about it the group's name is the question itself, which stands over it already: for a screen reader alone (maintenance task 89).
+                self.assertEqual([('rz-poll-question', "It's yours \\ to choose")] if words else [('rz-sr', "Which 'festival'?")],
+                                 [(kind, u(re.sub('<[^>]*>', '', name))) for kind, name in re.findall(r"<fieldset class='rz-poll'><legend class='([^']*)'>(.*?)</legend>", main(read), re.S)])
                 fields = next(dict(fields) for action, fields in self.forms_of(read) if action == 'motd.php?op=vote' and dict(fields)['motditem'] == str(row['motditem']))
                 hops = self.follow(reader, 'motd.php?op=vote', {**fields, 'choice': '1'})
                 self.assertEqual(200, hops[-1][1])

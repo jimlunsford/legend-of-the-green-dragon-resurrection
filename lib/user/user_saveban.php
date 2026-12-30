@@ -6,7 +6,7 @@ $banform = "user.php?op=setupban" . ($userid > 0 ? "&userid=$userid" : "");
 addnav("", "user.php?op=saveban" . ($userid > 0 ? "&userid=$userid" : ""));
 $ban = resurrection_ban_save(RESURRECTION_BANS_WAY);
 if (!isset($ban['wrong'])) {
-	resurrection_done_note_keep(resurrection_ban_saved($ban['type'], $ban['value'], $ban['expire']));
+	resurrection_done_note_keep(resurrection_ban_saved($ban['type'], $ban['value'], $ban['expire'], (int)$userid));
 	resurrection_done_go(resurrection_ban_list_address());
 }
 // Refused: the form again as it was sent, and why beside each box; nothing was stored. A later sign-in goes by the form's own address.

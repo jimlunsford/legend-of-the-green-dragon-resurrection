@@ -15,6 +15,16 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 
 require_once("lib/substitute.php");
 
+/**
+ * What a buff says of what it did: one of its texts, or '' where it has none (maintenance task 89), and the fight says nothing.
+ *
+ * @param array<string, mixed> $buff
+ * @return string|array<array-key, mixed>
+ */
+function resurrection_buff_text(array $buff, string $text): string|array {
+	return $buff[$text] ?? '';
+}
+
 function activate_buffs($tag) {
 	global $session, $badguy, $count;
 	tlschema("buffs");
@@ -136,8 +146,7 @@ function activate_buffs($tag) {
 			$session['user']['hitpoints'] += $hptoregen;
 			// Now, take abs value just incase this was a damaging buff
 			$hptoregen = abs($hptoregen);
-			if ($hptoregen == 0) $msg = $buff['effectnodmgmsg'];
-			else $msg = $buff['effectmsg'];
+			$msg = resurrection_buff_text($buff, $hptoregen == 0 ? 'effectnodmgmsg' : 'effectmsg');
 
 			if (is_array($msg)) {
 				$msg = sprintf_translate($msg);
@@ -159,8 +168,8 @@ function activate_buffs($tag) {
 						if ($companion['hitpoints'] < $companion['maxhitpoints'] && ($companion['hitpoints'] > 0 || ($companion['cannotdie'] == true && $auraeffect > 0))) {
 							$hptoregen = min($auraeffect, $companion['maxhitpoints']-$companion['hitpoints']);
 							$companion['hitpoints'] += $hptoregen;
-							$msg = substitute_array("`)".$buff['auramsg']."`0`n", array("{damage}","{companion}"),array($hptoregen,$companion['name']));
-							output($msg);
+							$msg = resurrection_buff_text($buff, 'auramsg');
+							if ($msg != "") output(substitute_array("`)".$msg."`0`n", array("{damage}","{companion}"),array($hptoregen,$companion['name'])));
 							if ($hptoregen < 0 && $companion['hitpoints'] <= 0) {
 								if (isset($companion['dyingtext'])) {
 									tlschema("battle");
@@ -205,13 +214,7 @@ function activate_buffs($tag) {
 				} else if ($who == 1) {
 					$session['user']['hitpoints'] -= $damage;
 				}
-				if ($damage < 0) {
-					$msg = $buff['effectfailmsg'];
-				} else if ($damage == 0) {
-					$msg = $buff['effectnodmgmsg'];
-				} else if ($damage > 0) {
-					$msg = $buff['effectmsg'];
-				}
+				$msg = resurrection_buff_text($buff, $damage < 0 ? 'effectfailmsg' : ($damage == 0 ? 'effectnodmgmsg' : 'effectmsg'));
 				if (is_array($msg)) {
 					$msg = sprintf_translate($msg);
 					$msg = substitute("`)".$msg."`0`n", array("{damage}"), array(abs($damage)));

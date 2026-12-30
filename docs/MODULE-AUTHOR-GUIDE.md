@@ -70,6 +70,9 @@ them in `mymodule_dohook($hookname, $args)`, which returns `$args`. `modulehook(
   list of players and a player's page ask the same way. Without `acctid` (the
   character panel's portrait) the hook means the signed-in player, as before. The game asks once per player on
   a page and keeps the answer for the rest of it.
+- **A clan that ends** calls `clan-delete` with `clanid`, once, inside the transaction that deletes it and before its row goes. Since
+  maintenance task 89 it is called wherever a clan ends (`resurrection_clan_end()`): when its last member leaves, when the character
+  of its last leader is deleted, and when the list of clans finds one with nobody in it.
 - **A player's page** (`bio.php`; maintenance task 57). Its hooks run as often as they did, in the same order and with the same
   arguments: `biotop`, `clanranks`, `specialtynames`, `bio-mount`, `biostat`, `bioinfo`, the new `bioactions`, `bioend`. Where what
   yours does shows:
@@ -171,7 +174,9 @@ Since maintenance task 86:
   expressions the bundled game ships and nothing else. So a buff's text (its name, its messages and every other text
   field) must not hold `<word>`, a word in angle brackets such as an HTML tag. Since maintenance task 22 such a text
   keeps its text as written and no longer stops the player's pages, and one debug log line names the buff; a number
-  field holding an expression the game cannot read is refused by `apply_buff()` (`\Resurrection\Game\BuffState`).
+  field holding an expression the game cannot read is refused by `apply_buff()` (`\Resurrection\Game\BuffState`). A buff
+  needs no texts: since maintenance task 89 one that heals, strikes, gives back or turns damage and has no `effectmsg` or its
+  like does what it does in every kind of fight, and the round says nothing of it.
 - **No inactive event from a developer's trigger.** 1.1.2's "Special event triggers" started any event in the list, an
   inactive module's too, though only its first page ran. Since maintenance task 22e a trigger starts only an active
   module's event: an inactive one is listed "Turned off" with no button, and a form that names it is refused, 403. Turn
@@ -223,7 +228,8 @@ these. To refuse one, set `cancelpetition` to `true` and `cancelreason` to why, 
 task 71 the player gets the small page: the game's two sentences, your reason, whole, and what they wrote, to copy (before: the
 same sentences, the words lost). What your hook prints there is not shown: a sent petition answers with a redirect. A link to
 `petition.php?problem=` with a text fills the box, and with `&abuse=yes` the text stands quoted over it and is stored as
-`abuse`, as before.
+`abuse`, as before. A letter reported from its own page stands in a petition under a field of its own, `reported letter`, the
+game's, which `addpetition` doesn't get.
 
 ## 3. Presentation
 

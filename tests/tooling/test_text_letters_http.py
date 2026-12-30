@@ -148,11 +148,12 @@ class TextLettersHttpTests(unittest.TestCase):
         stored = self.query('SELECT messageid,subject,body FROM mail WHERE msgto=?', [reader.acctid])
         self.assertEqual([sent], [{key: row[key] for key in sent} for row in stored])
         ident = stored[0]['messageid']
-        # A subject shows without its codes: the mark and its letter are gone whole.
-        self.assertIn('Caf one two`', self.popup(reader, 'mail.php'))
+        # A subject shows the letters the letter's words show: a mark before a letter that is no code, both whole (maintenance task 89; until then both
+        # were gone).
+        self.assertIn(sent['subject'], self.popup(reader, 'mail.php'))
         self.village(reader)
         letter = self.popup(reader, f'mail.php?op=read&id={ident}')
-        self.assertIn('Caf one two`', letter)
+        self.assertIn(f'<h1 class="rz-title">{sent["subject"]}</h1>', letter)
         inside = re.search(r"<div class='rz-mail-body'>(.*?)</div>", letter, re.S)[1]
         self.assertEqual('A first line `é.\n' + SHOWN, re.sub(r"<br>|</?span[^>]*>", '', inside).strip())
         self.village(reader)

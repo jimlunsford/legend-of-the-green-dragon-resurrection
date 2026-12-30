@@ -564,12 +564,25 @@ function resurrection_staff_way_out(string $link, string $label): void {
 function resurrection_staff_title_act(string $link, string $label): void {
     global $header;
     addnav('', $link);
-    $button = '<a class="button rz-button-primary%s" href="' . htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">' . htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a>';
+    $button = static fn (string $class): string => '<a class="button rz-button-primary' . $class . '" href="' . htmlspecialchars($link, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">' . htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a>';
     if (!resurrection_staff_shell_active() || !is_string($header) || !str_contains($header, '{wayout}')) {
-        rawoutput("<div class='rz-letteracts'>" . sprintf($button, '') . '</div>');
+        rawoutput("<div class='rz-letteracts'>" . $button('') . '</div>');
         return;
     }
-    $header = str_replace(['{mainclass}', '{wayout}'], [' rz-main-way', sprintf($button, ' rz-titleact')], $header);
+    $header = str_replace(['{mainclass}', '{wayout}'], [' rz-main-way', $button(' rz-titleact')], $header);
+}
+
+/**
+ * For a page of the staff's that opens from anywhere, outside forced navigation (the game log, the texts to translate), after its
+ * flag check (maintenance task 89): with a fight or an event open it answers with the page that was left (badnav.php), and nothing
+ * is changed, since the staff's frame has links that lead out of both.
+ */
+function resurrection_staff_stay(): void {
+    global $session;
+    if ((string)($session['user']['badguy'] ?? '') === '' && (string)($session['user']['specialinc'] ?? '') === '') return;
+    header('Cache-Control: no-store');
+    header('Location: badnav.php', true, 303);
+    exit;
 }
 
 /**

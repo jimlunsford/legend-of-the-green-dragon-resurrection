@@ -123,8 +123,8 @@ function resurrection_signup_uncount(int $row): void {
 
 /** The sign-up refusal: what did not happen, how long to wait, and that nothing was changed. */
 function resurrection_signup_limited_message(int $wait): string {
-    return 'Your account was not created: too many sign-ups came from your network in the last hour. Try again in '
-        . resurrection_limit_duration($wait) . '. Nothing was changed.';
+    return (string)sprintf_translate('Your account was not created: too many sign-ups came from your network in the last hour. Try again in %s. Nothing was changed.',
+        resurrection_limit_duration($wait));
 }
 
 /** A refusal's Retry-After header (RFC 9110): the seconds to wait. */

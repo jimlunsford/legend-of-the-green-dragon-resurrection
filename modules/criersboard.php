@@ -540,7 +540,7 @@ function criersboard_pin(int $parent, string $text): array {
 			if ((int)$target[0]['parent'] !== 0) throw criersboard_refusal(409, "Your reply was not pinned: you can reply to a notice, not to a reply. Nothing was changed.");
 			$replies = (int)db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard') . ' WHERE parent=?', true, array($parent))[0]['n'];
 			if ($replies >= CRIERSBOARD_REPLIES) {
-				throw criersboard_refusal(409, sprintf("Your reply was not pinned: that notice already has %s replies, the most it can hold. Nothing was changed.", CRIERSBOARD_REPLIES));
+				throw criersboard_refusal(409, "Your reply was not pinned: that notice has no room for more replies. Nothing was changed.");
 			}
 		}
 		$now = time();
@@ -1244,7 +1244,7 @@ function criersboard_reply_box(array $notice, string $tab, int $page, ?array $re
 	$mine = $refused !== null && $refused['box'] === $id;
 	$box = "criersboard-reply-" . $tab . "-" . $id;
 	$typed = $mine ? $refused['text'] : '';
-	$fields = array('notice'=>$id) + ($tab === 'everyone' ? array() : array('from'=>$tab)) + ($page > 1 ? array('page'=>$page) : array());
+	$fields = array('notice'=>$id) + ($tab === 'replies' || $tab === 'yours' ? array('from'=>$tab) : array()) + ($page > 1 && $tab !== 'following' ? array('page'=>$page) : array());
 	return "<details class='rz-reply-box'" . ($mine ? " open" : "") . "><summary class='" . resurrection_button_class() . "' aria-label='"
 		. criersboard_escape($own ? translate_inline("Reply to your notice") : sprintf_translate("Reply to %s", $name)) . "'>" . criersboard_escape(translate_inline("Reply")) . "</summary>"
 		. "<form action='" . criersboard_escape($url . '#' . CRIERSBOARD_ANSWER) . "' method='POST'>" . resurrection_action_fields('criersboard-reply', (string)$session['user']['acctid'])
@@ -1385,7 +1385,7 @@ function criersboard_list(array $notices, string $tab, int $page = 1, bool $canp
 		if (!$mine && ($tab === 'everyone' || $tab === 'replies')) $acts .= criersboard_follow_press((int)$notice['author'], (string)$notice['name'], $tab, $page);
 		if (!$mine) $acts .= criersboard_report_button($notice, isset($reported[$id]));
 		elseif ($tab !== 'notices') $acts .= criersboard_takedown_button($notice, $tab, $page);
-		if ($board && $canpost && $full) $acts .= "<p class='rz-hint rz-full'>" . criersboard_escape(sprintf_translate("This notice has %s replies, the most it can hold.", CRIERSBOARD_REPLIES)) . "</p>";
+		if ($board && $canpost && $full) $acts .= "<p class='rz-hint rz-full'>" . criersboard_escape(translate_inline("This notice has no room for more replies.")) . "</p>";
 		if ($acts !== '') $under .= "<div class='rz-notice-acts'>" . $acts . "</div>";
 		$item = resurrection_comment_row($notice, true, false, $under);
 		$html .= "<li class='" . $item['class'] . " rz-notice'>" . criersboard_linked($item['html'], $item, (int)$notice['author'], $private, $ret) . "</li>";
@@ -1646,15 +1646,16 @@ function criersboard_ask(array $row, string $typed = '', string $why = ''): void
 }
 
 /**
- * What goes with a notice that is taken down: its replies by others and by the player, staff-removed ones too. A reply has
- * none.
+ * What goes with a notice that is taken down: its replies by others and by the player, the ones the player sees under it, by
+ * the list's own rule (criersboard_replies(); maintenance task 89). A reply has none.
  */
 function criersboard_going(array $row): string {
 	global $session;
 	if ((int)$row['parent'] !== 0) return '';
 	$uid = (int)$session['user']['acctid'];
-	$count = db_query('SELECT COALESCE(SUM(author<>?),0) AS others, COALESCE(SUM(author=?),0) AS own FROM ' . db_prefix('criersboard') . ' WHERE parent=?', true,
-		array($uid, $uid, (int)$row['noticeid']))[0];
+	$count = db_query('SELECT COALESCE(SUM(n.author<>?),0) AS others, COALESCE(SUM(n.author=?),0) AS own FROM ' . db_prefix('criersboard') . ' AS n JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKED . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKER
+		. ' WHERE n.parent=? AND ((' . CRIERSBOARD_SHOWN . ') OR (n.removed<>0 AND n.author=?))', true,
+		array($uid, $uid, $uid, $uid, (int)$row['noticeid'], $uid))[0];
 	$others = (int)$count['others'];
 	$own = (int)$count['own'];
 	$theirs = $others === 1 ? translate_inline("1 reply by others") : sprintf_translate("%s replies by others", $others);
@@ -1676,7 +1677,7 @@ function criersboard_takedown_question(array $row, array $fields, string $back):
 	global $session;
 	require_once 'lib/admin_table.php';
 	$notice = (int)$row['parent'] === 0;
-	$words = (int)$row['removed'] !== 0 ? translate_inline($notice ? "This notice was removed by staff." : "This reply was removed by staff.") : full_sanitize((string)$row['notice']);
+	$words = (int)$row['removed'] !== 0 ? translate_inline($notice ? "This notice was removed by staff." : "This reply was removed by staff.") : criersboard_words((string)$row['notice']);
 	$going = criersboard_going($row);
 	resurrection_staff_question(CRIERSBOARD_ADDRESS . '&op=delete', "The Crier's Board", translate_inline($notice ? "Take down your notice?" : "Take down your reply?"),
 		$words, $going === '' ? array() : array($going), translate_inline("Take It Down"), $back,
@@ -1795,7 +1796,7 @@ function criersboard_number(array $source, string $key, int $default, array $kep
 /** A notice pinned later than another: its date, its date again and its number bound. */
 const CRIERSBOARD_LATER = ' AND (n.postdate>? OR (n.postdate=? AND n.noticeid>?))';
 
-/** The page of a tab the notice $noticeid stands on for the signed-in player; null where it does not stand on it. */
+/** The page of Everyone, Replies or Yours that the notice $noticeid stands on for the signed-in player; null where it does not stand on it. */
 function criersboard_notice_page(string $tab, int $noticeid): ?int {
 	global $session;
 	$uid = (int)$session['user']['acctid'];
@@ -1806,10 +1807,6 @@ function criersboard_notice_page(string $tab, int $noticeid): ?int {
 	$later = array((string)$rows[0]['postdate'], (string)$rows[0]['postdate'], $noticeid);
 	if ($tab === 'yours') {
 		$before = db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard') . ' AS n WHERE n.parent=0 AND n.author=?' . CRIERSBOARD_LATER, true, array_merge(array($uid), $later));
-	} elseif ($tab === 'following') {
-		if (!criersboard_follows($uid, (int)$rows[0]['author'])) return null;
-		$before = db_query('SELECT COUNT(*) AS n FROM ' . db_prefix('criersboard_follows') . ' AS f JOIN ' . db_prefix('criersboard') . ' AS n ON n.author=f.followed JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKED . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKER
-			. ' WHERE ' . CRIERSBOARD_SHOWN . ' AND n.parent=0 AND f.follower=?' . CRIERSBOARD_LATER, true, array_merge(array($uid, $uid, $uid), $later));
 	} elseif ($tab === 'replies') {
 		if (!$mine) return null;
 		$newest = db_query('SELECT MAX(n.noticeid) AS n FROM ' . db_prefix('criersboard') . ' AS n JOIN ' . db_prefix('accounts') . ' AS a ON a.acctid=n.author LEFT JOIN ' . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKED . db_prefix('criersboard_blocks') . CRIERSBOARD_BLOCKER
@@ -1825,13 +1822,13 @@ function criersboard_notice_page(string $tab, int $noticeid): ?int {
 }
 
 /**
- * Where a reply comes back to: the tab it was made on and the page its notice stands on now; Everyone's where it no longer
- * stands on that tab.
+ * Where a reply comes back to: Everyone, at the page its notice stands on now; Replies or Yours for one made there, while its
+ * notice stands there too.
  *
  * @return array{0: string, 1: int}
  */
 function criersboard_place(string $tab, int $noticeid): array {
-	$page = criersboard_notice_page($tab, $noticeid);
+	$page = $tab === 'replies' || $tab === 'yours' ? criersboard_notice_page($tab, $noticeid) : null;
 	return $page === null ? array('everyone', criersboard_notice_page('everyone', $noticeid) ?? 1) : array($tab, $page);
 }
 
@@ -1891,8 +1888,8 @@ function criersboard_show_report(array $row, array $settings, string $typed = ''
 
 /**
  * Post or a reply. A line break typed becomes a space before anything is counted. Pinned: Everyone with Barnaby's line, or
- * the reply's tab at the notice's page, opened at the new reply. Refused for what was typed, or by the limit (429,
- * Retry-After): the same page, at the same status, with what was typed still in its box and why under it. Where that box
+ * the notice's page, opened at the new reply (criersboard_place()). Refused for what was typed, or by the limit (429,
+ * Retry-After): that page, at the refusal's status, with what was typed still in its box and why under it. Where that box
  * cannot stand any more, the small page with what was typed to copy. Every other refusal is that page too.
  *
  * @param array{postlevel:int,postlimit:int,postwindow:int} $settings
@@ -2184,9 +2181,14 @@ function criersboard_named(?string $name): string {
 	return $name === '' ? (string)translate_inline("a deleted character") : $name;
 }
 
-/** What was written, for the staff's rows: the words as the board shows them, as text without their colours, in quotes. */
+/** What was written, as text: the letters the board shows (resurrection_comment_row()), without their colours. */
+function criersboard_words(string $text): string {
+	return trim(html_entity_decode(strip_tags(resurrection_comment_markup(comment_sanitize($text))), ENT_QUOTES, 'UTF-8'));
+}
+
+/** What was written, for the staff's rows: the words as the board shows them, in quotes. */
 function criersboard_quoted(string $text): string {
-	return '"' . trim(html_entity_decode(strip_tags(resurrection_comment_markup(comment_sanitize($text))), ENT_QUOTES, 'UTF-8')) . '"';
+	return '"' . criersboard_words($text) . '"';
 }
 
 /** How long ago a stored date was, in one number, for the staff's rows: "just now", "20 minutes ago", "1 day ago". */
@@ -2330,7 +2332,8 @@ function criersboard_staff_lists(int $reported, int $page): void {
 		. resurrection_staff_heading($t("Newest on the Board"))
 		. ($recent['rows'] === array() ? resurrection_staff_note($t("Nothing is pinned on the board.")) : resurrection_staff_rows(array_map(static fn (array $one): string => $row($one, false), $recent['rows'])))
 		. resurrection_admin_pager($recent['page'], $recent['pages'], static fn (int $n): string => criersboard_staff_url(false, $list['page'], $n), $t("Newest on the Board, pages"))
-		. resurrection_staff_note($t("What you take down goes in the moderation record, and you can put it back."))));
+		// Whoever may not open the record can't put anything back (maintenance task 89).
+		. (((int)$session['user']['superuser'] & SU_AUDIT_MODERATION) === 0 ? '' : resurrection_staff_note($t("What you take down goes in the moderation record, and you can put it back.")))));
 }
 
 /** The record: what staff took down and what its author deleted while it was reported, 25 to a page. */

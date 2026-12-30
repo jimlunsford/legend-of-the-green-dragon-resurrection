@@ -123,11 +123,6 @@ function lodgebook_dohook($hookname, $args){
 		$playermount = resurrection_mount_named($playermount, lodgebook_prefs((int)$session['user']['acctid'])['mountname'] ?? '');
 		break;
 	case "everyhit-loggedin":
-		// A haunting keeps 50 characters of the haunter's name (lib/graveyard/case_haunt3.php), which can cut a colored name
-		// in the middle of a mark: the lone backtick left at its end would take the `0 the new day prints after it, and the
-		// color would run on (maintenance task 87b).
-		$haunted = (string)($session['user']['hauntedby'] ?? '');
-		if ((strlen($haunted) - strlen(rtrim($haunted, '`'))) % 2 === 1) $session['user']['hauntedby'] = substr($haunted, 0, -1);
 		// Every page's mount, as common.php has just loaded it. A failure to read leaves it without its name, never the page.
 		if (empty($playermount['mountname'])) break;
 		try {

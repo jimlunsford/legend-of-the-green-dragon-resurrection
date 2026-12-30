@@ -638,6 +638,22 @@ class ShopPagesHttpTests(unittest.TestCase):
         self.assertIn('<h2 id="rz-shop-ask-title">Sell Buttercup?</h2>', ask)
         self.assertRegex(ask, r'<a class="button" href="stables\.php">Keep Buttercup</a>')
 
+    def test_an_animal_with_a_number_above_255(self):
+        """Maintenance task 89: accounts.hashorse holds what mounts.mountid does; until then it was a tinyint, and buying such an animal failed."""
+        client = self.shopper('RiderLate', gold=1000, gems=20, goldinbank=0, bufflist='a:0:{}')
+        for number, name in ((256, 'Fixture Mare'), (70000, 'Fixture Colt')):
+            ident = self.animal(name, gold=100, gems=2)
+            self.query('UPDATE mounts SET mountid=? WHERE mountid=?', [number, ident])
+            self.animals.append(number)
+            self.put(client.acctid, hashorse=0)
+            body = self.post(client, self.row_of(self.show(client, 'stables.php', STABLES), name), title=STABLES)
+            self.assertEqual(str(number), self.row(client)['hashorse'])
+            self.assertIn(name, answer(body)[0])
+            self.assertIn(name, said(self.show(client, 'stables.php', STABLES)))
+            # Gone again before the next one, whose number the table gives.
+            self.query('DELETE FROM mounts WHERE mountid=?', [number])
+        self.query('ALTER TABLE mounts AUTO_INCREMENT=1')
+
     def test_a_first_animal_from_its_row_a_trade_and_a_sale(self):
         self.does('speaks')
         pony = self.animal('Fixture Pony', gold=100, gems=6, fights=1, rounds=20)

@@ -76,7 +76,7 @@ TAKEN = 'Barnaby pulls your notice down and pockets the nail.'
 LEFT = 'Behind you, Barnaby starts reading the board aloud to a pigeon.'
 BREATHE = '"Breathe, friend," Barnaby says. "Even I don\'t cry that fast."'
 EXPIRED = 'That action has expired. Nothing was changed.'
-FULL = 'This notice has 50 replies, the most it can hold.'
+FULL = 'This notice has no room for more replies.'
 ANSWER = 'rz-board-answer'
 TABS = ('everyone', 'following', 'replies', 'yours')
 OPS = {'everyone': '', 'following': '&op=following', 'replies': '&op=replies', 'yours': '&op=yours'}
@@ -579,10 +579,47 @@ class CriersBoardHttpTests(unittest.TestCase):
                 self.assertEqual({BOARD + '&op=reply#' + ANSWER}, actions, 'the same for every notice, and naming none')
                 body = self.press(client, body, 'reply', ('notice', str(oldest)), text='On page two.')
                 self.assertEqual(['Notice 0'], words_of(body), 'the page the notice stands on')
-                self.assertEqual([flag for _, _, flag in tabs(body)], [t == name for t in TABS])
+                # A reply comes back to Everyone, opened at the reply; one from the player's own two tabs, to its tab.
+                back = name if name in ('replies', 'yours') else 'everyone'
+                self.assertEqual([flag for _, _, flag in tabs(body)], [t == back for t in TABS])
                 new = main_of(body).find('li', 'rz-reply')[-1]
                 self.assertEqual((ANSWER, REPLIED, 'On page two.'), (new.attrs.get('id'), new.one('p', 'rz-donenote').text(), new.one('div', 'rz-reply-text').text()))
-                self.assertEqual([('Newer', tab(name))], pager(body))
+                self.assertEqual([('Newer', tab(back))], pager(body))
+
+    def test_a_reply_comes_back_to_everyone_opened_at_the_reply(self):
+        """From Everyone and from Following, pinned or refused: the same form, the same answer, and the game keeps the same of it."""
+        _, _ = self.signed_in(OTHER)
+        them = self.acctid
+        client, _ = self.signed_in()
+        me = self.acctid
+        for what, sent, status in (('pinned', 'Heard you.', 200), ('refused', 'y' * 281, 400)):
+            for page in (1, 2):
+                with self.subTest(what, page=page):
+                    answered = {}
+                    for name in ('everyone', 'following'):
+                        self.clear()
+                        # The same numbers both times: the pages are compared whole.
+                        self.query('ALTER TABLE criersboard AUTO_INCREMENT=1')
+                        self.follow(me, them)
+                        ids = self.two_pages('everyone', me, them)
+                        target = ids[-1] if page == 1 else ids[0]
+                        body = self.see(client, me, tab(name, page))
+                        action, fields = self.form(body, 'reply', ('notice', str(target)))
+                        self.assertEqual({'csrf_token', 'action_token', 'notice'}, set(fields) - {'page'}, name)
+                        found, _, out = client.request(action, {**fields, 'text': sent})
+                        self.assertEqual((status, [True, False, False, False]), (found, [flag for _, _, flag in tabs(out)]))
+                        if what == 'pinned':
+                            new = main_of(out).one('li', 'rz-reply')
+                            self.assertEqual((ANSWER, REPLIED, sent), (new.attrs.get('id'), new.one('p', 'rz-donenote').text(), new.one('div', 'rz-reply-text').text()))
+                        else:
+                            self.assertEqual(sent, self.textarea(out, f'criersboard-reply-everyone-{target}'))
+                            self.assertEqual('Your reply was not pinned: it is longer than 280 characters. Nothing was changed.', self.why(out))
+                        kept, links = self.kept(me)
+                        self.assertEqual([True, False, False, False], [flag for _, _, flag in tabs(kept)])
+                        for part in (kept, links, *re.findall(r'<main.*?</main>', out, re.S)):
+                            self.assertNotIn('Players You Follow', part)
+                        answered[name] = [self.same(part) for part in (kept, links, ''.join(re.findall(r'<main.*?</main>', out, re.S)))]
+                    self.assertEqual(answered['everyone'], answered['following'])
 
     def test_follow_is_the_press_and_says_which_privately(self):
         _, _ = self.signed_in(OTHER)
@@ -683,12 +720,13 @@ class CriersBoardHttpTests(unittest.TestCase):
             self.assertNotIn(told, page)
         self.assertNotIn('bio.php', links)
         self.assertNotIn('id=', links)
-        # A reply made there comes back there; a foreign value in the field is ignored, and Everyone shows.
-        self.assertEqual('following', self.form(body, 'reply', ('notice', str(notice)))[1]['from'])
+        # A reply comes back to Everyone, opened at the reply; a foreign value in the field that names a tab is ignored.
+        self.assertNotIn('from', self.form(body, 'reply', ('notice', str(notice)))[1])
         body = self.press(client, body, 'reply', ('notice', str(notice)), text='Heard you.')
         words = text(body)
         self.assertIn(REPLIED, words)
-        self.assertIn('Players You Follow', words)
+        self.assertEqual(('Everyone', True), (tabs(body)[0][0], tabs(body)[0][2]))
+        self.assertNotIn('Players You Follow', words)
         self.assertIn('Heard you.', words)
         action, fields = self.form(body, 'reply', ('notice', str(notice)))
         status, headers, body = client.request(action, dict(fields, text='Heard you twice.', **{'from': 'https://evil.example/following'}))
@@ -871,7 +909,7 @@ class CriersBoardHttpTests(unittest.TestCase):
                 body = self.see(client, me, tab(name, page))
                 before = self.everything()
                 out = self.press(client, body, 'reply', ('notice', str(target)), expected=400, text='y' * 281)
-                box = f'criersboard-reply-{name}-{target}'
+                box = f"criersboard-reply-{name if name in ('replies', 'yours') else 'everyone'}-{target}"
                 self.assertEqual('y' * 281, self.textarea(out, box))
                 self.assertEqual('Your reply was not pinned: it is longer than 280 characters. Nothing was changed.', self.why(out))
                 opened = [d for d in main_of(out).find('details', 'rz-reply-box') if 'open' in d.attrs]
@@ -889,7 +927,8 @@ class CriersBoardHttpTests(unittest.TestCase):
         self.notice(them, 'The fiftieth', notice, ago=10)
         before = self.everything()
         out = self.press(client, body, 'reply', ('notice', str(notice)), expected=409, text='Fifty one')
-        self.assertIn('Your reply was not pinned: that notice already has 50 replies, the most it can hold. Nothing was changed.', text(out))
+        self.assertIn('Your reply was not pinned: that notice has no room for more replies. Nothing was changed.', text(out))
+        self.assertNotIn('50', ''.join(re.findall(r'<main.*?</main>', out, re.S)))
         self.assertIn('Fifty one', re.search(r'<textarea id="rz-kept-0"[^>]*>(.*?)</textarea>', out, re.S).group(1))
         self.assertEqual(before, self.everything())
         body = self.see(client, me, BOARD)
@@ -1023,6 +1062,48 @@ class CriersBoardHttpTests(unittest.TestCase):
         self.assertEqual(BOARD, cancel)
         _, out = self.page(client, answered[0], data=answered[1])
         self.assertEqual(('Everyone', True), (tabs(out)[0][0], tabs(out)[0][2]))
+
+    def test_the_question_shows_the_notices_letters_and_counts_the_replies_the_player_sees(self):
+        """Maintenance task 89: the words as the list shows them, letter for letter, a backtick that is no color's among them (until then
+        it and the letter after it were gone), and of the replies the ones that stand under the notice."""
+        hidden = []
+        for login in ('CrierLocked', 'CrierBlocks', 'CrierBlocked', OTHER):
+            self.signed_in(login)
+            hidden.append(self.acctid)
+        locked, blocks, blocked, them = hidden
+        client, _ = self.signed_in()
+        me = self.acctid
+        written = {'It`s `zed`s `4hats': 'It`s `zed`s hats', '`4Red`0 and `awful, `ébène': 'Red and `awful, `ébène', 'a <i>b</i> &amp; "c" `': 'a <i>b</i> &amp; "c" `',
+                   '`8 pence, 5`% off': '`8 pence, 5 off', '🐉`🐉': '🐉`🐉'}
+        theirs = self.notice(them, 'Theirs', ago=99)
+        items = [[self.notice(me, words, parent, ago=90 - n) for n, words in enumerate(written)] for parent in (0, theirs)]
+        body = self.see(client, me, BOARD)
+        self.assertEqual([*reversed(written.values()), 'Theirs'], words_of(body))
+        self.assertEqual([*written.values()], [words for _, words, _ in notices(body)[-1]['replies']])
+        for reply in (0, 1):
+            for item, shown in zip(items[reply], written.values()):
+                with self.subTest(shown, reply=reply):
+                    self.assertEqual(shown, self.question(self.press(client, self.see(client, me, BOARD), 'delete', ('id', str(item))))[1])
+        # Two that stand, and the ones that do not: of a locked player, of one on either side of a block, and one staff removed. The
+        # player's own that staff removed stands in its place, and is counted.
+        self.query('UPDATE accounts SET locked=1 WHERE acctid=?', [locked])
+        for own, count in ((0, '2 replies by others go with it.'), (1, '2 replies by others and 2 replies of yours go with it.')):
+            with self.subTest(own=own):
+                self.clear()
+                self.block(blocks, me)
+                self.block(me, blocked)
+                mine = self.notice(me, 'Mine')
+                for n, (who, removed) in enumerate(((them, 0), (locked, 0), (blocks, 0), (them, 77), (blocked, 0), (them, 0), *(((me, 0), (me, 78)) if own else ()))):
+                    self.notice(who, f'Reply {n}', mine, ago=100 - n, removed=removed)
+                body = self.see(client, me, tab('yours'))
+                self.assertEqual(2 + 2 * own, len(notices(body)[0]['replies']))
+                self.assertEqual([count], self.question(self.press(client, body, 'delete', ('id', str(mine))))[2])
+        # None of them stands: nothing is said of them.
+        self.clear()
+        mine = self.notice(me, 'Mine')
+        self.notice(locked, 'Locked', mine)
+        self.notice(them, 'Gone', mine, removed=79)
+        self.assertEqual([], self.question(self.press(client, self.see(client, me, tab('yours')), 'delete', ('id', str(mine))))[2])
 
     def test_take_down_from_following_says_nothing_of_it(self):
         _, _ = self.signed_in(OTHER)

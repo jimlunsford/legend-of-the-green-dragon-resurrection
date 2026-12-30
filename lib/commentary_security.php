@@ -4,6 +4,42 @@ require_once __DIR__ . '/../src/Security/CommentSnapshot.php';
 require_once __DIR__ . '/../src/Http/Input.php';
 require_once __DIR__ . '/../src/Security/Csrf.php';
 
+/** A line said in a place that isn't this staff member's to moderate: nothing is changed, and nobody is banned. */
+final class ResurrectionCommentNotTheirs extends DomainException {}
+
+/**
+ * Deleting a line asks for the place it was said in. This is the rule, for a line said in $section, of every press that
+ * deletes one.
+ *
+ * @param array<string, mixed> $user the staff member's account
+ */
+function resurrection_comment_theirs(array $user, string $section): bool {
+    $bits = (int)($user['superuser'] ?? 0);
+    if (($bits & SU_EDIT_COMMENTS) === 0) { return false; }
+    // Read as the database compares a section, in capitals or not. A module's own place of a clan's is that clan's too.
+    if (preg_match('/\A(clan|pet)-([0-9]*)/i', $section, $place) !== 1) { return true; }
+    if (strtolower($place[1]) === 'pet') { return ($bits & SU_EDIT_PETITIONS) !== 0; }
+    return ($bits & SU_MODERATE_CLANS) !== 0
+        || ((int)($user['clanid'] ?? 0) > 0 && (string)(int)$user['clanid'] === $place[2] && (int)($user['clanrank'] ?? 0) > CLAN_APPLICANT);
+}
+
+/**
+ * Hold each line that is still there to that rule, by its own section, read under its lock inside the caller's transaction, and
+ * to $shown, whether the page the press was made on shows a place, when it is given.
+ *
+ * @param array<string, mixed> $user the staff member's account
+ * @param non-empty-list<int> $ids
+ * @param (callable(string): bool)|null $shown
+ * @throws ResurrectionCommentNotTheirs for the first that isn't theirs
+ */
+function resurrection_comments_theirs(array $user, array $ids, ?callable $shown = null): void {
+    $lines = db_query('SELECT commentid,section FROM ' . db_prefix('commentary') . ' WHERE commentid IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY commentid FOR UPDATE', true, $ids);
+    foreach ($lines as $line) {
+        $section = (string)$line['section'];
+        if (!resurrection_comment_theirs($user, $section) || ($shown !== null && !$shown($section))) { throw new ResurrectionCommentNotTheirs('Not a place they moderate.'); }
+    }
+}
+
 /**
  * @param array<string, mixed> $actor
  * @param array<string, mixed> $csrfState
@@ -20,6 +56,7 @@ function resurrection_delete_comment(array $actor, array $csrfState, string $met
     $db = $GLOBALS['dbinfo']['connection'];
     $db->beginTransaction();
     try {
+        resurrection_comments_theirs($actor['user'], [$id]);
         $section = resurrection_archive_comment((int)$actor['user']['acctid'], $id);
         $db->commit();
     } catch (Throwable $error) {
@@ -56,11 +93,16 @@ function resurrection_archive_comment(int $moderator, int $id): ?string {
  * What it did (maintenance task 76): how many lines were 'deleted' and how many were 'gone' already; with a reason, the
  * names of who is 'banned' now, of who isn't because a ban as long or 'longer' was there or 'nobrowser' is on record, each
  * once however many lines were theirs, and how many of the deleted lines were 'nobody's.
+ *
+ * Deleting a line asks for the place it was said in (resurrection_comments_theirs()); $shown says whether Moderation shows this
+ * staff member a place.
  * @param array<string, mixed> $actor
  * @param list<int> $ids
+ * @param callable(string): bool $shown
  * @return array{deleted: int, gone: int, banned: list<string>, longer: list<string>, nobrowser: list<string>, nobody: int}
+ * @throws ResurrectionCommentNotTheirs
  */
-function resurrection_moderate_comments(array $actor, array $ids, ?string $reason): array {
+function resurrection_moderate_comments(array $actor, array $ids, ?string $reason, callable $shown): array {
     $bits = (int)($actor['user']['superuser'] ?? 0);
     if (empty($actor['loggedin']) || (int)($actor['user']['acctid'] ?? 0) < 1 || ($bits & SU_EDIT_COMMENTS) === 0 ||
         ($reason !== null && ($bits & SU_EDIT_USERS) === 0)) {
@@ -74,7 +116,9 @@ function resurrection_moderate_comments(array $actor, array $ids, ?string $reaso
     $done = ['deleted' => 0, 'gone' => 0, 'nobody' => 0];
     $db->beginTransaction();
     try {
+        if ($ids !== []) { resurrection_comments_theirs($actor['user'], $ids, $shown); }
         if ($reason !== null) {
+            require_once __DIR__ . '/ban_admin.php';
             $tell = static function (string $what, array $account) use (&$names, &$told): void {
                 if (isset($told[(int)$account['acctid']])) return;
                 $told[(int)$account['acctid']] = true;
@@ -92,7 +136,7 @@ function resurrection_moderate_comments(array $actor, array $ids, ?string $reaso
                 }
                 if ($longer) { $tell('longer', $account); continue; }
                 db_query('INSERT INTO ' . db_prefix('bans') . ' (uniqueid,banexpire,banreason,banner) VALUES (?,?,?,?)', true,
-                    [$account['uniqueid'], $until, $reason, $actor['user']['name']]);
+                    [$account['uniqueid'], $until, $reason, resurrection_ban_banner((string)$actor['user']['name'])]);
                 db_query('UPDATE ' . db_prefix('accounts') . ' SET loggedin=0 WHERE acctid=?', true, [(int)$account['acctid']]);
                 $tell('banned', $account);
             }

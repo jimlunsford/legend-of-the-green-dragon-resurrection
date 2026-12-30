@@ -478,6 +478,34 @@ class TalkHttpTests(unittest.TestCase):
                 self.assertEqual((shown, [['Well met.']]), (order(body), lists(body)))
                 self.assertEqual(1, len(self.query('SELECT commentid FROM commentary')))
 
+    def test_a_long_run_is_broken_between_letters_and_a_drunk_speaks_in_whole_ones(self):
+        """Said as a player says them, sober and drunk: each is stored and shown, and every letter is whole."""
+        me = self.slayer('SaysLetters')
+        self.query("UPDATE modules SET active=1 WHERE modulename='drinks'")
+        letters = lambda line: self.php_eval('require ' + json.dumps(str(ROOT / 'src' / 'autoload.php')) + "; preg_match_all(\\Resurrection\\Security\\MailContent::LETTER," + json.dumps(line, ensure_ascii=False).replace('$', '\\$') + ",$m); echo json_encode($m[0]);")  # noqa: E731
+        lines = {'🐉' * 12: '🐉' * 12, 'é' * 30: 'é' * 30, '👩\u200d👩\u200d👧' * 5: '👩\u200d👩\u200d👧' * 5, 'é' * 50: 'é' * 45 + ' ' + 'é' * 5, 'x' * 44 + '`4é': 'x' * 44 + ' `4é', 'w' * 100: 'w' * 45 + ' ' + 'w' * 46 + ' ' + 'w' * 9}
+        for drunk in (0, 99):
+            self.query("DELETE FROM module_userprefs WHERE modulename='drinks' AND userid=?", [me.acctid])
+            self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('drinks','drunkeness',?,?)", [me.acctid, str(drunk)])
+            for n, (line, stored) in enumerate(lines.items()):
+                # A drunk's line grows: a shorter one, so that it is still said.
+                line = line if not drunk else line[:30] if line[0] != '👩' else line[:20]
+                with self.subTest(line[:4], drunk=drunk):
+                    self.query('DELETE FROM commentary')
+                    self.setting('fixture_fight_seed', n + 1)
+                    action, fields = self.talkform(self.show(me, 'gardens.php', 'The Gardens'))
+                    body = self.page(me.request(action, {**fields, 'insertcommentary': line}), 200, 'The Gardens')
+                    [row] = self.query('SELECT comment FROM commentary')
+                    said_ = re.sub(r'^:`3(?:drunkenly )?whispers, "`#|`3"$', '', row['comment'])
+                    if not drunk:
+                        self.assertEqual(stored, said_)
+                    else:
+                        self.assertIn('hic', said_)
+                        plainly = re.sub(r'\*hic(?:\*hic)*\*| ', '', said_)
+                        self.assertEqual([one for one in json.loads(letters(line)) if len(one.encode()) > 1], [one for one in json.loads(letters(plainly)) if len(one.encode()) > 1])
+                    self.assertNotIn('\ufffd', body)
+                    self.assertEqual(1, len(lists(body)[0]))
+
     # A host's modules and template ----------------------------------------------------------------------------------
 
     def test_every_hook_runs_as_often_and_where_it_did(self):

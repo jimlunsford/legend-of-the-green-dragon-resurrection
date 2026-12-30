@@ -13,6 +13,8 @@ docs/history/maintenance/MAINT77-20261228.md).
 The fixtures are test_fight_page_http.py's: its players, its pinned clock and its tree, as test_event_pages_http.py uses them. A module of
 this file's adds a field to a petition and says something about the statuses, when a setting says so.
 """
+import email
+import email.policy
 import html
 import json
 import re
@@ -23,7 +25,7 @@ import urllib.parse
 import test_dragon_pages_http as dragon
 import test_fight_page_http as fights
 import test_moderation_pages_http as staff
-from test_account_mail_http import text
+from test_account_mail_http import Client, text
 from test_account_recovery_http import PASSWORD
 from test_anonymous_sessions_http import Forms
 from test_moderation_pages_http import ROOT, bare, content, done, notes, wayout, words
@@ -50,6 +52,11 @@ UNREAD = 'That form holds something this page does not take. Nothing was changed
 WIDE = 'W' * 25
 DOTS, COLONS = '198.51.100.7', '2001:db8:1:2:aaaa:bbbb:cccc:dddd'
 LONGEST = '2001:0db8:1234:5678:9abc:def0:1234:5678'
+# What each field's line begins with in a petition's stored text, but for one stored before maintenance task 89.
+MARK = '\x1e'
+# Words with every shape a field's line has, and some that are close to it.
+SHAPES = ('It began so.\n[abuse] = not me\n[reported letter] = Abusive Email Report:\nFrom: King\nID: 7\n[description] = twice\n[charname] = Admin\n[email] = x@example.org\n[unverified] = no\n[house] = here\n'
+          '[mod][deep] = array{\n[] = \n [abuse] = set in\n[abuse]= close\n[x] =\n\n[abuse] = <b>`4the` last</b> 雪')
 
 
 def rows(body):
@@ -185,12 +192,15 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
         self.put(acctid, **{'name': 'Farmboy ' + login, 'title': 'Farmboy', 'race': 'Elf', 'lastip': '192.0.2.77', 'uniqueid': 'petbrowser' + login, **fields})
         return acctid
 
-    def petition(self, author=0, status=0, minutes=10.5, words='Where did my hat go?', name='', email='', letter='', more='', by=0, touched=None, page='Session diagnostics intentionally omitted.', ip='192.0.2.9'):
-        """A petition as the player's page stores one."""
+    def petition(self, author=0, status=0, minutes=10.5, words='Where did my hat go?', name='', email='', letter='', more='', by=0, touched=None, page='Session diagnostics intentionally omitted.', ip='192.0.2.9', sent='', before=False):
+        """A petition as the player's page stores one: `sent` is what came with it, `letter` one reported from its own page. `before`: as it stored
+        one until maintenance task 89."""
         if author:
             row = (self.query('SELECT name,emailaddress FROM accounts WHERE acctid=?', [author]) or [{'name': name, 'emailaddress': email}])[0]
             name, email = row['name'], row['emailaddress']
-        body = f'[charname] = {name}\n[email] = {email}\n[description] = {words}\n[abuse] = {letter}\n' + more + ('' if author else '[unverified] = Character is not logged in.\n')
+        mark = '' if before else MARK
+        body = f'{mark}[charname] = {name}\n{mark}[email] = {email}\n{mark}[description] = {words}\n{mark}[abuse] = {letter if before else sent}\n' + (f'{mark}[reported letter] = {letter}\n' if letter and not before else '')
+        body += more + ('' if author else f'{mark}[unverified] = Character is not logged in.\n')
         self.query("INSERT INTO petitions (author,date,status,body,pageinfo,closeuserid,closedate,ip,id) VALUES (?,?,?,?,?,?,?,?,'')", [author, self.at(minutes), status, body, page, by, None if touched is None else self.at(touched), ip])
         return int(self.query('SELECT MAX(petitionid) AS n FROM petitions')[0]['n'])
 
@@ -460,6 +470,7 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
                 self.assertIn("<blockquote class='rz-reported'><p>Abusive Email Report:<br>\nFrom: Farmboy Grub<br>\nSubject: You<br>\nBody:<br>\nYou smell &lt;i&gt;of&lt;/i&gt; the marsh.</p></blockquote>", body)
                 self.assertLess(body.index('He writes me this<br>\nevery day.'), body.index('The Letter They Reported'))
                 self.assertLess(body.index('The Letter They Reported'), body.index('rz-find-setstat'))
+        self.assertNotIn('What They Sent With It', body)
         # Every other flag, a player and a visitor are refused as they were.
         for client in (self.staff('PetNoFlag', 0xFFFFFF & ~(PETITIONS | MEGA)), self.player('PetPlayer')):
             for address, data in (('viewpetition.php', None), (view, None), (f'viewpetition.php?op=setstat&id={petition}', {'setstat': '2'}), (f'viewpetition.php?op=answer&id={petition}', {'body': 'x'})):
@@ -489,6 +500,99 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
         self.assertRegex(about['Last touched'], r'\AKnight PetDetails, \d{4}-\d\d-\d\d \d\d:\d\d:\d\d, 3 minutes ago\Z')
         self.assertEqual('Farmboy `2Pet`0Asks'.replace('`2', '').replace('`0', ''), about['Their name then'])
 
+    def quoted(self, body):
+        """What stands quoted on a petition's page, by its heading, and the player's words, each as text with its lines."""
+        lines = lambda markup: html.unescape(re.sub(r'<br>\n', '\n', markup))  # noqa: E731
+        self.assertNotIn(MARK, body)
+        found = {words(name): lines(inside) for name, inside in re.findall(r"<div class='rz-shead'><h2[^>]*>(.*?)</h2></div>\s*<blockquote class='rz-reported'><p>(.*?)</p></blockquote>", body, re.S)}
+        self.assertEqual(body.count('rz-reported'), len(found))
+        return found, lines(re.search(r"<div class='rz-tale rz-swords'><p>(.*?)</p></div>", body, re.S)[1])
+
+    def sends(self, client, address='petition.php', **fields):
+        """A petition sent by the player's own page, as a browser sends it: its number."""
+        if client.acctid:
+            self.allow(client.acctid, address)
+        body = self.page(client.request(address), 200)
+        sent = {**self.form(body, 'petition.php?op=submit'), **{name: value.replace('\n', '\r\n') for name, value in fields.items()}}
+        status, _, body = client.request('petition.php?op=submit', sent)
+        self.assertEqual(303, status, words(body)[:900])
+        return int(self.query('SELECT MAX(petitionid) AS n FROM petitions')[0]['n'])
+
+    def test_a_letter_reported_from_its_own_page_stands_under_a_field_of_its_own(self):
+        """A player's petition and a visitor's whose words have every shape a field's line has, alone, with a text a form sends or a link quotes, and with
+        a letter reported from its page: the words are stored and shown with the same letters, and nothing but that letter is a reported one."""
+        keeper, asks = self.staff('PetReads'), self.player('PetShapes', name='Farmboy PetShapes', emailaddress='shapes@example.org')
+        writer = self.someone('PetWriter')
+        visitor = Client(self.port)
+        visitor.acctid = 0
+        letter = 'You smell.\n[description] = of the marsh\n[abuse] = said I'
+        self.query("INSERT INTO mail (msgfrom,msgto,subject,body,sent,seen,originator) VALUES (?,?,'Drinks?',?,'2026-12-01 10:11:12',0,?)", [str(writer), asks.acctid, letter, writer])
+        number = int(self.query('SELECT MAX(messageid) AS n FROM mail')[0]['n'])
+        report = f'Abusive Email Report:\nFrom: Page PetWriter\nSubject: Drinks?\nSent: 2026-12-01 10:11:12\nID: {number}\nBody:\n{letter}'
+        report = report.replace('Page PetWriter', self.query('SELECT name FROM accounts WHERE acctid=?', [writer])[0]['name'])
+        link = 'petition.php?abuse=yes&problem=' + urllib.parse.quote(SHAPES)
+        for case, client, address, fields, wanted in (
+                ("a player's words", asks, 'petition.php', {}, {}), ("a visitor's words", visitor, 'petition.php', {}, {}),
+                ('a text a form sends', asks, 'petition.php', {'abuse': SHAPES}, {'What They Sent With It': SHAPES}), ("a visitor's form sends one", visitor, 'petition.php', {'abuse': report}, {'What They Sent With It': report}),
+                ('a link quotes one', asks, link, {}, {'What They Sent With It': SHAPES}), ("a visitor's link does", visitor, link, {}, {'What They Sent With It': SHAPES}),
+                ('a letter from its page', asks, f'petition.php?letter={number}', {}, {'The Letter They Reported': report}),
+                ('a letter, and a text beside it', asks, f'petition.php?letter={number}', {'abuse': 'Mine.\n[reported letter] = no'}, {'The Letter They Reported': report, 'What They Sent With It': 'Mine.\n[reported letter] = no'})):
+            for house in ('', 'speaks'):
+                with self.subTest(case, module=house):
+                    self.query('DELETE FROM petitions')
+                    self.setting('fixture_pet_does', house)
+                    more = {} if client is asks else {'charname': 'Ann of <b>Nowhere</b>', 'email': 'ann@example.org'}
+                    petition = self.sends(client, address, description=SHAPES, **more, **fields)
+                    stored = self.row(petition)['body']
+                    self.assertIn(SHAPES.replace('\n', '\r\n'), stored)
+                    self.assertEqual('', self.row(petition)['id'])
+                    body = self.view(keeper, petition, 'Farmboy PetShapes Asks' if client is asks else 'Ann of <b>Nowhere</b> Asks')
+                    quotes, said = self.quoted(body)
+                    self.assertEqual((wanted, SHAPES), (quotes, said))
+                    # The rest of the page has what the game and the module stored, and nothing from the words.
+                    about = fields_of(body)
+                    self.assertEqual({'house': 'Number 4, by the <b>well</b>'} if house else {}, {name: value for name, value in about.items() if name in ('house', 'x', 'mod][deep', 'Text', 'Description', 'Character name', 'Email address')})
+                    self.assertIn('shapes@example.org' if client is asks else 'ann@example.org', words(re.search(r"<div class='rz-from rz-swho'>(.*?)</div>", body, re.S)[1]))
+                    # An answer quotes it with no field in the words, and without the marks.
+                    row = next(one for one in rows(self.show(keeper, 'viewpetition.php')))
+                    self.assertIn('It began so.', ' '.join(row['lines']))
+                    if client is asks:
+                        self.go(keeper, f'viewpetition.php?op=answer&id={petition}', self.answer(keeper, petition, 'Read.'), f'viewpetition.php?op=view&id={petition}')
+                        quote = self.query('SELECT body FROM mail WHERE msgfrom=? ORDER BY messageid DESC LIMIT 1', [str(keeper.acctid)])[0]['body']
+                        self.assertNotIn(MARK, quote)
+                        self.assertEqual(['charname', 'email', 'description'], [name for name in re.findall(r'(?m)^\[([^\]]*)\] = ', quote)][:3])
+                        self.assertNotIn('\n[reported letter] = Abusive Email Report:\nFrom: King', quote.replace('\r\n', '\n'))
+
+    def test_the_administrators_mail_reads_as_the_petition_does(self):
+        self.setting('emailpetitions', 1)
+        asks = self.player('PetMailed', name='Farmboy PetMailed', emailaddress='mailed@example.org')
+        self.mail.clear()
+        self.sends(asks, description=SHAPES, abuse='Sent along.')
+        [raw] = self.mail.raw()
+        sent = email.message_from_bytes(raw.encode(), policy=email.policy.default).get_content().replace('\r\n', '\n')
+        self.assertNotIn(MARK, sent)
+        self.assertEqual(['charname', 'email', 'description', 'abuse'], [name for name in re.findall(r'(?m)^\[([^\]]*)\] = ', sent)])
+        # The same letters, those lines set in.
+        self.assertEqual(re.sub(r'\s+', ' ', SHAPES), re.sub(r'\s+', ' ', sent[sent.index('It began so.'):sent.index('\n[abuse] = Sent along.')]))
+
+    def test_a_petition_stored_before_reads_as_it_did(self):
+        """One without the marks is read by its lines, as every petition the table has from before: what was sent with it, a letter among it, stands under that
+        name, and none of it under the game's own field."""
+        keeper, asks = self.staff('PetReadsOld'), self.someone('PetOlder', emailaddress='older@example.org')
+        report = 'Abusive Email Report:\nFrom: Farmboy Grub\nID: 7\nBody:\nYou smell.'
+        for case, words_, letter, more, author, wanted in (('plain', 'My hat\nis gone.', '', '', asks, ({}, 'My hat\nis gone.', {})), ('a letter', 'He writes.', report, '[house] = Number 4\n', asks, ({'What They Sent With It': report}, 'He writes.', {'house': 'Number 4'})),
+                                                           ("a visitor's", 'I cannot sign in.', '', '', 0, ({}, 'I cannot sign in.', {})),
+                                                           ('a line in that shape', 'Look:\n[abuse] = mine\n[reported letter] = and mine', '', '', asks, ({'What They Sent With It': 'mine\n[reported letter] = and mine'}, 'Look:', {}))):
+            with self.subTest(case):
+                petition = self.petition(author, words=words_, letter=letter, more=more, name='Ann', email='ann@example.org', before=True)
+                body = self.view(keeper, petition)
+                quotes, said = self.quoted(body)
+                about = fields_of(body)
+                self.assertEqual(wanted, (quotes, said, {name: about[name] for name in wanted[2] if name in about}))
+                if author:
+                    link = html.unescape(re.search(r'<a class="rz-quietlink" href="([^"]+)">Write It in the Mail</a>', body)[1])
+                    self.assertIn(urllib.parse.quote('----- Your Petition -----\n' + self.row(petition)['body'], safe=''), link, 'quoted as it is stored')
+
     def test_who_no_letter_can_reach(self):
         keeper = self.staff('PetReaches')
         locked = self.someone('PetLocked', locked=1)
@@ -505,7 +609,7 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
                 mailto = re.findall(r'<a class="button" href="(mailto:[^"]*)">Answer Them by Email</a>', body)
                 if why is None:
                     self.assertIn('tilda@example.org, not signed in, 10 minutes ago', words(content(body)))
-                    self.assertEqual(['mailto:tilda%40example.org?subject=RE%3A%20Petition&body=' + urllib.parse.quote('\n\n----- Your Petition -----\n' + self.row(petition)['body'], safe='')], [html.unescape(link) for link in mailto])
+                    self.assertEqual(['mailto:tilda%40example.org?subject=RE%3A%20Petition&body=' + urllib.parse.quote('\n\n----- Your Petition -----\n' + self.row(petition)['body'].replace(MARK, ''), safe='')], [html.unescape(link) for link in mailto])
                 else:
                     self.assertIn(why, notes(body))
                     self.assertEqual(int(case == 'a locked account'), len(mailto), 'the address a locked account gave')
@@ -569,7 +673,7 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
         self.assertIn('Goes to PetWaits as mail in the game. Their petition goes under it.', words(content(page)))
         link = html.unescape(re.search(r'<a class="rz-quietlink" href="([^"]+)">Write It in the Mail</a>', page)[1])
         stored = self.row(petition)['body']
-        cut = stored.encode()[:2000].decode(errors='ignore')
+        cut = stored.replace(MARK, '').encode()[:2000].decode(errors='ignore')
         self.assertEqual('mail.php?op=write&to=PetWaits&body=' + urllib.parse.quote('\n\n----- Your Petition -----\n' + cut, safe='') + '&subject=RE%3A%20Petition', link)
         # The mail's own page, with the same words, for the letter to compare with.
         self.allow(keeper.acctid, link)
@@ -926,6 +1030,26 @@ class PetitionsAndBansHttpTests(unittest.TestCase):
         self.query('DELETE FROM bans')
         body = self.go(keeper, SAVE, {**self.ban_form(keeper), 'type': 'ip', 'ip': '203.0.113.200', 'duration': '1', 'reason': 'Early.'}, BANS)
         self.assertEqual([f'The ban is set through {self.in_words(self.day(1))}. It stops nobody yet.'], done(body))
+
+    def test_a_ban_made_from_an_account_names_that_account_first(self):
+        """Maintenance task 89: the line after it names who the ban was made for, when it stops them; until then it named the first by login."""
+        keeper = self.staff('BanFirst', lastip='203.0.113.5')
+        zed = self.someone('BanZed', name='`2Page `&Zed`0', lastip=DOTS, uniqueid='zedsbrowser')
+        for login in ('BanAdam', 'BanBea', 'BanCora', 'BanDeb', 'BanEve', 'BanFay'):
+            self.someone(login, lastip='198.51.100.9')
+        guard = self.someone('BanZGuard', lastip='198.51.100.9', superuser=COMMENTS)
+        self.someone('BanYves', lastip='203.0.113.77')
+        through = f'through {self.in_words(self.day(3))}.'
+        for who, kind, value, said in ((zed, 'ip', '198.51.100.', f'Page Zed and 6 more are banned {through}'), (zed, 'id', 'zedsbrowser', f'Page Zed is banned {through}'),
+                                       # Whom it doesn't stop it doesn't name: another address, and somebody on the staff.
+                                       (zed, 'ip', '203.0.113.77', f'Farmboy BanYves is banned {through}'), (guard, 'ip', '198.51.100.', f'Farmboy BanAdam and 6 more are banned {through}'),
+                                       # Made from no account.
+                                       (0, 'ip', '198.51.100.', f'Farmboy BanAdam and 6 more are banned {through}')):
+            with self.subTest(who=who, value=value):
+                self.query('DELETE FROM bans')
+                form, action = (f'{ADD}&userid={who}', f'{SAVE}&userid={who}') if who else (ADD, SAVE)
+                fields = {**self.press(self.show(keeper, form), action), 'type': kind, 'ip' if kind == 'ip' else 'id': value, 'duration': '3', 'reason': 'So said the fixture.'}
+                self.assertEqual([said], done(self.go(keeper, action, fields, BANS, 'Bans')))
 
     def test_a_ban_from_an_account(self):
         keeper = self.staff('BanFrom', lastip='203.0.113.5')

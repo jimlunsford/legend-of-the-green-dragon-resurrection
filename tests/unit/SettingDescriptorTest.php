@@ -16,6 +16,17 @@ final class SettingDescriptorTest extends TestCase {
         $this->expectException(InvalidArgumentException::class);
         SettingDescriptor::patch($schema,['undeclared'=>'1']);
     }
+    /** Maintenance task 89: the length a declaration gives, in bytes, or 255 letters where it gives none. */
+    public function testATextHoldsWhatItsDeclarationGivesOr255Letters(): void {
+        $schema=SettingDescriptor::declare(['plain'=>'Name','text'=>'Name,text','string'=>'Name,string','short'=>'Name,string,40','long'=>'Name,string,1000','lines'=>'Name,textarea','count'=>'Count,int']);
+        self::assertSame(['plain'=>null,'text'=>null,'string'=>null,'short'=>40,'long'=>1000,'lines'=>4096,'count'=>null],array_map(static fn (array $descriptor): ?int => $descriptor['length'],$schema));
+        $takes=static function (string $key,string $value) use ($schema): bool {
+            try { return SettingDescriptor::value($schema[$key],$value)===$value; } catch (InvalidArgumentException) { return false; }
+        };
+        foreach (['x','é','龍','🐉'] as $letter) foreach (['plain','text','string'] as $key) self::assertSame([true,false],[$takes($key,str_repeat($letter,255)),$takes($key,str_repeat($letter,256))],$key.' '.$letter);
+        self::assertSame([true,false,true,false],[$takes('short',str_repeat('x',40)),$takes('short',str_repeat('x',41)),$takes('short',str_repeat('é',20)),$takes('short',str_repeat('é',21))]);
+        self::assertSame([true,false,true,false],[$takes('long',str_repeat('é',500)),$takes('long',str_repeat('é',501)),$takes('lines',str_repeat('é',2048)),$takes('lines',str_repeat('é',2049))]);
+    }
     public function testUnsupportedDescriptorsFailClosed(): void {
         $this->expectException(DomainException::class);
         SettingDescriptor::declare(['arbitrary'=>'Code,executable']);

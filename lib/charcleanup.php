@@ -173,7 +173,8 @@ function resurrection_char_cleanup_succession(int $clanid, int $clanrank, ?array
  * The 1.1.2 cleanup for one character, run inside the caller's deletion transaction so it commits or rolls
  * back with the account row: the delete_character hook (and whatever it writes), the account's saved output,
  * commentary, clan succession, module preferences, mail and news. Returns false when a hook vetoed; the caller
- * must then roll back, so a veto never leaves a half-cleaned account.
+ * must then roll back, so a veto never leaves a half-cleaned account. A clan that ends with the character writes
+ * letters, so the caller owns the queue of their notices (systemmail()).
  */
 function char_cleanup(int $id, int $type): bool
 {
@@ -207,10 +208,9 @@ function char_cleanup(int $id, int $type): bool
         if ($succession !== null && $succession[0] === 'promote') {
             db_query('UPDATE ' . db_prefix('accounts') . ' SET clanrank=? WHERE acctid=?', true, [CLAN_LEADER, $succession[1]]);
         } elseif ($succession !== null && $succession[0] === 'disband') {
-            db_query('DELETE FROM ' . db_prefix('clans') . ' WHERE clanid=?', true, [$clanid]);
-            // 1.1.2 wrote clanjoindate='0000-00-00 00:00;00', which strict SQL refuses; NULL is the accepted "no clan".
-            db_query('UPDATE ' . db_prefix('accounts') . ' SET clanid=0,clanrank=?,clanjoindate=NULL WHERE clanid=?', true,
-                [CLAN_APPLICANT, $clanid]);
+            // As every clan ends (maintenance task 89): with the hook, and a letter to whoever had asked to join it.
+            require_once __DIR__ . '/clan_authority.php';
+            resurrection_clan_end($clanid, $id);
         }
     }
 

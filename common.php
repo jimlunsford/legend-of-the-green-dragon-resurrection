@@ -261,7 +261,12 @@ try {
 	// The query that failed, before the next one is asked: its file and line and the database's error number (lib/dbwrapper_pdo.php).
 	$resurrection_state_context = (string)($GLOBALS['dbinfo']['error_context'] ?? '');
 	$resurrection_database_state = db_query('SELECT 1', false) === false ? 'unreachable' : 'tables-unreadable';
-	if ($resurrection_database_state === 'tables-unreadable') { error_log('Resurrection: the game cannot read its own tables (' . $resurrection_state_context . '). Nothing was changed.'); }
+	if ($resurrection_database_state === 'tables-unreadable') {
+		// A database with no table at all, whosever (the installer's own rule, resurrection_install_state()), has no game in it yet (Maintenance task 89).
+		$resurrection_tables = db_query('SHOW TABLES', false);
+		if ($resurrection_tables !== false && db_num_rows($resurrection_tables) === 0) { $resurrection_database_state = 'empty'; }
+		else { error_log('Resurrection: the game cannot read its own tables (' . $resurrection_state_context . '). Nothing was changed.'); }
+	}
 }
 if ($resurrection_database_state !== 'current'){
 	// A command (cron.php) and web maintenance (webcron.php) stop instead of printing a page, so maintenance never runs

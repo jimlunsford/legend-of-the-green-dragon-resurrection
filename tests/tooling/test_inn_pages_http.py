@@ -1046,6 +1046,19 @@ class InnPagesHttpTests(unittest.TestCase):
             _, sipped = self.sip(guest, elixirs, 1)
             self.assertIn('Ced"<i>rik hands you', answer(sipped)[1])
 
+    def test_names_with_a_percent_sign_in_the_titles(self):
+        """Maintenance task 89: a name is a value, once: what looks like a mark of the text's own in it is a letter of the name."""
+        for number, (inn, barkeep) in enumerate([('The `^100% Boar`0', '`tCed 50% rik'), ('%s & %d%% Inn', '`t%s of %1$s, %%')]):
+            with self.subTest(inn=inn):
+                self.setting('innname', inn)
+                self.setting('barkeep', barkeep)
+                guest = self.guest(f'Percent{number}')
+                named, keeper = plain(re.sub('`.', '', inn).replace('&', '&amp;')), re.sub('`.', '', barkeep)
+                self.get(guest, 'inn.php', named)
+                bar_page = self.get(guest, 'inn.php?op=bartender', f'{keeper} the Barkeep')
+                _, bought = self.buy(guest, bar_page, self.drinks['Ale']['drinkid'])
+                self.assertIn(f'<title>{html.escape(keeper)} the Barkeep</title>', bought.replace('&#039;', '&#x27;'))
+
     def bar_of(self, client):
         return self.get(client, 'inn.php?op=bartender')
 

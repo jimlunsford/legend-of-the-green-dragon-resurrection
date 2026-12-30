@@ -404,6 +404,15 @@ class SignUpHttpTests(unittest.TestCase):
         minutes = (int(headers['Retry-After']) + 59) // 60
         self.assertRefused(answer, self.good(), status=429, said='Your account was not created: too many sign-ups came from your network in the last hour.'
                            f' Try again in {minutes} minutes. Nothing was changed.')
+        # A host's own words for it, with the wait where they put it (maintenance task 89).
+        english = 'Your account was not created: too many sign-ups came from your network in the last hour. Try again in %s. Nothing was changed.'
+        self.query("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('en','create',?,?,'tests','1')", [english, 'In %s: 100%% better luck.'])
+        try:
+            status, headers, body = answer = self.signup(self.good())
+            minutes = (int(headers['Retry-After']) + 59) // 60
+            self.assertRefused(answer, self.good(), status=429, said=f'In {minutes} minutes: 100% better luck.')
+        finally:
+            self.query("DELETE FROM translations WHERE author='tests'")
         self.setting('signup_hourly', '100')
         # Someone takes the name after the form was checked: the probe makes that account when check-create runs.
         self.ask(first='Synthetic other phrase')
