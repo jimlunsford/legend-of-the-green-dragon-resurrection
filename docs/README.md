@@ -64,10 +64,12 @@ Screenshots of the game for the README, taken from a local install of this tree,
 the repository's page. They show the game's text and interface (`LICENSE.txt`) and Resurrection's art (CC BY-SA 4.0,
 `assets/LICENSE`); the social preview is made from that art.
 
-- [images/village.png](images/village.png): the village square, at desktop width.
+- [images/village.png](images/village.png): the village square with its map, at desktop width.
 - [images/forest-fight.png](images/forest-fight.png): a forest encounter.
 - [images/battle-screen.png](images/battle-screen.png): the battle screen after a round, with special abilities.
 - [images/green-dragon.png](images/green-dragon.png): the fight with the Green Dragon.
+- [images/front-page.png](images/front-page.png): the front page, as a visitor sees it.
+- [images/staff-home.png](images/staff-home.png): Staff Home, as a full administrator sees it.
 - [images/phone.png](images/phone.png): the village and a fight on a phone.
 - [images/social-preview.png](images/social-preview.png): the 1280 x 640 social preview.
 
@@ -707,6 +709,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
   use of the shared editor and what it gained, where each link and button of the old pages is now, what each press answers in each case, how a page
   opened over a fight is known to give it back, where a translation is stored from each of the two pages and where it was seen, the marks a
   translation may have, each address that is new or answers differently, the pages' heights and bytes, and the tests (2026-12-30).
+- [MAINT83-20261230.md](history/maintenance/MAINT83-20261230.md): maintenance task 83, the last look: the lines a fight prints itself, each
+  with where it was seen in the text color, when a player's card is a fallen one, how each of the README's seven pictures was taken, what was
+  found and left alone, and the tests (2026-12-30).
 - [MAINT88-20261228.md](history/maintenance/MAINT88-20261228.md): maintenance task 88, what search engines get: a crawler's walk
   before and after, the list of the public pages, the head of each kind of page as it is sent, each address that answers
   differently, the hops of signing in and out, and the tests (2026-12-28).

@@ -12,7 +12,7 @@ Each test loads the game as a command does (common.php, anonymous, on the instal
 left, through its own configuration file named by LOGD_DBCONNECT), gives the session's character a level, experience
 and dragon kills, and calls forestvictory() with one slain creature that did no damage: no fight, no chance in the
 outcome. It reads the character's turns and experience and the page's text after the call; nothing is saved. At
-2d3c16e the ready character got its turn back.
+2d3c16e the ready character got its turn back. Since maintenance task 83 the line is in the text color.
 """
 import html
 import json
@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from php_runtime import PHP_STRICT, php_json, supported_php  # noqa: E402
+from test_fight_page_http import runs  # noqa: E402
 
 WAITING = 'Your master is waiting. A flawless fight yields no extra turn until you have trained.'
 EXTRA = 'You receive an extra turn!'
@@ -90,8 +91,12 @@ class FlawlessFightTests(unittest.TestCase):
         result = subprocess.run([self.php, '-r', PHP_STRICT + CODE], cwd=ROOT, capture_output=True, text=True, timeout=60,
                                 env=environment)
         found = php_json(result, 'forestvictory()')
-        found['text'] = plain(found['text'])
+        page, found['text'] = found['text'], plain(found['text'])
         self.assertIn('~~ Flawless Fight! ~~', found['text'])
+        # The line under it, whichever it is, is in the text color (maintenance task 83), and bold where 1.1.2's was.
+        said = [(line, bold) for line, bold in ((WAITING, True), (EXTRA, True), (HARDER, False), (deny, False)) if line and line in found['text']]
+        self.assertEqual(1, len(said), found['text'])
+        self.assertEqual([(said[0][0], None, said[0][1])], runs(page, said[0][0]))
         return found
 
     def test_a_ready_character_gets_no_extra_turn_and_is_told_the_master_is_waiting(self):

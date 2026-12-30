@@ -188,7 +188,7 @@ Account mail (S11; Phase 6 task 13a, `docs/history/phase-6/PHASE6-TASK12-ACCOUNT
   fresh game and then runs daily maintenance turns it off first (`test_web_ops_http.py`); a test that runs a check
   names its own local HTTPS server and CA in the configuration file (`UPDATE_CHECK_URL`, `UPDATE_CHECK_CAFILE`), as
   `UpdateCheckTest` and `test_update_check_http.py` do.
-- The LoGD game day rolls over every 24/`daysperday` hours: with the default 4 and the installer's midnight epoch, at 00:00, 06:00, 12:00 and 18:00 UTC. The web test harness pins the clock (`game_epoch`) when each shard starts, so a shard has a full game day of headroom. Tests that exercise New Day or rollover move the clock explicitly and restore it. Long-running tests must read the authoritative day from the application, not cache it.
+- The LoGD game day rolls over every 24/`daysperday` hours: with the default 4 and the installer's midnight epoch, at 00:00, 06:00, 12:00 and 18:00 UTC. `FreshInstallTest`, which every CI job runs first, holds the clock (`game_epoch`, `tests/unit/GameClock.php`) for the rest of the suite and of its shard, so each has almost six hours of the game's day left; the tests that hold it for themselves, `test_web_application.py` among them, still do, and put back what they found. Tests that exercise New Day or rollover move the clock explicitly and restore it. Long-running tests must read the authoritative day from the application, not cache it.
 - Keep failed CI runs on record. Never present a superseded run as acceptance.
 - No test may skip in CI. A check that needs a tool CI lacks is a local script check, recorded in the evidence doc
   (Phase 6 task 17's CI fix: the favicon redraw is `python3 scripts/art/build_favicon.py --check`, not a test). The

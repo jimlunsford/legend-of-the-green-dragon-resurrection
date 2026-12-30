@@ -211,11 +211,52 @@ final class BattleCommentaryRenderTest extends TestCase
             self::assertSame(['Go to the Land of the Shades', 'Daily News'], array_map(static fn (\Dom\Element $e): string => trim((string)$e->querySelector('b')?->textContent), $this->elements($parts[2])));
             $player = $document->querySelector('.rz-fighter-player');
             self::assertNotNull($player);
-            // Maintenance task 52: a fight that began with hit points shows them to its end, and the player has none left.
-            self::assertSame(['HP', '0 / 50'], [trim((string)$player->querySelector('.rz-fighterbar-label')?->textContent), trim((string)$player->querySelector('.rz-fighterbar-value')?->textContent)]);
+            // Maintenance task 52: a fight that began with hit points shows them to its end, and the player has none left. Since
+            // maintenance task 83 the card is a fallen foe's: it says so, and its class makes it gray.
+            self::assertSame(['HP', '0 / 50 · DEAD'], [trim((string)$player->querySelector('.rz-fighterbar-label')?->textContent), trim((string)$player->querySelector('.rz-fighterbar-value')?->textContent)]);
+            self::assertSame('rz-fighter rz-fighter-player rz-fighter-down', $player->getAttribute('class'));
+            self::assertSame(['0', '2'], [$this->bar($player), substr((string)$player->querySelector('.rz-fighterbar-was')?->getAttribute('class'), strlen('rz-fighterbar-was rz-fill-'))]);
+            self::assertStringNotContainsString('rz-fighter-down', (string)$document->querySelector('.rz-fighter-foe')?->getAttribute('class'));
+            // What it takes is in the text color, bold where 1.1.2's was (maintenance task 83).
+            self::assertNull($result->querySelector('p:nth-last-of-type(-n+3) [class^="col"], p[class], [style]'));
             self::assertNull($document->querySelector('.rz-battle form, .rz-fightbar, .rz-battle-group'));
             self::assertSame(0, (int)$this->state($s)['alive']);
         });
+    }
+
+    /**
+     * resurrection_battle_say() (maintenance task 83): a line of a fight's in the page's text color. Its text is looked up as it is
+     * written, and then loses its colors, a translation's too; bold, the middle and the line's end stay; a name keeps the colors of
+     * its own, closed after it; no color runs into the line or out of it.
+     */
+    public function testAFightsOwnLineIsInTheTextColorAndANameInItsOwn(): void
+    {
+        $met = '`@You met `^%s`@ with `%%s`@!`0`n';
+        $cases = [
+            'no colors of their own' => [[], $met, ['Ettin <b>Warrior', 'a rake'], 'You met Ettin &lt;b&gt;Warrior with a rake!<br>'],
+            'a name in one color, closed and left open' => [[], $met, ['`@Green`0', '`#A sharp'], "You met <span class='colLtGreen'>Green</span> with <span class='colLtCyan'>A sharp</span>!<br>"],
+            'a name in three colors' => [[], $met, ['`4Page `@Ma`^ren', 'a rake'],
+                "You met <span class='colDkRed'>Page </span><span class='colLtGreen'>Ma</span><span class='colLtYellow'>ren</span> with a rake!<br>"],
+            'numbers, and a line that leaves its color open' => [[], '`#You are awarded `^%s`# experience! `n(%s + %s = %s) ', [22, 89, 22, 111.0], 'You are awarded 22 experience! <br> (89 + 22 = 111)'],
+            'bold and in the middle' => [[], '`c`b`$You receive an extra turn!`0`b`c`n', [], "<div class='rz-center'><b>You receive an extra turn!</b></div><br>"],
+            'a percent sign' => [[], '`4%s%% of experience has been lost!`n', [15], '15% of experience has been lost!<br>'],
+            'a translation with the colors' => [[$met => '`@Du triffst `^%s`@ mit `%%s`@!`0`n'], $met, ['`@Green', 'Harke'], "Du triffst <span class='colLtGreen'>Green</span> mit Harke!<br>"],
+            'a translation without them' => [[$met => 'Du triffst %s mit %s!`n'], $met, ['`@Green', 'Harke'], "Du triffst <span class='colLtGreen'>Green</span> mit Harke!<br>"],
+            'a translation with colors of its own, the last left open, its values turned round' => [[$met => '`b`!Mit `Q%2$s`! triffst`b du %1$s, `$ja`n'], $met, ['Ettin', 'Harke'], '<b>Mit Harke triffst</b> du Ettin, ja<br>'],
+        ];
+        $given = json_decode(self::php('foreach (["datetime", "modules", "holiday_texts", "output", "sanitize", "translator", "battle_view"] as $l) require_once "lib/" . $l . ".php";'
+            . ' $session = ["user" => ["prefs" => [], "superuser" => 0]]; $given = [];'
+            . ' foreach (json_decode(' . var_export(json_encode($cases, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION), true) . ', true) as $label => [$translations, $text, $values]) {'
+            . ' $translation_namespace = "fixture"; $translation_table = ["fixture" => $translations]; $output = ""; $nestedtags = [];'
+            // Between a line that left its color open and one that has none, as a module's may.
+            . ' output_notl("`5Before "); resurrection_battle_say($text, ...$values); output_notl("after");'
+            . ' $block_new_output = true; resurrection_battle_say($text, ...$values); $block_new_output = false; $given[$label] = $output; }'
+            . ' echo json_encode($given, JSON_THROW_ON_ERROR);'), true, 8, JSON_THROW_ON_ERROR);
+        // Each piece ends with a line's end of its own; spaces beside one mean nothing.
+        $tidy = static fn (string $html): string => str_replace([' <br>', '<br> '], '<br>', trim((string)preg_replace('/\s+/', ' ', $html)));
+        foreach ($cases as $label => [, , , $wanted]) {
+            self::assertSame($tidy("<span class='colDkMagenta'>Before </span>" . $wanted . ' after'), $tidy($given[$label]), $label);
+        }
     }
 
     /** A graveyard torment: the same components, with the soul's wording. */

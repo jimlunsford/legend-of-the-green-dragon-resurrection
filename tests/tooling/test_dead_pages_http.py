@@ -310,6 +310,9 @@ class DeadPagesHttpTests(unittest.TestCase):
                 told = words(answer)
                 self.assertIn(plain(foe['creaturelose'].replace('`', '')) [:8] if False else 'You receive ' + str(gained) + ' favor with Ramius!', told)
                 self.assertIn('+' + str(gained) + ' favor', told)
+                # In the text color, his name in its own (maintenance task 83), and the player's card no fallen one.
+                self.assertEqual([(f'You receive {gained} favor with ', None, False), ('Ramius', 'colLtRed', False), ('!', None, False)], fights.runs(won, f'You receive {gained} favor with'))
+                self.assertEqual([[], ['rz-fighter-down']], [card['state'] for card in fights.cards(won)])
                 self.assertEqual((self.favor_words(favor + gained), min(100, favor + gained)), self.favor_bar(won))
                 self.assertNotIn('Your spirit wanders', won)
                 ways = re.search(r'<div class="rz-next rz-next-ways">(.*?)</div>\s*(?:<div class="rz-fightbar rz-placebar">)', won, re.S)
@@ -360,6 +363,10 @@ class DeadPagesHttpTests(unittest.TestCase):
         told = words(answer)
         self.assertIn('You have been defeated by ' + foe['creaturename'] + '!!!', told)
         self.assertIn('You may not torment any more souls today.', told)
+        # The soul's card is a fallen foe's, in the graveyard's word (maintenance task 83).
+        yours, theirs = fights.cards(lost)
+        self.assertEqual(('Soul', '0 / 70 · DEFEATED', ['rz-fighter-down'], 'lost', '0', '1'), tuple(yours[part] for part in ('label', 'hp', 'state', 'change', 'fill', 'was')))
+        self.assertEqual([], theirs['state'])
         self.assertRegex(told, r'Your next day begins in (\d+h )?\d+m\.')
         links = re.findall(r'<a class="([^"]*)" href="([^"]+)"[^>]*>', re.search(r'<div class="rz-next rz-next-ways">(.*?)</div>', lost, re.S)[1])
         self.assertEqual(['graveyard.php?op=enter', 'shades.php'], [href for _, href in links])

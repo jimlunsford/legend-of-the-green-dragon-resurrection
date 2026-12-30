@@ -36,11 +36,11 @@ if ($op=="search"){
 			$type = httpget('type');
 			if ($type=="slum"){
 				$nlev++;
-				output("`\$You head for the section of forest you know to contain foes that you're a bit more comfortable with.`0`n");
+				resurrection_battle_say("`\$You head for the section of forest you know to contain foes that you're a bit more comfortable with.`0`n");
 			}
 			if ($type=="thrill"){
 				$plev++;
-				output("`\$You head for the section of forest which contains creatures of your nightmares, hoping to find one of them injured.`0`n");
+				resurrection_battle_say("`\$You head for the section of forest which contains creatures of your nightmares, hoping to find one of them injured.`0`n");
 			}
 			$extrabuff = 0;
 			if ($type=="suicide"){
@@ -54,7 +54,7 @@ if ($op=="search"){
 					$plev++;
 					$extrabuff = .4;
 				}
-				output("`\$You head for the section of forest which contains creatures of your nightmares, looking for the biggest and baddest ones there.`0`n");
+				resurrection_battle_say("`\$You head for the section of forest which contains creatures of your nightmares, looking for the biggest and baddest ones there.`0`n");
 			}
 			$multi = 1;
 			$targetlevel = ($session['user']['level'] + $plev - $nlev );
@@ -170,7 +170,7 @@ if ($op=="search"){
 						$stack[$i] = $badguy;
 					}
 					if ($multi > 1) {
-						output("`2You encounter a group of `^%i`2 %s`2.`n`n", $multi, $badguy['creaturename']);
+						resurrection_battle_say("`2You encounter a group of `^%i`2 %s`2.`n`n", $multi, $badguy['creaturename']);
 					}
 				} else {
 					while ($badguy = db_fetch_assoc($result)) {

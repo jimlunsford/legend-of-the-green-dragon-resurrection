@@ -10,11 +10,13 @@ PHP and database on every change.
 
 | The village square | A forest encounter |
 |---|---|
-| ![The village square of Degolburg at desktop width: the navigation down the left; a moonlit scene of the village, its description and three villagers' talk with their portraits in the middle; and the character panel with a portrait, hitpoints, experience, turns, gold and gear on the right](docs/images/village.png) | ![A forest encounter before the first blow: the player's card and the Forest Giant's card with its portrait, both health bars full, the Fight and Run buttons, three special abilities and the character panel](docs/images/forest-fight.png) |
+| ![The village square of Degolburg at desktop width: a gold button for the forest over the village's map, fifteen places with a picture each; under them the square's story beside three villagers' talk with their portraits; and the character panel at level 8 on the right](docs/images/village.png) | ![A forest encounter before the first blow: Rowan's card beside the Forest Giant's, each with a portrait and a full health bar, the Fight and Run buttons, two lines that say whom you met and who strikes first, three special abilities and the character panel](docs/images/forest-fight.png) |
 | **A round of battle** | **The Green Dragon** |
-| ![The same fight after a round with Earth Fist: both health bars lower, a fist of earth pummeling the Forest Giant, the round's hits in the log, and the Earth Fist buff in the side panel](docs/images/battle-screen.png) | ![The fight with the Green Dragon after a round: the dragon on its hoard across the scene, its portrait on the foe's card, both health bars lower, and the character panel at level 15](docs/images/green-dragon.png) |
+| ![The same fight after a round with Earth Fist: both cards show what the round took, a fist of earth pummels the Forest Giant, each hit has its line with the damage in color, one ability is left, and Earth Fist stands under Buffs beside the page](docs/images/battle-screen.png) | ![The fight with the Green Dragon after a round: the dragon with spread wings across the scene, Rowan's card at level 15 beside the dragon's, both health bars lower, the round's lines and four special abilities](docs/images/green-dragon.png) |
+| **The front page** | **Staff Home** |
+| ![The front page as a visitor sees it: the village at night, a button to create a character beside the login, six of the forest's creatures with their levels, the village's time and newest player, and the three who are playing now](docs/images/front-page.png) | ![Staff Home as a full administrator sees it: the staff's menu on the left; one petition waiting and three comments said today; what the server still needs, each with a Fix button; and the game log's latest changes, none yet](docs/images/staff-home.png) |
 
-<img src="docs/images/phone.png" alt="Two phone screens side by side: the village square and a forest fight with an Ettin Warrior, each with the character summary at the top and the navigation bar at the bottom" width="640">
+<img src="docs/images/phone.png" alt="Two phone screens side by side: the village square with its map of places in three columns, and a forest fight with an Ettin Warrior, with the Fight and Run buttons over the navigation bar; each has the character's summary at the top" width="640">
 
 ## Where It Comes From
 
@@ -42,7 +44,7 @@ source viewer and the old password recovery. Account mail brings password recove
 sign-in is throttled. Evidence: the [security status](docs/SECURITY-STATUS.md), the
 [Phase 3 merge gate](docs/history/phase-3/PHASE3-MERGE-GATE-20261023.md) and the [route inventory](docs/ROUTE-INVENTORY-20261022.md).
 
-**One dark fantasy interface and original art.** One template replaces 1.1.2's 18 skins: three columns on a desktop,
+**One dark fantasy interface and original art.** One template replaces 1.1.2's 18 skins: up to three columns on a desktop,
 and one column with a navigation bar on a phone. The art is original SVG drawn for the project: a scene banner for each
 place, a portrait for each creature, master and race, and the character panel's icons. Evidence:
 [what Phase 5 changed](docs/history/phase-5/PHASE5-SUMMARY-20261105.md), the [design spec](docs/UI-DESIGN-SPEC.md) and the

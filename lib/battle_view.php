@@ -286,6 +286,21 @@ function resurrection_battle_line(string $text, array $names, int|float|null $nu
 }
 
 /**
+ * A line a fight prints itself, as output() prints it, in the page's text color (maintenance task 83; 1.1.2 gave each a
+ * color): who strikes first, what a win brings, what a loss takes. $text is looked up as it is written, codes and all, so a
+ * host's translation still finds it; then its color codes go, the translation's too, and its bold, middle and line ends
+ * stay. Each of $values, a name, a number or words of a module's, keeps its own color codes, closed after it. No color
+ * runs into the line or out of it. It prints where output() does, with a battle screen on the page or none.
+ */
+function resurrection_battle_say(string $text, mixed ...$values): void {
+	global $block_new_output;
+	if ($block_new_output) return;
+	require_once __DIR__ . '/village_map.php';
+	$values = array_map(static fn (mixed $value): mixed => is_string($value) && str_contains($value, '`') ? $value.'`0' : $value, $values);
+	output_notl('`0'.resurrection_village_plain((string)translate($text)).'`0', ...$values);
+}
+
+/**
  * One of the fight's action forms: it joins the bar, 'main' (Fight, then Run, one way out of the round beside it), or a
  * group under the lines: 'special' (special abilities), 'auto' (automatic fighting) or 'other' (superuser actions). A
  * button takes a key with resurrection_button_key(), and a form of the screen is sent once from a page
@@ -531,11 +546,14 @@ function resurrection_battle_yours(): string {
 	$label = $soul ? translate_inline('Soul', 'common') : translate_inline('HP', 'common');
 	// A master's fight that ended leaves you whole again, as the header says: a phone shows no card of yours (maintenance task 54).
 	$whole = $end !== null && $resurrection_battle['fight'] === \Resurrection\Ui\Art::FIGHT_TRAINING ? ' rz-fighter-whole' : '';
-	$cards = resurrection_battle_card(array('kind'=>'player', 'state'=>$whole, 'portrait'=>resurrection_battle_picture(resurrection_player_portrait()),
+	$now = (float)($end['you'] ?? ($soul ? $u['soulpoints'] : $u['hitpoints']));
+	$max = $soul ? (float)((int)$level * 5 + 50) : (float)($end['max'] ?? $u['maxhitpoints']);
+	// A loss that left you dead shows you fallen, as a foe (maintenance task 83). A master's lesson leaves you alive, and a win
+	// with the mushrooms is no loss.
+	list($state, $text) = $end !== null && $resurrection_battle['defeat'] && empty($u['alive']) ? resurrection_battle_fallen($now, $max, $soul) : array('', null);
+	$cards = resurrection_battle_card(array('kind'=>'player', 'state'=>$whole.$state, 'portrait'=>resurrection_battle_picture(resurrection_player_portrait()),
 		'name'=>resurrection_battle_plain($u['name']), 'sub'=>resurrection_battle_sub($level, $soul ? '' : ($u['weapon'] ?? '')),
-		'hp'=>resurrection_battle_hp($label, (float)($end['you'] ?? ($soul ? $u['soulpoints'] : $u['hitpoints'])),
-			$soul ? (float)((int)$level * 5 + 50) : (float)($end['max'] ?? $u['maxhitpoints']),
-			resurrection_battle_change($before['you'] ?? null, $resurrection_battle['end']['you'] ?? null))));
+		'hp'=>resurrection_battle_hp($label, $now, $max, resurrection_battle_change($before['you'] ?? null, $resurrection_battle['end']['you'] ?? null), $text)));
 	foreach ($end['party'] ?? (is_array($companions) ? $companions : array()) as $place=>$companion) {
 		if (!is_array($companion) || !empty($companion['suspended'])) continue;
 		$now = (float)($companion['hitpoints'] ?? 0);

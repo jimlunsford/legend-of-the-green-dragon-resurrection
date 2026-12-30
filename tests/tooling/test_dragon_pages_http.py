@@ -478,6 +478,11 @@ class DragonPagesHttpTests(unittest.TestCase):
                 page = self.slay(me, flawless, both)
                 self.allowed_of = {id(self): self.allowed(me)}
                 self.assertFall(page)
+                # She has fallen, and you have not (maintenance task 83).
+                yours, hers = fights.cards(page)
+                self.assertEqual([], yours['state'])
+                self.assertNotIn('DEAD', yours['hp'])
+                self.assertEqual(['rz-fighter-down'], hers['state'])
                 self.assertLess(page.index('rz-answer'), page.index('rz-battle-log'))
                 self.assertLess(page.index('Go Closer'), page.index('rz-battle-log'))
                 reloaded = self.get(me, FALL, 'The Green Dragon!')
@@ -488,6 +493,27 @@ class DragonPagesHttpTests(unittest.TestCase):
                 self.assertEqual('1', self.row(me)['dragonkills'])
                 repeated = self.page(me.request(*request), 409, 'Victory!')
                 self.assertEqual('1', self.row(me)['dragonkills'])
+
+    def test_a_blow_that_takes_you_both_is_a_win(self):
+        """Your shield kills her as her blow kills you: her fall is the answer, and your card says what is left, not that you fell
+        (maintenance task 83)."""
+        me = self.hero('BothFall')
+        shield = self.serialized({'shield': {'name': 'Shield', 'rounds': 20, 'damageshield': 100, 'survivenewday': 1, 'schema': 'module-tests'}})
+        for number in range(1, 80):
+            self.seed(number)
+            body = self.fighting(me, health=1, bufflist=shield, hitpoints=1, defense=1, attack=1, alive=1)
+            _, page = self.press(me, body, FIGHT + '?op=fight')
+            row = self.row(me)
+            if row['alive'] == '0' and 'dragonVictory' in row['badguy']:
+                break
+            self.put(me.acctid, badguy='', hitpoints=5000, alive=1)
+        else:
+            self.fail('no seed takes both')
+        self.allowed_of = {id(self): self.allowed(me)}
+        self.assertFall(page)
+        yours, hers = fights.cards(page)
+        self.assertEqual(('0 / 5000', [], 'lost', '0'), (yours['hp'], yours['state'], yours['change'], yours['fill']))
+        self.assertEqual(['rz-fighter-down'], hers['state'])
 
     def lose(self, client, gold):
         for number in range(1, 80):
@@ -512,6 +538,13 @@ class DragonPagesHttpTests(unittest.TestCase):
                 for line in ('You have been slain by The Green Dragon!!!', 'All gold on hand has been lost!', 'You may begin fighting again tomorrow.'):
                     self.assertIn(line, told)
                 self.assertRegex(told, r"That's in (\d+h )?\d+m\.")
+                # In the text color, but for the line with her name (maintenance task 83).
+                self.assertEqual([('All gold on hand has been lost!', None, False)], fights.runs(page, 'All gold on hand has been lost!'))
+                left = re.search(r"That's in .*?m\.", told)[0]
+                self.assertEqual([('You may begin fighting again tomorrow. ' + left, None, False)], fights.runs(page, 'You may begin fighting again tomorrow.'))
+                yours, hers = fights.cards(page)
+                self.assertEqual(('0 / 5000 · DEAD', ['rz-fighter-down'], 'lost', '0', '1'), (yours['hp'], yours['state'], yours['change'], yours['fill'], yours['was']))
+                self.assertEqual([], hers['state'])
                 self.assertEqual([('\u2212120', 'gold')] if gold else [], gains(box))
                 self.assertEqual([('shades.php', 'Go to the Land of the Shades Earn favor while you wait', True, 'L'),
                                   ('news.php', 'Daily News', False, 'D')], ways(page))

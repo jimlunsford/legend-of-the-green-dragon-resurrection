@@ -76,7 +76,7 @@ function pvpvictory($badguy, $killedloc, $options)
 		 (int)$badguy['creaturegold']:(int)$row['gold']);
 
 	if ($session['user']['level'] == 15) {
-		output('`#***At your level of fighting prowess, the mere reward of beating your foe is sufficient accolade.`n');
+		resurrection_battle_say('`#***At your level of fighting prowess, the mere reward of beating your foe is sufficient accolade.`n');
 	}
 
 	// Winner of fight gets altered amount of gold based on badguy's level
@@ -85,9 +85,9 @@ function pvpvictory($badguy, $killedloc, $options)
 	// exhorbitant amounts of money from being transferred this way.
 	$winamount = round(10 * $badguy['creaturelevel'] *
 			log(max(1,$badguy['creaturegold'])),0);
-	output("`b`\$You have slain %s!`0`b`n", $badguy['creaturename']);
+	resurrection_battle_say("`b`\$You have slain %s!`0`b`n", $badguy['creaturename']);
 	if ($session['user']['level'] == 15) $winamount = 0;
-	output("`#You receive `^%s`# gold!`n", $winamount);
+	resurrection_battle_say("`#You receive `^%s`# gold!`n", $winamount);
 	$session['user']['gold']+=$winamount;
 
 	$exp = round(getsetting("pvpattgain",10)*$badguy['creatureexp']/100,0);
@@ -96,12 +96,12 @@ function pvpvictory($badguy, $killedloc, $options)
 				(1+.1*($badguy['creaturelevel']-
 					   $session['user']['level']))) - $exp,0);
 	if ($expbonus>0){
-		output("`#***Because of the difficult nature of this fight, you are awarded an additional `^%s`# experience!`n", $expbonus);
+		resurrection_battle_say("`#***Because of the difficult nature of this fight, you are awarded an additional `^%s`# experience!`n", $expbonus);
 	}else if ($expbonus<0){
-		output("`#***Because of the simplistic nature of this fight, you are penalized `^%s`# experience!`n", abs($expbonus));
+		resurrection_battle_say("`#***Because of the simplistic nature of this fight, you are penalized `^%s`# experience!`n", abs($expbonus));
 	}
 	$wonexp = $exp + $expbonus;
-	output("You receive `^%s`# experience!`n`0", $wonexp);
+	resurrection_battle_say("You receive `^%s`# experience!`n`0", $wonexp);
 	$session['user']['experience']+=$wonexp;
 
 	$lostexp = round($badguy['creatureexp']*getsetting("pvpdeflose",5)/100,0);
@@ -211,10 +211,10 @@ function pvpdefeat($badguy, $killedloc, $taunt, $options)
 		round($session['user']['experience']*
 				(100-getsetting("pvpattlose",15))/100,0);
 	output("`b`&You have been slain by `%%s`&!!!`n", $badguy['creaturename']);
-	output("`4All gold on hand has been lost!`n");
-	output("`4%s%% of experience has been lost!`n",
+	resurrection_battle_say("`4All gold on hand has been lost!`n");
+	resurrection_battle_say("`4%s%% of experience has been lost!`n",
 			getsetting("pvpattlose", 15));
-	output("You may begin fighting again tomorrow.");
+	resurrection_battle_say("You may begin fighting again tomorrow.");
 	return $args['handled'];
 }
 
