@@ -721,6 +721,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT89B-20261230.md](history/maintenance/MAINT89B-20261230.md): maintenance task 89b, looks, words, documents and tests: the 29 parts, each with its
   files and what holds it, where the buttons of automatic fighting stand and what each fight offers, who leads a clan after a deletion, the 23 headings,
   what seven tests left to chance, to the hour or to the test before them, what was found and left alone, and the tests (2026-12-30).
+- [MAINT90-20261230.md](history/maintenance/MAINT90-20261230.md): maintenance task 90, a stored fight that can't go on: the eight ways a
+  player was shut out, what ends at the new day and what stays, the Dragon's level in the staff's Repair, what was found and left alone, and the
+  tests (2026-12-30).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

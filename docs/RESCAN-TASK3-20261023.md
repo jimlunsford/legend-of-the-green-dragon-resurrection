@@ -145,7 +145,8 @@ of the account is shown or editable: this is not a raw editor. The code is `lib/
 | `badguy` | the schema of the route that continues the fight (below) | that route |
 
 A stored fight is judged by the route that continues it, chosen from the fight itself: `options.type` names it
-(`forest`: `ForestCombatState::read()`; `dragon`: `DragonCombatState::read()`; `pvp`: `PvpState::read()` for this account;
+(`forest`: `ForestCombatState::read()`; `dragon`: `DragonCombatState::read()`, and level 15 or more, as
+`resurrection_dragon_authority()` asks (maintenance task 90); `pvp`: `PvpState::read()` for this account;
 `graveyard`: the Graveyard route's check, `GraveyardCombatState::read()` with the player's state and the creature it names;
 `train`: the Training route's check, the master for the player's level and the challenge made (maintenance task 84),
 then `TrainingCombatState::read()`, with its 1.1.2 upgrade). A creature stored without the envelope is 1.1.2's Dragon

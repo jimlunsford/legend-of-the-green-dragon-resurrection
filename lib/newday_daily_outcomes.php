@@ -9,12 +9,15 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		$session['user']['alive']=true;
 		invalidatedatacache("list.php-warsonline");
 	}
+	// Before seenmaster: a master's fight that ends here leaves the challenge open again (maintenance task 90).
+	$fightended = resurrection_newday_end_stored_fight();
 	$session['user']['age']++;
 	// A master fight kept across the rollover is this day's challenge (Phase 6 task 26, R12): seenmaster stays set while
 	// it is stored, so the fight shows and plays to its end, and no second challenge follows it today.
 	if (!resurrection_newday_master_fight_kept()) $session['user']['seenmaster']=0;
 	output("You open your eyes to discover that a new day has been bestowed upon you. It is day number `^%s.`0",$session['user']['age']);
 	output("You feel refreshed enough to take on the world!`n");
+	if ($fightended) output("The fight you were in couldn't go on, so it's over.  Nobody won.`n");
 	// The day's first lines stand apart on its page (lib/newday_page.php, Maintenance task 51).
 	$day['opening'] = resurrection_day_take();
 	output("Turns for today set to `^%s`0.`n",$turnsperday);

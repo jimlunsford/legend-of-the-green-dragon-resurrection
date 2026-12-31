@@ -4,15 +4,18 @@
   shows it again. Nothing more to choose and a day due: the same press begins the day.
 - No day begins twice, whatever is pressed, and a day that cannot begin leaves the choice as it is.
 - Every line the day and its modules print is on the page, whole. The lines come from the code itself.
+- A stored fight that can't go on ends with the day, and one that can is left as it is (maintenance task 90).
 
 As test_account_pages_http.py: the fixtures of test_account_recovery_http.py, on a symlinked copy of the tree, with the
 game's clock pinned to a day that has just begun, and put back.
 """
+import contextlib
 import html
 import json
 import re
 import threading
 import unittest
+from contextlib import contextmanager
 
 import test_account_pages_http as pages
 import test_account_recovery_http as recovery
@@ -612,6 +615,7 @@ class NewDayHttpTests(unittest.TestCase):
                      {'bank': ('gold in the bank', '+0', 'No interest today. The bankers only pay those who work for it.')}, {}),
             'Dead': (dict(alive=0, hitpoints=0, resurrections=4), [], ('You are resurrected!', *first, *paid, *close, *strap), [], {}, {}),
             'Empty': (dict(goldinbank=0), [], (*first, *paid, *close, *strap), [], {'bank': None}, {}),
+            'Stuck': (dict(badguy='broken'), [], (*opening, 'The fight you were in', 'Turns for today', *paid, *close, *strap), [], {}, {}),
         }
         calm, high = self.seeds()
         for name, (fields, prefs, lines, modules, wanted, settings) in days.items():
@@ -786,6 +790,233 @@ class NewDayHttpTests(unittest.TestCase):
             body = self.get(client, 'Your First Day')
             self.assertIn('Do These First', said(body))
             self.way(body, 'Enter Degolburg', 'village.php')
+
+
+ENDED = "The fight you were in couldn't go on, so it's over. Nobody won."
+LOGGED = 'The new day ended a stored fight that could not go on: '
+# How a fight's forms are sent from the pages that begin one anew.
+SEARCH, CHALLENGE = 'action="forest.php?op=search', 'action="train.php?op=challenge'
+
+
+class StoredFightAtTheNewDayHttpTests(unittest.TestCase):
+    """A fight stored on a player that can't go on ends with their next game day (maintenance task 90). Each fight is begun by the
+    game's own form, with the fixtures of test_fight_page_http.py; then staff change what it stands on."""
+
+    for _name, _member in fights.FightPageHttpTests.__dict__.items():
+        if not _name.startswith(('test_', '__')):
+            locals()[_name] = _member
+    del _name, _member
+
+    def next_day(self, client):
+        """Begin Your Day on the next game day: the day's page."""
+        self.put(client.acctid, lastnewday=YESTERDAY)
+        body = self.show(client, 'newday.php', 'A New Day Awaits')
+        status, headers, answer = client.request(*self.form(body, 'newday.php', newday='normal'))
+        self.assertEqual((303, 'newday.php'), (status, headers['Location']), text(answer)[:900])
+        return self.page(client.request('newday.php'), 200, 'A New Day')
+
+    def status(self, client, address):
+        self.allow(client.acctid, address)
+        status, _, body = client.request(address)
+        return status, body
+
+    def logged(self, client):
+        return [row['message'] for row in self.query("SELECT message FROM debuglog WHERE actor=? AND message LIKE 'The new day%' ORDER BY id", [client.acctid])]
+
+    def assertShutOut(self, client, kind):
+        status, body = self.status(client, fights.KINDS[kind][2])
+        self.assertEqual(409, status, text(body)[:900])
+        status, body = self.status(client, 'forest.php')
+        self.assertEqual(200, status, text(body)[:900])
+        self.assertNotIn(SEARCH, body)
+        for address in ('train.php', 'pvp.php'):
+            status, body = self.status(client, address)
+            self.assertEqual(409, status, address + ' ' + text(body)[:900])
+
+    def assertEnded(self, client, page, reason):
+        row = self.row(client)
+        self.assertEqual(('', 0), (row['badguy'], int(row['seenmaster'])))
+        self.assertIn(ENDED, said(page))
+        self.assertEqual([LOGGED + reason], self.logged(client))
+        self.assertIn(SEARCH, self.show(client, 'forest.php'))
+        self.assertIn(CHALLENGE, self.show(client, 'train.php'))
+        self.show(client, 'pvp.php', 'Slay Other Players')
+
+    def assertGoesOn(self, client, kind, address=None):
+        """The day leaves the stored fight byte for byte, says nothing of it, and its page opens."""
+        stored = self.row(client)['badguy']
+        self.assertNotEqual('', stored)
+        page = self.next_day(client)
+        self.assertEqual(stored, self.row(client)['badguy'])
+        self.assertNotIn(ENDED, said(page))
+        self.assertEqual([], self.logged(client))
+        self.show(client, address or fights.KINDS[kind][2], fights.KINDS[kind][1])
+
+    def staff(self):
+        if not hasattr(self, 'staffer') or self.staffer.acctid not in self.made:
+            self.staffer = self.player('StuckStaff', superuser=64)
+        return self.staffer
+
+    def repair(self, client):
+        """The Repair page of this player, as staff see it."""
+        return self.show(self.staff(), f'user.php?op=repair&userid={client.acctid}')
+
+    @contextmanager
+    def changed(self, table, key, number, **fields):
+        """A row of the game's masters or creatures as the staff changed it, or deleted it with no fields; then as it was."""
+        row = self.query(f'SELECT * FROM {table} WHERE {key}=?', [number])[0]
+        if fields:
+            self.put_row(table, key, number, fields)
+        else:
+            self.query(f'DELETE FROM {table} WHERE {key}=?', [number])
+        try:
+            yield
+        finally:
+            if fields:
+                self.put_row(table, key, number, row)
+            else:
+                self.query(f'INSERT INTO {table} (' + ','.join(row) + ') VALUES (' + ','.join('?' * len(row)) + ')', list(row.values()))
+
+    def put_row(self, table, key, number, fields):
+        self.query(f'UPDATE {table} SET ' + ','.join(f'{name}=?' for name in fields) + f' WHERE {key}=?', [*fields.values(), number])
+
+    def test_a_masters_fight(self):
+        client, _, _ = self.begin('master', 'StuckKept')
+        self.assertGoesOn(client, 'master')
+        self.assertEqual(1, int(self.row(client)['seenmaster']))
+        ways = {'Word': 'Master identity changed.', 'Moved': 'Invalid master.', 'Deleted': 'Invalid master.',
+                'Level': 'Invalid master.', 'Hitpoints': 'Invalid master statistics.'}
+        for way, reason in ways.items():
+            with self.subTest(way=way):
+                client, _, _ = self.begin('master', 'Stuck' + way)
+                master = int(self.foes(client)[0]['creatureid'])
+                if way == 'Level':
+                    self.put(client.acctid, level=9)
+                if way == 'Hitpoints':
+                    self.put(client.acctid, maxhitpoints=100, hitpoints=100)
+                fields = {'Word': {'creaturewin': 'Another word.'}, 'Moved': {'creaturelevel': 20}, 'Deleted': {}}
+                with self.changed('masters', 'creatureid', master, **fields[way]) if way in fields else contextlib.nullcontext():
+                    self.assertShutOut(client, 'master')
+                    self.assertEnded(client, self.next_day(client), reason)
+
+    def test_a_torment(self):
+        client, _, _ = self.begin('torment', 'StuckTorment')
+        creature = int(self.foes(client)[0]['creatureid'])
+        with self.changed('creatures', 'creatureid', creature, creaturewin='Another word.'):
+            status, body = self.status(client, fights.KINDS['torment'][2])
+            self.assertEqual(409, status, text(body)[:900])
+            # The day finds the player alive before it asks, so the rule's reason for any torment is that.
+            self.assertEnded(client, self.next_day(client), 'Invalid dead player.')
+        client, _, _ = self.begin('torment', 'StuckRisen')
+        self.put(client.acctid, alive=1, hitpoints=50)
+        self.assertShutOut(client, 'torment')
+        self.assertEnded(client, self.next_day(client), 'Invalid dead player.')
+
+    def test_a_forests_and_a_players_fight_and_a_value_no_route_reads(self):
+        for kind in ('forest', 'player'):
+            with self.subTest(kind=kind):
+                client, _, _ = self.begin(kind, 'Goes' + kind)
+                self.assertGoesOn(client, kind)
+        # The same player with no fight stored: the day's page is the same but for the one line.
+        quiet = self.player('StuckNone')
+        # Where the day's way on leads is the page last open: the same for both.
+        self.put(quiet.acctid, restorepage='village.php')
+        before = said(self.next_day(quiet))
+        self.assertNotIn(ENDED, before)
+        self.assertEqual([], self.logged(quiet))
+        values = {'Unread': ('broken', 'The stored fight cannot be read.'),
+                  'Cellar': (self.serialized({'enemies': [], 'options': {'type': 'cellar'}}), 'No route continues this stored fight.')}
+        for name, (value, reason) in values.items():
+            with self.subTest(value=name):
+                client = self.player('Stuck' + name)
+                self.put(client.acctid, badguy=value)
+                self.assertShutOut(client, 'forest')
+                self.put(client.acctid, restorepage='village.php')
+                page = self.next_day(client)
+                self.assertEqual(before, re.sub(r'\s*' + re.escape(ENDED), '', said(page)).replace('Stuck' + name, 'StuckNone'))
+                own = ('acctid', 'login', 'name', 'password', 'emailaddress', 'emailverified', 'uniqueid', 'laston', 'lasthit', 'recentcomments',
+                       'gentime', 'gentimecount', 'gensize', 'allowednavs', 'restorepage')
+                left = [{key: value for key, value in self.row(who).items() if key not in own} for who in (quiet, client)]
+                self.assertEqual(*left)
+                self.assertEnded(client, page, reason)
+
+    def test_a_road_fight_with_the_cities_on_and_off(self):
+        client, _, _ = self.begin('road', 'StuckRoadOn')
+        self.assertGoesOn(client, 'road')
+        client, _, _ = self.begin('road', 'StuckRoadOff')
+        self.query("UPDATE modules SET active=0 WHERE modulename='cities'")
+        for address in ('forest.php', 'pvp.php'):
+            status, body = self.status(client, address)
+            self.assertNotIn(SEARCH, body)
+        self.assertEqual(409, status, text(body)[:900])
+        self.assertEnded(client, self.next_day(client), 'No route continues this stored fight.')
+
+    def test_the_dragons_fight_needs_level_15(self):
+        """With the Dragon's fight at level 15 it goes on; at 14 Repair and the day each end it. In 1.1.2's shape, no type, the same."""
+        def untyped(client):
+            self.put(client.acctid, badguy=self.serialized(self.foes(client)[0]))
+        reason = 'The Green Dragon needs level 15.'
+        for shape in ('Typed', 'Untyped'):
+            with self.subTest(shape=shape):
+                client, _, _ = self.begin('dragon', 'Fought' + shape)
+                if shape == 'Untyped':
+                    untyped(client)
+                self.assertIn('Nothing in this record is broken', self.repair(client))
+                self.assertGoesOn(client, 'dragon')
+
+                client, _, _ = self.begin('dragon', 'Lowered' + shape)
+                if shape == 'Untyped':
+                    untyped(client)
+                self.put(client.acctid, level=14)
+                self.assertShutOut(client, 'dragon')
+                self.assertEnded(client, self.next_day(client), reason)
+
+                client, _, _ = self.begin('dragon', 'Fixed' + shape)
+                if shape == 'Untyped':
+                    untyped(client)
+                self.put(client.acctid, level=14)
+                page = self.repair(client)
+                self.assertIn(reason, said(page))
+                url = f'user.php?op=repair&userid={client.acctid}&field=badguy'
+                _, fixed = self.press(self.staff(), page, url)
+                self.assertIn('is fixed.', said(fixed))
+                self.assertEqual('', self.row(client)['badguy'])
+                self.assertIn(SEARCH, self.show(client, 'forest.php'))
+                self.assertIn(CHALLENGE, self.show(client, 'train.php'))
+                self.show(client, 'pvp.php', 'Slay Other Players')
+
+    def slain(self, login):
+        """A player whose own blow felled the Dragon, its kill not yet recorded."""
+        client, _, _ = self.begin('dragon', login)
+        self.change_foe(client, creaturehealth=1, creaturedefense=0, creatureattack=0)
+        for seed in range(1, 20):
+            self.seed(seed)
+            self.press(client, self.show(client, 'dragon.php'), 'dragon.php?op=fight')
+            if 'dragonVictory' in self.read(self.row(client)['badguy']):
+                return client
+        self.fail('the Dragon never fell')
+
+    def test_a_slain_dragon_is_left_whatever_the_rule_says_of_it(self):
+        """In order, with the player below level 15, or with the kills changed, the day leaves the waiting kill as it is."""
+        for state, fields in (('Order', {}), ('Below', {'level': 14}), ('Kills', {'dragonkills': 1, 'dragonpoints': 'a:1:{i:0;s:2:"hp";}'})):
+            with self.subTest(state=state):
+                client = self.slain('Slain' + state)
+                if fields:
+                    self.put(client.acctid, **fields)
+                stored = self.row(client)['badguy']
+                page = self.next_day(client)
+                self.assertEqual(stored, self.row(client)['badguy'])
+                self.assertNotIn(ENDED, said(page))
+                self.assertEqual([], self.logged(client))
+                # What Repair says of one is as before: it fails only when its number of kills is not the player's.
+                self.assertEqual(state != 'Kills', 'Nothing in this record is broken' in self.repair(client))
+                if state == 'Order':
+                    self.press(client, self.show(client, 'dragon.php?op=prologue1'), 'dragon.php?op=prologue1')
+                    self.assertEqual(1, int(self.row(client)['dragonkills']))
+        # An unfinished fight beside them does end: the day looked.
+        client, _, _ = self.begin('dragon', 'SlainNot')
+        self.put(client.acctid, level=14)
+        self.assertEnded(client, self.next_day(client), 'The Green Dragon needs level 15.')
 
 
 def said_only(body):

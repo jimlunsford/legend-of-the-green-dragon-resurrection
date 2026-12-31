@@ -940,7 +940,9 @@ and statistics behind the panel login, as for the setup file.
   petition ("Tell the Staff"). Open the player in Accounts (`user.php`, the Accounts
   flag) and press **Repair** under Stored Records (`user.php?op=repair`), which stands open and says how many values can't be read. The page
   shows only the values that fail, each with what is stored, why it fails and one **Fix It**, which writes a debug log line naming the
-  field and the administrator.
+  field and the administrator. A stored fight that can't go on also ends with the player's next game day, so Repair is for
+  whoever can't wait. The Green Dragon's fight of a player below level 15 is one of these. A slain Dragon whose kill waits to
+  be recorded is left by the new day.
 - **`cron.php`'s error output**: the scheduler's mail or log (section 7).
 - **In the game**, for administrators: the game log (Records, Game Log: `gamelog.php`) for game events such as
   maintenance, settings changes and petitions, with a filter by category, a find in the entries' text and a date range
