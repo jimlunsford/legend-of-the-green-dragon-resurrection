@@ -32,11 +32,9 @@ function dag_dohook_private($hookname,$args){
 	case "superuser":
 		if ($session['user']['superuser'] & SU_EDIT_USERS) {
 			addnav("Module Configurations");
-			// Stick the admin=true on so that runmodule will let us run
-			// even if the module is deactivated
 			// Named as its page is (Maintenance task 13): the staff shell lists it under World, Module editors. "Dag's Bounty Lists" until
 			// Maintenance task 82b.
-			addnav("Bounties", "runmodule.php?module=dag&manage=true&admin=true");
+			addnav("Bounties", "runmodule.php?module=dag&manage=true");
 		}
 		break;
 	case "newday":

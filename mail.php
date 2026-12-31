@@ -64,7 +64,7 @@ function resurrection_mail_refuse_letter(int $status, string $plain, string|arra
         $again ??= $message;
         http_response_code($status);
         header('Cache-Control: no-store');
-        resurrection_mail_letter($draft, $typed('subject'), $typed('body'), is_array($again) ? sprintf_translate(...$again) : translate_inline($again));
+        resurrection_mail_letter($draft, $typed('subject'), $typed('body'), is_array($again) ? sprintf_translate(...$again) : resurrection_translator_message($again));
     } catch (Throwable $error) {
         if (!$error instanceof DomainException) \Resurrection\Http\FailureLog::record($error);
         $output = '';

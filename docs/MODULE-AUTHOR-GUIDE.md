@@ -269,6 +269,16 @@ color is the one that most of your own words that begin with a small letter have
 colors it brings along, which end with it. After a `` `n `` stands what somebody said: a paragraph of its own under the line, in
 italics, without any color.
 
+**The T's of a translator.** A text you print where you translate it, with `output()` or `addnav()`, has its T beside it. One you get from
+`translate_inline()` for a button, a label or a line you build yourself has it in the line at the end of the page, "Texts in This Page's Buttons
+and Labels", since maintenance task 91 (until then wherever the page stood when you called it): you do nothing for it. After `translate()` or
+`sprintf_translate()`, print `tlbutton_clear()` right before the text, or call `resurrection_translator_gather()`, which puts the T's in that line. While
+the game collects texts, one without a translation is stored as it reaches the translator, so give it a text with `%s` and its values, never one
+with a number or a name put in. A message you hand to `resurrection_refuse_page()`, `resurrection_refuse_paper()` or `resurrection_refuse_popup()`
+is a text the page translates; one you made with `sprintf_translate()` and its values, or translated already, is shown as it is, and isn't looked up
+again (`resurrection_translator_message()`). Of several texts in one message, `resurrection_translator_together()` translates each and puts them
+together. A letter your module sends with `systemmail()`, its subject and body given as arrays, goes out by email in its reader's language.
+
 A label-and-field table that should stack on a phone (each label above its field) takes `.rz-stack`.
 `tests/unit/PresentationTest.php` lists every key.
 
@@ -560,7 +570,8 @@ then "What Else He Has", then his talk; a room is one press; the elixirs are row
 - **The `drinks-text` hook** still gives the bar its words: `title`, `barkeep`, `demand`, `toodrunk`, `toomany`, `return`,
   `returnlink`, `drinksubs` and their `schemas`. `demand` now stands before what is poured and before the line about no
   money, `toodrunk` stands where the rows would when the player is over the limit, and `toomany` is said once. With
-  `return` and `returnlink` set, the page after a drink is your bar's: your title, the rows, your way back as a link in the
+  `return` and `returnlink` set, the page after a drink is your bar's: your title (translated under its schema, and shown as it
+  is written since maintenance task 91: a `%` in it is a letter; until then the page had no title), the rows, your way back as a link in the
   page under them (its key from the text's `B?`), the village as the way out, and the picture a module's page has.
 - **The `drinks-check` hook** is asked as before, for each row drawn and again under the account's lock at a purchase:
   `allowdrink` empty leaves the row out. A drink's line is written from its own row of the `drinks` table

@@ -534,12 +534,44 @@ class AccountsPagesHttpTests(unittest.TestCase):
                 self.assertEqual(stored, self.form(body, address)[field])
                 self.assertEqual(['Nothing had changed, so nothing was saved.'], done(self.send(keeper, address, self.form(body, address))))
 
+    def test_gold_and_gems_stop_where_a_player_can_still_use_them(self):
+        """1,000,000,000 of each at most, since with more than 2,147,483,647 every action of the player's is refused (maintenance task 91; until then the columns' 4,294,967,295).
+        A player who has more keeps it while staff save something else, and can be given less."""
+        keeper = self.staff()
+        for field in ('gold', 'gems'):
+            with self.subTest(field=field):
+                acctid = self.whole(login='AcctMost' + field)
+                before = self.whole_row(acctid)
+                for typed, why in (('1000000001', 'Use a whole number from 0 to 1000000000, with no commas.'), ('4294967295', 'Use a whole number from 0 to 1000000000, with no commas.'),
+                                   ('-5', 'Use a whole number, 0 or more, with no commas.'), ('1,000', 'Use a whole number, 0 or more, with no commas.')):
+                    _, address, fields = self.edit(keeper, acctid, **{field: typed})
+                    body = self.send(keeper, address, fields, 400)
+                    self.assertEqual([why], [html.unescape(said) for said in re.findall(rf"<p class='rz-set-refused' id='showformaccount-{field}-wrong'>(.*?)</p>", body)])
+                    self.assertOnly(acctid, before)
+                _, address, fields = self.edit(keeper, acctid, **{field: '1000000000'})
+                self.send(keeper, address, fields)
+                self.assertOnly(acctid, before, **{field: 1000000000})
+                self.put(acctid, **{field: 3000000000})
+                before = self.whole_row(acctid)
+                _, address, fields = self.edit(keeper, acctid, bio='Richer than most')
+                self.assertEqual('3000000000', fields[field])
+                self.send(keeper, address, fields)
+                self.assertOnly(acctid, before, bio='Richer than most')
+                # Another number past the top is one that was typed.
+                _, address, fields = self.edit(keeper, acctid, **{field: '2999999999'})
+                self.send(keeper, address, fields, 400)
+                _, address, fields = self.edit(keeper, acctid, **{field: '12'})
+                self.send(keeper, address, fields)
+                self.assertOnly(acctid, before, bio='Richer than most', **{field: 12})
+
     def test_a_refused_value_comes_back_with_what_was_typed(self):
         """Each kind of field, in a line that is closed: 400, nothing written, everything typed still there but the password, the line open,
         what is wrong beside the field and a link to it at the top. Put right it saves, and a field nobody touched keeps what
         it got in between. A field changed underneath that was changed here too refuses the whole save."""
         keeper = self.staff()
-        cases = [('Gold and Gear', 'gems', '<i>many</i>', 'Use a whole number from 0 to 4294967295, with no commas.', '9'), ('Numbers', 'level', '-1', 'Use a whole number from 0 to 4294967295, with no commas.', '9'),
+        cases = [('Gold and Gear', 'gems', '<i>many</i>', 'Use a whole number, 0 or more, with no commas.', '9'), ('Numbers', 'level', '-1', 'Use a whole number, 0 or more, with no commas.', '9'),
+                 # The ends of a column are named to a number past them alone (maintenance task 91).
+                 ('Numbers', 'experience', '4294967296', 'Use a whole number from 0 to 4294967295, with no commas.', '4294967295'),
                  ('Clan', 'clanjoindate', 'tomorrow & <b>', 'Write it as 2026-12-31 18:00:00.', '2026-12-24 18:00:00'), ('Today', 'seendragon', '2', 'Choose from what stands here.', '0'),
                  ('Character', 'sex', '7', 'Choose from what stands here.', '0'), ('Gold and Gear', 'weapon', 'W' * 200 + '"<', None, 'A stick'), ('Staff Powers', 'superuser[3]', '1', 'Choose from what stands here.', None),
                  ('Account', 'newpassword', 'short', 'Too short. Use at least 12 characters. A short sentence works.', '')]

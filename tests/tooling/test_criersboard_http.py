@@ -407,6 +407,14 @@ class CriersBoardHttpTests(unittest.TestCase):
 
     # The board ------------------------------------------------------------------------------------------------------
 
+    def test_the_first_notice_stands_as_far_under_the_tabs_as_under_the_other_lists(self):
+        """16px, as over the board's other lists (maintenance task 91; 12px before), on the board's own pages alone: About's tabs, whose margin is as it was, have no
+        notices after them. tests/browser/board.py measures it."""
+        css = (ROOT / 'assets/ui/resurrection.css').read_text()
+        self.assertIn('\n.rz-boardtabs + .rz-notices { margin-top: 16px; }\n', css)
+        self.assertGreater(css.index('.rz-boardtabs + .rz-notices'), css.index('.rz-content .rz-notices { margin: 0 0 16px; }'), 'the later of two as strong rules')
+        self.assertIn('\n.rz-boardtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }\n', css)
+
     def test_the_board_its_posts_and_the_bio(self):
         client, village = self.signed_in()
         me = self.acctid

@@ -577,6 +577,8 @@ function page_footer($saveuser=true){
 	if ($quiet || $paper || !((int)($session['user']['superuser'] ?? 0) & ~SU_DOESNT_GIVE_GROTTO)) $footer=str_replace("{pagegen}", "", $footer);
 	else $footer=str_replace("{pagegen}","Page gen: ".round($gentime,3)."s / ".$dbinfo['queriesthishit']." queries (".round($dbinfo['querytime'],3)."s), Ave: ".round($session['user']['gentime']/$session['user']['gentimecount'],3)."s - ".round($session['user']['gentime'],3)."/".round($session['user']['gentimecount'],3)."",$footer);
 
+	// Nothing after this translates a text for the page.
+	$output .= resurrection_translator_line();
 	tlschema();
 
 	//clean up spare {fields}s from header and footer (in case they're not used)
@@ -612,6 +614,31 @@ function page_footer($saveuser=true){
 	//session_write_close();
 	echo $output;
 	exit();
+}
+
+/**
+ * The T's that stand beside no text (maintenance task 91): those of the texts the page has in its buttons, its labels and wherever
+ * else it puts a text by itself, in one line at the end of its content that opens with no script, a row each with the T and the
+ * text's first words as the page shows them. Nothing where there is none, and none while the T's are off. It is made when
+ * nothing on the page is translated any more, its own name last.
+ */
+function resurrection_translator_line(): string {
+	global $translatorloose;
+	if (!resurrection_translator_links_on()) return "";
+	resurrection_translator_gather();
+	if ($translatorloose === array()) return "";
+	$name = (string)translate("Texts in This Page's Buttons and Labels", "common");
+	resurrection_translator_gather();
+	require_once __DIR__ . '/staff_parts.php';
+	$rows = "";
+	foreach ($translatorloose as $link=>$words) {
+		// A text that is all codes, such as a color's, by its codes.
+		$said = resurrection_staff_first_words($words, 120);
+		if ($said === "") $said = resurrection_staff_first_words($words, 120, true);
+		$rows .= "<li>$link<span>" . htmlspecialchars($said, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</span></li>";
+	}
+	return "<div class='rz-folds rz-loose'><details class='rz-fold'><summary><b>" . resurrection_plain_text($name) . "</b> <span>" . number_format(count($translatorloose))
+		. "</span></summary><ul>$rows</ul></details></div>\n";
 }
 
 /**
@@ -968,6 +995,7 @@ function popup_footer($saveuser=true){
 
 	// What the player just did (Maintenance task 48): one line at the top, once.
 	if ($saveuser === true) $output = resurrection_done_note_take() . $output;
+	$output .= resurrection_translator_line();
 	$output=$header.$output.$footer;
 	// A popup page (translatortool.php; the mail, the Message of the day and the petition until Maintenance task 70) runs
 	// outside forced navigation and needs no navs of its own, so it keeps the navs the game page allowed exactly as they

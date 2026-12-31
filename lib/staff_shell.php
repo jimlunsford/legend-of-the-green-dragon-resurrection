@@ -511,21 +511,21 @@ function resurrection_staff_shell_nav(): string {
 
 /**
  * The side navigation's frame ({navstart} and {navend}): the staffnavstart and staffnavend parts, the Menu's summary
- * and the navigation's name translated, their T links inside the navigation.
+ * and the navigation's name translated.
  *
  * @return array{0: string, 1: string}
  */
 function resurrection_staff_shell_column(): array {
     $charset = getsetting('charset', 'ISO-8859-1');
     $menu = resurrection_staff_shell_label('Menu');
-    $tl = tlbutton_pop();
     $name = resurrection_staff_shell_label('Staff');
-    $tl .= tlbutton_pop();
+    // A button's and a label's: their T's go into the line at the page's end (maintenance task 91; until then over "Staff Home").
+    resurrection_translator_gather();
     return [
         resurrection_staff_shell_part('staffnavstart', [
             'menu' => htmlspecialchars(full_sanitize($menu), ENT_QUOTES | ENT_SUBSTITUTE, $charset),
             'label' => htmlspecialchars(full_sanitize($name), ENT_QUOTES | ENT_SUBSTITUTE, $charset),
-        ]) . $tl,
+        ]),
         resurrection_staff_shell_part('staffnavend'),
     ];
 }

@@ -9,13 +9,15 @@ final class NewDayStateTest extends TestCase
 {
     public function testHistoricalBankRoundingAndDebt(): void
     {
-        foreach ([[101,1.1,111],[-101,1.1,-111],[105,1.1,116],[-105,1.1,-116],[0,1.1,0],[2147483647,1.0,2147483647]] as [$balance,$rate,$expected]) {
+        foreach ([[101,1.1,111],[-101,1.1,-111],[105,1.1,116],[-105,1.1,-116],[0,1.1,0],[2147483647,1.0,2147483647],
+            // It stops where the bank's column ends (maintenance task 91; until then these two were refused, and so was the player's every new day).
+            [2147483647,1.1,2147483647],[-2147483648,1.1,-2147483648],[2000000000,1.1,2147483647],[-2000000000,1.1,-2147483648],[2147483640,1.0000001,2147483647],[1,1.0e300,2147483647]] as [$balance,$rate,$expected]) {
             self::assertSame($expected,NewDayState::interest($balance,$rate));
         }
     }
     public function testRejectInvalidArithmetic(): void
     {
-        foreach ([[2147483647,1.1],[-2147483648,1.1],[1,INF],[1,NAN],[1,-1.0],['1.5',1.1],['bad',1.1]] as [$balance,$rate]) {
+        foreach ([[2147483647,1.0e300*1.0e300],[1,INF],[-1,INF],[1,NAN],[1,-1.0],[2147483648,1.0],[-2147483649,1.0],['1.5',1.1],['bad',1.1]] as [$balance,$rate]) {
             try { NewDayState::interest($balance,$rate); self::fail('Accepted invalid bank arithmetic'); }
             catch (\DomainException) { self::assertTrue(true); }
         }

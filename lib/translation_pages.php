@@ -395,7 +395,7 @@ final class ResurrectionTextEditor extends ResurrectionEditor {
 // The page.
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Texts to Translate: what waits, the T's switch, and the parts of the game, with the texts of $part under them when one is asked for. */
+/** Texts to Translate: what waits, the T's switch, collecting, and the parts of the game, with the texts of $part under them when one is asked for. */
 function resurrection_texts_page(?string $part, int $page): void {
     page_header('Texts to Translate');
     $waiting = resurrection_texts_waiting();
@@ -407,7 +407,8 @@ function resurrection_texts_page(?string $part, int $page): void {
         rawoutput(resurrection_staff_note($said . ($others === 0 ? '' : ' ' . ($others === 1 ? sprintf_translate('%s text waits in another language. To translate it, choose that language in Preferences.', '1')
             : sprintf_translate('%s texts wait in other languages. To translate them, choose that language in Preferences.', number_format($others))))));
     }
-    rawoutput(resurrection_staff_heading((string)translate_inline('Translate Where You See It')) . resurrection_staff_rows([resurrection_translator_switch_row(RESURRECTION_TEXTS_ADDRESS)]));
+    rawoutput(resurrection_staff_heading((string)translate_inline('Translate Where You See It')) . resurrection_staff_rows([resurrection_translator_switch_row(RESURRECTION_TEXTS_ADDRESS)])
+        . resurrection_staff_heading((string)translate_inline('Collect What Has No Translation')) . resurrection_staff_rows([resurrection_collect_switch_row(RESURRECTION_TEXTS_ADDRESS)]));
     $parts = resurrection_text_parts();
     rawoutput(resurrection_staff_heading((string)translate_inline('Translate a List')));
     if ($parts === []) { rawoutput(resurrection_staff_note((string)translate_inline('No part of the game has a text waiting or a translation in your language.'))); return; }

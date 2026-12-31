@@ -161,8 +161,9 @@ function resurrection_suicide_context(array $user): string {
  *
  * - Nobody remains: the clan ends, whatever the rank was, as when its last member leaves (maintenance task 89b). 1.1.2 ended it with
  *   a deleted leader alone; any other's left it standing until somebody looked at the list of clans.
- * - A deleted leader (exactly CLAN_LEADER) hands it on, 1.1.2's rule: that member leads, unless their rank already is CLAN_LEADER.
- * - A deleted founder hands it on in the same way where no leader or founder remains (maintenance task 89b; until then nobody led).
+ * - A deleted leader or founder hands it on where no leader or founder remains: that member is made leader. Where one remains nobody's rank
+ *   changes. 1.1.2 made the highest who stayed CLAN_LEADER after a deleted leader alone, a founder too, whom nothing in the game can make
+ *   founder again (Jim's decision of 2026-12-30, maintenance task 91); a deleted founder has handed it on since maintenance task 89b.
  * - Anybody else's deletion leaves it as it is.
  * @param array{acctid: int, clanrank: int}|null $successor
  * @return array{0: 'promote', 1: int}|array{0: 'keep'}|array{0: 'disband'}|null null for an account that is no clan's member.
@@ -170,8 +171,7 @@ function resurrection_suicide_context(array $user): string {
 function resurrection_char_cleanup_succession(int $clanid, int $clanrank, ?array $successor): ?array {
     if ($clanid === 0 || $clanrank <= CLAN_APPLICANT) return null;
     if ($successor === null) return ['disband'];
-    $leads = $clanrank === CLAN_LEADER ? $successor['clanrank'] !== CLAN_LEADER : $clanrank > CLAN_LEADER && $successor['clanrank'] < CLAN_LEADER;
-    return $leads ? ['promote', $successor['acctid']] : ['keep'];
+    return $clanrank >= CLAN_LEADER && $successor['clanrank'] < CLAN_LEADER ? ['promote', $successor['acctid']] : ['keep'];
 }
 
 /**

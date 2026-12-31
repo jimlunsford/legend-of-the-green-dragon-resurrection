@@ -397,14 +397,21 @@ function criersboard_wait(int $acctid, int $superuser, array $settings, ?int $no
 
 /**
  * The limit's refusal: what was not pinned, the limit, how long to wait and that nothing was changed, as the chat's
- * (resurrection_comment_limited_message()).
+ * (resurrection_comment_limited_message()): a whole sentence for each case, through the translator with its numbers as values
+ * (maintenance task 91).
  *
  * @param array{postlevel:int,postlimit:int,postwindow:int} $settings
  */
 function criersboard_limited_message(string $what, int $wait, array $settings): string {
 	require_once 'lib/abuse_limits.php';
-	return 'Your ' . $what . ' was not pinned: you can pin ' . resurrection_limit_count($settings['postlimit'], 'notice or reply', 'notices and replies')
-		. ' in ' . resurrection_limit_duration($settings['postwindow']) . '. Try again in ' . resurrection_limit_duration($wait) . '. Nothing was changed.';
+	$one = $settings['postlimit'] === 1;
+	$sentence = match (true) {
+		$what === 'reply' && $one => 'Your reply was not pinned: you can pin %s notice or reply in %s. Try again in %s. Nothing was changed.',
+		$what === 'reply' => 'Your reply was not pinned: you can pin %s notices and replies in %s. Try again in %s. Nothing was changed.',
+		$one => 'Your notice was not pinned: you can pin %s notice or reply in %s. Try again in %s. Nothing was changed.',
+		default => 'Your notice was not pinned: you can pin %s notices and replies in %s. Try again in %s. Nothing was changed.',
+	};
+	return (string)sprintf_translate(true, 'module-criersboard', $sentence, $settings['postlimit'], resurrection_limit_duration($settings['postwindow']), resurrection_limit_duration($wait));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1774,7 +1781,7 @@ function criersboard_from(): string {
 
 /** A refused request in the game's frame, with the way back to the board; what the player typed kept, read-only. */
 function criersboard_refuse(int $status, string $message, array $kept = array(), ?string $story = null): never {
-	resurrection_refuse_page($status, $message, "The Crier's Board", ($story === null ? '' : $story . "`n`n`\$") . $message,
+	resurrection_refuse_page($status, $message, "The Crier's Board", $story === null ? $message : resurrection_translator_together(array($story, $message), "`n`n`\$"),
 		array("Return to the board", "runmodule.php?module=criersboard"), $kept);
 }
 
@@ -1947,7 +1954,8 @@ function criersboard_press_pin(string $op, array $settings): void {
 		$session['user']['restorepage'] = criersboard_tab_url($from, $page);
 		$why = "<div class='rz-boardwhy' id='" . CRIERSBOARD_ANSWER . "'>"
 			. ($story === null ? '' : "<p class='rz-boardsay'>" . resurrection_appoencode_closed((string)translate($story)) . "</p>")
-			. "<p class='rz-bet-why'>" . criersboard_escape((string)translate_inline($message)) . "</p></div>";
+			// The limit's line is translated already, with its numbers in it, and shown as it is.
+			. "<p class='rz-bet-why'>" . criersboard_escape(resurrection_translator_message($message)) . "</p></div>";
 		criersboard_show($from, $page, $settings, array('refused'=>array('box'=>$parent, 'text'=>$raw, 'why'=>$why)));
 		return;
 	}

@@ -1423,7 +1423,7 @@ class ClanPagesHttpTests(unittest.TestCase):
                 self.setting('fixture_clan_does', '')
 
     def test_who_leads_when_a_members_character_is_deleted_and_others_stay(self):
-        """The highest of them after a leader, as in 1.1.2, and after a founder where no leader or founder stays (maintenance task 89b),
+        """The highest of them after a leader and after a founder, where no leader or founder stays (maintenance tasks 89b and 91),
         among equals who was there first. After anybody else nobody's rank changes. The clan stands, with whoever had asked to join it."""
         staff = self.hero('UnmakesOne', superuser=0xffffff)
         cases = (
@@ -1434,6 +1434,9 @@ class ClanPagesHttpTests(unittest.TestCase):
             ('Founder', FOUNDER, ((FOUNDER, 3), (OFFICER, 9)), (FOUNDER, OFFICER)),
             ('Leader', LEADER, ((MEMBER, 9), (OFFICER, 3)), (MEMBER, LEADER)),
             ('Leader', LEADER, ((LEADER, 3), (OFFICER, 9)), (LEADER, OFFICER)),
+            # 1.1.2 made this founder a leader, and nothing in the game makes a founder.
+            ('Leader', LEADER, ((OFFICER, 9), (FOUNDER, 3)), (OFFICER, FOUNDER)),
+            ('Leader', LEADER, ((LEADER, 9), (FOUNDER, 3)), (LEADER, FOUNDER)),
             ('Officer', OFFICER, ((MEMBER, 9), (OFFICER, 3)), (MEMBER, OFFICER)),
             ('Officer', OFFICER, ((LEADER, 3), (MEMBER, 9)), (LEADER, MEMBER)),
             ('Member', MEMBER, ((MEMBER, 9), (MEMBER, 3)), (MEMBER, MEMBER)),

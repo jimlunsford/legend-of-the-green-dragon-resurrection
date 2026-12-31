@@ -1184,7 +1184,7 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Players | Crier's Board Reports (`runmodule.php?module=criersboard&op=staff`), a row on Moderation, while the board is on | the same | Take It Down: a row in the board's record, with the text, the reason and who did it. Take It Down and Keep It: a debug log line |
 | Players | Contributor Points (`donators.php`) | Contributor Points | A debug log line each time points are given or taken, with the reason; the player gets a letter |
 | Players | Bios (`bios.php`) | Moderation and bios and rude words; delete any comment | Nothing |
-| Players | Message of the Day (`motd.php`) | Message of the day | The item itself, with its author and date |
+| Players | Message of the Day (`motd.php`) | Message of the Day | The item itself, with its author and date |
 | World | Creatures, Masters, Taunts | Creatures and masters and taunts | Nothing |
 | World | Weapons, Armor | Weapons and armor | Nothing |
 | World | Mounts, Companions | Mounts and companions | Nothing; a module's settings for one that were changed: a game log line for each module |
@@ -1195,7 +1195,7 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Game | Modules (`modules.php`) | Modules | Nothing; the page says what each operation did |
 | Game | Web Maintenance | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for turning it on or off and for a new address |
 | Game | Account Mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
-| Game | Texts to Translate (`untranslated.php`) | Texts to translate; a T beside every text while it is turned on | Each translation keeps its author |
+| Game | Texts to Translate (`untranslated.php`) | Texts to translate; a T beside every text while it is turned on | Each translation keeps its author; a game log line for turning collecting on or off |
 | Records | Game Log (`gamelog.php`), Numbers (`stats.php`), Referring Sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
 | Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record. This flag alone opens it |
 | Records | Crier's Board Record (`runmodule.php?module=criersboard&op=staffaudit`), under Show on the Moderation Record, while the board is on | the same | Putting a line back: who and when, in its row, which stays, and a debug log line |
@@ -1207,8 +1207,9 @@ of the content expiry (18 days as the game ships).
 **Message of the day.** "See It First" shows a message as players will see it, and nothing is posted. A poll can't be changed once it's up, and deleting it deletes its votes. "Put
 today's date on it" gives every player the mark in the header again only for the message written last.
 
-**Translating.** The game keeps no list of its texts: one waits in Texts to Translate once a player has met it in a language that has no translation for it, and only while the game collects them: `collecttexts` in the settings
-table, off as the game ships, and no page turns it on. A translation may leave out a mark such as `%s` or have it in another place (`%2$s` for the second), but not ask for more of them than its text has: the game would show nothing there. Write a `%` of its own as `%%`. "Delete" takes a translation away,
+**Translating.** The game keeps no list of its texts: one waits in Texts to Translate once a page has shown it to somebody in a language that has no translation for it, and only while the game collects them. "Collect the texts players meet", on that page,
+turns it on and off for the whole game: it is off as the game ships, and its button is for staff who may change Settings as well as translate. Pages are slower while it is on, so turn it off when enough has come together; what waits stays. English is never collected, since the texts are written in it: play in the language you translate into. "Put a T beside every text"
+is each translator's own: a T beside a text opens it, and those of a page's buttons and labels are in one line at its end, "Texts in This Page's Buttons and Labels". A translation may leave out a mark such as `%s` or have it in another place (`%2$s` for the second), but not ask for more of them than its text has: the game would show nothing there. Write a `%` of its own as `%%`. "Delete" takes a translation away,
 and players read English there again.
 
 **Petitions.** A petition's page has a box to answer it: the answer is a letter in the game's mail, under the mail's own limits, with the petition

@@ -68,4 +68,18 @@ final class DragonCombatStateTest extends TestCase
             catch (\DomainException) { self::assertTrue(true); }
         }
     }
+
+    /** Maintenance task 91: staff give the player another number of kills while one waits. */
+    public function testAWaitingKillTakesThePlayersNewNumberAndNothingElseDoes(): void
+    {
+        foreach ([false,true] as $flawless) foreach ([0,7] as $kills) {
+            $state=['dragonVictory'=>$flawless,'dragonkills'=>2,'dragonEncounter'=>str_repeat('a',32)];
+            $waiting=DragonCombatState::recount(serialize($state),$kills);
+            self::assertSame(serialize(['dragonkills'=>$kills]+$state),serialize(['dragonkills'=>$kills]+unserialize((string)$waiting,['allowed_classes'=>false])));
+            self::assertSame(array_replace($state,['dragonkills'=>$kills]),DragonCombatState::victory($waiting,$kills));
+        }
+        foreach ([['dragonVictory'=>1,'dragonkills'=>2,'dragonEncounter'=>str_repeat('a',32)],['dragonVictory'=>true,'dragonkills'=>'2','dragonEncounter'=>str_repeat('a',32)],
+            ['dragonVictory'=>true,'dragonkills'=>2],$this->enemy()] as $state) self::assertNull(DragonCombatState::recount(serialize($state),3));
+        foreach (['','broken',null] as $stored) self::assertNull(DragonCombatState::recount($stored,3));
+    }
 }

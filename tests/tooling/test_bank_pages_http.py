@@ -741,6 +741,63 @@ class BankPagesHttpTests(unittest.TestCase):
         self.assertEqual(403, client.request(row['address'], row['fields'])[0])
         self.assertEqual((999, 0), self.money(client))
 
+    def test_more_than_an_account_holds_is_refused(self):
+        """A deposit, "Deposit It All" and gold sent that would pass 2,147,483,647: 409 in the bank's frame, nothing written on either side, no letter, no line in either log. What still fits goes in
+        (maintenance task 91; until then the database refused it, a 500 with a line in the error log)."""
+        full, says = 2147483647, 'An account at the bank holds 2,147,483,647 gold at most. Nothing was changed.'
+        client = self.customer('Brimful', gold=500, goldinbank=full - 100)
+        taker = self.neighbour('BrimTaker', 'Yeoman Zqbrim', level=9, gold=5, goldinbank=full - 40)
+        errors = self.error_log.read_text(errors='replace')
+        both = lambda: (self.money(client), self.account_row(client.acctid), self.account_row(taker), self.mails(taker), self.logs(client))  # noqa: E731
+        before = both()
+        for name, press in (('a deposit', lambda: ('bank.php?op=depositfinish', {**self.form(self.bank(client), 'bank.php?op=depositfinish')[1], 'amount': '101'})),
+                            ('nothing typed', lambda: ('bank.php?op=depositfinish', {**self.form(self.bank(client), 'bank.php?op=depositfinish')[1], 'amount': ''})),
+                            ('all of it', lambda: self.form(self.bank(client), 'bank.php?op=depositall')),
+                            ('gold sent', lambda: next((row['address'], row['fields']) for row in people(self.search(client, 'Zqbrim', '41'))))):
+            with self.subTest(name):
+                self.refused(client.request(*press()), BANK, 'Return to the bank', 'bank.php', says)
+                self.assertEqual(before, both())
+        self.assertEqual(errors, self.error_log.read_text(errors='replace'))
+        # To the last piece of gold.
+        [row] = people(self.search(client, 'Zqbrim', '40'))
+        self.page(client.request(row['address'], row['fields']), 200, BANK)
+        self.assertEqual((str(full), 1), (self.account_row(taker)['goldinbank'], len(self.mails(taker))))
+        self.press_box(client, self.bank(client), '100')
+        self.assertEqual((360, full), self.money(client))
+
+    def test_more_than_a_player_can_carry_is_refused(self):
+        """A withdrawal, all of it and a loan that would take the purse past 2,147,483,647: 409 in the bank's frame with the reason, nothing written, no line in either log. What just fits is paid out
+        (maintenance task 91; until then "Your account changed.", which isn't why)."""
+        full, says = 2147483647, 'You can carry 2,147,483,647 gold at most. Nothing was changed.'
+        client = self.customer('Bulging', gold=full - 100, goldinbank=101)
+        errors = self.error_log.read_text(errors='replace')
+
+        def pays_out(amount, borrow=False):
+            if borrow:
+                address, fields = self.form(self.show(client, 'bank.php?op=borrow', 'Take Out a Loan'), 'bank.php?op=withdrawfinish')
+            else:
+                address, fields = 'bank.php?op=withdrawfinish', self.form(self.bank(client), 'bank.php?op=depositfinish')[1]
+            return address, {**fields, 'amount': amount}
+
+        def refused(name, *press):
+            with self.subTest(name):
+                before = (self.account_row(client.acctid), self.logs(client))
+                self.refused(client.request(*pays_out(*press)), BANK, 'Return to the bank', 'bank.php', says)
+                self.assertEqual(before, (self.account_row(client.acctid), self.logs(client)))
+
+        refused('a withdrawal', '101')
+        refused('nothing typed', '')
+        refused('a loan, after what the bank has', '102', True)
+        self.press_box(client, self.bank(client), '100', withdraw=True)
+        self.assertEqual((full, 1), self.money(client))
+        self.assertEqual(['withdrew 100 gold from the bank'], self.logs(client))
+        self.put(client.acctid, gold=full - 100, goldinbank=0)
+        refused('a loan', '101', True)
+        self.loan(client, '100')
+        self.assertEqual((full, -100), self.money(client))
+        self.assertEqual(['withdrew 100 gold from the bank', 'borrows 100 gold from the bank'], self.logs(client))
+        self.assertEqual(errors, self.error_log.read_text(errors='replace'))
+
     def test_two_presses_a_reload_another_form_on_send_gold(self):
         client = self.customer('TwiceSends', gold=500, goldinbank=0)
         other = self.customer('OtherSends', gold=500, goldinbank=0)

@@ -403,6 +403,16 @@ final class ModuleCriersBoardTest extends TestCase
             criersboard_limited_message('notice', $limited['wait'], $settings));
         self::assertSame('Your reply was not pinned: you can pin 1 notice or reply in 90 seconds. Try again in 1 second. Nothing was changed.',
             criersboard_limited_message('reply', 1, ['postlevel' => 5, 'postlimit' => 1, 'postwindow' => 90]));
+        // Each of the four is a sentence of its own for a host to translate, its numbers values (maintenance task 91).
+        $kept = $GLOBALS['translation_table'] ?? [];
+        $line = static fn (string $what, string $noun): string => 'Your ' . $what . ' was not pinned: you can pin %s ' . $noun . ' in %s. Try again in %s. Nothing was changed.';
+        $GLOBALS['translation_table'] = ['module-criersboard' => [$line('notice', 'notices and replies') => 'A %s/%s/%s', $line('notice', 'notice or reply') => 'B %s/%s/%s',
+            $line('reply', 'notices and replies') => 'Attendez %3$s: %1$s en %2$s, 100%%.', $line('reply', 'notice or reply') => 'D %s/%s/%s'], 'datetime' => ['%s seconds' => '%s secondes', '1 second' => 'une seconde']] + $kept;
+        try {
+            foreach ([['notice', 5, 'A 5/90 secondes/une seconde'], ['notice', 1, 'B 1/90 secondes/une seconde'], ['reply', 5, 'Attendez une seconde: 5 en 90 secondes, 100%.'], ['reply', 1, 'D 1/90 secondes/une seconde']] as [$what, $limit, $said]) {
+                self::assertSame($said, criersboard_limited_message($what, 1, ['postlevel' => 5, 'postlimit' => $limit, 'postwindow' => 90]));
+            }
+        } finally { $GLOBALS['translation_table'] = $kept; }
         // The window: the oldest moved past it frees one place, and only one.
         db_query('UPDATE criersboard_pins SET pindate=? WHERE author=? ORDER BY pinid LIMIT 1', true, [date('Y-m-d H:i:s', time() - 601), $a]);
         self::assertSame(0, criersboard_wait($a, 0, $settings));

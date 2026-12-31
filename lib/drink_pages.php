@@ -12,7 +12,7 @@ require_once __DIR__ . '/mount_pages.php';
 require_once __DIR__ . '/../src/Http/DrinkInput.php';
 
 /** The list's address, and what every other of the editor's begins with. */
-const RESURRECTION_DRINK_LIST = 'runmodule.php?module=drinks&act=editor&admin=true';
+const RESURRECTION_DRINK_LIST = 'runmodule.php?module=drinks&act=editor';
 /** The way back to the list. */
 const RESURRECTION_DRINK_WAY = ['Back to Drinks', RESURRECTION_DRINK_LIST];
 /** What the buff's modifiers do (resurrection_editor_does()). */
@@ -20,7 +20,7 @@ const RESURRECTION_DRINK_DOES = ['buffatkmod' => ['hits %s times as hard', 1.0],
 
 /** An address of the editor, as the module's pages have had them. */
 function resurrection_drink_address(string $op, int $id = 0): string {
-    return "runmodule.php?module=drinks&act=editor&op=$op" . ($id === 0 ? '' : "&drinkid=$id") . '&admin=true';
+    return RESURRECTION_DRINK_LIST . "&op=$op" . ($id === 0 ? '' : "&drinkid=$id");
 }
 
 /** "10 gold a level, 33 of 100 drunk". */

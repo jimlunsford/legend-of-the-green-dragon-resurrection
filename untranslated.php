@@ -31,7 +31,7 @@ $part = $text = '';
 $page = 1;
 try {
 	// "step2" was the form of one text at random, and op=list&mode=save the one of a part's text, until maintenance task 82b.
-	$op = \Resurrection\Http\Input::choice($_GET, 'op', ['', 'tlinks', 'list', 'text', 'save', 'skip', 'del', 'step2'], '');
+	$op = \Resurrection\Http\Input::choice($_GET, 'op', ['', 'tlinks', 'collect', 'list', 'text', 'save', 'skip', 'del', 'step2'], '');
 	$mode = \Resurrection\Http\Input::choice($_GET, 'mode', ['', 'edit', 'save'], '');
 	$listed = isset($_GET['ns']);
 	$part = resurrection_text_asked($_GET, 'ns', RESURRECTION_PART_BYTES);
@@ -57,6 +57,8 @@ if ($op === 'step2' || ($op === 'list' && $mode === 'save')) {
 }
 // Maintenance task 17: the switch for the T beside every text (lib/translator_switch.php), a POST with its token; it comes back here.
 if ($op === 'tlinks') resurrection_translator_switch_handle(RESURRECTION_TEXTS_ADDRESS);
+// Maintenance task 91: collecting the texts that have no translation, for the whole game.
+if ($op === 'collect') resurrection_collect_switch_handle(RESURRECTION_TEXTS_ADDRESS);
 if ($op === 'skip') resurrection_done_go(resurrection_texts_next_address($part, $text, $page));
 if ($op === 'text' || $op === 'save' || $op === 'del') {
 	$editor = new ResurrectionTextEditor($part, $text, true, $page);

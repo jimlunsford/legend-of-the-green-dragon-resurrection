@@ -56,7 +56,7 @@ function NAME_dohook($hook,$args){
 	if ($hook==='drinks-check' && NAME_does('dice')) mt_srand((int)getsetting('fixture_inn_seed', 1));
 	if ($hook==='drinks-check' && NAME_does('bar') && $session['user']['location'] === 'Fixture Town') $args['allowdrink'] = (int)$args['drinkid'] === 1 ? 1 : 0;
 	if ($hook==='drinks-text' && NAME_does('bar') && $session['user']['location'] === 'Fixture Town') {
-		$args['title'] = 'The Fixture Bar';
+		$args['title'] = NAME_does('percent') ? '100% %s Bar' : 'The Fixture Bar';
 		$args['barkeep'] = '`5Fixie';
 		$args['return'] = 'B?Return to the Bar';
 		$args['returnlink'] = 'runmodule.php?module=NAME&op=bar';
@@ -679,6 +679,23 @@ class InnPagesHttpTests(unittest.TestCase):
         self.assertEqual(('village.php', 'Fixture Town'), way_out(bought))
         self.pref(guest, 'drinks', 'drunkeness', 90)
         self.assertIn('You rap the counter, and Fixie shakes their head.', words(content(self.get(guest, address))))
+
+    def test_a_percent_sign_in_a_bars_own_title(self):
+        """The title is a value of the page's header, so a % in it is a letter, translated first in the bar's own part (maintenance task 91; until
+        then the page had no title). The bar's refusals have it too."""
+        self.does('bar', 'percent')
+        guest = self.guest('BarPercent', location='Fixture Town')
+        bar, gone = (f'runmodule.php?module=drinks&act=buy&id={ident}' for ident in (self.drinks['Ale']['drinkid'], 9999))
+        try:
+            for says, title in ((None, '100% %s Bar'), ("L'auberge `4100%`0", "L'auberge 100%")):
+                if says is not None:
+                    self.query("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('en','module-drinks','100% %s Bar',?,'Tests','1')", [says])
+                for address, status in ((bar, 200), (gone, 404)):
+                    with self.subTest(title=title, status=status):
+                        body = self.get(guest, address, status=status)
+                        self.assertEqual([title] * 2, [html.unescape(re.search(tag, body)[1]) for tag in (r'<title>(.*?)</title>', r'<h1 class="rz-title">(.*?)</h1>')])
+        finally:
+            self.query("DELETE FROM translations WHERE uri='module-drinks' AND author='Tests'")
 
     # The elixirs ----------------------------------------------------------------------------------------------------
 

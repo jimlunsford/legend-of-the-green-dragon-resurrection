@@ -94,7 +94,7 @@ if ($op=="search"){
 	if ($pages > 1) $links[] = array(null, sprintf_translate("Page %s of %s", $page, number_format($pages)));
 	if ($page < $pages) $links[] = array("list.php?page=".($page+1), sprintf_translate("Next %s", $playersperpage));
 }
-rawoutput(tlbutton_clear());
+resurrection_translator_loose();
 
 if ($loggedin){
 	// 1.1.2's words, whose colon stood before the box; the label stands over it now.
@@ -139,7 +139,7 @@ foreach (array_slice($players, 0, (int)$max) as $row) {
 		'dead'=>!$row['alive'] && $row['hitpoints'] <= 0, 'link'=>$loggedin ? "bio.php?char=".$row['acctid'] : null,
 		'do'=>$loggedin ? resurrection_player_mail((string)$row['login'], (string)$row['name']) : ''));
 }
-rawoutput(tlbutton_clear());
+resurrection_translator_loose();
 rawoutput($rows === array() ? "<p class='rz-people-note'>".resurrection_plain_text($empty)."</p>" : resurrection_player_rows($rows));
 rawoutput(resurrection_player_links($links));
 page_footer();

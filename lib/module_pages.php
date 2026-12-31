@@ -500,5 +500,5 @@ function resurrection_module_stopped(string $op, string $module, array $did, arr
     if ($before !== []) $said[] = (string)sprintf_translate(['activate' => 'Turned on before it: %s.', 'deactivate' => 'Turned off before it: %s.', 'install' => 'Installed before it: %s.', 'reinstall' => 'Installed again before it: %s.',
         'uninstall' => 'Uninstalled before it: %s.'][$op], implode(', ', $before));
     if ($after !== []) $said[] = (string)sprintf_translate('Not begun: %s.', implode(', ', $after));
-    resurrection_refuse_page(500, 'The module could not be finished. It is installed and off.', 'Not Now', implode(' ', $said), resurrection_module_way($list));
+    resurrection_refuse_page(500, 'The module could not be finished. It is installed and off.', 'Not Now', resurrection_translator_together($said), resurrection_module_way($list));
 }

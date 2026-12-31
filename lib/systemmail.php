@@ -154,7 +154,7 @@ function resurrection_systemmail_deliver($to,$subject,$body,$from,$noemail,$row,
 		elseif (!is_numeric($from))
             $fromline=full_sanitize($from);
         else
-			$fromline=translate_inline("The Green Dragon","mail");
+			$fromline=translate_mail("The Green Dragon",$to);
 
 		$sql = "SELECT name FROM " . db_prefix("accounts") . " WHERE acctid=?";
 		$result = db_query($sql,true,[(int)$to]);

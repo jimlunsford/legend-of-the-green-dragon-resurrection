@@ -109,25 +109,25 @@ TITLES = {'superuser.php?op=chat': 'Staff Chat', 'untranslated.php?op=text&ns=st
 # Pages that belong to another of the staff's, with their way out beside the title (maintenance task 74): (address, label).
 WAYS = {'superuser.php?op=chat': ('superuser.php', 'Staff Home'), 'stats.php?op=graph': ('stats.php', 'Numbers'),
         # Maintenance task 76: the gallery's page belongs to Bios.
-        'runmodule.php?module=gallery&op=profiles&admin=true': ('bios.php', 'Bios')}
+        'runmodule.php?module=gallery&op=profiles': ('bios.php', 'Bios')}
 WAYOUT = re.compile(r'<a class="rz-wayout" href="([^"]*)"[^>]*>.*?<span class="rz-wayout-label">([^<]*)</span></a>', re.S)
 # The two module admin pages, as their modules' superuser hooks add them (SU_EDIT_USERS), and their pages' titles.
-BOUNTIES = 'runmodule.php?module=dag&manage=true&admin=true'
+BOUNTIES = 'runmodule.php?module=dag&manage=true'
 # A text the translator's pages have, waiting in a part of this file's own (maintenance task 82b).
 WAITS = ('staffshell', 'A text that waits here.')
 TEXT = 'untranslated.php?op=text&ns=staffshell&text=' + hashlib.sha256(WAITS[1].encode()).hexdigest()[:32]
 # "Dag's Bounty Lists" until maintenance task 82b.
 MODULE_EDITORS = [('Bounties', BOUNTIES),
-                  # "Drink Editor" until maintenance task 81; its address had admin=true, as DRINKS_RECORDED, until task 89b.
+                  # "Drink Editor" until maintenance task 81.
                   ('Drinks', 'runmodule.php?module=drinks&act=editor'),
                   # Maintenance task 32: Thornquill's Gallery (on by default) lists its staff page, "Profiles" until task 76.
-                  ('Mottos and Links', 'runmodule.php?module=gallery&op=profiles&admin=true'),
+                  ('Mottos and Links', 'runmodule.php?module=gallery&op=profiles'),
                   # Maintenance task 87: The Lodge's Book (on by default) lists its staff Lodge Names page.
-                  ('Lodge Names', 'runmodule.php?module=lodgebook&op=names&admin=true')]
-# The drinks' entry as the record has it. The pages behind it keep the word in their own addresses.
-DRINKS_RECORDED = 'runmodule.php?module=drinks&act=editor&admin=true'
+                  ('Lodge Names', 'runmodule.php?module=lodgebook&op=names')]
+# What the addresses of the four had at their end, as the record has them, until maintenance tasks 89b (the drinks' entry) and 91; nothing reads it.
+UNREAD = '&admin=true'
 # The flag each Module editors entry needs: the superuser hook's own check (Dag's and the drink editor's, SU_EDIT_USERS).
-MODULE_EDITOR_FLAGS = {'runmodule.php?module=gallery&op=profiles&admin=true': 'SU_EDIT_COMMENTS', 'runmodule.php?module=lodgebook&op=names&admin=true': 'SU_EDIT_COMMENTS'}
+MODULE_EDITOR_FLAGS = {'runmodule.php?module=gallery&op=profiles': 'SU_EDIT_COMMENTS', 'runmodule.php?module=lodgebook&op=names': 'SU_EDIT_COMMENTS'}
 # The links superusernav() added at b2780d0, which fold into Staff home and Back to the Game, keeping their addresses.
 FOLDED = {('superuser.php', 'Return to the Grotto'): 'home', ('village.php', 'Return to the Mundane'): 'back'}
 # Links to the modules admitted after b2780d0, which the record could not hold (maintenance task 26: Deimos' Haberdashery,
@@ -149,7 +149,7 @@ MOVED = {'stats.php?op=stats': 'stats.php', 'stats.php?op=referers': 'stats.php'
          # A new creature's page, which its own "Creature properties" had without a number (task 80); the old address still opens it.
          'creatures.php?op=edit&creatureid=': 'creatures.php?op=add&level=1',
          # Every bounty, whose address carried an order that says nothing any more, and "Return to Bounty Home", the page itself (task 82b).
-         BOUNTIES.replace('&admin', '&op=viewbounties&type=1&sort=1&dir=1&admin'): BOUNTIES.replace('&admin', '&op=viewbounties&type=1&admin'), BOUNTIES.replace('&admin', '&op=bounties&admin'): BOUNTIES}
+         BOUNTIES + '&op=viewbounties&type=1&sort=1&dir=1': BOUNTIES + '&op=viewbounties&type=1', BOUNTIES + '&op=bounties': BOUNTIES}
 # Links that left This page on the records' pages (maintenance task 74; none of them has any left), each with what does its work
 # now: an entry of the staff's menu, which opens the page anew; a link of the page's own, and what it says; an order of
 # Referring Sites' choice; or a part of the page itself, by its heading.
@@ -255,10 +255,9 @@ for _editor in ('weaponeditor.php', 'armoreditor.php'):
         EDITOR_LINKS[_list] = {f'{_editor}?op=add&level=0': ('act', 'Add One'), **{f'{_editor}?level={n}': ('choice', str(n), words) for n, words in SETS.items()}}
     EDITOR_LINKS[f'{_editor}?op=add&level=0'] = {f'{_editor}?level=0': ('way',), f'{_editor}?op=add&level=0': ('itself',)}
 # The new thing's page of these three had "Add a mount" and the like too, which opened it again.
-for _list, _add in (('mounts.php', 'mounts.php?op=add'), ('companions.php', 'companions.php?op=add'), (DRINKS_RECORDED, 'runmodule.php?module=drinks&act=editor&op=add&admin=true')):
+for _list, _add in (('mounts.php', 'mounts.php?op=add'), ('companions.php', 'companions.php?op=add'), (MODULE_EDITORS[1][1], MODULE_EDITORS[1][1] + '&op=add')):
     EDITOR_LINKS[_list] = {_add: ('act', 'Add One')}
     EDITOR_LINKS[_add] = {_list: ('way',), _add: ('itself',)}
-EDITOR_LINKS[MODULE_EDITORS[1][1]] = EDITOR_LINKS[DRINKS_RECORDED]
 # Maintenance task 82: "Reset Users Titles", in plain words since task 17, is "Give" in a row of its own, and the lists' own links are the entry.
 EDITOR_LINKS['titleedit.php'] = {'titleedit.php?op=add': ('act', 'Add One'), 'titleedit.php': ('entry',), 'titleedit.php?op=reset': ('row', 'Give', 'Give every player their title again')}
 EDITOR_LINKS['titleedit.php?op=add'] = EDITOR_LINKS['titleedit.php?op=reset'] = {'titleedit.php': ('way',)}
@@ -267,9 +266,9 @@ EDITOR_LINKS['taunt.php?op=edit'] = {'taunt.php': ('way',)}
 EDITOR_LINKS['badword.php'] = {'badword.php': ('entry',)}
 # Maintenance task 82b: View All, View Open and View Closed Bounties, chips on the page since task 20, are the lists of "Show" in the find of
 # Bounties, "Refresh List" and "Return to Bounty Home" are the entry, and the orders are gone: each list has the newest first.
-_bounties = lambda type_, sort=1, dir_=1: BOUNTIES.replace('&admin', f'&op=viewbounties&type={type_}&sort={sort}&dir={dir_}&admin')
-for _page in (BOUNTIES, _bounties(1), BOUNTIES.replace('&admin', '&op=bounties&admin')):
-    EDITOR_LINKS[_page] = {BOUNTIES: ('entry',), BOUNTIES.replace('&admin', '&op=bounties&admin'): ('entry', BOUNTIES),
+_bounties = lambda type_, sort=1, dir_=1: BOUNTIES + f'&op=viewbounties&type={type_}&sort={sort}&dir={dir_}'
+for _page in (BOUNTIES, _bounties(1), BOUNTIES + '&op=bounties'):
+    EDITOR_LINKS[_page] = {BOUNTIES: ('entry',), BOUNTIES + '&op=bounties': ('entry', BOUNTIES),
                            **{_bounties(n): ('show', n, words) for n, words in (('1', 'All'), ('2', 'Open'), ('3', 'Closed'))}, **{_bounties(1, sort, 2 if sort == 1 else 1): ('newest',) for sort in range(1, 9)}}
 
 ITEM = (r'<a href="(?P<href>[^"]*)"(?P<pre>[^>]*?)class="rz-navitem nav"(?P<post>[^>]*)><span class="rz-key" aria-hidden="true">'
@@ -298,6 +297,10 @@ def normal(href, ids=None):
     return script + ('?' + '&'.join(parts) if parts else '')
 
 
+# A module's staff pages, among all of runmodule.php's (until maintenance task 91 by the admin=true in their addresses).
+MODULE_STAFF = re.compile(r'module=(?:drinks&act=editor|dag&manage=true|gallery&op=profiles|lodgebook&op=names)(?:&|\Z)')
+
+
 def kind(address):
     """The kind of page an address opens: its script and its parameters' names, with the values that choose a view."""
     script, _, query = address.partition('?')
@@ -313,7 +316,7 @@ def follows(address):
     script = address.split('?')[0]
     if script not in STAFF or SKIP.search(address) or OTHER_ROW.search(address):
         return False
-    return script != 'runmodule.php' or 'admin=true' in address or 'manage=true' in address
+    return script != 'runmodule.php' or MODULE_STAFF.search(address) is not None
 
 
 # The mail, the Message of the day, the petition and the help: outside the game's navigation.
@@ -557,10 +560,9 @@ class StaffShellHttpTests(unittest.TestCase):
         return label.format(waiting=self.waiting())
 
     def fixture(self, role):
-        """The record's pages, reached as they are now: the drinks' entry on Staff Home has another address since maintenance task 89b."""
-        now = lambda address: MODULE_EDITORS[1][1] if address == DRINKS_RECORDED else address  # noqa: E731
-        return {now(address): {**page, 'path': [now(step) for step in page['path']],
-                               'navs': [[now(link) if address == 'superuser.php' else link, *rest] for link, *rest in page['navs']]}
+        """The record's pages, at the addresses they have now: without the word nothing reads (UNREAD)."""
+        now = lambda address: address.replace(UNREAD, '')  # noqa: E731
+        return {now(address): {**page, 'path': [now(step) for step in page['path']], 'navs': [[now(link), *rest] for link, *rest in page['navs']]}
                 for address, page in json.loads(FIXTURE.read_text())['roles'][role].items()}
 
     # The staff member's path ----------------------------------------------------------------------------------------
@@ -673,7 +675,7 @@ class StaffShellHttpTests(unittest.TestCase):
                 continue
             if step.startswith('runmodule.php?module=dag&manage=true&op=viewbounties&type='):
                 # A list of the bounties, since maintenance task 82b chosen under "Show", the same way.
-                find = BOUNTIES.replace('&admin', '&op=viewbounties&type=search&admin')
+                find = BOUNTIES + '&op=viewbounties&type=search'
                 hops = self.follow(browser, find, {**self.form(body, find), 'show': re.search(r'type=([123])', step)[1]})
                 self.assertEqual([303, 200], [hop[1] for hop in hops], step)
                 self.assertEqual(step, normal(hops[-1][0], self.ids))
@@ -728,7 +730,7 @@ class StaffShellHttpTests(unittest.TestCase):
                 'weaponeditor.php?op=add&level=0': ('weaponeditor.php?level=0', 'Weapons'), 'armoreditor.php?op=add&level=0': ('armoreditor.php?level=0', 'Armor'),
                 'mounts.php?op=add': ('mounts.php', 'Mounts'), 'companions.php?op=add': ('companions.php', 'Companions'),
                 'titleedit.php?op=add': ('titleedit.php', 'Titles'), 'titleedit.php?op=reset': ('titleedit.php', 'Titles'), 'taunt.php?op=edit': ('taunt.php', 'Taunts'),
-                'runmodule.php?module=drinks&act=editor&op=add&admin=true': ('runmodule.php?module=drinks&act=editor&admin=true', 'Drinks'),
+                'runmodule.php?module=drinks&act=editor&op=add': ('runmodule.php?module=drinks&act=editor', 'Drinks'),
                 TEXT: (TEXT.split('&text=')[0].replace('op=text', 'op=list'), 'The List')}
 
     def settings_rows(self, body):
@@ -743,7 +745,7 @@ class StaffShellHttpTests(unittest.TestCase):
                 'user.php?op=setupban': 'Add a Ban', BANNED: 'Ban ' + name, FIVE_SIXES: 'Five Sixes Dice Game',
                 'creatures.php?op=add&level=1': 'A New Creature', 'creatures.php?op=edit&creatureid=': 'A New Creature', 'masters.php?op=edit&id=0': 'A New Master',
                 'weaponeditor.php?op=add&level=0': 'A New Weapon', 'armoreditor.php?op=add&level=0': 'A New Piece of Armor',
-                'mounts.php?op=add': 'A New Mount', 'companions.php?op=add': 'A New Companion', 'titleedit.php?op=add': 'A New Title', 'taunt.php?op=edit': 'A New Taunt', 'runmodule.php?module=drinks&act=editor&op=add&admin=true': 'A New Drink'}
+                'mounts.php?op=add': 'A New Mount', 'companions.php?op=add': 'A New Companion', 'titleedit.php?op=add': 'A New Title', 'taunt.php?op=edit': 'A New Taunt', 'runmodule.php?module=drinks&act=editor&op=add': 'A New Drink'}
 
     def way_out(self, body):
         return [(normal(href, self.ids), html.unescape(label)) for href, label in WAYOUT.findall(body)]
@@ -858,9 +860,9 @@ class StaffShellHttpTests(unittest.TestCase):
         browser, village, home = self.staff_home(MODERATOR)
         nav = staff_nav(home, self.ids)
         # Maintenance task 32: Thornquill's Gallery (turned on for the class) gives the comment moderation flag its Mottos and Links.
-        profiles = 'runmodule.php?module=gallery&op=profiles&admin=true'
+        profiles = 'runmodule.php?module=gallery&op=profiles'
         # Maintenance task 87: The Lodge's Book (turned on for the class) gives the same flag its Lodge Names page.
-        names = 'runmodule.php?module=lodgebook&op=names&admin=true'
+        names = 'runmodule.php?module=lodgebook&op=names'
         self.assertEqual([(None, None, 'Staff Home', 'superuser.php'), ('Players', None, 'Moderation', 'moderate.php'),
                           ('Players', None, 'Bios', 'bios.php'), ('World', None, 'Rude Words', 'badword.php'),
                           ('World', 'Module editors', 'Mottos and Links', profiles), ('World', 'Module editors', 'Lodge Names', names),
@@ -1148,6 +1150,23 @@ class StaffShellHttpTests(unittest.TestCase):
                     # Mottos and Links had one until maintenance task 76, whose work the entry itself does.
                     self.assertEqual([] if 'module=gallery' in link else [[link, 'R', 'Refresh']], own)
 
+    def test_an_address_with_the_word_nothing_reads_still_opens_its_page(self):
+        """No link of the game has admin=true in it (maintenance task 91), and an old address with it, as a page kept from before or a bookmark has, opens the page it did."""
+        browser, _, _ = self.staff_home(ADMIN)
+        drinks, one = MODULE_EDITORS[1][1], int(self.query('SELECT MIN(drinkid) AS n FROM drinks')[0]['n'])
+        pages = [link for _, link in MODULE_EDITORS] + [drinks + '&op=add', f'{drinks}&op=edit&drinkid={one}', *(f'{BOUNTIES}&op=viewbounties&type={n}' for n in (1, 3))]
+        for address in pages:
+            with self.subTest(address):
+                titles = []
+                for asked in (address, address + UNREAD):
+                    self.query('UPDATE accounts SET allowednavs=? WHERE acctid=?', ['a:1:{s:%d:"%s";b:1;}' % (len(asked), asked), self.accounts[ADMIN]])
+                    status, _, body = browser.request(asked)
+                    self.assertEqual(200, status)
+                    self.assertNotIn(UNREAD.strip('&'), body)
+                    titles.append(re.search(r'<h1 class="rz-title">(.*?)</h1>', body)[1])
+                self.assertEqual(1, len(set(titles)), titles)
+                self.assertNotEqual('Not Now', titles[0])
+
     def test_moderation_says_how_many_reports_wait_while_a_module_offers_a_page(self):
         """Maintenance task 41: while a module offers a moderation page (the moderatepages hook; The Crier's Board, turned on
         here), the Moderation entry says how many reported items wait, on every staff page, and nothing else in the
@@ -1203,7 +1222,7 @@ class StaffShellHttpTests(unittest.TestCase):
                 path, status, body = self.press(browser, page, 'moderate.php')
                 self.assertEqual(200, status)
             # Another module's page marks its own entry still.
-            path, status, page = self.press(browser, body, 'runmodule.php?module=gallery&op=profiles&admin=true')
+            path, status, page = self.press(browser, body, 'runmodule.php?module=gallery&op=profiles')
             self.assertEqual(['Mottos and Links'], [entry[2] for entry in staff_nav(page, self.ids) if entry[5]])
             # The comment moderation flag alone: the page, not the record.
             moderator, _, body = self.staff_home(MODERATOR)

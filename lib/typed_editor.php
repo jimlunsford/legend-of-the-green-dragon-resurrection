@@ -297,7 +297,7 @@ function resurrection_object_types(): array {
         'mounts'=>['id'=>'mountid','access'=>SU_EDIT_MOUNTS,'page'=>'mounts.php?op=edit&id='],
         'creatures'=>['id'=>'creatureid','access'=>SU_EDIT_CREATURES,'url'=>'creatures.php?op=save&subop=module&creatureid='],
         'companions'=>['id'=>'companionid','access'=>SU_EDIT_MOUNTS,'page'=>'companions.php?op=edit&id='],
-        'drinks'=>['id'=>'drinkid','access'=>SU_EDIT_USERS,'pref'=>['canedit','drinks'],'page'=>'runmodule.php?module=drinks&act=editor&admin=true&op=edit&drinkid='],
+        'drinks'=>['id'=>'drinkid','access'=>SU_EDIT_USERS,'pref'=>['canedit','drinks'],'page'=>'runmodule.php?module=drinks&act=editor&op=edit&drinkid='],
     ];
 }
 

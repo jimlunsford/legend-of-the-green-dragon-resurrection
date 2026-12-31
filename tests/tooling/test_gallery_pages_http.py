@@ -1011,7 +1011,7 @@ class GalleryPagesHttpTests(unittest.TestCase):
     def test_the_staffs_link_only_while_the_gallery_is_on(self):
         # The staff's pages ask a switched-off module's hooks only of a module manager, so the flag alone would show nothing off.
         staff = self.hero('Warden', superuser=SU_EDIT_COMMENTS | SU_MANAGE_MODULES)
-        link = GALLERY.replace('&', '&amp;') + '&amp;op=profiles&amp;admin=true'
+        link = GALLERY.replace('&', '&amp;') + '&amp;op=profiles'
         self.assertIn(link, self.get(staff, 'superuser.php'))
         self.query("UPDATE modules SET active=0 WHERE modulename='gallery'")
         self.assertNotIn(link, self.get(staff, 'superuser.php'))

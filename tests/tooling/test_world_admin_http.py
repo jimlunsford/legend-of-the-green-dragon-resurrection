@@ -56,7 +56,7 @@ WORLD = [('Creatures', ['creatures.php']), ('Masters', ['masters.php']), ('Weapo
          ('Mounts', ['mounts.php']), ('Companions', ['companions.php']), ('Titles', ['titleedit.php']), ('Taunts', ['taunt.php']),
          ('Rude Words', ['badword.php']),
          # "Dag's Bounty Lists", and a list by its address, until maintenance task 82b.
-         ('Bounties', ['runmodule.php?module=dag&manage=true&admin=true']),
+         ('Bounties', ['runmodule.php?module=dag&manage=true']),
          # "Drink Editor" until maintenance task 81.
          ('Drinks', ['runmodule.php?module=drinks&act=editor'])]
 # The codes lib/substitute.php replaces, each with what the help must say it gives (maintenance task 16; 1.1.2 called %s
@@ -596,13 +596,13 @@ class WorldAdminHttpTests(unittest.TestCase):
         self.assertIn(True, [int(r['harddrink']) == 1 for r in stored])
         self.assertNotIn('Alchohol', page)
         for ident, _, more in rows:
-            delete = re.search(r'<form method="POST" action="runmodule\.php\?module=drinks&amp;act=editor&amp;op=del&amp;drinkid=' + ident + r'&amp;admin=true">((?:(?!</form>).)*)'
+            delete = re.search(r'<form method="POST" action="runmodule\.php\?module=drinks&amp;act=editor&amp;op=del&amp;drinkid=' + ident + r'">((?:(?!</form>).)*)'
                                r'<button type="submit" class="[^"]*" aria-label="Delete: [^"]*">Delete</button></form>', more, re.S)
             self.assertIsNotNone(delete, more)
             self.assertRegex(delete.group(1), r"name=[\"']csrf_token[\"']")
             self.assertRegex(delete.group(1), r"name=[\"']action_token[\"']")
             self.assertNotIn('data-rz-confirm', more)
-        path, status, form = self.press(browser, page, f'{list_}&op=edit&drinkid={stored[0]["drinkid"]}&admin=true')
+        path, status, form = self.press(browser, page, f'{list_}&op=edit&drinkid={stored[0]["drinkid"]}')
         self.assertEqual(200, status)
         self.assertRegex(form, r"<label for='drink-harddrink'>Hard drink</label>")
         self.assertNotIn('Alchohol', form)

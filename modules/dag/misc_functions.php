@@ -43,7 +43,7 @@ function dag_pvpwin($args){
 	// ***END ADD***
 	if ($totgoodamt > 0) {
 		$args['pvpmessageadd'] .= sprintf_translate("`nThey also received `^%s`2 in bounty gold.`n", $totgoodamt);
-		rawoutput(tlbutton_clear());
+		resurrection_translator_loose();
 	}
 	return $args;
 }

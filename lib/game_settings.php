@@ -710,7 +710,10 @@ function resurrection_game_settings_why(string $key, array $descriptor, string $
             'amount' => (string)translate_inline('Use a whole number, or one with a percent sign after it, with no commas: -6 or 5%.'),
             'floatrange' => (string)sprintf_translate('Use a number from %s to %s, with no commas.', (string)$descriptor['min'], (string)$descriptor['max']),
             default => (int)$descriptor['min'] === -2147483647 && preg_match('/\A-?(?:0|[1-9][0-9]*)\z/', $value) !== 1 ? (string)translate_inline('Use a whole number, with no commas.')
-                : (string)sprintf_translate('Use a whole number from %s to %s, with no commas.', (string)(int)$descriptor['min'], (string)(int)$descriptor['max']),
+                // A top that is PHP's own is no rule of the setting's, as its help says (maintenance task 91), unless a number past it is what was
+                // typed: that is told both ends, as resurrection_editor_whole() has it. With neither end its own both are named.
+                : ((int)$descriptor['max'] === 2147483647 && (int)$descriptor['min'] !== -2147483647 && !(preg_match('/\A[1-9][0-9]*\z/', $value) === 1 && (float)$value > 2147483647) ? (string)sprintf_translate('Use a whole number, %s or more, with no commas.', (string)(int)$descriptor['min'])
+                    : (string)sprintf_translate('Use a whole number from %s to %s, with no commas.', (string)(int)$descriptor['min'], (string)(int)$descriptor['max'])),
         };
     }
     if (!isset($descriptor['length']) && mb_strlen($value, 'UTF-8') > RESURRECTION_SETTING_LENGTH) return $long(RESURRECTION_SETTING_LENGTH);

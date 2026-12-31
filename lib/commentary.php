@@ -289,7 +289,7 @@ function commentarylocs() {
 
 	// All of the ones after the game's own will be translated in the modules.
 	$comsecs = modulehook("moderate", resurrection_comment_places());
-	rawoutput(tlbutton_clear());
+	resurrection_translator_loose();
 	return $comsecs;
 }
 

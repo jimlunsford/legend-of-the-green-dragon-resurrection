@@ -882,3 +882,14 @@ unchanged:
 **86 sites / 44 files / 39 serialize writers-checks / 46 ScalarState reads / one centralized unserialize**.
 
 **No site is OPEN.**
+
+## Maintenance task 91, 2026-12-31: a waiting kill's new number
+
+`DragonCombatState::recount()` (`src/Game/DragonCombatState.php`) adds one read and one writer, in a file that had two reads. When staff change the number of a
+player's Dragon kills (`lib/user_editor.php`), it reads the stored fight (`badguy`), and only a slain Dragon's record that `victory()` finds in order, with the number it holds itself, is written
+back, with the player's new number in place of that one and nothing else changed, in the same save under the account's lock. Any other value is left as it is. The same token
+method gives:
+
+**88 sites / 44 files / 40 serialize writers-checks / 47 ScalarState reads / one centralized unserialize**.
+
+ScalarState's limits are unchanged. **No site is OPEN.**
