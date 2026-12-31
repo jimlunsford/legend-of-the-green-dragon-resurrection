@@ -265,8 +265,11 @@ class ProjectDocumentsTest(unittest.TestCase):
         self.assertEqual([], [phrase for phrase in README_BUILT if phrase not in built])
         for document in (built, flat(read('docs/HOW-IT-WAS-BUILT.md'))):
             self.assertIn('from 2026-12-19', document)
-            self.assertIn('ChatGPT (OpenAI) through Codex writes the code', document)
-            self.assertIn('Claude (Anthropic) reviews each pull request before Jim merges it', document)
+            self.assertIn('ChatGPT (OpenAI) through Codex wrote the first commit', document)
+            self.assertIn('Claude (Anthropic) wrote every one since, and reviews each pull request in a separate chat '
+                          'before Jim merges it', document)
+        # Since maintenance task 24's commit, 6d7b2f0, Codex made one commit, maintenance task 25's (maintenance task 43).
+        self.assertEqual(['67b32bc'], git('log', '--no-merges', '--author=Codex', '--format=%h', '--abbrev=7', '6d7b2f0..HEAD').split())
         modern = [row for row in commits() if row[2] >= '2020']
         # Codex made the first four commits of the modernization.
         self.assertEqual(['Codex'] * 4, [row[1] for row in modern[:4]])

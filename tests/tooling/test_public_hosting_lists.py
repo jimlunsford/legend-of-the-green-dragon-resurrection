@@ -15,7 +15,7 @@ keep that true, read without PHP:
 - the project's gates are all met, with their evidence, and the one open item is the independent review (J2), which is
   not a gate; the records that stated the old status stay as written;
 - the living release notes and the test builds' notes since 1.1.0-rc.2 carry a Status section (D5; rc.3's added in
-  maintenance task 19);
+  maintenance task 19, 1.2.0-rc.1's, in Jim's words, in maintenance task 43);
 - the staff guide (section 16, D10) names each staff page with the section, the address and the flag label the code
   gives it (lib/staff_shell.php, lib/user_editor.php);
 - the personal data list (section 15, D8) names only tables the game makes, and every table it names is one.
@@ -39,7 +39,7 @@ GATES = "## Public hosting: the project's gates"
 # stay as written.
 LIVING = ['README.md', 'SECURITY.md', 'ROADMAP.md', 'docs/MODERN-INSTALLATION.md', 'docs/README.md',
           'docs/RELEASE-NOTES-1.1.0.md', 'docs/RELEASE-NOTES-1.1.0-rc.2.md', 'docs/RELEASE-NOTES-1.1.0-rc.3.md',
-          'docs/HOST-GUIDE.md']
+          'docs/RELEASE-NOTES-1.2.0-rc.1.md', 'docs/HOST-GUIDE.md']
 # Jim's status wording (his decisions of 2026-12-05, maintenance task 23), word for word wherever the status is stated.
 WORDING = ('**Public hosting: approved by the maintainer as of 1.1.0.** Every project gate is met '
            '(docs/SECURITY-STATUS.md). Each host completes the host checklist (docs/HOST-GUIDE.md, section 14) on their '
@@ -58,8 +58,9 @@ OLD = ['not certified for public game hosting', 'keeps `public_game_hosting_appr
 # Every living place that states the status (the gap list's section 7, the package's INSTALL.txt for its D6, and the
 # changelog's and the case study's 1.1.0 entries).
 STATED = ['README.md', 'SECURITY.md', 'docs/SECURITY-STATUS.md', 'ROADMAP.md', 'docs/HOST-GUIDE.md',
-          'docs/MODERN-INSTALLATION.md', 'docs/RC-CUT-CHECKLIST.md', 'docs/RELEASE-NOTES-1.1.0.md', 'docs/README.md',
-          'CLAUDE.md', 'CHANGELOG.md', 'docs/HOW-IT-WAS-BUILT.md', 'docs/package/INSTALL.txt']
+          'docs/MODERN-INSTALLATION.md', 'docs/RC-CUT-CHECKLIST.md', 'docs/RELEASE-NOTES-1.1.0.md',
+          'docs/RELEASE-NOTES-1.2.0-rc.1.md', 'docs/README.md', 'CLAUDE.md', 'CHANGELOG.md',
+          'docs/HOW-IT-WAS-BUILT.md', 'docs/package/INSTALL.txt']
 # The last commit before the lift: maintenance task 22f's, the one 1.1.0-rc.3 was cut from.
 BEFORE_LIFT = '29161f1d44460a3e28e973fe0cc0a18751c943a6'
 CHECKLIST = 'docs/RC-CUT-CHECKLIST.md'
@@ -221,11 +222,11 @@ class PublicHostingListsTests(unittest.TestCase):
 
     def test_project_json_approves_hosting_from_1_1_0_and_never_commercial_use(self):
         # Hosting approved by the maintainer as of 1.1.0; commercial use never, the license being noncommercial. main is
-        # 1.2.0-dev since maintenance task 25, and stays approved.
+        # 1.2.0-rc.1 since maintenance task 43 (1.2.0-dev since maintenance task 25), and stays approved.
         meta = json.loads(read('project.json'))
         self.assertIs(True, meta['public_game_hosting_approved'])
         self.assertIs(False, meta['commercial_use_approved'])
-        self.assertEqual('1.2.0-dev', meta['version'])
+        self.assertEqual('1.2.0-rc.1', meta['version'])
 
     def test_the_validator_holds_both_flags(self):
         meta = json.loads(read('project.json'))
@@ -291,6 +292,10 @@ class PublicHostingListsTests(unittest.TestCase):
         self.assertIn(f'- {WORDING}', status)
         self.assertIn('the host guide, section 14', status)
         self.assertNotIn('not certified', status.lower())
+        # 1.2.0-rc.1's, the first test build after the lift, state it in the same words (maintenance task 43).
+        status = flat(section(read('docs/RELEASE-NOTES-1.2.0-rc.1.md'), '## Status'))
+        self.assertIn(f'- {WORDING}', status)
+        self.assertNotIn('not certified', status.lower())
         # The test builds' notes are the bodies of their published releases, records kept as written: they state the
         # status of their day.
         for path in ['docs/RELEASE-NOTES-1.1.0-rc.2.md', 'docs/RELEASE-NOTES-1.1.0-rc.3.md']:
@@ -335,27 +340,30 @@ class PublicHostingListsTests(unittest.TestCase):
         status = read('docs/SECURITY-STATUS.md')
         then = moved(git('show', f'{BEFORE_LIFT}:docs/SECURITY-STATUS.md'), 'docs/SECURITY-STATUS.md')
         self.assertEqual(then[then.index(HISTORY):], status[status.index(HISTORY):])
-        # The checklist's tag messages: 1.1.0's is first, in the wording, with the bytes and SHA-256 recorded under it by
-        # the workflow's recipe; every message there before the lift is still there, byte for byte, the 1.1.0-rc.3
-        # message the one its tag holds.
+        # The checklist's tag messages: 1.2.0-rc.1's is first (maintenance task 43) and 1.1.0's next, each in the wording,
+        # with the bytes and SHA-256 recorded under it by the workflow's recipe; 1.1.0's is the one its tag holds; every
+        # message there before the lift is still there, byte for byte, the 1.1.0-rc.3 message the one its tag holds.
         checklist = read(CHECKLIST)
-        message = tag_message(checklist)
-        self.assertEqual('Legend of the Green Dragon - Resurrection 1.1.0', message.splitlines()[0])
-        # Plain text: Jim's words with no Markdown (maintenance task 23b), as in the package's INSTALL.txt.
-        self.assertIn(PLAIN, flat(message))
-        self.assertNotIn('**', message)
-        self.assertTrue(message.isascii())
-        self.assertLessEqual(max(len(line) for line in message.splitlines()), 120)
         third = checklist[checklist.index('## 3. The tag'):checklist.index('## 4. ')]
-        recorded = third[third.index(message) + len(message):]
-        recorded = flat(recorded[:recorded.index('History:')])
-        self.assertIn(f'{len(message.encode()):,} bytes with SHA-256 `{hashlib.sha256(message.encode()).hexdigest()}` '
-                      "by the release cut workflow's recipe", recorded)
+        new_blocks = fences(third)
+        self.assertEqual(tag_message(checklist), new_blocks[0])
+        for version, message in zip(['1.2.0-rc.1', '1.1.0'], new_blocks):
+            with self.subTest(version):
+                self.assertEqual(f'Legend of the Green Dragon - Resurrection {version}', message.splitlines()[0])
+                # Plain text: Jim's words with no Markdown (maintenance task 23b), as in the package's INSTALL.txt.
+                self.assertIn(PLAIN, flat(message))
+                self.assertNotIn('**', message)
+                self.assertTrue(message.isascii())
+                self.assertLessEqual(max(len(line) for line in message.splitlines()), 120)
+                recorded = third[third.index(message) + len(message):]
+                recorded = flat(recorded[:recorded.index('History:')])
+                self.assertIn(f'{len(message.encode()):,} bytes with SHA-256 '
+                              f'`{hashlib.sha256(message.encode()).hexdigest()}` '
+                              "by the release cut workflow's recipe", recorded)
+        self.assertEqual(new_blocks[1], git('cat-file', '-p', 'v1.1.0').split('\n\n', 1)[1])
         earlier = moved(git('show', f'{BEFORE_LIFT}:{CHECKLIST}'), CHECKLIST)
         old_blocks = fences(earlier[earlier.index('## 3. The tag'):earlier.index('## 4. ')])
-        new_blocks = fences(third)
-        self.assertEqual(message, new_blocks[0])
-        self.assertEqual(old_blocks, new_blocks[1:])
+        self.assertEqual(old_blocks, new_blocks[2:])
         self.assertEqual(tag_message(earlier), git('cat-file', '-p', 'v1.1.0-rc.3').split('\n\n', 1)[1])
 
     def test_the_staff_guide_names_each_page_with_its_section_and_flag(self):

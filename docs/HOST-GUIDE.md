@@ -447,8 +447,9 @@ that follows, which shows each change, from what to what, and what it will do; "
   authorship credit". How the game behaves, not a license term: if the page template is changed so that it lacks
   these lines, the game draws its built-in frame with them instead. Since 1.2.0 a template that still carries 1.1.0's
   line, "A Phoenix 2:33 LLC Project by Jim Lunsford", fails the game's check in the same way, and the game draws its
-  built-in frame until the template carries the new line. You may change your copy of the code under the
-  license.
+  built-in frame. Putting the new line in isn't enough: 68 of the template's parts are new since 1.1.0 and 8 are gone.
+  Start again from the new `templates/resurrection.htm` and make your changes in it. You may change your copy of the
+  code under the license.
 - **Content Security Policy** (`csp_mode`, under Sign-In and Security): leave it at Enforce (`enforce`). Every page
   the game ships works under it. Choose Report only (`report-only`) only for a third-party module that still prints
   inline script or inline style: its pages break under Enforce. Report only blocks nothing and makes the browser
@@ -1113,7 +1114,7 @@ move the game or change the server.
   only by you) and rotated. An access log holds the one-use links from account mail while they work (section 11).
 - [ ] **Staff.** Each staff flag granted on purpose, to someone who uses it (section 16); the login banner, the
   Message of the day and the sender address set; someone reads petitions.
-- [ ] **What runs.** Only the bundled modules (24 in `1.1.0`, 28 from `1.2.0`); Content Security Policy at Enforce
+- [ ] **What runs.** Only the bundled modules (24 in `1.1.0`, 29 from `1.2.0`); Content Security Policy at Enforce
   (`csp_mode`, section 6); the 1.1.2 data cache off.
 - [ ] **The license.** The credits stay on every page, the source code address (`sourceurl`) points at the source
   your server runs, and you have read `LICENSE.txt` and `NOTICE` (section 6, "Source code address" and "The credits").

@@ -21,6 +21,11 @@ in the living documents resolve.
 - [RELEASE-NOTES-1.1.0.md](RELEASE-NOTES-1.1.0.md): the notes for `1.1.0`, the latest release, released on
   2026-12-05, the release after `1.0.0` (there is no `1.0.1`): what changed since `1.0.0`, how to upgrade from `1.0.0`
   and from the test builds, the known issues and the public hosting status.
+- [RELEASE-NOTES-1.2.0-rc.1.md](RELEASE-NOTES-1.2.0-rc.1.md): the notes for `1.2.0-rc.1`, the first test build of
+  `1.2.0`, which is what `main` is (its version set on 2026-12-31): what changed since `1.1.0`, what changed in play,
+  how to upgrade from `1.1.0`, the known issues and the public hosting status.
+- [RELEASE-NOTES-1.2.0.md](RELEASE-NOTES-1.2.0.md): `1.2.0`, in progress. Its notes are written in its own version
+  commit, from the test builds' notes.
 - [CHANGES-FROM-1.1.2.md](CHANGES-FROM-1.1.2.md): every deliberate change from LoGD 1.1.2 that a player, administrator
   or host can notice: the old behavior, the new behavior and why.
 - [HOW-IT-WAS-BUILT.md](HOW-IT-WAS-BUILT.md): who did what and when, by the Git history; how a task ran; the numbers
@@ -727,6 +732,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT91-20261231.md](history/maintenance/MAINT91-20261231.md): maintenance task 91, the last known leftovers: the ten parts, each with its
   files and the test that holds it, where a translator's T's stand and which stay beside their text, how collecting works, every test that changed
   with why, what was found and left alone, CI's failed runs, the three follow-ups, and the tests (2026-12-31).
+- [MAINT43-20261231.md](history/maintenance/MAINT43-20261231.md): maintenance task 43, the `1.2.0-rc.1` version commit: each line
+  of the tag message and of the notes with what it was checked against, the sentences of the living documents that
+  changed, the package and the upgrades from `v1.1.0` with a shell and through `setup.php`, and the tests (2026-12-31).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

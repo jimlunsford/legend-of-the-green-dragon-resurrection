@@ -3392,3 +3392,13 @@ Ten small parts, the last work before `1.2.0-rc.1` (`docs/history/maintenance/MA
 New texts, for a translation: in `common` "Texts in This Page's Buttons and Labels"; in `untranslated` "Collect What Has No Translation", "Collect the texts players meet", "A text that has no translation waits here once a page has shown it. Pages are slower while this is on." and "Somebody who can change Settings turns it on."; where the settings and an account's page stand "Use a whole number, %s or more, with no commas."; in `datetime` "1 second", "%s seconds",
 "%s minutes" and "%s hours"; and in `module-criersboard` "Your notice was not pinned: you can pin %s notices and replies in %s. Try again in %s. Nothing was changed.", the same with "notice or reply" for a limit of one, and both with "Your reply"; and in `bank` "An account at the bank holds %s gold at most. Nothing was changed." and
 "You can carry %s gold at most. Nothing was changed."
+
+### Maintenance task 43: the `1.2.0-rc.1` version commit
+
+The first test build of `1.2.0` (`docs/history/maintenance/MAINT43-20261231.md`). It holds maintenance tasks 25 to 91, whose
+changes are above. No page, rule or number of the game changes, and no table, row, setting, hook, upgrade step or module.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| The version in every page's footer | "Version: 1.1.2 Dragonprime Edition" | "Version: Resurrection 1.2.0-dev, based on LoGD 1.1.2 Dragonprime Edition" | "Version: Resurrection 1.2.0-rc.1, based on LoGD 1.1.2 Dragonprime Edition" | The first test build of `1.2.0` | `test_version.py` |
+| Where the pages link the documents | (None.) | The public repository's `main` | The tag `v1.2.0-rc.1`, there once Jim has cut it | The guide matches the code that runs (`docs/VERSIONING.md`) | `Version::docRef()` |
