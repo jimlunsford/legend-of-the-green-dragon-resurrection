@@ -2,6 +2,7 @@
 if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_code(404); exit; }
 require_once __DIR__ . '/graveyard_view.php';
 require_once __DIR__ . '/newday_daily.php';
+require_once __DIR__ . '/tabledescriptor.php';
 // Historical Dragon scaling and reset calculations, called only inside the
 // Dragon controller's locked player transaction. No independent HTTP endpoint.
 if (basename($_SERVER['SCRIPT_NAME'] ?? '') === 'dragon_outcomes.php') {
@@ -175,7 +176,8 @@ function resurrection_dragon_complete(bool $flawless): array {
 		}elseif($row['Field'] == "location"){
 			$session['user'][$row['Field']] = getsetting("villagename", LOCATION_FIELDS);
 		}else{
-			$session['user'][$row['Field']] = $row["Default"];
+			// The default's value, not the report of it (maintenance task 93): DESCRIBE quotes a text column's empty default.
+			$session['user'][$row['Field']] = descriptor_reported_default($row);
 		}
 	}
 	$session['user']['gold'] = getsetting("newplayerstartgold",50);

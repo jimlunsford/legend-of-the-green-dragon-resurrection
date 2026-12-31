@@ -44,6 +44,20 @@ final class DarkHorseGameTest extends TestCase
             try { DarkHorseState::write($bad,7); self::fail('Accepted inconsistent '.$key); } catch (\DomainException) { self::assertTrue(true); }
         }
     }
+    public function testTheMarksAnOldKillStoredAreNoBet(): void
+    {
+        // Maintenance task 93: nothing, and a text column's empty default as MariaDB and MySQL report it, which the Dragon kill
+        // used to store: two quotes, each with or without a backslash, with or without the charset's name before them.
+        foreach (['', '[]', "''", "\\'\\'", "'\\'", "\\''", "_utf8mb4''", "_utf8mb4\\'\\'", "_latin1\\'\\'"] as $stored) {
+            self::assertSame([], DarkHorseState::read($stored, 7), var_export($stored, true));
+        }
+        // Anything else is still refused.
+        foreach (["'", "'''", "''''", "\\'", "\\'\\'\\'", '""', "' '", " ''", "'' ", "''\n", "''x", "x''", "\\\\'\\\\'",
+            '_utf8mb4', "_utf8mb4\\'", "_utf8mb4 \\'\\'", "utf8mb4''", "_''", "_utf8mb4\\'x\\'"] as $stored) {
+            try { DarkHorseState::read($stored, 7); self::fail('Read as no bet: ' . var_export($stored, true)); }
+            catch (\DomainException) { self::assertTrue(true); }
+        }
+    }
     public function testDiceHistoricalOpponentStoppingAndFiniteTries(): void
     {
         // Exact old-man branching, including first-roll tie requiring another roll.

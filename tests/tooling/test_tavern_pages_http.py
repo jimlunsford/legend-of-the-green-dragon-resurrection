@@ -472,6 +472,41 @@ class TavernPagesHttpTests(unittest.TestCase):
         rider = self.hero('LeavesMounted', hashorse=self.mount())
         self.left(self.send(rider, self.inside(rider), 'forest.php?op=leave')[1], mounted=True)
 
+    def left_in_one_press(self, me):
+        """From the room, one press of the way out; the same form sent again does nothing."""
+        press = self.tokens(self.inside(me), 'forest.php?op=leave')
+        self.left(self.page(me.request(*press)))
+        self.assertEqual('', self.row(me)['specialinc'])
+        self.assertEqual(409, self.unchanged(me, lambda: me.request(*press))[0])
+
+    def test_the_marks_an_old_kill_stored_are_no_bet(self):
+        """A Dragon kill before maintenance task 93 stored a text column's empty default as the server reports it: two quotes on
+        MariaDB, an escaped pair after the charset's name on MySQL. The accounts that carry them have no bet."""
+        for login, marks in (('MarksMariaDb', "''"), ('MarksMySql', "_utf8mb4\\'\\'")):
+            with self.subTest(marks=marks):
+                me = self.hero(login)
+                self.inside(me, specialmisc=marks)
+                self.assertEqual(['Dice', 'Five Sixes', 'Stones'], sorted(game[0] for game in games(self.get(me, 'forest.php?op=oldman', 'The Old Man'))))
+                for game in ('dice', 'stones', 'fivesix'):
+                    self.game_page(me, game)
+                self.assertEqual(marks, self.row(me)['specialmisc'])
+                self.left_in_one_press(me)
+                self.assertEqual([], self.tell(me)[1])
+
+    def test_the_door_opens_on_a_stored_bet_that_cannot_be_read(self):
+        """Maintenance task 93: the door refused with "Resolve the current wager first." and led only back into the room. The old man
+        still refuses such a bet and leaves it as it is; leaving empties it and says so in the debug log."""
+        for login, stored in (('GarbledBet', 'x'), ('BracesBet', '{}')):
+            with self.subTest(stored=stored):
+                me = self.hero(login)
+                self.inside(me, specialmisc=stored)
+                refused = self.unchanged(me, lambda: self.get(me, 'forest.php?op=oldman', status=409))
+                self.assertIn('Invalid or inactive wager. Nothing was changed.', shown(refused))
+                self.assertEqual(stored, self.row(me)['specialmisc'])
+                self.left_in_one_press(me)
+                self.assertEqual(('', '1000'), (self.row(me)['specialmisc'], self.row(me)['gold']))
+                self.assertEqual(['left the Dark Horse Tavern with a stored bet the game could not read, and it was emptied'], self.tell(me)[1])
+
     def test_on_the_road_the_tavern_ends_with_the_journey(self):
         me = self.hero('Travels')
         outside = self.trip(me)

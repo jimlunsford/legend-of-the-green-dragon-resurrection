@@ -9,7 +9,9 @@ final class DarkHorseState
     /** @return array<string,mixed> */
     public static function read(string $json, int $owner): array
     {
-        if ($json === '' || $json === '[]') return [];
+        // Nothing is stored. So are two quotes, as MariaDB or MySQL report a text column's empty default, which a Dragon
+        // kill before maintenance task 93 stored: each with or without a backslash, the charset's name before them or not.
+        if ($json === '' || $json === '[]' || preg_match('/\A(?:_[A-Za-z0-9]+)?\\\\?\'\\\\?\'\z/', $json) === 1) return [];
         if (strlen($json) > 2048) throw new \DomainException('Invalid wager state.');
         try { $state = json_decode($json, true, 6, JSON_THROW_ON_ERROR); }
         catch (\JsonException) { throw new \DomainException('Invalid wager state.'); }

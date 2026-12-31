@@ -3402,3 +3402,14 @@ changes are above. No page, rule or number of the game changes, and no table, ro
 |---|---|---|---|---|---|
 | The version in every page's footer | "Version: 1.1.2 Dragonprime Edition" | "Version: Resurrection 1.2.0-dev, based on LoGD 1.1.2 Dragonprime Edition" | "Version: Resurrection 1.2.0-rc.1, based on LoGD 1.1.2 Dragonprime Edition" | The first test build of `1.2.0` | `test_version.py` |
 | Where the pages link the documents | (None.) | The public repository's `main` | The tag `v1.2.0-rc.1`, there once Jim has cut it | The guide matches the code that runs (`docs/VERSIONING.md`) | `Version::docRef()` |
+
+### Maintenance task 93: the Dragon's mark on the Dark Horse
+
+A player who had slain the Green Dragon and then entered the Dark Horse Tavern could not leave it
+(`docs/history/maintenance/MAINT93-20261231.md`). Every released version has the fault: `1.0.0`, `1.1.0`, and each test
+build from `1.0.0-rc.1` to `1.2.0-rc.1`. The version stays `1.2.0-rc.1`. No table, setting, hook, upgrade step or module.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| What the Dragon kill stores in a column it resets | The default as the server reported it. A text column had none, so `specialmisc`, where the tavern keeps a bet, was left empty | The default as the server reported it. A fresh install gives a text column an empty default, which `DESCRIBE` reports as two quotes (`''` on MariaDB, `_utf8mb4\'\'` on MySQL), so `specialmisc` held those marks | The default's value, so `specialmisc` is empty. The marks an earlier kill stored are read as no bet, with no upgrade step | The tavern took the marks for a bet it could not read | `test_a_kill_leaves_no_marks_and_the_dark_horse_lets_him_out`, `test_the_marks_an_old_kill_stored_are_no_bet`, `DarkHorseGameTest` |
+| The Dark Horse's way out, with a stored bet the game can't read | Always opened | 409, "Resolve the current wager first.", whose one way led back into the room | Opens. The stored bet is emptied on the way out, and the debug log says so. A bet on the table is asked about as before, and the old man and his games still refuse a bet they can't read and leave it as it is | With no bet to settle, nothing may hold the player | `test_the_door_opens_on_a_stored_bet_that_cannot_be_read` |

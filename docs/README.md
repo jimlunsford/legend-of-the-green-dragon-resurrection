@@ -735,6 +735,9 @@ That work is over, so they are records now, among them `COMPATIBILITY-STATUS.md`
 - [MAINT43-20261231.md](history/maintenance/MAINT43-20261231.md): maintenance task 43, the `1.2.0-rc.1` version commit: each line
   of the tag message and of the notes with what it was checked against, the sentences of the living documents that
   changed, the package and the upgrades from `v1.1.0` with a shell and through `setup.php`, and the tests (2026-12-31).
+- [MAINT93-20261231.md](history/maintenance/MAINT93-20261231.md): maintenance task 93, the Dragon's mark on the Dark Horse: why a slayer
+  could not leave the tavern, the versions with the fault, the three parts, the tests on the code before and after, and what was found and left
+  alone (2026-12-31).
 - [RELEASE-NOTES-1.1.0-rc.1.md](RELEASE-NOTES-1.1.0-rc.1.md): the notes for `1.1.0-rc.1`, the first test build of
   `1.1.0` (2026-12-01).
 - [RELEASE-NOTES-1.1.0-rc.2.md](RELEASE-NOTES-1.1.0-rc.2.md): the notes for `1.1.0-rc.2`, the second test build of

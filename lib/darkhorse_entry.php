@@ -102,8 +102,11 @@ function resurrection_darkhorse_leave_context(string $url): string {
 }
 
 /**
- * An encounter exit is an explicit mutation; a bet on the table must first be settled or walked away from. $url is the
- * address the press was made to, $way where a refused press leads back to.
+ * An encounter exit is an explicit mutation; a bet on the table must first be settled or walked away from. With none to
+ * settle the door always opens (maintenance task 93): a stored bet that cannot be read is emptied on the way out, in the
+ * same transaction, and the debug log says so. The old man and his games still refuse it and leave it as it is, so that a
+ * damaged bet never turns into a new one. $url is the address the press was made to, $way where a refused press leads
+ * back to.
  *
  * @param array{0: string, 1: string} $way [label, address]
  */
@@ -113,13 +116,22 @@ function resurrection_darkhorse_leave(string $url, array $way, string $title): v
     require_once __DIR__.'/../src/Game/DiceGame.php';
     require_once __DIR__.'/../src/Game/FiveSixGame.php';
     require_once __DIR__.'/../src/Game/DarkHorseState.php';
-    try {
-        $state=\Resurrection\Game\DarkHorseState::read((string)$session['user']['specialmisc'],(int)$session['user']['acctid']);
-        if (resurrection_darkhorse_bet($state)) throw new DomainException('Active wager.');
-    } catch (DomainException $error) { resurrection_darkhorse_refuse(409, 'Resolve the current wager first.'); }
+    $unread=false;
+    try { $state=\Resurrection\Game\DarkHorseState::read((string)$session['user']['specialmisc'],(int)$session['user']['acctid']); }
+    catch (DomainException $error) { $state=[]; $unread=true; }
+    if (resurrection_darkhorse_bet($state)) resurrection_darkhorse_refuse(409, 'Resolve the current wager first.');
     require_once __DIR__.'/graveyard_view.php';
     resurrection_dead_consume('darkhorse-leave', resurrection_darkhorse_leave_context($url), $way, $title);
-    try { resurrection_player_mutation(function () { global $session; $session['user']['specialinc']=''; }); }
+    try {
+        resurrection_player_mutation(function () use ($unread) {
+            global $session;
+            $session['user']['specialinc']='';
+            if ($unread) {
+                $session['user']['specialmisc']='';
+                debuglog('left the Dark Horse Tavern with a stored bet the game could not read, and it was emptied');
+            }
+        });
+    }
     catch (DomainException $error) { resurrection_darkhorse_refuse(409, 'Tavern state changed.'); }
     catch (Throwable $error) { \Resurrection\Http\FailureLog::record($error); resurrection_darkhorse_refuse(500, 'Tavern exit was not completed.'); }
     unset($_SESSION['darkhorse_return']);

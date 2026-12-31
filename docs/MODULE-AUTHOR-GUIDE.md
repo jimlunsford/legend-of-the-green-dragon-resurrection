@@ -1076,7 +1076,9 @@ would need a reason of its own. Their ways out show the order at work:
 - The Dark Horse games (`game_dice`, `game_stones`, `game_fivesix`): the game's own page while the tavern is open, since
   its GET only shows the game's form (`resurrection_darkhorse_game_refuse()`); a stored wager the game cannot read goes
   to the tavern's Main Room instead, as do the tavern's own refusals (`resurrection_darkhorse_refuse()`), or the
-  forest once the player has left it.
+  forest once the player has left it. The old man and his games leave such a wager as it is, so that it never turns into
+  a new one; the way out of the Main Room opens all the same, empties it and writes a line in the debug log (maintenance
+  task 93).
 - Cedrik's potions and Seth's song: their own page (the potions, the bard). The lovers: the inn, because their page's
   GET checks the same state and would refuse again; but a try that comes after the day's visit, or after the player
   changed, goes back to her page or his, whose GET shows it (maintenance task 61). A drink: the bartender, or the bar a
