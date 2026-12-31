@@ -132,8 +132,6 @@ final class PostingLimitsTest extends TestCase
                      7140 => '119 minutes', 7141 => '2 hours', 7200 => '2 hours', 86400 => '24 hours'] as $seconds => $read) {
             self::assertSame($read, resurrection_limit_duration($seconds), (string)$seconds);
         }
-        self::assertSame('1 comment', resurrection_limit_count(1, 'comment', 'comments'));
-        self::assertSame('6 comments', resurrection_limit_count(6, 'comment', 'comments'));
     }
 
     public function testEachRefusalSaysWhatDidNotHappenHowLongToWaitAndThatNothingChanged(): void

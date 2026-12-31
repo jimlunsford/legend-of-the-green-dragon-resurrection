@@ -263,7 +263,7 @@ class MountsCompanionsDrinksHttpTests(staff.StaffPages, unittest.TestCase):
 
     def address(self, table, op, ident=0):
         if table == 'drinks':
-            return f'runmodule.php?module=drinks&act=editor&op={op}' + (f'&drinkid={ident}' if ident else '') + ''
+            return f'runmodule.php?module=drinks&act=editor&op={op}' + (f'&drinkid={ident}' if ident else '')
         return f'{LISTS[table]}?op={op}' + (f'&id={ident}' if ident else '')
 
     def saves(self, table, ident=0):

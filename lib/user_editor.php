@@ -490,6 +490,10 @@ function resurrection_user_editor_wrong(array $field, ?array $column, #[\Sensiti
     $ranges = ['tinyint' => [-128, 127, 255], 'smallint' => [-32768, 32767, 65535], 'mediumint' => [-8388608, 8388607, 16777215], 'int' => [-2147483648, 2147483647, 4294967295]];
     $type = $column['type'] ?? '';
     if (isset($ranges[$type]) && $column !== null) {
+        // The ends of an int are no rule of the account's: they are named to a number past them alone (maintenance task 91, as resurrection_editor_whole()).
+        if ($type === 'int' && preg_match($column['unsigned'] ? '/\A[1-9][0-9]*\z/' : '/\A-?[1-9][0-9]*\z/', $value) !== 1) {
+            return $column['unsigned'] ? sprintf_translate('Use a whole number, %s or more, with no commas.', '0') : translate_inline('Use a whole number, with no commas.');
+        }
         return sprintf_translate('Use a whole number from %s to %s, with no commas.', $column['unsigned'] ? '0' : (string)$ranges[$type][0], (string)$ranges[$type][$column['unsigned'] ? 2 : 1]);
     }
     if ($type === 'bigint') return translate_inline('Use a whole number, with no commas.');

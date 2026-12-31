@@ -340,7 +340,7 @@ function resurrection_refuse_page(int $status, string $plain, string $title, str
         $navsection = '';
         $session['allowednavs'] = [];
         page_header($title);
-        output_notl('%s`0', translate_inline($message));
+        output_notl('%s`0', resurrection_translator_message($message));
         resurrection_refusal_kept($kept);
         resurrection_small_page();
         if ($way !== null) {
@@ -369,7 +369,8 @@ function resurrection_refuse_page(int $status, string $plain, string $title, str
  * same page (the petition and the Message of the day are open to them): nothing is saved for them and no session starts. If
  * the frame itself fails, the answer is $plain.
  *
- * $message is a text to translate, or [text with its %s places, their values] for one that names something.
+ * $message is a text to translate, or [text with its %s places, their values] for one that names something. One that is translated
+ * already is shown as it is (resurrection_translator_message(), lib/translator.php).
  *
  * @param string|array{0: string, 1: string} $message
  * @param array{0: string, 1: string} $way
@@ -384,7 +385,8 @@ function resurrection_refuse_paper(int $status, string $plain, string $title, st
  * popup_header() and popup_footer(), with its wide button as its one way out. For a host's own module that opens in a window;
  * a page that called paper_header() is answered in the papers' frame (Maintenance task 70).
  *
- * $message is a text to translate, or [text with its %s places, their values] for one that names something.
+ * $message is a text to translate, or [text with its %s places, their values] for one that names something. One that is translated
+ * already is shown as it is (resurrection_translator_message(), lib/translator.php).
  *
  * @param string|array{0: string, 1: string} $message
  * @param array{0: string, 1: string} $way
@@ -417,7 +419,7 @@ function resurrection_refuse_outside(string $header, string $footer, int $status
         $GLOBALS['resurrection_way_out'] = null;
         $header($title);
         rawoutput('<div class="rz-small">');
-        output_notl('%s`0', is_array($message) ? sprintf_translate(...$message) : translate_inline($message));
+        output_notl('%s`0', is_array($message) ? sprintf_translate(...$message) : resurrection_translator_message($message));
         resurrection_refusal_kept($kept);
         rawoutput('</div>' . resurrection_big_link(htmlspecialchars($way[1], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), translate_inline($way[0])));
         $footer($save);

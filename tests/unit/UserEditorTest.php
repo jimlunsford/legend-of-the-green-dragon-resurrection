@@ -125,6 +125,15 @@ final class UserEditorTest extends TestCase
             [$schema['login'], $date, '2026-02-30 00:00:00'], [$schema['login'], $date, 'tomorrow'], [$schema['login'], null, 'x'],
             [$schema['newpassword'], null, 'short'], [$schema['newpassword'], null, str_repeat('x', 73)],
         ];
+        // What an int's box says: its column's ends only to a number past them (maintenance task 91).
+        $GLOBALS['settings'] = ['enabletranslation' => '0'];
+        foreach (['-5', 'ten', '1,000', '', '1.5', '007', ' 5'] as $value) {
+            self::assertSame('Use a whole number, 0 or more, with no commas.', resurrection_user_editor_wrong($schema['gold'], $int, $value), $value);
+            if ($value !== '-5') self::assertSame('Use a whole number, with no commas.', resurrection_user_editor_wrong($schema['gold'], $signed, $value), $value);
+        }
+        self::assertSame('Use a whole number from 0 to 4294967295, with no commas.', resurrection_user_editor_wrong($schema['gold'], $int, '4294967296'));
+        foreach (['2147483648', '-2147483649'] as $value) self::assertSame('Use a whole number from -2147483648 to 2147483647, with no commas.', resurrection_user_editor_wrong($schema['gold'], $signed, $value));
+        self::assertSame('Use a whole number from 0 to 255, with no commas.', resurrection_user_editor_wrong($schema['gold'], $tiny, 'ten'), 'a smaller column has ends a person can meet');
         foreach ($refused as [$field, $column, $value]) {
             try { resurrection_user_editor_value($field, $column, $value); self::fail('Accepted ' . json_encode($value)); }
             catch (InvalidArgumentException $error) { self::assertNotSame('', $error->getMessage()); }

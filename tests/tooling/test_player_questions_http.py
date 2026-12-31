@@ -397,7 +397,7 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
         bounty = int(self.query('SELECT bountyid FROM bounty WHERE target=?', [target])[0]['bountyid'])
         base = 'runmodule.php?module=dag&manage=true'
         find, whom = f'{base}&op=viewbounties&type=search', f'Farmboy {MARKER}-tgt'
-        browser, page = self.staff_page([f'{base}'])
+        browser, page = self.staff_page([base])
         open_ = lambda: str(self.query('SELECT status FROM bounty WHERE bountyid=?', [bounty])[0]['status'])
         everyone, found = f'{base}&op=viewbounties&type=1', f'{base}&op=viewbounties&type=1&q={urllib.parse.quote(whom)}'
         close = lambda more: f'{base}&op=closebounty&id={bounty}{more}'
@@ -407,7 +407,7 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
             self.query('UPDATE accounts SET allowednavs=? WHERE acctid=?', [f'a:1:{{s:{len(address)}:"{address}";b:1;}}', self.accounts[MEGA]])
 
         for at, back in ((close('&type=1'), everyone), (close(f'&type=1&q={urllib.parse.quote(whom)}'), found),
-                         (close(''), f'{base}'), (close('&type=1&sort=2&dir=2'), everyone)):
+                         (close(''), base), (close('&type=1&sort=2&dir=2'), everyone)):
             with self.subTest(close=at):
                 path, status, page = self.submit(browser, page, lambda a: a == find, {'q': whom if back == found else '', 'show': '1'})
                 self.assertEqual((200, found if back == found else everyone), (status, path))
@@ -425,7 +425,7 @@ class PlayerQuestionsHttpTests(unittest.TestCase):
                 self.assertEqual(200, hops[-1][1])
                 page = hops[-1][3]
                 self.assertEqual('0', open_())
-                self.assertIn('<option value="%s" selected>' % ('2' if back == f'{base}' else '1'), page)
+                self.assertIn('<option value="%s" selected>' % ('2' if back == base else '1'), page)
         # 1.1.2's address, which the open ones have, and its answer closes the bounty.
         path, status, page = self.submit(browser, page, lambda a: a == find, {'q': '', 'show': '2'})
         target_at, sent = self.pick(page, close(''))

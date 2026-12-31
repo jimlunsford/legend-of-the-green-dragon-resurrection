@@ -220,7 +220,9 @@ final class GameSettingsDefaultsTest extends TestCase
         // A top that is PHP's own is no top to name, as the setting's help has it (maintenance task 91); any other range names both ends.
         foreach (['0' => 'Use a whole number, 0 or more, with no commas.', '5' => 'Use a whole number, 5 or more, with no commas.', '-3' => 'Use a whole number, -3 or more, with no commas.'] as $bottom => $said) {
             $price = SettingDescriptor::declare(['price' => "Price,int,$bottom,2147483647|7"])['price'];
-            foreach (['-9', 'many', '', '1,000', '2147483648'] as $value) self::assertSame($said, resurrection_game_settings_why('price', $price, $value), $value);
+            foreach (['-9', 'many', '', '1,000', '-2147483649', '02147483648', ...($bottom === '5' ? ['4'] : [])] as $value) self::assertSame($said, resurrection_game_settings_why('price', $price, $value), $value);
+            // To a plain number past it the top is named: "0 or more" would say nothing to 2147483648, which is one.
+            foreach (['2147483648', '99999999999999999999'] as $value) self::assertSame("Use a whole number from $bottom to 2147483647, with no commas.", resurrection_game_settings_why('price', $price, $value), $value);
             self::assertNull(resurrection_game_settings_why('price', $price, '2147483647'));
         }
         self::assertSame('Use a whole number from 0 to 2147483646, with no commas.', resurrection_game_settings_why('price', SettingDescriptor::declare(['price' => 'Price,int,0,2147483646|7'])['price'], '-1'));

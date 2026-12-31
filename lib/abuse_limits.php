@@ -50,11 +50,6 @@ function resurrection_limit_duration(int $seconds): string {
     return (string)sprintf_translate(true, 'datetime', '%s hours', intdiv($minutes + 59, 60));
 }
 
-/** A count with its noun: "1 comment", "6 comments". */
-function resurrection_limit_count(int $count, string $one, string $many): string {
-    return $count . ' ' . ($count === 1 ? $one : $many);
-}
-
 /**
  * The seconds an account must wait before its next comment is stored (0: it may post now). Moderators
  * (SU_EDIT_COMMENTS) never wait; for anyone else, the comments stored under the account in the last

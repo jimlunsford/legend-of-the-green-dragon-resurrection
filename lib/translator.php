@@ -30,7 +30,7 @@ function translator_setup(){
 $translation_table = array();
 function translate($indata,$namespace=FALSE){
 	if (getsetting("enabletranslation", true) == false) return $indata;
-	global $session,$translation_table,$translation_namespace;
+	global $session,$translation_table,$translation_namespace,$translatorbuttons;
 	if (!$namespace) $namespace=$translation_namespace;
 	$outdata = $indata;
 	if (!isset($namespace) || $namespace=="")
@@ -71,11 +71,18 @@ function translate($indata,$namespace=FALSE){
 				*/
 			} elseif (getsetting("collecttexts", false)) {
 				// Bound: the namespace can be the request URI. A failed collection still never stops the page, as in 1.1.2.
-				// English is the language the texts are written in, so none of them waits in it (maintenance task 91).
+				// English is the language the texts are written in, so none of them waits in it (maintenance task 91). A letter's
+				// waits in its reader's language, in which it was looked for (translate_mail()).
 				$sql = "INSERT IGNORE INTO " .  db_prefix("untranslated") .  " (intext,language,namespace) VALUES (?,?,?)";
-				if (strtolower(LANGUAGE) !== "en") db_query($sql,false,[(string)$indata, LANGUAGE, (string)$namespace]);
+				$language = $session['tlanguage'] ?? LANGUAGE;
+				if (strtolower($language) !== "en") db_query($sql,false,[(string)$indata, $language, (string)$namespace]);
 			}
-			tlbutton_push($indata,!$foundtranslation,$namespace,$outdata);
+			// A letter to a reader is not on the page, and its words are not in the translator's language: no T for it.
+			if (!isset($session['tlanguage'])) {
+				$waiting = count($translatorbuttons ?? array());
+				tlbutton_push($indata,!$foundtranslation,$namespace,$outdata);
+				if ($foundtranslation) resurrection_translator_finished((string)$outdata, array_slice($translatorbuttons ?? array(), $waiting));
+			}
 		} else {
 			$outdata = $indata;
 		}
@@ -84,7 +91,9 @@ function translate($indata,$namespace=FALSE){
 }
 
 function sprintf_translate(){
+	global $session,$translatorbuttons;
 	$args = func_get_args();
+	$waiting = count($translatorbuttons ?? array());
 	$setschema = false;
 	// Handle if an array is passed in as the first arg
 	if (is_array($args[0])) {
@@ -114,6 +123,10 @@ function sprintf_translate(){
 	// PHP 8 throws where PHP 5 warned and returned false (a stray % in stored text): keep PHP 5's result.
 	$format = array_shift($args);
 	$return = \Resurrection\Compatibility\LegacySprintf::format($format, $args);
+	// Made with values it is no text of the game's any more: noted, so that nothing looks it up as one. A format of marks alone
+	// ("%s") leaves its value what it was.
+	if ($args !== array() && !isset($session['tlanguage']) && !in_array($return, $args, true))
+		resurrection_translator_finished((string)$return, array_slice($translatorbuttons ?? array(), $waiting), $args);
 	$err = ob_get_contents();
 	ob_end_clean();
 	if ($err > ""){
@@ -131,29 +144,35 @@ function translate_inline($in,$namespace=FALSE){
 	return $out;
 }
 
+/**
+ * The words of a letter, a text or one with its values: in the language of the reader $to, or in the page's own with none.
+ *
+ * What a page has loaded is kept by the part of the game alone ($translation_table), so a letter to a reader has a table of
+ * its own while it is made, and the page has its own back after it, also when something throws (maintenance task 91; until
+ * then the first language a request had loaded for "mail" was every later letter's). A letter has no T: whoever sends it
+ * can't translate it into its reader's language from here.
+ */
 function translate_mail($in,$to=0){
-	global $session;
-	tlschema("mail"); // should be same schema like systemmails!
+	global $session,$translation_table;
 	if (!is_array($in)) $in=array($in);
-	//this is done by sprintf_translate.
-	//$in[0] = str_replace("`%","`%%",$in[0]);
-	if ($to>0){
-		$languageResult = db_query("SELECT prefs FROM ".db_prefix("accounts")." WHERE acctid=?", true, [(int)$to]);
-		$language = db_fetch_assoc($languageResult);
-		$language['prefs'] = \Resurrection\Security\PreferenceState::read($language['prefs'] ?? '');
-		$session['tlanguage'] = !empty($language['prefs']['language']) ? $language['prefs']['language'] : getsetting("defaultlanguage","en");
+	$page = $translation_table;
+	tlschema("mail"); // should be same schema like systemmails!
+	try {
+		if ($to>0){
+			$languageResult = db_query("SELECT prefs FROM ".db_prefix("accounts")." WHERE acctid=?", true, [(int)$to]);
+			$language = db_fetch_assoc($languageResult);
+			$language = \Resurrection\Security\PreferenceState::read($language['prefs'] ?? '')['language'] ?? '';
+			// A language that is none is the game's own, as on the reader's pages (translator_setup()).
+			if (!is_string($language) || !preg_match("/\\A[a-z]{2,8}\\z/i", $language)) $language = getsetting("defaultlanguage","en");
+			$translation_table = array();
+			$session['tlanguage'] = $language;
+		}
+		return call_user_func_array("sprintf_translate", $in);
+	} finally {
+		unset($session['tlanguage']);
+		if ($to>0) $translation_table = $page;
+		tlschema();
 	}
-	reset($in);
-	// translation offered within translation tool here is in language
-	// of sender!
-	// translation of mails can't be done in language of recipient by
-	// the sender via translation tool.
-
-	$out = call_user_func_array("sprintf_translate", $in);
-
-	tlschema();
-	unset($session['tlanguage']);
-	return $out;
 }
 
 function tl($in){
@@ -197,6 +216,49 @@ $seentlbuttons = array();
 /** The words of each T this page has made, as the page shows them; and the T's that stand beside no text. T => words. */
 $translatorwords = array();
 $translatorloose = array();
+/** The texts of this page that are finished (resurrection_translator_finished()): text => the T's of what it was made of, T => words. */
+$translatorfinished = array();
+
+/**
+ * A text the translator is done with, for the page it's making (maintenance task 91): what sprintf_translate() made with
+ * values, and what translate() found a translation for. A place that is handed a message which may be one shows it by
+ * resurrection_translator_message(), so that it isn't looked up again as a text of its own. $links are the T's of what it was
+ * made of, and $values its values, each with the T's of its own.
+ *
+ * @param list<string> $links
+ * @param array<array-key, mixed> $values
+ */
+function resurrection_translator_finished(string $text, array $links = array(), array $values = array()): string {
+	global $translatorfinished,$translatorwords;
+	if ($text === "") return $text;
+	$made = $translatorfinished[$text] ?? array();
+	foreach ($links as $link) if ($link !== "") $made[$link] = $translatorwords[$link] ?? "";
+	foreach ($values as $value) if (is_string($value)) $made += $translatorfinished[$value] ?? array();
+	$translatorfinished[$text] = $made;
+	return $text;
+}
+
+/** A message as the page shows it: a finished one as it is, with the T's of what it was made of in the page's line, and any other translated. */
+function resurrection_translator_message(string $text): string {
+	global $translatorfinished,$translatorloose;
+	if (!isset($translatorfinished[$text])) return (string)translate_inline($text);
+	resurrection_translator_loose();
+	if (resurrection_translator_links_on()) $translatorloose += $translatorfinished[$text];
+	return $text;
+}
+
+/**
+ * One message put together from several texts, each finished or still to translate, with what stands between them: translated
+ * part by part, and finished as a whole.
+ *
+ * @param list<string> $parts
+ */
+function resurrection_translator_together(array $parts, string $between = " "): string {
+	global $translatorbuttons,$translatorfinished;
+	$waiting = count($translatorbuttons);
+	foreach ($parts as $place=>$part) if (!isset($translatorfinished[$part])) $parts[$place] = (string)translate($part);
+	return resurrection_translator_finished(implode($between, $parts), array_slice($translatorbuttons, $waiting), $parts);
+}
 /**
  * Whether this page shows the translator's T links (maintenance task 17): only for an account with the translator flag
  * that has turned them on for this session (lib/translator_switch.php). 1.1.2 showed them to every translator, beside

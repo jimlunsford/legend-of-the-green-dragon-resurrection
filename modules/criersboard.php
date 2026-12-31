@@ -1781,7 +1781,7 @@ function criersboard_from(): string {
 
 /** A refused request in the game's frame, with the way back to the board; what the player typed kept, read-only. */
 function criersboard_refuse(int $status, string $message, array $kept = array(), ?string $story = null): never {
-	resurrection_refuse_page($status, $message, "The Crier's Board", ($story === null ? '' : $story . "`n`n`\$") . $message,
+	resurrection_refuse_page($status, $message, "The Crier's Board", $story === null ? $message : resurrection_translator_together(array($story, $message), "`n`n`\$"),
 		array("Return to the board", "runmodule.php?module=criersboard"), $kept);
 }
 
@@ -1954,8 +1954,8 @@ function criersboard_press_pin(string $op, array $settings): void {
 		$session['user']['restorepage'] = criersboard_tab_url($from, $page);
 		$why = "<div class='rz-boardwhy' id='" . CRIERSBOARD_ANSWER . "'>"
 			. ($story === null ? '' : "<p class='rz-boardsay'>" . resurrection_appoencode_closed((string)translate($story)) . "</p>")
-			// The limit's line is translated already, with its numbers in it.
-			. "<p class='rz-bet-why'>" . criersboard_escape($status === 429 ? $message : (string)translate_inline($message)) . "</p></div>";
+			// The limit's line is translated already, with its numbers in it, and shown as it is.
+			. "<p class='rz-bet-why'>" . criersboard_escape(resurrection_translator_message($message)) . "</p></div>";
 		criersboard_show($from, $page, $settings, array('refused'=>array('box'=>$parent, 'text'=>$raw, 'why'=>$why)));
 		return;
 	}

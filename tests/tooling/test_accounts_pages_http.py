@@ -539,7 +539,9 @@ class AccountsPagesHttpTests(unittest.TestCase):
         what is wrong beside the field and a link to it at the top. Put right it saves, and a field nobody touched keeps what
         it got in between. A field changed underneath that was changed here too refuses the whole save."""
         keeper = self.staff()
-        cases = [('Gold and Gear', 'gems', '<i>many</i>', 'Use a whole number from 0 to 4294967295, with no commas.', '9'), ('Numbers', 'level', '-1', 'Use a whole number from 0 to 4294967295, with no commas.', '9'),
+        cases = [('Gold and Gear', 'gems', '<i>many</i>', 'Use a whole number, 0 or more, with no commas.', '9'), ('Numbers', 'level', '-1', 'Use a whole number, 0 or more, with no commas.', '9'),
+                 # The ends of a column are named to a number past them alone (maintenance task 91).
+                 ('Gold and Gear', 'gold', '4294967296', 'Use a whole number from 0 to 4294967295, with no commas.', '4294967295'),
                  ('Clan', 'clanjoindate', 'tomorrow & <b>', 'Write it as 2026-12-31 18:00:00.', '2026-12-24 18:00:00'), ('Today', 'seendragon', '2', 'Choose from what stands here.', '0'),
                  ('Character', 'sex', '7', 'Choose from what stands here.', '0'), ('Gold and Gear', 'weapon', 'W' * 200 + '"<', None, 'A stick'), ('Staff Powers', 'superuser[3]', '1', 'Choose from what stands here.', None),
                  ('Account', 'newpassword', 'short', 'Too short. Use at least 12 characters. A short sentence works.', '')]

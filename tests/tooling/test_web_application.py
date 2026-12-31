@@ -11884,11 +11884,11 @@ function MODULE_run() {
             status,body=call(listing); self.assertEqual(200,status)
             self.assertNotIn('<img src=x>',body)
             search=base+'&op=viewbounties&type=search'
-            self.assertEqual(303,call(search,{'q':target['name'],'show':'2'})[0]); status,body=call(base+'&op=viewbounties&type=2&q='+urllib.parse.quote(target['name'],safe='')+'')
+            self.assertEqual(303,call(search,{'q':target['name'],'show':'2'})[0]); status,body=call(base+'&op=viewbounties&type=2&q='+urllib.parse.quote(target['name'],safe=''))
             self.assertEqual(200,status); self.assertNotIn('<img src=x>',body); self.assertIn('op=closebounty&amp;id='+bounty['bountyid']+'&amp;',body)
             _,body=call(base)
             for invalid in [{'q[]':'x'},{'q':'x','show':'9'},{'q':b'\xff'},{'target':'x'}]: self.assertEqual(400,call(search,invalid)[0])
-            close=base+'&op=closebounty&id='+bounty['bountyid']+''
+            close=base+'&op=closebounty&id='+bounty['bountyid']
             form=self._security_fields(body,close)
             self.assertEqual(405,call(close)[0]); self.assertEqual(403,call(close,{})[0])
             # Close asks on a page from the server first (maintenance task 20): the press closes nothing; the answer closes.
@@ -11906,7 +11906,7 @@ function MODULE_run() {
             self.query('DELETE FROM bounty WHERE bountyid=?',[bounty['bountyid']]); self.assertEqual(404,call(close,form)[0])
             self.query("INSERT INTO bounty(amount,target,setter,setdate,status,windate) VALUES (250,?,0,'2020-01-01 00:00:00',1,'2020-01-01 00:00:00')",[target['acctid']])
             # The list's fields with the answer to Clean up's question (maintenance task 20).
-            _,body=call(base); form={**self._security_fields(body,cleanup+''),'confirmed':'1'}
+            _,body=call(base); form={**self._security_fields(body,cleanup),'confirmed':'1'}
             self.assertEqual(405,call(cleanup)[0]); self.assertEqual(403,call(cleanup,{})[0])
             self.assertEqual(303,call(cleanup,form)[0]); self.assertEqual(409,call(cleanup,form)[0])
             self.assertEqual([],self.query('SELECT * FROM bounty WHERE target=?',[target['acctid']]))
@@ -14867,7 +14867,7 @@ function MODULE_run() {
                 self.assertIn(status,(400,403))
                 self.assertEqual(pref_before,self.query('SELECT modulename,setting,value FROM module_userprefs WHERE userid=? ORDER BY modulename,setting',[player]))
             # Editor authorization is checked even with an issued route fixture.
-            editor='runmodule.php?module=drinks&act=editor&op=edit&drinkid='+drink['drinkid']+''
+            editor='runmodule.php?module=drinks&act=editor&op=edit&drinkid='+drink['drinkid']
             self.query('UPDATE accounts SET superuser=0 WHERE acctid=?',[player])
             allow(editor); status,_=request(editor)
             self.assertEqual(403,status)

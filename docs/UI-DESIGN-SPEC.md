@@ -3015,7 +3015,8 @@ On every page of a translator who has turned the T's on, a paper and the staff's
 - **One line** at the end of the page's content, 28px under it: the game's own line that opens (`.rz-folds.rz-loose`, `details.rz-fold`), closed, "Texts in This Page's Buttons and Labels" with how many at its end, 16px in `--muted`, before the caret. No script.
 - **Open**, a row for each text, two columns and one on a phone (600px and below): its T, 44px wide and tall at every width, and the text's first words, 15px, as the page shows them, without their colors, 120 letters at most. Each text once; the same words in two parts of the game are two texts.
 - **It is made last**, so that what the frame translates (the header, the character panel, the footer) is in it, its own name too. No line where there is nothing for it, and nothing of it while the T's are off.
-- **A T beside its text** stays there: before a line of the story, a link of the menu, and the page's title, whose T is the first thing under it.
+- **A T beside its text** stays there: before a line of the story, a link of the menu, and the page's title, whose T is the first thing under it. Over "Staff Home" in the staff's menu stands its own alone: those of "Menu" and "Staff", a button's and a label's, are in the line.
+- **A refusal's page** has the T's of what its sentence was made of ("Your comment was not posted: you can post %s comments in %s. ...", "%s seconds"), and none for the finished sentence.
 
 ### One Text (Maintenance task 82b)
 

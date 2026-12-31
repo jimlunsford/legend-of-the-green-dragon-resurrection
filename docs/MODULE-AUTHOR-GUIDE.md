@@ -274,7 +274,10 @@ italics, without any color.
 and Labels", since maintenance task 91 (until then wherever the page stood when you called it): you do nothing for it. After `translate()` or
 `sprintf_translate()`, print `tlbutton_clear()` right before the text, or call `resurrection_translator_gather()`, which puts the T's in that line. While
 the game collects texts, one without a translation is stored as it reaches the translator, so give it a text with `%s` and its values, never one
-with a number or a name put in.
+with a number or a name put in. A message you hand to `resurrection_refuse_page()`, `resurrection_refuse_paper()` or `resurrection_refuse_popup()`
+is a text the page translates; one you made with `sprintf_translate()` and its values, or translated already, is shown as it is, and isn't looked up
+again (`resurrection_translator_message()`). Of several texts in one message, `resurrection_translator_together()` translates each and puts them
+together. A letter your module sends with `systemmail()`, its subject and body given as arrays, goes out by email in its reader's language.
 
 A label-and-field table that should stack on a phone (each label above its field) takes `.rz-stack`.
 `tests/unit/PresentationTest.php` lists every key.

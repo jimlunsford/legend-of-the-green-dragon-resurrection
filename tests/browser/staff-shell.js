@@ -82,10 +82,10 @@ const WORLD = { creatures: 'creatures.php', 'creatures-all': 'creatures.php?leve
   armor: 'armoreditor.php?level=12', 'one-armor': 'armoreditor.php?op=edit&id=5&level=0', 'armor-new': 'armoreditor.php?op=add&level=1' };
 // And of maintenance task 81: the lists of mounts, companions and drinks, one of each with every line open and with its first alone, a new one, and what is
 // gone and not there. crawl-things.php makes one of each of a host's without a name (91). Multiple Cities is on for them, for its line on each.
-const DRINKS = 'runmodule.php?module=drinks&act=editor', AT = '';
+const DRINKS = 'runmodule.php?module=drinks&act=editor';
 const THINGS = { mounts: 'mounts.php', mount: 'mounts.php?op=edit&id=1', 'mount-open': 'mounts.php?op=edit&id=1!', 'mount-nameless': 'mounts.php?op=edit&id=91!', 'mount-new': 'mounts.php?op=add!', 'mount-gone': 'mounts.php?op=edit&id=9999', 'mount-bad': 'mounts.php?op=other',
   companions: 'companions.php', companion: 'companions.php?op=edit&id=1', 'companion-open': 'companions.php?op=edit&id=1!', 'companion-nameless': 'companions.php?op=edit&id=91!', 'companion-new': 'companions.php?op=add!', 'companion-gone': 'companions.php?op=edit&id=9999', 'companion-get': 'companions.php?op=save&id=1',
-  drinks: DRINKS + AT, drink: DRINKS + '&op=edit&drinkid=1' + AT, 'drink-open': DRINKS + '&op=edit&drinkid=1' + AT + '!', 'drink-nameless': DRINKS + '&op=edit&drinkid=91' + AT + '!', 'drink-new': DRINKS + '&op=add' + AT + '!', 'drink-gone': DRINKS + '&op=edit&drinkid=9999' + AT, 'drink-bad': DRINKS + '&op=other' + AT };
+  drinks: DRINKS, drink: DRINKS + '&op=edit&drinkid=1', 'drink-open': DRINKS + '&op=edit&drinkid=1' + '!', 'drink-nameless': DRINKS + '&op=edit&drinkid=91' + '!', 'drink-new': DRINKS + '&op=add' + '!', 'drink-gone': DRINKS + '&op=edit&drinkid=9999', 'drink-bad': DRINKS + '&op=other' };
 // And of maintenance task 82: the lists of titles and taunts, the taunts' find, one of each and a new one, "Give", what is gone and not there, and Rude Words, its
 // lines closed and open. crawl-words.php makes a title (901) and a taunt (901) of a host's own that no form would save.
 const WORDS = { titles: 'titleedit.php', title: 'titleedit.php?op=edit&id=1', 'title-wordless': 'titleedit.php?op=edit&id=901', 'title-new': 'titleedit.php?op=add', 'title-gone': 'titleedit.php?op=edit&id=99999', 'title-bad': 'titleedit.php?op=other', 'title-get': 'titleedit.php?op=save&id=1',
@@ -94,9 +94,9 @@ const WORDS = { titles: 'titleedit.php', title: 'titleedit.php?op=edit&id=1', 't
 // And of maintenance task 82b: a message and a poll, papers like the T's page, Bounties, and Texts to Translate with one text of its own. crawl-notices.php makes
 // what is on them. A key of an address of a text is half its hash.
 const KEY = (words) => require('crypto').createHash('sha256').update(words).digest('hex').slice(0, 32), TEXT = (part, words, op = 'text', more = '') => `untranslated.php?op=${op}&ns=${part}&text=${KEY(words)}${more}`;
-const BOUNTIES = 'runmodule.php?module=dag&manage=true', BOUNTY = (words) => `${BOUNTIES}&op=viewbounties&${words}${AT}`, MESSAGE = 'motd.php?op=add', POLL = 'motd.php?op=addpoll';
+const BOUNTIES = 'runmodule.php?module=dag&manage=true', BOUNTY = (words) => `${BOUNTIES}&op=viewbounties&${words}`, MESSAGE = 'motd.php?op=add', POLL = 'motd.php?op=addpoll';
 const NOTICES = (part) => ({ 'paper-message': MESSAGE, 'paper-message-change': MESSAGE + '&id=901', 'paper-message-gone': MESSAGE + '&id=99999', 'paper-poll': POLL, 'paper-poll-change': MESSAGE + '&id=902', 'paper-bad': 'motd.php?op=other', 'paper-get': 'motd.php?op=del&id=901',
-  bounties: BOUNTIES + AT, 'bounties-closed': BOUNTY('type=3'), 'bounties-all': BOUNTY('type=1&page=2'), 'bounties-found': BOUNTY('type=1&q=Crawl'), 'bounties-none': BOUNTY('type=2&q=' + 'W'.repeat(60) + 'z'), 'bounties-bad': BOUNTY('type=9'), 'bounties-get': `${BOUNTIES}&op=cleanup${AT}`,
+  bounties: BOUNTIES, 'bounties-closed': BOUNTY('type=3'), 'bounties-all': BOUNTY('type=1&page=2'), 'bounties-found': BOUNTY('type=1&q=Crawl'), 'bounties-none': BOUNTY('type=2&q=' + 'W'.repeat(60) + 'z'), 'bounties-bad': BOUNTY('type=9'), 'bounties-get': `${BOUNTIES}&op=cleanup`,
   texts: 'untranslated.php', 'texts-part': `untranslated.php?op=list&ns=${part}`, 'texts-page-2': `untranslated.php?op=list&ns=${part}&page=2`, 'texts-nothing': 'untranslated.php?op=list&ns=nowhere', 'texts-bad': 'untranslated.php?op=other',
   text: TEXT(part, 'You have %s gold.'), 'text-lines': TEXT(part, 'Two\nlines'), 'text-long': TEXT(part, '<b>' + `Some words of it, ${'W'.repeat(60)} `.repeat(800).slice(0, 60000)), 'text-done': TEXT(part, 'Done 00'), 'text-gone': TEXT(part, 'Nobody has it'), 'paper-text': `translatortool.php?u=${part}&t=You%20have%20%25s%20gold.`,
   'paper-text-done': `translatortool.php?u=${part}&t=Done%2000`, 'paper-text-none': 'translatortool.php' });
@@ -799,7 +799,7 @@ const parts = async (browser) => {
     await phone();
     check(`${kind}: deleted: a poll`, [await tap('.rz-ask button'), here(), await said()], [200, 'motd.php', ['Deleted']]);
     // Bounties: the find, one set, refused and for several, closed, and the closed ones cleared.
-    const open = BOUNTIES + AT, form = '.rz-seditor';
+    const open = BOUNTIES, form = '.rz-seditor';
     await phone(open);
     await page.fill('#rz-find-q', 'Crawl');
     await page.selectOption('#rz-find-show', '1');
@@ -892,7 +892,7 @@ const parts = async (browser) => {
     const kinds = [
       ['mount', 'mounts.php', 'mounts.php?op=edit&id=1', { mountname: ['', name], mountcostgems: ['1,000', '7'], buff_rounds: ['0', '21'], buff_atkmod: ['much', '1.3'], buff_roundmsg: ['W'.repeat(4097), long], 'cities-extratravel': ['two', '2'] }, ['Give Me One', 'Stop Selling', 'Sell It']],
       ['companion', 'companions.php', 'companions.php?op=edit&id=1', { name: ['', name], maxhitpoints: ['-40', '30'], dyingtext: ['W'.repeat(256), long] }, ['Take It Along', 'Stop Hiring It Out', 'Hire It Out']],
-      ['drink', DRINKS + AT, DRINKS + '&op=edit&drinkid=1' + AT, { name: ['W'.repeat(26), short], costperlevel: ['-1', '12'], buffrounds: ['0', '9'], buffatkmod: ['-1', '1.5'], buffroundmsg: ['W'.repeat(76), kind === 'worst' ? 'W'.repeat(75) : long] }, ['Stop Serving It', 'Serve It']],
+      ['drink', DRINKS, DRINKS + '&op=edit&drinkid=1', { name: ['W'.repeat(26), short], costperlevel: ['-1', '12'], buffrounds: ['0', '9'], buffatkmod: ['-1', '1.5'], buffroundmsg: ['W'.repeat(76), kind === 'worst' ? 'W'.repeat(75) : long] }, ['Stop Serving It', 'Serve It']],
     ].filter(([what]) => !player || what === 'drink');
     await put(kind === 'worst' ? 'worst' : 'again');
     for (const [thing, path] of Object.entries(THINGS)) {
@@ -982,7 +982,7 @@ const parts = async (browser) => {
   result_first.push(...[['Creatures, its find and three rows', beasts], ['Masters, three rows', three], ['Weapons, "Show" and three rows', sets3], ["a creature's three boxes", first3], ['over its bar at', [stands]]].map(([what, at]) => `${what}: ${at.join(', ')}`));
   check('the first screens of maintenance task 80 at 390 x 844', [beasts.length, three.length, sets3.length, [...beasts, ...three, ...sets3].every((at) => at <= 844), first3.slice(0, 2).every((at) => at <= stands), stands < 844], [4, 3, 4, true, true, true]);
   await (await page.request.post(base + 'crawl-things.php?state=again')).text();
-  const steeds = await lows('mounts.php', '.rz-srow'), folds = await lows('mounts.php?op=edit&id=1', '.rz-sfield'), foot = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top)), ales = await lows(DRINKS + AT, '.rz-srow');
+  const steeds = await lows('mounts.php', '.rz-srow'), folds = await lows('mounts.php?op=edit&id=1', '.rz-sfield'), foot = await page.$eval('.rz-ssave', (e) => Math.round(e.getBoundingClientRect().top)), ales = await lows(DRINKS, '.rz-srow');
   result_first.push(...[['Mounts, three rows', steeds], ["a mount's three boxes", folds], ['over its bar at', [foot]], ['Drinks, three rows', ales]].map(([what, at]) => `${what}: ${at.join(', ')}`));
   check('the first screens of maintenance task 81 at 390 x 844', [steeds.length, ales.length, [...steeds, ...ales].every((at) => at <= 844), folds.slice(0, 2).every((at) => at <= foot), foot < 844], [3, 3, true, true, true]);
   await (await page.request.post(base + 'crawl-words.php?state=again')).text();
@@ -990,7 +990,7 @@ const parts = async (browser) => {
   result_first.push(...[['Titles, three rows', called], ['Taunts, their find and three rows', taunted], ['Rude Words, "Try" and its two boxes', rude.slice(0, 2)]].map(([what, at]) => `${what}: ${at.join(', ')}`));
   check('the first screens of maintenance task 82 at 390 x 844', [called.length, taunted.length, rude.length > 1, [...called, ...taunted.slice(0, 3), ...rude.slice(0, 2)].every((at) => at <= 844)], [3, 4, true, true]);
   await (await page.request.post(base + 'crawl-notices.php?state=again')).text();
-  const heads = [...(await lows(BOUNTIES + AT, '.rz-sfind')), ...(await lows(BOUNTIES + AT, '.rz-srow'))], said = [...(await lows(MESSAGE, '.rz-sfield')), ...(await lows(MESSAGE, '.rz-ssave'))], asked = await lows(POLL, '.rz-sfield'), waits = await lows('untranslated.php', '.rz-srow, .rz-sfind'), oneText = await lows(TEXT('crawlpart', 'You have %s gold.'), '.rz-sfield');
+  const heads = [...(await lows(BOUNTIES, '.rz-sfind')), ...(await lows(BOUNTIES, '.rz-srow'))], said = [...(await lows(MESSAGE, '.rz-sfield')), ...(await lows(MESSAGE, '.rz-ssave'))], asked = await lows(POLL, '.rz-sfield'), waits = await lows('untranslated.php', '.rz-srow, .rz-sfind'), oneText = await lows(TEXT('crawlpart', 'You have %s gold.'), '.rz-sfield');
   result_first.push(...[['Bounties, their find and three rows', heads], ['a message, its two boxes and its save', said], ['a poll, its first boxes', asked], ['Texts to Translate, its line, the switch and "Show"', waits], ['One Text, its three lines', oneText]].map(([what, at]) => `${what}: ${at.join(', ')}`));
   check('the first screens of maintenance task 82b at 390 x 844', [heads.length, said.length, asked.length, waits.length, oneText.length, [...heads.slice(0, 3), ...said, ...asked, ...waits, ...oneText].every((at) => at <= 844)], [4, 3, 2, 3, 3, true]);
   await answers(page, 'ordinary', SIZES, true);

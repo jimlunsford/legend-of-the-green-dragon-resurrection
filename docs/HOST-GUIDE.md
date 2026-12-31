@@ -1195,7 +1195,7 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Game | Modules (`modules.php`) | Modules | Nothing; the page says what each operation did |
 | Game | Web Maintenance | Settings and web maintenance and account mail; game log and stats and referring sites | A game log line for turning it on or off and for a new address |
 | Game | Account Mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
-| Game | Texts to Translate (`untranslated.php`) | Texts to translate; a T beside every text while it is turned on. Turning collecting on or off needs "Settings and web maintenance and account mail; game log and stats and referring sites" too | Each translation keeps its author; a game log line for turning collecting on or off |
+| Game | Texts to Translate (`untranslated.php`) | Texts to translate; a T beside every text while it is turned on | Each translation keeps its author; a game log line for turning collecting on or off |
 | Records | Game Log (`gamelog.php`), Numbers (`stats.php`), Referring Sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
 | Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record. This flag alone opens it |
 | Records | Crier's Board Record (`runmodule.php?module=criersboard&op=staffaudit`), under Show on the Moderation Record, while the board is on | the same | Putting a line back: who and when, in its row, which stays, and a debug log line |
