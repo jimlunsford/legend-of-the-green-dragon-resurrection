@@ -413,7 +413,9 @@ other link. It stands there at every width, and there is no menu. The invitation
   (`.rz-two`): "Begin Your Day" over "Your fights and hit points come back", or "You come back to life, with all your
   fights" for the dead. No key badge. Under it, with a letter unread, "While You Slept": the newest five subjects, each
   with the letter's icon at 40px, "and 3 more", and "The letters are in your mail." in `--muted` at 15px.
-- **A New Day** (before: "It is a new day!"). The village's picture; the day's first lines; a list (`.rz-today`), a row each
+- **A New Day** (before: "It is a new day!"). The village's picture; the day's first lines (when the day ended a stored fight
+  that couldn't go on, the last of them is "The fight you were in couldn't go on, so it's over.  Nobody won.", maintenance
+  task 90; approved by Jim); a list (`.rz-today`), a row each
   with its 28px icon, the number at 22px bold, what it is, and why in `--muted` at 15px, under it on a phone: forest
   fights, hit points, the bank, special ability uses; "Go On to Degolburg", or "Go On" anywhere else, with "Read the Daily
   News" beside it where the way on is the village; then the words of the choice that began the day, if one did, and every

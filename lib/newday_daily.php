@@ -162,10 +162,42 @@ function resurrection_newday_eligible(): bool {
  */
 function resurrection_newday_master_fight_kept(): bool {
     global $session;
-    if ($session['user']['badguy'] === '' || (int)$session['user']['seenmaster'] !== 1) return false;
+    if ((int)$session['user']['seenmaster'] !== 1) return false;
+    $state = resurrection_newday_stored_fight();
+    return $state !== null && is_array($state['options'] ?? null) && ($state['options']['type'] ?? null) === 'train';
+}
+
+/**
+ * What the player has stored as a fight, or null when nothing is stored or it can't be read.
+ * @return array<mixed>|null
+ */
+function resurrection_newday_stored_fight(): ?array {
+    global $session;
+    if ($session['user']['badguy'] === '') return null;
     try { $state = \Resurrection\Security\ScalarState::read($session['user']['badguy']); }
-    catch (Throwable) { return false; }
-    return is_array($state) && is_array($state['options'] ?? null) && ($state['options']['type'] ?? null) === 'train';
+    catch (Throwable) { return null; }
+    return is_array($state) ? $state : null;
+}
+
+/**
+ * End a stored fight that can't go on (maintenance task 90), and say whether one was: it shut its player out of every other
+ * fight until staff used Repair. The rule is Repair's, on the player as they are now. A slain Dragon whose kill waits to be
+ * recorded (dragonVictory) is no fight to end, and is left whatever the rule says of it. The log gets the rule's reason,
+ * never what was stored.
+ */
+function resurrection_newday_end_stored_fight(): bool {
+    global $session;
+    if ($session['user']['badguy'] === '') return false;
+    $state = resurrection_newday_stored_fight();
+    if ($state !== null && array_key_exists('dragonVictory', $state)) return false;
+    require_once __DIR__ . '/stored_state_repair.php';
+    // The session holds the Dragon Points as a list; the rule reads the row as it is stored.
+    $player = ['dragonpoints' => \Resurrection\Game\DragonPointState::encode($session['user']['dragonpoints'])] + $session['user'];
+    $reason = resurrection_repair_failure('badguy', $player);
+    if ($reason === null) return false;
+    $session['user']['badguy'] = '';
+    debuglog('The new day ended a stored fight that could not go on: ' . $reason);
+    return true;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

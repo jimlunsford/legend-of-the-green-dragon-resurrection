@@ -3350,3 +3350,15 @@ The rest:
 New or changed texts, for a translation, beside the 23 headings: in `faq` the five sentences of the help; two of them follow a line that has lost the break at its end, "But if you do want to converse with someone, send them an email through Ye Olde Post Office." and "You'll have to ask a friend how you look today - the responses may be vague, but they'll give you a clue how you're doing.", so **a host's translation
 of these two lines has to be made again**; in `commentary` "Your comment was not posted: you can post %s comments in %s. Try again in %s. Nothing was changed.", and the same with "comment" for a limit of one; in `mail` "Your message was not sent: you can send %s messages in %s. Try again in %s. Nothing was changed.", and the same with "message"; and the two of a ban, "%s or more.", "The Last Run Failed", "Contributor Points"
 and the two of the staff's menu, where they stand.
+
+### Maintenance task 90: a stored fight that can't go on
+
+A fight stored on a player shuts them out of every other fight until it ends. When what it stands on has changed (staff change or delete the master, the player's level or most hit points in a master's fight, or the creature being tormented; a torment is still stored when its player is alive; the Dragon's fight with the player below level 15; a road fight with Multiple Cities off) its own page refuses it, and it could not end.
+
+| What | 1.1.2 | Before this task | Now | Why | Record |
+|---|---|---|---|---|---|
+| A stored fight that can't go on, at the player's next game day | A new search replaced whatever was stored | Nothing ended it: its page answered 409, the forest offered no search, the yard and Slay Other Players refused, the next day changed nothing, and only staff could free the player with Repair | The new day ends it, and its page says "The fight you were in couldn't go on, so it's over.  Nobody won." The debug log gets the reason. A master's challenge is open again. A fight that can go on stays | No player waits on staff for good | `test_new_day_http.py`, `MAINT90-20261230.md` |
+| The Dragon's fight of a player below level 15, in Accounts, Repair | (No Repair page.) | "Nothing in this record is broken, so there is nothing to fix.", while the Dragon's page refused the fight | "The Fight They Were In" with "Fix It" and the reason "The Green Dragon needs level 15." | Repair asks what the Dragon's page asks | The same |
+| A slain Dragon whose kill waits to be recorded, at the new day | (No such stored value.) | The new day left it | The same, whatever Repair says of it | It is no fight to end, and the player won it | The same |
+
+New texts, for a translation: in `newday` "The fight you were in couldn't go on, so it's over.  Nobody won." The reason on the Repair page is in English, as the page's other reasons are.

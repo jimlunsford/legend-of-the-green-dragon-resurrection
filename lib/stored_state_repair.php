@@ -123,7 +123,11 @@ function resurrection_repair_fight(array $row): void {
             if (!is_module_active('cities')) break;
             \Resurrection\Game\ForestCombatState::read($stored, 'travel');
             return;
-        case 'dragon': \Resurrection\Game\DragonCombatState::read($stored); return;
+        case 'dragon':
+            \Resurrection\Game\DragonCombatState::read($stored);
+            // The 15 is dragon.php's: resurrection_dragon_authority() (lib/dragon_combat.php) fights no Dragon below level 15.
+            if ((int)$row['level'] < 15) throw new DomainException('The Green Dragon needs level 15.');
+            return;
         case 'pvp': \Resurrection\Security\PvpState::read($stored, (int)$row['acctid']); return;
         case 'graveyard':
             require_once __DIR__ . '/graveyard_combat.php';

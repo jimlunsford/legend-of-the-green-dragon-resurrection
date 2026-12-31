@@ -928,7 +928,7 @@ class CriersBoardHttpTests(unittest.TestCase):
         before = self.everything()
         out = self.press(client, body, 'reply', ('notice', str(notice)), expected=409, text='Fifty one')
         self.assertIn('Your reply was not pinned: that notice has no room for more replies. Nothing was changed.', text(out))
-        self.assertNotIn('50', ''.join(re.findall(r'<main.*?</main>', out, re.S)))
+        self.assertNotIn('50', re.sub(r'c=\d+-\d{6}', '', ''.join(re.findall(r'<main.*?</main>', out, re.S))))
         self.assertIn('Fifty one', re.search(r'<textarea id="rz-kept-0"[^>]*>(.*?)</textarea>', out, re.S).group(1))
         self.assertEqual(before, self.everything())
         body = self.see(client, me, BOARD)

@@ -869,3 +869,16 @@ What moved, by the two site lists:
 mount's buff, checked and in the hash), 144 (the hash's four columns) and 166 (the stored fight), and
 `lib/newday_daily_outcomes.php`'s is at line 83. Maintenance task 89b itself added, moved and removed none.
 ScalarState's limits are unchanged. **No site is OPEN.**
+
+## Maintenance task 90, 2026-12-30: the new day's read of the stored fight
+
+The read of the player's stored fight (`badguy`) in `lib/newday_daily.php` moved into
+`resurrection_newday_stored_fight()`, which two callers share: the kept master's fight, as before, and the new day's end
+of a fight that can't go on (`MAINT90-20261230.md`), which asks whether the value holds a slain Dragon's `dragonVictory`
+and leaves it if so. Nothing of the value is written back or logged; whether the fight can go on is asked of the staff
+repair's rule (`lib/stored_state_repair.php`), whose reads are unchanged. It is the same one call, so the counts are
+unchanged:
+
+**86 sites / 44 files / 39 serialize writers-checks / 46 ScalarState reads / one centralized unserialize**.
+
+**No site is OPEN.**
