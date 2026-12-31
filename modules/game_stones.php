@@ -155,7 +155,10 @@ function game_stones_box(string $url, string $typed, string $why): void {
         $typed, $why, $gold, '', '<div class="rz-fightbar rz-cavebar">' . $like . $unlike . '</div>');
 }
 
-/** Before a bet: his rules and the box; or what was wrong with a bet, with the side pressed in 1.1.2's line. */
+/**
+ * Before a bet: the box with its two sides, then his rules; or the box with what was wrong with a bet, the side pressed in 1.1.2's line, then
+ * his words about the purse. The box comes first since maintenance task 89b: on a phone the rules took the first screen.
+ */
 function game_stones_opening(string $url, ?string $problem, string $typed, string $side): void {
     global $session;
     $gold = (int)$session['user']['gold'];
@@ -164,12 +167,11 @@ function game_stones_opening(string $url, ?string $problem, string $typed, strin
         $mine = translate_inline($side === 'likepair' ? 'Like' : 'Unlike');
         $theirs = translate_inline($side === 'likepair' ? 'unlike' : 'like');
         $asks = resurrection_tavern_line("`3\"`7%s pair for you, and %s pair for me it is then!  How much do you bet?`3\"", [$mine, $theirs]);
-        if ($problem === 'purse') resurrection_tavern_purse($typed, $gold);
         $why = (string)full_sanitize($asks) . ($problem === 'room' ? ' ' . translate_inline("Your purse can't hold what you'd win.") : '');
-    } elseif ($gold > 0) {
-        resurrection_tavern_story([game_stones_rules()]);
     }
     game_stones_box($url, $typed, $why);
+    if ($gold > 0 && $problem === null) resurrection_tavern_story([game_stones_rules()]);
+    elseif ($gold > 0 && $problem === 'purse') resurrection_tavern_purse($typed, $gold);
 }
 
 /**

@@ -572,6 +572,10 @@ class NewDayHttpTests(unittest.TestCase):
         self.assertIn('While You Slept (No Subject) <img src=x onerror=1> You have received a money transfer! The letters are in your mail.', said(body))
         self.assertNotIn('<img src=x', body)
         self.assertNotIn('more', said(body))
+        # A backtick before a letter that is no color code is a letter, as in the inbox (maintenance task 89).
+        self.query('UPDATE mail SET subject=? WHERE msgto=? AND subject=?', ['It`s the `4red`0 one', client.acctid, ''])
+        self.assertIn('While You Slept It`s the red one <img src=x', said(self.get(client, 'A New Day Awaits')))
+        self.query('UPDATE mail SET subject=? WHERE msgto=? AND subject LIKE ?', ['', client.acctid, 'It%'])
         for number in range(5, 11):
             letter(number, f'Letter {number}', client.acctid)
         body = self.get(client, 'A New Day Awaits')
@@ -666,6 +670,15 @@ class NewDayHttpTests(unittest.TestCase):
         self.way(body, 'Go On', 'forest.php?op=search')
         self.assertNotIn('news.php', body)
         self.assertNotIn('news.php', self.query('SELECT allowednavs FROM accounts WHERE acctid=?', [client.acctid])[0]['allowednavs'])
+
+    def test_a_haunters_name_stored_with_half_a_color_mark_reads_right(self):
+        """Maintenance task 89: one cut at 50 letters before it. The color ends with the name, and nothing of the mark shows."""
+        for number, stored in enumerate(('`4' + 'Abcdefgh' * 5 + 'Abcdefg`', '`4Gus``')):
+            with self.subTest(stored=stored):
+                client = self.later(f'NewdayHalf{number}', hauntedby=stored)
+                body = self.begin(client)
+                self.assertIn("You have been haunted by <span class='colDkRed'>" + (('Abcdefgh' * 5 + 'Abcdefg') if number == 0 else 'Gus`') + '</span>; as a result, you lose a forest fight!', body)
+                self.assertEqual('', self.query('SELECT hauntedby FROM accounts WHERE acctid=?', [client.acctid])[0]['hauntedby'])
 
     def test_a_modules_own_part_and_a_sum_that_does_not_add_up(self):
         self.setting('fixture_rng_seed', self.seeds()[0])

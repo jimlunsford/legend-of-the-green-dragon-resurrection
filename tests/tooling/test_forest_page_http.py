@@ -742,8 +742,8 @@ class ForestPageHttpTests(unittest.TestCase):
         _, body = self.until(prepare, lambda page: self.press(client, page, SEARCH, type=''), lambda page: 'You encounter a group of' in page)
         names = {card['name'] for card in cards(body)[1:]}
         self.assertEqual((1, 3), (len(names), len(cards(body)[1:])))
-        # 1.1.2 wrote the number with %i, which no PHP prints.
-        self.assertPlain(body, f'You encounter a group of {names.pop()}.')
+        # 1.1.2 wrote the number with %i, which no PHP prints (maintenance task 89; until then the page said "a group of  Halfling Mage").
+        self.assertPlain(body, f'You encounter a group of 3 {names.pop()}.')
 
     def test_what_a_win_brings_is_in_the_text_color(self):
         """Why the experience was more or less, with its sum and with instant experience; what a flawless fight brings and why it does not,

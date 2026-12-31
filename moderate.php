@@ -16,16 +16,15 @@ tlschema("moderate");
 
 addcommentary();
 
-check_su_access(SU_EDIT_COMMENTS);
+$op = httpget("op");
+// The record asks for its own flag and no other (maintenance task 89); everything else here for the moderation flag.
+check_su_access($op=="audit" ? SU_AUDIT_MODERATION : SU_EDIT_COMMENTS);
 
 require_once("lib/superusernav.php");
 superusernav();
 
-$op = httpget("op");
-
 if ($op=="audit"){
 	// The moderation record (maintenance task 76; until then "Moderation audit", an admin table).
-	check_su_access(SU_AUDIT_MODERATION);
 	$refuse = static function (string $plain, string $said): never {
 		resurrection_refuse_page(400, $plain, 'Not Now', $said, ['Back to the Record', 'moderate.php?op=audit']);
 	};
@@ -102,9 +101,7 @@ try {
 } catch (InvalidArgumentException $error) {
 	resurrection_refuse_page(400, 'Invalid section.', 'Not Now', "That isn't a place this page can show. Nothing was changed.", ['Back to Moderation', 'moderate.php']);
 }
-if (!resurrection_moderation_offers($places, $area)) {
-	resurrection_refuse_page(403, 'This place is not yours to moderate.', 'Not Now', "That isn't one of the places you moderate. Nothing was changed.", ['Back to Moderation', 'moderate.php']);
-}
+if (!resurrection_moderation_offers($places, $area)) resurrection_comment_refuse_place(['Back to Moderation', 'moderate.php']);
 if ($choosing) resurrection_done_go(resurrection_moderation_address($area));
 
 $refused = null;
@@ -136,7 +133,8 @@ if ($op=="commentdelete"){
 	// nobody is banned, and the page says why, with the lines still ticked.
 	$wrong = $reason === null ? '' : (trim($reason) === '' ? "Write a reason. A ban needs one." : (strlen($reason) > 255 ? "Too long. Use fewer letters." : ''));
 	if ($wrong === '') {
-		try { $done = resurrection_moderate_comments($session, $ids, $reason); }
+		try { $done = resurrection_moderate_comments($session, $ids, $reason, static fn (string $section): bool => resurrection_moderation_shows($places, $section)); }
+		catch (ResurrectionCommentNotTheirs) { resurrection_comment_refuse_place($way); }
 		catch (Throwable $error) { resurrection_admin_failure($error, 'the moderation page', $way); }
 		resurrection_done_note_keep(resurrection_moderation_deleted($done, $reason !== null));
 		resurrection_done_go($address);

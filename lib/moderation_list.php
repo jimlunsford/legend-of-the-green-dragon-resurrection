@@ -57,6 +57,15 @@ function resurrection_moderation_offers(array $places, string $area): bool {
     return $area === '';
 }
 
+/**
+ * Whether the page shows this staff member what is said in a place: one of those it offers, or one that is among every place's
+ * talk, which leaves out the clan halls and the petitions (resurrection_moderation_rows()).
+ * @param list<array{0: string, 1: array<array-key, string>}> $places
+ */
+function resurrection_moderation_shows(array $places, string $section): bool {
+    return preg_match('/\A(?:clan|pet)-/i', $section) !== 1 || resurrection_moderation_offers($places, $section);
+}
+
 /** The address of a page of a place's talk, 0 the newest: as short as it can be. */
 function resurrection_moderation_address(string $area, int $page = 0): string {
     return 'moderate.php' . ($page > 0 ? '?area=' . $area . '&comscroll=' . $page : ($area === '' ? '' : '?area=' . $area));

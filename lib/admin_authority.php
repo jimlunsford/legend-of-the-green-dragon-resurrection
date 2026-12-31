@@ -115,7 +115,7 @@ function resurrection_bio_moderate(string $op, int $id): string {
         // player is mailed; Unblock (which only lets the player write a bio again) does not ask.
         if (!array_key_exists('confirmed', $_POST)) page_header('Bios');
         require_once __DIR__ . '/admin_table.php';
-        resurrection_staff_question("bios.php?op=block&userid=$id", 'Bios', translate_inline('Block this bio?'), full_sanitize((string)$row['name']),
+        resurrection_staff_question("bios.php?op=block&userid=$id", 'Bios', translate_inline('Block This Bio?'), full_sanitize((string)$row['name']),
             [sprintf_translate('Its text, "%s", is replaced by "Blocked for inappropriate usage" and is not kept: unblocking leaves the bio empty.', full_sanitize((string)$row['bio'])),
                 translate_inline('The player is sent a mail saying so, and cannot write a bio until it is unblocked.')],
             translate_inline('Block the bio'), 'bios.php', ['bio-moderation-' . $id, resurrection_bio_context($op, $row)]);

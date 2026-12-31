@@ -185,11 +185,14 @@ def field_table(path, title):
 
 def evidence_table():
     """Task 21's field table (docs/history/maintenance/MAINT21-20261204.md, section 2), each row task 22 changed (docs/history/maintenance/MAINT22-20261204.md,
-    section 6) in its place."""
+    section 6) in its place, and the one flag that a help line names as maintenance task 89b spells it, as its page."""
     rows = field_table(EVIDENCE, '2. The account editor')
     changed = {row['field']: row for row in field_table(CHANGED, '6. Six small fixes')}
     assert changed and set(changed) <= {row['field'] for row in rows}, sorted(changed)
-    return [changed.get(row['field'], row) for row in rows]
+    rows = [changed.get(row['field'], row) for row in rows]
+    [referred] = [row for row in rows if row['field'] == 'referer']
+    assert referred['help'].endswith(' Only staff with the Contributor points flag can change it.'), referred['help']
+    return [row if row is not referred else {**row, 'help': row['help'].replace('Contributor points', 'Contributor Points')} for row in rows]
 
 
 class AccountEditorHttpTests(unittest.TestCase):

@@ -170,7 +170,7 @@ if ($op=="search"){
 						$stack[$i] = $badguy;
 					}
 					if ($multi > 1) {
-						resurrection_battle_say("`2You encounter a group of `^%i`2 %s`2.`n`n", $multi, $badguy['creaturename']);
+						resurrection_battle_say("`2You encounter a group of `^%s`2 %s`2.`n`n", $multi, $badguy['creaturename']);
 					}
 				} else {
 					while ($badguy = db_fetch_assoc($result)) {

@@ -3,7 +3,7 @@
 
 - Outside, the room, left, not gone in and on the road; the old man with his games, with a bet on the table and with a host's
   game; each game before a bet, during, won, lost, tied, refused and with no gold; five sixes rolled, short and used up; the
-  barman asked, found, told and broke; the colors; the tables; the ride in: at twelve sizes nothing scrolls sideways, nothing
+  barman asked, found, told and broke; the colors; the tables; the ride in: at fourteen sizes nothing scrolls sideways, nothing
   is cut, no word is broken, every target on a phone is 44px or more, text is 4.5:1 or better, and nothing is in the
   console, the Content Security Policy's messages among them.
 - The first screens at 390 x 844, over the tabs, and at 1280 x 650.

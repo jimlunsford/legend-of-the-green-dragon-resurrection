@@ -6,7 +6,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * The talk's small rules (maintenance task 55; docs/UI-DESIGN-SPEC.md, "Commentary"): how old a comment is, in one number
  * (resurrection_ago(), lib/datetime.php); in which place of a list "New since you were here" stands
- * (resurrection_comment_since(), lib/commentary.php); and the words over the box (resurrection_talk_label()). The pages that
+ * (resurrection_comment_since(), lib/commentary.php); the words over the box (resurrection_talk_label()); and, since maintenance
+ * task 89, that a long run in the talk is broken between letters and that a drunk's *hic* stands between them. The pages that
  * show them are played in tests/tooling/test_talk_http.py.
  *
  * It reads and writes the translations of the installed test database FreshInstallTest leaves, so its name sorts after
@@ -134,6 +135,119 @@ final class TalkTest extends TestCase
         $GLOBALS['session']['loggedin'] = true;
         unset($_SESSION['last_visit']);
         self::assertNull(resurrection_comment_since($rows));
+    }
+
+    /** Letters of every kind, each one a reader sees as one: an accent of its own, a flag, a family, a tone, a keycap. */
+    private const array LETTERS = ['é', 'ß', 'Ж', '龍', 'ท', 'こ', '🐉', '🎉', "e\u{301}", "\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467}", "\u{1F1E9}\u{1F1EA}", "\u{1F44B}\u{1F3FD}", "1\u{FE0F}\u{20E3}", '🏴‍☠️'];
+
+    /** @return list<string> a line's letters, one a reader sees each, and a color mark with its letter as one */
+    private static function letters(string $line): array
+    {
+        preg_match_all(\Resurrection\Security\MailContent::LETTER, $line, $found);
+        $letters = [];
+        for ($n = 0; $n < count($found[0]); $n++) $letters[] = $found[0][$n] === '`' && isset($found[0][$n + 1]) ? '`' . $found[0][++$n] : $found[0][$n];
+        return $letters;
+    }
+
+    public function testALongRunInTheTalkIsBrokenBetweenLetters(): void
+    {
+        // Up to 45 in a row stand as they were said, whatever the letters; the next one has a space before it.
+        foreach ([...self::LETTERS, 'x', '!'] as $letter) {
+            foreach ([1, 12, 30, 45] as $many) self::assertSame(str_repeat($letter, $many), resurrection_comment_broken(str_repeat($letter, $many)), "$many of $letter");
+            self::assertSame(str_repeat($letter, 45) . ' ' . $letter, resurrection_comment_broken(str_repeat($letter, 46)), $letter);
+            self::assertSame(str_repeat($letter, 45) . ' ' . str_repeat($letter, 46) . ' ' . str_repeat($letter, 3), resurrection_comment_broken(str_repeat($letter, 94)), $letter);
+            // A space of the player's own begins a new run.
+            $own = str_repeat($letter, 40) . ' ' . str_repeat($letter, 40);
+            self::assertSame($own, resurrection_comment_broken($own), $letter);
+        }
+        // A color mark is never parted from its letter, wherever in the run it stands; both count.
+        foreach (['`4', '`é', '``', "`\u{1F1E9}\u{1F1EA}"] as $mark) {
+            for ($before = 38; $before <= 48; $before++) {
+                $line = str_repeat('x', $before) . $mark . str_repeat('y', 9);
+                $broken = resurrection_comment_broken($line);
+                self::assertSame($line, str_replace(' ', '', $broken));
+                self::assertContains($mark, self::letters($broken), "$mark after $before");
+                self::assertSame(1, substr_count($broken, ' '), "$mark after $before");
+            }
+        }
+        // Any line, in lines of letters of every kind: only spaces are added, each between two letters, and no run is longer.
+        mt_srand(89);
+        $kinds = [...self::LETTERS, ...str_split('abcdefgh ,.!:/'), '`4', '`0', '``', '`é', '`'];
+        for ($n = 0; $n < 400; $n++) {
+            $line = '';
+            for ($many = mt_rand(1, 180); $many > 0; $many--) $line .= $kinds[mt_rand(0, count($kinds) - (mt_rand(0, 1) ? 1 : 6))];
+            $broken = resurrection_comment_broken($line);
+            self::assertTrue(mb_check_encoding($broken, 'UTF-8'));
+            $spaces = static fn (string $letter): bool => trim($letter) !== '';
+            self::assertSame(array_values(array_filter(self::letters($line), $spaces)), array_values(array_filter(self::letters($broken), $spaces)), $line);
+            foreach (preg_split('/\s+/', $broken) as $run) self::assertLessThanOrEqual(47, array_sum(array_map(static fn (string $letter): int => strlen($letter) > 1 && $letter[0] === '`' ? 2 : 1, self::letters($run))), $run);
+        }
+        // English, with no color in it, is broken where 1.1.2 broke it.
+        for ($n = 0; $n < 400; $n++) {
+            $line = '';
+            for ($many = mt_rand(1, 200); $many > 0; $many--) $line .= mt_rand(0, 60) === 0 ? ' ' : chr(mt_rand(33, 95));
+            self::assertSame(preg_replace("'([^[:space:]]{45,45})([^[:space:]])'", '\\1 \\2', $line), resurrection_comment_broken($line), $line);
+        }
+        // What is no text at all is left to what refuses it.
+        self::assertSame("a\xC3", resurrection_comment_broken("a\xC3"));
+        self::assertSame('', resurrection_comment_broken(''));
+    }
+
+    public function testADrunksHicStandsBetweenLetters(): void
+    {
+        require_once 'lib/e_rand.php';
+        require_once 'modules/drinks/drunkenize.php';
+        $GLOBALS['mostrecentmodule'] = 'drinks';
+        $GLOBALS['module_prefs'][7]['drinks'] = [];
+        // 1.1.2's own function, under another name, for the lines it never parted a letter of.
+        $historical = (string)shell_exec('git -C ' . escapeshellarg(dirname(__DIR__, 2)) . ' show historical-source-1.1.2:modules/drinks/drunkenize.php');
+        self::assertStringContainsString('function drinks_drunkenize($commentary,$level){', $historical);
+        if (!function_exists('talk_test_drunkenize')) eval('?>' . str_replace('function drinks_drunkenize(', 'function talk_test_drunkenize(', $historical));
+        $lines = ['Where is my mug, landlord?', 'I SEE two of you!', '12 34 !? ...', ':) :) :)', "Isn't it so", str_repeat('ale ', 40)];
+        foreach ($lines as $line) {
+            for ($seed = 1; $seed <= 25; $seed++) {
+                foreach ([5, 60, 99] as $level) {
+                    mt_srand($seed * 1000 + $level);
+                    $was = talk_test_drunkenize($line, $level);
+                    mt_srand($seed * 1000 + $level);
+                    self::assertSame($was, drinks_drunkenize($line, $level), "$line $seed $level");
+                }
+            }
+        }
+        // In every other line each letter of more than one byte, and each color mark with its letter, stands as it was, in its order.
+        $whole = static fn (string $line): array => array_values(array_filter(self::letters($line), static fn (string $letter): bool => strlen($letter) > 1));
+        foreach (['Où est ma bière?', 'Меня зовут Иван', '龍が飛ぶ', '🐉🐉🐉🐉🐉🐉', "\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467} hello \u{1F1E9}\u{1F1EA}", "cafe\u{301} e\u{301}e\u{301}", '`4Red `eale`0 for `%all`0', '``', '`é`é`é', implode('', self::LETTERS)] as $line) {
+            for ($seed = 1; $seed <= 60; $seed++) {
+                mt_srand($seed);
+                $said = drinks_drunkenize($line, 99);
+                self::assertTrue(mb_check_encoding($said, 'UTF-8'), $line);
+                self::assertSame($whole($line), $whole((string)preg_replace('/\*hic(?:\*hic)*\*/', '', $said)), "$line $seed: $said");
+                self::assertNotSame($line, $said);
+            }
+        }
+    }
+
+    /** A line of talk the game adds to is cut to the 200 letters that are kept. */
+    public function testALineOfTalkTheGameAddsToIsCutToThe200LettersThatAreKept(): void
+    {
+        foreach ([...self::LETTERS, 'x', '`4', '``', '`é'] as $letter) {
+            $fit = intdiv(200, mb_strlen($letter, 'UTF-8'));
+            foreach ([$fit - 1, $fit] as $many) self::assertSame(str_repeat($letter, $many), resurrection_comment_kept(str_repeat($letter, $many)), "$many of $letter");
+            foreach ([1, 2, 60] as $more) self::assertSame(str_repeat($letter, $fit), resurrection_comment_kept(str_repeat($letter, $fit + $more)), "$more over of $letter");
+        }
+        mt_srand(892);
+        $kinds = [...self::LETTERS, ...str_split('abcdefgh ,.!:/'), '`4', '`0', '``', '`é'];
+        for ($n = 0; $n < 400; $n++) {
+            $line = '';
+            for ($many = mt_rand(90, 260); $many > 0; $many--) $line .= $kinds[mt_rand(0, count($kinds) - 1)];
+            $kept = resurrection_comment_kept($line);
+            [$all, $those] = [self::letters($line), self::letters($kept)];
+            self::assertSame(array_slice($all, 0, count($those)), $those, $line);
+            self::assertLessThanOrEqual(200, mb_strlen($kept, 'UTF-8'), $line);
+            // As much as fits.
+            if ($kept !== $line) self::assertGreaterThan(200, mb_strlen($kept . $all[count($those)], 'UTF-8'), $line);
+        }
+        self::assertSame('', resurrection_comment_kept(''));
     }
 
     /**

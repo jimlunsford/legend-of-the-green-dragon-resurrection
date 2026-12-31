@@ -205,7 +205,7 @@ final class StaffShellTemplateTest extends TestCase
 
     /**
      * Staff home in the shell: the body as given, the Staff mark in the header (with the template's parts), the side
-     * navigation with Staff home marked current, Back to the game at its end, no character panel and no badges.
+     * navigation with Staff home marked current, Back to the Game at its end, no character panel and no badges.
      */
     private function assertShell(string $page, string $label, string $body, bool $parts = true): void
     {
@@ -218,7 +218,7 @@ final class StaffShellTemplateTest extends TestCase
         self::assertSame(1, substr_count($page, '<details class="rz-staffmenu">'), $label);
         self::assertSame(1, substr_count($page, '<nav class="rz-staffnav" id="rz-staffnav" aria-label="Staff">'), $label);
         self::assertSame(1, preg_match('#<a href="superuser\.php[^"]*"[^>]*class="rz-navitem nav" aria-current="page"[^>]*>.*?<span class="rz-navlabel">Staff Home</span></a>#s', $page), $label);
-        self::assertSame(1, preg_match('#<div class="rz-staffnav-back"><a href="village\.php[^"]*"[^>]*>.*?<span class="rz-navlabel">Back to the game</span></a>\s*</div>#s', $page), $label);
+        self::assertSame(1, preg_match('#<div class="rz-staffnav-back"><a href="village\.php[^"]*"[^>]*>.*?<span class="rz-navlabel">Back to the Game</span></a>\s*</div>#s', $page), $label);
         self::assertSame(1, preg_match('#<aside class="rz-character" id="rz-character" aria-label="Character">\s*<div class="rz-character-inner"></div>\s*</aside>#', $page), $label);
         foreach (['rz-statsection', 'rz-petition-badges', 'rz-control-motd', 'rz-control-petition', 'rz-tabbar', 'rz-phonehead', '<nav class="rz-nav"'] as $absent) {
             self::assertStringNotContainsString($absent, $page, $label . ': ' . $absent);

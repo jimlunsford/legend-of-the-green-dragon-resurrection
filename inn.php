@@ -70,10 +70,10 @@ $room = $op == "room";
 // A bribe and what it buys have their own names too, and one way out, back to him (maintenance task 61).
 $asked = $op == "bartender" && $act != "";
 if ($tables) page_header("The Common Room");
-elseif ($bar) page_header(array("%s the Barkeep",sanitize($barkeep)));
+elseif ($bar) page_header("%s the Barkeep",sanitize($barkeep));
 elseif ($room) page_header("A Room for the Night");
 elseif ($asked) page_header(['bribe'=>"Loosen His Tongue", 'listupstairs'=>"Who's Upstairs", 'colors'=>"Colors", 'specialty'=>"Switch Specialty"][$act]);
-else page_header(array("%s",sanitize($iname)));
+else page_header("%s",sanitize($iname));
 if ($op == "fleedragon" && !$fled) {
 	output("Every instinct in your body wants to run, and run quickly, back to the warm inn.");
 	resurrection_inn_form("inn.php?op=fleedragon", 'inn-fleedragon', resurrection_inn_flee_context(), resurrection_inn_button(translate_inline("Run away like a baby")));

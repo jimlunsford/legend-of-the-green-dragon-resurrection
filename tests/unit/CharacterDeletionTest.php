@@ -60,21 +60,30 @@ final class CharacterDeletionTest extends TestCase
         }
     }
 
-    public function testClanSuccessionMatchesHistoricalRule(): void
+    public function testWhatBecomesOfTheClanOfADeletedAccount(): void
     {
         $member = static fn(int $rank): array => ['acctid' => 7, 'clanrank' => $rank];
-        // Not in a clan, or not exactly a leader (1.1.2 compared with ==): the clan is untouched.
+        // Not in a clan, or only asking to join one: the clan is untouched.
         self::assertNull(resurrection_char_cleanup_succession(0, CLAN_LEADER, $member(CLAN_MEMBER)));
-        foreach ([CLAN_APPLICANT, CLAN_MEMBER, CLAN_OFFICER, CLAN_FOUNDER] as $rank) {
-            self::assertNull(resurrection_char_cleanup_succession(3, $rank, null));
+        self::assertNull(resurrection_char_cleanup_succession(3, CLAN_APPLICANT, null));
+        self::assertNull(resurrection_char_cleanup_succession(3, CLAN_APPLICANT, $member(CLAN_MEMBER)));
+        // The last member of any rank ends it (maintenance task 89b; 1.1.2, with ==: a leader alone).
+        foreach ([CLAN_MEMBER, CLAN_OFFICER, CLAN_LEADER, CLAN_FOUNDER] as $rank) {
+            self::assertSame(['disband'], resurrection_char_cleanup_succession(3, $rank, null));
         }
-        // A leader: the first remaining member is made leader unless already one; nobody left disbands the clan.
+        // A founder: the first remaining member is made leader where no leader or founder is among them (maintenance task 89b).
+        foreach ([CLAN_MEMBER, CLAN_OFFICER] as $rank) self::assertSame(['promote', 7], resurrection_char_cleanup_succession(3, CLAN_FOUNDER, $member($rank)));
+        foreach ([CLAN_LEADER, CLAN_FOUNDER] as $rank) self::assertSame(['keep'], resurrection_char_cleanup_succession(3, CLAN_FOUNDER, $member($rank)));
+        // An officer or a member, with others: as it is, whoever leads.
+        foreach ([CLAN_MEMBER, CLAN_OFFICER] as $gone) foreach ([CLAN_MEMBER, CLAN_OFFICER, CLAN_LEADER, CLAN_FOUNDER] as $rank) {
+            self::assertSame(['keep'], resurrection_char_cleanup_succession(3, $gone, $member($rank)));
+        }
+        // A leader, 1.1.2's rule: the first remaining member is made leader unless already one.
         self::assertSame(['promote', 7], resurrection_char_cleanup_succession(3, CLAN_LEADER, $member(CLAN_MEMBER)));
         self::assertSame(['promote', 7], resurrection_char_cleanup_succession(3, CLAN_LEADER, $member(CLAN_OFFICER)));
         self::assertSame(['keep'], resurrection_char_cleanup_succession(3, CLAN_LEADER, $member(CLAN_LEADER)));
         // 1.1.2's != CLAN_LEADER also rewrote a remaining founder to leader; carried unchanged and recorded.
         self::assertSame(['promote', 7], resurrection_char_cleanup_succession(3, CLAN_LEADER, $member(CLAN_FOUNDER)));
-        self::assertSame(['disband'], resurrection_char_cleanup_succession(3, CLAN_LEADER, null));
     }
 
     public function testEmailTransportRefusesInvalidAddressesAndHeaderBreaks(): void

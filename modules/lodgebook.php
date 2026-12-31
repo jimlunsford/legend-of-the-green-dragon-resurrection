@@ -123,11 +123,6 @@ function lodgebook_dohook($hookname, $args){
 		$playermount = resurrection_mount_named($playermount, lodgebook_prefs((int)$session['user']['acctid'])['mountname'] ?? '');
 		break;
 	case "everyhit-loggedin":
-		// A haunting keeps 50 characters of the haunter's name (lib/graveyard/case_haunt3.php), which can cut a colored name
-		// in the middle of a mark: the lone backtick left at its end would take the `0 the new day prints after it, and the
-		// color would run on (maintenance task 87b).
-		$haunted = (string)($session['user']['hauntedby'] ?? '');
-		if ((strlen($haunted) - strlen(rtrim($haunted, '`'))) % 2 === 1) $session['user']['hauntedby'] = substr($haunted, 0, -1);
 		// Every page's mount, as common.php has just loaded it. A failure to read leaves it without its name, never the page.
 		if (empty($playermount['mountname'])) break;
 		try {
@@ -1010,7 +1005,7 @@ function lodgebook_staff_clear(int $id, string $thing): void {
 		superusernav();
 	}
 	resurrection_staff_question(lodgebook_staff_url($id, $thing), 'Lodge Names',
-		translate_inline(['weapon'=>"Clear this weapon's name?", 'armor'=>"Clear this armor's name?", 'mount'=>"Clear this mount's name?"][$thing]), full_sanitize((string)$account['name']),
+		translate_inline(['weapon'=>"Clear This Weapon's Name?", 'armor'=>"Clear This Armor's Name?", 'mount'=>"Clear This Mount's Name?"][$thing]), full_sanitize((string)$account['name']),
 		[sprintf_translate($thing === 'mount' ? 'The name "%s" is taken away and is not kept.' : 'The name "%s" is taken away and is not kept. What carries it gets the shop\'s name back.', $name),
 			translate_inline('The points paid for it do not come back, and the next name costs the first price.'),
 			translate_inline('The player is sent a mail saying so.')],
@@ -1084,7 +1079,7 @@ function lodgebook_staff_clear_colors(int $id): void {
 	}
 	$letters = full_sanitize($written);
 	resurrection_staff_question(lodgebook_staff_url($id, 'colors'), 'Lodge Names',
-		translate_inline("Clear this name's colors?"), full_sanitize((string)$account['name']),
+		translate_inline("Clear This Name's Colors?"), full_sanitize((string)$account['name']),
 		[lodgebook_wears($account, $written) ? sprintf_translate('The colors of "%s" are taken away. The letters and the title stay.', $letters)
 				: sprintf_translate('The name has been changed since the lodge colored it "%s", and it stays as it is. Only the lodge\'s record of the colors goes.', $letters),
 			translate_inline('The points paid for them do not come back, and the next colors cost the first price.'),

@@ -4,8 +4,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 /**
  * The game that is down (maintenance task 79; docs/UI-DESIGN-SPEC.md, "The game that is down"): the one page for every state
  * in which the game can't answer. "Back Soon" while the database is behind the code, "Not Installed Yet" with no settings
- * file, "The Game Is Down" for the rest. It says what whoever comes to play needs, and, in a line that opens, "I Run This
- * Game", what failed, what to do and where the host guide has it.
+ * file or with nothing in the database it names (Maintenance task 89), "The Game Is Down" for the rest. It says what whoever
+ * comes to play needs, and, in a line that opens, "I Run This Game", what failed, what to do and where the host guide has it.
  *
  * common.php calls it before it reads or writes anything of a player's, so nothing is changed: the session is what it was,
  * the database is closed, and the player is back where they were once the game is. The answer is 503 with Retry-After and
@@ -47,6 +47,10 @@ const RESURRECTION_DOWN_STATES = [
     'missing' => ['failed' => 'there is no settings file, so the game isn\'t installed.',
         'do' => ['A new game: open `setup.php`, or run `php scripts/install.php` on the server.',
             'If the game ran here before, its settings file is gone: put `dbconnect.php` back from your backup. An install never changes a game that\'s there.'],
+        'last' => '', 'guide' => ['docs/HOST-GUIDE.md', 'The host guide, "Install"', '5-install']],
+    'empty' => ['failed' => 'the database the settings file names is empty, so the game isn\'t installed.',
+        'do' => ['A new game: open `setup.php`, or run `php scripts/install.php` on the server. It installs into that database.',
+            'If the game ran here before, its tables are gone: restore your last backup into that database.'],
         'last' => '', 'guide' => ['docs/HOST-GUIDE.md', 'The host guide, "Install"', '5-install']],
     'unreadable' => ['failed' => 'the game can\'t read its settings file. It\'s there, but PHP can\'t read it.',
         'do' => RESURRECTION_DOWN_FILE, 'last' => 'The reason is in the PHP error log too, with the file\'s place. This page never shows what the file holds.',
@@ -90,7 +94,7 @@ const RESURRECTION_DOWN_STATES = [
 function resurrection_down_words(string $state): array {
     return match ($state) {
         'behind' => ['Back Soon', ["We're putting in a new version. It takes a few minutes, and this page brings you back by itself.", 'Your character is safe. Nothing you did is lost.'], false],
-        'missing' => ['Not Installed Yet', ["This game isn't set up yet. Come back in a while."], true],
+        'missing', 'empty' => ['Not Installed Yet', ["This game isn't set up yet. Come back in a while."], true],
         default => ['The Game Is Down', ["The game can't start right now. Come back in a while."], true],
     };
 }

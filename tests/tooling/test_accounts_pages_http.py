@@ -363,7 +363,7 @@ class AccountsPagesHttpTests(unittest.TestCase):
         def ask():
             body = self.show(keeper, 'user.php?q=AcctDoomed')
             body = self.send(keeper, address, self.form(body, address), title='Accounts')
-            self.assertIn('Delete this account?', words(content(body)))
+            self.assertIn('Delete This Account?', words(content(body)))
             return self.form(body, address)
         self.does('keeps')
         body = self.send(keeper, address, ask(), title='Accounts')
@@ -519,6 +519,21 @@ class AccountsPagesHttpTests(unittest.TestCase):
         said, before, body = save(name='shit')
         self.assertEqual(["Saved. The new name doesn't pass the word filter. The name is now Captain shit."], said)
 
+    def test_a_title_is_stored_as_it_is_used(self):
+        """Maintenance task 89: until then the title was stored as it was typed, and the name had it without what was taken out."""
+        keeper = self.staff()
+        for number, (field, typed, stored, word) in enumerate([('title', '`2Kni`cght`H', '`2Knight', 'dragon kill title'), ('ctitle', '`^Cap<9>tain`w', '`^Captain', 'custom title'), ('ctitle', '`^Captain', '`^Captain', None)]):
+            with self.subTest(field=field, typed=typed):
+                acctid = self.whole(login=f'AcctTitle{number}')
+                _, address, fields = self.edit(keeper, acctid, **{field: typed})
+                before = self.whole_row(acctid)
+                body = self.send(keeper, address, fields)
+                self.assertOnly(acctid, before, **{field: stored, 'name': f'{stored} `&Rowan`0'})
+                self.assertEqual(word is not None, f"Letters a title can't have were taken out of the {word}." in done(body)[0])
+                # Saved again as the page shows it: nothing to save.
+                self.assertEqual(stored, self.form(body, address)[field])
+                self.assertEqual(['Nothing had changed, so nothing was saved.'], done(self.send(keeper, address, self.form(body, address))))
+
     def test_a_refused_value_comes_back_with_what_was_typed(self):
         """Each kind of field, in a line that is closed: 400, nothing written, everything typed still there but the password, the line open,
         what is wrong beside the field and a link to it at the top. Put right it saves, and a field nobody touched keeps what
@@ -643,9 +658,9 @@ class AccountsPagesHttpTests(unittest.TestCase):
         keeper = self.staff()
         petition = '&returnpetition=12'
         for field, name, line, label, question, button, said, wrote in (
-                ('newday', 'Give a new day', 'Their turns and daily events start over on their next page.', 'Give', 'Grant this account a new day?', 'Grant New Day', 'Done. A new day starts on their next page.', {'lasthit': None}),
-                ('fixnavs', 'Get them unstuck', 'For a player on a page with no way out.', 'Unstick', "Fix this account's navigation?", 'Fix Broken Navs', 'Done. What held them where they were is cleared.', {'allowednavs': '', 'restorepage': '', 'specialinc': ''}),
-                ('clearvalidation', 'Let them in without confirming', 'Their email stays unconfirmed.', 'Allow', 'Let this account sign in without confirming its email address?', 'Allow sign-in without confirmation',
+                ('newday', 'Give a new day', 'Their turns and daily events start over on their next page.', 'Give', 'Grant This Account a New Day?', 'Grant New Day', 'Done. A new day starts on their next page.', {'lasthit': None}),
+                ('fixnavs', 'Get them unstuck', 'For a player on a page with no way out.', 'Unstick', "Fix This Account's Navigation?", 'Fix Broken Navs', 'Done. What held them where they were is cleared.', {'allowednavs': '', 'restorepage': '', 'specialinc': ''}),
+                ('clearvalidation', 'Let them in without confirming', 'Their email stays unconfirmed.', 'Allow', 'Let This Account Sign In Without Confirming Its Email Address?', 'Allow sign-in without confirmation',
                  'Done. They can sign in without confirming their email.', {'emailvalidation': ''})):
             with self.subTest(press=name):
                 acctid = self.whole(login='AcctPress' + field, lasthit='2026-12-01 01:02:03', allowednavs='a:1:{s:10:"forest.php";b:1;}', restorepage='forest.php', specialinc='module:x', emailvalidation='abc')
@@ -720,6 +735,36 @@ class AccountsPagesHttpTests(unittest.TestCase):
             body = self.show(keeper, f'user.php?op=edit&subop=module&userid={acctid}&module={module}')
             self.assertEqual((['This module has nothing to set for Rowan.'], ('Rowan', f'user.php?op=edit&userid={acctid}')), (notes(body), wayout(body)))
             self.assertNotIn('<form', content(body))
+
+    def test_a_hat_is_measured_again_only_when_its_size_or_its_worth_was_changed(self):
+        """Maintenance task 89: the editor sends both whatever was touched, and until then every save measured the hat again."""
+        keeper = self.staff()
+        self.query("UPDATE modules SET active=1 WHERE modulename='haberdasher'")
+        kept = self.query("SELECT setting,value FROM module_settings WHERE modulename='haberdasher'")
+        self.query("DELETE FROM module_settings WHERE modulename='haberdasher'")
+        for name, value in (('lowesthat', '500'), ('sizebase', '2')):
+            self.query("INSERT INTO module_settings (modulename,setting,value) VALUES ('haberdasher',?,?)", [name, value])
+        try:
+            for number, (stored, sent, wanted) in enumerate([
+                    # Nothing changed: a hat worth less than the starting price, one of another size than today's rule gives, none.
+                    (('300', '2'), {}, ('300', '2')), (('2000', '9'), {}, ('2000', '9')), (None, {}, ('0', '0')), (('0', '0'), {}, ('0', '0')),
+                    # Either one changed: the size its worth has, and none below the starting price, as before.
+                    (('2000', '9'), {'hatsize': '4'}, ('2000', '3')), (('300', '2'), {'hatsize': '5'}, ('0', '0')), (('300', '2'), {'hatgold': '1000'}, ('1000', '2')),
+                    (('2000', '3'), {'hatgold': '499'}, ('0', '0')), (None, {'hatgold': '500'}, ('500', '1'))]):
+                with self.subTest(stored=stored, sent=sent):
+                    acctid = self.whole(login=f'AcctHat{number}')
+                    for name, value in zip(('hatgold', 'hatsize'), stored or ()):
+                        self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('haberdasher',?,?,?)", [name, acctid, value])
+                    save = f'user.php?op=savemodule&module=haberdasher&userid={acctid}'
+                    fields = self.form(self.show(keeper, f'user.php?op=edit&subop=module&userid={acctid}&module=haberdasher'), save)
+                    self.assertEqual(dict(zip(('hatgold', 'hatsize'), stored or ('0', '0'))), {name: fields[name] for name in ('hatgold', 'hatsize')})
+                    self.send(keeper, save, {**fields, **sent})
+                    self.assertEqual(dict(zip(('hatgold', 'hatsize'), wanted)),
+                                     {row['setting']: row['value'] for row in self.query("SELECT setting,value FROM module_userprefs WHERE modulename='haberdasher' AND userid=?", [acctid])})
+        finally:
+            self.query("DELETE FROM module_settings WHERE modulename='haberdasher'")
+            for row in kept:
+                self.query("INSERT INTO module_settings (modulename,setting,value) VALUES ('haberdasher',?,?)", [row['setting'], row['value']])
 
     # The record -----------------------------------------------------------------------------------------------------
 

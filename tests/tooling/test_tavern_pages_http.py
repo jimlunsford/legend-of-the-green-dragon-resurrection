@@ -763,6 +763,26 @@ class TavernPagesHttpTests(unittest.TestCase):
         _, body = self.send(me, body, DICE, action='bet', bet='1')
         self.assertEqual('2147483645', self.row(me)['gold'])
 
+    def test_the_box_for_a_bet_on_the_stones_comes_before_his_words(self):
+        """Maintenance task 89b: his rules took a phone's first screen, and the box stood under them, behind its own two buttons. After a refusal it was his words about the purse.
+        Every word is there still."""
+        me = self.hero('StonesFirst', gold=100)
+        words = lambda text: text.replace("'", '&#039;')
+        opened = self.game_page(me, 'stones')
+        refused = {typed: self.send(me, self.game_page(me, 'stones'), STONES, status=400, action='choose', side='likepair', bet=typed)[1] for typed in ('', '101')}
+        for body, his in ((opened, 'The old man explains his game'), (refused['101'], 'pokes your coin purse'), (refused[''], None)):
+            with self.subTest(his=his):
+                form = re.search(r'(?s)<form\b[^>]*class="[^"]*\brz-bet\b[^"]*".*?</form>', body)
+                self.assertEqual(['likepair', 'unlikepair'], re.findall(r'<button\b[^>]*name="side" value="(\w+)"', form[0]))
+                if his is None:
+                    self.assertNotIn('rz-cavetale', body)
+                else:
+                    self.assertEqual(1, body.count(words(his)))
+                    self.assertLess(form.end(), body.index(words(his)))
+        self.assertIn('Whoever has the most stones at the end will win. If we have the same number, then it is a draw, and no one wins."', shown(opened))
+        self.assertNotIn('The old man explains his game', shown(refused['101']))
+        self.assertIn("Embarrassed, you think you'll head back to the tavern.", shown(refused['101']))
+
     def test_sent_twice_a_bet_is_taken_once(self):
         me = self.hero('Twice')
         for game, address, values in (('dice', DICE, {'action': 'bet'}), ('stones', STONES, {'action': 'choose', 'side': 'unlikepair'})):

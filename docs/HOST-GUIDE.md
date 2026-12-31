@@ -386,10 +386,10 @@ The PHP error log has one line for a web install that failed: `Resurrection: web
 
 Sign in as the administrator and open Settings (`configuration.php`). Every staff page has the staff navigation: a
 column at the left on a computer, and on a phone the Menu at the top of the page. It lists Staff Home (`superuser.php`,
-1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor Points, Bios, Message of the day),
+1.1.2's Grotto); then Players (Accounts, Bans, Petitions, Moderation, Contributor Points, Bios, Message of the Day),
 World (the content editors, Rude Words and the modules' editors), Game (Settings, Modules, Web Maintenance, Account
 Mail, Texts to Translate) and Records (Game Log, Numbers, Referring Sites, Moderation Record), each only for staff
-whose flags allow it; and last Back to the game. An account's flags are on its page in Accounts, under Staff Powers, each
+whose flags allow it; and last Back to the Game. An account's flags are on its page in Accounts, under Staff Powers, each
 named by what it opens (since 1.1.0: the Settings flag is 1.1.2's Edit Game Configurations, the Accounts flag its Edit
 Users, the Moderation flag its Moderate Comments; the full list, with the flags that open nothing and are not offered,
 is in `docs/history/maintenance/MAINT15-20261203.md`). Settings is under Game.
@@ -411,7 +411,7 @@ off open only for staff who manage modules.
 settings you changed: one you did not touch keeps its stored value, even one another staff member changed while you had the page open. A stored
 value the page could not save, such as a choice that is not one of the options, is shown as it is and marked, and is kept until you change
 it. A change the game cannot take (a number outside its range, a smallest value above its largest, a village or inn name longer than 25
-characters, a game address it cannot build links from, a text longer than 255 characters) is refused: nothing is saved, and the page comes back with everything you
+characters, a game address it cannot build links from, a text longer than its setting takes: 255 characters, or what its help says) is refused: nothing is saved, and the page comes back with everything you
 typed, what is wrong under each box, and a line at the top that links to each. Nine settings ask you first: the five that delete data, the two that
 move the game day, the main village's name and the Content Security Policy. A save that changes one of them saves nothing until you press "Save It" on the page
 that follows, which shows each change, from what to what, and what it will do; "Go Back" gives you the form again as you typed it. Check these:
@@ -879,7 +879,8 @@ While account mail is on:
 - **Address changes.** A player changes their address in Preferences with their current password; the address changes
   only when the link mailed to the new address is confirmed, and a verified old address gets a notice of the request
   and of the change, without the new address or a link. While account mail is off, a change takes effect at once
-  (still with the current password) and leaves the address unverified.
+  (still with the current password) and leaves the address unverified. Three changes a day are the most an account can
+  make, with account mail off too.
 - **Notification mail** (new in-game mail and expiration warnings) goes only to verified addresses.
 - **Sign-ups confirm their address by mail** (`requirevalidemail`) can be turned on. A new player must then give
   an address and confirm it by mail before they can sign in; after the right password, the sign-in page offers to send
@@ -954,9 +955,10 @@ A game that can't answer says so on every page, with status 503, so that no sear
 page says what whoever comes to play needs, and, under "I Run This Game", what failed and what to do. Nobody is signed out by
 it.
 
-**"Not Installed Yet".** There is no configuration file where the game looks. A new game: install
-it (section 5). A game that ran before: the configuration file is gone, or `LOGD_DBCONNECT` points somewhere else
-than before. Put the file back from your backup; never install again over a game you want to keep.
+**"Not Installed Yet".** There is no configuration file where the game looks, or the database it names has no table at all;
+"What failed" says which. A new game: install it (section 5). A game that ran before: the configuration file is gone, or
+`LOGD_DBCONNECT` points somewhere else than before, or its tables are gone. Put the file back from your backup, or restore your
+last backup into the empty database (section 10); never install again over a game you want to keep.
 
 **"Back Soon".** The files are newer than the database. Apply the upgrade (section 9, step 3). Players are
 sent back to where they were when it is done.
@@ -970,8 +972,8 @@ sent back to where they were when it is done.
 - The database answers, but the game can't read its own tables there: one is damaged or missing. **Don't empty the database:**
   the characters are in it. Keep a copy of it as it is (section 10; a dump can stop at the damaged table, and then your
   host can copy the database's files). The PHP error log has a line with the database's own error number (section 12): your
-  host can say what it means, and may be able to repair the table. If not, restore your last backup (section 10). A database that an install stopped in partway, or one with
-  nothing in it yet, shows this too: when nobody has played there, section 5.3 has what to do.
+  host can say what it means, and may be able to repair the table. If not, restore your last backup (section 10). A database that an install stopped in partway shows this
+  too: when nobody has played there, section 5.3 has what to do.
 - The database isn't a completed installation. Two things look like this. **If people have played here**, the game's mark of a
   finished install is gone, and the characters are still there: don't empty the database. Keep a copy of it as it is, then
   restore your last backup (section 10). **If an install stopped partway and nobody has played**, find out why, empty the
@@ -1169,18 +1171,18 @@ use it: a flag opens everything its line names.
 the foot of every page", "A New Day link in the village and the Shades and the news" and "The account never expires". It shows what needs attention, each part only to staff whose
 flags open its page: what waits for staff (petitions, bans ending this week, what was said today and, while The Crier's Board is
 on, what players reported there), what the server needs (the Settings flag) and the game log's last ten entries (the same flag).
-**Staff Chat**, the staff's own comment section, is a row there. **Back to the game** returns to the village.
+**Staff Chat**, the staff's own comment section, is a row there. **Back to the Game** returns to the village.
 
 | Heading | Page | The flag that opens it (as Staff Powers names it) | What it records |
 |---|---|---|---|
 | Players | Accounts (`user.php`) | Accounts and bans and titles; the ban from moderation; bounties and drinks | A debug log line for each change to an account: a new password, the flags, the name and every other field. Deleting an account: a Daily News line and a debug log line |
 | Players | Bans (`user.php?op=removeban`) | the same | Entering a ban: a debug log line with the address or ID, the end and the reason. Lifting a ban: nothing |
 | Players | Petitions (`viewpetition.php`) | Petitions | The petition's status and the staff's notes are kept with it, and that it was answered by mail; a status change writes no log line. An answer is a letter in the player's mail |
-| Players | Moderation (`moderate.php`) | Moderation and bios and rude words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well |
+| Players | Moderation (`moderate.php`) | Moderation and bios and rude words; delete any comment | Each deleted comment is kept, with who deleted it and when, for 180 days; clan halls need "Moderate the clan halls' comments" as well. Deleting a line asks for the place it was said in |
 | Players | Crier's Board Reports (`runmodule.php?module=criersboard&op=staff`), a row on Moderation, while the board is on | the same | Take It Down: a row in the board's record, with the text, the reason and who did it. Take It Down and Keep It: a debug log line |
-| Players | Contributor Points (`donators.php`) | Contributor points | A debug log line each time points are given or taken, with the reason; the player gets a letter |
+| Players | Contributor Points (`donators.php`) | Contributor Points | A debug log line each time points are given or taken, with the reason; the player gets a letter |
 | Players | Bios (`bios.php`) | Moderation and bios and rude words; delete any comment | Nothing |
-| Players | Message of the day (`motd.php`) | Message of the day | The item itself, with its author and date |
+| Players | Message of the Day (`motd.php`) | Message of the day | The item itself, with its author and date |
 | World | Creatures, Masters, Taunts | Creatures and masters and taunts | Nothing |
 | World | Weapons, Armor | Weapons and armor | Nothing |
 | World | Mounts, Companions | Mounts and companions | Nothing; a module's settings for one that were changed: a game log line for each module |
@@ -1193,7 +1195,7 @@ on, what players reported there), what the server needs (the Settings flag) and 
 | Game | Account Mail | the same | A game log line for turning it on or off, for each test mail and its confirmation, and for the staff recovery choice |
 | Game | Texts to Translate (`untranslated.php`) | Texts to translate; a T beside every text while it is turned on | Each translation keeps its author |
 | Records | Game Log (`gamelog.php`), Numbers (`stats.php`), Referring Sites (`referers.php`) | Settings and web maintenance and account mail; game log and stats and referring sites | Nothing; they show what the game recorded |
-| Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record |
+| Records | Moderation Record (`moderate.php?op=audit`) | Moderation audit: see and restore deleted comments | Putting a comment back takes it out of the record. This flag alone opens it |
 | Records | Crier's Board Record (`runmodule.php?module=criersboard&op=staffaudit`), under Show on the Moderation Record, while the board is on | the same | Putting a line back: who and when, in its row, which stays, and a debug log line |
 
 **Bounties.** One you set yourself is the Green Dragon's: it costs nobody anything and counts at once. Together with what is open on that player already it can't
@@ -1237,7 +1239,8 @@ list caught it, and what an allowed word saved. "Add" and "Remove" take one word
 
 - A `*` at the start or the end of a filtered word stands for anything: `orc*` also catches "orcs", and `*orc*` "torch". Without one, only the word by itself is caught.
 - The words are patterns. `.` is any one letter, `?` says that the letter before it may be missing, `+` that it may come again, and `|` stands between two words that are
-  both meant; `( ) [ ] { } ^ $` have a meaning too. A `\` before a mark makes it no more than that mark. Capitals make no difference, and some letters also catch what is
+  both meant; `( ) [ ] { } ^ $` have a meaning too. A `\` before a mark makes it no more than that mark. A word that ends in such a mark, such as `bad\(`, is caught only
+  where a letter or a digit comes right after it. Capitals make no difference, and some letters also catch what is
   written for them, such as a 4 or an @ for an a.
 - "Add" refuses a word that can't be used, such as a `(` or a `.` alone, and says why. A word needs a letter that has to be there: a `.` between letters is fine.
   One that was stored before is passed over and named at the top of the page with "Remove": until this version it stopped every line of talk, bio and letter with an error.

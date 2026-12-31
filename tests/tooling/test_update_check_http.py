@@ -128,14 +128,16 @@ class UpdateCheckHttpTests(unittest.TestCase):
             'SELECT setting,value FROM settings WHERE setting IN (' + ','.join('?' * len(SETTINGS)) + ')', list(SETTINGS))}
         cls.admin = int(cls.query('SELECT acctid FROM accounts WHERE login=?', [ADMIN])[0]['acctid'])
         cls.first_log = int(cls.query('SELECT COALESCE(MAX(logid),0) AS n FROM gamelog')[0]['n'])
-        cls.admin_fields = ('superuser', 'alive', 'hitpoints', 'race', 'specialty', 'location', 'lasthit', 'laston')
+        cls.admin_fields = ('superuser', 'alive', 'hitpoints', 'race', 'specialty', 'location', 'lasthit', 'laston', 'lastnewday', 'dragonpoints', 'dragonkills')
         cls.saved_admin = cls.query('SELECT ' + ','.join(cls.admin_fields) + ' FROM accounts WHERE acctid=?', [cls.admin])[0]
         # The kept page goes back with the navigation it belongs to: an earlier test in a shard may leave either. Since
         # maintenance task 20 through page_record.py, which the other classes that put the administrator back use too.
         cls.saved_record = page_record.keep(cls.query, cls.admin)
-        # The administrator as a staff member who plays: alive, seen today, in the village (setUp()).
-        cls.query("UPDATE accounts SET alive=1,hitpoints=GREATEST(hitpoints,10),race=IF(race='','Human',race),"
-                  "specialty=IF(specialty='','DA',specialty),location='Degolburg',lasthit=UTC_TIMESTAMP(),laston=UTC_TIMESTAMP() WHERE acctid=?", [cls.admin])
+        # The administrator as a staff member who plays: alive, seen today, in the village (setUp()), with nothing left to choose
+        # whatever an earlier test did with them. The install leaves the race '0', and once somebody has had a new day the game asks
+        # for theirs before anything else: the web application's tests give them one (maintenance task 89b).
+        cls.query("UPDATE accounts SET alive=1,hitpoints=GREATEST(hitpoints,10),race='Human',specialty='DA',dragonpoints='a:0:{}',dragonkills=0,"
+                  "lastnewday='',location='Degolburg',lasthit=UTC_TIMESTAMP(),laston=UTC_TIMESTAMP() WHERE acctid=?", [cls.admin])
         cls.hash = cls.php_eval("echo password_hash(" + json.dumps(PASSWORD) + ", PASSWORD_BCRYPT, ['cost' => 4]);")
         cls.made = []
         cls.player = cls.account('UpdateCheckPlayer', 0)

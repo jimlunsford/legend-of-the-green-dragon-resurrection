@@ -53,12 +53,15 @@ function resurrection_forest_context(bool $entry = false): string {
 
 /**
  * A form of the Forest's fight, in the battle screen's $group (Phase 5 task 10). It is sent once from a page, and Fight and
- * Run have their keys (maintenance task 52). The forms that begin a fight are the searches (resurrection_forest_searches()).
+ * Run have their keys (maintenance task 52). It is made last, bound by $bound (resurrection_combat_bound(), maintenance task 89).
+ * The forms that begin a fight are the searches (resurrection_forest_searches()).
+ *
+ * @param callable(): ?string $bound
  */
-function resurrection_forest_form(string $op,string $label,string $context,string $fields,string $group,bool $primary=false): void {
+function resurrection_forest_form(string $op,string $label,callable $bound,string $rounds,string $group,bool $primary=false): void {
     $url='forest.php?op='.$op; addnav('',$url);
-    resurrection_battle_action($group,'<form method="POST" action="'.$url.'">'.resurrection_action_fields('forest-'.$op,$context).$fields.
-        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>');
+    resurrection_battle_action($group,resurrection_combat_made($url,'forest-'.$op,$bound,$rounds===''?'':'<input type="hidden" name="rounds" value="'.$rounds.'">',
+        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$rounds===''?$op:$rounds).'>'.htmlspecialchars(translate_inline($label),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button>'));
 }
 
 /** Whether the player can search: alive, with no fight stored and no event open, and buffs and companions the search can read. */
@@ -140,6 +143,9 @@ function resurrection_forest_searches_html(bool $dragon): string {
 /** What 1.1.2 said to a search with no forest fights left (its forest.php, line 58). */
 const RESURRECTION_FOREST_TIRED="`\$`bYou are too tired to search the forest any longer today.  Perhaps tomorrow you will have more energy.`b`0";
 
+/** The numbers of the player that a search's and a fight's contexts read. */
+const RESURRECTION_FOREST_NUMBERS=['hitpoints','maxhitpoints','attack','defense','level','gold','gems','experience','turns','dragonkills','seendragon'];
+
 /**
  * The player as the page's save stores them and the next request reads them (lib/saveuser.php, common.php): the buffs and
  * companions through their schemas, and each number of the search's context as its column holds it. A token made of this
@@ -150,28 +156,28 @@ function resurrection_forest_as_saved(): void {
     restore_buff_fields();
     $session['bufflist']=\Resurrection\Game\BuffState::collection($session['bufflist'],$session['user']);
     $companions=\Resurrection\Game\CompanionState::collection($companions);
-    foreach (['hitpoints','maxhitpoints','attack','defense','level','gold','gems','experience','turns','dragonkills','seendragon'] as $key) {
+    foreach (RESURRECTION_FOREST_NUMBERS as $key) {
         if (preg_match('/\A(?:0|[1-9][0-9]*)\z/',(string)$session['user'][$key])!==1) $session['user'][$key]=(int)round((float)$session['user'][$key]);
     }
 }
 
 function resurrection_forest_forms(): void {
-    $context=resurrection_forest_context();
-    resurrection_forest_form('fight','Fight',$context,'','main',true);
-    resurrection_forest_form('run','Run',$context,'','main');
-    if (getsetting('autofight',0)) {
-        foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $rounds=>$label) resurrection_forest_form('fight',$label,$context,'<input type="hidden" name="rounds" value="'.$rounds.'">','auto');
-        if (getsetting('autofightfull',0)==1) resurrection_forest_form('fight','Until current enemy dies',$context,'<input type="hidden" name="rounds" value="full">','auto');
-    }
+    $bound=resurrection_combat_bound(static fn (): string => resurrection_forest_context());
+    resurrection_forest_form('fight','Fight',$bound,'','main',true);
+    resurrection_forest_form('run','Run',$bound,'','main');
+    $standing=count(array_filter(resurrection_forest_state()['enemies'],'resurrection_battle_stands'));
+    foreach (resurrection_battle_automatic(true,$standing) as $rounds=>$label) resurrection_forest_form('fight',$label,$bound,$rounds,'auto');
     resurrection_combat_forms();
-    resurrection_forest_targets($context);
+    resurrection_forest_targets($bound);
 }
 
 /**
  * The foes you could turn to (maintenance task 52; 1.1.2 listed them as links under "Targets"): with more than one foe
  * standing, each one that may be a target and is not yours has a form on its card, whose one field is its place.
+ *
+ * @param callable(): ?string $bound
  */
-function resurrection_forest_targets(string $context): void {
+function resurrection_forest_targets(callable $bound): void {
     require_once __DIR__ . '/extended-battle.php';
     $enemies=autosettarget(resurrection_forest_state()['enemies']);
     if (count(array_filter($enemies,'resurrection_battle_stands'))<2) return;
@@ -179,10 +185,10 @@ function resurrection_forest_targets(string $context): void {
     tlschema('battle');
     foreach ($enemies as $place=>$enemy) {
         if (!empty($enemy['istarget']) || !resurrection_forest_may_target($enemy)) continue;
-        resurrection_battle_target($place,'<form method="POST" action="'.$url.'" class="rz-fighter-pick">'.resurrection_action_fields('forest-newtarget',$context).
-            '<input type="hidden" name="target" value="'.(int)$place.'"><button class="'.resurrection_button_class().'" aria-label="'.
+        resurrection_battle_target($place,resurrection_combat_made($url,'forest-newtarget',$bound,'<input type="hidden" name="target" value="'.(int)$place.'">',
+            '<button class="'.resurrection_button_class().'" aria-label="'.
             htmlspecialchars(sprintf_translate('Target %s',trim(full_sanitize((string)$enemy['creaturename']))),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'">'.
-            htmlspecialchars(translate_inline('Target'),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button></form>');
+            htmlspecialchars(translate_inline('Target'),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8').'</button>','rz-fighter-pick'));
     }
     tlschema();
 }
@@ -346,8 +352,7 @@ function resurrection_forest_combat(): never {
         }
         $type=\Resurrection\Http\Input::choice($_POST,'type',['','slum','thrill','suicide'],'');
         $rounds=\Resurrection\Http\Input::choice($_POST,'rounds',['','five','ten','full'],'');
-        if (($type!=='' && $op!=='search') || ($rounds!=='' && ($op!=='fight' || !getsetting('autofight',0))) ||
-            ($rounds==='full' && getsetting('autofightfull',0)!=1)) throw new InvalidArgumentException();
+        if (($type!=='' && $op!=='search') || ($rounds!=='' && $op!=='fight') || !resurrection_battle_takes($rounds,true)) throw new InvalidArgumentException();
         if ($op==='search' && is_new_day()) throw new DomainException('Begin the new day first.');
         if ($op==='dragon') require_once __DIR__ . '/dragon_view.php';
         $heard='';

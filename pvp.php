@@ -47,7 +47,7 @@ try {
     $op = \Resurrection\Http\Input::choice($_GET,'op',['','fight','run'],'');
     \Resurrection\Http\Input::choice($_GET,'inn',['','1'],'');
     $automatic = \Resurrection\Http\Input::choice($_GET,'auto',['','five','ten','full'],'');
-    if ($automatic !== '' && (!getsetting('autofight',0) || ($automatic === 'full' && !getsetting('autofightfull',0)))) throw new InvalidArgumentException();
+    if (!resurrection_battle_takes($automatic,false)) throw new InvalidArgumentException();
     foreach (['skill','l','newtarget','type'] as $key) {
         if (\Resurrection\Http\Input::string($_GET,$key) !== '') throw new InvalidArgumentException();
     }
@@ -61,7 +61,7 @@ if ($op === '' && $act === '') {
         try { \Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid']); }
         catch (DomainException $error) { resurrection_pvp_refuse(409, 'A different or invalid combat is pending.'); }
         resurrection_pvp_show();
-        resurrection_pvp_form('pvp.php?op=fight','pvp-round',resurrection_pvp_context(),'Fight','main',true);
+        resurrection_pvp_form('pvp.php?op=fight','pvp-round',resurrection_pvp_round(),'Fight','main',true);
     } else {
         checkday(); resurrection_pvp_warning();
         // 1.1.2's line, whole again (maintenance task 57), in the page's text color.
@@ -82,8 +82,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
         try { \Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid']); }
         catch (DomainException $error) { resurrection_pvp_refuse(409, 'No active PvP combat.'); }
     }
-    if ($act === 'attack') resurrection_pvp_form($url,$scope,$context,'Attack');
-    else { resurrection_pvp_show(); resurrection_pvp_form($url,$scope,$context,'Fight','main',true); }
+    if ($act === 'attack') resurrection_pvp_form($url,$scope,resurrection_combat_bound(static fn (): string => resurrection_pvp_context($targetId,true)),'Attack');
+    else { resurrection_pvp_show(); resurrection_pvp_form($url,$scope,resurrection_pvp_round(),'Fight','main',true); }
     page_footer();
 }
 if ($act === 'attack') resurrection_pvp_consume_attack($targetId,$context);
@@ -198,13 +198,10 @@ foreach ($notifications as $notification) {
 }
 if (!$victory && !$defeat) {
     $extra = httpget('inn') === '1' ? '&inn=1' : '';
-    $context = resurrection_pvp_context();
-    resurrection_pvp_form('pvp.php?op=fight'.$extra,'pvp-round',$context,'Fight','main',true);
-    if (getsetting('autofight',0)) {
-        foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $auto=>$label) {
-            resurrection_pvp_form('pvp.php?op=fight'.$extra.'&auto='.$auto,'pvp-round',$context,$label,'auto');
-        }
-        if (getsetting('autofightfull',0)) resurrection_pvp_form('pvp.php?op=fight'.$extra.'&auto=full','pvp-round',$context,'Until End','auto');
+    $bound = resurrection_pvp_round();
+    resurrection_pvp_form('pvp.php?op=fight'.$extra,'pvp-round',$bound,'Fight','main',true);
+    foreach (resurrection_battle_automatic(false) as $rounds=>$label) {
+        resurrection_pvp_form('pvp.php?op=fight'.$extra.'&auto='.$rounds,'pvp-round',$bound,$label,'auto',false,$rounds);
     }
 }
 page_footer();
@@ -218,10 +215,17 @@ function resurrection_pvp_show(): void {
     show_enemies($state['enemies']);
 }
 
-/** A PvP form; a fight's action joins the battle screen's $group (Phase 5 task 10), the same form either way. */
-function resurrection_pvp_form(string $url, string $scope, string $context, string $label, string $group = '', bool $primary = false): void {
+/** What a round's forms are bound to (resurrection_combat_bound(), lib/specialty_combat.php). */
+function resurrection_pvp_round(): callable {
+    return resurrection_combat_bound(static fn (): string => resurrection_pvp_context(0,true));
+}
+
+/**
+ * A PvP form, made last (maintenance task 89); a fight's action joins the battle screen's $group (Phase 5 task 10), the same form
+ * either way. $rounds, where the address has them, gives the button its key.
+ */
+function resurrection_pvp_form(string $url, string $scope, callable $bound, string $label, string $group = '', bool $primary = false, string $rounds = ''): void {
     addnav('',$url);
-    $html = '<form method="POST" action="'.htmlspecialchars($url,ENT_QUOTES,'UTF-8').'">'.
-        resurrection_action_fields($scope,$context).'<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,'fight').'>'.$label.'</button></form>';
+    $html = resurrection_combat_made($url,$scope,$bound,'','<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$rounds === '' ? 'fight' : $rounds).'>'.$label.'</button>');
     if ($group === '') rawoutput($html); else resurrection_battle_action($group, $html);
 }

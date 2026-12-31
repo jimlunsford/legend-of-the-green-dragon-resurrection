@@ -3,7 +3,7 @@
 
 - The Shades with talk and without; the graveyard with torments and with none; a round; a win under and over 100 favor, a
   loss, a flight; the mausoleum at 0, 40 and 140 favor, after a restoration and after his curse; who to haunt with nobody,
-  one and several found; a haunting that works and one that fails; the resurrected page: at twelve sizes nothing scrolls
+  one and several found; a haunting that works and one that fails; the resurrected page: at fourteen sizes nothing scrolls
   sideways, nothing is cut, no word is broken, every target on a phone is 44px or more, text is 4.5:1 or better, and
   nothing is in the console, the Content Security Policy's messages among them.
 - The first screens at 390 x 844, over the tabs, and at 1280 x 650.
@@ -30,8 +30,8 @@ import tap_targets  # noqa: E402
 CRAWLER = Path(__file__).resolve().parent / 'dead.js'
 # One dead player, account 4, beside the crawl's administrator, with the drawings' state: a level 4 Troll of the Dark Arts,
 # 6 torments, 40 favor, 50 of 70 soul points. Three others to haunt. crawl-set.php, in the temporary copy alone, lets
-# dead.js change what a case needs, and set the stored foe's hit points so that a torment ends (the creature too, one the
-# drawings have, since which one a search finds is up to the dice).
+# dead.js change what a case needs, and set the stored foe's hit points so that a torment ends as the case says (the creature
+# too, the one the drawings have, since which one a search finds is up to the dice).
 SEED = r"""
 foreach (['gravechance'=>0,'LOGINTIMEOUT'=>86400] as $k=>$v) savesetting($k, (string)$v);
 file_put_contents('crawl-set.php', '<?php define("RESURRECTION_ENTRY", true); require "dbconnect.php"; [$host, $port] = explode(":", $DB_HOST . ":3306");

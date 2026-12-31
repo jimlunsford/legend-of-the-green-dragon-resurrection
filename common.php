@@ -187,12 +187,10 @@ if (file_exists($resurrection_config)){
 	\Resurrection\Update\ReleaseSource::configure(['UPDATE_CHECK_URL' => $UPDATE_CHECK_URL ?? null, 'UPDATE_CHECK_CAFILE' => $UPDATE_CHECK_CAFILE ?? null]);
 	unset($UPDATE_CHECK_URL, $UPDATE_CHECK_CAFILE);
 }else{
-	if (!defined("IS_INSTALLER")){
-		// 1.1.2 linked its web installer here. The install is the command, or setup.php for a host without a shell
-		// (Phase 6 task 5b); both run the same service.
-		require_once("lib/game_down.php");
-		resurrection_game_down('missing');
-	}
+	// 1.1.2 linked its web installer here. The install is the command, or setup.php for a host without a shell
+	// (Phase 6 task 5b); both run the same service.
+	require_once("lib/game_down.php");
+	resurrection_game_down('missing');
 }
 
 // If you are running a server that has high overhead to *connect* to your
@@ -212,48 +210,40 @@ unset($DB_USER);
 unset($DB_PASS);
 
 if ($link===false){
- 	if (!defined("IS_INSTALLER")){
-		// Ignore this bit.  It's only really for Eric's server
-		if (file_exists("lib/smsnotify.php")) {
-			$smsmessage = "No DB Server: " . db_error();
-			require_once("lib/smsnotify.php");
-		}
-		// And tell the user it died, with what dbconnect.php printed above it.
-		require_once("lib/game_down.php");
-		resurrection_game_down('unreachable', null, (string)$out);
+	// Ignore this bit.  It's only really for Eric's server
+	if (file_exists("lib/smsnotify.php")) {
+		$smsmessage = "No DB Server: " . db_error();
+		require_once("lib/smsnotify.php");
 	}
-	define("DB_CONNECTED",false);
-}else{
-	define("DB_CONNECTED",true);
+	// And tell the user it died, with what dbconnect.php printed above it.
+	require_once("lib/game_down.php");
+	resurrection_game_down('unreachable', null, (string)$out);
 }
+define("DB_CONNECTED",true);
 
 // A name that no database can have is one the server doesn't have either.
-try { $resurrection_database_chosen = DB_CONNECTED && db_select_db($DB_NAME); }
+try { $resurrection_database_chosen = db_select_db($DB_NAME); }
 catch (InvalidArgumentException) { $resurrection_database_chosen = false; }
 if (!$resurrection_database_chosen){
-	if (!defined("IS_INSTALLER") && DB_CONNECTED){
-		// Ignore this bit.  It's only really for Eric's server
-		if (file_exists("lib/smsnotify.php")) {
-			$smsmessage = "Cant Attach to DB: " . db_error();
-			require_once("lib/smsnotify.php");
-		}
-		// A command says so itself; for a page, tell the user it died. Until Maintenance task 79 the page asked the open
-		// connection for a setting, and stopped with an error.
-		if (PHP_SAPI === 'cli') { throw new RuntimeException('The database cannot be used.'); }
-		require_once("lib/game_down.php");
-		resurrection_game_down('no-database');
+	// Ignore this bit.  It's only really for Eric's server
+	if (file_exists("lib/smsnotify.php")) {
+		$smsmessage = "Cant Attach to DB: " . db_error();
+		require_once("lib/smsnotify.php");
 	}
-	define("DB_CHOSEN",false);
-}else{
-	define("LINK",$link);
-	define("DB_CHOSEN",true);
+	// A command says so itself; for a page, tell the user it died. Until Maintenance task 79 the page asked the open
+	// connection for a setting, and stopped with an error.
+	if (PHP_SAPI === 'cli') { throw new RuntimeException('The database cannot be used.'); }
+	require_once("lib/game_down.php");
+	resurrection_game_down('no-database');
 }
+define("LINK",$link);
+define("DB_CHOSEN",true);
 // 1.1.2 compared $logd_version with its installer_version setting here and below, so the version shown was also the
 // install marker. Whether the game can run on this database is now its completion marker and its applied upgrade
 // steps (lib/upgrade.php); the version shown is src/Version.php.
 require_once 'lib/upgrade.php';
 try {
-	$resurrection_database_state = defined("IS_INSTALLER") ? 'current' : resurrection_database_state();
+	$resurrection_database_state = resurrection_database_state();
 } catch (RuntimeException $resurrection_state_error) {
 	// The database's own error: a table every completed install has is damaged or isn't there, or the server is gone since.
 	// It says nothing of whether people have played here, so it is a state of its own, never 'not-installed'.
@@ -261,7 +251,12 @@ try {
 	// The query that failed, before the next one is asked: its file and line and the database's error number (lib/dbwrapper_pdo.php).
 	$resurrection_state_context = (string)($GLOBALS['dbinfo']['error_context'] ?? '');
 	$resurrection_database_state = db_query('SELECT 1', false) === false ? 'unreachable' : 'tables-unreadable';
-	if ($resurrection_database_state === 'tables-unreadable') { error_log('Resurrection: the game cannot read its own tables (' . $resurrection_state_context . '). Nothing was changed.'); }
+	if ($resurrection_database_state === 'tables-unreadable') {
+		// A database with no table at all, whosever (the installer's own rule, resurrection_install_state()), has no game in it yet (Maintenance task 89).
+		$resurrection_tables = db_query('SHOW TABLES', false);
+		if ($resurrection_tables !== false && db_num_rows($resurrection_tables) === 0) { $resurrection_database_state = 'empty'; }
+		else { error_log('Resurrection: the game cannot read its own tables (' . $resurrection_state_context . '). Nothing was changed.'); }
+	}
 }
 if ($resurrection_database_state !== 'current'){
 	// A command (cron.php) and web maintenance (webcron.php) stop instead of printing a page, so maintenance never runs

@@ -264,8 +264,7 @@ function resurrection_day_letters(): string {
     $items = '';
     tlschema('mail');
     foreach (db_query('SELECT subject,msgfrom FROM ' . db_prefix('mail') . ' WHERE msgto=? AND seen=0 ORDER BY sent DESC, messageid DESC LIMIT ' . RESURRECTION_DAY_LETTERS, true, [$acctid]) as $row) {
-        $subject = resurrection_mail_plain(resurrection_mail_row($row, ['subject'])['subject']);
-        if (trim($subject) === '') $subject = resurrection_mail_plain(translate_inline('`i(No Subject)`i'));
+        $subject = resurrection_mail_escape(resurrection_mail_subject_words(resurrection_mail_row($row, ['subject'])));
         $items .= resurrection_day_part('daysleptitem', ['icon' => resurrection_day_icon('mail', 40), 'subject' => $subject]);
     }
     tlschema();

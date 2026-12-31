@@ -845,3 +845,27 @@ and, with this change:
 
 The two site lists differ by that one line (`lib/output.php` already held sites, so the file count is unchanged).
 ScalarState's limits are unchanged. **No site is OPEN.**
+
+## Recount at maintenance task 89b, 2026-12-30
+
+Maintenance tasks 23 to 89 added one site, moved two and made two into one, without a recount here. The same token method
+(`MAINT18-20261204.md`, section 9) gives 86 / 44 / 38 / 47 / 1 at `19f355c`, as the entry above does, and at `17eb4b5`, at
+task 89's `6add78f` and with maintenance task 89b's change alike:
+
+**86 sites / 44 files / 39 serialize writers-checks / 46 ScalarState reads / one centralized unserialize**.
+
+What moved, by the two site lists:
+
+- Task 56 added one `serialize()` in `lib/village_map.php` (`resurrection_village_map_parts()`): it makes the key
+  `addnav()` gives a heading that is an array, to compare with, and is neither stored nor read back.
+- Task 79 put the reads of a player's stored parts that `common.php` and `lib/forcednavigation.php` each had in one, in
+  `lib/stored_record.php`: one read fewer. What it refuses has a page of its own, or the chat feed's line.
+- Task 81 moved the two editors' display reads: `mounts.php`'s (the rows `mounts.php:234` and `:237` above) is
+  `lib/mount_pages.php:29`, through `BuffState::mount()`, and `companions.php`'s (`companions.php:159` and `:161`) is
+  `lib/companion_pages.php:25`, through `CompanionState::abilities()`. Each is for display alone, as before, and gives nothing
+  for a value it refuses.
+
+`lib/newday_daily.php`'s four reads, which the entries above name at the lines they had, are at lines 103 and 106 (the
+mount's buff, checked and in the hash), 144 (the hash's four columns) and 166 (the stored fight), and
+`lib/newday_daily_outcomes.php`'s is at line 83. Maintenance task 89b itself added, moved and removed none.
+ScalarState's limits are unchanged. **No site is OPEN.**

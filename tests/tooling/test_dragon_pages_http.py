@@ -419,7 +419,7 @@ class DragonPagesHttpTests(unittest.TestCase):
         self.setting('autofightfull', 1)
         me = self.hero('AutoFight', superuser=2048)
         body = self.fighting(me, health=100000)
-        self.assertEqual([('For 5 Rounds', ''), ('For 10 Rounds', ''), ('Until End', '')], buttons(body)['auto'])
+        self.assertEqual([('For 5 Rounds', '5'), ('For 10 Rounds', '0'), ('Until End', 'U')], buttons(body)['auto'])
         self.assertEqual(['GOD MODE', 'Restart encounter'], [face for face, _ in buttons(body)['other']])
         _, page = self.press(me, body, FIGHT + '?op=fight', auto='five')
         self.assertFightPage(page, False)

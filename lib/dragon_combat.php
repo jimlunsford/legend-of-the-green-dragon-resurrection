@@ -40,11 +40,11 @@ function resurrection_dragon_authority(string $op): void {
  * A Dragon form, made last and bound to the player as this page saves them (lib/dragon_view.php); a fight's action joins the
  * battle screen's $group (Phase 5 task 10), the same form either way.
  */
-function resurrection_dragon_form(string $op, string $label, string $extra = '', string $group = '', bool $primary = false): void {
+function resurrection_dragon_form(string $op, string $label, string $rounds = '', string $group = '', bool $primary = false): void {
     $url = 'dragon.php?op='.$op;
     addnav('', $url);
-    $form = resurrection_dragon_made($url, 'dragon-'.$op, 'resurrection_dragon_saved_context', $extra,
-        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$op).'>'.htmlspecialchars(translate_inline($label), ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8').'</button>');
+    $form = resurrection_dragon_made($url, 'dragon-'.$op, 'resurrection_dragon_saved_context', $rounds === '' ? '' : '<input type="hidden" name="auto" value="'.$rounds.'">',
+        '<button class="'.resurrection_button_class($primary).'"'.resurrection_battle_attributes($group,$rounds === '' ? $op : $rounds).'>'.htmlspecialchars(translate_inline($label), ENT_QUOTES|ENT_SUBSTITUTE, 'UTF-8').'</button>');
     if ($group === '') rawoutput($form); else resurrection_battle_action($group, $form);
 }
 
@@ -71,12 +71,7 @@ function resurrection_dragon_forms(): bool {
     }
     resurrection_dragon_authority('fight');
     resurrection_dragon_form('fight','Fight','','main',true);
-    if (getsetting('autofight',0)) {
-        foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $auto=>$label) {
-            resurrection_dragon_form('fight',$label,'<input type="hidden" name="auto" value="'.$auto.'">','auto');
-        }
-        if (getsetting('autofightfull',0)) resurrection_dragon_form('fight','Until End','<input type="hidden" name="auto" value="full">','auto');
-    }
+    foreach (resurrection_battle_automatic(false) as $rounds=>$label) resurrection_dragon_form('fight',$label,$rounds,'auto');
     resurrection_combat_forms('dragon');
     if ($session['user']['superuser'] & SU_DEVELOPER) {
         resurrection_dragon_form('godmode','GOD MODE','','other');
@@ -221,7 +216,7 @@ function resurrection_dragon_controller(): void {
         $level = $op === 'specialty' ? \Resurrection\Http\Input::choice($_POST,'level',['1','2','3','5'],'') : '';
         if ($op === 'specialty' && $level === '') throw new InvalidArgumentException();
         $auto = $op === 'fight' ? \Resurrection\Http\Input::choice($_POST,'auto',['','five','ten','full'],'') : '';
-        if ($auto !== '' && (!getsetting('autofight',0) || ($auto === 'full' && !getsetting('autofightfull',0)))) throw new DomainException();
+        if (!resurrection_battle_takes($auto, false)) throw new DomainException();
         $kill = [];
         resurrection_player_mutation(function () use ($op,$level,$auto,$context,&$kill) {
             global $session;

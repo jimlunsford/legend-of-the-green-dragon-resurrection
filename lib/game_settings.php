@@ -47,10 +47,11 @@ const RESURRECTION_LOCATION_LENGTH = 25;
 const RESURRECTION_MAIL_FROM_NAME_LENGTH = 64;
 
 /**
- * The most characters a stored setting holds: settings.value is a varchar(255) (lib/all_tables.php). "About the operator" is declared with
- * more, 4096 bytes, and a text past this was refused by the database: the save says so beside the box instead (maintenance task 78).
+ * The most characters a setting holds whose description gives no length of its own. One that gives one, "About the operator" with 4096
+ * bytes, holds that: settings.value is a text since maintenance task 89 (lib/all_tables.php; until then a varchar(255), which held no more
+ * than this of any setting).
  */
-const RESURRECTION_SETTING_LENGTH = 255;
+const RESURRECTION_SETTING_LENGTH = \Resurrection\Http\SettingDescriptor::LETTERS;
 
 /** The seconds between two choices of "Start each day later by" (lib/configuration_descriptors.php declares the same step). */
 const RESURRECTION_GAME_SETTINGS_LATER_STEP = 300;
@@ -491,7 +492,7 @@ function resurrection_game_settings_display(array $descriptor, string $value): s
 
 /** Whether a setting's control is a text box of several lines (a text longer than a line takes). */
 function resurrection_game_settings_textbox(array $descriptor): bool {
-    return $descriptor['type'] === 'string' && !isset($descriptor['chars']) && ($descriptor['length'] ?? 255) > 255;
+    return $descriptor['type'] === 'string' && !isset($descriptor['chars']) && ($descriptor['length'] ?? 0) > RESURRECTION_SETTING_LENGTH;
 }
 
 /**
@@ -517,7 +518,7 @@ function resurrection_game_settings_problem(array $descriptor, string $value): ?
         $descriptor['type'] === 'enum' => ['Not a valid choice', 'The stored value is not one of the choices. It is kept until you pick one.'],
         in_array($descriptor['type'], ['int', 'range', 'floatrange'], true) && preg_match('/\A-?[0-9]+(?:\.[0-9]+)?\z/', $value) === 1
             => ['Outside the range', 'The stored value is outside the range. It is kept until you save another.'],
-        $descriptor['type'] === 'string' && strlen($value) > $descriptor['length'] => ['Too long', 'The stored text is longer than this setting takes. It is kept until you save another.'],
+        $descriptor['type'] === 'string' && \Resurrection\Http\SettingDescriptor::tooLong($descriptor, $value) => ['Too long', 'The stored text is longer than this setting takes. It is kept until you save another.'],
         default => ['Not a valid value', 'The stored value is not one this setting takes. It is kept until you save another.'],
     };
 }
@@ -698,22 +699,21 @@ function resurrection_game_settings_why(string $key, array $descriptor, string $
     if (preg_match('//u', $value) !== 1) return (string)translate_inline("That couldn't be read. Type it again.");
     if (!empty($descriptor['oneline']) && preg_match('/\p{Cc}/u', $value) !== 0) return (string)translate_inline('Use one line of text, with no line break or other control character.');
     if (str_contains($value, "\0")) return (string)translate_inline("That couldn't be read. Type it again.");
-    if (isset($descriptor['chars']) && mb_strlen($value, 'UTF-8') > $descriptor['chars']) {
-        return (string)sprintf_translate('Too long. It holds %s characters, and this has %s.', number_format($descriptor['chars']), number_format(mb_strlen($value, 'UTF-8')));
-    }
+    $long = static fn (int $most): string => (string)sprintf_translate('Too long. It holds %s characters, and this has %s.', number_format($most), number_format(mb_strlen($value, 'UTF-8')));
+    if (isset($descriptor['chars']) && mb_strlen($value, 'UTF-8') > $descriptor['chars']) return $long($descriptor['chars']);
     try {
         \Resurrection\Http\SettingDescriptor::value($descriptor, $value);
     } catch (InvalidArgumentException) {
         if (resurrection_game_settings_choices($descriptor) !== null) return (string)translate_inline('Choose from what stands here.');
         return match ($descriptor['type']) {
-            'string' => (string)sprintf_translate('Too long. It holds %s bytes, and this has %s.', number_format($descriptor['length']), number_format(strlen($value))),
+            'string' => isset($descriptor['length']) ? (string)sprintf_translate('Too long. It holds %s bytes, and this has %s.', number_format($descriptor['length']), number_format(strlen($value))) : $long(RESURRECTION_SETTING_LENGTH),
             'amount' => (string)translate_inline('Use a whole number, or one with a percent sign after it, with no commas: -6 or 5%.'),
             'floatrange' => (string)sprintf_translate('Use a number from %s to %s, with no commas.', (string)$descriptor['min'], (string)$descriptor['max']),
             default => (int)$descriptor['min'] === -2147483647 && preg_match('/\A-?(?:0|[1-9][0-9]*)\z/', $value) !== 1 ? (string)translate_inline('Use a whole number, with no commas.')
                 : (string)sprintf_translate('Use a whole number from %s to %s, with no commas.', (string)(int)$descriptor['min'], (string)(int)$descriptor['max']),
         };
     }
-    if (mb_strlen($value, 'UTF-8') > RESURRECTION_SETTING_LENGTH) return (string)sprintf_translate('Too long. It holds %s characters, and this has %s.', number_format(RESURRECTION_SETTING_LENGTH), number_format(mb_strlen($value, 'UTF-8')));
+    if (!isset($descriptor['length']) && mb_strlen($value, 'UTF-8') > RESURRECTION_SETTING_LENGTH) return $long(RESURRECTION_SETTING_LENGTH);
     if ($key === 'serverurl') {
         require_once __DIR__ . '/server_url.php';
         if (resurrection_valid_server_url($value) === null) return (string)translate_inline('Use the full address players use, starting with https:// or http://, such as https://game.example.org/.');

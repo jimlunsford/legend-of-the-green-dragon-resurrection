@@ -9,19 +9,20 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
  *
  *  1. the fighter cards, your side and theirs: the player and the companions that take part, then each foe, with their
  *     hitpoint bars and what this request changed (show_enemies() registers the foes);
- *  2. the bar: Fight (the one primary) and Run (resurrection_battle_action('main', ...)), in one place every round;
+ *  2. the bar: Fight (the one primary) and Run (resurrection_battle_action('main', ...)), and right under it automatic
+ *     fighting, one row (resurrection_battle_automatic()), in one place every round;
  *  3. this round's lines: what the page printed before the fight, the lines before the first round, then an ordered
  *     list, one item per round, each line a row;
  *  4. the result block: what was printed after the last round (victory or defeat, gold, experience, gems, death), then
  *     what to do next (resurrection_battle_next());
- *  5. the other actions, each a labelled group of secondary buttons: the special abilities, automatic fighting, the
- *     superuser actions.
+ *  5. the other actions, each a labelled group of secondary buttons: the special abilities, the superuser actions.
  *
  * A win or a loss that forestvictory() or forestdefeat() words (maintenance task 53: the forest, the road, a module's
  * fight) has its result over this round's lines: the cards, the result, what to do next, the lines, the other actions.
  *
  * What a route prints after resurrection_battle_close() comes last. Until maintenance task 52 the groups stood between
- * the bar and the lines, and what the page printed before the fight over the cards.
+ * the bar and the lines, and what the page printed before the fight over the cards; until maintenance task 89b automatic
+ * fighting stood under the lines with them, more than a phone's screen down after 10 rounds.
  */
 
 require_once __DIR__ . '/web_security.php';
@@ -301,10 +302,10 @@ function resurrection_battle_say(string $text, mixed ...$values): void {
 }
 
 /**
- * One of the fight's action forms: it joins the bar, 'main' (Fight, then Run, one way out of the round beside it), or a
- * group under the lines: 'special' (special abilities), 'auto' (automatic fighting) or 'other' (superuser actions). A
- * button takes a key with resurrection_button_key(), and a form of the screen is sent once from a page
- * (assets/ui/behaviors.js).
+ * One of the fight's action forms: it joins the bar, 'main' (Fight, then Run, one way out of the round beside it), the row
+ * right under it, 'auto' (automatic fighting), or a group under the lines: 'special' (special abilities) or 'other'
+ * (superuser actions). A button takes a key with resurrection_button_key(), and a form of the screen is sent once from a
+ * page (assets/ui/behaviors.js).
  */
 function resurrection_battle_action(string $group, string $html): void {
 	global $resurrection_battle;
@@ -327,12 +328,34 @@ function resurrection_battle_target(int|string $place, string $html): void {
 }
 
 /**
- * What a fight's form puts in its button's tag: in the bar its key, the same in every fight, F for Fight and R for Run; in
- * a form outside the screen, one that begins a fight, that it goes once (the screen's forms all do).
+ * The automatic rounds a fight offers now (1.1.2's lib/fightnav.php), by what each sends: its words, in English. The rounds
+ * to the end are for a player who can run from the fight ($flee) only with "Always", and for one who can't also with "Only
+ * when the player cannot run"; against more than one foe who stands ($standing) the words say how far they go.
+ *
+ * @return array<string, string> 'five', 'ten' and 'full', those there are
  */
-function resurrection_battle_attributes(string $group, string $op): string {
+function resurrection_battle_automatic(bool $flee, int $standing = 1): array {
+	if (!getsetting('autofight', 0)) return array();
+	$offers = array('five'=>'For 5 Rounds', 'ten'=>'For 10 Rounds');
+	$full = getsetting('autofightfull', 0);
+	if ($flee ? $full == 1 : $full) $offers['full'] = $standing > 1 ? 'Until current enemy dies' : 'Until End';
+	return $offers;
+}
+
+/** Whether a fight takes the rounds a form sent ('' for a round alone): only what it offers (maintenance task 89b). */
+function resurrection_battle_takes(string $rounds, bool $flee): bool {
+	return $rounds === '' || isset(resurrection_battle_automatic($flee)[$rounds]);
+}
+
+/**
+ * What a fight's form puts in its button's tag, by what it does: in the bar its key, the same in every fight, F for Fight and
+ * R for Run; on automatic fighting 5, 0 for ten rounds and U for the end (1.1.2: 5, 1 and U; 1 to 4 are the abilities' since
+ * maintenance task 52); in a form outside the screen, one that begins a fight, that it goes once (the screen's forms all do).
+ */
+function resurrection_battle_attributes(string $group, string $does): string {
 	if ($group === '') return resurrection_button_once();
-	return $group === 'main' ? resurrection_button_key(array('fight'=>'F', 'run'=>'R')[$op] ?? '') : '';
+	$keys = array('main'=>array('fight'=>'F', 'run'=>'R'), 'auto'=>array('five'=>'5', 'ten'=>'0', 'full'=>'U'));
+	return resurrection_button_key($keys[$group][$does] ?? '');
 }
 
 /**
@@ -620,27 +643,32 @@ function resurrection_battle_cards(): string {
 	return $yours.$theirs === '' ? '' : resurrection_template_part('fightsides', array('yours'=>$yours, 'theirs'=>$theirs));
 }
 
-/** The bar: Fight, twice as wide as Run; one button alone goes across. */
+/**
+ * The bar: Fight, twice as wide as Run; one button alone goes across. Right under it automatic fighting, a row of two or three
+ * whose heading only a screen reader has (maintenance task 89b): on a phone, whose bar stands over the tabs, right under the
+ * fighters' cards.
+ */
 function resurrection_battle_bar(): string {
 	global $resurrection_battle;
 	$buttons = $resurrection_battle['actions']['main'] ?? array();
-	return $buttons === array() ? '' : resurrection_template_part('fightmain', array('buttons'=>implode('', $buttons)));
+	return ($buttons === array() ? '' : resurrection_template_part('fightmain', array('buttons'=>implode('', $buttons)))).resurrection_battle_group('auto');
 }
 
-/** The labelled groups under the lines: the special abilities, automatic fighting, a superuser's actions. */
+/** The labelled groups under the lines: the special abilities, a superuser's actions. */
 function resurrection_battle_groups(): string {
+	return resurrection_battle_group('special').resurrection_battle_group('other');
+}
+
+/** A labelled group of buttons, or nothing where the fight has none. */
+function resurrection_battle_group(string $group): string {
 	global $resurrection_battle;
+	if (empty($resurrection_battle['actions'][$group])) return '';
 	// The headings fightnav() gave these groups as nav headings, in its translation schema.
-	$titles = array('special'=>'Special Abilities', 'auto'=>'Automatic Fighting', 'other'=>'`&Super user`0');
-	$groups = '';
-	foreach ($titles as $group=>$title) {
-		if (empty($resurrection_battle['actions'][$group])) continue;
-		$note = isset($resurrection_battle['notes'][$group])
-			? resurrection_template_part('fightnote', array('text'=>htmlspecialchars($resurrection_battle['notes'][$group], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))) : '';
-		$groups .= resurrection_template_part('fightgroup', array('id'=>$group, 'note'=>$note, 'buttons'=>implode('', $resurrection_battle['actions'][$group]),
-			'title'=>resurrection_battle_plain(translate_inline($title, 'fightnav'))));
-	}
-	return $groups;
+	$title = array('special'=>'Special Abilities', 'auto'=>'Automatic Fighting', 'other'=>'`&Super user`0')[$group] ?? '';
+	$note = isset($resurrection_battle['notes'][$group])
+		? resurrection_template_part('fightnote', array('text'=>htmlspecialchars($resurrection_battle['notes'][$group], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))) : '';
+	return resurrection_template_part('fightgroup', array('id'=>$group, 'note'=>$note, 'buttons'=>implode('', $resurrection_battle['actions'][$group]),
+		'title'=>resurrection_battle_plain(translate_inline($title, 'fightnav'))));
 }
 
 /** Lines as rows of the log or the result block. */
@@ -711,7 +739,7 @@ function resurrection_battle_strip(): bool {
 }
 
 /**
- * page_footer(): puts the page back together when it has a battle screen: the cards, the bar, this round's lines, the
+ * page_footer(): puts the page back together when it has a battle screen: the cards, the bar with automatic fighting under it, this round's lines, the
  * result, what to do next, the other actions, then what the route printed after the battle; the result and what to do next
  * before the lines when it is the answer. Each piece is balanced, so no color or bold the fight left open runs into the
  * next.

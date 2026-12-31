@@ -169,7 +169,8 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 		output("`nYou strap your `%%s`0 to your back and head out for some adventure.",$session['user']['weapon']);
 	}
 	if ($session['user']['hauntedby']>""){
-		output("`n`nYou have been haunted by %s`0; as a result, you lose a forest fight!",$session['user']['hauntedby']);
+		require_once("lib/haunt_authority.php");
+		output("`n`nYou have been haunted by %s`0; as a result, you lose a forest fight!",resurrection_haunter_name((string)$session['user']['hauntedby']));
 		$session['user']['turns']--;
 		$session['user']['hauntedby']="";
 		$turnstoday.=", Haunted: -1";

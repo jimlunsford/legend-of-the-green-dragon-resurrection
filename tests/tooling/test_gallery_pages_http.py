@@ -393,6 +393,14 @@ class GalleryPagesHttpTests(unittest.TestCase):
                     self.assertNotIn(f'value="{kind}:{number}"', body)
                     self.assertNotIn(f'portraits/{folder}/{number}.svg', body)
 
+    def test_the_bat_god_is_named_as_the_graveyard_names_him(self):
+        """With the space after his comma (maintenance task 89 in the game, 89b on the wall)."""
+        me = self.hero('WallBat')
+        self.beaten(me, '221')
+        named = self.query('SELECT creaturename FROM creatures WHERE creatureid=221')[0]['creaturename']
+        self.assertEqual(('Vampirus, the Bat God', [('Vampirus, the Bat God', 'assets/portraits/creature/221.svg')]),
+                         (named, [(frame[0], frame[2]) for frame in walls(self.choose(me, 'level16'))[0][1]]))
+
     def test_none_some_and_all_beaten(self):
         level1 = [number for number, entry in KIT['creature'].items() if entry['level'] == 1]
         me = self.hero('WallNone', level=1)

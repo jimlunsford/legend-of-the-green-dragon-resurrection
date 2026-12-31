@@ -50,9 +50,9 @@ const RESURRECTION_SETUP_USED_SETTING = 'setup_tokens_used';
 const RESURRECTION_SETUP_USED_KEEP = 10;
 
 /**
- * How many hex characters of each used token's SHA-256 it keeps: 96 bits. A settings value holds at most 255
- * characters, and ten full hashes need 649. A replayed token always matches its own prefix; a new token that matched
- * one by chance (2^-96) would only be refused.
+ * How many hex characters of each used token's SHA-256 it keeps: 96 bits. A settings value held at most 255 characters
+ * until maintenance task 89, and ten full hashes need 649. A replayed token always matches its own prefix; a new token
+ * that matched one by chance (2^-96) would only be refused.
  */
 const RESURRECTION_SETUP_USED_LENGTH = 24;
 

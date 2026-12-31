@@ -22,7 +22,7 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 			$fees = resurrection_shop_amounts((int)$gold, (int)$gems);
 			$lines[] = $fees === '' ? translate_inline('Starting another clan costs nothing.') : sprintf_translate('Starting another clan costs %s.', $fees);
 		}
-		resurrection_staff_question('clan.php?op=withdraw', 'Clan Halls', translate_inline('Are you sure you want to withdraw from your clan?'),
+		resurrection_staff_question('clan.php?op=withdraw', 'Clan Halls', translate_inline('Are You Sure You Want to Withdraw From Your Clan?'),
 			$clanname, $lines, translate_inline('Leave the Clan'), 'clan.php',
 			['clan-withdraw', resurrection_clan_leaving_context($ranks, $actor, $leaving)]);
 		// Only the answer comes back from the question.
@@ -43,41 +43,18 @@ if (!\defined('RESURRECTION_ENTRY') && \PHP_SAPI !== 'cli') { \http_response_cod
 						throw new DomainException('The clan changed since the question.');
 					}
 					modulehook("clan-withdraw", array('clanid'=>$session['user']['clanid'], 'clanrank'=>$session['user']['clanrank'], 'acctid'=>$session['user']['acctid']));
-					if ($session['user']['clanrank']>=CLAN_LEADER){
-						//first test to see if we were the leader.
-						$row = db_query("SELECT count(*) AS c FROM " . db_prefix("accounts") . " WHERE clanid=? AND clanrank>=? AND acctid<>?", true, [$clanid, CLAN_LEADER, (int)$session['user']['acctid']])[0];
-						if ($row['c']==0){
-							//we were the solitary leader.
-							$rows = db_query("SELECT name,acctid,clanrank FROM " . db_prefix("accounts") . " WHERE clanid=? AND clanrank > ? AND acctid<>? ORDER BY clanrank DESC, clanjoindate, acctid LIMIT 1", true, [$clanid, CLAN_APPLICANT, (int)$session['user']['acctid']]);
-							if ($rows){
-								//there is no alternate leader, let's promote the
-								//highest ranking member (or oldest member in the
-								//event of a tie).  This will capture even people
-								//who applied for membership.
-								db_query("UPDATE " . db_prefix("accounts") . " SET clanrank=? WHERE acctid=?", true, [CLAN_LEADER, (int)$rows[0]['acctid']]);
-								output("`^Promoting %s`^ to leader as they are the highest ranking member (or oldest member in the event of a tie).`n`n",$rows[0]['name']);
-							}else{
-								//There are no other members, we need to delete the clan.
-								// Those who only asked to join it get a letter (maintenance task 69), in this transaction.
-								$asked = db_query("SELECT acctid FROM " . db_prefix("accounts") . " WHERE clanid=? AND acctid<>? ORDER BY acctid", true, [$clanid, (int)$session['user']['acctid']]);
-								$gone = (string)(resurrection_clan_text_row($clanid)['clanname'] ?? '');
-								modulehook("clan-delete", array("clanid"=>$clanid));
-								db_query("DELETE FROM " . db_prefix("clans") . " WHERE clanid=?", true, [$clanid]);
-								foreach ($asked as $applicant) systemmail((int)$applicant['acctid'], array("The Clan Is Gone"),
-									array("The last member of %s has left, and the clan is gone. You can ask another clan, or start your own.", $gone));
-								//just in case we goofed, we don't want to have to worry
-								//about people being associated with a deleted clan.
-								db_query("UPDATE " . db_prefix("accounts") . " SET clanid=0,clanrank=?,clanjoindate=NULL WHERE clanid=? AND acctid<>?", true, [CLAN_APPLICANT, $clanid, (int)$session['user']['acctid']]);
-								output("`^As you were the last member of this clan, it has been deleted.");
-							}
-						}else{
-							//we don't have to do anything special with this clan as
-							//although we were leader, there is another leader already
-							//to take our place.
-						}
-					}else{
-						//we don't have to do anything special with this clan as we were
-						//not the leader, and so there should still be other members.
+					// The highest ranking member who stays, or the oldest of them.
+					$rows = db_query("SELECT name,acctid,clanrank FROM " . db_prefix("accounts") . " WHERE clanid=? AND clanrank > ? AND acctid<>? ORDER BY clanrank DESC, clanjoindate, acctid LIMIT 1", true, [$clanid, CLAN_APPLICANT, (int)$session['user']['acctid']]);
+					if (!$rows){
+						// The last member, whatever their rank, as the question says (maintenance task 89; until then a last member
+						// below Leader left a clan with nobody in it).
+						resurrection_clan_end($clanid, (int)$session['user']['acctid'], true);
+						output("`^As you were the last member of this clan, it has been deleted.");
+					}elseif ($session['user']['clanrank']>=CLAN_LEADER && $rows[0]['clanrank']<CLAN_LEADER){
+						//we were the solitary leader: there is no alternate leader, let's promote the
+						//highest ranking member (or oldest member in the event of a tie).
+						db_query("UPDATE " . db_prefix("accounts") . " SET clanrank=? WHERE acctid=?", true, [CLAN_LEADER, (int)$rows[0]['acctid']]);
+						output("`^Promoting %s`^ to leader as they are the highest ranking member (or oldest member in the event of a tie).`n`n",$rows[0]['name']);
 					}
 					$withdraw_subj = array("`\$Clan Withdraw: `&%s`0",$session['user']['name']);
 					$msg = array("`^One of your clan members has resigned their membership.  `&%s`^ has surrendered their position within your clan!",$session['user']['name']);

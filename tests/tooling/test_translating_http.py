@@ -390,30 +390,40 @@ class TranslatingHttpTests(staff.StaffPages, unittest.TestCase):
         """The title over a fight is one: the game looks it up under no name, and its T says "unknown". Saved from either page it stands under no name, and the fight has it; until this task
         what the T's page saved stood under "unknown", where the game never looks."""
         self.setting('forestchance', 0)
-        hero = self.in_a_fight()
-        self.press(hero, self.follow(hero, HOME)[-1][3], SWITCH)
+        self.query("UPDATE accounts SET badguy='',specialinc='' WHERE acctid=?", [self.accounts[HERO]])
+        hero = self.sign_in(HERO)
+        self.press(hero, self.at(hero, HOME), SWITCH)
+        self.in_a_fight(hero)
+        fight = self.query('SELECT badguy FROM accounts WHERE acctid=?', [self.accounts[HERO]])[0]['badguy']
+        # Texts to Translate waits for a fight (maintenance task 89): its pages are read with the fight put aside.
+        fights = lambda on: self.query('UPDATE accounts SET badguy=? WHERE acctid=?', [fight if on else '', self.accounts[HERO]])  # noqa: E731
         body = self.at(hero, 'forest.php?op=fight')
         self.assertIn('translatortool.php?u=unknown&t=The%20Forest', body)
         for listed in (True, False):
             with self.subTest(listed=listed):
                 self.query('DELETE FROM translations')
                 self.waits('', 'The Forest')
+                fights(False)
                 body = self.at(hero, HOME)
                 self.assertIn(('', 'unknown, 1 waits', True), parts(body))
                 body = self.at(hero, at_list(''))
                 self.assertEqual((['1 text waits in unknown.'], [('The Forest', [], at_text('', 'The Forest'))]), (notes(body), texts(body)[0]))
                 address, save = (at_text('', 'The Forest'), at_text('', 'The Forest', 'save')) if listed else (at_t('unknown', 'The Forest'), SAVE)
+                fights(not listed)
                 body = self.at(hero, address)
                 self.assertEqual({'Part of the game': 'unknown', 'In English': 'The Forest'}, read_only(body))
                 self.saved(self.press(hero, body, save, trans='La forêt'), 'Saved: The Forest', at_list('') if listed else address)
                 self.assertEqual(([('fr', '', 'The Forest', 'La forêt', HERO, VERSION + ' ')], []), (self.stored(), self.waiting()))
+                fights(True)
                 self.assertEqual('La forêt', title(self.at(hero, 'forest.php?op=fight')))
+                fights(not listed)
                 self.assertEqual('La forêt', dict(self.fields(self.at(hero, address), save))['trans'])
+        fights(False)
         self.assertEqual(at_list(''), self.follow(hero, 'translatortool.php?op=list&u=unknown')[-1][0])
 
-    def in_a_fight(self):
+    def in_a_fight(self, hero=None):
         """The hero, a translator, in a fight of the forest's: their browser."""
-        hero = self.sign_in(HERO)
+        hero = hero or self.sign_in(HERO)
         self.query("UPDATE accounts SET level=5,hitpoints=5000,maxhitpoints=5000,attack=5,defense=5,turns=50,alive=1,badguy='',specialinc='' WHERE acctid=?", [self.accounts[HERO]])
         for _ in range(40):
             action, fields = next((action, fields) for action, fields in self.forms_of(self.at(hero, 'forest.php')) if 'op=search' in action and dict(fields).get('type', '') == '')
@@ -588,8 +598,12 @@ class TranslatingHttpTests(staff.StaffPages, unittest.TestCase):
         self.query("UPDATE accounts SET badguy='' WHERE acctid=?", [self.accounts[HERO]])
         for fight in (False, True):
             with self.subTest(fight=fight):
-                fay = self.in_a_fight() if fight else self.sign_in(HERO)
+                # The switch before the fight: with one open the page of it answers with the fight (maintenance task 89).
+                self.query("UPDATE accounts SET badguy='',specialinc='' WHERE acctid=?", [self.accounts[HERO]])
+                fay = self.sign_in(HERO)
                 self.press(fay, self.at(fay, HOME), SWITCH)
+                if fight:
+                    self.in_a_fight(fay)
                 body = self.at(fay, 'forest.php?op=fight' if fight else 'village.php')
                 before = self.left(HERO)
                 self.assertEqual(fight, before['badguy'] != '')

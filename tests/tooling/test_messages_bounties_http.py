@@ -422,6 +422,9 @@ class MessagesBountiesHttpTests(staff.StaffPages, unittest.TestCase):
                 read = reader.request('motd.php')[2]
                 shown = [html.unescape(re.sub('<[^>]*>', '', words_)) for words_ in re.findall(r"<span class='rz-poll-text'>(.*?)</span> <span class='rz-poll-votes'>", main(read).split('</article>')[0])]
                 self.assertEqual([re.sub('`.', '', answer) for answer in opt if re.sub('`.', '', answer).strip()], shown)
+                # With nothing more said about it the group's name is the question itself, which stands over it already: for a screen reader alone (maintenance task 89).
+                self.assertEqual([('rz-poll-question', "It's yours \\ to choose")] if words else [('rz-sr', "Which 'festival'?")],
+                                 [(kind, u(re.sub('<[^>]*>', '', name))) for kind, name in re.findall(r"<fieldset class='rz-poll'><legend class='([^']*)'>(.*?)</legend>", main(read), re.S)])
                 fields = next(dict(fields) for action, fields in self.forms_of(read) if action == 'motd.php?op=vote' and dict(fields)['motditem'] == str(row['motditem']))
                 hops = self.follow(reader, 'motd.php?op=vote', {**fields, 'choice': '1'})
                 self.assertEqual(200, hops[-1][1])
@@ -712,11 +715,12 @@ class MessagesBountiesHttpTests(staff.StaffPages, unittest.TestCase):
         """"Bounties" by its name in the menu; the rows of each list, newest first: who set it, who won it, that nobody did, a deleted player, the Green Dragon, one that doesn't count yet
         and the total of a player with more than one open. Nothing of where anybody is. The addresses of before still open their list, their orders saying nothing."""
         [today] = [time.strftime('%Y-%m-%d', time.gmtime(self.now))]
+        # Whole days ago, so that each is the day it's called at any hour (maintenance task 89b: 25 hours ago wasn't yesterday in the first hour of a day).
         won = self.bounty(BRAN, 10, ago=864000, status=1, winner=HERO, closed=259200)
-        nobody = self.bounty(ROWAN, 20, BRAN, ago=864000, status=1, winner=0, closed=90000)
+        nobody = self.bounty(ROWAN, 20, BRAN, ago=864000, status=1, winner=0, closed=86400)
         gone = self.bounty(4000000, 30, 4000001, ago=864000, status=1, winner=4000002, closed=30)
         undated = self.bounty(BRAN, 40, ago=864000, status=1)
-        first, second = self.bounty(BRAN, 3000, ROWAN), self.bounty(BRAN, 900, ago=90000)
+        first, second = self.bounty(BRAN, 3000, ROWAN), self.bounty(BRAN, 900, ago=86400)
         later = self.bounty(TAM, 1234567, ROWAN, ago=-3600)
         browser = self.sign_in()
         body = self.at(browser, HOME)

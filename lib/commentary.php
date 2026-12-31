@@ -336,6 +336,28 @@ function resurrection_commentary_refuse(int $status, string $message): never {
 }
 
 /**
+ * A commentary refusal wherever the talk stands: in the game's frame, on the Message of the day as a paper, and in a host's own
+ * window in the window's frame, with what was typed ($kept) and the way back to the page, or $way.
+ *
+ * @param list<array{0: string, 1: string}> $kept
+ * @param array{0: string, 1: string}|null $way
+ */
+function resurrection_commentary_refuse_anywhere(int $status, string $plain, string $title, string $message, array $kept = [], ?array $way = null): never {
+    $way ??= resurrection_commentary_way();
+    if (resurrection_refusal_framed()) resurrection_refuse_page($status, $plain, $title, $message, $way, $kept);
+    // Outside forced navigation the comment came from the Message of the day, or from a window of a host's own.
+    (resurrection_paper_address((string)$GLOBALS['REQUEST_URI']) ? 'resurrection_refuse_paper' : 'resurrection_refuse_popup')($status, $plain, $title, $message, $way ?? ['Return to the MoTD', 'motd.php'], $kept);
+}
+
+/**
+ * The small page for a place this staff member doesn't moderate: "Del"'s and Moderation's.
+ * @param array{0: string, 1: string}|null $way
+ */
+function resurrection_comment_refuse_place(?array $way = null): never {
+    resurrection_commentary_refuse_anywhere(403, 'This place is not yours to moderate.', 'Not Now', "That isn't one of the places you moderate. Nothing was changed.", [], $way);
+}
+
+/**
  * The commentary limit (Maintenance task 4, Jim's decision J3; lib/abuse_limits.php): a player who has posted
  * comment_post_limit comments in the last comment_post_window seconds, every section together, posts no more until the
  * oldest of them leaves the window. The comment is refused with 429 and Retry-After before anything else is done with it
@@ -353,11 +375,7 @@ function resurrection_commentary_limit(string $comment): void {
     if ($wait === 0) return;
     resurrection_limit_retry_after($wait);
     $message = resurrection_comment_limited_message($wait);
-    $kept = [['Your comment, not posted:', $comment]];
-    $way = resurrection_commentary_way();
-    if (resurrection_refusal_framed()) resurrection_refuse_page(429, $message, 'Commentary', $message, $way, $kept);
-    // Outside forced navigation the comment came from the Message of the day, or from a window of a host's own.
-    (resurrection_paper_address((string)$GLOBALS['REQUEST_URI']) ? 'resurrection_refuse_paper' : 'resurrection_refuse_popup')(429, $message, 'Commentary', $message, $way ?? ['Return to the MoTD', 'motd.php'], $kept);
+    resurrection_commentary_refuse_anywhere(429, $message, 'Commentary', $message, [['Your comment, not posted:', $comment]]);
 }
 
 function addcommentary() {
@@ -369,6 +387,7 @@ function addcommentary() {
         // The request may not come from this session's page (its CSRF check): the expired-action answer, which changes
         // nothing and goes back to the player's own last page (resurrection_refuse_action(), Phase 6 task 22).
         try { resurrection_delete_comment($session, $_SESSION, $_SERVER['REQUEST_METHOD'] ?? '', $_POST); }
+        catch (ResurrectionCommentNotTheirs) { resurrection_comment_refuse_place(); }
         catch (DomainException|InvalidArgumentException $error) { resurrection_refuse_action(403, 'Invalid moderation request.'); }
     }
     if (!isset($_POST['insertcommentary'])) { return; }
@@ -417,6 +436,58 @@ function injectrawcomment($section, $author, $comment)
 	invalidatedatacache("comments-or11");
 }
 
+/**
+ * A line's letters as a reader has them: an accent or an emoji of several parts is one, and a color mark is one with the letter
+ * after it. A line that is no text has none.
+ *
+ * @return list<string>
+ */
+function resurrection_comment_letters(string $line): array {
+	if ((int)preg_match_all(\Resurrection\Security\MailContent::LETTER, $line, $found) === 0) return array();
+	$letters = array();
+	$mark = false;
+	foreach ($found[0] as $letter) {
+		if ($mark) $letters[count($letters) - 1] .= $letter;
+		else $letters[] = $letter;
+		$mark = !$mark && $letter === "`";
+	}
+	return $letters;
+}
+
+/** The most letters in a row before a space is put between two of them, 1.1.2's; a color mark counts as one, and so does its letter. */
+const RESURRECTION_COMMENT_RUN = 45;
+
+/** A long run in the talk is broken between letters. */
+function resurrection_comment_broken(string $line): string {
+	$letters = resurrection_comment_letters($line);
+	if ($letters === array()) return $line;
+	$broken = "";
+	$run = 0;
+	foreach ($letters as $letter) {
+		if (strpbrk($letter, " \t\n\v\f\r") !== false) { $broken .= $letter; $run = 0; continue; }
+		$counts = strlen($letter) > 1 && $letter[0] === "`" ? 2 : 1;
+		// As in 1.1.2, the one after the space isn't among the next run's.
+		if ($run + $counts > RESURRECTION_COMMENT_RUN) { $broken .= " "; $run = -1; }
+		$broken .= $letter;
+		$run += $counts;
+	}
+	return $broken;
+}
+
+/** A line of talk the game adds to is cut to the 200 letters that are kept. */
+function resurrection_comment_kept(string $line): string {
+	$letters = resurrection_comment_letters($line);
+	if ($letters === array() || mb_strlen($line, "UTF-8") <= 200) return $line;
+	$kept = "";
+	$length = 0;
+	foreach ($letters as $letter) {
+		$length += mb_strlen($letter, "UTF-8");
+		if ($length > 200) break;
+		$kept .= $letter;
+	}
+	return $kept;
+}
+
 function injectcommentary($section, $talkline, $comment, $schema=false) {
 	global $session,$doublepost, $translation_namespace;
 	if ($schema===false) $schema=$translation_namespace;
@@ -448,7 +519,7 @@ function injectcommentary($section, $talkline, $comment, $schema=false) {
 		$talkline = translate_inline($talkline);
 		tlschema();
 
-		$commentary = preg_replace("'([^[:space:]]{45,45})([^[:space:]])'","\\1 \\2",$commentary);
+		$commentary = resurrection_comment_broken((string)$commentary);
 		// Bind the raw comment below.
 		// do an emote if the area has a custom talkline and the user
 		// isn't trying to emote already.
@@ -458,6 +529,7 @@ function injectcommentary($section, $talkline, $comment, $schema=false) {
 				substr($commentary,0,5) != "/game") {
 			$commentary = ":`3$talkline, \"`#$commentary`3\"";
 		}
+		$commentary = resurrection_comment_kept($commentary);
 		if (substr($commentary,0,5)=="/game" && ($session['user']['superuser']&SU_IS_GAMEMASTER)==SU_IS_GAMEMASTER) {
 			//handle game master inserts now, allow double posts
 			injectsystemcomment($section,$commentary);
@@ -515,12 +587,6 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
  	global $session,$REQUEST_URI,$doublepost, $translation_namespace;
 	global $emptypost;
     if (!is_string($section) || !preg_match('/\A[A-Za-z0-9_-]{1,20}\z/', $section)) { throw new InvalidArgumentException('Invalid commentary section.'); }
-    if ($section === '__all__' && (empty($session['loggedin']) || !($session['user']['superuser'] & SU_EDIT_COMMENTS))) { throw new DomainException('Comment moderation is not authorized.'); }
-    // Maintenance task 21: every place at once (__all__, a moderator's alone) leaves out the clan halls' and the petitions'
-    // comments in its query, so a page of it lists its full page size and its counts count only what it lists. 1.1.2 counted
-    // them and hid them. The moderator's own page has a list of its own since maintenance task 76 (lib/moderation_list.php).
-    $sectionWhere = $section === '__all__' ? "section NOT LIKE 'clan-%' AND section NOT LIKE 'pet-%'" : 'section=?';
-    $sectionParameters = $section === '__all__' ? [] : [$section];
     $limit = max(1, min(100, (int)$limit));
 
 	rawoutput("<a name='$section'></a>");
@@ -568,9 +634,9 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 			db_prefix("commentary") . " LEFT JOIN " .
 			db_prefix("accounts") . " ON " .
 			db_prefix("accounts") . ".acctid = " .
-			db_prefix("commentary"). ".author WHERE $sectionWhere AND " .
+			db_prefix("commentary"). ".author WHERE section=? AND " .
 			"(".db_prefix("accounts").".locked=0 or ".db_prefix('accounts').".locked is null) AND commentid > '$cid'";
-		$result = db_query($sql, true, $sectionParameters);
+		$result = db_query($sql, true, [$section]);
 		$row = db_fetch_assoc($result);
 		$newadded = $row['newadded'];
 	} else {
@@ -592,14 +658,14 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 			db_prefix("clans") . " ON " .
 			db_prefix("clans") . ".clanid=" .
 			db_prefix("accounts") .
-			".clanid WHERE $sectionWhere AND " .
+			".clanid WHERE section=? AND " .
 			"( ".db_prefix("accounts") . ".locked=0 OR ".db_prefix("accounts") .".locked is null ) ".
 			"ORDER BY commentid DESC LIMIT ?,?";
 		// Bound: `comscroll` is a request value. 1.1.2 pasted the page times the page size in; a page past PHP's
 		// integer range became a float there and the page failed with a database error. Past the end is empty.
 		// One more than the page shows, only to know whether an older page has any (maintenance task 55).
 		$offset = $com > intdiv(PHP_INT_MAX, $limit) ? PHP_INT_MAX : $com * $limit;
-		$result = db_query($sql, true, [...$sectionParameters, $offset, $limit + 1]);
+		$result = db_query($sql, true, [$section, $offset, $limit + 1]);
 		while($row = db_fetch_assoc($result)) $commentbuffer[] = $row;
 	} else {
 		$sql = "SELECT " . db_prefix("commentary") . ".*, " .
@@ -614,11 +680,11 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 			db_prefix("commentary"). ".author LEFT JOIN " .
 			db_prefix("clans") . " ON " . db_prefix("clans") . ".clanid=" .
 			db_prefix("accounts") .
-			".clanid WHERE $sectionWhere AND " .
+			".clanid WHERE section=? AND " .
 			"( ".db_prefix("accounts") . ".locked=0 OR ".db_prefix("accounts") .".locked is null ) ".
 			"AND commentid > '$cid' " .
 			"ORDER BY commentid ASC LIMIT $limit";
-		$result = db_query($sql, true, $sectionParameters);
+		$result = db_query($sql, true, [$section]);
 		while ($row = db_fetch_assoc($result)) $commentbuffer[] = $row;
 		$commentbuffer = array_reverse($commentbuffer);
 	}
@@ -632,10 +698,10 @@ function viewcommentary($section,$message="Interject your own commentary?",$limi
 
 	// The chat feed's grant (maintenance task 37): the newest page of a section's list (no comscroll, or 0, and no
 	// cid), shown to a signed-in player, lets this session's script ask chatfeed.php for the section's new comments for
-	// LOGINTIMEOUT seconds (resurrection_commentary_feed()). A list with no box (message "X") and __all__ record none. The
-	// list then names the feed's address, its newest comment and the page's size (below).
+	// LOGINTIMEOUT seconds (resurrection_commentary_feed()). A list with no box (message "X") records none. The list then
+	// names the feed's address, its newest comment and the page's size (below).
 	$feed = null;
-	if ($com == 0 && $cid == 0 && $message != "X" && $section !== '__all__' && !empty($session['loggedin'])) {
+	if ($com == 0 && $cid == 0 && $message != "X" && !empty($session['loggedin'])) {
 		$_SESSION['commentary_feed'][$section] = time();
 		$_SESSION['commentary_feed_scope'][$section] = resurrection_commentary_feed_scope();
 		if ($rowcount > 0) $feed = " data-rz-feed='chatfeed.php?section=" . rawurlencode($section) . "' data-rz-feed-after='"

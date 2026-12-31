@@ -1294,6 +1294,10 @@ class ModulesAndMailHttpTests(StaffPages, unittest.TestCase):
         self.assertEqual(('Cost for Charm Potion', 'From 1 to 10.'), (lines['charmcost'][0], lines['charmcost'][2]))
         self.assertEqual('From 0.1 to 2.', lines['defmod'][2])
         self.assertIn('inputmode="decimal"', lines['defmod'][4])
+        # A top that is PHP's own is not named (maintenance task 89b).
+        for module, key, says in (('gallery', 'titleprice', '0 or more.'), ('gallery', 'levelprice', 'From 0 to 6628035.'), ('haberdasher', 'lowesthat', '1 or more.')):
+            self.defaults(module)
+            self.assertEqual(says, self.lines(self.page(self.open(browser, self.to(module))))[key][2], key)
         self.assertIn('<select name="random"', lines['random'][4])
         self.assertRegex(body, r'<select name="random"[^>]*><option value="0" selected>No</option><option value="1">Yes</option></select>')
         note = '<p class="rz-snote rz-sset-note">Note: Each &lt;x&gt; amount of gems spent will give the effect the potion. The actual effects can vary based on configuration.</p>'
@@ -1376,7 +1380,7 @@ class ModulesAndMailHttpTests(StaffPages, unittest.TestCase):
         low, high, now, random = 'Minimum cost per point of effect', 'Maximum cost per point of effect', 'Current random cost', 'Is the cost per point of potion random'
         zero = "This can't be below 0."
         cases = [('crazyaudrey', {'cost': 'five'}, {'cost': any_}), ('crazyaudrey', {'cost': '1,000'}, {'cost': any_}), ('crazyaudrey', {'cost': ''}, {'cost': any_}), ('crazyaudrey', {'cost': '5.5'}, {'cost': any_}),
-                 ('crazyaudrey', {'cost': '99999999999'}, {'cost': whole(-2147483647, 2147483647)}), ('crazyaudrey', {'animal': 'x' * 256}, {'animal': 'Too long. It holds 255 bytes, and this has 256.'}), ('crazyaudrey', {'animal': 'a\0b'}, {'animal': "That couldn't be read. Type it again."}),
+                 ('crazyaudrey', {'cost': '99999999999'}, {'cost': whole(-2147483647, 2147483647)}), ('crazyaudrey', {'animal': 'x' * 256}, {'animal': 'Too long. It holds 255 characters, and this has 256.'}), ('crazyaudrey', {'animal': 'a\0b'}, {'animal': "That couldn't be read. Type it again."}),
                  ('criersboard', {'postlevel': '16'}, {'postlevel': whole(1, 15)}), ('criersboard', {'postwindow': '59', 'postlimit': '101'}, {'postlimit': whole(1, 100), 'postwindow': whole(60, 86400)}),
                  ('haberdasher', {'sizebase': '1'}, {'sizebase': 'Use a number from 1.01 to 10, with no commas.'}), ('haberdasher', {'sizebase': 'much'}, {'sizebase': 'Use a number from 1.01 to 10, with no commas.'}),
                  ('cedrikspotions', {'random': '2'}, {'random': 'Choose from what stands here.'}), ('cedrikspotions', {'charmcost': '11', 'defmod': '3', 'ischarm': 'maybe'}, {'ischarm': 'Choose from what stands here.', 'charmcost': whole(1, 10), 'defmod': 'Use a number from 0.1 to 2, with no commas.'}),
@@ -1540,7 +1544,8 @@ function hostsown_dohook($h,$a){return $a;}
 
     def test_how_daily_maintenance_stands(self):
         """At the top, by the setup checklist's rule, so that the two never disagree: a warning when it has never run, when the last run failed or when
-        it is late; else a quiet line. "A schedule on your server" is "Never seen", "Working", or says nothing."""
+        it is late; else a quiet line. "A schedule on your server" is "Never seen", "Working", "The Last Run Failed" since maintenance task 89b
+        (until then "Working", or nothing once it was late), or says nothing."""
         browser = self.sign_in()
         self.setting('daysperday', '4')
         late, fine = 6 * 3600 + 3600 + 120, 6 * 3600 + 3000
@@ -1551,7 +1556,8 @@ function hostsown_dohook($h,$a){return $a;}
                   ((10800, 'web', 'failed'), ('warning', 'Daily maintenance failed.', 'The last run was 3 hours ago, by the web address. The PHP error log says why.'), None),
                   ((late, 'cli', 'complete'), ('warning', 'Daily maintenance is late.', 'The last run was 7 hours ago, by the command, and a game day is 6 hours. Check its schedule.'), None),
                   ((late * 10, 'web', 'complete'), ('warning', 'Daily maintenance is late.', 'The last run was 2 days ago, by the web address, and a game day is 6 hours. Check its schedule.'), None),
-                  ((late * 10, 'cli', 'failed'), ('warning', 'Daily maintenance failed.', 'The last run was 2 days ago, by the command. The PHP error log says why.'), None)]
+                  ((600, 'cli', 'failed'), ('warning', 'Daily maintenance failed.', 'The last run was 10 minutes ago, by the command. The PHP error log says why.'), ('The Last Run Failed', False)),
+                  ((late * 10, 'cli', 'failed'), ('warning', 'Daily maintenance failed.', 'The last run was 2 days ago, by the command. The PHP error log says why.'), ('The Last Run Failed', False))]
         for run, stands, schedule in states:
             with self.subTest(run=run):
                 self.ran(*(run or ()))

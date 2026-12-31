@@ -57,10 +57,10 @@ const RESURRECTION_BAN_MATCH = " WHERE (? <> '' AND SUBSTRING(lastip,1,LENGTH(?)
 /**
  * The accounts a ban stops, as sign-in matches them: an account whose last address starts with the ban's, or whose browser is the
  * ban's. One that no ban stops (resurrection_ban_exempt(), lib/checkban.php) is not among them, and is counted apart, by why. The
- * first few by login, and how many there are in all.
+ * first few by login, the account $first before them all when it is one of them, and how many there are in all.
  * @return array{accounts: list<array{acctid: mixed, name: mixed}>, total: int, staff: int, override: int}
  */
-function resurrection_ban_stops(string $ipfilter, string $uniqueid): array {
+function resurrection_ban_stops(string $ipfilter, string $uniqueid, int $first = 0): array {
     $bound = [$ipfilter, $ipfilter, $ipfilter, $uniqueid, $uniqueid];
     $many = ['' => 0, 'staff' => 0, 'override' => 0];
     // Few accounts have flags of their own, so a group for each is few rows, and the rule is asked, not written again.
@@ -70,7 +70,7 @@ function resurrection_ban_stops(string $ipfilter, string $uniqueid): array {
     $accounts = [];
     if ($many[''] > 0) {
         // Whoever is let in may stand before the first few.
-        $rows = db_query('SELECT acctid,name,banoverride,superuser FROM ' . db_prefix('accounts') . RESURRECTION_BAN_MATCH . ' ORDER BY login LIMIT ?', true, [...$bound, RESURRECTION_BAN_STOPPED_SHOWN + $many['staff'] + $many['override']]);
+        $rows = db_query('SELECT acctid,name,banoverride,superuser FROM ' . db_prefix('accounts') . RESURRECTION_BAN_MATCH . ' ORDER BY acctid=? DESC,login LIMIT ?', true, [...$bound, $first, RESURRECTION_BAN_STOPPED_SHOWN + $many['staff'] + $many['override']]);
         foreach ($rows as $row) {
             if (resurrection_ban_exempt($row) === '' && count($accounts) < RESURRECTION_BAN_STOPPED_SHOWN) $accounts[] = ['acctid' => $row['acctid'], 'name' => $row['name']];
         }
@@ -142,10 +142,10 @@ function resurrection_ban_posted(): array {
         if ($value === '') $wrong['ip'] = 'Write an address, or the start of one.';
         elseif (preg_match('/\A[0-9a-f.:]+\z/', $value) !== 1) $wrong['ip'] = 'An address has only digits, the letters a to f, dots and colons.';
         elseif (strlen($value) > RESURRECTION_BAN_ADDRESS_LENGTH) $wrong['ip'] = 'That is longer than any address.';
-        elseif (str_starts_with(strtolower((string)($_SERVER['REMOTE_ADDR'] ?? '')), $value)) $wrong['ip'] = "That's your own address.";
+        elseif (str_starts_with(strtolower((string)($_SERVER['REMOTE_ADDR'] ?? '')), $value)) $wrong['ip'] = "You don't really want to ban yourself now do you?? That's your own address.";
     } elseif ($value === '') $wrong['id'] = "Write a browser's number.";
     elseif (strlen($value) > RESURRECTION_BAN_BROWSER_LENGTH || !mb_check_encoding($value, 'UTF-8')) $wrong['id'] = "That isn't a browser's number.";
-    elseif ($value === $cookie) $wrong['id'] = "That's your own browser.";
+    elseif ($value === $cookie) $wrong['id'] = "You don't really want to ban yourself now do you?? That's your own browser.";
     if (preg_match('/\A(?:0|[1-9][0-9]{0,4})\z/', trim($sent['duration'])) !== 1 || (int)trim($sent['duration']) > RESURRECTION_BAN_MAX_DAYS) $wrong['duration'] = 'Use a whole number from 0 to 36500, with no commas.';
     if (!mb_check_encoding($sent['reason'], 'UTF-8')) $wrong['reason'] = "That couldn't be read. Type it again.";
     elseif (trim($sent['reason']) === '') $wrong['reason'] = 'Write a reason. A ban needs one.';

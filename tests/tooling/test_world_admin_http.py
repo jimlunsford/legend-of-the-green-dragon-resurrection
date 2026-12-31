@@ -58,7 +58,7 @@ WORLD = [('Creatures', ['creatures.php']), ('Masters', ['masters.php']), ('Weapo
          # "Dag's Bounty Lists", and a list by its address, until maintenance task 82b.
          ('Bounties', ['runmodule.php?module=dag&manage=true&admin=true']),
          # "Drink Editor" until maintenance task 81.
-         ('Drinks', ['runmodule.php?module=drinks&act=editor&admin=true'])]
+         ('Drinks', ['runmodule.php?module=drinks&act=editor'])]
 # The codes lib/substitute.php replaces, each with what the help must say it gives (maintenance task 16; 1.1.2 called %s
 # the subjective pronoun and %o the objective one, the other way round).
 CODES = {'%w': "the player's name (also written {goodguy})", '%x': "the player's weapon (also written {weapon})",
@@ -589,7 +589,7 @@ class WorldAdminHttpTests(unittest.TestCase):
         name in its form ("Hard alcohol" in a column and in the form until then; c9c1152: "Hard Alchohol?"); every Delete asks first and is a POST
         with its token, as it was. Maintenance task 20: it asks on a page from the server (test_staff_questions_http.py), not in the browser."""
         list_ = 'runmodule.php?module=drinks&act=editor'
-        browser, page = self.staff_page([list_ + '&admin=true'])
+        browser, page = self.staff_page([list_])
         stored = self.query('SELECT drinkid,harddrink FROM drinks ORDER BY drinkid')
         rows = re.findall(r"<li class='rz-srow rz-srow-in'><a class='rz-srow-text' href=\"[^\"]*drinkid=([0-9]+)[^\"]*\"><b>[^<]*</b><small>(.*?)</small></a>.*?<details class='rz-smore'>(.*?)</details></div></li>", page, re.S)
         self.assertEqual([(str(r['drinkid']), int(r['harddrink']) == 1) for r in stored], [(ident, 'Hard drink.' in text(line)) for ident, line, _ in rows])
@@ -744,10 +744,10 @@ class WorldAdminHttpTests(unittest.TestCase):
         its two links are named buttons at the same addresses (c9c1152: " [ Add MoTD | Add Poll ]")."""
         browser, staff = self.staff_page([])
         motd = [e for e in shell.staff_nav(staff) if e[3] == 'motd.php']
-        self.assertEqual('Message of the day', motd[0][2])
+        self.assertEqual('Message of the Day', motd[0][2])
         path, status, page = self.press(browser, staff, 'motd.php')
         self.assertEqual(200, status)
-        # In title case since maintenance task 71; the entry keeps its words.
+        # In title case since maintenance task 71, and its entry since task 89b.
         self.assertEqual('Message of the Day', shell.title(page))
         self.assertIn('<title>Message of the Day</title>', page)
         self.assertIn("<div class='rz-motd-admin rz-motd-add'><a href='motd.php?op=add' class='button'>Add a message</a>"

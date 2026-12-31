@@ -28,7 +28,7 @@ resurrection_help_say($asked, "Actually, it's a common temporary error, usually 
 resurrection_help_say($asked, "Don't worry about it, just reload the page (it may take a few tries).`n`n");
 resurrection_help_ask($asked, "`^4. Nothing is responding for hours now - what should I do ?`n");
 resurrection_help_say($asked, "`@Go outside play a bit in Real Life (tm). When you get back it will work again - if not it's a serious problem.");
-resurrection_help_say($asked, "Any server problems are caught less then 5 minutes after occurring, so if there is a problem, it's known - and we are working on it.");
+resurrection_help_say($asked, "If it's down for everybody, we probably know - and we are working on it.");
 resurrection_help_say($asked, "Every mail and ye olde mail reporting the same problem is just making it harder for us to work.`n`n");
 resurrection_help_ask($asked, "`^5. Why did the site give me so many popups?`n");
 resurrection_help_say($asked, "`@It doesn't any more. The petition, Ye Olde Mail and the Message of the Day (MoTD) are pages of the game now, with the way back beside the title. A new Message of the Day puts a mark on MoTD.`n");

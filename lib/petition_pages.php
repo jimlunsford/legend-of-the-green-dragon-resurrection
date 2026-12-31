@@ -43,14 +43,14 @@ function resurrection_petition_gone(array $kept = []): never {
 }
 
 /**
- * What a petition says: the player's own words, the letter they reported, the name and the address they gave, and every other
- * field that says something, a module's among them, each with its label. A name that stands twice is one of the others the
- * second time.
- * @return array{words: string, letter: string, name: string, email: string, others: list<array{0: string, 1: string}>}
+ * What a petition says: the player's own words, the letter they reported from its page, what else they sent with it, the name and
+ * the address they gave, and every other field that says something, a module's among them, each with its label. A name that
+ * stands twice is one of the others the second time.
+ * @return array{words: string, letter: string, sent: string, name: string, email: string, others: list<array{0: string, 1: string}>}
  */
 function resurrection_petition_read(string $body): array {
-    $read = ['words' => '', 'letter' => '', 'name' => '', 'email' => '', 'others' => []];
-    $own = ['description' => 'words', 'abuse' => 'letter', 'charname' => 'name', 'email' => 'email'];
+    $read = ['words' => '', 'letter' => '', 'sent' => '', 'name' => '', 'email' => '', 'others' => []];
+    $own = ['description' => 'words', RESURRECTION_PETITION_LETTER => 'letter', 'abuse' => 'sent', 'charname' => 'name', 'email' => 'email'];
     $loose = '';
     foreach (resurrection_petition_fields($body) as [$name, $value]) {
         if (isset($own[$name])) {
@@ -210,7 +210,7 @@ function resurrection_petition_list_row(array $row, int $notes, string $picture,
  */
 function resurrection_petition_quote(string $body): string {
     // We assume that petitions are handled in default language
-    return "\n\n----- " . translate_mail('Your Petition', 0) . " -----\n" . mb_strcut($body, 0, 2000, 'UTF-8');
+    return "\n\n----- " . translate_mail('Your Petition', 0) . " -----\n" . mb_strcut(resurrection_petition_mail($body), 0, 2000, 'UTF-8');
 }
 
 /** The subject of an answer. */
@@ -250,8 +250,8 @@ function resurrection_petition_page(array $row, bool $details, ?array $refused =
 
     $text = static fn (string $words): string => nl2br(resurrection_admin_text($words), false);
     rawoutput("<div class='rz-tale rz-swords'><p>" . (trim($read['words']) === '' ? resurrection_admin_text((string)translate_inline('They wrote nothing.')) : $text($read['words'])) . '</p></div>');
-    if (trim($read['letter']) !== '') {
-        rawoutput(resurrection_staff_heading((string)translate_inline('The Letter They Reported')) . "<blockquote class='rz-reported'><p>" . $text($read['letter']) . '</p></blockquote>');
+    foreach ([RESURRECTION_PETITION_LETTER => $read['letter'], 'abuse' => $read['sent']] as $field => $quoted) {
+        if (trim($quoted) !== '') rawoutput(resurrection_staff_heading(resurrection_petition_field_label($field)) . "<blockquote class='rz-reported'><p>" . $text($quoted) . '</p></blockquote>');
     }
     rawoutput(resurrection_staff_fields(array_map(static fn (array $field): array => [$field[0], trim($field[1]) === '' ? resurrection_admin_text((string)translate_inline('None')) : $text($field[1])], $read['others'])));
 
@@ -410,7 +410,7 @@ function resurrection_petition_about(array $row, array $read, bool $details, int
 /** The page they were on as it was stored, as text, each email address in it a link that answers it. */
 function resurrection_petition_page_info(string $stored, string $body): string {
     if (trim($stored) === '') return resurrection_admin_text((string)translate_inline('None'));
-    $tail = '?subject=' . rawurlencode(resurrection_petition_subject()) . '&body=' . rawurlencode("\n\n----- " . translate_mail('Your Petition', 0) . " -----\n" . $body);
+    $tail = '?subject=' . rawurlencode(resurrection_petition_subject()) . '&body=' . rawurlencode("\n\n----- " . translate_mail('Your Petition', 0) . " -----\n" . resurrection_petition_mail($body));
     $out = '';
     foreach (preg_split('/([[:alnum:]_.-]+@[[:alnum:]_.-]{2,}(?:\.[[:alnum:]_.-]{2,})+)/', $stored, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $place => $part) {
         $out .= $place % 2 === 0 ? nl2br(resurrection_admin_text($part), false) : '<a href="' . resurrection_admin_text('mailto:' . $part . $tail) . '">' . resurrection_admin_text($part) . '</a>';

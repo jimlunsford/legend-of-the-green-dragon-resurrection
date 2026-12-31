@@ -920,7 +920,7 @@ class LodgeShopHttpTests(unittest.TestCase):
         for thing, shop in (('weapon', 'Broadsword'), ('armor', 'Chain Mail'), ('mount', None)):
             with self.subTest(thing):
                 asked, request = self.clear(staff, me, thing)
-                self.assertIn(f"Clear this {thing}'s name?", said(asked))
+                self.assertIn(f"Clear This {thing.capitalize()}'s Name?", said(asked))
                 self.assertIn(f'The name "{HARD}" is taken away and is not kept.', said(asked))
                 self.assertIn('The points paid for it do not come back, and the next name costs the first price.', said(asked))
                 self.assertIn(thing + 'name', self.kept(me))

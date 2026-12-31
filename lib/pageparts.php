@@ -61,7 +61,8 @@ function page_header(){
 	}
 	$title = call_user_func_array("sprintf_translate", $arguments);
 	$title = holidayize($title,'title');
-	$title = sanitize($title);
+	// A title that is plain text already keeps every letter of it (Maintenance task 89: a letter's subject, lib/mail_view.php).
+	if (empty($GLOBALS['resurrection_plain_title'])) $title = sanitize($title);
 	// The page's own title, the alt text of the fallback scene (Phase 5 task 5).
 	$resurrection_page_title = $title;
 	calculate_buff_fields();
@@ -76,7 +77,10 @@ function page_header(){
 	} elseif (is_string($tab) && $tab !== "") {
 		$header=str_replace("<title>{title}</title>","<title>".htmlspecialchars(full_sanitize($tab),ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8")."</title>",$header);
 	}
-	$header=str_replace("{title}",htmlspecialchars($title,ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8"),$header);
+	$shown = htmlspecialchars($title,ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8");
+	// And its braces are letters too, no place of the template's.
+	if (!empty($GLOBALS['resurrection_plain_title'])) $shown = strtr($shown, array("{"=>"&#123;", "}"=>"&#125;"));
+	$header=str_replace("{title}",$shown,$header);
 	$header.=tlbutton_pop();
 	// A refused template's notice, at the top of the content, for a superuser only (Phase 5 close-out).
 	$header.=resurrection_template_notice();
@@ -681,10 +685,12 @@ function resurrection_made_last(callable $ready, callable $html): string {
 function resurrection_last_parts(): array {
 	global $output, $resurrection_battle, $resurrection_made_last;
 	if (empty($resurrection_made_last)) return array();
-	// The battle screen's words, and its buttons, each in its group (Maintenance task 62: the graveyard's forms).
+	// The battle screen's words, and its buttons, each in its group (Maintenance task 62: the graveyard's forms) or on a foe's
+	// card (Maintenance task 89: the forest's targets).
 	$held = is_array($resurrection_battle) ? $resurrection_battle : array();
 	$page = (string)$output.implode("", array_filter($held, 'is_string'));
 	foreach (is_array($held['actions'] ?? null) ? $held['actions'] : array() as $buttons) $page .= implode("", $buttons);
+	$page .= implode("", is_array($held['targets'] ?? null) ? $held['targets'] : array());
 	$parts = array();
 	foreach ($resurrection_made_last as $number=>$part) {
 		if (strpos($page, "<!--rz-made-last-$number-->") !== false) $parts["<!--rz-made-last-$number-->"] = $part;

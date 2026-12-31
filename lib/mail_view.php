@@ -18,24 +18,6 @@ require_once __DIR__ . '/../src/Security/MailContent.php';
 const RESURRECTION_MAIL_PICK = 100;
 
 /**
- * Translated text without its colour, bold and italic codes, escaped for HTML. With $breaks, each `n inside the text
- * becomes a line break (leading and trailing ones are dropped).
- *
- * @param string $text
- * @param bool $breaks
- * @return string
- */
-function resurrection_mail_plain($text, $breaks = false){
-	$text = (string)$text;
-	if (!$breaks) return resurrection_plain_text($text);
-	$lines = array_map(
-		fn ($line) => htmlspecialchars(trim(full_sanitize($line)), ENT_QUOTES, 'UTF-8'),
-		explode('`n', trim($text))
-	);
-	return implode('<br>', array_filter($lines, fn ($line) => $line !== ''));
-}
-
-/**
  * A row with the game's own words translated: the new day lists its letters by it (lib/newday_page.php), and the mail's pages
  * read it through resurrection_mail_told(), which leaves the sender to them. The name it gives the game's own is "System".
  *
@@ -120,13 +102,15 @@ function resurrection_mail_count(): int {
 }
 
 /**
- * A letter's subject as plain text.
+ * A letter's subject as plain text: the letters a letter's words show (resurrection_mail_words()), without their colors. A
+ * backtick before what is no color code is a letter too, and so is the one after it (maintenance task 89).
  *
  * @param array<string, mixed> $row
  */
 function resurrection_mail_subject_words(array $row): string {
-	$subject = trim((string)full_sanitize((string)$row['subject']));
-	return $subject !== '' ? $subject : trim((string)full_sanitize(translate_inline('`i(No Subject)`i')));
+	$shown = static fn (string $text): string => trim(html_entity_decode(strip_tags(resurrection_appoencode_closed($text)), ENT_QUOTES, 'UTF-8'));
+	$subject = $shown((string)$row['subject']);
+	return $subject !== '' ? $subject : $shown(translate_inline('`i(No Subject)`i'));
 }
 
 /**
@@ -259,6 +243,8 @@ function resurrection_mail_read(array $row, array $near): void {
 	invalidatedatacache("mail-$owner");
 	$sender = resurrection_mail_sender($row);
 	$subject = resurrection_mail_subject_words($row);
+	// Plain text already: the title keeps a backtick, and what is after it, that the subject shows.
+	$GLOBALS['resurrection_plain_title'] = true;
 	paper_header('%s', $subject);
 	resurrection_way_out('mail.php', 'Your Mail');
 	$named = static fn (string $words, string $to): string => ' aria-label="' . resurrection_mail_escape(sprintf_translate($words, $to)) . '"';
@@ -320,7 +306,7 @@ function resurrection_mail_ask_delete(int $id): void {
 		resurrection_mail_page('Ye Olde Poste Office');
 	} elseif ($row === null && $_POST['confirmed'] === '1') return;
 	$sender = $row === null ? null : resurrection_mail_sender($row);
-	resurrection_staff_question('mail.php?op=del', 'Ye Olde Poste Office', translate_inline('Delete this letter?'), $row === null ? '' : resurrection_mail_subject_words($row),
+	resurrection_staff_question('mail.php?op=del', 'Ye Olde Poste Office', translate_inline('Delete This Letter?'), $row === null ? '' : resurrection_mail_subject_words($row),
 		[$sender === null ? '' : ($sender['game'] ? translate_inline("It's from the game.") : sprintf_translate('It was written by %s.', $sender['player'] || !ctype_digit((string)$row['msgfrom']) ? $sender['name'] : translate_inline('a player who is gone'))),
 			translate_inline("It can't be brought back.")],
 		translate_inline('Delete It'), $row === null ? 'mail.php' : 'mail.php?op=read&id=' . $id, null, ['id' => (string)$id], true);

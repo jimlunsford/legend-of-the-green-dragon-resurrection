@@ -7,7 +7,7 @@ const [base, out] = process.argv.slice(2);
 const pictures = process.env.RZ_DEAD_PICTURES;
 const YSOLDE = 4;
 const LOGIN = ['CrawlYsolde', 'Synthetic crawl player password'];
-const SIZES = [[320, 640], [390, 844], [600, 900], [601, 900], [768, 1024], [900, 800], [901, 800], [1024, 768], [1152, 800], [1280, 650], [1440, 900], [844, 390]];
+const SIZES = [[320, 640], [390, 844], [600, 900], [601, 900], [690, 900], [768, 1024], [900, 800], [901, 800], [975, 800], [1024, 768], [1152, 800], [1280, 650], [1440, 900], [844, 390]];
 const steps = [];
 const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(found) === JSON.stringify(wanted), found });
 
@@ -90,27 +90,25 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     ["DELETE FROM module_userprefs WHERE userid=4 AND modulename='drinks'", []],
   ];
   const graveyard = go('graveyard.php');
-  // A torment: searched for, then pressed until it ends. `health` is what the foe is left with, 1 for a win.
-  const search = then(graveyard, press('form[action="graveyard.php?op=search"] button'));
-  const ends = async (page, how) => {
-    await search(page);
-    await set(page, ['FOE', [1]]);
-    if (how === 'loss') await set(page, state('soulpoints=1'), ['FOE', [70]]);
+  // A torment. Whoever the search finds, it is the one foe the drawings have (crawl-set.php's FOE), and before every press the foe
+  // and the player have their points again (maintenance task 89b): one round takes neither the foe's 70 nor the player's 50, so a
+  // win is always won, a loss always lost and a flight a flight. Only how many presses it takes is up to the dice.
+  const WELL = 70, SOUL = 50;
+  const against = async (page, health, soul) => {
+    await set(page, ['FOE', [health]], state(`soulpoints=${soul}`));
     await page.goto(base + 'graveyard.php?op=fight');
-    for (let turn = 0; turn < 40; turn++) {
+  };
+  const search = then(graveyard, press('form[action="graveyard.php?op=search"] button'), (page) => against(page, WELL, SOUL));
+  const until = (button, health, soul) => async (page) => {
+    await search(page);
+    for (let turn = 0; turn < 200; turn++) {
+      await against(page, health, soul);
+      await press(`.rz-fightbar form button >> nth=${button}`)(page);
       if (await page.locator('.rz-fightbar:not(.rz-placebar)').count() === 0) return;
-      await press('.rz-fightbar form button >> nth=0')(page);
     }
     throw new Error('the torment did not end');
   };
-  const flight = async (page) => {
-    await search(page);
-    for (let turn = 0; turn < 40; turn++) {
-      if (await page.locator('.rz-fightbar:not(.rz-placebar)').count() === 0) return;
-      await press('.rz-fightbar form button >> nth=1')(page);
-    }
-    throw new Error('never fled');
-  };
+  const win = until(0, 1, SOUL), loss = until(0, WELL, 1), flight = until(1, WELL, SOUL);
   const find = (name) => then(go('graveyard.php?op=haunt'), async (page) => page.fill('#name', name), press('.rz-find input[type=submit]'));
   const haunting = (works) => async (page) => {
     for (let turn = 0; turn < 60; turn++) {
@@ -129,9 +127,9 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     'graveyard': [graveyard],
     'graveyard-none': [graveyard, [state('gravefights=0')]],
     'round': [then(search, async (page) => press('.rz-fightbar form button >> nth=0')(page))],
-    'win': [(page) => ends(page, 'win')],
-    'win-ready': [(page) => ends(page, 'win'), [state('deathpower=99')]],
-    'loss': [(page) => ends(page, 'loss')],
+    'win': [win],
+    'win-ready': [win, [state('deathpower=99')]],
+    'loss': [loss],
     'flight': [flight],
     'tomb-0': [go('graveyard.php?op=enter'), [state('deathpower=0')]],
     'tomb-40': [go('graveyard.php?op=enter')],
@@ -156,7 +154,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
       await picture(me, `${name}-${width}`);
     }
     await me.setViewportSize({ width: 1280, height: 650 });
-    check(`${name}: nothing sideways, cut, broken, small or faint at twelve sizes`, found, []);
+    check(`${name}: nothing sideways, cut, broken, small or faint at fourteen sizes`, found, []);
   }
 
   // The first screens: what must be whole over the tabs (390 x 844, which begin at 791) and in the window (1280 x 650).
@@ -166,8 +164,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
     ['shades', go('shades.php'), { 390: [under + 0, under + 1, under + 2], 1280: [under + 0, under + 1, under + 2] }],
     ['graveyard', graveyard, { 390: ['.rz-next-ways button', '.rz-favor', '.rz-tomb a'], 1280: ['.rz-next-ways button', '.rz-favor', '.rz-tomb a'] }],
     ['round', then(search, press('.rz-fightbar form button >> nth=0')), { 390: ['.rz-fightbar button >> nth=0', '.rz-fightbar button >> nth=1'], 1280: ['.rz-fightbar button >> nth=0', '.rz-fightbar button >> nth=1'] }],
-    ['win', (page) => ends(page, 'win'), { 390: ['.rz-answer', '.rz-next-ways button'], 1280: ['.rz-answer', '.rz-next-ways button'] }],
-    ['loss', (page) => ends(page, 'loss'), { 390: ['.rz-answer', '.rz-next-ways a >> nth=0'], 1280: ['.rz-answer', '.rz-next-ways a >> nth=0'] }],
+    ['win', win, { 390: ['.rz-answer', '.rz-next-ways button'], 1280: ['.rz-answer', '.rz-next-ways button'] }],
+    ['loss', loss, { 390: ['.rz-answer', '.rz-next-ways a >> nth=0'], 1280: ['.rz-answer', '.rz-next-ways a >> nth=0'] }],
     ['tomb', go('graveyard.php?op=enter'), { 390: ['.rz-ware >> nth=0', '.rz-ware >> nth=1', '.rz-ware >> nth=2'], 1280: ['.rz-ware >> nth=0', '.rz-ware >> nth=1'] }],
     ['haunt', then(async (page) => set(page, state('deathpower=140')), find('Cor')), { 390: ['.rz-who >> nth=0', '.rz-who >> nth=1', '.rz-who >> nth=2'], 1280: ['.rz-who >> nth=0', '.rz-who >> nth=2'] }],
     ['haunted', haunting(true), { 390: ['.rz-answer', '.rz-people-links a >> nth=0', '.rz-people-links a >> nth=1'], 1280: ['.rz-answer', '.rz-people-links a >> nth=0', '.rz-people-links a >> nth=1'] }],

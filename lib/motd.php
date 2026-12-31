@@ -95,7 +95,7 @@ function resurrection_motd_meta(mixed $author, mixed $date): string {
 	$stamp = $date > "" ? strtotime((string)$date) : false;
 	$when = "";
 	if ($stamp !== false) {
-		$words = date("Y-m-d", $stamp) === date("Y-m-d") ? translate_inline("today", "datetime") : resurrection_day_words(new DateTimeImmutable(date("Y-m-d H:i:s", $stamp)));
+		$words = date("Y-m-d", $stamp) === date("Y-m-d") ? translate_inline("today", "datetime") : resurrection_news_day_words(new DateTimeImmutable(date("Y-m-d H:i:s", $stamp)));
 		$when = "<time class='rz-motd-date' datetime='" . date("c", $stamp) . "'>" . resurrection_plain_text($words) . "</time>";
 	}
 	if ($who === "" && $when === "") return "";
@@ -176,8 +176,12 @@ function pollitem($id,$subject,$body,$author,$date,$showpoll=true,$month=""){
 		if ($showform) {
 			$words = translate_inline($choice === null ? "Vote" : "Change Your Vote");
 			$name = trim((string)full_sanitize((string)$subject));
+			// With nothing more said about it the group's name is the title, for a screen reader alone: it stands over it already
+			// (maintenance task 89).
+			$bare = trim((string)full_sanitize(stripslashes($body['body']))) === "";
+			$legend = "<legend class='" . ($bare ? "rz-sr" : "rz-poll-question") . "'>" . ($bare ? resurrection_plain_text($subject) : $question) . "</legend>";
 			rawoutput("<form action='motd.php?op=vote" . ($month === "" ? "" : "&amp;month=$month") . "' method='POST'>" . resurrection_action_fields('motd-vote-'.$id, resurrection_motd_context(resurrection_motd_row($id)))
-				. "<input type='hidden' name='motditem' value='$id'><fieldset class='rz-poll'><legend class='rz-poll-question'>$question</legend>$html</fieldset><button type='submit' class='"
+				. "<input type='hidden' name='motditem' value='$id'><fieldset class='rz-poll'>$legend$html</fieldset><button type='submit' class='"
 				. resurrection_button_class($choice === null) . "'" . resurrection_button_once() . " aria-label='" . resurrection_plain_text($words . ($name === "" ? "" : ": " . $name)) . "'>" . resurrection_plain_text($words) . "</button></form>");
 		} else rawoutput("<div class='rz-poll-question'>$question</div>" . ($html === "" ? "" : "<ul class='rz-poll'>$html</ul>"));
 	}

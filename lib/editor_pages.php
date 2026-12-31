@@ -444,11 +444,7 @@ abstract class ResurrectionEditor {
                 $options = [];
                 foreach ($choices ?? [] as $value => $words) $options[] = [(string)$value, (string)translate_inline($words)];
                 $boxes[self::set($module, (string)$key)] = ['id' => self::set($module, (string)$key), 'label' => (string)$descriptor['label'], 'kind' => $choices !== null ? 'choice' : (resurrection_game_settings_textbox($descriptor) ? 'lines' : 'text'),
-                    'help' => resurrection_module_settings_help($descriptor), 'options' => $options, 'set' => [$module, (string)$key], 'problem' => static function (string $value) use ($descriptor): string {
-                        // The longest a text of the declared type can be is the type's own: the length a setting of the module's page has is another column's.
-                        try { \Resurrection\Http\SettingDescriptor::value($descriptor, $value); return ''; }
-                        catch (InvalidArgumentException) { return (string)resurrection_game_settings_why('', $descriptor, $value); }
-                    }];
+                    'help' => resurrection_module_settings_help($descriptor), 'options' => $options, 'set' => [$module, (string)$key], 'problem' => static fn (string $value): string => (string)resurrection_game_settings_why('', $descriptor, $value)];
             }
         }
         return $boxes;

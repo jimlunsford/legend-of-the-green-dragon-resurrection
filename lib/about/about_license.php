@@ -27,7 +27,7 @@ foreach ([
 	"Resurrection's changes and additions are Copyright (c) 2026 Jim Lunsford, under the same license.",
 	"The original art (the scenes, portraits, icons and the game's icon) is under the Creative Commons Attribution-ShareAlike 4.0 license, credited \"Art: Copyright (c) 2026 Jim Lunsford, CC BY-SA 4.0\".",
 	"The fonts are under the SIL Open Font License 1.1.",
-	"LICENSE.txt says that a server which lets people \"outside of a normal circle of family and its social acquaintances\" play the game must make any and all changes made to the game available on request, arrange a special license with the authors, or remove the code. The View PHP Source link at the foot of every page opens the address this server gives for its source (Source code address, in Settings, under Server and mail).",
+	"LICENSE.txt says that a server which lets people \"outside of a normal circle of family and its social acquaintances\" play the game must make any and all changes made to the game available on request, arrange a special license with the authors, or remove the code. The View PHP Source link at the foot of every page opens the address this server gives for its source (Source code address, in Settings, under Server and Mail).",
 ] as $line) {
 	rawoutput("<li>");
 	output($line);

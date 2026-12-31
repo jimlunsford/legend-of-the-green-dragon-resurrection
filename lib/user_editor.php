@@ -196,7 +196,7 @@ function resurrection_user_editor_flag_groups(): array {
             SU_EDIT_COMMENTS => 'Moderation and bios and rude words; delete any comment',
             SU_MODERATE_CLANS => 'Moderate the clan halls\' comments',
             SU_AUDIT_MODERATION => 'Moderation audit: see and restore deleted comments',
-            SU_EDIT_DONATIONS => 'Contributor points',
+            SU_EDIT_DONATIONS => 'Contributor Points',
             SU_POST_MOTD => 'Message of the day',
             SU_IS_GAMEMASTER => 'Post comments and send mail as the game master',
         ],
@@ -290,7 +290,7 @@ function resurrection_user_editor_layout(int $editor, string $mounts, string $sp
         'emailconfirmed' => $l('Address confirmed') . ',viewlist',
         'locked' => $l('Locked', 'Yes: the account cannot sign in, is signed out on its next page, and is left out of the player lists, mail, bank transfers and player fights.') . ',bool,radio',
         'banoverride' => $l('Never stopped by a ban', 'Yes: a ban on the address or computer the account uses does not stop it. An account with a staff flag (other than the New Day link, debug output or never expires) is never stopped either.') . ',bool,radio',
-        'referer' => $l('Referred by', 'The account ID of the player who referred this one; 0 for nobody. Only staff with the Contributor points flag can change it.')
+        'referer' => $l('Referred by', 'The account ID of the player who referred this one; 0 for nobody. Only staff with the Contributor Points flag can change it.')
             . (($editor & SU_EDIT_DONATIONS) ? ',int' : ',viewlist'),
         'refererawarded' => $l('Referral reward given', 'Yes once the referring player has had their referral points: when this character first reached the referral level or killed the dragon.') . ',viewlist',
 
@@ -613,7 +613,8 @@ function resurrection_user_editor_save(int $userid, array $userinfo, string $ret
                     if ($tmp != $val) $said[] = translate_inline($key == "title" ? "Letters a title can't have were taken out of the dragon kill title." : "Letters a title can't have were taken out of the custom title.");
                     if (soap($tmp) != ($tmp)) $said[] = translate_inline($key == "title" ? "The new dragon kill title doesn't pass the word filter." : "The new custom title doesn't pass the word filter.");
                     $newname = $key == "title" ? change_player_title($tmp, $oldvalues) : change_player_ctitle($tmp, $oldvalues);
-                    $sql .= db_identifier($key) . '=?,'; $parameters[] = $val;
+                    // As it is used, without what was taken out of it (maintenance task 89; until then as it was typed).
+                    $sql .= db_identifier($key) . '=?,'; $parameters[] = $tmp;
                     $words = static fn (mixed $title): string => trim((string)full_sanitize((string)$title)) === '' ? translate_inline('none') : trim((string)full_sanitize((string)$title));
                     $said[] = sprintf_translate($key == "title" ? 'The dragon kill title was %s and is now %s.' : 'The custom title was %s and is now %s.', $words($oldvalues[$key]), $words($tmp));
                     $oldvalues[$key] = $tmp;
@@ -697,11 +698,11 @@ function resurrection_user_special(int $userid, string $returnpetition = ''): st
     // asked for the third only in the browser). The question carries the same intent, issued again.
     require_once __DIR__ . '/admin_table.php';
     $questions = [
-        'newday' => [translate_inline('Grant this account a new day?'), [translate_inline('Its next page starts a new game day: its turns, its daily events and its buffs reset, as at any new day.'),
+        'newday' => [translate_inline('Grant This Account a New Day?'), [translate_inline('Its next page starts a new game day: its turns, its daily events and its buffs reset, as at any new day.'),
             translate_inline('It cannot be taken back: the day it had left is gone.')], translate_inline('Grant New Day')],
-        'fixnavs' => [translate_inline("Fix this account's navigation?"), [translate_inline('Its saved navigation, the page it was on and any special event it was in are cleared. An event in progress is lost.'),
+        'fixnavs' => [translate_inline("Fix This Account's Navigation?"), [translate_inline('Its saved navigation, the page it was on and any special event it was in are cleared. An event in progress is lost.'),
             translate_inline('It cannot be taken back.')], translate_inline('Fix Broken Navs')],
-        'clearvalidation' => [translate_inline('Let this account sign in without confirming its email address?'), [translate_inline('It can sign in without following its confirmation mail.'),
+        'clearvalidation' => [translate_inline('Let This Account Sign In Without Confirming Its Email Address?'), [translate_inline('It can sign in without following its confirmation mail.'),
             translate_inline('The address is not marked confirmed, so notices are still not sent to it. The user editor cannot make the account wait for its confirmation again.')], translate_inline('Allow sign-in without confirmation')],
     ];
     [$question, $lines, $button] = $questions[$actions[0]];

@@ -162,6 +162,9 @@ function haberdasher_dohook($hookname, $args){
 		}
 		break;
 	case "validateprefs":
+		// The account editor sends both, whatever the staff member touched. With neither changed the hat stays as it is, one
+		// worth less than today's starting price too (maintenance task 89).
+		if (haberdasher_as_stored($args, (int)httpget('userid'))) break;
 		if (isset($args['hatsize'])){
 			if (is_numeric($args['hatsize'])){
 				if (isset($args['hatgold'])) {
@@ -230,6 +233,15 @@ function haberdasher_stored_size(int $id, bool $strict = false): int {
 	$size = (is_int($raw) || is_string($raw)) ? filter_var($raw, FILTER_VALIDATE_INT, ['options'=>['min_range'=>0]]) : false;
 	if ($size === false && $strict) throw new DomainException('Invalid hat size.');
 	return $size === false ? 0 : $size;
+}
+
+/** Whether what the account editor sends of a player's hat is what is stored of it, a preference never stored its default, 0. */
+function haberdasher_as_stored(array $sent, int $id): bool {
+	foreach (['hatgold', 'hatsize'] as $name) {
+		$stored = (string)get_module_pref($name, 'haberdasher', $id);
+		if ((string)($sent[$name] ?? '') !== ($stored === '' ? '0' : $stored)) return false;
+	}
+	return true;
 }
 
 /**

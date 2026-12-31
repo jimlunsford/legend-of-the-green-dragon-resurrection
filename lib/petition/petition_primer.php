@@ -63,9 +63,9 @@ if ($now('pvp')){
 	resurrection_help_say($parts, "If it's not there, you can't engage (or be engaged) in PvP.`n`n");
 	resurrection_help_say($parts, "When you are attacked and die in PvP, you only lose gold you had on hand, and %s%% of your experience.", [$now('pvpdeflose')]);
 	resurrection_help_say($parts, "You won't lose any turns in the forest, or any other stats.");
-	resurrection_help_say($parts, "If you attack someone else in PvP, you'll get %s%% of the experience they had, and any gold they had on hand.", [$now('pvpattgain')]);
+	resurrection_help_say($parts, "If you attack someone else in PvP, you'll get %s%% of the experience they had, and gold by their level and what they had on hand.", [$now('pvpattgain')]);
 	resurrection_help_say($parts, "If you attack someone else and lose, however, you'll lose %s%% of your experience, and you'll lose any gold that you had on hand.", [$now('pvpattlose')]);
-	resurrection_help_say($parts, "If someone else attacks you and they lose, you'll gain the gold they had on hand, and %s%% of their experience.", [$now('pvpdefgain')]);
+	resurrection_help_say($parts, "If someone else attacks you and they lose, you'll gain gold by their level and what they had on hand, and %s%% of their experience.", [$now('pvpdefgain')]);
 	resurrection_help_say($parts, "You can only attack someone who is close to your level, so don't worry that as a level 1, some big level 15 player is going to come along and beat on you.`n`n");
 	resurrection_help_say($parts, "If you buy a room in the inn when you decide to quit the game, you'll protect yourself somewhat from casual attacking.");
 	resurrection_help_say($parts, "The only way for someone to attack you when you're in the inn is for them to bribe the bartender, which can be a costly procedure.");

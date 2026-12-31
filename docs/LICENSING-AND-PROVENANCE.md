@@ -14,8 +14,8 @@ As of maintenance task 39 (2026-12-21):
 - **Credits.** The original authors' copyright notices and credits stay as they are. `NOTICE` states the Resurrection
   credit as section 4(d) of the license describes it, and adds no term of its own (S9, closed by Jim's decision of
   2026-11-12: below).
-- **Art.** The original art in `assets/scenes/`, `assets/portraits/`, `assets/icons/` and `assets/brand/`, and the
-  game's four icon files, is Copyright (c) 2026 Jim Lunsford under CC BY-SA 4.0 (`assets/LICENSE`).
+- **Art.** The original art in `assets/scenes/`, `assets/places/` (small pictures cut from the scenes), `assets/portraits/`,
+  `assets/icons/`, `assets/events/` and `assets/brand/`, and the game's four icon files, is Copyright (c) 2026 Jim Lunsford under CC BY-SA 4.0 (`assets/LICENSE`).
 - **Fonts.** Inter and Manrope, under the SIL Open Font License 1.1 (`THIRD-PARTY-LICENSES.md`).
 - **Development packages.** PHPUnit, PHPStan and their dependencies keep their own licenses (MIT or BSD-3-Clause).
   Composer installs them; they are not in the repository or the release package.
@@ -120,10 +120,12 @@ What stays open, before any release or hosting:
 
 Phase 5 task 5 (`PHASE5-TASK5-IMAGES-20261030.md`). An engineering record, not a legal ruling.
 
-- **Original art.** Scene banners and race portraits in `assets/scenes/` and `assets/portraits/`, original SVG drawn by
+- **Original art.** Scene banners and race portraits in `assets/scenes/` and `assets/portraits/` (and since maintenance task 56
+  small pictures cut from the scenes in `assets/places/`), original SVG drawn by
   Claude for Phoenix 2:33 LLC and approved by Jim, committed byte for byte from the command chat with their SHA-256
   checksums. Copyright (c) 2026 Phoenix 2:33 LLC, licensed under CC BY-SA 4.0 in `assets/LICENSE`, which names its
-  scope exactly: `assets/scenes/`, `assets/portraits/` and `assets/icons/`. It does not cover `assets/fonts/` (SIL OFL
+  scope exactly: `assets/scenes/`, `assets/portraits/` and `assets/icons/` then, and today `assets/places/`, `assets/events/` and
+  `assets/brand/` too, with the game's four icon files. It does not cover `assets/fonts/` (SIL OFL
   1.1, `THIRD-PARTY-LICENSES.md`) or `assets/ui/` (code, under the core license). `NOTICE` and `assets/README.md`
   state the same, with the credit "Art by Phoenix 2:33 LLC, CC BY-SA 4.0".
 - The art is a separate work shown by the game, not an adaptation of the 1.1.2 images: none of the inherited core

@@ -96,7 +96,8 @@ function resurrection_graveyard_combat(): never {
                 return $op==='search' && (int)$session['user']['gravefights']<=0 ? translate_inline('Your soul can bear no more torment in this afterlife.') : null;
             });
             $rounds=\Resurrection\Http\Input::choice($_POST,'rounds',['','five','ten','full'],'');
-            if ($rounds!=='' && ($op!=='fight' || !getsetting('autofight',0) || ($rounds==='full' && !getsetting('autofightfull',0)))) throw new InvalidArgumentException();
+            // The dead can flee, so to the end only with "Always", as 1.1.2 had it and as in the forest (maintenance task 89b).
+            if (($rounds!=='' && $op!=='fight') || !resurrection_battle_takes($rounds,true)) throw new InvalidArgumentException();
             $ended=resurrection_player_mutation(function () use ($op,$context,$rounds,&$heard): string {
                 global $session,$companions,$newenemies;
                 if (resurrection_graveyard_context()!==$context) throw new DomainException('Stale torment.');
@@ -196,10 +197,7 @@ function resurrection_graveyard_combat(): never {
             $GLOBALS['enemycounter']=1; $GLOBALS['options']=$state['options']; show_enemies($state['enemies']);
             // 1.1.2 said "Torment" and "Flee" to the dead (lib/fightnav.php), with these keys.
             resurrection_graveyard_form('fight','Torment','','main',true); resurrection_graveyard_form('run','Flee','','main');
-            if (getsetting('autofight',0)) {
-                foreach (['five'=>'For 5 Rounds','ten'=>'For 10 Rounds'] as $rounds=>$label) resurrection_graveyard_form('fight',$label,$rounds,'auto');
-                if (getsetting('autofightfull',0)) resurrection_graveyard_form('fight','Until End','full','auto');
-            }
+            foreach (resurrection_battle_automatic(true) as $rounds=>$label) resurrection_graveyard_form('fight',$label,$rounds,'auto');
         } else {
             // After a torment's last round, the graveyard's own page follows the battle screen.
             resurrection_battle_close();

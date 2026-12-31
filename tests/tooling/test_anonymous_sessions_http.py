@@ -550,7 +550,7 @@ class AnonymousSessionsHttpTests(unittest.TestCase):
         QUERY_STRING then (Apache and nginx always set it); a query goes along. At 8750686 the address with no query wrote
         "Undefined array key "QUERY_STRING"" (tearDown reads the log). Since maintenance task 88 index.php and the game's
         folder are home itself, and the redirect is what any other address a server hands to index.php gets."""
-        for path, location in (('nowhere', 'home.php?'), ('nowhere?op=timeout', 'home.php?op=timeout')):
+        for path, location in (('nowhere', '/home.php?'), ('nowhere?op=timeout', '/home.php?op=timeout')):
             with self.subTest(path=path):
                 status, headers, body = Browser(self.port).request(path)
                 self.assertEqual((302, location), (status, headers['Location']))

@@ -71,12 +71,13 @@ function resurrection_module_settings_words(string $text, array $filled): string
 }
 
 /**
- * A setting's help: the range the module declares, and nothing of one it doesn't.
+ * A setting's help: the range the module declares, and nothing of one it doesn't. A top that is PHP's own is no top to name
+ * (maintenance task 89b).
  * @param array<string, mixed> $descriptor
  */
 function resurrection_module_settings_help(array $descriptor): string {
     if (!in_array($descriptor['type'], ['int', 'range', 'floatrange'], true) || (int)$descriptor['min'] === -2147483647) return '';
-    return (string)sprintf_translate('From %s to %s.', (string)$descriptor['min'], (string)$descriptor['max']);
+    return (string)((int)$descriptor['max'] === 2147483647 ? sprintf_translate('%s or more.', (string)$descriptor['min']) : sprintf_translate('From %s to %s.', (string)$descriptor['min'], (string)$descriptor['max']));
 }
 
 /** One module's settings: the page, or a save. It ends the page. */

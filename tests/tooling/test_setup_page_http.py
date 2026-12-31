@@ -232,6 +232,7 @@ class SetupScreenTests(SetupFixture, unittest.TestCase):
                       ('admin_password', 'Password'), ('admin_password2', 'The same again'), ('admin_email', 'Email')]
             self.assertEqual([('rz-setup-' + name.replace('_', '-'), label) for name, label in labels], [(i, html.unescape(l)) for i, l in re.findall(r'<label for="([^"]+)">(.*?)</label>', body)])
             self.assertEqual({'The database is shared': False}, folds(body))
+            self.assertIn('Letters, digits and underscores. 20 at most. Leave it empty unless something else uses this database.', body)
             self.assertIn('<input type="checkbox" id="rz-setup-modules" name="modules" value="recommended" checked>', body)
             self.assertEqual('localhost', value(body, 'db_host'))
             self.assertNotIn(str(served.path), body)

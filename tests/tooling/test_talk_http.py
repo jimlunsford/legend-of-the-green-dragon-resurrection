@@ -478,6 +478,78 @@ class TalkHttpTests(unittest.TestCase):
                 self.assertEqual((shown, [['Well met.']]), (order(body), lists(body)))
                 self.assertEqual(1, len(self.query('SELECT commentid FROM commentary')))
 
+    def test_a_long_run_is_broken_between_letters_and_a_drunk_speaks_in_whole_ones(self):
+        """Said as a player says them, sober and drunk: each is stored and shown, and every letter is whole."""
+        me = self.slayer('SaysLetters')
+        self.query("UPDATE modules SET active=1 WHERE modulename='drinks'")
+        letters = lambda line: self.php_eval('require ' + json.dumps(str(ROOT / 'src' / 'autoload.php')) + "; preg_match_all(\\Resurrection\\Security\\MailContent::LETTER," + json.dumps(line, ensure_ascii=False).replace('$', '\\$') + ",$m); echo json_encode($m[0]);")  # noqa: E731
+        lines = {'🐉' * 12: '🐉' * 12, 'é' * 30: 'é' * 30, '👩\u200d👩\u200d👧' * 5: '👩\u200d👩\u200d👧' * 5, 'é' * 50: 'é' * 45 + ' ' + 'é' * 5, 'x' * 44 + '`4é': 'x' * 44 + ' `4é', 'w' * 100: 'w' * 45 + ' ' + 'w' * 46 + ' ' + 'w' * 9}
+        for drunk in (0, 99):
+            self.query("DELETE FROM module_userprefs WHERE modulename='drinks' AND userid=?", [me.acctid])
+            self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('drinks','drunkeness',?,?)", [me.acctid, str(drunk)])
+            for n, (line, stored) in enumerate(lines.items()):
+                # A drunk's line grows: a shorter one, so that it is still said.
+                line = line if not drunk else line[:30] if line[0] != '👩' else line[:20]
+                with self.subTest(line[:4], drunk=drunk):
+                    self.query('DELETE FROM commentary')
+                    self.setting('fixture_fight_seed', n + 1)
+                    action, fields = self.talkform(self.show(me, 'gardens.php', 'The Gardens'))
+                    body = self.page(me.request(action, {**fields, 'insertcommentary': line}), 200, 'The Gardens')
+                    [row] = self.query('SELECT comment FROM commentary')
+                    said_ = re.sub(r'^:`3(?:drunkenly )?whispers, "`#|`3"$', '', row['comment'])
+                    if not drunk:
+                        self.assertEqual(stored, said_)
+                    else:
+                        self.assertIn('hic', said_)
+                        plainly = re.sub(r'\*hic(?:\*hic)*\*| ', '', said_)
+                        self.assertEqual([one for one in json.loads(letters(line)) if len(one.encode()) > 1], [one for one in json.loads(letters(plainly)) if len(one.encode()) > 1])
+                    self.assertNotIn('\ufffd', body)
+                    self.assertEqual(1, len(lists(body)[0]))
+
+    def test_a_line_of_talk_the_game_adds_to_is_cut_to_the_200_letters_that_are_kept(self):
+        """A line of talk the game adds to is cut to the 200 letters that are kept."""
+        me = self.slayer('SaysAll')
+        self.query("UPDATE modules SET active=1 WHERE modulename='drinks'")
+        cases = [(0, 'w' * 196), (0, 'é' * 200), (0, '👩\u200d👩\u200d👧' * 38), (0, '`4é' * 5 + 'é' * 185), (0, 'The dragon sleeps under the hill. ' * 5 + 'Bring a long spear.')]
+        cases += [(drunk, line[:length]) for drunk in (33, 99) for line in ('She sells seashells by the well, my friend, and I will have one more. ' * 3, 'x' * 200) for length in (150, 180, 199)]
+        for n, (drunk, line) in enumerate(cases):
+            with self.subTest(drunk=drunk, line=line[:8], length=len(line)):
+                self.query('DELETE FROM commentary')
+                self.query("DELETE FROM module_userprefs WHERE modulename='drinks' AND userid=?", [me.acctid])
+                self.query("INSERT INTO module_userprefs (modulename,setting,userid,value) VALUES ('drinks','drunkeness',?,?)", [me.acctid, str(drunk)])
+                self.setting('fixture_fight_seed', n + 1)
+                action, fields = self.talkform(self.show(me, 'gardens.php', 'The Gardens'))
+                body = self.page(me.request(action, {**fields, 'insertcommentary': line}), 200, 'The Gardens')
+                [row] = self.query('SELECT comment FROM commentary')
+                self.assertLessEqual(len(row['comment']), 200)
+                self.assertGreater(len(row['comment']), 170 if len(line) > 160 else 150)
+                if drunk == 0:
+                    said_ = re.sub(r'^:`3whispers, "`#|`3"$', '', row['comment'])
+                    self.assertTrue(line.replace(' ', '').startswith(said_.replace(' ', '')), row['comment'])
+                self.assertNotIn('\ufffd', body)
+                self.assertEqual(1, len(lists(body)[0]))
+
+    def test_the_limits_line_in_a_hosts_own_words(self):
+        """One line for every place with a talk, with the numbers where the host put them (maintenance task 89b)."""
+        me = self.slayer('SaysLimited')
+        self.setting('comment_post_limit', 1)
+        for english, words in ((None, r'Your comment was not posted: you can post 1 comment in 60 seconds\. Try again in \d+ seconds?\. Nothing was changed\.'),
+                               ('Your comment was not posted: you can post %s comment in %s. Try again in %s. Nothing was changed.', r'Wait \d+ seconds?: 1 in 60 seconds is 100% enough\.')):
+            if english:
+                self.query("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('en','commentary',?,'Wait %3$s: %1$s in %2$s is 100%% enough.','tests','1')", [english])
+            try:
+                for section, (address, title, *_) in PLACES.items():
+                    with self.subTest(section=section, own=english is not None):
+                        self.said(section, (me.acctid, 'Said already.', 0))
+                        action, fields = self.talkform(self.show(me, address, title))
+                        status, headers, body = me.request(action, {**fields, 'insertcommentary': 'And more.'})
+                        self.assertEqual((429, True), (status, 0 < int(headers['Retry-After']) <= 60))
+                        self.assertRegex(plain(body[body.index('<h1'):body.index('</main>')]), words)
+                        self.assertEqual(['And more.'], re.findall(r'<textarea id="rz-kept-0" readonly[^>]*>\n?(.*?)</textarea>', body))
+                        self.assertEqual(1, len(self.query('SELECT commentid FROM commentary')))
+            finally:
+                self.query("DELETE FROM translations WHERE author='tests'")
+
     # A host's modules and template ----------------------------------------------------------------------------------
 
     def test_every_hook_runs_as_often_and_where_it_did(self):

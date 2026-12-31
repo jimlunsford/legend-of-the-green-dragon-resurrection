@@ -613,14 +613,25 @@ final class ModuleLodgeBookTest extends TestCase
 
     public function testAHauntingsCutNameDoesNotRunOn(): void
     {
-        // A haunting stores 50 characters of the haunter's name: the cut can leave a lone backtick, which the page's `0 would
-        // go to. A doubled one is a backtick that shows, and stays.
+        // A haunting stores 50 letters of the haunter's name: the cut can leave a lone backtick, which the page's `0 would go to. A
+        // doubled one is a backtick that shows, and stays. The game's own rule since maintenance task 89 (lib/haunt_authority.php), where
+        // a name is stored and where it is said, so that a name stored before reads right too; until then this module mended it.
+        require_once 'lib/haunt_authority.php';
         $this->player('BookHaunted');
         foreach (['Sir `1a`2b`' => 'Sir `1a`2b', 'Sir `1a`2b``' => 'Sir `1a`2b``', 'Sir `1a```' => 'Sir `1a``', 'Sir `1a`2b`0' => 'Sir `1a`2b`0', 'Plain' => 'Plain', '' => ''] as $stored => $printed) {
+            self::assertSame($printed, resurrection_haunter_name($stored));
+            if ($stored !== '') self::assertStringNotContainsString('`0', resurrection_appoencode_closed('You have been haunted by ' . $printed . '`0; as a result.'));
+            // The module leaves the account's as it is.
             $GLOBALS['session']['user']['hauntedby'] = $stored;
             modulehook('everyhit-loggedin');
-            self::assertSame($printed, $GLOBALS['session']['user']['hauntedby']);
-            if ($stored !== '') self::assertStringNotContainsString('`0', resurrection_appoencode_closed('You have been haunted by ' . $printed . '`0; as a result.'));
+            self::assertSame($stored, $GLOBALS['session']['user']['hauntedby']);
+        }
+        // Fifty letters, whatever they take, and at every place of a cut never half a mark.
+        self::assertSame(str_repeat('é', 50), resurrection_haunter_name(str_repeat('é', 58)));
+        for ($n = 40; $n <= 60; $n++) {
+            $name = resurrection_haunter_name(str_repeat('é', $n) . '`4Red`0 `` end of a long name');
+            self::assertLessThanOrEqual(50, mb_strlen($name, 'UTF-8'));
+            self::assertSame(1, preg_match('/\A(?:[^`]|`.)*\z/us', $name), $name);
         }
     }
 

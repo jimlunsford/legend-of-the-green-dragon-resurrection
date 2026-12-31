@@ -667,7 +667,7 @@ class LodgeColorsHttpTests(unittest.TestCase):
         for who, name, shown in ((titled, 'Page Titled`0', 'Titled'), (custom, 'Sir Custom`0', 'Custom'), (bare, 'Plainest`0', 'Plainest')):
             with self.subTest(shown):
                 asked, request = self.clear_colors(staff, who)
-                self.assertIn("Clear this name's colors?", said(asked))
+                self.assertIn("Clear This Name's Colors?", said(asked))
                 self.assertIn(f'The colors of "{shown}" are taken away. The letters and the title stay.', said(asked))
                 self.assertIn('The points paid for them do not come back, and the next colors cost the first price.', said(asked))
                 self.assertIn('The player is sent a mail saying so.', said(asked))

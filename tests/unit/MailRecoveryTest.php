@@ -103,6 +103,19 @@ final class MailRecoveryTest extends TestCase
         return [$token, ['purpose' => 'recover', 'tokenid' => $opened['tokenid'], 'hash' => $opened['tokenhash'], 'expires' => time() + 900]];
     }
 
+    /** Whom no ban stops is the bans' own rule (resurrection_ban_exempt(), maintenance task 89b), and the recovery's answer is its answer for every kind of account. */
+    public function testWhomNoBanStopsIsTheBansOwnRule(): void
+    {
+        db_query("INSERT INTO bans (ipfilter,uniqueid,banexpire,banreason,banner) VALUES ('198.51.100.','',NULL,'test','MailRecoveryTest')");
+        foreach ([0, SU_DEBUG_OUTPUT, SU_INFINITE_DAYS, SU_NEVER_EXPIRE, SU_DOESNT_GIVE_GROTTO, SU_EDIT_USERS, SU_EDIT_USERS | SU_DEBUG_OUTPUT, SU_IS_GAMEMASTER, SU_MEGAUSER, 0xFFFFFFFF] as $flags) {
+            foreach (['0', '1'] as $override) {
+                $account = ['superuser' => (string)$flags, 'banoverride' => $override, 'lastip' => '198.51.100.9', 'uniqueid' => ''];
+                $stopped = $override === '0' && ($flags & ~SU_DOESNT_GIVE_GROTTO) === 0;
+                self::assertSame([$stopped, $stopped], [resurrection_account_recovery_banned($account), resurrection_ban_exempt($account) === ''], "$flags, $override");
+            }
+        }
+    }
+
     public function testEligibilityMatrix(): void
     {
         $this->on();

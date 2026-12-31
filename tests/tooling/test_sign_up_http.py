@@ -253,6 +253,21 @@ class SignUpHttpTests(unittest.TestCase):
         self.assertEqual(1, footers)
         return page
 
+    def only_these_play(self):
+        """The class's own two are the players the page names as playing now, one a level above the other, for as long as the test takes. Until
+        maintenance task 89b it was whoever earlier tests had left there: the time of one could run out between two pages, and of two on one level
+        either could stand first."""
+        two = [self.accounts[INVITER], self.accounts[LOCKED]]
+        kept = self.query('SELECT acctid,level,loggedin,laston,locked FROM accounts WHERE loggedin=1 OR acctid IN (?,?)', two)
+
+        def back():
+            for row in kept:
+                self.query('UPDATE accounts SET level=?,loggedin=?,laston=?,locked=? WHERE acctid=?', [row[key] for key in ('level', 'loggedin', 'laston', 'locked', 'acctid')])
+        self.addCleanup(back)
+        self.query('UPDATE accounts SET loggedin=0')
+        for level, acctid in enumerate(reversed(two), 1):
+            self.query('UPDATE accounts SET level=?,loggedin=1,laston=NOW() + INTERVAL 1 DAY,locked=0 WHERE acctid=?', [level, acctid])
+
     def tries(self):
         """The rows this test's sign-ups left, in their order: (what became of it, its account)."""
         return [(row['result'], int(row['acctid'])) for row in self.query(
@@ -357,6 +372,7 @@ class SignUpHttpTests(unittest.TestCase):
         self.setting('blockdupeemail', '1')
         address = INVITER.lower() + '@example.org'
         sent = self.good(email=address)
+        self.only_these_play()
 
         def page(prepare, undo):
             """The refusal's whole page without its token, and without the clock."""
@@ -380,6 +396,7 @@ class SignUpHttpTests(unittest.TestCase):
         # The probe's own field is its part of the form, not the refusal.
         pages = [re.sub(r'\n{2,}', '\n', re.sub(r'<input type="hidden" name="probe" value="here">\n*', '', body)) for body in pages]
         self.assertEqual([pages[0]] * 4, pages)
+        self.assertEqual(f'<li>Farmboy {INVITER}</li><li>Farmboy {LOCKED}</li>', re.search(r'<ul class="rz-playing-names">(.*?)</ul>', pages[0])[1])
         # With something to fix at a field, the page never says anything about the address.
         short = {**sent, 'pass1': 'tiny word', 'pass2': 'tiny word'}
         self.assertRefused(self.signup(short), short, {'pass1': SHORT})
@@ -404,6 +421,15 @@ class SignUpHttpTests(unittest.TestCase):
         minutes = (int(headers['Retry-After']) + 59) // 60
         self.assertRefused(answer, self.good(), status=429, said='Your account was not created: too many sign-ups came from your network in the last hour.'
                            f' Try again in {minutes} minutes. Nothing was changed.')
+        # A host's own words for it, with the wait where they put it (maintenance task 89).
+        english = 'Your account was not created: too many sign-ups came from your network in the last hour. Try again in %s. Nothing was changed.'
+        self.query("INSERT INTO translations (language,uri,intext,outtext,author,version) VALUES ('en','create',?,?,'tests','1')", [english, 'In %s: 100%% better luck.'])
+        try:
+            status, headers, body = answer = self.signup(self.good())
+            minutes = (int(headers['Retry-After']) + 59) // 60
+            self.assertRefused(answer, self.good(), status=429, said=f'In {minutes} minutes: 100% better luck.')
+        finally:
+            self.query("DELETE FROM translations WHERE author='tests'")
         self.setting('signup_hourly', '100')
         # Someone takes the name after the form was checked: the probe makes that account when check-create runs.
         self.ask(first='Synthetic other phrase')

@@ -4,6 +4,7 @@ require_once __DIR__ . '/../player_mutation.php';
 require_once __DIR__ . '/../commentary.php';
 require_once __DIR__ . '/../getting_in.php';
 require_once __DIR__ . '/../mail_view.php';
+require_once __DIR__ . '/../petition_admin.php';
 tlschema("petition");
 
 /*
@@ -152,7 +153,7 @@ function resurrection_petition_lock(bool $take): void {
 function resurrection_petition_stored(array $post, string $address): bool {
     unset($post['cancelpetition'], $post['cancelreason']);
     $rows = db_query('SELECT body FROM ' . db_prefix('petitions') . ' WHERE author=0 AND ip=? AND date>=?', true, [$address, date('Y-m-d H:i:s', time() - \Resurrection\Security\AnonymousForm::LIFETIME)]);
-    return in_array(output_array($post), array_column($rows, 'body'), true);
+    return in_array(resurrection_petition_body($post), array_column($rows, 'body'), true);
 }
 
 /**
@@ -185,7 +186,7 @@ function resurrection_petition_store(array $post, string $address, string $ip): 
     unset($post['cancelpetition'], $post['cancelreason']);
     if (!$player && resurrection_petition_stored($post, $address)) return [$post, $date, 0, RESURRECTION_PETITION_USED];
     db_query('INSERT INTO ' . db_prefix('petitions') . ' (author,date,body,pageinfo,ip,id) VALUES (?,?,?,?,?,?)', true,
-        [(int)$session['user']['acctid'], $date, output_array($post), 'Session diagnostics intentionally omitted.', $address, '']);
+        [(int)$session['user']['acctid'], $date, resurrection_petition_body($post), 'Session diagnostics intentionally omitted.', $address, '']);
     $petitionid = (int)db_insert_id();
     // Fix the counter
     invalidatedatacache("petition_counts");
@@ -228,9 +229,9 @@ function resurrection_petition_submit(): never {
     $post = $submitted;
     if ($player) $post = ['charname' => $session['user']['name'], 'email' => $session['user']['emailaddress']] + $submitted;
     if ($letter !== null) {
-        // The letter whole, but for the end of one that the table could not hold.
-        $room = RESURRECTION_PETITION_BODY - strlen(output_array(['abuse' => ''] + $post));
-        $post['abuse'] = mb_strcut(resurrection_mail_report($letter), 0, max(0, $room), 'UTF-8');
+        // A letter reported from its own page stands in a field of its own, whole but for the end of one that the table could not hold.
+        $room = RESURRECTION_PETITION_BODY - strlen(resurrection_petition_body([RESURRECTION_PETITION_LETTER => ''] + $post));
+        $post[RESURRECTION_PETITION_LETTER] = mb_strcut(resurrection_mail_report($letter), 0, max(0, $room), 'UTF-8');
     }
     if (!$player) $post['unverified'] = 'Character is not logged in.';
     $address = $_SERVER['REMOTE_ADDR'] ?? '';
@@ -264,7 +265,7 @@ function resurrection_petition_submit(): never {
         $msg  = "$tl_server: $url\n";
         $msg .= "$tl_author: $name\n";
         $msg .= "$tl_date : $date\n";
-        $msg .= "$tl_body :\n".output_array($post)."\n";
+        $msg .= "$tl_body :\n".resurrection_petition_mail(resurrection_petition_body($post))."\n";
         $admin = getsetting("gameadminemail","postmaster@localhost.com");
         if (!resurrection_send_email((string)$admin, (string)$tl_subject, $msg, (string)$admin)) {
             require_once("lib/gamelog.php");

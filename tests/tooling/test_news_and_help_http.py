@@ -381,7 +381,7 @@ class NewsAndHelpHttpTests(unittest.TestCase):
         self.assertIn('moderate.php', body)
         address, fields, _ = next(form for form in forms(body) if form[0].startswith('superuser.php?op=newsdelete'))
         asked = self.page(staff.request(address, fields), 200, NEWS)
-        self.assertIn('Delete this news line?', asked)
+        self.assertIn('Delete This News Line?', asked)
         self.assertEqual(2, len(self.query('SELECT newsid FROM news')))
         self.assertEqual((303, True), (lambda answer: (303 if answer[0] in (302, 303) else answer[0], answer[1]['Location'].startswith('news.php')))(staff.request(address, {**self.form(asked, address), 'confirmed': '1'})))
         self.assertEqual(['A good line.'], [row['newstext'] for row in self.query('SELECT newstext FROM news')])
@@ -623,8 +623,8 @@ class NewsAndHelpHttpTests(unittest.TestCase):
 
     @staticmethod
     def body_of(**fields):
-        """What the table holds of a petition, as it held it before maintenance task 71."""
-        return ''.join(f'[{name}] = {value}\n' for name, value in fields.items())
+        """What the table holds of a petition: a line for each field, after the mark every field's line begins with, and its words as they are."""
+        return ''.join(f'\x1e[{name}] = {value}\n' for name, value in fields.items())
 
     def test_the_form(self):
         client = self.hero('HelpAnn', name='`^Farmboy`0 <Ann>')
@@ -694,6 +694,7 @@ class NewsAndHelpHttpTests(unittest.TestCase):
         sent = self.mail.raw()
         self.assertEqual(1, len(sent))
         self.assertIn('[charname] = HelpMails', sent[0].replace('=3D', '='))
+        self.assertNotRegex(sent[0], r'\x1e|=1E')
         # Refused, and reloaded: no notice.
         self.send(client, self.write(client, description=' '))
         self.open(client, 'petition.php?op=sent')
@@ -829,7 +830,7 @@ class NewsAndHelpHttpTests(unittest.TestCase):
                 self.assertEqual(BACK, wayout(page))
                 stored = self.stored()
                 self.assertEqual([row], [{key: value for key, value in one.items() if key != 'body'} for one in stored])
-                wanted = self.body_of(charname='ReportAnn', email='reportann@example.org', description='This one.', abuse=self.report(name, subject, '2026-12-01 10:11:12', number, body))
+                wanted = self.body_of(charname='ReportAnn', email='reportann@example.org', description='This one.', abuse='', **{'reported letter': self.report(name, subject, '2026-12-01 10:11:12', number, body)})
                 if len(wanted.encode()) <= 65535:
                     self.assertEqual(wanted, stored[0]['body'])
                 else:

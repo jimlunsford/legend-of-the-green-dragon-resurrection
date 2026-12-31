@@ -100,7 +100,20 @@ class GameDownTests(SetupFixture, unittest.TestCase):
         lost = lambda step: ('DELETE FROM upgrade_steps WHERE step=?', [step])
         marker = "UPDATE settings SET value=? WHERE setting='resurrection_install'"
         down = 'The Game Is Down'
+        # Every table taken out, and the whole of them put back.
+        whole_game = self.work_path / 'installed.php'
+        def dumped(*actions):
+            def run():
+                kept, type(self).saved = self.saved, whole_game
+                try:
+                    for action in actions:
+                        self.dump(action)
+                finally:
+                    type(self).saved = kept
+            return run
         return [
+            ('nothing in the database', dumped('save', 'empty'), dumped('restore'), 'Not Installed Yet', "This game isn't set up yet. Come back in a while.", "the database the settings file names is empty, so the game isn't installed.",
+             'A new game: open setup.php , or run php scripts/install.php on the server. It installs into that database. If the game ran here before, its tables are gone: restore your last backup into that database.', '5-install'),
             ('no settings file', config.unlink, whole, 'Not Installed Yet', "This game isn't set up yet. Come back in a while.", "there is no settings file, so the game isn't installed.", 'put dbconnect.php back from your backup', '5-install'),
             ('damaged', put("<?php\n$DB_PASS = 'Synthetic-secret-in-the-file' x;"), whole, down, DOWN, "the game can't load its settings file. PHP stopped with an error inside it (line 2): it's damaged, or it was changed by hand.", 'put it back from your backup', '4-the-configuration-file'),
             ('no server', gone(DB_HOST='127.0.0.1:1'), whole, down, DOWN, "the game can't connect to its database server.", 'The database server runs.', '13-troubleshooting'),
@@ -148,7 +161,7 @@ class GameDownTests(SetupFixture, unittest.TestCase):
                                 self.assertIn('What failed: ' + failed, shown)
                                 self.assertIn(todo, shown)
                                 # No page tells a host to empty a database without saying first what it may hold.
-                                if name in GONE:
+                                if name in GONE or name == 'nothing in the database':
                                     for said in ('Empty the database', 'Then empty', 'install again'):
                                         self.assertNotIn(said, shown)
                                 elif name == 'not finished':
@@ -180,6 +193,31 @@ class GameDownTests(SetupFixture, unittest.TestCase):
                         self.assertEqual('badnav.php', headers['Location'])
                         status, _, body = player.request('badnav.php')
                     self.assertEqual((200, re.search('<title>.*?</title>', village)[0]), (status, re.search('<title>.*?</title>', body)[0]), name)
+
+    def test_a_database_with_any_table_in_it_is_no_empty_one(self):
+        """Maintenance task 89: with no table at all the game isn't installed yet, and setup.php installs there; with one, whosever, the page says what it said."""
+        self.settle()
+        with self.tree(self.db_config_text) as served:
+            _, make, unmake, *_ = self.states(served)[0]
+            make()
+            try:
+                client = Client(served.port)
+                self.assertFrame(client.request('home.php'), 503, 'Not Installed Yet', True)
+                status, _, page = client.request('setup.php')
+                self.assertEqual((200, '<title>Install the Game</title>'), (status, re.search('<title>.*?</title>', page)[0]))
+                self.assertEqual('', served.log.read_text())
+                for table in ('CREATE TABLE somebody_elses (id INT)', 'CREATE VIEW somebody_elses AS SELECT 1 AS id'):
+                    with self.subTest(table):
+                        self.query(table)
+                        body = self.assertFrame(client.request('home.php'), 503, 'The Game Is Down', True)
+                        self.assertIn("What failed: the database answers, but the game can't read its own tables there. One is damaged or missing.", text(body))
+                        self.assertIn(TABLES, text(body))
+                        self.assertEqual(1, served.log.read_text().count('the game cannot read its own tables'))
+                        served.log.write_text('')
+                        self.query('DROP ' + ('VIEW' if 'VIEW' in table else 'TABLE') + ' somebody_elses')
+            finally:
+                unmake()
+            self.assertEqual(200, Client(served.port).request('home.php')[0])
 
     def test_back_soon_goes_back_to_where_the_player_was(self):
         self.settle()
@@ -306,7 +344,7 @@ class GameDownTests(SetupFixture, unittest.TestCase):
                         before = self.rows()
                         result = run(served)
                         self.assertEqual((1, ''), (result.returncode, result.stdout))
-                        self.assertRegex(result.stderr, expected.get(name, refused if name not in GONE else r'\AMaintenance refused or failed at dbwrapper_pdo\.php:\d+ [^\n]*\.\n\Z'))
+                        self.assertRegex(result.stderr, expected.get(name, refused if name not in (*GONE, 'nothing in the database') else r'\AMaintenance refused or failed at dbwrapper_pdo\.php:\d+ [^\n]*\.\n\Z'))
                         self.assertEqual(before, self.rows())
                         status, headers, body = Client(served.port).request('webcron.php', headers={'X-Resurrection-Maintenance-Key': key})
                         # The web address reads the settings alone before it answers, and says OK to its key whatever comes after.

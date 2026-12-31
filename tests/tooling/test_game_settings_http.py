@@ -1097,6 +1097,30 @@ class GameSettingsHttpTests(unittest.TestCase):
         self.assertEqual([LOG.format(key='autofightfull', old='9', new='1')], self.logged(marker))
         self.assertEqual([], self.lines(page)['autofightfull']['marks'])
 
+    def test_a_text_as_long_as_its_description_says(self):
+        """Maintenance task 89: "About the operator" takes the 4,096 bytes its help says, is kept whole, logged once, shown whole on the About page and in its box, and saved
+        again as it is; every other text takes 255 letters, whatever the letters. Until then the first held 255 letters, and the others 255 bytes."""
+        long = ('Run by the realm keeper, Žofie & co.\n' * 200)[:3000] + '龍'
+        long += 'w' * (4096 - len(long.encode()) - 5) + ' end.'
+        self.assertEqual(4096, len(long.encode()))
+        self.settings({'impressum': '', 'loginbanner': 'Hello.', 'barkeep': '`tCedrik'})
+        browser, body = self.open_settings()
+        page = self.open_group(browser, body, 'server')
+        marker = self.log_marker()
+        page = self.save(browser, page, 'server', {'impressum': long}, 'Saved: About the operator.')
+        self.assertEqual(long, self.stored()['impressum'].replace('\r\n', '\n'))
+        self.assertEqual(1, len(self.logged(marker)))
+        self.assertEqual(long, self.values(page, 'server')['impressum'].replace('\r\n', '\n'))
+        self.assertEqual([], self.lines(page)['impressum']['marks'])
+        self.save(browser, page, 'server', {}, 'Nothing was changed.')
+        status, _, about = Browser(self.port).request('about.php')
+        self.assertEqual((200, True), (status, re.sub(r'\s+', ' ', long) in text(about)), text(about)[-900:])
+        for key, letters in (('loginbanner', 'é' * 255), ('barkeep', '龍' * 255)):
+            with self.subTest(key):
+                page = self.save(browser, self.open_group(browser, page, 'names'), 'names', {key: letters})
+                self.assertEqual(letters, self.stored()[key])
+                self.assertEqual([], self.lines(page)[key]['marks'])
+
     def test_a_save_stores_and_logs_only_what_changed(self):
         """Maintenance task 12: nothing changed stores and logs nothing; a text box stored with bare line feeds, which a browser sends back with CR LF, is not rewritten; a yes or
         no stored empty is not rewritten; and a setting another staff member changed after the page was drawn keeps that change when this page saves another one."""
@@ -1199,10 +1223,10 @@ class GameSettingsHttpTests(unittest.TestCase):
                  ('play', 'innfee', ['some', '5%%', '', '1.5%'], 'Use a whole number, or one with a percent sign after it, with no commas: -6 or 5%.'),
                  ('play', 'pvp', ['2', '', 'yes'], choice), ('play', 'autofightfull', ['7', ''], choice), ('security', 'csp_mode', ['bogus'], choice), ('languages', 'defaultlanguage', ['zz'], choice),
                  ('day', 'daysperday', ['0', '7', 'many'], choice), ('day', 'gameoffsetseconds', ['21601', '-300', 'late'], choice),
-                 ('names', 'loginbanner', ['w' * 256, 'é' * 128], 'Too long. It holds 255 bytes, and this has 256.'),
+                 # What its own description says, in bytes, or 255 letters (maintenance task 89; until then 255 bytes, and 255 letters of "About the operator").
+                 ('names', 'loginbanner', ['w' * 256, 'é' * 256], 'Too long. It holds 255 characters, and this has 256.'),
                  ('server', 'impressum', ['w' * 4097], 'Too long. It holds 4,096 bytes, and this has 4,097.'),
-                 # What the table holds: before, the database refused it and the page was lost.
-                 ('server', 'impressum', ['é' * 256], 'Too long. It holds 255 characters, and this has 256.'),
+                 ('server', 'impressum', ['é' * 2049], 'Too long. It holds 4,096 bytes, and this has 4,098.'),
                  ('names', 'villagename', ['W' * 26], 'Too long. It holds 25 characters, and this has 26.'), ('names', 'innname', ['é' * 30], 'Too long. It holds 25 characters, and this has 30.'),
                  ('server', 'mailfromname', ['W' * 65], 'Too long. It holds 64 characters, and this has 65.'),
                  ('server', 'mailfromname', ['Two\nlines', 'A\r\nBcc: x@example.org', 'A\x07bell'], 'Use one line of text, with no line break or other control character.'),

@@ -5,6 +5,8 @@ require_once __DIR__ . '/player_mutation.php';
 require_once __DIR__ . '/../src/Game/BuffState.php';
 require_once __DIR__ . '/../src/Game/CompanionState.php';
 require_once __DIR__ . '/../src/Game/Expression.php';
+require_once __DIR__ . '/saveuser.php';
+require_once __DIR__ . '/specialty_combat.php';
 
 /**
  * The way out of a PvP refusal (Phase 6 task 27, no dead ends): back to the PvP fight while one is stored and valid and
@@ -33,10 +35,28 @@ function resurrection_pvp_refuse(int $status, string $message): never {
     resurrection_refuse_page($status, $message, 'PvP Combat!', $message, resurrection_pvp_way());
 }
 
-/** Stable gameplay snapshot, excluding navigation, transport and performance bookkeeping. */
-function resurrection_pvp_account_hash(int $id, bool $actor=false): string {
+/** Stable gameplay snapshot, excluding navigation, transport and performance bookkeeping. $saved: the player's own as resurrection_pvp_as_saved() has it. */
+function resurrection_pvp_account_hash(int $id, bool $actor=false, bool $saved=false): string {
     $rows=db_query('SELECT * FROM '.db_prefix('accounts').' WHERE acctid=?',true,[$id]);
-    return resurrection_pvp_row_hash($id,$rows[0] ?? null,$actor);
+    return resurrection_pvp_row_hash($id,$saved && isset($rows[0]) ? resurrection_pvp_as_saved($rows[0]) : $rows[0] ?? null,$actor);
+}
+
+/**
+ * The player's row as the next request reads it: the stored one, with what this page changed of it as its save writes that
+ * (saveuser()), after resurrection_combat_as_saved(). A number is as its column holds it.
+ * @param array<string,mixed> $row
+ * @return array<string,mixed>
+ */
+function resurrection_pvp_as_saved(array $row): array {
+    global $session,$baseaccount;
+    foreach ($session['user'] as $key=>$value) {
+        if ($key==='password' || !array_key_exists($key,$row) || !array_key_exists($key,$baseaccount) || in_array($key,RESURRECTION_SAVEUSER_NEVER,true)) continue;
+        if ($key==='dragonpoints') $value=\Resurrection\Game\DragonPointState::encode($value);
+        elseif ($key==='prefs') $value=\Resurrection\Security\PreferenceState::encode($value);
+        if (is_array($value) || $baseaccount[$key]==$value) continue;
+        $row[$key]=match (true) { $value===null => null, is_float($value) => (string)(int)round($value), is_bool($value) => $value ? '1' : '0', default => (string)$value };
+    }
+    return $row;
 }
 
 /** resurrection_pvp_account_hash() of an account's row as it was read, or of null for an account that is not there.
@@ -54,8 +74,9 @@ function resurrection_pvp_row_hash(int $id, ?array $row, bool $actor=false): str
         // another player has beaten is alive again on their next page, and its form is for that (maintenance task 54b).
         $row['alive']=!empty($session['user']['alive']);
         unset($row['bufflist'],$row['companions']);
+        // Each buff as it is stored, whether this page has worked its values out by now or not (calculate_buff_fields()).
         $buffs=[]; foreach ($session['bufflist'] as $name=>$buff) {
-            if (is_array($buff)) unset($buff['fields_calculated'],$buff['tempstats_calculated']);
+            if (is_array($buff)) { $buff=array_replace($buff,$GLOBALS['buffreplacements'][$name] ?? []); unset($buff['fields_calculated'],$buff['tempstats_calculated']); }
             $buffs[]=[$name,$buff];
         }
         $row['buffs']=$buffs; $row['participants']=$companions;
@@ -67,13 +88,14 @@ function resurrection_pvp_row_hash(int $id, ?array $row, bool $actor=false): str
 /**
  * What a one-use form is bound to: the player's account, with the fight stored in it, the settings and the modules; and for the
  * form that attacks, $target, the opponent as they stand. A round is fought against the opponent as they were attacked, who is
- * in the stored fight, so its form asks nothing of their account (maintenance task 54b).
+ * in the stored fight, so its form asks nothing of their account (maintenance task 54b). $saved is for a form that is made last
+ * (resurrection_combat_bound(), maintenance task 89): the player as the page saves them, whom the next request reads.
  */
-function resurrection_pvp_context(int $target=0): string {
+function resurrection_pvp_context(int $target=0, bool $saved=false): string {
     global $session;
-    if ($target>0) return resurrection_pvp_attack_contexts([$target],(string)httpget('inn'))[$target];
+    if ($target>0) return resurrection_pvp_attack_contexts([$target],(string)httpget('inn'),$saved)[$target];
     if ($session['user']['badguy']!=='') \Resurrection\Security\PvpState::read($session['user']['badguy'],(int)$session['user']['acctid']);
-    return resurrection_pvp_seal(resurrection_pvp_bound(),'','');
+    return resurrection_pvp_seal(resurrection_pvp_bound($saved),'','');
 }
 
 /** A form's context as the hash it is bound to: the shared part, the opponent's account hash and which of them is picked, or '' for a round.
@@ -84,15 +106,15 @@ function resurrection_pvp_seal(array $bound, string $opponent, string $selection
 }
 
 /**
- * The part of a form's context that is the same whoever is attacked: the player as this page saves them, the settings and the
- * modules. A list reads it once, not once a row (maintenance task 57).
+ * The part of a form's context that is the same whoever is attacked: the player, stored or with $saved as this page saves them,
+ * the settings and the modules. A list reads it once, not once a row (maintenance task 57).
  * @return array{0: string, 1: array<array-key,mixed>, 2: array<array-key,mixed>}
  */
-function resurrection_pvp_bound(): array {
+function resurrection_pvp_bound(bool $saved=false): array {
     global $session;
     $settings=db_query('SELECT setting,value FROM '.db_prefix('settings')." WHERE setting IN ('pvp','pvpimmunity','pvpminexp','LOGINTIMEOUT','innname','pvpattgain','pvpdeflose','pvpdefgain','pvpattlose','autofight','autofightfull','maxattacks','enablecompanions') ORDER BY setting");
     $modules=db_query('SELECT modulename,active FROM '.db_prefix('modules').' ORDER BY modulename');
-    return [resurrection_pvp_account_hash((int)$session['user']['acctid'],true),$settings,$modules];
+    return [resurrection_pvp_account_hash((int)$session['user']['acctid'],true,$saved),$settings,$modules];
 }
 
 /**
@@ -101,9 +123,9 @@ function resurrection_pvp_bound(): array {
  * @param list<int> $targets
  * @return array<int,string>
  */
-function resurrection_pvp_attack_contexts(array $targets, string $inn): array {
+function resurrection_pvp_attack_contexts(array $targets, string $inn, bool $saved=false): array {
     if ($targets===[]) return [];
-    $bound=resurrection_pvp_bound();
+    $bound=resurrection_pvp_bound($saved);
     $rows=[];
     foreach (db_query('SELECT * FROM '.db_prefix('accounts').' WHERE acctid IN ('.implode(',',array_fill(0,count($targets),'?')).')',true,$targets) as $row) $rows[(int)$row['acctid']]=$row;
     $contexts=[];
@@ -118,8 +140,8 @@ function resurrection_pvp_attack_scope(int $target): string {
 
 /**
  * The Attack buttons of a list of players (maintenance task 57; until then a link to a page with the button), by acctid: each a
- * form of its own to the address that link had, with its own one-use token. The page allows each address. The tokens of a list
- * drawn before for someone who is not on this one go: no page allows their address any more.
+ * form of its own to the address that link had, with its own one-use token, made last (maintenance task 89). The page allows each
+ * address. The tokens of a list drawn before for someone who is not on this one go: no page allows their address any more.
  * @param array<int,string> $names acctid => the name, for the button's label
  * @param string $address the addresses, but for the acctid at their end
  * @return array<int,string>
@@ -129,11 +151,13 @@ function resurrection_pvp_attack_buttons(array $names, string $address, string $
         if (preg_match('/\Apvp-enter-([0-9]+)\z/',(string)$scope,$old)===1 && !isset($names[(int)$old[1]])) unset($_SESSION['actions'][$scope]);
     }
     $attack=translate_inline('Attack','pvp');
+    $contexts=null;
+    $made=resurrection_combat_bound(static function () use ($names,$inn,&$contexts): string { $contexts=resurrection_pvp_attack_contexts(array_keys($names),$inn,true); return ''; });
     $buttons=[];
-    foreach (resurrection_pvp_attack_contexts(array_keys($names),$inn) as $id=>$context) {
+    foreach ($names as $id=>$name) {
         addnav('',$address.$id);
-        $buttons[$id]='<form method="POST" action="'.htmlspecialchars($address.$id,ENT_QUOTES,'UTF-8').'">'.resurrection_action_fields(resurrection_pvp_attack_scope($id),$context).
-            '<button class="'.resurrection_button_class().'"'.resurrection_button_once().' aria-label="'.resurrection_plain_text($attack.' '.$names[$id]).'">'.resurrection_plain_text($attack).'</button></form>';
+        $buttons[$id]=resurrection_combat_made($address.$id,resurrection_pvp_attack_scope($id),static function () use ($id,$made,&$contexts): ?string { return $made()===null ? null : $contexts[$id]; },'',
+            '<button class="'.resurrection_button_class().'"'.resurrection_button_once().' aria-label="'.resurrection_plain_text($attack.' '.$name).'">'.resurrection_plain_text($attack).'</button>');
     }
     return $buttons;
 }
@@ -188,8 +212,9 @@ function resurrection_pvp_participants(bool $requireActor=true): void {
     \Resurrection\Game\CompanionState::collection($companions);
     foreach ($session['bufflist'] as $buff) {
         if (!is_string($buff['name'] ?? null) || !is_string($buff['schema'] ?? null)) throw new DomainException('Invalid PvP buff.');
+        // What a buff does may have no words: the fight says nothing of it then (maintenance task 89).
         foreach (['regen','minioncount','lifetap','damageshield'] as $effect) {
-            if (isset($buff[$effect])) foreach (['effectmsg','effectnodmgmsg'] as $key) if (!is_string($buff[$key] ?? null)) throw new DomainException('Invalid PvP effect.');
+            if (isset($buff[$effect])) foreach (['effectmsg','effectnodmgmsg'] as $key) if (!is_string($buff[$key] ?? '')) throw new DomainException('Invalid PvP effect.');
         }
     }
 }

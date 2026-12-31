@@ -898,12 +898,15 @@ final class BattleCommentaryRenderTest extends TestCase
         self::assertNotNull($auto, $label);
         self::assertSame('Automatic Fighting', trim((string)$auto->querySelector('h2')?->textContent), $label);
         self::assertSame(3, $auto->querySelectorAll('form button.button')->length, $label);
+        self::assertSame(['5', '0', 'U'], array_map(static fn ($key): string => trim((string)$key->textContent), iterator_to_array($auto->querySelectorAll('form button .rz-key'))), $label);
         self::assertSame(0, $auto->querySelectorAll('.rz-button-primary')->length, $label);
-        // The cards, the bar, the log, the groups: in that order (the bar and the groups together, before the log, until
-        // maintenance task 52).
+        // The cards, the bar, automatic fighting, the log: in that order (the bar and the groups together, before the log, until
+        // maintenance task 52; automatic fighting after the log until task 89b).
         $order = [];
-        foreach ($this->elements($document->querySelector('.rz-battle')) as $child) { $order[] = explode(' ', (string)$child->getAttribute('class'))[0]; }
-        self::assertSame(['rz-fighters', 'rz-fightbar', 'rz-battle-log', 'rz-battle-group'], array_values(array_unique($order)), $label);
+        foreach ($this->elements($document->querySelector('.rz-battle')) as $child) {
+            $order[] = $child->getAttribute('aria-labelledby') === 'rz-battle-auto' ? 'automatic' : explode(' ', (string)$child->getAttribute('class'))[0];
+        }
+        self::assertSame(['rz-fighters', 'rz-fightbar', 'automatic', 'rz-battle-log'], array_values(array_unique($order)), $label);
     }
 
     /** @return list<list<string>> each round's lines' text; no round carries a label */

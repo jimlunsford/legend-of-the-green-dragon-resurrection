@@ -376,7 +376,8 @@ class PublicPagesHttpTests(unittest.TestCase):
             for address, page in [('game/', ''), ('game/index.php', ''), ('game/index.php?op=timeout', ''), ('game/home.php', ''), ('game/list.php', 'list.php')]:
                 with self.subTest(address=address):
                     self.assertHead(self.get(address), self.title(PAGES[page][0]), listed(page, base), address)
-            self.assertEqual((302, 'home.php?x=1'), self.redirect('game/nowhere?x=1'))
+            for address in ('game/nowhere?x=1', 'game/index.php/more?x=1'):
+                self.assertEqual((302, '/game/home.php?x=1'), self.redirect(address))
             sitemap = Browser(self.port).request('game/sitemap.php')[2]
             self.assertIn(f'<loc>{base}</loc>', sitemap)
 
@@ -524,10 +525,12 @@ class PublicPagesHttpTests(unittest.TestCase):
 
     def test_any_other_address_a_server_hands_to_index_php_gets_the_redirect(self):
         # PHP's built-in server hands an address it does not know to the root index.php.
-        for address, location in [('nowhere', 'home.php?'), ('nowhere/', 'home.php?'), ('nowhere?op=timeout&x=1', 'home.php?op=timeout&x=1'), ('index.php/more', 'home.php?'),
-                                  ('nowhere/index', 'home.php?'), ('home', 'home.php?')]:
+        # To the game's folder, whatever stands before or after (maintenance task 89): from index.php/more a relative home.php is index.php/home.php, which is sent on again.
+        for address, location in [('nowhere', '/home.php?'), ('nowhere/', '/home.php?'), ('nowhere?op=timeout&x=1', '/home.php?op=timeout&x=1'), ('index.php/more', '/home.php?'),
+                                  ('index.php/more/and/more?r=x', '/home.php?r=x'), ('nowhere/index', '/home.php?'), ('home', '/home.php?')]:
             with self.subTest(address=address):
                 self.assertEqual((302, location), self.redirect(address))
+                self.assertEqual(200, Browser(self.port).request(location[1:])[0])
         # The address itself, written another way, is the front's.
         self.assertEqual(200, Browser(self.port).request('%69ndex.php')[0])
 

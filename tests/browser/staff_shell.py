@@ -3,7 +3,7 @@
 
 At 390 x 844 with JavaScript off, every staff page an administrator reaches by links from Staff home is no wider than
 the screen and is in the shell, its Menu closed (a 44 px tap target) with the navigation inside it hidden; the Menu
-opens with a tap and its entries work (Staff home, then Settings, then Back to the game, by the real links); and at
+opens with a tap and its entries work (Staff home, then Settings, then Back to the Game, by the real links); and at
 1440 x 900 Staff home shows its navigation with the Menu closed. tests/tooling/test_ui_template.py checks the markup
 and the stylesheet rules this rests on.
 

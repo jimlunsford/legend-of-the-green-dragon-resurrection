@@ -3,7 +3,7 @@
 "Motto and links").
 
 - The front page, each wall, the rolls, a portrait bought and shown again, a title read out, the motto and links saved and
-  refused, the player's own page and the village as the gallery is left, at twelve sizes: nothing scrolls sideways, nothing
+  refused, the player's own page and the village as the gallery is left, at fourteen sizes: nothing scrolls sideways, nothing
   cut, no word broken, every target on a phone 44px or more, text 4.5:1 or better, and no message in the console, the
   Content Security Policy's among them.
 - The first screens at 390 x 844, over the tabs, and at 1280 x 650.

@@ -6,6 +6,16 @@ require_once __DIR__ . '/systemmail.php';
 /** The favor a haunt costs (1.1.2 constant). */
 const RESURRECTION_HAUNT_COST = 25;
 
+/**
+ * A haunter's name as `accounts`.`hauntedby` holds it and the new day says it: its first 50 letters, where a name with its title
+ * and its colors has up to 60, without the half of a color mark that a cut can leave at the end, which would take the `0 the new
+ * day says after it (maintenance task 89).
+ */
+function resurrection_haunter_name(string $name): string {
+    $name = mb_substr($name, 0, 50, 'UTF-8');
+    return (strlen($name) - strlen(rtrim($name, '`'))) % 2 === 1 ? substr($name, 0, -1) : $name;
+}
+
 /** The target login from the URL: a non-empty string. */
 function resurrection_haunt_login(): string {
     $login = \Resurrection\Http\Input::string($_GET, 'name');

@@ -7,7 +7,7 @@ const [base, out] = process.argv.slice(2);
 const pictures = process.env.RZ_TAVERN_PICTURES;
 const ROWAN = 4;
 const LOGIN = ['CrawlRowan', 'Synthetic crawl player password'];
-const SIZES = [[320, 640], [390, 844], [600, 900], [601, 900], [768, 1024], [900, 800], [901, 800], [1024, 768], [1152, 800], [1280, 650], [1440, 900], [844, 390]];
+const SIZES = [[320, 640], [390, 844], [600, 900], [601, 900], [690, 900], [768, 1024], [900, 800], [901, 800], [975, 800], [1024, 768], [1152, 800], [1280, 650], [1440, 900], [844, 390]];
 const steps = [];
 const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(found) === JSON.stringify(wanted), found });
 
@@ -154,7 +154,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   };
   for (const name of Object.keys(cases)) if (!new RegExp(process.env.RZ_TAVERN_ONLY || '').test(name)) delete cases[name];
   const whole = !process.env.RZ_TAVERN_ONLY;
-  // Each page is reached once and looked at in twelve sizes.
+  // Each page is reached once and looked at in fourteen sizes.
   for (const [name, [reach, queries = []]] of Object.entries(cases)) {
     await set(me, ...calm, ...queries);
     await me.setViewportSize({ width: 1280, height: 650 });
@@ -174,7 +174,7 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
       }
       await picture(me, `${name}-${width}x${height}`);
     }
-    check(`${name}: nothing sideways, cut, broken, small or faint at twelve sizes`, found, []);
+    check(`${name}: nothing sideways, cut, broken, small or faint at fourteen sizes`, found, []);
   }
 
   // The first screens: what must be whole over the tabs (390 x 844, which begin at 791) and in the window (1280 x 650).
@@ -185,6 +185,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
   const ended = ['.rz-seat >> nth=0', '.rz-seat >> nth=1', '.rz-answer'];
   const screens = {
     'room': doors, 'old-man': games, 'dice-play': playing, 'dice-win': ended, 'dice-loss': ended, 'dice-tie': ended,
+    'stones': ['.rz-bet-row input', '.rz-cavebar button >> nth=0', '.rz-cavebar button >> nth=1'], 'stones-refused': ['.rz-bet-row input', '.rz-bet-why', '.rz-cavebar button >> nth=0', '.rz-cavebar button >> nth=1'],
+    'stones-purse': ['.rz-bet-row input', '.rz-bet-why', '.rz-cavebar button >> nth=0', '.rz-cavebar button >> nth=1'],
     'stones-play': ['.rz-stones', '.rz-facts-three', '.rz-cavebar button'], 'sixes-rolled': ['.rz-fivedice', '.rz-answer h2'],
     'barman-told': ['.rz-enemy', '.rz-facts > div >> nth=0', '.rz-facts > div >> nth=5'],
   };
@@ -201,6 +203,8 @@ const check = (step, found, wanted) => steps.push({ step, ok: JSON.stringify(fou
       for (const selector of must) rects.push(await box(me, selector));
       const over = must.filter((s, n) => !rects[n] || rects[n][1] > edge);
       check(`${name} at ${width} x ${height}: ${must.map((s, n) => `${s} ${rects[n]}`).join('; ')} (over ${edge})`, over, []);
+      // The box for a bet on the stones is over its two buttons, not behind them (maintenance task 89b).
+      if (['stones', 'stones-refused', 'stones-purse'].includes(name)) check(`${name} at ${width} x ${height}: the box ends over its buttons`, rects[0][1] <= rects.at(-2)[0] && rects[0][1] <= rects.at(-1)[0], true);
       if (pictures) await me.screenshot({ path: `${pictures}/first-${name}-${width}.png` });
     }
   }

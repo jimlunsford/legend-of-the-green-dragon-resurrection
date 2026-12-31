@@ -148,7 +148,7 @@ function resurrection_ban_ask(string $ipfilter, string $uniqueid, array $bans): 
         default => sprintf_translate('It stops %s accounts, which can sign in again at once.', number_format($stops['total'])),
     };
     $lines[] = (string)($count === 1 ? translate_inline('The ban is deleted, with its reason and end date: to ban again, add a new ban.') : translate_inline('The bans are deleted, with their reasons and end dates: to ban again, add a new ban.'));
-    resurrection_staff_question('user.php?op=delban', 'Bans', (string)($count === 1 ? translate_inline('Lift this ban?') : translate_inline('Lift these bans?')), implode(', ', resurrection_ban_matches($ipfilter, $uniqueid)), $lines,
+    resurrection_staff_question('user.php?op=delban', 'Bans', (string)($count === 1 ? translate_inline('Lift This Ban?') : translate_inline('Lift These Bans?')), implode(', ', resurrection_ban_matches($ipfilter, $uniqueid)), $lines,
         (string)($count === 1 ? translate_inline('Lift the ban') : translate_inline('Lift the bans')), RESURRECTION_BANS_WAY[1], null, ['ipfilter' => $ipfilter, 'uniqueid' => $uniqueid]);
 }
 
@@ -166,9 +166,9 @@ function resurrection_ban_lifted(string $ipfilter, string $uniqueid, int $count)
 // Adding one.
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** What saving a ban did, in one line: whom it stops and until when. */
-function resurrection_ban_saved(string $type, string $value, ?string $expire): string {
-    $stops = resurrection_ban_stops($type === 'ip' ? $value : '', $type === 'id' ? $value : '');
+/** What saving a ban did, in one line: whom it stops, the account it was made from first ($userid, 0 for none), and until when. */
+function resurrection_ban_saved(string $type, string $value, ?string $expire, int $userid = 0): string {
+    $stops = resurrection_ban_stops($type === 'ip' ? $value : '', $type === 'id' ? $value : '', $userid);
     $who = resurrection_ban_stopped($stops);
     $day = $expire === null ? '' : resurrection_ban_day((int)strtotime($expire), time());
     if ($who !== '') {

@@ -385,7 +385,7 @@ class PublicHostingListsTests(unittest.TestCase):
                         self.assertNotIn(f'{name} (`', pages)
                     seen.add(name)
         # Every entry with a page is in the guide, except Loot (no loot editor ships) and the two ends.
-        self.assertEqual(sorted(set(entries) - {'Staff Home', 'Back to the game', 'Loot'}), sorted(seen))
+        self.assertEqual(sorted(set(entries) - {'Staff Home', 'Back to the Game', 'Loot'}), sorted(seen))
         # The labels the guide names for flags beyond a page are the flag editor's own.
         whole = flat(section(GUIDE.read_text(encoding='utf-8'), '## 16. What staff find where'))
         for su in ['SU_MEGAUSER', 'SU_RAW_SQL', 'SU_DEVELOPER', 'SU_INFINITE_DAYS', 'SU_DEBUG_OUTPUT', 'SU_NEVER_EXPIRE']:

@@ -6114,7 +6114,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query('SELECT ac
                 self.assertEqual(403,c('mail.php?op=del',{'id':str(mid)})[0])
                 # Deleting asks first (maintenance task 70): the press deletes nothing, the answer deletes.
                 kept=lambda:len(self.query('SELECT messageid FROM mail WHERE messageid=?',[mid]))
-                status,body=c('mail.php?op=del',{'csrf_token':csrf,'id':str(mid)});self.assertEqual(200,status);self.assertIn('Delete this letter?',body);self.assertEqual(1,kept())
+                status,body=c('mail.php?op=del',{'csrf_token':csrf,'id':str(mid)});self.assertEqual(200,status);self.assertIn('Delete This Letter?',body);self.assertEqual(1,kept())
                 self.assertEqual(303,c('mail.php?op=del',{'csrf_token':csrf,'id':str(mid),'confirmed':'1'})[0]);self.assertEqual(0,kept())
             finally:self.query('DELETE FROM mail WHERE messageid=?',[mid])
 
@@ -6613,7 +6613,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             q('INSERT INTO mail (msgfrom,msgto,subject,body,sent,seen) VALUES (0,?,?,?,NOW(),0)',[off,'a:2:{i:0;s:%d:"%s";i:1;s:%d:"%s";}'%(len(apply_short.encode()),apply_short,len(name.encode()),name),'x'])
             self.assertEqual(1,f['notices'](off,[apply_short,name]))
             # Maintenance task 21: Remove asks on a page from the server first; the press changes nothing, the answer removes.
-            kept=member(mem);status,body=request(url(mem),{**form(mem),'clanaction':'remove'});self.assertEqual(200,status);self.assertIn('Remove this member from your clan?',body)
+            kept=member(mem);status,body=request(url(mem),{**form(mem),'clanaction':'remove'});self.assertEqual(200,status);self.assertIn('Remove This Member From Your Clan?',body)
             self.assertEqual(kept,member(mem));self.assertEqual(1,f['notices'](off,[apply_short,name]))
             self.assertEqual(200,request(url(mem),{**self._security_fields(body,url(mem)),'clanaction':'remove','confirmed':'1'})[0]);self.assertEqual(('0','0',True),member(mem));self.assertEqual(0,f['notices'](off,[apply_short,name]))
             # Members see no operations; the target of another clan never changed.
@@ -6622,7 +6622,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             # Leaders may raise an officer to leader; the founder may step down to leader. Maintenance task 22: Step down asks
             # on a page from the server first; the press changes nothing, the answer steps down.
             place(player,a,30,3);f['login']();self.assertEqual(200,request(url(off),{**form(off),'clanaction':'promote'})[0]);self.assertEqual('30',member(off)[1])
-            place(player,a,31,3);f['login']();status,body=request(url(player),{**form(player),'clanaction':'stepdown'});self.assertEqual(200,status);self.assertIn('Step down as founder?',body);self.assertEqual('31',member(player)[1])
+            place(player,a,31,3);f['login']();status,body=request(url(player),{**form(player),'clanaction':'stepdown'});self.assertEqual(200,status);self.assertIn('Step Down as Founder?',body);self.assertEqual('31',member(player)[1])
             self.assertEqual(200,request(url(player),{**self._security_fields(body,url(player)),'clanaction':'stepdown','confirmed':'1'})[0]);self.assertEqual('30',member(player)[1])
 
     def test_clan_creation_application_and_withdrawal_http(self):
@@ -6662,7 +6662,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             self.assertEqual(200,request('clan.php?op=withdraw')[0]);self.assertEqual((str(mine),'31',False),member(player))
             fields=self._security_fields(request('clan.php?op=withdrawconfirm')[1],'clan.php?op=withdraw')
             # Maintenance task 68: the question's answer is what leaves; a POST without it only asks again.
-            status,body=request('clan.php?op=withdraw',fields);self.assertEqual(200,status);self.assertIn('Are you sure you want to withdraw from your clan?',body)
+            status,body=request('clan.php?op=withdraw',fields);self.assertEqual(200,status);self.assertIn('Are You Sure You Want to Withdraw From Your Clan?',body)
             self.assertEqual((str(mine),'31',False),member(player));fields={**self._security_fields(body,'clan.php?op=withdraw'),'confirmed':'1'}
             status,body=request('clan.php?op=withdraw',fields);self.assertEqual(200,status);self.assertIn('it has been deleted',body)
             self.assertEqual([],clan_named("O'Brien Hall"));self.assertEqual(('0','0',True),member(player));self.assertEqual(('0','0',True),member(hopeful))
@@ -6703,7 +6703,8 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             # The clan list removes a clan with no member above applicant, and only that clan.
             status,body=request('clan.php?op=list');self.assertEqual(200,status)
             self.assertEqual([],q('SELECT clanid FROM clans WHERE clanid=?',[empty]));self.assertEqual(1,len(q('SELECT clanid FROM clans WHERE clanid=?',[a])))
-            self.assertEqual(str(empty),member(waiting)[0])
+            # Whoever had only asked to join it is in no clan again (maintenance task 89; until then they kept the number of a clan that was gone).
+            self.assertEqual(['0','0'],[str(value) for value in member(waiting)[:2]])
 
     def _clan_page_tools(self, request):
         has=lambda body,name:re.search(r'name=[\'"]'+re.escape(name)+r'[\'"]',body) is not None
@@ -6842,7 +6843,7 @@ echo json_encode(systemmail($to,['Trusted %s','notice'],['Hello %s','Jim'],0,$no
             # Block replaces the description with the historical text; the clan's officers cannot edit it until a moderator unblocks.
             # It asks on a page from the server first (maintenance task 20): the press changes nothing; the answer blocks.
             status,body=request(url,{**form(),'clanname':"O'Brien-Hall",'clanshort':'OBH','block':'Save & Block public description'});self.assertEqual(200,status)
-            self.assertIn("Block this clan&#039;s public description?",body);self.assertEqual('0',row()[3])
+            self.assertIn("Block This Clan&#039;s Public Description?",body);self.assertEqual('0',row()[3])
             status,body=request(url,{**self._security_fields(body,url),'clanname':"O'Brien-Hall",'clanshort':'OBH','block':'Save & Block public description','confirmed':'1'});self.assertEqual(200,status)
             self.assertIn('Blocking public description',body);blocked=("O'Brien-Hall",'OBH','Description blocked for inappropriate usage.','4294967295');self.assertEqual(blocked,row())
             self.assertTrue(has(request(url)[1],'unblock'))
@@ -7640,7 +7641,7 @@ $db=$GLOBALS['dbinfo']['connection'];$db->beginTransaction();db_query($argv[1],t
             self.assertEqual(400,request(act('block'),{**fields,'bio':'x'})[0]);self.assertEqual(404,request(act('block',missing),fields)[0])
             self.assertEqual(before,state())
             # Block asks on a page from the server first (maintenance task 20): the press changes nothing and mails no one.
-            status,body=request(act('block'),fields);self.assertEqual(200,status,body[:1500]);self.assertIn('Block this bio?',body);self.assertEqual(before,state())
+            status,body=request(act('block'),fields);self.assertEqual(200,status,body[:1500]);self.assertIn('Block This Bio?',body);self.assertEqual(before,state())
             self.assertEqual(409,request(act('block'),{**fields,'confirmed':'1'})[0]);self.assertEqual(before,state())
             # The answer: the 1.1.2 marker, sentinel and notice together. A replay neither rewrites nor mails again.
             fields=self._security_fields(body,act('block'))
@@ -8082,7 +8083,7 @@ function MODULE_dohook($hook,$args) {
             self.assertEqual(409,request(special,[(k,v) for k,v in fields if k!='action_token']+[('newday','1')])[0]);self.assertEqual(before,row())
             # Each asks on a page from the server first (maintenance task 20): the press changes nothing, and the list's
             # intent is spent by it; the answer acts.
-            status,body=request(special,fields+[('newday','Grant New Day')]);self.assertEqual(200,status,body[:2000]);self.assertIn('Grant this account a new day?',body)
+            status,body=request(special,fields+[('newday','Grant New Day')]);self.assertEqual(200,status,body[:2000]);self.assertIn('Grant This Account a New Day?',body)
             self.assertEqual(before,row());self.assertEqual(409,request(special,fields+[('newday','Grant New Day'),('confirmed','1')])[0]);self.assertEqual(before,row())
             fields=self._user_editor_form(body,special);self.assertEqual({'newday':'Grant New Day','confirmed':'1'},{k:v for k,v in fields if k not in ('csrf_token','action_token')})
             status,body=request(special,fields);self.assertEqual(200,status,body[:2000]);self.assertIsNone(row()['lasthit'])
@@ -8603,7 +8604,7 @@ function MODULE_dohook($hook,$args) {
                 self.assertEqual(403,request(delban,[(k,v) for k,v in lift[0] if k!='csrf_token'])[0])
                 self.assertEqual(400,request(delban,[(k,v) for k,v in lift[0] if k!='uniqueid']+[('uniqueid[]',uid)])[0]);self.assertEqual(stored,bans())
                 # Lift asks on a page from the server first (maintenance task 20), and says how many go: the press changes nothing; the answer lifts.
-                status,body=request(delban,lift[0]);self.assertEqual(200,status,body[:2000]);self.assertIn('Lift these bans?',body);self.assertIn('2 bans stand on it, and both go.',body);self.assertEqual(stored,bans())
+                status,body=request(delban,lift[0]);self.assertEqual(200,status,body[:2000]);self.assertIn('Lift These Bans?',body);self.assertIn('2 bans stand on it, and both go.',body);self.assertEqual(stored,bans())
                 self.assertIn(request(delban,lift[0]+[('confirmed','1')])[0],[302,303]);self.assertEqual([r for r in stored if (r['ipfilter'],r['uniqueid'])!=('',uid)],bans())
                 # Enforcement, as 1.1.2: a banned login or account creation is refused and sent to the ban message, which lists every
                 # matching ban with its permanent or expiry text and the petition line; each matching ban's lasthit is set.
@@ -9804,7 +9805,7 @@ function MODULE_dohook($hook,$args) {
                 # It asks on a page from the server first (maintenance task 20): the press deletes nothing; the answer, from the
                 # question's own form, deletes and returns to the page it was pressed on.
                 fields=self._security_fields(request('news.php')[1],delete(first))
-                status,body=request(delete(first,'/news.php?offset=1&page=2'),fields);self.assertEqual(200,status,body[:2000]);self.assertIn('Delete this news line?',body);self.assertEqual(state,lines())
+                status,body=request(delete(first,'/news.php?offset=1&page=2'),fields);self.assertEqual(200,status,body[:2000]);self.assertIn('Delete This News Line?',body);self.assertEqual(state,lines())
                 question=re.search(r'<form action="(superuser\.php\?op=newsdelete[^"]*)" method=\'POST\'[^>]*>(.*?)</form>',body,re.S)
                 fields={**self._security_fields(question.group(2)),'confirmed':'1'}
                 self.assertIn(request(html.unescape(question.group(1)),fields)[0],[302,303]);self.assertEqual(state[1:],lines())
@@ -10349,7 +10350,7 @@ function MODULE_dohook($hook,$args) {
             self.assertEqual(whole,traces(one));self.assertEqual(0,count())
             # The press asks on a page from the server first (maintenance task 20): it deletes nothing and spends the list's
             # intent; the answer, from the question's form, deletes.
-            status,body=request(delete(one),[(k,v) for k,v in fields.items() if k!='confirmed']);self.assertEqual(200,status,body[:2000]);self.assertIn('Delete this account?',body)
+            status,body=request(delete(one),[(k,v) for k,v in fields.items() if k!='confirmed']);self.assertEqual(200,status,body[:2000]);self.assertIn('Delete This Account?',body)
             self.assertEqual(whole,traces(one));self.assertEqual(0,count());self.assertEqual(409,request(delete(one),list(fields.items()))[0])
             fields={**self._security_fields(body,delete(one)),'confirmed':'1'}
             status,body=request(delete(one),list(fields.items()));self.assertEqual(200,status,body[:2000]);self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>')
@@ -10736,7 +10737,7 @@ function MODULE_dohook($hook,$args) {
                     self.assertEqual(200,status,found[:1500])
                     action=f'user.php?op=del&userid={who}'
                     status,path,body=b.post(action,self._security_fields(found,action))
-                    self.assertEqual(200,status,body[:1500]); self.assertIn('Delete this account?',body)
+                    self.assertEqual(200,status,body[:1500]); self.assertIn('Delete This Account?',body)
                     status,path,body=b.post(action,dict(self._user_editor_form(body,action)))
                     self.assertEqual(200,status,body[:1500]); self.assertRegex(body,r'role="status">[^<]+ is deleted\.</p>')
                     return body
@@ -14362,7 +14363,7 @@ function MODULE_run() {
             self.assertEqual(403,request(act('block'),{'action_token':fields['action_token']})[0]); self.assertEqual(400,request(act('block'),{**fields,'bio':'x'})[0])
             self.assertEqual(404,request(act('block',missing),fields)[0]); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
             # Block asks first, on a page from the server: the press changes nothing and mails no one.
-            fields=form('block'); status,body=request(act('block'),fields); self.assertEqual(200,status,text(body)[:1200]); self.assertIn('Block this motto?',text(body)); self.assertIn('Target motto',text(body))
+            fields=form('block'); status,body=request(act('block'),fields); self.assertEqual(200,status,text(body)[:1200]); self.assertIn('Block This Motto?',text(body)); self.assertIn('Target motto',text(body))
             self.assertEqual(before,(prefs(target),mails(target),logs(target)))
             self.assertEqual(409,request(act('block'),{**fields,'confirmed':'1'})[0],'the press token is spent'); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
             fields=self._security_fields(body,act('block')); status,body=request(act('block'),{**fields,'confirmed':'x'}); self.assertEqual(400,status); self.assertEqual(before,(prefs(target),mails(target),logs(target)))
@@ -14384,7 +14385,7 @@ function MODULE_run() {
             self.assertIn('Your motto has been unblocked',mails(target)[1][0]); self.assertIn('The system administrators have decided to unblock your motto.  You can once again enter a motto.',mails(target)[1][1])
             self.assertEqual(2,len(logs(target))); self.assertIn('unblocked the motto',logs(target)[1][1]); self.assertEqual(409,request(act('unblock'),fields)[0],'a replay'); self.assertEqual(2,len(mails(target)))
             # Clear asks first, naming the links, because they are not kept: then all are removed, the player is mailed.
-            fields=form('clearlinks'); status,body=request(act('clearlinks'),fields); self.assertEqual(200,status,body[-1500:]); self.assertIn('Clear these links?',text(body)); self.assertIn('https://example.org/t',text(body))
+            fields=form('clearlinks'); status,body=request(act('clearlinks'),fields); self.assertEqual(200,status,body[-1500:]); self.assertIn('Clear These Links?',text(body)); self.assertIn('https://example.org/t',text(body))
             self.assertEqual(now,prefs(target)); self.assertEqual(2,len(mails(target)))
             done(request(act('clearlinks'),{**self._security_fields(body,act('clearlinks')),'confirmed':'1'}),f"{name}'s links are cleared. A letter tells them so.")
             now=prefs(target); self.assertEqual([],[k for k in now if k.startswith('link')]); self.assertNotIn('profiletime',now,'an empty profile leaves the list')
@@ -15512,7 +15513,7 @@ function MODULE_run() {
         # Deleting asks first (maintenance task 70).
         status, _, body = request('mail.php?op=del', {'csrf_token':csrf, 'id':message_id})
         self.assertEqual(200, status)
-        self.assertIn('Delete this letter?', body)
+        self.assertIn('Delete This Letter?', body)
         self.assertEqual(1, len(self.query('SELECT messageid FROM mail WHERE messageid=?', [message_id])))
         status, _, _ = request('mail.php?op=del', {'csrf_token':csrf, 'id':message_id, 'confirmed':'1'})
         self.assertEqual(303, status)
