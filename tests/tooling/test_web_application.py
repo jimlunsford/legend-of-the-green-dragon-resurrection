@@ -5364,9 +5364,12 @@ function resurrectionspecialtyobserver_dohook($hook,$args) {
                 self.assertEqual(before,f['state']())
             for bad in ['NaN','INF','1e999','garbage','-101']:
                 f['prepare']();f['setting']('maxinterest',bad);before=f['state']();self.assertEqual(409,f['request']()[0]);self.assertEqual(before,f['state']())
-            f['setting']('maxinterest',10);f['prepare']();f['setting']('maxgoldforinterest',0)
-            self.query('UPDATE accounts SET goldinbank=2147483647 WHERE acctid=?',[f['player']]);form=f['form']();before=f['state']()
-            self.assertEqual(409,f['request'](data=form)[0]);self.assertEqual(before,f['state']())
+            f['setting']('maxinterest',10);f['setting']('maxgoldforinterest',0)
+            # A bank at either end of its column stays there, and the day begins (maintenance task 91; until then 409, every day).
+            for bank in [2147483647,-2147483648]:
+                f['prepare']();self.query('UPDATE accounts SET goldinbank=? WHERE acctid=?',[bank,f['player']]);form=f['form']();before=f['state']()[0]
+                status,body=f['begin'](form);self.assertEqual(200,status,body[:2500]);after=f['state']()[0]
+                self.assertEqual(bank,int(after['goldinbank']));self.assertNotEqual(before['lastnewday'],after['lastnewday']);self.assertRegex(after['lastnewday'],r'^\d{4}-\d{2}-\d{2}$')
 
     def test_normal_newday_late_account_and_bundled_hook_rollback(self):
         with self._normal_day_fixture() as f:
@@ -5694,8 +5697,10 @@ echo json_encode(['day'=>gmdate('Y-m-d',$now),'headroom'=>intdiv(86400-$now%8640
                 f['prepare']();f['setting']('resurrectionturns',bad);before=f['state']();self.assertEqual(409,f['request']()[0]);self.assertEqual(before,f['state']())
             f['setting']('resurrectionturns',-6)
             for patch in [dict(goldinbank=2147483647),dict(goldinbank=-2147483648)]:
-                f['prepare'](**patch);f['setting']('maxgoldforinterest',0);form=f['form']();before=f['state']()
-                self.assertEqual(409,f['request'](data=form)[0]);self.assertEqual(before,f['state']())
+                # The bank stays at its column's end, and he brings the player back (maintenance task 91; until then 409).
+                f['prepare'](**patch);f['setting']('maxgoldforinterest',0);form=f['form']();self.assertEqual(113,int(f['state']()[0]['deathpower']))
+                status,body=f['request'](data=form);self.assertEqual(200,status,body[:2000]);after=f['state']()[0]
+                self.assertEqual((patch['goldinbank'],1,13),tuple(int(after[key]) for key in ('goldinbank','alive','deathpower')))
             f['prepare'](age=4294967294,resurrections=4294967294,soulpoints=0,gravefights=0,maxhitpoints=2147483647)
             f['setting']('mininterest',0);f['setting']('maxinterest',0);f['setting']('turns',4294967293)
             status,body=f['request'](data=f['form']());self.assertEqual(200,status,body[:2000]);after=f['state']()[0]
@@ -7955,7 +7960,7 @@ function MODULE_dohook($hook,$args) {
             self.assertEqual(409,request(save,change(fields,gold=999,turns=13))[0]);self.assertEqual(before,row());self.assertEqual(1,logs())
             # Types: every posted field is checked against its descriptor and column before any write; the form stays usable.
             fields=form();before=row()
-            for values in [{'gold':'ten'},{'gold':'4294967296'},{'gold':'-1'},{'hitpoints':'2147483648'},{'locked':'2'},{'sex':'5'},{'clanjoindate':'tomorrow'},
+            for values in [{'gold':'ten'},{'gold':'1000000001'},{'gems':'1000000001'},{'experience':'4294967296'},{'gold':'-1'},{'hitpoints':'2147483648'},{'locked':'2'},{'sex':'5'},{'clanjoindate':'tomorrow'},
                            {'login':'x'*51},{'newpassword':'short'},{'superuser':'64'},{'superuser[3]':'1'},{'acctid':'9'},{'lastip':'1.2.3.4'},{'prefs':'a:0:{}'},
                            {'referer':'5'},{'marriedto':'5'},{'unknown':'1'},{'oldvalues':'a:0:{}'},{'gold':b'\xe9'}]:
                 self.assertEqual(400,request(save,change(fields,**values))[0],values);self.assertEqual(before,row())
@@ -7964,8 +7969,8 @@ function MODULE_dohook($hook,$args) {
             self.assertEqual(404,request(f'user.php?op=save&userid={target+1000}',fields)[0])
             # The form is still the open one: the date clears to NULL, the boolean writes, the name keeps its title.
             fields=form()
-            status,body=request(save,change(fields,clanjoindate='2026-10-16 12:00:00',banoverride=1,name='Renamed',gold=4294967295));self.assertEqual(200,status,body[:2000])
-            after=row();self.assertEqual(('2026-10-16 12:00:00','1','Farmboy Renamed`0','4294967295'),(after['clanjoindate'],after['banoverride'],after['name'],after['gold']))
+            status,body=request(save,change(fields,clanjoindate='2026-10-16 12:00:00',banoverride=1,name='Renamed',gold=1000000000));self.assertEqual(200,status,body[:2000])
+            after=row();self.assertEqual(('2026-10-16 12:00:00','1','Farmboy Renamed`0','1000000000'),(after['clanjoindate'],after['banoverride'],after['name'],after['gold']))
             fields=form();self.assertEqual(200,request(save,change(fields,clanjoindate=''))[0]);self.assertIsNone(row()['clanjoindate'])
             # Superuser rules: Edit Users cannot grant Edit Config (its box is disabled; a forged box is stripped) and cannot remove it.
             q('UPDATE accounts SET superuser=128 WHERE acctid=?',[target]);fields=form()

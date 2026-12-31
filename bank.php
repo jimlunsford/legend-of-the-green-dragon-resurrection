@@ -208,6 +208,7 @@ if ($op=="transfer"){
 			$w['before'] = (int)$session['user']['goldinbank'];
 			$w['maxborrow'] = $maxborrow;
 			if ($w['outcome']=='short' || $w['outcome']=='limit') return $w;
+			resurrection_bank_carries($w['gold']);
 			if ($w['withdrew'] > 0 || $w['outcome']=='withdraw') debuglog("withdrew {$w['amount']} gold from the bank");
 			if ($w['outcome']=='borrow') debuglog("borrows {$w['borrowed']} gold from the bank");
 			$session['user']['gold'] = $w['gold'];

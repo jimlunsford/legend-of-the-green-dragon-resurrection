@@ -14,6 +14,17 @@ function resurrection_bank_holds(int $balance, int $amount): void {
     if ($amount > RESURRECTION_BANK_MOST - $balance) throw new ResurrectionBankFull('The account is full.');
 }
 
+/** The most gold a player can carry: with more every action of theirs is refused (resurrection_player_mutation()). */
+const RESURRECTION_PURSE_MOST = 2147483647;
+
+/** More gold than the player can carry: a withdrawal or a loan (maintenance task 91; until then refused as an account that had changed). */
+final class ResurrectionPurseFull extends DomainException {}
+
+/** Refuses a withdrawal or a loan that would leave the player with more gold than they can carry, before anything is written. */
+function resurrection_bank_carries(int $gold): void {
+    if ($gold > RESURRECTION_PURSE_MOST) throw new ResurrectionPurseFull('The purse is full.');
+}
+
 /**
  * A bank amount: empty (the historical "0 or nothing") or a canonical non-negative integer.
  * 1.1.2 used abs((int)$value), which turned "-50" into 50, "abc" into "all" and "12abc" into 12.
@@ -116,6 +127,7 @@ function resurrection_bank_refuse(int $status, string $message): never {
 function resurrection_bank_failure(Throwable $error): never {
     if ($error instanceof InvalidArgumentException) resurrection_bank_refuse(400, 'Invalid bank request.');
     if ($error instanceof ResurrectionBankFull) resurrection_bank_refuse(409, (string)sprintf_translate('An account at the bank holds %s gold at most. Nothing was changed.', number_format(RESURRECTION_BANK_MOST)));
+    if ($error instanceof ResurrectionPurseFull) resurrection_bank_refuse(409, (string)sprintf_translate('You can carry %s gold at most. Nothing was changed.', number_format(RESURRECTION_PURSE_MOST)));
     if ($error instanceof DomainException) resurrection_bank_refuse(409, 'Your account changed. Return to the bank and try again.');
     \Resurrection\Http\FailureLog::record($error); resurrection_bank_refuse(500, 'Nothing was changed. Return to the bank and try again.');
 }
