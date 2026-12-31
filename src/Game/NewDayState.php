@@ -26,16 +26,20 @@ final class NewDayState
         return (float)$value;
     }
 
+    /**
+     * The balance with a day's interest. It stops at the ends of the bank's column (maintenance task 91): a debt has no limit of its own, nor has a
+     * balance where the host set maxgoldforinterest to 0, and until then a sum past them refused every new day of the player's.
+     */
     public static function interest(mixed $balance, float $rate): int
     {
         $balance = self::integer($balance, -2147483648, 2147483647);
         $result = $balance * $rate;
-        if (!is_finite($result) || $rate < 0 || $result < -2147483648 || $result > 2147483647) {
+        if (!is_finite($result) || $rate < 0) {
             throw new \DomainException('Invalid interest result.');
         }
         // Historical PDO writes the product as decimal text to an INT column,
         // whose conversion rounds halves away from zero on both supported DBs.
-        return (int)round($result, 0, PHP_ROUND_HALF_UP);
+        return (int)max(-2147483648, min(2147483647, round($result, 0, PHP_ROUND_HALF_UP)));
     }
 
     /** Canonicalize equivalent associative records while retaining ordered lists.

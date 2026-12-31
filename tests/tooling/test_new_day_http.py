@@ -588,6 +588,25 @@ class NewDayHttpTests(unittest.TestCase):
         self.put(client.acctid, alive=0, hitpoints=0)
         self.assertIn(button % 'You come back to life, with all your fights', self.get(client, 'A New Day Awaits'))
 
+    def test_interest_stops_where_the_banks_column_ends(self):
+        """A debt, and a balance where the host set no limit: the day begins, the bank goes to the end of its column and no further, and the day's line, its list and the debug log say what
+        was really added, 0 at the end (maintenance task 91; until then every new day of the player's was refused with a 409)."""
+        low, high = -2147483648, 2147483647
+        self.setting('maxgoldforinterest', 0)
+        for name, bank, after, what in (('Deep', low + 1000, low, 'gold owed to the bank'), ('Deepest', low, low, 'gold owed to the bank'),
+                                        ('High', high - 1000, high, 'gold in the bank'), ('Highest', high, high, 'gold in the bank')):
+            with self.subTest(name):
+                client = self.later('NewdayBank' + name, goldinbank=bank)
+                body = self.begin(client)
+                row = self.query('SELECT goldinbank,lastnewday FROM accounts WHERE acctid=?', [client.acctid])[0]
+                self.assertEqual(after, int(row['goldinbank']))
+                self.assertNotEqual(YESTERDAY, row['lastnewday'])
+                added = abs(after - bank)
+                self.assertEqual((f'+{added:,}', '3% interest'), self.rows(body)[what])
+                self.assertIn(f'Interest Accrued on Debt: {added} gold.' if bank < 0 else f'Gold earned from interest: {added}.', said(body))
+                logged = [line['message'] for line in self.query("SELECT message FROM debuglog WHERE actor=? AND message LIKE '%in interest'", [client.acctid])]
+                self.assertEqual([] if added == 0 else [f"{'paid' if bank < 0 else 'earned'} {added} gold in interest"], logged)
+
     def test_every_line_of_every_day_is_on_its_page(self):
         """Every text lib/newday_daily_outcomes.php prints, and the four modules' that say something on a new day, each in a
         day that prints it. A text no day here prints fails the test."""

@@ -91,7 +91,7 @@ if ($op=="transfer"){
 			if (!resurrection_bank_transfers_allowed()) throw new DomainException('Transfers unavailable.');
 			if ($session['user']['goldinbank']<0) return array('refused'=>'debt');
 			if ($session['user']['gold']+$session['user']['goldinbank']<$amt) return array('refused'=>'funds');
-			$rows = $recipient > 0 ? db_query("SELECT name,acctid,level,transferredtoday,locked FROM " . db_prefix("accounts") . " WHERE acctid=? FOR UPDATE", true, [$recipient]) : array();
+			$rows = $recipient > 0 ? db_query("SELECT name,acctid,level,goldinbank,transferredtoday,locked FROM " . db_prefix("accounts") . " WHERE acctid=? FOR UPDATE", true, [$recipient]) : array();
 			// The search never offers a locked account; neither does completion.
 			if (count($rows) != 1 || $rows[0]['locked']) return array('refused'=>'missing');
 			$row = $rows[0];
@@ -102,6 +102,7 @@ if ($op=="transfer"){
 			if ($row['transferredtoday']>=getsetting("transferreceive",3)) return array('refused'=>'received', 'name'=>$row['name']);
 			if ($amt<(int)$session['user']['level']) return array('refused'=>'small');
 			if ($row['acctid']==$session['user']['acctid']) return array('refused'=>'self');
+			resurrection_bank_holds((int)$row['goldinbank'], $amt);
 			debuglog("transferred $amt gold to", $row['acctid']);
 			$session['user']['gold']-=$amt;
 			if ($session['user']['gold']<0){
@@ -158,6 +159,7 @@ if ($op=="transfer"){
 				$amount=(int)$session['user']['gold'];
 			}
 			if ($amount>$session['user']['gold']) return array('short'=>$amount);
+			resurrection_bank_holds($before, $amount);
 			debuglog("deposited " . $amount . " gold in the bank");
 			$session['user']['goldinbank']+=$amount;
 			$session['user']['gold']-=$amount;

@@ -29,6 +29,7 @@ final class TranslatorTest extends TestCase
     private function page(array $tables, bool $links = false): void
     {
         require_once 'lib/constants.php';
+        require_once 'lib/settings.php';
         require_once 'lib/output.php';
         require_once 'lib/sanitize.php';
         require_once 'lib/translator.php';
@@ -36,7 +37,7 @@ final class TranslatorTest extends TestCase
         foreach (self::STATE as $name) $this->kept[$name] ??= $GLOBALS[$name] ?? null;
         foreach (['translation_namespace_stack', 'seentlbuttons', 'translatorbuttons', 'translatorwords', 'translatorloose', 'translatorfinished'] as $name) $GLOBALS[$name] = [];
         $GLOBALS['session'] = ['user' => ['superuser' => $links ? SU_IS_TRANSLATOR : 0], 'translator_links' => $links];
-        $GLOBALS['settings'] = ['enabletranslation' => '1', 'collecttexts' => '0', 'defaultlanguage' => 'en'];
+        $GLOBALS['settings'] = ['enabletranslation' => '1', 'collecttexts' => '0', 'cachetranslations' => '0', 'defaultlanguage' => 'en'];
         [$GLOBALS['output'], $GLOBALS['translation_table'], $GLOBALS['translation_namespace'], $GLOBALS['translation_is_enabled']] = ['', $tables, 'refusal', true];
     }
 

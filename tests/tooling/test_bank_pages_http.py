@@ -741,6 +741,30 @@ class BankPagesHttpTests(unittest.TestCase):
         self.assertEqual(403, client.request(row['address'], row['fields'])[0])
         self.assertEqual((999, 0), self.money(client))
 
+    def test_more_than_an_account_holds_is_refused(self):
+        """A deposit, "Deposit It All" and gold sent that would pass 2,147,483,647: 409 in the bank's frame, nothing written on either side, no letter, no line in either log. What still fits goes in
+        (maintenance task 91; until then the database refused it, a 500 with a line in the error log)."""
+        full, says = 2147483647, 'An account at the bank holds 2,147,483,647 gold at most. Nothing was changed.'
+        client = self.customer('Brimful', gold=500, goldinbank=full - 100)
+        taker = self.neighbour('BrimTaker', 'Yeoman Zqbrim', level=9, gold=5, goldinbank=full - 40)
+        errors = self.error_log.read_text(errors='replace')
+        both = lambda: (self.money(client), self.account_row(client.acctid), self.account_row(taker), self.mails(taker), self.logs(client))  # noqa: E731
+        before = both()
+        for name, press in (('a deposit', lambda: ('bank.php?op=depositfinish', {**self.form(self.bank(client), 'bank.php?op=depositfinish')[1], 'amount': '101'})),
+                            ('nothing typed', lambda: ('bank.php?op=depositfinish', {**self.form(self.bank(client), 'bank.php?op=depositfinish')[1], 'amount': ''})),
+                            ('all of it', lambda: self.form(self.bank(client), 'bank.php?op=depositall')),
+                            ('gold sent', lambda: next((row['address'], row['fields']) for row in people(self.search(client, 'Zqbrim', '41'))))):
+            with self.subTest(name):
+                self.refused(client.request(*press()), BANK, 'Return to the bank', 'bank.php', says)
+                self.assertEqual(before, both())
+        self.assertEqual(errors, self.error_log.read_text(errors='replace'))
+        # To the last piece of gold.
+        [row] = people(self.search(client, 'Zqbrim', '40'))
+        self.page(client.request(row['address'], row['fields']), 200, BANK)
+        self.assertEqual((str(full), 1), (self.account_row(taker)['goldinbank'], len(self.mails(taker))))
+        self.press_box(client, self.bank(client), '100')
+        self.assertEqual((360, full), self.money(client))
+
     def test_two_presses_a_reload_another_form_on_send_gold(self):
         client = self.customer('TwiceSends', gold=500, goldinbank=0)
         other = self.customer('OtherSends', gold=500, goldinbank=0)

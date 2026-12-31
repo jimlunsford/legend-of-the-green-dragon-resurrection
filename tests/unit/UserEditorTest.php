@@ -13,7 +13,18 @@ final class UserEditorTest extends TestCase
         $installs = !in_array(realpath('lib/errorhandling.php'), get_included_files(), true);
         require_once 'lib/user_editor.php';
         if ($installs) restore_error_handler();
+        // What a refused value is told goes through the translator, which the page has loaded by then.
+        require_once 'lib/settings.php';
+        require_once 'lib/output.php';
+        require_once 'lib/translator.php';
     }
+
+    /** @var array<string, mixed>|null */
+    private ?array $settings = null;
+
+    protected function setUp(): void { $this->settings = $GLOBALS['settings'] ?? null; }
+
+    protected function tearDown(): void { $GLOBALS['settings'] = $this->settings; }
 
     /** The 1.1.2 user_save.php superuser arithmetic, transcribed. */
     private static function historical(array $posted, int $old, int $editor): int
@@ -133,6 +144,13 @@ final class UserEditorTest extends TestCase
         }
         self::assertSame('Use a whole number from 0 to 4294967295, with no commas.', resurrection_user_editor_wrong($schema['gold'], $int, '4294967296'));
         foreach (['2147483648', '-2147483649'] as $value) self::assertSame('Use a whole number from -2147483648 to 2147483647, with no commas.', resurrection_user_editor_wrong($schema['gold'], $signed, $value));
+        // Gold in hand and gems have a top of their own, one number for the check and the words.
+        self::assertSame(['gold' => 1000000000, 'gems' => 1000000000], RESURRECTION_USER_EDITOR_MOST);
+        $most = RESURRECTION_USER_EDITOR_MOST['gold'];
+        self::assertSame($most, resurrection_user_editor_value($schema['gold'], $int, '1000000000', $most));
+        try { resurrection_user_editor_value($schema['gold'], $int, '1000000001', $most); self::fail('Accepted more than a player can use.'); }
+        catch (InvalidArgumentException) { self::assertSame('Use a whole number from 0 to 1000000000, with no commas.', resurrection_user_editor_wrong($schema['gold'], $int, '1000000001', $most)); }
+        foreach (['-5', 'ten', '1,000'] as $value) self::assertSame('Use a whole number, 0 or more, with no commas.', resurrection_user_editor_wrong($schema['gold'], $int, $value, $most), $value);
         self::assertSame('Use a whole number from 0 to 255, with no commas.', resurrection_user_editor_wrong($schema['gold'], $tiny, 'ten'), 'a smaller column has ends a person can meet');
         foreach ($refused as [$field, $column, $value]) {
             try { resurrection_user_editor_value($field, $column, $value); self::fail('Accepted ' . json_encode($value)); }

@@ -109,11 +109,18 @@ function resurrection_user_editor_columns(): array {
 }
 
 /**
- * A posted field value checked against its descriptor and its column. Returns the value to store.
+ * The most of a field that staff can give an account, where its column holds more than a player can use (maintenance task 91): with more than 2147483647 gold or
+ * gems every action of theirs is refused (lib/player_mutation.php). It is what staff can put on one player's head in bounties, for the same reason (Dag's
+ * DAG_STAFF_BOUNTY_MOST): it leaves room for what the player earns.
+ */
+const RESURRECTION_USER_EDITOR_MOST = ['gold' => 1000000000, 'gems' => 1000000000];
+
+/**
+ * A posted field value checked against its descriptor and its column, and against $most, a lower top than the column's. Returns the value to store.
  * @param array{type: string, options: list<string>, mask: int} $field
  * @param array{type: string, unsigned: bool, length: int|null, nullable: bool}|null $column
  */
-function resurrection_user_editor_value(array $field, ?array $column, mixed $value): string|int|null {
+function resurrection_user_editor_value(array $field, ?array $column, mixed $value, ?int $most = null): string|int|null {
     if (!is_string($value) || preg_match('//u', $value) !== 1 || str_contains($value, "\0")) throw new InvalidArgumentException('Invalid account field.');
     if ($field['type'] === 'password') {
         if ($value !== '') \Resurrection\Security\Passwords::hash($value);
@@ -131,7 +138,7 @@ function resurrection_user_editor_value(array $field, ?array $column, mixed $val
         if (!preg_match('/\A-?(?:0|[1-9][0-9]*)\z/', $value)) throw new InvalidArgumentException('Invalid number.');
         $number = filter_var($value, FILTER_VALIDATE_INT);
         $min = $column['unsigned'] ? 0 : $integer[0];
-        $max = $column['unsigned'] ? $integer[2] : $integer[1];
+        $max = $most ?? ($column['unsigned'] ? $integer[2] : $integer[1]);
         if ($number === false || $number < $min || $number > $max) throw new InvalidArgumentException('Number out of range.');
         return $number;
     }
@@ -481,7 +488,7 @@ function resurrection_user_editor_saved(mixed $declaration, array $field, string
  * @param array{type: string, options: list<string>, mask: int} $field
  * @param array{type: string, unsigned: bool, length: int|null, nullable: bool}|null $column
  */
-function resurrection_user_editor_wrong(array $field, ?array $column, #[\SensitiveParameter] mixed $value): string {
+function resurrection_user_editor_wrong(array $field, ?array $column, #[\SensitiveParameter] mixed $value, ?int $most = null): string {
     if ($field['type'] === 'bitfield' || $field['type'] === 'bool' || $field['type'] === 'enum') return translate_inline('Choose from what stands here.');
     if (!is_string($value) || preg_match('//u', $value) !== 1 || str_contains($value, "\0")) return translate_inline("That couldn't be read. Type it again.");
     if ($field['type'] === 'password') {
@@ -494,7 +501,7 @@ function resurrection_user_editor_wrong(array $field, ?array $column, #[\Sensiti
         if ($type === 'int' && preg_match($column['unsigned'] ? '/\A[1-9][0-9]*\z/' : '/\A-?[1-9][0-9]*\z/', $value) !== 1) {
             return $column['unsigned'] ? sprintf_translate('Use a whole number, %s or more, with no commas.', '0') : translate_inline('Use a whole number, with no commas.');
         }
-        return sprintf_translate('Use a whole number from %s to %s, with no commas.', $column['unsigned'] ? '0' : (string)$ranges[$type][0], (string)$ranges[$type][$column['unsigned'] ? 2 : 1]);
+        return sprintf_translate('Use a whole number from %s to %s, with no commas.', $column['unsigned'] ? '0' : (string)$ranges[$type][0], (string)($most ?? $ranges[$type][$column['unsigned'] ? 2 : 1]));
     }
     if ($type === 'bigint') return translate_inline('Use a whole number, with no commas.');
     if ($type === 'datetime') return translate_inline('Write it as 2026-12-31 18:00:00.');
@@ -535,15 +542,18 @@ function resurrection_user_editor_save(int $userid, array $userinfo, string $ret
     try { \Resurrection\Security\ActionToken::consume($held, 'user-edit-' . $userid, resurrection_user_editor_context($snapshot), $_POST['action_token'] ?? null); }
     catch (DomainException) { resurrection_refuse_action(409, 'Expired or repeated action.', $way); }
     $values = $wrong = $typed = [];
+    $shown = resurrection_user_editor_displayed($schema, $snapshot);
     foreach ($schema as $key => $field) {
         if (!array_key_exists($key, $_POST)) continue;
         $value = $_POST[$key];
+        // What the form showed is no new number: a player who has more already keeps it.
+        $most = $value === (string)($shown[$key] ?? '') ? null : (RESURRECTION_USER_EDITOR_MOST[$key] ?? null);
         if ($field['type'] !== 'password' && is_string($value)) $typed[$key] = str_replace("\0", '', mb_scrub($value, 'UTF-8'));
         try {
             $values[$key] = $field['type'] === 'bitfield' ? resurrection_user_editor_bits($value)
-                : resurrection_user_editor_value($field, $columns[$key] ?? null, $value);
+                : resurrection_user_editor_value($field, $columns[$key] ?? null, $value, $most);
             if ($field['type'] === 'bitfield') $typed[$key] = resurrection_user_editor_superuser(resurrection_user_editor_keep_hidden((int)$values[$key], (int)$snapshot[$key]), (int)$snapshot[$key], (int)$session['user']['superuser']);
-        } catch (InvalidArgumentException) { $wrong[$key] = resurrection_user_editor_wrong($field, $columns[$key] ?? null, $value); }
+        } catch (InvalidArgumentException) { $wrong[$key] = resurrection_user_editor_wrong($field, $columns[$key] ?? null, $value, $most); }
     }
     $refused = static function (array $wrong) use ($typed, $snapshot): array {
         // A password is never put back on the page, so one that was typed has to be typed again.
@@ -555,7 +565,6 @@ function resurrection_user_editor_save(int $userid, array $userinfo, string $ret
     if ($wrong !== []) return $refused($wrong);
     resurrection_user_editor_spend('user-edit-' . $userid, resurrection_user_editor_context($snapshot), $way);
     unset($_SESSION['user_editor_snapshots'][$userid]);
-    $shown = resurrection_user_editor_displayed($schema, $snapshot);
     $said = [];
     try {
         $updates = resurrection_admin_mutation(function () use ($userid, $snapshot, $shown, $values, $columns, $schema, $userinfo, &$said) {
